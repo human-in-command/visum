@@ -37,6 +37,7 @@ type PreflightFacts struct {
 	SeenMessages   string // the stored JSON list of the references already shown, "" when none
 	ToReconfirm    bool
 	TextSeal       string // the seal of the text last confirmed, "" when none
+	ConfirmedText  string // the text last confirmed, as sealed, "" when none
 	ConfirmedAt    string
 	ConsumedAt     string
 	Attachments    string // the stored images and files, "" when none
@@ -68,7 +69,7 @@ func (d *DB) PreflightFactsOf(ctx context.Context, reference string) (PreflightF
 			AccountID: intPtr(row, "compte_id"), EventID: intPtr(row, "evenement_id"), MessageID: intPtr(row, "message_id"),
 			TopicID: intPtr(row, "sujet_id"), Recipients: rowString(row, "destinataires"),
 			SeenMessages: rowString(row, "messages_vus"), TextSeal: rowString(row, "texte_sha256"),
-			ConfirmedAt: rowString(row, "confirme_le"), ConsumedAt: rowString(row, "consomme_le"),
+			ConfirmedText: rowString(row, "texte_confirme"), ConfirmedAt: rowString(row, "confirme_le"), ConsumedAt: rowString(row, "consomme_le"),
 			Attachments: rowString(row, "pieces_jointes"), SendID: intPtr(row, "envoi_id"),
 		}
 		reconfirm, _ := mapInt(row, "a_reconfirmer")

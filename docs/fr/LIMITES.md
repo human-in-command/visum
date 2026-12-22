@@ -24,9 +24,14 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
 - **Plafonds et blocage des pièces jointes désactivés par défaut** : réglez `auto_cap_hourly`, `auto_cap_daily` (`0` = pas de plafond) et `auto_block_attachments` avec `visum setting set` ([#339](https://github.com/human-in-command/visum/issues/339)). Sans eux, seuls les contrôles de fichiers interdits de tout envoi s’appliquent (`attachment_forbidden`).
 - **Pas de délai de veto** : une réponse automatique part dès qu’elle est permise, sans fenêtre pour l’annuler (non prévu, [#340](https://github.com/human-in-command/visum/issues/340)). `visum auto suspend` coupe tous les envois automatiques d’un coup.
 
+## Règles de suivi
+
+- **Les règles ne lisent jamais les mots** : elles testent des faits (qui écrit, le canal, les champs typés d'un courriel), jamais le texte d'un sujet ou d'un corps ([ASSISTANT.fr.md](ASSISTANT.fr.md), section « Écrire une règle de suivi »).
+- **Certains faits dépendent du connecteur** : un fait que le connecteur ne remplit pas ne satisfait aucune clause, donc une règle dessus ne décide rien pour cette source. Les champs de courriel ne valent que pour les courriels.
+
 ## Connecteurs
 
-- **Microsoft 365 et IMAP ne lisent aucun verdict DMARC** : les champs du courriel posés par l'expéditeur (identifiant de liste, envoi automatique, importance…) y sont ignorés, dans `message show` comme dans les règles de suivi ([Champs typés d'un courriel](REFERENCE.fr.md#champs-typés-dun-courriel)). Pour Microsoft 365, jusqu'à vérification sur un tenant de test.
+- **Microsoft 365 ne lit aucun verdict DMARC, et IMAP n'en lit un qu'une fois `IMAP_AUTHSERV_ID` nommant le serveur de son fournisseur** : sans lui, les champs du courriel posés par l'expéditeur (identifiant de liste, envoi automatique, importance…) y sont aussi ignorés, dans `message show` comme dans les règles de suivi ([Champs typés d'un courriel](REFERENCE.fr.md#champs-typés-dun-courriel) ; [réglage IMAP](CONNECTEUR_IMAP.md#nommer-le-serveur-qui-contrôle-dmarc)). Pour Microsoft 365, jusqu'à vérification sur un tenant de test.
 - **IMAP / SMTP n’est pas encore testé sur une vraie boîte** : seulement contre des serveurs simulés. Il démarre en mode brouillon ([CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md)).
 - **SMS (`sms_gateway`)** : SMS classiques seulement (désactivez les chats RCS sur le téléphone), et les SMS tapés à la main sur le téléphone ne remontent pas ([CONNECTEUR_SMS.md](CONNECTEUR_SMS.md)).
 - **WhatsApp (`whatsapp`)** : GOWA est un client non officiel, hors des conditions de Meta ; un numéro appairé peut donc être restreint. L’historique ne va pas plus loin que ce que GOWA a stocké ([CONNECTEUR_WHATSAPP.md](CONNECTEUR_WHATSAPP.md)).

@@ -16,9 +16,9 @@ import (
 
 // --- route (bare command) ---
 
-// runRoute answers the bare `route` command.
-func runRoute(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runBare(argv, req, prog0, stdout, stderr, verbDecl{
+// routeLeaf is the bare `route`.
+func routeLeaf() verbDecl {
+	return verbDecl{
 		internal: "router", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
 			{flag: "--person", dest: "personne", kind: optText}, //nolint:misspell // internal dest name
@@ -27,7 +27,7 @@ func runRoute(argv []string, req request, prog0 string, stdout, stderr io.Writer
 			{flag: "--text", dest: "texte", kind: optText}, //nolint:misspell // internal dest name
 		}},
 		native: routeVerb,
-	})
+	}
 }
 
 // routeVerb answers `route`: the configured router first, the base when it fails and a fallback stands.
@@ -189,19 +189,12 @@ func routingAgentValue(agent core.RoutingAgentOut) core.Value {
 
 // --- routing coverage ---
 
-// runRouting answers the `routing` group.
-func runRouting(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, routingGroupDecl())
-}
-
-func routingGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"coverage": {
-			internal: "routage couverture", //nolint:misspell // internal command name, translated at the boundary
-			native:   routingCoverageVerb,
-		},
+// routingCoverageLeaf is `routing coverage`.
+func routingCoverageLeaf() verbDecl {
+	return verbDecl{
+		internal: "routage couverture", //nolint:misspell // internal command name, translated at the boundary
+		native:   routingCoverageVerb,
 	}
-	return groupDecl{object: "routing", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // routingCoverageVerb answers `routing coverage` natively.
@@ -251,29 +244,24 @@ func routingCoverageValue(result store.RoutingCoverageResult) core.Value {
 
 // --- repo ---
 
-// runRepo answers the `repo` group.
-func runRepo(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, repoGroupDecl())
+// repoListLeaf is `repo list`.
+func repoListLeaf() verbDecl {
+	return verbDecl{
+		internal: "depot lister", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--status", dest: "statut", kind: optChoice, choices: []string{"qualifie", "a_qualifier"}}, //nolint:misspell // internal dest name and stored routing statuses, shared with Python
+		}},
+		native: repoListVerb,
+	}
 }
 
-func repoGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"complete": repoCompleteDecl(),
-		"list": {
-			internal: "depot lister", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--status", dest: "statut", kind: optChoice, choices: []string{"qualifie", "a_qualifier"}}, //nolint:misspell // internal dest name and stored routing statuses, shared with Python
-			}},
-			native: repoListVerb,
-		},
-		"qualify": repoQualifyDecl(),
-		"show": {
-			internal: "depot voir",                                                         //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{positionals: []posDecl{{name: "depot", required: true}}}, //nolint:misspell // internal positional name
-			native:   repoShowVerb,
-		},
+// repoShowLeaf is `repo show`.
+func repoShowLeaf() verbDecl {
+	return verbDecl{
+		internal: "depot voir",                                                         //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{positionals: []posDecl{{name: "depot", required: true}}}, //nolint:misspell // internal positional name
+		native:   repoShowVerb,
 	}
-	return groupDecl{object: "repo", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // repoListVerb answers `repo list` natively.

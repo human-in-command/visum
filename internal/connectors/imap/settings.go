@@ -21,6 +21,10 @@ const (
 	Label = "IMAP/SMTP"
 )
 
+// AuthServIDSetting is the IMAP setting naming the authserv-id of the owner's provider (visum#870): the server
+// whose Authentication-Results decide DMARC. Read by the connector and by `health`.
+const AuthServIDSetting = "IMAP_AUTHSERV_ID"
+
 const (
 	sendModeDraft  = "brouillon" //nolint:misspell // stored setting value shared with Python
 	sendModeDirect = "direct"
@@ -155,6 +159,7 @@ type config struct {
 	smtpTLS     tlsMode
 	fromEmail   string
 	sendMode    string
+	authServID  string // the authserv-id of the owner's provider (IMAP_AUTHSERV_ID), "" when none is named
 	passSecrets core.SecretMap
 }
 
@@ -271,6 +276,8 @@ func loadConfig(secrets core.SecretStore, tr *core.Translator) (config, error) {
 	if sendMode == "" {
 		sendMode = sendModeDraft
 	}
+	// Not validated: a value no header carries reads DMARC absent, which is the safe answer.
+	authServID := strings.ToLower(strings.TrimSpace(get(AuthServIDSetting)))
 
 	return config{
 		imapHost:    imapHost,
@@ -286,6 +293,7 @@ func loadConfig(secrets core.SecretStore, tr *core.Translator) (config, error) {
 		smtpTLS:     smtpTLS,
 		fromEmail:   fromEmail,
 		sendMode:    sendMode,
+		authServID:  authServID,
 		passSecrets: core.NewSecretMap(map[string]string{"IMAP_PASSWORD": imapPass, "SMTP_PASSWORD": smtpPass}),
 	}, nil
 }

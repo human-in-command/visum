@@ -148,7 +148,7 @@ func (d *DB) MarkAttachmentRead(ctx context.Context, pieceID int64, path, by, at
 			return err
 		}
 		if _, err := c.ExecContext(ctx,
-			"INSERT INTO piece_fichier (piece_id, chemin, ecrit_le) VALUES (?,?,?)",
+			"INSERT INTO "+d.writeTarget("piece_fichier")+" (piece_id, chemin, ecrit_le) VALUES (?,?,?)",
 			pieceID, path, at); err != nil {
 			return fmt.Errorf("insert piece_fichier: %w", err)
 		}

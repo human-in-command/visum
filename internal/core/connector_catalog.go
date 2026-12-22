@@ -59,22 +59,23 @@ type ConnectorDescriptor struct {
 	PlainText      bool               // it sends plain text only (`TEXTE_BRUT`): never MIME mail
 	MaxTextRunes   int                // the longest text it sends, for a plain-text connector
 	ReactionNames  bool               // it validates a reaction name
+	Marks          []MarkKind         // the marks it can set on a mail (ConnectorMarks), empty when it cannot mark
 	SendClosedKey  string             // the sentence it gives when its sending is left closed, "" when it says nothing
 }
 
 // ConnectorCatalog is the table, in the order the vault lists its providers (the demo, which has no secret, last).
 var ConnectorCatalog = []ConnectorDescriptor{
-	{Name: "m365", Tools: ConnectorTools{Mail: "outlook", Agenda: "outlook_cal", Other: "teams"}, ReadBack: true, DirectSend: true, Routed: true, ReactionNames: true, Label: "Graph", State: StateM365, Chats: true, CanCreateGroup: true, Mentions: true, InVault: true,
+	{Name: "m365", Tools: ConnectorTools{Mail: "outlook", Agenda: "outlook_cal", Other: "teams"}, ReadBack: true, DirectSend: true, Routed: true, ReactionNames: true, Label: "Graph", State: StateM365, Chats: true, CanCreateGroup: true, Mentions: true, InVault: true, Marks: []MarkKind{MarkFlag},
 		AppKeys: []string{"TENANT_ID", "CLIENT_ID"}},
-	{Name: "gmail", Tools: ConnectorTools{Mail: "gmail", Agenda: "gcal", Other: "gmail"}, ReadBack: true, Routed: true, Label: "Gmail", State: StateGmail, InVault: true,
+	{Name: "gmail", Tools: ConnectorTools{Mail: "gmail", Agenda: "gcal", Other: "gmail"}, ReadBack: true, Routed: true, Label: "Gmail", State: StateGmail, InVault: true, Marks: []MarkKind{MarkStar},
 		AppKeys:       []string{"CLIENT_ID", "CLIENT_SECRET", "ENVOI"},
 		SendClosedKey: "msg.gmail_connecteur.draft_mode"},
-	{Name: "imap", Tools: ConnectorTools{Mail: "imap", Agenda: "imap", Other: "imap"}, ReadBack: true, Label: "IMAP/SMTP", State: StateIMAP, InVault: true,
+	{Name: "imap", Tools: ConnectorTools{Mail: "imap", Agenda: "imap", Other: "imap"}, ReadBack: true, Label: "IMAP/SMTP", State: StateIMAP, InVault: true, Marks: []MarkKind{MarkFlag},
 		AppKeys: []string{
 			"IMAP_HOST", "IMAP_PORT", "IMAP_USER", "IMAP_PASSWORD", "IMAP_SSL",
 			"IMAP_FOLDER", "IMAP_DRAFTS_FOLDER", "IMAP_SENT_FOLDER",
 			"SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "SMTP_SSL",
-			"FROM_EMAIL", "ENVOI",
+			"FROM_EMAIL", "IMAP_AUTHSERV_ID", "ENVOI",
 		},
 		SendClosedKey: "msg.imap_connecteur.draft_mode"},
 	{Name: "sms_gateway", Tools: sameTool("sms_gateway"), Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 1600, Label: "SMS gateway", State: StateSMS, Chats: true, ChatPrefix: "sms", InVault: true,
@@ -86,7 +87,7 @@ var ConnectorCatalog = []ConnectorDescriptor{
 	{Name: "gmessages", Tools: sameTool("gmessages"), ReadBack: true, Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 4096, Label: "Google Messages", State: StateBridge, Chats: true, ChatPrefix: "gm", InVault: true,
 		AppKeys:       []string{"GMESSAGES_URL", "GMESSAGES_TOKEN", "GMESSAGES_PHONE", "ENVOI"},
 		SendClosedKey: "msg.gmessages.send_disabled"},
-	{Name: "demo", Tools: sameTool("demo"), ReactionNames: true, Label: "demo", State: StateDemo, Chats: true, CanCreateGroup: true},
+	{Name: "demo", Tools: sameTool("demo"), Marks: []MarkKind{MarkFlag}, ReactionNames: true, Label: "demo", State: StateDemo, Chats: true, CanCreateGroup: true},
 }
 
 // sameTool is the tool of a connector that answers one tool whatever the channel.

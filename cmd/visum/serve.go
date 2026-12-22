@@ -125,3 +125,8 @@ func runServe(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	}
 	return exitOK
 }
+
+// serveCommandDecl declares the option parseServeArgs reads.
+func serveCommandDecl() commandDecl {
+	return commandDecl{options: []optDecl{{flag: "--socket", dest: "socket", kind: optText}}}
+}

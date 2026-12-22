@@ -16,9 +16,9 @@ import (
 
 // recordWelcomedVersion stores the installed version as the last welcomed one, once the full
 // welcome has been built (so a failed read never marks news as seen). `--short` writes
-// nothing. A failed write is a warning, not a failure: the welcome itself succeeded.
+// nothing, nor does a client key with a reach (#721): the news are for the owner's own agent. A failed write is a warning, not a failure: the welcome itself succeeded.
 func recordWelcomedVersion(native nativeRead, seen, actor string, short bool) string {
-	if short {
+	if short || native.db.Reach() != nil {
 		return ""
 	}
 	next, ok := core.WelcomedVersionToRecord(version, seen)

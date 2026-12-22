@@ -38,6 +38,8 @@ type nativeRead struct {
 	gateWarnings *warnSink
 	// claims are the approvals the call claimed for its write, dropped when it fails (#742).
 	claims *approvalClaims
+	// clientKey is the client key the call authenticated with, nil when the gate asked for none.
+	clientKey *store.ClientKeyRecord
 }
 
 // openNativeRead loads the configuration, opens the database (migrating it), switches a trial
@@ -50,7 +52,7 @@ func openNativeRead(prog0, internal string, argv []string, globals globalOpts, w
 	if !ok {
 		return nativeRead{}, code, false
 	}
-	native, err := openNativeOn(rt, argv, globals, store.OpenDepot)
+	native, err := openNativeOn(rt, internal, argv, globals, store.OpenDepot)
 	if err != nil {
 		return nativeRead{}, writeFailure(internal, nativeFailure(err), time.Now(), rt.loc, rt.tr, wantJSON,
 			stdout, stderr), false
@@ -451,7 +453,12 @@ func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateN
 	if safety.accessMode == core.AccessModeProtected {
 		fields = append(fields, core.Field{Key: core.SettingAccessMode, Value: core.StringValue(core.AccessModeProtected)})
 	}
+	marking, err := native.db.MarkingStatus(ctx)
+	if err != nil {
+		return core.Value{}, nil, err
+	}
 	fields = append(fields,
+		core.Field{Key: "marking", Value: core.MarkingStatusValue(marking)},
 		core.Field{Key: "phase", Value: nullableTextValue(snap.Phase)},
 		core.Field{Key: "mandats_actifs", Value: core.ListValue(mandates)}, //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "reveils_ouverts", Value: core.ListValue(wakeups)},

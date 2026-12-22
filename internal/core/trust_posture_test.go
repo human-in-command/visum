@@ -82,6 +82,10 @@ func TestTrustPostureWarnsOnlyForDeclaredAutomaticMandates(t *testing.T) {
 		{"verified by bridge, automatic mandate", TrustInput{ApprovalVerify: ApprovalVerifyBridge, AutoMandates: auto}, false},
 		{"declared approvals, no automatic mandate", TrustInput{ApprovalVerify: ApprovalVerifyNone}, false},
 		{"unknown approval mode is not declared", TrustInput{ApprovalVerify: "", AutoMandates: auto}, false},
+		{"a key with no reach is told", TrustInput{ApprovalVerify: ApprovalVerifyNone, AutoMandates: auto,
+			KeyReach: &TrustKeyReach{}}, true},
+		{"a key with a reach is not told of the mandates", TrustInput{ApprovalVerify: ApprovalVerifyNone,
+			AutoMandates: auto, KeyReach: &TrustKeyReach{Accounts: []string{"home-mail"}}}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

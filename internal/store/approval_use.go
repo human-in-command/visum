@@ -13,12 +13,13 @@ import (
 )
 
 // approvalUsedQueries each find one write an approval already backs: a claim of a gated write, an answer to a
-// proposal, a mail really sent, a switch of signature mark.
+// proposal, a mail really sent, a switch of signature mark. They read `main`: a use out of a key's reach (#721) is a
+// use all the same.
 var approvalUsedQueries = []string{
-	"SELECT id FROM parole_usage WHERE parole_id=?",
-	"SELECT id FROM reponse_titulaire WHERE parole_id=? AND proposition_id IS NOT NULL",
-	"SELECT id FROM envoi WHERE parole_id=? AND type='mail' AND simule=0",
-	"SELECT id FROM historique WHERE table_nom='envoi' AND champ='marque' AND parole_id=?",
+	"SELECT id FROM main.parole_usage WHERE parole_id=?",
+	"SELECT id FROM main.reponse_titulaire WHERE parole_id=? AND proposition_id IS NOT NULL",
+	"SELECT id FROM main.envoi WHERE parole_id=? AND type='mail' AND simule=0",
+	"SELECT id FROM main.historique WHERE table_nom='envoi' AND champ='marque' AND parole_id=?",
 }
 
 // approvalUsedOnConn reports whether the approval already backs any write.

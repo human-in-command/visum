@@ -9,7 +9,9 @@ package main
 import (
 	"context"
 	"io"
+	"slices"
 
+	"github.com/human-in-command/visum/internal/connectors/imap"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -76,6 +78,10 @@ func collectHealthReport(ctx context.Context, native nativeRead) (core.HealthRep
 			native.conf.Opt("general", "default_country_code"), nil, native.now, native.rt.tr, native.rt.loc); serr == nil {
 			valid := state.Valid
 			in.TokenValid = &valid
+			if row.Provider == "imap" {
+				set := slices.Contains(state.Settings, imap.AuthServIDSetting)
+				in.AuthServIDSet = &set
+			}
 		}
 		accounts[i] = core.EvaluateAccountHealth(in, native.now, threshold)
 	}
@@ -107,6 +113,10 @@ func healthReportValue(report core.HealthReport, native nativeRead) core.Value {
 		if a.AgeMinutes != nil {
 			age = core.IntValue(*a.AgeMinutes)
 		}
+		authServIDSet := core.NullValue()
+		if a.AuthServIDSet != nil {
+			authServIDSet = core.BoolValue(*a.AuthServIDSet)
+		}
 		accounts[i] = objectOf(
 			fld("account", core.StringValue(a.Account)),
 			fld("connector", core.StringValue(a.Provider)),
@@ -117,6 +127,7 @@ func healthReportValue(report core.HealthReport, native nativeRead) core.Value {
 			fld("failures_in_a_row", core.IntValue(a.ConsecutiveFailures)),
 			fld("error_code", nullableTextValue(nonEmptyPtr(a.ErrorCode))),
 			fld("token", core.StringValue(a.Token)),
+			fld("authserv_id_set", authServIDSet),
 			fld("fix", nullableTextValue(nonEmptyPtr(a.Fix))),
 		)
 	}
@@ -140,4 +151,9 @@ func withHealthBlock(data core.Value, native nativeRead, warnings *[]string) cor
 		data.Object.Set(healthBlockKey, healthReportValue(report, native))
 	}
 	return data
+}
+
+// healthCommandDecl declares the option `runHealth` reads through parseLeaf.
+func healthCommandDecl() commandDecl {
+	return commandDecl{options: []optDecl{{flag: "--notify", dest: "notify", kind: optFlag}}}
 }

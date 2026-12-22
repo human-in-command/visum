@@ -107,6 +107,9 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 	if !isStorableArg(v.text("texte")) || !isStorableArg(v.text("vu")) { //nolint:misspell // internal dest names
 		return failUsage(native, internal, "invalid UTF-8 in argument", wantJSON, stdout, stderr)
 	}
+	if code, done := useBoundText(native, v, internal, facts, stored, wantJSON, stdout, stderr); done {
+		return code
+	}
 	var source messageSource
 	var route reactionRoute
 	var err error
@@ -144,6 +147,34 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+}
+
+// useBoundText gives the confirmation of a pre-flight opened on a proposal the text it bound: as the text of the call
+// when none is given, and else the only one accepted. A pre-flight that is over is left to its own refusal.
+func useBoundText(native nativeRead, v *leafValues, internal string, facts store.PreflightFacts,
+	stored core.OrderedObject, wantJSON bool, stdout, stderr io.Writer) (int, bool) {
+	bound, ok := core.BoundProposalOf(stored)
+	state := core.PreflightStateAt(facts.State, facts.ExpiresAt, nowISO(native))
+	if !ok || (state != core.PreflightStateOpen && state != core.PreflightStateConfirmed) {
+		return 0, false
+	}
+	text := bound.Text
+	if v.has("texte") || v.text("fichier") != "" { //nolint:misspell // internal dest names
+		given, err := readConfirmText(v, native.rt.tr)
+		if err == nil {
+			err = core.BoundTextRefusal(bound.Text, given, native.rt.tr)
+		}
+		if err != nil {
+			return writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
+		}
+		text = given               // a file is read once: what was compared is what is sealed
+		delete(v.texts, "fichier") //nolint:misspell // internal dest name
+	}
+	if v.texts == nil {
+		v.texts = map[string][]string{}
+	}
+	v.texts["texte"] = []string{text} //nolint:misspell // internal dest name
+	return 0, false
 }
 
 func checkSpacesReadable(ctx context.Context, native nativeRead) error {

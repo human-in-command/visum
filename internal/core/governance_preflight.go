@@ -28,6 +28,9 @@ const (
 	PreflightActionMail     = "mail"
 	PreflightActionAgenda   = "agenda"
 	PreflightActionReaction = "reaction"
+	// PreflightActionMark is the action of the authorization of a mark (AuthorizeMark). No pre-flight is opened for
+	// it: it is not one of PreflightActions.
+	PreflightActionMark = "mark"
 )
 
 // PreflightStates are the five stored states, plus the computed expired state a reader sees.

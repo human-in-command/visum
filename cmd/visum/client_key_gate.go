@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -82,4 +83,33 @@ func auditCallerOf(rec *store.ClientKeyRecord, peerUID string) string {
 		label, prefix = rec.Label, rec.Prefix
 	}
 	return core.AuditCaller(label, prefix, peerUID)
+}
+
+// enforceClientKeyReach cuts the call to the reach of the authenticated key (#721): nothing in open mode or for a key
+// without a reach; for a key with one, a leaf that is not reach-aware is refused (`outside_reach`, deny by default),
+// and every later read of the depot is cut to the reach. leaf is the catalogue name of the command.
+func enforceClientKeyReach(ctx context.Context, db *store.DB, rec *store.ClientKeyRecord, leaf string) error {
+	if rec == nil {
+		return nil
+	}
+	reach, err := db.ResolveClientKeyReach(ctx, rec.ID)
+	if err != nil || reach == nil {
+		return err
+	}
+	if !reachAwareLeaf(leaf) {
+		return core.OutsideReachError(fmt.Sprintf(
+			"the client key %q has a reach, and `%s` is not cut to a reach yet: only the reach-aware commands run",
+			rec.Label, leaf))
+	}
+	return db.SetReach(ctx, reach)
+}
+
+// catalogueLeafOf is the leaf of an internal command name ("reveil voir" → "wakeup show"), "" when the table has none.
+func catalogueLeafOf(internal string) string {
+	for _, d := range commandTable() {
+		if d.internalName() == internal {
+			return d.path
+		}
+	}
+	return ""
 }

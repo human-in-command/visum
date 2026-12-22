@@ -31,7 +31,7 @@ type Setting struct {
 	SpaceKeys  []string // keys in [espace.<slug>]: the setting may be set for one space
 }
 
-// Settings is the closed list of the twelve personal settings (`REGLAGES`).
+// Settings is the closed list of the personal settings (`REGLAGES`).
 var Settings = []Setting{
 	{
 		Name: "wake_hours", Type: "hours", Default: "8-20", Phrase: "msg.reglages.wake_hours",
@@ -84,6 +84,9 @@ var Settings = []Setting{
 	{
 		Name: SettingAccessMode, Type: "access_mode", Default: AccessModeOpen, Phrase: "msg.reglages.access_mode",
 		HasINI: true, INISection: "general", INIKeys: []string{SettingAccessMode},
+	},
+	{
+		Name: SettingMarking, Type: "bool", Default: "false", Phrase: "msg.reglages.marking",
 	},
 }
 

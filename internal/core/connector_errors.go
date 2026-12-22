@@ -91,6 +91,12 @@ func WriteMayHaveLeft(err error) bool {
 	return !errors.As(err, &refusal)
 }
 
+// IsAuthFailure reports whether a connector failure says the sign-in is dead or lacks the consent.
+func IsAuthFailure(err error) bool {
+	var failure *ConnectorError
+	return errors.As(err, &failure) && PublicCode(failure.code()) == CodeAuthRequired
+}
+
 // CapabilityMissingReason formats the reason text when a connector does not support an ability.
 // ability is a `label.capacite.<key>` suffix or empty for the default label.
 func CapabilityMissingReason(connector, ability string, tr *Translator) string {

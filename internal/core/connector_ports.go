@@ -34,6 +34,8 @@ type ConnectorCapabilities struct {
 	PlainTextOnly    bool   `json:"plain_text_only"`
 	MaxTextRunes     int    `json:"max_text_runes"` // zero: no limit of its own
 	RefPrefix        string `json:"ref_prefix"`     // "sms", "wa", "gm": how its references start
+
+	Marks []MarkKind `json:"marks,omitempty"` // the marks it can set on a mail (ConnectorMarks)
 }
 
 // ConnectorRead is the read port every connector implements. No method changes anything at the source.
@@ -85,6 +87,26 @@ type ConnectorPlannedCalls interface {
 // ConnectorReactions sets a reaction. Action `reaction`, target: the conversation.
 type ConnectorReactions interface {
 	React(ctx context.Context, authorization WriteAuthorization, reaction ReactionWrite) (WriteReceipt, error)
+}
+
+// MarkWrite is one mark to set on a mail, or to remove when Clear is true.
+type MarkWrite struct {
+	MessageRef string
+	Kind       MarkKind
+	Clear      bool
+}
+
+// MarkReceipt is the proof of a mark. Already says the mail was already as asked when it was read just before: nothing
+// was written, and a mark found there is not Visum's.
+type MarkReceipt struct {
+	WriteReceipt
+	Already bool
+}
+
+// ConnectorMarks sets and removes a mark on a mail. Action `mark`, target: the mail. The adapter reads the current mark
+// first and writes only when it differs.
+type ConnectorMarks interface {
+	SetMark(ctx context.Context, authorization WriteAuthorization, mark MarkWrite) (MarkReceipt, error)
 }
 
 // ConnectorReactionNames turns what was asked into the reaction the provider accepts, without a call. It is apart from

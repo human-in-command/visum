@@ -1951,6 +1951,9 @@
     },
     "revoke": {
      "key": "cmd.cle-client revoquer"
+    },
+    "scope": {
+     "key": "cmd.cle-client perimetre"
     }
    }
   },
@@ -1969,6 +1972,24 @@
      },
      "metavar": "LABEL",
      "required": true
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.cle-client.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.cle-client.compte"
+     },
+     "metavar": "ACCOUNT"
     }
    ],
    "positionals": []
@@ -1987,6 +2008,48 @@
    },
    "kind": "leaf",
    "options": [],
+   "positionals": [
+    {
+     "name": "id",
+     "help": {
+      "key": "arg.id-cle-client"
+     }
+    }
+   ]
+  },
+  "client-key scope": {
+   "description": {
+    "key": "cmd.cle-client perimetre"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.cle-client.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--account"
+     ],
+     "help": {
+      "key": "arg.cle-client.compte"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--clear"
+     ],
+     "help": {
+      "key": "arg.cle-client.vider"
+     }
+    }
+   ],
    "positionals": [
     {
      "name": "id",
@@ -4548,6 +4611,9 @@
     "confirm": {
      "key": "cmd.message confirmer"
     },
+    "mark": {
+     "key": "cmd.message marquer"
+    },
     "qualify": {
      "key": "cmd.message qualifier"
     },
@@ -4570,6 +4636,40 @@
      "key": "cmd.message voir"
     }
    }
+  },
+  "message mark": {
+   "description": {
+    "key": "cmd.message marquer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--remove"
+     ],
+     "help": {
+      "key": "arg.message mark.remove"
+     }
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.message mark.approval"
+     },
+     "metavar": "APPROVAL"
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.message mark.id"
+     },
+     "name": "id",
+     "required": true
+    }
+   ]
   },
   "message backfill-bursts": {
    "description": {
@@ -6118,6 +6218,15 @@
       "key": "arg.preflight ouvrir.message"
      },
      "metavar": "MESSAGE"
+    },
+    {
+     "flags": [
+      "--proposal"
+     ],
+     "help": {
+      "key": "arg.preflight ouvrir.proposition"
+     },
+     "metavar": "PROPOSAL"
     },
     {
      "flags": [

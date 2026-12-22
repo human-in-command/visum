@@ -38,11 +38,6 @@ func collectDecl() verbDecl {
 	}
 }
 
-// runCollect answers `collect` natively, or hands the whole line to Python.
-func runCollect(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runBare(argv, req, prog0, stdout, stderr, collectDecl())
-}
-
 // collectCall is everything one call reads and decides, in the order it needs it.
 type collectCall struct {
 	native   nativeRead

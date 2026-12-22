@@ -184,7 +184,7 @@ func (a *Adapter) PageHistoryWindow(ctx context.Context, folder, fromISO, toISO,
 			}
 			return core.HistoryMailPage{}, fetchErr
 		}
-		msg, parseErr := ParseMessage(ref, raw, flags, []string{a.cfg.fromEmail}, a.clock.Now())
+		msg, parseErr := ParseMessage(ref, raw, flags, []string{a.cfg.fromEmail}, a.cfg.authServID, a.clock.Now())
 		if parseErr != nil {
 			out.Unreadable = append(out.Unreadable, ref)
 			continue

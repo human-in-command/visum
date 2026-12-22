@@ -44,11 +44,17 @@ func (r *collectRun) answer(ctx context.Context) int {
 		report.Set("compte", core.StringValue(target.Account.Slug))  //nolint:misspell // internal key, translated at the boundary
 		report.Set("espace", core.StringValue(target.Account.Space)) //nolint:misspell // internal key, translated at the boundary
 		report.Set("gap_fills", r.gapFills(ctx))
+		if marks := r.marks(ctx); marks.Kind != core.ValueNull {
+			report.Set("marks", marks)
+		}
 		return c.succeed(core.ObjectValue(report))
 	}
 	many := r.runMany(ctx)
 	if many.Kind == core.ValueObject {
 		many.Object.Set("gap_fills", r.gapFills(ctx))
+		if marks := r.marks(ctx); marks.Kind != core.ValueNull {
+			many.Object.Set("marks", marks)
+		}
 	}
 	return c.succeed(many)
 }

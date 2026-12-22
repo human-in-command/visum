@@ -193,6 +193,14 @@ func DeclarationGaps(name string, connector core.ConnectorRead) []string {
 	if declared.CanSend && !declared.CanWrite {
 		gaps = append(gaps, "capabilities.can_send without can_write")
 	}
+	_, marks := connector.(core.ConnectorMarks)
+	descriptor, listed := core.ConnectorDescriptorOf(name)
+	if marks != (len(declared.Marks) > 0) {
+		gaps = append(gaps, "ConnectorMarks=capabilities.marks")
+	}
+	if listed && !slices.Equal(declared.Marks, descriptor.Marks) {
+		gaps = append(gaps, "capabilities.marks=descriptor.marks")
+	}
 	if declared.Drafts {
 		if _, writes := connector.(core.ConnectorMailWrite); !writes {
 			gaps = append(gaps, "ConnectorMailWrite")

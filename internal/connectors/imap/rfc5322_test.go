@@ -49,7 +49,7 @@ func TestParseMessageHTMLAltICalAndThread(t *testing.T) {
 	}, "\r\n")
 
 	now := time.Date(2026, 1, 15, 9, 30, 0, 0, time.UTC)
-	msg, err := ParseMessage("INBOX:10", []byte(raw), nil, []string{"owner@company.example"}, now)
+	msg, err := ParseMessage("INBOX:10", []byte(raw), nil, []string{"owner@company.example"}, "", now)
 	if err != nil {
 		t.Fatalf("parse message: %v", err)
 	}

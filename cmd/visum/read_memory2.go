@@ -211,24 +211,25 @@ func inventoryChannelsValue(channels map[string]int) core.Value {
 // topicScopeValues are the stored topic scopes for `topic list --scope`.
 var topicScopeValues = []string{"assistant", "agent_de_projet", "titulaire_seul", "ne_pas_traiter"} //nolint:misspell // stored values, shared with Python
 
-// runTopic answers the `topic` group.
-func runTopic(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, topicGroupDecl())
+// topicListLeaf is `topic list`.
+func topicListLeaf() verbDecl {
+	return verbDecl{
+		internal: "sujet lister", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--scope", dest: "perimetre", kind: optChoice, choices: topicScopeValues}, //nolint:misspell // internal dest name
+		}},
+		native: topicListVerb,
+	}
 }
 
-func topicGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"list": {
-			internal: "sujet lister", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--scope", dest: "perimetre", kind: optChoice, choices: topicScopeValues}, //nolint:misspell // internal dest name
-			}},
-			native: topicListVerb,
-		},
-		"repo": {internal: "sujet depot", decl: topicRepoDecl(), native: topicRepoVerb}, //nolint:misspell // internal command name, translated at the boundary
-		"set":  {internal: "sujet poser", decl: topicSetDecl(), native: topicSetVerb},   //nolint:misspell // internal command name, translated at the boundary
-	}
-	return groupDecl{object: "topic", verbs: verbs, order: sortedVerbs(verbs)}
+// topicRepoLeaf is `topic repo`.
+func topicRepoLeaf() verbDecl {
+	return verbDecl{internal: "sujet depot", decl: topicRepoDecl(), native: topicRepoVerb}
+}
+
+// topicSetLeaf is `topic set`.
+func topicSetLeaf() verbDecl {
+	return verbDecl{internal: "sujet poser", decl: topicSetDecl(), native: topicSetVerb}
 }
 
 // topicListVerb answers `topic list` natively.
@@ -259,33 +260,46 @@ func topicListVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 // caseStateValues are the stored case states (`dossier_lister --etat`).
 var caseStateValues = []string{"ouvert", "attente_titulaire", "attente_tiers", "clos", "abandonne"} //nolint:misspell // stored values, shared with Python
 
-// runCase answers the `case` group.
-func runCase(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, caseGroupDecl())
+// caseLinkLeaf is `case link`.
+func caseLinkLeaf() verbDecl {
+	return verbDecl{internal: "dossier lier", decl: caseLinkDecl(), native: caseLinkVerb}
 }
 
-func caseGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"link": {internal: "dossier lier", decl: caseLinkDecl(), native: caseLinkVerb}, //nolint:misspell // internal command name, translated at the boundary
-		"list": {
-			internal: "dossier lister", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--state", dest: "etat", kind: optChoice, choices: caseStateValues}, //nolint:misspell // internal dest name
-				{flag: "--all", dest: "tous", kind: optFlag},                               //nolint:misspell // internal dest name
-				{flag: "--limit", dest: "limite", kind: optInt},                            //nolint:misspell // internal dest name
-			}},
-			native: caseListVerb,
-		},
-		"open": {internal: "dossier ouvrir", decl: caseOpenDecl(), native: caseOpenVerb}, //nolint:misspell // internal command name, translated at the boundary
-		"show": {
-			internal: "dossier voir", //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{positionals: []posDecl{{name: "id", required: true}}},
-			native:   caseShowVerb,
-		},
-		"state":  {internal: "dossier etat", decl: caseStateDecl(), native: caseStateVerb},     //nolint:misspell // internal command name, translated at the boundary
-		"unlink": {internal: "dossier delier", decl: caseUnlinkDecl(), native: caseUnlinkVerb}, //nolint:misspell // internal command name, translated at the boundary
+// caseListLeaf is `case list`.
+func caseListLeaf() verbDecl {
+	return verbDecl{
+		internal: "dossier lister", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--state", dest: "etat", kind: optChoice, choices: caseStateValues}, //nolint:misspell // internal dest name
+			{flag: "--all", dest: "tous", kind: optFlag},                               //nolint:misspell // internal dest name
+			{flag: "--limit", dest: "limite", kind: optInt},                            //nolint:misspell // internal dest name
+		}},
+		native: caseListVerb,
 	}
-	return groupDecl{object: "case", verbs: verbs, order: sortedVerbs(verbs)}
+}
+
+// caseOpenLeaf is `case open`.
+func caseOpenLeaf() verbDecl {
+	return verbDecl{internal: "dossier ouvrir", decl: caseOpenDecl(), native: caseOpenVerb}
+}
+
+// caseShowLeaf is `case show`.
+func caseShowLeaf() verbDecl {
+	return verbDecl{
+		internal: "dossier voir", //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{positionals: []posDecl{{name: "id", required: true}}},
+		native:   caseShowVerb,
+	}
+}
+
+// caseStateLeaf is `case state`.
+func caseStateLeaf() verbDecl {
+	return verbDecl{internal: "dossier etat", decl: caseStateDecl(), native: caseStateVerb}
+}
+
+// caseUnlinkLeaf is `case unlink`.
+func caseUnlinkLeaf() verbDecl {
+	return verbDecl{internal: "dossier delier", decl: caseUnlinkDecl(), native: caseUnlinkVerb}
 }
 
 // caseLabel is the public name of the case table in refusal texts.
@@ -423,26 +437,31 @@ func caseProfileValue(profile store.CaseProfile) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// runGroupAnswers answers the `group` group.
-func runGroupAnswers(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, groupAnswerDecl())
+// groupAddLeaf is `group add`.
+func groupAddLeaf() verbDecl {
+	return verbDecl{internal: "groupe ajouter", decl: groupAddDecl(), native: groupAddVerb}
 }
 
-func groupAnswerDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"add": {internal: "groupe ajouter", decl: groupAddDecl(), native: groupAddVerb}, //nolint:misspell // internal command name, translated at the boundary
-		"list": {
-			internal: "groupe lister", //nolint:misspell // internal command name, translated at the boundary
-			native:   groupListVerb,
-		},
-		"member": {internal: "groupe membre", decl: groupMemberDecl(), native: groupMemberVerb}, //nolint:misspell // internal command name, translated at the boundary
-		"show": {
-			internal: "groupe voir", //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{positionals: []posDecl{{name: "ref", required: true}}},
-			native:   groupShowVerb,
-		},
+// groupListLeaf is `group list`.
+func groupListLeaf() verbDecl {
+	return verbDecl{
+		internal: "groupe lister", //nolint:misspell // internal command name, translated at the boundary
+		native:   groupListVerb,
 	}
-	return groupDecl{object: "group", verbs: verbs, order: sortedVerbs(verbs)}
+}
+
+// groupMemberLeaf is `group member`.
+func groupMemberLeaf() verbDecl {
+	return verbDecl{internal: "groupe membre", decl: groupMemberDecl(), native: groupMemberVerb}
+}
+
+// groupShowLeaf is `group show`.
+func groupShowLeaf() verbDecl {
+	return verbDecl{
+		internal: "groupe voir", //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{positionals: []posDecl{{name: "ref", required: true}}},
+		native:   groupShowVerb,
+	}
 }
 
 // groupListVerb answers `group list` natively.

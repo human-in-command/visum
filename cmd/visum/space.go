@@ -10,20 +10,13 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// runSpace answers `space list` natively.
-func runSpace(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, spaceGroupDecl())
-}
-
-func spaceGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"list": {
-			internal: "espace lister", //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{},
-			native:   spaceListVerb,
-		},
+// spaceListLeaf is `space list`.
+func spaceListLeaf() verbDecl {
+	return verbDecl{
+		internal: "espace lister", //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{},
+		native:   spaceListVerb,
 	}
-	return groupDecl{object: "space", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // spaceListVerb answers `space list`.

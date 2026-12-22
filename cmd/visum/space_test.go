@@ -11,7 +11,7 @@ import (
 )
 
 func TestSpaceGroupDecl(t *testing.T) {
-	g := spaceGroupDecl()
+	g := groupDeclOf("space")
 	if g.object != "space" {
 		t.Fatalf("object = %q, want space", g.object)
 	}

@@ -28,11 +28,6 @@ func backupDecl() verbDecl {
 	}
 }
 
-// runBackup answers `backup`.
-func runBackup(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runBare(argv, req, prog0, stdout, stderr, backupDecl())
-}
-
 // strerror is the reason of a system error the way Python's `strerror` starts it: with a capital.
 func strerror(detail string) string {
 	first, size := utf8.DecodeRuneInString(detail)

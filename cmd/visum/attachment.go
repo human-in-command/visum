@@ -25,29 +25,26 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// runAttachment answers the `attachment` group.
-func runAttachment(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, attachmentGroupDecl())
+// attachmentListLeaf is `attachment list`.
+func attachmentListLeaf() verbDecl {
+	return verbDecl{
+		internal: "piece lister", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{
+			positionals: []posDecl{{name: "id", required: true}}, //nolint:misspell // internal positional name
+		},
+		native: attachmentListVerb,
+	}
 }
 
-func attachmentGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"list": {
-			internal: "piece lister", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{
-				positionals: []posDecl{{name: "id", required: true}}, //nolint:misspell // internal positional name
-			},
-			native: attachmentListVerb,
+// attachmentReadLeaf is `attachment read`.
+func attachmentReadLeaf() verbDecl {
+	return verbDecl{
+		internal: "piece lire", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{
+			positionals: []posDecl{{name: "id", required: true}}, //nolint:misspell // internal positional name
 		},
-		"read": {
-			internal: "piece lire", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{
-				positionals: []posDecl{{name: "id", required: true}}, //nolint:misspell // internal positional name
-			},
-			native: attachmentReadVerb,
-		},
+		native: attachmentReadVerb,
 	}
-	return groupDecl{object: "attachment", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // attachmentListVerb answers `attachment list`: the source listing is recorded, then the known block is answered.

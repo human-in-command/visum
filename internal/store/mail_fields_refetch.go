@@ -90,7 +90,11 @@ func replaceMailFields(ctx context.Context, c *sql.Conn, messageID int64, f core
 		}
 		listID.Value = id
 	}
-	values := append(mailFactsFields(f), listID, Field{Name: "reread_state", Value: nil})
+	own, err := ownerFactsOnConn(ctx, c, messageID, f)
+	if err != nil {
+		return err
+	}
+	values := append(mailFactsFields(own), listID, Field{Name: "reread_state", Value: nil})
 	names, args, err := fields(values)
 	if err != nil {
 		return err

@@ -437,6 +437,9 @@ func (r *preflightOpenRun) buildStoredContext(in openRenderInput, outputMode, ca
 		obj.Set("activite_max_message_id", core.IntValue(*in.bundle.ActivityMaxID)) //nolint:misspell // stored key shared with Python
 	}
 	obj.Set("mode", outputMode)
+	if r.bound != nil {
+		core.SetBoundProposal(&obj, *r.bound)
+	}
 	return obj
 }
 
@@ -499,6 +502,8 @@ func (r *preflightOpenRun) buildOutputValue(pid int64, expiresAt string, recipNa
 		nextStep = core.AgendaOpenNextStep(ref, tr)
 	} else if r.mailPrep != nil {
 		nextStep = core.MailOpenNextStep(ref, r.mailPrep.Operation, tr)
+	} else if r.bound != nil {
+		nextStep = tr.M("msg.services_preflight.next_step_bound", core.StringParam("ref", ref))
 	}
 	fields = append(fields, fld("etape_suivante", core.StringValue(nextStep))) //nolint:misspell // internal key, translated at the boundary
 	return objectOf(fields...)

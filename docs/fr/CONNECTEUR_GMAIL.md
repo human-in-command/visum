@@ -72,6 +72,8 @@ s'accepte. Tant que l'application reste à l'état « Test », Google fait expir
 
 > **Mise à jour d'un jeton existant** : si vous étiez déjà connecté avant l'ajout de Google Calendar, la collecte mails continue sans erreur (un simple avertissement signale le scope manquant). Relancez `visum connection` une fois pour accorder le droit `calendar`.
 
+**Marque dans la boîte** (coupée par défaut) pose une étoile, ce qui demande `gmail.modify`. Ce droit n'est demandé à la connexion qu'une fois le marquage activé (`visum setting set marking 1`) : ajoutez-le à l'écran de consentement, puis relancez `visum connection --connector gmail`, une fois par compte. En attendant, les mails restent à marquer.
+
 ## 3. Réglages dans la base
 
 Lancer `visum connection --settings --connector gmail`, saisir chaque ligne (la saisie est masquée), puis une ligne vide :

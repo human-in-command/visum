@@ -1,0 +1,1758 @@
+welcome: visum welcome [welcome]
+everything a fresh session must read from the database (role, mandates, wake-ups, rules, pre-flight)
+ short flag="--short" kind=0 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "short": {
+   "type": "boolean",
+   "description": "short version: counts instead of full lists"
+  }
+ },
+ "additionalProperties": false
+}
+state: visum state [state]
+application status: collection, auto mode, phase, mandates, wake-ups, token scopes, database
+{
+ "type": "object",
+ "properties": {},
+ "additionalProperties": false
+}
+to_handle: visum to-handle [to-handle]
+conversations that need the owner, one line each, in sections (to handle, first contacts, to confirm, to read, cases); --messages: one line per message; --awaiting-reply: where the last word is yours or the assistant's; --checkpoint adds the check-in summary
+ checkpoint flag="--checkpoint" kind=2 variadic=false optional=true required=false
+ limit flag="--limit" kind=1 variadic=false optional=false required=false
+ all flag="--all" kind=0 variadic=false optional=false required=false
+ why flag="--why" kind=4 variadic=true optional=false required=false
+ messages flag="--messages" kind=0 variadic=false optional=false required=false
+ awaiting-reply flag="--awaiting-reply" kind=0 variadic=false optional=false required=false
+ since flag="--since" kind=2 variadic=false optional=false required=false
+ space flag="--space" kind=2 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "all": {
+   "type": "boolean",
+   "description": "include closed or obsolete items"
+  },
+  "awaiting-reply": {
+   "type": "boolean",
+   "description": "conversations where the last word is the owner's or the assistant's, and the cases waiting for a third party"
+  },
+  "checkpoint": {
+   "type": "string",
+   "description": "checkpoint summary: a configured time (13:00) or current (no value); read-only, `checkpoint close` closes it"
+  },
+  "limit": {
+   "type": "integer",
+   "description": "maximum number of results"
+  },
+  "messages": {
+   "type": "boolean",
+   "description": "one line per message (the view before visum#25)"
+  },
+  "since": {
+   "type": "string",
+   "description": "with --awaiting-reply: last words on or after this date (default: the last 30 days)"
+  },
+  "space": {
+   "type": "string",
+   "description": "only the conversations of this space (id, slug or name); --why is not cut"
+  },
+  "why": {
+   "type": "array",
+   "description": "explain the derived state of these messages (open or not)",
+   "items": {
+    "type": "integer"
+   }
+  }
+ },
+ "additionalProperties": false
+}
+brief: visum brief [brief]
+START HERE: `--today` (what is left to do), `--about X` (where a client, a topic or a person stands), `--meeting ID` (before a meeting), `--message ID` (before drafting); read-only
+ today flag="--today" kind=0 variadic=false optional=false required=false
+ meeting flag="--meeting" kind=2 variadic=false optional=false required=false
+ about flag="--about" kind=3 variadic=true optional=false required=false
+ message flag="--message" kind=2 variadic=false optional=false required=false
+ person flag="--person" kind=3 variadic=false optional=false required=false
+ conversation flag="--conversation" kind=2 variadic=false optional=false required=false
+ topic flag="--topic" kind=2 variadic=false optional=false required=false
+ space flag="--space" kind=2 variadic=false optional=false required=false
+ moment flag="--moment" kind=3 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "about": {
+   "type": "array",
+   "description": "a client, a topic, a person: where things stand, in one read",
+   "items": {
+    "type": "string"
+   }
+  },
+  "conversation": {
+   "type": "string",
+   "description": "a conversation (id, title or external ref)"
+  },
+  "meeting": {
+   "type": "string",
+   "description": "a meeting (id of `agenda list`): is it on, who is there, the last exchanges, what is open, the rules"
+  },
+  "message": {
+   "type": "string",
+   "description": "the message you are about to answer (it gives the people, the conversation, the topic)"
+  },
+  "moment": {
+   "type": "array",
+   "description": "the moment whose rules are wanted (default: writing), repeatable",
+   "items": {
+    "type": "string",
+    "enum": [
+     "message_received",
+     "writing",
+     "owner_card",
+     "closing",
+     "meeting",
+     "resuming",
+     "delegating",
+     "owner_word"
+    ]
+   }
+  },
+  "person": {
+   "type": "array",
+   "description": "a person (id, slug or exact name), repeatable",
+   "items": {
+    "type": "string"
+   }
+  },
+  "space": {
+   "type": "string",
+   "description": "the space (id, slug or name): with --today, only its conversations and meetings; otherwise, when the rest does not say it"
+  },
+  "today": {
+   "type": "boolean",
+   "description": "what is left to do: today's meetings, the open points, the follow-ups, the rules"
+  },
+  "topic": {
+   "type": "string",
+   "description": "a topic (id or slug)"
+  }
+ },
+ "additionalProperties": false
+}
+wakeup_show: visum wakeup show [wakeup show]
+first call after a wake-up: reason, messages, short context; marks as acknowledged
+ full-rules flag="--full-rules" kind=0 variadic=false optional=false required=false
+ number flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "full-rules": {
+   "type": "boolean",
+   "description": "expand general global rules in full instead of a compact ID line"
+  },
+  "number": {
+   "type": "string",
+   "description": "wake number (N)"
+  }
+ },
+ "required": [
+  "number"
+ ],
+ "additionalProperties": false
+}
+message_show: visum message show [message show]
+message details, conversation, links; --fresh re-reads from the connector
+ fresh flag="--fresh" kind=0 variadic=false optional=false required=false
+ full flag="--full" kind=0 variadic=false optional=false required=false
+ id flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "fresh": {
+   "type": "boolean",
+   "description": "re-read fresh data from the connector"
+  },
+  "full": {
+   "type": "boolean",
+   "description": "the whole text, with the quoted history of a mail"
+  },
+  "id": {
+   "type": "string",
+   "description": "message id"
+  }
+ },
+ "required": [
+  "id"
+ ],
+ "additionalProperties": false
+}
+search: visum search [search]
+INDICATIVE local semantic search (messages, people, topics, cases, rules, notes, log, proposals) fused with lexical search: `search "<query>"`, `search index`, `search state`, `search install`
+ types flag="--types" kind=2 variadic=false optional=false required=false
+ limit flag="--limit" kind=1 variadic=false optional=false required=false
+ since flag="--since" kind=2 variadic=false optional=false required=false
+ person flag="--person" kind=2 variadic=false optional=false required=false
+ space flag="--space" kind=2 variadic=false optional=false required=false
+ category flag="--category" kind=2 variadic=false optional=false required=false
+ account flag="--account" kind=2 variadic=false optional=false required=false
+ tool flag="--tool" kind=2 variadic=false optional=false required=false
+ with-automated flag="--with-automated" kind=0 variadic=false optional=false required=false
+ budget-seconds flag="--budget-seconds" kind=2 variadic=false optional=false required=false
+ all flag="--all" kind=0 variadic=false optional=false required=false
+ dry-run flag="--dry-run" kind=0 variadic=false optional=false required=false
+ force flag="--force" kind=0 variadic=false optional=false required=false
+ text flag="" kind=3 variadic=true optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "account": {
+   "type": "string",
+   "description": "target or filter account (slug or identifier)"
+  },
+  "all": {
+   "type": "boolean",
+   "description": "include closed or obsolete items"
+  },
+  "budget-seconds": {
+   "type": "string",
+   "description": "index: stop cleanly beyond this many seconds"
+  },
+  "category": {
+   "type": "string",
+   "description": "space category (personal|work|other)",
+   "enum": [
+    "personal",
+    "work",
+    "other"
+   ]
+  },
+  "dry-run": {
+   "type": "boolean",
+   "description": "dry run: check all rules without sending or consuming"
+  },
+  "force": {
+   "type": "boolean",
+   "description": "install: reinstall even if already installed"
+  },
+  "limit": {
+   "type": "integer",
+   "description": "maximum number of results"
+  },
+  "person": {
+   "type": "string",
+   "description": "limit to objects linked to this person"
+  },
+  "since": {
+   "type": "string",
+   "description": "DD/MM (or YYYY-MM-DD): messages and notes since this local day"
+  },
+  "space": {
+   "type": "string",
+   "description": "target or filter space (slug or name)"
+  },
+  "text": {
+   "type": "array",
+   "description": "the query, or index | state | install",
+   "items": {
+    "type": "string"
+   }
+  },
+  "tool": {
+   "type": "string",
+   "description": "target or filter tool (e.g. outlook, teams, gmail, gcal)"
+  },
+  "types": {
+   "type": "string",
+   "description": "comma-separated list among message,person,topic,case,rule,note,event,log,proposal (default: all)"
+  },
+  "with-automated": {
+   "type": "boolean",
+   "description": "leave automated messages among the others (newsletters, alerts, notifications, `machine` or `list` people)"
+  }
+ },
+ "additionalProperties": false
+}
+mail_search: visum mail search [mail search]
+search at the source (provider syntax), read-only; every active account that searches mails, hits merged newest first
+ max flag="--max" kind=1 variadic=false optional=false required=false
+ space flag="--space" kind=2 variadic=false optional=false required=false
+ category flag="--category" kind=2 variadic=false optional=false required=false
+ account flag="--account" kind=2 variadic=false optional=false required=false
+ tool flag="--tool" kind=2 variadic=false optional=false required=false
+ connector flag="--connector" kind=2 variadic=false optional=false required=false
+ query flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "account": {
+   "type": "string",
+   "description": "target or filter account (slug or identifier)"
+  },
+  "category": {
+   "type": "string",
+   "description": "space category (personal|work|other)",
+   "enum": [
+    "personal",
+    "work",
+    "other"
+   ]
+  },
+  "connector": {
+   "type": "string",
+   "description": "target or filter connector (e.g. m365, gmail)"
+  },
+  "max": {
+   "type": "integer",
+   "description": "maximum number of results"
+  },
+  "query": {
+   "type": "string",
+   "description": "search query (e.g. \"from:alex@example.com newer_than:7d\")"
+  },
+  "space": {
+   "type": "string",
+   "description": "target or filter space (slug or name)"
+  },
+  "tool": {
+   "type": "string",
+   "description": "target or filter tool (e.g. outlook, teams, gmail, gcal)"
+  }
+ },
+ "required": [
+  "query"
+ ],
+ "additionalProperties": false
+}
+agenda_list: visum agenda list [agenda list]
+owner's calendar (local times): owner's response, current decision, conflicts
+ days flag="--days" kind=1 variadic=false optional=false required=false
+ from flag="--from" kind=2 variadic=false optional=false required=false
+ to flag="--to" kind=2 variadic=false optional=false required=false
+ agenda flag="--agenda" kind=2 variadic=false optional=false required=false
+ space flag="--space" kind=2 variadic=false optional=false required=false
+ category flag="--category" kind=2 variadic=false optional=false required=false
+ account flag="--account" kind=2 variadic=false optional=false required=false
+ tool flag="--tool" kind=2 variadic=false optional=false required=false
+ connector flag="--connector" kind=2 variadic=false optional=false required=false
+ conflicts flag="--conflicts" kind=0 variadic=false optional=false required=false
+ no-reply flag="--no-reply" kind=0 variadic=false optional=false required=false
+ read-source flag="--read-source" kind=0 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "account": {
+   "type": "string",
+   "description": "target or filter account (slug or identifier)"
+  },
+  "agenda": {
+   "type": "string",
+   "description": "filter by calendar name or ID (Google Calendar multi-calendar)"
+  },
+  "category": {
+   "type": "string",
+   "description": "space category (personal|work|other)",
+   "enum": [
+    "personal",
+    "work",
+    "other"
+   ]
+  },
+  "conflicts": {
+   "type": "boolean",
+   "description": "only the events in conflict"
+  },
+  "connector": {
+   "type": "string",
+   "description": "target or filter connector (e.g. m365, gmail)"
+  },
+  "days": {
+   "type": "integer",
+   "description": "from midnight today (default 7)"
+  },
+  "from": {
+   "type": "string",
+   "description": "start date YYYY-MM-DD (local time)"
+  },
+  "no-reply": {
+   "type": "boolean",
+   "description": "only the invitations not yet answered"
+  },
+  "read-source": {
+   "type": "boolean",
+   "description": "fetch window directly from source API (read-only, up to 62 days); every active calendar account unless a filter narrows"
+  },
+  "space": {
+   "type": "string",
+   "description": "target or filter space (slug or name)"
+  },
+  "to": {
+   "type": "string",
+   "description": "end date YYYY-MM-DD (inclusive)"
+  },
+  "tool": {
+   "type": "string",
+   "description": "target or filter tool (e.g. outlook, teams, gmail, gcal)"
+  }
+ },
+ "additionalProperties": false
+}
+space_list: visum space list [space list]
+active spaces (id, slug, name, category) and their accounts
+{
+ "type": "object",
+ "properties": {},
+ "additionalProperties": false
+}
+follow_list: visum follow list [follow list]
+active follow-up rules (--all: removed ones too)
+ all flag="--all" kind=0 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "all": {
+   "type": "boolean",
+   "description": "include closed or obsolete items"
+  }
+ },
+ "additionalProperties": false
+}
+propose: visum propose [propose]
+propose a reply to the owner: locks the mode, marks the message as proposed, posts the question
+ person flag="--person" kind=3 variadic=false optional=false required=false
+ account flag="--account" kind=2 variadic=false optional=false required=false
+ text flag="--text" kind=2 variadic=false optional=false required=false
+ file flag="--file" kind=2 variadic=false optional=false required=false
+ judgment flag="--judgment" kind=2 variadic=false optional=false required=true
+ reason flag="--reason" kind=2 variadic=false optional=false required=true
+ options flag="--options" kind=3 variadic=false optional=false required=false
+ exact flag="--exact" kind=0 variadic=false optional=false required=false
+ despite-reaction flag="--despite-reaction" kind=0 variadic=false optional=false required=false
+ message flag="" kind=1 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "account": {
+   "type": "string",
+   "description": "target or filter account (slug or identifier)"
+  },
+  "despite-reaction": {
+   "type": "boolean",
+   "description": "propose even if the owner already reacted to the message"
+  },
+  "exact": {
+   "type": "boolean",
+   "description": "target exactly this message (not the last one of the same person's burst in the conversation)"
+  },
+  "file": {
+   "type": "string",
+   "description": "read message text from file"
+  },
+  "judgment": {
+   "type": "string",
+   "description": "`auto YES/NO` judgment: could this reply have been sent on its own?",
+   "enum": [
+    "yes",
+    "no"
+   ]
+  },
+  "message": {
+   "type": "integer",
+   "description": "message being replied to (or --person)"
+  },
+  "options": {
+   "type": "array",
+   "description": "option offered to the owner (repeatable)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "person": {
+   "type": "array",
+   "description": "first message to this person, without an original message (existing one-to-one chat, otherwise created at send time); repeatable: new group conversation",
+   "items": {
+    "type": "string"
+   }
+  },
+  "reason": {
+   "type": "string",
+   "description": "the \"because ...\" of the judgment"
+  },
+  "text": {
+   "type": "string",
+   "description": "message or content text"
+  }
+ },
+ "required": [
+  "judgment",
+  "reason"
+ ],
+ "additionalProperties": false
+}
+preflight_open: visum preflight open [preflight open]
+declare a write (channel, recipients, topic, commitment): returns rules, owner's tone, facts, alerts
+ channel flag="--channel" kind=2 variadic=false optional=false required=false
+ recipient flag="--recipient" kind=3 variadic=false optional=false required=false
+ conversation-title flag="--conversation-title" kind=2 variadic=false optional=false required=false
+ topic flag="--topic" kind=2 variadic=false optional=false required=false
+ message flag="--message" kind=1 variadic=false optional=false required=false
+ proposal flag="--proposal" kind=1 variadic=false optional=false required=false
+ action flag="--action" kind=2 variadic=false optional=false required=false
+ operation flag="--operation" kind=2 variadic=false optional=false required=false
+ invitee flag="--invitee" kind=3 variadic=false optional=false required=false
+ optional flag="--optional" kind=3 variadic=false optional=false required=false
+ no-teams flag="--no-teams" kind=0 variadic=false optional=false required=false
+ event flag="--event" kind=2 variadic=false optional=false required=false
+ answer flag="--answer" kind=2 variadic=false optional=false required=false
+ fields flag="--fields" kind=2 variadic=false optional=false required=false
+ start flag="--start" kind=2 variadic=false optional=false required=false
+ end flag="--end" kind=2 variadic=false optional=false required=false
+ shown-as flag="--shown-as" kind=2 variadic=false optional=false required=false
+ private flag="--private" kind=0 variadic=false optional=false required=false
+ day flag="--day" kind=2 variadic=false optional=false required=false
+ agenda flag="--agenda" kind=2 variadic=false optional=false required=false
+ space flag="--space" kind=2 variadic=false optional=false required=false
+ account flag="--account" kind=2 variadic=false optional=false required=false
+ connector flag="--connector" kind=2 variadic=false optional=false required=false
+ qualify-later flag="--qualify-later" kind=0 variadic=false optional=false required=false
+ mail-operation flag="--mail-operation" kind=2 variadic=false optional=false required=false
+ to flag="--to" kind=3 variadic=false optional=false required=false
+ cc flag="--cc" kind=3 variadic=false optional=false required=false
+ bcc flag="--bcc" kind=3 variadic=false optional=false required=false
+ attach flag="--attach" kind=3 variadic=false optional=false required=false
+ inline flag="--inline" kind=3 variadic=false optional=false required=false
+ commitment flag="--commitment" kind=2 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "account": {
+   "type": "string",
+   "description": "target or filter account (slug or identifier)"
+  },
+  "action": {
+   "type": "string",
+   "description": "default from channel: message, mail, or agenda",
+   "enum": [
+    "message",
+    "mail",
+    "agenda",
+    "reaction"
+   ]
+  },
+  "agenda": {
+   "type": "string",
+   "description": "calendar, create/meeting/modify: name or identifier of the target calendar (default primary)"
+  },
+  "answer": {
+   "type": "string",
+   "description": "calendar, reply",
+   "enum": [
+    "accept",
+    "decline",
+    "tentative"
+   ]
+  },
+  "attach": {
+   "type": "array",
+   "description": "mail: local file to attach (repeatable), shown with its sha256",
+   "items": {
+    "type": "string"
+   }
+  },
+  "bcc": {
+   "type": "array",
+   "description": "mail: BCC, address or person (repeatable); explicit, never inherited",
+   "items": {
+    "type": "string"
+   }
+  },
+  "cc": {
+   "type": "array",
+   "description": "mail: CC, address or person (repeatable)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "channel": {
+   "type": "string",
+   "description": "id, external identifier (e.g. the notes chat's) or exact title; optional with --message (deduced from the message)"
+  },
+  "commitment": {
+   "type": "string",
+   "description": "REQUIRED: does this text commit the owner (staffing, figures, costs, meeting, taking ownership of a topic)? \"yes\" refused without a mandate",
+   "enum": [
+    "yes",
+    "no"
+   ]
+  },
+  "connector": {
+   "type": "string",
+   "description": "target or filter connector (e.g. m365, gmail)"
+  },
+  "conversation-title": {
+   "type": "string",
+   "description": "name (topic) of the NEW group chat (without --channel or --message, 2 or more recipients), optional"
+  },
+  "day": {
+   "type": "string",
+   "description": "calendar, create/modify: all day YYYY-MM-DD[..YYYY-MM-DD] (replaces --start/--end)"
+  },
+  "end": {
+   "type": "string",
+   "description": "end datetime of the planned action"
+  },
+  "event": {
+   "type": "string",
+   "description": "calendar: database id, Graph id or ical_uid (except create)"
+  },
+  "fields": {
+   "type": "string",
+   "description": "calendar, modify: changed fields (start,end,topic…); without it: the schedule is assumed to change"
+  },
+  "inline": {
+   "type": "array",
+   "description": "mail or Teams message: image shown in the body at [image: NAME] (PNG, JPEG or GIF, repeatable), shown with its name, size, type and sha256",
+   "items": {
+    "type": "string"
+   }
+  },
+  "invitee": {
+   "type": "array",
+   "description": "calendar, meeting: required attendee, address or person (repeatable); the EXACT list is bound to the confirmation",
+   "items": {
+    "type": "string"
+   }
+  },
+  "mail-operation": {
+   "type": "string",
+   "description": "mail (--action mail): forward a received email, reply to it or create one; EXPLICIT --to / --cc / --bcc (address or person), never those of the original email",
+   "enum": [
+    "forward",
+    "reply",
+    "create"
+   ]
+  },
+  "message": {
+   "type": "integer",
+   "description": "message being answered (required for a reaction); without --channel or --message, `--action message --recipient P` targets the one-to-one chat with P (created on send if it does not exist); several --recipient: a new group chat"
+  },
+  "no-teams": {
+   "type": "boolean",
+   "description": "calendar, meeting: without a Teams link"
+  },
+  "operation": {
+   "type": "string",
+   "description": "calendar: the declared write (commitment computed by the code); meeting = meeting with attendees and a Teams link, create = block without attendees",
+   "enum": [
+    "reply",
+    "create",
+    "modify",
+    "delete",
+    "meeting"
+   ]
+  },
+  "optional": {
+   "type": "array",
+   "description": "calendar, meeting: optional attendee (repeatable)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "private": {
+   "type": "boolean",
+   "description": "calendar, create/modify: private event (sensitivity private)"
+  },
+  "proposal": {
+   "type": "integer",
+   "description": "decided proposal whose final text the pre-flight binds; its message or conversation, recipient and topic are taken from it"
+  },
+  "qualify-later": {
+   "type": "boolean",
+   "description": "escape hatch: open pre-flight even if a recipient or topic is not yet qualified"
+  },
+  "recipient": {
+   "type": "array",
+   "description": "person (id, slug, exact name), repeatable; the owner for their notes chat",
+   "items": {
+    "type": "string"
+   }
+  },
+  "shown-as": {
+   "type": "string",
+   "description": "how the slot shows: free, busy, tentative or oof"
+  },
+  "space": {
+   "type": "string",
+   "description": "target or filter space (slug or name)"
+  },
+  "start": {
+   "type": "string",
+   "description": "calendar, create/modify: to compute conflicts (local time)"
+  },
+  "to": {
+   "type": "array",
+   "description": "primary recipient: email or person (repeatable, explicit)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "topic": {
+   "type": "string",
+   "description": "known slug or free text (flagged \"to be framed\")"
+  }
+ },
+ "additionalProperties": false
+}
+preflight_confirm: visum preflight confirm [preflight confirm]
+bind the exact text (sha256): confirms the pre-flight
+ text flag="--text" kind=2 variadic=false optional=false required=false
+ file flag="--file" kind=2 variadic=false optional=false required=false
+ remove flag="--remove" kind=0 variadic=false optional=false required=false
+ subject flag="--subject" kind=2 variadic=false optional=false required=false
+ attach flag="--attach" kind=3 variadic=false optional=false required=false
+ inline flag="--inline" kind=3 variadic=false optional=false required=false
+ seen flag="--seen" kind=2 variadic=false optional=false required=false
+ despite-content flag="--despite-content" kind=3 variadic=false optional=false required=false
+ reference flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "attach": {
+   "type": "array",
+   "description": "mail: re-declares the attachments (otherwise those declared at opening, read again here)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "despite-content": {
+   "type": "array",
+   "description": "override a blocking content-check finding (literal_escape, unfilled_placeholder); repeatable, recorded in the pre-flight context",
+   "items": {
+    "type": "string"
+   }
+  },
+  "file": {
+   "type": "string",
+   "description": "read message text from file"
+  },
+  "inline": {
+   "type": "array",
+   "description": "mail or Teams message: re-declares the inline images (otherwise those declared at opening, read again here)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "reference": {
+   "type": "string",
+   "description": "pre-flight reference (PF-N)"
+  },
+  "remove": {
+   "type": "boolean",
+   "description": "reaction: removal"
+  },
+  "seen": {
+   "type": "string",
+   "description": "summary of context reviewed (recorded for audit)"
+  },
+  "subject": {
+   "type": "string",
+   "description": "mail: the subject, bound to the confirmation (required for a new email)"
+  },
+  "text": {
+   "type": "string",
+   "description": "final text (reaction: the emoji); not needed when the pre-flight was opened with --proposal"
+  }
+ },
+ "required": [
+  "reference"
+ ],
+ "additionalProperties": false
+}
+send: visum send [send]
+send according to the matrix (all applicable refusals returned together); --dry-run sends nothing
+ proposal flag="--proposal" kind=1 variadic=false optional=false required=false
+ message flag="--message" kind=1 variadic=false optional=false required=false
+ person flag="--person" kind=3 variadic=false optional=false required=false
+ account flag="--account" kind=2 variadic=false optional=false required=false
+ text flag="--text" kind=2 variadic=false optional=false required=false
+ file flag="--file" kind=2 variadic=false optional=false required=false
+ mark flag="--mark" kind=2 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+ subject flag="--subject" kind=2 variadic=false optional=false required=false
+ inline flag="--inline" kind=3 variadic=false optional=false required=false
+ preflight flag="--preflight" kind=2 variadic=false optional=false required=false
+ dry-run flag="--dry-run" kind=0 variadic=false optional=false required=false
+ no-bridge flag="--no-bridge" kind=0 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "account": {
+   "type": "string",
+   "description": "target or filter account (slug or identifier)"
+  },
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify; required to switch from marked to ninja"
+  },
+  "dry-run": {
+   "type": "boolean",
+   "description": "dry run: check all rules without sending or consuming"
+  },
+  "file": {
+   "type": "string",
+   "description": "with --person: read the text from a file"
+  },
+  "inline": {
+   "type": "array",
+   "description": "Teams: image shown in the body at the placeholder [image: NAME] (PNG, JPEG or GIF, repeatable); must be the images sealed at the pre-flight confirmation",
+   "items": {
+    "type": "string"
+   }
+  },
+  "mark": {
+   "type": "string",
+   "description": "override matrix signature mark (switching marked -\u003e ninja requires --approval)",
+   "enum": [
+    "marked",
+    "ninja"
+   ]
+  },
+  "message": {
+   "type": "integer",
+   "description": "message id"
+  },
+  "no-bridge": {
+   "type": "boolean",
+   "description": "skip immediate notification to the control bridge"
+  },
+  "person": {
+   "type": "array",
+   "description": "first message to this person (one-to-one chat; under a mandate, with --text); repeatable: group conversation",
+   "items": {
+    "type": "string"
+   }
+  },
+  "preflight": {
+   "type": "string",
+   "description": "CONFIRMED pre-flight reference (PF-12): required unless --dry-run"
+  },
+  "proposal": {
+   "type": "integer",
+   "description": "proposal id"
+  },
+  "subject": {
+   "type": "string",
+   "description": "mail subject (mail reply to the owner; for a third party: `visum mail forward|reply|create`)"
+  },
+  "text": {
+   "type": "string",
+   "description": "message or content text"
+  }
+ },
+ "additionalProperties": false
+}
+mail_reply: visum mail reply [mail reply]
+reply by email (explicit recipients, optional CC, editable subject)
+ message flag="--message" kind=1 variadic=false optional=false required=true
+ to flag="--to" kind=3 variadic=false optional=false required=false
+ cc flag="--cc" kind=3 variadic=false optional=false required=false
+ bcc flag="--bcc" kind=3 variadic=false optional=false required=false
+ text flag="--text" kind=2 variadic=false optional=false required=false
+ file flag="--file" kind=2 variadic=false optional=false required=false
+ subject flag="--subject" kind=2 variadic=false optional=false required=false
+ attach flag="--attach" kind=3 variadic=false optional=false required=false
+ inline flag="--inline" kind=3 variadic=false optional=false required=false
+ preflight flag="--preflight" kind=2 variadic=false optional=false required=false
+ proposal flag="--proposal" kind=1 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+ dry-run flag="--dry-run" kind=0 variadic=false optional=false required=false
+ draft flag="--draft" kind=0 variadic=false optional=false required=false
+ no-bridge flag="--no-bridge" kind=0 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "attach": {
+   "type": "array",
+   "description": "local file to attach (repeatable, bound to pre-flight by SHA-256)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "bcc": {
+   "type": "array",
+   "description": "BCC recipient: address or person (repeatable); explicit, never inherited from the original email",
+   "items": {
+    "type": "string"
+   }
+  },
+  "cc": {
+   "type": "array",
+   "description": "CC recipient: address or person (repeatable)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "draft": {
+   "type": "boolean",
+   "description": "create draft only without sending (same pre-flight \u0026 consent checks)"
+  },
+  "dry-run": {
+   "type": "boolean",
+   "description": "dry run: check all rules without sending or consuming"
+  },
+  "file": {
+   "type": "string",
+   "description": "read message text from file"
+  },
+  "inline": {
+   "type": "array",
+   "description": "image shown in the body at the placeholder [image: NAME] (PNG, JPEG or GIF, repeatable), bound to the pre-flight by its SHA-256",
+   "items": {
+    "type": "string"
+   }
+  },
+  "message": {
+   "type": "integer",
+   "description": "the email being answered (database id)"
+  },
+  "no-bridge": {
+   "type": "boolean",
+   "description": "skip immediate notification to the control bridge"
+  },
+  "preflight": {
+   "type": "string",
+   "description": "confirmed pre-flight reference (PF-N)"
+  },
+  "proposal": {
+   "type": "integer",
+   "description": "proposal id"
+  },
+  "subject": {
+   "type": "string",
+   "description": "message subject"
+  },
+  "text": {
+   "type": "string",
+   "description": "body in simple Markdown (paragraphs, \"- \" lists, **bold**, *italic*, [text](url))"
+  },
+  "to": {
+   "type": "array",
+   "description": "primary recipient: email or person (repeatable, explicit)",
+   "items": {
+    "type": "string"
+   }
+  }
+ },
+ "required": [
+  "message"
+ ],
+ "additionalProperties": false
+}
+mail_create: visum mail create [mail create]
+create and send a new email to explicit recipients
+ to flag="--to" kind=3 variadic=false optional=false required=false
+ cc flag="--cc" kind=3 variadic=false optional=false required=false
+ bcc flag="--bcc" kind=3 variadic=false optional=false required=false
+ text flag="--text" kind=2 variadic=false optional=false required=false
+ file flag="--file" kind=2 variadic=false optional=false required=false
+ subject flag="--subject" kind=2 variadic=false optional=false required=false
+ attach flag="--attach" kind=3 variadic=false optional=false required=false
+ inline flag="--inline" kind=3 variadic=false optional=false required=false
+ preflight flag="--preflight" kind=2 variadic=false optional=false required=false
+ proposal flag="--proposal" kind=1 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+ dry-run flag="--dry-run" kind=0 variadic=false optional=false required=false
+ draft flag="--draft" kind=0 variadic=false optional=false required=false
+ no-bridge flag="--no-bridge" kind=0 variadic=false optional=false required=false
+ space flag="--space" kind=2 variadic=false optional=false required=false
+ category flag="--category" kind=2 variadic=false optional=false required=false
+ account flag="--account" kind=2 variadic=false optional=false required=false
+ tool flag="--tool" kind=2 variadic=false optional=false required=false
+ connector flag="--connector" kind=2 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "account": {
+   "type": "string",
+   "description": "target or filter account (slug or identifier)"
+  },
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "attach": {
+   "type": "array",
+   "description": "local file to attach (repeatable, bound to pre-flight by SHA-256)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "bcc": {
+   "type": "array",
+   "description": "BCC recipient: address or person (repeatable); explicit, never inherited from the original email",
+   "items": {
+    "type": "string"
+   }
+  },
+  "category": {
+   "type": "string",
+   "description": "space category (personal|work|other)",
+   "enum": [
+    "personal",
+    "work",
+    "other"
+   ]
+  },
+  "cc": {
+   "type": "array",
+   "description": "CC recipient: address or person (repeatable)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "connector": {
+   "type": "string",
+   "description": "target or filter connector (e.g. m365, gmail)"
+  },
+  "draft": {
+   "type": "boolean",
+   "description": "create draft only without sending (same pre-flight \u0026 consent checks)"
+  },
+  "dry-run": {
+   "type": "boolean",
+   "description": "dry run: check all rules without sending or consuming"
+  },
+  "file": {
+   "type": "string",
+   "description": "read message text from file"
+  },
+  "inline": {
+   "type": "array",
+   "description": "image shown in the body at the placeholder [image: NAME] (PNG, JPEG or GIF, repeatable), bound to the pre-flight by its SHA-256",
+   "items": {
+    "type": "string"
+   }
+  },
+  "no-bridge": {
+   "type": "boolean",
+   "description": "skip immediate notification to the control bridge"
+  },
+  "preflight": {
+   "type": "string",
+   "description": "confirmed pre-flight reference (PF-N)"
+  },
+  "proposal": {
+   "type": "integer",
+   "description": "proposal id"
+  },
+  "space": {
+   "type": "string",
+   "description": "target or filter space (slug or name)"
+  },
+  "subject": {
+   "type": "string",
+   "description": "message subject"
+  },
+  "text": {
+   "type": "string",
+   "description": "body in simple Markdown (paragraphs, \"- \" lists, **bold**, *italic*, [text](url))"
+  },
+  "to": {
+   "type": "array",
+   "description": "primary recipient: email or person (repeatable, explicit)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "tool": {
+   "type": "string",
+   "description": "target or filter tool (e.g. outlook, teams, gmail, gcal)"
+  }
+ },
+ "additionalProperties": false
+}
+mail_forward: visum mail forward [mail forward]
+forward a received email to explicit recipients with an introductory note
+ message flag="--message" kind=1 variadic=false optional=false required=true
+ to flag="--to" kind=3 variadic=false optional=false required=false
+ cc flag="--cc" kind=3 variadic=false optional=false required=false
+ bcc flag="--bcc" kind=3 variadic=false optional=false required=false
+ text flag="--text" kind=2 variadic=false optional=false required=false
+ file flag="--file" kind=2 variadic=false optional=false required=false
+ subject flag="--subject" kind=2 variadic=false optional=false required=false
+ attach flag="--attach" kind=3 variadic=false optional=false required=false
+ inline flag="--inline" kind=3 variadic=false optional=false required=false
+ preflight flag="--preflight" kind=2 variadic=false optional=false required=false
+ proposal flag="--proposal" kind=1 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+ dry-run flag="--dry-run" kind=0 variadic=false optional=false required=false
+ draft flag="--draft" kind=0 variadic=false optional=false required=false
+ no-bridge flag="--no-bridge" kind=0 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "attach": {
+   "type": "array",
+   "description": "local file to attach (repeatable, bound to pre-flight by SHA-256)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "bcc": {
+   "type": "array",
+   "description": "BCC recipient: address or person (repeatable); explicit, never inherited from the original email",
+   "items": {
+    "type": "string"
+   }
+  },
+  "cc": {
+   "type": "array",
+   "description": "CC recipient: address or person (repeatable)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "draft": {
+   "type": "boolean",
+   "description": "create draft only without sending (same pre-flight \u0026 consent checks)"
+  },
+  "dry-run": {
+   "type": "boolean",
+   "description": "dry run: check all rules without sending or consuming"
+  },
+  "file": {
+   "type": "string",
+   "description": "read message text from file"
+  },
+  "inline": {
+   "type": "array",
+   "description": "image shown in the body at the placeholder [image: NAME] (PNG, JPEG or GIF, repeatable), bound to the pre-flight by its SHA-256",
+   "items": {
+    "type": "string"
+   }
+  },
+  "message": {
+   "type": "integer",
+   "description": "the email to forward (database id)"
+  },
+  "no-bridge": {
+   "type": "boolean",
+   "description": "skip immediate notification to the control bridge"
+  },
+  "preflight": {
+   "type": "string",
+   "description": "confirmed pre-flight reference (PF-N)"
+  },
+  "proposal": {
+   "type": "integer",
+   "description": "proposal id"
+  },
+  "subject": {
+   "type": "string",
+   "description": "message subject"
+  },
+  "text": {
+   "type": "string",
+   "description": "body in simple Markdown (paragraphs, \"- \" lists, **bold**, *italic*, [text](url))"
+  },
+  "to": {
+   "type": "array",
+   "description": "primary recipient: email or person (repeatable, explicit)",
+   "items": {
+    "type": "string"
+   }
+  }
+ },
+ "required": [
+  "message"
+ ],
+ "additionalProperties": false
+}
+react: visum react [react]
+react (👍, ✅...) to a Teams message without sending text, according to the matrix; --dry-run writes nothing
+ message flag="--message" kind=1 variadic=false optional=false required=true
+ reaction flag="--reaction" kind=2 variadic=false optional=false required=true
+ remove flag="--remove" kind=0 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+ preflight flag="--preflight" kind=2 variadic=false optional=false required=false
+ dry-run flag="--dry-run" kind=0 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify; required in proposal mode"
+  },
+  "dry-run": {
+   "type": "boolean",
+   "description": "dry run: check all rules without sending or consuming"
+  },
+  "message": {
+   "type": "integer",
+   "description": "message id in the database (with a Graph identifier)"
+  },
+  "preflight": {
+   "type": "string",
+   "description": "CONFIRMED pre-flight reference for the reaction action (PF-12): required unless --dry-run"
+  },
+  "reaction": {
+   "type": "string",
+   "description": "emoji or like|heart|laugh|surprised|sad|angry"
+  },
+  "remove": {
+   "type": "boolean",
+   "description": "remove reaction or window"
+  }
+ },
+ "required": [
+  "message",
+  "reaction"
+ ],
+ "additionalProperties": false
+}
+agenda_reply: visum agenda reply [agenda reply]
+accept, decline, or tentatively respond to an invitation (pre-flight, commits the owner if accepted)
+ answer flag="--answer" kind=2 variadic=false optional=false required=true
+ comment flag="--comment" kind=2 variadic=false optional=false required=false
+ no-reply-send flag="--no-reply-send" kind=0 variadic=false optional=false required=false
+ preflight flag="--preflight" kind=2 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+ dry-run flag="--dry-run" kind=0 variadic=false optional=false required=false
+ event flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "answer": {
+   "type": "string",
+   "description": "calendar response: accept, decline, or tentative",
+   "enum": [
+    "accept",
+    "decline",
+    "tentative"
+   ]
+  },
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "comment": {
+   "type": "string",
+   "description": "comment sent with the answer"
+  },
+  "dry-run": {
+   "type": "boolean",
+   "description": "dry run: check all rules without sending or consuming"
+  },
+  "event": {
+   "type": "string",
+   "description": "event id, external ref, or ical_uid"
+  },
+  "no-reply-send": {
+   "type": "boolean",
+   "description": "respond locally without notifying the organizer"
+  },
+  "preflight": {
+   "type": "string",
+   "description": "confirmed pre-flight reference (PF-N)"
+  }
+ },
+ "required": [
+  "answer",
+  "event"
+ ],
+ "additionalProperties": false
+}
+agenda_create: visum agenda create [agenda create]
+place a BLOCK in the owner's calendar (tagged subject, no attendees; pre-flight, commits the owner)
+ topic flag="--topic" kind=2 variadic=false optional=false required=false
+ start flag="--start" kind=2 variadic=false optional=false required=false
+ end flag="--end" kind=2 variadic=false optional=false required=false
+ body flag="--body" kind=2 variadic=false optional=false required=false
+ location flag="--location" kind=2 variadic=false optional=false required=false
+ shown-as flag="--shown-as" kind=2 variadic=false optional=false required=false
+ private flag="--private" kind=0 variadic=false optional=false required=false
+ day flag="--day" kind=2 variadic=false optional=false required=false
+ agenda flag="--agenda" kind=2 variadic=false optional=false required=false
+ space flag="--space" kind=2 variadic=false optional=false required=false
+ category flag="--category" kind=2 variadic=false optional=false required=false
+ account flag="--account" kind=2 variadic=false optional=false required=false
+ tool flag="--tool" kind=2 variadic=false optional=false required=false
+ connector flag="--connector" kind=2 variadic=false optional=false required=false
+ preflight flag="--preflight" kind=2 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+ dry-run flag="--dry-run" kind=0 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "account": {
+   "type": "string",
+   "description": "target or filter account (slug or identifier)"
+  },
+  "agenda": {
+   "type": "string",
+   "description": "target calendar name or ID (multi-calendar Google Calendar, default primary)"
+  },
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "body": {
+   "type": "string",
+   "description": "invitation body (simple Markdown rendered to HTML)"
+  },
+  "category": {
+   "type": "string",
+   "description": "space category (personal|work|other)",
+   "enum": [
+    "personal",
+    "work",
+    "other"
+   ]
+  },
+  "connector": {
+   "type": "string",
+   "description": "target or filter connector (e.g. m365, gmail)"
+  },
+  "day": {
+   "type": "string",
+   "description": "all-day date YYYY-MM-DD or range YYYY-MM-DD..YYYY-MM-DD"
+  },
+  "dry-run": {
+   "type": "boolean",
+   "description": "dry run: check all rules without sending or consuming"
+  },
+  "end": {
+   "type": "string",
+   "description": "end datetime (local time, or ISO with offset)"
+  },
+  "location": {
+   "type": "string",
+   "description": "meeting location"
+  },
+  "preflight": {
+   "type": "string",
+   "description": "confirmed pre-flight reference (PF-N)"
+  },
+  "private": {
+   "type": "boolean",
+   "description": "mark event as private (sensitivity private)"
+  },
+  "shown-as": {
+   "type": "string",
+   "description": "how the slot shows: free, busy, tentative or oof",
+   "enum": [
+    "free",
+    "attempt",
+    "busy",
+    "oof",
+    "workingElsewhere"
+   ]
+  },
+  "space": {
+   "type": "string",
+   "description": "target or filter space (slug or name)"
+  },
+  "start": {
+   "type": "string",
+   "description": "start datetime YYYY-MM-DDTHH:MM (local time) or ISO with offset/Z"
+  },
+  "tool": {
+   "type": "string",
+   "description": "target or filter tool (e.g. outlook, teams, gmail, gcal)"
+  },
+  "topic": {
+   "type": "string",
+   "description": "block subject (the \"[Bloc assistant]\" tag is added by the tool)"
+  }
+ },
+ "additionalProperties": false
+}
+agenda_meeting: visum agenda meeting [agenda meeting]
+create a MEETING with explicit attendees and a Teams link (untagged subject; pre-flight --operation meeting, COMMITS the owner)
+ topic flag="--topic" kind=2 variadic=false optional=false required=false
+ start flag="--start" kind=2 variadic=false optional=false required=false
+ end flag="--end" kind=2 variadic=false optional=false required=false
+ body flag="--body" kind=2 variadic=false optional=false required=false
+ location flag="--location" kind=2 variadic=false optional=false required=false
+ shown-as flag="--shown-as" kind=2 variadic=false optional=false required=false
+ agenda flag="--agenda" kind=2 variadic=false optional=false required=false
+ invitee flag="--invitee" kind=3 variadic=false optional=false required=false
+ optional flag="--optional" kind=3 variadic=false optional=false required=false
+ no-teams flag="--no-teams" kind=0 variadic=false optional=false required=false
+ space flag="--space" kind=2 variadic=false optional=false required=false
+ category flag="--category" kind=2 variadic=false optional=false required=false
+ account flag="--account" kind=2 variadic=false optional=false required=false
+ tool flag="--tool" kind=2 variadic=false optional=false required=false
+ connector flag="--connector" kind=2 variadic=false optional=false required=false
+ preflight flag="--preflight" kind=2 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+ dry-run flag="--dry-run" kind=0 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "account": {
+   "type": "string",
+   "description": "target or filter account (slug or identifier)"
+  },
+  "agenda": {
+   "type": "string",
+   "description": "target calendar name or ID (multi-calendar Google Calendar, default primary)"
+  },
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "body": {
+   "type": "string",
+   "description": "invitation body (simple Markdown, rendered as HTML; the Teams link is appended)"
+  },
+  "category": {
+   "type": "string",
+   "description": "space category (personal|work|other)",
+   "enum": [
+    "personal",
+    "work",
+    "other"
+   ]
+  },
+  "connector": {
+   "type": "string",
+   "description": "target or filter connector (e.g. m365, gmail)"
+  },
+  "dry-run": {
+   "type": "boolean",
+   "description": "dry run: check all rules without sending or consuming"
+  },
+  "end": {
+   "type": "string",
+   "description": "end datetime (local time, or ISO with offset)"
+  },
+  "invitee": {
+   "type": "array",
+   "description": "required attendee: email or known person (repeatable)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "location": {
+   "type": "string",
+   "description": "meeting location"
+  },
+  "no-teams": {
+   "type": "boolean",
+   "description": "create meeting without an online Teams link (provide --location)"
+  },
+  "optional": {
+   "type": "array",
+   "description": "optional attendee (repeatable)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "preflight": {
+   "type": "string",
+   "description": "confirmed pre-flight reference (PF-N)"
+  },
+  "shown-as": {
+   "type": "string",
+   "description": "how the slot shows: free, busy, tentative or oof",
+   "enum": [
+    "free",
+    "attempt",
+    "busy",
+    "oof",
+    "workingElsewhere"
+   ]
+  },
+  "space": {
+   "type": "string",
+   "description": "target or filter space (slug or name)"
+  },
+  "start": {
+   "type": "string",
+   "description": "start datetime YYYY-MM-DDTHH:MM (local time) or ISO with offset/Z"
+  },
+  "tool": {
+   "type": "string",
+   "description": "target or filter tool (e.g. outlook, teams, gmail, gcal)"
+  },
+  "topic": {
+   "type": "string",
+   "description": "meeting subject, WITHOUT tag (third parties see it)"
+  }
+ },
+ "additionalProperties": false
+}
+agenda_modify: visum agenda modify [agenda modify]
+modify an assistant block or an event the owner organizes (pre-flight)
+ topic flag="--topic" kind=2 variadic=false optional=false required=false
+ start flag="--start" kind=2 variadic=false optional=false required=false
+ end flag="--end" kind=2 variadic=false optional=false required=false
+ body flag="--body" kind=2 variadic=false optional=false required=false
+ location flag="--location" kind=2 variadic=false optional=false required=false
+ shown-as flag="--shown-as" kind=2 variadic=false optional=false required=false
+ private flag="--private" kind=0 variadic=false optional=false required=false
+ day flag="--day" kind=2 variadic=false optional=false required=false
+ agenda flag="--agenda" kind=2 variadic=false optional=false required=false
+ preflight flag="--preflight" kind=2 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+ dry-run flag="--dry-run" kind=0 variadic=false optional=false required=false
+ event flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "agenda": {
+   "type": "string",
+   "description": "target calendar name or ID (multi-calendar Google Calendar, default primary)"
+  },
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "body": {
+   "type": "string",
+   "description": "invitation body (simple Markdown rendered to HTML)"
+  },
+  "day": {
+   "type": "string",
+   "description": "all-day date YYYY-MM-DD or range YYYY-MM-DD..YYYY-MM-DD"
+  },
+  "dry-run": {
+   "type": "boolean",
+   "description": "dry run: check all rules without sending or consuming"
+  },
+  "end": {
+   "type": "string",
+   "description": "new end datetime (local time, or ISO with offset)"
+  },
+  "event": {
+   "type": "string",
+   "description": "event id, external ref, or ical_uid"
+  },
+  "location": {
+   "type": "string",
+   "description": "new meeting location"
+  },
+  "preflight": {
+   "type": "string",
+   "description": "confirmed pre-flight reference (PF-N)"
+  },
+  "private": {
+   "type": "boolean",
+   "description": "mark event as private (sensitivity private)"
+  },
+  "shown-as": {
+   "type": "string",
+   "description": "how the slot shows: free, busy, tentative or oof",
+   "enum": [
+    "free",
+    "attempt",
+    "busy",
+    "oof",
+    "workingElsewhere"
+   ]
+  },
+  "start": {
+   "type": "string",
+   "description": "start datetime YYYY-MM-DDTHH:MM (local time) or ISO with offset/Z"
+  },
+  "topic": {
+   "type": "string",
+   "description": "event subject (the \"[Bloc assistant]\" tag is kept for assistant blocks)"
+  }
+ },
+ "required": [
+  "event"
+ ],
+ "additionalProperties": false
+}
+agenda_delete: visum agenda delete [agenda delete]
+delete an assistant block or an event the owner organizes (pre-flight)
+ preflight flag="--preflight" kind=2 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+ dry-run flag="--dry-run" kind=0 variadic=false optional=false required=false
+ event flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "dry-run": {
+   "type": "boolean",
+   "description": "dry run: check all rules without sending or consuming"
+  },
+  "event": {
+   "type": "string",
+   "description": "event id, external ref, or ical_uid"
+  },
+  "preflight": {
+   "type": "string",
+   "description": "confirmed pre-flight reference (PF-N)"
+  }
+ },
+ "required": [
+  "event"
+ ],
+ "additionalProperties": false
+}
+agenda_block_remove: visum agenda block remove [agenda block remove]
+remove a block from the owner's calendar (pre-flight, matrix mode)
+ preflight flag="--preflight" kind=2 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+ dry-run flag="--dry-run" kind=0 variadic=false optional=false required=false
+ block flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "block": {
+   "type": "string",
+   "description": "calendar block id"
+  },
+  "dry-run": {
+   "type": "boolean",
+   "description": "dry run: check all rules without sending or consuming"
+  },
+  "preflight": {
+   "type": "string",
+   "description": "confirmed pre-flight reference (PF-N)"
+  }
+ },
+ "required": [
+  "block"
+ ],
+ "additionalProperties": false
+}
+auto_suspend: visum auto suspend [auto suspend]
+stop all automatic sending (global kill switch)
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  }
+ },
+ "additionalProperties": false
+}
+follow_set: visum follow set [follow set]
+set a follow-up rule, at one of five levels: one axis and --level, or a JSON rule with --rule (owner's approval required: confirm the rule with them before setting it)
+ person flag="--person" kind=2 variadic=false optional=false required=false
+ event-change flag="--event-change" kind=2 variadic=false optional=false required=false
+ conversation flag="--conversation" kind=2 variadic=false optional=false required=false
+ domain flag="--domain" kind=2 variadic=false optional=false required=false
+ team flag="--team" kind=2 variadic=false optional=false required=false
+ topic flag="--topic" kind=2 variadic=false optional=false required=false
+ account flag="--account" kind=2 variadic=false optional=false required=false
+ source-type flag="--source-type" kind=2 variadic=false optional=false required=false
+ level flag="--level" kind=2 variadic=false optional=false required=false
+ rule flag="--rule" kind=2 variadic=false optional=false required=false
+ priority flag="--priority" kind=1 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "account": {
+   "type": "string",
+   "description": "axis account: an account (id, slug or identifier)"
+  },
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "conversation": {
+   "type": "string",
+   "description": "axis conversation: a channel (id, title or external ref)"
+  },
+  "domain": {
+   "type": "string",
+   "description": "axis domain: the sender's mail domain"
+  },
+  "event-change": {
+   "type": "string",
+   "description": "axis event_change: cancelled, modified or any"
+  },
+  "level": {
+   "type": "string",
+   "description": "urgent, follow, checkpoint, watch or mute",
+   "enum": [
+    "urgent",
+    "follow",
+    "checkpoint",
+    "watch",
+    "mute"
+   ]
+  },
+  "person": {
+   "type": "string",
+   "description": "axis sender: a person (id, slug, name or email)"
+  },
+  "priority": {
+   "type": "integer",
+   "description": "an integer: a rule with a priority wins over those without, the higher first"
+  },
+  "rule": {
+   "type": "string",
+   "description": "a rule as JSON: {\"when\":{fact:value},\"unless\":[{fact:value}],\"level\":\"…\",\"priority\":N}, names or ids; replaces the axis options and --level"
+  },
+  "source-type": {
+   "type": "string",
+   "description": "axis source_type: a channel type, or other / primary (source classification)"
+  },
+  "team": {
+   "type": "string",
+   "description": "axis team: a team id (the part before '/' of a team channel reference)"
+  },
+  "topic": {
+   "type": "string",
+   "description": "axis topic: a topic (id, slug or label)"
+  }
+ },
+ "required": [
+  "approval"
+ ],
+ "additionalProperties": false
+}
+follow_priority: visum follow priority [follow priority]
+set or clear (none) the priority of a follow-up rule: a higher one wins over specificity (owner's approval required: confirm with them first)
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ id flag="" kind=1 variadic=false optional=false required=true
+ priority flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "id": {
+   "type": "integer",
+   "description": "follow rule id"
+  },
+  "priority": {
+   "type": "string",
+   "description": "an integer, or none to clear it"
+  }
+ },
+ "required": [
+  "approval",
+  "id",
+  "priority"
+ ],
+ "additionalProperties": false
+}

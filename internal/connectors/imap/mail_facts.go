@@ -14,21 +14,22 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// mailFacts reads the typed fields of an IMAP message. Authentication-Results is never handed to the parser:
-// no authserv-id is configured for an IMAP account in this version, so the topmost such header, which the
-// sender may have written, would decide DMARC. Without it DMARC reads absent. The result still holds what the
-// sender set: every use goes through core.SourceMailFacts.Trusted.
-func mailFacts(header mail.Header, flags []string, fromOwner, invitation bool) *core.SourceMailFacts {
+// mailFacts reads the typed fields of an IMAP message. Without an authserv-id (IMAP_AUTHSERV_ID) the
+// Authentication-Results headers are never handed to the parser: the topmost one may have been written by the
+// sender, so DMARC reads absent. With one, the parser reads only the headers that carry that name, which the
+// owner's provider stamps. The result still holds what the sender set: every use goes through
+// core.SourceMailFacts.Trusted.
+func mailFacts(header mail.Header, flags []string, fromOwner, invitation bool, authServID string) *core.SourceMailFacts {
 	list := []wire.Header{}
 	for name, values := range header {
-		if strings.EqualFold(name, "Authentication-Results") {
+		if authServID == "" && strings.EqualFold(name, "Authentication-Results") {
 			continue
 		}
 		for _, value := range values {
 			list = append(list, wire.Header{Name: name, Value: value})
 		}
 	}
-	facts := wire.ParseMailFacts(list, wire.MailFactsOptions{Invitation: invitation})
+	facts := wire.ParseMailFacts(list, wire.MailFactsOptions{AuthServID: authServID, Invitation: invitation})
 	facts.Flagged = slices.ContainsFunc(flags, func(flag string) bool { return strings.EqualFold(flag, `\Flagged`) })
 	// The Bcc header is kept on the owner's sent copy only: on a received mail it is the sender's word.
 	if !fromOwner {

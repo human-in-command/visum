@@ -14,45 +14,110 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// runPerson answers the `person` group.
-func runPerson(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, personGroupDecl())
+// personAddLeaf is `person add`.
+func personAddLeaf() verbDecl {
+	return verbDecl{internal: "personne ajouter", decl: personAddDecl(), native: personAddVerb}
 }
 
-func personGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"add":              {internal: "personne ajouter", decl: personAddDecl(), native: personAddVerb},                                                                                                                         //nolint:misspell // internal command name, translated at the boundary
-		"alias":            {internal: "personne alias", decl: personAliasDecl(), native: personAliasVerb},                                                                                                                       //nolint:misspell // internal command name, translated at the boundary
-		"distinct":         {internal: "personne distinguer", decl: distinctDecl(), native: distinctVerb},                                                                                                                        //nolint:misspell // internal command name, translated at the boundary
-		"duplicates":       {internal: "personne doublons", decl: duplicatesDecl(), native: duplicatesVerb},                                                                                                                      //nolint:misspell // internal command name, translated at the boundary
-		"fact":             {internal: "personne fait", decl: personFactDecl(), native: personFactVerb},                                                                                                                          //nolint:misspell // internal command name, translated at the boundary
-		"identities":       {internal: "personne identites", decl: commandDecl{positionals: []posDecl{{name: "person"}}, options: []optDecl{{flag: "--by-name", dest: "par_nom", kind: optFlag}}}, native: personIdentitiesVerb}, //nolint:misspell // internal command name and dest name
-		"identity-add":     {internal: "personne identite-ajouter", decl: identityAddDecl(), native: identityAddVerb},                                                                                                            //nolint:misspell // internal command name, translated at the boundary
-		"identity-confirm": {internal: "personne identite-confirmer", decl: identityDecisionDecl(), native: identityConfirmVerb},                                                                                                 //nolint:misspell // internal command name, translated at the boundary
-		"identity-unlink":  {internal: "personne identite-retirer", decl: identityDecisionDecl(), native: identityUnlinkVerb},                                                                                                    //nolint:misspell // internal command name, translated at the boundary
-		"inventory":        {internal: "personne inventaire", decl: personInventoryDecl(), native: personInventoryVerb},                                                                                                          //nolint:misspell // internal command name, translated at the boundary
-		"merge":            {internal: "personne fusionner", decl: mergeDecl(), native: mergeVerb},                                                                                                                               //nolint:misspell // internal command name, translated at the boundary
-		"merge-preview":    {internal: "personne fusion-voir", decl: mergePreviewDecl(), native: mergePreviewVerb},                                                                                                               //nolint:misspell // internal command name, translated at the boundary
-		"nature":           {internal: "personne nature", decl: personNatureDecl(), native: personNatureVerb},                                                                                                                    //nolint:misspell // internal command name, translated at the boundary
-		"seal":             {internal: "personne sceller", decl: personSealDecl(), native: personSealVerb},                                                                                                                       //nolint:misspell // internal command name, translated at the boundary
-		"unseal":           {internal: "personne desceller", decl: personUnsealDecl(), native: personUnsealVerb},                                                                                                                 //nolint:misspell // internal command name, translated at the boundary
-		"search": {
-			internal: "personne chercher", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{
-				positionals: []posDecl{{name: "text", required: true}},
-				options:     []optDecl{{flag: "--limit", dest: "limite", kind: optInt}}, //nolint:misspell // internal dest name
-			},
-			native: personSearchVerb,
+// personAliasLeaf is `person alias`.
+func personAliasLeaf() verbDecl {
+	return verbDecl{internal: "personne alias", decl: personAliasDecl(), native: personAliasVerb}
+}
+
+// personDistinctLeaf is `person distinct`.
+func personDistinctLeaf() verbDecl {
+	return verbDecl{internal: "personne distinguer", decl: distinctDecl(), native: distinctVerb}
+}
+
+// personDuplicatesLeaf is `person duplicates`.
+func personDuplicatesLeaf() verbDecl {
+	return verbDecl{internal: "personne doublons", decl: duplicatesDecl(), native: duplicatesVerb}
+}
+
+// personFactLeaf is `person fact`.
+func personFactLeaf() verbDecl {
+	return verbDecl{internal: "personne fait", decl: personFactDecl(), native: personFactVerb}
+}
+
+// personIdentitiesLeaf is `person identities`.
+func personIdentitiesLeaf() verbDecl {
+	return verbDecl{internal: "personne identites", decl: commandDecl{positionals: []posDecl{{name: "person"}}, options: []optDecl{{flag: "--by-name", dest: "par_nom", kind: optFlag}}}, native: personIdentitiesVerb}
+}
+
+// personIdentityAddLeaf is `person identity-add`.
+func personIdentityAddLeaf() verbDecl {
+	return verbDecl{internal: "personne identite-ajouter", decl: identityAddDecl(), native: identityAddVerb} //nolint:misspell // internal command name
+}
+
+// personIdentityConfirmLeaf is `person identity-confirm`.
+func personIdentityConfirmLeaf() verbDecl {
+	return verbDecl{internal: "personne identite-confirmer", decl: identityDecisionDecl(), native: identityConfirmVerb} //nolint:misspell // internal command name
+}
+
+// personIdentityUnlinkLeaf is `person identity-unlink`.
+func personIdentityUnlinkLeaf() verbDecl {
+	return verbDecl{internal: "personne identite-retirer", decl: identityDecisionDecl(), native: identityUnlinkVerb} //nolint:misspell // internal command name
+}
+
+// personInventoryLeaf is `person inventory`.
+func personInventoryLeaf() verbDecl {
+	return verbDecl{internal: "personne inventaire", decl: personInventoryDecl(), native: personInventoryVerb}
+}
+
+// personMergeLeaf is `person merge`.
+func personMergeLeaf() verbDecl {
+	return verbDecl{internal: "personne fusionner", decl: mergeDecl(), native: mergeVerb}
+}
+
+// personMergePreviewLeaf is `person merge-preview`.
+func personMergePreviewLeaf() verbDecl {
+	return verbDecl{internal: "personne fusion-voir", decl: mergePreviewDecl(), native: mergePreviewVerb}
+}
+
+// personNatureLeaf is `person nature`.
+func personNatureLeaf() verbDecl {
+	return verbDecl{internal: "personne nature", decl: personNatureDecl(), native: personNatureVerb}
+}
+
+// personSealLeaf is `person seal`.
+func personSealLeaf() verbDecl {
+	return verbDecl{internal: "personne sceller", decl: personSealDecl(), native: personSealVerb}
+}
+
+// personUnsealLeaf is `person unseal`.
+func personUnsealLeaf() verbDecl {
+	return verbDecl{internal: "personne desceller", decl: personUnsealDecl(), native: personUnsealVerb}
+}
+
+// personSearchLeaf is `person search`.
+func personSearchLeaf() verbDecl {
+	return verbDecl{
+		internal: "personne chercher", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{
+			positionals: []posDecl{{name: "text", required: true}},
+			options:     []optDecl{{flag: "--limit", dest: "limite", kind: optInt}}, //nolint:misspell // internal dest name
 		},
-		"show": {
-			internal: "personne voir", //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{positionals: []posDecl{{name: "ref", required: true}}},
-			native:   personShowVerb,
-		},
-		"topic": {internal: "personne sujet", decl: personTopicDecl(), native: personTopicVerb},     //nolint:misspell // internal command name, translated at the boundary
-		"trust": {internal: "personne confiance", decl: personTrustDecl(), native: personTrustVerb}, //nolint:misspell // internal command name, translated at the boundary
+		native: personSearchVerb,
 	}
-	return groupDecl{object: "person", verbs: verbs, order: sortedVerbs(verbs)}
+}
+
+// personShowLeaf is `person show`.
+func personShowLeaf() verbDecl {
+	return verbDecl{
+		internal: "personne voir", //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{positionals: []posDecl{{name: "ref", required: true}}},
+		native:   personShowVerb,
+	}
+}
+
+// personTopicLeaf is `person topic`.
+func personTopicLeaf() verbDecl {
+	return verbDecl{internal: "personne sujet", decl: personTopicDecl(), native: personTopicVerb}
+}
+
+// personTrustLeaf is `person trust`.
+func personTrustLeaf() verbDecl {
+	return verbDecl{internal: "personne confiance", decl: personTrustDecl(), native: personTrustVerb}
 }
 
 // personFailure maps a person-resolution error of the store to its catalogue refusal.

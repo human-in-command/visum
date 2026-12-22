@@ -1,6 +1,6 @@
 // Package demo implements the offline trial connector (`assistant/connecteurs/demo/connecteur.py`): it satisfies the
-// core read ports without any network access, refuses attachment downloads, validates reaction names for dry-runs, and
-// never implements write capabilities so nothing can ever leave a trial database.
+// core read ports without any network access, refuses attachment downloads, validates reaction names for dry-runs, marks
+// mails by calling nothing, and never implements the send ports so nothing can ever leave a trial database.
 package demo
 
 import (
@@ -67,6 +67,7 @@ func (*Connector) Capabilities() core.ConnectorCapabilities {
 		Label:   Label,
 		CanRead: true,
 		Chats:   true,
+		Marks:   []core.MarkKind{core.MarkFlag},
 	}
 }
 
@@ -152,3 +153,15 @@ var (
 	_ core.ConnectorSendMode      = (*Connector)(nil)
 	_ core.ConnectorReactionNames = (*Connector)(nil)
 )
+
+var _ core.ConnectorMarks = (*Connector)(nil)
+
+// SetMark answers a mark without calling anything, once its authorization permits it: a trial database has no mailbox,
+// the mark is only recorded locally.
+func (c *Connector) SetMark(_ context.Context, authorization core.WriteAuthorization,
+	mark core.MarkWrite) (core.MarkReceipt, error) {
+	if err := authorization.Permit(core.PreflightActionMark, mark.MessageRef, c.tr); err != nil {
+		return core.MarkReceipt{}, err
+	}
+	return core.MarkReceipt{WriteReceipt: core.WriteReceipt{MessageRef: SimulatedRef(authorization, mark.MessageRef)}}, nil
+}

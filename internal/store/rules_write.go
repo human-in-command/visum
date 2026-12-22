@@ -225,7 +225,7 @@ func (d *DB) updateTracedOnConn(ctx context.Context, c *sql.Conn, table string, 
 		sets = append(sets, f.Name+"=?")
 		args = append(args, f.Value)
 	}
-	if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET %s WHERE id=?", table, strings.Join(sets, ",")),
+	if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET %s WHERE id=?", d.writeTarget(table), strings.Join(sets, ",")),
 		append(args, lineID)...); err != nil {
 		return nil, fmt.Errorf("update %s #%d: %w", table, lineID, err)
 	}

@@ -15,8 +15,9 @@ import (
 )
 
 // openNativeOn opens the database of a read with the configuration it loaded, through open (the store's default, or
-// a shorter busy timeout). The failure is returned, not written: the caller decides what it answers.
-func openNativeOn(rt runtimeConfig, argv []string, globals globalOpts,
+// a shorter busy timeout). internal is the internal name of the command, which a client key with a reach is checked
+// against. The failure is returned, not written: the caller decides what it answers.
+func openNativeOn(rt runtimeConfig, internal string, argv []string, globals globalOpts,
 	open func(context.Context, string) (*store.DB, error)) (nativeRead, error) {
 	now := time.Now()
 	ctx := context.Background()
@@ -27,6 +28,9 @@ func openNativeOn(rt runtimeConfig, argv []string, globals globalOpts,
 	servedBySocket, peerUID := servedIdentity(os.Getenv)
 	keyRec, gerr := enforceClientKeyGate(ctx, db, rt.conf, scan(argv).command,
 		resolvePresentedClientKey(globals.clientKey, os.Getenv), servedBySocket)
+	if gerr == nil {
+		gerr = enforceClientKeyReach(ctx, db, keyRec, catalogueLeafOf(internal))
+	}
 	if gerr != nil {
 		_ = db.Close()
 		return nativeRead{}, gerr
@@ -38,7 +42,7 @@ func openNativeOn(rt runtimeConfig, argv []string, globals globalOpts,
 		return nativeRead{}, cerr
 	}
 	return nativeRead{rt: rt, db: db, conf: conf, now: now, gateWarnings: &warnSink{},
-		claims: &approvalClaims{}}, nil
+		claims: &approvalClaims{}, clientKey: keyRec}, nil
 }
 
 // nativeFailure is the failure a read answers when its database cannot be opened: the error's own refusal when it

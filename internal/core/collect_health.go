@@ -42,6 +42,9 @@ type HealthAccountInput struct {
 	Streams    []HealthStream
 	LastGoodAt string
 	TokenValid *bool
+	// AuthServIDSet tells whether an IMAP account names the authserv-id of its provider (visum#870); nil for the
+	// other connectors, which have none to name.
+	AuthServIDSet *bool
 }
 
 // AccountHealth is the verdict of one account.
@@ -57,6 +60,7 @@ type AccountHealth struct {
 	ErrorCode           string
 	Token               string
 	Fix                 string
+	AuthServIDSet       *bool // see HealthAccountInput.AuthServIDSet
 }
 
 // Degraded says that the account needs attention.
@@ -99,7 +103,7 @@ func MaxStreamFailures(streams []HealthStream) int64 {
 // night, the working window only drives the wake-ups. staleMinutes <= 0 turns freshness off.
 func EvaluateAccountHealth(in HealthAccountInput, now time.Time, staleMinutes int) AccountHealth {
 	out := AccountHealth{Account: in.Account, Provider: in.Provider, Reasons: []string{}, ThresholdMinutes: staleMinutes,
-		Token: HealthTokenUnknown, LastGoodAt: in.LastGoodAt}
+		Token: HealthTokenUnknown, LastGoodAt: in.LastGoodAt, AuthServIDSet: in.AuthServIDSet}
 	for _, s := range in.Streams {
 		if n := StreamFailures(s); n > out.ConsecutiveFailures {
 			out.ConsecutiveFailures = n

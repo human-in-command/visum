@@ -344,8 +344,9 @@ func parseDateUTC(raw string, fallback time.Time) string {
 	return core.ToUTCISO(fallback)
 }
 
-// ParseMessage normalizes a raw RFC-5322 email into a core.SourceMessage.
-func ParseMessage(ref string, raw []byte, flags, ownerAddrs []string, fallbackNow time.Time) (core.SourceMessage, error) {
+// ParseMessage normalizes a raw RFC-5322 email into a core.SourceMessage. authServID is the authserv-id of the
+// owner's provider ("" when none is named): only its Authentication-Results decide DMARC.
+func ParseMessage(ref string, raw []byte, flags, ownerAddrs []string, authServID string, fallbackNow time.Time) (core.SourceMessage, error) {
 	msg, err := mail.ReadMessage(bytes.NewReader(raw))
 	if err != nil {
 		return core.SourceMessage{}, fmt.Errorf("read rfc5322 message: %w", err)
@@ -386,7 +387,7 @@ func ParseMessage(ref string, raw []byte, flags, ownerAddrs []string, fallbackNo
 	convRef := ThreadRef(msg.Header, subject)
 	messageID := strings.TrimSpace(msg.Header.Get("Message-ID"))
 	replyTo := strings.TrimSpace(msg.Header.Get("In-Reply-To"))
-	facts := mailFacts(msg.Header, flags, fromOwner, extracted.meetingType != "")
+	facts := mailFacts(msg.Header, flags, fromOwner, extracted.meetingType != "", authServID)
 
 	return core.SourceMessage{
 		ChannelRef:        convRef,

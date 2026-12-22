@@ -125,7 +125,7 @@ func (c *Connector) awaitLoopbackCallback(
 
 	if show != nil {
 		show(tr.T("msg.gmail_connexion.open_url"))
-		show(authorizationURL(clientID, redirectURI, state, verifier))
+		show(authorizationURL(clientID, redirectURI, state, verifier, c.scopes()))
 		show(tr.T("msg.gmail_connexion.waiting", core.IntParam("minutes", max(1, int64(signInTimeout/time.Minute)))))
 	}
 	callbackURL, err = waitCallbackResult(ctx, c.environment, received, pasted)
@@ -213,7 +213,7 @@ func (c *Connector) exchangeAuthCode(
 			core.StringParam("detail", formatOAuthError("", "", response.Status)),
 		))
 	}
-	if missing := missingRequiredScopes(answer.Scope); len(missing) > 0 {
+	if missing := missingRequiredScopes(answer.Scope, c.scopes()); len(missing) > 0 {
 		return core.ConnectorToken{}, authFailure(tr.T(
 			"msg.gmail_connexion.rights_missing",
 			core.StringParam("scopes", strings.Join(missing, ", ")),
@@ -222,14 +222,14 @@ func (c *Connector) exchangeAuthCode(
 	return answer.token(core.ConnectorToken{}, c.environment.Clock.Now()), nil
 }
 
-func authorizationURL(clientID, redirectURI, state, verifier string) string {
+func authorizationURL(clientID, redirectURI, state, verifier string, scopes []string) string {
 	sum := sha256.Sum256([]byte(verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
 	params := url.Values{
 		"client_id":             {clientID},
 		"redirect_uri":          {redirectURI},
 		"response_type":         {"code"},
-		"scope":                 {strings.Join(defaultScopes, " ")},
+		"scope":                 {strings.Join(scopes, " ")},
 		"access_type":           {"offline"},
 		"prompt":                {"consent"},
 		"state":                 {state},
@@ -258,13 +258,13 @@ func extractCallbackCode(rawAddress, expectedState string, tr *core.Translator) 
 	return code, nil
 }
 
-func missingRequiredScopes(grantedText string) []string {
+func missingRequiredScopes(grantedText string, scopes []string) []string {
 	granted := map[string]bool{}
 	for _, s := range strings.Fields(grantedText) {
 		granted[s] = true
 	}
 	var missing []string
-	for _, req := range defaultScopes {
+	for _, req := range scopes {
 		if !granted[req] {
 			missing = append(missing, req[strings.LastIndex(req, "/")+1:])
 		}

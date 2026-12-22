@@ -86,6 +86,9 @@ func wakeupTestVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	if err := native.db.RecordWakeTest(context.Background(), ran.status, v.globals.actor, nowISO(native)); err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
+	if failure := wakeupTestFailure(ran); failure != nil {
+		return writeAppFailure(native, internal, failure, wantJSON, stdout, stderr)
+	}
 	fields = append(fields, fld("status", core.StringValue(ran.status)))
 	if ran.exited {
 		fields = append(fields, fld("exit_status", core.IntValue(int64(ran.code))))
@@ -100,6 +103,17 @@ type wakeupTestRun struct {
 	exited bool
 	code   int
 	detail string
+}
+
+// wakeupTestFailure is the failure a run answers with when the wake command did not run to a zero exit: it did not
+// start, timed out, or ended with a non-zero status. Its reason is the detail the run already gave, and its code is
+// the external family (exit 4). Nil for a command that started, a run held by the previous one, and an exit of 0.
+func wakeupTestFailure(ran wakeupTestRun) error {
+	failed := ran.status == "not_started" || ran.status == "timeout" || (ran.status == "exited" && ran.code != 0)
+	if !failed {
+		return nil
+	}
+	return &core.AppError{Code: "external", Reason: ran.detail}
 }
 
 // runWakeupTest runs the wake command once, through the channel a real wake-up takes.

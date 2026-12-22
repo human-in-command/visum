@@ -25,23 +25,44 @@ func learningEmbeddingModel(native nativeRead) string {
 	return model
 }
 
-// runStyle answers the `style` group.
-func runStyle(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, styleGroupDecl())
+// styleImportLeaf is `style import`.
+func styleImportLeaf() verbDecl {
+	return verbDecl{internal: "style importer", decl: styleImportDecl(), native: styleImportVerb}
 }
 
-func styleGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"import":      {internal: "style importer", decl: styleImportDecl(), native: styleImportVerb},                                                                     //nolint:misspell // internal command name, translated at the boundary
-		"list":        {internal: "style lister", decl: commandDecl{options: styleListOptions()}, native: styleListVerb},                                                  //nolint:misspell // internal command name, translated at the boundary
-		"refuse":      {internal: "style refuser", decl: styleRefuseDecl(), native: styleRefuseVerb},                                                                      //nolint:misspell // internal command name, translated at the boundary
-		"resolve":     {internal: "style resoudre", decl: styleResolveDecl(), native: styleResolveVerb},                                                                   //nolint:misspell // internal command name, translated at the boundary
-		"seed":        {internal: "style amorcer", decl: styleSeedDecl(), native: styleSeedVerb},                                                                          //nolint:misspell // internal command name, translated at the boundary
-		"show":        {internal: "style voir", decl: commandDecl{positionals: []posDecl{{name: "id", required: true}}}, native: styleShowVerb},                           //nolint:misspell // internal command name, translated at the boundary
-		"to-validate": {internal: "style a-valider", decl: commandDecl{options: []optDecl{{flag: "--limit", dest: "limite", kind: optInt}}}, native: styleToValidateVerb}, //nolint:misspell // internal command name, translated at the boundary
-		"validate":    {internal: "style valider", decl: styleValidateDecl(), native: styleValidateVerb},                                                                  //nolint:misspell // internal command name, translated at the boundary
-	}
-	return groupDecl{object: "style", verbs: verbs, order: sortedVerbs(verbs)}
+// styleListLeaf is `style list`.
+func styleListLeaf() verbDecl {
+	return verbDecl{internal: "style lister", decl: commandDecl{options: styleListOptions()}, native: styleListVerb}
+}
+
+// styleRefuseLeaf is `style refuse`.
+func styleRefuseLeaf() verbDecl {
+	return verbDecl{internal: "style refuser", decl: styleRefuseDecl(), native: styleRefuseVerb}
+}
+
+// styleResolveLeaf is `style resolve`.
+func styleResolveLeaf() verbDecl {
+	return verbDecl{internal: "style resoudre", decl: styleResolveDecl(), native: styleResolveVerb}
+}
+
+// styleSeedLeaf is `style seed`.
+func styleSeedLeaf() verbDecl {
+	return verbDecl{internal: "style amorcer", decl: styleSeedDecl(), native: styleSeedVerb}
+}
+
+// styleShowLeaf is `style show`.
+func styleShowLeaf() verbDecl {
+	return verbDecl{internal: "style voir", decl: commandDecl{positionals: []posDecl{{name: "id", required: true}}}, native: styleShowVerb}
+}
+
+// styleToValidateLeaf is `style to-validate`.
+func styleToValidateLeaf() verbDecl {
+	return verbDecl{internal: "style a-valider", decl: commandDecl{options: []optDecl{{flag: "--limit", dest: "limite", kind: optInt}}}, native: styleToValidateVerb}
+}
+
+// styleValidateLeaf is `style validate`.
+func styleValidateLeaf() verbDecl {
+	return verbDecl{internal: "style valider", decl: styleValidateDecl(), native: styleValidateVerb}
 }
 
 // styleListOptions is the option declaration of `style list`.
@@ -361,29 +382,38 @@ func styleApprovalValue(line *store.StyleApprovalLine) core.Value {
 	)
 }
 
-// runLearning answers the `learning` group.
-func runLearning(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, learningGroupDecl())
+// learningIgnoreLeaf is `learning ignore`.
+func learningIgnoreLeaf() verbDecl {
+	return verbDecl{internal: "apprentissage ignorer", decl: learningIgnoreDecl(), native: learningIgnoreVerb}
 }
 
-func learningGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"ignore":    {internal: "apprentissage ignorer", decl: learningIgnoreDecl(), native: learningIgnoreVerb},          //nolint:misspell // internal command name, translated at the boundary
-		"mark-done": {internal: "apprentissage marquer-fait", decl: learningMarkDoneDecl(), native: learningMarkDoneVerb}, //nolint:misspell // internal command name, translated at the boundary
-		"postpone":  {internal: "apprentissage reporter", decl: learningPostponeDecl(), native: learningPostponeVerb},     //nolint:misspell // internal command name, translated at the boundary
-		"reset":     {internal: "apprentissage reinitialiser", decl: learningResetDecl(), native: learningResetVerb},      //nolint:misspell // internal command name, translated at the boundary
-		"signals": {
-			internal: "apprentissage signaux", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--limit", dest: "limite", kind: optInt},                                     //nolint:misspell // internal dest name
-				{flag: "--window", dest: "fenetre", kind: optInt},                                   //nolint:misspell // internal dest name
-				{flag: "--family", dest: "famille", kind: optChoice, choices: learningFamilyValues}, //nolint:misspell // internal dest name
-				{flag: "--all", dest: "tous", kind: optFlag},                                        //nolint:misspell // internal dest name
-			}},
-			native: learningSignalsVerb,
-		},
+// learningMarkDoneLeaf is `learning mark-done`.
+func learningMarkDoneLeaf() verbDecl {
+	return verbDecl{internal: "apprentissage marquer-fait", decl: learningMarkDoneDecl(), native: learningMarkDoneVerb}
+}
+
+// learningPostponeLeaf is `learning postpone`.
+func learningPostponeLeaf() verbDecl {
+	return verbDecl{internal: "apprentissage reporter", decl: learningPostponeDecl(), native: learningPostponeVerb}
+}
+
+// learningResetLeaf is `learning reset`.
+func learningResetLeaf() verbDecl {
+	return verbDecl{internal: "apprentissage reinitialiser", decl: learningResetDecl(), native: learningResetVerb}
+}
+
+// learningSignalsLeaf is `learning signals`.
+func learningSignalsLeaf() verbDecl {
+	return verbDecl{
+		internal: "apprentissage signaux", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--limit", dest: "limite", kind: optInt},                                     //nolint:misspell // internal dest name
+			{flag: "--window", dest: "fenetre", kind: optInt},                                   //nolint:misspell // internal dest name
+			{flag: "--family", dest: "famille", kind: optChoice, choices: learningFamilyValues}, //nolint:misspell // internal dest name
+			{flag: "--all", dest: "tous", kind: optFlag},                                        //nolint:misspell // internal dest name
+		}},
+		native: learningSignalsVerb,
 	}
-	return groupDecl{object: "learning", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // learningFamilyValues are the internal learning signal families (`FAMILLES`).

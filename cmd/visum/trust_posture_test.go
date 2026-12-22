@@ -31,7 +31,7 @@ func TestTrustPostureValueKeysAndFacts(t *testing.T) {
 	obj := postureObject(t, trustPostureValue(posture, autoSendSafetyState{accessMode: core.AccessModeOpen}, time.UTC))
 
 	wantKeys := []string{"approval_verify", "access_mode", "served_by_socket", "database_readable_by_caller",
-		"auto_send_caps", "auto_block_attachments", "auto_mandates"}
+		"auto_send_caps", "auto_block_attachments", "auto_mandates", "client_key_reach"}
 	if !reflect.DeepEqual(obj.Keys(), wantKeys) {
 		t.Fatalf("keys: got %v, want %v", obj.Keys(), wantKeys)
 	}
@@ -89,6 +89,35 @@ func TestTrustPostureValueProtectedSocketAndUnreadable(t *testing.T) {
 	}
 	if v, _ := obj.Get("auto_mandates"); v.Kind != core.ValueList || len(v.List) != 0 {
 		t.Errorf("no automatic mandate, empty list: %+v", v)
+	}
+}
+
+func TestTrustPostureValueClientKeyReach(t *testing.T) {
+	auto := []core.TrustMandate{{ID: 4, Flags: []string{}}}
+	cases := []struct {
+		name                    string
+		reach                   *core.TrustKeyReach
+		wantReach, wantMandates string
+	}{
+		{"no key presented", nil, `null`, `[{"id":4,"flags":[]}]`},
+		{"a key with no reach", &core.TrustKeyReach{}, `{"unrestricted":true,"spaces":[],"accounts":[]}`,
+			`[{"id":4,"flags":[]}]`},
+		{"a key with a reach", &core.TrustKeyReach{Spaces: []string{"work"}, Accounts: []string{"home-mail"}},
+			`{"unrestricted":false,"spaces":["work"],"accounts":["home-mail"]}`, `null`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			posture := core.TrustPostureOf(core.TrustInput{AccessMode: core.AccessModeProtected, AutoMandates: auto,
+				KeyReach: c.reach})
+			obj := postureObject(t, trustPostureValue(posture, autoSendSafetyState{}, time.UTC))
+			for key, want := range map[string]string{"client_key_reach": c.wantReach, "auto_mandates": c.wantMandates} {
+				v, _ := obj.Get(key)
+				got, err := core.EncodeJSON(v, false)
+				if err != nil || got != want {
+					t.Errorf("%s: got %s (%v), want %s", key, got, err, want)
+				}
+			}
+		})
 	}
 }
 

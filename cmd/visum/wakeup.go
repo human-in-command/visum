@@ -25,10 +25,10 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 	if group.help {
 		return writeHelp(argv, "wakeup", stdout, stderr)
 	}
-	leaves := map[string]func() verbDecl{"show": wakeupShowDecl, "close": wakeupCloseDecl, "test": wakeupTestDecl}
-	if decl, leaf := leaves[group.verb]; leaf {
+	// show, close and test are read before the missing values of the group.
+	if slices.Contains([]string{"show", "close", "test"}, group.verb) {
 		return runLeafVerb(argv, prog0, "wakeup "+group.verb, argv[req.index+1:][group.at+1:], group.globals,
-			group.unknown, decl(), stdout, stderr)
+			group.unknown, verbOf("wakeup "+group.verb), stdout, stderr)
 	}
 	if group.missingOpt != "" {
 		return writeUsage(argv, stringPointer("wakeup"),
@@ -43,7 +43,7 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 	if group.verb == "incoming" {
 		tokens := argv[req.index+1:]
 		return runLeafVerb(argv, prog0, "wakeup incoming", tokens[group.at+1:], group.globals, group.unknown,
-			wakeupIncomingDecl(), stdout, stderr)
+			verbOf("wakeup incoming"), stdout, stderr)
 	}
 	if group.verb == "" {
 		if len(group.unknown) > 0 {
@@ -52,9 +52,9 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 		return writeUsage(argv, stringPointer("wakeup"),
 			"the following arguments are required: <verb>", stdout, stderr)
 	}
-	if !slices.Contains([]string{"list"}, group.verb) {
+	if group.verb != "list" {
 		return writeUsage(argv, stringPointer("wakeup"),
-			"argument <verb>: invalid choice: '"+group.verb+"' (choose from close, incoming, list, pace, show, test)",
+			"argument <verb>: invalid choice: '"+group.verb+"' (choose from "+strings.Join(verbsOf("wakeup"), ", ")+")",
 			stdout, stderr)
 	}
 	internal := "reveil lister" //nolint:misspell // internal command name, translated at the boundary
@@ -123,19 +123,15 @@ func runWakeupPace(argv []string, req request, prog0 string, group groupVerb,
 		return writeUsage(argv, stringPointer("wakeup pace"),
 			"the following arguments are required: <verb>", stdout, stderr)
 	}
-	rest := tokens[group.at+1:][sub.at+1:]
-	switch sub.verb {
-	case "list":
-		return runLeafVerb(argv, prog0, "wakeup pace list", rest, sub.globals, sub.unknown, paceListDecl(), stdout, stderr)
-	case "set":
-		return runLeafVerb(argv, prog0, "wakeup pace set", rest, sub.globals, sub.unknown, paceSetDecl(), stdout, stderr)
-	case "stop":
-		return runLeafVerb(argv, prog0, "wakeup pace stop", rest, sub.globals, sub.unknown, paceStopDecl(), stdout, stderr)
-	default:
+	public := "wakeup pace " + sub.verb
+	leaf, known := commandOf(public)
+	if !known {
 		return writeUsage(argv, stringPointer("wakeup pace"),
-			"argument <verb>: invalid choice: '"+sub.verb+"' (choose from list, set, stop)",
-			stdout, stderr)
+			"argument <verb>: invalid choice: '"+sub.verb+"' (choose from "+
+				strings.Join(verbsOf("wakeup pace"), ", ")+")", stdout, stderr)
 	}
+	return runLeafVerb(argv, prog0, public, tokens[group.at+1:][sub.at+1:], sub.globals, sub.unknown, leaf.verb(),
+		stdout, stderr)
 }
 
 // wakeupList answers `wakeup list` natively.
@@ -170,4 +166,12 @@ func wakeupList(native nativeRead, ctx context.Context, internal string, all boo
 	}
 	return writeSuccess(internal, core.Translate(data, native.rt.tr), warnings, native.now,
 		native.rt.loc, native.rt.tr, native.rt.lang, wantJSON, stdout, stderr)
+}
+
+// wakeupListDecl declares the options `wakeup list` reads through parseLeaf.
+func wakeupListDecl() commandDecl {
+	return commandDecl{options: []optDecl{
+		{flag: "--all", dest: "all", kind: optFlag},
+		{flag: "--limit", dest: "limit", kind: optInt},
+	}}
 }

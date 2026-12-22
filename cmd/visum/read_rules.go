@@ -24,12 +24,8 @@ type ruleTargetRefusal struct {
 
 func (e *ruleTargetRefusal) Error() string { return e.reason }
 
-// runRule answers the `rule` group.
-func runRule(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, ruleGroupDecl())
-}
-
-func ruleGroupDecl() groupDecl {
+// ruleListLeaf is `rule list`.
+func ruleListLeaf() verbDecl {
 	listOpts := append([]optDecl{{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments}},
 		ruleTargetOptions()...)
 	listOpts = append(listOpts,
@@ -37,23 +33,20 @@ func ruleGroupDecl() groupDecl {
 		optDecl{flag: "--all", dest: "toutes", kind: optFlag},      //nolint:misspell // internal dest name
 		optDecl{flag: "--limit", dest: "limite", kind: optInt},     //nolint:misspell // internal dest name
 	)
-	verbs := map[string]verbDecl{
-		"add":     ruleAddDecl(),
-		"attach":  ruleAttachDecl(),
-		"confirm": ruleConfirmDecl(),
-		"list": {
-			internal: "rule lister", //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{options: listOpts},
-			native:   ruleListVerb,
-		},
-		"remove": ruleRemoveDecl(),
-		"show": {
-			internal: "rule voir", //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{positionals: []posDecl{{name: "id", required: true, isInt: true}}},
-			native:   ruleShowVerb,
-		},
+	return verbDecl{
+		internal: "rule lister", //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{options: listOpts},
+		native:   ruleListVerb,
 	}
-	return groupDecl{object: "rule", verbs: verbs, order: sortedVerbs(verbs)}
+}
+
+// ruleShowLeaf is `rule show`.
+func ruleShowLeaf() verbDecl {
+	return verbDecl{
+		internal: "rule voir", //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{positionals: []posDecl{{name: "id", required: true, isInt: true}}},
+		native:   ruleShowVerb,
+	}
 }
 
 // ruleListVerb answers `rule list` natively.
@@ -420,26 +413,15 @@ func isAllDigits(text string) bool {
 	return true
 }
 
-// runFollow answers the `follow` group.
-func runFollow(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, followGroupDecl())
-}
-
-func followGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"list": {
-			internal: "suivi lister", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--all", dest: "toutes", kind: optFlag}, //nolint:misspell // internal dest name
-			}},
-			native: followListVerb,
-		},
-		"priority": followPriorityDecl(),
-		"remove":   followRemoveDecl(),
-		"set":      followSetDecl(),
-		"test":     followTestDecl(),
+// followListLeaf is `follow list`.
+func followListLeaf() verbDecl {
+	return verbDecl{
+		internal: "suivi lister", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--all", dest: "toutes", kind: optFlag}, //nolint:misspell // internal dest name
+		}},
+		native: followListVerb,
 	}
-	return groupDecl{object: "follow", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // followListVerb answers `follow list` natively.

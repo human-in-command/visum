@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -41,9 +42,6 @@ func (a *settingStoreAdapter) PutSetting(key, value, by string) error {
 func (a *settingStoreAdapter) DeleteSetting(key, by string) (bool, error) {
 	return a.db.DeleteSettingWithApproval(a.ctx, key, by, a.approvalID)
 }
-
-// settingVerbs are the verbs of the setting group, in the order the parser lists them.
-var settingVerbs = []string{"list", "reset", "set"}
 
 // runSetting answers `setting list|set|reset` natively.
 func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
@@ -105,7 +103,7 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		return writeUsage(argv, stringPointer("setting"),
 			"the following arguments are required: <verb>", stdout, stderr)
 	}
-	if !slices.Contains(settingVerbs, verb) {
+	if !slices.Contains(verbsOf("setting"), verb) {
 		return writeUsage(argv, stringPointer("setting"),
 			"argument <verb>: invalid choice: "+core.PythonRepr(verb)+" (choose from list, reset, set)",
 			stdout, stderr)
@@ -169,11 +167,14 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	servedBySocket, peerUID := servedIdentity(os.Getenv)
 	keyRec, gerr := enforceClientKeyGate(ctx, db, rt.conf, "setting",
 		resolvePresentedClientKey(parsed.globals.clientKey, os.Getenv), servedBySocket)
+	if gerr == nil {
+		gerr = enforceClientKeyReach(ctx, db, keyRec, public) // no setting leaf is reach-aware
+	}
 	if gerr != nil {
 		var appErr *core.AppError
 		failure := &core.AppError{Code: "usage", Reason: gerr.Error()}
 		if errors.As(gerr, &appErr) {
-			failure = appErr // client_key_required / client_key_invalid, with their exit code 7
+			failure = appErr // client_key_required / client_key_invalid / outside_reach, with their exit code 7
 		}
 		return writeFailure(internal, failure, now, rt.loc, rt.tr, wantJSON, stdout, stderr)
 	}
@@ -215,8 +216,7 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 				}
 			}
 		}
-		if core.IsAutoCapSetting(name) || name == core.SettingAutoBlockAttachments ||
-			name == core.SettingAccessMode {
+		if settingIsGuarded(name) {
 			approvalID, gateWarnings, code, gated := checkSettingWriteApproval(ctx, rt, db, confFile, now,
 				internal, name, value, true, parsed, wantJSON, stdout, stderr)
 			if gated {
@@ -225,17 +225,32 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 			adapter.approvalID = approvalID
 			warnings = append(warnings, gateWarnings...)
 		}
+		wasMarking := false
+		if name == core.SettingMarking {
+			if wasMarking, _, err = db.MarkingSetting(ctx); err != nil {
+				return failReleasingApproval(ctx, db, adapter.approvalID, fail, err)
+			}
+		}
 		lines, err = core.SetSetting(adapter, confFile, name, value, space, parsed.globals.actor)
 		if err != nil {
 			return failReleasingApproval(ctx, db, adapter.approvalID, fail, err)
+		}
+		// Only the mails collected from the turn-on are marked: a backlog is never flagged at once.
+		if name == core.SettingMarking && !wasMarking {
+			err = db.SetSetting(ctx, core.MarkingSinceKey, core.ToUTCISO(now), parsed.globals.actor, adapter.approvalID)
+			if err != nil {
+				return fail(err.Error())
+			}
+			if reconnect := gmailMarkReconnect(ctx, rt, db, now); reconnect != "" {
+				warnings = append(warnings, reconnect)
+			}
 		}
 	case "reset":
 		name, space := parsed.positionals[0], parsed.space
 		if reason, refused := settingRefusal(rt, confFile, name, space, nil, false); refused {
 			return fail(reason)
 		}
-		if core.IsAutoCapSetting(name) || name == core.SettingAutoBlockAttachments ||
-			name == core.SettingAccessMode {
+		if settingIsGuarded(name) {
 			approvalID, gateWarnings, code, gated := checkSettingWriteApproval(ctx, rt, db, confFile, now,
 				internal, name, "", false, parsed, wantJSON, stdout, stderr)
 			if gated {
@@ -254,6 +269,39 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	}
 	return writeSuccess(internal, settingsData(lines, rt.tr), warnings, now, rt.loc, rt.tr, rt.lang,
 		wantJSON, stdout, stderr)
+}
+
+// gmailMarkReconnect is what turning marking on says when a connected Gmail account lacks the right a star needs;
+// "" when none does. An account that cannot be opened says nothing: marking it will.
+func gmailMarkReconnect(ctx context.Context, rt runtimeConfig, db *store.DB, now time.Time) string {
+	spaces, err := core.ReadSpaces(rt.conf)
+	if err != nil {
+		return ""
+	}
+	accounts := []*core.Compte{nil}
+	for _, account := range spaces.Accounts {
+		if account.Provider == gmail.Name && account.Active {
+			accounts = append(accounts, &account)
+		}
+	}
+	native := nativeRead{rt: rt, db: db, conf: rt.conf, now: now}
+	for _, account := range accounts {
+		connector, err := openNamedConnector(native, gmail.Name, account)
+		if err != nil {
+			continue
+		}
+		rights, err := connector.Rights(ctx)
+		if err == nil && len(rights.Scopes) > 0 && !slices.Contains(rights.Scopes, "gmail.modify") {
+			return rt.tr.T("msg.marking.gmail_reconnect")
+		}
+	}
+	return ""
+}
+
+// settingIsGuarded reports whether some change of the setting needs the owner's approval.
+func settingIsGuarded(name string) bool {
+	return core.IsAutoCapSetting(name) || name == core.SettingAutoBlockAttachments ||
+		name == core.SettingAccessMode || name == core.SettingMarking
 }
 
 // settingChangeRequiresApproval reports whether changing or resetting a guarded setting
@@ -291,11 +339,16 @@ func settingChangeRequiresApproval(confFile *core.INIFile, name, oldRaw string, 
 		}
 		return core.AccessModeChangeRequiresApproval(oldMode, newMode)
 	}
+	if name == core.SettingMarking && isSet { // turning it on; turning it off or resetting needs none
+		s, _ := core.SettingByName(name)
+		normalized, _ := core.AnalyzeSetting(s, value)
+		return normalized == "true" && (!oldFound || oldRaw != "true")
+	}
 	return false
 }
 
 // checkSettingWriteApproval enforces the owner-approval rule when relaxing an automatic-send cap
-// (`auto_cap_hourly`, `auto_cap_daily`) or disabling `auto_block_attachments`.
+// (`auto_cap_hourly`, `auto_cap_daily`), disabling `auto_block_attachments` or turning `marking` on.
 func checkSettingWriteApproval(ctx context.Context, rt runtimeConfig, db *store.DB, confFile *core.INIFile,
 	now time.Time, internal, name, value string, isSet bool, parsed leafParse, wantJSON bool,
 	stdout, stderr io.Writer) (int64, []string, int, bool) {
@@ -435,4 +488,25 @@ func settingsData(lines []core.SettingLine, tr *core.Translator) core.Value {
 	return core.ObjectValue(core.NewOrderedObject(
 		core.Field{Key: "settings", Value: core.ListValue(items)},
 	))
+}
+
+// settingSetDecl declares what `setting set` takes, read by runSetting.
+func settingSetDecl() commandDecl {
+	return commandDecl{
+		positionals: []posDecl{{name: "name", required: true}, {name: "value", required: true}},
+		options:     settingWriteOptions(),
+	}
+}
+
+// settingResetDecl declares what `setting reset` takes, read by runSetting.
+func settingResetDecl() commandDecl {
+	return commandDecl{positionals: []posDecl{{name: "name", required: true}}, options: settingWriteOptions()}
+}
+
+// settingWriteOptions are the options of the two writes of setting.
+func settingWriteOptions() []optDecl {
+	return []optDecl{
+		{flag: "--space", dest: "space", kind: optText},
+		{flag: "--approval", dest: "approval", kind: optText},
+	}
 }

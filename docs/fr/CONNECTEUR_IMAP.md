@@ -69,6 +69,7 @@ Clés facultatives (une ligne `CLE=VALEUR` chacune, sans commentaire sur la lign
 | `SMTP_SSL` | `1` | `1` = SMTPS (465), `starttls` = STARTTLS (587), `0` = clair (déconseillé) |
 | `SMTP_PORT` | `465` | |
 | `FROM_EMAIL` | `IMAP_USER` | |
+| `IMAP_AUTHSERV_ID` | vide | le serveur qui tamponne le courriel de votre fournisseur ; sans lui, DMARC vaut `absent` : voir [Nommer le serveur qui contrôle DMARC](#nommer-le-serveur-qui-contrôle-dmarc) |
 | `ENVOI` | `brouillon` | `brouillon` (défaut sûr) ou `direct` (uniquement sur ordre explicite) |
 
 Relancer `--settings` ne change que les clés saisies ; une valeur vide (`ENVOI=`) retire la clé. Une clé inconnue est refusée.
@@ -86,6 +87,20 @@ Relancer `--settings` ne change que les clés saisies ; une valeur vide (`ENVOI=
 | **Infomaniak** | `mail.infomaniak.com` / `1` / `993` | `mail.infomaniak.com` / `1` / `465` | `IMAP_SENT_FOLDER=Sent` |
 | **Proton Mail Bridge** | `127.0.0.1` / `starttls` / `1143` | `127.0.0.1` / `starttls` / `1025` | Mot de passe et ports locaux fournis par Proton Bridge |
 | **Auto-hébergé (Dovecot/Postfix)** | `mail.votredomaine.org` / `1` / `993` | `mail.votredomaine.org` / `starttls` / `587` | Certificat TLS validé de façon standard |
+
+### Nommer le serveur qui contrôle DMARC
+
+Visum ne lit le verdict DMARC d'un courriel reçu que dans un en-tête `Authentication-Results` écrit par le serveur de votre fournisseur, celui que nomme `IMAP_AUTHSERV_ID`. Sans ce réglage, `dmarc` vaut `absent` et les règles de suivi ignorent ce que pose l'expéditeur (identifiant de liste, envoi automatique, importance…). Pour trouver le nom :
+
+1. Faire envoyer un courriel à la boîte depuis une autre adresse, ou ouvrir un courriel reçu de l'extérieur de votre organisation.
+2. Afficher ses en-têtes complets et prendre la première ligne `Authentication-Results:` (la plus haute). Le nom après les deux-points, avant le premier `;`, est le serveur, par exemple `mx.exemple.org`. Un numéro de version après lui (`mx.exemple.org 1`) ne fait pas partie du nom.
+3. Relancer `visum connection --settings --connector imap` et ajouter `IMAP_AUTHSERV_ID=mx.exemple.org`.
+
+Seul un en-tête portant exactement ce nom est lu : celui écrit sous un autre nom est ignoré, et un mauvais nom donne `absent`, comme l'absence de réglage. `visum health` montre `authserv_id_set` pour chaque compte IMAP : `true` dès que le réglage est présent.
+
+Le réglage vaut pour les courriels collectés après sa pose. Un courriel déjà rangé garde le verdict avec lequel il a été lu : `message refetch-mail-fields` ne relit que les courriels rangés sans leurs champs typés ou avec des champs d'un analyseur plus ancien.
+
+**Limite de confiance** : un expéditeur peut écrire lui-même un en-tête `Authentication-Results` au nom de votre fournisseur. Visum lit le plus haut à ce nom ; le réglage n'est donc sûr que si votre fournisseur appose cet en-tête sur chaque courriel reçu.
 
 ## 3. Connexion et première passe
 
@@ -118,6 +133,8 @@ Chaque écriture construit le message RFC-5322 / MIME, **le relit en mémoire** 
 | sans `--draft`, `ENVOI=direct` | pre-flight confirmé **et** proposition validée ou parole (`--approval`) | MIME vérifié, envoyé via SMTP (et archivé dans `IMAP_SENT_FOLDER` si configuré) ; jamais rejoué sur erreur incertaine. Si le serveur refuse une partie des destinataires, l'envoi est enregistré comme parti, `refused_recipients` les liste et le message d'origine revient en `to_reply` |
 
 `ENVOI=direct` ne se pose que sur ordre explicite du titulaire.
+
+**Marque dans la boîte** (coupée par défaut, `setting set marking 1`, ou `message mark`) : pose `\Flagged`. Le drapeau est lu sous `EXAMINE` ; le dossier n'est ouvert avec `SELECT` que s'il diffère, pour ce seul `UID STORE`.
 
 ## 5. Limites
 

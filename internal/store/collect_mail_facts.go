@@ -44,7 +44,11 @@ func (b *ingestBatch) recordMailFacts(ctx context.Context, c *sql.Conn, messageI
 	if err != nil || existing != nil {
 		return err
 	}
-	values := append([]Field{{Name: "message_id", Value: messageID}}, mailFactsFields(*f)...)
+	own, err := ownerFactsOnConn(ctx, c, messageID, *f)
+	if err != nil {
+		return err
+	}
+	values := append([]Field{{Name: "message_id", Value: messageID}}, mailFactsFields(own)...)
 	if f.ListID != "" {
 		if _, err := c.ExecContext(ctx, "INSERT OR IGNORE INTO mail_list (list_id) VALUES (?)", f.ListID); err != nil {
 			return fmt.Errorf("insert into mail_list: %w", err)
@@ -64,6 +68,16 @@ func (b *ingestBatch) recordMailFacts(ctx context.Context, c *sql.Conn, messageI
 		return fmt.Errorf("insert into message_mail: %w", err)
 	}
 	return nil
+}
+
+// ownerFactsOnConn drops from the facts about to be written the flag Visum set itself (visum#843).
+func ownerFactsOnConn(ctx context.Context, c *sql.Conn, messageID int64,
+	f core.SourceMailFacts) (core.SourceMailFacts, error) {
+	row, err := oneRow(ctx, c, "SELECT state FROM mail_mark WHERE message_id=?", messageID)
+	if err != nil || row == nil {
+		return f, err
+	}
+	return core.OwnerMailFacts(f, core.MarkState(rowString(row, "state"))), nil
 }
 
 // recordStoredMailFacts is recordMailFacts for a mail already stored under this reference.

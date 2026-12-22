@@ -130,3 +130,34 @@ func TestConnectorStillDeclaresNoWrite(t *testing.T) {
 		t.Error("the trial connector must declare and implement no write")
 	}
 }
+
+// A trial mark needs an authorization of action `mark` for this very mail.
+func TestDemoMarkNeedsItsAuthorization(t *testing.T) {
+	tr := translator(t)
+	connector, err := demo.Open(connectors.Environment{Translator: tr})
+	if err != nil {
+		t.Fatal(err)
+	}
+	marks, ok := connector.(core.ConnectorMarks)
+	if !ok {
+		t.Fatal("the demo connector marks")
+	}
+	mark := core.MarkWrite{MessageRef: "m-1", Kind: core.MarkFlag}
+	for name, authorization := range map[string]core.WriteAuthorization{
+		"none":         {},
+		"other action": authorized(t)(core.PreflightActionMail, "m-1"),
+	} {
+		_, err := marks.SetMark(context.Background(), authorization, mark)
+		var refusal *core.RefusalsError
+		if !errors.As(err, &refusal) || refusal.Exit() != core.ExitGuardrail {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	authorization, err := core.AuthorizeMark(1, demo.Name, "m-1", tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := marks.SetMark(context.Background(), authorization, mark); err != nil {
+		t.Errorf("refused: %v", err)
+	}
+}

@@ -12,25 +12,22 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// runCheckpoint answers `checkpoint list` and `checkpoint close` natively.
-func runCheckpoint(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, checkpointGroupDecl())
+// checkpointListLeaf is `checkpoint list`.
+func checkpointListLeaf() verbDecl {
+	return verbDecl{
+		internal: "point lister", //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{},
+		native:   checkpointListVerb,
+	}
 }
 
-func checkpointGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"list": {
-			internal: "point lister", //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{},
-			native:   checkpointListVerb,
-		},
-		"close": {
-			internal: "point clore", //nolint:misspell // internal command name, translated at the boundary
-			decl:     checkpointCloseDecl(),
-			native:   checkpointCloseVerb,
-		},
+// checkpointCloseLeaf is `checkpoint close`.
+func checkpointCloseLeaf() verbDecl {
+	return verbDecl{
+		internal: "point clore", //nolint:misspell // internal command name, translated at the boundary
+		decl:     checkpointCloseDecl(),
+		native:   checkpointCloseVerb,
 	}
-	return groupDecl{object: "checkpoint", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // checkpointCloseDecl is the native `checkpoint close [--checkpoint HH:MM|current]`.

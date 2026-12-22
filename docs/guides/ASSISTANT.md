@@ -37,6 +37,59 @@
 - **A group never read**: when a group conversation stays unread through three checkpoints in a row, propose `watch`; a `watch` group still unread after that, propose `mute`. Give the count and the rule you would write.
 - **Who is a service, the account holder says so**: Visum never sorts senders automatically. Every new number or address gets a contact record, created `human`. You may propose which records look like services (`person inventory --nature human` lists the candidates to review); the decision is theirs alone, declared on the record with `person nature REF --nature human|machine|list --approval "their words"` — the approval is required, and later collections keep the decision.
 
+## Writing a follow-up rule
+
+A rule says what the account holder wants to see. Propose it in their words, check it, then set it with their approval. Visum never reads the words of a message to decide: a rule tests **facts** only (who wrote, where, what kind of channel, the typed mail fields), never a keyword in a subject or a body.
+
+**Grammar.** A rule is one JSON object: `when` (the facts a message must all satisfy), optionally `unless` (up to 3 clauses, each a set of facts that excludes the message when all of its facts hold), `level` (one of `urgent`, `follow`, `checkpoint`, `watch`, `mute`) and `priority` (an integer, optional).
+
+```json
+{"when":{"domain":"shop.example"},"unless":[{"mentions_owner":true}],"level":"mute","priority":3}
+```
+
+- `when` holds 1 to 5 facts. A fact takes one value or a list of values: within a fact the list is an **or** (`"domain":["a.example","b.example"]`), between facts it is an **and**.
+- Names are resolved by Visum (a person, a group, a conversation, a topic, an account, a space): write the name, or the id when you have it.
+- Each value must be one the fact accepts (up to 10 values per fact). An unknown fact, a value outside the list, or a duplicate key is refused before anything is stored.
+
+**The facts.** Types and values as the CLI accepts them, English names included:
+
+| Fact | Type | Values |
+|---|---|---|
+| `person`, `group`, `conversation`, `topic`, `account`, `space` | a row | a name or an id |
+| `domain` | text | the domain of the sender's address |
+| `team` | text | the team of a team channel |
+| `event_change` | enum | `cancelled`, `modified` |
+| `channel_type` | enum | `conversation_mail`, `one_on_one_chat`, `group_chat`, `team_channel`, `agenda` |
+| `channel_kind` | enum | `instant_messaging`, `mailbox`, `social_network`, `calendar` |
+| `source_class` | enum | `primary`, `other`: how the source classified a mail (a Gmail tab other than Primary, or Microsoft 365 `other`). Absent on chats and IMAP |
+| `nature` | enum | `human`, `machine`, `list` (declared on the sender's record) |
+| `owner_role` | enum | `to`, `cc` (the owner's place on a mail) |
+| `mail_kind` | enum | `ordinary`, `invitation`, `delivery_report`, `read_report`, `auto_reply` |
+| `auto_submitted` | enum | `no`, `auto_generated`, `auto_replied`, `other` |
+| `precedence` | enum | `bulk`, `list`, `junk`, `other` |
+| `list_id` | text | the identifier of a mailing list (`List-Id`) |
+| `unsubscribe` | enum | `none`, `link`, `one_click` |
+| `importance` | enum | `low`, `normal`, `high`, `other` |
+| `dmarc` | enum | `pass`, `fail`, `none` |
+| `notification_reason` | enum | `assigned`, `author`, `ci_activity`, `comment`, `manual`, `mentioned`, `push`, `review_requested`, `security_alert`, `state_change`, `subscribed`, `team_mention`, `own_activity`, `alert_triggered`, `alert_acknowledged`, `alert_resolved`, `alert_ignored`, `incident_triggered`, `incident_acknowledged`, `incident_resolved`, `incident_ignored`, `other` |
+| `known`, `owner_participates`, `replies_to_owner`, `has_attachments`, `mentions_owner`, `read_receipt_requested`, `flagged` | yes or no | `true` or `false` |
+
+The mail fields (`mail_kind`, `auto_submitted`, `precedence`, `list_id`, `unsubscribe`, `importance`, `read_receipt_requested`, `dmarc`, `notification_reason`, `flagged`) are true of mails only. The facts the sender sets (all of them but `dmarc` and `flagged`) are read only when the mail's `dmarc` is `pass`; `mail_kind: invitation` is read in every case. Which connector reads a DMARC verdict is the connector's business: see the [IMAP guide](IMAP_CONNECTOR.md) for IMAP, and the [reference](../reference/REFERENCE.md) (typed mail fields) for the others. A fact nobody knows satisfies no clause: an absent `dmarc` is never `pass`, and a `mentions_owner` the source does not tell is never `true`.
+
+**`unless` never wakes by itself.** A message that an `unless` clause excludes is not held by that rule: it falls to the next rule, or to the code default. An `unless` that no message can satisfy is refused (`unless_never`): for instance a `mentions_owner` clause on a `when` that only mails can meet, since a mail never tells it.
+
+**Precedence.** In this order: a higher `priority` first (a rule without one comes after those with one, and `none` clears it); then `urgent`; then the more specific anchor (a person, a group, a conversation, a domain, a team, a topic, an account, a space, a channel type, a channel kind, qualifiers last); then the rule with more facts; then the more attentive level. So a `mute` rule with a priority beats an `urgent` rule without one. `follow list` shows the active rules in their effective order.
+
+**Check before you set.** `visum follow test --rule '<json>' --since 30d` tries the rule on the messages others wrote in the period, without setting it and without asking for approval: how many messages it decides, whose, and which levels would change (`changes`, up to 20 message ids). Run it, show the account holder the result, then set it: `visum follow set --rule '<json>' --priority N --approval "their words"`. `visum to-handle --why ID` then shows the level, the rule that set it, its `text`, its `priority`, and the rules it outranked or excluded.
+
+**Ready-made presets.** These three are examples to propose, never to install on your own. Each is a rule the account holder can accept, change or refuse. The texts are tested against the core validation, and the same texts are in the French guide.
+
+- **Code notifications** (forge and CI mail; a mention or a review request is not in this list, so write a separate rule for it if you want one): `{"when":{"notification_reason":["ci_activity","push","state_change","own_activity","subscribed"]},"level":"watch"}`
+- **Promotions** (bulk mail from an unknown sender with an unsubscribe link): `{"when":{"unsubscribe":["link","one_click"],"known":false},"level":"mute"}`
+- **Social networks** (a social network, unless it mentions the owner or replies to them): `{"when":{"channel_kind":"social_network"},"unless":[{"mentions_owner":true},{"replies_to_owner":true}],"level":"watch"}`
+
+Code notifications and promotions read sender-set mail fields, so they decide only on mail whose `dmarc` is `pass`: on Gmail they work; on Microsoft 365 they decide nothing for now; on IMAP only when `IMAP_AUTHSERV_ID` is set (see the [IMAP guide](IMAP_CONNECTOR.md)). The social-networks preset does not depend on mail fields. Propose a preset with `visum follow test` first, then the account holder's answer, then `visum follow set --rule`.
+
 ## Checkpoints per scope
 
 - **Each space or account may have its own rhythm** (for example professional checkpoints on weekdays, a personal one at 19:00 every day). `visum checkpoint list` shows the effective schedule of each scope and its next checkpoints; read it before telling the account holder when something will come back.
@@ -129,8 +182,23 @@
 3. `visum preflight confirm PF-N --text …`: binds the exact text via SHA-256.
 4. Send with `--preflight PF-N` (valid 20 minutes, single-use). Run `--dry-run` first at the slightest doubt.
 
+**Short path: type the text once.** Visum reuses what it already holds:
+
+```bash
+visum propose --message 12 --text "…"                        # propose
+visum proposal decide …                                      # the owner decides (approve, or correct)
+visum preflight open --proposal 7 --commitment no            # binds the final text, the corrected one if corrected
+visum preflight confirm PF-3                                 # seals it, no --text
+visum send --preflight PF-3                                  # sends the sealed text
+```
+
+- `preflight open --proposal ID` takes the message, its sender and its qualified topic from the proposal; an open or refused proposal is refused (`proposal_not_validated`).
+- Without a proposal, `preflight open --message ID` still takes the sender and the qualified topic; a message with no qualified topic is refused (`topic_missing`): `visum message qualify ID --topic SLUG`, or pass `--topic`.
+- `--text` stays accepted on `confirm` and `send`; a text that differs from the sealed one is refused (`preflight_text_different`).
+
 - Never call Graph or the connector directly, not even read-only "just to check".
 - An uncertain result is never replayed: check Teams or Outlook first, then run `visum delivery resolve`.
+- **Inbox marking** is off by default: turn it on only when the account holder asks (`visum setting set marking 1 --approval "…"`), and tell them what it does: new emails left to a human get a flag or a star in their mailbox. `visum message mark ID --approval "…"` marks one email; `--remove` takes away a mark Visum set, never theirs. Turning it on with a Gmail account asks for one reconnection (`visum connection --connector gmail`): explain it to the owner.
 
 ## Emails to third parties
 

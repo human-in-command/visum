@@ -111,3 +111,22 @@ func TestIsPassLabel(t *testing.T) {
 		}
 	}
 }
+
+func TestTheAuthServIDPresenceReachesTheVerdictOnlyWhenKnown(t *testing.T) {
+	now := healthNow(t)
+	set, unset := true, false
+	base := HealthAccountInput{Account: "a", Provider: "imap", LastGoodAt: "2026-03-10T09:59:00Z"}
+	named := base
+	named.AuthServIDSet = &set
+	absent := base
+	absent.AuthServIDSet = &unset
+	if got := EvaluateAccountHealth(named, now, 60); got.AuthServIDSet == nil || !*got.AuthServIDSet {
+		t.Fatalf("a named authserv-id is not reported: %+v", got.AuthServIDSet)
+	}
+	if got := EvaluateAccountHealth(absent, now, 60); got.AuthServIDSet == nil || *got.AuthServIDSet {
+		t.Fatalf("an absent authserv-id is not reported: %+v", got.AuthServIDSet)
+	}
+	if got := EvaluateAccountHealth(base, now, 60); got.AuthServIDSet != nil {
+		t.Fatalf("a connector with no authserv-id reports one: %+v", got.AuthServIDSet)
+	}
+}

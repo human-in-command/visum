@@ -9,6 +9,16 @@
 What a push would publish is checked: every blob that a new commit adds or changes, with its path, and the author,
 committer and message of every new commit. `check --rev` checks a whole tree, `check --range` a series of commits.
 
+The cache of clean files: each (blob, path) pair found clean is remembered with the generation at which it was checked, in
+a file outside the repository (default in the Visum state folder, or --cache, or $LEAK_GATE_CACHE). Each value of the
+blacklist (addresses, domains, titles, identifiers, words, local names, phone numbers) has the generation at which it
+appeared: a remembered pair is checked again only against the values added since its generation; a value removed and
+then back is new. The rules not followed value by value (ticket patterns, owner terms), the allowances and the gate
+itself are digested as a whole: any change of one empties the cache, and so does any doubt (missing, damaged, partial,
+other version). The file holds salted digests only, never a path, a value or a term; it is private, like the database,
+and not to be shared. Only clean results are kept, never a finding. `--no-cache` checks everything; CI never uses the
+cache. Commit metadata is always checked.
+
 1. Generic rules, always (CI included): forbidden files (databases, env files, keys, logs, tokens, local agent
    notes), binaries outside docs/assets/ and site/, assets over 1 MiB, text metadata inside images (PNG text and
    eXIf chunks, JPEG Exif and XMP, WebP EXIF and XMP), private keys, access tokens, bearer secrets, private
@@ -32,6 +42,8 @@ Exit status: 0 clean, 1 findings, 2 error (a database that exists but cannot be 
 import argparse
 import collections
 import fnmatch
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -44,6 +56,8 @@ import unicodedata
 HERE = os.path.dirname(os.path.abspath(__file__))
 ALLOW_PATH = "tools/leak-gate-allow.txt"
 ALLOW_FILE = os.path.join(HERE, "leak-gate-allow.txt")
+CACHE_VERSION = 2
+CACHE_MAX_ENTRIES = 100_000
 
 # ---------------------------------------------------------------- rule 1: generic, no personal data
 SECRET_PATTERNS = (
@@ -207,39 +221,68 @@ class Blacklist:
 
     def __init__(self, addresses=(), titles=(), identifiers=(), words_=(), substrings=(),
                  ticket_keys=(), terms=(), phones=()):
-        self.addresses, self.domains = set(), set()
+        addr, domains = set(), set()
         for a in addresses:
             a = normalize((a or "").strip())
             if "@" in a:
-                self.addresses.add(a)
+                addr.add(a)
                 domain = a.rsplit("@", 1)[1]
                 if "." in domain and domain not in GENERIC_DOMAINS:
-                    self.domains.add(domain)
-        self.titles = set()
+                    domains.add(domain)
+        titles_n = set()
         for t in titles:
             t = SUBJECT_PREFIXES.sub("", normalize(t or "").strip()).strip()
             if len(t) >= MIN_TITLE and t not in GENERIC_TITLES:
-                self.titles.add(t)
-        self.identifiers = {normalize(x.strip()) for x in identifiers if x and len(x.strip()) >= 8}
-        self.words = {w for w in (normalize(x or "").strip() for x in words_)
-                      if len(w) >= MIN_WORD and re.fullmatch(r"[a-z0-9]+", w)}
-        self.substrings = {s for s in (normalize(x or "").strip() for x in substrings) if len(s) >= MIN_SUBSTRING}
-        self.strings = Strings([(a, "mail address") for a in self.addresses] +
-                               [(d, "mail domain") for d in self.domains] +
-                               [(t, "channel title") for t in self.titles] +
-                               [(x, "identifier") for x in self.identifiers] +
-                               [(s, "local name") for s in self.substrings])
+                titles_n.add(t)
+        identifiers_n = {normalize(x.strip()) for x in identifiers if x and len(x.strip()) >= 8}
+        words_n = {w for w in (normalize(x or "").strip() for x in words_)
+                   if len(w) >= MIN_WORD and re.fullmatch(r"[a-z0-9]+", w)}
+        substrings_n = {s for s in (normalize(x or "").strip() for x in substrings) if len(s) >= MIN_SUBSTRING}
         keys = sorted({k for k in ticket_keys if k and k.upper() not in NOT_TICKET_KEYS})
         self.ticket = re.compile(r"\b(?:" + "|".join(map(re.escape, keys)) + r")-[0-9]+\b") if keys else None
         self.ticket_path = re.compile(r"(?<![a-z0-9])(?:" + "|".join(re.escape(k.lower()) for k in keys) +
                                       r")[-_][0-9]+(?![0-9])", re.IGNORECASE) if keys else None
         self.terms = list(terms)
         # A phone number: its digits, whatever the spaces, dots, dashes or "+" between them; never inside a longer run.
-        self.phones = []
+        phone_digits = set()
         for number in phones:
             digits = re.sub(r"\D", "", number or "")
             if len(digits) >= MIN_PHONE_DIGITS:
-                self.phones.append(re.compile(r"(?<![0-9])" + r"[ .+\-]*".join(digits) + r"(?![0-9])"))
+                phone_digits.add(digits)
+        self._set(addr, domains, titles_n, identifiers_n, words_n, substrings_n, phone_digits)
+
+    def _set(self, addresses, domains, titles, identifiers, words, substrings, phone_digits):
+        """The matching sets, already normalized, and the automaton and the phone patterns built from them. Pure."""
+        self.addresses, self.domains, self.titles = set(addresses), set(domains), set(titles)
+        self.identifiers, self.words, self.substrings = set(identifiers), set(words), set(substrings)
+        self.phone_digits = set(phone_digits)
+        self.strings = Strings([(a, "mail address") for a in self.addresses] +
+                               [(d, "mail domain") for d in self.domains] +
+                               [(t, "channel title") for t in self.titles] +
+                               [(x, "identifier") for x in self.identifiers] +
+                               [(s, "local name") for s in self.substrings])
+        self.phones = [re.compile(r"(?<![0-9])" + r"[ .+\-]*".join(digits) + r"(?![0-9])")
+                       for digits in sorted(self.phone_digits)]
+
+    @classmethod
+    def of_values(cls, items):
+        """A blacklist of values already normalized, given as (category, value) pairs. Nothing is derived from them: a
+        domain stays a domain whatever the addresses are. Used for the values added since a clean result. Pure."""
+        by = collections.defaultdict(set)
+        for category, value in items:
+            by[category].add(value)
+        bl = cls()
+        bl._set(by["address"], by["domain"], by["title"], by["identifier"], by["word"], by["substring"], by["phone"])
+        return bl
+
+    def rules_fingerprint(self):
+        """Canonical text of the rules that are not followed value by value: the ticket patterns and the owner's terms.
+        Never printed; its digest goes in the cache, and a change of any of them empties the cache. Pure."""
+        return json.dumps({
+            "ticket": self.ticket.pattern if self.ticket else None,
+            "ticket_path": self.ticket_path.pattern if self.ticket_path else None,
+            "terms": sorted(repr((label, rx.pattern, files)) for label, rx, files in self.terms),
+        }, sort_keys=True, ensure_ascii=True)
 
     def __repr__(self):
         return "<Blacklist %d addresses, %d titles, %d words, %d terms, %d phones>" % (
@@ -364,8 +407,8 @@ def read_terms(text):
     return terms
 
 
-def default_paths(env=None):
-    env = os.environ if env is None else env
+def state_and_conf(env):
+    """The state folder and the configuration folder of the application, per platform."""
     home = os.path.expanduser("~")
     if os.name == "nt":
         state = os.path.join(env.get("LOCALAPPDATA") or os.path.join(home, "AppData", "Local"), "assistant")
@@ -373,8 +416,20 @@ def default_paths(env=None):
     else:
         state = os.path.join(home, ".local", "state", "assistant")
         conf = os.path.join(home, ".config", "assistant")
+    return state, conf
+
+
+def default_paths(env=None):
+    env = os.environ if env is None else env
+    state, conf = state_and_conf(env)
     return (env.get("ASSISTANT_DB") or os.path.join(state, "assistant.db"),
             env.get("LEAK_GATE_TERMS") or os.path.join(conf, "leak-gate.txt"))
+
+
+def default_cache_path(env=None):
+    """Where the cache of clean files lives by default: in the state folder, never in the repository."""
+    env = os.environ if env is None else env
+    return env.get("LEAK_GATE_CACHE") or os.path.join(state_and_conf(env)[0], "leak-gate-cache.json")
 
 
 def ticket_keys(values):
@@ -466,6 +521,208 @@ def build_blacklist(ci, db_path, terms_path, say):
                      terms=terms, phones=parts["phones"])
 
 
+# ---------------------------------------------------------------- the cache of clean files
+# A (blob, path) pair found clean is remembered with the generation at which it was checked. Each value of the blacklist
+# (address, domain, title, identifier, word, local name, phone number) has the generation at which it appeared. A value
+# that leaves the blacklist leaves the table; if it comes back, it gets a new generation. A pair checked at generation g
+# is clean for every value of generation <= g: when it is used again, only the values of generation > g are checked
+# against it. The rules that are not followed value by value (ticket patterns, owner terms), the allowances and the gate
+# itself are digested as a whole: a change of any of them empties the cache. Only digests are written, under a random
+# salt kept in the same file. The file is private, as the database is: it is not to be shared.
+_HEX32 = re.compile(r"[0-9a-f]{32}")
+_HEX64 = re.compile(r"[0-9a-f]{64}")
+
+
+def _mac(salt, label, data):
+    """HMAC-SHA256 under the cache's salt. Pure."""
+    return hmac.new(salt.encode("ascii"), label.encode("ascii") + b"\0" + data, hashlib.sha256).hexdigest()
+
+
+def cache_macs(salt, gate, rules, allow):
+    """Digests of what a result depends on as a whole: the gate source (bytes), the rules (text), the allowances (bytes,
+    None when there is no allow file). Pure."""
+    return {"gate": _mac(salt, "gate", gate),
+            "rules": _mac(salt, "rules", rules.encode("utf-8")),
+            "allow": _mac(salt, "allow", b"\0" if allow is None else b"\1" + allow)}
+
+
+def cache_key(salt, sha, path):
+    """The key of a (blob, path) pair: a digest, so the file holds no path. Pure."""
+    return _mac(salt, "entry", sha.encode("ascii") + b"\0" + path.encode("utf-8", "surrogatepass"))
+
+
+def value_key(salt, category, value):
+    """The key of one value of the blacklist: a salted digest of its category and its text, never the text. Pure."""
+    return _mac(salt, "value", category.encode("ascii") + b"\0" + value.encode("utf-8", "surrogatepass"))
+
+
+def blacklist_values(bl):
+    """(category, value) of every value the blacklist matches. Pure."""
+    return ([("address", v) for v in bl.addresses] + [("domain", v) for v in bl.domains] +
+            [("title", v) for v in bl.titles] + [("identifier", v) for v in bl.identifiers] +
+            [("word", v) for v in bl.words] + [("substring", v) for v in bl.substrings] +
+            [("phone", v) for v in bl.phone_digits])
+
+
+def cache_check(salt, body):
+    """Digest of the whole cache body, to tell a damaged or partial file from a sound one. Pure."""
+    return _mac(salt, "check", json.dumps(body, sort_keys=True).encode("utf-8"))
+
+
+def serialize_cache(salt, macs, gen, values, entries):
+    body = {"macs": macs, "gen": gen, "values": values, "entries": entries}
+    return json.dumps(dict(body, version=CACHE_VERSION, salt=salt, check=cache_check(salt, body)),
+                      sort_keys=True, indent=1) + "\n"
+
+
+def parse_cache(text, gate, rules, allow):
+    """(salt, gen, values, entries) of a sound cache for this gate, these rules and these allowances. None for anything
+    else (damaged, partial, other version, stale): then every file is checked. Pure."""
+    try:
+        d = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(d, dict) or d.get("version") != CACHE_VERSION:
+        return None
+    salt, gen, values, entries = d.get("salt"), d.get("gen"), d.get("values"), d.get("entries")
+    if not (isinstance(salt, str) and _HEX32.fullmatch(salt)) or type(gen) is not int or gen < 0:
+        return None
+    if not (isinstance(values, dict) and all(
+            _HEX64.fullmatch(k) and type(v) is int and 1 <= v <= gen for k, v in values.items())):
+        return None
+    if not (isinstance(entries, dict) and all(
+            _HEX64.fullmatch(k) and type(v) is int and 0 <= v <= gen for k, v in entries.items())):
+        return None
+    macs = cache_macs(salt, gate, rules, allow)
+    body = {"macs": macs, "gen": gen, "values": values, "entries": entries}
+    if d.get("macs") != macs or not isinstance(d.get("check"), str) or d["check"] != cache_check(salt, body):
+        return None
+    return salt, gen, values, entries
+
+
+def write_atomic(path, text):
+    """Writes a file in one piece: a temporary file beside it, then a rename: no reader sees half of it. Owner only."""
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+class CleanCache:
+    """The pairs found clean, each with the generation it was checked at, and the table of the values of the blacklist,
+    each with the generation it appeared at. Kept outside the repository, as digests only. Any doubt leaves it empty, so
+    every file is read again. Only clean pairs are recorded: a finding never is."""
+
+    def __init__(self, path, salt, gen, values, entries, gate, rules, allow, dirty=False):
+        self.path, self.salt, self.gen = path, salt, gen
+        self.values, self.entries = dict(values), dict(entries)
+        self.macs = cache_macs(salt, gate, rules, allow)
+        self.dirty = dirty            # the table or the file changed: the next write saves it
+        self.present, self._added_since = {}, {}
+
+    @classmethod
+    def load(cls, path, gate, rules, allow, say):
+        """The cache at `path` when it is sound for these inputs; else an empty one (said why)."""
+        if not os.path.exists(path):
+            say("leak gate: no cache of clean files yet: every file is checked")
+            parsed = None
+        else:
+            try:
+                with open(path, encoding="utf-8") as f:
+                    parsed = parse_cache(f.read(), gate, rules, allow)
+            except (OSError, UnicodeDecodeError):
+                parsed = None
+            if parsed is None:
+                say("leak gate: the cache of clean files is unusable or stale: every file is checked")
+        if parsed is None:
+            return cls(path, os.urandom(16).hex(), 0, {}, {}, gate, rules, allow, dirty=os.path.exists(path))
+        return cls(path, *parsed, gate, rules, allow)
+
+    def sync(self, bl):
+        """Follows the values of the blacklist: a new one takes the next generation, a removed one leaves the table."""
+        self.present = {value_key(self.salt, category, value): (category, value)
+                        for category, value in blacklist_values(bl)}
+        gone = [key for key in self.values if key not in self.present]
+        for key in gone:
+            del self.values[key]
+        added = [key for key in self.present if key not in self.values]
+        if added:
+            self.gen += 1
+            for key in added:
+                self.values[key] = self.gen
+        if gone or added:
+            self.dirty = True
+        self._added_since = {}
+
+    def checked_at(self, sha, path):
+        """The generation at which the pair was found clean, None when it is not known."""
+        return self.entries.get(cache_key(self.salt, sha, path))
+
+    def added_since(self, gen):
+        """The values that appeared after generation `gen`, as a blacklist of their own; None when there are none."""
+        if gen not in self._added_since:
+            items = [pair for key, pair in self.present.items() if self.values[key] > gen]
+            self._added_since[gen] = Blacklist.of_values(items) if items else None
+        return self._added_since[gen]
+
+    def settle(self, clean, flagged, say):
+        """Records this run: each clean pair at the current generation, each flagged pair not at all; then writes the
+        file atomically. A failed write is said; the check still reports its own result."""
+        for sha, path in clean:
+            self.entries[cache_key(self.salt, sha, path)] = self.gen
+        for sha, path in flagged:
+            self.entries.pop(cache_key(self.salt, sha, path), None)
+        if len(self.entries) > CACHE_MAX_ENTRIES:            # bounded: keep the pairs of this run only
+            self.entries = {cache_key(self.salt, sha, path): self.gen for sha, path in clean}
+        if not (self.dirty or clean or flagged):
+            return
+        try:
+            write_atomic(self.path, serialize_cache(self.salt, self.macs, self.gen, self.values, self.entries))
+        except OSError as e:
+            say("leak gate: the cache of clean files was not written (%s)" % (e.strerror or type(e).__name__))
+            return
+        self.dirty = False
+
+
+def inside(path, folder):
+    """True when `path` is `folder` or lies under it, links resolved. Another drive is not inside."""
+    folder = os.path.realpath(folder)
+    try:
+        return os.path.commonpath([os.path.realpath(path), folder]) == folder
+    except ValueError:
+        return False
+
+
+def gate_source():
+    """This gate's own source: a change of the gate empties the cache."""
+    with open(os.path.abspath(__file__), "rb") as f:
+        return f.read()
+
+
+def read_allow_bytes():
+    """The allow file as bytes, None when there is none."""
+    if not os.path.exists(ALLOW_FILE):
+        return None
+    with open(ALLOW_FILE, "rb") as f:
+        return f.read()
+
+
+def open_cache(a, root, bl, allow_raw, say):
+    """The cache for this run, or None. CI never uses it; --no-cache neither reads nor writes it; a cache inside the
+    repository is refused (every file is checked)."""
+    if a.ci or a.no_cache:
+        return None
+    path = a.cache or default_cache_path()
+    if inside(path, root):
+        say("leak gate: the cache is inside the repository, not used: every file is checked")
+        return None
+    return CleanCache.load(path, gate_source(), bl.rules_fingerprint(), allow_raw, say)
+
+
 # ---------------------------------------------------------------- git
 def git(root, *args, data=None):
     r = subprocess.run(["git", "-C", root] + list(args), input=data, capture_output=True)
@@ -518,19 +775,43 @@ def commit_fields(root, sha):
     return [("author", an + " <" + ae + ">"), ("committer", cn + " <" + ce + ">"), ("message", message)]
 
 
-def run_checks(root, blobs, commits, bl, say):
-    allowances = []
-    if os.path.exists(ALLOW_FILE):
-        with open(ALLOW_FILE, encoding="utf-8") as f:
-            allowances = read_allowances(f.read())
+def run_checks(root, blobs, commits, bl, say, allow_raw=None, memory=None):
+    allowances = read_allowances(allow_raw.decode("utf-8")) if allow_raw is not None else []
+    pairs = sorted({(sha, path) for sha, paths in blobs.items() for path in paths})
+    clean, flagged, todo = [], [], []          # todo: (sha, path, the blacklist the pair is checked against)
+    if memory is None:
+        todo = [(sha, path, bl) for sha, path in pairs]
+    else:
+        memory.sync(bl)
+        for sha, path in pairs:
+            since = memory.checked_at(sha, path)
+            if since is None:
+                todo.append((sha, path, bl))
+                continue
+            added = memory.added_since(since)
+            if added is None:
+                clean.append((sha, path))              # nothing was added since it was found clean
+            else:
+                todo.append((sha, path, added))
+        if clean:
+            say("leak gate: %d of %d file(s) already found clean, not checked again" % (len(clean), len(pairs)))
+        rechecked = sum(1 for _, _, use in todo if use is not bl)
+        if rechecked:
+            say("leak gate: %d file(s) checked against the values added since they were found clean" % rechecked)
+    contents = read_blobs(root, {sha for sha, _, _ in todo}) if todo else {}
     findings = []
-    contents = read_blobs(root, blobs) if blobs else {}
-    for sha, paths in blobs.items():
-        for path in sorted(set(paths)):
-            findings += ["%s:%d [%s]" % (path, no, c) for no, c in check_blob(path, contents[sha], bl, allowances)]
+    for sha, path, use in todo:
+        found = check_blob(path, contents[sha], use, allowances)
+        if found:
+            findings += ["%s:%d [%s]" % (path, no, c) for no, c in found]
+            flagged.append((sha, path))
+        else:
+            clean.append((sha, path))
     for sha in commits:
         findings += ["commit %s %s [%s]" % (sha[:12], f, c) for f, c in check_commit(sha, commit_fields(root, sha), bl)]
     findings = sorted(set(findings))
+    if memory is not None:
+        memory.settle(clean, flagged, say)
     if findings:
         say("leak gate: %d finding(s), nothing may leave:" % len(findings))
         for line in findings[:100]:
@@ -613,6 +894,11 @@ def main(argv=None):
         s.add_argument("--ci", action="store_true", help="generic rules only (no database, identity, owner terms)")
         s.add_argument("--db", help="Visum database (default: $ASSISTANT_DB or the platform default)")
         s.add_argument("--terms", help="owner terms file (default: $LEAK_GATE_TERMS or ~/.config/assistant/...)")
+        if name != "text":
+            s.add_argument("--cache", help="cache of clean files, outside the repository (default: $LEAK_GATE_CACHE "
+                                           "or the state folder)")
+            s.add_argument("--no-cache", action="store_true", help="check every file: the cache is neither read nor "
+                                                                   "written (CI always does)")
         if name == "check":
             g = s.add_mutually_exclusive_group()
             g.add_argument("--rev", default=None, help="check the whole tree of this revision (default HEAD)")
@@ -653,11 +939,15 @@ def main(argv=None):
     bl = build_blacklist(a.ci, a.db or db_default, a.terms or terms_default, say)
     if a.action == "pre-push":
         commits = pushed_commits(root, a.remote, parse_pre_push(sys.stdin.read()))
-        return run_checks(root, commit_blobs(root, commits), commits, bl, say)
-    if a.range:
+        blobs = commit_blobs(root, commits)
+    elif a.range:
         commits = git(root, "rev-list", a.range).decode().split()
-        return run_checks(root, commit_blobs(root, commits), commits, bl, say)
-    return run_checks(root, tree_blobs(root, a.rev or "HEAD"), [], bl, say)
+        blobs = commit_blobs(root, commits)
+    else:
+        commits, blobs = [], tree_blobs(root, a.rev or "HEAD")
+    allow_raw = read_allow_bytes()
+    cache = open_cache(a, root, bl, allow_raw, say)
+    return run_checks(root, blobs, commits, bl, say, allow_raw=allow_raw, memory=cache)
 
 
 if __name__ == "__main__":

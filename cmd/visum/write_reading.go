@@ -14,26 +14,19 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// runReading answers the `reading` group.
-func runReading(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, readingGroupDecl())
-}
-
-func readingGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"seen": {
-			internal: "lecture vus", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{
-				options: []optDecl{
-					{flag: "--conversation", dest: "discussion", kind: optAppendInt}, //nolint:misspell // internal dest name
-					{flag: "--dry-run", dest: "a_sec", kind: optFlag},                //nolint:misspell // internal dest name
-					{flag: "--approval", dest: "parole", kind: optText},              //nolint:misspell // internal dest name
-				},
+// readingSeenLeaf is `reading seen`.
+func readingSeenLeaf() verbDecl {
+	return verbDecl{
+		internal: "lecture vus", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{
+			options: []optDecl{
+				{flag: "--conversation", dest: "discussion", kind: optAppendInt}, //nolint:misspell // internal dest name
+				{flag: "--dry-run", dest: "a_sec", kind: optFlag},                //nolint:misspell // internal dest name
+				{flag: "--approval", dest: "parole", kind: optText},              //nolint:misspell // internal dest name
 			},
-			native: readingSeenVerb,
 		},
+		native: readingSeenVerb,
 	}
-	return groupDecl{object: "reading", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // readingSeenVerb answers `reading seen` natively (`cmd_lecture_vus`): the plan of the old unread

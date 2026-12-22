@@ -362,3 +362,17 @@ func intPtrValue(value *int) core.Value {
 	}
 	return core.IntValue(int64(*value))
 }
+
+// toHandleCommandDecl declares the options `runToHandle` reads through parseLeaf.
+func toHandleCommandDecl() commandDecl {
+	return commandDecl{options: []optDecl{
+		{flag: "--checkpoint", dest: "checkpoint", kind: optText},
+		{flag: "--limit", dest: "limit", kind: optInt},
+		{flag: "--all", dest: "all", kind: optFlag},
+		{flag: "--why", dest: "why", kind: optVariadic},
+		{flag: "--messages", dest: "messages", kind: optFlag},
+		{flag: "--awaiting-reply", dest: "awaiting", kind: optFlag},
+		{flag: "--since", dest: "since", kind: optText},
+		{flag: "--space", dest: "space", kind: optText},
+	}}
+}

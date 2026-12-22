@@ -145,7 +145,7 @@ func (d *DB) Welcome(ctx context.Context, opts WelcomeOptions) (WelcomeResult, e
 			return WelcomeResult{}, err
 		}
 	}
-	return result, nil
+	return d.reachWelcome(result), nil
 }
 
 // welcomeCore reads the owner, settings, mandates, wake-ups, triage counts, groups, paces,

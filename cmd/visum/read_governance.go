@@ -62,24 +62,16 @@ func rawJSONValue(raw json.RawMessage) core.Value {
 
 // --- approval ---
 
-// runApproval answers the `approval` group.
-func runApproval(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, approvalGroupDecl())
-}
-
-func approvalGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"list": {
-			internal: "parole lister", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--status", dest: "statut", kind: optChoice, choices: core.ApprovalCheckStatuses}, //nolint:misspell // internal dest name
-				{flag: "--limit", dest: "limite", kind: optInt},                                          //nolint:misspell // internal dest name
-			}},
-			native: approvalListVerb,
-		},
-		"verify": approvalVerifyDecl(),
+// approvalListLeaf is `approval list`.
+func approvalListLeaf() verbDecl {
+	return verbDecl{
+		internal: "parole lister", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--status", dest: "statut", kind: optChoice, choices: core.ApprovalCheckStatuses}, //nolint:misspell // internal dest name
+			{flag: "--limit", dest: "limite", kind: optInt},                                          //nolint:misspell // internal dest name
+		}},
+		native: approvalListVerb,
 	}
-	return groupDecl{object: "approval", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // approvalListVerb answers `approval list` natively.
@@ -125,29 +117,26 @@ func approvalLineValue(line store.ApprovalLine) core.Value {
 
 // --- mode ---
 
-// runMode answers the `mode` group.
-func runMode(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, modeGroupDecl())
+// modeMatrixLeaf is `mode matrix`.
+func modeMatrixLeaf() verbDecl {
+	return verbDecl{
+		internal: "mode matrice", //nolint:misspell // internal command name, translated at the boundary
+		native:   modeMatrixVerb,
+	}
 }
 
-func modeGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"matrix": {
-			internal: "mode matrice", //nolint:misspell // internal command name, translated at the boundary
-			native:   modeMatrixVerb,
-		},
-		"show": {
-			internal: "mode voir", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--channel", dest: "canal", kind: optText},                                              //nolint:misspell // internal dest name
-				{flag: "--channel-type", dest: "canal_type", kind: optChoice, choices: core.StyleChannelTypes}, //nolint:misspell // internal dest name
-				{flag: "--person", dest: "personne", kind: optText},                                            //nolint:misspell // internal dest name
-				{flag: "--topic", dest: "sujet", kind: optText},                                                //nolint:misspell // internal dest name
-			}},
-			native: modeShowVerb,
-		},
+// modeShowLeaf is `mode show`.
+func modeShowLeaf() verbDecl {
+	return verbDecl{
+		internal: "mode voir", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--channel", dest: "canal", kind: optText},                                              //nolint:misspell // internal dest name
+			{flag: "--channel-type", dest: "canal_type", kind: optChoice, choices: core.StyleChannelTypes}, //nolint:misspell // internal dest name
+			{flag: "--person", dest: "personne", kind: optText},                                            //nolint:misspell // internal dest name
+			{flag: "--topic", dest: "sujet", kind: optText},                                                //nolint:misspell // internal dest name
+		}},
+		native: modeShowVerb,
 	}
-	return groupDecl{object: "mode", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // modeEntityFailure maps a refused reference of `mode show` to its catalogue refusal.
@@ -279,32 +268,23 @@ func matrixLineValue(line store.MatrixLine) core.Value {
 
 // --- mandate ---
 
-// runMandate answers the `mandate` group.
-func runMandate(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, mandateGroupDecl())
+// mandateListLeaf is `mandate list`.
+func mandateListLeaf() verbDecl {
+	return verbDecl{
+		internal: "mandat lister", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--all", dest: "tous", kind: optFlag}, //nolint:misspell // internal dest name
+		}},
+		native: mandateListVerb,
+	}
 }
 
-func mandateGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"confirm": mandateDecideDecl("mandat confirmer", "--reason", "raison", mandateConfirmVerb), //nolint:misspell // internal names, translated at the boundary
-		"list": {
-			internal: "mandat lister", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--all", dest: "tous", kind: optFlag}, //nolint:misspell // internal dest name
-			}},
-			native: mandateListVerb,
-		},
-		"refuse": mandateDecideDecl("mandat refuser", "--reason", "raison", mandateRefuseVerb),  //nolint:misspell // internal names, translated at the boundary
-		"review": mandateDecideDecl("mandat revoir", "--remark", "remarque", mandateReviewVerb), //nolint:misspell // internal names, translated at the boundary
-		"revoke": mandateDecideDecl("mandat revoquer", "--reason", "raison", mandateRevokeVerb), //nolint:misspell // internal names, translated at the boundary
-		"set":    mandateSetDecl(),
-		"suggestions": {
-			internal: "mandat suggestions", //nolint:misspell // internal command name, translated at the boundary
-			native:   mandateSuggestionsVerb,
-		},
-		"topics": mandateTopicsDecl(),
+// mandateSuggestionsLeaf is `mandate suggestions`.
+func mandateSuggestionsLeaf() verbDecl {
+	return verbDecl{
+		internal: "mandat suggestions", //nolint:misspell // internal command name, translated at the boundary
+		native:   mandateSuggestionsVerb,
 	}
-	return groupDecl{object: "mandate", verbs: verbs, order: sortedVerbs(verbs)}
 }
 
 // mandateListVerb answers `mandate list` natively.
@@ -444,4 +424,24 @@ func candidateLineValues(lines []store.CandidateLine) []core.Value {
 		values[i] = core.ObjectValue(obj)
 	}
 	return values
+}
+
+// mandateConfirmLeaf is `mandate confirm`.
+func mandateConfirmLeaf() verbDecl {
+	return mandateDecideDecl("mandat confirmer", "--reason", "raison", mandateConfirmVerb) //nolint:misspell // internal names, translated at the boundary
+}
+
+// mandateRefuseLeaf is `mandate refuse`.
+func mandateRefuseLeaf() verbDecl {
+	return mandateDecideDecl("mandat refuser", "--reason", "raison", mandateRefuseVerb) //nolint:misspell // internal names, translated at the boundary
+}
+
+// mandateReviewLeaf is `mandate review`.
+func mandateReviewLeaf() verbDecl {
+	return mandateDecideDecl("mandat revoir", "--remark", "remarque", mandateReviewVerb) //nolint:misspell // internal names, translated at the boundary
+}
+
+// mandateRevokeLeaf is `mandate revoke`.
+func mandateRevokeLeaf() verbDecl {
+	return mandateDecideDecl("mandat revoquer", "--reason", "raison", mandateRevokeVerb) //nolint:misspell // internal names, translated at the boundary
 }

@@ -58,6 +58,9 @@ type fakeMailServer struct {
 	dialErr           error
 	connections       int
 	writeEffects      int
+	flagged           map[int]bool // by UID
+	stores            []string     // the UID STORE commands received
+	dropStore         bool         // cut the connection on a STORE, without an answer
 	serverTLS         *tls.Config
 	rootCAs           *x509.CertPool
 }
@@ -361,9 +364,42 @@ func (s *fakeMailServer) handleIMAPUID(r *bufio.Reader, w io.Writer, tag, folder
 			_, _ = io.WriteString(w, tag+" NO UID not found\r\n")
 			return
 		}
+		if !strings.Contains(strings.ToUpper(sub[1]), "RFC822") {
+			s.mu.Lock()
+			flags := ""
+			if s.flagged[uid] {
+				flags = `\Flagged`
+			}
+			s.mu.Unlock()
+			_, _ = fmt.Fprintf(w, "* 1 FETCH (UID %d FLAGS (%s))\r\n%s OK FETCH completed\r\n", uid, flags, tag)
+			return
+		}
 		_, _ = fmt.Fprintf(w, "* 1 FETCH (UID %d RFC822 {%d}\r\n", uid, len(raw))
 		_, _ = w.Write(raw)
 		_, _ = io.WriteString(w, ")\r\n"+tag+" OK FETCH completed\r\n")
+
+	case "STORE":
+		uid, convErr := strconv.Atoi(args[0])
+		if convErr != nil {
+			_, _ = io.WriteString(w, tag+" NO invalid UID\r\n")
+			return
+		}
+		s.mu.Lock()
+		s.stores = append(s.stores, sub[1])
+		s.writeEffects++
+		if s.flagged == nil {
+			s.flagged = map[int]bool{}
+		}
+		s.flagged[uid] = strings.Contains(sub[1], "+FLAGS")
+		drop := s.dropStore
+		s.mu.Unlock()
+		if drop {
+			if closer, ok := w.(io.Closer); ok {
+				_ = closer.Close()
+			}
+			return
+		}
+		_, _ = io.WriteString(w, tag+" OK STORE completed\r\n")
 
 	default:
 		_, _ = io.WriteString(w, tag+" BAD unsupported UID command\r\n")

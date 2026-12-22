@@ -26,6 +26,7 @@ type Connector struct {
 	environment connectors.Environment
 	tokens      *connectors.TokenKeeper
 	api         *apiClient
+	markRight   bool // the next sign-in asks for gmail.modify
 
 	ownerMu   sync.Mutex
 	owner     *core.SourceAccount
@@ -98,6 +99,7 @@ func (*Connector) Capabilities() core.ConnectorCapabilities {
 		BlindCopy:           true,
 		InlineMailImages:    true,
 		CalendarFilter:      true,
+		Marks:               []core.MarkKind{core.MarkStar},
 	}
 }
 

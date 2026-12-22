@@ -21,62 +21,95 @@ import (
 
 // --- message ---
 
-// runMessage answers the `message` group.
-func runMessage(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, messageGroupDecl())
+// messageConfirmLeaf is `message confirm`.
+func messageConfirmLeaf() verbDecl {
+	return verbDecl{
+		internal: "message confirmer", //nolint:misspell // internal command name, translated at the boundary
+		decl:     messageConfirmDecl(), native: messageConfirmVerb,
+	}
 }
 
-func messageGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"confirm": {
-			internal: "message confirmer", //nolint:misspell // internal command name, translated at the boundary
-			decl:     messageConfirmDecl(), native: messageConfirmVerb,
-		},
-		"refetch-mail-fields": { //nolint:misspell // internal command name, translated at the boundary
-			internal: "message relire-champs-mail", //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{options: mailFieldsOptions()}, native: messageRefetchMailFieldsVerb,
-		},
-		"refetch-source-class": { //nolint:misspell // internal command name, translated at the boundary
-			internal: "message relire-classe-source", //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{options: refetchOptions(true)}, native: messageRefetchSourceClassVerb,
-		},
-		"search": {
-			internal: "message chercher", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{
-				positionals: []posDecl{{name: "texte", required: true}},                 //nolint:misspell // internal positional name
-				options:     []optDecl{{flag: "--limit", dest: "limite", kind: optInt}}, //nolint:misspell // internal dest name
-			},
-			native: messageSearchVerb,
-		},
-		"sender": {
-			internal: "message emetteur", //nolint:misspell // internal command name, translated at the boundary
-			decl:     messageSenderDecl(), native: messageSenderVerb,
-		},
-		"sender-backfill": {
-			internal: "message emetteur-reprendre", //nolint:misspell // internal command name, translated at the boundary
-			decl:     senderBackfillDecl(), native: senderBackfillVerb,
-		},
-		"backfill-bursts": {
-			internal: "message rafale-reprendre", //nolint:misspell // internal command name, translated at the boundary
-			decl:     messageBackfillBurstsDecl(), native: messageBackfillBurstsVerb,
-		},
-		"qualify": {
-			internal: "message qualifier", //nolint:misspell // internal command name, translated at the boundary
-			decl:     messageQualifyDecl(), native: messageQualifyVerb,
-		},
-		"show": {
-			internal: "message voir", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{
-				positionals: []posDecl{{name: "id", required: true, isInt: false}},
-				options: []optDecl{
-					{flag: "--fresh", dest: "frais", kind: optFlag}, //nolint:misspell // internal dest name
-					{flag: "--full", dest: "entier", kind: optFlag}, //nolint:misspell // internal dest name
-				},
-			},
-			native: messageShowVerb,
-		},
+// messageMarkLeaf is `message mark`.
+func messageMarkLeaf() verbDecl {
+	return verbDecl{
+		internal: "message marquer", //nolint:misspell // internal command name, translated at the boundary
+		decl:     messageMarkDecl(), native: messageMarkVerb,
 	}
-	return groupDecl{object: "message", verbs: verbs, order: sortedVerbs(verbs)}
+}
+
+// messageRefetchMailFieldsLeaf is `message refetch-mail-fields`.
+func messageRefetchMailFieldsLeaf() verbDecl {
+	return verbDecl{ //nolint:misspell // internal command name, translated at the boundary
+		internal: "message relire-champs-mail", //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{options: mailFieldsOptions()}, native: messageRefetchMailFieldsVerb,
+	}
+}
+
+// messageRefetchSourceClassLeaf is `message refetch-source-class`.
+func messageRefetchSourceClassLeaf() verbDecl {
+	return verbDecl{ //nolint:misspell // internal command name, translated at the boundary
+		internal: "message relire-classe-source", //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{options: refetchOptions(true)}, native: messageRefetchSourceClassVerb,
+	}
+}
+
+// messageSearchLeaf is `message search`.
+func messageSearchLeaf() verbDecl {
+	return verbDecl{
+		internal: "message chercher", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{
+			positionals: []posDecl{{name: "texte", required: true}},                 //nolint:misspell // internal positional name
+			options:     []optDecl{{flag: "--limit", dest: "limite", kind: optInt}}, //nolint:misspell // internal dest name
+		},
+		native: messageSearchVerb,
+	}
+}
+
+// messageSenderLeaf is `message sender`.
+func messageSenderLeaf() verbDecl {
+	return verbDecl{
+		internal: "message emetteur", //nolint:misspell // internal command name, translated at the boundary
+		decl:     messageSenderDecl(), native: messageSenderVerb,
+	}
+}
+
+// messageSenderBackfillLeaf is `message sender-backfill`.
+func messageSenderBackfillLeaf() verbDecl {
+	return verbDecl{
+		internal: "message emetteur-reprendre", //nolint:misspell // internal command name, translated at the boundary
+		decl:     senderBackfillDecl(), native: senderBackfillVerb,
+	}
+}
+
+// messageBackfillBurstsLeaf is `message backfill-bursts`.
+func messageBackfillBurstsLeaf() verbDecl {
+	return verbDecl{
+		internal: "message rafale-reprendre", //nolint:misspell // internal command name, translated at the boundary
+		decl:     messageBackfillBurstsDecl(), native: messageBackfillBurstsVerb,
+	}
+}
+
+// messageQualifyLeaf is `message qualify`.
+func messageQualifyLeaf() verbDecl {
+	return verbDecl{
+		internal: "message qualifier", //nolint:misspell // internal command name, translated at the boundary
+		decl:     messageQualifyDecl(), native: messageQualifyVerb,
+	}
+}
+
+// messageShowLeaf is `message show`.
+func messageShowLeaf() verbDecl {
+	return verbDecl{
+		internal: "message voir", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{
+			positionals: []posDecl{{name: "id", required: true, isInt: false}},
+			options: []optDecl{
+				{flag: "--fresh", dest: "frais", kind: optFlag}, //nolint:misspell // internal dest name
+				{flag: "--full", dest: "entier", kind: optFlag}, //nolint:misspell // internal dest name
+			},
+		},
+		native: messageShowVerb,
+	}
 }
 
 // parseStrictInt is int() of the reference on one identifier token.
@@ -178,30 +211,31 @@ func messageSearchVerb(native nativeRead, v *leafValues, internal string, wantJS
 
 // --- context ---
 
-// runContext answers the `context` group.
-func runContext(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, contextGroupDecl())
+// contextCaseLeaf is `context case`.
+func contextCaseLeaf() verbDecl {
+	return verbDecl{
+		internal: "contexte dossier", //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{positionals: []posDecl{{name: "id", required: true}}},
+		native:   contextCaseVerb,
+	}
 }
 
-func contextGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"case": {
-			internal: "contexte dossier", //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{positionals: []posDecl{{name: "id", required: true}}},
-			native:   contextCaseVerb,
-		},
-		"message": {
-			internal: "contexte message", //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{positionals: []posDecl{{name: "id", required: true}}},
-			native:   contextMessageVerb,
-		},
-		"person": {
-			internal: "contexte personne", //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{positionals: []posDecl{{name: "id", required: true}}},
-			native:   contextPersonVerb,
-		},
+// contextMessageLeaf is `context message`.
+func contextMessageLeaf() verbDecl {
+	return verbDecl{
+		internal: "contexte message", //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{positionals: []posDecl{{name: "id", required: true}}},
+		native:   contextMessageVerb,
 	}
-	return groupDecl{object: "context", verbs: verbs, order: sortedVerbs(verbs)}
+}
+
+// contextPersonLeaf is `context person`.
+func contextPersonLeaf() verbDecl {
+	return verbDecl{
+		internal: "contexte personne", //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{positionals: []posDecl{{name: "id", required: true}}},
+		native:   contextPersonVerb,
+	}
 }
 
 func contextOptionsOf(native nativeRead) store.ContextOptions {
@@ -272,34 +306,33 @@ func caseFailure(native nativeRead, internal string, id int64, err error, wantJS
 
 // --- channel ---
 
-// runChannel answers the `channel` group.
-func runChannel(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, channelGroupDecl())
+// channelAttachMembersLeaf is `channel attach-members`.
+func channelAttachMembersLeaf() verbDecl {
+	return verbDecl{
+		internal: "canal membres-rattacher", //nolint:misspell // internal command name, translated at the boundary
+		decl:     channelAttachMembersDecl(), native: channelAttachMembersVerb,
+	}
 }
 
-func channelGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"attach-members": {
-			internal: "canal membres-rattacher", //nolint:misspell // internal command name, translated at the boundary
-			decl:     channelAttachMembersDecl(), native: channelAttachMembersVerb,
-		},
-		"list": {
-			internal: "canal lister", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--type", dest: "type", kind: optChoice, choices: store.ChannelTypes},
-				{flag: "--search", dest: "cherche", kind: optText}, //nolint:misspell // internal dest name
-				{flag: "--limit", dest: "limite", kind: optInt},    //nolint:misspell // internal dest name
-			}},
-			native: channelListVerb,
-		},
-		"make-reactive": channelMakeReactiveDecl(),
-		"reactive": {
-			internal: "canal reactifs", //nolint:misspell // internal command name, translated at the boundary
-			native:   channelReactiveVerb,
-		},
-		"set": channelSetDecl(),
+// channelListLeaf is `channel list`.
+func channelListLeaf() verbDecl {
+	return verbDecl{
+		internal: "canal lister", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--type", dest: "type", kind: optChoice, choices: store.ChannelTypes},
+			{flag: "--search", dest: "cherche", kind: optText}, //nolint:misspell // internal dest name
+			{flag: "--limit", dest: "limite", kind: optInt},    //nolint:misspell // internal dest name
+		}},
+		native: channelListVerb,
 	}
-	return groupDecl{object: "channel", verbs: verbs, order: sortedVerbs(verbs)}
+}
+
+// channelReactiveLeaf is `channel reactive`.
+func channelReactiveLeaf() verbDecl {
+	return verbDecl{
+		internal: "canal reactifs", //nolint:misspell // internal command name, translated at the boundary
+		native:   channelReactiveVerb,
+	}
 }
 
 // channelListVerb answers `channel list` natively.
@@ -344,9 +377,9 @@ func channelReactiveVerb(native nativeRead, v *leafValues, internal string, want
 
 // --- exchanges ---
 
-// runExchanges answers the bare `exchanges` command.
-func runExchanges(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runBare(argv, req, prog0, stdout, stderr, verbDecl{
+// exchangesLeaf is the bare `exchanges`.
+func exchangesLeaf() verbDecl {
+	return verbDecl{
 		internal: "echanges", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
 			{flag: "--person", dest: "personne", kind: optText, required: true}, //nolint:misspell // internal dest name
@@ -359,7 +392,7 @@ func runExchanges(argv []string, req request, prog0 string, stdout, stderr io.Wr
 			{flag: "--tool", dest: "outil", kind: optText},                                                       //nolint:misspell // internal dest name
 		}},
 		native: exchangesVerb,
-	})
+	}
 }
 
 // exchangesVerb answers `exchanges` natively.
@@ -431,48 +464,64 @@ func channelTypesText() string { return strings.Join(core.ExchangeChannelTypes, 
 
 // --- mail (delegated: the reference always reads at the source connector) ---
 
-// runMail answers the `mail` group: `dedupe` runs natively (#457), every other verb stays with
-// Python (it reads at the source connector).
-func runMail(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
-	return runGroup(argv, req, prog0, stdout, stderr, mailGroupDecl())
+// mailCreateLeaf is `mail create`.
+func mailCreateLeaf() verbDecl {
+	return verbDecl{
+		internal: "mail creer", //nolint:misspell // internal command name, translated at the boundary
+		decl:     mailCreateDecl(), native: mailCreateVerb,
+	}
 }
 
-func mailGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"create": {
-			internal: "mail creer", //nolint:misspell // internal command name, translated at the boundary
-			decl:     mailCreateDecl(), native: mailCreateVerb,
-		},
-		"dedupe": {internal: "mail dedoublonner", //nolint:misspell // internal command name, translated at the boundary
-			decl: mailDedupeDecl(), native: mailDedupeVerb},
-		"forward": {
-			internal: "mail transferer", //nolint:misspell // internal command name, translated at the boundary
-			decl:     mailForwardDecl(), native: mailForwardVerb,
-		},
-		"refetch-bodies": { //nolint:misspell // internal command name, translated at the boundary
-			internal: "mail relire-corps", //nolint:misspell // internal command name, translated at the boundary
-			decl:     commandDecl{options: refetchOptions(false)}, native: mailRefetchBodiesVerb,
-		},
-		"reply": {
-			internal: "mail repondre", //nolint:misspell // internal command name, translated at the boundary
-			decl:     mailReplyDecl(), native: mailReplyVerb,
-		},
-		"search": { //nolint:misspell // internal command name, translated at the boundary
-			internal: "mail chercher", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{
-				positionals: []posDecl{{name: "query", required: true}}, // the name the reference cites
-				options: append([]optDecl{{flag: "--max", dest: "max", kind: optInt}},
-					mailFilterOptions()...),
-			},
-			native: mailSearchVerb,
-		},
-		"thread": { //nolint:misspell // internal command name, translated at the boundary
-			internal: "mail fil", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--message", dest: "message", kind: optInt, required: true},
-			}},
-			native: mailThreadVerb,
-		},
+// mailDedupeLeaf is `mail dedupe`.
+func mailDedupeLeaf() verbDecl {
+	return verbDecl{internal: "mail dedoublonner", //nolint:misspell // internal command name, translated at the boundary
+		decl: mailDedupeDecl(), native: mailDedupeVerb}
+}
+
+// mailForwardLeaf is `mail forward`.
+func mailForwardLeaf() verbDecl {
+	return verbDecl{
+		internal: "mail transferer", //nolint:misspell // internal command name, translated at the boundary
+		decl:     mailForwardDecl(), native: mailForwardVerb,
 	}
-	return groupDecl{object: "mail", verbs: verbs, order: sortedVerbs(verbs)}
+}
+
+// mailRefetchBodiesLeaf is `mail refetch-bodies`.
+func mailRefetchBodiesLeaf() verbDecl {
+	return verbDecl{ //nolint:misspell // internal command name, translated at the boundary
+		internal: "mail relire-corps", //nolint:misspell // internal command name, translated at the boundary
+		decl:     commandDecl{options: refetchOptions(false)}, native: mailRefetchBodiesVerb,
+	}
+}
+
+// mailReplyLeaf is `mail reply`.
+func mailReplyLeaf() verbDecl {
+	return verbDecl{
+		internal: "mail repondre", //nolint:misspell // internal command name, translated at the boundary
+		decl:     mailReplyDecl(), native: mailReplyVerb,
+	}
+}
+
+// mailSearchLeaf is `mail search`.
+func mailSearchLeaf() verbDecl {
+	return verbDecl{ //nolint:misspell // internal command name, translated at the boundary
+		internal: "mail chercher", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{
+			positionals: []posDecl{{name: "query", required: true}}, // the name the reference cites
+			options: append([]optDecl{{flag: "--max", dest: "max", kind: optInt}},
+				mailFilterOptions()...),
+		},
+		native: mailSearchVerb,
+	}
+}
+
+// mailThreadLeaf is `mail thread`.
+func mailThreadLeaf() verbDecl {
+	return verbDecl{ //nolint:misspell // internal command name, translated at the boundary
+		internal: "mail fil", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--message", dest: "message", kind: optInt, required: true},
+		}},
+		native: mailThreadVerb,
+	}
 }

@@ -24,7 +24,7 @@ func runAgenda(argv []string, req request, prog0 string, stdout, stderr io.Write
 			return runAgendaBlock(argv, prog0, req, group, stdout, stderr)
 		}
 	}
-	return runGroup(argv, req, prog0, stdout, stderr, agendaGroupDecl())
+	return runGroup(argv, req, prog0, stdout, stderr, groupDeclOf("agenda"))
 }
 
 // runAgendaBlock answers the `agenda block` sub-group natively (`link`, `propose-removal`, `remove`).
@@ -48,80 +48,80 @@ func runAgendaBlock(argv []string, prog0 string, req request, group groupVerb, s
 		return writeUsage(argv, stringPointer("agenda block"),
 			"the following arguments are required: <verb>", stdout, stderr)
 	}
-	rest := tokens[group.at+1:][sub.at+1:]
-	switch sub.verb {
-	case "link":
-		return runLeafVerb(argv, prog0, "agenda block link", rest, sub.globals, sub.unknown, agendaBlockLinkDecl(), stdout, stderr)
-	case "propose-removal":
-		return runLeafVerb(argv, prog0, "agenda block propose-removal", rest, sub.globals, sub.unknown,
-			agendaBlockProposeRemovalDecl(), stdout, stderr)
-	case "remove":
-		return runLeafVerb(argv, prog0, "agenda block remove", rest, sub.globals, sub.unknown,
-			agendaBlockRemoveDecl(), stdout, stderr)
-	default:
+	public := "agenda block " + sub.verb
+	leaf, known := commandOf(public)
+	if !known {
 		return writeUsage(argv, stringPointer("agenda block"),
-			"argument <verb>: invalid choice: '"+sub.verb+"' (choose from link, propose-removal, remove)",
-			stdout, stderr)
+			"argument <verb>: invalid choice: '"+sub.verb+"' (choose from "+
+				strings.Join(verbsOf("agenda block"), ", ")+")", stdout, stderr)
+	}
+	return runLeafVerb(argv, prog0, public, tokens[group.at+1:][sub.at+1:], sub.globals, sub.unknown, leaf.verb(),
+		stdout, stderr)
+}
+
+// agendaBlocksLeaf is `agenda blocks`.
+func agendaBlocksLeaf() verbDecl {
+	return verbDecl{
+		internal: "agenda blocs", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--all", dest: "tous", kind: optFlag}, //nolint:misspell // internal dest name
+		}},
+		native: agendaBlocksVerb,
 	}
 }
 
-func agendaGroupDecl() groupDecl {
-	verbs := map[string]verbDecl{
-		"block": {internal: "agenda bloc"}, //nolint:misspell // internal command name, translated at the boundary
-		"blocks": {
-			internal: "agenda blocs", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--all", dest: "tous", kind: optFlag}, //nolint:misspell // internal dest name
-			}},
-			native: agendaBlocksVerb,
-		},
-		"confirm": agendaConfirmDecl(),
-		"conflicts": {
-			internal: "agenda conflits", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--days", dest: "jours", kind: optInt}, //nolint:misspell // internal dest name
-			}},
-			native: agendaConflictsVerb,
-		},
-		"create":   agendaCreateDecl(),
-		"decision": agendaDecisionDecl(),
-		"decisions": {
-			internal: "agenda decisions", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--event", dest: "evenement", kind: optText},    //nolint:misspell // internal dest name
-				{flag: "--history", dest: "historique", kind: optFlag}, //nolint:misspell // internal dest name
-				{flag: "--limit", dest: "limite", kind: optInt},        //nolint:misspell // internal dest name
-			}},
-			native: agendaDecisionsVerb,
-		},
-		"delete": agendaDeleteDecl(),
-		"list": {
-			internal: "agenda lister", //nolint:misspell // internal command name, translated at the boundary
-			decl: commandDecl{options: []optDecl{
-				{flag: "--days", dest: "jours", kind: optInt}, //nolint:misspell // internal dest name
-				{flag: "--from", dest: "du", kind: optText},   //nolint:misspell // internal dest name
-				{flag: "--to", dest: "au", kind: optText},     //nolint:misspell // internal dest name
-				{flag: "--agenda", dest: "agenda", kind: optText},
-				{flag: "--space", dest: "espace", kind: optText},                                                     //nolint:misspell // internal dest name
-				{flag: "--category", dest: "categorie", kind: optChoice, choices: []string{"perso", "pro", "autre"}}, //nolint:misspell // internal dest name and stored category values, shared with Python
-				{flag: "--account", dest: "compte", kind: optText},                                                   //nolint:misspell // internal dest name
-				{flag: "--tool", dest: "outil", kind: optText},                                                       //nolint:misspell // internal dest name
-				{flag: "--connector", dest: "connecteur", kind: optText},                                             //nolint:misspell // internal dest name
-				{flag: "--conflicts", dest: "conflits", kind: optFlag},                                               //nolint:misspell // internal dest name
-				{flag: "--no-reply", dest: "sans_reponse", kind: optFlag},                                            //nolint:misspell // internal dest name
-				{flag: "--read-source", dest: "lire_source", kind: optFlag},                                          //nolint:misspell // internal dest name
-			}},
-			native: agendaListVerb,
-		},
-		"meeting": agendaMeetingDecl(),
-		"modify":  agendaModifyDecl(),
-		"pending": {
-			internal: "agenda en-attente", //nolint:misspell // internal command name, translated at the boundary
-			native:   agendaPendingVerb,
-		},
-		"reply": agendaReplyDecl(),
+// agendaConflictsLeaf is `agenda conflicts`.
+func agendaConflictsLeaf() verbDecl {
+	return verbDecl{
+		internal: "agenda conflits", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--days", dest: "jours", kind: optInt}, //nolint:misspell // internal dest name
+		}},
+		native: agendaConflictsVerb,
 	}
-	return groupDecl{object: "agenda", verbs: verbs, order: sortedVerbs(verbs)}
+}
+
+// agendaDecisionsLeaf is `agenda decisions`.
+func agendaDecisionsLeaf() verbDecl {
+	return verbDecl{
+		internal: "agenda decisions", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--event", dest: "evenement", kind: optText},    //nolint:misspell // internal dest name
+			{flag: "--history", dest: "historique", kind: optFlag}, //nolint:misspell // internal dest name
+			{flag: "--limit", dest: "limite", kind: optInt},        //nolint:misspell // internal dest name
+		}},
+		native: agendaDecisionsVerb,
+	}
+}
+
+// agendaListLeaf is `agenda list`.
+func agendaListLeaf() verbDecl {
+	return verbDecl{
+		internal: "agenda lister", //nolint:misspell // internal command name, translated at the boundary
+		decl: commandDecl{options: []optDecl{
+			{flag: "--days", dest: "jours", kind: optInt}, //nolint:misspell // internal dest name
+			{flag: "--from", dest: "du", kind: optText},   //nolint:misspell // internal dest name
+			{flag: "--to", dest: "au", kind: optText},     //nolint:misspell // internal dest name
+			{flag: "--agenda", dest: "agenda", kind: optText},
+			{flag: "--space", dest: "espace", kind: optText},                                                     //nolint:misspell // internal dest name
+			{flag: "--category", dest: "categorie", kind: optChoice, choices: []string{"perso", "pro", "autre"}}, //nolint:misspell // internal dest name and stored category values, shared with Python
+			{flag: "--account", dest: "compte", kind: optText},                                                   //nolint:misspell // internal dest name
+			{flag: "--tool", dest: "outil", kind: optText},                                                       //nolint:misspell // internal dest name
+			{flag: "--connector", dest: "connecteur", kind: optText},                                             //nolint:misspell // internal dest name
+			{flag: "--conflicts", dest: "conflits", kind: optFlag},                                               //nolint:misspell // internal dest name
+			{flag: "--no-reply", dest: "sans_reponse", kind: optFlag},                                            //nolint:misspell // internal dest name
+			{flag: "--read-source", dest: "lire_source", kind: optFlag},                                          //nolint:misspell // internal dest name
+		}},
+		native: agendaListVerb,
+	}
+}
+
+// agendaPendingLeaf is `agenda pending`.
+func agendaPendingLeaf() verbDecl {
+	return verbDecl{
+		internal: "agenda en-attente", //nolint:misspell // internal command name, translated at the boundary
+		native:   agendaPendingVerb,
+	}
 }
 
 // anchorWarning is the calendar-anchor warning line, "" when the anchor is fresh.
@@ -148,6 +148,12 @@ func agendaListVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		Account: v.text("compte"), Connector: v.text("connecteur"), Tool: v.text("outil"), //nolint:misspell // internal dest names
 	}
 	var warnings []string
+	if v.flag("lire_source") && native.db.Reach() != nil { //nolint:misspell // internal dest name
+		// the reread stores the events it finds: not cut to a reach yet (#721)
+		return writeAppFailure(native, internal, core.OutsideReachError(
+			"`agenda list --read-source` stores what it reads and is not cut to a reach yet: drop --read-source"),
+			wantJSON, stdout, stderr)
+	}
 	if v.flag("lire_source") { //nolint:misspell // internal dest name: a window beyond the collection window, read-only, on demand
 		more, code, done := agendaReadSourceWindowOf(native, v, internal, opts, wantJSON, stdout, stderr)
 		if done {
