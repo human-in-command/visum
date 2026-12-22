@@ -27,16 +27,15 @@ const (
 )
 
 // mcpExposure says in which list of `visum mcp` the leaf is a tool. Every leaf is one of the full list
-// (--all-tools) unless it says mcpNever; the short list, the default one, is chosen leaf by leaf.
+// (--all-tools) unless it says mcpNever; the short list, the default one, is chosen leaf by leaf. In both lists, a
+// server whose calls need a client key shows only what the role of its key allows (listedAsTool).
 type mcpExposure int
 
 const (
-	// mcpByRole: a tool of the full list, a governance leaf being listed to the console only.
-	mcpByRole mcpExposure = iota
-	// mcpShort: a tool of both lists, under the same role rule.
+	// mcpFull: a tool of the full list only.
+	mcpFull mcpExposure = iota
+	// mcpShort: a tool of both lists.
 	mcpShort
-	// mcpAnyRole: a governance tool of both lists, whatever the role: the three that were tools before roles.
-	mcpAnyRole
 	// mcpNever: not a tool: it serves a protocol or a socket, manages the keys, prints the manual, builds a demo,
 	// reads standard input or never returns.
 	mcpNever
@@ -48,25 +47,20 @@ func (d commandDescriptor) toolName() string {
 	return strings.NewReplacer(" ", "_", "-", "_").Replace(d.path)
 }
 
-// mcpListing is what a tool list is asked for: console is the role that may see governance, all the full list.
+// mcpListing is what a tool list is asked for: all is the full list; gated says the calls of the server need a
+// client key (protected mode), and role is the role of that key, "" when it has none that verifies.
 type mcpListing struct {
-	console, all bool
+	all, gated bool
+	role       string
 }
 
-// listedAsTool says `visum mcp` lists the leaf in this listing.
+// listedAsTool says `visum mcp` lists the leaf in this listing. The list is a convenience: the gate of each call
+// stays the guard.
 func (d commandDescriptor) listedAsTool(listing mcpListing) bool {
-	switch d.mcp {
-	case mcpNever:
+	if d.mcp == mcpNever || (d.mcp == mcpFull && !listing.all) {
 		return false
-	case mcpAnyRole:
-		return true
-	case mcpByRole:
-		if !listing.all {
-			return false
-		}
-	case mcpShort:
 	}
-	return listing.console || d.effect != effectGovernance
+	return !listing.gated || core.RoleAllows(listing.role, d.class)
 }
 
 // commandDescriptor declares one command leaf. A leaf answered over an open database gives verb; a leaf that reads
@@ -149,7 +143,7 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 
 		{path: "auto resume", verb: autoResumeDecl, class: core.ClassGovernance, effect: effectGovernance},
 		{path: "auto state", verb: autoStateLeaf, class: core.ClassRead, effect: effectRead},
-		{path: "auto suspend", verb: autoSuspendDecl, class: core.ClassDraft, effect: effectGovernance, mcp: mcpAnyRole},
+		{path: "auto suspend", verb: autoSuspendDecl, class: core.ClassDraft, effect: effectGovernance, mcp: mcpShort},
 		{path: "backup", verb: backupDecl, class: core.ClassGovernance, effect: effectLocal},
 		{path: "brief", name: "brief", run: runBrief, args: briefCommandDecl, class: core.ClassRead, effect: effectRead, mcp: mcpShort, reach: true},
 		{path: "candidates", verb: candidatesLeaf, class: core.ClassRead, effect: effectRead},
@@ -194,9 +188,9 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "exchanges", verb: exchangesLeaf, class: core.ClassRead, effect: effectRead},
 
 		{path: "follow list", verb: followListLeaf, class: core.ClassRead, effect: effectRead, mcp: mcpShort},
-		{path: "follow priority", verb: followPriorityDecl, class: core.ClassGovernance, effect: effectGovernance, mcp: mcpAnyRole},
+		{path: "follow priority", verb: followPriorityDecl, class: core.ClassGovernance, effect: effectGovernance, mcp: mcpShort},
 		{path: "follow remove", verb: followRemoveDecl, class: core.ClassGovernance, effect: effectGovernance},
-		{path: "follow set", verb: followSetDecl, class: core.ClassGovernance, effect: effectGovernance, mcp: mcpAnyRole},
+		{path: "follow set", verb: followSetDecl, class: core.ClassGovernance, effect: effectGovernance, mcp: mcpShort},
 		{path: "follow test", verb: followTestDecl, class: core.ClassRead, effect: effectRead},
 
 		{path: "group add", verb: groupAddLeaf, class: core.ClassGovernance, effect: effectLocal},

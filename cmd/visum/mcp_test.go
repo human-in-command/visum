@@ -24,7 +24,7 @@ func testCompileMCPTools(t *testing.T) map[string]mcpCompiledTool {
 	if err != nil {
 		t.Fatalf("translator: %v", err)
 	}
-	compiled, err := compileMCPTools(cat, tr, mcpListing{console: true, all: true})
+	compiled, err := compileMCPTools(cat, tr, mcpListing{all: true})
 	if err != nil {
 		t.Fatalf("compileMCPTools: %v", err)
 	}
@@ -102,7 +102,7 @@ func TestParseMCPArgs(t *testing.T) {
 
 func TestMCPToolSchemaGenerationFromCatalogue(t *testing.T) {
 	tools := testCompileMCPTools(t)
-	if want := len(mcpToolSpecs(mcpListing{console: true, all: true})); len(tools) != want {
+	if want := len(mcpToolSpecs(mcpListing{all: true})); len(tools) != want {
 		t.Fatalf("expected %d tools, got %d", want, len(tools))
 	}
 
@@ -176,7 +176,7 @@ func TestMCPToolCatalogueParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, spec := range mcpToolSpecs(mcpListing{console: true, all: true}) {
+	for _, spec := range mcpToolSpecs(mcpListing{all: true}) {
 		entry, ok := cat.Commands[spec.catalogueKey]
 		if !ok {
 			t.Fatalf("%s: missing catalogue entry %q", spec.name, spec.catalogueKey)

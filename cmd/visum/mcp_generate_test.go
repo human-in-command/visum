@@ -33,7 +33,7 @@ func toolNames(specs []mcpToolSpec) []string {
 }
 
 func TestEveryLeafNotFlaggedOutIsATool(t *testing.T) {
-	listed := toolNames(mcpToolSpecs(mcpListing{console: true, all: true}))
+	listed := toolNames(mcpToolSpecs(mcpListing{all: true}))
 	var out []string
 	for _, d := range commandTable() {
 		if d.mcp == mcpNever {
@@ -65,23 +65,6 @@ func TestTheShortListIsTheHistoricToolsAndMessageClaim(t *testing.T) {
 	}
 }
 
-// Without the console role, the only governance tools are the three that were tools before roles (#800), in both
-// lists.
-func TestGovernanceIsNotListedWithoutTheConsoleRole(t *testing.T) {
-	for _, listing := range []mcpListing{{}, {all: true}} {
-		var governance []string
-		for _, spec := range mcpToolSpecs(listing) {
-			if d, ok := commandOf(spec.catalogueKey); ok && d.effect == effectGovernance {
-				governance = append(governance, spec.name)
-			}
-		}
-		slices.Sort(governance)
-		if want := []string{"auto_suspend", "follow_priority", "follow_set"}; !slices.Equal(governance, want) {
-			t.Errorf("%+v: governance tools listed: got %q, want %q", listing, governance, want)
-		}
-	}
-}
-
 // Every tool has a schema a client accepts, and every argument it declares reaches the parser of its command as what
 // it is: no unknown token, no value left out, every positional in place.
 func TestEveryToolCallReadsBackThroughTheParser(t *testing.T) {
@@ -93,7 +76,7 @@ func TestEveryToolCallReadsBackThroughTheParser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tools, err := compileMCPTools(cat, tr, mcpListing{console: true, all: true})
+	tools, err := compileMCPTools(cat, tr, mcpListing{all: true})
 	if err != nil {
 		t.Fatal(err)
 	}

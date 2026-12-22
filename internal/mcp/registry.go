@@ -20,6 +20,8 @@ type Tool struct {
 	Description string                                                     `json:"description"`
 	InputSchema json.RawMessage                                            `json:"inputSchema"`
 	Handler     func(context.Context, json.RawMessage) (ToolResult, error) `json:"-"`
+	// Hidden keeps the tool out of tools/list; tools/call still runs its handler.
+	Hidden bool `json:"-"`
 }
 
 // ToolResult is the MCP CallToolResult of one tool call: content for success, the structured error details
@@ -70,13 +72,15 @@ func (r *Registry) Get(name string) *Tool {
 	return r.tools[name]
 }
 
-// List returns all registered tools sorted by name, for deterministic tools/list output.
+// List returns the registered tools that are not hidden, sorted by name, for deterministic tools/list output.
 func (r *Registry) List() []*Tool {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	out := make([]*Tool, 0, len(r.tools))
 	for _, tool := range r.tools {
-		out = append(out, tool)
+		if !tool.Hidden {
+			out = append(out, tool)
+		}
 	}
 	slices.SortFunc(out, func(a, b *Tool) int {
 		return strings.Compare(a.Name, b.Name)

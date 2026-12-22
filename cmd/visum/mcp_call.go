@@ -27,12 +27,12 @@ type execRunnerFunc func(ctx context.Context, argv []string) (stdout []byte, std
 
 // mcpToolRunner builds CLI calls for compiled MCP tools and executes them as child processes.
 type mcpToolRunner struct {
-	exe    string
-	env    []string
-	db     string
-	actor  string
-	all    bool // --all-tools: the full list instead of the short one
-	execFn execRunnerFunc
+	exe     string
+	env     []string
+	db      string
+	actor   string
+	listing mcpListing // what tools/list shows, read once when the server starts
+	execFn  execRunnerFunc
 }
 
 func newMCPToolRunner(exe string, environ []string, db, actor string) *mcpToolRunner {
@@ -46,7 +46,17 @@ func newMCPToolRunner(exe string, environ []string, db, actor string) *mcpToolRu
 	return r
 }
 
-// buildMCPRegistry compiles all MCP tools from the catalogue and registers their handlers.
+// mcpChildEnv is the environment of the children: the server's, with the key given by --client-key over the variable.
+// The key never goes into the arguments of a child.
+func mcpChildEnv(environ []string, flagKey string) []string {
+	if flagKey == "" {
+		return childEnv(environ, nil)
+	}
+	return childEnv(environ, map[string]string{envClientKey: flagKey})
+}
+
+// buildMCPRegistry compiles the MCP tools from the catalogue and registers their handlers. A tool the role of the
+// key does not allow is registered hidden: calling it runs the command, whose gate refuses it (#800).
 func buildMCPRegistry(runner *mcpToolRunner) (*mcp.Registry, error) {
 	cat, err := loadHelpCatalogue()
 	if err != nil {
@@ -56,14 +66,16 @@ func buildMCPRegistry(runner *mcpToolRunner) (*mcp.Registry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load english translator: %w", err)
 	}
-	tools, err := compileMCPTools(cat, tr, mcpListing{all: runner.all})
+	tools, err := compileMCPTools(cat, tr, mcpListing{all: runner.listing.all})
 	if err != nil {
 		return nil, err
 	}
 	reg := mcp.NewRegistry()
 	for _, compiled := range tools {
 		tool := compiled
+		leaf, _ := commandOf(tool.spec.catalogueKey)
 		if err := reg.Register(&mcp.Tool{
+			Hidden:      !leaf.listedAsTool(runner.listing),
 			Name:        tool.spec.name,
 			Description: tool.description,
 			InputSchema: tool.inputSchema,

@@ -845,6 +845,22 @@ download an attachment (mail or chat file) or pasted image, mark it read; delete
  ],
  "additionalProperties": false
 }
+auto_resume: visum auto resume [auto resume]
+re-enable automatic sending (owner's approval required)
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  }
+ },
+ "required": [
+  "approval"
+ ],
+ "additionalProperties": false
+}
 auto_state: visum auto state [auto state]
 kill switch, phase, and active mandates
 {
@@ -1145,6 +1161,28 @@ change a case's status; closing or abandoning closes its open messages (case_clo
  },
  "required": [
   "state",
+  "id"
+ ],
+ "additionalProperties": false
+}
+case_unlink: visum case unlink [case unlink]
+remove a link from a case (owner's approval required)
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ id flag="" kind=1 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "id": {
+   "type": "integer",
+   "description": "link id (from case show or link search)"
+  }
+ },
+ "required": [
+  "approval",
   "id"
  ],
  "additionalProperties": false
@@ -1736,6 +1774,28 @@ set or clear (none) the priority of a follow-up rule: a higher one wins over spe
   "approval",
   "id",
   "priority"
+ ],
+ "additionalProperties": false
+}
+follow_remove: visum follow remove [follow remove]
+remove a follow-up rule (owner's approval required)
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ id flag="" kind=1 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "id": {
+   "type": "integer",
+   "description": "follow rule id"
+  }
+ },
+ "required": [
+  "approval",
+  "id"
  ],
  "additionalProperties": false
 }
@@ -2609,6 +2669,33 @@ read the full thread of a known email from the source (read-only)
  ],
  "additionalProperties": false
 }
+mandate_confirm: visum mandate confirm [mandate confirm]
+activate a proposed mandate (owner's approval required)
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ reason flag="--reason" kind=2 variadic=false optional=false required=false
+ id flag="" kind=1 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "id": {
+   "type": "integer",
+   "description": "mandate id"
+  },
+  "reason": {
+   "type": "string",
+   "description": "reason or justification"
+  }
+ },
+ "required": [
+  "approval",
+  "id"
+ ],
+ "additionalProperties": false
+}
 mandate_list: visum mandate list [mandate list]
 active and proposed mandates (--all: full history); flags due reviews
  all flag="--all" kind=0 variadic=false optional=false required=false
@@ -2622,11 +2709,256 @@ active and proposed mandates (--all: full history); flags due reviews
  },
  "additionalProperties": false
 }
+mandate_refuse: visum mandate refuse [mandate refuse]
+owner declines a proposed mandate
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ reason flag="--reason" kind=2 variadic=false optional=false required=false
+ id flag="" kind=1 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "id": {
+   "type": "integer",
+   "description": "mandate id"
+  },
+  "reason": {
+   "type": "string",
+   "description": "reason or justification"
+  }
+ },
+ "required": [
+  "approval",
+  "id"
+ ],
+ "additionalProperties": false
+}
+mandate_review: visum mandate review [mandate review]
+monthly review: owner keeps an active mandate
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ remark flag="--remark" kind=2 variadic=false optional=false required=false
+ id flag="" kind=1 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "id": {
+   "type": "integer",
+   "description": "mandate id"
+  },
+  "remark": {
+   "type": "string",
+   "description": "remark recorded with the review"
+  }
+ },
+ "required": [
+  "approval",
+  "id"
+ ],
+ "additionalProperties": false
+}
+mandate_revoke: visum mandate revoke [mandate revoke]
+revoke a mandate (rules stop applying, nothing is deleted)
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ reason flag="--reason" kind=2 variadic=false optional=false required=false
+ id flag="" kind=1 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "id": {
+   "type": "integer",
+   "description": "mandate id"
+  },
+  "reason": {
+   "type": "string",
+   "description": "reason or justification"
+  }
+ },
+ "required": [
+  "approval",
+  "id"
+ ],
+ "additionalProperties": false
+}
+mandate_set: visum mandate set [mandate set]
+create a mandate: active with --approval, otherwise proposed; requires at least one matrix rule
+ title flag="--title" kind=2 variadic=false optional=false required=true
+ text flag="--text" kind=2 variadic=false optional=false required=false
+ channel flag="--channel" kind=2 variadic=false optional=false required=false
+ channel-type flag="--channel-type" kind=2 variadic=false optional=false required=false
+ person flag="--person" kind=2 variadic=false optional=false required=false
+ topic flag="--topic" kind=2 variadic=false optional=false required=false
+ group flag="--group" kind=2 variadic=false optional=false required=false
+ send flag="--send" kind=2 variadic=false optional=false required=false
+ mark flag="--mark" kind=2 variadic=false optional=false required=false
+ marked-text flag="--marked-text" kind=2 variadic=false optional=false required=false
+ line flag="--line" kind=3 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+ commitment flag="--commitment" kind=0 variadic=false optional=false required=false
+ supervision flag="--supervision" kind=2 variadic=false optional=false required=false
+ expires-at flag="--expires-at" kind=2 variadic=false optional=false required=false
+ origin flag="--origin" kind=2 variadic=false optional=false required=false
+ justification flag="--justification" kind=2 variadic=false optional=false required=false
+ ticket flag="--ticket" kind=2 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "channel": {
+   "type": "string",
+   "description": "channel (id, title or external ref)"
+  },
+  "channel-type": {
+   "type": "string",
+   "description": "conversation type",
+   "enum": [
+    "conversation_mail",
+    "one_on_one_chat",
+    "group_chat",
+    "team_channel",
+    "notes",
+    "agenda"
+   ]
+  },
+  "commitment": {
+   "type": "boolean",
+   "description": "the mandate allows texts that COMMIT the owner (staffing, figures, costs, meeting, taking a topic on); never by default; activating it requires the owner's approval"
+  },
+  "expires-at": {
+   "type": "string",
+   "description": "ISO expiration date (optional; no expiry by default)"
+  },
+  "group": {
+   "type": "string",
+   "description": "contact group slug"
+  },
+  "justification": {
+   "type": "string",
+   "description": "why the mandate is granted"
+  },
+  "line": {
+   "type": "array",
+   "description": "additional matrix rule line (channel=...;person=...;topic=...;send=...;mark=...)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "mark": {
+   "type": "string",
+   "description": "marked (\"🤖 Assistant\") or ninja; default marked (configurable)",
+   "enum": [
+    "marked",
+    "ninja"
+   ]
+  },
+  "marked-text": {
+   "type": "string",
+   "description": "mention that marks a sent message, in place of the default one"
+  },
+  "origin": {
+   "type": "string",
+   "description": "who proposed the mandate: owner, suggested, assistant or import",
+   "enum": [
+    "owner",
+    "suggested",
+    "assistant",
+    "import"
+   ]
+  },
+  "person": {
+   "type": "string",
+   "description": "person (id, slug, name or email)"
+  },
+  "send": {
+   "type": "string",
+   "description": "primary rule send mode",
+   "enum": [
+    "auto",
+    "proposal",
+    "never"
+   ]
+  },
+  "supervision": {
+   "type": "string",
+   "description": "how the agent's sends are supervised",
+   "enum": [
+    "report_each_time",
+    "report_at_checkpoint",
+    "none",
+    "per_phase"
+   ]
+  },
+  "text": {
+   "type": "string",
+   "description": "message or content text"
+  },
+  "ticket": {
+   "type": "string",
+   "description": "ticket reference of the mandate"
+  },
+  "title": {
+   "type": "string",
+   "description": "mandate title"
+  },
+  "topic": {
+   "type": "string",
+   "description": "topic (id, slug or label)"
+  }
+ },
+ "required": [
+  "title"
+ ],
+ "additionalProperties": false
+}
 mandate_suggestions: visum mandate suggestions [mandate suggestions]
 decision log stats by conversation x person x topic (no fixed rule: agent judgment)
 {
  "type": "object",
  "properties": {},
+ "additionalProperties": false
+}
+mandate_topics: visum mandate topics [mandate topics]
+add to a mandate the topics it answers on its own (owner's approval required); its words do not change
+ topic flag="--topic" kind=3 variadic=false optional=false required=true
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ id flag="" kind=1 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "id": {
+   "type": "integer",
+   "description": "mandate id"
+  },
+  "topic": {
+   "type": "array",
+   "description": "topic (id, slug or label)",
+   "items": {
+    "type": "string"
+   }
+  }
+ },
+ "required": [
+  "topic",
+  "approval",
+  "id"
+ ],
  "additionalProperties": false
 }
 message_backfill_bursts: visum message backfill-bursts [message backfill-bursts]
@@ -3433,6 +3765,71 @@ inspect a merge (rows moved, closed, kept) to understand or manually undo it
  ],
  "additionalProperties": false
 }
+person_nature: visum person nature [person nature]
+person nature (human|machine|list): read by the wake-up filter; an automated sender = machine
+ nature flag="--nature" kind=2 variadic=false optional=false required=true
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ ref flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "nature": {
+   "type": "string",
+   "description": "nature: human, machine or list",
+   "enum": [
+    "human",
+    "machine",
+    "list"
+   ]
+  },
+  "ref": {
+   "type": "string",
+   "description": "person id or slug"
+  }
+ },
+ "required": [
+  "nature",
+  "approval",
+  "ref"
+ ],
+ "additionalProperties": false
+}
+person_seal: visum person seal [person seal]
+seal a person (owner's decision): their messages are no longer read or stored; --purge counts or removes the stored ones
+ purge flag="--purge" kind=0 variadic=false optional=false required=false
+ apply flag="--apply" kind=0 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ ref flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "apply": {
+   "type": "boolean",
+   "description": "with --purge: back up the database, then delete what the dry run counts"
+  },
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "purge": {
+   "type": "boolean",
+   "description": "count the sealed messages of this person and what hangs on them (dry run, counts only)"
+  },
+  "ref": {
+   "type": "string",
+   "description": "person id or slug"
+  }
+ },
+ "required": [
+  "approval",
+  "ref"
+ ],
+ "additionalProperties": false
+}
 person_search: visum person search [person search]
 fuzzy search (names, aliases, phonetics)
  limit flag="--limit" kind=1 variadic=false optional=false required=false
@@ -3516,6 +3913,92 @@ link a person to a topic (or --remove); versioned
  "required": [
   "ref",
   "topic"
+ ],
+ "additionalProperties": false
+}
+person_trust: visum person trust [person trust]
+set trust level (new version)
+ level flag="--level" kind=2 variadic=false optional=false required=true
+ reason flag="--reason" kind=2 variadic=false optional=false required=true
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+ ref flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "level": {
+   "type": "string",
+   "description": "trust level",
+   "enum": [
+    "to_qualify",
+    "medium",
+    "high"
+   ]
+  },
+  "reason": {
+   "type": "string",
+   "description": "reason or justification"
+  },
+  "ref": {
+   "type": "string",
+   "description": "person id or slug"
+  }
+ },
+ "required": [
+  "level",
+  "reason",
+  "ref"
+ ],
+ "additionalProperties": false
+}
+person_unseal: visum person unseal [person unseal]
+lift a person's seal (owner's decision); purged messages are never restored
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ ref flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "ref": {
+   "type": "string",
+   "description": "person id or slug"
+  }
+ },
+ "required": [
+  "approval",
+  "ref"
+ ],
+ "additionalProperties": false
+}
+phase_set: visum phase set [phase set]
+change operating phase (owner's approval required)
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ phase flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "phase": {
+   "type": "string",
+   "description": "phase: adoption or cruise",
+   "enum": [
+    "adoption",
+    "cruise"
+   ]
+  }
+ },
+ "required": [
+  "approval",
+  "phase"
  ],
  "additionalProperties": false
 }
@@ -3859,6 +4342,50 @@ inspect a pre-flight, its rendered context, and its state
  },
  "required": [
   "reference"
+ ],
+ "additionalProperties": false
+}
+proposal_decide: visum proposal decide [proposal decide]
+log the owner's answer (owner's approval) and compute the verdict
+ answer flag="--answer" kind=2 variadic=false optional=false required=true
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ final-text flag="--final-text" kind=2 variadic=false optional=false required=false
+ remark flag="--remark" kind=2 variadic=false optional=false required=false
+ id flag="" kind=1 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "answer": {
+   "type": "string",
+   "description": "owner's answer: validated_as_is, corrected, refused or no_follow_up",
+   "enum": [
+    "validated_as_is",
+    "corrected",
+    "refused",
+    "no_follow_up"
+   ]
+  },
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "final-text": {
+   "type": "string",
+   "description": "text the owner corrected to (with corrected)"
+  },
+  "id": {
+   "type": "integer",
+   "description": "proposal id"
+  },
+  "remark": {
+   "type": "string",
+   "description": "remark on the decision"
+  }
+ },
+ "required": [
+  "answer",
+  "approval",
+  "id"
  ],
  "additionalProperties": false
 }
@@ -4645,6 +5172,28 @@ change when a rule matters and what it concerns (each axis given is replaced)
  ],
  "additionalProperties": false
 }
+rule_confirm: visum rule confirm [rule confirm]
+the owner confirms a rule you inferred: it becomes one they stated
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ id flag="" kind=1 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said it"
+  },
+  "id": {
+   "type": "integer",
+   "description": "the rule"
+  }
+ },
+ "required": [
+  "approval",
+  "id"
+ ],
+ "additionalProperties": false
+}
 rule_list: visum rule list [rule list]
 rules in force (--all: removed and ended ones too)
  moment flag="--moment" kind=3 variadic=false optional=false required=false
@@ -4968,6 +5517,64 @@ personal settings: value, default and where the value comes from
  "properties": {},
  "additionalProperties": false
 }
+setting_reset: visum setting reset [setting reset]
+drop a value set with `setting set`: back to assistant.ini or the default
+ space flag="--space" kind=2 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+ name flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "name": {
+   "type": "string",
+   "description": "setting name"
+  },
+  "space": {
+   "type": "string",
+   "description": "only for this space (slug)"
+  }
+ },
+ "required": [
+  "name"
+ ],
+ "additionalProperties": false
+}
+setting_set: visum setting set [setting set]
+change a personal setting, from the next pass on
+ space flag="--space" kind=2 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+ name flag="" kind=2 variadic=false optional=false required=true
+ value flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "name": {
+   "type": "string",
+   "description": "setting name"
+  },
+  "space": {
+   "type": "string",
+   "description": "only for this space (slug)"
+  },
+  "value": {
+   "type": "string",
+   "description": "new value of the setting"
+  }
+ },
+ "required": [
+  "name",
+  "value"
+ ],
+ "additionalProperties": false
+}
 space_list: visum space list [space list]
 active spaces (id, slug, name, category) and their accounts
 {
@@ -5039,6 +5646,28 @@ active style rows (--all: include closed ones)
    "description": "topic (id, slug or label)"
   }
  },
+ "additionalProperties": false
+}
+style_refuse: visum style refuse [style refuse]
+owner declines a style proposal (owner's approval required)
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ id flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "id": {
+   "type": "string",
+   "description": "writing style id"
+  }
+ },
+ "required": [
+  "approval",
+  "id"
+ ],
  "additionalProperties": false
 }
 style_resolve: visum style resolve [style resolve]
@@ -5114,6 +5743,36 @@ one line per contact/topic to validate, ready to put to the owner as a question
    "description": "maximum number of results"
   }
  },
+ "additionalProperties": false
+}
+style_validate: visum style validate [style validate]
+owner validates a style proposal (owner's approval required); --correct field=value creates a new version
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ correct flag="--correct" kind=3 variadic=false optional=false required=false
+ id flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "correct": {
+   "type": "array",
+   "description": "field=value (repeatable)",
+   "items": {
+    "type": "string"
+   }
+  },
+  "id": {
+   "type": "string",
+   "description": "writing style id"
+  }
+ },
+ "required": [
+  "approval",
+  "id"
+ ],
  "additionalProperties": false
 }
 to_handle: visum to-handle [to-handle]
@@ -5322,6 +5981,32 @@ close a wake-up (acted or nothing to do); optionally qualify its open messages
  "required": [
   "follow-up",
   "number"
+ ],
+ "additionalProperties": false
+}
+wakeup_incoming: visum wakeup incoming [wakeup incoming]
+incoming-message wake-up (adoption phase): state | enable | disable (enable/disable require the owner's approval)
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
+ action flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "action": {
+   "type": "string",
+   "description": "default from channel: message, mail, or agenda",
+   "enum": [
+    "enable",
+    "disable",
+    "state"
+   ]
+  },
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify; required to enable and disable"
+  }
+ },
+ "required": [
+  "action"
  ],
  "additionalProperties": false
 }

@@ -20,8 +20,7 @@ type mcpToolSpec struct {
 	catalogueKey string
 }
 
-// mcpToolSpecs is the tools of one listing, in the order of the command table. No client key has a role yet (#800),
-// so `visum mcp` never asks as the console.
+// mcpToolSpecs is the tools of one listing, in the order of the command table.
 func mcpToolSpecs(listing mcpListing) []mcpToolSpec {
 	return mcpToolsFrom(commandTable(), listing)
 }
