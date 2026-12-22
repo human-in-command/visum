@@ -93,3 +93,9 @@ docs/guides/WHATSAPP_CONNECTOR.md	Hello
 internal/architecture_test.go	build
 site/llms.txt	Odea
 site/llms.txt	odea
+
+# Documented public addresses of GitHub notification mails (the cc address that carries the reason): the shared mail
+# header parser and its tests match them.
+internal/connectors/wire/headers_*.go	noreply.github.com
+internal/connectors/wire/headers_*.go	notifications@github.com
+internal/connectors/wire/headers_*.go	"@github.com"
