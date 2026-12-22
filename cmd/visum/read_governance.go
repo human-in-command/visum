@@ -433,7 +433,7 @@ func candidateLineValues(lines []store.CandidateLine) []core.Value {
 			fld("sujet", nullableTextValue(line.Topic)),                       //nolint:misspell // internal key, translated at the boundary
 		)
 		if line.CurrentMode != nil {
-			obj.Set("mode_actuel", objectOf( //nolint:misspell // internal key, kept as the reference answers it
+			obj.Set("mode_actuel", objectOf( //nolint:misspell // internal key, translated at the boundary (names.json)
 				fld("envoi", core.StringValue(line.CurrentMode.Send)),       //nolint:misspell // internal key, translated at the boundary
 				fld("marque", core.StringValue(line.CurrentMode.Mark)),      //nolint:misspell // internal key, translated at the boundary
 				fld("mandat_id", int64PtrValue(line.CurrentMode.MandateID)), //nolint:misspell // internal key, translated at the boundary
