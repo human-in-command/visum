@@ -160,7 +160,7 @@ func (c *agendaWriteCall) summary(mode core.SendMode, action core.ActionRequest,
 		fld("texte_canonique", core.StringValue(c.canonical)), //nolint:misspell // internal key, translated at the boundary
 		fld("engagement", objectOf(fld("requis", core.StringValue(commitment.Required)), fld("raison", core.StringValue(commitment.Reason)))), //nolint:misspell // internal keys, translated at the boundary
 		fld("refus", core.ListValue(refusalVals)),                  //nolint:misspell // internal key, translated at the boundary
-		fld("alertes", core.PreflightAlertsValue(alerts)),          //nolint:misspell // internal key, translated at the boundary
+		fld("alertes", core.PreflightAlertsOutputValue(alerts)),    //nolint:misspell // internal key, translated at the boundary
 		fld("explication_mode", stringListValue(mode.Explanation)), //nolint:misspell // internal key, translated at the boundary
 		fld("conflits_engages", overlapSubjectList(committed)),     //nolint:misspell // internal key, translated at the boundary
 		fld("conflits_leves", overlapSubjectList(lifted)),          //nolint:misspell // internal key, translated at the boundary

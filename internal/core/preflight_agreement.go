@@ -154,7 +154,7 @@ type DeclaredMail struct {
 // AgreementAlert is the alert of a pre-flight that commits the owner and waits for their agreement (`alerte_accord`).
 // A nil mail is a message.
 func AgreementAlert(mail *DeclaredMail, tr *Translator) PreflightAlert {
-	alert := PreflightAlert{Code: "engagement_accord_requis", Severity: AlertAttention}
+	alert := PreflightAlert{Code: alertCodeEngagementAccordRequis, Severity: AlertAttention}
 	if mail != nil && mailWithoutProposal(mail.Operation) {
 		alert.Text = tr.M("preflight.alerte_engagement_mail_seul",
 			StringParam("operation", tr.Name(CategoryCommands, mail.Operation)))

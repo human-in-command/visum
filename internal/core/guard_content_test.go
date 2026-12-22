@@ -306,7 +306,7 @@ func TestContentRefusalsAreSpelledAsPythonSpellsThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"code":"contenu_bloque:` + remaining[0].Code + `","reason":` + strconv.Quote(refusals[0].Reason) +
+	want := `{"code":"content_blocked:` + remaining[0].Code + `","reason":` + strconv.Quote(refusals[0].Reason) +
 		`,"rule":"content check","excerpt":` + strconv.Quote(*refusals[0].Excerpt) + `,"position":` + strconv.Itoa(*refusals[0].Position) + `}`
 	if string(raw) != want {
 		t.Errorf("refusal = %s\nwant      %s", raw, want)

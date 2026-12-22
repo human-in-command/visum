@@ -123,13 +123,13 @@ func PreflightAlerts(c PreflightContext, tr *Translator) ([]PreflightAlert, []st
 			}
 		}
 		if len(others) > 0 {
-			list.add("mail_hors_titulaire", AlertBlocking, tr.T("preflight.alerte_mail_hors_titulaire",
+			list.add(alertCodeMailHorsTitulaire, AlertBlocking, tr.T("preflight.alerte_mail_hors_titulaire",
 				StringParam("autres", strings.Join(others, ", "))))
 		}
 	}
 	for _, item := range c.Cases {
 		if item.NeverFollowUp && item.State != "clos" && item.State != "abandonne" { //nolint:misspell // name shared with Python
-			list.add("dossier_ne_jamais_relancer", AlertAttention, tr.T("preflight.alerte_dossier_ne_jamais_relancer",
+			list.add(alertCodeDossierNeJamaisRelancer, AlertAttention, tr.T("preflight.alerte_dossier_ne_jamais_relancer",
 				IntParam("id", item.ID), StringParam("titre", item.Title)))
 		}
 	}
@@ -140,17 +140,17 @@ func PreflightAlerts(c PreflightContext, tr *Translator) ([]PreflightAlert, []st
 			}
 			return strings.Join(list, ", ")
 		}
-		list.add("destinataires_incoherents", AlertBlocking, tr.T("preflight.alerte_destinataires_incoherents",
+		list.add(alertCodeDestinatairesIncoherents, AlertBlocking, tr.T("preflight.alerte_destinataires_incoherents",
 			StringParam("en_trop", names(c.ExtraRecipients)), StringParam("manquants", names(c.MissingRecipients))))
 	}
 	for _, person := range c.People {
 		personAlerts(list, person, tr)
 	}
 	if slices.Contains(c.GuardTypes, "terme_interdit") || slices.Contains(c.GuardTypes, "membres_exacts") {
-		list.add("canal_a_garde", AlertInfo, tr.T("preflight.alerte_canal_a_garde"))
+		list.add(alertCodeCanalAGarde, AlertInfo, tr.T("preflight.alerte_canal_a_garde"))
 	}
 	if c.ChannelType == ChannelNotes {
-		list.add("marque_imposee_notes", AlertInfo, tr.T("preflight.alerte_marque_imposee_notes"))
+		list.add(alertCodeMarqueImposeeNotes, AlertInfo, tr.T("preflight.alerte_marque_imposee_notes"))
 	}
 	return sortAlerts(list.alerts), list.questions
 }
@@ -159,7 +159,7 @@ func PreflightAlerts(c PreflightContext, tr *Translator) ([]PreflightAlert, []st
 func modeAlerts(list *alertList, c PreflightContext, tr *Translator) {
 	switch c.Mode.Send {
 	case SendNever:
-		list.add("mode_jamais", AlertBlocking, tr.T("preflight.alerte_mode_jamais"))
+		list.add(alertCodeModeJamais, AlertBlocking, tr.T("preflight.alerte_mode_jamais"))
 	case SendProposal:
 		text := c.Mode.OnOwnerAgreement
 		if text == "" {
@@ -168,13 +168,13 @@ func modeAlerts(list *alertList, c PreflightContext, tr *Translator) {
 				text = tr.T("preflight.alerte_validation_requise_mail")
 			}
 		}
-		list.add("validation_requise", AlertAttention, text)
+		list.add(alertCodeValidationRequise, AlertAttention, text)
 	case SendAuto:
 	default:
-		list.add("mode_inconnu", AlertBlocking, unknownModeRefusal(tr, c.Mode.Send, "").Reason)
+		list.add(alertCodeModeInconnu, AlertBlocking, unknownModeRefusal(tr, c.Mode.Send, "").Reason)
 	}
 	if c.AutoSuspended {
-		list.add("auto_suspendu", AlertAttention, tr.T("preflight.alerte_auto_suspendu"))
+		list.add(alertCodeAutoSuspendu, AlertAttention, tr.T("preflight.alerte_auto_suspendu"))
 	}
 }
 
@@ -183,7 +183,7 @@ func topicAlerts(list *alertList, c PreflightContext, tr *Translator) {
 	if c.Topic == nil {
 		if c.FreeTopic != "" {
 			topic := StringParam("sujet", c.FreeTopic)
-			list.add("sujet_a_cadrer", AlertInfo, tr.T("preflight.alerte_sujet_a_cadrer", topic))
+			list.add(alertCodeSujetACadrer, AlertInfo, tr.T("preflight.alerte_sujet_a_cadrer", topic))
 			list.ask(tr.T("preflight.demander_sujet", topic))
 		}
 		return
@@ -191,15 +191,15 @@ func topicAlerts(list *alertList, c PreflightContext, tr *Translator) {
 	label := StringParam("libelle", c.Topic.Label)
 	switch c.Topic.Perimeter {
 	case topicNotToHandle:
-		list.add("sujet_ne_pas_traiter", AlertBlocking, tr.T("preflight.alerte_sujet_ne_pas_traiter", label))
+		list.add(alertCodeSujetNePasTraiter, AlertBlocking, tr.T("preflight.alerte_sujet_ne_pas_traiter", label))
 	case topicOwnerOnly:
-		list.add("sujet_titulaire_seul", AlertBlocking, tr.T("preflight.alerte_sujet_titulaire_seul", label))
+		list.add(alertCodeSujetTitulaireSeul, AlertBlocking, tr.T("preflight.alerte_sujet_titulaire_seul", label))
 	case topicProjectAgent:
-		list.add("sujet_agent_de_projet", AlertAttention, tr.T("preflight.alerte_sujet_agent_de_projet", label))
+		list.add(alertCodeSujetAgentDeProjet, AlertAttention, tr.T("preflight.alerte_sujet_agent_de_projet", label))
 	default:
 	}
 	if u := c.UndrivenTopic; u != nil {
-		list.add("declared_topic_not_qualified", AlertAttention, tr.T("preflight.alert_declared_topic_not_qualified",
+		list.add(alertCodeDeclaredTopicNotQualified, AlertAttention, tr.T("preflight.alert_declared_topic_not_qualified",
 			label, StringParam("commande", QualifyTopicCommand(tr, u.MessageID, u.Slug))))
 	}
 }
@@ -211,19 +211,19 @@ func personAlerts(list *alertList, person PreflightPerson, tr *Translator) {
 	}
 	name := StringParam("nom", person.Name)
 	if person.Trust == "" || person.Trust == "a_qualifier" {
-		list.add("confiance_a_qualifier", AlertAttention, tr.T("preflight.alerte_confiance_a_qualifier", name))
+		list.add(alertCodeConfianceAQualifier, AlertAttention, tr.T("preflight.alerte_confiance_a_qualifier", name))
 		list.ask(tr.T("preflight.demander_confiance", name))
 	}
 	if n := len(person.UncertainFacts); n > 0 {
-		list.add("faits_non_certains", AlertInfo, tr.T("preflight.alerte_faits_non_certains", name, IntParam("n", int64(n)),
+		list.add(alertCodeFaitsNonCertains, AlertInfo, tr.T("preflight.alerte_faits_non_certains", name, IntParam("n", int64(n)),
 			StringParam("faits", strings.Join(person.UncertainFacts[:min(n, 6)], ", "))))
 	}
 	switch person.StyleValidation {
 	case styleNotValidated:
-		list.add("style_non_valide", AlertAttention, tr.T("preflight.alerte_style_non_valide", name))
+		list.add(alertCodeStyleNonValide, AlertAttention, tr.T("preflight.alerte_style_non_valide", name))
 		list.ask(tr.T("preflight.demander_style_valider", name))
 	case styleUnknown:
-		list.add("style_inconnu", AlertAttention, tr.T("preflight.alerte_style_inconnu", name))
+		list.add(alertCodeStyleInconnu, AlertAttention, tr.T("preflight.alerte_style_inconnu", name))
 		list.ask(tr.T("preflight.demander_style_inconnu", name))
 	default:
 	}

@@ -183,7 +183,7 @@ func (r *preflightOpenRun) assembleAlerts(topic *store.PreflightTopicRow, topicT
 	if r.msg != nil && (r.action == core.PreflightActionMessage || r.action == core.PreflightActionMail) {
 		if len(bundle.OwnerReactions) > 0 {
 			alerts = append([]core.PreflightAlert{{
-				Code:     "reaction_du_titulaire", //nolint:misspell // code shared with Python
+				Code:     core.AlertCodeReactionDuTitulaire,
 				Severity: core.AlertAttention,
 				Text: tr.T("msg.services_preflight.owner_already_reacted",
 					core.StringParam("reactions", core.OwnerReactionsText(bundle.OwnerReactions, r.native.rt.loc, tr))),
@@ -191,7 +191,7 @@ func (r *preflightOpenRun) assembleAlerts(topic *store.PreflightTopicRow, topicT
 		}
 		if imgLine := core.MessageImagesLine(bundle.MessageImageIDs, tr); imgLine != "" {
 			alerts = append([]core.PreflightAlert{{
-				Code:     "images_message",
+				Code:     core.AlertCodeImagesMessage,
 				Severity: core.AlertInfo,
 				Text: tr.T("msg.services_preflight.message_has_images",
 					core.IntParam("message", r.msg.ID), core.StringParam("images", imgLine)),
@@ -225,7 +225,7 @@ func (r *preflightOpenRun) assembleAlerts(topic *store.PreflightTopicRow, topicT
 	}
 	if bundle.ActivityPreview != nil {
 		alerts = append(alerts, core.PreflightAlert{
-			Code:     "activite_externe", //nolint:misspell // code shared with Python
+			Code:     core.AlertCodeCrossChannelActivity,
 			Severity: core.AlertAttention,
 			Text:     core.ActivityAlertText(bundle.ActivityPreview, tr),
 		})
@@ -233,7 +233,7 @@ func (r *preflightOpenRun) assembleAlerts(topic *store.PreflightTopicRow, topicT
 	if bundle.FreshnessReport != nil {
 		r.warnings = append(r.warnings, bundle.FreshnessReport.Warning)
 		alerts = append(alerts, core.PreflightAlert{
-			Code:     "collecte_obsolete", //nolint:misspell // code shared with Python
+			Code:     core.AlertCodeStaleCollection,
 			Severity: core.AlertAttention,
 			Text:     bundle.FreshnessReport.Warning,
 		})
@@ -338,7 +338,7 @@ func (r *preflightOpenRun) insertAndRender(ctx context.Context, in openRenderInp
 			core.StringParam("partie", tr.Name(core.CategoryKeys, "regles")), //nolint:misspell // catalogue param shared with Python
 			core.StringParam("erreur", traceErr.Error())))
 	}
-	data := r.buildOutputValue(pid, expiresAt, recipNames, in, outputMode, casesVal, alertsVal)
+	data := r.buildOutputValue(pid, expiresAt, recipNames, in, outputMode, casesVal, core.PreflightAlertsOutputValue(in.alerts))
 	return succeed(r.native, r.internal, data, r.warnings, r.wantJSON, r.stdout, r.stderr)
 }
 

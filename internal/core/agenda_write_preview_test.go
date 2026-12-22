@@ -108,7 +108,7 @@ func TestEvaluateCalendarWriteFlow(t *testing.T) {
 			f.Preflight.Commitment = CommitmentYes
 		}, []string{CodeCommitmentWithoutMandate}},
 		{"blocking alert", func(f *CalendarWriteFlow) {
-			f.Alerts = []PreflightAlert{{Code: alertNotABlock, Severity: AlertBlocking, Text: "not a block"}}
+			f.Alerts = []PreflightAlert{{Code: alertCodePasUnBloc, Severity: AlertBlocking, Text: "not a block"}}
 		}, []string{CodeAgendaNotABlock}},
 		{"uncertain pending write", func(f *CalendarWriteFlow) {
 			f.Uncertain = &CalendarUncertainWrite{ID: 12, Operation: CalendarReply}

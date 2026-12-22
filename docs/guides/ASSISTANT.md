@@ -107,7 +107,7 @@
 ## Pre-flight: every write
 
 1. `visum preflight open`: channel, recipients, subject, commitment (and action: `message`, `reaction`, `mail`, `agenda`).
-2. Read what it returns: usage rules, style, what to know (`to_know`: people, rules, state), alerts, questions to ask.
+2. Read what it returns: usage rules, style, what to know (`to_know`: people, rules, state), alerts, questions to ask. Each alert has a public English `code` and a `severity` (`blocking`, `attention`, `info`); the codes are listed in [ALERTS.md](../reference/ALERTS.md).
    Per person, read `instructions` first: standing instructions the account holder gave about that person, verbatim (e.g. a topic never to handle without them). They bind your draft. `stated_facts` is what they said otherwise, in brief; `uncertain_facts` is what Visum only assumed or inferred. `visum brief` gives the same before drafting.
 3. `visum preflight confirm PF-N --text …`: binds the exact text via SHA-256.
 4. Send with `--preflight PF-N` (valid 20 minutes, single-use). Run `--dry-run` first at the slightest doubt.

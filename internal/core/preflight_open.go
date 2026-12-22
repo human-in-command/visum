@@ -7,6 +7,7 @@
 package core
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
@@ -224,6 +225,47 @@ func PreflightAlertsValue(alerts []PreflightAlert) Value {
 		))
 	}
 	return ListValue(items)
+}
+
+// PreflightAlertsOutputValue encodes pre-flight alerts for the output: the public code and the public severity. The
+// stored context keeps the internal names (PreflightAlertsValue), so a pre-flight opened before an update still confirms.
+func PreflightAlertsOutputValue(alerts []PreflightAlert) Value {
+	items := make([]Value, len(alerts))
+	for i, a := range alerts {
+		items[i] = ObjectValue(NewOrderedObject(
+			Field{Key: "code", Value: StringValue(PublicAlertCode(a.Code))},
+			Field{Key: "gravite", Value: StringValue(PublicAlertSeverity(a.Severity))}, //nolint:misspell // internal key, translated at the boundary
+			Field{Key: "texte", Value: StringValue(a.Text)},                            //nolint:misspell // internal key, translated at the boundary
+		))
+	}
+	return ListValue(items)
+}
+
+// PreflightContextValue is the stored context of a pre-flight for the output: its alerts carry the public code and the
+// public severity. The store keeps the internal names, so nothing stored is rewritten. A context that does not decode is
+// answered as false: the caller keeps it as it is stored.
+func PreflightContextValue(raw json.RawMessage) (Value, bool) {
+	value, err := decodeValue(raw)
+	if err != nil || value.Kind != ValueObject {
+		return Value{}, false
+	}
+	alerts, present := value.Object.Get("alertes")
+	if !present || alerts.Kind != ValueList {
+		return value, true
+	}
+	items := make([]Value, len(alerts.List))
+	for i, item := range alerts.List {
+		items[i] = item
+		if item.Kind != ValueObject {
+			continue
+		}
+		code, _ := item.Object.Get("code")
+		severity, _ := item.Object.Get("gravite")
+		items[i].Object.Set("code", StringValue(PublicAlertCode(code.Text)))
+		items[i].Object.Set("gravite", StringValue(PublicAlertSeverity(severity.Text)))
+	}
+	value.Object.Set("alertes", ListValue(items))
+	return value, true
 }
 
 // SortPreflightAlerts stably orders alerts by severity (blocking, attention, info).

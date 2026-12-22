@@ -22,6 +22,12 @@ var EnJSON []byte
 //go:embed locales/fr.json
 var FrJSON []byte
 
+// AlertsJSON is the alert catalogue (`locales/alerts.json`): every alert of a pre-flight, with its public code, severity
+// and meaning. The core reads and validates it.
+//
+//go:embed locales/alerts.json
+var AlertsJSON []byte
+
 // NamesJSON is the catalogue of names (`locales/names.json`): the names a message can carry, per language.
 //
 //go:embed locales/names.json
