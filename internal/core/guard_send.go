@@ -369,7 +369,7 @@ func memberRefusals(tr *Translator, ev MemberEvidence, targetKind string) []Refu
 	}
 	if len(ev.Seen) > 2 {
 		refusals = append(refusals, Refusal{Code: CodeUnexpectedMember,
-			Reason: tr.T("regles.chat_individuel_trop_membres", IntParam("n", int64(len(ev.Seen)))), Rule: tr.T("rule_label.chat_members")})
+			Reason: tr.T("regles.chat_individuel_trop_membres", IntParam("n", int64(len(ev.Seen)))), Rule: tr.T("rule_label.chat_members")}) //nolint:misspell // catalogue key shared with Python
 	}
 	if missing := missingMembers(ev.Seen, ev.Expected); len(missing) > 0 {
 		refusals = append(refusals, Refusal{Code: CodeUnexpectedMember,
