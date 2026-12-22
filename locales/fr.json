@@ -212,6 +212,7 @@
   "cmd.envoi resoudre": "clôt un envoi incertain après vérification du chat",
   "cmd.envoyer": "envoie selon la matrice (§6.2 : tous les refus applicables sont rendus ensemble) ; --dry-run n'envoie rien",
   "cmd.etat": "état de l'application : collecte, auto, phase, mandats, réveils, droits du jeton, base",
+  "cmd.health": "santé de la collecte, un verdict par compte (âge de la dernière passe réussie, échecs d'affilée, jeton) ; lecture seule, code de sortie 4 si dégradée",
   "cmd.journal ajouter": "ajoute une entrée au journal",
   "cmd.journal lister": "entrées récentes du journal",
   "cmd.lien chercher": "tout ce qui touche un objet externe (ex. tracker PROJET-42)",

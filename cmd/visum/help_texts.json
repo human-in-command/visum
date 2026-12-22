@@ -2883,6 +2883,14 @@
     }
    ]
   },
+  "health": {
+   "description": {
+    "key": "cmd.health"
+   },
+   "kind": "leaf",
+   "options": [],
+   "positionals": []
+  },
   "help": {
    "description": {
     "key": "cmd.help"

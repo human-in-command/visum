@@ -294,6 +294,7 @@ func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer
 		return fail(err.Error())
 	}
 	warnings = append(warnings, moreWarnings...)
+	data = withHealthBlock(data, native, &warnings)
 	translated := core.Translate(data, tr)
 	return writeSuccess("etat", translated, warnings, native.now, native.rt.loc, tr, native.rt.lang,
 		wantJSON, stdout, stderr)
