@@ -87,6 +87,7 @@ type PreflightContext struct {
 	Mode              SendMode
 	AutoSuspended     bool
 	Topic             *PreflightTopic
+	UndrivenTopic     *UndrivenTopic // the declared topic the send of the message will not obey, nil when it does
 	FreeTopic         string
 	Action            string
 	ChannelType       string
@@ -196,6 +197,10 @@ func topicAlerts(list *alertList, c PreflightContext, tr *Translator) {
 	case topicProjectAgent:
 		list.add("sujet_agent_de_projet", AlertAttention, tr.T("preflight.alerte_sujet_agent_de_projet", label))
 	default:
+	}
+	if u := c.UndrivenTopic; u != nil {
+		list.add("declared_topic_not_qualified", AlertAttention, tr.T("preflight.alert_declared_topic_not_qualified",
+			label, StringParam("commande", QualifyTopicCommand(tr, u.MessageID, u.Slug))))
 	}
 }
 
