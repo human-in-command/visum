@@ -7,7 +7,6 @@ package core
 
 import (
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 )
@@ -114,13 +113,18 @@ func BridgeReadRefusal(err error, thread int64, tr *Translator) *RefusalsError {
 }
 
 // BridgeApprovalRefusal is the refusal of a bridge approval whose check is not verified (`refus_pour`); nil when
-// it is verified.
+// it is verified. A wrong author is answered in the mode of the check: the remedy cites a thread reference.
 func BridgeApprovalRefusal(check ApprovalCheck, thread, message int64, expectedAuthor string, tr *Translator) error {
 	code, reason, refused := ApprovalStatusRefusal(check.Status, check.Author, expectedAuthor, tr)
 	if !refused {
 		return nil
 	}
-	return NewRefusals(Refusal{Code: code, Reason: reason, Rule: tr.T("msg.paroles.rule_label",
+	var fix *string
+	if code == CodeWrongAuthor {
+		remedy := WrongAuthorFix(true, tr)
+		fix = &remedy
+	}
+	return NewRefusals(Refusal{Code: code, Fix: fix, Reason: reason, Rule: tr.T("msg.paroles.rule_label",
 		StringParam("fil", strconv.FormatInt(thread, 10)), StringParam("msg", strconv.FormatInt(message, 10)))})
 }
 
@@ -134,7 +138,9 @@ func OutsideOwnerThreadWarning(thread int64, ownerThread string, tr *Translator)
 	return tr.T("warn.parole.hors_fil", StringParam("fil", cited), StringParam("fil_titulaire", ownerThread)), true
 }
 
-// BridgeReferenceText is the reference `approval verify` builds from its two numbers, a thread and a message.
-func BridgeReferenceText(thread, message int64) string {
-	return fmt.Sprintf("fil %d msg %d", thread, message) //nolint:misspell // the French spelling Python builds
+// BridgeReferenceText is the reference `approval verify` builds from its two numbers, a thread and a message, in
+// the language in force: the reference may be quoted back in a refusal, and both spellings read back alike.
+func BridgeReferenceText(thread, message int64, tr *Translator) string {
+	return tr.T("msg.paroles.thread_ref",
+		StringParam("fil", strconv.FormatInt(thread, 10)), StringParam("msg", strconv.FormatInt(message, 10))) //nolint:misspell // catalogue parameters shared with Python
 }

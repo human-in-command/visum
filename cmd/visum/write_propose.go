@@ -203,6 +203,12 @@ func resolvePersonGroup(ctx context.Context, native nativeRead, entries []chatAc
 		dests[i] = fmt.Sprintf("--recipient %d", p.ID)
 	}
 	namesJoined := strings.Join(names, ", ")
+	// Reachability first: a person the connector cannot reach stops here, never sent to a pre-flight that
+	// would refuse the same way with `cannot_create_chat`.
+	targets, _, err := resolveGroupChatTargets(ctx, native.db, people, tr)
+	if err != nil {
+		return personChat{}, err
+	}
 	chRow, err := native.db.FindPseudoGroupChannel(ctx, pids, account.provider)
 	if err != nil {
 		return personChat{}, err
@@ -213,10 +219,6 @@ func resolvePersonGroup(ctx context.Context, native nativeRead, entries []chatAc
 				core.StringParam("noms", namesJoined),
 				core.StringParam("destinataires", strings.Join(dests, " "))),
 		}
-	}
-	targets, _, err := resolveGroupChatTargets(ctx, native.db, people, tr)
-	if err != nil {
-		return personChat{}, err
 	}
 	cid, _ := chRow["id"].(int64)
 	createdRef, err := native.db.CreatedGroupChatRef(ctx, cid, account.provider)
@@ -246,6 +248,12 @@ func resolvePersonPair(ctx context.Context, native nativeRead, entries []chatAcc
 		out.render = core.NewChatPairRender(person.Name, true, &cid, choice.discarded, nil, tr)
 		return out, nil
 	}
+	// Reachability first: a person the connector cannot reach stops here, never sent to a pre-flight that
+	// would refuse the same way with `cannot_create_chat`.
+	pairTarget := targetForConnector(choice.idents, choice.account.meta, choice.countryCode, tr)
+	if refusal := core.PairChatRefusal(person.Name, pairTarget, tr); refusal != nil {
+		return personChat{}, refusal
+	}
 	chRow, err := native.db.FindPseudoPairChannel(ctx, person.ID, choice.account.provider, choice.account.accountID)
 	if err != nil {
 		return personChat{}, err
@@ -255,14 +263,6 @@ func resolvePersonPair(ctx context.Context, native nativeRead, entries []chatAcc
 			Reason: tr.M("msg.services_chat.no_pair_chat",
 				core.StringParam("nom", person.Name), core.IntParam("id", person.ID)),
 		}
-	}
-	pairTarget := targetForConnector(choice.idents, choice.account.meta, choice.countryCode, tr)
-	if pairTarget.Refusal != "" {
-		return personChat{}, core.NewRefusals(core.Refusal{
-			Code:   core.CodeCannotCreateChat,
-			Reason: fmt.Sprintf("%s : %s", person.Name, pairTarget.Refusal),
-			Rule:   tr.T("msg.services_chat.rule_pair_chat"),
-		})
 	}
 	cid, _ := chRow["id"].(int64)
 	out.target = store.ProposeTarget{Channel: chRow, Pseudo: true}

@@ -305,7 +305,8 @@ func historyAccountsAnswer(native nativeRead, internal string, done []historyKep
 		perAccount.Set(entry.name, core.ObjectValue(historyReportObject(native, reports[i])))
 		if reports[i].ChatListError != "" {
 			warnings = append(warnings, native.rt.tr.T("msg.connecteurs.account_read_failed",
-				core.StringParam("account", entry.name), core.StringParam("error", reports[i].ChatListError)))
+				core.StringParam("account", entry.name),
+				core.StringParam("error", core.PassErrorClassLabel(reports[i].ChatListError, native.rt.tr))))
 		}
 	}
 	failures := make([]core.Value, len(reads.Failures))

@@ -60,6 +60,34 @@ func TestBridgeApprovalCheckRefusesWhatDoesNotCount(t *testing.T) {
 	}
 }
 
+func TestBridgeWrongAuthorFixCitesTheThread(t *testing.T) {
+	tr := approvalTestTranslator(t)
+	check := VerifyBridgeApproval(BridgeApprovalMessage(bridgeObject(Field{Key: "channel", Value: IntValue(10)},
+		Field{Key: "author", Value: StringValue("agent")})), "10", "owner")
+	err := BridgeApprovalRefusal(check, 10, 42, "owner", tr)
+	var refusals *RefusalsError
+	if !errors.As(err, &refusals) || len(refusals.Refusals) != 1 {
+		t.Fatalf("expected one refusal, got %v", err)
+	}
+	refusal := refusals.Refusals[0]
+	if refusal.Code != CodeWrongAuthor || refusal.Fix == nil {
+		t.Fatalf("unexpected refusal: %+v", refusal)
+	}
+	if !strings.Contains(*refusal.Fix, `"thread N msg M"`) || strings.Contains(*refusal.Fix, "notes <id>") {
+		t.Errorf("bridge fix: %q", *refusal.Fix)
+	}
+	if got := refusals.Block().Fix; got == nil || !strings.Contains(*got, "thread N msg M") {
+		t.Errorf("the error block carries the bridge fix: %+v", got)
+	}
+	missing := VerifyBridgeApproval(BridgeApprovalMessage(NullValue()), "10", "owner")
+	if err := BridgeApprovalRefusal(missing, 10, 42, "owner", tr); err != nil {
+		var other *RefusalsError
+		if errors.As(err, &other) && other.Refusals[0].Fix != nil {
+			t.Errorf("a missing message keeps the catalogue fix: %q", *other.Refusals[0].Fix)
+		}
+	}
+}
+
 func TestBridgeReadRefusalOnlyAnswersADeniedReading(t *testing.T) {
 	tr := approvalTestTranslator(t)
 	denied := &AppError{Code: codeBridgeFailed, Reason: "  Permission DENIED by the room  "}
@@ -95,11 +123,21 @@ func TestOutsideOwnerThreadWarningAndReference(t *testing.T) {
 	if !outside || !strings.Contains(warning, "11") || !strings.Contains(warning, "10") {
 		t.Errorf("unexpected warning %q", warning)
 	}
-	built := BridgeReferenceText(3, 4)
+	built := BridgeReferenceText(3, 4, tr)
+	if built != "thread 3 msg 4" {
+		t.Errorf("the English reference: %q", built)
+	}
 	if ref, err := ReadApprovalReference(&built, tr); err != nil || ref.Thread != 3 || ref.Message != 4 {
 		t.Errorf("the reference reads back as its two numbers: %+v %v", ref, err)
 	}
-	reference := BridgeReferenceText(-1, 4)
+	fr, err := NewTranslator("fr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := BridgeReferenceText(12, 4, fr); got != "fil 12 msg 4" { //nolint:misspell // French label
+		t.Errorf("the French reference: %q", got)
+	}
+	reference := BridgeReferenceText(-1, 4, tr)
 	if _, err := ReadApprovalReference(&reference, tr); err == nil {
 		t.Error("a negative thread reads as no reference")
 	}

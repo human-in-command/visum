@@ -363,10 +363,25 @@ func ResolveGroupTargets(people []PersonIdentities, tr *Translator) GroupTargets
 }
 
 // NewChatRefusals turns the sentences that stop a new conversation into the refusal of its creation, none when there is
-// no sentence. Rule names the kind of conversation.
+// no sentence. Rule names the kind of conversation. The remedy names what is missing — an identifier for the
+// connector, or a connector that knows the person — never a pre-flight that would refuse the same way.
 func NewChatRefusals(sentences []string, rule string, tr *Translator) []Refusal {
 	if len(sentences) == 0 {
 		return []Refusal{}
 	}
-	return []Refusal{{Code: CodeCannotCreateChat, Reason: strings.Join(sentences, tr.ListSeparator()), Rule: rule}}
+	fix := tr.T("msg.chat.cannot_create_chat_fix")
+	return []Refusal{{Code: CodeCannotCreateChat, Fix: &fix, Reason: strings.Join(sentences, tr.ListSeparator()), Rule: rule}}
+}
+
+// PairChatRefusal is the refusal that stops a first message to one person before any pre-flight, when the connector
+// cannot reach them (`target.Refusal`): nil when somebody can be reached. The reason names the person and what is
+// missing; the remedy is the same missing identifier, so the caller never sends the reader to a pre-flight that
+// fails with `cannot_create_chat`.
+func PairChatRefusal(name string, target ChatTarget, tr *Translator) *RefusalsError {
+	if target.Refusal == "" {
+		return nil
+	}
+	fix := tr.T("msg.chat.cannot_create_chat_fix")
+	return NewRefusals(Refusal{Code: CodeCannotCreateChat, Fix: &fix,
+		Reason: name + " : " + target.Refusal, Rule: tr.T("msg.services_chat.rule_pair_chat")})
 }

@@ -353,11 +353,8 @@ func planNewPairChat(ctx context.Context, native nativeRead, entries []chatAccou
 	}
 	if choice.existingID == 0 {
 		plan.pairTarget = targetForConnector(choice.idents, choice.account.meta, choice.countryCode, tr)
-		if plan.pairTarget.Refusal != "" {
-			return newChatPlan{}, core.NewRefusals(core.Refusal{
-				Code: core.CodeCannotCreateChat, Reason: fmt.Sprintf("%s : %s", person.Name, plan.pairTarget.Refusal),
-				Rule: tr.T("msg.services_chat.rule_pair_chat"),
-			})
+		if refusal := core.PairChatRefusal(person.Name, plan.pairTarget, tr); refusal != nil {
+			return newChatPlan{}, refusal
 		}
 	}
 	return plan, nil

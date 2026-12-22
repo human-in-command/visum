@@ -7,6 +7,26 @@ import (
 	"testing"
 )
 
+func TestPassErrorClassLabel(t *testing.T) {
+	en := mustTranslator(t, "en")
+	fr := mustTranslator(t, "fr")
+	for class, want := range map[string][2]string{
+		"ErreurAuth":           {"AuthError", "ErreurAuth"}, //nolint:misspell // stored class names shared with Python
+		"ErreurConnecteur":     {"ConnectorError", "ErreurConnecteur"},
+		"ErreurEnvoiIncertain": {"UncertainSendError", "ErreurEnvoiIncertain"},
+	} {
+		if got := PassErrorClassLabel(class, en); got != want[0] {
+			t.Errorf("%q in English: %q, want %q", class, got, want[0])
+		}
+		if got := PassErrorClassLabel(class, fr); got != want[1] {
+			t.Errorf("%q in French: %q, want %q", class, got, want[1])
+		}
+	}
+	if got := PassErrorClassLabel("SomethingElse", en); got != "SomethingElse" {
+		t.Errorf("an unknown class stands as written: %q", got)
+	}
+}
+
 func TestPassKindLabelAndCursorMerge(t *testing.T) {
 	if got := PassKind(PassOptions{TeamsOnly: true}); got != PassKindTeams {
 		t.Errorf("TeamsOnly: got %q", got)
