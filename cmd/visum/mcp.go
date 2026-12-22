@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/mcp"
+	"github.com/human-in-command/visum/internal/store"
 )
 
 // mcpArgs is the reading of tokens after `mcp`.
@@ -91,6 +93,35 @@ func mcpCommandDecl() commandDecl {
 	return commandDecl{options: []optDecl{{flag: "--all-tools", dest: "tous_outils", kind: optFlag, help: "arg.mcp.all-tools"}}} //nolint:misspell // internal dest name
 }
 
+// readMCPListing reads, once, what the server may list (#800): the gate is asked as for any command, with the key the
+// server was started with. In open mode it asks for none and nothing is filtered; in protected mode the role of the key
+// filters, and keyRefusal says why a missing or invalid key lists nothing.
+func readMCPListing(ctx context.Context, argv []string, prog0, dbPath, presented string,
+	stderr io.Writer) (listing mcpListing, keyRefusal, err error) {
+	rt, _, ok := loadRuntime(prog0, "mcp", argv, false, stderr, stderr)
+	if !ok {
+		return mcpListing{}, nil, errors.New("the configuration could not be read")
+	}
+	db, err := store.OpenDepot(ctx, resolveDBPath(rt.conf, globalOpts{db: dbPath}))
+	if err != nil {
+		return mcpListing{}, nil, err
+	}
+	defer func() { _ = db.Close() }()
+	servedBySocket, _ := servedIdentity(os.Getenv)
+	rec, gerr := enforceClientKeyGate(ctx, db, rt.conf, "mcp", presented, servedBySocket)
+	switch {
+	case gerr != nil:
+		var refused core.Failure
+		if !errors.As(gerr, &refused) {
+			return mcpListing{}, nil, gerr
+		}
+		return mcpListing{gated: true}, gerr, nil
+	case rec != nil:
+		return mcpListing{gated: true, role: rec.Role}, nil, nil
+	}
+	return mcpListing{}, nil, nil
+}
+
 // runMCP answers `visum mcp` by serving the MCP JSON-RPC 2.0 protocol over os.Stdin and stdout.
 func runMCP(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	tr := bootstrapTranslator(os.Getenv, prog0)
@@ -131,7 +162,20 @@ func runMCP(argv []string, req request, prog0 string, stdout, stderr io.Writer) 
 			stdout, stderr)
 	}
 	runner := newMCPToolRunner(exe, os.Environ(), dbPath, actor)
-	runner.all = parsed.allTools
+	runner.env = mcpChildEnv(os.Environ(), before.clientKey)
+	listing, keyRefusal, err := readMCPListing(context.Background(), argv, prog0, dbPath,
+		resolvePresentedClientKey(before.clientKey, os.Getenv), stderr)
+	if err != nil {
+		return writeBlockFailure(argv, core.CodeExternal,
+			tr.TOr("msg.mcp.failed", "visum mcp stopped: {detail}", core.StringParam("detail", err.Error())),
+			stdout, stderr)
+	}
+	if keyRefusal != nil {
+		// stdout carries the protocol: the reason the list is empty goes to stderr
+		_, _ = fmt.Fprintf(stderr, "visum mcp: no tool is listed: %v\n", keyRefusal)
+	}
+	listing.all = parsed.allTools
+	runner.listing = listing
 	reg, err := buildMCPRegistry(runner)
 	if err != nil {
 		return writeBlockFailure(argv, core.CodeExternal,
