@@ -51,7 +51,7 @@ Capabilities worth a decision for a chat source: `Chats: true`; `RoutesByChannel
 - The adapter reads its settings from the vault through the `Environment` it is opened with (`Secrets`, `Config`, `Clock`, `Translator`, `Transport`). It reads **no environment variable, no file and no clock of its own**, and `Open` makes **no network call**.
 - Settings are stored by `visum connection --settings --connector <name>`. The accepted keys are the `AppKeys` of your entry in the connector table (`internal/core/connector_catalog.go`, see the checklist).
 - Redact everything: give your connector and settings types `String`, `GoString`, `Format` and `MarshalText` methods that print no field (see `whatsapp.Connector`), and never put a secret in a `ConnectorError` reason. The contract suite plants synthetic secrets (`Suite.SecretSettings`) and fails if one shows in an error or a log.
-- `ENVOI` is the conventional setting that opens direct sending. A chat connector is **closed by default**: it sends only when the owner sets `ENVOI=direct` (see `DraftOnly`, `sendClosedKeys` below).
+- `ENVOI` is the conventional setting that opens direct sending. A chat connector is **closed by default**: it sends only when the owner sets `ENVOI=direct` (see `DraftOnly` and the `SendClosedKey` of your table entry below).
 
 ## 3. Collect and cursors
 
@@ -129,7 +129,7 @@ The suite proves the adapter alone, not that Visum keeps your cursor or gates yo
 1. `connection --settings` stores the synthetic settings; `connection --state` shows valid rights and no secret.
 2. `collect --teams` twice: the second call must start from the cursor of the first (your fake server sees the new offset or date), and the chats and messages are stored once.
 3. `propose` a reply, `proposal decide`, `preflight open`, `preflight confirm`, `send`: the send reaches the fake server exactly once and `message_ref` carries your prefix. Replaying the same `send` is refused.
-4. With direct sending closed (`ENVOI` unset), the send is refused with the sentence of `sendClosedKeys`.
+4. With direct sending closed (`ENVOI` unset), the send is refused with the sentence named by the `SendClosedKey` of the table entry.
 5. With the network cut, every error is clear and shows no secret.
 6. `visum state` reports no write-journal gap.
 
