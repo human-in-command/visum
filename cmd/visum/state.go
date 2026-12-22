@@ -140,15 +140,12 @@ func int64ListValue(ids []int64) core.Value {
 
 // activeSystemOf is the active connector name of a configuration: the provider of its first
 // account (the loader synthesizes accounts from the connector settings when none is declared),
-// else the connector module setting.
+// else the connector module setting. It names no connector a configuration does not name: "" then.
 func activeSystemOf(conf *core.INIFile) string {
 	if spaces, err := core.ReadSpaces(conf); err == nil && len(spaces.Accounts) > 0 {
 		return spaces.Accounts[0].Provider
 	}
-	if module := strings.TrimSpace(conf.Opt("connecteur", "module")); module != "" {
-		return module
-	}
-	return "m365"
+	return strings.TrimSpace(conf.Opt("connecteur", "module"))
 }
 
 // activeAccountSlugs are the slugs of the active accounts of one system, in configuration order.

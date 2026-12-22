@@ -102,7 +102,7 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
 contrôle `ChannelBridge` ; `write_uncertain` : une écriture est peut-être partie), 5 introuvable, 6 conflit
 ou état périmé, 7 authentification, 8 limite de débit. `--json` : une enveloppe unique
 `{ok, command, local_time, data, warnings}` ou `{ok:false, error:{code, exit, message, reason, fix}, …}` (clés toujours en
-anglais ; un refus garde aussi `refusal:{code, reason, rule}` et `refusals:[…]`). Tous les codes : [`docs/reference/ERRORS.md`](../reference/ERRORS.md).
+anglais ; un refus garde aussi `refusal:{code, reason, rule}` et `refusals:[…]` ; `rule` est un libellé lisible, dans la langue configurée (`[general] langue` : `parole` en français, `approval` en anglais) ; l'agent agit sur `code`, jamais sur `rule`). Tous les codes : [`docs/reference/ERRORS.md`](../reference/ERRORS.md).
 Toutes les heures sortent en heure locale ; la base stocke l'UTC.
 
 **Fuseau** : `[general] fuseau` dans `assistant.ini` (nom IANA, ex. `Europe/Paris`) ; vide = fuseau du système.
@@ -145,7 +145,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 | Recherche sémantique | `search "<texte>" [--types message,person,topic,case,rule,note,event,log,proposal] [--limit 10] [--since JJ/MM] [--person P]` (lecture pure, **indicatif**), `search index [--budget-seconds N] [--all] [--dry-run]`, `search state`, `search install [--dry-run] [--force]`. Section « Recherche sémantique » ci-dessous ; tables `embedding`, `embedding_etat` ; règles pures `internal/core/search_*.go`, moteur `internal/onnx/`, commande `cmd/visum/read_search.go` |
 | Apprentissage proactif | `learning signals [--limit N] [--window J] [--family F] [--all]` (lecture pure ; 7 familles scorées par activité récente sur 30 j : `trust`, `card`, `style`, `topic`, `case`, `mandate`, `rule`, plafond 5, la meilleure de chaque sorte d'abord), `learning mark-done [--cooldown-days N] [--no-cooldown]` (clôt la passe : remet le délai d'entretien à zéro et pose un cooldown de 14 j sur les signaux non résolus du lot), `learning postpone CLE [--days N] [--reason …]`, `learning ignore CLE [--reason …]`, `learning reset CLE`. **Découplé du pont de contrôle** : quand le délai d'entretien (`[apprentissage] intervalle_jours = 3`) est échu et qu'il existe ≥ 1 signal actif hors cooldown, `preflight open` et `welcome` rendent le bloc `learning` (`from: true`, top 5 signaux, consigne). Table `signal_apprentissage` ; règles pures `internal/core/learning_*.go`, commande `cmd/visum/write_learning.go` |
 | Paroles | `approval verify FIL MSG` (vérifiée via le pont de contrôle : le message existe et son auteur est le titulaire) |
-| Exploitation | `collect [--teams] [--quiet]`, `collection state` (inclut `accounts` avec `covered_since`, date du plus ancien message stocké par compte), `collection backfill-accounts [--dry-run] [--apply]` (lecture par défaut), `backup` |
+| Exploitation | `collect [--teams\|--chats] [--quiet]` (`--chats` est l'alias de `--teams`), `collection state` (inclut `accounts` avec `covered_since`, date du plus ancien message stocké par compte), `collection backfill-accounts [--dry-run] [--apply]` (lecture par défaut), `backup` |
 | Clés client et mode protégé | `client-key create --label NOM` (clé montrée une fois), `client-key list`, `client-key revoke ID`, option globale `--client-key CLE` / `VISUM_CLIENT_KEY`, réglage `access_mode = open\|protected` : voir [Mode protégé](#mode-protégé-access_mode---client-key) |
 | Serveur MCP | `mcp [--db CHEMIN] [--as QUI]` (JSON-RPC 2.0 sur stdio) : voir [Serveur MCP](#serveur-mcp-visum-mcp) |
 
@@ -725,7 +725,7 @@ Principale (Promotions, Réseaux sociaux, Notifications, Forums) ou un `inferenc
   `message_trop_long` dès `preflight confirm` et à `send` (rien n'est tronqué : découper en plusieurs messages) ; au-delà de
   24 000, un avertissement. Ordre de grandeur : un texte de 17 335 octets (titres, 3 tableaux, listes imbriquées) fait 21 067 octets
   de HTML marqué.
-- **Voir avant d'envoyer** : `preflight confirm` rend `html_teams` et `send --dry-run` rend `html_teams` (le HTML exact, marque comprise).
+- **Voir avant d'envoyer** : `preflight confirm` rend `html_teams` et `send --dry-run` rend `html_teams` (le HTML exact, marque comprise). `preflight confirm` rend aussi ce HTML sous la clé `html` ; `html_teams`, l'ancien nom, a la même valeur et sera retiré à la prochaine version majeure (`send --dry-run` ne rend que `html_teams`).
 
 ## Mails
 

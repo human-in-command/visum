@@ -56,7 +56,7 @@ type newChatPlan struct {
 // defaultChatSystem mirrors `registre.systeme()` from the active configuration.
 func defaultChatSystem(conf *core.INIFile) string {
 	if conf == nil {
-		return "m365"
+		return ""
 	}
 	if active := strings.ToLower(strings.TrimSpace(firstCSV(conf.Opt("connecteurs", "actifs")))); active != "" { //nolint:misspell // INI section/key shared with Python
 		return active
@@ -64,7 +64,7 @@ func defaultChatSystem(conf *core.INIFile) string {
 	if module := strings.ToLower(strings.TrimSpace(conf.Opt("connecteur", "module"))); module != "" { //nolint:misspell // INI section/key shared with Python
 		return module
 	}
-	return "m365"
+	return ""
 }
 
 func loadChatAccounts(ctx context.Context, native nativeRead) ([]chatAccountEntry, []core.Compte, string, bool, error) {

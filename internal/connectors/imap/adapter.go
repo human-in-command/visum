@@ -124,7 +124,7 @@ func (a *Adapter) Collect(ctx context.Context, request core.CollectRequest) (cor
 		FailedSections:  []string{},
 		Warnings:        []string{},
 	}
-	if request.Scope == core.CollectNotes || request.Scope == core.CollectTeams {
+	if request.Scope == core.CollectNotes || request.Scope == core.CollectChats {
 		return out, nil
 	}
 	top := min(max(defaultMailTop(request.MailLimit), 1), 100)

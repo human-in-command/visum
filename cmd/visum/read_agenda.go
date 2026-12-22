@@ -260,28 +260,19 @@ func connectorLabel(native nativeRead) string {
 	if name == "" {
 		name = strings.ToLower(strings.TrimSpace(native.rt.conf.Opt("connecteur", "module")))
 	}
+	if name == "" {
+		name = core.LegacyConnector
+	}
 	return connectorLabelFor(name)
 }
 
-// connectorLabelFor is the readable name of a configured connector name, "Graph" when it names none of the others. It
-// matches by substring, so it stays a function of its own; the labels are the catalog's (core.ConnectorCatalog).
+// connectorLabelFor is the readable name of a configured connector name: the label its catalog entry gives, and the
+// name as given when the catalog does not know it (never a guessed name).
 func connectorLabelFor(name string) string {
-	switch {
-	case strings.Contains(name, "gmail"):
-		return "Gmail"
-	case strings.Contains(name, "imap"):
-		return "IMAP/SMTP"
-	case strings.Contains(name, "gmessage"):
-		return "Google Messages"
-	case strings.Contains(name, "whatsapp"):
-		return "WhatsApp (GOWA)"
-	case strings.Contains(name, "sms"):
-		return "SMS gateway"
-	case strings.Contains(name, "demo"):
-		return "demo"
-	default:
-		return "Graph"
+	if d, ok := core.ConnectorDescriptorOf(strings.ToLower(strings.TrimSpace(name))); ok {
+		return d.Label
 	}
+	return name
 }
 
 // firstCSV is the first item of a comma-separated setting.

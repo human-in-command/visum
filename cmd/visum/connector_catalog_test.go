@@ -177,3 +177,38 @@ func functionBody(t *testing.T, source, name string) string {
 	}
 	return rest
 }
+
+// Pure: the readable name of a connector comes from the catalog. A name the catalog does not know is shown as given,
+// never as "Graph" (the label of Microsoft 365 alone).
+func TestConnectorLabelOfAnUnknownNameIsTheNameGiven(t *testing.T) {
+	for _, name := range []string{"outlook-onprem", "Exchange", "xmpp_bridge"} {
+		if got := connectorLabelFor(name); got != name {
+			t.Errorf("connectorLabelFor(%q) = %q, want the name as given", name, got)
+		}
+	}
+	if got := connectorLabelFor("m365"); got != "Graph" {
+		t.Errorf("connectorLabelFor(m365) = %q, want Graph", got)
+	}
+	if got := connectorLabelFor(" GMAIL "); got != "Gmail" {
+		t.Errorf("connectorLabelFor(' GMAIL ') = %q, want Gmail", got)
+	}
+}
+
+// Pure: a configuration that names no connector has no active one; the legacy reading is the account's own, never a
+// guess here.
+func TestActiveSystemNamesNoConnectorWhenNoneIsConfigured(t *testing.T) {
+	conf, err := core.ParseINI([]byte("[espace.s]\nheure_debut = morning\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := activeSystemOf(conf); got != "" {
+		t.Errorf("activeSystemOf = %q, want no connector", got)
+	}
+	conf, err = core.ParseINI([]byte("[espace.s]\nheure_debut = morning\n\n[connecteur]\nmodule = gmail\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := activeSystemOf(conf); got != "gmail" {
+		t.Errorf("activeSystemOf with module gmail = %q, want gmail", got)
+	}
+}
