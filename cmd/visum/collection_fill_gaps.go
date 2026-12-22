@@ -205,10 +205,13 @@ func gapFillOutcomeName(out store.GapFillOutcome) string {
 	return "unknown"
 }
 
+// gapNotRun is the outcome of a fill the run did not reach because an error stopped it before.
+const gapNotRun = "not_run"
+
 // gapFillsValue is the `gap_fills` list: the planned fills in order with their outcomes, then the gaps left out with
-// their reason. outcomes match the fills in order (store.RunGapFills); after a busy lock the rest are busy too, and
-// a dry run has no outcomes: its fills are listed as planned.
-func gapFillsValue(plan core.GapFillPlan, outcomes []store.GapFillOutcome, dryRun bool, loc *time.Location) core.Value {
+// their reason. outcomes match the fills in order (store.RunGapFills); after a busy lock the rest are busy too, after
+// an error they are not_run, and a dry run has no outcomes: its fills are listed as planned.
+func gapFillsValue(plan core.GapFillPlan, outcomes []store.GapFillOutcome, dryRun, failed bool, loc *time.Location) core.Value {
 	items := make([]core.Value, 0, len(plan.Fills)+len(plan.LeftOut))
 	busy := len(outcomes) > 0 && outcomes[len(outcomes)-1].Reason == "busy"
 	for i, fill := range plan.Fills {
@@ -221,6 +224,8 @@ func gapFillsValue(plan core.GapFillPlan, outcomes []store.GapFillOutcome, dryRu
 			outcome = gapFillOutcomeName(out)
 		case busy:
 			outcome = "busy"
+		case failed:
+			outcome = gapNotRun
 		default:
 			outcome = core.GapSkipBudget
 		}
@@ -232,15 +237,10 @@ func gapFillsValue(plan core.GapFillPlan, outcomes []store.GapFillOutcome, dryRu
 	return core.ListValue(items)
 }
 
-// gapFillsRun is the planner and the fills of one command: the list for its report, and the wake-up signals of the
-// fills that planned any, delivered after their commit.
-func gapFillsRun(ctx context.Context, db *store.DB, fc *gapFillContext, notify core.WakeupNotifier,
-	dryRun bool, budgetSec int) (core.Value, []string) {
-	native := fc.setup.native
-	plan, outcomes, err := db.RunGapFills(ctx, fc.run(nowISO(native), dryRun, budgetSec))
-	if err != nil {
-		return core.ListValue(nil), []string{err.Error()}
-	}
+// deliverGapSignals sends the wake-up signals of the fills after their commit, as a pass does, and names what could
+// not be sent.
+func deliverGapSignals(ctx context.Context, db *store.DB, notify core.WakeupNotifier, native nativeRead,
+	outcomes []store.GapFillOutcome) []string {
 	var warnings []string
 	for _, out := range outcomes {
 		if len(out.PendingSignals) == 0 {
@@ -250,11 +250,43 @@ func gapFillsRun(ctx context.Context, db *store.DB, fc *gapFillContext, notify c
 			warnings = append(warnings, native.rt.tr.T("msg.gap_fill.signal_undelivered"))
 			continue
 		}
-		if _, serr := db.SignalWakeups(ctx, notify, out.PendingSignals, native.rt.tr, func() string { return nowISO(native) }); serr != nil {
-			warnings = append(warnings, serr.Error())
+		if _, err := db.SignalWakeups(ctx, notify, out.PendingSignals, native.rt.tr, func() string { return nowISO(native) }); err != nil {
+			warnings = append(warnings, err.Error())
 		}
 	}
-	return gapFillsValue(plan, outcomes, dryRun, native.rt.loc), warnings
+	return warnings
+}
+
+// gapFillsRun is the planner and the fills of one command: the list for its report, and the wake-up signals of the
+// fills that planned any, delivered after their commit. An error of the run is a warning: the fills that were made
+// are listed and signalled all the same.
+func gapFillsRun(ctx context.Context, db *store.DB, fc *gapFillContext, notify core.WakeupNotifier,
+	dryRun bool, budgetSec int) (core.Value, []string) {
+	native := fc.setup.native
+	plan, outcomes, err := db.RunGapFills(ctx, fc.run(nowISO(native), dryRun, budgetSec))
+	var warnings []string
+	if err != nil {
+		warnings = append(warnings, err.Error())
+	}
+	warnings = append(warnings, deliverGapSignals(ctx, db, notify, native, outcomes)...)
+	return gapFillsValue(plan, outcomes, dryRun, err != nil, native.rt.loc), warnings
+}
+
+// gapFillSynced is the ids of the accounts a fill writes under. A dry run writes nothing: the ids of the existing rows
+// are read instead, as `collection history` does, and stay zero for an account with no row yet.
+func gapFillSynced(ctx context.Context, db *store.DB, spaces core.SpaceAccounts, dryRun bool) (store.SpaceSyncResult, error) {
+	if !dryRun {
+		return db.SyncSpaceAccounts(ctx, spaces)
+	}
+	out := store.SpaceSyncResult{Accounts: map[string]store.SyncedAccount{}}
+	for _, account := range spaces.Accounts {
+		accountID, spaceID, _, err := db.HistoryAccountIDs(ctx, account.Slug)
+		if err != nil {
+			return store.SpaceSyncResult{}, err
+		}
+		out.Accounts[account.Slug] = store.SyncedAccount{AccountID: accountID, SpaceID: spaceID}
+	}
+	return out, nil
 }
 
 // gapFills runs the fills of this collect run after its passes (#825). A dry run lists them and fills nothing; a run
@@ -305,7 +337,8 @@ func collectionFillGapsVerb(native nativeRead, v *leafValues, internal string, w
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	synced, err := native.db.SyncSpaceAccounts(ctx, spaces)
+	dryRun := v.flag("a_sec") //nolint:misspell // internal dest name
+	synced, err := gapFillSynced(ctx, native.db, spaces, dryRun)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
@@ -321,11 +354,11 @@ func collectionFillGapsVerb(native nativeRead, v *leafValues, internal string, w
 	if raw, ok := v.intValue("budget_sec"); ok {
 		budget = int(raw)
 	}
-	dryRun := v.flag("a_sec") //nolint:misspell // internal dest name
 	var warnings []string
 	warn := func(w string) { warnings = append(warnings, w) }
+	notify := notifierOf(native, warn)
 	if !v.has("gap") {
-		value, runWarnings := gapFillsRun(ctx, native.db, fc, notifierOf(native, warn), dryRun, budget)
+		value, runWarnings := gapFillsRun(ctx, native.db, fc, notify, dryRun, budget)
 		return succeed(native, internal, fillGapsData(value), append(warnings, runWarnings...), wantJSON, stdout, stderr)
 	}
 	id, err := strconv.ParseInt(v.text("gap"), 10, 64)
@@ -347,6 +380,7 @@ func collectionFillGapsVerb(native nativeRead, v *leafValues, internal string, w
 	if dryRun {
 		outcome = "planned"
 	}
+	warnings = append(warnings, deliverGapSignals(ctx, native.db, notify, native, []store.GapFillOutcome{out})...)
 	entry := core.ListValue([]core.Value{core.ObjectValue(gapFillEntry(fill, outcome, out, native.rt.loc))})
 	return succeed(native, internal, fillGapsData(entry), warnings, wantJSON, stdout, stderr)
 }

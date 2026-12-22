@@ -46,7 +46,7 @@ func fieldOf(t *testing.T, obj core.OrderedObject, key string) core.Value {
 
 func TestGapFillsValueShapeAndOrder(t *testing.T) {
 	plan, outs := fillGapsFixture()
-	list := gapFillsValue(plan, outs, false, time.UTC)
+	list := gapFillsValue(plan, outs, false, false, time.UTC)
 	if len(list.List) != 3 {
 		t.Fatalf("gap_fills has %d entries, want the two fills then the gap left out", len(list.List))
 	}
@@ -78,7 +78,7 @@ func TestGapFillsValueShapeAndOrder(t *testing.T) {
 
 func TestGapFillsValueDryRunListsPlannedFillsOnly(t *testing.T) {
 	plan, _ := fillGapsFixture()
-	list := gapFillsValue(plan, nil, true, time.UTC)
+	list := gapFillsValue(plan, nil, true, false, time.UTC)
 	for i := 0; i < 2; i++ {
 		if got := fieldOf(t, fillEntry(t, list, i), "outcome").Text; got != "planned" {
 			t.Errorf("dry run entry %d = %q, want planned", i, got)
@@ -89,10 +89,21 @@ func TestGapFillsValueDryRunListsPlannedFillsOnly(t *testing.T) {
 func TestGapFillsValueBusyLockSkipsTheRest(t *testing.T) {
 	plan, _ := fillGapsFixture()
 	busy := []store.GapFillOutcome{{Cut: true, Reason: "busy"}}
-	list := gapFillsValue(plan, busy, false, time.UTC)
+	list := gapFillsValue(plan, busy, false, false, time.UTC)
 	for i := 0; i < 2; i++ {
 		if got := fieldOf(t, fillEntry(t, list, i), "outcome").Text; got != "busy" {
 			t.Errorf("entry %d under a busy lock = %q, want busy", i, got)
 		}
+	}
+}
+
+func TestGapFillsValueErrorLeavesTheRestNotRun(t *testing.T) {
+	plan, outs := fillGapsFixture()
+	list := gapFillsValue(plan, outs[:1], false, true, time.UTC)
+	if got := fieldOf(t, fillEntry(t, list, 0), "outcome").Text; got != "filled" {
+		t.Errorf("fill before the error = %q, want filled", got)
+	}
+	if got := fieldOf(t, fillEntry(t, list, 1), "outcome").Text; got != gapNotRun {
+		t.Errorf("fill after the error = %q, want %s", got, gapNotRun)
 	}
 }
