@@ -121,16 +121,9 @@ func (d *DB) StateSnapshot(ctx context.Context, nowISO string) (out StateSnapsho
 		for _, row := range rows {
 			out.RecentFailures = append(out.RecentFailures, passFromRow(row))
 		}
-		rows, qerr = rowMap(ctx, c, "SELECT erreurs FROM passe ORDER BY id DESC LIMIT 20")
-		if qerr != nil {
+		// per account and connector: passes of several accounts interleaved would hide a failing one between healthy ones
+		if out.ConsecutiveFailures, qerr = maxConsecutiveFailuresOnConn(ctx, c); qerr != nil {
 			return qerr
-		}
-		for _, row := range rows {
-			if text := rowTextPtr(row, "erreurs"); text != nil && *text != "" {
-				out.ConsecutiveFailures++
-			} else {
-				break
-			}
 		}
 		rows, qerr = rowMap(ctx, c,
 			"SELECT * FROM mandat WHERE etat='actif' AND (expire_le IS NULL OR expire_le>?) ORDER BY id", nowISO)

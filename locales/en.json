@@ -212,6 +212,7 @@
   "cmd.envoi resoudre": "close an uncertain send after verifying the conversation",
   "cmd.envoyer": "send according to the matrix (all applicable refusals returned together); --dry-run sends nothing",
   "cmd.etat": "application status: collection, auto mode, phase, mandates, wake-ups, token scopes, database",
+  "cmd.health": "collection health, one verdict per account (age of the last good pass, failures in a row, token); read-only, exit 4 when degraded",
   "cmd.journal ajouter": "add an entry to the log",
   "cmd.journal lister": "recent log entries",
   "cmd.lien chercher": "find everything linked to an external object (e.g. tracker PROJECT-42)",
