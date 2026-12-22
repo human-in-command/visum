@@ -166,11 +166,12 @@ type HistoryChatPage struct {
 // HistoryMailPage is one page of mails of one folder, newest first, with the channel of each mail kept.
 // Done says the page crossed the window start: there is nothing older to read.
 type HistoryMailPage struct {
-	Messages []SourceMessage // with their recipients
-	Channels []SourceChannel
-	Next     string
-	Oldest   string
-	Done     bool
+	Messages   []SourceMessage // with their recipients
+	Channels   []SourceChannel
+	Next       string
+	Oldest     string
+	Done       bool
+	Unreadable []string // refs of the mails of the page that could not be read: never dropped in silence
 }
 
 // ConnectorHistoryChats is the chat half of the historical backfill (`lister_chats_historique` and
@@ -214,9 +215,10 @@ type ConnectorHistoryBound interface {
 // HistoryAbilities is what one connector reads of its past: each half is nil when the connector does not
 // implement it, exactly as the reference asks `callable(getattr(connecteur, ...))`.
 type HistoryAbilities struct {
-	Chats ConnectorHistoryChats // nil: no chat backfill
-	Mails ConnectorHistoryMails // nil: no mail backfill
-	Bound ConnectorHistoryBound // nil: nothing is left to the collection
+	Chats  ConnectorHistoryChats  // nil: no chat backfill
+	Mails  ConnectorHistoryMails  // nil: no mail backfill
+	Window ConnectorHistoryWindow // nil: no gap fill of a mail folder (#824)
+	Bound  ConnectorHistoryBound  // nil: nothing is left to the collection
 }
 
 // Any says whether the connector reads any history at all.

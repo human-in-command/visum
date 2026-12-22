@@ -813,6 +813,7 @@
   "msg.regles.health_gaps_more": "and {n} more gaps",
   "msg.regles.health_where_account": "account {account}, connector {connector}: ",
   "msg.regles.health_where_connector": "connector {connector}: ",
+  "msg.gap_fill.detail": "late messages from a gap in {channel}, {from} to {to} (local time)",
   "msg.regles.notes_marked_or_sent_by_app": "this message carries the assistant's mark or was sent by the application: it is not the owner",
   "msg.regles.notes_no_such_message": "no message with this number in the database (neither Graph id nor row id)",
   "msg.regles.notes_not_from_owner": "this notes-chat message is not from the owner (it is the assistant)",

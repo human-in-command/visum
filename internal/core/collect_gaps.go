@@ -48,6 +48,10 @@ type RecordedGap struct {
 	RecordedAt string
 	ReportedAt string // "" until a health wake-up told it
 	FilledAt   string // "" until the history filled it
+	// FillAttempts counts the fills of this gap that failed; FillGivenUpAt is when the limit was reached ("" while the
+	// gap is still tried). A given-up gap waits for a hand fill and shows so in `collection state`.
+	FillAttempts  int
+	FillGivenUpAt string
 }
 
 // ValidGapReason says whether reason is one of the stable codes of a gap.

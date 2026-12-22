@@ -57,8 +57,10 @@ type HistoryStatus struct {
 func (d *DB) HistoryStatusOf(ctx context.Context) (HistoryStatus, error) {
 	out := HistoryStatus{ByState: map[string]int{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
+		// the cursors of gap fills (gapCursorPrefix) are not sources of the backfill: they are kept apart
 		rows, err := c.QueryContext(ctx,
-			"SELECT cle, valeur, maj_le FROM curseur WHERE systeme=?", historySystemName)
+			"SELECT cle, valeur, maj_le FROM curseur WHERE systeme=? AND cle NOT LIKE ?",
+			historySystemName, gapCursorPrefix+"%")
 		if err != nil {
 			return err
 		}
@@ -134,6 +136,10 @@ type HistoryPageWrite struct {
 	WriteJournal       []core.WriteLogEntry
 	Location           *time.Location
 	Translator         *core.Translator
+	// GapID (#824) is the recorded gap a gap-fill page reads: its messages are stored open, as a collection pass
+	// stores them, and the wake-up candidates of those it inserted are kept on the gap in this transaction. 0 is a
+	// backfill page: its messages are stored closed, with no candidate.
+	GapID int64
 }
 
 // HistoryPageCounts is what the write of one page answered.
@@ -151,17 +157,26 @@ type HistoryPageCounts struct {
 // the page, so at the message: the insertion is idempotent. A dry run writes nothing at all.
 func (d *DB) WriteHistoryPage(ctx context.Context, in HistoryPageWrite) (HistoryPageCounts, error) {
 	var result IngestResult
+	seedReason := core.HistoryCloseReason
+	if in.GapID != 0 {
+		seedReason = ""
+	}
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		collection := core.Collection{Channels: in.Channels, Messages: in.Messages}
 		var ierr error
 		result, ierr = d.ingestCollectionOnConn(ctx, c, collection, IngestOptions{
 			System: in.System, AccountID: in.AccountID, SpaceID: in.SpaceID, Now: in.Now,
-			SeedReason: core.HistoryCloseReason, OwnerAddresses: in.OwnerAddresses, OwnerPhones: in.OwnerPhones,
+			SeedReason: seedReason, OwnerAddresses: in.OwnerAddresses, OwnerPhones: in.OwnerPhones,
 			DefaultCountryCode: in.DefaultCountryCode, DefaultMark: in.DefaultMark,
 			WriteJournal: in.WriteJournal, Location: in.Location, Translator: in.Translator, DryRun: in.DryRun,
 		})
 		if ierr != nil {
 			return ierr
+		}
+		if in.GapID != 0 && !in.DryRun {
+			if gerr := insertGapWakeupsOnConn(ctx, c, in.GapID, result.Messages); gerr != nil {
+				return gerr
+			}
 		}
 		if in.CursorKey != "" && !in.DryRun {
 			// the cursor counts the page it describes: its inserted total takes this page in before it is
@@ -180,10 +195,7 @@ func (d *DB) WriteHistoryPage(ctx context.Context, in HistoryPageWrite) (History
 		}
 		return nil
 	})
-	if errors.Is(err, errIngestDryRun) {
-		return historyPageCountsOf(result), nil
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, errIngestDryRun) {
 		return HistoryPageCounts{}, err
 	}
 	return historyPageCountsOf(result), nil
