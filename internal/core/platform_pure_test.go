@@ -177,10 +177,10 @@ func TestResolveJournalPath(t *testing.T) {
 		t.Errorf("windows default journal: %q", got)
 	}
 	// The comparison of Windows paths is case-insensitive and tolerant of "/" as a separator.
-	if !samePath(SystemWindows, `c:\users\dana\appdata\local\assistant\assistant.db`, wdef) {
+	if !samePath(SystemWindows, `c:\users\dana\appdata\local\assistant\assistant.db`, wdef, "") {
 		t.Error("windows case difference should compare equal")
 	}
-	if !samePath(SystemWindows, `C:/Users/dana/AppData/Local/assistant/assistant.db`, wdef) {
+	if !samePath(SystemWindows, `C:/Users/dana/AppData/Local/assistant/assistant.db`, wdef, "") {
 		t.Error("windows slash form should compare equal")
 	}
 	if got := ResolveJournalPath(SystemWindows, wenv, "", `c:\users\dana\appdata\local\assistant\assistant.db`); got != `C:\Users\dana\AppData\Local\m365\ecritures.log` {
@@ -209,13 +209,16 @@ func TestCleanPathAndSamePath(t *testing.T) {
 	}
 	wdef := `C:\Users\dana\AppData\Local\assistant\assistant.db`
 	lower := `c:\users\dana\appdata\local\assistant\assistant.db`
-	if !samePath(SystemWindows, lower, wdef) {
+	if !samePath(SystemWindows, lower, wdef, "") {
 		t.Error("windows case difference should compare equal")
 	}
-	if !samePath(SystemWindows, `C:/Users/dana/AppData/Local/assistant/assistant.db`, wdef) {
+	if !samePath(SystemWindows, `C:/Users/dana/AppData/Local/assistant/assistant.db`, wdef, "") {
 		t.Error("windows slash form should compare equal")
 	}
-	if samePath(SystemLinux, "/tmp/a.db", "/tmp/b.db") {
+	if !samePath(SystemLinux, "~/.local/state/assistant/assistant.db", "/home/u/.local/state/assistant/assistant.db", "/home/u") {
+		t.Error("a tilde path must compare equal to its expansion")
+	}
+	if samePath(SystemLinux, "/tmp/a.db", "/tmp/b.db", "") {
 		t.Error("different linux paths must not compare equal")
 	}
 	if got := dirOf(SystemWindows, `D:\tmp\assistant.db`); got != `D:\tmp` {

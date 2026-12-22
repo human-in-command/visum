@@ -242,10 +242,10 @@ func cleanPath(system System, p, home string) string {
 	return p
 }
 
-// samePath compares two paths for equality: cleaned first, and under Windows the
-// comparison is case-insensitive.
-func samePath(system System, a, b string) bool {
-	x, y := cleanPath(system, a, ""), cleanPath(system, b, "")
+// samePath compares two paths for equality: cleaned first (`~` expanded with home), and under
+// Windows the comparison is case-insensitive.
+func samePath(system System, a, b, home string) bool {
+	x, y := cleanPath(system, a, home), cleanPath(system, b, home)
 	if system == SystemWindows {
 		return strings.EqualFold(x, y)
 	}
@@ -272,7 +272,7 @@ func ResolveJournalPath(system System, env map[string]string, home string, dbPat
 		return v
 	}
 	defaultDb := DatabasePath(system, env, home)
-	if samePath(system, dbPath, defaultDb) {
+	if samePath(system, dbPath, defaultDb, home) {
 		return WritesLogPath(system, env, home)
 	}
 	cleaned := cleanPath(system, dbPath, home)
