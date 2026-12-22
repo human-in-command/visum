@@ -4,9 +4,11 @@
 
 What is planned, without dates. Each item is an open issue; what is not done yet is listed in [LIMITATIONS.md](LIMITATIONS.md).
 
-- **Isolation under a separate system account**, still 100% local, so that `assistant.db` and its tokens are out of the agent's reach ([#338](https://github.com/human-in-command/visum/issues/338)).
-- **Caps on automatic sends** per hour and per day, and an explicit block on attachments in automatic mode on every channel ([#339](https://github.com/human-in-command/visum/issues/339)).
-- **Optional veto delay**: a few minutes to cancel an automatic reply before it leaves ([#340](https://github.com/human-in-command/visum/issues/340)).
-- **No automatic sender sorting**: every number gets a record, the agent proposes, you decide ([#355](https://github.com/human-in-command/visum/issues/355)).
+- **Wake-ups sent to the thread you choose**: `[bridge] channel` travels with every wake-up ([#737](https://github.com/human-in-command/visum/issues/737)).
+- **Client keys limited to chosen spaces and accounts**, for an agent that should see only part of your messages ([#721](https://github.com/human-in-command/visum/issues/721)).
+- **Several agents, each with its own wake-ups**: each agent subscribes to what concerns it (study, [#433](https://github.com/human-in-command/visum/issues/433)).
+- **Finer follow rules**, on certain facts only (study, [#434](https://github.com/human-in-command/visum/issues/434)).
+
+Done in 1.1.0: running the agent under a separate system account ([#338](https://github.com/human-in-command/visum/issues/338)), caps on automatic sends and an attachment block in automatic mode ([#339](https://github.com/human-in-command/visum/issues/339)), no automatic sender sorting ([#355](https://github.com/human-in-command/visum/issues/355)).
 
 Ideas and requests: [Discussions](https://github.com/human-in-command/visum/discussions) and [issues](https://github.com/human-in-command/visum/issues).
