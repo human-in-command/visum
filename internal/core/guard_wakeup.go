@@ -46,6 +46,9 @@ type CollectionHealth struct {
 	UnreadableChats     []string
 	LastAlertAt         string
 	RepeatedWarnings    []RepeatedWarning
+	Account             string // slug of the account that fails, "" for a pass over every account
+	Connector           string // the provider that fails
+	ErrorCode           string // public code of the last failure, "" when unknown
 }
 
 // WakeupState is everything a pass decides from.
@@ -392,45 +395,6 @@ func checkpointWakeup(state WakeupState, tr *Translator) *PlannedWakeup {
 		Detail: tr.T("msg.regles.wakeup_checkpoint", StringParam("point", state.Checkpoint), StringParam("parts", strings.Join(parts, ", ")))}
 }
 
-// healthWakeup tells that the collection does not work: once per local day, a repeated warning aside.
-func healthWakeup(state WakeupState, tr *Translator) (*PlannedWakeup, error) {
-	h := state.Health
-	troubles := []string{}
-	if h.ConsecutiveFailures >= 3 {
-		troubles = append(troubles, tr.T("msg.regles.health_collect_failures", IntParam("n", h.ConsecutiveFailures)))
-	}
-	if h.TokenInvalid {
-		troubles = append(troubles, tr.T("msg.regles.health_invalid_token"))
-	}
-	if h.SignalRefused {
-		troubles = append(troubles, tr.T("msg.regles.health_bridge_signal_refused"))
-	}
-	if len(h.UnreadableChats) > 0 {
-		troubles = append(troubles, tr.T("msg.regles.health_chats_unreadable", StringParam("chats", strings.Join(h.UnreadableChats, ", "))))
-	}
-	if h.LastAlertAt != "" {
-		alerted, err := ParseUTC(h.LastAlertAt)
-		if err != nil {
-			return nil, err
-		}
-		now, err := ParseUTC(state.Now)
-		if err != nil {
-			return nil, err
-		}
-		if LocalDay(alerted, state.Zone) == LocalDay(now, state.Zone) {
-			troubles = []string{}
-		}
-	}
-	for _, w := range h.RepeatedWarnings {
-		troubles = append(troubles, tr.T("msg.regles.health_repeated_warning", IntParam("n", w.Passes), StringParam("texte", w.Text))) //nolint:misspell // catalogue parameter shared with Python
-	}
-	if len(troubles) == 0 {
-		return nil, nil
-	}
-	return &PlannedWakeup{Reason: WakeupHealth, MessageIDs: []int64{}, MergeInto: cloneInt64Ptr(state.OpenWakeupID),
-		Detail: strings.Join(troubles, ", ")}, nil
-}
-
 // decideConversations settles every conversation a closed space, the calm rule or a pace may hold.
 func decideConversations(state WakeupState, sorting wakeupSorting) ([]PostponedConversation, error) {
 	postponed := []PostponedConversation{}
@@ -576,14 +540,8 @@ func PlanWakeups(state WakeupState, tr *Translator) (WakeupPlan, error) {
 			plan.Wakeups = append(plan.Wakeups, exchange)
 		}
 	}
-	if state.OutsideHours && !state.CheckpointOutsideHours {
-		return plan, nil
-	}
-	if checkpoint := checkpointWakeup(state, tr); checkpoint != nil {
+	if checkpoint := checkpointWakeup(state, tr); checkpoint != nil && (!state.OutsideHours || state.CheckpointOutsideHours) {
 		plan.Wakeups = append(plan.Wakeups, *checkpoint)
-	}
-	if state.OutsideHours {
-		return plan, nil
 	}
 	health, err := healthWakeup(state, tr)
 	if err != nil {

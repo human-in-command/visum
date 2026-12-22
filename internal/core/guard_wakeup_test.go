@@ -243,7 +243,8 @@ func TestCheckpointWakeup(t *testing.T) {
 		{"reports, merged", WakeupState{Checkpoint: "8h", OpenWakeupID: ptr(int64(12)), Backlog: CheckpointBacklog{Reports: 1}}, []string{"point [] into 12"}},
 		{"an urgent message goes first", WakeupState{Checkpoint: "8h", Backlog: CheckpointBacklog{NotUrgent: 3}, NewMessages: []WakeupMessage{incoming(1, 0, urgent)}}, []string{"urgent [1]", "point []"}},
 		{"outside hours", WakeupState{Checkpoint: "8h", OutsideHours: true, Backlog: CheckpointBacklog{NotUrgent: 3}}, []string{}},
-		{"outside hours, allowed, health aside", WakeupState{Checkpoint: "8h", OutsideHours: true, CheckpointOutsideHours: true, Backlog: CheckpointBacklog{NotUrgent: 3}, Health: CollectionHealth{TokenInvalid: true}}, []string{"point []"}},
+		{"outside hours, allowed, health aside", WakeupState{Checkpoint: "8h", OutsideHours: true, CheckpointOutsideHours: true, Backlog: CheckpointBacklog{NotUrgent: 3}, Health: CollectionHealth{SignalRefused: true}}, []string{"point []"}},
+		{"outside hours, a dead collection is told", WakeupState{Checkpoint: "8h", OutsideHours: true, Health: CollectionHealth{TokenInvalid: true}}, []string{"sante []"}}, //nolint:misspell // stored reason
 	} {
 		c.state.Now = wakeAt(0)
 		if got := planLines(t, c.state); !reflect.DeepEqual(got, c.want) {
@@ -293,7 +294,7 @@ func TestHealthWakeup(t *testing.T) {
 	if got := planLines(t, WakeupState{Now: wakeAt(0), OpenWakeupID: ptr(int64(12)), Health: CollectionHealth{TokenInvalid: true}}); !reflect.DeepEqual(got, []string{"sante [] into 12"}) { //nolint:misspell // stored reason
 		t.Errorf("health wake-up: %q", got)
 	}
-	if got := planLines(t, WakeupState{Now: wakeAt(0), OutsideHours: true, Health: CollectionHealth{TokenInvalid: true}}); len(got) != 0 {
+	if got := planLines(t, WakeupState{Now: wakeAt(0), OutsideHours: true, Health: CollectionHealth{SignalRefused: true, UnreadableChats: []string{"x"}}}); len(got) != 0 {
 		t.Errorf("health wake-up outside hours: %q", got)
 	}
 }
