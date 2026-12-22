@@ -10,29 +10,87 @@ func gapFillWindow() GapFill {
 	return GapFill{Gap: RecordedGap{Channel: "chat-a"}, From: "2026-03-01T00:00:00Z", To: "2026-03-05T00:00:00Z"}
 }
 
-func TestGapFillPartitionKeepsTheWindowEvenAfterACollectionBound(t *testing.T) {
-	// the collection already covers everything from 2026-03-04: a bound there would drop the gap's last day
+// fillPartition is the partition a gap fill's page gets: HistoryPartition over the window with the exclusive end
+// GapFillEnd gives, and no collection bound.
+func fillPartition(messages []SourceMessage, fill GapFill) (kept, outside []SourceMessage) {
+	kept, outside, _ = HistoryPartition(messages, fill.From, GapFillEnd(fill.To), "")
+	return kept, outside
+}
+
+func TestGapFillWindowEndIsInclusive(t *testing.T) {
 	messages := []SourceMessage{
-		{Ref: "inside-before-collection", ReceivedAt: "2026-03-02T10:00:00Z"},
-		{Ref: "inside-after-collection", ReceivedAt: "2026-03-04T09:00:00Z"},
-		{Ref: "before-window", ReceivedAt: "2026-02-28T23:00:00Z"},
-		{Ref: "at-end-of-window", ReceivedAt: "2026-03-05T00:00:00Z"},
+		{Ref: "at-start", ReceivedAt: "2026-03-01T00:00:00Z"},
+		{Ref: "at-end", ReceivedAt: "2026-03-05T00:00:00Z"},
+		{Ref: "sub-second-at-end", ReceivedAt: "2026-03-05T00:00:00.500Z"},
+		{Ref: "one-second-after", ReceivedAt: "2026-03-05T00:00:01Z"},
+		{Ref: "before-start", ReceivedAt: "2026-02-28T23:59:59Z"},
 	}
-	kept, outside := GapFillPartition(messages, gapFillWindow())
-	if len(kept) != 2 || kept[0].Ref != "inside-before-collection" || kept[1].Ref != "inside-after-collection" {
-		t.Fatalf("kept = %+v, want the two messages of the window, the one after the collection bound too", kept)
+	kept, outside := fillPartition(messages, gapFillWindow())
+	want := []string{"at-start", "at-end", "sub-second-at-end"}
+	if len(kept) != len(want) {
+		t.Fatalf("kept = %+v, want %v", kept, want)
 	}
-	if len(outside) != 2 || outside[0].Ref != "before-window" || outside[1].Ref != "at-end-of-window" {
-		t.Fatalf("outside = %+v, want the two messages outside [From, To)", outside)
+	for i, ref := range want {
+		if kept[i].Ref != ref {
+			t.Errorf("kept[%d] = %q, want %q", i, kept[i].Ref, ref)
+		}
+	}
+	if len(outside) != 2 {
+		t.Errorf("outside = %+v, want the two messages beyond [From, To]", outside)
 	}
 }
 
-func TestGapFillPartitionIsBoundedByThePlannedWindowNotByDays(t *testing.T) {
-	// a message of 3 days ago is inside any --days of 7, and outside the gap window: only the planned window counts
-	recent := SourceMessage{Ref: "recent", ReceivedAt: "2026-03-07T08:00:00Z"}
-	kept, outside := GapFillPartition([]SourceMessage{recent}, gapFillWindow())
-	if len(kept) != 0 || len(outside) != 1 {
-		t.Fatalf("kept = %+v, outside = %+v: a message after the gap window must be dropped", kept, outside)
+func TestGapFillEndOfNoBoundIsNoBound(t *testing.T) {
+	if got := GapFillEnd(""); got != "" {
+		t.Errorf("GapFillEnd(\"\") = %q, want \"\"", got)
+	}
+}
+
+func TestGapFillPartitionIgnoresTheCollectionBound(t *testing.T) {
+	// the collection covers everything from 2026-03-04: the gap's last day is still the fill's to keep
+	messages := []SourceMessage{{Ref: "after-collection", ReceivedAt: "2026-03-04T09:00:00Z"}}
+	kept, _, left := HistoryPartition(messages, gapFillWindow().From, GapFillEnd(gapFillWindow().To), "")
+	if len(kept) != 1 || len(left) != 0 {
+		t.Fatalf("kept = %+v, left = %+v: a gap fill keeps what the collection left out", kept, left)
+	}
+}
+
+func TestGapWakeupsAccumulateAcrossRuns(t *testing.T) {
+	// run 1 read messages 3 and 1 before a cut; run 2 re-reads 3 and reads 2: the planner gets each message once
+	run1 := []WakeupMessage{{ID: 3}, {ID: 1}}
+	run2 := []WakeupMessage{{ID: 3}, {ID: 2}}
+	got := GapWakeupsOf(append(append([]WakeupMessage{}, run1...), run2...))
+	if len(got) != 3 {
+		t.Fatalf("GapWakeupsOf = %+v, want three distinct candidates", got)
+	}
+	for i, id := range []int64{1, 2, 3} {
+		if got[i].ID != id {
+			t.Errorf("candidate %d = %d, want %d", i, got[i].ID, id)
+		}
+	}
+	if len(GapWakeupsOf(nil)) != 0 {
+		t.Errorf("no candidates must give none")
+	}
+}
+
+func TestGapFillVerdict(t *testing.T) {
+	cases := []struct {
+		name  string
+		facts GapFillReadFacts
+		want  string
+	}{
+		{"complete", GapFillReadFacts{SourcesRead: 1}, ""},
+		{"budget cut", GapFillReadFacts{Stopped: true, SourcesRead: 1}, GapFillCut},
+		{"cut wins over failures", GapFillReadFacts{Stopped: true, SourcesFailed: 1}, GapFillCut},
+		{"source failed", GapFillReadFacts{SourcesRead: 1, SourcesFailed: 1}, GapFillSourceUnreadable},
+		{"source unreadable", GapFillReadFacts{SourcesUnreadable: 1}, GapFillSourceUnreadable},
+		{"no source read", GapFillReadFacts{}, GapFillSourceNotRead},
+		{"message not written", GapFillReadFacts{SourcesRead: 1, MessageErrors: 1}, GapFillWriteErrors},
+	}
+	for _, c := range cases {
+		if got := GapFillVerdict(c.facts); got != c.want {
+			t.Errorf("%s: GapFillVerdict = %q, want %q", c.name, got, c.want)
+		}
 	}
 }
 
@@ -45,7 +103,7 @@ func TestGapFillNextAttemptsGivesUpAtTheLimit(t *testing.T) {
 	}{
 		{0, true, 1, false},
 		{1, true, 2, false},
-		{2, true, 3, true}, // the third failed attempt gives the gap up
+		{2, true, 3, true},
 		{1, false, 1, false},
 		{3, false, 3, true},
 	}

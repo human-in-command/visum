@@ -26,6 +26,8 @@ func collectionGapsValue(gaps []core.RecordedGap, loc *time.Location) core.Value
 			fld("reason", core.StringValue(gap.Reason)),
 			fld("recorded_at", localTextValue(textOrNil(gap.RecordedAt), loc)),
 			fld("reported", core.BoolValue(gap.ReportedAt != "")),
+			fld("attempts", core.IntValue(int64(gap.FillAttempts))),
+			fld("given_up_at", localTextValue(textOrNil(gap.FillGivenUpAt), loc)),
 		)
 	}
 	return core.ListValue(items)

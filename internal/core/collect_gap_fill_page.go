@@ -1,18 +1,76 @@
-// The pure rules of one fill of a recorded gap by the history backfill (#824): which messages of a fill's window are kept
-// (no collection bound, the gap is what the collection did not read), how the attempt count moves, and the detail
-// that names the gap in the wake-up it produces, so that the agent knows those messages are late. The store reads and
-// writes; nothing here touches the database or the clock.
+// The pure rules of one fill of a recorded gap by the history backfill (#824): the window of the fill (its end is
+// inclusive, the partition's is not), the verdict of a fill from what its read reported, the candidates kept across
+// runs until the planner runs, and how the attempt count moves. The store reads and writes; nothing here touches the
+// database or the clock.
 
 package core
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
-// GapFillPartition keeps the messages of a fill's window and drops the others. There is no collection bound here: the
-// messages of a gap are exactly those the collection left out, so a bound would drop them all. Only the planned window
-// [From, To] bounds the read; the --days of the run does not.
-func GapFillPartition(messages []SourceMessage, fill GapFill) (kept, outside []SourceMessage) {
-	kept, outside, _ = HistoryPartition(messages, fill.From, fill.To, "")
-	return kept, outside
+// Stable reasons a fill ends without filling its gap. GapFillCut is not a failure: the fill resumes at the next run.
+const (
+	GapFillCut              = "cut"
+	GapFillSourceUnreadable = "source_unreadable"
+	GapFillSourceNotRead    = "source_not_read"
+	GapFillWriteErrors      = "write_errors"
+)
+
+// GapFillEnd is the exclusive end to give HistoryPartition for a gap whose window ends at to (inclusive, as the
+// connectors read it): one second after it, the partition cutting at the second. "" stays "" (no end).
+func GapFillEnd(to string) string {
+	if to == "" {
+		return ""
+	}
+	at, err := ParseUTC(to)
+	if err != nil {
+		return to
+	}
+	return ToUTCISO(at.Add(time.Second))
+}
+
+// GapFillReadFacts is what a fill's read reported, the input of GapFillVerdict.
+type GapFillReadFacts struct {
+	Stopped           bool // the budget or a rate limit stopped the read
+	SourcesRead       int  // sources read to their end or resumed
+	SourcesFailed     int
+	SourcesUnreadable int
+	MessageErrors     int // messages a successful page did not write
+}
+
+// GapFillVerdict says why a fill of a gap is not complete, "" when the read can fill it. A stopped read is a cut, not a
+// failure; a failure is any source that failed or could not be read, no source read at all, or a message not written.
+func GapFillVerdict(f GapFillReadFacts) string {
+	switch {
+	case f.Stopped:
+		return GapFillCut
+	case f.SourcesFailed > 0 || f.SourcesUnreadable > 0:
+		return GapFillSourceUnreadable
+	case f.SourcesRead == 0:
+		return GapFillSourceNotRead
+	case f.MessageErrors > 0:
+		return GapFillWriteErrors
+	}
+	return ""
+}
+
+// GapWakeupsOf is the candidates a gap carries into its planning: the candidates of every run that read its window,
+// one per message (a message read again is the same candidate), oldest message first.
+func GapWakeupsOf(candidates []WakeupMessage) []WakeupMessage {
+	byID := map[int64]WakeupMessage{}
+	for _, m := range candidates {
+		if _, seen := byID[m.ID]; !seen {
+			byID[m.ID] = m
+		}
+	}
+	out := make([]WakeupMessage, 0, len(byID))
+	for _, m := range byID {
+		out = append(out, m)
+	}
+	slices.SortFunc(out, func(a, b WakeupMessage) int { return int(a.ID - b.ID) })
+	return out
 }
 
 // GapFillNextAttempts is the attempt count a gap carries after a fill of this run. A failed fill adds one; a fill cut

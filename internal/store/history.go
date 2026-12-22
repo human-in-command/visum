@@ -134,9 +134,10 @@ type HistoryPageWrite struct {
 	WriteJournal       []core.WriteLogEntry
 	Location           *time.Location
 	Translator         *core.Translator
-	// Gap (#824): the messages are stored open, as a collection pass stores them, and the page answers the wake-up
-	// candidates of those it inserted; a backfill page stores them closed and answers none.
-	Gap bool
+	// GapID (#824) is the recorded gap a gap-fill page reads: its messages are stored open, as a collection pass
+	// stores them, and the wake-up candidates of those it inserted are kept on the gap in this transaction. 0 is a
+	// backfill page: its messages are stored closed, with no candidate.
+	GapID int64
 }
 
 // HistoryPageCounts is what the write of one page answered.
@@ -147,7 +148,6 @@ type HistoryPageCounts struct {
 	Errors         int
 	Recipients     int
 	PersonsCreated int
-	Wakeups        []core.WakeupMessage // the wake-up candidates of a gap page (HistoryPageWrite.Gap)
 }
 
 // WriteHistoryPage writes one page in ONE transaction (`_ecrire_page`): the channels, the messages stored as
@@ -156,7 +156,7 @@ type HistoryPageCounts struct {
 func (d *DB) WriteHistoryPage(ctx context.Context, in HistoryPageWrite) (HistoryPageCounts, error) {
 	var result IngestResult
 	seedReason := core.HistoryCloseReason
-	if in.Gap {
+	if in.GapID != 0 {
 		seedReason = ""
 	}
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -170,6 +170,11 @@ func (d *DB) WriteHistoryPage(ctx context.Context, in HistoryPageWrite) (History
 		})
 		if ierr != nil {
 			return ierr
+		}
+		if in.GapID != 0 && !in.DryRun {
+			if gerr := insertGapWakeupsOnConn(ctx, c, in.GapID, result.Messages); gerr != nil {
+				return gerr
+			}
 		}
 		if in.CursorKey != "" && !in.DryRun {
 			// the cursor counts the page it describes: its inserted total takes this page in before it is
@@ -191,11 +196,7 @@ func (d *DB) WriteHistoryPage(ctx context.Context, in HistoryPageWrite) (History
 	if err != nil && !errors.Is(err, errIngestDryRun) {
 		return HistoryPageCounts{}, err
 	}
-	counts := historyPageCountsOf(result)
-	if in.Gap {
-		counts.Wakeups = result.Messages
-	}
-	return counts, nil
+	return historyPageCountsOf(result), nil
 }
 
 // historyPageCountsOf maps the ingest answer to the counts of a page.

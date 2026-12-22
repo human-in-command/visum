@@ -104,10 +104,10 @@ type historyRun struct {
 	failures     int
 	retried429   bool
 	lastProgress float64
-	// gap is a fill of one recorded gap (#824): its messages are stored open, its window is the fill's, and the wake-up
-	// candidates of the pages are kept for the planner at the end of the fill (gapWakeups).
-	gap        bool
-	gapWakeups []core.WakeupMessage
+	// gap is a fill of the recorded gap gapID (#824): its messages are stored open, its window is the fill's, and the
+	// wake-up candidates of its pages are kept on the gap in the page transactions.
+	gap   bool
+	gapID int64
 }
 
 // RunHistory runs one historical backfill (`executer`). The abilities are those of the connector the caller
@@ -371,7 +371,11 @@ func (r *historyRun) failedSource(ctx context.Context, src historySource, err er
 func (r *historyRun) writePage(ctx context.Context, src historySource, page historyAnswer, before, suite string,
 	read, inserted *int, failed *bool) bool {
 	r.report.Messages.Read += len(page.Messages)
-	kept, outside, left := core.HistoryPartition(page.Messages, r.start, r.cfg.UntilISO, src.bound)
+	until := r.cfg.UntilISO
+	if r.gap {
+		until = core.GapFillEnd(until) // the fill's window is inclusive; the partition's end is not
+	}
+	kept, outside, left := core.HistoryPartition(page.Messages, r.start, until, src.bound)
 	r.report.Messages.OutsideWindow += len(outside)
 	r.report.Messages.LeftToCollection += len(left)
 	*read += len(page.Messages)
@@ -395,7 +399,7 @@ func (r *historyRun) writePage(ctx context.Context, src historySource, page hist
 		OwnerAddresses: r.cfg.OwnerAddresses, OwnerPhones: r.cfg.OwnerPhones,
 		DefaultCountryCode: r.cfg.DefaultCountryCode, DefaultMark: r.cfg.DefaultMark,
 		WriteJournal: r.cfg.WriteJournal, Location: r.cfg.Location, Translator: r.cfg.Translator,
-		Gap: r.gap,
+		GapID: r.gapID,
 	})
 	if err != nil {
 		r.report.Messages.Errors += len(kept)
@@ -404,7 +408,6 @@ func (r *historyRun) writePage(ctx context.Context, src historySource, page hist
 		return false
 	}
 	*inserted += counts.Inserted
-	r.gapWakeups = append(r.gapWakeups, counts.Wakeups...)
 	r.report.Messages.Inserted += counts.Inserted
 	r.report.Messages.AlreadyKnown += counts.AlreadyKnown
 	r.report.Messages.Errors += counts.Errors
