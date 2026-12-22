@@ -40,8 +40,8 @@ func TestPlanCollectionTeams(t *testing.T) {
 	accounts := []PlanAccount{planAccount("mail-only", false, nil), planAccount("chat", true, nil),
 		planAccount("late", true, night)}
 	plan := PlanCollection(CollectPlanInput{Teams: true, Accounts: accounts})
-	if plan.Nothing() || targetSlugs(plan) != "chat:teams,late:teams" || plan.Route != CollectRouteTeams ||
-		plan.Genre != CollectGenreTeams || plan.LockName != CollectLockTeams || plan.LimitSec != 50 {
+	if plan.Nothing() || targetSlugs(plan) != "chat:teams,late:teams" || plan.Route != ChatsRoute ||
+		plan.Genre != CollectGenreChats || plan.LockName != CollectLockChats || plan.LimitSec != 50 {
 		t.Errorf("every chat reader is read on the full route: %+v", plan)
 	}
 	noReader := PlanCollection(CollectPlanInput{Teams: true, Accounts: accounts[:1]})
@@ -69,7 +69,7 @@ func TestCollectBackoffPlanAndReasons(t *testing.T) {
 	if got := CollectBackoffPlan(none, false, 40); got.NothingKey != CollectNothingNoAccount {
 		t.Errorf("a plan that already does nothing keeps its reason, got %q", got.NothingKey)
 	}
-	busy := CollectPlan{NothingKey: CollectNothingBusy, Genre: CollectGenreTeams}
+	busy := CollectPlan{NothingKey: CollectNothingBusy, Genre: CollectGenreChats}
 	if got := busy.Reason(0, tr); got != "another Teams collection is in progress" {
 		t.Errorf("busy reason = %q", got)
 	}
@@ -82,7 +82,7 @@ func TestPassOptionsFor(t *testing.T) {
 		strings.Join(mails.NoteRefs, "|") != "1:notes|2:notes" {
 		t.Errorf("mails options = %+v", mails)
 	}
-	teams := PassOptionsFor(PlanTarget{Account: Compte{Slug: "a"}, Route: CollectRouteTeams}, true, true)
+	teams := PassOptionsFor(PlanTarget{Account: Compte{Slug: "a"}, Route: ChatsRoute}, true, true)
 	if !teams.PassOptions.TeamsOnly || !teams.ForceTeamChannels || teams.NoteRefs != nil || teams.Calendars != "" {
 		t.Errorf("teams options = %+v", teams)
 	}

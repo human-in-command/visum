@@ -41,7 +41,7 @@ func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.
 	if query.After != "" {
 		after = instantISO(query.After)
 	}
-	rawMsgs, err := c.listInbox(ctx, after, 0, maxPages)
+	rawMsgs, _, err := c.listInbox(ctx, after, 0, maxPages)
 	if err != nil {
 		return nil, err
 	}

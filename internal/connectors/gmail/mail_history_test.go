@@ -3,8 +3,10 @@ package gmail
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -137,6 +139,7 @@ func TestAHistoryTooOldWarnsNamingTheAccountAndListsInstead(t *testing.T) {
 	col, err := acc.Collect(context.Background(), core.CollectRequest{
 		Cursors: core.ConnectorCursors{cursorHistory: json.RawMessage(`"5"`), cursorSeen: json.RawMessage(`["m1"]`)},
 		Scope:   core.CollectWithoutTeams,
+		Now:     passNowISO,
 	})
 	if err != nil || len(col.Messages) != 1 || col.Messages[0].Ref != "m2" {
 		t.Fatalf("got %+v, %v", col, err)
@@ -150,6 +153,73 @@ func TestAHistoryTooOldWarnsNamingTheAccountAndListsInstead(t *testing.T) {
 	}
 	if h, _ := cursor[string](col.Cursors, cursorHistory); h != "99" {
 		t.Errorf("history cursor %q, want the fresh position 99", h)
+	}
+	// no position time was stored: the start is left to the store
+	want := core.CollectionGap{Channel: mailGapChannel, To: passNowISO, Reason: core.GapHistoryExpired}
+	if !slices.Equal(col.Gaps, []core.CollectionGap{want}) {
+		t.Errorf("gaps %+v, want %+v", col.Gaps, want)
+	}
+}
+
+const passNowISO = "2026-01-15T12:00:00Z"
+
+func TestAListingCutByItsCapRecordsAGapEndingAtTheOldestListed(t *testing.T) {
+	const positionAt = "2026-01-10T00:00:00Z"
+	tok := mailOnlyToken()
+	answers := []reply{
+		answer(http.StatusOK, `{"emailAddress":"camille@example.test","historyId":"99"}`),
+		answer(http.StatusOK, `{"sendAs":[]}`),
+		answer(http.StatusNotFound, `{"error":{"status":"NOT_FOUND"}}`),
+	}
+	for page := range maxListPages {
+		answers = append(answers, answer(http.StatusOK,
+			fmt.Sprintf(`{"messages":[{"id":"m%d"}],"nextPageToken":"p%d"}`, page, page+1)))
+	}
+	for read := range maxCollectPages {
+		answers = append(answers, answer(http.StatusOK, historyMailJSON(fmt.Sprintf("m%d", read))))
+	}
+	answers = append(answers, answer(http.StatusOK, `{"id":"m39","internalDate":"1768377720000"}`))
+	google := &fakeGoogle{answers: answers}
+	col, err := openAccount(t, google, &tok, application()).Collect(context.Background(), core.CollectRequest{
+		Cursors: core.ConnectorCursors{
+			cursorHistory:    json.RawMessage(`"5"`),
+			cursorSeen:       json.RawMessage(`[]`),
+			cursorPositionAt: json.RawMessage(`"` + positionAt + `"`),
+		},
+		MailLimit: 1,
+		Scope:     core.CollectWithoutTeams,
+		Now:       passNowISO,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []core.CollectionGap{
+		{Channel: mailGapChannel, From: positionAt, To: passNowISO, Reason: core.GapHistoryExpired},
+		{Channel: mailGapChannel, From: positionAt, To: "2026-01-14T08:02:00Z", Reason: core.GapPageLimit},
+	}
+	if !slices.Equal(col.Gaps, want) {
+		t.Errorf("gaps %+v, want %+v", col.Gaps, want)
+	}
+	if at, _ := cursor[string](col.Cursors, cursorPositionAt); at != passNowISO {
+		t.Errorf("position time %q, want the pass instant", at)
+	}
+}
+
+func TestTheGapOfACutListingEndsAtTheOldestMailStillHeld(t *testing.T) {
+	queue := make([]string, maxBacklog+10)
+	for i := range queue {
+		queue[i] = strconv.Itoa(i)
+	}
+	// all listed ones are read or kept
+	if got := oldestListedKept(queue, 6, 4); got != "5" {
+		t.Errorf("got %q, want the oldest listed", got)
+	}
+	// the backlog drops the tail: the dropped mails must stay inside the window
+	if got := oldestListedKept(queue, len(queue), 4); got != strconv.Itoa(maxBacklog+3) {
+		t.Errorf("got %q, want the oldest kept", got)
+	}
+	if got := oldestListedKept(nil, 0, 0); got != "" {
+		t.Errorf("got %q, want none", got)
 	}
 }
 

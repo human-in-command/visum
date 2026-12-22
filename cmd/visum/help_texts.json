@@ -209,7 +209,9 @@
      "flags": [
       "--comment"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.agenda confirm.comment"
+     },
      "metavar": "COMMENT"
     },
     {
@@ -242,7 +244,9 @@
      "flags": [
       "--end"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.agenda confirm.end"
+     },
      "metavar": "END"
     },
     {
@@ -258,14 +262,18 @@
      "flags": [
       "--location"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.agenda confirm.location"
+     },
      "metavar": "LOCATION"
     },
     {
      "flags": [
       "--shown-as"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.agenda confirm.shown-as"
+     },
      "metavar": "{free,attempt,busy,oof,workingElsewhere}"
     },
     {
@@ -332,7 +340,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.agenda confirm.reference"
+     },
      "name": "reference",
      "required": true
     }
@@ -384,7 +394,9 @@
      "flags": [
       "--end"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.agenda create.end"
+     },
      "metavar": "END"
     },
     {
@@ -400,14 +412,18 @@
      "flags": [
       "--location"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.agenda create.location"
+     },
      "metavar": "LOCATION"
     },
     {
      "flags": [
       "--shown-as"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.agenda create.shown-as"
+     },
      "metavar": "{free,attempt,busy,oof,workingElsewhere}"
     },
     {
@@ -520,7 +536,9 @@
      "flags": [
       "--decision"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.agenda decision.decision"
+     },
      "metavar": "{attending,skip_without_reply,declining,delegating,to_decide,tentative,called_off}",
      "required": true
     },
@@ -589,7 +607,9 @@
      "flags": [
       "--history"
      ],
-     "help": {}
+     "help": {
+      "key": "arg.agenda decisions.history"
+     }
     },
     {
      "flags": [
@@ -737,13 +757,17 @@
      "flags": [
       "--conflicts"
      ],
-     "help": {}
+     "help": {
+      "key": "arg.agenda list.conflicts"
+     }
     },
     {
      "flags": [
       "--no-reply"
      ],
-     "help": {}
+     "help": {
+      "key": "arg.agenda list.no-reply"
+     }
     },
     {
      "flags": [
@@ -784,7 +808,9 @@
      "flags": [
       "--end"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.agenda meeting.end"
+     },
      "metavar": "END"
     },
     {
@@ -800,14 +826,18 @@
      "flags": [
       "--location"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.agenda meeting.location"
+     },
      "metavar": "LOCATION"
     },
     {
      "flags": [
       "--shown-as"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.agenda meeting.shown-as"
+     },
      "metavar": "{free,attempt,busy,oof,workingElsewhere}"
     },
     {
@@ -947,7 +977,9 @@
      "flags": [
       "--end"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.agenda modify.end"
+     },
      "metavar": "END"
     },
     {
@@ -963,14 +995,18 @@
      "flags": [
       "--location"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.agenda modify.location"
+     },
      "metavar": "LOCATION"
     },
     {
      "flags": [
       "--shown-as"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.agenda modify.shown-as"
+     },
      "metavar": "{free,attempt,busy,oof,workingElsewhere}"
     },
     {
@@ -1064,7 +1100,9 @@
      "flags": [
       "--comment"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.agenda reply.comment"
+     },
      "metavar": "COMMENT"
     },
     {
@@ -1161,12 +1199,16 @@
    "options": [],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.approval verify.thread"
+     },
      "name": "thread",
      "required": true
     },
     {
-     "help": {},
+     "help": {
+      "key": "arg.approval verify.msg"
+     },
      "name": "msg",
      "required": true
     }
@@ -1210,7 +1252,9 @@
    "options": [],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.attachment read.id"
+     },
      "name": "id",
      "required": true
     }
@@ -1289,7 +1333,7 @@
       "--dir"
      ],
      "help": {
-      "text": "default: the `sauvegardes/` folder next to the database"
+      "key": "arg.backup.dir"
      },
      "metavar": "DIR"
     },
@@ -1439,20 +1483,26 @@
      "flags": [
       "--type"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.case link.type"
+     },
      "metavar": "TYPE"
     },
     {
      "flags": [
       "--caption"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.case link.caption"
+     },
      "metavar": "CAPTION"
     }
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.case link.id"
+     },
      "name": "id",
      "required": true
     },
@@ -1464,7 +1514,9 @@
      "required": true
     },
     {
-     "help": {},
+     "help": {
+      "key": "arg.case link.value"
+     },
      "name": "value",
      "required": true
     }
@@ -1560,12 +1612,16 @@
      "flags": [
       "--never-retry"
      ],
-     "help": {}
+     "help": {
+      "key": "arg.case open.never-retry"
+     }
     }
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.case open.title"
+     },
      "name": "title",
      "required": true
     }
@@ -1579,7 +1635,9 @@
    "options": [],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.case show.id"
+     },
      "name": "id",
      "required": true
     }
@@ -1639,7 +1697,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.case state.id"
+     },
      "name": "id",
      "required": true
     }
@@ -1722,7 +1782,9 @@
      "flags": [
       "--type"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.channel list.type"
+     },
      "metavar": "{conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}"
     },
     {
@@ -1798,7 +1860,9 @@
      "flags": [
       "--ref"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.channel set.ref"
+     },
      "metavar": "REF",
      "required": true
     },
@@ -1806,7 +1870,9 @@
      "flags": [
       "--type"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.channel set.type"
+     },
      "metavar": "{conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}",
      "required": true
     },
@@ -1814,7 +1880,9 @@
      "flags": [
       "--title"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.channel set.title"
+     },
      "metavar": "TITLE"
     },
     {
@@ -1853,7 +1921,9 @@
      "flags": [
       "--checkpoint"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.checkpoint close.checkpoint"
+     },
      "metavar": "HH:MM|current"
     }
    ],
@@ -1934,7 +2004,8 @@
    "options": [
     {
      "flags": [
-      "--teams"
+      "--teams",
+      "--chats"
      ],
      "help": {
       "key": "arg.collecter.teams"
@@ -1961,7 +2032,7 @@
       "--force"
      ],
      "help": {
-      "text": "run even outside active hours (working days 8am-8pm, local time)"
+      "key": "arg.collect.force"
      }
     },
     {
@@ -2329,7 +2400,7 @@
       "--settings"
      ],
      "help": {
-      "text": "read KEY=VALUE lines on standard input (no echo on a terminal, empty line to finish) and store them in the database for the connector; an empty value removes a key"
+      "key": "arg.connection.settings"
      }
     },
     {
@@ -2337,7 +2408,7 @@
       "--import-files"
      ],
      "help": {
-      "text": "move the old token.json / app.env files into the opened database and rename them .migre (automatic on the default database)"
+      "key": "arg.connection.import-files"
      }
     },
     {
@@ -2413,7 +2484,9 @@
    "options": [],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.context case.id"
+     },
      "name": "id",
      "required": true
     }
@@ -2427,7 +2500,9 @@
    "options": [],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.context message.id"
+     },
      "name": "id",
      "required": true
     }
@@ -2473,7 +2548,9 @@
      "flags": [
       "--outcome"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.delivery resolve.outcome"
+     },
      "metavar": "{sent,not_sent}",
      "required": true
     },
@@ -2481,13 +2558,17 @@
      "flags": [
       "--message-ref"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.delivery resolve.message-ref"
+     },
      "metavar": "MESSAGE_REF"
     }
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.delivery resolve.id"
+     },
      "name": "id",
      "required": true
     }
@@ -2512,7 +2593,7 @@
       "--dir"
      ],
      "help": {
-      "text": "folder for demo.db (default: ./visum-demo)"
+      "key": "arg.demo.dir"
      },
      "metavar": "DIR"
     },
@@ -2521,7 +2602,7 @@
       "--force"
      ],
      "help": {
-      "text": "recreate an existing trial database"
+      "key": "arg.demo.force"
      }
     }
    ],
@@ -2662,7 +2743,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.follow remove.id"
+     },
      "name": "id",
      "required": true
     }
@@ -3102,7 +3185,9 @@
      "required": true
     },
     {
-     "help": {},
+     "help": {
+      "key": "arg.link search.value"
+     },
      "name": "value",
      "required": true
     }
@@ -3132,7 +3217,9 @@
      "flags": [
       "--type"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.log add.type"
+     },
      "metavar": "{interaction,correction,lesson,operation,audit}"
     },
     {
@@ -3184,7 +3271,9 @@
      "flags": [
       "--ticket"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.log add.ticket"
+     },
      "metavar": "TICKET"
     },
     {
@@ -3208,7 +3297,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.log add.title"
+     },
      "name": "title",
      "required": true
     }
@@ -3242,7 +3333,9 @@
      "flags": [
       "--type"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.log list.type"
+     },
      "metavar": "{interaction,correction,lesson,operation,audit}"
     },
     {
@@ -3809,7 +3902,9 @@
      "flags": [
       "--max"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.mail search.max"
+     },
      "metavar": "MAX"
     },
     {
@@ -3947,7 +4042,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.mandate confirm.id"
+     },
      "name": "id",
      "required": true
     }
@@ -3998,7 +4095,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.mandate refuse.id"
+     },
      "name": "id",
      "required": true
     }
@@ -4024,13 +4123,17 @@
      "flags": [
       "--remark"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.mandate review.remark"
+     },
      "metavar": "REMARK"
     }
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.mandate review.id"
+     },
      "name": "id",
      "required": true
     }
@@ -4064,7 +4167,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.mandate revoke.id"
+     },
      "name": "id",
      "required": true
     }
@@ -4080,7 +4185,9 @@
      "flags": [
       "--title"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.mandate set.title"
+     },
      "metavar": "TITLE",
      "required": true
     },
@@ -4160,7 +4267,9 @@
      "flags": [
       "--marked-text"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.mandate set.marked-text"
+     },
      "metavar": "MARKED_TEXT"
     },
     {
@@ -4193,7 +4302,9 @@
      "flags": [
       "--supervision"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.mandate set.supervision"
+     },
      "metavar": "{report_each_time,report_at_checkpoint,none,per_phase}"
     },
     {
@@ -4209,21 +4320,27 @@
      "flags": [
       "--origin"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.mandate set.origin"
+     },
      "metavar": "{owner,suggested,assistant,import}"
     },
     {
      "flags": [
       "--justification"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.mandate set.justification"
+     },
      "metavar": "JUSTIFICATION"
     },
     {
      "flags": [
       "--ticket"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.mandate set.ticket"
+     },
      "metavar": "TICKET"
     }
    ],
@@ -4266,7 +4383,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.mandate topics.id"
+     },
      "name": "id",
      "required": true
     }
@@ -4461,7 +4580,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.message qualify.id"
+     },
      "name": "id",
      "required": true
     }
@@ -4547,7 +4668,9 @@
      "flags": [
       "--value"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.message sender.value"
+     },
      "metavar": "{owner,assistant,other_party}",
      "required": true
     },
@@ -4563,7 +4686,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.message sender.id"
+     },
      "name": "id",
      "required": true
     }
@@ -4611,7 +4736,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.message show.id"
+     },
      "name": "id",
      "required": true
     }
@@ -4711,7 +4838,9 @@
      "flags": [
       "--author"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.note add.author"
+     },
      "metavar": "{assistant,owner}"
     },
     {
@@ -4812,7 +4941,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.note remove.id"
+     },
      "name": "id",
      "required": true
     }
@@ -4893,14 +5024,18 @@
      "flags": [
       "--slug"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.person add.slug"
+     },
      "metavar": "SLUG"
     },
     {
      "flags": [
       "--nature"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.person add.nature"
+     },
      "metavar": "{human,machine,list}"
     },
     {
@@ -4915,7 +5050,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.person add.name"
+     },
      "name": "name",
      "required": true
     }
@@ -4931,7 +5068,9 @@
      "flags": [
       "--origin"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.person alias.origin"
+     },
      "metavar": "{dictated,directory,signature,owner_correction,import}"
     },
     {
@@ -4946,12 +5085,16 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.person alias.ref"
+     },
      "name": "ref",
      "required": true
     },
     {
-     "help": {},
+     "help": {
+      "key": "arg.person alias.alias"
+     },
      "name": "alias",
      "required": true
     }
@@ -5008,7 +5151,9 @@
      "flags": [
       "--attribute"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.person fact.attribute"
+     },
      "metavar": "ATTRIBUTE",
      "required": true
     },
@@ -5016,7 +5161,9 @@
      "flags": [
       "--value"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.person fact.value"
+     },
      "metavar": "VALUE",
      "required": true
     },
@@ -5034,7 +5181,9 @@
      "flags": [
       "--proof"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.person fact.proof"
+     },
      "metavar": "PROOF"
     },
     {
@@ -5049,7 +5198,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.person fact.ref"
+     },
      "name": "ref",
      "required": true
     }
@@ -5150,7 +5301,9 @@
      "flags": [
       "--sort"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.person inventory.sort"
+     },
      "metavar": "{volume,recent,name}"
     },
     {
@@ -5275,7 +5428,9 @@
      "flags": [
       "--nature"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.person nature.nature"
+     },
      "metavar": "{human,machine,list}",
      "required": true
     },
@@ -5292,7 +5447,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.person nature.ref"
+     },
      "name": "ref",
      "required": true
     }
@@ -5333,7 +5490,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.person seal.ref"
+     },
      "name": "ref",
      "required": true
     }
@@ -5391,7 +5550,9 @@
      "flags": [
       "--role"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.person topic.role"
+     },
      "metavar": "ROLE"
     },
     {
@@ -5423,7 +5584,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.person topic.ref"
+     },
      "name": "ref",
      "required": true
     },
@@ -5446,7 +5609,9 @@
      "flags": [
       "--level"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.person trust.level"
+     },
      "metavar": "{to_qualify,medium,high}",
      "required": true
     },
@@ -5472,7 +5637,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.person trust.ref"
+     },
      "name": "ref",
      "required": true
     }
@@ -5497,7 +5664,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.person unseal.ref"
+     },
      "name": "ref",
      "required": true
     }
@@ -5536,7 +5705,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.phase set.phase"
+     },
      "name": "{adoption,cruise}",
      "required": true
     }
@@ -5581,7 +5752,9 @@
    "options": [],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.preflight cancel.reference"
+     },
      "name": "reference",
      "required": true
     }
@@ -5667,7 +5840,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.preflight confirm.reference"
+     },
      "name": "reference",
      "required": true
     }
@@ -5835,14 +6010,18 @@
      "flags": [
       "--end"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.preflight open.end"
+     },
      "metavar": "END"
     },
     {
      "flags": [
       "--shown-as"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.preflight open.shown-as"
+     },
      "metavar": "SHOWN_AS"
     },
     {
@@ -5980,7 +6159,9 @@
    "options": [],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.preflight show.reference"
+     },
      "name": "reference",
      "required": true
     }
@@ -6017,7 +6198,7 @@
       "--answer"
      ],
      "help": {
-      "key": "arg.reponse"
+      "key": "arg.proposal decide.answer"
      },
      "metavar": "{validated_as_is,corrected,refused,no_follow_up}",
      "required": true
@@ -6036,20 +6217,26 @@
      "flags": [
       "--final-text"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.proposal decide.final-text"
+     },
      "metavar": "FINAL_TEXT"
     },
     {
      "flags": [
       "--remark"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.proposal decide.remark"
+     },
      "metavar": "REMARK"
     }
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.proposal decide.id"
+     },
      "name": "id",
      "required": true
     }
@@ -6082,7 +6269,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.proposal drop.id"
+     },
      "name": "id",
      "required": true,
      "variadic": true
@@ -6141,7 +6330,9 @@
    "options": [],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.proposal show.id"
+     },
      "name": "id",
      "required": true
     }
@@ -6453,15 +6644,19 @@
      "flags": [
       "--judgment"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.register show.judgment"
+     },
      "metavar": "{yes,no}"
     },
     {
      "flags": [
       "--verdict"
      ],
-     "help": {},
-     "metavar": "{right,wrong_too_bold,to_observe}"
+      "help": {
+       "key": "arg.register show.verdict"
+      },
+      "metavar": "{right,wrong_too_bold,to_observe}"
     },
     {
      "flags": [
@@ -6494,7 +6689,9 @@
      "flags": [
       "--week"
      ],
-     "help": {}
+     "help": {
+      "key": "arg.register summary.week"
+     }
     }
    ],
    "positionals": []
@@ -6573,14 +6770,18 @@
      "flags": [
       "--order"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.repo qualify.order"
+     },
      "metavar": "ORDER"
     },
     {
      "flags": [
       "--path"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.repo qualify.path"
+     },
      "metavar": "PATH"
     },
     {
@@ -6614,21 +6815,27 @@
      "flags": [
       "--model"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.repo qualify.model"
+     },
      "metavar": "MODEL"
     },
     {
      "flags": [
       "--note"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.repo qualify.note"
+     },
      "metavar": "NOTE"
     },
     {
      "flags": [
       "--role"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.repo qualify.role"
+     },
      "metavar": "ROLE"
     },
     {
@@ -6644,7 +6851,9 @@
      "flags": [
       "--thread"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.repo qualify.thread"
+     },
      "metavar": "THREAD"
     },
     {
@@ -6668,7 +6877,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.repo qualify.repo"
+     },
      "name": "repo",
      "required": true
     }
@@ -6927,7 +7138,9 @@
      "flags": [
       "--ticket"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.rule add.ticket"
+     },
      "metavar": "TICKET"
     },
     {
@@ -7067,7 +7280,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.rule attach.id"
+     },
      "name": "id",
      "required": true
     }
@@ -7233,7 +7448,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.rule remove.id"
+     },
      "name": "id",
      "required": true
     }
@@ -7247,7 +7464,9 @@
    "options": [],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.rule show.id"
+     },
      "name": "id",
      "required": true
     }
@@ -7577,7 +7796,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.setting reset.name"
+     },
      "name": "name",
      "required": true
     }
@@ -7610,12 +7831,16 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.setting set.name"
+     },
      "name": "name",
      "required": true
     },
     {
-     "help": {},
+     "help": {
+      "key": "arg.setting set.value"
+     },
      "name": "value",
      "required": true
     }
@@ -7779,7 +8004,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.style refuse.id"
+     },
      "name": "id",
      "required": true
     }
@@ -7847,7 +8074,9 @@
    "options": [],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.style show.id"
+     },
      "name": "id",
      "required": true
     }
@@ -7899,7 +8128,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.style validate.id"
+     },
      "name": "id",
      "required": true
     }
@@ -8012,7 +8243,9 @@
      "flags": [
       "--scope"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.topic list.scope"
+     },
      "metavar": "{assistant,project_agent,owner_only,do_not_handle}"
     }
    ],
@@ -8028,7 +8261,9 @@
      "flags": [
       "--rank"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.topic repo.rank"
+     },
      "metavar": "RANK"
     },
     {
@@ -8068,7 +8303,9 @@
      "required": true
     },
     {
-     "help": {},
+     "help": {
+      "key": "arg.topic repo.repo"
+     },
      "name": "repo",
      "required": true
     }
@@ -8084,14 +8321,18 @@
      "flags": [
       "--caption"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.topic set.caption"
+     },
      "metavar": "CAPTION"
     },
     {
      "flags": [
       "--scope"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.topic set.scope"
+     },
      "metavar": "{assistant,project_agent,owner_only,do_not_handle}"
     },
     {
@@ -8116,13 +8357,17 @@
      "flags": [
       "--keywords"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.topic set.keywords"
+     },
      "metavar": "KEYWORDS"
     }
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.topic set.slug"
+     },
      "name": "slug",
      "required": true
     }
@@ -8161,7 +8406,9 @@
      "flags": [
       "--follow-up"
      ],
-     "help": {},
+     "help": {
+      "key": "arg.wakeup close.follow-up"
+     },
      "metavar": "{acted,nothing}",
      "required": true
     },
@@ -8185,7 +8432,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.wakeup close.number"
+     },
      "name": "number",
      "required": true
     }
@@ -8359,7 +8608,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.wakeup pace stop.id"
+     },
      "name": "id"
     }
    ]
@@ -8381,7 +8632,9 @@
    ],
    "positionals": [
     {
-     "help": {},
+     "help": {
+      "key": "arg.wakeup show.number"
+     },
      "name": "number",
      "required": true
     }
@@ -8449,7 +8702,7 @@
       "--force"
      ],
      "help": {
-      "text": "run even outside active hours"
+      "key": "arg.watch.force"
      }
     },
     {

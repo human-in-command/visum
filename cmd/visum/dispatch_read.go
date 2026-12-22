@@ -30,6 +30,7 @@ const (
 // optDecl declares one option of a leaf command, by its English flag name.
 type optDecl struct {
 	flag     string   // English flag, e.g. "--limit"
+	alias    string   // a second spelling of the same option, "" when it has none (e.g. "--chats" for "--teams")
 	dest     string   // internal name, e.g. "limite"
 	kind     optKind  // what the option takes
 	choices  []string // internal values, for the choice kinds
@@ -154,6 +155,9 @@ func parseCommandArgs(tokens []string, before globalOpts, decl commandDecl) leaf
 	byFlag := map[string]optDecl{}
 	for _, opt := range decl.options {
 		byFlag[opt.flag] = opt
+		if opt.alias != "" {
+			byFlag[opt.alias] = opt
+		}
 	}
 	afterDash := false
 	for i := 0; i < len(tokens); i++ {
@@ -256,7 +260,7 @@ func (v *leafValues) addPositional(token string, decl commandDecl) bool {
 		internal, ok := choiceInternal(choices, token)
 		if !ok {
 			v.errReason = "argument " + decl.positionals[slot].name + ": invalid value '" + token +
-				"' (choose from: " + choiceList(choices) + ")"
+				"' (choose from: " + choiceList(choices) + ")" + didYouMean(token, choiceNames(choices))
 			return false
 		}
 		token = internal
@@ -306,7 +310,7 @@ func (v *leafValues) applyOption(opt optDecl, tokens []string, i *int, inline st
 		internal, ok := choiceInternal(opt.choices, value)
 		if !ok {
 			v.errReason = "argument " + opt.flag + ": invalid value '" + value +
-				"' (choose from: " + choiceList(opt.choices) + ")"
+				"' (choose from: " + choiceList(opt.choices) + ")" + didYouMean(value, choiceNames(opt.choices))
 			return false
 		}
 		value = internal
@@ -374,6 +378,11 @@ func choiceList(choices []string) string {
 // checkRequired records the argparse refusal of required arguments that never stood.
 func (v *leafValues) checkRequired(decl commandDecl) {
 	if v.errReason != "" || v.help || v.missingOpt != "" {
+		return
+	}
+	// A mistyped option is refused as unrecognized, before the options it displaced are reported as missing.
+	if hint := unknownFlagHint(v.unknown, decl); hint != "" {
+		v.errReason = unrecognizedReason(v.unknown) + hint
 		return
 	}
 	missing := []string{}

@@ -49,7 +49,7 @@ func MailBlindCopyRefusal(bcc []string, supported bool, provider string, tr *Tra
 	return []Refusal{{
 		Code:      CodeBlindCopy,
 		RuleFirst: true,
-		Rule:      "destinataires", //nolint:misspell // rule label shared with Python
+		Rule:      tr.T("rule_label.recipients"),
 		Reason:    tr.T("msg.services_mail.bcc_not_supported", StringParam("connecteur", provider)),
 	}}
 }

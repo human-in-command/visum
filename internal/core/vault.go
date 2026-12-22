@@ -210,7 +210,7 @@ func NoActiveAccountError(spaces SpaceAccounts, filter AccountFilter, tr *Transl
 func resolveDefaultTarget(conf *INIFile, spaces SpaceAccounts, bySlug map[string]Espace,
 	filter AccountFilter, hasFilter bool, tr *Translator) (ConnectionTarget, error) {
 	if conf == nil {
-		return ConnectionTarget{Provider: "m365", Account: nil, HasFilter: hasFilter}, nil
+		return ConnectionTarget{Provider: LegacyConnector, Account: nil, HasFilter: hasFilter}, nil
 	}
 	if filter.Space != "" || filter.Category != "" || filter.Tool != "" {
 		matched := FilterAccounts(spaces.Accounts, bySlug, filter, true)
@@ -227,7 +227,7 @@ func resolveDefaultTarget(conf *INIFile, spaces SpaceAccounts, bySlug map[string
 	if mod := strings.TrimSpace(conf.Opt("connecteur", "module")); mod != "" {
 		return ConnectionTarget{Provider: mod, Account: nil, HasFilter: hasFilter}, nil
 	}
-	return ConnectionTarget{Provider: "m365", Account: nil, HasFilter: hasFilter}, nil
+	return ConnectionTarget{Provider: LegacyConnector, Account: nil, HasFilter: hasFilter}, nil
 }
 
 // ResolveConnectionTarget resolves the target provider and configured account from conf and the CLI

@@ -42,16 +42,16 @@ func LocalReactionRefusals(rc ReactionChannel, tr *Translator) []Refusal {
 	if rc.ChannelSystem != rc.ActiveSystem {
 		refusals = append(refusals, Refusal{Code: CodeUnsupportedChannel,
 			Reason: tr.T("msg.services_reaction.no_reaction_connector", StringParam("systeme", rc.ChannelSystem)), //nolint:misspell // parameter name shared with Python
-			Rule:   "connecteurs"})
+			Rule:   tr.T("rule_label.connectors")})
 	}
 	if !slices.Contains(ReactionChannelTypes, rc.ChannelType) {
 		refusals = append(refusals, Refusal{Code: CodeUnsupportedChannel,
 			Reason: tr.T("msg.services_reaction.channel_type_unsupported", StringParam("type", rc.ChannelType)),
-			Rule:   "connecteurs"})
+			Rule:   tr.T("rule_label.connectors")})
 	}
 	if rc.MessageRef == "" {
 		refusals = append(refusals, Refusal{Code: CodeReactionWithoutSourceID,
-			Reason: tr.T("msg.services_reaction.no_graph_id"), Rule: "connecteurs"})
+			Reason: tr.T("msg.services_reaction.no_graph_id"), Rule: tr.T("rule_label.connectors")})
 	}
 	return refusals
 }

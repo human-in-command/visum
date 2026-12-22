@@ -21,7 +21,7 @@ const (
 // sweep runs a pass of Teams where the chats are known and still.
 func sweep(t *testing.T, provider *teams, cursors string, change func(*core.CollectRequest)) core.Collection {
 	t.Helper()
-	request := core.CollectRequest{Scope: core.CollectTeams, Now: sweepNow, Cursors: cursorsOf(t, cursors)}
+	request := core.CollectRequest{Scope: core.CollectChats, Now: sweepNow, Cursors: cursorsOf(t, cursors)}
 	if change != nil {
 		change(&request)
 	}
@@ -132,7 +132,7 @@ func TestA429PausesTheSweepAndTheNextOneResumes(t *testing.T) {
 	// The pause holds the next sweep back, and leaves everything where it was.
 	opened := openTeams(t, provider)
 	asked := len(provider.addresses())
-	waiting, err := opened.Collect(context.Background(), core.CollectRequest{Scope: core.CollectTeams, Now: "2026-12-07T12:00:29Z", Cursors: read.Cursors})
+	waiting, err := opened.Collect(context.Background(), core.CollectRequest{Scope: core.CollectChats, Now: "2026-12-07T12:00:29Z", Cursors: read.Cursors})
 	if err != nil || len(provider.addresses()) != asked {
 		t.Errorf("a paused sweep asks %v, %v", provider.addresses()[asked:], err)
 	}
@@ -140,7 +140,7 @@ func TestA429PausesTheSweepAndTheNextOneResumes(t *testing.T) {
 
 	provider.answers[channelPosts("t1", "c2")] = list(second)
 	provider.answers[replyPosts("t1", "c2", "m2")] = list()
-	resumed, err := opened.Collect(context.Background(), core.CollectRequest{Scope: core.CollectTeams, Now: "2026-12-07T12:00:30Z", Cursors: read.Cursors})
+	resumed, err := opened.Collect(context.Background(), core.CollectRequest{Scope: core.CollectChats, Now: "2026-12-07T12:00:30Z", Cursors: read.Cursors})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestA429PausesTheSweepAndTheNextOneResumes(t *testing.T) {
 		expectCursor(t, resumed.Cursors, name, `null`)
 	}
 	// The store takes them away too.
-	merged := core.MergeCursors(read.Cursors, resumed.Cursors, core.CursorSectionsForPass(core.PassKindTeams))
+	merged := core.MergeCursors(read.Cursors, resumed.Cursors, core.CursorSectionsForPass(core.PassKindChats))
 	if _, kept := merged[cursorTeamsIncomplete]; kept || string(merged[cursorTeamsResume]) != `null` {
 		t.Errorf("the store keeps %s and %s", merged[cursorTeamsIncomplete], merged[cursorTeamsResume])
 	}

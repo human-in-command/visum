@@ -158,6 +158,20 @@ func contractReads(t *testing.T) []contracttest.ReadCase {
 			},
 		},
 		{
+			Name: "gap window",
+			Tape: tapeOf(t, "window_mails"),
+			Call: func(ctx context.Context, c core.ConnectorRead) (any, error) {
+				return c.(core.ConnectorHistoryWindow).PageHistoryWindow(ctx, mailGapChannel,
+					"2026-01-14T08:00:00Z", "2026-01-14T09:00:00Z", "")
+			},
+			Check: func(t *testing.T, value any) {
+				page := value.(core.HistoryMailPage)
+				if !page.Done || len(page.Messages) != 1 || page.Messages[0].Ref != "mail-1" || len(page.Channels) != 1 {
+					t.Errorf("got %+v", page)
+				}
+			},
+		},
+		{
 			Name: "collect",
 			Tape: tapeOf(t, "collect_mails"),
 			Call: func(ctx context.Context, c core.ConnectorRead) (any, error) {

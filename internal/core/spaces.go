@@ -15,13 +15,30 @@ import (
 // SpaceCategories is the closed list of space categories (`CATEGORIES_ESPACE`).
 var SpaceCategories = []string{"perso", "pro", "autre"}
 
+// LegacyConnector is the connector a configuration that names none is read as: Microsoft 365, the first connector
+// Visum shipped. Only the legacy readings use it (a section without `provider`, a configuration without `module`), and
+// they say so in a warning.
+const LegacyConnector = "m365"
+
 // SendModes is the closed list of send modes (`MODES_ENVOI`).
 var SendModes = []string{"brouillon", "direct"}
 
-// ToolsByProvider is the canonical tool names a provider answers (`OUTILS_PAR_PROVIDER`).
-var ToolsByProvider = map[string][]string{
-	"m365":  {"outlook", "teams", "outlook_cal"},
-	"gmail": {"gmail", "gcal"},
+// ToolsByProvider is the canonical tool names a connector answers (`OUTILS_PAR_PROVIDER`), derived from the
+// declarations of core.ConnectorCatalog: each connector's tools, mailbox first, without repeats.
+var ToolsByProvider = toolsByProvider()
+
+func toolsByProvider() map[string][]string {
+	out := map[string][]string{}
+	for _, d := range ConnectorCatalog {
+		var tools []string
+		for _, tool := range []string{d.Tools.Mail, d.Tools.Other, d.Tools.Agenda} {
+			if tool != "" && !containsString(tools, tool) {
+				tools = append(tools, tool)
+			}
+		}
+		out[d.Name] = tools
+	}
+	return out
 }
 
 // Espace is one space of the configuration. HourStart, HourEnd and WeekdaysOnly are the space's own
@@ -102,31 +119,18 @@ func CollectionWindow(f *INIFile) (start, end int, weekdaysOnly bool, err error)
 	return start, end, weekdaysOnly, nil
 }
 
-// ToolFor derives the canonical tool name from a provider and a channel type (`outil_de`).
+// ToolFor derives the canonical tool name from a connector and a channel type (`outil_de`): the tool the
+// connector's descriptor declares for that kind of channel. A name the catalog does not know is its own tool.
 func ToolFor(provider, channelType string) string {
 	p := strings.ToLower(strings.TrimSpace(provider))
 	t := strings.ToLower(strings.TrimSpace(channelType))
-	switch p {
-	case "gmail":
-		if t == "agenda" {
-			return "gcal"
-		}
-		return "gmail"
-	case "m365":
-		switch t {
-		case "conversation_mail":
-			return "outlook"
-		case "agenda":
-			return "outlook_cal"
-		default:
-			return "teams"
-		}
-	default:
-		if p != "" {
-			return p
-		}
-		return "autre"
+	if d, ok := ChatDescriptorOf(p); ok {
+		return d.Tools.For(t)
 	}
+	if p != "" {
+		return p
+	}
+	return "autre"
 }
 
 // capitalize answers the slug with its first rune upper-cased (`str.capitalize`), the shape of an
@@ -197,9 +201,9 @@ func ReadSpaces(f *INIFile) (SpaceAccounts, error) {
 		if _, seen := espaces[espSlug]; !seen {
 			addSpace(defaultSpace(espSlug))
 		}
-		provider := strings.TrimSpace(orDefault(f.Opt(section, "provider"), "m365"))
+		provider := accountProvider(f, section)
 		sendDefault := "brouillon"
-		if provider == "m365" {
+		if d, ok := ConnectorDescriptorOf(provider); ok && d.DirectSend {
 			sendDefault = "direct"
 		}
 		sendMode := strings.ToLower(orDefault(strings.TrimSpace(f.Opt(section, "envoi_mode")), sendDefault))
@@ -233,7 +237,7 @@ func ReadSpaces(f *INIFile) (SpaceAccounts, error) {
 				}
 			}
 		} else {
-			providers = append(providers, strings.TrimSpace(orDefault(f.Opt("connecteur", "module"), "m365")))
+			providers = append(providers, strings.TrimSpace(orDefault(f.Opt("connecteur", "module"), LegacyConnector)))
 		}
 		seen := map[string]bool{}
 		for _, prov := range providers {
@@ -245,16 +249,50 @@ func ReadSpaces(f *INIFile) (SpaceAccounts, error) {
 				Slug: prov, Space: "defaut", Provider: prov, Active: true,
 				SendMode: "brouillon",
 			}
-			switch prov {
-			case "m365":
+			if d, ok := ConnectorDescriptorOf(prov); ok && d.DirectSend {
 				c.SendMode = "direct"
-			case "gmail":
+			}
+			if prov == "gmail" {
 				c.Agendas = orDefault(f.Opt("gmail", "agendas"), "*")
 			}
 			out.Accounts = append(out.Accounts, c)
 		}
 	}
 	return out, nil
+}
+
+// accountProvider is the connector of an account section. A section that names no provider is read as
+// LegacyConnector, the legacy reading that LegacyProviderWarnings reports.
+func accountProvider(f *INIFile, section string) string {
+	return orDefault(strings.TrimSpace(f.Opt(section, "provider")), LegacyConnector)
+}
+
+// LegacyProviderWarnings words, one per account section, a section that names no provider: it is read as
+// LegacyConnector, and the owner is told so once. Pure: a parsed configuration in, sentences out.
+func LegacyProviderWarnings(f *INIFile, path string, tr *Translator) []string {
+	var out []string
+	for _, section := range f.Sections() {
+		slug, ok := strings.CutPrefix(section, "compte.")
+		slug = strings.TrimSpace(slug)
+		if !ok || slug == "" || strings.TrimSpace(f.Opt(section, "provider")) != "" {
+			continue
+		}
+		out = append(out, tr.T("warn.config.provider_absent", StringParam("compte", slug), StringParam("chemin", path)))
+	}
+	return out
+}
+
+// CalendarsOf is the calendar filter of an account's pass: the account's own agendas; else, for a Gmail account
+// only, the legacy `[gmail] agendas` setting (legacyGmail); else every calendar ("*"). A Microsoft 365 account never
+// inherits the Gmail setting. Pure.
+func CalendarsOf(account Compte, legacyGmail string) string {
+	if account.Agendas != "" {
+		return account.Agendas
+	}
+	if account.Provider == "gmail" {
+		return legacyGmail
+	}
+	return "*"
 }
 
 // orDefault answers v when it is not blank, def otherwise.

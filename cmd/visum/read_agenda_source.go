@@ -88,10 +88,7 @@ func agendaCalendars(conn core.ConnectorRead, account *core.Compte, native nativ
 	if !conn.Capabilities().CalendarFilter || account == nil {
 		return ""
 	}
-	if account.Agendas != "" {
-		return account.Agendas
-	}
-	return gmailCalendars(native.conf)
+	return core.CalendarsOf(*account, gmailCalendars(native.conf))
 }
 
 // agendaRereadEventAtSource is `lire_a_la_demande` under `trouver_evenement`: the event `ref` AND
