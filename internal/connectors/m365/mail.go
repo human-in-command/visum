@@ -12,9 +12,10 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// mailFields is what every read of a mail asks for (`CHAMPS_MAIL`).
+// mailFields is what every read of a mail asks for. Graph returns `internetMessageHeaders` only when asked for.
 const mailFields = "id,receivedDateTime,sentDateTime,subject,from,toRecipients,ccRecipients,bodyPreview,body," +
-	"hasAttachments,conversationId,internetMessageId,isRead,inferenceClassification,isDraft,parentFolderId"
+	"hasAttachments,conversationId,internetMessageId,isRead,inferenceClassification,isDraft,parentFolderId," +
+	"sender,replyTo,bccRecipients,importance,isReadReceiptRequested,flag,internetMessageHeaders"
 
 // The kinds of a meeting mail, and of an attachment, as Graph names them.
 const (
@@ -48,6 +49,15 @@ type graphMail struct {
 	FolderID           string           `json:"parentFolderId"`
 	MeetingMessageType string           `json:"meetingMessageType"`
 	ResponseType       string           `json:"responseType"`
+	Sender             *graphRecipient  `json:"sender"`
+	ReplyTo            []graphRecipient `json:"replyTo"`
+	Bcc                []graphRecipient `json:"bccRecipients"`
+	Importance         string           `json:"importance"`
+	ReadReceipt        *bool            `json:"isReadReceiptRequested"`
+	Flag               struct {
+		Status string `json:"flagStatus"`
+	} `json:"flag"`
+	Headers []graphHeader `json:"internetMessageHeaders"`
 }
 
 type graphRecipient struct {
@@ -122,7 +132,8 @@ func (m graphMail) message(owner core.SourceAccount, mayBeOwner bool, details ma
 	if details.listed {
 		hasAttachments = len(files)+len(images) > 0
 	}
-	message := core.SourceMessage{ChannelRef: m.channelRef(), Ref: m.ID, ConversationRef: m.ConversationID,
+	facts := m.mailFacts()
+	message := core.SourceMessage{MailFacts: &facts, ReplyToRef: facts.InReplyTo, ChannelRef: m.channelRef(), Ref: m.ID, ConversationRef: m.ConversationID,
 		InternetMessageID: m.InternetMessageID, Author: author, FromOwner: mayBeOwner && isOwner(owner, author.Mail),
 		ReceivedAt: utcISO(cmp.Or(m.ReceivedAt, m.SentAt)), Subject: m.Subject, Body: text,
 		HasAttachments: hasAttachments, Attachments: files, Images: images, Recipients: m.recipients(),

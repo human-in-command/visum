@@ -250,11 +250,9 @@ func followFactNames(c FollowCondition) string {
 
 // followPublicValue is a stored value as it is written on the public surface.
 func followPublicValue(fact FollowFact, v FollowValue) string {
-	if fact == FactNature {
-		for public, stored := range followNatureInput {
-			if stored == v.Text {
-				return public
-			}
+	for public, stored := range followPublicSpellings[fact] {
+		if stored == v.Text {
+			return public
 		}
 	}
 	if v.ID != 0 {

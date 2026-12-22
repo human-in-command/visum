@@ -130,6 +130,27 @@ func TestFollowRuleExampleAndUnknownConversation(t *testing.T) {
 	}
 }
 
+// Channel types are written and shown in public English, stored as they were.
+func TestFollowChannelTypePublicNames(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	for _, name := range []string{"team_channel", "canal_equipe"} {
+		rule, err := ParseFollowRule(`{"when":{"channel_type":"`+name+`"},"level":"mute"}`, testFollowRef, tr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := rule.When[FactChannelType]; len(got) != 1 || got[0].Text != "canal_equipe" { //nolint:misspell // stored type
+			t.Fatalf("%s stored as %+v", name, got)
+		}
+		if text := FollowRuleText(rule, nil, tr); text != "mute · channel type team_channel" {
+			t.Fatalf("shown as %q", text)
+		}
+	}
+	err := checkFollowRule(`{"when":{"channel_type":"room"},"level":"mute"}`, FollowRuleContext{}, tr)
+	if err == nil || !strings.Contains(err.Error(), "one_on_one_chat, group_chat, team_channel") {
+		t.Fatalf("refusal: %v", err)
+	}
+}
+
 func TestFollowRuleAcceptedAndCanonical(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	first := `{"when":{"domain":["B.example","@a.example"],"nature":["human","list"]},` +

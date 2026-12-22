@@ -1,7 +1,7 @@
 [
   {
     "method": "GET",
-    "url": "https://graph.microsoft.com/v1.0/me/messages/mail-1%3D?$select=id,receivedDateTime,sentDateTime,subject,from,toRecipients,ccRecipients,bodyPreview,body,hasAttachments,conversationId,internetMessageId,isRead,inferenceClassification,isDraft,parentFolderId",
+    "url": "https://graph.microsoft.com/v1.0/me/messages/mail-1%3D?$select=id,receivedDateTime,sentDateTime,subject,from,toRecipients,ccRecipients,bodyPreview,body,hasAttachments,conversationId,internetMessageId,isRead,inferenceClassification,isDraft,parentFolderId,sender,replyTo,bccRecipients,importance,isReadReceiptRequested,flag,internetMessageHeaders",
     "status": 200,
     "json": {
       "id": "mail-1=",

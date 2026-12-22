@@ -178,6 +178,15 @@ func (b *ingestBatch) canWakeOwnerExchange(ctx context.Context, c *sql.Conn, cha
 		TopicID:     topicID,
 		AccountID:   accountID,
 	}
+	reader, err := newFollowFacts(ctx, c)
+	if err != nil {
+		return false, err
+	}
+	place, err := reader.place(ctx, c, ch, b.now)
+	if err != nil {
+		return false, err
+	}
+	ch = ch.WithStoredFacts(place)
 	if !core.ConversationCanWakeExchange(b.followRules, ch) {
 		return false, nil
 	}
@@ -188,7 +197,13 @@ func (b *ingestBatch) canWakeOwnerExchange(ctx context.Context, c *sql.Conn, cha
 	if err != nil {
 		return false, err
 	}
-	return core.InterlocutorCanWakeExchange(b.followRules, other, ch), nil
+	theirs := ch
+	theirs.AuthorPersonID = other
+	facts, err := reader.message(ctx, c, theirs, followMessage{ReceivedAt: b.now})
+	if err != nil {
+		return false, err
+	}
+	return core.InterlocutorCanWakeExchange(b.followRules, other, theirs.WithStoredFacts(facts)), nil
 }
 
 func (b *ingestBatch) interlocutor1a1(ctx context.Context, c *sql.Conn, channelID int64) (*int64, error) {

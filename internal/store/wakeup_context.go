@@ -59,7 +59,7 @@ func (d *DB) WakeupContext(ctx context.Context, wakeupID int64, messages []Wakeu
 			}
 		}
 		var err error
-		if out.Groups, err = newGroupLinesOnConn(ctx, c, wakeupID, channels, tr); err != nil {
+		if out.Groups, err = newGroupLinesOnConn(ctx, c, wakeupID, channels, d.nowISO(), tr); err != nil {
 			return err
 		}
 		if out.SeenOpen, err = seenOpenOnConn(ctx, c, wakeupID, channels, own); err != nil {
@@ -77,7 +77,7 @@ func (d *DB) WakeupContext(ctx context.Context, wakeupID int64, messages []Wakeu
 // newGroupLinesOnConn is `lignes_groupes_lus` for the channels no earlier wake-up held: the line to say for
 // each group still to decide, by channel id.
 func newGroupLinesOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, channels []int64,
-	tr *core.Translator) ([]string, error) {
+	nowISO string, tr *core.Translator) ([]string, error) {
 	earlier, err := rowMap(ctx, c, "SELECT DISTINCT m.canal_id FROM reveil_message rm JOIN message m ON m.id=rm.message_id "+
 		"WHERE rm.reveil_id<?", wakeupID)
 	if err != nil {
@@ -111,12 +111,20 @@ func newGroupLinesOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, chann
 	if err != nil {
 		return nil, err
 	}
+	reader, err := newFollowFacts(ctx, c)
+	if err != nil {
+		return nil, err
+	}
 	lines := []string{}
 	for _, row := range rows {
 		id := mustInt(row, "canal_id")
 		features := core.FollowMessageFeatures{ChannelID: &id, ChannelType: rowString(row, "canal_type"),
 			ExternalRef: rowString(row, "ref_externe"), TopicID: intPtr(row, "sujet_id"), AccountID: intPtr(row, "compte_id")}
-		if core.FollowGroupDecided(rules, features) {
+		place, err := reader.place(ctx, c, features, nowISO)
+		if err != nil {
+			return nil, err
+		}
+		if core.FollowGroupDecided(rules, features.WithStoredFacts(place)) {
 			continue
 		}
 		command := fmt.Sprintf("`%s follow set --conversation %d --level %s --approval \"…\"`",

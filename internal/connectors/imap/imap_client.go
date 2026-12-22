@@ -453,21 +453,28 @@ func (c *imapClient) uidSearch(ctx context.Context, args ...imapArg) ([]int, err
 	return uids, nil
 }
 
-func (c *imapClient) uidFetchRFC822(ctx context.Context, uid string) ([]byte, error) {
-	status, lines, err := c.run(ctx, rawArg("UID"), rawArg("FETCH"), rawArg(uid), rawArg("(RFC822)"))
+// fetchMailArgs is the UID FETCH of one mail with its FLAGS in the same round trip.
+func fetchMailArgs(uid string) []imapArg {
+	return []imapArg{rawArg("UID"), rawArg("FETCH"), rawArg(uid), rawArg("(FLAGS RFC822)")}
+}
+
+// uidFetchMail fetches one mail by UID with its FLAGS in the same round trip. The folder is EXAMINEd, so the
+// fetch sets no \Seen flag: the flags are read, never changed.
+func (c *imapClient) uidFetchMail(ctx context.Context, uid string) ([]byte, []string, error) {
+	status, lines, err := c.run(ctx, fetchMailArgs(uid)...)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if status.kind != "OK" {
-		return nil, errUIDStale
+		return nil, nil, errUIDStale
 	}
 	for _, line := range lines {
 		upper := strings.ToUpper(line.text)
 		if strings.HasPrefix(upper, "* ") && strings.Contains(upper, "FETCH") && len(line.literals) > 0 {
-			return line.literals[len(line.literals)-1], nil
+			return line.literals[len(line.literals)-1], flagsOf(line.text), nil
 		}
 	}
-	return nil, errUIDStale
+	return nil, nil, errUIDStale
 }
 
 var errUIDStale = errors.New("uid stale")

@@ -123,7 +123,7 @@ func activityWhere(q ActivityQuery) (string, []any, error) {
 		marks := placeHolders(len(q.PersonIDs))
 		other := " AND m.canal_id<>?"
 		branches = append(branches, "(m.auteur_personne_id IN ("+marks+")"+other+")",
-			"(m.id IN (SELECT message_id FROM message_destinataire WHERE personne_id IN ("+marks+"))"+other+")",
+			"(m.id IN (SELECT message_id FROM message_destinataire WHERE "+addressedRoles+" AND personne_id IN ("+marks+"))"+other+")",
 			"(c.type='chat_1a1'"+other+" AND (m.canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id IN ("+marks+
 				") AND parti_le IS NULL) OR m.canal_id IN (SELECT canal_id FROM message WHERE auteur_personne_id IN ("+marks+"))))")
 		params = append(params, intArgs(q.PersonIDs)...)
@@ -209,7 +209,7 @@ func hydrateActivity(ctx context.Context, c *sql.Conn, rows []map[string]any, tr
 	}
 	recipients := map[int64][]int64{}
 	if err := chunked(ids, func(chunk []string) error {
-		found, err := rowMap(ctx, c, "SELECT message_id, personne_id FROM message_destinataire WHERE personne_id IS NOT NULL "+
+		found, err := rowMap(ctx, c, "SELECT message_id, personne_id FROM message_destinataire WHERE personne_id IS NOT NULL AND "+addressedRoles+" "+
 			"AND message_id IN ("+placeHolders(len(chunk))+")", stringArgs(chunk)...)
 		for _, row := range found {
 			message, _ := mapInt(row, "message_id")
@@ -402,7 +402,7 @@ func (d *DB) openActivityCandidates(ctx context.Context, pids, topicIDs []int64,
 		marks := placeHolders(len(pids))
 		other := " AND m.canal_id<>?"
 		branches = append(branches, "(m.auteur_personne_id IN ("+marks+")"+other+")",
-			"(m.id IN (SELECT message_id FROM message_destinataire WHERE personne_id IN ("+marks+"))"+other+")",
+			"(m.id IN (SELECT message_id FROM message_destinataire WHERE "+addressedRoles+" AND personne_id IN ("+marks+"))"+other+")",
 			"(c.type='chat_1a1'"+other+" AND (m.canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id IN ("+marks+
 				") AND parti_le IS NULL) OR m.canal_id IN (SELECT canal_id FROM message WHERE auteur_personne_id IN ("+marks+"))))")
 		params = append(params, intArgs(pids)...)

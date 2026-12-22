@@ -17,6 +17,9 @@ type FollowRule struct {
 	Implicit       string
 	UrgencyRuleID  *int64
 	ReplacedIDs    []int64
+	// Conditions are the stored condition rows of the rule; nil for a rule read by its axis alone.
+	Conditions *FollowConditions
+	Priority   *int64
 }
 
 // Label is `suivi.libelle_regle` for this rule: the target is the last of person, conversation, topic

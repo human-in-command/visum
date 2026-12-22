@@ -338,13 +338,17 @@ func (b *ingestBatch) maybeEmitEventMessage(ctx context.Context, c *sql.Conn, ev
 	before *core.EventSnapshot, change string, pid, accountID *int64,
 	wakeups *[]core.WakeupMessage) error {
 	typ := core.EventMessageType(ev.Cancelled, change)
-	followRes := core.ResolveFollowRule(b.followRules, core.FollowMessageFeatures{
+	features, err := b.eventFollowFeatures(ctx, c, core.FollowMessageFeatures{
 		AuthorPersonID: pid,
 		AuthorMail:     ev.OrganizerMail,
 		EventType:      typ,
 		ChannelType:    core.ChannelAgenda,
 		AccountID:      accountID,
-	}, "")
+	})
+	if err != nil {
+		return err
+	}
+	followRes := core.ResolveFollowRule(b.followRules, features, "")
 	movement := core.MeetingChange(before, ev)
 	soon := movement != "" && core.MeetingChangeSoon(before, ev, b.now, b.meetingChangeDays)
 	outcome := core.MeetingChangeOutcome(movement, soon, followRes.Level, followRes.Rule != nil)
@@ -374,6 +378,29 @@ func (b *ingestBatch) maybeEmitEventMessage(ctx context.Context, c *sql.Conn, ev
 		followRuleID = core.FollowRuleIDOfResolution(followRes)
 	}
 	return b.insertEventMessage(ctx, c, ev, pid, body, urgency, followRuleID, idsAgenda, eventAt, outcome, wakeups)
+}
+
+// eventFollowFeatures adds to an event the facts of the calendar conversation its message goes to, when
+// it exists already, and of its organizer.
+func (b *ingestBatch) eventFollowFeatures(ctx context.Context, c *sql.Conn,
+	f core.FollowMessageFeatures) (core.FollowMessageFeatures, error) {
+	cid, found, err := b.findChannelIDOnConn(ctx, c, "agenda")
+	if err != nil {
+		return f, err
+	}
+	if found {
+		f.ChannelID = &cid
+	}
+	reader, err := newFollowFacts(ctx, c)
+	if err != nil {
+		return f, err
+	}
+	noAttachment := false
+	facts, err := reader.message(ctx, c, f, followMessage{ReceivedAt: b.now, HasAttachments: &noAttachment})
+	if err != nil {
+		return f, err
+	}
+	return f.WithStoredFacts(facts), nil
 }
 
 func (b *ingestBatch) dedupEventAgainstMails(ctx context.Context, c *sql.Conn, ev core.SourceEvent,

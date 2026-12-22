@@ -430,6 +430,10 @@ func undecidedGroups(ctx context.Context, c *sql.Conn, nowISO string) ([]Undecid
 	if err != nil {
 		return nil, err
 	}
+	reader, err := newFollowFacts(ctx, c)
+	if err != nil {
+		return nil, err
+	}
 	out := []UndecidedGroup{}
 	for _, row := range rows {
 		group := UndecidedGroup{
@@ -442,7 +446,11 @@ func undecidedGroups(ctx context.Context, c *sql.Conn, nowISO string) ([]Undecid
 			ChannelID: &group.ChannelID, ChannelType: group.Type,
 			ExternalRef: textValue(group.Ref), TopicID: group.TopicID, AccountID: group.AccountID,
 		}
-		if !core.FollowGroupDecided(rules, features) {
+		place, err := reader.place(ctx, c, features, nowISO)
+		if err != nil {
+			return nil, err
+		}
+		if !core.FollowGroupDecided(rules, features.WithStoredFacts(place)) {
 			out = append(out, group)
 		}
 	}

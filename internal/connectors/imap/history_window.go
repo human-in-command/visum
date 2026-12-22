@@ -109,32 +109,32 @@ func internalDateOf(text string) string {
 	return rest[:end]
 }
 
-// windowFetchArgs fetches one mail with BODY.PEEK, so that no \Seen flag is set, and its INTERNALDATE.
+// windowFetchArgs fetches one mail with BODY.PEEK, so that no \Seen flag is set, with its FLAGS and INTERNALDATE.
 func windowFetchArgs(uid int) []imapArg {
-	return []imapArg{rawArg("UID"), rawArg("FETCH"), rawArg(strconv.Itoa(uid)), rawArg("(INTERNALDATE BODY.PEEK[])")}
+	return []imapArg{rawArg("UID"), rawArg("FETCH"), rawArg(strconv.Itoa(uid)), rawArg("(FLAGS INTERNALDATE BODY.PEEK[])")}
 }
 
-// peekResponse reads the answer of one UID FETCH: the raw mail and its INTERNALDATE ("" when the server gave none).
-// A refused fetch is an error, so the gap is retried; an OK answer with no FETCH response is a mail the server no
-// longer holds (errUIDStale), the only one skipped.
-func peekResponse(kind string, lines []imapLine) ([]byte, string, error) {
+// peekResponse reads the answer of one UID FETCH: the raw mail, its INTERNALDATE ("" when the server gave none) and
+// its flags. A refused fetch is an error, so the gap is retried; an OK answer with no FETCH response is a mail the
+// server no longer holds (errUIDStale), the only one skipped.
+func peekResponse(kind string, lines []imapLine) ([]byte, string, []string, error) {
 	if kind != "OK" {
-		return nil, "", &core.ConnectorError{Code: core.CodeExternal, Reason: "IMAP UID FETCH failed"}
+		return nil, "", nil, &core.ConnectorError{Code: core.CodeExternal, Reason: "IMAP UID FETCH failed"}
 	}
 	for _, line := range lines {
 		upper := strings.ToUpper(line.text)
 		if strings.HasPrefix(upper, "* ") && strings.Contains(upper, "FETCH") && len(line.literals) > 0 {
-			return line.literals[len(line.literals)-1], internalDateOf(line.text), nil
+			return line.literals[len(line.literals)-1], internalDateOf(line.text), flagsOf(line.text), nil
 		}
 	}
-	return nil, "", errUIDStale
+	return nil, "", nil, errUIDStale
 }
 
-// uidFetchPeek fetches one mail by UID, with its INTERNALDATE.
-func (c *imapClient) uidFetchPeek(ctx context.Context, uid int) ([]byte, string, error) {
+// uidFetchPeek fetches one mail by UID, with its INTERNALDATE and its flags.
+func (c *imapClient) uidFetchPeek(ctx context.Context, uid int) ([]byte, string, []string, error) {
 	status, lines, err := c.run(ctx, windowFetchArgs(uid)...)
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
 	return peekResponse(status.kind, lines)
 }
@@ -177,14 +177,14 @@ func (a *Adapter) PageHistoryWindow(ctx context.Context, folder, fromISO, toISO,
 	seen := map[string]bool{}
 	for _, uid := range page {
 		ref := prefix + ":" + strconv.Itoa(uid)
-		raw, internal, fetchErr := cli.uidFetchPeek(ctx, uid)
+		raw, internal, flags, fetchErr := cli.uidFetchPeek(ctx, uid)
 		if fetchErr != nil {
 			if errors.Is(fetchErr, errUIDStale) {
 				continue
 			}
 			return core.HistoryMailPage{}, fetchErr
 		}
-		msg, parseErr := ParseMessage(ref, raw, []string{a.cfg.fromEmail}, a.clock.Now())
+		msg, parseErr := ParseMessage(ref, raw, flags, []string{a.cfg.fromEmail}, a.clock.Now())
 		if parseErr != nil {
 			out.Unreadable = append(out.Unreadable, ref)
 			continue

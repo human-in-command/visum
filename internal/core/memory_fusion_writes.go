@@ -119,6 +119,7 @@ type FusionRow struct {
 	Attribute     *string // fait_personne
 	Level         *string // confiance, follow_rule
 	Axis          *string // follow_rule
+	Conditions    *string // follow_rule: what it is about beside the person
 	FromID        *int64  // relation (de_personne_id)
 	ToID          *int64  // relation (vers_personne_id)
 	GroupID       *int64  // groupe_membre, regle_mode, style_titulaire

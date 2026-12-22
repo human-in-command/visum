@@ -66,6 +66,9 @@ func contractReads(t *testing.T) []contracttest.ReadCase {
 					msgs[0].Body != "Please find the invoice attached." {
 					t.Errorf("got %+v", msgs)
 				}
+				if len(msgs) == 1 && msgs[0].MailFacts != nil {
+					t.Errorf("a search asks for no header: %+v", msgs[0].MailFacts)
+				}
 			}},
 		{Name: "attachments", Tape: tapeOf(t, "list_attachments"),
 			Call:  func(ctx context.Context, c core.ConnectorRead) (any, error) { return c.ListAttachments(ctx, "mail-1=") },

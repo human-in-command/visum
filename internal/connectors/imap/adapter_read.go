@@ -28,44 +28,45 @@ func (a *Adapter) checkRef(folderWithVersion, uid string) error {
 	}
 }
 
-func (a *Adapter) fetchRaw(ctx context.Context, cli *imapClient, folderWithVersion, uid string) ([]byte, error) {
+// fetchRaw returns the raw mail and its flags, read under EXAMINE (no \Seen change).
+func (a *Adapter) fetchRaw(ctx context.Context, cli *imapClient, folderWithVersion, uid string) ([]byte, []string, error) {
 	if err := a.checkRef(folderWithVersion, uid); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	folderName, expectedVersion := SplitFolderVersion(folderWithVersion)
 	version, err := cli.examine(ctx, folderName)
 	if err != nil {
 		if errors.Is(err, errFolderInaccessible) {
-			return nil, &core.ConnectorError{
+			return nil, nil, &core.ConnectorError{
 				Code:           core.CodeExternal,
 				Status:         404,
 				StaleReference: true,
 				Reason:         a.tr.T("msg.imap_connecteur.folder_inaccessible", core.StringParam("folder", folderName)), //nolint:misspell // catalogue key shared with Python
 			}
 		}
-		return nil, err
+		return nil, nil, err
 	}
 	if expectedVersion != "" && version != "" && version != expectedVersion {
-		return nil, &core.ConnectorError{
+		return nil, nil, &core.ConnectorError{
 			Code:           core.CodeExternal,
 			Status:         404,
 			StaleReference: true,
 			Reason:         a.tr.T("msg.imap_connecteur.uid_stale"), //nolint:misspell // catalogue key shared with Python
 		}
 	}
-	raw, err := cli.uidFetchRFC822(ctx, uid)
+	raw, flags, err := cli.uidFetchMail(ctx, uid)
 	if err != nil {
 		if errors.Is(err, errUIDStale) {
-			return nil, &core.ConnectorError{
+			return nil, nil, &core.ConnectorError{
 				Code:           core.CodeExternal,
 				Status:         404,
 				StaleReference: true,
 				Reason:         a.tr.T("msg.imap_connecteur.uid_stale"), //nolint:misspell // catalogue key shared with Python
 			}
 		}
-		return nil, err
+		return nil, nil, err
 	}
-	return raw, nil
+	return raw, flags, nil
 }
 
 // ReadMail fetches and normalizes one mail by its `<folder>[;UIDVALIDITY=<v>]:<uid>` reference.
@@ -80,11 +81,11 @@ func (a *Adapter) ReadMail(ctx context.Context, messageRef string) (core.SourceM
 	}
 	defer cli.logout(ctx)
 
-	raw, err := a.fetchRaw(ctx, cli, folder, uid)
+	raw, flags, err := a.fetchRaw(ctx, cli, folder, uid)
 	if err != nil {
 		return core.SourceMessage{}, err
 	}
-	msg, err := ParseMessage(folder+":"+uid, raw, []string{a.cfg.fromEmail}, a.clock.Now())
+	msg, err := ParseMessage(folder+":"+uid, raw, flags, []string{a.cfg.fromEmail}, a.clock.Now())
 	if err != nil {
 		return core.SourceMessage{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "unreadable RFC-5322 message"}
 	}
@@ -123,7 +124,7 @@ func (a *Adapter) ReadConversation(ctx context.Context, query core.ChatQuery) ([
 	var out []core.SourceMessage
 	for _, uid := range uids {
 		uidStr := strconv.Itoa(uid)
-		raw, fetchErr := a.fetchRaw(ctx, cli, prefix, uidStr)
+		raw, flags, fetchErr := a.fetchRaw(ctx, cli, prefix, uidStr)
 		if fetchErr != nil {
 			var ce *core.ConnectorError
 			if errors.As(fetchErr, &ce) && ce.Status == 404 {
@@ -131,7 +132,7 @@ func (a *Adapter) ReadConversation(ctx context.Context, query core.ChatQuery) ([
 			}
 			return nil, fetchErr
 		}
-		msg, parseErr := ParseMessage(prefix+":"+uidStr, raw, []string{a.cfg.fromEmail}, a.clock.Now())
+		msg, parseErr := ParseMessage(prefix+":"+uidStr, raw, flags, []string{a.cfg.fromEmail}, a.clock.Now())
 		if parseErr != nil {
 			continue
 		}
@@ -191,7 +192,7 @@ func (a *Adapter) SearchMail(ctx context.Context, query string, limit int) ([]co
 	var out []core.SourceMessage
 	for i := len(uids) - 1; i >= 0; i-- {
 		uidStr := strconv.Itoa(uids[i])
-		raw, fetchErr := a.fetchRaw(ctx, cli, prefix, uidStr)
+		raw, flags, fetchErr := a.fetchRaw(ctx, cli, prefix, uidStr)
 		if fetchErr != nil {
 			var ce *core.ConnectorError
 			if errors.As(fetchErr, &ce) && ce.Status == 404 {
@@ -199,7 +200,7 @@ func (a *Adapter) SearchMail(ctx context.Context, query string, limit int) ([]co
 			}
 			return nil, fetchErr
 		}
-		msg, parseErr := ParseMessage(prefix+":"+uidStr, raw, []string{a.cfg.fromEmail}, a.clock.Now())
+		msg, parseErr := ParseMessage(prefix+":"+uidStr, raw, flags, []string{a.cfg.fromEmail}, a.clock.Now())
 		if parseErr != nil {
 			continue
 		}
@@ -266,7 +267,7 @@ func (a *Adapter) ReadAttachment(ctx context.Context, query core.AttachmentQuery
 	}
 	defer cli.logout(ctx)
 
-	raw, err := a.fetchRaw(ctx, cli, folder, uid)
+	raw, _, err := a.fetchRaw(ctx, cli, folder, uid)
 	if err != nil {
 		return core.AttachmentContent{}, err
 	}

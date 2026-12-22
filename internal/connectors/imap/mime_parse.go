@@ -345,7 +345,7 @@ func parseDateUTC(raw string, fallback time.Time) string {
 }
 
 // ParseMessage normalizes a raw RFC-5322 email into a core.SourceMessage.
-func ParseMessage(ref string, raw []byte, ownerAddrs []string, fallbackNow time.Time) (core.SourceMessage, error) {
+func ParseMessage(ref string, raw []byte, flags, ownerAddrs []string, fallbackNow time.Time) (core.SourceMessage, error) {
 	msg, err := mail.ReadMessage(bytes.NewReader(raw))
 	if err != nil {
 		return core.SourceMessage{}, fmt.Errorf("read rfc5322 message: %w", err)
@@ -386,6 +386,7 @@ func ParseMessage(ref string, raw []byte, ownerAddrs []string, fallbackNow time.
 	convRef := ThreadRef(msg.Header, subject)
 	messageID := strings.TrimSpace(msg.Header.Get("Message-ID"))
 	replyTo := strings.TrimSpace(msg.Header.Get("In-Reply-To"))
+	facts := mailFacts(msg.Header, flags, fromOwner, extracted.meetingType != "")
 
 	return core.SourceMessage{
 		ChannelRef:        convRef,
@@ -406,6 +407,7 @@ func ParseMessage(ref string, raw []byte, ownerAddrs []string, fallbackNow time.
 		Recipients:     recipients,
 		ICalUID:        extracted.icalUID,
 		MeetingType:    extracted.meetingType,
+		MailFacts:      facts,
 	}, nil
 }
 

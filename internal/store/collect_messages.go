@@ -105,17 +105,20 @@ func (b *ingestBatch) ingestMessage(ctx context.Context, c *sql.Conn, m core.Sou
 		storedBody := rowString(known, "corps_texte")
 		if m.EditedAt != "" && (storedEdited == "" || m.EditedAt > storedEdited || (m.EditedAt == storedEdited && storedBody != m.Body)) {
 			if _, err := c.ExecContext(ctx,
-				"UPDATE message SET corps_texte=?, edited_at=? WHERE id=?",
-				nullString(m.Body), m.EditedAt, mustInt(known, "id")); err != nil {
+				"UPDATE message SET corps_texte=?, edited_at=?, mentionne_titulaire=COALESCE(?, mentionne_titulaire) WHERE id=?",
+				nullString(m.Body), m.EditedAt, boolPtrOrNil(m.MentionsOwner), mustInt(known, "id")); err != nil {
 				return err
 			}
 		}
 		counts.AlreadyKnown++
-		return nil
+		return b.recordMailFacts(ctx, c, mustInt(known, "id"), m.MailFacts)
 	}
 	if moved, err := b.tryMoveMail(ctx, c, m, channelID); err != nil || moved {
 		if moved {
 			counts.Moved++
+			if err == nil {
+				err = b.recordStoredMailFacts(ctx, c, m)
+			}
 		}
 		return err
 	}
@@ -279,7 +282,21 @@ func (b *ingestBatch) resolveIncomingFollow(ctx context.Context, c *sql.Conn, m 
 		accountID = meta.accountID
 	}
 	cid := channelID
+	replyToID, err := repliedMessage(ctx, c, m)
+	if err != nil {
+		return core.FollowResolution{}, err
+	}
+	facts, err := b.followFactsOfIncoming(ctx, c, core.FollowMessageFeatures{
+		AuthorPersonID: pid, ChannelID: &cid, ChannelType: channelType,
+	}, followMessage{
+		ReceivedAt: m.ReceivedAt, Recipients: toMessageRecipients(m.Recipients), OwnerAddresses: b.ownerAddresses,
+		ReplyToID: replyToID, HasAttachments: &m.HasAttachments, MentionsOwner: m.MentionsOwner,
+	}, created)
+	if err != nil {
+		return core.FollowResolution{}, err
+	}
 	return core.ResolveIncomingFollow(b.followRules, core.IncomingFollowInput{
+		Stored:             facts,
 		AuthorPersonID:     pid,
 		AuthorName:         m.Author.Name,
 		AuthorMail:         m.Author.Mail,
@@ -303,16 +320,9 @@ func (b *ingestBatch) resolveIncomingFollow(ctx context.Context, c *sql.Conn, m 
 func (b *ingestBatch) insertMessageRecords(ctx context.Context, c *sql.Conn, m core.SourceMessage,
 	channelID int64, channelType, authorName string, pid *int64, fromOwner bool, sender string,
 	att channelAttachment, urgency string, followRuleID *int64, followUpDue, meetingResp string) (int64, error) {
-	var replyToID *int64
-	if m.ReplyToRef != "" {
-		row, err := oneRow(ctx, c, "SELECT id FROM message WHERE ref_message=?", m.ReplyToRef)
-		if err != nil {
-			return 0, err
-		}
-		if row != nil {
-			id := mustInt(row, "id")
-			replyToID = &id
-		}
+	replyToID, err := repliedMessage(ctx, c, m)
+	if err != nil {
+		return 0, err
 	}
 	topicSource := ""
 	if att.topicID != nil {
@@ -334,6 +344,7 @@ func (b *ingestBatch) insertMessageRecords(ctx context.Context, c *sql.Conn, m c
 		Field{Name: "corps_texte", Value: nullString(m.Body)},
 		Field{Name: "edited_at", Value: nullString(m.EditedAt)},
 		Field{Name: "a_pieces", Value: boolToInt(m.HasAttachments)},
+		Field{Name: "mentionne_titulaire", Value: boolPtrOrNil(m.MentionsOwner)},
 		Field{Name: "sujet_id", Value: int64PtrOrNil(att.topicID)},
 		Field{Name: "dossier_id", Value: int64PtrOrNil(att.caseID)},
 		Field{Name: "sujet_source", Value: nullString(topicSource)},
@@ -369,6 +380,13 @@ func (b *ingestBatch) insertMessageRecords(ctx context.Context, c *sql.Conn, m c
 			return 0, rerr
 		}
 		b.recipients += added
+	}
+	if err := b.recordMailFacts(ctx, c, mid, m.MailFacts); err != nil {
+		return 0, err
+	}
+	createUnknown := fromOwner && channelType == core.ChannelMail
+	if err := b.ingestMailAddresses(ctx, c, mid, m.MailFacts, createUnknown, channelID); err != nil {
+		return 0, err
 	}
 	return mid, nil
 }
@@ -408,26 +426,39 @@ func (b *ingestBatch) ingestRecipients(ctx context.Context, c *sql.Conn, message
 		if (d.Mail == "" && d.Name == "") || (d.Role != "to" && d.Role != "cc") {
 			continue
 		}
-		mailLower := strings.ToLower(strings.TrimSpace(d.Mail))
-		isOwner := mailLower != "" && b.ownerAddrSet[mailLower]
-		pid, _, _, err := b.attachAuthor(ctx, c, authorInput{
-			Name: d.Name, Mail: d.Mail, ChannelID: &channelID, Create: createUnknown && !isOwner,
-		})
+		n, err := b.insertRecipient(ctx, c, messageID, d, createUnknown, channelID)
 		if err != nil {
 			return added, err
 		}
-		res, err := c.ExecContext(ctx,
-			"INSERT OR IGNORE INTO message_destinataire (message_id, personne_id, nom, mail, role) "+
-				"VALUES (?,?,?,?,?)",
-			messageID, int64PtrOrNil(pid), nullString(d.Name), nullString(mailLower), d.Role)
-		if err != nil {
-			return added, err
-		}
-		if n, err := res.RowsAffected(); err == nil {
-			added += n
-		}
+		added += n
 	}
 	return added, nil
+}
+
+// insertRecipient writes one recipient row, its person resolved by address, and says how many rows
+// it added.
+func (b *ingestBatch) insertRecipient(ctx context.Context, c *sql.Conn, messageID int64,
+	d core.SourceRecipient, createUnknown bool, channelID int64) (int64, error) {
+	mailLower := strings.ToLower(strings.TrimSpace(d.Mail))
+	isOwner := mailLower != "" && b.ownerAddrSet[mailLower]
+	pid, _, _, err := b.attachAuthor(ctx, c, authorInput{
+		Name: d.Name, Mail: d.Mail, ChannelID: &channelID, Create: createUnknown && !isOwner,
+	})
+	if err != nil {
+		return 0, err
+	}
+	res, err := c.ExecContext(ctx,
+		"INSERT OR IGNORE INTO message_destinataire (message_id, personne_id, nom, mail, role) "+
+			"VALUES (?,?,?,?,?)",
+		messageID, int64PtrOrNil(pid), nullString(d.Name), nullString(mailLower), d.Role)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, nil //nolint:nilerr // the count is informative, the row is written
+	}
+	return n, nil
 }
 
 func (b *ingestBatch) handleClosedMessage(ctx context.Context, c *sql.Conn, m core.SourceMessage,
@@ -504,4 +535,23 @@ func (b *ingestBatch) appendIncomingWakeup(ctx context.Context, c *sql.Conn, m c
 		MentionsOwner:   mentionsCopy,
 	})
 	return nil
+}
+
+// followFactsOfIncoming reads the follow facts of a message about to be stored. A person this very
+// message created is not known yet.
+func (b *ingestBatch) followFactsOfIncoming(ctx context.Context, c *sql.Conn, f core.FollowMessageFeatures,
+	m followMessage, created bool) (core.FollowStoredFacts, error) {
+	reader, err := newFollowFacts(ctx, c)
+	if err != nil {
+		return core.FollowStoredFacts{}, err
+	}
+	if reader.known, err = b.knownPersons(ctx, c); err != nil {
+		return core.FollowStoredFacts{}, err
+	}
+	facts, err := reader.message(ctx, c, f, m)
+	if err == nil && created {
+		unknown := false
+		facts.Known = &unknown
+	}
+	return facts, err
 }

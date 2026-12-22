@@ -40,6 +40,7 @@ func (c *Connector) SearchMail(ctx context.Context, query string, limit int) ([]
 	messages := make([]core.SourceMessage, len(kept))
 	for i, mail := range kept {
 		messages[i] = mail.message(owner, mail.sent, mailDetails{})
+		messages[i].MailFacts = nil // the search asks for neither the headers nor the flag
 	}
 	return messages, nil
 }

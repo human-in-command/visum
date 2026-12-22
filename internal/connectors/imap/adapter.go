@@ -256,7 +256,7 @@ func (a *Adapter) fetchFolderMessages(
 	var readUIDs []int
 	for _, uid := range toRead {
 		ref := prefix + ":" + strconv.Itoa(uid)
-		raw, fetchErr := cli.uidFetchRFC822(ctx, strconv.Itoa(uid))
+		raw, flags, fetchErr := cli.uidFetchMail(ctx, strconv.Itoa(uid))
 		if fetchErr != nil {
 			if errors.Is(fetchErr, errUIDStale) {
 				*warnings = append(*warnings, fmt.Sprintf("imap %s: %s", ref, a.tr.T("msg.imap_connecteur.uid_stale"))) //nolint:misspell // catalogue key shared with Python
@@ -264,7 +264,7 @@ func (a *Adapter) fetchFolderMessages(
 			}
 			return nil, nil, fetchErr
 		}
-		msg, parseErr := ParseMessage(ref, raw, []string{a.cfg.fromEmail}, a.clock.Now())
+		msg, parseErr := ParseMessage(ref, raw, flags, []string{a.cfg.fromEmail}, a.clock.Now())
 		if parseErr != nil {
 			*warnings = append(*warnings, fmt.Sprintf("imap %s: unreadable message", ref))
 			continue

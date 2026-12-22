@@ -100,6 +100,7 @@ type IncomingFollowInput struct {
 	LastOwnerWriteISO  string
 	ReceivedAt         string
 	GroupActiveDays    int
+	Stored             FollowStoredFacts // the stored values of the follow facts
 }
 
 // ResolveIncomingFollow resolves the follow level of an incoming message of someone else
@@ -140,7 +141,7 @@ func ResolveIncomingFollow(rules []FollowRule, in IncomingFollowInput) FollowRes
 		SourceClass:    class,
 		SocialNetwork:  in.SocialNetwork,
 	}
-	return ResolveFollowRule(rules, features, defaultLevel)
+	return ResolveFollowRule(rules, features.WithStoredFacts(in.Stored), defaultLevel)
 }
 
 // ConversationCanWakeExchange reports whether a conversation may wake the agent on the owner's own

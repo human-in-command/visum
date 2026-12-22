@@ -91,7 +91,7 @@ func (d *DB) GroupLinesFor(ctx context.Context, channels []int64, tr *core.Trans
 	var lines []string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		var rerr error
-		lines, rerr = newGroupLinesOnConn(ctx, c, 0, channels, tr)
+		lines, rerr = newGroupLinesOnConn(ctx, c, 0, channels, d.nowISO(), tr)
 		return rerr
 	})
 	return lines, err

@@ -1,0 +1,56 @@
+[
+  {
+    "id": "outside",
+    "from": {"emailAddress": {"name": "Alex Sample", "address": "alex@example.com"}},
+    "sender": {"emailAddress": {"name": "List Robot", "address": "Robot@lists.example.org"}},
+    "replyTo": [{"emailAddress": {"name": "Team", "address": "Team@Example.org"}}],
+    "bccRecipients": [],
+    "importance": "high",
+    "isReadReceiptRequested": false,
+    "flag": {"flagStatus": "flagged"},
+    "internetMessageHeaders": [
+      {"name": "Authentication-Results", "value": "spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com;\r\n dmarc=pass action=none header.from=example.com;compauth=pass reason=100"},
+      {"name": "Authentication-Results", "value": "mx.example.net; dmarc=fail header.from=example.com"},
+      {"name": "List-Id", "value": "Release news <Releases.lists.example.org>"},
+      {"name": "List-Unsubscribe", "value": "<https://lists.example.org/leave>"},
+      {"name": "List-Unsubscribe-Post", "value": "List-Unsubscribe=One-Click"},
+      {"name": "Precedence", "value": "bulk"},
+      {"name": "Auto-Submitted", "value": "auto-generated"},
+      {"name": "Importance", "value": "low"},
+      {"name": "Disposition-Notification-To", "value": "alex@example.com"},
+      {"name": "Reply-To", "value": "other@example.org"},
+      {"name": "In-Reply-To", "value": "<first@example.com> <second@example.com>"}
+    ]
+  },
+  {
+    "id": "no-headers",
+    "from": {"emailAddress": {"name": "Alex Sample", "address": "alex@example.com"}},
+    "sender": {"emailAddress": {"name": "Alex Sample", "address": "Alex@Example.com"}},
+    "replyTo": [],
+    "importance": "normal",
+    "isReadReceiptRequested": true,
+    "flag": {"flagStatus": "complete"}
+  },
+  {
+    "@odata.type": "#microsoft.graph.eventMessageRequest",
+    "id": "invitation",
+    "meetingMessageType": "meetingRequest",
+    "from": {"emailAddress": {"name": "Robin Trial", "address": "robin@example.com"}},
+    "internetMessageHeaders": []
+  },
+  {
+    "id": "sent",
+    "from": {"emailAddress": {"name": "Camille Demo", "address": "camille.demo@example.com"}},
+    "bccRecipients": [
+      {"emailAddress": {"name": "https://example.com/x", "address": "Robin@Example.com"}},
+      {"emailAddress": {"name": "Robin Trial", "address": "robin@example.com"}},
+      {"emailAddress": {"name": "Legacy", "address": "/o=Example/cn=legacy"}}
+    ],
+    "flag": {"flagStatus": "notFlagged"},
+    "internetMessageHeaders": [
+      {"name": "Reply-To", "value": "Desk <desk@example.com>"},
+      {"name": "X-Priority", "value": "1"},
+      {"name": "Disposition-Notification-To", "value": "camille.demo@example.com"}
+    ]
+  }
+]

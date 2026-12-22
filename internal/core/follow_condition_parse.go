@@ -24,8 +24,13 @@ type FollowRuleRef struct {
 // name with its own error.
 type FollowRuleResolver func(fact FollowFact, ref FollowRuleRef) (int64, error)
 
-// followNatureInput are the public spellings of the stored natures.
-var followNatureInput = map[string]string{"human": "humain", "list": "liste"} //nolint:misspell // stored natures shared with Python
+// followPublicSpellings are the public English spellings of the values stored in another one.
+var followPublicSpellings = map[FollowFact]map[string]string{
+	FactNature: {"human": "humain", "list": "liste"}, //nolint:misspell // stored natures shared with Python
+	FactChannelType: {
+		"one_on_one_chat": "chat_1a1", "group_chat": "chat_groupe", "team_channel": "canal_equipe", //nolint:misspell // stored types
+	},
+}
 
 // followRuleExample is the rule a refusal of unreadable JSON shows.
 const followRuleExample = `{"when":{"domain":"shop.example"},"level":"mute"}`
@@ -212,10 +217,8 @@ func readFollowValue(spec followFactSpec, item followJSON, resolve FollowRuleRes
 			return wrong("not_text")
 		}
 	}
-	if spec.fact == FactNature {
-		if stored, ok := followNatureInput[text]; ok {
-			text = stored
-		}
+	if stored, ok := followPublicSpellings[spec.fact][text]; ok {
+		text = stored
 	}
 	if spec.kind == FollowTypeDomain {
 		text = normalizeFollowDomain(text)

@@ -18,9 +18,42 @@ func asConditionRules(rules []FollowRule) []FollowConditionRule {
 	return out
 }
 
+// resolveByAxis is the resolution as it was before the condition model (visum#26): `urgent` first,
+// then the axis order, a channel type before a kind, the most attentive level, the lowest id. It is the
+// oracle of the equivalence.
+func resolveByAxis(rules []FollowRule, m FollowMessageFeatures, defaultLevel string) FollowResolution {
+	touched := []FollowRule{}
+	for _, rule := range rules {
+		if FollowRuleTouches(rule, m) {
+			touched = append(touched, rule)
+		}
+	}
+	rank := func(r FollowRule) []int {
+		urgent, precision, id := 1, 0, 0
+		if r.Level == "urgent" {
+			urgent = 0
+		}
+		if r.Axis == "source_type" && slices.Contains(FollowSourceKinds, r.Target) {
+			precision = 1
+		}
+		if r.ID != nil {
+			id = int(*r.ID)
+		}
+		return []int{urgent, slices.Index(FollowAxes, r.Axis), precision, slices.Index(FollowLevels, r.Level), id}
+	}
+	slices.SortStableFunc(touched, func(a, b FollowRule) int { return slices.Compare(rank(a), rank(b)) })
+	if len(touched) == 0 {
+		return FollowResolution{Level: defaultLevel}
+	}
+	return FollowResolution{Level: touched[0].Level, Rule: &touched[0]}
+}
+
 func assertSameResolution(t *testing.T, rules []FollowRule, m FollowMessageFeatures, defaultLevel string) {
 	t.Helper()
-	old := ResolveFollowRule(rules, m, defaultLevel)
+	old := resolveByAxis(rules, m, defaultLevel)
+	if now := ResolveFollowRule(rules, m, defaultLevel); now.Level != old.Level || (now.Rule == nil) != (old.Rule == nil) {
+		t.Errorf("rules %+v on %+v: before %s %+v, now %s %+v", rules, m, old.Level, old.Rule, now.Level, now.Rule)
+	}
 	got := ResolveFollowConditions(asConditionRules(rules), FollowFactsOf(m), defaultLevel)
 	sameRule := (old.Rule == nil) == (got.Winner == nil)
 	if sameRule && old.Rule != nil {

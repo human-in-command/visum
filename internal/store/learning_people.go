@@ -31,7 +31,7 @@ func learningSentMailsSQL() string {
 		JOIN message_destinataire md ON md.message_id=m.id
 		WHERE c.type='conversation_mail' AND m.recu_le >= ?
 		  AND COALESCE(m.emetteur, CASE WHEN m.de_titulaire=1 THEN 'titulaire' ELSE 'autrui' END) = 'titulaire'
-		  AND md.personne_id IS NOT NULL AND md.personne_id <> ? AND ` + unsealedMessageCondition("m")
+		  AND md.personne_id IS NOT NULL AND md.personne_id <> ? AND md.` + addressedRoles + ` AND ` + unsealedMessageCondition("m")
 }
 
 // learningSentChatsSQL counts the owner's sent one-to-one chats by member, sealed messages excluded (#695).
