@@ -75,13 +75,13 @@ verify = bridge
 - `owner_channel`: the owner's thread, a whole number: the auto-send reports are posted there, and an approval cited from another thread is accepted with a warning (only its author is checked). Required with the bridge.
 - `owner_author`: who the owner is, as the bridge writes it in `author` (case and accents ignored); an approval from anyone else is refused (`wrong_author`). Required with `[approval] verify = bridge`.
 - `timeout_s`: seconds to wait for the bridge (default `60`, at least `1`).
-- `channel`: accepted, but read by no command of this version (the thread posted to is `owner_channel`).
+- `channel`: the thread wake-ups go to, sent as `channel` in the `wake` request; without it the request has no `channel` and the bridge chooses. It is not checked: a bridge may name its threads. Reports and approvals use `owner_channel`.
 - When a call needs the bridge and keys are missing, one `config_invalid` error lists all of them.
 - A section or a key that Visum does not read is ignored but reported as a warning (stderr; in `warnings` of the JSON envelope of `welcome` and `state`), with the key probably meant. The wake command of `command` mode is `[notification] commande_reveil` (`command` or `wake_command` are not read).
 
 The bridge is run once per action, with **one JSON object on stdin** and **one JSON object on stdout** (`internal/connectors/bridge/`); the reply is a success only with `"ok": true`, and fields not named below are ignored:
 
-  1. `{"action": "wake", "text": "..."}` → `{"ok": true}`. `text` is one line of 1 to 200 characters (refused before any call otherwise); an optional `detail` string in the reply is recorded with the wake-up.
+  1. `{"action": "wake", "channel": "...", "text": "..."}` → `{"ok": true}`. `channel` is `[bridge] channel` as text, only sent when set. `text` is one line of 1 to 200 characters (refused before any call otherwise); an optional `detail` string in the reply is recorded with the wake-up.
   2. `{"action": "post", "channel": "...", "text": "...", "summary": "...", "reply_to": ...}` → `{"ok": true, "message_id": ...}`. `channel` is `owner_channel` as text; `summary` (at most 200 characters) and `reply_to` are only sent when set (`reply_to` is set by no command today); `message_id` may be any JSON value and is kept as the reference of the message.
   3. `{"action": "ask", "channel": "...", "text": "...", "options": [...], "recommended": 1, "summary": "...", "to": "..."}` → `{"ok": true, "message_id": ...}`. The client supports it; no command of this version sends it yet.
   4. `{"action": "read", "channel": "...", "message_id": ...}` → `{"ok": true, "message": {"channel": "...", "author": "...", "text": "...", "created_at": "..."}}`, or `"message": null` when it does not exist. Read: `author` (a string, or an object with `handle`), `text` (or `content`, or `body`), `created_at`; `channel` (or `thread_id`), when present, must be the thread asked.

@@ -32,7 +32,7 @@ type bridgeAction struct {
 
 // bridgeActions are the four actions, in the order the page lists them. The values are samples.
 var bridgeActions = []bridgeAction{
-	{"wake", `{"action": "wake", "text": "2 new messages need you"}`, `{"ok": true}`},
+	{"wake", `{"action": "wake", "channel": "11", "text": "2 new messages need you"}`, `{"ok": true}`},
 	{"post", `{"action": "post", "channel": "10", "text": "Report: 3 messages sent", "summary": "3 sent"}`,
 		`{"ok": true, "message_id": 4821}`},
 	{"ask", `{"action": "ask", "channel": "10", "text": "Send this reply?", "options": ["yes", "no"], "recommended": 1, "summary": "Send reply?", "to": "owner@example.com"}`,
