@@ -220,13 +220,13 @@ contenu compris.
 
 ## 7. Où sont les fichiers
 
-| Quoi | Mac | Windows |
+| Quoi | Linux et Mac | Windows |
 |---|---|---|
 | Configuration | `~/.config/assistant/` | `%APPDATA%\assistant\` |
 | Application Microsoft, jeton | `~/.config/m365/` | `%APPDATA%\m365\` |
 | Base, pièces, sauvegardes, journaux | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` |
 | Journal des écritures (`ecritures.log`) | à côté de la base (dans son dossier), ou `~/.local/state/m365/` si la base est celle par défaut | à côté de la base (dans son dossier), ou `%LOCALAPPDATA%\m365\` si la base est celle par défaut |
-| Journaux de la planification | `~/.local/state/assistant/journaux/` | aucun (`visum state`, `visum collection state`) |
+| Journaux de la planification | Mac : `~/.local/state/assistant/journaux/` ; Linux : `journalctl --user -u assistant-collecte` (idem pour les autres unités) | aucun (`visum state`, `visum collection state`) |
 | Recherche sémantique (ONNX Runtime, modèle) | `~/.local/share/assistant/` | `.local\share\assistant\` du profil utilisateur |
 
 - Les variables d'environnement passent avant ces défauts : `ASSISTANT_CONF`, `ASSISTANT_DB`, `ASSISTANT_ECRITURES_LOG`,
