@@ -39,5 +39,5 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
 
 ## Maturité
 
-- **Versions** : [versionnage sémantique](https://semver.org/lang/fr/) ; un changement qui casse des commandes, des options ou la configuration arrive avec une nouvelle version majeure. Les migrations de base s'appliquent seules.
+- **Versions** : [versionnage sémantique](https://semver.org/lang/fr/) ; un changement qui casse des commandes, des options ou la configuration arrive avec une nouvelle version majeure. Les exceptions sont notées dans l'[ADR 0003](../adr/0003-1x-compatibility.md). Les migrations de base s'appliquent seules.
 - **Recherche sémantique** indisponible sur les Mac Intel ; la recherche par mots exacts reste.

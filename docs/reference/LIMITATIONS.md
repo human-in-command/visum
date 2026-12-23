@@ -39,5 +39,5 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
 
 ## Maturity
 
-- **Versions**: [Semantic Versioning](https://semver.org/); a change that breaks commands, options or configuration comes with a new major version. Database migrations run automatically.
+- **Versions**: [Semantic Versioning](https://semver.org/); a change that breaks commands, options or configuration comes with a new major version. The exceptions are recorded in [ADR 0003](../adr/0003-1x-compatibility.md). Database migrations run automatically.
 - **Semantic search** is not available on Intel Macs; exact-word search remains.
