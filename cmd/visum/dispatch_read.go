@@ -461,8 +461,7 @@ func runGroup(argv []string, req request, prog0 string, stdout, stderr io.Writer
 		if len(group.unknown) > 0 {
 			return writeUsage(argv, nil, unrecognizedReason(group.unknown), stdout, stderr)
 		}
-		return writeUsage(argv, stringPointer(g.object),
-			"the following arguments are required: <verb>", stdout, stderr)
+		return writeVerbsRequired(argv, g.object, stdout, stderr)
 	}
 	decl, known := g.verbs[group.verb]
 	if !known {

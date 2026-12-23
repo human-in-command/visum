@@ -19,6 +19,7 @@ const helpCatalogueVersion = 2
 func commandGroups() map[string]catalogueText {
 	keys := map[string]string{
 		"agenda": "grp.agenda", "agenda block": "grp.agenda bloc", "approval": "grp.parole", "attachment": "grp.piece",
+		"link": "grp.lien", "note": "grp.note",
 		"auto": "grp.auto", "case": "grp.dossier", "channel": "grp.canal", "checkpoint": "grp.point",
 		"client-key": "grp.cle-client", "collection": "grp.collecte", "context": "grp.contexte", "delivery": "grp.envoi",
 		"follow": "grp.suivi", "group": "grp.groupe", "learning": "grp.apprentissage", "log": "grp.journal",
@@ -28,11 +29,7 @@ func commandGroups() map[string]catalogueText {
 		"routing": "grp.routage", "rule": "grp.rule", "setting": "grp.reglage", "space": "grp.espace",
 		"style": "grp.style", "topic": "grp.sujet", "wakeup": "grp.reveil", "wakeup pace": "grp.reveil rythme",
 	}
-	groups := map[string]catalogueText{
-		// Two groups have a literal text and no key.
-		"link": {Text: "links between records: search"},
-		"note": {Text: "free notes attached to records"},
-	}
+	groups := map[string]catalogueText{}
 	for path, key := range keys {
 		groups[path] = catalogueText{Key: key}
 	}

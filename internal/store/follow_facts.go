@@ -7,6 +7,8 @@ package store
 import (
 	"context"
 	"database/sql"
+	"slices"
+	"sort"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -15,6 +17,25 @@ import (
 type followFacts struct {
 	activeDays int
 	known      map[int64]bool // nil until first read
+	memo       *followMemo    // nil where the base may change between two reads of this reader
+}
+
+// followMemo keeps what a pass over many messages would read again and again: one query per conversation and per
+// author instead of one per message. Only a pass that writes nothing may hold one.
+type followMemo struct {
+	spaces      map[int64]*int64
+	ownerWrites map[int64][]string // the instants the owner or the agent wrote in a group, oldest first
+	authors     map[int64]followAuthor
+}
+
+// followAuthor is what the facts read of the person who wrote.
+type followAuthor struct {
+	nature string
+	groups []int64
+}
+
+func newFollowMemo() *followMemo {
+	return &followMemo{spaces: map[int64]*int64{}, ownerWrites: map[int64][]string{}, authors: map[int64]followAuthor{}}
 }
 
 // followMessage is what a message itself holds for the facts.
@@ -43,25 +64,68 @@ func (r *followFacts) place(ctx context.Context, c *sql.Conn, f core.FollowMessa
 	if f.ChannelID == nil {
 		return out, nil
 	}
-	row, err := oneRow(ctx, c, "SELECT espace_id FROM canal WHERE id=?", *f.ChannelID)
+	space, err := r.space(ctx, c, *f.ChannelID)
 	if err != nil {
 		return out, err
 	}
-	if row != nil {
-		out.SpaceID = intPtr(row, "espace_id")
-	}
+	out.SpaceID = space
 	if containsString(core.GroupChannelTypes, f.ChannelType) {
-		row, err := oneRow(ctx, c,
-			"SELECT MAX(recu_le) AS le FROM message r WHERE canal_id=? AND recu_le<=? AND "+triageReplyNamed,
-			*f.ChannelID, at)
-		if err != nil {
+		if out.LastOwnerWriteISO, err = r.lastOwnerWrite(ctx, c, *f.ChannelID, at); err != nil {
 			return out, err
-		}
-		if row != nil {
-			out.LastOwnerWriteISO = rowString(row, "le")
 		}
 	}
 	return out, nil
+}
+
+// space is the space of a conversation, nil for none.
+func (r *followFacts) space(ctx context.Context, c *sql.Conn, channel int64) (*int64, error) {
+	if r.memo != nil {
+		if space, held := r.memo.spaces[channel]; held {
+			return space, nil
+		}
+	}
+	row, err := oneRow(ctx, c, "SELECT espace_id FROM canal WHERE id=?", channel)
+	if err != nil {
+		return nil, err
+	}
+	var space *int64
+	if row != nil {
+		space = intPtr(row, "espace_id")
+	}
+	if r.memo != nil {
+		r.memo.spaces[channel] = space
+	}
+	return space, nil
+}
+
+// lastOwnerWrite is when the owner or the agent last wrote in a conversation, as of at; "" for never.
+func (r *followFacts) lastOwnerWrite(ctx context.Context, c *sql.Conn, channel int64, at string) (string, error) {
+	if r.memo == nil {
+		row, err := oneRow(ctx, c,
+			"SELECT MAX(recu_le) AS le FROM message r WHERE canal_id=? AND recu_le<=? AND "+triageReplyNamed,
+			channel, at)
+		if err != nil || row == nil {
+			return "", err
+		}
+		return rowString(row, "le"), nil
+	}
+	writes, held := r.memo.ownerWrites[channel]
+	if !held {
+		rows, err := rowMap(ctx, c,
+			"SELECT recu_le FROM message r WHERE canal_id=? AND "+triageReplyNamed+" ORDER BY recu_le", channel)
+		if err != nil {
+			return "", err
+		}
+		writes = make([]string, len(rows))
+		for i, row := range rows {
+			writes[i] = rowString(row, "recu_le")
+		}
+		r.memo.ownerWrites[channel] = writes
+	}
+	if after := sort.Search(len(writes), func(i int) bool { return writes[i] > at }); after > 0 {
+		return writes[after-1], nil
+	}
+	return "", nil
 }
 
 // message reads the facts of one message: those of its conversation, its author and itself.
@@ -105,22 +169,42 @@ func (r *followFacts) author(ctx context.Context, c *sql.Conn, pid *int64, out *
 	if pid == nil {
 		return nil
 	}
-	nature, err := personNatureOnConn(ctx, c, *pid)
+	person, err := r.person(ctx, c, *pid)
 	if err != nil {
 		return err
 	}
-	out.AuthorNature = nature
-	rows, err := rowMap(ctx, c,
-		"SELECT groupe_id FROM groupe_membre WHERE personne_id=? AND valide_au IS NULL ORDER BY groupe_id", *pid)
+	out.AuthorNature = person.nature
+	out.GroupIDs = slices.Clone(person.groups)
+	return nil
+}
+
+// person reads the nature and the current groups of an author.
+func (r *followFacts) person(ctx context.Context, c *sql.Conn, pid int64) (followAuthor, error) {
+	if r.memo != nil {
+		if held, ok := r.memo.authors[pid]; ok {
+			return held, nil
+		}
+	}
+	var person followAuthor
+	nature, err := personNatureOnConn(ctx, c, pid)
 	if err != nil {
-		return err
+		return person, err
+	}
+	person.nature = nature
+	rows, err := rowMap(ctx, c,
+		"SELECT groupe_id FROM groupe_membre WHERE personne_id=? AND valide_au IS NULL ORDER BY groupe_id", pid)
+	if err != nil {
+		return person, err
 	}
 	for _, row := range rows {
 		if id, ok := mapInt(row, "groupe_id"); ok {
-			out.GroupIDs = append(out.GroupIDs, id)
+			person.groups = append(person.groups, id)
 		}
 	}
-	return nil
+	if r.memo != nil {
+		r.memo.authors[pid] = person
+	}
+	return person, nil
 }
 
 // triageFollowFacts reads the follow facts of every row, by message id.
@@ -130,6 +214,7 @@ func triageFollowFacts(ctx context.Context, c *sql.Conn, rows []map[string]any, 
 	if err != nil {
 		return nil, err
 	}
+	reader.memo = newFollowMemo() // the triage only reads
 	mails, err := storedMailFacts(ctx, c, mailRowIDs(rows))
 	if err != nil {
 		return nil, err

@@ -29,7 +29,7 @@ var (
 		"embedding_passage_u", "embedding_u", "envoi_agenda_en_cours", "envoi_agenda_evt", "envoi_mail_cle",
 		"envoi_mail_en_cours", "envoi_reel_unique", "envoi_ref", "evenement_canal", "evenement_espace", "fait_pers",
 		"follow_rule_actives", "fusion_personne_absorbe", "historique_l", "identite_val", "lien_objet", "lien_valeur",
-		"message_canal", "message_conv", "message_destinataire_m", "message_destinataire_p", "message_destinataire_u",
+		"message_auteur", "message_canal", "message_conv", "message_destinataire_m", "message_destinataire_p", "message_destinataire_u",
 		"message_dossier", "message_emetteur_i", "message_reaction_m", "message_reporte", "message_statut_i", "message_statut_m",
 		"note_objet", "piece_fichier_piece", "preflight_envoi", "preflight_etat", "qualification_differee_active",
 		"qualification_differee_pers", "reunion_decision_cle", "reunion_decision_evt", "rule_origine",
@@ -234,8 +234,8 @@ func assertShape(t *testing.T, db *sql.DB) {
 	assertNames(t, "views", names(t, db, "SELECT name FROM sqlite_master WHERE type='view' ORDER BY name"), wantViews)
 	assertNames(t, "triggers", names(t, db, "SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY name"),
 		wantTriggers)
-	if len(wantIndexes) != 57 || len(wantViews) != 6 || len(wantTriggers) != 11 {
-		t.Errorf("expected shape: %d indexes, %d views, %d triggers; want 57, 6, 11", len(wantIndexes),
+	if len(wantIndexes) != 58 || len(wantViews) != 6 || len(wantTriggers) != 11 {
+		t.Errorf("expected shape: %d indexes, %d views, %d triggers; want 58, 6, 11", len(wantIndexes),
 			len(wantViews), len(wantTriggers))
 	}
 	if got := queryInt(t, db, "PRAGMA foreign_keys"); got != 1 {

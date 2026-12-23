@@ -216,29 +216,11 @@ func (d *DB) SearchEmbeddingRows(ctx context.Context, model string, tables []str
 			{"NULL", "embedding"},
 			{"rang", "embedding_passage"},
 		} {
-			rows, qerr := rowMap(ctx, c, fmt.Sprintf(query, spec.rang, spec.table, placeHolders(len(tables))), args...)
+			var qerr error
+			out, qerr = appendVectorRows(ctx, c, out,
+				fmt.Sprintf(query, spec.rang, spec.table, placeHolders(len(tables))), args...)
 			if qerr != nil {
 				return qerr
-			}
-			for _, row := range rows {
-				table, _ := mapText(row, "objet_table")
-				id, _ := mapInt(row, "objet_id")
-				rank := int64(core.SearchHeadRank)
-				if value, ok := mapInt(row, "rang"); ok {
-					rank = value
-				}
-				var vector []byte
-				switch stored := row["vecteur"].(type) {
-				case []byte:
-					vector = stored
-				case string:
-					vector = []byte(stored)
-				}
-				out = append(out, core.VectorRow{
-					Key:    core.SearchKey{Table: table, ID: id},
-					Rank:   int(rank),
-					Vector: vector,
-				})
 			}
 		}
 		return nil
@@ -247,6 +229,29 @@ func (d *DB) SearchEmbeddingRows(ctx context.Context, model string, tables []str
 		return nil, fmt.Errorf("read the embedding vectors: %w", err)
 	}
 	return out, nil
+}
+
+// appendVectorRows reads vectors straight into their rows: there is one per passage of the whole index.
+func appendVectorRows(ctx context.Context, c *sql.Conn, out []core.VectorRow, query string,
+	args ...any) (_ []core.VectorRow, err error) {
+	rows, err := c.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", firstLine(query), err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var row core.VectorRow
+		var rank sql.NullInt64
+		if err := rows.Scan(&row.Key.Table, &row.Key.ID, &rank, &row.Vector); err != nil {
+			return nil, fmt.Errorf("read a vector: %w", err)
+		}
+		row.Rank = core.SearchHeadRank
+		if rank.Valid {
+			row.Rank = int(rank.Int64)
+		}
+		out = append(out, row)
+	}
+	return out, rows.Err()
 }
 
 // searchEmbeddingSealedExclusionSQL is the condition appended to the embedding reads of a search so the
@@ -438,9 +443,16 @@ func (d *DB) SearchAutomatedIDs(ctx context.Context) (map[int64]bool, map[int64]
 		if qerr != nil {
 			return qerr
 		}
+		natures := make([]any, len(core.AutomatedPersonNatures))
+		for i, nature := range core.AutomatedPersonNatures {
+			natures[i] = nature
+		}
+		// only a message that may be demoted is read: the rule below decides
 		rows, qerr := rowMap(ctx, c,
-			"SELECT m.id, m.auteur_nom, m.auteur_mail, m.auteur_personne_id, m.source_class, m.de_titulaire, pe.nature "+
-				"FROM message m LEFT JOIN personne pe ON pe.id=m.auteur_personne_id WHERE "+unsealedMessageCondition("m"))
+			"SELECT m.id, m.auteur_personne_id, m.source_class, m.de_titulaire, pe.nature "+
+				"FROM message m LEFT JOIN personne pe ON pe.id=m.auteur_personne_id WHERE "+
+				"((m.source_class='other' AND m.de_titulaire=0) OR pe.nature IN ("+placeHolders(len(natures))+")) AND "+
+				unsealedMessageCondition("m"), natures...)
 		if qerr != nil {
 			return qerr
 		}

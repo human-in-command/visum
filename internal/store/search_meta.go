@@ -139,7 +139,7 @@ func (d *DB) searchMetaOnConn(ctx context.Context, c *sql.Conn, key core.SearchK
 	case "message":
 		return d.searchMessageMeta(ctx, c, key.ID, loc)
 	case "personne":
-		row, err := oneRow(ctx, c, "SELECT * FROM v_index WHERE personne_id=?", key.ID)
+		row, err := oneRow(ctx, c, searchMetaPersonSQL, key.ID)
 		if err != nil || row == nil {
 			return nil, err
 		}
@@ -241,6 +241,17 @@ func (d *DB) searchMetaOnConn(ctx context.Context, c *sql.Conn, key core.SearchK
 		return nil, nil
 	}
 }
+
+// searchMetaPersonSQL is what a person result reads, as the view v_index gives it. The last interaction is read
+// for this person alone: through the view, SQLite works it out for everybody before keeping one.
+const searchMetaPersonSQL = "SELECT p.nom," +
+	" (SELECT valeur FROM fait_personne f WHERE f.personne_id=p.id AND f.attribut='fonction' AND f.valide_au IS NULL) AS fonction," +
+	" (SELECT valeur FROM fait_personne f WHERE f.personne_id=p.id AND f.attribut='organisation' AND f.valide_au IS NULL) AS organisation," +
+	" (SELECT MAX(le) FROM (SELECT le FROM journal WHERE personne_id=p.id AND type='interaction'" +
+	" UNION ALL SELECT j.le FROM journal_personne jp JOIN journal j ON j.id=jp.journal_id WHERE jp.personne_id=p.id" +
+	" UNION ALL SELECT recu_le FROM message WHERE auteur_personne_id=p.id" +
+	" AND COALESCE(emetteur,'') NOT IN ('assistant','assistant_presume'))) AS derniere_interaction" +
+	" FROM personne p WHERE p.id=? AND p.archive_le IS NULL"
 
 // searchMessageMeta is the metadata of a message result, with its interlocutors to credit.
 func (d *DB) searchMessageMeta(ctx context.Context, c *sql.Conn, id int64, loc *time.Location) (*SearchMeta, error) {

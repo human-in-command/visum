@@ -484,7 +484,7 @@ Les clés par client ([#360](https://github.com/human-in-command/visum/issues/36
 
 ## Mettre à jour
 
-Votre base, votre configuration et vos jetons vivent hors du programme, dans votre profil (`~/.local/state/assistant/`, `~/.config/assistant/` ; voir §7 ci-dessus) : une mise à jour n'y touche jamais. Le schéma de la base est migré automatiquement la première fois que la nouvelle version l'ouvre. Faites-en d'abord une copie si vous voulez : `visum backup`.
+Votre base, votre configuration et vos jetons vivent hors du programme, dans votre profil (`~/.local/state/assistant/`, `~/.config/assistant/` ; voir §7 ci-dessus) : une mise à jour n'y touche jamais. Le schéma de la base est migré automatiquement la première fois que la nouvelle version l'ouvre. Sur une grosse base (des centaines de milliers de messages), cette première commande prend plusieurs minutes : passé quelques secondes, elle dit sur stderr à quelle étape elle en est ; laissez-la finir, et donnez à l'agent qui la lance un délai d'attente assez long. Toute la migration tient dans une seule transaction : si elle échoue ou est interrompue, la base reste telle qu'avant et la commande suivante recommence. Il lui faut pour cela de la place libre sur le disque. Faites-en d'abord une copie si vous voulez : `visum backup`.
 
 - **Binaire** : lancez `visum backup`, téléchargez le nouveau fichier depuis la [dernière release](https://github.com/human-in-command/visum/releases/latest), vérifiez-le avec `SHA256SUMS.txt`, remplacez l'ancien binaire, puis lancez `visum state`.
 - **Docker** : lancez `docker pull ghcr.io/human-in-command/visum:latest`, puis `visum state`.

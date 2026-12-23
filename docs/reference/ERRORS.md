@@ -157,6 +157,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `phone_timeout` | The paired phone did not answer in time: the read was not completed. | keep the paired phone switched on, connected to the internet, with Google Messages open on it; the next pass reads again what was not read |
 | `socket_unavailable` | The Visum server on the local socket could not be reached, or refused the call. | check that `visum serve` runs and that your user may open the socket named in `reason` (`--socket` or `VISUM_SOCKET`) |
 | `write_uncertain` | A write may have reached the external system without proof (timeout, 5xx): its state is UNCERTAIN. | never replay it blindly: check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
+| `disk_full` | The disk is full: what was being saved was not. | free some space on the disk that holds the database, then retry; before replaying a send, check `visum delivery uncertain` |
 
 ### `not_found` — exit 5
 
@@ -184,6 +185,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `owner_wrote` | The owner wrote in the conversation since the pre-flight was opened, or, for an automatic send, after the message being answered. | read the messages in `reason`: the owner may have answered already; if a message is still needed, propose it (`visum propose`) when sending would be automatic, otherwise open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_expired` | The pre-flight expired (20 minutes). | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `state_conflict` | The object is not in the state this action needs (already closed, decided, removed…). | re-read the object (`show` verb), then choose the action its state allows |
+| `database_newer` | The database was upgraded by a newer Visum than this one: it is left untouched. | install the newer Visum (the release that upgraded the database, or later), or restore the backup taken before the upgrade |
 
 ### `auth` — exit 7
 

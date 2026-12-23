@@ -57,7 +57,7 @@ func TestCollectLoadedMarginIsNoGap(t *testing.T) {
 	}
 }
 
-func TestCollectUnchangedChatIsRereadOnceADay(t *testing.T) {
+func TestCollectUnchangedActiveChatIsRereadOnceAnHour(t *testing.T) {
 	// the list says nothing moved since 09:00; a message stamped 08:00 was delivered since
 	conn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(req *http.Request) (*http.Response, error) {
 		switch {
@@ -82,10 +82,13 @@ func TestCollectUnchangedChatIsRereadOnceADay(t *testing.T) {
 	cursor := lateCursor(`{"ts":"2026-01-15T09:00:00Z","plancher":"2026-01-14T00:00:00Z"}`)
 	col := pass(cursor, "2026-01-15T10:00:00Z")
 	if len(col.Messages) != 1 {
-		t.Fatalf("daily reread: %d messages", len(col.Messages))
+		t.Fatalf("never reread: %d messages", len(col.Messages))
 	}
 	stamped := lateCursor(`{"ts":"2026-01-15T09:00:00Z","plancher":"2026-01-14T00:00:00Z","relu_le":"2026-01-15T10:00:00Z"}`)
-	if col := pass(stamped, "2026-01-15T11:00:00Z"); len(col.Messages) != 0 {
+	if col := pass(stamped, "2026-01-15T10:30:00Z"); len(col.Messages) != 0 {
+		t.Errorf("read half an hour ago: %d messages", len(col.Messages))
+	}
+	if col := pass(stamped, "2026-01-15T11:00:00Z"); len(col.Messages) != 1 {
 		t.Errorf("read an hour ago: %d messages", len(col.Messages))
 	}
 }

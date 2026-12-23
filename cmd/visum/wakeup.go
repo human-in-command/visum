@@ -49,8 +49,7 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 		if len(group.unknown) > 0 {
 			return writeUsage(argv, nil, unrecognizedReason(group.unknown), stdout, stderr)
 		}
-		return writeUsage(argv, stringPointer("wakeup"),
-			"the following arguments are required: <verb>", stdout, stderr)
+		return writeVerbsRequired(argv, "wakeup", stdout, stderr)
 	}
 	if group.verb != "list" {
 		return writeUsage(argv, stringPointer("wakeup"),
@@ -123,8 +122,7 @@ func runWakeupPace(argv []string, req request, prog0 string, group groupVerb,
 		if len(sub.unknown) > 0 {
 			return writeUsage(argv, nil, unrecognizedReason(sub.unknown), stdout, stderr)
 		}
-		return writeUsage(argv, stringPointer("wakeup pace"),
-			"the following arguments are required: <verb>", stdout, stderr)
+		return writeVerbsRequired(argv, "wakeup pace", stdout, stderr)
 	}
 	public := "wakeup pace " + sub.verb
 	leaf, known := commandOf(public)

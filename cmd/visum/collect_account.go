@@ -20,6 +20,14 @@ type collectRun struct {
 	mode     string
 	notifier core.WakeupNotifier
 	passed   map[string]bool // the accounts whose pass of this run had no error: their gaps may be filled (#825)
+	failed   []accountFailure
+}
+
+// accountFailure is an account whose pass of this run failed: its stable error code and the text it is told with.
+type accountFailure struct {
+	account string
+	code    string
+	text    string
 }
 
 // passedAccounts is the set of accounts that had a good pass in this run; never nil.
@@ -47,6 +55,9 @@ func (r *collectRun) answer(ctx context.Context) int {
 		if marks := r.marks(ctx); marks.Kind != core.ValueNull {
 			report.Set("marks", marks)
 		}
+		if !r.passedAccounts()[target.Account.Slug] {
+			return c.refusePass(r.failed)
+		}
 		return c.succeed(core.ObjectValue(report))
 	}
 	many := r.runMany(ctx)
@@ -56,12 +67,15 @@ func (r *collectRun) answer(ctx context.Context) int {
 			many.Object.Set("marks", marks)
 		}
 	}
+	if len(r.passedAccounts()) == 0 {
+		return c.refusePass(r.failed)
+	}
 	return c.succeed(many)
 }
 
-// runMany visits every target; an error of one account is its own answer and never stops the others.
+// runMany visits every target; an error of one account is its own answer and never stops the others. A failed account
+// is named in the warnings: the pass goes on, and it answers ok while one account at least was read.
 func (r *collectRun) runMany(ctx context.Context) core.Value {
-	c := r.call
 	perAccount := core.NewOrderedObject()
 	names := make([]core.Value, 0, len(r.plan.Targets))
 	failures := []core.Value{}
@@ -74,8 +88,7 @@ func (r *collectRun) runMany(ctx context.Context) core.Value {
 			message = core.TruncateRunesPrefix(err.Error(), 250)
 			report = core.NewOrderedObject(fld("espace", core.StringValue(target.Account.Space)), //nolint:misspell // internal key, translated at the boundary
 				fld("provider", core.StringValue(target.Account.Provider)), fld("erreur", core.StringValue(message))) //nolint:misspell // internal key, translated at the boundary
-			c.warnings = append(c.warnings, c.native.rt.tr.T("msg.services_collecte.account_failed",
-				core.StringParam("compte", slug), core.StringParam("erreur", message))) //nolint:misspell // internal param names
+			r.noteFailure(slug, accountErrorCode(err), message)
 		} else {
 			report.Set("espace", core.StringValue(target.Account.Space)) //nolint:misspell // internal key, translated at the boundary
 			report.Set("provider", core.StringValue(target.Account.Provider))
@@ -94,6 +107,14 @@ func (r *collectRun) runMany(ctx context.Context) core.Value {
 		fld("par_compte", core.ObjectValue(perAccount)), //nolint:misspell // internal key, translated at the boundary
 		fld("erreurs", core.ListValue(failures)),        //nolint:misspell // internal key, translated at the boundary
 	)
+}
+
+// noteFailure says that the pass of an account failed: the warning names it, and the run keeps it for the answer.
+func (r *collectRun) noteFailure(slug, code, message string) {
+	c := r.call
+	r.failed = append(r.failed, accountFailure{account: slug, code: code, text: message})
+	c.warnings = append(c.warnings, c.native.rt.tr.T("msg.services_collecte.account_failed",
+		core.StringParam("compte", slug), core.StringParam("erreur", message))) //nolint:misspell // internal param names
 }
 
 // runTarget runs the pass of one account and answers its report. indexes says whether this pass may close with the
@@ -130,7 +151,9 @@ func (r *collectRun) runTarget(ctx context.Context, target core.PlanTarget, inde
 		}
 		report.Set("limitation", line) //nolint:misspell // internal key, translated at the boundary
 	}
-	if reportError(report) == "" {
+	if text := reportError(report); text != "" {
+		r.noteFailure(account.Slug, passErrorCode(text), text)
+	} else {
 		r.passedAccounts()[account.Slug] = true
 	}
 	return report, nil

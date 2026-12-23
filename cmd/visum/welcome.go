@@ -539,7 +539,7 @@ func searchLineOf(native nativeRead, tr *core.Translator) string {
 	if len(onnx.MissingFiles(settings)) > 0 {
 		return tr.T("msg.services_recherche.status_not_installed")
 	}
-	state, err := native.db.SearchState(context.Background(), settings.Model, native.rt.loc)
+	state, err := native.db.SearchProgress(context.Background(), settings.Model, native.rt.loc)
 	if err != nil {
 		return tr.T("msg.services_recherche.status_unreadable", core.StringParam("detail", "Exception")) //nolint:misspell // message parameter names, shared with Python
 	}

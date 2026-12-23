@@ -194,7 +194,7 @@ visum send --preflight PF-3                                  # sends the sealed 
 ```
 
 - `preflight open --proposal ID` takes the message, its sender and its qualified topic from the proposal; an open or refused proposal is refused (`proposal_not_validated`).
-- Without a proposal, `preflight open --message ID` still takes the sender and the qualified topic; a message with no qualified topic is refused (`topic_missing`): `visum message qualify ID --topic SLUG`, or pass `--topic`.
+- Without a proposal, `preflight open --message ID` still takes the recipients and the qualified topic. The recipient is the sender of the message; in a group chat, it is the group's current members with a contact record, the owner excluded, all listed in the answer; members with no contact record, or hidden by the key's reach, still receive the reply and are named in a warning (or counted, without names). A group with no known member asks for `--recipient`. A message with no qualified topic is refused (`topic_missing`): `visum message qualify ID --topic SLUG`, or pass `--topic`.
 - `--text` stays accepted on `confirm` and `send`; a text that differs from the sealed one is refused (`preflight_text_different`).
 
 - Never call Graph or the connector directly, not even read-only "just to check".

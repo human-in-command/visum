@@ -128,8 +128,9 @@ func (d *DB) WakeupSignalRefused(ctx context.Context) (bool, error) {
 	return refused, nil
 }
 
-// MaxConsecutiveFailures is the longest run of failed passes in a row among every stream of every account: a failing
-// account between two healthy ones counts, where one count over all the passes interleaved would show 0.
+// MaxConsecutiveFailures is the longest run of failed passes in a row among every stream of every account, counted as
+// `health` counts them: a failing account between two healthy ones counts, where one count over all the passes
+// interleaved would show 0.
 func (d *DB) MaxConsecutiveFailures(ctx context.Context) (int, error) {
 	worst := 0
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -143,12 +144,14 @@ func (d *DB) MaxConsecutiveFailures(ctx context.Context) (int, error) {
 	return worst, nil
 }
 
+// maxConsecutiveFailuresOnConn counts with the rule health applies to each stream (core.StreamFailures): `health`,
+// `state` and `collection state` then say the same number of failed passes in a row.
 func maxConsecutiveFailuresOnConn(ctx context.Context, c *sql.Conn) (int, error) {
 	streams, err := healthStreamsOnConn(ctx, c)
 	worst := 0
 	for _, list := range streams {
 		for _, s := range list {
-			worst = max(worst, core.LeadingFailures(s.Statuses))
+			worst = max(worst, int(core.StreamFailures(s)))
 		}
 	}
 	return worst, err

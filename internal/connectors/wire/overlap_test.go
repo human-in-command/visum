@@ -45,11 +45,13 @@ func TestRereadDue(t *testing.T) {
 		last, rereadAt string
 		want           bool
 	}{
-		"active, never reread":  {"2026-01-19T12:00:00Z", "", true},
-		"active, a day ago":     {"2026-01-19T12:00:00Z", "2026-01-19T12:00:00Z", true},
-		"active, read today":    {"2026-01-19T12:00:00Z", "2026-01-20T08:00:00Z", false},
-		"quiet for over 3 days": {"2026-01-17T11:00:00Z", "", false},
-		"no message ever":       {"", "", false},
+		"active today, never reread":      {"2026-01-20T10:00:00Z", "", true},
+		"active today, read 30 min ago":   {"2026-01-20T10:00:00Z", "2026-01-20T11:30:00Z", false},
+		"active today, read 90 min ago":   {"2026-01-20T10:00:00Z", "2026-01-20T10:30:00Z", true},
+		"active 26 h ago, read 2 h ago":   {"2026-01-19T10:00:00Z", "2026-01-20T10:00:00Z", false},
+		"active 26 h ago, read a day ago": {"2026-01-19T10:00:00Z", "2026-01-19T12:00:00Z", true},
+		"quiet for over 3 days":           {"2026-01-17T11:00:00Z", "", false},
+		"no message ever":                 {"", "", false},
 	} {
 		if got := RereadDue(now, c.last, c.rereadAt); got != c.want {
 			t.Errorf("%s: RereadDue = %v", name, got)

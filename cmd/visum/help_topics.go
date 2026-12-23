@@ -79,7 +79,7 @@ func runHelp(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 // renderHelpTopics is the list of the pages, one line each.
 func renderHelpTopics(tr *core.Translator) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s\n\n", helpRaw(tr, "help.topics.title"))
+	fmt.Fprintf(&b, "%s\n\n%s\n\n", helpFill(tr, helpRaw(tr, "help.topics.objects")), helpRaw(tr, "help.topics.title"))
 	names := helpTopicNames()
 	width := columnWidth(names)
 	for _, name := range names {

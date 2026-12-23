@@ -56,11 +56,21 @@ func runHealth(argv []string, req request, prog0 string, stdout, stderr io.Write
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	code = succeed(native, internal, value, nil, wantJSON, stdout, stderr)
+	code = succeed(native, internal, value, healthWarnings(native), wantJSON, stdout, stderr)
 	if code == exitOK && report.Degraded {
 		return exitHealthDegraded
 	}
 	return code
+}
+
+// healthWarnings says what a verdict cannot judge: on a trial database (`visum demo`) there is no account to collect,
+// and its demo account is not judged, so the answer says so rather than reading as a working collection.
+func healthWarnings(native nativeRead) []string {
+	trial, _, err := native.db.Setting(context.Background(), demoMarkerKey)
+	if err != nil || trial != "1" {
+		return nil
+	}
+	return []string{native.rt.tr.T("msg.health.trial_no_account")}
 }
 
 // collectHealthReport reads the passes, the vault (offline) and the clock, and decides the verdict of every active account.

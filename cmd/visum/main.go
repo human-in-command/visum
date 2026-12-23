@@ -28,22 +28,6 @@ const (
 	exitUsage = 2
 )
 
-const helpText = `usage: visum [--json] <object> <verb> [options]
-
-Personal assistant CLI for the owner (agent interface).
-
-Global options, read before the command:
-  --version    print the version and exit
-  -h, --help   show this help and exit
-  --json       answer in JSON: a failed call then writes its error envelope to stdout
-  --db PATH    path to the SQLite database
-  --as WHO     actor for the audit history
-  --client-key KEY  client key required when access_mode is protected (or set VISUM_CLIENT_KEY)
-  --socket PATH  forward the call to a Visum server on this local socket (or set VISUM_SOCKET)
-
-Help of one command: visum <object> --help, visum <object> <verb> --help
-`
-
 // envelope is the JSON answer of a failed call that ran no command. The field order is the one the CLI
 // prints.
 type envelope struct {
@@ -171,7 +155,7 @@ func runArgs(argv []string, prog0 string, stdout, stderr io.Writer) int {
 		_, err := io.WriteString(stdout, "visum "+version+"\n")
 		return outcome(exitOK, err)
 	case "help":
-		_, err := io.WriteString(stdout, helpText+"\nObjects:\n  "+wrapText(commandList(), "  ", helpWidth-2)+"\n")
+		_, err := io.WriteString(stdout, mainHelp(helpTranslator()))
 		return outcome(exitOK, err)
 	}
 	if r.missing != "" {

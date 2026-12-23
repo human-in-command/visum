@@ -1,5 +1,5 @@
 // Pure-Go HuggingFace `tokenizer.json` tokenizer for local semantic search (issue #486): supports
-// SentencePiece Unigram (Viterbi dynamic programming over a prefix trie with Precompiled normalizer,
+// SentencePiece Unigram (Viterbi dynamic programming over the vocabulary pieces with Precompiled normalizer,
 // Metaspace pre-tokenizer, and TemplateProcessing, as used by `multilingual-e5-small` and
 // `paraphrase-multilingual-MiniLM-L12-v2`) and WordPiece (`##` continuing subwords). Pure: takes
 // raw JSON bytes and text values, performs zero I/O, and produces padded int64 tensors ready for
@@ -32,12 +32,10 @@ type TokenBatch struct {
 	SeqLen        int
 }
 
-// trieNode is one node in the byte-indexed prefix trie of a Unigram vocabulary.
-type trieNode struct {
-	children map[byte]*trieNode
-	hasToken bool
-	id       int64
-	score    float64
+// unigramPiece is what a Unigram vocabulary holds of one piece.
+type unigramPiece struct {
+	id    int64
+	score float64
 }
 
 type normalizerStep interface {
@@ -63,7 +61,8 @@ type Tokenizer struct {
 	preToks     []preTokenizerStep
 	template    []templateItem
 	specials    map[string]int64
-	root        *trieNode
+	pieces      map[string]unigramPiece
+	longest     int // the length in bytes of the longest piece
 	wpVocab     map[string]int64
 	wpPrefix    string
 	wpMaxWord   int
@@ -138,9 +137,9 @@ func (t *Tokenizer) loadModel(model rawModel) error {
 }
 
 func (t *Tokenizer) loadUnigramModel(model rawModel) error {
-	var entries [][]json.RawMessage
-	if err := json.Unmarshal(model.Vocab, &entries); err != nil {
-		return fmt.Errorf("%w: unigram vocab: %w", ErrInvalidTokenizer, err)
+	entries, err := unigramVocab(model.Vocab)
+	if err != nil {
+		return err
 	}
 	if len(entries) == 0 {
 		return fmt.Errorf("%w: empty unigram vocab", ErrInvalidTokenizer)
@@ -149,27 +148,16 @@ func (t *Tokenizer) loadUnigramModel(model rawModel) error {
 		t.unkID = *model.UnkID
 	}
 	t.modelType = "Unigram"
-	t.root = &trieNode{}
+	t.pieces = make(map[string]unigramPiece, len(entries))
 	minScore := math.Inf(1)
-	for id, pair := range entries {
-		if len(pair) != 2 {
-			return fmt.Errorf("%w: malformed vocab entry at %d", ErrInvalidTokenizer, id)
+	for id, entry := range entries {
+		if entry.score < minScore {
+			minScore = entry.score
 		}
-		var piece string
-		var score float64
-		if err := json.Unmarshal(pair[0], &piece); err != nil {
-			return fmt.Errorf("%w: vocab piece at %d: %w", ErrInvalidTokenizer, id, err)
-		}
-		if err := json.Unmarshal(pair[1], &score); err != nil {
-			return fmt.Errorf("%w: vocab score at %d: %w", ErrInvalidTokenizer, id, err)
-		}
-		if score < minScore {
-			minScore = score
-		}
-		if _, isSpecial := t.specials[piece]; isSpecial || piece == "" {
+		if _, isSpecial := t.specials[entry.piece]; isSpecial || entry.piece == "" {
 			continue
 		}
-		insertTrie(t.root, piece, int64(id), score)
+		t.addPiece(entry.piece, int64(id), entry.score)
 	}
 	if math.IsInf(minScore, 1) {
 		minScore = 0
@@ -178,25 +166,13 @@ func (t *Tokenizer) loadUnigramModel(model rawModel) error {
 	return nil
 }
 
-func insertTrie(root *trieNode, piece string, id int64, score float64) {
-	node := root
-	for i := 0; i < len(piece); i++ {
-		b := piece[i]
-		if node.children == nil {
-			node.children = map[byte]*trieNode{}
-		}
-		child := node.children[b]
-		if child == nil {
-			child = &trieNode{}
-			node.children[b] = child
-		}
-		node = child
+// addPiece records a piece; a piece listed twice keeps its best score, the first one on a tie.
+func (t *Tokenizer) addPiece(piece string, id int64, score float64) {
+	if held, ok := t.pieces[piece]; ok && score <= held.score {
+		return
 	}
-	if !node.hasToken || score > node.score {
-		node.hasToken = true
-		node.id = id
-		node.score = score
-	}
+	t.pieces[piece] = unigramPiece{id: id, score: score}
+	t.longest = max(t.longest, len(piece))
 }
 
 func (t *Tokenizer) loadWordPieceModel(model rawModel) error {
@@ -327,27 +303,25 @@ func (t *Tokenizer) encodeUnigram(piece string) []int64 {
 
 func (t *Tokenizer) relaxUnigramFrom(piece string, pos, runeLen int, bestScore []float64, bestLen []int, bestID []int64) bool {
 	matchedSingle := false
-	node := t.root
-	for end := pos; end < len(piece); end++ {
-		if node == nil || node.children == nil {
-			break
-		}
-		node = node.children[piece[end]]
-		if node == nil {
-			break
-		}
-		if !node.hasToken {
+	// a piece is valid UTF-8, so in a valid text it can only end where a character starts
+	whole := utf8.ValidString(piece[pos:])
+	for end := pos + 1; end <= len(piece) && end-pos <= t.longest; end++ {
+		if whole && end < len(piece) && !utf8.RuneStart(piece[end]) {
 			continue
 		}
-		length := end + 1 - pos
+		found, ok := t.pieces[piece[pos:end]]
+		if !ok {
+			continue
+		}
+		length := end - pos
 		if length == runeLen {
 			matchedSingle = true
 		}
-		cand := bestScore[pos] + node.score
-		if cand > bestScore[end+1] {
-			bestScore[end+1] = cand
-			bestLen[end+1] = length
-			bestID[end+1] = node.id
+		cand := bestScore[pos] + found.score
+		if cand > bestScore[end] {
+			bestScore[end] = cand
+			bestLen[end] = length
+			bestID[end] = found.id
 		}
 	}
 	return matchedSingle

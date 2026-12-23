@@ -123,7 +123,7 @@ func collectionStateVerb(native nativeRead, v *leafValues, internal string, want
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	errorTexts, err := native.db.RecentPassErrorTexts(ctx, 10)
+	failures, err := native.db.MaxConsecutiveFailures(ctx)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
@@ -151,7 +151,7 @@ func collectionStateVerb(native nativeRead, v *leafValues, internal string, want
 		fld("chats_chauds", hotChannelsValue(native, hot)), //nolint:misspell // internal key, translated at the boundary
 		fld("canaux_reactifs", reactiveChannelsValue(native, reactive)),
 		fld("reveils_ouverts", core.IntValue(openWakeups)),
-		fld("echecs_consecutifs", core.IntValue(int64(core.LeadingFailures(nilSafeTexts(errorTexts))))),
+		fld("echecs_consecutifs", core.IntValue(int64(failures))),
 		fld("gaps", collectionGapsValue(gaps, native.rt.loc, nowISO(native))),
 	)
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
@@ -336,17 +336,6 @@ func collectionBackfillVerb(native nativeRead, v *leafValues, internal string, w
 		fld("message", core.StringValue(message)),
 	)
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
-}
-
-// nilSafeTexts turns nullable texts into strings, nil becoming the empty one.
-func nilSafeTexts(texts []*string) []string {
-	out := make([]string, len(texts))
-	for i, text := range texts {
-		if text != nil {
-			out[i] = *text
-		}
-	}
-	return out
 }
 
 // stringList decodes a JSON string array cursor section, nil when absent.

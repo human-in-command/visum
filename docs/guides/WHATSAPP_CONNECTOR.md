@@ -136,4 +136,4 @@ Multi-account routing reuses the shared phone rules (`internal/core/memory_phone
 
 ## Known limits
 
-- **Late messages:** each read of a conversation starts 72 hours before its cursor, for a message delivered late; what is already stored is not added twice. A conversation the list calls unchanged is still read once a day while its last message is under 72 hours old, so its late message can take up to a day; an older conversation gets it with its next message. **Lost for good:** a message more than 72 hours late, and one stamped before the first pass or before the update that added this margin.
+- **Late messages:** each read of a conversation starts 72 hours before its cursor, for a message delivered late; what is already stored is not added twice. A conversation the list calls unchanged is still read: once an hour while its last message is under 24 hours old, so its late message arrives within about an hour; once a day while it is under 72 hours old; an older conversation gets it with its next message. **Lost for good:** a message more than 72 hours late, and one stamped before the first pass or before the update that added this margin.

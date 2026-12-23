@@ -26,6 +26,12 @@ func recordCollectionGapsOnConn(ctx context.Context, c *sql.Conn, connector stri
 			warnings = append(warnings, core.InvalidGapWarning(raw))
 			continue
 		}
+		if gap.Once {
+			if err := recordOnceGapOnConn(ctx, c, connector, accountID, gap, nowISO); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		if _, err := c.ExecContext(ctx,
 			"INSERT INTO collection_gap (recorded_at, connector, account_id, channel, from_at, to_at, reason) "+
 				"VALUES (?,?,?,?,?,?,?)",
@@ -35,6 +41,21 @@ func recordCollectionGapsOnConn(ctx context.Context, c *sql.Conn, connector stri
 		}
 	}
 	return warnings, nil
+}
+
+// recordOnceGapOnConn records a gap unless an open one already says the same for its channel: the same message, read
+// again by a later pass, is still one gap.
+func recordOnceGapOnConn(ctx context.Context, c *sql.Conn, connector string, accountID *int64, gap core.CollectionGap,
+	nowISO string) error {
+	if _, err := c.ExecContext(ctx,
+		"INSERT INTO collection_gap (recorded_at, connector, account_id, channel, from_at, to_at, reason) "+
+			"SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM collection_gap g WHERE g.filled_at IS NULL "+
+			"AND g.connector=? AND g.account_id IS ? AND g.channel=? AND g.reason=?)",
+		nowISO, connector, int64PtrOrNil(accountID), gap.Channel, nullString(gap.From), nullString(gap.To), gap.Reason,
+		connector, int64PtrOrNil(accountID), gap.Channel, gap.Reason); err != nil {
+		return fmt.Errorf("record a collection gap: %w", err)
+	}
+	return nil
 }
 
 // recordSetAsideGapsOnConn records the gaps a fill leaves, under the connector and account of the gap it fills. One

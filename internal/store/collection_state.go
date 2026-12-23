@@ -62,26 +62,6 @@ func (d *DB) RecentCollectionPasses(ctx context.Context, limit int64) ([]Collect
 	return out, nil
 }
 
-// RecentPassErrorTexts lists the error text of the recent passes, newest first (`recents` of
-// `cmd_etat`, the input of `echecs_en_tete`).
-func (d *DB) RecentPassErrorTexts(ctx context.Context, limit int64) ([]*string, error) {
-	out := []*string{}
-	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, qerr := rowMap(ctx, c, "SELECT erreurs FROM passe ORDER BY id DESC LIMIT ?", limit)
-		if qerr != nil {
-			return qerr
-		}
-		for _, row := range rows {
-			out = append(out, rowTextPtr(row, "erreurs"))
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, fmt.Errorf("read the recent pass errors: %w", err)
-	}
-	return out, nil
-}
-
 // HotChannels lists the channels whose hot window is open (`canaux_chauds`).
 func (d *DB) HotChannels(ctx context.Context, nowISO string) ([]StateHotChannel, error) {
 	out := []StateHotChannel{}

@@ -11,6 +11,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -24,6 +25,14 @@ type SearchTypeCount struct {
 	Documents int
 	Indexed   int
 	Pending   int
+}
+
+// SearchProgressReport is what the status line of `welcome` says of the index.
+type SearchProgressReport struct {
+	Documents int
+	Indexed   int
+	Pending   int
+	LastBatch *SearchLastBatch
 }
 
 // SearchLastBatch is the stored metadata of the most recent indexing batch (`dernier_lot`).
@@ -298,6 +307,24 @@ func readLastFailureState(ctx context.Context, c *sql.Conn, loc *time.Location) 
 }
 
 func (d *DB) loadAllSearchDocuments(ctx context.Context, c *sql.Conn) ([]core.IndexedDocument, error) {
+	docs, err := d.loadAllSearchFiches(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	msgRows, err := rowMap(ctx, c, "SELECT id, objet, corps_texte FROM message WHERE "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC, id DESC")
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range msgRows {
+		if doc, ok := core.MessageDocument(mustInt(row, "id"), rowTextValue(row, "objet"), rowTextValue(row, "corps_texte")); ok {
+			docs = append(docs, doc)
+		}
+	}
+	return docs, nil
+}
+
+// loadAllSearchFiches is every document that is not a message, by table then id.
+func (d *DB) loadAllSearchFiches(ctx context.Context, c *sql.Conn) ([]core.IndexedDocument, error) {
 	admitAll := func(core.SearchKey) bool { return true }
 	docs := []core.IndexedDocument{}
 	for _, table := range []string{"personne", "sujet", "dossier", "rule", "note", "journal", "proposition", "evenement"} {
@@ -312,16 +339,66 @@ func (d *DB) loadAllSearchDocuments(ctx context.Context, c *sql.Conn) ([]core.In
 		sort.Slice(ordered, func(i, j int) bool { return ordered[i].ID < ordered[j].ID })
 		docs = append(docs, ordered...)
 	}
-	msgRows, err := rowMap(ctx, c, "SELECT id, objet, corps_texte FROM message WHERE "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC, id DESC")
-	if err != nil {
-		return nil, err
+	return docs, nil
+}
+
+// SearchProgress counts the documents, the indexed ones and the pending ones, with the last batch: the figures
+// SearchState gives, without what only `search state` shows. The messages are counted as they are read, never
+// held, and only one with a vector has its head hashed.
+func (d *DB) SearchProgress(ctx context.Context, model string, loc *time.Location) (SearchProgressReport, error) {
+	if strings.TrimSpace(model) == "" {
+		model = core.DefaultSearchModel
 	}
-	for _, row := range msgRows {
-		if doc, ok := core.MessageDocument(mustInt(row, "id"), rowTextValue(row, "objet"), rowTextValue(row, "corps_texte")); ok {
-			docs = append(docs, doc)
+	var report SearchProgressReport
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		fiches, qerr := d.loadAllSearchFiches(ctx, c)
+		if qerr != nil {
+			return qerr
+		}
+		existing, qerr := readSearchExistingHashes(ctx, c, model)
+		if qerr != nil {
+			return qerr
+		}
+		toDo, _, _ := core.IndexingPlan(fiches, existing)
+		report.Documents, report.Pending = len(fiches), len(toDo)
+		if qerr := countSearchMessages(ctx, c, existing, &report); qerr != nil {
+			return qerr
+		}
+		report.Indexed = report.Documents - report.Pending
+		report.LastBatch = readLastBatchState(ctx, c, loc)
+		return nil
+	})
+	if err != nil {
+		return SearchProgressReport{}, fmt.Errorf("read the search progress: %w", err)
+	}
+	return report, nil
+}
+
+// countSearchMessages adds the message documents and the pending ones to the report.
+func countSearchMessages(ctx context.Context, c *sql.Conn, existing map[core.SearchKey]string,
+	report *SearchProgressReport) (err error) {
+	rows, err := c.QueryContext(ctx,
+		"SELECT id, objet, corps_texte FROM message WHERE "+unsealedMessageCondition("message"))
+	if err != nil {
+		return fmt.Errorf("read the messages to count: %w", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var id int64
+		var subject, body sql.NullString
+		if err := rows.Scan(&id, &subject, &body); err != nil {
+			return fmt.Errorf("read a message to count: %w", err)
+		}
+		head, ok := core.MessageHead(subject.String, body.String)
+		if !ok {
+			continue
+		}
+		report.Documents++
+		if hash, has := existing[core.SearchKey{Table: "message", ID: id}]; !has || hash != core.HashSearchText(head) {
+			report.Pending++
 		}
 	}
-	return docs, nil
+	return rows.Err()
 }
 
 func readSearchExistingHashes(ctx context.Context, c *sql.Conn, model string) (map[core.SearchKey]string, error) {

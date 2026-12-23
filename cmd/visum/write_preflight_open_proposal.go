@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -87,8 +88,13 @@ func (r *preflightOpenRun) inferFromTarget(ctx context.Context) error {
 		}
 		return nil
 	}
-	if needRecipient && r.msg.AuthorPersonID != nil {
-		r.inferredRecip = []string{strconv.FormatInt(*r.msg.AuthorPersonID, 10)}
+	if needRecipient {
+		refs, warns, err := r.messageRecipientsOf(ctx)
+		if err != nil {
+			return err
+		}
+		r.inferredRecip = refs
+		r.warnings = append(r.warnings, warns...)
 	}
 	if r.v.text("sujet") != "" { //nolint:misspell // internal dest name
 		return nil
@@ -101,4 +107,43 @@ func (r *preflightOpenRun) inferFromTarget(ctx context.Context) error {
 	slug, err := r.native.db.TopicSlug(ctx, *r.msg.TopicID)
 	r.inferredTopic = slug
 	return err
+}
+
+// messageRecipientsOf is who a message answered without --recipient goes to (#895). In a group chat, the members the
+// reply reaches: the people with a contact record, the owner excluded, all listed in the answer. The members with no
+// contact record and those a key's reach hides still receive the reply, so the answer warns about them by name, or
+// without names. A group with no known member asks for --recipient. Elsewhere, the author of the message. The guard on
+// inconsistent recipients stays as it is.
+func (r *preflightOpenRun) messageRecipientsOf(ctx context.Context) ([]string, []string, error) {
+	tr := r.native.rt.tr
+	if r.channel != nil && r.channel.Type == core.ChannelTypeGroupChat {
+		members, err := r.native.db.PreflightGroupMembersOf(ctx, r.channel.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(members.People) == 0 {
+			return nil, nil, &core.AppError{
+				Reason: tr.T("msg.services_preflight.group_members_unknown", core.IntParam("canal", r.channel.ID)),
+				Fix:    tr.T("msg.services_preflight.group_members_fix"),
+			}
+		}
+		refs := make([]string, len(members.People))
+		for i, pe := range members.People {
+			refs[i] = strconv.FormatInt(pe.ID, 10)
+		}
+		var warns []string
+		if len(members.Unknown) > 0 {
+			warns = append(warns, tr.T("msg.services_preflight.group_members_no_record",
+				core.IntParam("canal", r.channel.ID), core.StringParam("membres", strings.Join(members.Unknown, ", "))))
+		}
+		if members.Hidden > 0 {
+			warns = append(warns, tr.T("msg.services_preflight.group_members_hidden",
+				core.IntParam("canal", r.channel.ID), core.IntParam("nombre", int64(members.Hidden))))
+		}
+		return refs, warns, nil
+	}
+	if r.msg.AuthorPersonID != nil {
+		return []string{strconv.FormatInt(*r.msg.AuthorPersonID, 10)}, nil, nil
+	}
+	return nil, nil, nil
 }
