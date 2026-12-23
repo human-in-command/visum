@@ -50,15 +50,19 @@ type Designation struct {
 	ID    int64
 }
 
-// The written references, and nothing else: `PF-N`, and the word proposal or proposition followed by its number, with
-// or without `#` or `n°`. These are the forms Visum writes itself; a text is never interpreted.
+// The written references, and nothing else: `PF-N` or `PF N`, and the word proposal or proposition followed by its
+// number, with or without a colon and `#`, `n°`, `no`, `number` or `numéro`. A text is never interpreted beyond these.
 var designationPatterns = []struct {
 	table   string
 	pattern *regexp.Regexp
 }{
-	{OwnedPreflight, regexp.MustCompile(`(?i)\bPF-(\d+)\b`)},
-	{OwnedProposal, regexp.MustCompile(`(?i)\bpropos(?:al|ition)s?[\s\x{00a0}\x{202f}]*(?:#|n[°º])?[\s\x{00a0}\x{202f}]*(\d+)\b`)},
+	{OwnedPreflight, regexp.MustCompile(`(?i)\bPF(?:-|` + spaces + `)(\d+)\b`)},
+	{OwnedProposal, regexp.MustCompile(`(?i)\bpropos(?:al|ition)s?` + spaces + `(?::` + spaces + `)?` +
+		`(?:number|num[ée]ro|no\.?|n[°º])?` + spaces + `#?` + spaces + `(\d+)\b`)},
 }
+
+// spaces are blanks, the no-break ones included.
+const spaces = `[\s\x{00a0}\x{202f}]*`
 
 // DesignatedRows are the pre-flights and proposals the texts name, each once, pre-flights first.
 func DesignatedRows(texts ...string) []Designation {
@@ -93,4 +97,20 @@ func OwnershipRefusal(row Designation, creator RowCreator, cited bool, tr *Trans
 	}
 	remedy := tr.T(fix, params...)
 	return Refusal{Code: CodeCreatedByAnotherKey, Reason: text, Fix: &remedy}
+}
+
+// UseRefusal answers the use of a row, nil when it is allowed or left to the verb. found says the row is there; shown,
+// that the reach of the key shows it, always true without a reach. A row a reach does not show is not told from a
+// missing one: a target of the command is left to the verb, which answers it as not found, and an approval that names
+// it gets the one refusal of an approval cited under a reach.
+func UseRefusal(row Designation, creator RowCreator, found, shown, cited bool, by KeyCaller, tr *Translator) error {
+	switch {
+	case by.Unrestricted():
+		return nil
+	case !shown && cited:
+		return ScopedApprovalRefusal(tr)
+	case !shown || !found || MayUseRow(creator.KeyID, by):
+		return nil
+	}
+	return NewRefusals(OwnershipRefusal(row, creator, cited, tr))
 }

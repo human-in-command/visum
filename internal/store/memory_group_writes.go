@@ -56,7 +56,7 @@ func (d *DB) GroupAdd(ctx context.Context, in GroupAddInput) (GroupProfile, erro
 		if err != nil {
 			return err
 		}
-		out, err = groupCardOnConn(ctx, c, group, in.Now, in.Loc)
+		out, err = d.groupCardOnConn(ctx, c, group, in.Now, in.Loc)
 		return err
 	})
 	return out, err
@@ -69,6 +69,8 @@ type GroupContext struct {
 	Name    string
 	Members map[int64]int64
 	Usages  []GroupUsageLine
+	// Shown is the part of Usages a refusal names to the caller (groupContextUsages).
+	Shown []GroupUsageLine
 }
 
 // GroupContext reads a group and what a membership change would touch (`cmd_membre` before its
@@ -90,8 +92,12 @@ func (d *DB) GroupContext(ctx context.Context, ref, nowISO string) (GroupContext
 		for _, row := range rows {
 			out.Members[mustInt(row, "personne_id")] = mustInt(row, "id")
 		}
-		out.Usages, err = groupUsagesOnConn(ctx, c, out.ID, nowISO)
-		return err
+		usageRows, err := groupUsageRowsOnConn(ctx, c, out.ID, nowISO)
+		if err != nil {
+			return err
+		}
+		out.Usages, out.Shown = d.groupContextUsages(usageRows)
+		return nil
 	})
 	return out, err
 }
@@ -141,7 +147,7 @@ func (d *DB) GroupMember(ctx context.Context, in GroupMemberInput) (GroupMemberR
 				return err
 			}
 		}
-		profile, err := groupCardOnConn(ctx, c, group, in.Now, in.Loc)
+		profile, err := d.groupCardOnConn(ctx, c, group, in.Now, in.Loc)
 		if err != nil {
 			return err
 		}

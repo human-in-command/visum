@@ -24,13 +24,11 @@ import (
 // TestServedPathOptionsCoverTheCatalogue keeps this list in step with the declared options.
 var servedPathOptions = []string{"--db", "--socket", "--file", "--attach", "--inline", "--dir"}
 
-// servedPathOption answers the first refused option standing in args (before any --), in the forms
-// `--option value` and `--option=value`. Pure.
+// servedPathOption answers the first refused option standing anywhere in args, in the forms `--option value` and
+// `--option=value`. A -- does not end the search: the readers of a command line each take their own, so what follows
+// one may still be read as an option. Pure.
 func servedPathOption(args []string) (string, bool) {
 	for _, arg := range args {
-		if arg == "--" {
-			return "", false
-		}
 		name, _, _ := strings.Cut(arg, "=")
 		if slices.Contains(servedPathOptions, name) {
 			return name, true
@@ -135,6 +133,9 @@ func (c childRunner) run(_ context.Context, req ipc.Request, stdout, stderr io.W
 	if scan(req.Args).command == "mcp" {
 		return writeBlockFailure(req.Args, "usage",
 			tr.TOr("msg.mcp.served", "mcp cannot be called through the Visum socket"), stdout, stderr)
+	}
+	if scan(req.Args).command == "demo" {
+		return writeBlockFailure(req.Args, "usage", tr.T("msg.demo.served"), stdout, stderr)
 	}
 	// No context: a call under way finishes when the server is asked to stop, instead of being cut in half.
 	cmd := exec.Command(c.exe, req.Args...) //nolint:gosec // the binary is the server's own, the arguments are checked above

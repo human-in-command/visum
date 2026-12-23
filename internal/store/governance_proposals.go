@@ -332,7 +332,7 @@ func (d *DB) ProposalShow(ctx context.Context, proposalID int64) (ProposalShowRe
 				}
 			}
 		}
-		return nil
+		return d.cutProposalOnConn(ctx, c, &result)
 	})
 	if err != nil {
 		return ProposalShowResult{}, err

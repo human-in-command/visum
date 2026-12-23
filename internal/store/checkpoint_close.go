@@ -22,8 +22,27 @@ type CloseCheckpointResult struct {
 	ReportedSends []int64
 }
 
-// CloseCheckpoint advances the `point_precedent` cursor to `now` and marks unreported automatic
-// sends as reported (`bridge`/`compte_rendu`/`quotidien`). No-op when `point_clos` already matches
+// closeReportsSQL reads the automatic sends a checkpoint close may mark as reported, with their creator. Pure SQL text.
+func closeReportsSQL() string {
+	return `
+		SELECT e.id, e.client_key_id
+		FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id
+		WHERE e.mode='auto' AND e.simule=0 AND e.type='message' AND COALESCE(c.type,'')<>'notes' AND NOT EXISTS
+		  (SELECT 1 FROM lien l WHERE l.objet_table='envoi' AND l.objet_id=e.id AND l.type='compte_rendu')
+		ORDER BY e.id`
+}
+
+// reportedAtClose is the sends a close marks: the caller's own, every one to who governs (ownDeliveries).
+func (d *DB) reportedAtClose(rows []map[string]any) []int64 {
+	ids := []int64{}
+	for _, row := range d.ownDeliveries(rows) {
+		ids = append(ids, mustInt(row, "id"))
+	}
+	return ids
+}
+
+// CloseCheckpoint advances the `point_precedent` cursor to `now` and marks the unreported automatic
+// sends of the caller (reportedAtClose) as reported (`bridge`/`compte_rendu`/`quotidien`). No-op when `point_clos` already matches
 // `core.CheckpointKey(point, at, loc)`.
 func (d *DB) CloseCheckpoint(ctx context.Context, point string, at, now time.Time, loc *time.Location) (CloseCheckpointResult, error) {
 	key := core.CheckpointKey(point, at, loc)
@@ -40,21 +59,14 @@ func (d *DB) CloseCheckpoint(ctx context.Context, point string, at, now time.Tim
 		}, nil
 	}
 
-	reported := []int64{}
+	var reported []int64
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		return eachRow(ctx, c, `
-			SELECT e.id
-			FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id
-			WHERE e.mode='auto' AND e.simule=0 AND e.type='message' AND COALESCE(c.type,'')<>'notes' AND NOT EXISTS
-			  (SELECT 1 FROM lien l WHERE l.objet_table='envoi' AND l.objet_id=e.id AND l.type='compte_rendu')
-			ORDER BY e.id`, func(scan scanFunc) error {
-			var id int64
-			if serr := scan(&id); serr != nil {
-				return serr
-			}
-			reported = append(reported, id)
-			return nil
-		})
+		rows, err := rowMap(ctx, c, closeReportsSQL())
+		if err != nil {
+			return err
+		}
+		reported = d.reportedAtClose(rows)
+		return nil
 	})
 	if err != nil {
 		return CloseCheckpointResult{}, err

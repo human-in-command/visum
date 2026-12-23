@@ -90,7 +90,7 @@ func groupMemberVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	}
 	changes := core.GroupChanges(members, people, remove)
 	if core.GroupNeedsApproval(len(changes), len(info.Usages)) && !v.has("parole") {
-		refusal := core.Refusal{Code: "parole_absente", Reason: groupInUseReason(native, info),
+		refusal := core.Refusal{Code: "parole_absente", Reason: groupInUseMessage(native.rt.tr, info.Name, info.Shown),
 			Rule: native.rt.tr.T("regle.parole_titulaire")} //nolint:misspell // internal rule key
 		return writeFailure(internal, core.NewRefusals(refusal), native.now, native.rt.loc,
 			native.rt.tr, wantJSON, stdout, stderr)
@@ -146,11 +146,16 @@ func groupCardObject(profile store.GroupProfile) core.OrderedObject {
 	return obj
 }
 
-// groupInUseReason is the `msg.services_groupe.in_use` reason: the group and the mode-matrix
-// lines that use it, each named by its mandate or by its send mode.
-func groupInUseReason(native nativeRead, info store.GroupContext) string {
+// groupInUseMessage is the reason a group change needs the owner's approval: the group and the mode-matrix
+// lines that use it, each named by its mandate or by its send mode. usages are those the caller sees: with none to
+// name, the sentence lists nothing.
+func groupInUseMessage(tr *core.Translator, name string, usages []store.GroupUsageLine) string {
+	if len(usages) == 0 {
+		return tr.T("msg.services_groupe.in_use_unlisted", //nolint:misspell // internal message key
+			core.StringParam("nom", name))
+	}
 	parts := []string{}
-	for _, usage := range info.Usages {
+	for _, usage := range usages {
 		if usage.Mandate != nil {
 			title := ""
 			if usage.Title != nil {
@@ -158,11 +163,11 @@ func groupInUseReason(native nativeRead, info store.GroupContext) string {
 			}
 			parts = append(parts, fmt.Sprintf("#%d %s", *usage.Mandate, title))
 		} else {
-			parts = append(parts, native.rt.tr.Value(usage.Send))
+			parts = append(parts, tr.Value(usage.Send))
 		}
 	}
-	return native.rt.tr.T("msg.services_groupe.in_use", //nolint:misspell // internal message key
-		core.StringParam("nom", info.Name), core.StringParam("usages", strings.Join(parts, ", ")))
+	return tr.T("msg.services_groupe.in_use", //nolint:misspell // internal message key
+		core.StringParam("nom", name), core.StringParam("usages", strings.Join(parts, ", ")))
 }
 
 // resolveGroupPeople reads the `--person` references of a group write: the exact resolution of

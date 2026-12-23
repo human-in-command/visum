@@ -44,6 +44,7 @@ func unreportedAutoDeliveriesSQL() string {
 	return `
 		SELECT e.id, e.le, e.mandat_id, e.canal_id, e.message_id, e.marque, e.taille, e.ref_message,
 		       e.simule, e.http, c.titre AS canal, m.titre AS mandat, m.supervision AS supervision,
+		       e.client_key_id, m.client_key_id AS mandat_client_key_id,
 		       pr.destinataires, pr.texte
 		FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id LEFT JOIN mandat m ON m.id=e.mandat_id
 		LEFT JOIN proposition pr ON pr.id=e.proposition_id
@@ -52,8 +53,8 @@ func unreportedAutoDeliveriesSQL() string {
 		  (SELECT 1 FROM lien l WHERE l.objet_table='envoi' AND l.objet_id=e.id AND l.type='compte_rendu') ORDER BY e.id`
 }
 
-// UnreportedAutoDeliveries is the read-only half of `report deliveries`: the same list the
-// Python depot defines, with nothing marked as reported.
+// UnreportedAutoDeliveries is the read-only half of `report deliveries`: the list of the
+// Python depot, cut to the sends of the calling key, with nothing marked as reported.
 func (d *DB) UnreportedAutoDeliveries(ctx context.Context, loc *time.Location) (UnreportedAutoResult, error) {
 	result := UnreportedAutoResult{Unreported: []UnreportedSend{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -61,7 +62,7 @@ func (d *DB) UnreportedAutoDeliveries(ctx context.Context, loc *time.Location) (
 		if err != nil {
 			return err
 		}
-		for _, row := range rows {
+		for _, row := range d.ownDeliveries(rows) {
 			result.Unreported = append(result.Unreported, UnreportedSend{
 				ID: mustInt(row, "id"), At: rowString(row, "le"), AtLocal: localPtr(rowString(row, "le"), loc),
 				MandateID: intPtr(row, "mandat_id"), ChannelID: intPtr(row, "canal_id"), MessageID: intPtr(row, "message_id"),

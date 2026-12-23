@@ -309,7 +309,7 @@ func checkpointReportsCountOnConn(ctx context.Context, c *sql.Conn, in wakeupCon
 	if !cr.Daily && !weeklyDue {
 		return 0, nil
 	}
-	repList, err := autoReports(ctx, c, in.Zone, nil)
+	repList, err := autoReports(ctx, c, in.Zone, nil, nil)
 	if err != nil {
 		return 0, err
 	}
