@@ -61,9 +61,9 @@ var designationPatterns = []struct {
 }
 
 const (
-	// designationMarks are what stands between the word and its number: blanks (the no-break ones included), hyphens,
+	// designationMarks are what stands between the word and its number: blanks (the no-break ones included), short dashes,
 	// a colon, `#`, `=`, brackets and Markdown marks. A comma or a full stop starts something else.
-	designationMarks  = "[\\s\\x{00a0}\\x{202f}\\-\\x{2010}\\x{2011}:#=()\\[\\]*_`]*"
+	designationMarks  = "[\\s\\x{00a0}\\x{202f}\\-\\x{2010}-\\x{2013}:#=()\\[\\]*_`]*"
 	designationNumber = designationMarks + `(?:number|num[ée]ro|n[ro]\.?|n[°º.])?` + designationMarks + `(\d+)\b`
 )
 
