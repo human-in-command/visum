@@ -95,6 +95,8 @@ const noReplyTicketSQL = `COALESCE(
     (SELECT l.valeur FROM lien l WHERE l.systeme IN ('tracker','forge') AND ((l.objet_table='message' AND l.objet_id=m.id)
      OR (l.objet_table='dossier' AND l.objet_id=m.dossier_id)) ORDER BY l.id DESC LIMIT 1))`
 
+// noReplySQL is the messages closed since an instant without a reply. The instant comes twice: the messages with a status
+// since then are found first, so that the conditions below are not read for every closed message (#892).
 func noReplySQL() string {
 	replyM := strings.ReplaceAll(triageReplySQL, "%s", "m")
 	replyR := strings.ReplaceAll(triageReplySQL, "%s", "r")
@@ -102,7 +104,7 @@ func noReplySQL() string {
     FROM message m JOIN canal c ON c.id=m.canal_id JOIN personne pe ON pe.id=m.auteur_personne_id
     JOIN message_statut s ON s.id=(SELECT s2.id FROM message_statut s2 WHERE s2.message_id=m.id
                                    ORDER BY s2.le DESC, s2.id DESC LIMIT 1)
-    WHERE m.statut='clos' AND s.le>=? AND c.type IN ('chat_1a1','conversation_mail') AND pe.nature='humain' AND pe.est_titulaire=0
+    WHERE m.id IN (SELECT message_id FROM message_statut WHERE le>=?) AND m.statut='clos' AND s.le>=? AND c.type IN ('chat_1a1','conversation_mail') AND pe.nature='humain' AND pe.est_titulaire=0
       AND NOT ` + replyM + `
       AND COALESCE(s.raison,'')<>? AND ticket IS NOT NULL
       AND ` + unsealedMessageCondition("m") + `
@@ -127,7 +129,7 @@ func closedNoReplyVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time
 		return nil, err
 	}
 	since := core.ToUTCISO(now.AddDate(0, 0, -7))
-	rows, err := rowMap(ctx, c, noReplySQL(), since, core.ReadingSeenReason)
+	rows, err := rowMap(ctx, c, noReplySQL(), since, since, core.ReadingSeenReason)
 	if err != nil {
 		return nil, err
 	}

@@ -11,6 +11,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 )
@@ -52,10 +53,33 @@ func wakeupListConditionSQL(all bool) string {
 	return "WHERE suite IS NULL AND " + unsealedWakeupCondition("reveil")
 }
 
-// wakeupVisibleMessageCountSQL counts the linked messages of a wake-up the reads may show:
-// sealed messages stay out of the count.
-var wakeupVisibleMessageCountSQL = "SELECT COUNT(*) AS n FROM reveil_message rm JOIN message m ON m.id=rm.message_id " +
-	"WHERE rm.reveil_id=? AND " + unsealedMessageCondition("m")
+// wakeupVisibleMessageCountSQL counts, for each wake-up of a JSON list of numbers, the linked messages the reads may
+// show: sealed messages stay out of the count, and a wake-up without a visible message has no row. One query for the
+// whole listing (#892): the sealed condition is prepared once.
+var wakeupVisibleMessageCountSQL = "SELECT rm.reveil_id AS id, COUNT(*) AS n FROM reveil_message rm " +
+	"JOIN message m ON m.id=rm.message_id WHERE rm.reveil_id IN (SELECT value FROM json_each(?)) AND " +
+	unsealedMessageCondition("m") + " GROUP BY rm.reveil_id"
+
+// wakeupMessageCounts is the visible messages of each listed wake-up, by number.
+func wakeupMessageCounts(ctx context.Context, c *sql.Conn, rows []map[string]any) (map[int64]int64, error) {
+	ids := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, rowIntValue(row, "id"))
+	}
+	list, err := json.Marshal(ids)
+	if err != nil {
+		return nil, fmt.Errorf("list the wake-ups to count: %w", err)
+	}
+	counted, err := rowMap(ctx, c, wakeupVisibleMessageCountSQL, string(list))
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]int64, len(counted))
+	for _, row := range counted {
+		out[rowIntValue(row, "id")] = rowIntValue(row, "n")
+	}
+	return out, nil
+}
 
 // WakeupList lists wake-ups newest first (open only unless all), with the true total. limit -1
 // lists everything, as `limite_sql` answers for --limit 0.
@@ -76,12 +100,13 @@ func (d *DB) WakeupList(ctx context.Context, all bool, limit int64) ([]WakeupLis
 		if qerr = d.showWakeupsOnConn(ctx, c, rows...); qerr != nil {
 			return qerr
 		}
+		counts, qerr := wakeupMessageCounts(ctx, c, rows)
+		if qerr != nil {
+			return qerr
+		}
 		for _, row := range rows {
 			item := WakeupListItem{Wakeup: wakeupFromRow(row)}
-			if qerr := c.QueryRowContext(ctx,
-				wakeupVisibleMessageCountSQL, item.Wakeup.ID).Scan(&item.Messages); qerr != nil {
-				return fmt.Errorf("count the wake-up messages: %w", qerr)
-			}
+			item.Messages = counts[item.Wakeup.ID]
 			out = append(out, item)
 		}
 		return nil

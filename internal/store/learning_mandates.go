@@ -380,10 +380,11 @@ func learningWrittenSQL(table string) string {
 	return query
 }
 
-// learningDormantSQL reads the dormant topics; only an unsealed pre-flight keeps a topic awake (#695).
+// learningDormantSQL reads the dormant topics; only an unsealed pre-flight keeps a topic awake (#695). The recent
+// messages are read once, not once per topic (#892).
 func learningDormantSQL() string {
-	return "SELECT id FROM sujet s WHERE cree_le<? AND NOT EXISTS (SELECT 1 FROM message m WHERE m.sujet_id=s.id " +
-		"AND m.recu_le>=?) AND NOT EXISTS (SELECT 1 FROM preflight p WHERE p.sujet_id=s.id AND p.cree_le>=? " +
+	return "SELECT id FROM sujet s WHERE cree_le<? AND s.id NOT IN (SELECT m.sujet_id FROM message m " +
+		"WHERE m.sujet_id IS NOT NULL AND m.recu_le>=?) AND NOT EXISTS (SELECT 1 FROM preflight p WHERE p.sujet_id=s.id AND p.cree_le>=? " +
 		"AND " + unsealedPreflightCondition("p") + ")"
 }
 
