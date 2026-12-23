@@ -139,29 +139,36 @@ func (d *DB) GroupList(ctx context.Context, loc *time.Location) (GroupListResult
 	return result, nil
 }
 
-// groupUsagesOnConn reads the mode-matrix lines about a group (`services_groupe.usages`): the
-// system ones, those of active mandates, and of proposed ones.
-func groupUsagesOnConn(ctx context.Context, c *sql.Conn, groupID int64, nowISO string) ([]GroupUsageLine, error) {
-	usageRows, err := rowMap(ctx, c,
-		"SELECT r.mandat_id, m.titre, m.etat, r.envoi FROM regle_mode r LEFT JOIN mandat m ON m.id=r.mandat_id "+
+// groupUsageRowsOnConn reads the mode-matrix rows about a group (`services_groupe.usages`): the
+// system ones, those of active mandates, and of proposed ones, of every key.
+func groupUsageRowsOnConn(ctx context.Context, c *sql.Conn, groupID int64, nowISO string) ([]map[string]any, error) {
+	return rowMap(ctx, c,
+		"SELECT r.mandat_id, m.titre, m.etat, r.envoi, m.client_key_id AS mandat_client_key_id "+
+			"FROM regle_mode r LEFT JOIN mandat m ON m.id=r.mandat_id "+
 			"WHERE r.groupe_id=? AND (r.mandat_id IS NULL OR (m.etat IN ('actif','propose') AND (m.expire_le IS NULL OR m.expire_le>?))) ORDER BY r.id",
 		groupID, nowISO)
-	if err != nil {
-		return nil, err
-	}
+}
+
+func groupUsageLines(rows []map[string]any) []GroupUsageLine {
 	usages := []GroupUsageLine{}
-	for _, row := range usageRows {
+	for _, row := range rows {
 		usages = append(usages, GroupUsageLine{
 			Mandate: intPtr(row, "mandat_id"), Title: textPtr(row, "titre"),
 			State: textPtr(row, "etat"), Send: rowString(row, "envoi"),
 		})
 	}
-	return usages, nil
+	return usages
+}
+
+// groupContextUsages is every use of a group, which decides the approval, and the ones the caller sees, which a
+// refusal names.
+func (d *DB) groupContextUsages(rows []map[string]any) (all, shown []GroupUsageLine) {
+	return groupUsageLines(rows), groupUsageLines(d.seenGroupUsages(rows))
 }
 
 // groupCardOnConn reads the card of a group (`services_groupe._fiche`): its members, the mandates
 // and the rules that use it, by the injected now.
-func groupCardOnConn(ctx context.Context, c *sql.Conn, group map[string]any, nowISO string,
+func (d *DB) groupCardOnConn(ctx context.Context, c *sql.Conn, group map[string]any, nowISO string,
 	loc *time.Location) (GroupProfile, error) {
 	gid := mustInt(group, "id")
 	profile := GroupProfile{
@@ -173,10 +180,11 @@ func groupCardOnConn(ctx context.Context, c *sql.Conn, group map[string]any, now
 		return GroupProfile{}, err
 	}
 	profile.Members = members
-	profile.Mandates, err = groupUsagesOnConn(ctx, c, gid, nowISO)
+	usageRows, err := groupUsageRowsOnConn(ctx, c, gid, nowISO)
 	if err != nil {
 		return GroupProfile{}, err
 	}
+	profile.Mandates = groupUsageLines(d.seenGroupUsages(usageRows))
 	ruleRows, err := rowMap(ctx, c,
 		"SELECT DISTINCT r.id FROM rule r JOIN rule_target t ON t.rule_id=r.id "+
 			"WHERE t.groupe_id=? AND r.retiree_le IS NULL AND (r.fin_le IS NULL OR r.fin_le>?) ORDER BY r.id",
@@ -199,7 +207,7 @@ func (d *DB) GroupShow(ctx context.Context, ref string, nowISO string, loc *time
 		if err != nil {
 			return err
 		}
-		profile, err = groupCardOnConn(ctx, c, group, nowISO, loc)
+		profile, err = d.groupCardOnConn(ctx, c, group, nowISO, loc)
 		if err != nil {
 			return err
 		}

@@ -165,6 +165,11 @@ func (d *DB) PreflightShow(ctx context.Context, reference string, opts Preflight
 		if err != nil {
 			return err
 		}
+		sees, err := d.mandateSightOnConn(ctx, c)
+		if err != nil {
+			return err
+		}
+		rendered = core.SeenPreflightContext(rendered, rowString(row, "mode"), sees)
 		result = PreflightShowResult{
 			PreflightSummary: core.SummarizePreflight(rec, now, opts.Location),
 			TextSHA256:       textPtr(row, "texte_sha256"),

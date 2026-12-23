@@ -148,6 +148,9 @@ func runClient(path string, args []string, prog0 string, stdin *os.File, stdout,
 			tr.TOr("msg.mcp.client_mode", "mcp cannot run while --socket or VISUM_SOCKET asks for client mode: unset it to start the server"),
 			stdout, stderr)
 	}
+	if scan(args).command == "demo" {
+		return writeBlockFailure(args, "usage", tr.T("msg.demo.client_mode"), stdout, stderr)
+	}
 	var input []byte
 	var err error
 	if clientReadsStdin(args) {

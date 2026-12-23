@@ -116,12 +116,21 @@ func (d *DB) RegisterShow(ctx context.Context, opts RegisterShowOptions) (Regist
 		if err != nil {
 			return err
 		}
+		sees, err := d.mandateSightOnConn(ctx, c)
+		if err != nil {
+			return err
+		}
 		for _, row := range rows {
+			reason := textPtr(row, "jugement_raison")
+			if reason != nil {
+				cut := core.WithoutUnseenMandateNumbers(*reason, sees)
+				reason = &cut
+			}
 			result.Lines = append(result.Lines, RegisterLine{
 				ProposalID: mustInt(row, "proposition_id"), CreatedAt: rowString(row, "cree_le"),
 				MessageID: intPtr(row, "message_id"), ChannelID: intPtr(row, "canal_id"),
 				Recipients: textPtr(row, "destinataires"), AutoJudgment: textPtr(row, "jugement_auto"),
-				JudgmentReason: textPtr(row, "jugement_raison"), Action: rowString(row, "action"),
+				JudgmentReason: reason, Action: rowString(row, "action"),
 				ComputedSend: textPtr(row, "envoi_calcule"), Answer: textPtr(row, "reponse"),
 				Verdict: textPtr(row, "verdict"), Remark: textPtr(row, "remarque"),
 				ApprovalAnswer: intPtr(row, "parole_reponse"), PersonID: intPtr(row, "personne_id"),

@@ -45,16 +45,30 @@ func creatorOnConn(ctx context.Context, c *sql.Conn, row core.Designation) (core
 	return core.RowCreator{KeyID: id, Label: rowString(found, "label")}, true, nil
 }
 
-// requireCreatorOnConn refuses the caller a row it may not use; a row that is not there is the verb's to answer.
+// rowShownOnConn says whether the reach of the call shows a pre-flight or a proposal, read through the cut. Always
+// without a reach.
+func (d *DB) rowShownOnConn(ctx context.Context, c *sql.Conn, row core.Designation) (bool, error) {
+	if d.reach == nil {
+		return true, nil
+	}
+	found, err := oneRow(ctx, c, "SELECT id FROM "+row.Table+" WHERE id=?", row.ID)
+	return found != nil, err
+}
+
+// requireCreatorOnConn refuses the caller a row it may not use (core.UseRefusal).
 func (d *DB) requireCreatorOnConn(ctx context.Context, c *sql.Conn, row core.Designation, cited bool) error {
 	if d.keyCaller.Unrestricted() {
 		return nil
 	}
 	creator, found, err := creatorOnConn(ctx, c, row)
-	if err != nil || !found || core.MayUseRow(creator.KeyID, d.keyCaller) {
+	if err != nil {
 		return err
 	}
-	return core.NewRefusals(core.OwnershipRefusal(row, creator, cited, d.keyTr))
+	shown, err := d.rowShownOnConn(ctx, c, row)
+	if err != nil {
+		return err
+	}
+	return core.UseRefusal(row, creator, found, shown, cited, d.keyCaller, d.keyTr)
 }
 
 // RequireCreator refuses the caller the use of a pre-flight or a proposal another key created.
