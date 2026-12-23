@@ -87,6 +87,7 @@ func TestDesignatedRows(t *testing.T) {
 		{"ok pour le pré-vol n° 12", pf},
 		{"ok PF #12", pf},
 		{"ok PF: 12", pf},
+		{"ok PF–12", pf},
 		{"ok PF n° 12", pf},
 		{"ok PF number 12", pf},
 		{"ok PF **12**", pf},
