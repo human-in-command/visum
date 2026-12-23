@@ -70,8 +70,9 @@ func TestCollectLoadedMarginIsNoGap(t *testing.T) {
 	}
 }
 
-func TestCollectUnchangedChatIsRereadOnceADay(t *testing.T) {
-	// the list says nothing moved in the group since 08:10
+func TestCollectUnchangedChatIsRereadHourlyWhileActive(t *testing.T) {
+	// the list says nothing moved in the group since 08:10: its last message is under 24 hours old, so it is read
+	// again once an hour, and stamped with the time it was read
 	cursors := core.ConnectorCursors{"chats": json.RawMessage(
 		`{"gm:` + testGroupConv + `":{"ts":"2026-01-15T08:10:00Z","dernier_id":"msg-g1"}}`)}
 	for now, want := range map[string]int{"2026-01-15T10:00:00Z": 1, "": 0} {
@@ -90,6 +91,23 @@ func TestCollectUnchangedChatIsRereadOnceADay(t *testing.T) {
 		}
 		if at := decodeCursors(t, col)["gm:"+testGroupConv].RereadAt; at != now {
 			t.Errorf("now %q: relu_le = %q", now, at)
+		}
+	}
+	// read at 10:00: not again at 10:30, again at 11:00
+	stamped := core.ConnectorCursors{"chats": json.RawMessage(
+		`{"gm:` + testGroupConv + `":{"ts":"2026-01-15T08:10:00Z","dernier_id":"msg-g1","relu_le":"2026-01-15T10:00:00Z"}}`)}
+	for now, want := range map[string]int{"2026-01-15T10:30:00Z": 0, "2026-01-15T11:00:00Z": 1} {
+		bridge := newBridge(t)
+		bridge.chats = bridge.chats[1:]
+		conn, err := openWithTransport(t, baseSettings(), bridge, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := conn.Collect(context.Background(), core.CollectRequest{Cursors: stamped, Now: now}); err != nil {
+			t.Fatal(err)
+		}
+		if got := bridge.count("/chats/" + testGroupConv + "/messages"); got != want {
+			t.Errorf("now %q, read at 10:00: %d reads, want %d", now, got, want)
 		}
 	}
 }
