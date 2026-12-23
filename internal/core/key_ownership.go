@@ -50,19 +50,22 @@ type Designation struct {
 	ID    int64
 }
 
-// The written references, and nothing else: `PF-N` or `PF N`, and the word proposal or proposition followed by its
-// number, with or without a colon and `#`, `n°`, `no`, `number` or `numéro`. A text is never interpreted beyond these.
+// The written references, and nothing else: the word (PF, pre-flight, pré-vol; proposal, proposition), then its number,
+// with marks between them and one of the ways to write "number". A text is never interpreted beyond these.
 var designationPatterns = []struct {
 	table   string
 	pattern *regexp.Regexp
 }{
-	{OwnedPreflight, regexp.MustCompile(`(?i)\bPF(?:-|` + spaces + `)(\d+)\b`)},
-	{OwnedProposal, regexp.MustCompile(`(?i)\bpropos(?:al|ition)s?` + spaces + `(?::` + spaces + `)?` +
-		`(?:number|num[ée]ro|no\.?|n[°º])?` + spaces + `#?` + spaces + `(\d+)\b`)},
+	{OwnedPreflight, regexp.MustCompile(`(?i)\b(?:PF|pre[- ]?flights?|pr[ée][- ]?vols?)` + designationNumber)},
+	{OwnedProposal, regexp.MustCompile(`(?i)\bpropos(?:al|ition)s?` + designationNumber)},
 }
 
-// spaces are blanks, the no-break ones included.
-const spaces = `[\s\x{00a0}\x{202f}]*`
+const (
+	// designationMarks are what stands between the word and its number: blanks (the no-break ones included), hyphens,
+	// a colon, `#`, `=`, brackets and Markdown marks. A comma or a full stop starts something else.
+	designationMarks  = "[\\s\\x{00a0}\\x{202f}\\-\\x{2010}\\x{2011}:#=()\\[\\]*_`]*"
+	designationNumber = designationMarks + `(?:number|num[ée]ro|n[ro]\.?|n[°º.])?` + designationMarks + `(\d+)\b`
+)
 
 // DesignatedRows are the pre-flights and proposals the texts name, each once, pre-flights first.
 func DesignatedRows(texts ...string) []Designation {

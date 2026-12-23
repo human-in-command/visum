@@ -42,7 +42,7 @@ func (d *DB) briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc
 			len(deferred.Contacts)+len(deferred.Subjects)))
 	}
 	for _, part := range []func() ([]string, error){
-		func() ([]string, error) { return briefUnreportedSends(ctx, c) },
+		func() ([]string, error) { return d.briefUnreportedSends(ctx, c) },
 		func() ([]string, error) { return briefLateUrgencies(ctx, c, nowISO, loc, scope) },
 		func() ([]string, error) { return briefInvitationUrgencies(ctx, c, nowISO, loc, tr, scope) },
 	} {
@@ -176,29 +176,16 @@ func (d *DB) briefOwnerWaits(ctx context.Context, c *sql.Conn) ([]string, error)
 	return lines, nil
 }
 
-// briefUnreportedSendsSQL counts the automatic sends still to report, sealed send records hidden from the
-// count (#695). Pure SQL text.
-func briefUnreportedSendsSQL() string {
-	return `
-		SELECT COUNT(*) AS n FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id
-		WHERE e.mode='auto' AND e.simule=0 AND e.type='message' AND COALESCE(c.type,'')<>'notes' AND ` +
-		unsealedSendCondition("e") + ` AND NOT EXISTS
-		  (SELECT 1 FROM lien l WHERE l.objet_table='envoi' AND l.objet_id=e.id AND l.type='compte_rendu')`
-}
-
-// briefUnreportedSends counts the automatic sends still to report.
-func briefUnreportedSends(ctx context.Context, c *sql.Conn) ([]string, error) {
-	lines := []string{}
-	unreportedRow, err := oneRow(ctx, c, briefUnreportedSendsSQL())
+// briefUnreportedSends counts the automatic sends still to report, those `report deliveries` lists to the caller.
+func (d *DB) briefUnreportedSends(ctx context.Context, c *sql.Conn) ([]string, error) {
+	rows, err := rowMap(ctx, c, unreportedAutoDeliveriesSQL())
 	if err != nil {
 		return nil, err
 	}
-	if unreportedRow != nil {
-		if n, _ := mapInt(unreportedRow, "n"); n > 0 {
-			lines = append(lines, fmt.Sprintf("%d automatic send(s) to report to the owner", n))
-		}
+	if n := len(d.ownDeliveries(rows)); n > 0 {
+		return []string{fmt.Sprintf("%d automatic send(s) to report to the owner", n)}, nil
 	}
-	return lines, nil
+	return nil, nil
 }
 
 // briefLateUrgencies names the late answers.
