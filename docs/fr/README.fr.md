@@ -40,9 +40,13 @@ Visum est un seul binaire, sans rien d’autre à installer. Téléchargez-le po
 
 ```bash
 # Linux x86_64 ; prenez le fichier qui correspond à votre système
+curl -LO https://github.com/human-in-command/visum/releases/latest/download/visum-linux-x86_64
+curl -LO https://github.com/human-in-command/visum/releases/latest/download/SHA256SUMS.txt
 sha256sum -c SHA256SUMS.txt --ignore-missing
 chmod +x visum-linux-x86_64
+mkdir -p ~/.local/bin
 mv visum-linux-x86_64 ~/.local/bin/visum
+visum --version   # « command not found » : ajoutez ~/.local/bin à votre PATH
 
 # Base de démo locale inventée (aucun compte requis ; votre propre base n'est jamais ouverte)
 visum demo
