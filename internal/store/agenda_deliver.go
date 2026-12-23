@@ -47,7 +47,8 @@ func (d *DB) ReserveAgendaSend(ctx context.Context, in AgendaReservation) (int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		var err error
 		if in.AutoWay {
-			if err = d.checkAutoSendCapReached(ctx, c, in.Now, in.Location, in.Translator); err != nil {
+			if err = d.admitAutoSendOnConn(ctx, c, in.Mode.MandateID, "regles.mandat_inactif_agenda",
+				in.Now, in.Location, in.Translator); err != nil {
 				return err
 			}
 		}

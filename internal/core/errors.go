@@ -276,12 +276,19 @@ type AppError struct {
 	Code       string
 	Reason     string   // what happened in this call
 	RetryAfter *float64 // seconds to wait, when the external system said so
+	Fix        string   // a remedy specific to this call; empty keeps the catalogue's
 }
 
 func (e *AppError) Error() string { return e.Reason }
 
 // Block is the `error` object of the envelope of this failure.
-func (e *AppError) Block() ErrorBlock { return NewErrorBlock(e.Code, e.Reason, e.RetryAfter, nil) }
+func (e *AppError) Block() ErrorBlock {
+	var fix *string
+	if e.Fix != "" {
+		fix = &e.Fix
+	}
+	return NewErrorBlock(e.Code, e.Reason, e.RetryAfter, fix)
+}
 
 // Exit is the exit code of the CLI for this failure.
 func (e *AppError) Exit() int { return ExitCode(e.Code) }

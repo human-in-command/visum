@@ -19,6 +19,11 @@ const (
 	GapFillMaxAttempts  = 3  // failed attempts after which a gap is given up
 )
 
+// GapClockMargin widens both ends of the window of a renumbered folder. Its bounds come from the clock of this
+// machine, when the mail server dates the mails: one that arrived during the last pass, or on a server running late,
+// lies just before the start. A mail read again is the same mail, not a second one.
+const GapClockMargin = time.Hour
+
 // Why a gap is left out of a run, stable English codes shown to the agent. Never rename one.
 const (
 	GapSkipNoReader      = "no_reader"      // its connector cannot read this channel back
@@ -141,6 +146,9 @@ func GapFillOfGap(candidate GapCandidate, in GapFillInput, force bool) (GapFill,
 	from, err := ParseUTC(gap.From)
 	if err != nil {
 		from, fill.AssumedStart = to.AddDate(0, 0, -GapUnknownStartDays), true
+	}
+	if gap.Reason == GapUIDValidityReset {
+		from, to = from.Add(-GapClockMargin), to.Add(GapClockMargin)
 	}
 	fill.From, fill.To = ToUTCISO(from), ToUTCISO(to)
 	return fill, ""

@@ -133,3 +133,7 @@ Messages newer than or equal to the live collection cursor are left to regular c
 ## Phone identities & routing
 
 Multi-account routing reuses the shared phone rules (`internal/core/memory_phone.go`): the `whatsapp` connector advertises `PREFIXE = "wa"`, so a known `wa:` messaging id wins, otherwise `<digits>@s.whatsapp.net` is derived from the person's unique E.164 phone. Because collection can surface `@lid` senders with no phone at all, such a person can still receive a *reply in the same chat* — but a brand-new 1-on-1 requires a `wa:` id or a phone on the person record, exactly as for SMS. Ambiguity (several `wa:` ids, several phones) is a refusal, never a guess.
+
+## Known limits
+
+- **Late messages:** each read of a conversation starts 72 hours before its cursor, for a message delivered late; what is already stored is not added twice. A conversation the list calls unchanged is still read once a day while its last message is under 72 hours old, so its late message can take up to a day; an older conversation gets it with its next message. **Lost for good:** a message more than 72 hours late, and one stamped before the first pass or before the update that added this margin.

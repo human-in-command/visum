@@ -162,7 +162,7 @@ Find any promise, past follow-up, or buried exchange from six months ago by exac
   <img src="../assets/visum-architecture.png" alt="Your AI agent runs Visum. Visum and its SQLite file are on your machine; Visum reads Microsoft 365, Gmail and your phone (SMS, WhatsApp, Google Messages), and sends with your visa." width="100%">
 </p>
 
-- **Zero-Port, Zero-LLM Core**: no open TCP port, no background web server, no model weights inside the core, and zero third-party mail SaaS storing your inbox. A single static Go binary (`CGO_ENABLED=0`) with SQLite built in: nothing else to install.
+- **Zero-Port, Zero-LLM Core**: no open TCP port, no background web server, no model weights inside the core, and zero third-party mail SaaS storing your inbox. A single Go binary (`CGO_ENABLED=0`) with SQLite built in: nothing else to install.
 - **Strict Multi-Space Isolation**: keep work and personal spaces (`work`, `personal`, `other`) strictly sealed inside one database, each with its own accounts, schedules, and pause switch (`actif = 0`).
 - **Portable Daemon & Native Schedulers**: run `visum watch` anywhere with zero OS scheduler setup, or use native templates for **Linux** (`systemd --user`), **macOS** (`launchd`), and **Windows** (Task Scheduler). See [PLATFORMS.md](PLATFORMS.md).
 

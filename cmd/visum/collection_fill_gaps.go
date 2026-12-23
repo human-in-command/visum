@@ -262,6 +262,15 @@ func deliverGapSignals(ctx context.Context, db *store.DB, notify core.WakeupNoti
 	return warnings
 }
 
+// gapReservationWarnings says which gap was closed without a mail read: the doubt is told, not only listed.
+func gapReservationWarnings(fill core.GapFill, out store.GapFillOutcome, native nativeRead) []string {
+	if !out.Filled || out.Reason != core.GapFillNothingRead {
+		return nil
+	}
+	return []string{native.rt.tr.T("msg.gap_fill.nothing_read", core.IntParam("id", fill.Gap.ID),
+		core.StringParam("channel", fill.Gap.Channel))}
+}
+
 // gapFillsRun is the planner and the fills of one command: the list for its report, and the wake-up signals of the
 // fills that planned any, delivered after their commit. An error of the run is a warning: the fills that were made
 // are listed and signalled all the same.
@@ -274,6 +283,11 @@ func gapFillsRun(ctx context.Context, db *store.DB, fc *gapFillContext, notify c
 		warnings = append(warnings, err.Error())
 	}
 	warnings = append(warnings, deliverGapSignals(ctx, db, notify, native, outcomes)...)
+	for i, out := range outcomes {
+		if i < len(plan.Fills) {
+			warnings = append(warnings, gapReservationWarnings(plan.Fills[i], out, native)...)
+		}
+	}
 	return gapFillsValue(plan, outcomes, dryRun, err != nil, native.rt.loc), warnings
 }
 
@@ -386,6 +400,7 @@ func collectionFillGapsVerb(native nativeRead, v *leafValues, internal string, w
 		outcome = "planned"
 	}
 	warnings = append(warnings, deliverGapSignals(ctx, native.db, notify, native, []store.GapFillOutcome{out})...)
+	warnings = append(warnings, gapReservationWarnings(fill, out, native)...)
 	entry := core.ListValue([]core.Value{core.ObjectValue(gapFillEntry(fill, outcome, out, native.rt.loc))})
 	return succeed(native, internal, fillGapsData(entry), warnings, wantJSON, stdout, stderr)
 }

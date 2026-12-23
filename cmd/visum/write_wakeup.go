@@ -72,7 +72,18 @@ func wakeupCloseVerb(native nativeRead, v *leafValues, internal string, wantJSON
 		}
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	return succeed(native, internal, wakeupCloseObject(res, native), res.Warnings, wantJSON, stdout, stderr)
+	warnings := res.Warnings
+	if res.UnshownMessages > 0 {
+		warnings = append(warnings, native.rt.tr.T("msg.services_etat.wakeup_unshown",
+			core.IntParam("n", int64(res.UnshownMessages)),
+			core.StringParam("command", wakeupReadCommand(native, res.WakeupID))))
+	}
+	return succeed(native, internal, wakeupCloseObject(res, native), warnings, wantJSON, stdout, stderr)
+}
+
+// wakeupReadCommand is the command that shows the messages of a wake-up.
+func wakeupReadCommand(native nativeRead, id int64) string {
+	return native.rt.tr.M("msg.services_etat.wakeup_show_cmd", core.IntParam("id", id))
 }
 
 // refuseCloseOutOfReach keeps a key with a reach to the wake-ups of its own path (visum#433): one of the main path may
@@ -97,6 +108,10 @@ func wakeupCloseObject(res store.WakeupCloseResult, native nativeRead) core.Valu
 		obj.Set("message_statut", core.StringValue(res.MessageStatus))             //nolint:misspell // internal key, translated at the boundary
 		obj.Set("raison", core.StringValue(res.Reason))                            //nolint:misspell // internal key, translated at the boundary
 		obj.Set("messages_qualifies", core.IntValue(int64(res.QualifiedMessages))) //nolint:misspell // internal key, translated at the boundary
+	}
+	if res.UnshownMessages > 0 {
+		obj.Set("unshown_messages", core.IntValue(int64(res.UnshownMessages)))
+		obj.Set("read_command", core.StringValue(wakeupReadCommand(native, res.WakeupID)))
 	}
 	if len(res.Rules) > 0 {
 		obj.Set("regles", briefRulesValue(res.Rules)) //nolint:misspell // internal key, translated at the boundary

@@ -134,9 +134,6 @@ type BriefDayResult struct {
 	InFull                string                 `json:"in_full"`
 }
 
-const briefInstruction = "Everything Visum knows is here, as of the collection below: no other list of Visum to run. Open a message only for a precise doubt."
-const briefInFull = "(In full, only if asked: `visum to-handle`, `visum to-handle --awaiting-reply`. Before a meeting: `visum brief --meeting ID`.)"
-
 // BriefDay is `brief day` (`vue_jour`): the collection, urgency, agenda, draft and rule sections
 // on one read connection; the triage sections (open points, cases, follow-ups, closed without a
 // reply, awaiting, to read, onboarding) from the shared triage list and the conversations view.
@@ -149,9 +146,9 @@ func (d *DB) BriefDay(ctx context.Context, nowISO string, loc *time.Location, tr
 func (d *DB) BriefDayIn(ctx context.Context, nowISO string, loc *time.Location, tr *core.Translator,
 	scope *core.SpaceScope) (BriefDayResult, error) {
 	result := BriefDayResult{
-		View: "today", Instruction: briefInstruction, NowLocal: localPtr(nowISO, loc),
+		View: "today", Instruction: tr.T("msg.brief.instruction"), NowLocal: localPtr(nowISO, loc),
 		LastCollected: []BriefSourceLine{}, Urgencies: []string{}, Agenda: []BriefAgendaLine{},
-		OpenPoints: []BriefPointLine{}, Drafts: []BriefDraftLine{}, Rules: []BriefRuleLine{}, InFull: briefInFull,
+		OpenPoints: []BriefPointLine{}, Drafts: []BriefDraftLine{}, Rules: []BriefRuleLine{}, InFull: tr.T("msg.brief.in_full"),
 	}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		since := ""

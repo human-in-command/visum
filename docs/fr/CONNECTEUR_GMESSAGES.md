@@ -160,3 +160,7 @@ visum person add "Nom complet"
 visum person merge <new-slug> <raw-number-ref> --dry-run
 visum person merge <new-slug> <raw-number-ref>
 ```
+
+## Limites connues
+
+- **Messages en retard** : chaque lecture d'une conversation repart 72 heures avant son curseur, pour un message livré en retard ; ce qui est déjà en base n'est pas ajouté deux fois. Une conversation que la liste dit inchangée est quand même relue une fois par jour tant que son dernier message a moins de 72 heures : son message en retard peut mettre jusqu'à un jour à arriver ; une conversation plus ancienne le reçoit avec son message suivant. **Définitivement perdu** : un message en retard de plus de 72 heures, et un message daté avant la première passe ou avant la mise à jour qui a ajouté cette marge.

@@ -168,6 +168,10 @@ type SourceReadState struct {
 	Read           *bool
 }
 
+// CursorFloorKey is the entry of the "chats" cursor section that is no conversation: where the margin of late messages
+// stops, for a connector with one cursor for its whole inbox.
+const CursorFloorKey = "@plancher"
+
 // ConnectorCursors is where the next pass starts, by section. The store keeps the JSON of a section as it is and no
 // rule reads it, but it keeps only the sections the pass owns (CursorSectionsForPass): a key outside that list is
 // dropped silently. A chat connector keeps its cursor under "chats", keyed by conversation reference, which is also

@@ -69,10 +69,15 @@ func (d *DB) WakeupShowFull(ctx context.Context, in WakeupShowInput) (WakeupShow
 	out := WakeupShowResult{Wakeup: data.Wakeup, Context: wakeCtx,
 		FirstCall: data.Wakeup.AcknowledgedAt == nil && data.Wakeup.ForCaller,
 		Messages:  shapeWakeupMessages(data, summaries, wakeCtx.MergeHints, tr)}
-	if out.FirstCall {
-		if err := d.acknowledgeWakeup(ctx, in); err != nil {
-			return WakeupShowResult{}, err
-		}
+	rendered := make([]int64, len(data.Messages))
+	for i, m := range data.Messages {
+		rendered[i] = m.ID
+	}
+	acknowledged, err := d.recordWakeupShown(ctx, in, rendered, out.FirstCall)
+	if err != nil {
+		return WakeupShowResult{}, err
+	}
+	if acknowledged {
 		out.Wakeup.AcknowledgedAt = &in.Now
 	}
 	trace, err := d.wakeupToKnowBlocks(ctx, in, &out)
@@ -90,18 +95,6 @@ func (d *DB) WakeupShowFull(ctx context.Context, in WakeupShowInput) (WakeupShow
 	}
 	out.Required, out.HasRequired, err = d.RequiredActions(ctx, required, wakeCtx.Groups, tr)
 	return out, err
-}
-
-// acknowledgeWakeup records that the wake-up was taken into account.
-func (d *DB) acknowledgeWakeup(ctx context.Context, in WakeupShowInput) error {
-	by := in.By
-	if by == "" {
-		by = "assistant"
-	}
-	return d.tx(ctx, func(c *sql.Conn) error {
-		_, err := d.updateTracedOnConn(ctx, c, "reveil", in.ID, by, 0, Field{Name: "pris_en_compte_le", Value: in.Now})
-		return err
-	})
 }
 
 // wakeupToKnowBlocks reads the block of each conversation, and the trace of what they showed. The line of

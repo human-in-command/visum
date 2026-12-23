@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -113,6 +114,28 @@ func TestMandateStateAndOriginChecks(t *testing.T) {
 	}
 }
 
+func TestTwoBackupsOfOneMinuteKeepTwoNames(t *testing.T) {
+	at := time.Date(2026, 12, 16, 1, 30, 0, 0, time.UTC)
+	taken := map[string]bool{}
+	names := []string{}
+	for range 3 {
+		name := FreeBackupName(at, func(name string) bool { return taken[name] })
+		taken[name] = true
+		names = append(names, name)
+	}
+	want := []string{"assistant-20261216-0130.db", "assistant-20261216-0130_02.db", "assistant-20261216-0130_03.db"}
+	if !reflect.DeepEqual(names, want) || !slices.IsSorted(names) {
+		t.Fatalf("%v", names)
+	}
+	if got := FreeBackupName(at, func(string) bool { return true }); got != "" {
+		t.Fatalf("a full minute: %q", got)
+	}
+	// the first copy of the day stays, the later ones of its minute leave first
+	if got := BackupsToDelete(names, 1, 1); !reflect.DeepEqual(got, want[1:2]) {
+		t.Fatalf("keep 1, days 1: %v", got)
+	}
+}
+
 func TestBackupNameAndRotation(t *testing.T) {
 	at := time.Date(2026, 12, 16, 2, 30, 59, 0, time.FixedZone("x", 3600))
 	if got := BackupName(at); got != "assistant-20261216-0130.db" {
@@ -122,6 +145,7 @@ func TestBackupNameAndRotation(t *testing.T) {
 		"assistant-20261216-0130.db": true, "assistant-20261216-0130.db.tmp": false,
 		"assistant-2026121-60130.db": false, "assistant-20261216-01a0.db": false,
 		"assistant-٢٠٢٦١٢١٦-0130.db": false, "notes.txt": false,
+		"assistant-20261216-0130_02.db": true, "assistant-20261216-0130_2.db": false,
 	} {
 		if IsBackupName(name) != want {
 			t.Errorf("%q", name)

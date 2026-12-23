@@ -205,7 +205,7 @@ func collectionCursors(native nativeRead) (core.Value, error) {
 	}
 	return objectOf(
 		fld("mails_vus", core.IntValue(int64(len(stringList(cursors["mails_vus"]))))),
-		fld("chats", core.IntValue(int64(len(objectKeys(cursors["chats"]))))),
+		fld("chats", core.IntValue(int64(conversationCount(cursors["chats"])))),
 		fld("canaux_equipe", core.IntValue(int64(len(objectKeys(cursors["canaux_equipe"]))))),
 		fld("evenements", core.IntValue(int64(len(objectKeys(cursors["agenda"]))))),
 		fld("notes", core.ObjectValue(notes)),
@@ -372,6 +372,11 @@ func objectKeys(raw json.RawMessage) []string {
 		keys = append(keys, key)
 	}
 	return keys
+}
+
+// conversationCount counts the conversations of the chats cursor section.
+func conversationCount(raw json.RawMessage) int {
+	return len(slices.DeleteFunc(objectKeys(raw), func(key string) bool { return key == core.CursorFloorKey }))
 }
 
 // cursorNotesLists is the decoded notes cursor section: one list per chat ref.

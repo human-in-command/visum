@@ -364,6 +364,17 @@ func (s *fakeMailServer) handleIMAPUID(r *bufio.Reader, w io.Writer, tag, folder
 			_, _ = io.WriteString(w, tag+" NO UID not found\r\n")
 			return
 		}
+		if strings.Contains(strings.ToUpper(sub[1]), "RFC822.SIZE") {
+			s.mu.Lock()
+			flags := ""
+			if s.flagged[uid] {
+				flags = `\Flagged`
+			}
+			s.mu.Unlock()
+			_, _ = fmt.Fprintf(w, "* 1 FETCH (UID %d FLAGS (%s) RFC822.SIZE %d)\r\n%s OK FETCH completed\r\n",
+				uid, flags, len(raw), tag)
+			return
+		}
 		if !strings.Contains(strings.ToUpper(sub[1]), "RFC822") {
 			s.mu.Lock()
 			flags := ""

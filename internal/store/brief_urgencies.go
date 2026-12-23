@@ -44,7 +44,7 @@ func (d *DB) briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc
 	for _, part := range []func() ([]string, error){
 		func() ([]string, error) { return briefUnreportedSends(ctx, c) },
 		func() ([]string, error) { return briefLateUrgencies(ctx, c, nowISO, loc, scope) },
-		func() ([]string, error) { return briefInvitationUrgencies(ctx, c, nowISO, loc, scope) },
+		func() ([]string, error) { return briefInvitationUrgencies(ctx, c, nowISO, loc, tr, scope) },
 	} {
 		found, err := part()
 		if err != nil {
@@ -218,7 +218,7 @@ func briefLateUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *ti
 }
 
 // briefInvitationUrgencies names the invitations without an answer.
-func briefInvitationUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, scope *core.SpaceScope) ([]string, error) {
+func briefInvitationUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator, scope *core.SpaceScope) ([]string, error) {
 	lines := []string{}
 	_, farEnd, err := core.DaysWindow(nowISO, 3650, 0, loc)
 	if err != nil {
@@ -251,7 +251,7 @@ func briefInvitationUrgencies(ctx context.Context, c *sql.Conn, nowISO string, l
 				local = briefShortLocal(core.LocalISO(parsed, loc))
 			}
 		}
-		lines = append(lines, fmt.Sprintf("invitation without an answer: %s, %s (meeting %d)", subject, local, ev.ID))
+		lines = append(lines, tr.T("msg.services_vues.invitation", core.StringParam("sujet", subject), core.StringParam("le", local), core.IntParam("id", ev.ID)))
 	}
 	if len(invitations) > core.ViewShortList {
 		lines = append(lines, fmt.Sprintf("and %d more invitations without an answer", len(invitations)-core.ViewShortList))

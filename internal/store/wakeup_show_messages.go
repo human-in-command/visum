@@ -80,8 +80,13 @@ func (d *DB) wakeupSummaries(ctx context.Context, wakeupID int64, opts ContextOp
 func shapeWakeupMessages(data WakeupShowData, summaries []MessageSummaryLine, hints map[int64][]MergeHint,
 	tr *core.Translator) []WakeupShownMessage {
 	out := make([]WakeupShownMessage, 0, len(data.Messages))
-	for i, row := range data.Messages {
-		shown := WakeupShownMessage{Summary: summaries[i], Row: row}
+	// by id: a message linked between the two reads must not shift the summaries
+	byID := make(map[int64]MessageSummaryLine, len(summaries))
+	for _, summary := range summaries {
+		byID[summary.ID] = summary
+	}
+	for _, row := range data.Messages {
+		shown := WakeupShownMessage{Summary: byID[row.ID], Row: row}
 		if row.AuthorPersonID != nil {
 			shown.Hints = hints[*row.AuthorPersonID]
 		}

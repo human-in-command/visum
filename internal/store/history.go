@@ -140,6 +140,9 @@ type HistoryPageWrite struct {
 	// stores them, and the wake-up candidates of those it inserted are kept on the gap in this transaction. 0 is a
 	// backfill page: its messages are stored closed, with no candidate.
 	GapID int64
+	// SetAside is the gaps the fill of GapID leaves for the mails of the page it could not read, recorded in this
+	// transaction: the cursor never moves past a mail that nothing names.
+	SetAside []core.CollectionGap
 }
 
 // HistoryPageCounts is what the write of one page answered.
@@ -175,6 +178,9 @@ func (d *DB) WriteHistoryPage(ctx context.Context, in HistoryPageWrite) (History
 		}
 		if in.GapID != 0 && !in.DryRun {
 			if gerr := insertGapWakeupsOnConn(ctx, c, in.GapID, result.Messages); gerr != nil {
+				return gerr
+			}
+			if gerr := recordSetAsideGapsOnConn(ctx, c, in.GapID, in.SetAside, in.Now); gerr != nil {
 				return gerr
 			}
 		}

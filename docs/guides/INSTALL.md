@@ -1,11 +1,11 @@
 > 🇫🇷 [Version française](../fr/INSTALLER.md)
 
-# Installing Visum (macOS and Windows)
+# Installing Visum (Linux, macOS and Windows)
 
 > **Account holder: you don't need to read this — hand this folder to your agent.**
 
 Step-by-step guide for you, the account holder's agent: you run the installation after reading `AGENTS.md` and `GETTING_STARTED.md`.
-Visum is a single static binary: there is no language runtime or package to install first. Allow about 20 minutes. No application secret is needed: it is a public client.
+Visum is a single binary: there is no language runtime or package to install first. Allow about 20 minutes. No application secret is needed: it is a public client.
 
 - What you do on your own: unmarked. What you ask the account holder: **→ ask the account holder**.
 - Before installing software or running a script that requests permissions (downloaded binary, PowerShell script, scheduler): explain to the account holder what it does and get their confirmation first.
@@ -42,6 +42,8 @@ Always check the checksum before running the file.
   Move-Item .\visum-windows-x86_64.exe "$env:LOCALAPPDATA\visum\visum.exe"
   ```
 
+On Linux, the release file is dynamically linked against the system C library (`ldd` lists `libc.so.6`): the binary is built with `CGO_ENABLED=0`, but its optional semantic-search loader (`purego`) needs the dynamic loader. Distributions built on glibc (Debian, Ubuntu, Fedora, Arch…) have it, and nothing else is needed. On a musl system such as Alpine, use the Docker image.
+
 The binaries are not code-signed yet. On macOS, if Gatekeeper blocks the file after checking its checksum: `xattr -d com.apple.quarantine ~/.local/bin/visum`. On Windows, SmartScreen may ask for confirmation ("More info" → "Run anyway").
 
 Try it with invented data, no account needed: `visum demo`. Without a native scheduler, `visum watch --interval 300` polls in the foreground on any system.
@@ -54,7 +56,7 @@ The default language is English (set `VISUM_LANG=fr` or `[general] langue = fr` 
 
 ### Other ways to install
 
-- **Docker (GHCR, `linux/amd64` and `linux/arm64`)**: a small image holding the static binary, running as the non-root `visum` user (uid `1000`), with strict `0700` volumes `/config` (`XDG_CONFIG_HOME`) and `/data` (`XDG_STATE_HOME`):
+- **Docker (GHCR, `linux/amd64` and `linux/arm64`)**: a small image holding the binary, running as the non-root `visum` user (uid `1000`), with strict `0700` volumes `/config` (`XDG_CONFIG_HOME`) and `/data` (`XDG_STATE_HOME`):
   ```bash
   # create the folders first: if Docker creates them, they belong to root and Visum cannot write
   mkdir -p ~/.config/visum ~/.local/state/visum
@@ -113,7 +115,7 @@ visum connection
 ## 5. `assistant.ini`: configuration without a control bridge
 
 On your own. File:
-- macOS: `~/.config/assistant/assistant.ini`
+- Linux and macOS: `~/.config/assistant/assistant.ini`
 - Windows: `%APPDATA%\assistant\assistant.ini`
 
 Minimal content, to wake a headless agent CLI (the recommended mode; replace `my-agent -p` by your program, which takes the wake line as its last argument):
@@ -182,6 +184,7 @@ Two passes: Teams every minute (`visum collect --teams`), mail and calendar ever
 - Activating the schedule: **→ ask the account holder** when they are ready, then activate.
 The installer can also be run before step 3: it creates and secures the folders; re-running it later re-secures them including contents.
 
+- **Linux** (systemd user units): `sh deploy/linux-systemd/installer.sh` copies the units into `~/.config/systemd/user/` and enables nothing. The units run `~/.local/bin/visum`, so put the binary there first (the script warns if it is missing). Activate, once the account holder agrees: `systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer assistant-sante.timer`; check with `systemctl --user list-timers`. The health timer runs `visum health --notify` every 15 minutes.
 - **macOS**: `sh deploy/macos/installer.sh` (or `VISUM_BIN=/path/to/visum sh deploy/macos/installer.sh`)
   - Picks the first executable `visum` among `~/.local/bin/visum`, `/usr/local/bin/visum`, `/opt/homebrew/bin/visum` and `PATH`;
   - Creates `~/.config/assistant`, `~/.config/m365`, `~/.local/state/assistant/journaux`, and `~/.local/state/m365` (mode `700`);

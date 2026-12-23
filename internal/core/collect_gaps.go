@@ -12,9 +12,10 @@ import (
 
 // The reasons of a gap, stable English codes stored in the ledger. Never rename one.
 const (
-	GapPageLimit        = "page_limit"        // the source had more than the pages a pass reads: the older ones were cut
-	GapUIDValidityReset = "uidvalidity_reset" // an IMAP folder was renumbered: what arrived since the last pass was skipped
-	GapHistoryExpired   = "history_expired"   // the change history of the source no longer reaches the cursor
+	GapPageLimit         = "page_limit"         // the source had more than the pages a pass reads: the older ones were cut
+	GapUIDValidityReset  = "uidvalidity_reset"  // an IMAP folder was renumbered: what arrived since the last pass was skipped
+	GapHistoryExpired    = "history_expired"    // the change history of the source no longer reaches the cursor
+	GapUnreadableMessage = "unreadable_message" // one mail could not be read and was set aside
 )
 
 // Bounds of the ledger shown by `collection state`, `welcome` and the health wake-up.
@@ -24,7 +25,7 @@ const (
 	GapToldLimit = 5  // a health wake-up names that many gaps, and counts the others
 )
 
-var gapReasons = []string{GapPageLimit, GapUIDValidityReset, GapHistoryExpired}
+var gapReasons = []string{GapPageLimit, GapUIDValidityReset, GapHistoryExpired, GapUnreadableMessage}
 
 // CollectionGap is a window a pass could not read and its cursor moved past: the messages of Channel (a conversation
 // reference, or a mail folder) between From and To were not collected. From or To is "" when the connector does not

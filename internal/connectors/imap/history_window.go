@@ -94,6 +94,22 @@ func messageInWindow(internal, received string, from, to time.Time) bool {
 	return !at.Before(from) && !at.After(to)
 }
 
+// unreadableInWindow is the gap of a mail of folder that cannot be read, dated by its INTERNALDATE when it has one.
+// false for a mail outside [from, to]: the search is by day, and its neighbours are not this window's.
+func unreadableInWindow(folder, internal string, from, to time.Time) (core.CollectionGap, bool) {
+	gap := core.CollectionGap{Channel: folder, Reason: core.GapUnreadableMessage}
+	at, err := time.Parse(internalDateLayout, internal)
+	if err != nil {
+		return gap, true
+	}
+	if !messageInWindow(internal, "", from, to) {
+		return core.CollectionGap{}, false
+	}
+	gap.From = core.ToUTCISO(at)
+	gap.To = gap.From
+	return gap, true
+}
+
 // internalDateOf reads the INTERNALDATE of one FETCH response, "" when the response carries none.
 func internalDateOf(text string) string {
 	const key = `INTERNALDATE "`
@@ -114,29 +130,9 @@ func windowFetchArgs(uid int) []imapArg {
 	return []imapArg{rawArg("UID"), rawArg("FETCH"), rawArg(strconv.Itoa(uid)), rawArg("(FLAGS INTERNALDATE BODY.PEEK[])")}
 }
 
-// peekResponse reads the answer of one UID FETCH: the raw mail, its INTERNALDATE ("" when the server gave none) and
-// its flags. A refused fetch is an error, so the gap is retried; an OK answer with no FETCH response is a mail the
-// server no longer holds (errUIDStale), the only one skipped.
-func peekResponse(kind string, lines []imapLine) ([]byte, string, []string, error) {
-	if kind != "OK" {
-		return nil, "", nil, &core.ConnectorError{Code: core.CodeExternal, Reason: "IMAP UID FETCH failed"}
-	}
-	for _, line := range lines {
-		upper := strings.ToUpper(line.text)
-		if strings.HasPrefix(upper, "* ") && strings.Contains(upper, "FETCH") && len(line.literals) > 0 {
-			return line.literals[len(line.literals)-1], internalDateOf(line.text), flagsOf(line.text), nil
-		}
-	}
-	return nil, "", nil, errUIDStale
-}
-
-// uidFetchPeek fetches one mail by UID, with its INTERNALDATE and its flags.
-func (c *imapClient) uidFetchPeek(ctx context.Context, uid int) ([]byte, string, []string, error) {
-	status, lines, err := c.run(ctx, windowFetchArgs(uid)...)
-	if err != nil {
-		return nil, "", nil, err
-	}
-	return peekResponse(status.kind, lines)
+// uidFetchPeek fetches one mail by UID, with its INTERNALDATE and its flags, cut when it is too large.
+func (c *imapClient) uidFetchPeek(ctx context.Context, uid int) (fetchedMail, error) {
+	return fetchBounded(c.exchange(ctx), strconv.Itoa(uid), windowFetchArgs(uid))
 }
 
 // PageHistoryWindow reads one page of the mails of folder received within [fromISO, toISO], newest first, read-only.
@@ -175,21 +171,31 @@ func (a *Adapter) PageHistoryWindow(ctx context.Context, folder, fromISO, toISO,
 	prefix := VersionedFolder(folder, version)
 	out := core.HistoryMailPage{Messages: []core.SourceMessage{}, Channels: []core.SourceChannel{}, Next: next, Done: done}
 	seen := map[string]bool{}
+	setAside := func(ref, internal string) {
+		if gap, within := unreadableInWindow(folder, internal, from, to); within {
+			out.Unreadable = append(out.Unreadable, ref)
+			out.SetAside = append(out.SetAside, gap)
+		}
+	}
 	for _, uid := range page {
 		ref := prefix + ":" + strconv.Itoa(uid)
-		raw, internal, flags, fetchErr := cli.uidFetchPeek(ctx, uid)
-		if fetchErr != nil {
-			if errors.Is(fetchErr, errUIDStale) {
-				continue
-			}
-			return core.HistoryMailPage{}, fetchErr
-		}
-		msg, parseErr := ParseMessage(ref, raw, flags, []string{a.cfg.fromEmail}, a.cfg.authServID, a.clock.Now())
-		if parseErr != nil {
-			out.Unreadable = append(out.Unreadable, ref)
+		mail, fetchErr := cli.uidFetchPeek(ctx, uid)
+		if errors.Is(fetchErr, errUIDStale) {
 			continue
 		}
-		if !messageInWindow(internal, msg.ReceivedAt, from, to) {
+		if errors.Is(fetchErr, errMailUnreadable) || errors.Is(fetchErr, errFetchRefused) {
+			setAside(ref, mail.internal)
+			continue
+		}
+		if fetchErr != nil {
+			return core.HistoryMailPage{}, fetchErr
+		}
+		msg, parseErr := a.parseFetched(ref, mail)
+		if parseErr != nil {
+			setAside(ref, mail.internal)
+			continue
+		}
+		if !messageInWindow(mail.internal, msg.ReceivedAt, from, to) {
 			continue
 		}
 		out.Messages = append(out.Messages, msg)

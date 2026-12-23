@@ -70,8 +70,9 @@ func (d *DB) ReserveSend(ctx context.Context, in SendReservation) (SendReserved,
 		if err != nil {
 			return err
 		}
-		if in.CapCheck {
-			if err = d.checkAutoSendCapReached(ctx, c, in.Now, in.Location, in.Translator); err != nil {
+		if in.CapCheck { // the send leaves on a mandate alone
+			if err = d.admitAutoSendOnConn(ctx, c, in.Mode.MandateID, "regles.mandat_inactif",
+				in.Now, in.Location, in.Translator); err != nil {
 				return err
 			}
 		}

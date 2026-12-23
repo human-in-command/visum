@@ -4,7 +4,7 @@
 
 > Un seul code. Linux (le poste d'origine) : **aucun changement** (mêmes chemins,
 > mêmes unités systemd). macOS : mêmes chemins que Linux, planification par launchd. Windows : chemins sous
-> `%APPDATA%` et `%LOCALAPPDATA%`, verrou `LockFileEx`, ACL, Planificateur de tâches. Chaque système lance le même binaire `visum` natif et statique.
+> `%APPDATA%` et `%LOCALAPPDATA%`, verrou `LockFileEx`, ACL, Planificateur de tâches. Chaque système lance le même binaire `visum` natif.
 > Code : `internal/platform/` et `internal/core/platform_pure.go`.
 
 ## Chemins par système

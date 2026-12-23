@@ -314,6 +314,7 @@ func ReadBackMIME(raw []byte) (ParsedMIME, error) {
 		msg.Header.Get("Content-Disposition"),
 		msg.Header.Get("Content-Transfer-Encoding"),
 		bodyBytes,
+		false,
 	)
 	toList := addressMails(parseAddressList(msg.Header.Get("To")))
 	ccList := addressMails(parseAddressList(msg.Header.Get("Cc")))

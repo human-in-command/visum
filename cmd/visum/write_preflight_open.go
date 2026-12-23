@@ -473,7 +473,11 @@ func (r *preflightOpenRun) validateDeclarationAndRecipients(ctx context.Context)
 	if len(declErrs) > 0 {
 		reason := tr.T("msg.services_preflight.incomplete_declaration",
 			core.StringParam("erreurs", strings.Join(declErrs, tr.ListSeparator()))) + "\n" + core.CommitmentReminder(tr)
-		return nil, "", nil, nil, r.fail(&core.AppError{Reason: reason}), true
+		failure := &core.AppError{Reason: reason}
+		if c := r.v.choice("engagement"); c != core.CommitmentYes && c != core.CommitmentNo {
+			failure.Fix = tr.T("msg.services_preflight.commitment_fix")
+		}
+		return nil, "", nil, nil, r.fail(failure), true
 	}
 	if !core.IsChannelTypeAllowedForAction(r.action, r.channel.Type) {
 		expected := strings.Join(core.AllowedChannelTypesForAction(r.action), ", ")

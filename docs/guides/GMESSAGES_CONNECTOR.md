@@ -160,3 +160,7 @@ visum person add "Full Name"
 visum person merge <new-slug> <raw-number-ref> --dry-run
 visum person merge <new-slug> <raw-number-ref>
 ```
+
+## Known limits
+
+- **Late messages:** each read of a conversation starts 72 hours before its cursor, for a message delivered late; what is already stored is not added twice. A conversation the list calls unchanged is still read once a day while its last message is under 72 hours old, so its late message can take up to a day; an older conversation gets it with its next message. **Lost for good:** a message more than 72 hours late, and one stamped before the first pass or before the update that added this margin.

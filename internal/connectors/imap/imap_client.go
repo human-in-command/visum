@@ -154,10 +154,10 @@ func openIMAP(ctx context.Context, cfg config, opts adapterOptions, tr *core.Tra
 	}
 	client := &imapClient{
 		conn:       conn,
-		r:          bufio.NewReader(conn),
 		timeout:    opts.timeout,
 		stopCancel: context.AfterFunc(ctx, func() { _ = conn.Close() }),
 	}
+	client.r = client.newReader(conn)
 	greeting, err := client.readLine(ctx)
 	if err != nil {
 		client.close()
@@ -187,7 +187,7 @@ func openIMAP(ctx context.Context, cfg config, opts adapterOptions, tr *core.Tra
 			return nil, err
 		}
 		client.conn = tlsConn
-		client.r = bufio.NewReader(tlsConn)
+		client.r = client.newReader(tlsConn)
 		client.stopCancel()
 		client.stopCancel = context.AfterFunc(ctx, func() { _ = tlsConn.Close() })
 	}
@@ -196,6 +196,10 @@ func openIMAP(ctx context.Context, cfg config, opts adapterOptions, tr *core.Tra
 		return nil, err
 	}
 	return client, nil
+}
+
+func (c *imapClient) newReader(source deadlineSource) *bufio.Reader {
+	return bufio.NewReader(&idleReader{source: source, delay: func() time.Duration { return c.timeout }})
 }
 
 func (c *imapClient) readLine(ctx context.Context) (string, error) {
@@ -226,6 +230,7 @@ func parseLiteralSize(line string) (int, bool) {
 type imapLine struct {
 	text     string
 	literals [][]byte
+	oversize bool // a literal over maxIMAPLiteralBytes was read and dropped
 }
 
 func (c *imapClient) readResponseUnit(ctx context.Context) (imapLine, error) {
@@ -243,16 +248,35 @@ func (c *imapClient) readResponseUnit(ctx context.Context) (imapLine, error) {
 			return unit, nil
 		}
 		if size > maxIMAPLiteralBytes {
-			return unit, &core.ConnectorError{Code: core.CodeExternal, Reason: "IMAP response literal exceeds size limit"}
+			unit.oversize = true
+			if err := c.readLiteral(ctx, size, nil); err != nil {
+				return unit, err
+			}
+		} else {
+			buf := make([]byte, size)
+			if err := c.readLiteral(ctx, size, buf); err != nil {
+				return unit, err
+			}
+			unit.literals = append(unit.literals, buf)
 		}
-		buf := make([]byte, size)
-		c.setDeadline()
-		if _, err := io.ReadFull(c.r, buf); err != nil {
-			return unit, classifyNetworkError(ctx, err, false)
-		}
-		unit.literals = append(unit.literals, buf)
 		combined.WriteByte('\n')
 	}
+}
+
+// readLiteral reads the size bytes of a literal into buf, or drops them when buf is nil. Its delay is the reader's
+// (idleReader): a large mail on a slow link is not a silent server.
+func (c *imapClient) readLiteral(ctx context.Context, size int, buf []byte) error {
+	c.setDeadline()
+	var err error
+	if buf == nil {
+		_, err = c.r.Discard(size)
+	} else {
+		_, err = io.ReadFull(c.r, buf)
+	}
+	if err != nil {
+		return classifyNetworkError(ctx, err, false)
+	}
+	return nil
 }
 
 func isPrintableASCII(s string) bool {
@@ -458,23 +482,18 @@ func fetchMailArgs(uid string) []imapArg {
 	return []imapArg{rawArg("UID"), rawArg("FETCH"), rawArg(uid), rawArg("(FLAGS RFC822)")}
 }
 
-// uidFetchMail fetches one mail by UID with its FLAGS in the same round trip. The folder is EXAMINEd, so the
-// fetch sets no \Seen flag: the flags are read, never changed.
-func (c *imapClient) uidFetchMail(ctx context.Context, uid string) ([]byte, []string, error) {
-	status, lines, err := c.run(ctx, fetchMailArgs(uid)...)
-	if err != nil {
-		return nil, nil, err
+// uidFetchMail fetches one mail by UID with its FLAGS, cut when it is too large (fetchBounded). The folder is
+// EXAMINEd, so no fetch sets the \Seen flag: the flags are read, never changed.
+func (c *imapClient) uidFetchMail(ctx context.Context, uid string) (fetchedMail, error) {
+	mail, err := fetchBounded(c.exchange(ctx), uid, fetchMailArgs(uid))
+	if errors.Is(err, errFetchRefused) {
+		err = errUIDStale
 	}
-	if status.kind != "OK" {
-		return nil, nil, errUIDStale
-	}
-	for _, line := range lines {
-		upper := strings.ToUpper(line.text)
-		if strings.HasPrefix(upper, "* ") && strings.Contains(upper, "FETCH") && len(line.literals) > 0 {
-			return line.literals[len(line.literals)-1], flagsOf(line.text), nil
-		}
-	}
-	return nil, nil, errUIDStale
+	return mail, err
+}
+
+func (c *imapClient) exchange(ctx context.Context) imapExchange {
+	return func(args ...imapArg) (imapStatus, []imapLine, error) { return c.run(ctx, args...) }
 }
 
 var errUIDStale = errors.New("uid stale")

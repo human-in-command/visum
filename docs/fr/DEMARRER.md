@@ -21,7 +21,7 @@ Ce que tu apportes au titulaire, et que tu peux lui dire en une phrase s'il le d
 - **Une mémoire** de ses interlocuteurs (qui, quel ton, quels sujets), des règles à retenir :
   dans une base locale, sur son poste, lisible par lui seul.
 
-Ce que l'outil n'est pas : un agent. C'est une ligne de commande (`assistant`) sans LLM ; l'intelligence est la tienne,
+Ce que l'outil n'est pas : un agent. C'est une ligne de commande (`visum`) sans LLM ; l'intelligence est la tienne,
 le cadre (qui peut recevoir quoi, sur quelle parole) est dans le code.
 
 ## Essayer la démo (sans boîte mail)
@@ -45,6 +45,17 @@ visum --db visum-demo/demo.db brief --meeting 1
 visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll ship Friday for €50k." --json
 ```
 
+Le chemin approuvé, toujours simulé : le titulaire décide, le pré-vol fige le texte exact, et l'envoi est consigné dans la base de démo. Rien ne part.
+
+```bash
+visum --db visum-demo/demo.db proposal show 1
+visum --db visum-demo/demo.db proposal decide 1 --answer validated_as_is --approval "notes 108"
+visum --db visum-demo/demo.db message qualify 42 --topic brightwater-dashboard
+visum --db visum-demo/demo.db preflight open --proposal 1 --commitment no   # affiche PF-1
+visum --db visum-demo/demo.db preflight confirm PF-1 --text "Thanks, I will review this tomorrow morning."
+visum --db visum-demo/demo.db send --proposal 1 --preflight PF-1            # envoi simulé (sent: True, simulated: True)
+```
+
 **La preuve en une commande (`exit 3`, zéro appel réseau) :** quand un agent tente d'envoyer sans votre accord, Visum refuse en code et renvoie toutes les règles enfreintes dans `refusals[]` ([tous les codes d'erreur](../reference/ERRORS.md)) :
 
 ```json
@@ -58,7 +69,7 @@ visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll ship 
   "family": "guardrail",
   "message": "Proposal mode needs an approved proposal.",
   "reason": "proposal mode requires an approved proposal",
-  "fix": "`visum propose`, then the owner decides: `visum proposal decide`"
+  "fix": "`visum propose`, then the owner decides: `visum proposal decide`, then `visum send --proposal ID`; if the pre-flight declared a topic the message does not carry: `visum message qualify ID --topic SLUG`"
  },
  "refusal": {
   "code": "proposal_missing",

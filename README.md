@@ -4,9 +4,9 @@
 
 <p align="center">
   <a href="https://github.com/human-in-command/visum/actions/workflows/go.yml"><img src="https://img.shields.io/github/actions/workflow/status/human-in-command/visum/go.yml?branch=main&label=CI&style=flat-square&color=8f6f33" alt="CI status"></a>
-  <a href="docs/reference/LIMITATIONS.md"><img src="https://img.shields.io/badge/release-1.1-141618?style=flat-square" alt="Visum 1.1"></a>
+  <a href="docs/reference/LIMITATIONS.md"><img src="https://img.shields.io/badge/release-1.3-141618?style=flat-square" alt="Visum 1.3"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8f6f33?style=flat-square" alt="AGPL-3.0 License"></a>
-  <img src="https://img.shields.io/badge/Go-static%20binary-141618?style=flat-square" alt="Single static Go binary">
+  <img src="https://img.shields.io/badge/Go-single%20binary-141618?style=flat-square" alt="Single Go binary">
   <img src="https://img.shields.io/badge/runtime-none%20to%20install-141618?style=flat-square" alt="No runtime to install">
   <a href="https://human-in-command.github.io/visum/"><img src="https://img.shields.io/badge/showcase-GitHub%20Pages-8f6f33?style=flat-square" alt="Interactive Showcase"></a>
 </p>
@@ -36,7 +36,7 @@
   <img src="docs/assets/visum-demo.svg" alt="Three questions asked to an AI agent connected to Visum: what is left today, where Brightwater stands, and preparing a meeting and reply." width="100%">
 </p>
 
-Visum is a single static binary, with nothing else to install. Download it for Linux, macOS or Windows from the [latest GitHub Release](https://github.com/human-in-command/visum/releases/latest) (Docker image and source build: [docs/guides/INSTALL.md](docs/guides/INSTALL.md)):
+Visum is a single binary, with nothing else to install. Download it for Linux, macOS or Windows from the [latest GitHub Release](https://github.com/human-in-command/visum/releases/latest) (Docker image and source build: [docs/guides/INSTALL.md](docs/guides/INSTALL.md)):
 
 ```bash
 # Linux x86_64; pick the file that matches your system
@@ -52,6 +52,17 @@ visum --db visum-demo/demo.db brief --today
 visum --db visum-demo/demo.db send --message 42 --text "Approved — shipping Friday for €50k." --json
 ```
 
+The approved path, still simulated: the owner decides, the pre-flight binds the exact text, and the send is recorded in the demo database. Nothing leaves.
+
+```bash
+visum --db visum-demo/demo.db proposal show 1
+visum --db visum-demo/demo.db proposal decide 1 --answer validated_as_is --approval "notes 108"
+visum --db visum-demo/demo.db message qualify 42 --topic brightwater-dashboard
+visum --db visum-demo/demo.db preflight open --proposal 1 --commitment no   # prints PF-1
+visum --db visum-demo/demo.db preflight confirm PF-1 --text "Thanks, I will review this tomorrow morning."
+visum --db visum-demo/demo.db send --proposal 1 --preflight PF-1            # sent: True, simulated: True
+```
+
 Key fields on `exit 3` (full JSON, `brief --today` output, `--about`, `--meeting`: [docs/guides/GETTING_STARTED.md](docs/guides/GETTING_STARTED.md)):
 
 ```json
@@ -62,7 +73,7 @@ Key fields on `exit 3` (full JSON, `brief --today` output, `--about`, `--meeting
     "code": "proposal_missing",
     "exit": 3,
     "family": "guardrail",
-    "fix": "`visum propose`, then the owner decides: `visum proposal decide`"
+    "fix": "`visum propose`, then the owner decides: `visum proposal decide`, then `visum send --proposal ID`; if the pre-flight declared a topic the message does not carry: `visum message qualify ID --topic SLUG`"
   },
   "refusals": [
     { "code": "proposal_missing", "rule": "matrix (default)" },

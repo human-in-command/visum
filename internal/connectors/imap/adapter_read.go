@@ -28,45 +28,48 @@ func (a *Adapter) checkRef(folderWithVersion, uid string) error {
 	}
 }
 
-// fetchRaw returns the raw mail and its flags, read under EXAMINE (no \Seen change).
-func (a *Adapter) fetchRaw(ctx context.Context, cli *imapClient, folderWithVersion, uid string) ([]byte, []string, error) {
+// fetchRaw returns the mail as read under EXAMINE (no \Seen change), cut when it is too large.
+func (a *Adapter) fetchRaw(ctx context.Context, cli *imapClient, folderWithVersion, uid string) (fetchedMail, error) {
 	if err := a.checkRef(folderWithVersion, uid); err != nil {
-		return nil, nil, err
+		return fetchedMail{}, err
 	}
 	folderName, expectedVersion := SplitFolderVersion(folderWithVersion)
 	version, err := cli.examine(ctx, folderName)
 	if err != nil {
 		if errors.Is(err, errFolderInaccessible) {
-			return nil, nil, &core.ConnectorError{
+			return fetchedMail{}, &core.ConnectorError{
 				Code:           core.CodeExternal,
 				Status:         404,
 				StaleReference: true,
 				Reason:         a.tr.T("msg.imap_connecteur.folder_inaccessible", core.StringParam("folder", folderName)), //nolint:misspell // catalogue key shared with Python
 			}
 		}
-		return nil, nil, err
+		return fetchedMail{}, err
 	}
 	if expectedVersion != "" && version != "" && version != expectedVersion {
-		return nil, nil, &core.ConnectorError{
+		return fetchedMail{}, &core.ConnectorError{
 			Code:           core.CodeExternal,
 			Status:         404,
 			StaleReference: true,
 			Reason:         a.tr.T("msg.imap_connecteur.uid_stale"), //nolint:misspell // catalogue key shared with Python
 		}
 	}
-	raw, flags, err := cli.uidFetchMail(ctx, uid)
+	mail, err := cli.uidFetchMail(ctx, uid)
+	if errors.Is(err, errMailUnreadable) {
+		return fetchedMail{}, &core.ConnectorError{Code: core.CodeExternal, Status: 404, Reason: "unreadable RFC-5322 message"}
+	}
 	if err != nil {
 		if errors.Is(err, errUIDStale) {
-			return nil, nil, &core.ConnectorError{
+			return fetchedMail{}, &core.ConnectorError{
 				Code:           core.CodeExternal,
 				Status:         404,
 				StaleReference: true,
 				Reason:         a.tr.T("msg.imap_connecteur.uid_stale"), //nolint:misspell // catalogue key shared with Python
 			}
 		}
-		return nil, nil, err
+		return fetchedMail{}, err
 	}
-	return raw, flags, nil
+	return mail, nil
 }
 
 // ReadMail fetches and normalizes one mail by its `<folder>[;UIDVALIDITY=<v>]:<uid>` reference.
@@ -81,11 +84,11 @@ func (a *Adapter) ReadMail(ctx context.Context, messageRef string) (core.SourceM
 	}
 	defer cli.logout(ctx)
 
-	raw, flags, err := a.fetchRaw(ctx, cli, folder, uid)
+	mail, err := a.fetchRaw(ctx, cli, folder, uid)
 	if err != nil {
 		return core.SourceMessage{}, err
 	}
-	msg, err := ParseMessage(folder+":"+uid, raw, flags, []string{a.cfg.fromEmail}, a.cfg.authServID, a.clock.Now())
+	msg, err := a.parseFetched(folder+":"+uid, mail)
 	if err != nil {
 		return core.SourceMessage{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "unreadable RFC-5322 message"}
 	}
@@ -124,7 +127,7 @@ func (a *Adapter) ReadConversation(ctx context.Context, query core.ChatQuery) ([
 	var out []core.SourceMessage
 	for _, uid := range uids {
 		uidStr := strconv.Itoa(uid)
-		raw, flags, fetchErr := a.fetchRaw(ctx, cli, prefix, uidStr)
+		mail, fetchErr := a.fetchRaw(ctx, cli, prefix, uidStr)
 		if fetchErr != nil {
 			var ce *core.ConnectorError
 			if errors.As(fetchErr, &ce) && ce.Status == 404 {
@@ -132,7 +135,7 @@ func (a *Adapter) ReadConversation(ctx context.Context, query core.ChatQuery) ([
 			}
 			return nil, fetchErr
 		}
-		msg, parseErr := ParseMessage(prefix+":"+uidStr, raw, flags, []string{a.cfg.fromEmail}, a.cfg.authServID, a.clock.Now())
+		msg, parseErr := a.parseFetched(prefix+":"+uidStr, mail)
 		if parseErr != nil {
 			continue
 		}
@@ -192,7 +195,7 @@ func (a *Adapter) SearchMail(ctx context.Context, query string, limit int) ([]co
 	var out []core.SourceMessage
 	for i := len(uids) - 1; i >= 0; i-- {
 		uidStr := strconv.Itoa(uids[i])
-		raw, flags, fetchErr := a.fetchRaw(ctx, cli, prefix, uidStr)
+		mail, fetchErr := a.fetchRaw(ctx, cli, prefix, uidStr)
 		if fetchErr != nil {
 			var ce *core.ConnectorError
 			if errors.As(fetchErr, &ce) && ce.Status == 404 {
@@ -200,7 +203,7 @@ func (a *Adapter) SearchMail(ctx context.Context, query string, limit int) ([]co
 			}
 			return nil, fetchErr
 		}
-		msg, parseErr := ParseMessage(prefix+":"+uidStr, raw, flags, []string{a.cfg.fromEmail}, a.cfg.authServID, a.clock.Now())
+		msg, parseErr := a.parseFetched(prefix+":"+uidStr, mail)
 		if parseErr != nil {
 			continue
 		}
@@ -267,11 +270,14 @@ func (a *Adapter) ReadAttachment(ctx context.Context, query core.AttachmentQuery
 	}
 	defer cli.logout(ctx)
 
-	raw, _, err := a.fetchRaw(ctx, cli, folder, uid)
+	mail, err := a.fetchRaw(ctx, cli, folder, uid)
 	if err != nil {
 		return core.AttachmentContent{}, err
 	}
-	files, payloads, err := ExtractAttachments(raw)
+	if mail.cut {
+		return core.AttachmentContent{}, a.cutMailAttachments()
+	}
+	files, payloads, err := ExtractAttachments(mail.raw)
 	if err != nil {
 		return core.AttachmentContent{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "unreadable RFC-5322 message"}
 	}
@@ -311,4 +317,9 @@ func (a *Adapter) ReadChat(_ context.Context, _ core.ChatQuery) ([]core.SourceMe
 // ChatMembers is unsupported by IMAP/SMTP.
 func (a *Adapter) ChatMembers(_ context.Context, _ string) ([]core.SourcePerson, error) {
 	return nil, &core.ConnectorError{Code: core.CodeExternal, Reason: a.tr.T("msg.imap_connecteur.no_chat")} //nolint:misspell // catalogue key shared with Python
+}
+
+// cutMailAttachments refuses the files of a mail read cut: what was read of them is not the file.
+func (a *Adapter) cutMailAttachments() error {
+	return &core.ConnectorError{Code: core.CodeExternal, Reason: a.tr.T("msg.imap_connecteur.cut_mail_attachments")} //nolint:misspell // catalogue key shared with Python
 }

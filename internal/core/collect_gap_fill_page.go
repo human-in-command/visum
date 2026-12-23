@@ -19,6 +19,36 @@ const (
 	GapFillUnreadable       = "unreadable"
 )
 
+// GapFillNothingRead is the reservation of a folder filled without one mail in its window: the gap is closed, but
+// nothing shows that nothing was missed.
+const GapFillNothingRead = "nothing_read"
+
+// GapFillReservation is what a filled gap is filled with a doubt about, "" when there is none. read and setAside count
+// the mails of this run: a resumed fill read the others before.
+func GapFillReservation(fill GapFill, read, setAside int) string {
+	if fill.Chat || fill.Cursor != "" || read > 0 || setAside > 0 {
+		return ""
+	}
+	return GapFillNothingRead
+}
+
+// SetAsideGaps is the gaps a fill leaves for the mails it could not read, one each, so that the rest of its window is
+// filled. A mail nothing dates takes the window of the fill. The fill of an unreadable mail leaves none: it fails, and
+// is given up after GapFillMaxAttempts, instead of recording the same gap again.
+func SetAsideGaps(fill GapFill, unreadable []CollectionGap) []CollectionGap {
+	if fill.Gap.Reason == GapUnreadableMessage {
+		return nil
+	}
+	out := make([]CollectionGap, len(unreadable))
+	for i, gap := range unreadable {
+		if gap.From == "" {
+			gap.From, gap.To = fill.From, fill.To
+		}
+		out[i] = gap
+	}
+	return out
+}
+
 // GapFillEnd is the exclusive end to give HistoryPartition for a gap whose window ends at to (inclusive, as the
 // connectors read it): one second after it, the partition cutting at the second. "" stays "" (no end).
 func GapFillEnd(to string) string {

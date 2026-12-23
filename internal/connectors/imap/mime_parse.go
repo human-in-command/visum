@@ -204,13 +204,14 @@ type extractedMIME struct {
 }
 
 type mimeAccumulator struct {
+	cut    bool // the mail was read cut: a part its end broke off keeps what it holds
 	out    extractedMIME
 	plains []string
 	htmls  []string
 }
 
-func extractMIMEParts(contentType, disposition, encoding string, body []byte) extractedMIME {
-	acc := &mimeAccumulator{out: extractedMIME{payloads: map[string][]byte{}}}
+func extractMIMEParts(contentType, disposition, encoding string, body []byte, cut bool) extractedMIME {
+	acc := &mimeAccumulator{cut: cut, out: extractedMIME{payloads: map[string][]byte{}}}
 	acc.walkPart(contentType, disposition, encoding, body)
 	acc.out.body = truncateRunes(acc.buildBody(), core.SourceBodyMaxRunes)
 	return acc.out
@@ -239,7 +240,7 @@ func (a *mimeAccumulator) walkMultipart(mediaType, boundary string, raw []byte) 
 		}
 		partBytes, readErr := io.ReadAll(part)
 		_ = part.Close()
-		if readErr != nil {
+		if readErr != nil && (!a.cut || !errors.Is(readErr, io.ErrUnexpectedEOF)) {
 			continue
 		}
 		partCT := part.Header.Get("Content-Type")
@@ -251,6 +252,9 @@ func (a *mimeAccumulator) walkMultipart(mediaType, boundary string, raw []byte) 
 }
 
 func (a *mimeAccumulator) handleLeafPart(mediaType string, params map[string]string, cd, cte string, raw []byte) {
+	if a.cut {
+		raw = trimCutTransfer(raw, cte)
+	}
 	decoded := wire.DecodeTransfer(raw, cte)
 	dispType, dispParams, _ := mime.ParseMediaType(cd)
 	filename := wire.PartFileName(dispParams["filename"], params["name"])
@@ -347,6 +351,12 @@ func parseDateUTC(raw string, fallback time.Time) string {
 // ParseMessage normalizes a raw RFC-5322 email into a core.SourceMessage. authServID is the authserv-id of the
 // owner's provider ("" when none is named): only its Authentication-Results decide DMARC.
 func ParseMessage(ref string, raw []byte, flags, ownerAddrs []string, authServID string, fallbackNow time.Time) (core.SourceMessage, error) {
+	return parseMessage(ref, raw, flags, ownerAddrs, authServID, fallbackNow, false)
+}
+
+// parseMessage is ParseMessage, with cut saying raw holds the beginning of the mail only.
+func parseMessage(ref string, raw []byte, flags, ownerAddrs []string, authServID string, fallbackNow time.Time,
+	cut bool) (core.SourceMessage, error) {
 	msg, err := mail.ReadMessage(bytes.NewReader(raw))
 	if err != nil {
 		return core.SourceMessage{}, fmt.Errorf("read rfc5322 message: %w", err)
@@ -383,6 +393,7 @@ func ParseMessage(ref string, raw []byte, flags, ownerAddrs []string, authServID
 		msg.Header.Get("Content-Disposition"),
 		msg.Header.Get("Content-Transfer-Encoding"),
 		bodyBytes,
+		cut,
 	)
 	convRef := ThreadRef(msg.Header, subject)
 	messageID := strings.TrimSpace(msg.Header.Get("Message-ID"))
@@ -427,6 +438,7 @@ func ExtractAttachments(raw []byte) ([]core.SourceFile, map[string][]byte, error
 		msg.Header.Get("Content-Disposition"),
 		msg.Header.Get("Content-Transfer-Encoding"),
 		bodyBytes,
+		false,
 	)
 	return extracted.files, extracted.payloads, nil
 }

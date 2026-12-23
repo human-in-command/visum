@@ -43,6 +43,7 @@ type WakeupCloseResult struct {
 	MessageStatus     string
 	Reason            string
 	QualifiedMessages int
+	UnshownMessages   int // open messages this agent was not shown: left as they are
 	Rules             []BriefRuleLine
 	WhatIsLeft        string
 	ClosedCheckpoint  *CloseCheckpointResult
@@ -59,7 +60,7 @@ type ruleTraceEntry struct {
 
 // WakeupClose executes `wakeup close` against the store.
 func (d *DB) WakeupClose(ctx context.Context, in WakeupCloseInput) (WakeupCloseResult, error) {
-	wakeup, msgs, err := d.readWakeupForClose(ctx, in.WakeupID)
+	wakeup, msgs, shown, err := d.readWakeupForClose(ctx, in.WakeupID, d.shownAgent(in.By))
 	if err != nil {
 		return WakeupCloseResult{}, err
 	}
@@ -72,9 +73,12 @@ func (d *DB) WakeupClose(ctx context.Context, in WakeupCloseInput) (WakeupCloseR
 	if err != nil {
 		return WakeupCloseResult{}, err
 	}
+	toQualify, _ = core.SplitShownWakeupMessages(toQualify, shown)
+	seen, unshown := core.SplitShownWakeupMessages(openMsgs, shown)
+	keepOpen := core.KeepWakeupOpen(len(unshown), len(shown), in.MessageStatus)
 	nowISO := core.ToUTCISO(in.Now)
 	if !in.DryRun {
-		if err := d.applyWakeupCloseTx(ctx, wakeup, toQualify, in.FollowUp, in.MessageStatus, in.By, nowISO); err != nil {
+		if err := d.applyWakeupCloseTx(ctx, wakeup, keepOpen, toQualify, in.FollowUp, in.MessageStatus, in.By, nowISO); err != nil {
 			return WakeupCloseResult{}, err
 		}
 	}
@@ -83,12 +87,15 @@ func (d *DB) WakeupClose(ctx context.Context, in WakeupCloseInput) (WakeupCloseR
 		WakeupID:          wakeup.ID,
 		FollowUp:          in.FollowUp,
 		DryRun:            in.DryRun,
-		OpenMessages:      core.RemainingOpenWakeupCount(len(openMsgs), in.MessageStatus),
+		OpenMessages:      core.RemainingOpenWakeupCount(len(seen), in.MessageStatus) + len(unshown),
 		MessageStatus:     in.MessageStatus,
 		QualifiedMessages: len(toQualify),
 	}
 	if in.MessageStatus != "" {
 		res.Reason = core.WakeupClosedReason
+	}
+	if keepOpen {
+		res.UnshownMessages = len(unshown)
 	}
 	d.populateWakeupBriefParts(ctx, &res, wakeup, in, nowISO, tr)
 	if !in.DryRun && wakeup.Reason == core.WakeupCheckpoint {
@@ -107,9 +114,11 @@ func (d *DB) WakeupClose(ctx context.Context, in WakeupCloseInput) (WakeupCloseR
 	return res, nil
 }
 
-func (d *DB) readWakeupForClose(ctx context.Context, wakeupID int64) (WakeupRow, []core.WakeupMessageStatus, error) {
+func (d *DB) readWakeupForClose(ctx context.Context, wakeupID int64, agent string) (
+	WakeupRow, []core.WakeupMessageStatus, map[int64]bool, error) {
 	var wakeup WakeupRow
 	var msgs []core.WakeupMessageStatus
+	var shown map[int64]bool
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		row, err := oneRow(ctx, c, "SELECT * FROM reveil WHERE id=? AND "+d.wakeupView.readable("reveil"), wakeupID)
 		if err != nil {
@@ -124,7 +133,7 @@ func (d *DB) readWakeupForClose(ctx context.Context, wakeupID int64) (WakeupRow,
 		wakeup = wakeupFromRow(row)
 		rows, err := rowMap(ctx, c,
 			"SELECT m.id, m.statut FROM reveil_message rm JOIN message m ON m.id=rm.message_id "+
-				"WHERE rm.reveil_id=? ORDER BY m.recu_le, m.id", wakeupID)
+				"WHERE rm.reveil_id=? AND "+unsealedMessageCondition("m")+" ORDER BY m.recu_le, m.id", wakeupID)
 		if err != nil {
 			return err
 		}
@@ -135,9 +144,10 @@ func (d *DB) readWakeupForClose(ctx context.Context, wakeupID int64) (WakeupRow,
 				Status: rowString(r, "statut"),
 			})
 		}
-		return nil
+		shown, err = shownOnConn(ctx, c, wakeupID, agent)
+		return err
 	})
-	return wakeup, msgs, err
+	return wakeup, msgs, shown, err
 }
 
 func (d *DB) selectMessagesToQualify(ctx context.Context, msgs []core.WakeupMessageStatus, wakeupIDs []int64,
@@ -173,7 +183,7 @@ func (d *DB) selectMessagesToQualify(ctx context.Context, msgs []core.WakeupMess
 	return toQualify, nil
 }
 
-func (d *DB) applyWakeupCloseTx(ctx context.Context, wakeup WakeupRow, toQualify []core.WakeupMessageStatus,
+func (d *DB) applyWakeupCloseTx(ctx context.Context, wakeup WakeupRow, keepOpen bool, toQualify []core.WakeupMessageStatus,
 	followUp, msgStatus, by, nowISO string) error {
 	if by == "" {
 		by = "assistant"
@@ -182,6 +192,10 @@ func (d *DB) applyWakeupCloseTx(ctx context.Context, wakeup WakeupRow, toQualify
 		changes := []Field{{Name: "suite", Value: followUp}}
 		if wakeup.AcknowledgedAt == nil {
 			changes = append(changes, Field{Name: "pris_en_compte_le", Value: nowISO})
+		}
+		if keepOpen {
+			// open again, and told again: messages nobody read hang on it
+			changes = []Field{{Name: "pris_en_compte_le", Value: nil}, {Name: "notify_ok", Value: nil}}
 		}
 		if _, err := d.updateTracedOnConn(ctx, c, "reveil", wakeup.ID, by, 0, changes...); err != nil {
 			return err
