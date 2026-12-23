@@ -3313,8 +3313,10 @@ positional arguments:
 options:
   -h, --help                                  show this help message and exit
   --answer {validated_as_is,corrected,refused,no_follow_up}
-                                              owner's answer: validated_as_is, corrected, refused or
-                                              no_follow_up
+                                              owner's answer: validated_as_is (Send as is),
+                                              corrected (Edit: with --final-text), no_follow_up
+                                              (Don't reply: closes the message), refused (the
+                                              message is to handle again)
   --approval APPROVAL                         the owner's approval: where and when they said yes
                                               (e.g. "notes <id>", "phone call, 12/07"); verified
                                               only with [approval] verify

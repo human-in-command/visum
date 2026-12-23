@@ -6,6 +6,7 @@
 package gmessages
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -18,16 +19,19 @@ import (
 // chatCursor is where one chat was read up to. Unread is nil until the bridge told it: an unknown state is never read
 // as "read".
 type chatCursor struct {
-	TS     string   `json:"ts,omitempty"`
-	Seen   []string `json:"vus,omitempty"` //nolint:misspell // cursor key shared with Python
-	Unread *bool    `json:"non_lu,omitempty"`
-	LastID string   `json:"dernier_id,omitempty"`
+	TS       string   `json:"ts,omitempty"`
+	Seen     []string `json:"vus,omitempty"` //nolint:misspell // cursor key shared with Python
+	Unread   *bool    `json:"non_lu,omitempty"`
+	LastID   string   `json:"dernier_id,omitempty"`
+	Floor    string   `json:"plancher,omitempty"` // the margin never goes before it
+	RereadAt string   `json:"relu_le,omitempty"`  // when its messages were last read
 }
 
 type collectState struct {
 	prev             map[string]chatCursor
 	next             map[string]chatCursor
 	initial          bool
+	now              string
 	unknownThreshold string
 	hot              map[string]bool
 	channels         map[string]core.SourceChannel
@@ -48,7 +52,7 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 		next[RefPrefix+":"+id] = cur.clone()
 	}
 	state := &collectState{
-		prev: prev, next: next, initial: initial,
+		prev: prev, next: next, initial: initial, now: request.Now,
 		unknownThreshold: wire.UnknownChatThreshold(times, nil),
 		hot:              map[string]bool{},
 		channels:         map[string]core.SourceChannel{},
@@ -154,7 +158,8 @@ func (c *Connector) collectChat(ctx context.Context, raw map[string]any, facts c
 	c.owner.learn(reader.ownerPhonesOfChat(raw))
 	prevCur, hasPrev := state.prev[facts.id]
 	change, changed := facts.readStateChange(prevCur, hasPrev)
-	if hasPrev && !state.hot[facts.ref] && facts.unchanged(prevCur) {
+	if hasPrev && !state.hot[facts.ref] && facts.unchanged(prevCur) &&
+		!wire.RereadDue(state.now, prevCur.TS, prevCur.RereadAt) {
 		if changed {
 			state.out.ReadStates = append(state.out.ReadStates, change)
 		}
@@ -165,9 +170,9 @@ func (c *Connector) collectChat(ctx context.Context, raw map[string]any, facts c
 	since, stopBefore := "", ""
 	if hasPrev {
 		if reread {
-			stopBefore = prevCur.TS
+			stopBefore = readFrom(prevCur)
 		} else {
-			since = prevCur.TS
+			since = readFrom(prevCur)
 		}
 	}
 	rawMsgs, cut, err := c.listMessages(ctx, facts.id, maxMessagePages, pageSize, since, stopBefore)
@@ -184,8 +189,11 @@ func (c *Connector) collectChat(ctx context.Context, raw map[string]any, facts c
 	}
 	read := reader.normalizeMessages(rawMsgs, raw, facts.id)
 	if cut && hasPrev {
-		state.out.Warnings = append(state.out.Warnings, "gmessages "+facts.id+" : older messages were cut after the page limit")
-		state.out.Gaps = append(state.out.Gaps, cutGap(facts.ref, prevCur.TS, read))
+		// pages that reached the cursor skipped only what was already read
+		if gap := cutGap(facts.ref, prevCur.TS, read); gap.To == "" || gap.To > prevCur.TS {
+			state.out.Warnings = append(state.out.Warnings, "gmessages "+facts.id+" : older messages were cut after the page limit")
+			state.out.Gaps = append(state.out.Gaps, gap)
+		}
 	}
 	retained := filterCollected(read, prevCur, hasPrev, state)
 	if hasPrev {
@@ -198,7 +206,15 @@ func (c *Connector) collectChat(ctx context.Context, raw map[string]any, facts c
 			})
 		}
 	}
-	state.next[facts.ref] = advanceCursor(prevCur, hasPrev, facts, read)
+	next := advanceCursor(prevCur, hasPrev, facts, read)
+	threshold := ""
+	if !hasPrev && !state.initial {
+		threshold = state.threshold(read)
+	}
+	// where the margin stops: where the first pass left the chat, or the threshold that filtered a chat found later
+	next.Floor = cmp.Or(prevCur.Floor, prevCur.TS, threshold, next.TS)
+	next.RereadAt = state.now
+	state.next[facts.ref] = next
 	if len(retained) > 0 {
 		state.out.Messages = append(state.out.Messages, retained...)
 		c.addChannel(state, raw, retained)
@@ -258,12 +274,29 @@ func (c *Connector) addChannel(state *collectState, raw map[string]any, retained
 	}
 }
 
+func readFrom(prev chatCursor) string {
+	return wire.ReadFrom(prev.TS, cmp.Or(prev.Floor, prev.TS))
+}
+
+// threshold is since when the messages of a chat discovered after the first pass are kept.
+func (s *collectState) threshold(read []core.SourceMessage) string {
+	if s.unknownThreshold != "" {
+		return s.unknownThreshold
+	}
+	times := make([]string, 0, len(read))
+	for _, msg := range read {
+		times = append(times, msg.ReceivedAt)
+	}
+	return wire.UnknownChatThreshold(nil, times)
+}
+
 func filterCollected(read []core.SourceMessage, prev chatCursor, hasPrev bool, state *collectState) []core.SourceMessage {
 	switch {
 	case hasPrev:
+		from := readFrom(prev)
 		out := make([]core.SourceMessage, 0, len(read))
 		for _, msg := range read {
-			if !slices.Contains(prev.Seen, msg.Ref) && (prev.TS == "" || msg.ReceivedAt >= prev.TS) {
+			if !slices.Contains(prev.Seen, msg.Ref) && (from == "" || msg.ReceivedAt >= from) {
 				out = append(out, msg)
 			}
 		}
@@ -271,14 +304,7 @@ func filterCollected(read []core.SourceMessage, prev chatCursor, hasPrev bool, s
 	case state.initial:
 		return slices.Clone(read)
 	}
-	threshold := state.unknownThreshold
-	if threshold == "" {
-		times := make([]string, 0, len(read))
-		for _, msg := range read {
-			times = append(times, msg.ReceivedAt)
-		}
-		threshold = wire.UnknownChatThreshold(nil, times)
-	}
+	threshold := state.threshold(read)
 	out := make([]core.SourceMessage, 0, len(read))
 	for _, msg := range read {
 		if threshold == "" || msg.ReceivedAt >= threshold {
@@ -295,7 +321,9 @@ func advanceCursor(prev chatCursor, hasPrev bool, facts chatFacts, read []core.S
 	if facts.lastAt > latest {
 		latest = facts.lastAt
 	}
+	refs := make([]string, 0, len(read))
 	for _, msg := range read {
+		refs = append(refs, msg.Ref)
 		if msg.ReceivedAt > latest {
 			latest = msg.ReceivedAt
 		}
@@ -304,9 +332,7 @@ func advanceCursor(prev chatCursor, hasPrev bool, facts chatFacts, read []core.S
 		}
 	}
 	cur.TS = latest
-	if len(cur.Seen) > maxSeenPerChat {
-		cur.Seen = cur.Seen[len(cur.Seen)-maxSeenPerChat:]
-	}
+	cur.Seen = wire.TrimSeen(cur.Seen, refs, maxSeenPerChat)
 	cur = withUnread(cur, facts)
 	if facts.lastID != "" {
 		cur.LastID = facts.lastID

@@ -15,14 +15,17 @@ import (
 )
 
 type chatCursor struct {
-	TS   string   `json:"ts,omitempty"`
-	Seen []string `json:"vus,omitempty"` //nolint:misspell // cursor key shared with Python
+	TS       string   `json:"ts,omitempty"`
+	Seen     []string `json:"vus,omitempty"`      //nolint:misspell // cursor key shared with Python
+	Floor    string   `json:"plancher,omitempty"` // the margin never goes before it
+	RereadAt string   `json:"relu_le,omitempty"`  // when its messages were last read
 }
 
 type collectState struct {
 	prev             map[string]chatCursor
 	next             map[string]chatCursor
 	initial          bool
+	now              string
 	unknownThreshold string
 	channelsByRef    map[string]core.SourceChannel
 	channels         []core.SourceChannel
@@ -53,6 +56,7 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 		prev:             prev,
 		next:             next,
 		initial:          initial,
+		now:              request.Now,
 		unknownThreshold: unknownThreshold,
 		channelsByRef:    map[string]core.SourceChannel{},
 	}
@@ -89,10 +93,10 @@ func (c *Connector) collectChats(ctx context.Context, rawChats []map[string]any,
 			continue
 		}
 		prevCur, hasPrev := state.prev[jid]
-		if hasPrev && chatUnchanged(raw, prevCur) {
+		if hasPrev && chatUnchanged(raw, prevCur) && !wire.RereadDue(state.now, prevCur.TS, prevCur.RereadAt) {
 			continue // its cursor is already carried over by copyChatCursorsWithPrefix
 		}
-		rawMsgs, cut, err := c.listRawMessages(ctx, jid, maxMessagePages, defaultPageSize, prevCur.TS)
+		rawMsgs, cut, err := c.listLate(ctx, jid, prevCur)
 		if err != nil {
 			state.warnings = append(state.warnings, "whatsapp "+jid+" : "+err.Error())
 			continue
@@ -104,6 +108,7 @@ func (c *Connector) collectChats(ctx context.Context, rawChats []map[string]any,
 		}
 		retained := filterCollectedMessages(readMsgs, prevCur, hasPrev, state.initial, state.unknownThreshold)
 		updateChatCursor(state.next, jid, prevCur, hasPrev, readMsgs)
+		state.setFloor(jid, prevCur, hasPrev, readMsgs)
 		if len(retained) == 0 {
 			continue
 		}
@@ -120,6 +125,40 @@ func (c *Connector) collectChats(ctx context.Context, rawChats []map[string]any,
 			state.channels = append(state.channels, channel)
 		}
 	}
+}
+
+// listLate reads a chat from the margin before its cursor. A bridge answering oldest first that fills every page
+// inside the margin would never get past it: the chat is then read from its cursor.
+func (c *Connector) listLate(ctx context.Context, jid string, prev chatCursor) ([]map[string]any, bool, error) {
+	from := readFrom(prev)
+	rawMsgs, cut, err := c.listRawMessages(ctx, jid, maxMessagePages, defaultPageSize, from)
+	if err != nil || !cut || from == prev.TS {
+		return rawMsgs, cut, err
+	}
+	msg, first := parseMessage(rawMsgs[0], jid)
+	end, last := parseMessage(rawMsgs[len(rawMsgs)-1], jid)
+	if !first || !last || msg.ReceivedAt >= end.ReceivedAt {
+		return rawMsgs, cut, nil
+	}
+	return c.listRawMessages(ctx, jid, maxMessagePages, defaultPageSize, prev.TS)
+}
+
+func readFrom(prev chatCursor) string {
+	return wire.ReadFrom(prev.TS, cmp.Or(prev.Floor, prev.TS))
+}
+
+// setFloor records where the margin of a chat stops: where the first pass left it, or the threshold that filtered a
+// chat discovered later.
+func (s *collectState) setFloor(jid string, prev chatCursor, hasPrev bool, readMsgs []core.SourceMessage) {
+	key := RefPrefix + ":" + jid
+	cur := s.next[key]
+	threshold := ""
+	if !hasPrev && !s.initial {
+		threshold = cmp.Or(s.unknownThreshold, unknownChatThreshold(nil, readMsgs))
+	}
+	cur.Floor = cmp.Or(prev.Floor, prev.TS, threshold, cur.TS)
+	cur.RereadAt = s.now
+	s.next[key] = cur
 }
 
 // noteCut tells the chat whose pages were all full: its gap, when messages the pass would have kept are skipped. A
@@ -186,7 +225,8 @@ func (c *Connector) collectReactions(ctx context.Context, request core.CollectRe
 func copyChatCursorsWithPrefix(prev map[string]chatCursor) map[string]chatCursor {
 	next := make(map[string]chatCursor, len(prev))
 	for jid, cur := range prev {
-		next[RefPrefix+":"+jid] = chatCursor{TS: cur.TS, Seen: slices.Clone(cur.Seen)}
+		cur.Seen = slices.Clone(cur.Seen)
+		next[RefPrefix+":"+jid] = cur
 	}
 	return next
 }
@@ -211,9 +251,10 @@ func filterCollectedMessages(
 		for _, ref := range prev.Seen {
 			seen[ref] = true
 		}
+		from := readFrom(prev)
 		out := make([]core.SourceMessage, 0, len(readMsgs))
 		for _, msg := range readMsgs {
-			if !seen[msg.Ref] && (prev.TS == "" || msg.ReceivedAt >= prev.TS) {
+			if !seen[msg.Ref] && (from == "" || msg.ReceivedAt >= from) {
 				out = append(out, msg)
 			}
 		}
@@ -251,7 +292,9 @@ func updateChatCursor(
 	for _, ref := range seen {
 		seenSet[ref] = true
 	}
+	read := make([]string, 0, len(readMsgs))
 	for _, msg := range readMsgs {
+		read = append(read, msg.Ref)
 		if msg.ReceivedAt > latestTS {
 			latestTS = msg.ReceivedAt
 		}
@@ -260,9 +303,7 @@ func updateChatCursor(
 			seen = append(seen, msg.Ref)
 		}
 	}
-	if len(seen) > maxSeenPerChat {
-		seen = seen[len(seen)-maxSeenPerChat:]
-	}
+	seen = wire.TrimSeen(seen, read, maxSeenPerChat)
 	if !hasPrev && latestTS == "" && len(readMsgs) > 0 {
 		latestTS = readMsgs[len(readMsgs)-1].ReceivedAt
 	}

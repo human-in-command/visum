@@ -52,7 +52,11 @@ func runHealth(argv []string, req request, prog0 string, stdout, stderr io.Write
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	code = succeed(native, internal, healthReportValue(report, native), nil, wantJSON, stdout, stderr)
+	value, err := healthWithGaps(report, native)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	code = succeed(native, internal, value, nil, wantJSON, stdout, stderr)
 	if code == exitOK && report.Degraded {
 		return exitHealthDegraded
 	}
@@ -101,7 +105,7 @@ func vaultAccountsBySlug(conf *core.INIFile) map[string]string {
 	return out
 }
 
-// healthReportValue is the answer of `health`: the verdict of every account, newest facts first in each.
+// healthReportValue is the verdict of every account, newest facts first in each.
 func healthReportValue(report core.HealthReport, native nativeRead) core.Value {
 	accounts := make([]core.Value, len(report.Accounts))
 	for i, a := range report.Accounts {
@@ -137,6 +141,17 @@ func healthReportValue(report core.HealthReport, native nativeRead) core.Value {
 		fld("wakeup_signal_refused", core.BoolValue(report.SignalRefused)),
 		fld("accounts", core.ListValue(accounts)),
 	)
+}
+
+// healthWithGaps is the answer of `health`: the verdict of every account, and the gaps that wait. A gap does not
+// degrade the collection, which works, but `ok` alone would hide it. `welcome` lists them on its own.
+func healthWithGaps(report core.HealthReport, native nativeRead) (core.Value, error) {
+	out := healthReportValue(report, native)
+	gaps, err := native.db.RecentCollectionGaps(context.Background(), native.now)
+	if err != nil {
+		return out, err
+	}
+	return withCollectionGaps(out, gaps, native.rt.loc, nowISO(native)), nil
 }
 
 // withHealthBlock lays the collection health block on the data of `welcome` or `state`. A block that cannot be read

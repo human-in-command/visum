@@ -4372,7 +4372,7 @@ log the owner's answer (owner's approval) and compute the verdict
  "properties": {
   "answer": {
    "type": "string",
-   "description": "owner's answer: validated_as_is, corrected, refused or no_follow_up",
+   "description": "owner's answer: validated_as_is (Send as is), corrected (Edit: with --final-text), no_follow_up (Don't reply: closes the message), refused (the message is to handle again)",
    "enum": [
     "validated_as_is",
     "corrected",

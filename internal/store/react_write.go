@@ -45,7 +45,8 @@ func (d *DB) ReserveReaction(ctx context.Context, in ReactionReservation) (int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		var err error
 		if in.AutoWay {
-			if err = d.checkAutoSendCapReached(ctx, c, in.Now, in.Location, in.Translator); err != nil {
+			if err = d.admitAutoSendOnConn(ctx, c, in.MandateID, "regles.mandat_inactif_reaction",
+				in.Now, in.Location, in.Translator); err != nil {
 				return err
 			}
 		}

@@ -27,7 +27,10 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 		return core.Collection{}, err
 	}
 	prevChats, hasChats := parseChatStamps(request.Cursors)
-	since := cmp.Or(
+	// the floor lives in the chats map: of the SMS cursors, only that section is saved
+	floor := prevChats[core.CursorFloorKey]
+	delete(prevChats, core.CursorFloorKey)
+	since := max(
 		parseStringCursor(request.Cursors["depuis"]),
 		parseStringCursor(request.Cursors["sms_depuis"]),
 		maxStamp(prevChats),
@@ -40,7 +43,8 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 			bound = min(max(request.MailLimit, 1), maxInitialLimit)
 		}
 	}
-	rawMsgs, cut, err := c.listInbox(ctx, since, bound, maxPages)
+	floor = cmp.Or(floor, since)
+	rawMsgs, cut, err := c.listLate(ctx, since, floor, bound)
 	if err != nil {
 		return core.Collection{}, err
 	}
@@ -51,9 +55,10 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	maps.Copy(nextChats, prevChats)
 	for _, msg := range messages {
 		if _, exists := channelsByRef[msg.ChannelRef]; !exists {
-			channelsByRef[msg.ChannelRef] = channelFromMessage(msg)
 			order = append(order, msg.ChannelRef)
 		}
+		// the newest message names the channel: an older one read again must not bring a former name back
+		channelsByRef[msg.ChannelRef] = channelFromMessage(msg)
 		if msg.ReceivedAt > nextChats[msg.ChannelRef] {
 			nextChats[msg.ChannelRef] = msg.ReceivedAt
 		}
@@ -62,7 +67,11 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	for _, ref := range order {
 		channels = append(channels, channelsByRef[ref])
 	}
-	cursors, err := buildCursors(request.Cursors, nextChats, cmp.Or(maxStamp(nextChats), since))
+	newest := max(maxStamp(nextChats), since)
+	if floor = cmp.Or(floor, newest); floor != "" {
+		nextChats[core.CursorFloorKey] = floor
+	}
+	cursors, err := buildCursors(request.Cursors, nextChats, newest)
 	if err != nil {
 		return core.Collection{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "encode sms_gateway cursors"}
 	}
@@ -85,15 +94,35 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	return out, nil
 }
 
-// noteCut tells an inbox whose pages were all full: its gap, when messages since the cursor are skipped.
-func (c *Connector) noteCut(out *core.Collection, since string, rawMsgs []map[string]any) {
+// listLate reads the inbox from the margin before since. A gateway answering oldest first that fills every page inside
+// the margin would never get past it: the inbox is then read from since.
+func (c *Connector) listLate(ctx context.Context, since, floor string, bound int) ([]map[string]any, bool, error) {
+	from := wire.ReadFrom(since, floor)
+	rawMsgs, cut, err := c.listInbox(ctx, from, bound, maxPages)
+	if err != nil || !cut || from == since {
+		return rawMsgs, cut, err
+	}
+	answered := c.instants(rawMsgs)
+	if len(answered) == 0 || answered[0] >= answered[len(answered)-1] {
+		return rawMsgs, cut, nil
+	}
+	return c.listInbox(ctx, since, bound, maxPages)
+}
+
+// instants are when the messages were received, in the order the gateway answered them.
+func (c *Connector) instants(rawMsgs []map[string]any) []string {
 	answered := make([]string, 0, len(rawMsgs))
 	for _, raw := range rawMsgs {
 		if msg, ok := parseMessage(raw, c.settings.defaultCountryCode); ok {
 			answered = append(answered, msg.ReceivedAt)
 		}
 	}
-	gap, warning := wire.PageCut(inboxChannel, since, since, answered)
+	return answered
+}
+
+// noteCut tells an inbox whose pages were all full: its gap, when messages since the cursor are skipped.
+func (c *Connector) noteCut(out *core.Collection, since string, rawMsgs []map[string]any) {
+	gap, warning := wire.PageCut(inboxChannel, since, since, c.instants(rawMsgs))
 	if gap != nil {
 		out.Gaps = append(out.Gaps, *gap)
 	}

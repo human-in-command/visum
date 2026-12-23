@@ -37,6 +37,24 @@ func recordCollectionGapsOnConn(ctx context.Context, c *sql.Conn, connector stri
 	return warnings, nil
 }
 
+// recordSetAsideGapsOnConn records the gaps a fill leaves, under the connector and account of the gap it fills. One
+// still open for the same channel and window is the same mail: a window read again records it once.
+func recordSetAsideGapsOnConn(ctx context.Context, c *sql.Conn, filledID int64, gaps []core.CollectionGap,
+	nowISO string) error {
+	for _, gap := range gaps {
+		from, to := nullString(gap.From), nullString(gap.To)
+		if _, err := c.ExecContext(ctx,
+			"INSERT INTO collection_gap (recorded_at, connector, account_id, channel, from_at, to_at, reason) "+
+				"SELECT ?, f.connector, f.account_id, ?, ?, ?, ? FROM collection_gap f WHERE f.id=? AND NOT EXISTS ("+
+				"SELECT 1 FROM collection_gap g WHERE g.filled_at IS NULL AND g.connector=f.connector "+
+				"AND g.account_id IS f.account_id AND g.channel=? AND g.reason=? AND g.from_at IS ? AND g.to_at IS ?)",
+			nowISO, gap.Channel, from, to, gap.Reason, filledID, gap.Channel, gap.Reason, from, to); err != nil {
+			return fmt.Errorf("record a gap left by a fill: %w", err)
+		}
+	}
+	return nil
+}
+
 // recordPassGapsOnConn records the gaps of a pass before its cursors move: the time the cursor row last moved is the
 // start of a gap whose connector did not know it.
 func recordPassGapsOnConn(ctx context.Context, c *sql.Conn, in batchTxInput, accountID *int64,

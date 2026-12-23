@@ -96,7 +96,13 @@ func (d *DB) Backup(ctx context.Context, folder string, now time.Time, keep int)
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return BackupResult{}, &BackupFolderError{Folder: folder, Detail: folderDetail(err)}
 	}
-	name := core.BackupName(now)
+	name := core.FreeBackupName(now, func(name string) bool {
+		_, err := os.Lstat(pythonJoin(folder, name))
+		return !errors.Is(err, os.ErrNotExist)
+	})
+	if name == "" {
+		return BackupResult{}, errors.New("this minute already holds its limit of backups")
+	}
 	final := pythonJoin(folder, name)
 	tmp := final + ".tmp"
 	for _, leftover := range []string{tmp, tmp + "-wal", tmp + "-shm", tmp + "-journal"} {

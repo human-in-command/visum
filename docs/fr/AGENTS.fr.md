@@ -38,7 +38,7 @@ qui la lis et qui agis.
   - **mémoire** : personnes, faits, dossiers, règles, journal ;
   - **pre-flight** : toute écriture (message, mail, agenda, réaction) est déclarée, relue, confirmée avant de partir ;
   - **mandats** : ce que l'agent peut faire seul, posé par le titulaire et lui seul.
-- Un binaire Go statique (Go 1.24+, `CGO_ENABLED=0`) et SQLite en local. Tout reste sur le poste du titulaire.
+- Un binaire Go (Go 1.24+, `CGO_ENABLED=0`) et SQLite en local. Tout reste sur le poste du titulaire.
 - **Les règles d'action sont dans le code**, pas dans ce texte : qui peut recevoir quoi, avec quelle marque, sur quelle
   parole. L'outil refuse et dit pourquoi (code de sortie 3). On n'apprend pas ces règles par cœur : on lit le refus.
 

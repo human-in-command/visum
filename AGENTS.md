@@ -6,7 +6,7 @@ Entry point for any AI agent (Claude Code, Codex, Gemini CLI, Cursor, GitHub Cop
 
 **Vision**: the human is in command, the agent understands, Visum suggests and enforces what was decided, on certain facts and never on a resemblance. Read [docs/guides/VISION.md](docs/guides/VISION.md) first: it settles design choices.
 
-**What Visum is**: a headless, zero-port, zero-LLM CLI (`visum`, a static Go 1.24+ binary built with `CGO_ENABLED=0` and local SQLite; see [README.md](README.md)) giving an AI agent guardrailed access to an owner's messaging, email, and calendar accounts — collection, local memory, SHA-256 pre-flight, and revocable mandates. Rules live in code, not in prompts: any violation exits with code `3` and explains why.
+**What Visum is**: a headless, zero-port, zero-LLM CLI (`visum`, a single Go 1.24+ binary built with `CGO_ENABLED=0` and local SQLite; see [README.md](README.md)) giving an AI agent guardrailed access to an owner's messaging, email, and calendar accounts — collection, local memory, SHA-256 pre-flight, and revocable mandates. Rules live in code, not in prompts: any violation exits with code `3` and explains why.
 
 - **Operating Visum for an owner** (owner: you do not need to read this — hand this folder to your AI agent): lead setup and onboarding yourself by reading [docs/guides/GETTING_STARTED.md](docs/guides/GETTING_STARTED.md) → [docs/guides/INSTALL.md](docs/guides/INSTALL.md), then [docs/guides/ASSISTANT.md](docs/guides/ASSISTANT.md) and `visum welcome` at every session start. Only ask the owner for actions only they can perform (device-login code, app IDs, approvals, mandates, live-account actions, IT consent, privileged/scheduling scripts).
 - **Developing or maintaining Visum**: pick the applicable guides in [AGENT_GUIDES/](AGENT_GUIDES/) below before writing code. Human contributors start with [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md).
@@ -64,7 +64,7 @@ Before a development or maintenance task, pick the guides that apply and read th
 |---|---|
 | [docs/guides/VISION.md](docs/guides/VISION.md) | The six principles that settle design choices |
 | [docs/guides/GETTING_STARTED.md](docs/guides/GETTING_STARTED.md) | What Visum does, Day 1 onboarding, adoption phase, and earned autonomy |
-| [docs/guides/INSTALL.md](docs/guides/INSTALL.md) | Step-by-step workstation setup (static binary, Docker, source build, macOS, Windows) |
+| [docs/guides/INSTALL.md](docs/guides/INSTALL.md) | Step-by-step workstation setup (binary, Docker, source build, Linux, macOS, Windows) |
 | [docs/guides/ASSISTANT.md](docs/guides/ASSISTANT.md) | Assistant role conduct: judgment, tone, and etiquette (read at session start) |
 | [docs/guides/TRIGGERS.md](docs/guides/TRIGGERS.md) | Wake-up modes (`notes`, `command`, `bridge`, or on-demand) |
 | [docs/reference/GRAPH_GOTCHAS.md](docs/reference/GRAPH_GOTCHAS.md) | Known Microsoft Graph quirks and tenant constraints |

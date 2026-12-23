@@ -32,12 +32,14 @@ type GapFillRun struct {
 // GapFillOutcome is what one fill did. Exactly one of Filled, Failed and Cut holds, or none when the fill was a dry
 // run or its lock was busy (then Cut is set too: the next run tries it).
 type GapFillOutcome struct {
-	Report         HistoryReport
-	Filled         bool
-	Failed         bool
-	Reason         string // why a failed fill failed: a core.GapFill* verdict, "planning_failed" or "channel_not_found"
-	GivenUp        bool   // this failed attempt reached the limit
-	Cut            bool   // the budget, a rate limit or a busy lock stopped it: it resumes next run
+	Report HistoryReport
+	Filled bool
+	Failed bool
+	// Reason is why a failed fill failed (a core.GapFill* verdict, "planning_failed" or "channel_not_found"), or the
+	// reservation of a filled one (core.GapFillNothingRead).
+	Reason         string
+	GivenUp        bool // this failed attempt reached the limit
+	Cut            bool // the budget, a rate limit or a busy lock stopped it: it resumes next run
 	Wakeups        []WakeupReportLine
 	PendingSignals []WakeupSignal // delivered by the caller after commit, as a pass does
 }
@@ -78,6 +80,16 @@ func (d *DB) GapCandidates(ctx context.Context) ([]core.GapCandidate, error) {
 	return out, nil
 }
 
+// gapResumeCursor is the cursor a gap fill resumes from: a cut fill keeps its position; a fill whose window was read to
+// the end, or that met an unreadable source, starts again (a re-read is idempotent: the messages are known, and the
+// planner runs once, when the fill ends).
+func gapResumeCursor(cursor *core.HistoryCursor) *core.HistoryCursor {
+	if cursor != nil && (cursor.State == "fait" || cursor.State == "illisible") {
+		return nil
+	}
+	return cursor
+}
+
 // FillGap runs one planned fill (core.PlanGapFills): it reads the gap's chat or folder over the planned window, then
 // either plans the candidates and marks the gap filled, counts a failed attempt, or keeps a cut position.
 func (d *DB) FillGap(ctx context.Context, fill core.GapFill, run GapFillRun) (GapFillOutcome, error) {
@@ -93,7 +105,8 @@ func (d *DB) FillGap(ctx context.Context, fill core.GapFill, run GapFillRun) (Ga
 	}
 	defer lock.Release()
 	hr := &historyRun{db: d, abilities: run.Abilities, cfg: run.History, start: fill.From,
-		t0: run.History.Monotonic(), gap: true, gapID: fill.Gap.ID}
+		t0: run.History.Monotonic(), gap: true, gapID: fill.Gap.ID,
+		fill: fill}
 	hr.cfg.UntilISO = fill.To
 	hr.report = HistoryReport{Mode: "reel", Days: run.History.Days, StartISO: fill.From, //nolint:misspell // report value shared with Python
 		UntilISO: fill.To, Stop: historyStopDone} //nolint:misspell // report value shared with Python
@@ -140,7 +153,8 @@ func (r *historyRun) gapSource(ctx context.Context, fill core.GapFill, key strin
 func (d *DB) settleGapFill(ctx context.Context, fill core.GapFill, run GapFillRun,
 	hr *historyRun) (GapFillOutcome, error) {
 	rep := hr.report
-	if (rep.Messages.Errors > 0 || rep.Messages.Unreadable > 0) && !run.History.DryRun {
+	unreadable := rep.Messages.Unreadable - hr.setAside
+	if (rep.Messages.Errors > 0 || unreadable > 0) && !run.History.DryRun {
 		// a page moved the cursor past a message it did not write or read: the window is read again from the top
 		if rerr := d.restartGapWindow(ctx, fill.Gap.ID, run.History.Now); rerr != nil {
 			return GapFillOutcome{}, rerr
@@ -152,7 +166,7 @@ func (d *DB) settleGapFill(ctx context.Context, fill core.GapFill, run GapFillRu
 		SourcesFailed:     rep.Sources.Failed,
 		SourcesUnreadable: rep.Sources.Unreadable,
 		MessageErrors:     rep.Messages.Errors,
-		Unreadable:        rep.Messages.Unreadable,
+		Unreadable:        unreadable,
 	})
 	switch verdict {
 	case "":
@@ -179,7 +193,8 @@ func (d *DB) settleGapFill(ctx context.Context, fill core.GapFill, run GapFillRu
 		hr.report.WriteErrors = append(hr.report.WriteErrors, failureName(err))
 		return d.gapFailure(ctx, fill, run, hr, "planning_failed")
 	}
-	return gapOutcome(hr, GapFillOutcome{Filled: true, Wakeups: lines, PendingSignals: signals}), nil
+	reservation := core.GapFillReservation(fill, rep.Messages.Read, rep.Messages.Unreadable)
+	return gapOutcome(hr, GapFillOutcome{Filled: true, Reason: reservation, Wakeups: lines, PendingSignals: signals}), nil
 }
 
 // planGapOnConn plans the candidates a gap carries, then clears them: the planner runs on the pending ones, and the

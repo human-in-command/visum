@@ -39,6 +39,17 @@ visum --db visum-demo/demo.db brief --meeting 1
 visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll ship Friday for €50k." --json
 ```
 
+The approved path, still simulated: the owner decides, the pre-flight binds the exact text, and the send is recorded in the demo database. Nothing leaves.
+
+```bash
+visum --db visum-demo/demo.db proposal show 1
+visum --db visum-demo/demo.db proposal decide 1 --answer validated_as_is --approval "notes 108"
+visum --db visum-demo/demo.db message qualify 42 --topic brightwater-dashboard
+visum --db visum-demo/demo.db preflight open --proposal 1 --commitment no   # prints PF-1
+visum --db visum-demo/demo.db preflight confirm PF-1 --text "Thanks, I will review this tomorrow morning."
+visum --db visum-demo/demo.db send --proposal 1 --preflight PF-1            # sent: True, simulated: True
+```
+
 **Proof in one command (`exit 3`, zero network call):** when an agent tries to send without approval, Visum refuses in code and returns every violated rule in `refusals[]` ([every error code](../reference/ERRORS.md)):
 
 ```json
@@ -50,19 +61,19 @@ visum --db visum-demo/demo.db send --message 42 --text "Approved — we'll ship 
   "code": "proposal_missing",
   "exit": 3,
   "family": "guardrail",
-  "message": "Proposal mode needs an approved proposal.",
-  "reason": "proposal mode requires an approved proposal",
-  "fix": "`visum propose`, then the owner decides: `visum proposal decide`"
+  "message": "Proposal mode needs a proposal the owner decided; the owner's approval alone does not replace it for a chat send.",
+  "reason": "proposal mode: a chat send requires a proposal the owner decided (the owner's approval alone is not enough)",
+  "fix": "`visum propose`, then the owner decides: `visum proposal decide`, then `visum send --proposal ID`; if the pre-flight declared a topic the message does not carry: `visum message qualify ID --topic SLUG`"
  },
  "refusal": {
   "code": "proposal_missing",
-  "reason": "proposal mode requires an approved proposal",
+  "reason": "proposal mode: a chat send requires a proposal the owner decided (the owner's approval alone is not enough)",
   "rule": "matrix (default)"
  },
  "refusals": [
   {
    "code": "proposal_missing",
-   "reason": "proposal mode requires an approved proposal",
+   "reason": "proposal mode: a chat send requires a proposal the owner decided (the owner's approval alone is not enough)",
    "rule": "matrix (default)"
   },
   {
@@ -93,7 +104,7 @@ And this is what your agent reads for "What do I have left?" (shortened; dates f
 
 ## Day 1
 
-- **Install**: follow [`INSTALL.md`](INSTALL.md) steps 1–5 (static binary, app settings via `visum connection --settings`, `assistant.ini`).
+- **Install**: follow [`INSTALL.md`](INSTALL.md) steps 1–5 (binary, app settings via `visum connection --settings`, `assistant.ini`).
   - **→ ask the owner**: approval before installing the binary or running privileged/scheduling scripts, plus `TENANT_ID` / `CLIENT_ID` if you cannot read them yourself.
 - **Authenticate**: run `visum connection` (device-code flow), then `visum connection --state` to inspect granted scopes.
   - **→ ask the owner**: open the URL and enter the code in their browser.

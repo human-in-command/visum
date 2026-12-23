@@ -133,3 +133,7 @@ Les messages plus récents que le curseur de collecte courante sont laissés à 
 ## Numéros & routage
 
 Le routage multi-comptes réutilise les règles téléphoniques partagées (`internal/core/memory_phone.go`) : le connecteur `whatsapp` annonce `PREFIXE = "wa"`, donc un identifiant de messagerie `wa:` connu gagne, sinon `<chiffres>@s.whatsapp.net` est dérivé du numéro E.164 unique de la personne. Comme la collecte peut faire remonter des expéditeurs `@lid` sans aucun numéro, une telle personne peut tout de même recevoir une *réponse dans le même chat* — mais un nouveau 1-à-1 exige un identifiant `wa:` ou un numéro sur la fiche personne, exactement comme pour le SMS. Une ambiguïté (plusieurs identifiants `wa:`, plusieurs numéros) est un refus, jamais une devinette.
+
+## Limites connues
+
+- **Messages en retard** : chaque lecture d'une conversation repart 72 heures avant son curseur, pour un message livré en retard ; ce qui est déjà en base n'est pas ajouté deux fois. Une conversation que la liste dit inchangée est quand même relue une fois par jour tant que son dernier message a moins de 72 heures : son message en retard peut mettre jusqu'à un jour à arriver ; une conversation plus ancienne le reçoit avec son message suivant. **Définitivement perdu** : un message en retard de plus de 72 heures, et un message daté avant la première passe ou avant la mise à jour qui a ajouté cette marge.

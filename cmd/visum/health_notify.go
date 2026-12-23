@@ -222,7 +222,11 @@ func runHealthNotify(prog0 string, argv []string, globals globalOpts, wantJSON b
 	data := unreadableHealthValue(check.unreadable, alert)
 	if check.readable {
 		native = check.native
-		data = withAlert(healthReportValue(check.report, native), alert)
+		value, err := healthWithGaps(check.report, native)
+		if err != nil {
+			warnings = append(warnings, err.Error())
+		}
+		data = withAlert(value, alert)
 	}
 	code = succeed(native, healthCommand, data, warnings, wantJSON, stdout, stderr)
 	if code == exitOK && degraded {

@@ -109,6 +109,9 @@ type historyRun struct {
 	// wake-up candidates of its pages are kept on the gap in the page transactions.
 	gap   bool
 	gapID int64
+	fill  core.GapFill
+	// setAside counts the unreadable mails that got a gap of their own: they do not fail the fill.
+	setAside int
 }
 
 // RunHistory runs one historical backfill (`executer`). The abilities are those of the connector the caller
@@ -379,7 +382,16 @@ func (r *historyRun) writePage(ctx context.Context, src historySource, page hist
 	if r.gap {
 		until = core.GapFillEnd(until) // the fill's window is inclusive; the partition's end is not
 	}
-	kept, outside, left := core.HistoryPartition(page.Messages, r.start, until, src.bound)
+	// A gap folder is bounded by its connector, on the date the server received each mail: the date a mail carries is
+	// its sender's, and would drop a mail that is late or wrongly dated.
+	kept, outside, left := page.Messages, []core.SourceMessage(nil), []core.SourceMessage(nil)
+	if !r.gap || src.kind != "window" {
+		kept, outside, left = core.HistoryPartition(page.Messages, r.start, until, src.bound)
+	}
+	var setAside []core.CollectionGap
+	if r.gap {
+		setAside = core.SetAsideGaps(r.fill, page.SetAside)
+	}
 	r.report.Messages.OutsideWindow += len(outside)
 	r.report.Messages.LeftToCollection += len(left)
 	*read += len(page.Messages)
@@ -403,7 +415,7 @@ func (r *historyRun) writePage(ctx context.Context, src historySource, page hist
 		OwnerAddresses: r.cfg.OwnerAddresses, OwnerPhones: r.cfg.OwnerPhones,
 		DefaultCountryCode: r.cfg.DefaultCountryCode, DefaultMark: r.cfg.DefaultMark,
 		WriteJournal: r.cfg.WriteJournal, Location: r.cfg.Location, Translator: r.cfg.Translator,
-		GapID: r.gapID,
+		GapID: r.gapID, SetAside: setAside,
 	})
 	if err != nil {
 		r.report.Messages.Errors += len(kept)
@@ -411,6 +423,7 @@ func (r *historyRun) writePage(ctx context.Context, src historySource, page hist
 		*failed = true
 		return false
 	}
+	r.setAside += len(setAside)
 	*inserted += counts.Inserted
 	r.report.Messages.Inserted += counts.Inserted
 	r.report.Messages.AlreadyKnown += counts.AlreadyKnown
@@ -430,6 +443,7 @@ type historyAnswer struct {
 	Oldest     string
 	Done       bool
 	Unreadable []string // refs of the page's mails that could not be read (gap fills count them)
+	SetAside   []core.CollectionGap
 }
 
 // readPage reads one page of one source: the budget is checked before the call, a 429 is retried once.
@@ -467,7 +481,8 @@ func (r *historyRun) pageOf(ctx context.Context, src historySource, suite, befor
 			return historyAnswer{}, err
 		}
 		return historyAnswer{Messages: page.Messages, Channels: page.Channels, Next: page.Next,
-			Oldest: page.Oldest, Done: page.Done || page.Next == "", Unreadable: page.Unreadable}, nil
+			Oldest: page.Oldest, Done: page.Done || page.Next == "", Unreadable: page.Unreadable,
+			SetAside: page.SetAside}, nil
 	}
 	if src.kind == "chat" {
 		page, err := r.abilities.Chats.PageHistoryChat(ctx, src.channelRef, suite, before)
@@ -579,14 +594,4 @@ func failureName(err error) string {
 // elapsedOf renders the elapsed seconds of a run, one decimal at most.
 func elapsedOf(sec float64) float64 {
 	return float64(int64(sec*10)) / 10
-}
-
-// gapResumeCursor is the cursor a gap fill resumes from: a cut fill keeps its position; a fill whose window was read to
-// the end, or that met an unreadable source, starts again (a re-read is idempotent: the messages are known, and the
-// planner runs once, when the fill ends).
-func gapResumeCursor(cursor *core.HistoryCursor) *core.HistoryCursor {
-	if cursor != nil && (cursor.State == "fait" || cursor.State == "illisible") {
-		return nil
-	}
-	return cursor
 }

@@ -2,7 +2,7 @@
 
 # Visum on Linux, macOS, and Windows
 
-> One codebase. Linux (primary workstation): systemd user units and XDG paths. macOS: same paths as Linux, scheduling via `launchd`. Windows: paths under `%APPDATA%` and `%LOCALAPPDATA%`, `LockFileEx` file locks, NTFS ACLs, Task Scheduler. Every system runs the same native static `visum` binary.
+> One codebase. Linux (primary workstation): systemd user units and XDG paths. macOS: same paths as Linux, scheduling via `launchd`. Windows: paths under `%APPDATA%` and `%LOCALAPPDATA%`, `LockFileEx` file locks, NTFS ACLs, Task Scheduler. Every system runs the same native `visum` binary.
 > Implementation: `internal/platform/` and `internal/core/platform_pure.go`.
 
 ## Paths by operating system

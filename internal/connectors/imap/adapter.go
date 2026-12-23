@@ -130,6 +130,7 @@ func (a *Adapter) Collect(ctx context.Context, request core.CollectRequest) (cor
 	}
 	top := min(max(defaultMailTop(request.MailLimit), 1), 100)
 	seenRefs, initial := parseSeenCursor(request.Cursors)
+	initial = initial || len(seenRefs) == 0 // a mark that holds nothing: no folder was ever read
 	folders := a.collectFolders()
 
 	cli, err := openIMAP(ctx, a.cfg, a.opts, a.tr)
@@ -141,33 +142,24 @@ func (a *Adapter) Collect(ctx context.Context, request core.CollectRequest) (cor
 	channelsByRef := map[string]core.SourceChannel{}
 	var messages []core.SourceMessage
 	var newSeen []string
-	failedFolders := 0
 
 	for _, folder := range folders {
-		msgs, seen, failed, folderErr := a.collectFolder(ctx, cli, folder, seenRefs, initial, top, &out, channelsByRef)
+		msgs, seen, folderErr := a.collectFolder(ctx, cli, folder, seenRefs, top, &out, channelsByRef)
 		if folderErr != nil {
 			return core.Collection{}, folderErr
-		}
-		if failed {
-			failedFolders++
 		}
 		messages = append(messages, msgs...)
 		newSeen = append(newSeen, seen...)
 	}
 
 	sortCollectionResults(&out, messages, channelsByRef)
-	encodedSeen, err := json.Marshal(newSeen)
-	if err != nil {
-		return core.Collection{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "encode IMAP cursor"}
-	}
 	out.Cursors["v"] = json.RawMessage("1")
-	out.Cursors["mails_vus"] = encodedSeen
+	if err := writeSeenCursor(out.Cursors, newSeen); err != nil {
+		return core.Collection{}, err
+	}
 	if initial {
 		out.FirstPass = true
 		out.InitialSections = append(out.InitialSections, "mails")
-	}
-	if failedFolders == len(folders) && len(folders) > 0 {
-		out.FailedSections = append(out.FailedSections, "mails")
 	}
 	return out, nil
 }
@@ -194,6 +186,36 @@ func parseSeenCursor(cursors core.ConnectorCursors) ([]string, bool) {
 	return seenRefs, false
 }
 
+// writeSeenCursor records the mails seen. With none, nothing is written: a mark that holds nothing would say the
+// folders were read.
+func writeSeenCursor(cursors core.ConnectorCursors, seen []string) error {
+	if len(seen) == 0 {
+		return nil
+	}
+	encoded, err := json.Marshal(seen)
+	if err != nil {
+		return &core.ConnectorError{Code: core.CodeExternal, Reason: "encode IMAP cursor"}
+	}
+	cursors["mails_vus"] = encoded
+	return nil
+}
+
+// neverRead says no pass ever read the folder: a read one keeps at least its floor in the mark.
+func neverRead(seenRefs []string, folder string) bool {
+	return len(refsForFolder(seenRefs, folder)) == 0
+}
+
+// folderRefused answers a folder the server does not open. The one mail arrives in fails the pass, which moves no mark
+// and counts for the health of the account; another one is warned about and keeps its mark.
+func (a *Adapter) folderRefused(folder string, seenRefs []string, out *core.Collection) ([]string, error) {
+	param := core.StringParam("folder", folder)
+	if folder == a.cfg.imapFolder {
+		return nil, &core.ConnectorError{Code: core.CodeExternal, Reason: a.tr.T("msg.imap_connecteur.folder_inaccessible", param)} //nolint:misspell // catalogue key shared with Python
+	}
+	out.Warnings = append(out.Warnings, a.tr.T("msg.imap_connecteur.collect_folder_inaccessible", param)) //nolint:misspell // catalogue key shared with Python
+	return refsForFolder(seenRefs, folder), nil
+}
+
 func (a *Adapter) collectFolders() []string {
 	folders := []string{a.cfg.imapFolder}
 	if a.cfg.imapSent != "" && a.cfg.imapSent != a.cfg.imapFolder {
@@ -207,23 +229,22 @@ func (a *Adapter) collectFolder(
 	cli *imapClient,
 	folder string,
 	seenRefs []string,
-	initial bool,
 	top int,
 	out *core.Collection,
 	channelsByRef map[string]core.SourceChannel,
-) ([]core.SourceMessage, []string, bool, error) {
+) ([]core.SourceMessage, []string, error) {
 	warnings := &out.Warnings
 	version, err := cli.examine(ctx, folder)
 	if err != nil {
 		if errors.Is(err, errFolderInaccessible) {
-			*warnings = append(*warnings, a.tr.T("msg.imap_connecteur.collect_folder_inaccessible", core.StringParam("folder", folder))) //nolint:misspell // catalogue key shared with Python
-			return nil, refsForFolder(seenRefs, folder), true, nil
+			kept, refusal := a.folderRefused(folder, seenRefs, out)
+			return nil, kept, refusal
 		}
-		return nil, nil, false, err
+		return nil, nil, err
 	}
 	uids, err := cli.uidSearch(ctx, rawArg("ALL"))
 	if err != nil {
-		return nil, nil, false, err
+		return nil, nil, err
 	}
 	known, renumbered := KnownUIDs(seenRefs, folder, version)
 	if renumbered {
@@ -231,52 +252,28 @@ func (a *Adapter) collectFolder(
 		// the folder is read again from its newest UID: what arrived since the last pass is skipped, a gap (#766)
 		out.Gaps = append(out.Gaps, renumberedGap(folder))
 	}
-	toRead, floor := UIDsToRead(uids, known, initial, top)
+	toRead, floor := UIDsToRead(uids, known, neverRead(seenRefs, folder), top)
 	prefix := VersionedFolder(folder, version)
-	msgs, readUIDs, err := a.fetchFolderMessages(ctx, cli, prefix, toRead, warnings, channelsByRef)
+	read, err := a.readFolderMails(folder, prefix, toRead, func(uid int) (fetchedMail, error) {
+		id := strconv.Itoa(uid)
+		return fetchBounded(cli.exchange(ctx), id, fetchMailArgs(id))
+	})
 	if err != nil {
-		return nil, nil, false, err
+		return nil, nil, err
 	}
-	nextUIDs := NextSeenUIDs(known, readUIDs, floor, maxSeenPerFolder)
-	seen := make([]string, len(nextUIDs))
-	for i, u := range nextUIDs {
-		seen[i] = prefix + ":" + strconv.Itoa(u)
-	}
-	return msgs, seen, false, nil
-}
-
-func (a *Adapter) fetchFolderMessages(
-	ctx context.Context,
-	cli *imapClient,
-	prefix string,
-	toRead []int,
-	warnings *[]string,
-	channelsByRef map[string]core.SourceChannel,
-) ([]core.SourceMessage, []int, error) {
-	var messages []core.SourceMessage
-	var readUIDs []int
-	for _, uid := range toRead {
-		ref := prefix + ":" + strconv.Itoa(uid)
-		raw, flags, fetchErr := cli.uidFetchMail(ctx, strconv.Itoa(uid))
-		if fetchErr != nil {
-			if errors.Is(fetchErr, errUIDStale) {
-				*warnings = append(*warnings, fmt.Sprintf("imap %s: %s", ref, a.tr.T("msg.imap_connecteur.uid_stale"))) //nolint:misspell // catalogue key shared with Python
-				continue
-			}
-			return nil, nil, fetchErr
-		}
-		msg, parseErr := ParseMessage(ref, raw, flags, []string{a.cfg.fromEmail}, a.cfg.authServID, a.clock.Now())
-		if parseErr != nil {
-			*warnings = append(*warnings, fmt.Sprintf("imap %s: unreadable message", ref))
-			continue
-		}
-		readUIDs = append(readUIDs, uid)
-		messages = append(messages, msg)
+	*warnings = append(*warnings, read.warnings...)
+	out.Gaps = append(out.Gaps, read.gaps...)
+	for _, msg := range read.messages {
 		if _, exists := channelsByRef[msg.ChannelRef]; !exists {
 			channelsByRef[msg.ChannelRef] = buildMailChannel(msg)
 		}
 	}
-	return messages, readUIDs, nil
+	nextUIDs := NextSeenUIDs(known, read.seen, floor, maxSeenPerFolder)
+	seen := make([]string, len(nextUIDs))
+	for i, u := range nextUIDs {
+		seen[i] = prefix + ":" + strconv.Itoa(u)
+	}
+	return read.messages, seen, nil
 }
 
 func sortCollectionResults(out *core.Collection, messages []core.SourceMessage, channelsByRef map[string]core.SourceChannel) {

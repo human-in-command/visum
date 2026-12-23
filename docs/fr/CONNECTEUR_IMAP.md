@@ -113,6 +113,12 @@ visum collect --account mail-perso          # collecte les nouveaux UID sans jam
 
 La collecte ouvre les dossiers IMAP en mode `readonly=True` : l'état lu/non lu de votre boîte n'est jamais modifié.
 
+Le délai réseau (30 s) court tant que rien n'arrive, pas sur la durée d'un mail entier.
+
+**Aucun mail seul n'arrête un compte.** La taille d'un mail est demandée avant son contenu. Au-delà de 25 Mio, il est collecté coupé : ses en-têtes et son premier Mio (les en-têtes seuls si le serveur n'a pas la lecture partielle). Son corps se termine par une ligne qui le dit, et ses pièces jointes ne se téléchargent ni ne se transfèrent. Un mail que le serveur refuse de donner, vide ou illisible, est mis de côté : la passe continue, avertit en le nommant et inscrit un trou `unreadable_message`. Une coupure arrête toujours la passe, qui relit les mêmes mails ensuite.
+
+Une passe dont le serveur refuse d'ouvrir `IMAP_FOLDER` échoue : son repère n'avance pas et `health` la compte. Un `IMAP_SENT_FOLDER` refusé donne un avertissement. Un dossier jamais lu fait sa première passe la première fois qu'il s'ouvre.
+
 ## 4. Lire, chercher et écrire
 
 ```bash
@@ -139,9 +145,9 @@ Chaque écriture construit le message RFC-5322 / MIME, **le relit en mémoire** 
 ## 5. Limites
 
 - **Mails seuls** : ni chat, ni réactions, ni agenda (IMAP/SMTP standard uniquement).
-- **Pas de rattrapage historique** (`collection history`). La première passe lit les derniers mails de chaque dossier ; ensuite, seuls ceux qui arrivent après sont collectés, jamais les plus anciens. Un dossier ajouté plus tard (`IMAP_SENT_FOLDER`) part de ce moment-là.
+- **Pas de rattrapage historique** (`collection history`). La première passe lit les derniers mails de chaque dossier ; ensuite, seuls ceux qui arrivent après sont collectés, jamais les plus anciens. Un dossier ajouté plus tard (`IMAP_SENT_FOLDER`) commence lui aussi par ses derniers mails.
 - **Un mail déplacé vers la boîte de réception** compte comme nouveau, sauf si Visum l'a déjà.
-- **Un dossier renuméroté par son serveur** (`UIDVALIDITY`) repart de ce moment-là, avec un avertissement : un mail reçu depuis la dernière passe peut manquer.
+- **Un dossier renuméroté par son serveur** (`UIDVALIDITY`) repart de ce moment-là, avec un avertissement et un trou `uidvalidity_reset`. La même `collect` relit le dossier sur cette fenêtre, élargie d'une heure à chaque bout ; un mail que le serveur date plus loin que cela peut encore manquer. Un trou clos sans qu'un mail ait été lu le dit (`nothing_read`), et `health` liste les trous non remplis.
 - **Domaines publics** (`gmail.com`, `fastmail.com`, `icloud.com`, `proton.me`, `outlook.com`, etc.) : pas de domaine « interne », tout destinataire est signalé comme externe. Les domaines propres d'entreprise ou personnels sont reconnus comme internes.
 - **Taille maximale MIME** : 20 Mo pièces jointes comprises.
 - **Une seule adresse principale** (`FROM_EMAIL`, par défaut `IMAP_USER`) : un mail adressé uniquement à un alias non configuré ne déclenche pas de réveil destinataire direct.

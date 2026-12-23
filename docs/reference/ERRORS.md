@@ -118,7 +118,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `preflight_recipients_different` | The recipients differ from those declared at pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_space_different` | The write targets another space than the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_subject_different` | The mail subject differs from the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
-| `topic_missing` | The message answered has no qualified topic. | `visum message qualify ID --topic SLUG`, or pass `--topic` |
+| `topic_missing` | The message answered has no qualified topic. | `visum message qualify ID --topic SLUG`, or pass `--topic`; `visum topic list` shows the known slugs |
 | `preflight_text_different` | The text does not match the confirmed SHA-256 hash. | `visum preflight confirm PF-N` with the final text |
 | `proposal_email_different` | The email is not exactly the approved proposal (text, recipients, subject, attachments). | for a reply with the approved text, keep the proposal and add the owner's approval for the rest: `visum mail reply --message N --proposal ID --approval "…" --preflight PF-N` |
 | `proposal_for_other_message` | The proposal answers another message. | `visum proposal list` |

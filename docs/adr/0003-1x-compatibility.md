@@ -21,3 +21,10 @@ The pre-`1.0` rules that carry no version deadline stay in force, without the on
 ## Exception: French values in the JSON contract (visum#774)
 
 The public surface is English. A few JSON **values** shipped in French (pre-flight alert codes, `refusal.rule` labels, `modified` values, two keys): they break that rule rather than form a name anyone should keep. The owner decided to fix them in one `1.x` minor release, as bugs, announced under `## Breaking` in that release's notes, with the alert codes catalogued like error codes. This exception covers those values only, once. Configuration keys stay as they are until the next major version, which ships a command that migrates the configuration file.
+
+## Exceptions of 1.3.0
+
+The owner accepted two more changes in `1.3.0`, announced at the top of its release notes. They cover these two only, once.
+
+- **`visum client-key create` requires `--role`** (visum#795). A default would have to be `owner`, which gives a new agent every right in silence; a script that does not name a role gets a usage error instead. Keys issued before keep the `owner` role.
+- **The register verdict `wrong_too_cautious` is gone** (visum#833), with its count. It judged an agent wrong for having asked first. A draft validated unchanged is `right`, and stored verdicts are judged again once by a migration.

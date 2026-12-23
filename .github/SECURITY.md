@@ -39,7 +39,7 @@ This application is designed to let an AI coding agent interact with a user's pe
 
 - **No network listener**: the application exposes no HTTP server, no open port, and no web UI.
 - **No built-in LLM**: at run time, outbound connections go only to the connector you configured (Microsoft Graph, Gmail API, your own IMAP/SMTP server, or a bridge you host yourself for SMS, WhatsApp or Google Messages). Two optional, explicit exceptions: `visum search install` downloads ONNX Runtime and a small embedding model once, each checked against a pinned SHA-256; a `bridge` or notification command you configure yourself is run as a local process.
-- **Small dependency surface**: a static Go binary (`CGO_ENABLED=0`) with two direct dependencies, `modernc.org/sqlite` (pure-Go SQLite) and `github.com/ebitengine/purego` (loads ONNX Runtime for optional search), minimizing supply-chain surface.
+- **Small dependency surface**: a Go binary (built with `CGO_ENABLED=0`) with two direct dependencies, `modernc.org/sqlite` (pure-Go SQLite) and `github.com/ebitengine/purego` (loads ONNX Runtime for optional search), minimizing supply-chain surface.
 
 ### 2. Mandatory Two-Step Pre-Flight (`preflight`)
 

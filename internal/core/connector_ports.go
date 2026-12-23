@@ -194,6 +194,9 @@ type HistoryMailPage struct {
 	Oldest     string
 	Done       bool
 	Unreadable []string // refs of the mails of the page that could not be read: never dropped in silence
+	// SetAside is a gap for each unreadable mail the connector can date on its own (To and From "" when it cannot):
+	// with them, a gap fill goes on past the mail (SetAsideGaps). A connector that gives none fails the fill.
+	SetAside []CollectionGap
 }
 
 // ConnectorHistoryChats is the chat half of the historical backfill (`lister_chats_historique` and

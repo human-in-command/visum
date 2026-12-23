@@ -113,6 +113,12 @@ visum collect --account mail-perso          # collects new UIDs without ever mar
 
 Collection opens IMAP folders with `SELECT ... (READ-ONLY)` so unread flags on your mailbox are never altered.
 
+The network delay (30 s) runs while nothing arrives, not over a whole mail.
+
+**One mail never stops an account.** The size of a mail is asked before its content. Over 25 MiB, it is collected cut: its headers and the first 1 MiB of it (its headers alone if the server has no partial fetch). Its body ends with a line saying so, and its attachments cannot be downloaded or forwarded. A mail that the server refuses to give, or that is empty or cannot be read, is set aside: the pass goes on, warns naming it, and records an `unreadable_message` gap. A lost connection still stops the pass, which reads the same mails again.
+
+A pass whose `IMAP_FOLDER` the server refuses to open fails: its mark does not move and `health` counts it. A refused `IMAP_SENT_FOLDER` is a warning. A folder never read makes its first pass the first time it opens.
+
 ## 4. Reading, Searching & Writing
 
 ```bash
@@ -139,9 +145,9 @@ Every write builds the RFC-5322 / MIME payload, **parses it back in memory**, an
 ## 5. Limitations
 
 - **Email only**: no chat, no message reactions, no calendar (standard IMAP/SMTP only).
-- **No historical backfill** (`collection history`). The first pass reads the latest mails of each folder; after that, only mails that arrive later are collected, never the older ones. A folder added later (`IMAP_SENT_FOLDER`) starts from that moment.
+- **No historical backfill** (`collection history`). The first pass reads the latest mails of each folder; after that, only mails that arrive later are collected, never the older ones. A folder added later (`IMAP_SENT_FOLDER`) starts with its latest mails too.
 - **A mail moved into the inbox** counts as new, unless Visum already has it.
-- **A folder renumbered by its server** (`UIDVALIDITY`) starts again from that moment, with a warning: a mail received since the last pass may be missing.
+- **A folder renumbered by its server** (`UIDVALIDITY`) starts again from that moment, with a warning and a `uidvalidity_reset` gap. The same `collect` reads the folder back over that window, one hour wider at each end; a mail dated further off than that by the server can still be missing. A gap closed without a mail read says so (`nothing_read`), and `health` lists the gaps not filled.
 - **Public mail domains** (`gmail.com`, `fastmail.com`, `icloud.com`, `proton.me`, `outlook.com`, etc.) have no "internal" domain: every recipient is flagged as external. Custom company/personal domains are automatically recognized as internal.
 - **Maximum MIME payload**: 20 MB including attachments.
 - **Single primary address** (`FROM_EMAIL`, defaulting to `IMAP_USER`): emails addressed only to unconfigured aliases do not trigger direct-recipient wakes.

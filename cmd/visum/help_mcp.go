@@ -17,7 +17,8 @@ const mcpClientConfigExample = `{
       "args": ["mcp"],
       "env": {
         "ASSISTANT_DB": "/path/to/assistant.db",
-        "ASSISTANT_CONF": "/path/to/assistant.ini"
+        "ASSISTANT_CONF": "/path/to/assistant.ini",
+        "VISUM_CLIENT_KEY": "vk_<key shown by client-key create>"
       }
     }
   }

@@ -1,7 +1,6 @@
 package imap
 
 import (
-	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -101,29 +100,6 @@ func TestMessageInWindowFallsBackOnTheReceivedDate(t *testing.T) {
 	// neither date reads: the mail is kept, never dropped in silence
 	if !messageInWindow("", "", from, to) {
 		t.Error("a mail that neither date reads must be kept")
-	}
-}
-
-func TestPeekResponseRefusedFetchIsAnErrorAndOnlyAnExpungedMailIsSkipped(t *testing.T) {
-	fetched := []imapLine{{
-		text:     `* 7 FETCH (UID 42 INTERNALDATE "02-Jan-2026 10:00:00 +0000" BODY[] {5}`,
-		literals: [][]byte{[]byte("hello")},
-	}}
-	raw, internal, _, err := peekResponse("OK", fetched)
-	if err != nil || string(raw) != "hello" || internal != "02-Jan-2026 10:00:00 +0000" {
-		t.Fatalf("peekResponse(OK) = %q, %q, %v", raw, internal, err)
-	}
-	// a refused fetch is retried by the caller: an error, never the skip of an expunged mail
-	_, _, _, err = peekResponse("NO", fetched)
-	if err == nil || errors.Is(err, errUIDStale) {
-		t.Fatalf("a refused FETCH must be an error to retry, got %v", err)
-	}
-	// OK with no FETCH response: the mail is gone, it is the one case skipped
-	if _, _, _, err := peekResponse("OK", nil); !errors.Is(err, errUIDStale) {
-		t.Fatalf("OK without a FETCH response = %v, want the expunged-mail skip", err)
-	}
-	if _, _, _, err := peekResponse("OK", []imapLine{{text: "* 3 EXISTS"}}); !errors.Is(err, errUIDStale) {
-		t.Fatalf("OK without any FETCH line = %v, want the expunged-mail skip", err)
 	}
 }
 
