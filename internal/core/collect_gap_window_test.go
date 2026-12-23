@@ -9,7 +9,7 @@ func TestPlanGapFillsWidensARenumberedWindowOnly(t *testing.T) {
 	const from, to = "2026-10-19T10:00:00Z", "2026-10-19T11:00:00Z"
 	cases := []struct{ reason, wantFrom, wantTo string }{
 		{GapUIDValidityReset, "2026-10-19T09:00:00Z", "2026-10-19T12:00:00Z"},
-		{GapUnreadableMessage, from, to},
+		{GapUnreadableMessage, "2026-10-12T10:00:00Z", to}, // no date for the mail: it can be older than the pass
 	}
 	for _, c := range cases {
 		candidate := gapCandidate(1, "imap", "2026-10-19T11:00:00Z", from, to)
@@ -54,5 +54,36 @@ func TestAFillThatReadNothingSaysSo(t *testing.T) {
 		if got != "" {
 			t.Errorf("%s = %q, want no reservation", name, got)
 		}
+	}
+}
+
+func TestAnUnreadableMailNotFoundKeepsItsGap(t *testing.T) {
+	const at, later = "2026-10-19T10:00:00Z", "2026-10-19T11:00:00Z"
+	dated := GapFill{Gap: RecordedGap{Reason: GapUnreadableMessage, From: at, To: at}}
+	undated := GapFill{Gap: RecordedGap{Reason: GapUnreadableMessage, From: at, To: later}}
+	resumed := undated
+	resumed.Cursor = at
+	for _, c := range []struct {
+		name           string
+		fill           GapFill
+		read, inserted int
+		want           bool
+	}{
+		{"dated, nothing there", dated, 0, 0, true},
+		{"dated, read", dated, 1, 1, false},
+		{"dated, already known", dated, 1, 0, false},
+		{"undated, only known mails", undated, 4, 0, true},
+		{"undated, a new mail", undated, 4, 1, false},
+		{"resumed", resumed, 0, 0, false},
+		{"another reason", GapFill{Gap: RecordedGap{Reason: GapUIDValidityReset, From: at, To: later}}, 0, 0, false},
+	} {
+		if got := GapMailMissing(c.fill, c.read, c.inserted); got != c.want {
+			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+	plan := PlanGapFills(gapFillInput(GapCandidate{Gap: RecordedGap{ID: 1, Connector: "imap", Account: "main",
+		Channel: "INBOX", From: at, To: at, Reason: GapUnreadableMessage, RecordedAt: later}}))
+	if len(plan.Fills) != 1 || plan.Fills[0].From != at || plan.Fills[0].To != at {
+		t.Errorf("a dated mail is asked at its own instant: %+v", plan.Fills)
 	}
 }
