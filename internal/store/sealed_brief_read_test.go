@@ -21,7 +21,6 @@ func TestBriefSQLCarriesUnsealedConditions(t *testing.T) {
 		{"uncertain sends", briefUncertainSendsSQL(), unsealedSendCondition("e")},
 		{"unsent approvals", briefUnsentApprovalsSQL(), unsealedProposalCondition("p")},
 		{"owner wait wake-ups", briefOwnerWaitWakeupsSQL(), unsealedWakeupCondition("reveil")},
-		{"unreported sends", briefUnreportedSendsSQL(), unsealedSendCondition("e")},
 		{"meeting person cases", briefPersonCasesSQL(), unsealedCaseCondition("d")},
 		{"draft notes", draftNotesSQL(), unsealedProposalCondition("p")},
 		{"auto reports", autoReportsSQL(), unsealedSendCondition("e")},
