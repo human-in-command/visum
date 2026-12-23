@@ -43,25 +43,60 @@ func searchRunesPrefix(text string, n int) string {
 // searchSpace reports whether Python's text utilities treat r as whitespace here: the Unicode spaces, plus
 // the information separators Python also strips.
 func searchSpace(r rune) bool {
+	if r > ' ' && r < utf8.RuneSelf {
+		return false
+	}
 	return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f)
 }
 
-// CleanSearchText collapses every whitespace run to one space and trims the ends (`nettoyer`).
+// CleanSearchText collapses every whitespace run to one space and trims the ends (`nettoyer`). The words are copied
+// whole, and a text already clean is returned as it is: every message goes through here at each count of the index.
 func CleanSearchText(text string) string {
+	if !utf8.ValidString(text) {
+		text = string([]rune(text)) // one replacement character per invalid byte
+	}
+	if cleanSearchText(text) {
+		return text
+	}
 	var out strings.Builder
-	pending := false
-	for _, r := range text {
-		if searchSpace(r) {
-			pending = true
-			continue
+	out.Grow(len(text))
+	word := -1 // where the word being read starts, -1 between two words
+	endWord := func(end int) {
+		if word < 0 {
+			return
 		}
-		if pending && out.Len() > 0 {
+		if out.Len() > 0 {
 			out.WriteByte(' ')
 		}
-		pending = false
-		out.WriteRune(r)
+		out.WriteString(text[word:end])
+		word = -1
 	}
+	for i, r := range text {
+		switch {
+		case searchSpace(r):
+			endWord(i)
+		case word < 0:
+			word = i
+		}
+	}
+	endWord(len(text))
 	return out.String()
+}
+
+// cleanSearchText reports whether a valid text is already clean: no whitespace but one space between two words.
+func cleanSearchText(text string) bool {
+	space := true // a space here would lead the text or follow another one
+	for _, r := range text {
+		if !searchSpace(r) {
+			space = false
+			continue
+		}
+		if r != ' ' || space {
+			return false
+		}
+		space = true
+	}
+	return !space || text == ""
 }
 
 // isSearchInvisible reports whether r is one of the invisible characters mails are padded with.
@@ -91,9 +126,8 @@ func ReadableSearchText(text string) string {
 	return out.String()
 }
 
-// TruncateSearchText cleans a text and cuts it at limit code points (`tronquer`).
-func TruncateSearchText(text string, limit int) string {
-	cleaned := CleanSearchText(text)
+// truncateCleanText cuts an already clean text at limit code points (`tronquer`).
+func truncateCleanText(cleaned string, limit int) string {
 	if countSearchRunes(cleaned) <= limit {
 		return cleaned
 	}

@@ -71,7 +71,7 @@ func indexedHead(pieces []string, maxChars int) (string, bool) {
 			kept = append(kept, cleaned)
 		}
 	}
-	text := TruncateSearchText(strings.Join(kept, " "), maxChars)
+	text := truncateCleanText(strings.Join(kept, " "), maxChars)
 	return text, UsefulSearchChars(text) >= MinUsefulSearchChars
 }
 
