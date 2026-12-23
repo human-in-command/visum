@@ -45,8 +45,7 @@ func runAgendaBlock(argv []string, prog0 string, req request, group groupVerb, s
 		if len(sub.unknown) > 0 {
 			return writeUsage(argv, nil, unrecognizedReason(sub.unknown), stdout, stderr)
 		}
-		return writeUsage(argv, stringPointer("agenda block"),
-			"the following arguments are required: <verb>", stdout, stderr)
+		return writeVerbsRequired(argv, "agenda block", stdout, stderr)
 	}
 	public := "agenda block " + sub.verb
 	leaf, known := commandOf(public)

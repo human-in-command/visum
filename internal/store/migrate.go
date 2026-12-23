@@ -1,7 +1,7 @@
 // Migrate brings a database to LatestVersion the way depot.migrer does in Python, on the one connection of the store:
 // a database is recognised first (new, 0.3.2, on the chain, unknown or newer, the last two refused intact), then each
-// missing migration runs in its own BEGIN IMMEDIATE transaction, foreign keys off around it and checked before its
-// COMMIT, `PRAGMA user_version` moved in the same transaction. The bridge columns are then given their generic names
+// missing migrations run together in one BEGIN IMMEDIATE transaction, foreign keys off around it and checked before
+// its COMMIT, `PRAGMA user_version` moved in the same transaction. The bridge columns are then given their generic names
 // and the default settings seeded.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
@@ -56,8 +56,8 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 // is: the pool is set to one connection. The journal mode, the busy timeout and the foreign keys come from the DSN
 // (FileDSN), so they hold on every connection the pool makes; foreign keys are turned back on here once the chain
 // ran, for a database opened without that DSN (in memory). A database the chain does not know (ErrUnknownSchema) or a newer one (ErrNewerSchema) is
-// refused, its schema and version untouched; a migration that fails or adds foreign key violations is rolled back,
-// the ones before it kept.
+// refused, its schema and version untouched; when a migration fails, adds foreign key violations or is interrupted,
+// the whole upgrade is rolled back and the database stays as it was.
 func MigrateWith(ctx context.Context, db *sql.DB, opts MigrateOptions) (err error) {
 	if cerr := checkChain(chain); cerr != nil {
 		return fmt.Errorf("the migration chain is broken, nothing was run: %w", cerr)
@@ -97,22 +97,27 @@ func MigrateWith(ctx context.Context, db *sql.DB, opts MigrateOptions) (err erro
 		return fmt.Errorf("%w (version %d)", ErrUnknownSchema, version)
 	case actionNewer:
 		return fmt.Errorf("%w (version %d, this Visum knows up to %d)", ErrNewerSchema, version, LatestVersion)
-	case actionRenumber032:
-		// the same schema under a new number: nothing else changes
-		if err := execAll(ctx, c, fmt.Sprintf("PRAGMA user_version=%d", start)); err != nil {
-			return err
-		}
-		version = start
-	case actionChain:
+	case actionRenumber032, actionChain:
 	}
 
 	env := newMigrationEnv(opts)
-	steps := append([]migrationStep{{BaseVersion, execScript(BaseSQL)}}, chain...)
-	for _, step := range steps {
+	run := upgrade{renumber: action == actionRenumber032, start: start}
+	if run.renumber {
+		version = start // the same schema under a new number
+	}
+	for _, step := range append([]migrationStep{{BaseVersion, execScript(BaseSQL)}}, chain...) {
 		if step.version > version {
-			if err := applyStep(ctx, c, step, env); err != nil {
-				return err
-			}
+			run.steps = append(run.steps, step)
+		}
+	}
+	if run.renumber || len(run.steps) > 0 {
+		err := run.apply(ctx, c, env, false)
+		if errors.Is(err, errViolationsFound) {
+			// rare: run it again, step by step, to tell the violations already there from those a migration adds
+			err = run.apply(ctx, c, env, true)
+		}
+		if err != nil {
+			return err
 		}
 	}
 	for _, r := range bridgeRenames {
@@ -144,54 +149,119 @@ func newMigrationEnv(opts MigrateOptions) *migrationEnv {
 	return env
 }
 
-// applyStep runs one migration in its own transaction. Foreign keys are turned off outside the transaction (a pragma
-// without effect inside one), so a migration may make a parent table again without breaking its children; the check
-// before COMMIT refuses a migration that adds violations (the ones already there are not its business). Two
-// processes migrating together: one migrates, the other waits on BEGIN IMMEDIATE, then finds the step done.
-func applyStep(ctx context.Context, c *sql.Conn, step migrationStep, env *migrationEnv) (err error) {
+// upgrade is what one database is missing: its steps, and for a 0.3.2 one the number it first takes.
+type upgrade struct {
+	steps    []migrationStep
+	renumber bool
+	start    int64
+}
+
+// errViolationsFound stops a quick upgrade whose final check reports rows: only a careful one can tell whose they are.
+var errViolationsFound = errors.New("foreign key violations found after the upgrade")
+
+// apply runs every step in one transaction, so that a failure or an interruption leaves the database as it was.
+// Foreign keys are turned off outside the transaction (a pragma without effect inside one), so a migration may make
+// a parent table again without breaking its children. Quick, the whole base is checked once, before COMMIT, and any
+// row reported stops it. Careful, it is checked before the steps and after each one, and only a step that adds
+// violations is refused (the ones already there are not its business). Two processes upgrading together: one does
+// it, the other waits on BEGIN IMMEDIATE, then finds the steps done.
+func (u upgrade) apply(ctx context.Context, c *sql.Conn, env *migrationEnv, careful bool) (err error) {
 	if err := execAll(ctx, c, "PRAGMA foreign_keys=OFF", "BEGIN IMMEDIATE"); err != nil {
-		return fmt.Errorf("migration %d: %w", step.version, err)
+		return fmt.Errorf("upgrade the database: %w", err)
 	}
 	committed := false
 	defer func() {
 		cleanup := context.WithoutCancel(ctx)
 		if !committed {
-			if _, rerr := c.ExecContext(cleanup, "ROLLBACK"); rerr != nil {
-				err = errors.Join(err, fmt.Errorf("migration %d: roll back: %w", step.version, rerr))
+			// SQLite has already rolled back after some failures, a full disk among them: nothing left to undo then
+			if _, rerr := c.ExecContext(cleanup, "ROLLBACK"); rerr != nil && !noTransaction(rerr) {
+				err = errors.Join(err, fmt.Errorf("roll the upgrade back: %w", rerr))
 			}
 		}
 		if _, ferr := c.ExecContext(cleanup, "PRAGMA foreign_keys=ON"); ferr != nil {
-			err = errors.Join(err, fmt.Errorf("migration %d: turn foreign keys back on: %w", step.version, ferr))
+			err = errors.Join(err, fmt.Errorf("turn foreign keys back on: %w", ferr))
 		}
 	}()
 	current, err := userVersion(ctx, c)
 	if err != nil {
 		return err
 	}
-	if current < step.version {
-		before, err := foreignKeyViolations(ctx, c)
-		if err != nil {
+	if u.renumber && current == Version032 {
+		if err := execAll(ctx, c, fmt.Sprintf("PRAGMA user_version=%d", u.start)); err != nil {
 			return err
 		}
+		current = u.start
+	}
+	pending := []migrationStep{}
+	for _, step := range u.steps {
+		if step.version > current {
+			pending = append(pending, step)
+		}
+	}
+	if len(pending) > 0 {
+		if err := applySteps(ctx, c, pending, env, careful); err != nil {
+			return err
+		}
+	}
+	if err := execAll(ctx, c, "COMMIT"); err != nil {
+		return fmt.Errorf("upgrade the database: %w", err)
+	}
+	committed = true
+	return nil
+}
+
+// applySteps runs the steps inside the open transaction, moving `PRAGMA user_version` with each.
+func applySteps(ctx context.Context, c *sql.Conn, steps []migrationStep, env *migrationEnv, careful bool) error {
+	at, done := watchMigration(len(steps))
+	defer done()
+	before := 0
+	var err error
+	if careful {
+		if before, err = foreignKeyViolations(ctx, c); err != nil {
+			return err
+		}
+	}
+	for i, step := range steps {
+		at(i + 1)
 		if err := step.apply(ctx, c, env); err != nil {
 			return fmt.Errorf("migration %d: %w", step.version, err)
 		}
-		after, err := foreignKeyViolations(ctx, c)
-		if err != nil {
-			return err
-		}
-		if after > before {
-			return fmt.Errorf("migration %d: %w: %d more", step.version, ErrForeignKeyViolations, after-before)
+		if careful {
+			after, err := foreignKeyViolations(ctx, c)
+			if err != nil {
+				return err
+			}
+			if after > before {
+				return fmt.Errorf("migration %d: %w: %d more", step.version, ErrForeignKeyViolations, after-before)
+			}
+			before = after
 		}
 		if err := execAll(ctx, c, fmt.Sprintf("PRAGMA user_version=%d", step.version)); err != nil {
 			return fmt.Errorf("migration %d: %w", step.version, err)
 		}
 	}
-	if err := execAll(ctx, c, "COMMIT"); err != nil {
-		return fmt.Errorf("migration %d: %w", step.version, err)
+	if careful {
+		return nil
 	}
-	committed = true
+	at(len(steps) + 1)
+	found, err := foreignKeyViolations(ctx, c)
+	if err != nil {
+		return err
+	}
+	if found > 0 {
+		return errViolationsFound
+	}
 	return nil
+}
+
+// applyStep runs one migration as an upgrade of its own.
+func applyStep(ctx context.Context, c *sql.Conn, step migrationStep, env *migrationEnv) error {
+	return upgrade{steps: []migrationStep{step}}.apply(ctx, c, env, true)
+}
+
+// noTransaction reports SQLite's answer to a ROLLBACK when no transaction is open.
+func noTransaction(err error) bool {
+	return strings.Contains(err.Error(), "no transaction is active")
 }
 
 // userVersion reads `PRAGMA user_version`.

@@ -3572,7 +3572,7 @@
   },
   "link": {
    "description": {
-    "text": "links between records: search"
+    "key": "grp.lien"
    },
    "kind": "group",
    "verbs": {
@@ -5352,7 +5352,7 @@
   },
   "note": {
    "description": {
-    "text": "free notes attached to records"
+    "key": "grp.note"
    },
    "kind": "group",
    "verbs": {

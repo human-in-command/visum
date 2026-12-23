@@ -19,12 +19,77 @@ Global options, read before the command:
 
 Help of one command: visum <object> --help, visum <object> <verb> --help
 
-Objects:
-  agenda, approval, attachment, auto, backup, brief, candidates, case, channel, checkpoint,
-  client-key, collect, collection, connection, context, delivery, demo, exchanges, follow, group,
-  health, help, learning, link, log, mail, mandate, mcp, message, mode, note, person, phase,
-  preflight, proposal, propose, react, reading, register, repo, report, route, routing, rule,
-  search, send, serve, setting, space, state, style, to-handle, topic, wakeup, watch, welcome
+Objects, in the order of a day (`visum <object> --help` lists the verbs of one):
+
+Start here:
+  welcome               what a new session reads first: role, mandates, wake-ups, rules
+  to-handle             the conversations that need the owner, in sections
+  brief                 the briefing: what is left to do, where a client or topic stands
+  state                 application status: collection, auto mode, phase, database
+  health                whether collection works: one verdict per account
+
+Read and search:
+  search                indicative semantic search across messages, people, cases and rules
+  message               messages: search, read, qualify, who wrote them
+  context               everything known around one message, person or case
+  exchanges             recent exchanges with one person, across all channels
+  link                  links between records: find what is linked to an external object
+  attachment            files attached to messages: list them and read them
+  candidates            decision statistics by conversation, person and topic
+
+Remember (people, cases, topics, notes):
+  person                contacts: profiles, facts, trust, duplicates and merges
+  case                  cases: one topic followed over several messages, its status and links
+  topic                 topics: what they cover, and the repository they link to
+  note                  free notes attached to people, cases, topics and messages
+  group                 groups of people, named once for the rules and mandates
+  register              the decision log: each message that calls for a reply, and the judgment
+  log                   a journal of what was said and done
+
+Write and send (guarded by pre-flight, proposal, mandate):
+  send                  send a reply, under the send-mode rules
+  mail                  email: search, read threads, reply, forward, create
+  propose               propose a reply to the owner, who then decides
+  react                 react to a message (thumbs up...), without sending text
+  preflight             the mandatory check before any write that leaves Visum
+  proposal              reply drafts proposed to the owner, and the owner's decisions
+  agenda                the owner's calendar: meetings, invitations to answer, time blocks
+  delivery              sends whose outcome is unknown: check them and close them
+
+Rules and autonomy (the owner decides):
+  rule                  rules the agent must remember, shown when they matter
+  follow                what the owner wants to see first: follow-up rules at five levels
+  mandate               what the owner lets the agent do alone, and under which conditions
+  auto                  the automatic-send switch: see it, stop it, restart it
+  phase                 the adoption phase of the assistant: how much it may do alone
+  style                 the owner's writing style, per person and per topic
+  wakeup                agent wake-ups: when the agent was woken, and closing them
+  approval              the owner's recorded approvals, and their verification
+  learning              what the agent should review to learn from the owner's corrections
+  reading               closing the old unread messages the owner has already seen
+
+Collect and accounts:
+  collect               one collection pass over every active account
+  collection            collecting messages and events from the accounts: state and catch-up
+  channel               conversations (chats, mail threads, channels) and their members
+  space                 the configured spaces (work, personal...) and their accounts
+  watch                 a polling daemon that collects on a schedule, without cron
+
+Setup and tools:
+  help                  the help pages: roles, writes, JSON, errors, bridge
+  demo                  a fictional trial database, to try Visum without an account
+  backup                a consistent copy of the database, with rotation
+  connection            connect Visum to the owner's account (sign-in code)
+  serve                 serve Visum calls on a local socket, for another user's agent
+  mcp                   serve Visum as tools for an MCP client, over stdio
+  client-key            keys that other programs present to Visum, and what each may do
+  repo                  code repositories, and the agents that work on them
+  routing               who handles a topic: the router and its coverage
+  route                 who handles a topic, person or message: repository, machine, agent
+  mode                  the send-mode rules, and which one applies to a conversation
+  checkpoint            the fixed moments when the agent takes stock of what is pending
+  setting               personal settings: wake hours, checkpoint times, delays
+  report                reports to the owner on what was sent automatically
 $ visum nope
 [exit 2]
 visum: error: argument <object> [verb]: invalid choice: 'nope' (choose from agenda, approval, attachment, auto, backup, brief, candidates, case, channel, checkpoint, client-key, collect, collection, connection, context, delivery, demo, exchanges, follow, group, health, help, learning, link, log, mail, mandate, mcp, message, mode, note, person, phase, preflight, proposal, propose, react, reading, register, repo, report, route, routing, rule, search, send, serve, setting, space, state, style, to-handle, topic, wakeup, watch, welcome)
@@ -51,7 +116,7 @@ $ visum agenda --help
 [exit 0]
 usage: visum agenda [-h] <verb> ...
 
-calendar: events, pending invitations, decisions, conflicts and placeholder blocks
+the owner's calendar: meetings, invitations to answer, time blocks
 
 positional arguments:
   <verb>
@@ -83,6 +148,20 @@ $ visum agenda
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `agenda`:
+  block                 placeholder blocks set while waiting for an official invitation
+  blocks                assistant blocks, their official invitation
+  confirm               confirm a calendar pre-flight
+  conflicts             upcoming overlaps between events that matter, with the owner's decision
+  create                place a BLOCK in the owner's calendar
+  decision              log what the owner decides about a meeting (versioned)
+  decisions             owner's decisions on meetings (current or full history)
+  delete                delete an assistant block or an event the owner organizes (pre-flight)
+  list                  owner's calendar (local times): owner's response, current decision
+  meeting               create a MEETING with explicit attendees and a Teams link
+  modify                modify an assistant block or an event the owner organizes (pre-flight)
+  pending               invitations awaiting the owner's response: organizer, key attendees
+  reply                 accept, decline, or tentatively respond to an invitation
 $ visum agenda nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from block, blocks, confirm, conflicts, create, decision, decisions, delete, list, meeting, modify, pending, reply)
@@ -120,6 +199,10 @@ $ visum agenda block
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `agenda block`:
+  link                  link an assistant-placed block to the official invitation that replaces it
+  propose-removal       log that removing the block was proposed to the owner (database write only)
+  remove                remove a block from the owner's calendar (pre-flight, matrix mode)
 $ visum agenda block nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from link, propose-removal, remove)
@@ -452,7 +535,7 @@ $ visum approval --help
 [exit 0]
 usage: visum approval [-h] <verb> ...
 
-the owner's recorded approvals: list and verify
+the owner's recorded approvals, and their verification
 
 positional arguments:
   <verb>
@@ -466,6 +549,9 @@ $ visum approval
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `approval`:
+  list                  recorded owner approvals
+  verify                verify an owner approval via the control bridge and store it
 $ visum approval nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from list, verify)
@@ -512,7 +598,7 @@ $ visum attachment --help
 [exit 0]
 usage: visum attachment [-h] <verb> ...
 
-attachments: read
+files attached to messages: list them and read them
 
 positional arguments:
   <verb>
@@ -527,6 +613,9 @@ $ visum attachment
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `attachment`:
+  list                  list the attachments of one message at the source and record them
+  read                  download an attachment (mail or chat file) or pasted image, mark it read
 $ visum attachment nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from list, read)
@@ -572,7 +661,7 @@ $ visum auto --help
 [exit 0]
 usage: visum auto [-h] <verb> ...
 
-automatic-send switch: state, suspend, resume
+the automatic-send switch: see it, stop it, restart it
 
 positional arguments:
   <verb>
@@ -586,6 +675,10 @@ $ visum auto
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `auto`:
+  resume                re-enable automatic sending (owner's approval required)
+  state                 kill switch, phase, and active mandates
+  suspend               stop all automatic sending (global kill switch)
 $ visum auto nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from resume, state, suspend)
@@ -686,7 +779,7 @@ $ visum case --help
 [exit 0]
 usage: visum case [-h] <verb> ...
 
-cases: open, link, show, change state
+cases: one topic followed over several messages, its status and links
 
 positional arguments:
   <verb>
@@ -704,6 +797,13 @@ $ visum case
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `case`:
+  link                  link a case to an external object (issue tracker ticket, control channel...)
+  list                  open cases (or --all / --state)
+  open                  open a new case (--from-message: with the open burst of its conversation)
+  show                  case details, status history, people, links, recent messages
+  state                 change a case's status; closing or abandoning closes its open messages
+  unlink                remove a link from a case (owner's approval required)
 $ visum case nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from link, list, open, show, state, unlink)
@@ -822,7 +922,7 @@ $ visum channel --help
 [exit 0]
 usage: visum channel [-h] <verb> ...
 
-conversations (channels): list, set, reactive mode, members
+conversations (chats, mail threads, channels) and their members
 
 positional arguments:
   <verb>
@@ -843,6 +943,12 @@ $ visum channel
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `channel`:
+  attach-members        link chat members to people
+  list                  known conversations (chats, mail threads), most recent first
+  make-reactive         temporary reactive mode for a conversation
+  reactive              conversations currently in reactive mode
+  set                   register a known conversation
 $ visum channel nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from attach-members, list, make-reactive, reactive, set)
@@ -926,7 +1032,7 @@ $ visum checkpoint --help
 [exit 0]
 usage: visum checkpoint [-h] <verb> ...
 
-checkpoints (8h, 13h, 17h): close
+the fixed moments when the agent takes stock of what is pending
 
 positional arguments:
   <verb>
@@ -942,6 +1048,9 @@ $ visum checkpoint
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `checkpoint`:
+  close                 close a checkpoint
+  list                  the effective checkpoint schedule per scope
 $ visum checkpoint nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from close, list)
@@ -982,7 +1091,7 @@ $ visum client-key --help
 [exit 0]
 usage: visum client-key [-h] <verb> ...
 
-client keys an agent presents when access_mode is protected
+keys that other programs present to Visum, and what each may do
 
 positional arguments:
   <verb>
@@ -1003,6 +1112,16 @@ $ visum client-key
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `client-key`:
+  caps                  set the automatic-send caps of one client key
+  create                issue a new client key and show it once
+  list                  list the client keys, their label, prefix and state
+  revoke                revoke one client key by its id
+  role                  change the role of one client key
+  scope                 set or clear the spaces and accounts a client key may read
+  subscribe             wake a client key for an account, a space, a topic or a wake-up reason
+  unsubscribe           stop waking a client key for an account, a space, a topic or a reason
+  wake                  set or remove the program that wakes a client key (owner's terminal only)
 $ visum client-key nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from caps, create, list, revoke, role, scope, subscribe, unsubscribe, wake)
@@ -1191,7 +1310,7 @@ $ visum collection --help
 [exit 0]
 usage: visum collection [-h] <verb> ...
 
-collection state, seeding and history catch-up
+collecting messages and events from the accounts: state and catch-up
 
 positional arguments:
   <verb>
@@ -1213,6 +1332,12 @@ $ visum collection
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `collection`:
+  backfill-accounts     correct the account and the system recorded on past channels, events
+  fill-gaps             Fills the recorded gaps by hand or after a run
+  history               READ-ONLY M365 historical backfill
+  seed                  initial pass: store existing items as closed (bootstrap), no wake-ups
+  state                 latest passes, cursors, hot chats, reactive channels, open wake-ups
 $ visum collection nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from backfill-accounts, fill-gaps, history, seed, state)
@@ -1337,7 +1462,7 @@ $ visum context --help
 [exit 0]
 usage: visum context [-h] <verb> ...
 
-everything known around a message, a person or a case
+everything known around one message, person or case
 
 positional arguments:
   <verb>
@@ -1352,6 +1477,10 @@ $ visum context
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `context`:
+  case                  everything needed to dig into a case, in one call
+  message               dig into a message: its conversation, the person, past replies
+  person                everything needed to dig into a person, in one call
 $ visum context nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from case, message, person)
@@ -1407,7 +1536,7 @@ $ visum delivery --help
 [exit 0]
 usage: visum delivery [-h] <verb> ...
 
-deliveries whose outcome is uncertain: list and resolve
+sends whose outcome is unknown: check them and close them
 
 positional arguments:
   <verb>
@@ -1420,6 +1549,9 @@ $ visum delivery
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `delivery`:
+  resolve               close an uncertain send after verifying the conversation
+  uncertain             send reservations with unknown outcome (message may have been sent)
 $ visum delivery nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from resolve, uncertain)
@@ -1491,8 +1623,7 @@ $ visum follow --help
 [exit 0]
 usage: visum follow [-h] <verb> ...
 
-follow-up rules: what the owner wants to see, at five levels (urgent, follow, checkpoint, watch,
-mute)
+what the owner wants to see first: follow-up rules at five levels
 
 positional arguments:
   <verb>
@@ -1512,6 +1643,12 @@ $ visum follow
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `follow`:
+  list                  active follow-up rules (--all: removed ones too)
+  priority              set or clear (none) the priority of a follow-up rule
+  remove                remove a follow-up rule (owner's approval required)
+  set                   set a follow-up rule, at one of five levels: one axis and --level
+  test                  try a follow-up rule on the messages of a period before setting it
 $ visum follow nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from list, priority, remove, set, test)
@@ -1619,7 +1756,7 @@ $ visum group --help
 [exit 0]
 usage: visum group [-h] <verb> ...
 
-groups of people, to name them once in rules and mandates
+groups of people, named once for the rules and mandates
 
 positional arguments:
   <verb>
@@ -1635,6 +1772,11 @@ $ visum group
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `group`:
+  add                   create a group of people, to name them once in rules and mandates
+  list                  the groups and who is in them
+  member                put people in a group, or take them out
+  show                  a group: who is in it, the mandates and rules that use it, its trace
 $ visum group nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from add, list, member, show)
@@ -1724,7 +1866,7 @@ $ visum learning --help
 [exit 0]
 usage: visum learning [-h] <verb> ...
 
-learning signals: what the agent should review and how often
+what the agent should review to learn from the owner's corrections
 
 positional arguments:
   <verb>
@@ -1743,6 +1885,12 @@ $ visum learning
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `learning`:
+  ignore                permanently ignore a learning signal (false positive, topic not to frame)
+  mark-done             close a learning pass
+  postpone              snooze a learning signal for N days
+  reset                 clear cooldown, snooze
+  signals               proactive learning signals scored by recent activity
 $ visum learning nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from ignore, mark-done, postpone, reset, signals)
@@ -1827,7 +1975,7 @@ $ visum link --help
 [exit 0]
 usage: visum link [-h] <verb> ...
 
-links between records: search
+links between records: find what is linked to an external object
 
 positional arguments:
   <verb>
@@ -1839,6 +1987,8 @@ $ visum link
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `link`:
+  search                find everything linked to an external object (e.g. tracker PROJECT-42)
 $ visum link nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from search)
@@ -1873,7 +2023,7 @@ $ visum log --help
 [exit 0]
 usage: visum log [-h] <verb> ...
 
-log: what was said and done
+a journal of what was said and done
 
 positional arguments:
   <verb>
@@ -1886,6 +2036,9 @@ $ visum log
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `log`:
+  add                   add an entry to the log
+  list                  recent log entries
 $ visum log nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from add, list)
@@ -1947,7 +2100,7 @@ $ visum mail --help
 [exit 0]
 usage: visum mail [-h] <verb> ...
 
-mail: search, thread, reply, forward, create
+email: search, read threads, reply, forward, create
 
 positional arguments:
   <verb>
@@ -1972,6 +2125,14 @@ $ visum mail
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `mail`:
+  create                create and send a new email to explicit recipients
+  dedupe                deduplicate moved emails (same internet_message_id, two rows)
+  forward               forward a received email to explicit recipients with an introductory note
+  refetch-bodies        restore line breaks and lists of Microsoft 365 emails stored flattened
+  reply                 reply by email (explicit recipients, optional CC, editable subject)
+  search                search at the source (provider syntax), read-only
+  thread                read the full thread of a known email from the source (read-only)
 $ visum mail nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from create, dedupe, forward, refetch-bodies, reply, search, thread)
@@ -2144,8 +2305,7 @@ $ visum mandate --help
 [exit 0]
 usage: visum mandate [-h] <verb> ...
 
-mandates: what the owner authorizes, under which conditions (a message goes out alone only to answer
-someone, on an allowed topic)
+what the owner lets the agent do alone, and under which conditions
 
 positional arguments:
   <verb>
@@ -2167,6 +2327,15 @@ $ visum mandate
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `mandate`:
+  confirm               activate a proposed mandate (owner's approval required)
+  list                  active and proposed mandates (--all: full history); flags due reviews
+  refuse                owner declines a proposed mandate
+  review                monthly review: owner keeps an active mandate
+  revoke                revoke a mandate (rules stop applying, nothing is deleted)
+  set                   create a mandate: active with --approval, otherwise proposed
+  suggestions           decision log stats by conversation x person x topic
+  topics                add to a mandate the topics it answers on its own
 $ visum mandate nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from confirm, list, refuse, review, revoke, set, suggestions, topics)
@@ -2335,7 +2504,7 @@ $ visum message --help
 [exit 0]
 usage: visum message [-h] <verb> ...
 
-messages: search, show, qualify, sender
+messages: search, read, qualify, who wrote them
 
 positional arguments:
   <verb>
@@ -2372,6 +2541,18 @@ $ visum message
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `message`:
+  backfill-bursts       close proposed burst messages left open after a completed send
+  claim                 claim a message before acting on it, so that no other agent answers it
+  confirm               settle the messages of a conversation that a reply of the owner may cover
+  mark                  mark one email in the owner's mailbox (flag or star) on their approval
+  qualify               set status, topic, case, or follow-up on a message
+  refetch-mail-fields   fill the typed mail fields
+  refetch-source-class  fill the source classification
+  search                full-text search (subject and body)
+  sender                correct who wrote a message (owner's approval required for `owner`)
+  sender-backfill       backfill `sender` on messages missing it
+  show                  message details, conversation, links; --fresh re-reads from the connector
 $ visum message nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from backfill-bursts, claim, confirm, mark, qualify, refetch-mail-fields, refetch-source-class, search, sender, sender-backfill, show)
@@ -2559,7 +2740,7 @@ $ visum mode --help
 [exit 0]
 usage: visum mode [-h] <verb> ...
 
-send mode: the rule matrix and what applies to a conversation
+the send-mode rules, and which one applies to a conversation
 
 positional arguments:
   <verb>
@@ -2572,6 +2753,9 @@ $ visum mode
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `mode`:
+  matrix                active matrix (system defaults and active mandates)
+  show                  explained send-mode resolution for a conversation x person x topic
 $ visum mode nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from matrix, show)
@@ -2617,7 +2801,7 @@ $ visum note --help
 [exit 0]
 usage: visum note [-h] <verb> ...
 
-free notes attached to records
+free notes attached to people, cases, topics and messages
 
 positional arguments:
   <verb>
@@ -2633,6 +2817,10 @@ $ visum note
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `note`:
+  add                   add a note on a person, case, topic, message, channel, or attachment
+  list                  active notes (--all: include retired notes)
+  remove                retire a false or outdated note
 $ visum note nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from add, list, remove)
@@ -2699,7 +2887,7 @@ $ visum person --help
 [exit 0]
 usage: visum person [-h] <verb> ...
 
-contacts: cards, facts, trust, inventory, duplicates and merges
+contacts: profiles, facts, trust, duplicates and merges
 
 positional arguments:
   <verb>
@@ -2737,6 +2925,26 @@ $ visum person
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `person`:
+  add                   create a person (trust level: unverified)
+  alias                 add an alias (dictation, owner correction...)
+  distinct              two records are two different people: the pair is no longer suggested
+  duplicates            duplicate person candidates (name, alias, similar slug, shared identity)
+  fact                  new version of a fact (stated_by_owner requires the owner's approval)
+  identities            identifiers of the people (address, account id)
+  identity-add          attach a phone number (E.164) to a known person
+  identity-confirm      confirm identifiers that were linked to a person by name alone
+  identity-unlink       unlink identifiers that were linked to the wrong person by name alone
+  inventory             inventory of the owner's contacts: received/sent volumes
+  merge                 transfer everything from the absorbed person to the kept one
+  merge-preview         inspect a merge (rows moved, closed, kept) to understand or manually undo it
+  nature                person nature (human|machine|list): read by the wake-up filter
+  seal                  seal a person (owner's decision)
+  search                fuzzy search (names, aliases, phonetics)
+  show                  full profile: facts (current and history), trust, relations, notes
+  topic                 link a person to a topic (or --remove); versioned
+  trust                 set trust level (new version)
+  unseal                lift a person's seal (owner's decision); purged messages are never restored
 $ visum person nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from add, alias, distinct, duplicates, fact, identities, identity-add, identity-confirm, identity-unlink, inventory, merge, merge-preview, nature, seal, search, show, topic, trust, unseal)
@@ -3035,7 +3243,7 @@ $ visum phase --help
 [exit 0]
 usage: visum phase [-h] <verb> ...
 
-adoption phase of the assistant: show and set
+the adoption phase of the assistant: how much it may do alone
 
 positional arguments:
   <verb>
@@ -3048,6 +3256,9 @@ $ visum phase
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `phase`:
+  set                   change operating phase (owner's approval required)
+  show                  current phase (adoption|cruise) and its reporting requirements
 $ visum phase nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from set, show)
@@ -3091,7 +3302,7 @@ $ visum preflight --help
 [exit 0]
 usage: visum preflight [-h] <verb> ...
 
-pre-flight: the mandatory check before any external write
+the mandatory check before any write that leaves Visum
 
 positional arguments:
   <verb>
@@ -3108,6 +3319,12 @@ $ visum preflight
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `preflight`:
+  cancel                cancel an unconsumed pre-flight
+  confirm               bind the exact text (sha256): confirms the pre-flight
+  list                  recent pre-flights (live computed states)
+  open                  declare a write (channel, recipients, topic, commitment): returns rules
+  show                  inspect a pre-flight, its rendered context, and its state
 $ visum preflight nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from cancel, confirm, list, open, show)
@@ -3266,7 +3483,7 @@ $ visum proposal --help
 [exit 0]
 usage: visum proposal [-h] <verb> ...
 
-reply proposals: list, show, decide
+reply drafts proposed to the owner, and the owner's decisions
 
 positional arguments:
   <verb>
@@ -3282,6 +3499,11 @@ $ visum proposal
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `proposal`:
+  decide                log the owner's answer (owner's approval) and compute the verdict
+  drop                  put away drafts that are no longer wanted
+  list                  the replies proposed (--all: every entry of the decision log)
+  show                  inspect a proposal, the owner's answers, and sends
 $ visum proposal nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from decide, drop, list, show)
@@ -3407,7 +3629,7 @@ $ visum reading --help
 [exit 0]
 usage: visum reading [-h] <verb> ...
 
-reading summary: close the old unread messages the owner has seen
+closing the old unread messages the owner has already seen
 
 positional arguments:
   <verb>
@@ -3420,6 +3642,8 @@ $ visum reading
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `reading`:
+  seen                  close the old unread messages
 $ visum reading nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from seen)
@@ -3455,7 +3679,7 @@ $ visum register --help
 [exit 0]
 usage: visum register [-h] <verb> ...
 
-decision register: every message that calls for a reply, with the judgment
+the decision log: each message that calls for a reply, and the judgment
 
 positional arguments:
   <verb>
@@ -3470,6 +3694,10 @@ $ visum register
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `register`:
+  note                  add a decision-log entry for a message calling for a reply
+  show                  decision-log entries
+  summary               judgment accuracy by person x topic (--week: last 7 days)
 $ visum register nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from note, show, summary)
@@ -3534,7 +3762,7 @@ $ visum repo --help
 [exit 0]
 usage: visum repo [-h] <verb> ...
 
-code repositories, where they live and their project agents
+code repositories, and the agents that work on them
 
 positional arguments:
   <verb>
@@ -3551,6 +3779,11 @@ $ visum repo
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `repo`:
+  complete              fill repositories from live sources
+  list                  repositories, their routing status, machines and agents
+  qualify               set a machine and/or an agent of a repository
+  show                  one repository: machines (order, fallbacks), agents, topics, what is missing
 $ visum repo nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from complete, list, qualify, show)
@@ -3637,7 +3870,7 @@ $ visum report --help
 [exit 0]
 usage: visum report [-h] <verb> ...
 
-reports to the owner on what was sent
+reports to the owner on what was sent automatically
 
 positional arguments:
   <verb>
@@ -3650,6 +3883,8 @@ $ visum report
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `report`:
+  deliveries            automatic sends not yet reported to the owner, marked as reported
 $ visum report nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from deliveries)
@@ -3694,7 +3929,7 @@ $ visum routing --help
 [exit 0]
 usage: visum routing [-h] <verb> ...
 
-routing (who handles a topic): active router and coverage
+who handles a topic: the router and its coverage
 
 positional arguments:
   <verb>
@@ -3707,6 +3942,8 @@ $ visum routing
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `routing`:
+  coverage              active router; topics without a repository, repositories without a machine
 $ visum routing nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from coverage)
@@ -3737,7 +3974,7 @@ $ visum rule --help
 [exit 0]
 usage: visum rule [-h] <verb> ...
 
-rules: what the agent must remember, shown when it matters
+rules the agent must remember, shown when they matter
 
 positional arguments:
   <verb>
@@ -3756,6 +3993,13 @@ $ visum rule
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `rule`:
+  add                   add a rule: one sentence, when it matters, what it concerns
+  attach                change when a rule matters and what it concerns
+  confirm               the owner confirms a rule you inferred: it becomes one they stated
+  list                  rules in force (--all: removed and ended ones too)
+  remove                remove a rule
+  show                  a rule, the words it came from, the rules it replaced, its trace
 $ visum rule nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from add, attach, confirm, list, remove, show)
@@ -3991,6 +4235,10 @@ $ visum setting
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `setting`:
+  list                  personal settings: value, default and where the value comes from
+  reset                 drop a value set with `setting set`: back to assistant.ini or the default
+  set                   change a personal setting, from the next pass on
 $ visum setting nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from list, reset, set)
@@ -4050,7 +4298,7 @@ $ visum space --help
 [exit 0]
 usage: visum space [-h] <verb> ...
 
-configured spaces and their accounts
+the configured spaces (work, personal...) and their accounts
 
 positional arguments:
   <verb>
@@ -4062,6 +4310,8 @@ $ visum space
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `space`:
+  list                  active spaces (id, slug, name, category) and their accounts
 $ visum space nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from list)
@@ -4100,7 +4350,7 @@ $ visum style --help
 [exit 0]
 usage: visum style [-h] <verb> ...
 
-the owner's writing style: resolve, seed, import, validate
+the owner's writing style, per person and per topic
 
 positional arguments:
   <verb>
@@ -4124,6 +4374,15 @@ $ visum style
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `style`:
+  import                import a JSON file of style proposals (proposed rows, source observed)
+  list                  active style rows (--all: include closed ones)
+  refuse                owner declines a style proposal (owner's approval required)
+  resolve               resolve applicable style for a person / channel / topic
+  seed                  seed weak style proposals from profile facts (informal address/tone/moment)
+  show                  inspect a style row, its approval, versions, and history
+  to-validate           one line per contact/topic to validate
+  validate              owner validates a style proposal (owner's approval required)
 $ visum style nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from import, list, refuse, resolve, seed, show, to-validate, validate)
@@ -4264,7 +4523,7 @@ $ visum topic --help
 [exit 0]
 usage: visum topic [-h] <verb> ...
 
-topics: list, set, link to a repository
+topics: what they cover, and the repository they link to
 
 positional arguments:
   <verb>
@@ -4279,6 +4538,10 @@ $ visum topic
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `topic`:
+  list                  known topics and their scope
+  repo                  link a topic to a repository
+  set                   create or update a topic
 $ visum topic nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from list, repo, set)
@@ -4351,7 +4614,7 @@ $ visum wakeup --help
 [exit 0]
 usage: visum wakeup [-h] <verb> ...
 
-agent wake-ups: list, show, close
+agent wake-ups: when the agent was woken, and closing them
 
 positional arguments:
   <verb>
@@ -4371,6 +4634,13 @@ $ visum wakeup
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `wakeup`:
+  close                 close a wake-up (acted or nothing to do)
+  incoming              incoming-message wake-up (adoption phase): state | enable | disable
+  list                  open wake-ups (or --all)
+  pace                  how often a group may wake the agent: set, list, stop
+  show                  first call after a wake-up: reason, messages, short context
+  test                  try the wake command once, without a real wake-up
 $ visum wakeup nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from close, incoming, list, pace, show, test)
@@ -4450,6 +4720,10 @@ $ visum wakeup pace
 [exit 2]
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `wakeup pace`:
+  list                  wake-up paces in force
+  set                   limit how often a group or channel wakes you (your own choice, no approval)
+  stop                  stop a wake-up pace: what it held wakes you at the next pass
 $ visum wakeup pace nope
 [exit 2]
 visum: error: argument <verb>: invalid choice: 'nope' (choose from list, set, stop)

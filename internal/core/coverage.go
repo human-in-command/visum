@@ -40,11 +40,36 @@ var coverageGroupChannels = []string{"chat_groupe", "canal_equipe"}
 
 // orderKey is (received instant, id): the order of a conversation.
 func orderKey(m TriageMessage) (time.Time, int64) {
+	if at, ok := canonicalUTC(m.ReceivedAt); ok {
+		return at, m.ID
+	}
 	at, err := ParseUTC(m.ReceivedAt)
 	if err != nil {
 		at = time.Time{}
 	}
 	return at, m.ID
+}
+
+// canonicalUTC reads the one form the base stores, `2006-01-02T15:04:05Z`, as ParseUTC does and far faster: a
+// conversation is dated once per open message. False for any other text, which ParseUTC then reads.
+func canonicalUTC(s string) (time.Time, bool) {
+	const shape = "0000-00-00T00:00:00Z"
+	if len(s) != len(shape) {
+		return time.Time{}, false
+	}
+	for i := 0; i < len(shape); i++ {
+		if shape[i] == '0' && (s[i] < '0' || s[i] > '9') || shape[i] != '0' && s[i] != shape[i] {
+			return time.Time{}, false
+		}
+	}
+	two := func(i int) int { return int(s[i]-'0')*10 + int(s[i+1]-'0') }
+	year, month, day := two(0)*100+two(2), two(5), two(8)
+	hour, minute, second := two(11), two(14), two(17)
+	if month < 1 || month > 12 || day < 1 || hour > 23 || minute > 59 || second > 59 {
+		return time.Time{}, false
+	}
+	at := time.Date(year, time.Month(month), day, hour, minute, second, 0, time.UTC)
+	return at, at.Day() == day // a day past the end of its month is not a date
 }
 
 // beforeKey reports whether order key a sorts strictly before b.
@@ -72,7 +97,7 @@ func replySender(m TriageMessage) string {
 // CoverageByReply is why reply may cover message, or false when it does not. It never closes
 // anything: the agent reads the reply and decides.
 func CoverageByReply(message, reply TriageMessage, channelType string, discussion []TriageMessage) (string, bool) {
-	if IsTriageReplyMessage(message) || !containsString([]string{"nouveau", "a_lire", "a_repondre"}, message.Status) { //nolint:misspell // stored status values, shared with Python
+	if !coverable(message, channelType) {
 		return "", false
 	}
 	mTime, mID := orderKey(message)
@@ -80,15 +105,41 @@ func CoverageByReply(message, reply TriageMessage, channelType string, discussio
 	if !beforeKey(mTime, mID, rTime, rID) {
 		return "", false
 	}
-	if !containsString(coverageDirectChannels, channelType) && !containsString(coverageGroupChannels, channelType) {
-		return "", false
+	interleaved := false
+	for _, other := range discussion {
+		if !interleaves(message, other) {
+			continue
+		}
+		oTime, oID := orderKey(other)
+		if beforeKey(mTime, mID, oTime, oID) && beforeKey(oTime, oID, rTime, rID) {
+			interleaved = true
+			break
+		}
 	}
+	return coverageCause(message, replySender(reply), mTime, rTime, channelType, interleaved)
+}
+
+// coverable says whether a reply may cover message at all.
+func coverable(message TriageMessage, channelType string) bool {
+	return !IsTriageReplyMessage(message) &&
+		containsString([]string{"nouveau", "a_lire", "a_repondre"}, message.Status) && //nolint:misspell // stored status values, shared with Python
+		(containsString(coverageDirectChannels, channelType) || containsString(coverageGroupChannels, channelType))
+}
+
+// interleaves says whether other, standing between message and a reply in a group, may be what the reply answers.
+func interleaves(message, other TriageMessage) bool {
+	return !IsTriageReplyMessage(other) &&
+		(message.AuthorPersonID == nil || other.AuthorPersonID == nil || *other.AuthorPersonID != *message.AuthorPersonID)
+}
+
+// coverageCause is the cause of a reply of sender, sent at rTime after a coverable message of mTime.
+func coverageCause(message TriageMessage, sender string, mTime, rTime time.Time, channelType string,
+	interleaved bool) (string, bool) {
 	if message.StatusBy != nil && *message.StatusBy != "code" && message.StatusAt != "" {
 		if decided, err := ParseUTC(message.StatusAt); err == nil && decided.After(rTime) {
 			return "", false // a decision after the reply: that reply no longer covers
 		}
 	}
-	sender := replySender(reply)
 	if sender == "" || sender == "assistant" {
 		return "", false
 	}
@@ -102,13 +153,8 @@ func CoverageByReply(message, reply TriageMessage, channelType string, discussio
 		}
 		return CoverageOwnerReply, true
 	}
-	for _, other := range discussion {
-		oTime, oID := orderKey(other)
-		between := beforeKey(mTime, mID, oTime, oID) && beforeKey(oTime, oID, rTime, rID)
-		if between && !IsTriageReplyMessage(other) &&
-			(message.AuthorPersonID == nil || other.AuthorPersonID == nil || *other.AuthorPersonID != *message.AuthorPersonID) {
-			return CoverageGroupInterleaved, true
-		}
+	if interleaved {
+		return CoverageGroupInterleaved, true
 	}
 	if delay >= coverageGroupMinutes*time.Minute {
 		return CoverageLateReply, true
@@ -117,29 +163,66 @@ func CoverageByReply(message, reply TriageMessage, channelType string, discussio
 }
 
 // Coverage is the reply of discussion that may cover message: the first direct owner reply, else the
-// first reply of any other cause.
+// first reply of any other cause, first in the order of the conversation. discussion needs no order: it is
+// read twice and never sorted, one call being made per open message of a conversation.
 func Coverage(message TriageMessage, discussion []TriageMessage, channelType string) (CoverageResult, bool) {
-	ordered := append([]TriageMessage(nil), discussion...)
-	sortTriageMessages(ordered)
-	var first *CoverageResult
-	for _, r := range ordered {
-		if replySender(r) == "" {
+	if !coverable(message, channelType) {
+		return CoverageResult{}, false
+	}
+	mTime, mID := orderKey(message)
+	// the first message after this one that a later reply of a group may be answering instead
+	var oTime time.Time
+	var oID int64
+	other := false
+	if containsString(coverageGroupChannels, channelType) {
+		for _, m := range discussion {
+			if !interleaves(message, m) {
+				continue
+			}
+			at, id := orderKey(m)
+			if beforeKey(mTime, mID, at, id) && (!other || beforeKey(at, id, oTime, oID)) {
+				oTime, oID, other = at, id, true
+			}
+		}
+	}
+	var owner, first coveringReply
+	for _, r := range discussion {
+		sender := replySender(r)
+		if sender == "" {
 			continue
 		}
-		cause, ok := CoverageByReply(message, r, channelType, ordered)
+		at, id := orderKey(r)
+		if !beforeKey(mTime, mID, at, id) {
+			continue
+		}
+		cause, ok := coverageCause(message, sender, mTime, at, channelType, other && beforeKey(oTime, oID, at, id))
 		if !ok {
 			continue
 		}
+		first.keepEarlier(at, id, cause)
 		if cause == CoverageOwnerReply {
-			return CoverageResult{Cause: cause, CoveringID: r.ID}, true
-		}
-		if first == nil {
-			candidate := CoverageResult{Cause: cause, CoveringID: r.ID}
-			first = &candidate
+			owner.keepEarlier(at, id, cause)
 		}
 	}
-	if first == nil {
-		return CoverageResult{}, false
+	switch {
+	case owner.found:
+		return CoverageResult{Cause: owner.cause, CoveringID: owner.id}, true
+	case first.found:
+		return CoverageResult{Cause: first.cause, CoveringID: first.id}, true
 	}
-	return *first, true
+	return CoverageResult{}, false
+}
+
+// coveringReply is the earliest reply seen so far.
+type coveringReply struct {
+	at    time.Time
+	id    int64
+	cause string
+	found bool
+}
+
+func (c *coveringReply) keepEarlier(at time.Time, id int64, cause string) {
+	if !c.found || beforeKey(at, id, c.at, c.id) {
+		*c = coveringReply{at: at, id: id, cause: cause, found: true}
+	}
 }

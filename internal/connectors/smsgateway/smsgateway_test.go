@@ -170,7 +170,15 @@ func TestSMSGatewayContract(t *testing.T) {
 					col := value.(core.Collection)
 					want := core.CollectionGap{Channel: "inbox", From: "2026-12-10T07:00:00Z",
 						To: "2026-12-10T10:00:00Z", Reason: core.GapPageLimit}
-					if len(col.Messages) != 10 || !slices.Equal(col.Gaps, []core.CollectionGap{want}) {
+					// the page is filled with empty objects too: one unreadable message, named once and recorded once
+					var unreadable []core.CollectionGap
+					for _, gap := range col.Gaps {
+						if gap.Reason == core.GapUnreadableMessage {
+							unreadable = append(unreadable, gap)
+						}
+					}
+					if len(col.Messages) != 10 || len(unreadable) != 1 || !slices.Contains(col.Gaps, want) ||
+						len(col.Gaps) != 2 {
 						t.Fatalf("messages=%d gaps=%+v", len(col.Messages), col.Gaps)
 					}
 				},

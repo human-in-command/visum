@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/human-in-command/visum/internal/core"
 )
 
 const (
@@ -30,7 +32,7 @@ var (
 	ErrUnknownSchema = errors.New("database schema version is not part of the migration chain " +
 		"(a new database, a Visum 0.3.2 one, or version 23 and above): left untouched")
 	// ErrNewerSchema refuses a database a newer Visum migrated past LatestVersion. It is left untouched.
-	ErrNewerSchema = errors.New("database schema version is newer than this Visum knows: left untouched")
+	ErrNewerSchema = errors.New(core.NewerSchemaReason + ": left untouched")
 	// ErrForeignKeyViolations refuses a migration that adds foreign key violations; the migration is rolled back.
 	ErrForeignKeyViolations = errors.New("migration adds foreign key violations")
 )

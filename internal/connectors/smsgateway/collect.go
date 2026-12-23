@@ -84,6 +84,11 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	if healthWarning != "" {
 		out.Warnings = []string{healthWarning}
 	}
+	for _, item := range unreadableMessages(rawMsgs) {
+		out.Warnings = append(out.Warnings, c.tr.T("msg.sms_gateway.message_unreadable",
+			core.StringParam("champ", item.Field), core.StringParam("ref", item.Ref))) //nolint:misspell // catalogue parameter
+		out.Gaps = append(out.Gaps, item.Gap)
+	}
 	// the first pass only marks where the inbox stands: the past it does not reach is not missed
 	if cut && !initial {
 		c.noteCut(&out, since, rawMsgs)

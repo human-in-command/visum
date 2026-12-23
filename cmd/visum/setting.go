@@ -99,8 +99,7 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		if len(unknownBefore) > 0 {
 			return writeUsage(argv, nil, unrecognizedReason(unknownBefore), stdout, stderr)
 		}
-		return writeUsage(argv, stringPointer("setting"),
-			"the following arguments are required: <verb>", stdout, stderr)
+		return writeVerbsRequired(argv, "setting", stdout, stderr)
 	}
 	if !slices.Contains(verbsOf("setting"), verb) {
 		return writeUsage(argv, stringPointer("setting"),

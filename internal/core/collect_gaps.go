@@ -35,6 +35,9 @@ type CollectionGap struct {
 	From    string // UTC ISO
 	To      string // UTC ISO
 	Reason  string // one of the Gap* codes
+	// Once says the gap is recorded once while it stays open for its channel: a connector that reads the same
+	// message again at each pass (the margin of late messages) names it at each pass, and the ledger keeps one.
+	Once bool
 }
 
 // RecordedGap is a gap of the ledger.

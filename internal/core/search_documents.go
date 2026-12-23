@@ -47,14 +47,8 @@ func capSearchText(text string, limit int) string {
 // joined and truncated at maxChars; false when the head holds fewer than MinUsefulSearchChars useful
 // characters, so nothing is indexed.
 func NewIndexedDocument(table string, id int64, pieces []string, maxChars int, title, body string) (IndexedDocument, bool) {
-	kept := make([]string, 0, len(pieces))
-	for _, piece := range pieces {
-		if cleaned := CleanSearchText(piece); cleaned != "" {
-			kept = append(kept, cleaned)
-		}
-	}
-	text := TruncateSearchText(strings.Join(kept, " "), maxChars)
-	if UsefulSearchChars(text) < MinUsefulSearchChars {
+	text, ok := indexedHead(pieces, maxChars)
+	if !ok {
 		return IndexedDocument{}, false
 	}
 	cleanTitle := CleanSearchText(title)
@@ -69,13 +63,34 @@ func NewIndexedDocument(table string, id int64, pieces []string, maxChars int, t
 	}, true
 }
 
+// indexedHead is the head of a document; false when it holds too little to be indexed.
+func indexedHead(pieces []string, maxChars int) (string, bool) {
+	kept := make([]string, 0, len(pieces))
+	for _, piece := range pieces {
+		if cleaned := CleanSearchText(piece); cleaned != "" {
+			kept = append(kept, cleaned)
+		}
+	}
+	text := TruncateSearchText(strings.Join(kept, " "), maxChars)
+	return text, UsefulSearchChars(text) >= MinUsefulSearchChars
+}
+
+// MessageHead is the head of a message document alone, for a count that reads no passage.
+func MessageHead(subject, bodyText string) (string, bool) {
+	return indexedHead(messageHeadPieces(subject, StripBanner(bodyText)), MaxSearchChars)
+}
+
+// messageHeadPieces are what the head of a message is made of, body already without its banner.
+func messageHeadPieces(subject, body string) []string {
+	return []string{subject, searchRunesPrefix(body, 3*MaxSearchChars)}
+}
+
 // MessageDocument builds the document of a message (`doc_message`): subject and the beginning of the body
 // as the head, the whole cleaned body with its banner removed as the source of the passages. The sender
 // never enters the text: it lives in the result metadata.
 func MessageDocument(id int64, subject, bodyText string) (IndexedDocument, bool) {
 	body := StripBanner(bodyText)
-	return NewIndexedDocument("message", id,
-		[]string{subject, searchRunesPrefix(body, 3*MaxSearchChars)}, MaxSearchChars, subject, body)
+	return NewIndexedDocument("message", id, messageHeadPieces(subject, body), MaxSearchChars, subject, body)
 }
 
 // TopicDocument builds the document of a topic (`doc_sujet`).

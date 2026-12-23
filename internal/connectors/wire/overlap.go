@@ -24,14 +24,27 @@ func ReadFrom(cursor, floor string) string {
 	return max(core.ToUTCISO(at.Add(-LateOverlap)), floor)
 }
 
+// Re-read periods of a conversation the source calls unchanged: one whose last message is within the last 24 hours
+// is read again an hour after it was last read, so that a message delivered late in it arrives within the hour; an
+// older one (still within LateOverlap) a day after. Only these conversations are read again, never every one each pass.
+const (
+	activeWindow = 24 * time.Hour
+	activeReread = time.Hour
+	quietReread  = 24 * time.Hour
+)
+
 // RereadDue says that a conversation the source calls unchanged is read anyway: a message stamped before its last one
-// moves nothing in that answer. Only one active within LateOverlap, a day after it was last read.
+// moves nothing in that answer. Only one active within LateOverlap is read again, see activeReread and quietReread.
 func RereadDue(now, last, rereadAt string) bool {
 	at, err := core.ParseUTC(now)
 	if err != nil || last == "" || last < core.ToUTCISO(at.Add(-LateOverlap)) {
 		return false
 	}
-	return rereadAt == "" || rereadAt <= core.ToUTCISO(at.Add(-24*time.Hour))
+	every := quietReread
+	if last >= core.ToUTCISO(at.Add(-activeWindow)) {
+		every = activeReread
+	}
+	return rereadAt == "" || rereadAt <= core.ToUTCISO(at.Add(-every))
 }
 
 // TrimSeen bounds the remembered references to maxSeen, oldest out first, but never drops one just read: a window

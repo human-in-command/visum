@@ -126,13 +126,22 @@ func EvaluateAccountHealth(in HealthAccountInput, now time.Time, staleMinutes in
 		}
 	}
 	out.LastGoodAt = freshnessEnd(freshnessStreams(in.Provider, in.Streams))
-	out.Reasons = append(out.Reasons, freshnessReasons(&out, out.LastGoodAt, now, staleMinutes)...)
+	if !collectsNothing(in.Provider) {
+		out.Reasons = append(out.Reasons, freshnessReasons(&out, out.LastGoodAt, now, staleMinutes)...)
+	}
 	out.Status = HealthStatusOK
 	if len(out.Reasons) > 0 {
 		out.Status = HealthStatusDegraded
 		out.Fix = healthAccountFix(out)
 	}
 	return out
+}
+
+// collectsNothing says that an account has nothing to collect: the demo connector of a trial database, which reads
+// no source. It is never judged stale or never collected; its failed passes and its token still are.
+func collectsNothing(provider string) bool {
+	desc, known := ConnectorDescriptorOf(provider)
+	return known && desc.State == StateDemo
 }
 
 // freshnessStreams are the streams the freshness of an account is judged on: the mail and calendar pass when its

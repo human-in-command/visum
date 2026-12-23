@@ -287,11 +287,21 @@ func (e *AppError) Block() ErrorBlock {
 	if e.Fix != "" {
 		fix = &e.Fix
 	}
-	return NewErrorBlock(e.Code, e.Reason, e.RetryAfter, fix)
+	return NewErrorBlock(e.code(), e.Reason, e.RetryAfter, fix)
 }
 
 // Exit is the exit code of the CLI for this failure.
-func (e *AppError) Exit() int { return ExitCode(e.Code) }
+func (e *AppError) Exit() int { return ExitCode(e.code()) }
+
+// code is the code of the failure: its own, or the one its reason tells when it says no better than `usage`.
+func (e *AppError) code() string {
+	if e.Code == "" || e.Code == "usage" {
+		if code := storageCode(e.Reason); code != "" {
+			return code
+		}
+	}
+	return e.Code
+}
 
 // Refusal is one guardrail that refused the action. The envelope keeps every refusal with the public code: the
 // first one as `refusal`, all of them in `refusals`.

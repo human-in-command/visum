@@ -180,6 +180,7 @@ func loadRuntime(prog0 string, commandInternal string, argv []string, wantJSON b
 		return runtimeConfig{}, code, false
 	}
 	warnings := confWarningsOf(conf, tr)
+	sayMigrationProgress(tr, stderr)
 	return runtimeConfig{conf: conf, tr: tr, loc: loc, lang: lang, prog: tr.Prog, confWarnings: warnings}, 0, true
 }
 

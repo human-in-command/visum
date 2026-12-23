@@ -445,7 +445,7 @@ Per-client keys ([#360](https://github.com/human-in-command/visum/issues/360), [
 
 ## Updating
 
-Your database, configuration, and tokens live outside the program in your user profile (`~/.local/state/assistant/`, `~/.config/assistant/`; see §7 above), so upgrading never touches them. The database schema migrates automatically the first time the new version opens it. Take a backup first if desired: `visum backup`.
+Your database, configuration, and tokens live outside the program in your user profile (`~/.local/state/assistant/`, `~/.config/assistant/`; see §7 above), so upgrading never touches them. The database schema migrates automatically the first time the new version opens it. On a large database (hundreds of thousands of messages) that first command takes several minutes: after a few seconds it says on stderr which step it is at, so let it finish, and give an agent that runs it a long enough timeout. The whole upgrade is one transaction: if it fails or is interrupted, the database stays as it was and the next command starts again. It needs free disk space to do so. Take a backup first if desired: `visum backup`.
 
 - **Binary**: run `visum backup`, download the new file from the [latest release](https://github.com/human-in-command/visum/releases/latest), verify it against `SHA256SUMS.txt`, replace the old binary, and run `visum state`.
 - **Docker**: run `docker pull ghcr.io/human-in-command/visum:latest`, then `visum state`.

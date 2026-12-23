@@ -201,3 +201,16 @@ func TestPhoneCodeIsTheErrorCodeAndItsFix(t *testing.T) {
 		t.Fatalf("a phone fix says what to do on the phone: %+v", got)
 	}
 }
+
+// The demo connector of a trial database has nothing to collect: its account is neither stale nor never collected.
+func TestDemoAccountHasNothingToCollect(t *testing.T) {
+	in := HealthAccountInput{Account: "demo", Provider: "demo"}
+	got := EvaluateAccountHealth(in, healthNow(t), 60)
+	if got.Status != HealthStatusOK || len(got.Reasons) != 0 {
+		t.Fatalf("a trial account is judged: %+v", got)
+	}
+	failing := HealthAccountInput{Account: "a", Provider: "m365"}
+	if EvaluateAccountHealth(failing, healthNow(t), 60).Status == HealthStatusOK {
+		t.Fatal("a connector that collects is still judged: never collected")
+	}
+}
