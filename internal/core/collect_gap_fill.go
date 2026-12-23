@@ -150,6 +150,9 @@ func GapFillOfGap(candidate GapCandidate, in GapFillInput, force bool) (GapFill,
 	if gap.Reason == GapUIDValidityReset {
 		from, to = from.Add(-GapClockMargin), to.Add(GapClockMargin)
 	}
+	if undatedMail(gap) && !fill.AssumedStart {
+		from, fill.AssumedStart = from.AddDate(0, 0, -GapUnknownStartDays), true // the mail can be older than the pass
+	}
 	fill.From, fill.To = ToUTCISO(from), ToUTCISO(to)
 	return fill, ""
 }

@@ -32,6 +32,24 @@ func GapFillReservation(fill GapFill, read, setAside int) string {
 	return GapFillNothingRead
 }
 
+// GapFillMailNotFound is the failure of a fill that read its window and did not find the mail its gap stands for.
+const GapFillMailNotFound = "mail_not_found"
+
+// GapMailMissing says the fill of an unreadable mail brought no mail that can be it, so its gap stays open. A gap with
+// one instant asks for a mail there; one nothing dates (undatedMail) reads a wider window, whose other mails are known:
+// only a new one counts. A resumed fill read the others before.
+func GapMailMissing(fill GapFill, read, inserted int) bool {
+	if fill.Gap.Reason != GapUnreadableMessage || fill.Cursor != "" {
+		return false
+	}
+	return read == 0 || (undatedMail(fill.Gap) && inserted == 0)
+}
+
+// undatedMail says the server gave no date for the mail of the gap: its bounds are those of the pass, not one instant.
+func undatedMail(gap RecordedGap) bool {
+	return gap.Reason == GapUnreadableMessage && (gap.From == "" || gap.From != gap.To)
+}
+
 // SetAsideGaps is the gaps a fill leaves for the mails it could not read, one each, so that the rest of its window is
 // filled. A mail nothing dates takes the window of the fill. The fill of an unreadable mail leaves none: it fails, and
 // is given up after GapFillMaxAttempts, instead of recording the same gap again.

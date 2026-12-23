@@ -168,6 +168,9 @@ func (d *DB) settleGapFill(ctx context.Context, fill core.GapFill, run GapFillRu
 		MessageErrors:     rep.Messages.Errors,
 		Unreadable:        unreadable,
 	})
+	if verdict == "" && !run.History.DryRun && core.GapMailMissing(fill, rep.Messages.Read, rep.Messages.Inserted) {
+		verdict = core.GapFillMailNotFound
+	}
 	switch verdict {
 	case "":
 	case core.GapFillCut:
