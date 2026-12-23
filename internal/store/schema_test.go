@@ -29,7 +29,7 @@ var (
 		"embedding_passage_u", "embedding_u", "envoi_agenda_en_cours", "envoi_agenda_evt", "envoi_mail_cle",
 		"envoi_mail_en_cours", "envoi_reel_unique", "envoi_ref", "evenement_canal", "evenement_espace", "fait_pers",
 		"follow_rule_actives", "fusion_personne_absorbe", "historique_l", "identite_val", "lien_objet", "lien_valeur",
-		"message_canal", "message_conv", "message_destinataire_m", "message_destinataire_p", "message_destinataire_u",
+		"message_canal", "message_conv", "message_dossier", "message_destinataire_m", "message_destinataire_p", "message_destinataire_u",
 		"message_emetteur_i", "message_reaction_m", "message_reporte", "message_statut_i", "message_statut_m",
 		"note_objet", "piece_fichier_piece", "preflight_envoi", "preflight_etat", "qualification_differee_active",
 		"qualification_differee_pers", "reunion_decision_cle", "reunion_decision_evt", "rule_origine",
