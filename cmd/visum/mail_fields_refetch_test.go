@@ -69,7 +69,7 @@ func TestMailFieldsCountShape(t *testing.T) {
 		t.Fatalf("by_account %+v", data["by_account"])
 	}
 	line, _ := byAccount[0].(map[string]any)
-	if line["account"] != "work" || line["provider"] != "m365" || line["selected"] != float64(2) {
+	if line["account"] != "work" || line["connector"] != "m365" || line["selected"] != float64(2) {
 		t.Fatalf("by_account line %+v", line)
 	}
 }
