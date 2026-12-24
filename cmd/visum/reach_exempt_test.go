@@ -32,7 +32,7 @@ var reachExempt = map[string][]string{
 		"repo qualify", "repo show", "topic repo", "topic set",
 	},
 	"decides what the agent may do or how it learns, for the whole installation": {
-		"approval list", "approval verify", "auto resume", "follow list", "follow priority",
+		"approval list", "approval verify", "auto resume", "follow confirm", "follow list", "follow priority",
 		"follow remove", "follow set", "follow test", "learning ignore", "learning mark-done", "learning postpone",
 		"learning reset", "learning signals", "mandate confirm", "mandate list", "mandate refuse", "mandate review",
 		"mandate revoke", "mandate set", "mandate suggestions", "mandate topics", "mode matrix", "phase set",

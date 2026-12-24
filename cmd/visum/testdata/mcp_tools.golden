@@ -1766,6 +1766,31 @@ recent exchanges with a person across all channels, or one whole conversation, f
  },
  "additionalProperties": false
 }
+follow_confirm: visum follow confirm [follow confirm]
+keep converted follow-up rules as they are (owner's approval required)
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ id flag="" kind=4 variadic=true optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "id": {
+   "type": "array",
+   "description": "follow rule ids, one or several",
+   "items": {
+    "type": "integer"
+   }
+  }
+ },
+ "required": [
+  "approval",
+  "id"
+ ],
+ "additionalProperties": false
+}
 follow_list: visum follow list [follow list]
 active follow-up rules (--all: removed ones too)
  all flag="--all" kind=0 variadic=false optional=false required=false
@@ -1793,7 +1818,7 @@ set or clear (none) the priority of a follow-up rule: a higher one wins over spe
   },
   "id": {
    "type": "integer",
-   "description": "follow rule id"
+   "description": "follow rule ids, one or several"
   },
   "priority": {
    "type": "string",
@@ -1810,7 +1835,7 @@ set or clear (none) the priority of a follow-up rule: a higher one wins over spe
 follow_remove: visum follow remove [follow remove]
 remove a follow-up rule (owner's approval required)
  approval flag="--approval" kind=2 variadic=false optional=false required=true
- id flag="" kind=1 variadic=false optional=false required=true
+ id flag="" kind=4 variadic=true optional=false required=true
 {
  "type": "object",
  "properties": {
@@ -1819,8 +1844,11 @@ remove a follow-up rule (owner's approval required)
    "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
   },
   "id": {
-   "type": "integer",
-   "description": "follow rule id"
+   "type": "array",
+   "description": "follow rule ids, one or several",
+   "items": {
+    "type": "integer"
+   }
   }
  },
  "required": [

@@ -22,6 +22,7 @@ func (d *DB) reachWelcome(result WelcomeResult) WelcomeResult {
 	result.Mandates = slices.DeleteFunc(slices.Clone(result.Mandates), func(m WelcomeMandate) bool { return !d.ownMandate(m.KeyID) })
 	result.RulesToSort = 0
 	result.FollowRules = []FollowLine{}
+	result.NoFollowRule = false
 	result.Paces = []PaceLine{}
 	result.StylesToValidate = 0
 	result.Learning = reachLearningBlock(result.Learning)

@@ -114,9 +114,11 @@ type WelcomeResult struct {
 	KeyPeople        []WelcomeKeyPerson
 	KeyPeopleCount   int
 	FollowRules      []FollowLine
-	Learning         core.LearningProactiveBlock
-	LearningLastISO  string
-	Gaps             []core.RecordedGap // the collection gaps of the last days not filled yet (#766)
+	// NoFollowRule says the base holds no follow rule at all: `welcome` then offers some (visum#960).
+	NoFollowRule    bool
+	Learning        core.LearningProactiveBlock
+	LearningLastISO string
+	Gaps            []core.RecordedGap // the collection gaps of the last days not filled yet (#766)
 }
 
 // Welcome reads the base blocks of `welcome`. The role lines, the new-since block, the
@@ -232,6 +234,7 @@ func (d *DB) welcomeCore(ctx context.Context, opts WelcomeOptions, tr *core.Tran
 		return err
 	}
 	result.FollowRules = follow.Rules
+	result.NoFollowRule = len(follow.Rules) == 0
 	return nil
 }
 

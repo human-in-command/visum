@@ -36,18 +36,6 @@ func followSetDecl() verbDecl {
 	}
 }
 
-// followRemoveDecl is the native `follow remove <id> --approval <reference>`.
-func followRemoveDecl() verbDecl {
-	return verbDecl{
-		internal: "suivi retirer", //nolint:misspell // internal command name, translated at the boundary
-		decl: commandDecl{
-			positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.follow remove.id"}},
-			options:     []optDecl{approvalOption(true)},
-		},
-		native: followRemoveVerb,
-	}
-}
-
 // followPriorityDecl is the native `follow priority <id> <N|none> --approval <reference>`.
 func followPriorityDecl() verbDecl {
 	return verbDecl{
@@ -211,34 +199,6 @@ func followPriorityVerb(native nativeRead, v *leafValues, internal string, wantJ
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
 	data := objectOf(fld("regle", followListedValue(line, name, native.rt.tr))) //nolint:misspell // internal key, translated at the boundary
-	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
-}
-
-// followRemoveVerb answers `follow remove` (`cmd_suivi_retirer`).
-func followRemoveVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
-	stdout, stderr io.Writer) int {
-	id := v.posInt(0)
-	ctx := context.Background()
-	found, validTo, err := native.db.FollowRuleStatus(ctx, id)
-	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
-	}
-	if err := core.CanRemoveFollowRule(found, validTo, id, native.rt.tr); err != nil {
-		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
-	}
-	approval, outcome := requireApproval(native, v, internal, textOptPtr(v, "parole"), wantJSON, stdout, stderr) //nolint:misspell // internal dest name
-	if outcome != nil {
-		return outcome.code
-	}
-	removed, err := native.db.FollowRemove(ctx, id, approval.ID, v.globals.actor, nowISO(native))
-	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
-	}
-	name, err := native.db.FollowRefNames(ctx)
-	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
-	}
-	data := objectOf(fld("retiree", followListedValue(removed, name, native.rt.tr))) //nolint:misspell // internal key, translated at the boundary
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 

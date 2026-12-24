@@ -1651,6 +1651,7 @@ what the owner wants to see first: follow-up rules at five levels
 
 positional arguments:
   <verb>
+  confirm               keep converted follow-up rules as they are (owner's approval required)
   list                  active follow-up rules (--all: removed ones too)
   priority              set or clear (none) the priority of a follow-up rule: a higher one wins over
                         specificity (owner's approval required: confirm with them first)
@@ -1668,6 +1669,7 @@ $ visum follow
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
 Verbs of `follow`:
+  confirm               keep converted follow-up rules as they are (owner's approval required)
   list                  active follow-up rules (--all: removed ones too)
   priority              set or clear (none) the priority of a follow-up rule
   remove                remove a follow-up rule (owner's approval required)
@@ -1675,7 +1677,7 @@ Verbs of `follow`:
   test                  try a follow-up rule on the messages of a period before setting it
 $ visum follow nope
 [exit 2]
-visum: error: argument <verb>: invalid choice: 'nope' (choose from list, priority, remove, set, test)
+visum: error: argument <verb>: invalid choice: 'nope' (choose from confirm, list, priority, remove, set, test)
   fix: `visum --help`, `visum <object> <verb> --help`
 $ visum --json follow nope
 [exit 2]
@@ -1687,10 +1689,23 @@ $ visum --json follow nope
   "exit": 2,
   "family": "usage",
   "message": "Invalid arguments or command.",
-  "reason": "argument <verb>: invalid choice: 'nope' (choose from list, priority, remove, set, test)",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from confirm, list, priority, remove, set, test)",
   "fix": "`visum --help`, `visum <object> <verb> --help`"
  }
 }
+$ visum follow confirm --help
+[exit 0]
+usage: visum follow confirm [-h] --approval APPROVAL id ...
+
+keep converted follow-up rules as they are (owner's approval required)
+
+positional arguments:
+  id ...                follow rule ids, one or several
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
 $ visum follow list --help
 [exit 0]
 usage: visum follow list [-h] [--all]
@@ -1708,7 +1723,7 @@ set or clear (none) the priority of a follow-up rule: a higher one wins over spe
 approval required: confirm with them first)
 
 positional arguments:
-  id                    follow rule id
+  id                    follow rule ids, one or several
   priority              an integer, or none to clear it
 
 options:
@@ -1717,12 +1732,12 @@ options:
                         "phone call, 12/07"); verified only with [approval] verify
 $ visum follow remove --help
 [exit 0]
-usage: visum follow remove [-h] --approval APPROVAL id
+usage: visum follow remove [-h] --approval APPROVAL id ...
 
 remove a follow-up rule (owner's approval required)
 
 positional arguments:
-  id                    follow rule id
+  id ...                follow rule ids, one or several
 
 options:
   -h, --help            show this help message and exit

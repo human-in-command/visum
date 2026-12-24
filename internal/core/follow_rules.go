@@ -20,7 +20,18 @@ type FollowRule struct {
 	// Conditions are the stored condition rows of the rule; nil for a rule read by its axis alone.
 	Conditions *FollowConditions
 	Priority   *int64
+	// Origin is empty for a rule somebody set, FollowOriginDefault or FollowOriginConfirmed for a converted one.
+	Origin string
 }
+
+// The stored origins of the rules the upgrade of visum#960 wrote.
+const (
+	FollowOriginDefault   = "defaut"          //nolint:misspell // stored value, French like the schema
+	FollowOriginConfirmed = "defaut_confirme" //nolint:misspell // stored value, French like the schema
+)
+
+// IsDefault ranks a converted rule after every rule somebody set; a priority given to it claims it.
+func (r FollowRule) IsDefault() bool { return r.Origin != "" && r.Priority == nil }
 
 // Label is `suivi.libelle_regle` for this rule: the target is the last of person, conversation, topic
 // and account that is set, else the rule's own target text.
@@ -66,21 +77,24 @@ type FollowFeatures struct {
 	ChannelType       string
 	OwnerParticipates bool
 	SocialNetwork     bool
+	MeetingAnswer     bool // a refusal or a tentative answer without text
 }
 
-// DefaultFollowLevel is the code default level when no follow-up rule applies: mute, checkpoint, watch
-// or follow, from who wrote, where, and whether the owner takes part.
+// DefaultFollowLevel is the level with no rule. It never mutes (visum#960): silence is a rule somebody can see.
 func DefaultFollowLevel(f FollowFeatures) string {
+	if f.MeetingAnswer {
+		return "checkpoint"
+	}
 	if f.Automated || f.AuthorNature == "machine" || f.AuthorNature == "liste" {
-		return "mute"
+		return "watch"
 	}
 	if !f.Known && f.SourceClass == "other" {
-		return "mute"
+		return "checkpoint"
 	}
 	copie := f.OwnerRole == "cc"
 	groupSilent := containsString(GroupChannelTypes, f.ChannelType) && !f.OwnerParticipates
 	if !f.Known && (copie || groupSilent) {
-		return "mute"
+		return "watch"
 	}
 	if !f.Known {
 		if f.ChannelType == "chat_1a1" {

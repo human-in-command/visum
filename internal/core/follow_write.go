@@ -77,6 +77,20 @@ func ValidateFollowLevel(level string, tr *Translator) error {
 	return nil
 }
 
+// CanConfirmFollowRule refuses anything but an active converted rule nobody confirmed (visum#960).
+func CanConfirmFollowRule(found bool, validTo *string, origin string, id int64, tr *Translator) error {
+	if err := CanRemoveFollowRule(found, validTo, id, tr); err != nil {
+		return err
+	}
+	if origin != FollowOriginDefault {
+		return &AppError{
+			Code:   "etat_conflit", //nolint:misspell // internal error code
+			Reason: tr.T("msg.services_suivi.not_to_confirm", IntParam("id", id)),
+		}
+	}
+	return nil
+}
+
 // CanRemoveFollowRule enforces the pure guardrails of `follow remove`: an unknown rule is refused
 // with exit 5 (not found), and a rule already closed is refused with exit 6 (state conflict).
 func CanRemoveFollowRule(found bool, validTo *string, id int64, tr *Translator) error {

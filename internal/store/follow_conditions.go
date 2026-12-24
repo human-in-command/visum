@@ -31,7 +31,7 @@ func followRuleOfRow(row map[string]any) core.FollowRule {
 		PersonID: intPtr(row, "personne_id"), ConversationID: intPtr(row, "canal_id"),
 		TopicID: intPtr(row, "sujet_id"), AccountID: intPtr(row, "compte_id"),
 		Level: rowString(row, "niveau"), UrgencyRuleID: intPtr(row, "regle_urgence_id"),
-		Priority: intPtr(row, "priorite"),
+		Priority: intPtr(row, "priorite"), Origin: rowString(row, "origine"),
 	}
 	if id, ok := mapInt(row, "id"); ok {
 		rule.ID = &id

@@ -95,6 +95,10 @@ type TriageContext struct {
 	SendModesByMessage map[int64]string
 	OwnerReacted       bool
 	EchoOf             *int64
+	// LevelIsDefault says Level comes from a rule the upgrade converted, not one somebody set.
+	LevelIsDefault bool
+	// AnswerFromBeforeDefaults: collected before the upgrade, a refusal without text stays as hidden as it was.
+	AnswerFromBeforeDefaults bool
 }
 
 // ProcessingState is the derived state of one message (`processing_state`).
@@ -225,19 +229,32 @@ func MeetingAnswerFromSubject(subject string) (string, bool) {
 
 var meetingResponseValues = []string{"accepted", "declined", "tentative", "unknown"}
 
-// IsBareMeetingResponse reports whether the message is a meeting answer without a comment.
-func IsBareMeetingResponse(m TriageMessage) bool {
+// MeetingAnswerWithoutText is the kind of an answer to an invitation that says nothing else.
+func MeetingAnswerWithoutText(m TriageMessage) (string, bool) {
 	if strings.TrimSpace(m.Body) != "" {
-		return false
+		return "", false
 	}
 	if containsString(meetingResponseValues, m.MeetingResponse) {
-		return true
+		return m.MeetingResponse, true
 	}
 	if m.ChannelType != "conversation_mail" {
-		return false
+		return "", false
 	}
-	_, ok := MeetingAnswerFromSubject(m.Subject)
-	return ok
+	return MeetingAnswerFromSubject(m.Subject)
+}
+
+// IsBareMeetingResponse is the one answer nobody has to see: an acceptance without text.
+func IsBareMeetingResponse(m TriageMessage) bool {
+	kind, ok := MeetingAnswerWithoutText(m)
+	return ok && kind == "accepted"
+}
+
+// ConvertedRulesSetAside says a converted rule does not apply to this message, as the old default did not: it never
+// hid an agenda change, and it does not hide an answer to an invitation.
+func ConvertedRulesSetAside(m TriageMessage, channelType string) bool {
+	m.ChannelType = channelType
+	_, answer := MeetingAnswerWithoutText(m)
+	return answer || (channelType == "agenda" && m.Status == "nouveau") //nolint:misspell // stored status value, shared with Python
 }
 
 // terminalState is the state of a message whose stored status is sent, closed or ignored.
@@ -292,10 +309,14 @@ func expectedState(m TriageMessage, ctx TriageContext) ProcessingState {
 	}
 	probe := m
 	probe.ChannelType = ctx.ChannelType
-	if IsBareMeetingResponse(probe) {
+	_, answer := MeetingAnswerWithoutText(probe)
+	if IsBareMeetingResponse(probe) || (answer && ctx.AnswerFromBeforeDefaults) {
 		return ProcessingState{State: StateInformational, Cause: "meeting_response"}
 	}
 	level, rule := ctx.Level, ctx.Rule
+	if ctx.LevelIsDefault && ConvertedRulesSetAside(m, ctx.ChannelType) {
+		rule, level = nil, ""
+	}
 	if m.Urgency == "immediate" || m.Urgency == "point" || level == "urgent" {
 		lvl, lbl := level, rule
 		if level != "urgent" {
@@ -334,14 +355,17 @@ func expectedState(m TriageMessage, ctx TriageContext) ProcessingState {
 	switch {
 	case ctx.ChannelType == "agenda" && m.Status == "nouveau": //nolint:misspell // stored status value, shared with Python
 		return fallback(StateToHandle, "meeting_change", "")
+	case answer:
+		return fallback(StateToHandle, "meeting_response", "checkpoint")
+	// visum#960: nothing is mute without a rule; these only label and place.
 	case containsString(AutomatedPersonNatures, m.AuthorNature): // visum#687: declared nature only, never the address
-		return fallback(StateInformational, "automated_sender", "")
+		return fallback(StateToRead, "automated_sender", "")
 	case !known && ctx.SourceClass == "other":
-		return fallback(StateInformational, "promotion", "")
+		return fallback(StateToHandle, "first_contact", "checkpoint")
 	case !known && copie:
-		return fallback(StateInformational, "copy_unknown_sender", "")
+		return fallback(StateToRead, "copy_unknown_sender", "")
 	case !known && groupSilent:
-		return fallback(StateInformational, "group_unknown_sender", "")
+		return fallback(StateToRead, "group_unknown_sender", "")
 	case copie:
 		return fallback(StateToRead, "copy", "")
 	case groupSilent:

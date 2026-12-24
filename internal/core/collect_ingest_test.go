@@ -102,8 +102,8 @@ func TestResolveIncomingFollow(t *testing.T) {
 		Recipients: ccRecipients, OwnerAddresses: []string{"owner@example.com"},
 		ReceivedAt: "2026-10-16T10:00:00Z",
 	})
-	if unknownCC.Level != "mute" {
-		t.Fatalf("unknown mail CC: got %+v, want mute", unknownCC)
+	if unknownCC.Level != "watch" {
+		t.Fatalf("unknown mail CC: got %+v, want watch", unknownCC)
 	}
 
 	// Group participation: owner wrote recently -> follow for known; silent group -> watch.
@@ -127,8 +127,8 @@ func TestResolveIncomingFollow(t *testing.T) {
 		AuthorNature: "liste", Known: true, ChannelType: ChannelTypeChat1a1, //nolint:misspell // stored nature, shared with Python
 		AuthorMail: "claire@example.com", ReceivedAt: "2026-10-16T10:00:00Z",
 	})
-	if autoRes.Level != "mute" {
-		t.Fatalf("declared list default: got %+v, want mute", autoRes)
+	if autoRes.Level != "watch" {
+		t.Fatalf("declared list default: got %+v, want watch", autoRes)
 	}
 	personRes := ResolveIncomingFollow(nil, IncomingFollowInput{
 		AuthorNature: NatureHuman, Known: false, ChannelType: ChannelTypeChat1a1,
