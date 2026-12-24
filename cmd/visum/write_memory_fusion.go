@@ -209,7 +209,7 @@ func fusionCoverageFailure(native nativeRead, internal string, uncovered []strin
 func fusionCheckOf(person store.PersonWriteRef) core.FusionCheckPerson {
 	return core.FusionCheckPerson{
 		ID: person.ID, Slug: person.Slug, Nature: person.Nature,
-		IsOwner: person.IsOwner, MergedInto: person.MergedInto, Archived: person.Archived,
+		IsOwner: person.IsOwner, MergedInto: person.MergedInto, Archived: person.Archived, Seal: person.Seal,
 	}
 }
 

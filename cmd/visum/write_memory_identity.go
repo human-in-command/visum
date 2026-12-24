@@ -129,6 +129,16 @@ func identityUnlinkVerb(native nativeRead, v *leafValues, internal string, wantJ
 	if !ok {
 		return code
 	}
+	refusals := []core.Refusal{}
+	for _, choice := range choices {
+		if choice.Sealed {
+			refusals = append(refusals, core.SealedUnlinkRefusal(choice.ID, choice.PersonID, native.rt.tr))
+		}
+	}
+	if len(refusals) > 0 {
+		return writeFailure(internal, core.NewRefusals(refusals...), native.now, native.rt.loc,
+			native.rt.tr, wantJSON, stdout, stderr)
+	}
 	if err := native.db.IdentityUnlink(context.Background(), choices, v.globals.actor, nowISO(native)); err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
