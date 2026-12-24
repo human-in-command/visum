@@ -144,15 +144,18 @@ func TestReachReadsChangeNothingWithoutAReach(t *testing.T) {
 	}
 }
 
-func TestReachDropsTheOwnerRuleListings(t *testing.T) {
+func TestReachDropsTheOwnerListings(t *testing.T) {
 	cut := &DB{reach: &core.Reach{}}
 	learning := core.LearningProactiveBlock{Due: true, SignalCount: 4, IntervalDays: 3, See: "see",
 		ByFamily: map[string]int{"rule": 4}, Signals: []core.LearningSignal{{Key: "rule:unconfirmed:900"}}}
 	got := cut.reachWelcome(WelcomeResult{Rules: []RuleLine{{}}, RulesToSort: 2, StylesToValidate: 3,
 		Mandates: []WelcomeMandate{{ID: 1}}, FollowRules: []FollowLine{{ID: 1}}, Paces: []PaceLine{{ID: 1}},
 		Learning: learning, KeyPeopleCount: 5})
-	if len(got.Rules)+got.RulesToSort+got.StylesToValidate+len(got.Mandates)+len(got.FollowRules)+len(got.Paces) != 0 {
+	if got.RulesToSort+got.StylesToValidate+len(got.Mandates)+len(got.FollowRules)+len(got.Paces) != 0 {
 		t.Errorf("rule listings left in welcome: %+v", got)
+	}
+	if len(got.Rules) != 1 {
+		t.Error("the rules, read cut to the reach, stay (#940)")
 	}
 	if got.Learning.Due || got.Learning.SignalCount != 0 || len(got.Learning.Signals) != 0 ||
 		len(got.Learning.ByFamily) != 0 || got.Learning.IntervalDays != 3 || got.Learning.See != "see" {
