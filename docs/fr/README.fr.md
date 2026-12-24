@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/human-in-command/visum/actions/workflows/go.yml"><img src="https://img.shields.io/github/actions/workflow/status/human-in-command/visum/go.yml?branch=main&label=CI&style=flat-square&color=8f6f33" alt="État de la CI"></a>
-  <a href="LIMITES.md"><img src="https://img.shields.io/badge/release-1.3-141618?style=flat-square" alt="Visum 1.3"></a>
+  <a href="LIMITES.md"><img src="https://img.shields.io/badge/release-1.4-141618?style=flat-square" alt="Visum 1.4"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8f6f33?style=flat-square" alt="Licence AGPL-3.0"></a>
   <img src="https://img.shields.io/badge/Go-single%20binary-141618?style=flat-square" alt="Un seul binaire Go">
   <img src="https://img.shields.io/badge/runtime-none%20to%20install-141618?style=flat-square" alt="Aucun runtime à installer">
@@ -109,7 +109,7 @@ Architecture, mémoire SQLite, recherche hybride FTS5 + ONNX local et autonomie 
 - **Messagerie du téléphone (en option, ponts auto-hébergés)** : **SMS** via [android-sms-gateway](https://github.com/capcom6/android-sms-gateway) de capcom6, **WhatsApp** via [GOWA](https://github.com/aldinokemal/go-whatsapp-web-multidevice), et **Google Messages** (SMS, MMS, RCS) via un pont local bâti sur [mautrix/gmessages](https://github.com/mautrix/gmessages) — merci à ces projets. WhatsApp et Google Messages passent par des clients non officiels. Guides : [SMS](CONNECTEUR_SMS.md), [WhatsApp](CONNECTEUR_WHATSAPP.md), [Google Messages](CONNECTEUR_GMESSAGES.md) ; limites : [LIMITES.md](LIMITES.md).
 - **Prévenir votre agent** : donnez-lui [skills/visum/SKILL.md](../../skills/visum/SKILL.md) — un seul fichier lui apprend le contrat pendant que Visum applique mandats, règles et espaces en code.
 - **Clients MCP** : `visum mcp` expose la CLI gardée à tout client MCP en stdio — voir [INSTALLER.md](INSTALLER.md#brancher-un-client-mcp-facultatif).
-- **Mettre à jour** : base, configuration et jetons vivent hors du binaire et migrent automatiquement (`visum backup` d'abord si souhaité) — voir [INSTALLER.md](INSTALLER.md#mettre-à-jour).
+- **Mettre à jour** : base, configuration et jetons vivent hors du binaire et migrent automatiquement ; lancez d'abord `visum backup`, un binaire plus ancien n'ouvre pas une base migrée — voir [INSTALLER.md](INSTALLER.md#mettre-à-jour).
 - **Un seul binaire** : Linux (x86_64, arm64), macOS (Apple Silicon, Intel) et Windows (x86_64), ou l’image Docker — Go n'est pas à installer pour utiliser Visum.
 
 ---
@@ -123,6 +123,7 @@ Architecture, mémoire SQLite, recherche hybride FTS5 + ONNX local et autonomie 
 | [Vitrine (EN / FR)](https://human-in-command.github.io/visum/) | Une matinée avec Visum, en trois questions |
 | [DEMARRER.md](DEMARRER.md) | Démo complète, premier jour, phase d'adoption et autonomie progressive |
 | [INSTALLER.md](INSTALLER.md) | Binaire, Docker, compilation, M365 / Gmail / IMAP, planificateurs et mise à jour |
+| [PLUSIEURS_AGENTS.md](PLUSIEURS_AGENTS.md) | Plusieurs agents sur une installation, chacun sur sa part, avec une démo pour l'essayer |
 | [ECRIRE_UN_CONNECTEUR.md](ECRIRE_UN_CONNECTEUR.md) | Écrire son propre connecteur : contrat, liste d'enregistrement, curseurs, tests hors ligne |
 | [docs/reference/HOW_IT_WORKS.md](../reference/HOW_IT_WORKS.md) | Séquence pre-flight, mémoire relationnelle SQLite, recherche hybride et architecture locale (EN) |
 | [REFERENCE.fr.md](REFERENCE.fr.md) | Référence technique complète, catalogue de la CLI et matrice des règles |
