@@ -430,6 +430,7 @@
   "preflight.etat_annule": "annulé",
   "preflight.etat_non_confirme": "non confirmé",
   "preflight.evenement_different": "pre-flight déclaré sur l'événement #{attendu}, écriture sur le #{recu}",
+  "preflight.context_withheld": "le contexte de ce pré-vol est antérieur à un sceau et n'est plus montré",
   "preflight.expire": "le pre-flight a expiré ({expire_le}) : en ouvrir un nouveau",
   "preflight.membres_differents": "la composition de la discussion a changé depuis la confirmation (empreinte des membres différente) : rouvrir le pre-flight et reconfirmer",
   "preflight.message_different": "pre-flight déclaré sur le message #{attendu}, envoi sur le #{recu}",

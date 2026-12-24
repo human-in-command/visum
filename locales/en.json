@@ -430,6 +430,7 @@
   "preflight.etat_annule": "cancelled",
   "preflight.etat_non_confirme": "unconfirmed",
   "preflight.evenement_different": "pre-flight opened for event #{attendu}, write targets event #{recu}",
+  "preflight.context_withheld": "the context of this pre-flight is older than a seal and is not shown",
   "preflight.expire": "pre-flight expired ({expire_le}): open a new one",
   "preflight.membres_differents": "conversation membership changed since confirmation (member fingerprint mismatch): reopen pre-flight and reconfirm",
   "preflight.message_different": "pre-flight opened for message #{attendu}, send targets message #{recu}",

@@ -92,8 +92,15 @@ func (d *DB) AgendaDecisionsList(ctx context.Context, opts AgendaDecisionsOption
 		if err != nil {
 			return err
 		}
+		seal, err := agendaSealOnConn(ctx, c)
+		if err != nil {
+			return err
+		}
 		for _, row := range rows {
-			decision := agendaDecisionOfRow(row)
+			decision, err := shownDecision(ctx, c, seal, agendaDecisionOfRow(row))
+			if err != nil {
+				return err
+			}
 			validTo := decision.ValidTo
 			line := AgendaDecisionFullLine{
 				ID: decision.ID, Decision: decision.Decision,
@@ -109,8 +116,12 @@ func (d *DB) AgendaDecisionsList(ctx context.Context, opts AgendaDecisionsOption
 					return err
 				}
 				if eventRow != nil {
+					subject, err := shownEventSubject(ctx, c, *decision.EventID, textPtr(eventRow, "sujet"))
+					if err != nil {
+						return err
+					}
 					line.Event = &AgendaDecisionEventRef{
-						ID: *decision.EventID, Subject: textPtr(eventRow, "sujet"),
+						ID: *decision.EventID, Subject: subject,
 						StartLocal: localPtr(rowString(eventRow, "debut"), opts.Location),
 						Cancelled:  mustInt(eventRow, "annule") != 0,
 					}
@@ -133,4 +144,25 @@ func stringOf(value *string) string {
 		return ""
 	}
 	return *value
+}
+
+// agendaDecisionsOnConn is every standing meeting decision (`decisions_en_cours`).
+func agendaDecisionsOnConn(ctx context.Context, c *sql.Conn) ([]core.AgendaDecision, error) {
+	rows, err := rowMap(ctx, c, "SELECT * FROM reunion_decision WHERE valide_au IS NULL ORDER BY id")
+	if err != nil {
+		return nil, err
+	}
+	seal, err := agendaSealOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]core.AgendaDecision, 0, len(rows))
+	for _, row := range rows {
+		decision, err := shownDecision(ctx, c, seal, agendaDecisionOfRow(row))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, decision)
+	}
+	return out, nil
 }

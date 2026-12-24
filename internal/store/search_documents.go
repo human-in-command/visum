@@ -92,7 +92,21 @@ func (d *DB) loadSearchFicheDocuments(ctx context.Context, c *sql.Conn, types []
 			if err != nil {
 				return nil, err
 			}
+			seal, err := agendaSealOnConn(ctx, c)
+			if err != nil {
+				return nil, err
+			}
+			if err := seal.loadOnConn(ctx, c); err != nil {
+				return nil, err
+			}
 			for _, row := range rows {
+				closed, err := seal.closesOnConn(ctx, c, rowIntValue(row, "id"))
+				if err != nil {
+					return nil, err
+				}
+				if closed {
+					continue // a closed event is found by nothing it says
+				}
 				add(core.EventDocument(rowIntValue(row, "id"), rowTextValue(row, "sujet"), rowTextValue(row, "organisateur_nom")))
 			}
 		}

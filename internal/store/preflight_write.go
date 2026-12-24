@@ -72,6 +72,13 @@ func (d *DB) PreflightFactsOf(ctx context.Context, reference string) (PreflightF
 			ConfirmedText: rowString(row, "texte_confirme"), ConfirmedAt: rowString(row, "confirme_le"), ConsumedAt: rowString(row, "consomme_le"),
 			Attachments: rowString(row, "pieces_jointes"), SendID: intPtr(row, "envoi_id"),
 		}
+		since, err := d.overSinceOnConn(ctx, c, facts.CreatedAt, facts.State, facts.SendID)
+		if err != nil {
+			return err
+		}
+		if since != "" { // read as over since the seal
+			facts.ExpiresAt = since
+		}
 		reconfirm, _ := mapInt(row, "a_reconfirmer")
 		facts.ToReconfirm = reconfirm != 0
 		if channelID, ok := mapInt(row, "canal_id"); ok {

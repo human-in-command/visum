@@ -221,15 +221,6 @@ func briefMeetingPeople(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, a
 	return people, more, nil
 }
 
-// briefMeetingDecisionOf renders the standing decision of the meeting event (`_resume_decision`).
-func briefMeetingDecisionOf(decision *core.AgendaDecision, loc *time.Location) *BriefMeetingDecisionLine {
-	if decision == nil {
-		return nil
-	}
-	return &BriefMeetingDecisionLine{ID: decision.ID, Decision: decision.Decision, Label: core.AgendaDecisionLabel(decision.Decision),
-		Source: decision.Source, Reason: decision.Reason, SinceLocal: localPtr(decision.ValidFrom, loc), Scope: decisionScopeOf(*decision)}
-}
-
 // BriefMeeting is `brief meeting` (`vue_reunion`) for the event a reference names.
 func (d *DB) BriefMeeting(ctx context.Context, ref string, nowISO string, loc *time.Location, tr *core.Translator) (BriefMeetingResult, error) {
 	result := BriefMeetingResult{View: "meeting", Attendees: []BriefAttendeeLine{}, Rules: []BriefRuleLine{}}
@@ -245,6 +236,9 @@ func (d *DB) BriefMeeting(ctx context.Context, ref string, nowISO string, loc *t
 		if ev == nil {
 			return agendaEventNotFound(ref)
 		}
+		if err := maskAgendaEvent(ctx, c, ev); err != nil {
+			return err
+		}
 		decisions, err := agendaDecisionsOnConn(ctx, c)
 		if err != nil {
 			return err
@@ -259,7 +253,7 @@ func (d *DB) BriefMeeting(ctx context.Context, ref string, nowISO string, loc *t
 		if err != nil {
 			return err
 		}
-		attendees, err := agendaAttendees(ctx, c, *ev, infos)
+		attendees, err := shownAgendaAttendees(ctx, c, *ev, infos)
 		if err != nil {
 			return err
 		}

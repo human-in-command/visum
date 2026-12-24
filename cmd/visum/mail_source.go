@@ -65,6 +65,10 @@ func mailSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	limit := searchMaxOfArg(v)
+	anyoneSealed, err := native.db.AnyoneSealed(ctx)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
 	var reads core.AccountReads
 	var hits []core.SearchHit
 	accounts := []core.Value{}
@@ -83,7 +87,7 @@ func mailSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 			}
 			continue
 		}
-		found, err := searcher.SearchMail(ctx, v.pos(0), limit)
+		found, err := searcher.SearchMail(ctx, v.pos(0), core.SourceSearchAsk(limit, anyoneSealed))
 		if err != nil {
 			reads.Fail(targetSlug(target), err)
 			continue

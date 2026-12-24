@@ -20,6 +20,7 @@ import (
 type AgendaAnalysisStoreData struct {
 	Decisions         []core.AgendaDecision
 	Attendees         []core.AgendaAttendee
+	Shown             []core.AgendaAttendee // the attendees an answer names
 	AllEvents         []core.AgendaEvent
 	LinkedPairs       [][2]int64
 	LinkedBlock       *core.LinkedEvent
@@ -247,9 +248,17 @@ func (d *DB) AgendaAnalysisData(ctx context.Context, ev *core.AgendaEvent, invit
 			return err
 		}
 		if ev != nil {
-			out.Attendees, err = preflightAgendaAttendees(ctx, c, *ev, infos, tr)
+			if out.Attendees, err = preflightAgendaAttendees(ctx, c, *ev, infos, tr); err != nil {
+				return err
+			}
+			// what decides reads Attendees whole; what the answer says reads Shown, which names no sealed person
+			var seal *agendaSeal
+			if seal, err = agendaSealOnConn(ctx, c); err == nil {
+				out.Shown = seal.shownAttendees(*ev, slices.Clone(out.Attendees))
+			}
 		} else if len(invites) > 0 {
 			out.Attendees, err = preflightMeetingAttendees(ctx, c, invites, details, infos, tr)
+			out.Shown = out.Attendees // a sealed invitee is refused before
 		}
 		if err != nil {
 			return err
@@ -289,8 +298,23 @@ func readAgendaEventLinks(ctx context.Context, c *sql.Conn, eventID int64, out *
 	if err != nil {
 		return err
 	}
+	seal, err := agendaSealOnConn(ctx, c)
+	if err != nil {
+		return err
+	}
+	shown := func(row map[string]any) (string, error) {
+		subject, err := seal.shownSubject(ctx, c, mustInt(row, "id"), textPtr(row, "sujet"))
+		if err != nil || subject == nil {
+			return "", err
+		}
+		return *subject, nil
+	}
 	if blockRow != nil {
-		out.LinkedBlock = &core.LinkedEvent{ID: mustInt(blockRow, "id"), Subject: rowString(blockRow, "sujet")}
+		subject, err := shown(blockRow)
+		if err != nil {
+			return err
+		}
+		out.LinkedBlock = &core.LinkedEvent{ID: mustInt(blockRow, "id"), Subject: subject}
 	}
 	invRows, err := rowMap(ctx, c,
 		"SELECT i.id, i.sujet, i.reponse_titulaire FROM agenda_lien l "+
@@ -301,8 +325,12 @@ func readAgendaEventLinks(ctx context.Context, c *sql.Conn, eventID int64, out *
 	}
 	out.LinkedInvitations = make([]core.LinkedEvent, len(invRows))
 	for i, r := range invRows {
+		subject, err := shown(r)
+		if err != nil {
+			return err
+		}
 		out.LinkedInvitations[i] = core.LinkedEvent{
-			ID: mustInt(r, "id"), Subject: rowString(r, "sujet"), Answer: rowString(r, "reponse_titulaire"),
+			ID: mustInt(r, "id"), Subject: subject, Answer: rowString(r, "reponse_titulaire"),
 		}
 	}
 	return nil

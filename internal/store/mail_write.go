@@ -326,8 +326,16 @@ func (d *DB) MailPreflightByRef(ctx context.Context, reference string) (*MailPre
 		if err != nil || row == nil {
 			return err
 		}
-		out = mailPreflightRecordFromRow(row)
-		return nil
+		record := mailPreflightRecordFromRow(row)
+		since, err := d.overSinceOnConn(ctx, c, rowString(row, "cree_le"), record.Sealed.State, record.Sealed.SendID)
+		if errors.Is(err, ErrPreflightNotFound) {
+			return nil // as a reference that names none
+		}
+		if since != "" { // read as over since the seal
+			record.Sealed.ExpiresAt = since
+		}
+		out = record
+		return err
 	})
 	return out, err
 }

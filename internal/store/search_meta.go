@@ -230,6 +230,13 @@ func (d *DB) searchMetaOnConn(ctx context.Context, c *sql.Conn, key core.SearchK
 		if err != nil || row == nil {
 			return nil, err
 		}
+		seal, err := agendaSealOnConn(ctx, c)
+		if err != nil {
+			return nil, err
+		}
+		if closed, err := seal.closesOnConn(ctx, c, key.ID); err != nil || closed {
+			return nil, err
+		}
 		excerpt := searchExcerpt(rowTextValue(row, "sujet"))
 		return &SearchMeta{
 			Date:    searchMetaDate(row, "debut", loc),
