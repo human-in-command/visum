@@ -34,7 +34,7 @@ func (d *DB) requireCaseSource(fromID int64) error {
 
 // admitCaseOnConn adds to the cut the case just opened from a message in reach, so the rest of the write sees it.
 func (d *DB) admitCaseOnConn(ctx context.Context, c *sql.Conn, caseID int64) error {
-	if d.reach == nil || !d.reachMemory {
+	if d.reach == nil {
 		return nil
 	}
 	if _, err := c.ExecContext(ctx, "INSERT INTO temp."+reachCaseTable+" (id) VALUES (?)", caseID); err != nil {

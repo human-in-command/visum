@@ -2,8 +2,8 @@
 // people in reach are the ones who appear in a conversation or a meeting in reach (author, recipient, member, reaction,
 // participant, organiser), the owner, and the people the owner merged into one of them. They are read once per call from
 // the cut views, then the tables that name a person by row are shadowed the same way as the conversation tables, for
-// every command: whatever resolves a person finds nobody else. The cases and styles are cut only for the commands over
-// that memory (the memory entries of the command table, #799). What is known of a person in reach (facts, trust,
+// every command: whatever resolves a person finds nobody else, and the cases are cut the same way. The styles are cut
+// only for the commands over that memory (the memory entries of the command table, #799). What is known of a person in reach (facts, trust,
 // topics, notes, relations) is not cut: it is read by the id of a person already seen.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
@@ -26,16 +26,16 @@ const (
 // reachView is one table a reach shadows, with the condition that keeps a row of `t`.
 type reachView struct{ table, where string }
 
-// reachPeopleViews are the tables that name a person, shadowed besides reachViews for every command.
+// reachPeopleViews are the tables that name a person, and the cases, shadowed besides reachViews for every command.
 var reachPeopleViews = []reachView{
 	{"personne", "+t.id IN " + reachPeople},
 	{"personne_alias", "+t.personne_id IN " + reachPeople},
 	{"identite", "+t.personne_id IN " + reachPeople},
+	{"dossier", "+t.id IN (SELECT id FROM temp." + reachCaseTable + ")"},
 }
 
 // reachMemoryViews are the tables shadowed besides those for a command over the owner's memory.
 var reachMemoryViews = []reachView{
-	{"dossier", "+t.id IN (SELECT id FROM temp." + reachCaseTable + ")"},
 	// a style written for a person or a conversation out of reach is left out: shown without its target, it would read
 	// as a style for everyone
 	{"style_titulaire", "(t.personne_id IS NULL OR +t.personne_id IN " + reachPeople + ") AND (t.canal_id IS NULL OR " +
@@ -69,10 +69,11 @@ const reachSealedDrop = "DELETE FROM temp." + reachPersonTable + " WHERE id IN (
 const reachCaseFill = "INSERT INTO temp." + reachCaseTable + " (id) " +
 	"SELECT DISTINCT dossier_id FROM temp.message WHERE dossier_id IS NOT NULL"
 
-// reachPeopleStatements cut the people on a connection whose conversation cut is in place. Pure.
+// reachPeopleStatements cut the people and the cases on a connection whose conversation cut is in place. Pure.
 func reachPeopleStatements() []string {
 	stmts := []string{"CREATE TEMP TABLE " + reachPersonTable + " (id INTEGER PRIMARY KEY)", reachPersonFill,
-		reachMergedFill, reachSealedDrop}
+		reachMergedFill, reachSealedDrop,
+		"CREATE TEMP TABLE " + reachCaseTable + " (id INTEGER PRIMARY KEY)", reachCaseFill}
 	for _, v := range reachPeopleViews {
 		stmts = append(stmts, v.create())
 	}
@@ -81,7 +82,7 @@ func reachPeopleStatements() []string {
 
 // reachMemoryStatements cut the rest of the owner's memory, once the people are cut. Pure.
 func reachMemoryStatements() []string {
-	stmts := []string{"CREATE TEMP TABLE " + reachCaseTable + " (id INTEGER PRIMARY KEY)", reachCaseFill}
+	stmts := []string{}
 	for _, v := range reachMemoryViews {
 		stmts = append(stmts, v.create())
 	}

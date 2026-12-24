@@ -23,7 +23,7 @@ func TestReachCutsThePeopleForEveryCommandAndTheRestOfTheMemoryWhenAsked(t *test
 		t.Error("the memory cut comes after the cut of the conversations and the people, which it reads")
 	}
 	for memory, tables := range map[bool][]string{
-		false: {"personne", "personne_alias", "identite"},
+		false: {"personne", "personne_alias", "identite", "dossier"},
 		true:  {"personne", "personne_alias", "identite", "dossier", "style_titulaire"},
 	} {
 		views := map[string]bool{}
@@ -44,8 +44,8 @@ func TestReachCutsThePeopleForEveryCommandAndTheRestOfTheMemoryWhenAsked(t *test
 			}
 		}
 	}
-	if strings.Contains(without, reachCaseTable) {
-		t.Error("a command over conversations does not cut the cases")
+	if !strings.Contains(without, reachCaseFill) || strings.Contains(without, "style_titulaire") {
+		t.Error("every command cuts the cases, and one over conversations leaves the styles")
 	}
 }
 

@@ -232,7 +232,7 @@ func (b *ingestBatch) evaluateIncoming(ctx context.Context, c *sql.Conn, m core.
 	ruleID := core.FollowRuleIDOfResolution(res)
 	due := ""
 	if att.caseID != nil {
-		caseRow, err := oneRow(ctx, c, "SELECT etat, ne_jamais_relancer FROM dossier WHERE id=?", *att.caseID)
+		caseRow, err := oneRow(ctx, c, "SELECT etat, ne_jamais_relancer FROM main.dossier WHERE id=?", *att.caseID)
 		if err != nil {
 			return "", nil, "", core.FollowResolution{}, false, err
 		}
