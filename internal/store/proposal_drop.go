@@ -55,6 +55,40 @@ type ProposalDropItem struct {
 	SettledIDs    []int64
 }
 
+// dropReasonField is the `historique` field of a proposal that keeps why it was dropped.
+const dropReasonField = "abandon"
+
+// dropReasonOnConn is why a proposal was dropped, nil when no reason was given. The journal is not cut by a reach:
+// the caller has read the proposal first.
+func dropReasonOnConn(ctx context.Context, c *sql.Conn, proposalID int64) (*string, error) {
+	row, err := oneRow(ctx, c, "SELECT apres FROM historique WHERE table_nom='proposition' AND ligne_id=? AND champ=? "+
+		"ORDER BY id DESC LIMIT 1", proposalID, dropReasonField)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	return textPtr(row, "apres"), nil
+}
+
+// statusReasonOnConn is a status reason as this caller may read it: the words of a dropped draft stay where the
+// draft itself is read, so a sealed or out of reach proposal keeps only the code and its number.
+func statusReasonOnConn(ctx context.Context, c *sql.Conn, reason *string) (*string, error) {
+	if reason == nil {
+		return nil, nil
+	}
+	proposalID, coded, ok := core.DroppedReasonWords(*reason)
+	if !ok {
+		return reason, nil
+	}
+	row, err := oneRow(ctx, c, proposalShowRowSQL(), proposalID)
+	if err != nil {
+		return nil, err
+	}
+	if row == nil {
+		return &coded, nil
+	}
+	return reason, nil
+}
+
 // loadDroppableProposals loads every requested proposal in order and verifies all of them are
 // present, open, and asked to the owner before any write begins.
 func loadDroppableProposals(ctx context.Context, c *sql.Conn, ids []int64) ([]map[string]any, error) {
@@ -96,7 +130,7 @@ func (d *DB) DropProposals(ctx context.Context, in ProposalDropInput) ([]Proposa
 		if err != nil {
 			return err
 		}
-		settlement := core.Settlement{Status: in.MessageStatus, Code: core.ReasonProposalDropped}
+		settlement := core.Settlement{Status: in.MessageStatus, Code: core.ReasonProposalDropped, Words: in.Reason}
 		for _, row := range rows {
 			id := mustInt(row, "id")
 			if _, err := d.updateTracedOnConn(ctx, c, "proposition", id, in.By, 0,
@@ -104,7 +138,7 @@ func (d *DB) DropProposals(ctx context.Context, in ProposalDropInput) ([]Proposa
 				return err
 			}
 			if in.Reason != "" {
-				if err := d.historizeOnConn(ctx, c, "proposition", id, "abandon", nil, in.Reason, in.By, 0); err != nil {
+				if err := d.historizeOnConn(ctx, c, "proposition", id, dropReasonField, nil, in.Reason, in.By, 0); err != nil {
 					return err
 				}
 			}

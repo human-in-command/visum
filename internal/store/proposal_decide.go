@@ -161,7 +161,7 @@ func (d *DB) settleWaitingMessages(ctx context.Context, c *sql.Conn, proposal ma
 	ids := core.ProposalMessageIDs(proposalID, target, statuses)
 	for _, id := range ids {
 		if err := d.AddStateOnConn(ctx, c, "message_statut", id, settlement.Status, by,
-			core.SettlementReason(settlement.Code, proposalID), approvalID, now); err != nil {
+			settlement.Reason(proposalID), approvalID, now); err != nil {
 			return nil, err
 		}
 	}

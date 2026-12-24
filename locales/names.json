@@ -1104,6 +1104,7 @@
   "quoi": "what",
   "quotidien": "daily",
   "raison": "reason",
+  "raison_abandon": "drop_reason",
   "raison_messages": "message_reason",
   "raison_semantique": "semantic_reason",
   "raisons": "reasons",

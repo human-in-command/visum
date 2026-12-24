@@ -61,6 +61,7 @@ func DecisionText(answer string, proposed *string, finalText string, tr *Transla
 type Settlement struct {
 	Status string // the status they get
 	Code   string // the coded reason, followed by the proposal id
+	Words  string // the words of `proposal drop --reason`, after the coded reason; "" for a decision
 }
 
 // DecisionSettlement answers how an answer settles the waiting messages: "no follow-up" closes them, "refused" puts
