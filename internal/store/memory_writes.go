@@ -34,6 +34,7 @@ type PersonWriteRef struct {
 	IsOwner    bool
 	Archived   bool
 	MergedInto *int64 // fusionnee_dans_id, for the merge check
+	Seal       core.TargetSeal
 }
 
 // ResolvePersonWrite resolves a person reference the way an exact write does
@@ -61,7 +62,8 @@ func ResolvePersonWriteOnConn(ctx context.Context, c *sql.Conn, ref string) (Per
 	}
 	out := PersonWriteRef{ID: mustInt(row, "id"), Slug: rowString(row, "slug"), Name: personNameOf(row),
 		Nature: rowString(row, "nature"), IsOwner: mustInt(row, "est_titulaire") != 0,
-		Archived: row["archive_le"] != nil, MergedInto: intPtr(row, "fusionnee_dans_id")} //nolint:misspell // SQL column, shared with Python
+		Archived: row["archive_le"] != nil, MergedInto: intPtr(row, "fusionnee_dans_id"), //nolint:misspell // SQL column, shared with Python
+		Seal: core.SealOf(rowString(row, "scelle_le"), mustInt(row, "scelle_ecriture") != 0)}
 	if note == "" {
 		return out, nil
 	}

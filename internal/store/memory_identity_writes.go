@@ -114,6 +114,7 @@ type IdentityChoice struct {
 	PersonID int64
 	Type     string
 	Value    string
+	Sealed   bool // its person is sealed
 }
 
 // IdentityChoices picks the current identities the references name
@@ -146,8 +147,12 @@ func (d *DB) IdentityChoices(ctx context.Context, refs []string) ([]IdentityChoi
 			if !linked[id] {
 				return &IdentityNotByNameError{Ref: ref}
 			}
+			sealedAt, err := sealedAtOnConn(ctx, c, mustInt(row, "personne_id"))
+			if err != nil {
+				return err
+			}
 			choices = append(choices, IdentityChoice{
-				ID: id, PersonID: mustInt(row, "personne_id"),
+				ID: id, PersonID: mustInt(row, "personne_id"), Sealed: core.IsPersonSealed(sealedAt),
 				Type: rowString(row, "type"), Value: rowString(row, "valeur"),
 			})
 		}

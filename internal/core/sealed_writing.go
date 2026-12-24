@@ -14,6 +14,24 @@ const (
 	SealFull
 )
 
+// SealOf is the seal a person row holds: its `scelle_le` and `scelle_ecriture`. Pure.
+func SealOf(sealedAt string, writingAllowed bool) TargetSeal {
+	switch {
+	case !IsPersonSealed(sealedAt):
+		return SealNone
+	case writingAllowed:
+		return SealReading
+	}
+	return SealFull
+}
+
+// SealedUnlinkRefusal refuses unlinking an identifier of a sealed person: the seal would no longer cover it. Pure.
+func SealedUnlinkRefusal(identityID, personID int64, tr *Translator) Refusal {
+	refusal := sealedPersonRefusal(tr)
+	refusal.Reason = tr.T("msg.identites.sealed_unlink", IntParam("id", identityID), IntParam("person", personID))
+	return refusal
+}
+
 // SealStateName is how `person show` names the seal of a sealed person. Pure.
 func SealStateName(writingAllowed bool) string {
 	if writingAllowed {
