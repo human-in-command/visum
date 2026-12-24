@@ -57,11 +57,11 @@ func messageModeValue(mode *core.SendMode) core.Value {
 		return core.NullValue()
 	}
 	return objectOf(
-		fld("envoi", core.StringValue(mode.Send)),     //nolint:misspell // internal key, translated at the boundary
-		fld("marque", core.StringValue(mode.Mark)),    //nolint:misspell // internal key, translated at the boundary
-		fld("mandat", int64PtrValue(mode.MandateID)),  //nolint:misspell // internal key, translated at the boundary
-		fld("regle_mode", int64PtrValue(mode.RuleID)), //nolint:misspell // internal key, translated at the boundary
-		fld("parole", core.NullValue()),               //nolint:misspell // internal key, translated at the boundary
+		fld("envoi", core.StringValue(mode.Send)),            //nolint:misspell // internal key, translated at the boundary
+		fld("marque", core.StringValue(mode.Mark)),           //nolint:misspell // internal key, translated at the boundary
+		fld("mandat", int64PtrValue(mode.MandateID)),         //nolint:misspell // internal key, translated at the boundary
+		fld("regle_mode", int64PtrValue(mode.ShownRuleID())), //nolint:misspell // internal key, translated at the boundary
+		fld("parole", core.NullValue()),                      //nolint:misspell // internal key, translated at the boundary
 	)
 }
 

@@ -363,7 +363,7 @@ func (r *proposeRun) answer(ctx context.Context, target store.ProposeTarget, fac
 		fld("mode", objectOf(
 			fld("envoi", core.StringValue(facts.Mode.Send)),
 			fld("marque", core.StringValue(facts.Mode.Mark)),
-			fld("regle_mode_id", int64PtrValue(facts.Mode.RuleID)),
+			fld("regle_mode_id", int64PtrValue(facts.Mode.ShownRuleID())),
 			fld("explication", core.ListValue(explanation)),
 		)),
 	}

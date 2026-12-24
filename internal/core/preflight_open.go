@@ -126,7 +126,7 @@ func PreflightModeValue(mode SendMode) Value {
 		{Key: "envoi", Value: StringValue(mode.Send)},                             //nolint:misspell // stored key shared with Python
 		{Key: "marque", Value: StringValue(mode.Mark)},                            //nolint:misspell // stored key shared with Python
 		{Key: "texte_marque", Value: optString(mode.MarkedText)},                  //nolint:misspell // stored key shared with Python
-		{Key: "regle_mode_id", Value: optInt64(mode.RuleID)},                      //nolint:misspell // stored key shared with Python
+		{Key: "regle_mode_id", Value: optInt64(mode.ShownRuleID())},               //nolint:misspell // stored key shared with Python
 		{Key: "mandat_id", Value: optInt64(mode.MandateID)},                       //nolint:misspell // stored key shared with Python
 		{Key: "sujet_id", Value: optInt64(mode.TopicID)},                          //nolint:misspell // stored key shared with Python
 		{Key: "sans_sujet", Value: BoolValue(mode.WithoutTopic)},                  //nolint:misspell // stored key shared with Python
@@ -159,7 +159,7 @@ func PreflightOutputModeValue(mode SendMode, mandate Value, tr *Translator) Valu
 		Field{Key: "texte_marque", Value: markText},                     //nolint:misspell // internal key, translated at the boundary
 		Field{Key: "marque_regle", Value: StringValue(markRule)},        //nolint:misspell // internal key, translated at the boundary
 		Field{Key: "mandat", Value: mandate},                            //nolint:misspell // internal key, translated at the boundary
-		Field{Key: "regle_mode", Value: optInt64(mode.RuleID)},          //nolint:misspell // internal key, translated at the boundary
+		Field{Key: "regle_mode", Value: optInt64(mode.ShownRuleID())},   //nolint:misspell // internal key, translated at the boundary
 		Field{Key: "explication", Value: stringSlice(mode.Explanation)}, //nolint:misspell // internal key, translated at the boundary
 	))
 }

@@ -213,7 +213,7 @@ func sendModeValue(mode core.SendMode) core.Value {
 		fld("envoi", core.StringValue(mode.Send)),                             //nolint:misspell // internal key, translated at the boundary
 		fld("marque", core.StringValue(mode.Mark)),                            //nolint:misspell // internal key, translated at the boundary
 		fld("texte_marque", nullableTextValue(mode.MarkedText)),               //nolint:misspell // internal key, translated at the boundary
-		fld("regle_mode_id", int64PtrValue(mode.RuleID)),                      //nolint:misspell // internal key, translated at the boundary
+		fld("regle_mode_id", int64PtrValue(mode.ShownRuleID())),               //nolint:misspell // internal key, translated at the boundary
 		fld("mandat_id", int64PtrValue(mode.MandateID)),                       //nolint:misspell // internal key, translated at the boundary
 		fld("sujet_id", int64PtrValue(mode.TopicID)),                          //nolint:misspell // internal key, translated at the boundary
 		fld("sans_sujet", core.BoolValue(mode.WithoutTopic)),                  //nolint:misspell // internal key, translated at the boundary

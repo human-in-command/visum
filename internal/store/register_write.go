@@ -65,7 +65,7 @@ func (d *DB) RegisterNote(ctx context.Context, in RegisterNoteInput) (RegisterNo
 		if err != nil {
 			return err
 		}
-		out = RegisterNoteResult{Send: mode.Send, Mark: mode.Mark, RuleID: mode.RuleID}
+		out = RegisterNoteResult{Send: mode.Send, Mark: mode.Mark, RuleID: mode.ShownRuleID()}
 		out.ProposalID, err = d.reuseOrCreateEntry(ctx, c, message, channel, mode, interlocutors, in)
 		return err
 	})

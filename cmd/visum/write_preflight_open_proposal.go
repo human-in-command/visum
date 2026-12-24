@@ -104,8 +104,17 @@ func (r *preflightOpenRun) inferFromTarget(ctx context.Context) error {
 		return core.NewRefusals(core.Refusal{Code: core.CodeTopicMissing, Rule: tr.T("regle.preflight"), Fix: &fix,
 			Reason: tr.T("msg.services_preflight.message_without_topic", core.IntParam("message", r.msg.ID))})
 	}
-	slug, err := r.native.db.TopicSlug(ctx, *r.msg.TopicID)
-	r.inferredTopic = slug
+	var err error
+	if r.hiddenTopic, err = r.native.db.HiddenMessageTopic(ctx, r.msg); err != nil {
+		return err
+	}
+	if r.hiddenTopic != nil {
+		// declared in words that name nothing
+		r.hiddenTopic.Label = tr.T("msg.services_preflight.hidden_topic")
+		r.inferredTopic = r.hiddenTopic.Label
+		return nil
+	}
+	r.inferredTopic, err = r.native.db.TopicSlug(ctx, *r.msg.TopicID)
 	return err
 }
 

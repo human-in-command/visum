@@ -8,6 +8,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -73,4 +74,42 @@ func (d *DB) cutTopicsOnConn(ctx context.Context, c *sql.Conn) error {
 		}
 	}
 	return nil
+}
+
+// hiddenTopicsOnConn are the topics the key may not name, none without a reach.
+func (d *DB) hiddenTopicsOnConn(ctx context.Context, c *sql.Conn) ([]int64, error) {
+	if d.reach == nil {
+		return nil, nil
+	}
+	rows, err := rowMap(ctx, c, "SELECT id FROM sujet WHERE NOT ("+d.reachTopicCondition("sujet")+")")
+	ids := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, mustInt(row, "id"))
+	}
+	return ids, err
+}
+
+// cutHiddenRulesOnConn takes out of a proposal card the numbers of the matrix lines of the topics hidden to the key
+// (#929): a proposal or a send stored under one keeps its number in the database.
+func (d *DB) cutHiddenRulesOnConn(ctx context.Context, c *sql.Conn, card *ProposalShowResult) error {
+	hidden, err := d.hiddenTopicsOnConn(ctx, c)
+	if err != nil || len(hidden) == 0 {
+		return err
+	}
+	rows, err := rowMap(ctx, c, "SELECT id, sujet_id FROM main.regle_mode WHERE sujet_id IS NOT NULL")
+	lines := map[int64]bool{}
+	for _, row := range rows {
+		lines[mustInt(row, "id")] = slices.Contains(hidden, mustInt(row, "sujet_id"))
+	}
+	shown := func(id *int64) *int64 {
+		if id == nil || lines[*id] {
+			return nil
+		}
+		return id
+	}
+	card.Proposal.RuleID = shown(card.Proposal.RuleID)
+	for i := range card.Sends {
+		card.Sends[i].RuleID = shown(card.Sends[i].RuleID)
+	}
+	return err
 }

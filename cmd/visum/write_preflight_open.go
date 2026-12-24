@@ -97,6 +97,7 @@ type preflightOpenRun struct {
 	proposalMessageID *int64
 	proposalChannelID *int64
 	inferredTopic     string
+	hiddenTopic       *store.PreflightTopicRow // the topic of the message when the key may not name it
 	inferredRecip     []string
 }
 
@@ -462,6 +463,10 @@ func (r *preflightOpenRun) validateDeclarationAndRecipients(ctx context.Context)
 	topic, topicText, err := r.native.db.FindPreflightTopic(ctx, rawTopic)
 	if err != nil {
 		return nil, "", nil, nil, r.failStore(err), true
+	}
+	// the message's own topic the key may not name: it is known, not one to scope
+	if topic == nil && r.hiddenTopic != nil && rawTopic == r.hiddenTopic.Label {
+		topic = r.hiddenTopic
 	}
 	var msgIDPtr *int64
 	if r.msg != nil {
