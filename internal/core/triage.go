@@ -315,7 +315,7 @@ func expectedState(m TriageMessage, ctx TriageContext) ProcessingState {
 	}
 	level, rule := ctx.Level, ctx.Rule
 	if ctx.LevelIsDefault && ConvertedRulesSetAside(m, ctx.ChannelType) {
-		level, rule = "", nil
+		rule, level = nil, ""
 	}
 	if m.Urgency == "immediate" || m.Urgency == "point" || level == "urgent" {
 		lvl, lbl := level, rule
