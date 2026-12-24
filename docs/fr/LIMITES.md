@@ -20,6 +20,9 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
   - Après `--apply`, relancez le comptage à sec jusqu'à ce qu'il affiche zéro : une conversation peut devenir scellée une fois supprimés les mails qui étaient seuls à nommer ses autres participants.
 - **Un sceau vous ferme aussi des choses à vous**, quelle que soit la clé, tant que vous ne le levez pas avec `visum person unseal` :
   - Les réunions que cette personne organise, et vos tête-à-tête avec elle, gardent leur créneau et s'affichent « occupé » : ni titre, ni organisateur, ni raison de votre décision, et `search` ne les trouve pas. Dans une réunion plus large, la personne manque parmi les invités.
+  - Vous ne modifiez ni n'annulez plus par Visum votre propre réunion si cette personne y est invitée, et vous ne répondez plus à ses invitations, même pour décliner : passez par votre agenda.
+  - Un sceau de la lecture seule (`--allow-writing`) ouvre les nouveaux messages et les nouveaux mails, rien d'autre : répondre, transférer et réagir restent refusés.
+  - Vos brouillons pour cette personne, écrits avant le sceau, ne sont plus montrés.
   - Un pré-vol ouvert avant le sceau ne peut plus être confirmé ni envoyé, même pour quelqu'un d'autre : rouvrez-le. Vous lisez encore son résumé, sans son contexte.
   - `person merge` refuse d'absorber une fiche dans une fiche moins fermée, et `person identity-unlink` refuse de détacher une de ses adresses.
 
@@ -33,7 +36,7 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
 - **Une clé ne retient un agent qu'en mode protégé.** Avec `access_mode = open`, le réglage par défaut, une clé ne limite rien : chaque agent lit et écrit tout ([PLUSIEURS_AGENTS.md](PLUSIEURS_AGENTS.md)).
 - **Une clé limitée enregistre elle-même votre accord**, comme toute autre clé, avec `[approval] verify = none` : Visum ne vérifie pas que vous l'avez donné. Choisissez `notes` ou `bridge` pour qu'il soit contrôlé, jamais vieux de plus de 24 heures ni utilisé deux fois.
 - **Des éléments d'une fiche n'ont pas d'origine.** Ceux écrits avant la 1.4, et ceux qu'un appel sans périmètre écrit ensuite sans preuve `message:N` ni `--space`, ne sont pas montrés à une clé à périmètre tant que le titulaire ne les a pas placés (`person place`) ([#930](https://github.com/human-in-command/visum/issues/930)). `person search` peut encore trouver une personne par un surnom qui n'est pas montré à la clé, et `person alias` ou `person identity-add` répondent qu'un surnom ou un numéro existe déjà même quand il n'est pas montré à la clé. Un élément écrit par une clé garde cette origine : `person place` ne peut pas encore le rendre commun.
-- **Un sujet est partagé tant que vous ne le rattachez pas à un espace.** Toute clé limitée qui connaît déjà son nom exact peut s'en servir. Gardez-le à un espace avec `visum topic scope SUJET --space ESPACE --approval "…"` ([REFERENCE.fr.md](REFERENCE.fr.md)).
+- **Un sujet est partagé tant que vous ne le rattachez pas à un espace.** Toute clé limitée qui connaît son nom exact ou son numéro peut s'en servir. Gardez-le à un espace avec `visum topic scope SUJET --space ESPACE --approval "…"` ([REFERENCE.fr.md](REFERENCE.fr.md)).
 - **Ce qu'une clé limitée prend à son point quitte celui de l'agent principal.** Si cet agent ne tourne plus, retirez son abonnement ou sa clé : tout revient. Gardez une clé sans abonnement au point pour lire le point commun.
 - **Les comptes qui partagent une connexion Microsoft 365 partagent le niveau le plus bas** choisi pour les mails, l'agenda et les discussions. C'est Visum qui tient ce niveau ; l'accord donné chez Microsoft peut rester plus large tant que vous ne le révoquez pas.
 
