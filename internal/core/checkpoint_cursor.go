@@ -3,8 +3,6 @@
 
 package core
 
-import "slices"
-
 // CursorHolders are the keys with a checkpoint cursor of their own, each with its reach, nil for unrestricted.
 type CursorHolders map[int64]*Reach
 
@@ -63,11 +61,6 @@ type OwnCheckpoint struct {
 	Point   string
 	Done    []string
 	Backlog CheckpointBacklog
-}
-
-// RingsAtLabel says whether a schedule rings at the checkpoint named label (`8h`, `12h30`) on a weekday, Monday 0.
-func RingsAtLabel(s Schedule, weekday int, label string) bool {
-	return containsInt(s.Days, weekday) && slices.ContainsFunc(s.Times, func(t TimeOfDay) bool { return t.Label() == label })
 }
 
 // InReach is the table cut to the spaces and accounts a reach holds, by slug: the times and the refusals it words name

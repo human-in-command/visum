@@ -109,12 +109,12 @@ func TestPendingCheckpointCountAndFilterIndices(t *testing.T) {
 	otherSched := Schedule{Days: []int{0, 1, 2, 3, 4}, Times: []TimeOfDay{t14}}
 	a1, a2 := int64(1), int64(2)
 	pairs := []CheckpointPairMeta{
-		{AccountID: &a1},        // rings at 08:00
+		{AccountID: &a1},        // rings at 8h
 		{AccountID: &a2},        // only rings at 14:00
 		{ChannelAccountID: &a1}, // rings via channel account
 		{},                      // falls back to default (08:00)
 	}
-	got := FilterIndicesForCheckpoint(pairs, "08:00", now, time.UTC,
+	got := FilterIndicesForCheckpoint(pairs, "8h", now, time.UTC,
 		map[int64]Schedule{1: defaultSched, 2: otherSched}, defaultSched)
 	if !reflect.DeepEqual(got, []int{0, 2, 3}) {
 		t.Errorf("FilterIndicesForCheckpoint: got %+v, want [0 2 3]", got)

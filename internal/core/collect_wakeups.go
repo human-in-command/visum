@@ -237,7 +237,7 @@ func FilterIndicesForCheckpoint(pairs []CheckpointPairMeta, point string, now ti
 				sched = s
 			}
 		}
-		if scheduleRingsAt(sched, day, point) {
+		if RingsAtLabel(sched, day, point) {
 			out = append(out, i)
 		}
 	}
@@ -254,12 +254,14 @@ func firstNonZeroInt64(a, b *int64) int64 {
 	return 0
 }
 
-func scheduleRingsAt(sched Schedule, weekday int, point string) bool {
-	if !containsInt(sched.Days, weekday) {
-		return false
-	}
-	for _, tod := range sched.Times {
-		if FormatCheckpointTime(tod) == point {
+// RingsAtLabel says whether a schedule rings at the checkpoint named label (`8h`, `12h30`) on a weekday, Monday 0.
+func RingsAtLabel(s Schedule, weekday int, label string) bool {
+	return containsInt(s.Days, weekday) && ringsAtTime(s.Times, label)
+}
+
+func ringsAtTime(times []TimeOfDay, label string) bool {
+	for _, t := range times {
+		if t.Label() == label {
 			return true
 		}
 	}
