@@ -13,11 +13,15 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
   - Earlier backups (including the one `--apply` takes) and your provider keep their copies.
   - Recorded attachment files are deleted by `--apply`; only files downloaded before migration 46 stay untracked on disk ([#700](https://github.com/human-in-command/visum/issues/700)).
   - Quotes of a sealed person inside other people's messages stay, as they are those people's text.
-  - Text the owner wrote stays visible: standing rules, mandates and mode rules (whose titles and targets may name the person), and style notes about other people that mention them by name; sending to a sealed person is refused anyway.
+  - Text the owner wrote stays visible: standing rules, mandates and mode rules (whose titles and targets may name the person), and style notes about other people that mention them by name; nothing leaves for a sealed person without your approval, and nothing at all under a full seal.
   - A case shared with other people stays visible, with its title and states; only a case that exists solely for sealed people is hidden and purged.
   - Proposal statistics grouped by channel or person (`candidates`, mandate suggestions) hide a group only when its channel or person is sealed.
   - Send rows are kept (detached, without text) for the audit counts.
   - After `--apply`, run the dry run again until it shows zero: a conversation can become sealed once the purged mails were the only ones naming its other participants.
+- **A seal closes things to you too**, whatever the key, until you lift it with `visum person unseal`:
+  - The meetings this person organises, and your one-to-one meetings with them, keep their time slot and read “busy”: no title, no organiser, no reason of your decision, and `search` does not find them. In a larger meeting, the person is missing from the guests.
+  - A pre-flight opened before the seal can no longer be confirmed or sent, even for someone else: open it again. You still read its summary, without its context.
+  - `person merge` refuses to absorb a card into a less closed one, and `person identity-unlink` refuses to detach one of their addresses.
 
 ## Automatic mode
 
@@ -28,12 +32,10 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
 
 - **A key holds an agent only in protected mode.** With `access_mode = open`, the default, a key limits nothing: every agent reads and writes everything ([SEVERAL_AGENTS.md](../guides/SEVERAL_AGENTS.md)).
 - **A limited key records your approval itself**, like any other key, when `[approval] verify = none`: Visum does not check that you gave it. Choose `notes` or `bridge` to have it checked, never older than 24 hours nor used twice.
-- **Some elements of a card have no origin.** Those written before 1.4, and those a call without a reach writes later with no `message:N` proof and no `--space`, are not shown to a key with a reach until the owner places them (`person place`) ([#930](https://github.com/human-in-command/visum/issues/930)). `person search` can still find a person by a surname the key is not shown, and `person alias` or `person identity-add` answer that a surname or a number is already there even when the key is not shown it. An element a key wrote keeps that origin: `person place` cannot make it common yet.
-- **A topic goes to the first limited key that uses it**: once one of them classifies a message under a new topic, a key of another space can no longer name it ([#929](https://github.com/human-in-command/visum/issues/929)). Classify one message of each space under a shared topic with the main key.
-- **The checkpoint of a main agent that has subscriptions also counts what another key takes** ([#928](https://github.com/human-in-command/visum/issues/928)).
+- **Some elements of a card have no origin.** Those written before 1.4, and those a call without a reach writes later with no `message:N` proof and no `--space`, are not shown to a key with a reach until the owner places them (`person place`) ([#930](https://github.com/human-in-command/visum/issues/930)). `person search` can still find a person by an alias the key is not shown, and `person alias` or `person identity-add` answer that an alias or a number is already there even when the key is not shown it. An element a key wrote keeps that origin: `person place` cannot make it common yet.
+- **A topic is shared until you attach it to a space.** Any limited key that already knows its exact name can use it. Keep it to one space with `visum topic scope TOPIC --space SPACE --approval "…"` ([REFERENCE.md](REFERENCE.md#protected-mode-access_mode---client-key)).
 - **What a limited key takes at its checkpoint leaves the main agent's.** If that agent no longer runs, remove its subscription or its key: everything comes back. Keep one key without a checkpoint subscription to read the shared checkpoint.
 - **Accounts that share one Microsoft 365 connection share the narrowest level** chosen for mail, calendar and chat. Visum holds that level; the consent given at Microsoft may be wider until you revoke it.
-- **Sealing someone closes reading and writing together**: one cannot yet be kept without the other ([#914](https://github.com/human-in-command/visum/issues/914)).
 
 ## Follow-up rules
 

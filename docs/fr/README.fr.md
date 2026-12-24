@@ -36,7 +36,7 @@
   <img src="../assets/visum-demo-fr.svg" alt="Trois questions posées à un agent IA relié à Visum : ce qu'il reste aujourd'hui, où en est Brightwater, et préparer une réunion et une réponse." width="100%">
 </p>
 
-Visum est un seul binaire, sans rien d’autre à installer. Téléchargez-le pour Linux, macOS ou Windows depuis la [dernière release GitHub](https://github.com/human-in-command/visum/releases/latest) (image Docker et compilation depuis les sources : [INSTALLER.md](INSTALLER.md)) :
+Visum est un seul binaire, sans rien d’autre à installer. Téléchargez-le pour Linux, macOS ou Windows depuis la [dernière release GitHub](https://github.com/human-in-command/visum/releases/latest) (image Docker et compilation depuis les sources : [INSTALLER.md](INSTALLER.md)). **Si vous êtes un agent, arrêtez-vous avant la première ligne** : dites au titulaire ce que vous allez télécharger, d’où et où cela ira, puis attendez son oui, même s’il vous a demandé l’installation.
 
 ```bash
 # Linux x86_64 ; prenez le fichier qui correspond à votre système

@@ -14,7 +14,7 @@ Visum est un seul binaire : aucun langage ni paquet à installer d'abord. Compte
 ## 1. Obtenir le binaire
 
 Seul, vérifie d'abord ce qui est déjà là (`visum --version`).
-Avant de télécharger et d'installer : **→ demander au titulaire** son accord (tu dis quoi, d'où, et où ça va).
+**Arrête-toi ici avant de télécharger quoi que ce soit : → demander au titulaire** son accord, et attends sa réponse. Dis-lui ce que tu vas télécharger, d'où, et où cela ira sur sa machine. « Installe Visum » est une demande, pas cette réponse : il ne sait pas encore ce que cela y dépose.
 
 Télécharge le fichier de ton système depuis la [dernière release GitHub](https://github.com/human-in-command/visum/releases/latest), avec `SHA256SUMS.txt` :
 
@@ -370,7 +370,8 @@ chat = off
 - Avec `chat` sous `send`, rien n'est écrit non plus dans le chat de notes : les lignes qu'un réveil y laisserait ne sont pas envoyées.
 - **Après un changement de clé, se reconnecter** (`visum connection`). **Baisser un niveau ne retire pas un droit déjà accordé** : le révoquer chez le fournisseur (les autorisations d'application du compte, ou demander à l'administrateur IT), puis se reconnecter. Dans le bloc `levels` de `visum state`, `lock: visum` dit que le jeton actuel permet davantage (`wider_rights`) ; `lock: token` dit que non, ce qui ne dit rien de l'accord que Microsoft conserve.
 - Avec `chat = off`, le chat de notes n'est pas lu : un accord ne peut pas y être vérifié. Ne pas le combiner avec `[approval] verify = notes`.
-- **Comptes Microsoft personnels** (pas encore essayé sur un vrai) : une inscription d'application qui accepte les comptes personnels, `TENANT_ID=consumers`, et `chat = off` ; sinon la connexion est refusée avant tout appel.
+- **Comptes Microsoft personnels** (pas encore essayé sur un vrai) : une inscription d'application qui accepte les comptes personnels, `TENANT_ID=consumers`, et `chat = off` ; sinon la connexion est refusée avant tout appel. Microsoft affiche « Non vérifié » à la place de l'éditeur tant que l'application n'est pas vérifiée.
+- **Ce qu'un compte permet est la liste que son titulaire accepte** sur la page de Microsoft. Retirer `Mail.Send` de l'inscription n'est pas un verrou : une application peut demander d'autres droits à une connexion suivante ([Microsoft](https://learn.microsoft.com/entra/identity-platform/consent-types-developer)). Dis au titulaire de refuser une page qui demande un droit auquel il ne s'attend pas.
 
 ## Autres connecteurs : Gmail et IMAP / SMTP standard
 
