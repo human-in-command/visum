@@ -6057,6 +6057,14 @@
    "options": [
     {
      "flags": [
+      "--allow-writing"
+     ],
+     "help": {
+      "key": "arg.person seal.allow_writing"
+     }
+    },
+    {
+     "flags": [
       "--purge"
      ],
      "help": {

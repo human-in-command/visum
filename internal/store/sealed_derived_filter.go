@@ -56,9 +56,8 @@ func unsealedCaseCondition(alias string) string {
 func ownNewTextCondition(alias, also string) string {
 	reached := "sp.id IN (SELECT personne_id FROM (" + channelParticipantsSQL(alias+".canal_id") +
 		") WHERE personne_id IS NOT NULL)" + also
-	return "(" + alias + ".message_id IS NULL AND NOT EXISTS (SELECT 1 FROM main.personne sp WHERE sp.scelle_le " +
-		"IS NOT NULL AND (sp.scelle_ecriture=0 OR datetime(" + alias + ".cree_le)<datetime(sp.scelle_le)) AND (" +
-		reached + ")))"
+	return "(" + alias + ".message_id IS NULL AND NOT EXISTS (SELECT 1 FROM main.personne sp WHERE " +
+		sealClosesDraftSQL(alias+".cree_le") + " AND (" + reached + ")))"
 }
 
 // sealedProposalCondition is true for a `proposition` row belonging to a sealed conversation or attached to a

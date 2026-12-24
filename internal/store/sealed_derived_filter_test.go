@@ -180,6 +180,9 @@ func TestUnsealedDerivedConditions(t *testing.T) {
 			// Verify no scelle_le check exists outside sealed_filter.go fragments.
 			stripped := strings.ReplaceAll(unsealed, sealedChannelIDsSQL(), "")
 			stripped = strings.ReplaceAll(stripped, sealedPersonIDsSQL, "")
+			for _, row := range []string{tc.alias, "sdp"} { // a send also carries its proposal's condition
+				stripped = strings.ReplaceAll(stripped, sealClosesDraftSQL(row+".cree_le"), "")
+			}
 			if strings.Contains(stripped, "scelle_le") {
 				t.Errorf("condition redefines scelle_le outside sealed_filter.go: %s", stripped)
 			}

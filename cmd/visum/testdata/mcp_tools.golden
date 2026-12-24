@@ -3834,7 +3834,8 @@ person nature (human|machine|list): read by the wake-up filter; an automated sen
  "additionalProperties": false
 }
 person_seal: visum person seal [person seal]
-seal a person (owner's decision): their messages are no longer read or stored; --purge counts or removes the stored ones
+seal a person (owner's decision): their messages are no longer read or stored; --allow-writing seals the reading only; --purge counts or removes the stored ones
+ allow-writing flag="--allow-writing" kind=0 variadic=false optional=false required=false
  purge flag="--purge" kind=0 variadic=false optional=false required=false
  apply flag="--apply" kind=0 variadic=false optional=false required=false
  approval flag="--approval" kind=2 variadic=false optional=false required=true
@@ -3842,6 +3843,10 @@ seal a person (owner's decision): their messages are no longer read or stored; -
 {
  "type": "object",
  "properties": {
+  "allow-writing": {
+   "type": "boolean",
+   "description": "seal their reading only: a new message or mail to them may still leave, on the approval of its text"
+  },
   "apply": {
    "type": "boolean",
    "description": "with --purge: back up the database, then delete what the dry run counts"
