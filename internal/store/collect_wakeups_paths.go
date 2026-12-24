@@ -93,7 +93,7 @@ func (r *openWakeupRow) id() *int64 {
 }
 
 // planPathsOnConn plans the pass for every path, and answers what each path has open, the main one included.
-func planPathsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, built builtWakeupInput,
+func (d *DB) planPathsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, built builtWakeupInput,
 	tr *core.Translator) (core.RoutedWakeupPlan, map[int64]pathOpenWakeups, error) {
 	state := built.State
 	open := map[int64]pathOpenWakeups{core.MainWakeupKey: built.Open}
@@ -119,6 +119,13 @@ func planPathsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, bu
 		if own[key.ID], err = keyStateOnConn(ctx, c, in, key.ID, mine, combined, state.PostponedMessages); err != nil {
 			return core.RoutedWakeupPlan{}, nil, err
 		}
+		if key.Reach != nil && subscribesCheckpoint(in.Paths.subscriptions, key.ID) {
+			ofKey := own[key.ID]
+			if ofKey.Checkpoint, err = d.ownCheckpointOnConn(ctx, c, in, key); err != nil {
+				return core.RoutedWakeupPlan{}, nil, err
+			}
+			own[key.ID] = ofKey
+		}
 		key.OpenWakeupID, key.OpenOwnerWakeupID = mine.any.id(), mine.owner.id()
 		routing.Keys = append(routing.Keys, key)
 	}
@@ -132,8 +139,43 @@ func planPathsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, bu
 	if err := markAutoForOthersOnConn(ctx, c, in.Now, in.Paths.keys, routing.Messages); err != nil {
 		return core.RoutedWakeupPlan{}, nil, err
 	}
+	if err := countPathReportsOnConn(ctx, c, state.Backlog.Reports, in.Paths.keys, own); err != nil {
+		return core.RoutedWakeupPlan{}, nil, err
+	}
 	plan, err := core.PlanWakeupsByKey(state, own, routing, tr)
 	return plan, open, err
+}
+
+// countPathReportsOnConn writes in own what the checkpoint wake-up of each path counts (visum#912). total is the count
+// over every send, 0 when no report is due at this checkpoint.
+func countPathReportsOnConn(ctx context.Context, c *sql.Conn, total int64, keys []core.WakeupKey,
+	own map[int64]core.WakeupPathState) error {
+	if total == 0 {
+		return nil
+	}
+	holders, err := cursorHoldersOnConn(ctx, c)
+	if err != nil {
+		return err
+	}
+	rows, err := rowMap(ctx, c, autoReportsSQL())
+	if err != nil {
+		return err
+	}
+	readers := []core.KeyCaller{{ID: core.MainWakeupKey}}
+	for _, key := range keys {
+		readers = append(readers, core.KeyCaller{ID: key.ID, Role: key.Role})
+	}
+	for _, reader := range readers {
+		path := own[reader.ID]
+		for _, row := range rows {
+			creator, channel := sendOwnerAndChannel(row)
+			if core.InWakeupReports(reader, creator, channel, holders) {
+				path.Reports++
+			}
+		}
+		own[reader.ID] = path
+	}
+	return nil
 }
 
 // keyStateOnConn reads what one key holds of its own.

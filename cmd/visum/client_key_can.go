@@ -26,10 +26,11 @@ const (
 
 // keyProfile is what of a key the verdicts read.
 type keyProfile struct {
-	id         int64
-	role       string
-	limited    bool // the key has a reach
-	subscribed bool // it holds at least one wake-up subscription
+	id          int64
+	role        string
+	limited     bool // the key has a reach
+	subscribed  bool // it holds at least one wake-up subscription
+	checkpoints bool // one of them is to checkpoint wake-ups
 }
 
 // keyVerdict is what the table says of one command, or one of its forms, for one key: allowed when why is empty.
@@ -57,7 +58,11 @@ func keyVerdicts(table []commandDescriptor, key keyProfile) []keyVerdict {
 		verdict := keyVerdictOf(d.path, d.gateClass(), key, d.reach || d.reachWrite)
 		// its own path only: a key with a reach, and a role below the class that the gate lets through (#911)
 		ownOnly := key.limited || !core.RoleAllows(key.role, d.class)
-		if len(verdict.why) == 0 && d.ownPath && ownOnly && !key.subscribed {
+		subscribed := key.subscribed
+		if d.ownCheckpoint {
+			subscribed = key.checkpoints
+		}
+		if len(verdict.why) == 0 && d.ownPath && ownOnly && !subscribed {
 			verdict.why = []string{whySubscription}
 		}
 		out = append(out, verdict)
@@ -239,7 +244,10 @@ func clientKeyCanVerb(native nativeRead, v *leafValues, internal string, wantJSO
 		return fail(err)
 	}
 	mode = core.EffectiveAccessMode(native.rt.conf, mode, found)
-	profile := keyProfile{id: id, role: keys[at].Role, limited: len(reaches[id]) > 0, subscribed: len(subscriptions[id]) > 0}
+	profile := keyProfile{id: id, role: keys[at].Role, limited: len(reaches[id]) > 0, subscribed: len(subscriptions[id]) > 0,
+		checkpoints: slices.ContainsFunc(subscriptions[id], func(s store.WakeSubscriptionRow) bool {
+			return s.Axis == core.SubscriptionReason && s.Reason == core.WakeupCheckpoint
+		})}
 	notes := []string{tr.T("msg.client_key.can_note")}
 	if mode != core.AccessModeProtected {
 		notes = append(notes, tr.T("msg.client_key.can_open_mode"))

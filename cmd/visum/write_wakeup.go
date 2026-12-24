@@ -52,6 +52,9 @@ func wakeupCloseVerb(native nativeRead, v *leafValues, internal string, wantJSON
 		return writeFailure(internal, &core.AppError{Code: "config_invalide", Reason: err.Error()}, //nolint:misspell // catalogue internal code
 			native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
 	}
+	if table, err = scheduleInReach(native, table); err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
 	res, err := native.db.WakeupClose(context.Background(), store.WakeupCloseInput{
 		WakeupID:      id,
 		FollowUp:      v.choice("suite"),

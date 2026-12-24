@@ -59,7 +59,7 @@ func RemoveSubscriptions(have, asked []WakeupSubscription) (left, removed []Wake
 }
 
 // SubscriptionsOutOfReach are the subscriptions that wake nothing under a key's reach: an account or a space the
-// reach does not hold, and the reasons whose wake-ups carry no message, which count over the whole database. A nil
+// reach does not hold, and the health reason, whose wake-up counts over the whole database. A nil
 // reach holds everything; a topic has no place of its own and is not told apart.
 func SubscriptionsOutOfReach(subscriptions []WakeupSubscription, reach *Reach) []WakeupSubscription {
 	if reach == nil {
@@ -74,7 +74,7 @@ func SubscriptionsOutOfReach(subscriptions []WakeupSubscription, reach *Reach) [
 		case SubscriptionSpace:
 			held = reach.Spaces[s.TargetID]
 		case SubscriptionReason:
-			held = s.Reason != WakeupCheckpoint && s.Reason != WakeupHealth
+			held = s.Reason != WakeupHealth
 		}
 		if !held {
 			out = append(out, s)

@@ -182,7 +182,11 @@ func (d *DB) briefUnreportedSends(ctx context.Context, c *sql.Conn) ([]string, e
 	if err != nil {
 		return nil, err
 	}
-	if n := len(d.ownDeliveries(rows)); n > 0 {
+	holders, err := cursorHoldersOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	if n := len(d.pathDeliveries(rows, holders)); n > 0 {
 		return []string{fmt.Sprintf("%d automatic send(s) to report to the owner", n)}, nil
 	}
 	return nil, nil

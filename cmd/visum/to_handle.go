@@ -137,6 +137,9 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 			return writeFailure(internal, &core.AppError{Code: "config_invalide", Reason: err.Error()},
 				native.now, native.rt.loc, tr, wantJSON, stdout, stderr)
 		}
+		if table, err = scheduleInReach(native, table); err != nil {
+			return fail(err.Error())
+		}
 		accepted := table.AcceptCheckpoint(parsed.checkpoint)
 		if accepted == "" {
 			times := make([]string, 0)

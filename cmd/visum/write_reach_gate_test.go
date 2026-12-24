@@ -34,7 +34,7 @@ func TestEveryOpenedWriteIsACatalogueLeaf(t *testing.T) {
 func TestScopedKeyRunsOnlyTheOpenedWrites(t *testing.T) {
 	want := []string{
 		"agenda block remove", "agenda confirm", "agenda create", "agenda delete", "agenda meeting",
-		"agenda modify", "agenda reply", "auto suspend", "mail create", "mail forward", "mail reply", "preflight cancel",
+		"agenda modify", "agenda reply", "auto suspend", "checkpoint close", "mail create", "mail forward", "mail reply", "preflight cancel",
 		"preflight confirm", "preflight open", "proposal decide", "proposal drop", "propose", "react", "send",
 	}
 	if got := slices.DeleteFunc(reachWriteLeaves(), reachCutsMemory); !reflect.DeepEqual(got, want) {
@@ -50,7 +50,7 @@ func TestScopedKeyRunsOnlyTheOpenedWrites(t *testing.T) {
 	}
 	for _, leaf := range []string{"auto resume", "client-key caps", "delivery resolve", "setting set", "mandate set", "approval verify",
 		"agenda decision", "agenda block link", "agenda block propose-removal", "client-key create", "person merge",
-		"person seal", "rule add", "style validate", "checkpoint close"} {
+		"person seal", "rule add", "style validate"} {
 		if reachWriteLeaf(leaf) || reachAwareLeaf(leaf) {
 			t.Errorf("%s must stay refused", leaf)
 		}

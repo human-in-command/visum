@@ -28,6 +28,7 @@ type SubscriptionChange struct {
 	Key      ClientKeyRecord
 	Changed  []core.WakeupSubscription
 	Returned int64
+	Shared   *CheckpointReturn // the shared checkpoint moved back with the cursor of the key
 }
 
 // WakeSubscriptions answers the subscriptions of every key, keyed by key id, with the names the listing shows.
@@ -86,11 +87,17 @@ func (d *DB) SubscribeClientKey(ctx context.Context, keyID int64, asked []core.W
 		if err != nil {
 			return err
 		}
-		_, out.Changed = core.AddSubscriptions(have, asked)
+		var all []core.WakeupSubscription
+		all, out.Changed = core.AddSubscriptions(have, asked)
 		for _, s := range out.Changed {
 			if _, err := c.ExecContext(ctx, "INSERT INTO main.wake_subscription (client_key_id, axis, value) VALUES (?,?,?)",
 				keyID, s.Axis, s.Value()); err != nil {
 				return fmt.Errorf("subscribe the client key #%d: %w", keyID, err)
+			}
+		}
+		if subscribesCheckpoint(all, keyID) {
+			if err := seedCheckpointCursorOnConn(ctx, c, keyID); err != nil {
+				return err
 			}
 		}
 		return d.journalSubscriptionsOnConn(ctx, c, out, "subscribe", actor)
@@ -134,6 +141,11 @@ func (d *DB) UnsubscribeClientKey(ctx context.Context, keyID int64, asked []core
 				return err
 			}
 		}
+		if !subscribesCheckpoint(left, keyID) {
+			if out.Shared, err = releaseCheckpointCursorOnConn(ctx, c, keyID); err != nil {
+				return err
+			}
+		}
 		return d.journalSubscriptionsOnConn(ctx, c, out, "unsubscribe", actor)
 	})
 	if err != nil {
@@ -143,23 +155,29 @@ func (d *DB) UnsubscribeClientKey(ctx context.Context, keyID int64, asked []core
 }
 
 // dropWakeSubscriptionsOnConn ends what a revoked key received, inside the revocation: its subscriptions and its wake
-// command go, its open wake-ups return to the main path.
-func (d *DB) dropWakeSubscriptionsOnConn(ctx context.Context, c *sql.Conn, rec ClientKeyRecord, actor string) error {
+// command go, its open wake-ups return to the main path, and its checkpoint cursor to
+// the shared one.
+func (d *DB) dropWakeSubscriptionsOnConn(ctx context.Context, c *sql.Conn, rec ClientKeyRecord,
+	actor string) (*CheckpointReturn, error) {
 	have, err := wakeSubscriptionsOnConn(ctx, c, rec.ID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if _, err := c.ExecContext(ctx, "DELETE FROM main.wake_subscription WHERE client_key_id=?", rec.ID); err != nil {
-		return fmt.Errorf("remove the subscriptions of the client key #%d: %w", rec.ID, err)
+		return nil, fmt.Errorf("remove the subscriptions of the client key #%d: %w", rec.ID, err)
 	}
 	if _, err := c.ExecContext(ctx, "DELETE FROM main.client_key_wake WHERE client_key_id=?", rec.ID); err != nil {
-		return fmt.Errorf("remove the wake command of the client key #%d: %w", rec.ID, err)
+		return nil, fmt.Errorf("remove the wake command of the client key #%d: %w", rec.ID, err)
 	}
 	returned, err := returnWakeupsToMainOnConn(ctx, c, rec.ID)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return d.journalSubscriptionsOnConn(ctx, c, SubscriptionChange{Key: rec, Changed: have, Returned: returned},
+	moved, err := releaseCheckpointCursorOnConn(ctx, c, rec.ID)
+	if err != nil {
+		return nil, err
+	}
+	return moved, d.journalSubscriptionsOnConn(ctx, c, SubscriptionChange{Key: rec, Changed: have, Returned: returned},
 		"unsubscribe", actor)
 }
 

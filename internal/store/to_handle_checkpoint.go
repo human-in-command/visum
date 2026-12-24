@@ -146,7 +146,7 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 	var signaled map[int64]*SignaledWakeup
 	var dueRows []TriageRow
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		borne, err := checkpointBound(ctx, c, now, opts.Location)
+		borne, err := d.checkpointBound(ctx, c, now, opts.Location)
 		if err != nil {
 			return err
 		}
@@ -176,7 +176,12 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 			return err
 		}
 		extras.ProposedMandates = proposed
-		reports, err := autoReports(ctx, c, opts.Location, opts.Space, d.ownDeliveries)
+		holders, err := cursorHoldersOnConn(ctx, c)
+		if err != nil {
+			return err
+		}
+		reports, err := autoReports(ctx, c, opts.Location, opts.Space,
+			func(rows []map[string]any) []map[string]any { return d.pathDeliveries(rows, holders) })
 		if err != nil {
 			return err
 		}
@@ -239,15 +244,15 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 	return d.reachCheckpointExtras(extras), nil
 }
 
-// checkpointBound is `borne_point`: the previous checkpoint cursor, or the fallback bound.
-func checkpointBound(ctx context.Context, c *sql.Conn, now time.Time, loc *time.Location) (string, error) {
-	row, err := oneRow(ctx, c, "SELECT valeur FROM curseur WHERE systeme='assistant' AND cle='point_precedent'")
+// checkpointBound is `borne_point`: the previous checkpoint of the caller's cursor, or the fallback bound.
+func (d *DB) checkpointBound(ctx context.Context, c *sql.Conn, now time.Time, loc *time.Location) (string, error) {
+	cursor, err := d.callerCursorOnConn(ctx, c)
 	if err != nil {
 		return "", err
 	}
 	previous := ""
-	if row != nil {
-		previous = rowString(row, "valeur")
+	if cursor.previous != nil {
+		previous = *cursor.previous
 	}
 	creationRow, err := oneRow(ctx, c,
 		"SELECT MIN(cree_le) AS d FROM (SELECT cree_le FROM reglage UNION ALL SELECT cree_le FROM curseur UNION ALL SELECT cree_le FROM passe)")
@@ -461,7 +466,7 @@ func autoReportsSQL() string {
 		unsealedSendCondition("e") + " AND NOT EXISTS (SELECT 1 FROM lien l WHERE l.objet_table='envoi' AND l.objet_id=e.id AND l.type='compte_rendu') ORDER BY e.id"
 }
 
-// autoReports is `comptes_rendus_envois_auto`. cut keeps the lines the reader is shown: (*DB).ownDeliveries for a
+// autoReports is `comptes_rendus_envois_auto`. cut keeps the lines the reader is shown: (*DB).pathDeliveries for a
 // checkpoint a key reads, nil for the count of the owner's wake-up, which weighs every send.
 func autoReports(ctx context.Context, c *sql.Conn, loc *time.Location, scope *core.SpaceScope,
 	cut func([]map[string]any) []map[string]any) ([]AutoReportEntry, error) {

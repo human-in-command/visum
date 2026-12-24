@@ -124,7 +124,7 @@ func clientKeyRevokeVerb(native nativeRead, v *leafValues, internal string, want
 		return clientKeyRuleFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	return succeed(native, internal, clientKeyRevokeData(rec, changed, native.rt.loc),
-		nil, wantJSON, stdout, stderr)
+		checkpointReturnWarnings(native, rec.Shared), wantJSON, stdout, stderr)
 }
 
 // clientKeyRoleDecl is the native `client-key role <id> <role>` (#795).

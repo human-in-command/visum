@@ -152,7 +152,7 @@ func (d *DB) planAndEmitPassWakeupsOnConn(ctx context.Context, c *sql.Conn,
 	if err != nil {
 		return PassWakeupOutcome{}, err
 	}
-	plan, open, err := planPathsOnConn(ctx, c, wIn, built, tr)
+	plan, open, err := d.planPathsOnConn(ctx, c, wIn, built, tr)
 	if err != nil {
 		return PassWakeupOutcome{}, err
 	}

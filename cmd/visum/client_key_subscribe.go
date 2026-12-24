@@ -131,7 +131,23 @@ func clientKeyUnsubscribeVerb(native nativeRead, v *leafValues, internal string,
 		return clientKeyChangeFailure(native, internal, v.posInt(0), "msg.client_key.revoked_subscription", err, wantJSON,
 			stdout, stderr)
 	}
-	return subscriptionAnswer(native, internal, change, "removed", nil, wantJSON, stdout, stderr)
+	return subscriptionAnswer(native, internal, change, "removed", checkpointReturnWarnings(native, change.Shared),
+		wantJSON, stdout, stderr)
+}
+
+// checkpointReturnWarnings tells the owner that the shared checkpoint moved back, to when and why (visum#912).
+func checkpointReturnWarnings(native nativeRead, moved *store.CheckpointReturn) []string {
+	switch {
+	case moved == nil:
+		return nil
+	case moved.At == nil:
+		return []string{native.rt.tr.T("msg.client_key.checkpoint_returned_none")}
+	}
+	at := *moved.At
+	if parsed, err := core.ParseUTC(at); err == nil {
+		at = core.ToLocal(parsed, native.rt.loc).Format("2006-01-02 15:04")
+	}
+	return []string{native.rt.tr.T("msg.client_key.checkpoint_returned", core.StringParam("date", at))}
 }
 
 // clientKeyChangeFailure words the failure of a change on one key: not found, revoked (revokedKey is its message), or

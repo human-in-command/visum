@@ -16,12 +16,16 @@ type WakeupPathState struct {
 	Paces             map[int64]ConversationPace
 	Bursts            map[int64][]BurstMessage
 	Delivered         map[int64]bool
+	Reports           int64          // the sends its checkpoint wake-up counts (InWakeupReports)
+	Checkpoint        *OwnCheckpoint // a key with a reach has its own; nil takes the pass's
 }
 
 // WakeupPathPlan is the wake-ups one path gets, MainWakeupKey for the main one.
 type WakeupPathPlan struct {
 	KeyID   int64
 	Wakeups []PlannedWakeup
+	Point   string // the checkpoint its wake-up names
+	OwnDay  bool   // its checkpoints are sent and looked at on their own (OwnCheckpoint)
 }
 
 // RoutedWakeupPlan is the decision of a pass for every path. Postponed holds what waits for at least one path. Done
@@ -59,11 +63,17 @@ func PlanWakeupsByKey(state WakeupState, own map[int64]WakeupPathState, routing 
 		if err != nil {
 			return RoutedWakeupPlan{}, err
 		}
-		kept := WakeupPathPlan{KeyID: path, Wakeups: []PlannedWakeup{}}
+		kept := WakeupPathPlan{KeyID: path, Wakeups: []PlannedWakeup{}, Point: state.Checkpoint}
+		if c := own[path].Checkpoint; c != nil {
+			kept.Point, kept.OwnDay = c.Point, true
+		}
 		for _, share := range routed {
 			if share.KeyID == path {
 				kept.Wakeups = append(kept.Wakeups, share.Wakeup)
 			}
+		}
+		if path == MainWakeupKey {
+			kept.Wakeups = keepSharedCheckpoint(kept.Wakeups, plan.Wakeups, state, own[path].Reports, tr)
 		}
 		planned = append(planned, plannedMessageIDs(kept.Wakeups)...)
 		out.Paths = append(out.Paths, kept)
@@ -72,6 +82,21 @@ func PlanWakeupsByKey(state WakeupState, own map[int64]WakeupPathState, routing 
 	}
 	out.Done = doneMessages(state.PostponedMessages, planned, out.Postponed, own, keys, routing.Messages)
 	return out, nil
+}
+
+// keepSharedCheckpoint keeps a checkpoint to the main path while sends wait on the shared cursor (visum#912): a key
+// without a reach takes the whole checkpoint but lists its own sends only, so the others are announced here, alone.
+func keepSharedCheckpoint(kept, planned []PlannedWakeup, state WakeupState, reports int64,
+	tr *Translator) []PlannedWakeup {
+	isCheckpoint := func(w PlannedWakeup) bool { return w.Reason == WakeupCheckpoint }
+	at := slices.IndexFunc(planned, isCheckpoint)
+	if reports == 0 || at < 0 || slices.ContainsFunc(kept, isCheckpoint) {
+		return kept
+	}
+	state.Backlog = CheckpointBacklog{Reports: reports}
+	shared := planned[at]
+	shared.Detail = checkpointWakeup(state, tr).Detail
+	return append(kept, shared)
 }
 
 // wakeupPaths is the main path, then the subscribed keys.
@@ -85,6 +110,11 @@ func wakeupPaths(keys []subscribedKey) []int64 {
 
 // pathState is the state of a pass as one path sees it.
 func pathState(state WakeupState, path int64, own WakeupPathState) WakeupState {
+	state.Backlog.Reports = own.Reports
+	if c := own.Checkpoint; c != nil { // the point is already open at the hours of its accounts
+		state.Checkpoint, state.CheckpointsDone, state.Backlog = c.Point, c.Done, c.Backlog
+		state.CheckpointOutsideHours = true
+	}
 	if path != MainWakeupKey {
 		state.OpenWakeupID, state.OpenOwnerWakeupID = own.OpenWakeupID, own.OpenOwnerWakeupID
 		state.Paces, state.Bursts = own.Paces, own.Bursts

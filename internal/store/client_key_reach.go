@@ -140,6 +140,12 @@ func replaceClientKeyReachOnConn(ctx context.Context, c *sql.Conn, d *DB, keyID 
 			return fmt.Errorf("record an account in the reach of the client key #%d: %w", keyID, err)
 		}
 	}
+	// its wake-ups without a message were counted over the reach it had: they go back to the main path
+	if _, err := c.ExecContext(ctx, "UPDATE main.reveil SET client_key_id=NULL WHERE client_key_id=? AND motif=? "+
+		"AND NOT EXISTS (SELECT 1 FROM main.reveil_message rm WHERE rm.reveil_id=reveil.id)",
+		keyID, core.WakeupCheckpoint); err != nil {
+		return fmt.Errorf("return the checkpoint wake-ups of the client key #%d: %w", keyID, err)
+	}
 	return d.historizeOnConn(ctx, c, "client_key", keyID, "reach", nil,
 		fmt.Sprintf("label=%q prefix=%s spaces=%s accounts=%s", rec.Label, rec.Prefix,
 			idList(spaceIDs), idList(accountIDs)), actor, 0)
@@ -203,7 +209,9 @@ func resolveClientKeyReachOnConn(ctx context.Context, c *sql.Conn, keyID int64, 
 	if err != nil {
 		return nil, fmt.Errorf("resolve the reach of the client key #%d: %w", keyID, err)
 	}
-	return core.ResolveReach(entries, accounts, channels, events), nil
+	reach := core.ResolveReach(entries, accounts, channels, events)
+	reach.KeyID = keyID
+	return reach, nil
 }
 
 // nullableID is the value of a nullable integer, nil when NULL.

@@ -38,7 +38,7 @@ func TestSubscriptionsOutOfReach(t *testing.T) {
 	asked := []WakeupSubscription{onAccount(1, 7), onAccount(1, 8), onSpace(1, 2), onSpace(1, 3), onTopic(1, 9),
 		onReason(1, WakeupUrgent), onReason(1, WakeupCheckpoint), onReason(1, WakeupHealth)}
 	reach := &Reach{Accounts: map[int64]bool{7: true}, Spaces: map[int64]bool{2: true}}
-	want := []WakeupSubscription{onAccount(1, 8), onSpace(1, 3), onReason(1, WakeupCheckpoint), onReason(1, WakeupHealth)}
+	want := []WakeupSubscription{onAccount(1, 8), onSpace(1, 3), onReason(1, WakeupHealth)}
 	if got := SubscriptionsOutOfReach(asked, reach); !slices.Equal(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
