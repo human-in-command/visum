@@ -156,9 +156,10 @@ var reachViews = []reachView{
 	{"passe", "+t.compte_id IN " + reachAccounts},
 	{"collection_gap", "+t.account_id IN " + reachAccounts},
 	{"collection_gap_wakeup", messageInReach("t.message_id")},
-	// a log entry is read with its message or its case; one about neither is the owner's own
+	// a log entry about a message follows that message, and one without a message its case; one about neither is the
+	// owner's own
 	{"journal", messageInReach("t.message_id") +
-		" OR +t.dossier_id IN (SELECT dossier_id FROM temp.message WHERE dossier_id IS NOT NULL)"},
+		" OR (t.message_id IS NULL AND +t.dossier_id IN (SELECT dossier_id FROM temp.message WHERE dossier_id IS NOT NULL))"},
 	{"journal_personne", "+t.journal_id IN (SELECT id FROM temp.journal)"},
 }
 
@@ -401,6 +402,10 @@ var reachInsertParents = map[string][]reachLink{
 	"dossier":           {},
 	// a note hangs from no one column: NoteAdd finds its object through the cut before it writes
 	"note": {},
+	// what is left to do on a message (#956): `message qualify --todo`, the only log entry such a key writes
+	"journal": {{"message_id", "message", false}, {"dossier_id", "dossier", true}},
+	// the members of a conversation a first message created
+	"canal_membre": {{"canal_id", "canal", false}},
 }
 
 // reachParent is one row a new row hangs from.
