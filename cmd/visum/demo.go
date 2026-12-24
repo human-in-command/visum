@@ -19,13 +19,13 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// runDemo answers `demo [--dir FOLDER] [--force]` natively.
+// runDemo answers `demo [--dir FOLDER] [--force] [--two-spaces]` and `demo --receive ACCOUNT` natively.
 func runDemo(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
 		return writeUsage(argv, nil, invalidActorReason(invalidBefore), stdout, stderr)
 	}
-	spec := leafSpec{allowDir: true, allowForce: true}
+	spec := leafSpec{allowDir: true, allowForce: true, allowTwoSpaces: true, allowReceive: true}
 	parsed := parseLeaf(argv[req.index+1:], before, spec)
 	if parsed.help {
 		return writeHelp(argv, "demo", stdout, stderr)
@@ -49,7 +49,13 @@ func runDemo(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 	}
 	sayConfWarnings("demo", rt.confWarnings, stderr)
 	now := time.Now()
-	data, failure := createDemo(rt, parsed.dir, parsed.force)
+	var data core.Value
+	var failure core.Failure
+	if parsed.receive != "" {
+		data, failure = receiveDemo(rt, parsed.dir, parsed.receive, parsed.text)
+	} else {
+		data, failure = createDemo(rt, parsed.dir, parsed.force, parsed.twoSpaces)
+	}
 	if failure != nil {
 		return writeFailure("demo", failure, now, rt.loc, rt.tr, wantJSON, stdout, stderr)
 	}
@@ -57,7 +63,7 @@ func runDemo(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 }
 
 // createDemo creates (or, with force, recreates) the trial database and answers its envelope data.
-func createDemo(rt runtimeConfig, folder string, force bool) (core.Value, core.Failure) {
+func createDemo(rt runtimeConfig, folder string, force, twoSpaces bool) (core.Value, core.Failure) {
 	ctx := context.Background()
 	target := demoDBPath(folder)
 	if refusedRealDatabase(rt, target) {
@@ -98,12 +104,24 @@ func createDemo(rt runtimeConfig, folder string, force bool) (core.Value, core.F
 		return core.Value{}, &core.AppError{Code: "usage", Reason: err.Error()}
 	}
 
+	if twoSpaces {
+		if err := fillDemoHome(ctx, db, instant); err != nil {
+			return core.Value{}, &core.AppError{Code: "usage", Reason: err.Error()}
+		}
+		summary.people += len(demoHomePeople)
+		summary.messages += int64(len(demoHomeMessages))
+		summary.topics += len(demoHomeTopics)
+	}
+
 	usage := rt.tr.T("msg.demo.usage",
 		core.StringParam("prog", rt.prog), core.StringParam("db", target))
 	tries := []string{
 		fmt.Sprintf("%s --db %s to-handle", rt.prog, target),
 		fmt.Sprintf("%s --db %s context message %d", rt.prog, target, demoRequestMessageID),
 		fmt.Sprintf("%s --db %s proposal show %d", rt.prog, target, proposalID),
+	}
+	if twoSpaces {
+		tries = append(tries, demoKeyCommands(rt.prog, target)...)
 	}
 	tryItems := make([]core.Value, len(tries))
 	for i, line := range tries {
@@ -167,5 +185,8 @@ func demoCommandDecl() commandDecl {
 	return commandDecl{options: []optDecl{
 		{flag: "--dir", dest: "dir", kind: optText, help: "arg.demo.dir"},
 		{flag: "--force", dest: "force", kind: optFlag, help: "arg.demo.force"},
+		{flag: "--two-spaces", dest: "two_spaces", kind: optFlag, help: "arg.demo.two_spaces"},
+		{flag: "--receive", dest: "receive", kind: optText, help: "arg.demo.receive", metavar: "ACCOUNT"},
+		{flag: "--text", dest: "text", kind: optText, help: "arg.demo.text"},
 	}}
 }

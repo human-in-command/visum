@@ -38,6 +38,8 @@ type leafSpec struct {
 	allowSpace      bool
 	allowDir        bool
 	allowForce      bool
+	allowTwoSpaces  bool
+	allowReceive    bool // --receive and --text with a value (demo)
 	allowAll        bool
 	allowLimit      bool
 	allowCheckpoint bool // --checkpoint with an optional value
@@ -60,6 +62,9 @@ type leafParse struct {
 	dir           string
 	dirSet        bool
 	force         bool
+	twoSpaces     bool
+	receive       string
+	text          string
 	all           bool
 	limit         string
 	limitSet      bool
@@ -125,6 +130,7 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 			(spec.allowSpace && token == "--space") ||
 			(spec.allowDir && token == "--dir") ||
 			(spec.allowSince && token == "--since") ||
+			(spec.allowReceive && (token == "--receive" || token == "--text")) ||
 			(spec.allowLimit && token == "--limit") ||
 			(spec.allowApproval && token == "--approval"):
 			value, consumed := optionValue(tokens, i)
@@ -147,6 +153,12 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 			parsed.dirSet = true
 		case spec.allowForce && token == "--force":
 			parsed.force = true
+		case spec.allowTwoSpaces && token == "--two-spaces":
+			parsed.twoSpaces = true
+		case spec.allowReceive && strings.HasPrefix(token, "--receive="):
+			parsed.receive = strings.TrimPrefix(token, "--receive=")
+		case spec.allowReceive && strings.HasPrefix(token, "--text="):
+			parsed.text = strings.TrimPrefix(token, "--text=")
 		case spec.allowAll && token == "--all":
 			parsed.all = true
 		case spec.allowLimit && strings.HasPrefix(token, "--limit="):
@@ -182,6 +194,10 @@ func optionValue(tokens []string, i int) (string, bool) {
 // applyValueOption stores the value of --db, --as, --space or --dir.
 func applyValueOption(parsed *leafParse, option, value string) {
 	switch option {
+	case "--receive":
+		parsed.receive = value
+	case "--text":
+		parsed.text = value
 	case "--db":
 		parsed.globals.db = value
 	case "--as":

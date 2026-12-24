@@ -27,6 +27,10 @@ var chatMembers = map[string][]core.SourcePerson{
 		{Name: "Alex Morgan", Mail: "alex.morgan@larkspur.example"},
 		{Name: "Daniel Okafor", Mail: "daniel.okafor@brightwater-foods.example"},
 	},
+	"chat-nina": {
+		{Name: "Alex Morgan", Mail: OwnerMail},
+		{Name: "Nina Morgan", Mail: "nina@morgan.example"},
+	},
 	"chat-delivery": {
 		{Name: "Alex Morgan", Mail: "alex.morgan@larkspur.example"},
 		{Name: "Priya Raman", Mail: "priya.raman@larkspur.example"},
@@ -139,6 +143,14 @@ func (c *Connector) ReadAttachment(context.Context, core.AttachmentQuery) (core.
 // DraftOnly reports that the demo connector does not force draft-only mail mode.
 func (*Connector) DraftOnly(context.Context) (bool, error) {
 	return false, nil
+}
+
+var _ core.ConnectorMailRequests = (*Connector)(nil)
+
+// MailRequests is the preview of a mail write: a trial database makes no provider call, so it names none.
+func (*Connector) MailRequests(core.MailRequestsRequest) []core.OrderedObject {
+	return []core.OrderedObject{core.NewOrderedObject(
+		core.Field{Key: "simulated", Value: core.BoolValue(true)})}
 }
 
 // NormalizeReaction validates a reaction keyword or emoji for dry-runs and pre-flight checks.

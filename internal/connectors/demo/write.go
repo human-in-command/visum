@@ -68,6 +68,24 @@ func (w Writes) React(_ context.Context, authorization core.WriteAuthorization,
 	return core.WriteReceipt{MessageRef: SimulatedRef(authorization, reaction.ChatRef)}, nil
 }
 
+var _ core.ConnectorMailWrite = Writes{}
+
+// WriteMail records a mail, or its draft, as simulated, once its authorization permits it. What it would read back is
+// the declared mail itself.
+func (w Writes) WriteMail(_ context.Context, authorization core.WriteAuthorization,
+	mail core.MailWrite) (core.MailReceipt, error) {
+	target := core.WriteMailRef(mail.Operation)
+	if err := authorization.Permit(core.PreflightActionMail, target, w.tr); err != nil {
+		return core.MailReceipt{}, err
+	}
+	receipt := core.MailReceipt{WriteReceipt: core.WriteReceipt{MessageRef: SimulatedRef(authorization, target)},
+		Verified: core.MailContent{Operation: mail.Operation, Subject: mail.Subject, Recipients: mail.Recipients}}
+	if mail.DraftOnly {
+		receipt.DraftRef = receipt.MessageRef
+	}
+	return receipt, nil
+}
+
 var _ core.ConnectorChatOpener = Writes{}
 
 // OpenChat records the first message of a conversation as simulated, once its authorization permits it: the
