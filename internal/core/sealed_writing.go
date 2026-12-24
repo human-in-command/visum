@@ -25,6 +25,17 @@ func SealOf(sealedAt string, writingAllowed bool) TargetSeal {
 	return SealFull
 }
 
+// MergedSealDate answers the `scelle_le` a kept person takes over when both merged persons are sealed: the later
+// one, since what was written before it stays hidden. False when the kept date already stands. Pure.
+func MergedSealDate(kept, absorbed string) (string, bool) {
+	keptAt, keptErr := ParseUTC(kept)
+	absorbedAt, absorbedErr := ParseUTC(absorbed)
+	if keptErr != nil || absorbedErr != nil || !absorbedAt.After(keptAt) {
+		return "", false
+	}
+	return absorbed, true
+}
+
 // SealedUnlinkRefusal refuses unlinking an identifier of a sealed person: the seal would no longer cover it. Pure.
 func SealedUnlinkRefusal(identityID, personID int64, tr *Translator) Refusal {
 	refusal := sealedPersonRefusal(tr)

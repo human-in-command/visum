@@ -20,3 +20,16 @@ func TestFusionCheckNeverLightensASeal(t *testing.T) {
 		}
 	}
 }
+
+func TestMergedSealDateKeepsTheLatest(t *testing.T) {
+	early, late := "2026-01-10T00:00:00Z", "2026-01-22T00:00:00Z"
+	for _, c := range []struct {
+		kept, absorbed string
+		later          bool
+	}{{early, late, true}, {late, early, false}, {early, early, false}, {early, "", false}, {"", late, false}} {
+		date, later := MergedSealDate(c.kept, c.absorbed)
+		if later != c.later || (later && date != c.absorbed) {
+			t.Errorf("kept %q, absorbed %q: got %q, %v", c.kept, c.absorbed, date, later)
+		}
+	}
+}
