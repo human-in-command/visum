@@ -882,7 +882,7 @@ jamais réutilisée pour un autre mail). Une proposition ne couvre que la répon
 pièce ; tout autre mail exige `--approval`. Une réponse à plusieurs qui engage le titulaire prend **les deux** : `mail reply --message N
 --proposal ID --approval "…" --preflight PF-N`. La proposition acceptée lie le texte exact et le mail d'origine, et lève
 `commitment_without_mandate` ; l'accord couvre ce qu'elle ne montre pas (autres destinataires, copie, objet, pièces), que le pre-flight confirmé
-lie. Une même parole peut servir aux deux. Un autre texte, un autre mail ou une parole déjà utilisée ailleurs restent refusés. Seul `reply` prend les deux. Réservation en base AVANT l'écriture (`envoi.type='mail'`, `mail_key` : opération, message,
+lie. Avec `[approval] verify = none`, une même parole peut servir aux deux ; avec `notes` ou `bridge`, il faut un second message du titulaire. Un autre texte, un autre mail ou une parole déjà utilisée ailleurs restent refusés. Seul `reply` prend les deux. Réservation en base AVANT l'écriture (`envoi.type='mail'`, `mail_key` : opération, message,
 destinataires ; index unique tant que l'envoi n'est pas résolu) : un échec CERTAIN avant `send` la libère (brouillon supprimé) ; un échec ou
 délai sur `send` est INCERTAIN (brouillon conservé, réservation bloquante : `delivery uncertain` / `delivery resolve`, après vérification dans Outlook).
 Traces : ligne `send`, statut `sent` du message d'origine, `ecritures.log` (`mail-transfert`, `mail-reponse`, `mail-nouveau`, sans contenu).
