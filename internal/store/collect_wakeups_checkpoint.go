@@ -151,7 +151,11 @@ func (d *DB) populateCheckpointBacklogOnConn(ctx context.Context, c *sql.Conn, i
 	if err != nil {
 		return nil, err
 	}
-	backlog, readingIDs, err := pointBacklogOnConn(ctx, c, in, point, keptByClaims(core.MainWakeupKey, claims), window)
+	back, err := silentForClaimantsOnConn(ctx, c, claims)
+	if err != nil {
+		return nil, err
+	}
+	backlog, readingIDs, err := pointBacklogOnConn(ctx, c, core.MainWakeupKey, in, point, keptByClaims(core.MainWakeupKey, claims), back, window)
 	if err != nil {
 		return nil, err
 	}
@@ -173,14 +177,14 @@ func (d *DB) populateCheckpointBacklogOnConn(ctx context.Context, c *sql.Conn, i
 }
 
 // pointBacklogOnConn is what waits at point for the path keep cuts to, and the groups to read it is shown.
-func pointBacklogOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, point string,
-	keep func(*int64) bool, window *checkpointWindow) (core.CheckpointBacklog, []int64, error) {
+func pointBacklogOnConn(ctx context.Context, c *sql.Conn, keyID int64, in wakeupContextInput, point string,
+	keep func(*int64) bool, back map[int64]bool, window *checkpointWindow) (core.CheckpointBacklog, []int64, error) {
 	var none core.CheckpointBacklog
 	days, _, _, err := ingestSettingsOnConn(ctx, c)
 	if err != nil {
 		return none, nil, err
 	}
-	allPairs, err := triageReadOnConn(ctx, c, days, triageOpenWhere("m"), triageOpenWhere("o"), nil, nil)
+	allPairs, err := triageReadOnConn(ctx, c, keyID, days, triageOpenWhere("m"), triageOpenWhere("o"), nil, nil)
 	if err != nil {
 		return none, nil, err
 	}
@@ -199,7 +203,7 @@ func pointBacklogOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput,
 	keptIdx := core.FilterIndicesForCheckpoint(meta, point, in.NowTime, in.Zone, accountSchedules, defSched)
 	filtered := make([]TriagePair, 0, len(keptIdx))
 	for _, idx := range keptIdx {
-		if keep == nil || keep(allPairs[idx].Message.ChannelID) {
+		if keep == nil || keep(allPairs[idx].Message.ChannelID) || back[allPairs[idx].Message.ID] {
 			filtered = append(filtered, allPairs[idx])
 		}
 	}

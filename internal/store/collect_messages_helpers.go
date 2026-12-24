@@ -157,14 +157,16 @@ func (b *ingestBatch) handleMeetingInviteDedup(ctx context.Context, c *sql.Conn,
 	return false, nil
 }
 
+// canWakeOwnerExchange says whether the common rules let the owner's message wake, and which keys keep it from
+// waking them: those whose own rules silence the conversation or the interlocutor (visum#961).
 func (b *ingestBatch) canWakeOwnerExchange(ctx context.Context, c *sql.Conn, channelID int64,
-	channelType string, topicID *int64) (bool, error) {
+	channelType string, topicID *int64) (bool, []keyFollowRow, error) {
 	if !containsString(core.OwnerExchangeChannelTypes, channelType) {
-		return false, nil
+		return false, nil, nil
 	}
 	meta, err := b.followChannelMetaFor(ctx, c, channelID)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	accountID := b.accountID
 	if accountID == nil {
@@ -180,30 +182,52 @@ func (b *ingestBatch) canWakeOwnerExchange(ctx context.Context, c *sql.Conn, cha
 	}
 	reader, err := newFollowFacts(ctx, c)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	place, err := reader.place(ctx, c, ch, b.now)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	ch = ch.WithStoredFacts(place)
-	if !core.ConversationCanWakeExchange(b.followRules, ch) {
-		return false, nil
-	}
-	if channelType != core.ChannelTypeChat1a1 {
-		return true, nil
-	}
-	other, err := b.interlocutor1a1(ctx, c, channelID)
-	if err != nil {
-		return false, err
-	}
+	var other *int64
 	theirs := ch
-	theirs.AuthorPersonID = other
-	facts, err := reader.message(ctx, c, theirs, followMessage{ReceivedAt: b.now})
-	if err != nil {
-		return false, err
+	if channelType == core.ChannelTypeChat1a1 {
+		if other, err = b.interlocutor1a1(ctx, c, channelID); err != nil {
+			return false, nil, err
+		}
+		theirs.AuthorPersonID = other
+		facts, err := reader.message(ctx, c, theirs, followMessage{ReceivedAt: b.now})
+		if err != nil {
+			return false, nil, err
+		}
+		theirs = theirs.WithStoredFacts(facts)
 	}
-	return core.InterlocutorCanWakeExchange(b.followRules, other, theirs.WithStoredFacts(facts)), nil
+	wakes := func(rules []core.FollowRule) bool {
+		return core.ConversationCanWakeExchange(rules, ch) &&
+			(channelType != core.ChannelTypeChat1a1 || core.InterlocutorCanWakeExchange(rules, other, theirs))
+	}
+	if !wakes(b.followRules) {
+		return false, nil, nil
+	}
+	sets, err := b.keysReaching(ctx, c, channelID)
+	if err != nil {
+		return false, nil, err
+	}
+	silent := []keyFollowRow{}
+	for _, set := range sets {
+		if wakes(set.rules) {
+			continue
+		}
+		res := core.ResolveFollowRule(set.rules, theirs, "")
+		if res.Rule == nil {
+			res = core.ResolveFollowRule(set.rules, ch, "")
+		}
+		if res.Rule != nil && res.Rule.ID != nil {
+			silent = append(silent, keyFollowRow{keyID: set.keyID, ruleID: *res.Rule.ID,
+				follows: core.KeyFollow{Urgency: "aucune", Silent: true}})
+		}
+	}
+	return true, silent, nil
 }
 
 func (b *ingestBatch) interlocutor1a1(ctx context.Context, c *sql.Conn, channelID int64) (*int64, error) {

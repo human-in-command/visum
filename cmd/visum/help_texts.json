@@ -3309,6 +3309,15 @@
     },
     {
      "flags": [
+      "--key"
+     ],
+     "help": {
+      "key": "arg.suivi poser.key"
+     },
+     "metavar": "KEY"
+    },
+    {
+     "flags": [
       "--approval"
      ],
      "help": {

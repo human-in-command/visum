@@ -382,6 +382,9 @@ func followLineValue(line store.FollowLine) core.Value {
 func followListedValue(line store.FollowLine, name core.FollowRefName, tr *core.Translator) core.Value {
 	value := followLineValue(line)
 	value.Object.Set("priority", ptrIntValue(line.Priority))
+	if line.Key != nil {
+		value.Object.Set("key", core.StringValue(*line.Key))
+	}
 	if len(line.Rule.When) > 0 {
 		value.Object.Set("text", core.StringValue(core.FollowRuleText(line.Rule, name, tr)))
 	}

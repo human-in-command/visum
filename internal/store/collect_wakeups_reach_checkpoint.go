@@ -101,7 +101,7 @@ func (d *DB) reachBacklogOnConn(ctx context.Context, c *sql.Conn, in wakeupConte
 	if err != nil {
 		return none, err
 	}
-	pairs, err := triageReadOnConn(ctx, c, days, triageOpenWhere("m"), triageOpenWhere("o"), nil, nil)
+	pairs, err := triageReadOnConn(ctx, c, key.ID, days, triageOpenWhere("m"), triageOpenWhere("o"), nil, nil)
 	if err != nil {
 		return none, err
 	}

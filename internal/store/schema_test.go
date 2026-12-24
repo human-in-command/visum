@@ -53,7 +53,7 @@ var (
 		"qualification_differee", "client_key", "piece_fichier", "parole_usage",
 		"client_key_reach", "mail_mark", "message_claim", "wake_subscription", "client_key_wake",
 		"client_key_checkpoint", "sujet_espace",
-		"element_origine"}
+		"element_origine", "message_key_follow"}
 )
 
 // fixedNow is the clock of the migrations under test.

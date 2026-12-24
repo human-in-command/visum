@@ -221,7 +221,7 @@ func (d *DB) triageRead(ctx context.Context, opts TriageOptions, filterRows, fil
 	var pairs []TriagePair
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		var rerr error
-		pairs, rerr = triageReadOnConn(ctx, c, days, filterRows, filterConv, rowArgs, convArgs)
+		pairs, rerr = triageReadOnConn(ctx, c, d.keyCaller.ID, days, filterRows, filterConv, rowArgs, convArgs)
 		return rerr
 	})
 	if err != nil {
@@ -230,7 +230,7 @@ func (d *DB) triageRead(ctx context.Context, opts TriageOptions, filterRows, fil
 	return pairs, nil
 }
 
-func triageReadOnConn(ctx context.Context, c *sql.Conn, days int, filterRows, filterConv string,
+func triageReadOnConn(ctx context.Context, c *sql.Conn, keyID int64, days int, filterRows, filterConv string,
 	rowArgs, convArgs []any) ([]TriagePair, error) {
 	rows, err := rowMap(ctx, c, fmt.Sprintf(triageMessagesSQL, "("+filterRows+") AND "+unsealedMessageCondition("m")), rowArgs...)
 	if err != nil {
@@ -239,7 +239,7 @@ func triageReadOnConn(ctx context.Context, c *sql.Conn, days int, filterRows, fi
 	if len(rows) == 0 {
 		return []TriagePair{}, nil
 	}
-	common, err := triageCommon(ctx, c)
+	common, err := triageCommon(ctx, c, keyID)
 	if err != nil {
 		return nil, err
 	}
@@ -283,101 +283,6 @@ func triageReadOnConn(ctx context.Context, c *sql.Conn, days int, filterRows, fi
 		pairs = []TriagePair{}
 	}
 	return pairs, nil
-}
-
-// triageCommon is `_contexte_commun`: known people, active follow rules, last owner writings and
-// the owner's addresses.
-type triageCommonContext struct {
-	known        map[int64]bool
-	rules        []core.FollowRule
-	rulesByID    map[int64]core.FollowRule
-	lastWritten  map[int64]string
-	ownerMail    []string
-	ownerMailSet map[string]bool
-	// defaultsSince is when the base was converted to follow rules (visum#960), "" when it never was.
-	defaultsSince string
-}
-
-func triageCommon(ctx context.Context, c *sql.Conn) (triageCommonContext, error) {
-	knownRows, err := rowMap(ctx, c, triageKnownSQL)
-	if err != nil {
-		return triageCommonContext{}, err
-	}
-	known := map[int64]bool{}
-	for _, row := range knownRows {
-		if id, ok := mapInt(row, "id"); ok {
-			known[id] = true
-		}
-	}
-	rules, rulesByID, err := triageFollowRules(ctx, c)
-	if err != nil {
-		return triageCommonContext{}, err
-	}
-	lastRows, err := rowMap(ctx, c, triageLastWrittenSQL)
-	if err != nil {
-		return triageCommonContext{}, err
-	}
-	lastWritten := map[int64]string{}
-	for _, row := range lastRows {
-		if id, ok := mapInt(row, "canal_id"); ok {
-			lastWritten[id] = rowString(row, "le")
-		}
-	}
-	addresses, err := ownerAddresses(ctx, c)
-	if err != nil {
-		return triageCommonContext{}, err
-	}
-	mails := make([]string, 0, len(addresses))
-	for mail := range addresses {
-		mails = append(mails, mail)
-	}
-	since, err := followDefaultsSince(ctx, c)
-	if err != nil {
-		return triageCommonContext{}, err
-	}
-	return triageCommonContext{
-		known: known, rules: rules, rulesByID: rulesByID,
-		lastWritten: lastWritten, ownerMail: mails, ownerMailSet: addresses, defaultsSince: since,
-	}, nil
-}
-
-// triageFollowRules loads the active follow rules with their lineage, plus the implicit mute
-// rules of the do-not-handle topics (`regles_actives`).
-func triageFollowRules(ctx context.Context, c *sql.Conn) ([]core.FollowRule, map[int64]core.FollowRule, error) {
-	rules, err := loadActiveFollowRules(ctx, c)
-	if err != nil {
-		return nil, nil, err
-	}
-	parents := map[int64]int64{}
-	hasParent := false
-	allRows, err := rowMap(ctx, c, "SELECT id, remplace_id FROM follow_rule")
-	if err != nil {
-		return nil, nil, err
-	}
-	for _, row := range allRows {
-		if replaced, ok := mapInt(row, "remplace_id"); ok && replaced != 0 {
-			parents[mustInt(row, "id")] = replaced
-			hasParent = true
-		}
-	}
-	byID := map[int64]core.FollowRule{}
-	for i := range rules {
-		id := *rules[i].ID
-		if hasParent {
-			rules[i].ReplacedIDs = core.FollowLineage(id, parents)
-		}
-		byID[id] = rules[i]
-	}
-	topicRows, err := rowMap(ctx, c, "SELECT id FROM sujet WHERE perimetre='ne_pas_traiter'")
-	if err != nil {
-		return nil, nil, err
-	}
-	topicIDs := make([]int64, 0, len(topicRows))
-	for _, row := range topicRows {
-		topicIDs = append(topicIDs, mustInt(row, "id"))
-	}
-	rules = append(rules, core.ImplicitFollowRules(topicIDs)...)
-	return rules, byID, nil
 }
 
 // triageConversations groups the conversation rows by channel id.
@@ -542,7 +447,7 @@ func triagePairs(rows []map[string]any, common triageCommonContext,
 			channelID = *triageRow.ChannelID
 		}
 		participates := core.FollowOwnerParticipates(common.lastWritten[channelID], msg.ReceivedAt, days)
-		resolution, features := core.ResolveFollowOfStored(common.rules, features, participates)
+		resolution, features, rules, own := resolveForReader(common, features, participates)
 		var ruleLabel, urgencyRule *core.TriageRuleLabel
 		if resolution.Rule != nil {
 			label := resolution.Rule.Label()
@@ -554,7 +459,11 @@ func triagePairs(rows []map[string]any, common triageCommonContext,
 				urgencyRule = &label
 			}
 		}
-		msg.Urgency = core.UrgencyActive(msg, resolution.Level, common.rules)
+		if own && !msg.FromOwner {
+			msg.Urgency, urgencyRule = core.FollowResolutionUrgency(resolution), ruleLabel
+		} else {
+			msg.Urgency = core.UrgencyActive(msg, resolution.Level, common.rules)
+		}
 		triageRow.Urgency = msg.Urgency
 		var echoOf *int64
 		if original, ok := echoes[triageRow.ID]; ok {
@@ -573,8 +482,8 @@ func triagePairs(rows []map[string]any, common triageCommonContext,
 			OwnerReacted: reactions[triageRow.ID], EchoOf: echoOf,
 		}
 		state := core.ProcessingStateOf(msg, conversations[channelID], ctx)
-		out = append(out, TriagePair{Message: triageRow, State: state, Mail: core.ExplainFollowMail(common.rules, features),
-			Follow: core.ExplainFollowRules(core.RulesThatExplain(common.rules, msg, ctx.ChannelType), features, "")})
+		out = append(out, TriagePair{Message: triageRow, State: state, Mail: core.ExplainFollowMail(rules, features),
+			Follow: core.ExplainFollowRules(core.RulesThatExplain(rules, msg, ctx.ChannelType), features, "")})
 	}
 	*pairs = out
 	return nil

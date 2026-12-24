@@ -22,7 +22,7 @@ var followRefColumns = map[core.FollowFact]string{
 const activeFollowRulesQuery = `SELECT f.*, fc.clause AS cond_clause, fc.fact AS cond_fact, fc.value AS cond_value,
 	COALESCE(fc.personne_id, fc.groupe_id, fc.canal_id, fc.sujet_id, fc.compte_id, fc.espace_id) AS cond_ref
 	FROM follow_rule f LEFT JOIN follow_condition fc ON fc.rule_id=f.id
-	WHERE f.valide_au IS NULL ORDER BY f.id, fc.clause, fc.id`
+	WHERE f.valide_au IS NULL AND f.client_key_id IS ? ORDER BY f.id, fc.clause, fc.id`
 
 // followRuleOfRow is the own line of a rule.
 func followRuleOfRow(row map[string]any) core.FollowRule {
@@ -66,9 +66,14 @@ func followRulesOfRows(rows []map[string]any) []core.FollowRule {
 	return rules
 }
 
-// loadActiveFollowRules reads the active rules with their conditions in one query.
+// loadActiveFollowRules reads the active rules common to every agent, with their conditions, in one query.
 func loadActiveFollowRules(ctx context.Context, c *sql.Conn) ([]core.FollowRule, error) {
-	rows, err := rowMap(ctx, c, activeFollowRulesQuery)
+	return loadKeyFollowRules(ctx, c, 0)
+}
+
+// loadKeyFollowRules reads the active rules of one client key (visum#961), the common ones when keyID is 0.
+func loadKeyFollowRules(ctx context.Context, c *sql.Conn, keyID int64) ([]core.FollowRule, error) {
+	rows, err := rowMap(ctx, c, activeFollowRulesQuery, nullInt64(keyID))
 	if err != nil {
 		return nil, err
 	}

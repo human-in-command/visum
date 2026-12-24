@@ -265,6 +265,16 @@ func fusionFollowConditions(ctx context.Context, c *sql.Conn, ruleID, personID i
 		}
 		fmt.Fprintf(&out, "%d %s %q %s;", mustInt(row, "clause"), rowString(row, "fact"), rowString(row, "value"), ref)
 	}
+	// a rule of a key and a common one never say the same thing (visum#961)
+	owner, err := oneRow(ctx, c, "SELECT client_key_id FROM follow_rule WHERE id=?", ruleID)
+	if err != nil {
+		return nil, err
+	}
+	if owner != nil {
+		if keyID, ok := mapInt(owner, "client_key_id"); ok {
+			fmt.Fprintf(&out, "key %d;", keyID)
+		}
+	}
 	signature := out.String()
 	return &signature, nil
 }

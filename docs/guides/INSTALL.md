@@ -76,6 +76,7 @@ The default language is English (set `VISUM_LANG=fr` or `[general] langue = fr` 
   cd visum
   CGO_ENABLED=0 go build -o ~/.local/bin/visum ./cmd/visum
   ```
+  A build with no version refuses a database that a published release already used, so that a program under development cannot migrate it. To move such an installation to source, check out a release tag and build with its version: `go build -ldflags "-X main.version=$(git describe --tags --exact-match)"`.
 
 ## 2. Get the guides and scheduler scripts
 

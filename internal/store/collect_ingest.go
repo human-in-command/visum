@@ -118,6 +118,9 @@ type ingestBatch struct {
 	ownerAddrSet       map[string]bool
 	ownerPhoneSet      map[string]bool
 	followRules        []core.FollowRule
+	keyFollows         []keyFollowSet           // the keys with rules of their own (visum#961)
+	keyFollowsOf       map[int64][]keyFollowSet // those that reach a conversation
+	incomingFacts      core.IncomingFollowInput // the facts of the message being stored
 	matrix             []core.SendRule
 	incomingActive     bool
 	groupActiveDays    int
@@ -328,6 +331,10 @@ func (d *DB) newIngestBatch(ctx context.Context, c *sql.Conn,
 	if err != nil {
 		return nil, fmt.Errorf("load follow rules: %w", err)
 	}
+	keyFollows, err := loadKeyFollowSets(ctx, c)
+	if err != nil {
+		return nil, err
+	}
 	matrix, err := collectionModeRulesOnConn(ctx, c, now)
 	if err != nil {
 		return nil, fmt.Errorf("load send matrix: %w", err)
@@ -379,6 +386,8 @@ func (d *DB) newIngestBatch(ctx context.Context, c *sql.Conn,
 		ownerAddrSet:       ownerAddrSet,
 		ownerPhoneSet:      ownerPhoneSet,
 		followRules:        followRules,
+		keyFollows:         keyFollows,
+		keyFollowsOf:       map[int64][]keyFollowSet{},
 		matrix:             matrix,
 		incomingActive:     incomingActive,
 		groupActiveDays:    groupDays,

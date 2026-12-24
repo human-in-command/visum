@@ -63,7 +63,7 @@ func countsOfKeyOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, 
 	if err != nil {
 		return nil, err
 	}
-	backlog, readingIDs, err := pointBacklogOnConn(ctx, c, in, point, keptByClaims(keyID, claims), window)
+	backlog, readingIDs, err := pointBacklogOnConn(ctx, c, keyID, in, point, keptByClaims(keyID, claims), nil, window)
 	if err != nil {
 		return nil, err
 	}
