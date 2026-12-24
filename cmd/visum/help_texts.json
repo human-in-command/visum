@@ -5226,6 +5226,14 @@
     },
     {
      "flags": [
+      "--count"
+     ],
+     "help": {
+      "key": "arg.message relire-champs-mail.compter"
+     }
+    },
+    {
+     "flags": [
       "--apply"
      ],
      "help": {

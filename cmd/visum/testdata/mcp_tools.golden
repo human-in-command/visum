@@ -3206,6 +3206,7 @@ fill the typed mail fields (sender, reply-to, blind copy, list, flag, DMARC) of 
  since flag="--since" kind=2 variadic=false optional=false required=false
  limit flag="--limit" kind=1 variadic=false optional=false required=false
  budget-seconds flag="--budget-seconds" kind=1 variadic=false optional=false required=false
+ count flag="--count" kind=0 variadic=false optional=false required=false
  apply flag="--apply" kind=0 variadic=false optional=false required=false
 {
  "type": "object",
@@ -3221,6 +3222,10 @@ fill the typed mail fields (sender, reply-to, blind copy, list, flag, DMARC) of 
   "budget-seconds": {
    "type": "integer",
    "description": "stop after N seconds; the emails not reached stay for the next run"
+  },
+  "count": {
+   "type": "boolean",
+   "description": "count the emails to refill from the local database only: no connector is opened and nothing is read at the source; --account, --since and --limit apply; cannot be combined with --apply"
   },
   "limit": {
    "type": "integer",
