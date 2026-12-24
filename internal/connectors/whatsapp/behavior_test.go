@@ -17,7 +17,6 @@ import (
 func TestWhatsAppCollectBehavior(t *testing.T) {
 	ctx := context.Background()
 	calls := 0
-	// Scope without_teams / notes makes zero HTTP calls.
 	noopConn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(*http.Request) (*http.Response, error) {
 		calls++
 		return nil, errors.New("unexpected call")
@@ -38,7 +37,6 @@ func TestWhatsAppCollectBehavior(t *testing.T) {
 		t.Fatalf("expected 0 HTTP calls for excluded scopes, got %d", calls)
 	}
 
-	// Incremental collection + partial failure freezes failing chat cursor.
 	failGroup := false
 	chatsData := []map[string]any{
 		{"jid": testNadiaJID, "name": "Nadia Essai"},
@@ -85,7 +83,6 @@ func TestWhatsAppCollectBehavior(t *testing.T) {
 		t.Fatalf("missing auth/device/accept headers: %+v", seenHeaders)
 	}
 
-	// Second pass: group fails, Nadia has one new message.
 	failGroup = true
 	msgsByChat[testNadiaJID] = append(msgsByChat[testNadiaJID], map[string]any{
 		"id": "W2", "chat_jid": testNadiaJID, "sender_jid": testNadiaJID, "content": "Two", "timestamp": "2026-01-15T09:10:00Z",
@@ -107,7 +104,6 @@ func TestWhatsAppCollectBehavior(t *testing.T) {
 		t.Fatalf("cursor mismatch: before=%+v after=%+v", c1, c2)
 	}
 
-	// New contact discovered after initial pass keeps recent messages (after latest_ts - 1h) only.
 	failGroup = false
 	chatsData = append(chatsData, map[string]any{"jid": testClaireJID, "name": "Claire Essai"})
 	msgsByChat[testClaireJID] = []map[string]any{
@@ -122,7 +118,6 @@ func TestWhatsAppCollectBehavior(t *testing.T) {
 		t.Fatalf("expected only wa:C-NEW from new contact, got %+v", third.Messages)
 	}
 
-	// One corrupted chat cursor entry is skipped while the remaining valid cursors stay incremental.
 	msgsByChat[testNadiaJID] = append(msgsByChat[testNadiaJID], map[string]any{
 		"id": "W3", "chat_jid": testNadiaJID, "sender_jid": testNadiaJID, "content": "Three", "timestamp": "2026-01-15T09:20:00Z",
 	})
@@ -144,7 +139,6 @@ func TestWhatsAppWritesAndGuards(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Draft mode refuses with certain failure and 0 HTTP calls.
 	draftSettings := baseSettings()
 	draftSettings["ENVOI"] = "brouillon"
 	postCalls := 0
@@ -164,7 +158,6 @@ func TestWhatsAppWritesAndGuards(t *testing.T) {
 		t.Fatalf("expected 0 HTTP calls in draft mode, got %d", postCalls)
 	}
 
-	// Direct mode checks: Idempotency-Key, uncertain without message_id, content redaction, unsupported ops.
 	var lastReq *http.Request
 	var respMode string
 	conn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(req *http.Request) (*http.Response, error) {
@@ -195,7 +188,6 @@ func TestWhatsAppWritesAndGuards(t *testing.T) {
 		t.Fatalf("expected uncertain single POST, got err=%v calls=%d", err, postCalls)
 	}
 
-	// Too-long body must be refused with 0 HTTP calls and must never leak message body into error.
 	postCalls = 0
 	secretBody := strings.Repeat("Z", MaxTextRunes+10)
 	if _, err := conn.SendChat(ctx, authMsg, core.ChatMessageWrite{ChatRef: ref, Body: secretBody}); err == nil {
@@ -204,7 +196,6 @@ func TestWhatsAppWritesAndGuards(t *testing.T) {
 		t.Fatalf("body leaked or HTTP called: err=%v calls=%d", err, postCalls)
 	}
 
-	// HTML, images, invalid refs, group creation, and owner mail are refused with 0 HTTP calls.
 	if _, err := conn.SendChat(ctx, authMsg, core.ChatMessageWrite{ChatRef: ref, Body: "<b>hi</b>", HTML: true}); err == nil || postCalls != 0 {
 		t.Fatalf("expected HTML refusal, err=%v calls=%d", err, postCalls)
 	}
@@ -229,7 +220,6 @@ func TestWhatsAppWritesAndGuards(t *testing.T) {
 		t.Fatalf("expected SendOwnerMail refusal, err=%v calls=%d", err, postCalls)
 	}
 
-	// Invalid/traversal references refused before any HTTP call.
 	for _, badRef := range []string{"", "../etc/passwd", "wa:bad/path@s.whatsapp.net", "wa:id?x=1@s.whatsapp.net", "not-a-phone"} {
 		if _, err := conn.ReadChat(ctx, core.ChatQuery{Ref: badRef}); err == nil || postCalls != 0 {
 			t.Fatalf("ReadChat(%q) should fail before HTTP: err=%v calls=%d", badRef, err, postCalls)
@@ -249,7 +239,6 @@ func TestWhatsAppWritesAndGuards(t *testing.T) {
 func TestWhatsAppAttachmentsAndMembers(t *testing.T) {
 	ctx := context.Background()
 
-	// 1:1 ChatMembers makes 0 HTTP calls; ReadMail is refused.
 	zeroCalls := 0
 	zeroConn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(*http.Request) (*http.Response, error) {
 		zeroCalls++
@@ -269,7 +258,6 @@ func TestWhatsAppAttachmentsAndMembers(t *testing.T) {
 		t.Fatalf("ReadAttachment without :: should refuse with 0 calls: err=%v calls=%d", err, zeroCalls)
 	}
 
-	// SSRF and redirect guards on ReadAttachment file_url / file_path.
 	for _, tc := range []struct {
 		name     string
 		filePath string
@@ -322,7 +310,6 @@ func TestWhatsAppAttachmentsAndMembers(t *testing.T) {
 		})
 	}
 
-	// HTTPS->HTTP downgrade on file_url is refused before any fetch.
 	httpsSettings := baseSettings()
 	httpsSettings["WHATSAPP_URL"] = "https://gowa.example.test"
 	var downgradePaths []string

@@ -1,9 +1,4 @@
-// Package gmessages implements the Google Messages connector adapter (`assistant/connecteurs/gmessages/`).
-//
-// The bridge (`bridges/gmessages`, `visum-gmessages-bridge`) runs beside Visum and serves a loopback REST API with a
-// Bearer token. This package implements the core connector ports over the shared connectors.Client: no real dial, no
-// disk write, strict secret redaction, and the pre-flight authorization on every write. Pairing is the CLI of the bridge
-// host; it is not part of this adapter, nor is the history backfill.
+// Pairing is done on the bridge host, never here.
 package gmessages
 
 import (
@@ -18,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// Public connector identity and text limits (`assistant/connecteurs/gmessages/connecteur.py`).
 const (
 	Name         = "gmessages"
 	Label        = "Google Messages"
@@ -26,7 +20,6 @@ const (
 	MaxTextRunes = 4096
 )
 
-// Stored setting keys in the vault (`assistant/connecteurs/gmessages/auth.py`).
 const (
 	settingURL   = "GMESSAGES_URL"
 	settingToken = "GMESSAGES_TOKEN"
@@ -48,13 +41,10 @@ type settings struct {
 // String redacts every setting field so logs and formatted values never expose the URL, the phone or the token.
 func (settings) String() string { return redactedSettings }
 
-// GoString redacts every setting field under %#v formatting.
 func (settings) GoString() string { return redactedSettings }
 
-// Format redacts every setting field under all fmt verbs, including %+v and %#v.
 func (settings) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, redactedSettings) }
 
-// MarshalText redacts every setting field in structured encoding.
 func (settings) MarshalText() ([]byte, error) { return []byte(redactedSettings), nil }
 
 func loadSettings(env connectors.Environment) (settings, error) {
@@ -111,7 +101,6 @@ func (s settings) rights() core.ConnectorRights {
 	return core.ConnectorRights{Valid: true, Scopes: scopes}
 }
 
-// ownerPhones are the numbers of the owner: the one of the settings first, then the SIM numbers the bridge told.
 type ownerPhones struct {
 	mu      sync.Mutex
 	learned []string
@@ -158,7 +147,6 @@ func (c *Connector) ownerAccount() core.SourceAccount {
 	return account
 }
 
-// ownerMember is the owner as a member of a conversation, with their first known number.
 func (c *Connector) ownerMember() (core.SourcePerson, bool) {
 	phones := c.owner.all(c.settings.phone)
 	if len(phones) == 0 {

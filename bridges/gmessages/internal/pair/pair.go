@@ -1,8 +1,5 @@
-// Interactive CLI pairing for Google Messages using a Google account (Gaia cookies + emoji verification).
-//
-// QR pairing is intentionally absent because Google Messages on Google-account-linked phones requires
-// Gaia emoji pairing. Cookies and session keys are never printed or logged, and the resulting session
-// is written atomically with 0600 permissions inside a 0700 directory.
+// QR pairing is absent on purpose: Google-account phones need Gaia emoji pairing.
+// Cookies and keys are never printed or logged.
 package pair
 
 import (
@@ -24,7 +21,6 @@ import (
 	"github.com/human-in-command/visum/bridges/gmessages/internal/bridge"
 )
 
-// Options controls one Google account + emoji pairing run.
 type Options struct {
 	SessionPath  string
 	CookiesFile  string
@@ -37,7 +33,6 @@ type Options struct {
 	Stderr       io.Writer
 }
 
-// ReauthOptions controls one cookie-only re-authentication against an existing paired Google account session.
 type ReauthOptions struct {
 	SessionPath string
 	CookiesFile string
@@ -85,7 +80,6 @@ func readSecretInput(path string, stdin io.Reader) ([]byte, error) {
 	return os.ReadFile(path)
 }
 
-// Run executes Google account + emoji pairing and writes the resulting session file in 0600 mode.
 func Run(ctx context.Context, opts Options) error {
 	if opts.Stdout == nil {
 		opts.Stdout = os.Stdout
@@ -198,9 +192,7 @@ func verifyReauthAccountEmail(expected, actual string) error {
 	return nil
 }
 
-// Reauth replaces the Google cookies on an existing paired session without repeating emoji pairing,
-// verifying the cookies against /web/config, account ownership, and a synchronous long-poll check
-// before saving atomically in 0600.
+// Verified before saving: the cookies against /web/config, the account ownership, and a long-poll check.
 func Reauth(ctx context.Context, opts ReauthOptions) error {
 	if opts.Stdout == nil {
 		opts.Stdout = os.Stdout

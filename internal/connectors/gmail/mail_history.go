@@ -1,8 +1,3 @@
-// Mail discovery for a Gmail collection pass without loss: the History API gives every mail added since the last
-// stored position, a backlog cursor carries what one pass could not fetch, and a history too old to resume falls
-// back to a listing and says so, naming the account. What the listing skips or the full backlog drops is recorded as
-// a gap (#766), over a window that holds those mails.
-
 package gmail
 
 import (
@@ -26,20 +21,17 @@ const (
 	cursorBacklog = "mails_en_attente"
 	// cursorPositionAt is the instant of the pass that stored the history position: what a gap skipped came after it.
 	cursorPositionAt = "mails_position_at"
-	// cursorBacklogSince is an instant every backlog mail came after, "" when unknown or the backlog is empty.
+	// an instant every backlog mail came after; "" when unknown or the backlog is empty.
 	cursorBacklogSince = "mails_backlog_since"
 
-	// mailGapChannel is the only mail folder of the pass and of its gaps: every mail but drafts, spam and trash.
 	mailGapChannel = "mails"
 )
 
-// rescuedLabels are the labels whose removal can bring back a mail the pass had to ignore (spam, trash, draft).
 var rescuedLabels = []string{"SPAM", "TRASH", "DRAFT"}
 
-// mailDiscovery is what a pass found to read, newest first, and the history position to store afterwards ("" keeps
-// none). cut says the listing reached its cap: mails older than the listed ones were skipped.
 type mailDiscovery struct {
-	ids  []string
+	ids []string
+	// the history position to store afterwards; "" keeps none.
 	next string
 	cut  bool
 }
@@ -59,7 +51,6 @@ type historyMessage struct {
 	ID string `json:"id"`
 }
 
-// mailIDs are the mails this record adds or gives back.
 func (r historyRecord) mailIDs() []string {
 	var ids []string
 	for _, added := range r.MessagesAdded {
@@ -73,16 +64,13 @@ func (r historyRecord) mailIDs() []string {
 	return ids
 }
 
-// passTimes dates a gap: positionAt is when the stored history position was taken, backlogSince the instant the
-// mails waiting at the end of this pass came after ("" when unknown, for both), passAt the instant of this pass.
 type passTimes struct {
+	// positionAt and backlogSince are "" when unknown.
 	positionAt   string
 	backlogSince string
 	passAt       string
 }
 
-// discoverMails finds the mails to read: from the stored history position when there is one and it is still valid,
-// else by listing down to a known mail.
 func (c *Connector) discoverMails(
 	ctx context.Context,
 	owner core.SourceAccount,
@@ -120,8 +108,6 @@ func (c *Connector) discoverMails(
 	return mailDiscovery{ids: ids, next: c.profileHistoryID(), cut: truncated}, nil
 }
 
-// passLoss is what a pass will never read: the mails older than a cut listing, and those its full backlog dropped.
-// queue is what the pass had to read, the listed mails first; dropped is its oldest end.
 type passLoss struct {
 	queue   []string
 	listed  int
@@ -129,7 +115,6 @@ type passLoss struct {
 	cut     bool
 }
 
-// oldestListedKept is the oldest listed mail the pass read or kept for later, "" when there is none.
 func (l passLoss) oldestListedKept() string {
 	kept := min(l.listed, len(l.queue)-len(l.dropped))
 	if kept == 0 {
@@ -138,10 +123,7 @@ func (l passLoss) oldestListedKept() string {
 	return l.queue[kept-1]
 }
 
-// lossGap is the one window holding all a pass lost. When listed mails are lost it ends at the oldest listed mail
-// still held, newer than every lost one; when only earlier mails are, at the pass instant. It starts where the lost
-// mails came after: the position for a cut listing, the older start of the backlog when the backlog dropped. A start
-// not before the end is left to the store, rather than naming mails that were read.
+// A start not before the end is left to the store: it would name mails already read.
 func (c *Connector) lossGap(ctx context.Context, loss passLoss, times passTimes) (core.CollectionGap, error) {
 	gap := core.CollectionGap{Channel: mailGapChannel, To: times.passAt, Reason: core.GapPageLimit}
 	if loss.cut || loss.listed > len(loss.queue)-len(loss.dropped) {
@@ -169,8 +151,6 @@ func (c *Connector) lossGap(ctx context.Context, loss passLoss, times passTimes)
 	return gap, nil
 }
 
-// mailInstant is when a mail was received, "" when there is no mail or it cannot be read: only an error that ends the
-// pass is returned.
 func (c *Connector) mailInstant(ctx context.Context, id string) (string, error) {
 	if id == "" {
 		return "", nil
@@ -185,7 +165,6 @@ func (c *Connector) mailInstant(ctx context.Context, id string) (string, error) 
 	return internalDateUTC(raw.InternalDate), nil
 }
 
-// historySince lists the mails added (or given back from spam, trash or drafts) after the history position since.
 func (c *Connector) historySince(ctx context.Context, since string) (mailDiscovery, error) {
 	var ids []string
 	next, page := since, ""
@@ -220,7 +199,6 @@ func (c *Connector) historySince(ctx context.Context, since string) (mailDiscove
 	return mailDiscovery{ids: ids, next: next}, nil
 }
 
-// queueMails orders what to read: the new mails first, then the backlog of earlier passes, each once, none known.
 func queueMails(found, backlog []string, known map[string]bool) []string {
 	queue := make([]string, 0, len(found)+len(backlog))
 	queued := map[string]bool{}
@@ -235,8 +213,6 @@ func queueMails(found, backlog []string, known map[string]bool) []string {
 	return queue
 }
 
-// capBacklog keeps at most maxBacklog ids of the unread ones and of those to retry. The dropped ones are the end of
-// unread, the oldest; a mail to retry, newer than them, is never dropped.
 func capBacklog(unread, retry []string) (kept, dropped []string) {
 	room := min(max(maxBacklog-len(retry), 0), len(unread))
 	return append(slices.Clone(unread[:room]), retry...), unread[room:]

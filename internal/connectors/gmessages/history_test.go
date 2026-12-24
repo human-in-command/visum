@@ -1,7 +1,3 @@
-// Offline unit tests of the historical backfill of the Google Messages adapter: the conversations of the inbox and of
-// the archive, the pages of messages with their resume cursor, the collection bound of a conversation and the refusals.
-// The transport is an in-memory stub: no network, no database.
-
 package gmessages
 
 import (

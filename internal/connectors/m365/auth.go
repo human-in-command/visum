@@ -1,6 +1,4 @@
-// The renewal of the token of the owner, and what is told of the connection without a call (ported from
-// `assistant/connecteurs/m365/auth.py`). When to renew is the rule of connectors.TokenKeeper; here is only how
-// Microsoft is asked, and what its refusal means.
+// When to renew is connectors.TokenKeeper's rule; this file only asks Microsoft.
 
 package m365
 
@@ -22,23 +20,21 @@ import (
 
 const (
 	loginRoot = "https://login.microsoftonline.com/"
-	// defaultScopes is what a token that does not name its scopes is renewed for (`auth.SCOPES_DEFAUT`). Asking for a
-	// scope the administrator did not consent to would break the connection: nothing is added here.
+	// Asking a scope the administrator did not consent to breaks the connection: none is added here.
 	defaultScopes = "openid profile offline_access email User.Read Calendars.Read Mail.Read Chat.Read " +
 		"ChannelMessage.Read.All Channel.ReadBasic.All Team.ReadBasic.All Files.Read.All Sites.Read.All " +
 		"Contacts.Read People.Read Tasks.Read Presence.Read Notes.Read Mail.Send Chat.ReadWrite User.ReadBasic.All"
 
 	defaultTokenLife = 3600            // seconds, when the answer does not say
-	maxTokenLife     = 366 * 24 * 3600 // seconds: beyond, the answer makes no sense
+	maxTokenLife     = 366 * 24 * 3600 // seconds; beyond a year the answer makes no sense
 )
 
-// renewer asks Microsoft for a new access token.
 type renewer struct {
 	environment connectors.Environment
 	http        *connectors.Client
 }
 
-// renew is a connectors.TokenRenewal. The request is a read: it changes nothing a person can see.
+// The request is a read: it changes nothing a person can see.
 func (r renewer) renew(ctx context.Context, current core.ConnectorToken) (core.ConnectorToken, error) {
 	application, err := loadSettings(r.environment)
 	if err != nil {
@@ -77,7 +73,6 @@ func (r renewer) renew(ctx context.Context, current core.ConnectorToken) (core.C
 	return answer.token(current, r.environment.Clock.Now()), nil
 }
 
-// request asks an endpoint of the sign-in service of the organization. It changes nothing a person can see.
 func (s settings) request(endpoint string, form url.Values) connectors.Request {
 	form.Set("client_id", s.client)
 	return connectors.Request{Method: http.MethodPost, URL: loginRoot + escapeID(s.tenant) + "/oauth2/v2.0/" + endpoint,
@@ -85,7 +80,6 @@ func (s settings) request(endpoint string, form url.Values) connectors.Request {
 		HidePath: true} // it holds the tenant
 }
 
-// tokenAnswer is what the token endpoint gives.
 type tokenAnswer struct {
 	Access    string `json:"access_token"`
 	Refresh   string `json:"refresh_token"`
@@ -93,7 +87,6 @@ type tokenAnswer struct {
 	Scope     string `json:"scope"`
 }
 
-// token is the token to keep. What the answer leaves out is kept from the one it replaces.
 func (a tokenAnswer) token(replaced core.ConnectorToken, now time.Time) core.ConnectorToken {
 	life := int64(defaultTokenLife)
 	if told := wire.Int64(a.ExpiresIn); told != nil && *told > 0 && *told < maxTokenLife {
@@ -110,19 +103,16 @@ func (a tokenAnswer) token(replaced core.ConnectorToken, now time.Time) core.Con
 	return token
 }
 
-// renewalFailure tells a refused renewal.
 func renewalFailure(err error, response *connectors.Response, tr *core.Translator) error {
 	return refusedBy(err, response, func(detail string) string {
 		return tr.T("msg.m365_auth.refresh_refused", core.StringParam("detail", detail))
 	})
 }
 
-// statusCode is the number of a refusal of Microsoft, at the start of its sentence.
 var statusCode = regexp.MustCompile(`^AADSTS[0-9]+`)
 
-// refusedBy tells a refusal of the sign-in service by its codes; its sentence, which can name the organization, is never
-// quoted. Microsoft refusing is a connection to restore; a service that is down, throttled or out of reach is not, and
-// keeps its own code: the owner has nothing to do about it.
+// Its sentence is never quoted: it can name the organization. A refusal of Microsoft needs a new sign-in;
+// a service that is down or throttled keeps its own code.
 func refusedBy(err error, response *connectors.Response, reason func(detail string) string) error {
 	var failure *core.ConnectorError
 	if response == nil || !errors.As(err, &failure) || failure.Status < 400 || failure.Status >= 500 ||
@@ -152,7 +142,7 @@ func refusedBy(err error, response *connectors.Response, reason func(detail stri
 		Reason: reason(strings.Join(detail, ", "))}
 }
 
-// tokenRights is the state of a stored token (`auth.droits`): what it says, without a call and without its value.
+// tokenRights is the state of a stored token: what it says, without a call and without its value.
 func tokenRights(token core.ConnectorToken, environment connectors.Environment) core.ConnectorRights {
 	tr, now := environment.Translator, environment.Clock.Now()
 	rights := core.ConnectorRights{Scopes: core.ShortScopes(token.Scope)}

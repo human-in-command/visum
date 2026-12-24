@@ -22,7 +22,6 @@ func firstRef(col core.Collection) string {
 }
 
 func TestCollectLateMessagesWithinTheMargin(t *testing.T) {
-	// one message a minute from gapStart; the cursor stands at minute 10, and nothing was read before minute 5
 	col := collectPass(t, pagedChat(t, 12, false), lateCursor(`{"ts":"`+gapMinute(10)+`","plancher":"`+gapMinute(5)+`"}`))
 	if len(col.Messages) != 7 || col.Messages[0].ReceivedAt != gapMinute(5) {
 		t.Errorf("messages = %d, first = %q", len(col.Messages), firstRef(col))
@@ -30,7 +29,6 @@ func TestCollectLateMessagesWithinTheMargin(t *testing.T) {
 }
 
 func TestCollectMarginNeverBringsBackThePast(t *testing.T) {
-	// a base written before the margin: its cursor has no floor
 	conn := pagedChat(t, 12, false)
 	col := collectPass(t, conn, chatCursorAt(gapMinute(10)))
 	if len(col.Messages) != 2 || col.Messages[0].ReceivedAt != gapMinute(10) {
@@ -50,7 +48,6 @@ func TestCollectLoadedMarginIsNoGap(t *testing.T) {
 	if len(col.Gaps) != 0 || len(col.Warnings) != 0 {
 		t.Errorf("gaps = %+v, warnings = %v", col.Gaps, col.Warnings)
 	}
-	// already seen and more than the seen cap: nothing comes twice
 	next := collectPass(t, pagedChat(t, 350, false), col.Cursors)
 	if len(next.Messages) != 0 {
 		t.Errorf("next pass: %d messages", len(next.Messages))
@@ -58,7 +55,6 @@ func TestCollectLoadedMarginIsNoGap(t *testing.T) {
 }
 
 func TestCollectUnchangedActiveChatIsRereadOnceAnHour(t *testing.T) {
-	// the list says nothing moved since 09:00; a message stamped 08:00 was delivered since
 	conn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(req *http.Request) (*http.Response, error) {
 		switch {
 		case strings.HasSuffix(req.URL.Path, "/status"):

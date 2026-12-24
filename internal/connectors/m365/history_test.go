@@ -1,9 +1,3 @@
-// Offline contract tests of the historical backfill (zero network: Graph answers from a fixed tape): the chat
-// list with its members and its cut, the pages of the messages of a chat (the system and deleted ones left out,
-// the resume filter and its fallback when Graph refuses it), the pages of the mails (drafts, junk and the
-// deleted ones left out, the sent folder read without any folder call), and the bound of what the current
-// collection already covered, read from its cursors alone.
-
 package m365
 
 import (
@@ -18,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// tape answers each address of Graph with what it holds, the identity included, and 404 for the others.
 type tape struct {
 	answers map[string]reply
 	asked   []string
@@ -38,7 +31,6 @@ func (d *tape) RoundTrip(request *http.Request) (*http.Response, error) {
 	return response, err
 }
 
-// askedExcept is what was asked, the identity left out.
 func (d *tape) askedExcept(skip ...string) []string {
 	out := []string{}
 	for _, address := range d.asked {
@@ -49,14 +41,12 @@ func (d *tape) askedExcept(skip ...string) []string {
 	return out
 }
 
-// member is a chat member of the tape.
 func member(name, mail, account string) string {
 	return `{"displayName":` + quote(name) + `,"email":` + quote(mail) + `,"userId":` + quote(account) + `,"tenantId":"t1"}`
 }
 
 func quote(s string) string { return `"` + strings.ReplaceAll(s, `"`, `\"`) + `"` }
 
-// chatOf is one chat of the list of the tape.
 func chatOf(id, kind, topic, preview string, members ...string) string {
 	chat := `{"id":` + quote(id) + `,"chatType":` + quote(kind)
 	if topic != "" {
@@ -69,7 +59,6 @@ func chatOf(id, kind, topic, preview string, members ...string) string {
 	return chat + "}"
 }
 
-// mailOf is one mail of the tape, `id` first: the fields the backfill asks for.
 func mailOf(id, at, fromMail, folder string, draft bool) string {
 	draftJSON := "false"
 	if draft {
@@ -84,14 +73,12 @@ func mailOf(id, at, fromMail, folder string, draft bool) string {
 		id, at, at, name, fromMail, id, draftJSON, folder)
 }
 
-// the folder answers of the tape: every well-known folder, none with a child.
 var folderAnswers = map[string]reply{
 	"/me/mailFolders/sentitems?$select=id,childFolderCount":    answer(200, `{"id":"sent-1","childFolderCount":0}`),
 	"/me/mailFolders/junkemail?$select=id,childFolderCount":    answer(200, `{"id":"junk-1","childFolderCount":0}`),
 	"/me/mailFolders/deleteditems?$select=id,childFolderCount": answer(200, `{"id":"trash-1","childFolderCount":0}`),
 }
 
-// openHistory opens a connector on a tape.
 func openHistory(t *testing.T, d *tape) *Connector {
 	t.Helper()
 	return openTeams(t, d).Connector
@@ -157,7 +144,6 @@ func TestHistoryPagesTheMessagesOfAChat(t *testing.T) {
 	if got.Oldest != "2026-11-18T08:00:00Z" {
 		t.Errorf("the oldest raw date, skipped events included: %q", got.Oldest)
 	}
-	// a resume asks Graph to start under the oldest item already read
 	filtered := "/me/chats/chat-1/messages?$top=50&$orderby=createdDateTime%20desc&$filter=createdDateTime%20le%202026-11-10T00:00:00Z"
 	resume := &tape{answers: map[string]reply{filtered: answer(200, `{"value":[]}`)}}
 	if _, err = openHistory(t, resume).PageHistoryChat(context.Background(), "chat-1", "", "2026-11-10T00:00:00Z"); err != nil {
@@ -166,7 +152,6 @@ func TestHistoryPagesTheMessagesOfAChat(t *testing.T) {
 	if asked := resume.askedExcept(); len(asked) != 1 || asked[0] != filtered {
 		t.Errorf("the resume asks the filtered page: %v", asked)
 	}
-	// a nextLink is followed as it is
 	next := &tape{answers: map[string]reply{"/chats/page-2": answer(200, `{"value":[]}`)}}
 	if _, err = openHistory(t, next).PageHistoryChat(context.Background(), "chat-1", "https://"+graphHost+"/v1.0/chats/page-2", ""); err != nil {
 		t.Fatal(err)
@@ -199,7 +184,6 @@ func TestHistoryWalksThePagesWhenGraphRefusesTheFilter(t *testing.T) {
 		t.Errorf("the pages walked again until the resume date: %v", asked)
 	}
 	if len(got.Messages) != 1 || got.Messages[0].Ref != "m3" || got.Oldest != "2026-11-01T00:00:00Z" {
-		// like the reference, only the page that crosses the resume date is answered, the ones above were only walked
 		t.Errorf("the page that crosses the resume date: %d messages, oldest %q", len(got.Messages), got.Oldest)
 	}
 }
@@ -278,7 +262,6 @@ func TestHistoryRefusesAnUnknownFolder(t *testing.T) {
 
 func TestHistoryCollectionBound(t *testing.T) {
 	conn := openHistory(t, &tape{answers: map[string]reply{}})
-	// mails: never read, then read with a coverage date
 	cursors := cursorsOf(t, `{}`)
 	if seeded, bound := conn.HistoryCollectionBound(cursors, "mails", ""); seeded || bound != "" {
 		t.Errorf("a collection that never read the mails: %v %q", seeded, bound)
@@ -287,26 +270,21 @@ func TestHistoryCollectionBound(t *testing.T) {
 	if seeded, bound := conn.HistoryCollectionBound(cursors, "mails", ""); !seeded || bound != "2026-11-01T00:00:00Z" {
 		t.Errorf("the bound of the mails: %v %q", seeded, bound)
 	}
-	// a chat never read by the collection
 	cursors = cursorsOf(t, `{}`)
 	if seeded, _ := conn.HistoryCollectionBound(cursors, "chat", "chat-1"); seeded {
 		t.Error("a collection that never read the chats covers none")
 	}
-	// a chat with a gap: above the gap start, the backlog is still the collection's
 	cursors = cursorsOf(t, `{"chats":{"chat-1":["2026-11-20T10:00:00Z","k",{"depuis":"2026-11-15T00:00:00Z","avant":"2026-11-18T00:00:00Z"}]}}`)
 	if seeded, bound := conn.HistoryCollectionBound(cursors, "chat", "chat-1"); !seeded || bound != "2026-11-15T00:00:00Z" {
 		t.Errorf("the bound of a chat with a gap: %v %q", seeded, bound)
 	}
-	// a chat without a gap: its cursor is the bound
 	cursors = cursorsOf(t, `{"chats":{"chat-1":["2026-11-20T10:00:00Z","k"],"chat-2":["2026-10-02T09:00:00Z","j"]}}`)
 	if seeded, bound := conn.HistoryCollectionBound(cursors, "chat", "chat-1"); !seeded || bound != "2026-11-20T10:00:00Z" {
 		t.Errorf("the bound of a caught-up chat: %v %q", seeded, bound)
 	}
-	// a chat the collection never saw: an hour before the newest message of any chat
 	if _, bound := conn.HistoryCollectionBound(cursors, "chat", "chat-9"); bound != "2026-11-20T09:00:00Z" {
 		t.Errorf("the bound of an unknown chat: %q", bound)
 	}
-	// no dated cursor at all: unknown, but the chats were read
 	cursors = cursorsOf(t, `{"chats":{"chat-1":[null,"k"]}}`)
 	if seeded, bound := conn.HistoryCollectionBound(cursors, "chat", "chat-9"); !seeded || bound != "" {
 		t.Errorf("no dated cursor: %v %q", seeded, bound)

@@ -1,6 +1,4 @@
-// One mail never stops an account. Its size is asked before its content: a mail over maxIMAPLiteralBytes is read cut,
-// its headers and the start of its body, and one that cannot be read at all is set aside as a gap. Only a failure of
-// the exchange stops a pass. The functions take the exchange as a port, so they run without a server.
+// One mail never stops an account: a mail the server cannot give is set aside as a gap; only a failure of the exchange stops a pass.
 
 package imap
 
@@ -17,7 +15,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// maxIMAPCutBytes is how much of a mail too large to fetch whole is read.
 const maxIMAPCutBytes = 1 << 20
 
 var (
@@ -25,7 +22,6 @@ var (
 	errMailUnreadable = errors.New("mail unreadable")
 )
 
-// fetchedMail is one mail as read. cut says raw holds its beginning only, size the whole of it when the server said.
 type fetchedMail struct {
 	raw      []byte
 	flags    []string
@@ -34,23 +30,19 @@ type fetchedMail struct {
 	cut      bool
 }
 
-// emptyContent is a content item a FETCH line gives without a literal: NIL or an empty string.
 var emptyContent = regexp.MustCompile(`(?i)(RFC822|BODY\[[A-Z]*\](<\d+>)?) (NIL|"")`)
 
-// imapExchange sends one command and reads its answer.
 type imapExchange func(args ...imapArg) (imapStatus, []imapLine, error)
 
 func sizeFetchArgs(uid string) []imapArg {
 	return []imapArg{rawArg("UID"), rawArg("FETCH"), rawArg(uid), rawArg("(FLAGS INTERNALDATE RFC822.SIZE)")}
 }
 
-// cutFetchArgs reads the start of a mail, or its headers alone for a server without partial fetch. PEEK: no \Seen.
+// PEEK: no \Seen flag is set; a server without partial fetch gives the headers alone.
 func cutFetchArgs(uid, section string) []imapArg {
 	return []imapArg{rawArg("UID"), rawArg("FETCH"), rawArg(uid), rawArg("(FLAGS " + section + ")")}
 }
 
-// fetchLine is the FETCH line of an answer, the one that carries content when there is one. A refused command is
-// errFetchRefused, an answer without a FETCH line a mail the server no longer holds (errUIDStale).
 func fetchLine(exchange imapExchange, args []imapArg) (imapLine, error) {
 	status, lines, err := exchange(args...)
 	if err != nil {
@@ -95,8 +87,6 @@ func sizeOf(line string) int {
 	return size
 }
 
-// content puts the literal of a FETCH line in the mail. false says it was over the limit. A line that gives the content
-// as empty is a mail that cannot be read, one that does not speak of it a mail the server no longer holds.
 func (m *fetchedMail) content(line imapLine) (bool, error) {
 	if line.oversize {
 		return false, nil
@@ -114,8 +104,6 @@ func (m *fetchedMail) content(line imapLine) (bool, error) {
 	return true, nil
 }
 
-// fetchBounded reads one mail: its size, then the whole of it with the command whole, or its beginning when it is over
-// the limit. A server that refuses the partial fetch, or ignores it, gives the headers alone.
 func fetchBounded(exchange imapExchange, uid string, whole []imapArg) (fetchedMail, error) {
 	line, err := fetchLine(exchange, sizeFetchArgs(uid))
 	if errors.Is(err, errFetchRefused) {
@@ -153,8 +141,8 @@ func fetchBounded(exchange imapExchange, uid string, whole []imapArg) (fetchedMa
 	return mail, err
 }
 
-// refusedDate asks the date alone of a mail the server refused, "" when it gives none: its gap covers it then. A
-// failure here is not the news: the next command of the pass meets it.
+// "" when it gives none: its gap covers the mail then.
+// A failure here is not reported: the next command of the pass meets it.
 func refusedDate(exchange imapExchange, uid string) string {
 	line, err := fetchLine(exchange, []imapArg{rawArg("UID"), rawArg("FETCH"), rawArg(uid), rawArg("(INTERNALDATE)")})
 	if err != nil {
@@ -163,13 +151,11 @@ func refusedDate(exchange imapExchange, uid string) string {
 	return internalDateOf(line.text)
 }
 
-// cutNotice is the last line of the body of a cut mail.
 func (a *Adapter) cutNotice(size int) string {
 	return a.tr.T("msg.imap_connecteur.mail_cut", core.IntParam("size", int64(size))) //nolint:misspell // catalogue key shared with Python
 }
 
-// parseFetched normalizes a mail as read. A cut one keeps the parts it holds, says it is cut, and names its
-// attachments without a size: what was read of them is not the file.
+// What was read of a cut mail's attachments is not the file: they are named without a size.
 func (a *Adapter) parseFetched(ref string, mail fetchedMail) (core.SourceMessage, error) {
 	if len(bytes.TrimSpace(mail.raw)) == 0 {
 		return core.SourceMessage{}, errMailUnreadable
@@ -187,7 +173,6 @@ func (a *Adapter) parseFetched(ref string, mail fetchedMail) (core.SourceMessage
 	return msg, nil
 }
 
-// trimCutTransfer drops the group a cut left half written at the end of an encoded part, so that the rest decodes.
 func trimCutTransfer(raw []byte, encoding string) []byte {
 	switch strings.ToLower(strings.TrimSpace(encoding)) {
 	case "base64":
@@ -203,7 +188,6 @@ func trimCutTransfer(raw []byte, encoding string) []byte {
 	return raw
 }
 
-// folderRead is what the mails of one folder gave a pass. seen holds the UIDs done with, set aside ones included.
 type folderRead struct {
 	messages []core.SourceMessage
 	seen     []int
@@ -211,8 +195,7 @@ type folderRead struct {
 	warnings []string
 }
 
-// setAside names a mail that cannot be had, records it as a gap at its own instant and marks it done with: read again
-// at every pass, it would in time fill the whole page of a pass.
+// Read again at every pass, it would in time fill the page of a pass.
 func (r *folderRead) setAside(folder, ref, internal, why string, uid int) {
 	gap := core.CollectionGap{Channel: folder, Reason: core.GapUnreadableMessage}
 	if at, err := time.Parse(internalDateLayout, internal); err == nil {
@@ -224,8 +207,8 @@ func (r *folderRead) setAside(folder, ref, internal, why string, uid int) {
 	r.warnings = append(r.warnings, fmt.Sprintf("imap %s: %s, set aside", ref, why))
 }
 
-// readFolderMails reads the UIDs of one folder with fetch. A mail that is gone is skipped, one the server refuses or
-// that cannot be read is set aside, and any other failure stops the pass, its cursor unmoved.
+// A mail that is gone is skipped, one the server refuses or cannot read is set aside,
+// and any other failure stops the pass.
 func (a *Adapter) readFolderMails(folder, prefix string, toRead []int,
 	fetch func(uid int) (fetchedMail, error)) (folderRead, error) {
 	var read folderRead

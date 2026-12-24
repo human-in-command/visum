@@ -1,6 +1,3 @@
-// The Google Messages connector: its capabilities, the GET helper that carries the Bearer token, and the bounded cursor
-// pagination of the chat and message lists. A list that cannot be read is an error, never an empty list.
-
 package gmessages
 
 import (
@@ -27,29 +24,23 @@ const (
 	maxSeenPerChat      = 200
 )
 
-// Connector is the Google Messages adapter implementing the core connector ports.
 type Connector struct {
-	settings settings
-	client   *connectors.Client
-	tr       *core.Translator
-	owner    *ownerPhones
-	// historyChats is the metadata of the conversations the backfill listed, kept for the pages that follow.
+	settings     settings
+	client       *connectors.Client
+	tr           *core.Translator
+	owner        *ownerPhones
 	historyChats map[string]map[string]any
 }
 
 // String redacts every connector field so logs never expose the URL, the phone or the token.
 func (Connector) String() string { return "gmessages.Connector(source=" + Name + ")" }
 
-// GoString redacts every connector field under %#v formatting.
 func (c Connector) GoString() string { return c.String() }
 
-// Format redacts every connector field under all fmt verbs, including %+v and %#v.
 func (c Connector) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, c.String()) }
 
-// MarshalText redacts every connector field in structured encoding.
 func (c Connector) MarshalText() ([]byte, error) { return []byte(c.String()), nil }
 
-// Open constructs a Google Messages connector from the injected environment without making any network call.
 func Open(env connectors.Environment) (core.ConnectorRead, error) {
 	loaded, err := loadSettings(env)
 	if err != nil {
@@ -62,12 +53,10 @@ func Open(env connectors.Environment) (core.ConnectorRead, error) {
 	return &Connector{settings: loaded, client: client, tr: env.Translator, owner: &ownerPhones{}}, nil
 }
 
-// Register adds the Google Messages connector to registry under Name.
 func Register(registry *connectors.Registry, tr *core.Translator) error {
 	return registry.RegisterWithCapabilities(Name, Open, (&Connector{}).Capabilities(), tr)
 }
 
-// Capabilities declares what the Google Messages adapter supports.
 func (*Connector) Capabilities() core.ConnectorCapabilities {
 	return core.ConnectorCapabilities{
 		Source:            Name,
@@ -84,17 +73,14 @@ func (*Connector) Capabilities() core.ConnectorCapabilities {
 	}
 }
 
-// Rights reports the connection rights derived from settings, without any secret.
 func (c *Connector) Rights(context.Context) (core.ConnectorRights, error) {
 	return c.settings.rights(), nil
 }
 
-// Owner returns the numbers of the owner: the one of the settings and the SIM numbers the bridge told.
 func (c *Connector) Owner(context.Context) (core.SourceAccount, error) {
 	return c.ownerAccount(), nil
 }
 
-// DraftOnly reports whether direct sending is closed (`ENVOI != direct`).
 func (c *Connector) DraftOnly(context.Context) (bool, error) {
 	return !c.settings.directSend, nil
 }
@@ -103,8 +89,7 @@ func (c *Connector) phones() phoneReader {
 	return phoneReader{defaultCountryCode: c.settings.defaultCountryCode}
 }
 
-// get sends one GET to a route of the bridge. The route is joined to the configured URL, so the token never leaves for
-// another host. Every reference in apiPath is already quoted by the caller.
+// The route joins the configured URL: the token never goes to another host.
 func (c *Connector) get(
 	ctx context.Context, apiPath string, params url.Values, maxBytes int64, accept string,
 ) (connectors.Request, *connectors.Response, error) {
@@ -127,7 +112,6 @@ func (c *Connector) get(
 	return req, resp, phoneFailure(err, resp)
 }
 
-// getPage reads one page of a list. An answer that is not a list is unreadable, whatever its status.
 func (c *Connector) getPage(ctx context.Context, apiPath string, params url.Values) (listPage, error) {
 	req, resp, err := c.get(ctx, apiPath, params, 0, "application/json")
 	if err != nil {
@@ -140,7 +124,6 @@ func (c *Connector) getPage(ctx context.Context, apiPath string, params url.Valu
 	return page, nil
 }
 
-// getObject reads the `results` object of an answer; unreadable when it has none.
 func (c *Connector) getObject(ctx context.Context, apiPath string) (map[string]any, error) {
 	req, resp, err := c.get(ctx, apiPath, nil, 0, "application/json")
 	if err != nil {
@@ -153,8 +136,6 @@ func (c *Connector) getObject(ctx context.Context, apiPath string) (map[string]a
 	return obj, nil
 }
 
-// paginate follows the cursors of a list for at most maxPages pages (stopping early once a page passes stopBefore)
-// and tells whether more was left. A page that fails, the second one included, fails the whole read.
 func (c *Connector) paginate(
 	ctx context.Context, apiPath string, base url.Values, maxPages int, stopBefore string,
 ) (items []map[string]any, truncated bool, err error) {
@@ -208,8 +189,7 @@ func (c *Connector) listMessages(
 	return c.paginate(ctx, "/chats/"+wire.QuotePath(convID)+"/messages", base, maxPages, stopBefore)
 }
 
-// chatMeta reads the chat of a conversation to give its messages their context. It is best effort: a failure that only
-// tells that the chat could not be read leaves the messages without it, any other one (token, limit) is the caller's.
+// Best effort: a token or limit failure is still the caller's.
 func (c *Connector) chatMeta(ctx context.Context, convID string) (map[string]any, error) {
 	meta, err := c.getObject(ctx, "/chats/"+wire.QuotePath(convID))
 	if err != nil {
@@ -221,15 +201,13 @@ func (c *Connector) chatMeta(ctx context.Context, convID string) (map[string]any
 	return meta, nil
 }
 
-// isPlainFailure says that a failed read only tells that a best-effort part could not be read: an external failure, or
-// a paired phone that does not answer, which leaves the same part unread. Any other failure stays fatal.
+// An external failure, or a phone that does not answer, only leaves a best-effort part unread.
+// Any other failure stays fatal.
 func isPlainFailure(err error) bool {
 	ce, ok := err.(*core.ConnectorError) //nolint:errorlint // the adapter only returns this type
 	return ok && (ce.Code == core.CodeExternal || core.IsPhoneCode(ce.Code))
 }
 
-// conversationID is the bare id of a conversation from `gm:<id>` or `<id>`; a phone number is no conversation, and no
-// reference that cannot go in a path is accepted.
 func conversationID(ref string) (string, bool) {
 	id := withoutPrefix(ref)
 	if id == "" || strings.HasPrefix(id, "+") || wire.HasUnsafeRefChars(id) {

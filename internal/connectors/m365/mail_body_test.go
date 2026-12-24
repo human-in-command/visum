@@ -1,5 +1,4 @@
-// Pure tests of the reread of a mail body: the read through a fake transport, and the comparison rule
-// (`decision_corps_relu`), with invented mails only.
+// Invented mails only: no real data in tests.
 
 package m365
 
@@ -60,7 +59,6 @@ func TestDecideMailBody(t *testing.T) {
 	}
 }
 
-// The walk over the connector: a rewritten, an unchanged, a modified, a moved and a failed mail.
 func TestWalkRefetchBodiesOverTheConnector(t *testing.T) {
 	token := stored(time.Hour)
 	found := func(content string) reply {

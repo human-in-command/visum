@@ -1,6 +1,3 @@
-// Which channel wakes the agent (ported from `notifieur` of `assistant/notification.py`): the mode of the configuration
-// is read once, and the bridge and the self-notes chat are put behind the same port as the wake command.
-
 package notifier
 
 import (
@@ -18,13 +15,10 @@ type Options struct {
 	BridgeRun  bridge.Runner
 	CommandRun CommandRunner
 	Notes      core.NotesSender
-	// Host starts and watches the detached wake command (`[notification] detach = 1`).
-	Host core.WakeHost
+	Host       core.WakeHost
 }
 
-// New is the wake-up notifier of a configuration (`notifieur`). An unknown mode is a configuration error, never
-// guessed. The mode `none` has no notifier: a nil one signals nothing, so the wake-ups stay open for on-demand reading
-// (SignalWakeups skips a nil notifier and records no failed signal).
+// An unknown mode is a configuration error, never guessed. The mode none gives a nil notifier: wake-ups stay open for on-demand reading.
 func New(conf *core.INIFile, opts Options) (core.WakeupNotifier, error) {
 	tr := opts.Translator
 	mode, err := core.ConfiguredNotificationMode(conf, tr)
@@ -53,22 +47,18 @@ func New(conf *core.INIFile, opts Options) (core.WakeupNotifier, error) {
 	return NotesNotifier{Sender: opts.Notes, Tr: tr}, nil
 }
 
-// BridgeNotifier wakes through the control bridge (action `wake`).
 type BridgeNotifier struct{ Bridge *bridge.Bridge }
 
-// Wake implements core.WakeupNotifier. The bridge refuses an empty or overlong line before any call.
 func (b BridgeNotifier) Wake(ctx context.Context, line string) (bool, string, error) {
 	ok, detail := b.Bridge.Wake(ctx, line)
 	return ok, detail, nil
 }
 
-// NotesNotifier wakes through a marked line in the owner's self-notes chat.
 type NotesNotifier struct {
 	Sender core.NotesSender
 	Tr     *core.Translator
 }
 
-// Wake implements core.WakeupNotifier.
 func (n NotesNotifier) Wake(ctx context.Context, line string) (bool, string, error) {
 	res, err := n.Sender.SendNotes(ctx, line, n.Tr.T("msg.notification.nature_wakeup"))
 	if err != nil {

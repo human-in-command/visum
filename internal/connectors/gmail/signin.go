@@ -1,7 +1,4 @@
-// OAuth 2.0 Desktop Loopback + PKCE (S256) sign-in for Gmail (ported from `assistant/connecteurs/gmail/connexion.py`).
-// Binds an ephemeral loopback HTTP listener on 127.0.0.1:0, displays the authorization URL with S256 challenge and
-// state, verifies the returned state, exchanges the authorization code for tokens, validates required scopes, and stores
-// the resulting token via TokenKeeper.Store without ever logging or displaying secrets.
+// No secret is ever logged or displayed.
 
 package gmail
 
@@ -28,13 +25,11 @@ const (
 	signInTimeout = 600 * time.Second
 )
 
-// SignIn runs the Google OAuth 2.0 loopback PKCE flow and stores the resulting token once all scopes are granted.
 func (c *Connector) SignIn(ctx context.Context, show func(line string)) (core.ConnectorRights, error) {
 	return c.signInWithPaste(ctx, show, nil)
 }
 
-// SignInWithPaste is SignIn accepting the callback address pasted on a channel (the browser may not
-// sit on the machine of this process); the channel closes when nothing more will be pasted.
+// The browser may not run on this machine: the callback address is pasted.
 func (c *Connector) SignInWithPaste(
 	ctx context.Context,
 	show func(line string),

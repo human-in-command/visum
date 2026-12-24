@@ -1,5 +1,4 @@
-// A JSON object read and written in its order: the cursors shared with Python say by it what is read first on the next
-// pass, and the maps of Go have none.
+// The order matters: the cursors shared with Python say by it what is read first on the next pass.
 
 package m365
 
@@ -10,7 +9,6 @@ import (
 	"errors"
 )
 
-// orderedMap is values by reference, in the order they were set.
 type orderedMap[V any] struct {
 	refs   []string
 	values map[string]V
@@ -21,7 +19,6 @@ func (o *orderedMap[V]) get(ref string) (V, bool) {
 	return value, known
 }
 
-// set keeps the place of a known reference, and puts a new one last.
 func (o *orderedMap[V]) set(ref string, value V) {
 	if o.values == nil {
 		o.values = map[string]V{}
@@ -50,7 +47,6 @@ func (o *orderedMap[V]) clone() orderedMap[V] {
 	return out
 }
 
-// MarshalJSON writes the object in its order.
 func (o *orderedMap[V]) MarshalJSON() ([]byte, error) {
 	var out bytes.Buffer
 	out.WriteByte('{')
@@ -71,7 +67,7 @@ func (o *orderedMap[V]) MarshalJSON() ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// UnmarshalJSON reads the object in its order. An entry of another shape is left out.
+// An entry of another shape is left out.
 func (o *orderedMap[V]) UnmarshalJSON(data []byte) error {
 	*o = orderedMap[V]{}
 	decoder := json.NewDecoder(bytes.NewReader(data))

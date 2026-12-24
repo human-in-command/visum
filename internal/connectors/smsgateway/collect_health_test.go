@@ -10,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// withHealthy answers the gateway health as passing and hands every other request to next.
 func withHealthy(next stubRoundTripper) stubRoundTripper {
 	return func(req *http.Request) (*http.Response, error) {
 		if req.URL.Path == "/health" {
@@ -59,7 +58,6 @@ func TestCollectReadsTheHealthFirst(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	// A failing phone is a warning; the inbox is still read.
 	var paths []string
 	col, err := open(func() *http.Response {
 		return jsonResponse(200, map[string]any{"status": "fail", "checks": map[string]any{"battery:level": map[string]any{"status": "fail"}}})
@@ -71,7 +69,6 @@ func TestCollectReadsTheHealthFirst(t *testing.T) {
 		t.Fatalf("expected the health read before the inbox, got %v", paths)
 	}
 
-	// A refused health read fails the pass with its code, and the inbox is not read.
 	paths = nil
 	_, err = open(func() *http.Response { return jsonResponse(http.StatusUnauthorized, map[string]any{}) }, &paths).
 		Collect(ctx, core.CollectRequest{})
@@ -80,7 +77,6 @@ func TestCollectReadsTheHealthFirst(t *testing.T) {
 		t.Fatalf("expected auth_required after the health read only, got %v (paths %v)", err, paths)
 	}
 
-	// A gateway without a health route is read as before, without a warning.
 	paths = nil
 	col, err = open(func() *http.Response { return jsonResponse(http.StatusNotFound, map[string]any{}) }, &paths).
 		Collect(ctx, core.CollectRequest{})

@@ -1,7 +1,3 @@
-// Attachment reads of the Google Messages adapter: finding the files of a message among the recent chats, and downloading
-// one decrypted file in memory. The id of a file is `<conversation>::<message>::<part>`, and each part is checked before
-// it enters a path.
-
 package gmessages
 
 import (
@@ -20,8 +16,7 @@ const defaultAttachmentMaxBytes int64 = 25 << 20
 
 var contentDispositionNameRe = regexp.MustCompile(`(?i)filename\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;\s]+))`)
 
-// ListAttachments searches the recent chats for the message and returns its files. When a chat could not be read and
-// the message was not found elsewhere, that failure is returned instead of a false "not found".
+// A chat that could not be read is returned as a failure, not as a false "not found".
 func (c *Connector) ListAttachments(ctx context.Context, ref string) ([]core.SourceFile, error) {
 	target := bareMessageRef(ref)
 	if target == "" {
@@ -63,8 +58,7 @@ func (c *Connector) ListAttachments(ctx context.Context, ref string) ([]core.Sou
 	return nil, c.attachmentNotFound(target)
 }
 
-// parseFileID splits `<conversation>::<message>::<part>`; the part may hold a colon, no part may hold anything that
-// cannot go in a path.
+// No part may hold anything that cannot go in a path.
 func parseFileID(raw string) (convID, msgID, partID string, ok bool) {
 	parts := strings.SplitN(strings.TrimSpace(raw), "::", 3)
 	if len(parts) != 3 {
@@ -79,7 +73,6 @@ func parseFileID(raw string) (convID, msgID, partID string, ok bool) {
 	return parts[0], parts[1], parts[2], true
 }
 
-// findFile reads the first page of the conversation to find the descriptor of a file; nil when it is not there.
 func (c *Connector) findFile(ctx context.Context, convID, msgRef, fileID string) (*core.SourceFile, error) {
 	rawMsgs, _, err := c.listMessages(ctx, convID, 1, pageSize, "", "")
 	if err != nil {
@@ -102,7 +95,6 @@ func (c *Connector) findFile(ctx context.Context, convID, msgRef, fileID string)
 	return nil, nil //nolint:nilnil // not on the first page: the download still decides
 }
 
-// ReadAttachment downloads one file in memory, at most MaxBytes (25 MiB by default).
 func (c *Connector) ReadAttachment(ctx context.Context, query core.AttachmentQuery) (core.AttachmentContent, error) {
 	convID, msgID, partID, ok := parseFileID(query.FileID)
 	if !ok {
@@ -150,8 +142,7 @@ func (c *Connector) tooLarge(maxBytes int64) error {
 	}
 }
 
-// attachmentFileName prefers the name of the message when it has an extension (or when the bridge gave none), then the
-// header of the bridge, which holds the real extension even for a message beyond the first page.
+// The bridge header holds the real extension, even beyond the first page.
 func attachmentFileName(meta *core.SourceFile, header http.Header, partID string) string {
 	fromHeader := nameFromHeaders(header)
 	fromMeta := ""

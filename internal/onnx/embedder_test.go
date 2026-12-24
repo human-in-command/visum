@@ -1,7 +1,4 @@
-// Pure offline unit tests of the native Go ONNX embedder adapter: task prefixes (`query: ` /
-// `passage: `), tokenization, masked mean pooling + L2 unit normalization, cosine similarity
-// ordering, missing-file checks, and failure wrapping — using an injectable fake Runner with zero
-// native library or model load.
+// Offline: an injected fake Runner, no native library or model is loaded.
 package onnx
 
 import (
@@ -97,10 +94,10 @@ func TestEmbedderPrefixesPoolingAndCosineOrdering(t *testing.T) {
 	runner := &fakeRunner{
 		dim: 4,
 		hiddenByID: map[int64][]float32{
-			5: {0, 0, 0, 0}, // ▁query
-			6: {0, 0, 0, 0}, // ▁passage
-			8: {4, 0, 0, 0}, // ▁alpha
-			9: {0, 4, 0, 0}, // ▁beta
+			5: {0, 0, 0, 0},
+			6: {0, 0, 0, 0},
+			8: {4, 0, 0, 0},
+			9: {0, 4, 0, 0},
 		},
 	}
 	emb := NewEmbedderWithRunner(core.DefaultSearchModel, tok, runner)
@@ -113,7 +110,6 @@ func TestEmbedderPrefixesPoolingAndCosineOrdering(t *testing.T) {
 	if err != nil {
 		t.Fatalf("embed query: %v", err)
 	}
-	// Verify "query: " prefix produced token id 5 (▁query) in input_ids.
 	foundQueryPrefix := false
 	for _, id := range runner.lastIDs {
 		if id == 5 {
@@ -137,7 +133,6 @@ func TestEmbedderPrefixesPoolingAndCosineOrdering(t *testing.T) {
 	if !foundPassagePrefix {
 		t.Errorf("expected passage prefix token id 6 in %v", runner.lastIDs)
 	}
-	// Unit norm check and cosine ordering: query("alpha") closer to passage("alpha") than passage("beta").
 	norm := math.Sqrt(core.DotProduct(qVecs[0], qVecs[0]))
 	if math.Abs(norm-1.0) > 1e-5 {
 		t.Errorf("query vector norm: got %f want 1.0", norm)

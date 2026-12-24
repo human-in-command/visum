@@ -77,7 +77,6 @@ func TestParseEventNormalizationAndSignatures(t *testing.T) {
 		t.Errorf("unexpected attendees: %+v", ev.Attendees)
 	}
 
-	// Changing organizer response alters CalendarSignature without altering Signature.
 	raw2 := raw
 	raw2.Attendees = slices.Clone(raw.Attendees)
 	raw2.Attendees[0].ResponseStatus = "accepted"
@@ -127,7 +126,6 @@ func TestCollectWithoutCalendarScopeWarnsOnceAndPartialCalendarFailure(t *testin
 		t.Fatalf("second collect should not repeat warning: %+v, %v", second, err)
 	}
 
-	// Partial calendar failure: mails succeed, agenda fails -> FailedSections=["agenda"], warning recorded.
 	tok := stored(time.Hour)
 	google = &fakeGoogle{answers: []reply{
 		answer(http.StatusOK, `{"emailAddress":"camille.demo@example.test"}`),
@@ -164,7 +162,6 @@ func TestWriteCalendarGuardsAndNoRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Missing calendar scope is refused before any POST leaves.
 	mailOnly := stored(time.Hour)
 	mailOnly.Scope = "https://www.googleapis.com/auth/gmail.readonly"
 	google := &fakeGoogle{}
@@ -177,7 +174,6 @@ func TestWriteCalendarGuardsAndNoRetry(t *testing.T) {
 		t.Fatalf("expected scope refusal without HTTP call, got %+v (asked=%d)", fail, len(google.asked))
 	}
 
-	// Write 503 is never retried and is reported as write_uncertain.
 	tok := stored(time.Hour)
 	google = &fakeGoogle{answers: []reply{
 		answer(http.StatusServiceUnavailable, `{"error":{"status":"UNAVAILABLE"}}`),
@@ -192,7 +188,6 @@ func TestWriteCalendarGuardsAndNoRetry(t *testing.T) {
 		t.Fatalf("expected single-attempt write_uncertain, got %+v (asked=%d)", fail, len(google.asked))
 	}
 
-	// Ambiguous calendar name resolution refuses before posting.
 	google = &fakeGoogle{answers: []reply{
 		answer(http.StatusOK, `{"items":[{"id":"c1","summary":"Team"},{"id":"c2","summary":"Team"}]}`),
 	}}
@@ -210,7 +205,6 @@ func TestWriteCalendarGuardsAndNoRetry(t *testing.T) {
 		t.Fatalf("expected ambiguous calendar error, got %+v", fail)
 	}
 
-	// Reply with sendAnswer=false sets sendUpdates=none.
 	replyAuthz, err := core.AuthorizeWrite(
 		&core.SealedPreflight{
 			ID:        2,

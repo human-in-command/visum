@@ -1,5 +1,4 @@
-// The reader of the IMAP connection: the network delay runs while nothing arrives. A large mail on a slow link comes
-// in many reads, each with the whole delay.
+// The network delay runs while nothing arrives: a large mail comes in many reads, each with the whole delay.
 
 package imap
 
@@ -8,7 +7,6 @@ import (
 	"time"
 )
 
-// deadlineSource is a connection as the reader uses it.
 type deadlineSource interface {
 	io.Reader
 	SetReadDeadline(at time.Time) error

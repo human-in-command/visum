@@ -1,6 +1,3 @@
-// A chat and its messages as the rules read them (ported from the chat half of `assistant/connecteurs/m365/analyse.py`).
-// The messages of a team channel have the same shape. Pure: no call is made here.
-
 package m365
 
 import (
@@ -14,10 +11,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// chatFields is what a read of the messages of a chat asks for (`CHAMPS_MESSAGE_CHAT`).
-// `lastModifiedDateTime` is asked on purpose: it moves on any modification, reactions included, and that is what the
-// cursors compare against so a message whose reactions changed is read again. `lastEditedDateTime` is the edit signal
-// alone — it is null until the message is edited — and that is how edits reach `SourceMessage.EditedAt`.
+// lastModifiedDateTime moves on reactions too and drives the cursors; lastEditedDateTime alone marks an edit.
 const chatFields = "id,createdDateTime,lastModifiedDateTime,lastEditedDateTime,from,body,messageType,subject,replyToId,attachments,deletedDateTime,mentions,reactions"
 
 const (
@@ -25,10 +19,8 @@ const (
 	notesTitle  = "Chat de notes du titulaire" //nolint:misspell // stored title, shared with Python
 )
 
-// reactionEmojis are the reactions Graph used to name. It takes and gives an emoji today.
 var reactionEmojis = wire.ReactionEmojis
 
-// hostedImage is an image pasted in a message of Teams: the address of its content holds its id.
 var hostedImage = regexp.MustCompile(`(?is)<img\b[^>]*?\ssrc\s*=\s*["'][^"']*?/hostedContents/([^"']+?)/\$value["'][^>]*>`)
 
 type graphChat struct {
@@ -51,8 +43,7 @@ type graphIdentity struct {
 	Name string `json:"displayName"`
 }
 
-// graphChatMessage is a message as Graph gives it, or the preview of the last one of a chat, which has neither its
-// mentions nor its reactions: nil then.
+// The preview of a chat's last message has no mentions nor reactions: they are nil.
 type graphChatMessage struct {
 	ID         string `json:"id"`
 	CreatedAt  string `json:"createdDateTime"`
@@ -92,13 +83,11 @@ type graphReaction struct {
 	} `json:"user"`
 }
 
-// written says that a person or an application wrote the message, and that it is still there: Teams also puts in a chat
-// the arrivals, the calls and the meetings.
+// Teams also puts arrivals, calls and meetings in a chat; those are not written.
 func (m graphChatMessage) written() bool {
 	return (m.Type == "" || m.Type == "message") && m.DeletedAt == "" && !m.Deleted
 }
 
-// message is the normalized message. parentRef is the message a reply of a team channel was read under.
 func (m graphChatMessage) message(owner core.SourceAccount, channelRef, parentRef string) core.SourceMessage {
 	text, images := m.Body.chatText()
 	files := []core.SourceFile{}
@@ -130,7 +119,6 @@ func (m graphChatMessage) message(owner core.SourceAccount, channelRef, parentRe
 	return message
 }
 
-// reactions are those of an identified person, never nil.
 func (m graphChatMessage) reactions(owner core.SourceAccount) []core.SourceReaction {
 	out := []core.SourceReaction{}
 	for _, reaction := range m.Reactions {
@@ -148,7 +136,6 @@ func isOwnerAccount(owner core.SourceAccount, accountID string) bool {
 	return accountID != "" && accountID == owner.AccountID
 }
 
-// chatText is the text of the body, and its pasted images, each one marked "[image N]" in it.
 func (b *graphBody) chatText() (string, []core.SourceFile) {
 	if b == nil {
 		return "", []core.SourceFile{}
@@ -169,7 +156,6 @@ func (b *graphBody) chatText() (string, []core.SourceFile) {
 	return marked.text(), images
 }
 
-// channel is the normalized chat: without a topic, its title is the other members, three at most.
 func (c graphChat) channel(owner core.SourceAccount) core.SourceChannel {
 	channel := core.SourceChannel{Ref: c.ID, Type: core.ChannelTypeGroupChat, Title: c.Topic, Members: people(c.Members, owner)}
 	switch {
@@ -191,8 +177,7 @@ func (c graphChat) channel(owner core.SourceAccount) core.SourceChannel {
 	return channel
 }
 
-// people are the members of a chat. The address of one of another organization is not certain: the organization of the
-// owner is the one of their own account among these members.
+// An address of another organization is not certain: the owner's organization comes from their own account.
 func people(members []graphMember, owner core.SourceAccount) []core.SourcePerson {
 	organization, out := "", []core.SourcePerson{}
 	if at := slices.IndexFunc(members, func(m graphMember) bool { return isOwnerAccount(owner, m.AccountID) }); at >= 0 {
@@ -205,7 +190,7 @@ func people(members []graphMember, owner core.SourceAccount) []core.SourcePerson
 	return out
 }
 
-// notesChannel is the chat the owner keeps for their notes. Graph does not list it, and it has no member to read.
+// Graph does not list the notes chat, and it has no member to read.
 func notesChannel(ref string) core.SourceChannel {
 	return core.SourceChannel{Ref: ref, Type: core.ChannelNotes, Title: notesTitle, Members: []core.SourcePerson{}}
 }

@@ -1,6 +1,3 @@
-// The server side: accept connections, read one request from each, run it and stream what the Runner writes,
-// then its exit code.
-
 package ipc
 
 import (
@@ -13,24 +10,19 @@ import (
 	"time"
 )
 
-// Runner runs one request and answers its exit code. It may write to stdout and stderr from several
-// goroutines; writing fails once it has returned or once the client is gone. Requests run concurrently. ctx
-// is the server's: a client that disconnects does not cancel it, so a write under way is not cut in half.
+// Requests run concurrently. ctx is the server's: a client that disconnects does not cancel it, so a write under way is not cut in half.
 type Runner func(ctx context.Context, req Request, stdout, stderr io.Writer) int
 
 const (
-	// requestTimeout bounds the time a client has to send its whole request.
 	requestTimeout = 30 * time.Second
-	// shutdownGrace bounds how long a client that stopped reading can hold up a stopping server.
+	// A client that stopped reading cannot hold up a stopping server beyond this.
 	shutdownGrace = 10 * time.Second
-	// panicExit is the exit code of a request whose Runner panicked.
-	panicExit = 1
+	panicExit     = 1
 )
 
 var errResponseClosed = errors.New("ipc: the response is already closed")
 
-// Serve answers the connections of l until ctx is cancelled, then stops accepting, waits for the requests
-// under way and answers nil. It closes l. Any other failure to accept is returned.
+// It closes l. Any other failure to accept is returned.
 func Serve(ctx context.Context, l net.Listener, run Runner) error {
 	var running sync.WaitGroup
 	defer running.Wait()
@@ -53,7 +45,6 @@ func Serve(ctx context.Context, l net.Listener, run Runner) error {
 	}
 }
 
-// serveConn answers one connection and closes it.
 func serveConn(ctx context.Context, conn net.Conn, run Runner) {
 	defer func() { _ = conn.Close() }()
 	// The read deadline is set before the cancel hook, which must be able to override it.
@@ -77,7 +68,6 @@ func serveConn(ctx context.Context, conn net.Conn, run Runner) {
 	response.finish(code)
 }
 
-// readRequest reads the single request frame of a connection.
 func readRequest(r io.Reader) (Request, error) {
 	frame, err := DecodeFrame(r)
 	if err != nil {
@@ -89,8 +79,7 @@ func readRequest(r io.Reader) (Request, error) {
 	return DecodeRequest(frame.Payload)
 }
 
-// runRequest runs the Runner, turning its panic into exit 1. The panic value is not sent: it may hold data
-// the client has no right to read.
+// A panic answers exit 1, and its value is not sent: it may hold data the client may not read.
 func runRequest(ctx context.Context, run Runner, req Request, stdout, stderr io.Writer) (code int) {
 	defer func() {
 		if recover() != nil {
@@ -101,14 +90,13 @@ func runRequest(ctx context.Context, run Runner, req Request, stdout, stderr io.
 	return run(ctx, req, stdout, stderr)
 }
 
-// response serializes the frames of one answer: nothing follows its last frame.
+// Nothing follows the last frame of an answer.
 type response struct {
 	mu     sync.Mutex
 	conn   io.Writer
 	closed bool
 }
 
-// send writes one frame; last closes the response behind it.
 func (r *response) send(f Frame, last bool) error {
 	data, err := EncodeFrame(f)
 	if err != nil {
@@ -125,12 +113,11 @@ func (r *response) send(f Frame, last bool) error {
 	return err
 }
 
-// finish sends the exit code. A client that is gone cannot be told anything, so the error is dropped.
+// A client that is gone cannot be told: the error is dropped.
 func (r *response) finish(code int) {
 	_ = r.send(Frame{Type: FrameExit, Payload: EncodeExit(code)}, true)
 }
 
-// refuse tells the client why its request was not run, as far as it still listens.
 func (r *response) refuse(reason error) {
 	message := []byte(reason.Error())
 	if len(message) > MaxOutputFrame {
@@ -139,18 +126,15 @@ func (r *response) refuse(reason error) {
 	_ = r.send(Frame{Type: FrameError, Payload: message}, true)
 }
 
-// stream is the writer of one output of the response.
 func (r *response) stream(kind FrameType) io.Writer {
 	return streamWriter{response: r, kind: kind}
 }
 
-// streamWriter sends what is written to it as frames of one type, split at the frame limit.
 type streamWriter struct {
 	response *response
 	kind     FrameType
 }
 
-// Write implements io.Writer.
 func (w streamWriter) Write(p []byte) (int, error) {
 	written := 0
 	for written < len(p) {

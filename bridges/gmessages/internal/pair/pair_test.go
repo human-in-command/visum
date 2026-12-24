@@ -53,7 +53,6 @@ func TestReauthOfflineValidationGuards(t *testing.T) {
 		t.Error("expected error when session file does not exist")
 	}
 
-	// Incomplete / non-paired session must be rejected before reading cookies or touching network.
 	incompletePath := filepath.Join(t.TempDir(), "incomplete.json")
 	if err := bridge.SaveSession(incompletePath, libgm.NewAuthData()); err != nil {
 		t.Fatalf("SaveSession incomplete: %v", err)
@@ -68,7 +67,6 @@ func TestReauthOfflineValidationGuards(t *testing.T) {
 		t.Errorf("incomplete session Reauth error = %v, want guidance to run pair", err)
 	}
 
-	// Paired session missing Mobile.SourceID must fail closed (cannot verify account identity).
 	noSourceID := samplePairedAuthData()
 	noSourceID.Mobile = &gmproto.Device{SourceID: ""}
 	noSourcePath := filepath.Join(t.TempDir(), "no-source-id.json")
@@ -85,7 +83,6 @@ func TestReauthOfflineValidationGuards(t *testing.T) {
 		t.Errorf("empty Mobile.SourceID Reauth error = %v, want rejection", err)
 	}
 
-	// Valid paired session: reject incomplete cookies without leaking canary value.
 	sessPath := filepath.Join(t.TempDir(), "session.json")
 	if err := bridge.SaveSession(sessPath, samplePairedAuthData()); err != nil {
 		t.Fatalf("SaveSession paired: %v", err)
@@ -105,7 +102,6 @@ func TestReauthOfflineValidationGuards(t *testing.T) {
 		t.Errorf("Reauth error leaked cookie secret: %v", err)
 	}
 
-	// Reject world-readable cookies file on Unix.
 	if runtime.GOOS != "windows" {
 		loosePath := filepath.Join(t.TempDir(), "loose-cookies.json")
 		if err := os.WriteFile(loosePath, []byte(`{"SID":"s1"}`), 0o644); err != nil {

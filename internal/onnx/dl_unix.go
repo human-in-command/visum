@@ -1,6 +1,4 @@
-// Unix dynamic library loader and process scheduling priority helper for ONNX Runtime (issue #486):
-// uses `github.com/ebitengine/purego` (`dlopen`/`dlsym`/`dlclose`) so the `visum` binary keeps
-// `CGO_ENABLED=0` on Linux and macOS, and lowers scheduling priority (`nice -n 15`) via setpriority.
+// Loaded with purego, so the binary keeps CGO_ENABLED=0 on Linux and macOS (#486).
 
 //go:build linux || darwin || freebsd || netbsd
 
@@ -37,8 +35,7 @@ func closeLibrary(handle uintptr) {
 	}
 }
 
-// ortPathPtr returns a NUL-terminated UTF-8 path pointer (`const char*` on Unix) and a keep-alive
-// closure the caller invokes after the C call returns.
+// The closure keeps the path alive: call it after the C call returns.
 func ortPathPtr(path string) (unsafe.Pointer, func()) {
 	buf := append([]byte(path), 0)
 	return unsafe.Pointer(&buf[0]), func() { runtime.KeepAlive(buf) }

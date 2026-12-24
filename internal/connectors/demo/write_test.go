@@ -1,5 +1,3 @@
-// Pure tests of the writes of a trial database: with a valid authorization each one is recorded as simulated, under
-// a reference no provider gave, without any call; without one, or for another target, it is refused like any write.
 package demo_test
 
 import (
@@ -14,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// demoWriteCalls are the three writes of an existing target, each with the authorization it is given.
 func demoWriteCalls(t *testing.T, writes demo.Writes, authorize func(action, target string) core.WriteAuthorization,
 ) map[string]func() (core.WriteReceipt, error) {
 	t.Helper()
@@ -120,7 +117,6 @@ func TestOpenChatKeepsTheConversationOfAPreviousAttempt(t *testing.T) {
 	}
 }
 
-// TestConnectorStillDeclaresNoWrite keeps the trial connector itself out of the write port: only Writes writes.
 func TestConnectorStillDeclaresNoWrite(t *testing.T) {
 	connector, err := demo.Open(connectors.Environment{})
 	if err != nil {
@@ -131,7 +127,6 @@ func TestConnectorStillDeclaresNoWrite(t *testing.T) {
 	}
 }
 
-// A trial mark needs an authorization of action `mark` for this very mail.
 func TestDemoMarkNeedsItsAuthorization(t *testing.T) {
 	tr := translator(t)
 	connector, err := demo.Open(connectors.Environment{Translator: tr})

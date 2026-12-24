@@ -12,7 +12,6 @@ import (
 	"testing"
 )
 
-// pipeListener is an in-memory net.Listener over net.Pipe: no socket file, no port.
 type pipeListener struct {
 	conns  chan net.Conn
 	closed chan struct{}
@@ -27,7 +26,7 @@ func (l *pipeListener) Accept() (net.Conn, error) {
 	}
 }
 
-// Close is called once by Serve's cancel hook, or once on an accept failure.
+// Called once: a second call would panic on close(l.closed).
 func (l *pipeListener) Close() error { close(l.closed); return nil }
 
 func (l *pipeListener) Addr() net.Addr { return &net.UnixAddr{Name: "pipe", Net: "unix"} }
@@ -38,8 +37,6 @@ func (l *pipeListener) dial() net.Conn {
 	return client
 }
 
-// startServer serves run over a pipeListener. The server is stopped, and waited for, by the returned function
-// or else when the test ends.
 func startServer(t *testing.T, run Runner) (*pipeListener, func()) {
 	t.Helper()
 	l := &pipeListener{conns: make(chan net.Conn), closed: make(chan struct{})}
@@ -56,7 +53,6 @@ func startServer(t *testing.T, run Runner) (*pipeListener, func()) {
 	return l, stop
 }
 
-// journal records the chunks of both outputs in the order they arrive.
 type journal struct {
 	name    string
 	entries *[]string
@@ -152,7 +148,7 @@ func TestServerRefusesBadRequest(t *testing.T) {
 
 func TestCancelReleasesSilentClient(t *testing.T) {
 	l, stop := startServer(t, func(context.Context, Request, io.Writer, io.Writer) int { return 0 })
-	// The client sends nothing. It only reads, so that the server's refusal does not wait.
+	// The client only reads: the refusal must not wait for a request.
 	conn := l.dial()
 	defer func() { _ = conn.Close() }()
 	done := make(chan struct{})
@@ -164,7 +160,6 @@ func TestCancelReleasesSilentClient(t *testing.T) {
 	<-done
 }
 
-// answer plays a server that reads the request, sends raw bytes and closes.
 func answer(data []byte) net.Conn {
 	client, server := net.Pipe()
 	go func() {

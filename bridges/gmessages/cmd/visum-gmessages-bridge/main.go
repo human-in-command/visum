@@ -1,4 +1,3 @@
-// CLI entry point for visum-gmessages-bridge: loopback REST daemon, Google-account emoji pairing, and token generation.
 package main
 
 import (

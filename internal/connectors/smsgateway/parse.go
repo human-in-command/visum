@@ -1,6 +1,3 @@
-// Pure parsing of Android SMS Gateway payloads (`IncomingMessage` and `MmsDownloadedAttachment`) into core values:
-// UTC ISO instants, E.164 phone senders, attachment descriptors, channels and messages. No network, no clock.
-
 package smsgateway
 
 import (
@@ -15,8 +12,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// parseInboxItems reads a bare JSON array or an object holding `messages`, `items`, or `results` as a JSON array.
-// ok is false when the payload is unreadable or holds no list, so a 200 error page never reads as an empty inbox.
+// ok is false for anything else: a 200 error page never reads as an empty inbox.
 func parseInboxItems(body []byte) ([]map[string]any, int, bool) {
 	decoded, ok := wire.DecodeJSON(body)
 	if !ok {
@@ -37,7 +33,6 @@ func parseInboxItems(body []byte) ([]map[string]any, int, bool) {
 	return nil, 0, false
 }
 
-// withoutPrefix strips the `sms:` prefix when present.
 func withoutPrefix(ref any) string {
 	s := wire.String(ref)
 	if len(s) >= len(RefPrefix)+1 && strings.EqualFold(s[:len(RefPrefix)+1], RefPrefix+":") {
@@ -68,7 +63,6 @@ func memberFromPhone(phone string) core.SourcePerson {
 	}
 }
 
-// instantISO converts an RFC 3339 string or an epoch (seconds or milliseconds) to UTC `...Z`; "" when unreadable.
 func instantISO(value any) string {
 	switch typed := value.(type) {
 	case nil, bool:
@@ -130,6 +124,7 @@ func floatValue(v any) (float64, bool) {
 	return 0, false
 }
 
+// An epoch is in seconds or milliseconds; "" when unreadable.
 func epochISO(value float64) string {
 	if math.IsNaN(value) || math.IsInf(value, 0) {
 		return ""
@@ -144,7 +139,6 @@ func epochISO(value float64) string {
 	return core.ToUTCISO(time.Unix(int64(math.Floor(seconds)), 0).UTC())
 }
 
-// attachmentFiles normalizes `attachments[]` from an `IncomingMessage` with id `<msgID>::<partID>`.
 func attachmentFiles(raw map[string]any, msgID string) []core.SourceFile {
 	if msgID == "" {
 		return nil
@@ -180,8 +174,7 @@ func attachmentFiles(raw map[string]any, msgID string) []core.SourceFile {
 	return files
 }
 
-// parseMessage normalizes one `IncomingMessage` into a core.SourceMessage. The gateway inbox reports no read state,
-// so Read stays nil. Unusable items without an id or timestamp are skipped.
+// The gateway inbox reports no read state, so Read stays nil.
 func parseMessage(raw map[string]any, defaultCountryCode string) (core.SourceMessage, bool) {
 	if raw == nil {
 		return core.SourceMessage{}, false

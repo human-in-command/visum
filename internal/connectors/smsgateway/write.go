@@ -1,5 +1,4 @@
-// Guarded writes of the SMS Gateway adapter: pre-flight authorization first, one single `POST /messages` with a
-// deterministic id derived from the pre-flight, then read-back verification (`GET /messages/{id}`). Never retried.
+// Never retried.
 
 package smsgateway
 
@@ -18,7 +17,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// SendChat sends one plain-text SMS on an existing channel (`sms:+...`) after verifying pre-flight authorization.
 func (c *Connector) SendChat(
 	ctx context.Context, authorization core.WriteAuthorization, message core.ChatMessageWrite,
 ) (core.WriteReceipt, error) {
@@ -35,7 +33,6 @@ func (c *Connector) SendChat(
 	return c.postSMS(ctx, tel, message.Body, authorization)
 }
 
-// OpenChat sends the first plain-text SMS to one phone target after verifying pre-flight authorization.
 func (c *Connector) OpenChat(
 	ctx context.Context, authorization core.WriteAuthorization, chat core.NewChatWrite,
 ) (core.NewChatReceipt, error) {
@@ -61,7 +58,6 @@ func (c *Connector) OpenChat(
 	}, nil
 }
 
-// SendOwnerMail refuses owner mail writes after verifying pre-flight authorization.
 func (c *Connector) SendOwnerMail(
 	_ context.Context, authorization core.WriteAuthorization, _ core.OwnerMailWrite,
 ) (core.WriteReceipt, error) {
@@ -181,8 +177,7 @@ func checkSendState(data map[string]any) error {
 	return nil
 }
 
-// isCertainFailure is true only when recipients is a non-empty list of objects all in state "Failed", and neither
-// state nor states history reports "Sent" or "Delivered".
+// Certain only when every recipient Failed and nothing says Sent or Delivered.
 func isCertainFailure(data map[string]any) bool {
 	if data == nil {
 		return false

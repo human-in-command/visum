@@ -1,6 +1,3 @@
-// Pure offline unit tests of the native ONNX installer: dry-run planning, force planning, archive
-// library extraction (.tgz and .zip), SHA-256 verification and mismatch cleanup, with zero network
-// calls and zero real model load.
 package onnx
 
 import (
@@ -102,13 +99,11 @@ func TestDownloadVerifiedChecksumPassAndReject(t *testing.T) {
 	if err != nil || !downloaded {
 		t.Fatalf("good download: downloaded=%v err=%v", downloaded, err)
 	}
-	// Second call is idempotent and makes no new HTTP request.
 	before := rt.calls
 	downloaded, err = inst.downloadVerified(context.Background(), "https://example.test/good.bin", destGood, goodHex, nil)
 	if err != nil || downloaded || rt.calls != before {
 		t.Fatalf("idempotent download: downloaded=%v err=%v calls=%d->%d", downloaded, err, before, rt.calls)
 	}
-	// Bad checksum removes .part and refuses.
 	destBad := filepath.Join(dir, "bad.bin")
 	if _, err := inst.downloadVerified(context.Background(), "https://example.test/bad.bin", destBad, goodHex, nil); !errors.Is(err, ErrChecksumMismatch) {
 		t.Fatalf("bad checksum: err=%v want ErrChecksumMismatch", err)
@@ -131,7 +126,7 @@ func TestDownloadVerifiedResetsStalePartOn416(t *testing.T) {
 	}
 	inst := &Installer{HTTPClient: &http.Client{Transport: rt}}
 	dest := filepath.Join(dir, "resume.bin")
-	// Leave a complete-length stale .part from an interrupted run so the first request gets 416.
+	// A complete-length stale .part: the first request then gets 416.
 	stale := bytes.Repeat([]byte("X"), len(good))
 	if err := os.WriteFile(dest+".part", stale, 0o644); err != nil {
 		t.Fatal(err)
@@ -155,7 +150,6 @@ func TestDownloadVerifiedResetsStalePartOn416(t *testing.T) {
 
 func TestExtractLibraryFromTGZAndZip(t *testing.T) {
 	dir := t.TempDir()
-	// Synthetic .tgz with a versioned Linux shared library.
 	tgzPath := filepath.Join(dir, "ort.tgz")
 	var tgzBuf bytes.Buffer
 	gz := gzip.NewWriter(&tgzBuf)
@@ -190,7 +184,6 @@ func TestExtractLibraryFromTGZAndZip(t *testing.T) {
 		t.Fatalf("extracted .so: %q err %v", gotSO, err)
 	}
 
-	// Synthetic .zip with Windows DLL.
 	zipPath := filepath.Join(dir, "ort.zip")
 	var zipBuf bytes.Buffer
 	zw := zip.NewWriter(&zipBuf)

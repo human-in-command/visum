@@ -1,6 +1,4 @@
-// Dry-run planned provider requests for the Microsoft 365 adapter (`requetes_mail` in
-// `assistant/connecteurs/m365/connecteur.py`). Pure description: makes no network call, and the content of the files
-// is never shown.
+// Dry-run only: the content of the files is never shown.
 
 //nolint:misspell // the internal keys are French, translated at the boundary
 package m365
@@ -15,7 +13,6 @@ var _ core.ConnectorMailRequests = (*Connector)(nil)
 
 const draftAttachments = "/me/messages/{brouillon}/attachments"
 
-// MailRequests returns the ordered Graph calls a mail write would issue without executing them.
 func (c *Connector) MailRequests(req core.MailRequestsRequest) []core.OrderedObject {
 	tr := c.environment.Translator
 	calls := []core.OrderedObject{c.draftCreation(req)}
@@ -65,7 +62,6 @@ func graphRecipients(addresses []string) core.Value {
 	return core.ListValue(values)
 }
 
-// draftCreation is the call that makes the draft: a new message, or a reply or forward with our comment.
 func (c *Connector) draftCreation(req core.MailRequestsRequest) core.OrderedObject {
 	message := []core.Field{
 		{Key: "toRecipients", Value: graphRecipients(req.Recipients.To)},
@@ -88,7 +84,6 @@ func (c *Connector) draftCreation(req core.MailRequestsRequest) core.OrderedObje
 		objectField("message", message...), textField("comment", req.HTMLBody)))
 }
 
-// attachmentCalls add one file to the draft: in one request, or through an upload session above the direct limit.
 func (c *Connector) attachmentCalls(f core.MailFile, mime string) []core.OrderedObject {
 	tr := c.environment.Translator
 	content := textField("contentBytes", tr.T("msg.m365_connecteur.sim_base64_bytes", core.IntParam("size", f.Size)))

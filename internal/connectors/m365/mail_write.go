@@ -1,8 +1,4 @@
-// The writes of mail (ported from `envoyer_mail_titulaire`, `repondre_mail`, `creer_mail`, the forward and
-// `_verifier_et_envoyer` of `assistant/connecteurs/m365/connecteur.py`). A mail is never sent straight: Graph makes a
-// draft with the declared recipients, the draft is read again, and it leaves only when it is exactly the declared mail.
-// When only a draft was asked for, the checked draft stays in the mailbox and nothing is sent.
-// Until the send, every failure is certain and takes the draft away. From the send on, the draft stays: it may have left.
+// From the send on the draft stays: it may have left. Before it, every failure is certain and takes the draft away.
 
 package m365
 
@@ -19,7 +15,6 @@ const maxDraftPages = 3
 
 var _ core.ConnectorMailWrite = (*Connector)(nil)
 
-// outgoingRecipients are always the three lists, empty ones included: nothing is taken from the original.
 type outgoingRecipients struct {
 	To      []outgoingRecipient `json:"toRecipients"`
 	Cc      []outgoingRecipient `json:"ccRecipients"`
@@ -33,7 +28,6 @@ type outgoingRecipient struct {
 	} `json:"emailAddress"`
 }
 
-// outgoingAnswer is a reply or a forward: the comment is our text, above the thread Graph keeps.
 type outgoingAnswer struct {
 	Message outgoingRecipients `json:"message"`
 	Comment string             `json:"comment"`
@@ -45,7 +39,6 @@ type outgoingMail struct {
 	Body    graphBody `json:"body"`
 }
 
-// graphDraft is a draft read again.
 type graphDraft struct {
 	To      []graphRecipient `json:"toRecipients"`
 	Cc      []graphRecipient `json:"ccRecipients"`
@@ -67,10 +60,9 @@ type mailDraft struct {
 	mail   core.MailWrite
 	ref    string
 	path   string
-	status int // the HTTP status of the creation
+	status int
 }
 
-// SendOwnerMail writes to the owner alone, at the address of the account.
 func (c *Connector) SendOwnerMail(ctx context.Context, authorization core.WriteAuthorization, mail core.OwnerMailWrite) (core.WriteReceipt, error) {
 	if err := authorization.Permit(core.PreflightActionMail, core.WriteOwnerMailRef, c.environment.Translator); err != nil {
 		return core.WriteReceipt{}, err
@@ -95,7 +87,6 @@ func (c *Connector) SendOwnerMail(ctx context.Context, authorization core.WriteA
 	return core.WriteReceipt{Status: response.Status}, nil
 }
 
-// WriteMail drafts a mail, checks the draft and sends it, unless only the draft was asked for.
 func (c *Connector) WriteMail(ctx context.Context, authorization core.WriteAuthorization, mail core.MailWrite) (core.MailReceipt, error) {
 	if err := authorization.Permit(core.PreflightActionMail, core.WriteMailRef(mail.Operation), c.environment.Translator); err != nil {
 		return core.MailReceipt{}, err
@@ -131,7 +122,7 @@ func (c *Connector) WriteMail(ctx context.Context, authorization core.WriteAutho
 	if err != nil {
 		return core.MailReceipt{}, err
 	}
-	if mail.DraftOnly { // the checked draft stays in the mailbox: no send is asked
+	if mail.DraftOnly {
 		return core.MailReceipt{WriteReceipt: core.WriteReceipt{Status: draft.status, MessageRef: draft.ref},
 			DraftRef: draft.ref, Verified: verified}, nil
 	}
@@ -146,7 +137,6 @@ func recipientsOf(addresses []string) []outgoingRecipient {
 	return out
 }
 
-// declaredRecipients are the recipients as they are sent and compared: normalized, each once in its role.
 func (c *Connector) declaredRecipients(declared core.MailRecipients) (core.MailRecipients, error) {
 	var out core.MailRecipients
 	for _, role := range []struct {
@@ -225,14 +215,12 @@ func (d *mailDraft) create(ctx context.Context) error {
 	return nil
 }
 
-// beforeSend is the sentence of a failure before the send; note says what may be left.
 func (d *mailDraft) beforeSend(err error, note string) string {
 	failure := certain(err)
 	return d.environment.Translator.T("msg.m365_connecteur.failed_before_send", core.StringParam("type", failure.Code), //nolint:misspell // catalogue key shared with Python
 		core.StringParam("detail", failure.Reason), core.StringParam("note", note))
 }
 
-// abandon takes the draft away, and gives the certain failure reason tells from the state of the draft.
 func (d *mailDraft) abandon(ctx context.Context, err error, reason func(draft string) string) error {
 	// A caller that gives up must not leave a draft behind.
 	_, removal := d.graph.write(context.WithoutCancel(ctx), http.MethodDelete, d.path, nil)
@@ -245,8 +233,6 @@ func (d *mailDraft) abandon(ctx context.Context, err error, reason func(draft st
 	return failure
 }
 
-// verify reads the draft again and compares it with the declared mail. A difference, or a draft that cannot be read,
-// sends nothing.
 func (d *mailDraft) verify(ctx context.Context) (core.MailContent, error) {
 	tr := d.environment.Translator
 	draft, files, err := d.read(ctx)
@@ -302,7 +288,6 @@ func (d *mailDraft) differs(ctx context.Context, key string, gaps []string) erro
 	})
 }
 
-// read gives the draft and its files as Graph holds them.
 func (d *mailDraft) read(ctx context.Context) (graphDraft, []graphDraftFile, error) {
 	var draft graphDraft
 	if err := d.graph.get(ctx, d.path+"?$select=toRecipients,ccRecipients,bccRecipients,subject,hasAttachments", nil, &draft); err != nil {

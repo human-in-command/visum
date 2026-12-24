@@ -1,6 +1,3 @@
-// How a file is attached to a draft (ported from `_joindre` of `assistant/connecteurs/m365/connecteur.py` and
-// `televerser_morceau` of `graph.py`): in one request when it is small or an image of the body, in parts otherwise.
-
 package m365
 
 import (
@@ -34,7 +31,6 @@ type uploadSession struct {
 	} `json:"AttachmentItem"`
 }
 
-// attach adds one file. Whether it is whole is judged on the draft read again.
 func (d *mailDraft) attach(ctx context.Context, file core.OutgoingFile) error {
 	size, kind := int64(len(file.Content)), cmp.Or(file.Type, typeUnknownFile)
 	if file.ContentID != "" || !core.NeedsUploadSession(size) {

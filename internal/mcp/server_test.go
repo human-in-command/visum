@@ -1,5 +1,3 @@
-// Offline unit tests for the MCP JSON-RPC 2.0 stdio server over in-memory io.Reader/io.Writer.
-
 package mcp
 
 import (
@@ -14,13 +12,11 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// runServer feeds input lines to a new Server over strings.Reader and returns everything the server wrote.
 func runServer(t *testing.T, input string, registry *Registry) string {
 	t.Helper()
 	return runServerOpts(t, input, registry, ServerOptions{})
 }
 
-// runServerOpts is runServer with explicit server options.
 func runServerOpts(t *testing.T, input string, registry *Registry, opts ServerOptions) string {
 	t.Helper()
 	var out bytes.Buffer
@@ -31,7 +27,6 @@ func runServerOpts(t *testing.T, input string, registry *Registry, opts ServerOp
 	return out.String()
 }
 
-// parseLine unmarshals one output line into a generic map.
 func parseLine(t *testing.T, line string) map[string]any {
 	t.Helper()
 	var v map[string]any
@@ -41,7 +36,6 @@ func parseLine(t *testing.T, line string) map[string]any {
 	return v
 }
 
-// lastLineOf returns the last non-empty output line.
 func lastLineOf(t *testing.T, out string) string {
 	t.Helper()
 	lines := strings.Split(strings.TrimSpace(out), "\n")
@@ -121,7 +115,6 @@ func TestPing(t *testing.T) {
 	}
 }
 
-// noOpHandler satisfies Register for tools whose handler is never invoked by the test.
 func noOpHandler(context.Context, json.RawMessage) (ToolResult, error) {
 	return ToolResult{}, nil
 }
@@ -134,7 +127,6 @@ func TestToolsListObjectShapeAndSortedOrder(t *testing.T) {
 	if err := reg.Register(&Tool{Name: "alpha", Description: "a", InputSchema: []byte(`{"type":"object"}`), Handler: noOpHandler}); err != nil {
 		t.Fatalf("register alpha: %v", err)
 	}
-	// mid carries no schema: tools/list must default it to a bare JSON object, not emit a string or null.
 	if err := reg.Register(&Tool{Name: "mid", Description: "m", Handler: noOpHandler}); err != nil {
 		t.Fatalf("register mid: %v", err)
 	}
@@ -218,7 +210,6 @@ func TestToolsCallSuccess(t *testing.T) {
 	}
 }
 
-// ctxProbeKey is the context key TestToolsCallForwardsContext reads back from the handler.
 type ctxProbeKey struct{}
 
 func TestToolsCallForwardsContext(t *testing.T) {
@@ -301,8 +292,6 @@ func TestMalformedJSON(t *testing.T) {
 }
 
 func TestOversizeLineIsDiscardedAndServingContinues(t *testing.T) {
-	// One line past the framing limit, then a valid ping: the server answers one error under a null id and
-	// keeps serving the ping.
 	reg := NewRegistry()
 	input := strings.Repeat("a", lineLimit+512) + "\n" +
 		`{"jsonrpc":"2.0","method":"ping","id":11}` + "\n"
@@ -345,8 +334,6 @@ func TestUnknownMethod(t *testing.T) {
 }
 
 func TestExitThreeGuardrailError(t *testing.T) {
-	// Tool returns a core.RefusalsError carrying an exit-3 refusal: every field must survive verbatim, and MCP
-	// requires a non-empty content array beside the structured error.
 	reg := NewRegistry()
 	tool := &Tool{
 		Name:        "guardrail_tool",
@@ -404,7 +391,6 @@ func TestExitThreeGuardrailError(t *testing.T) {
 	if errObj["message"] == nil {
 		t.Fatal("message missing")
 	}
-	// The catalogue carries no remedy for this code: fix is present as null, never omitted.
 	if _, hasFix := errObj["fix"]; !hasFix {
 		t.Fatal("fix key missing")
 	}
@@ -439,8 +425,7 @@ func TestSendNotificationSeam(t *testing.T) {
 	}
 }
 
-// goschedWriter yields between bytes so two unsynchronized concurrent Write calls would tear each other's
-// lines apart; the framing mutex must keep every message whole. It never sleeps.
+// It yields instead of sleeping, so unsynchronized writes would tear lines.
 type goschedWriter struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -465,8 +450,6 @@ func (w *goschedWriter) String() string {
 }
 
 func TestSendNotificationDoesNotInterleaveWithResponses(t *testing.T) {
-	// A handler broadcasts notifications through the server's seam while other requests get their responses:
-	// every output line must stay one whole, parsable JSON message.
 	reg := NewRegistry()
 	var srv *Server
 	broadcaster := &Tool{

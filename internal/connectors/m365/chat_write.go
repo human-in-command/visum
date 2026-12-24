@@ -1,7 +1,3 @@
-// The writes in a chat (ported from `envoyer_chat`, `envoyer_nouveau_chat`, `envoyer_nouveau_groupe` and `reagir` of
-// `assistant/connecteurs/m365/connecteur.py`). A chat is opened in three steps: created, its members read again, and only
-// when they are exactly those expected, written to.
-
 package m365
 
 import (
@@ -32,7 +28,6 @@ type outgoingMessage struct {
 	Hosted []hostedContent `json:"hostedContents,omitempty"`
 }
 
-// hostedContent is an image of the body, which calls it by its number (core.HostedImageSource).
 type hostedContent struct {
 	Number  string `json:"@microsoft.graph.temporaryId"`
 	Content string `json:"contentBytes"`
@@ -51,12 +46,10 @@ type outgoingMember struct {
 	User  string   `json:"user@odata.bind"`
 }
 
-// graphReference is the answer to a creation.
 type graphReference struct {
 	ID string `json:"id"`
 }
 
-// SendChat posts a message in a chat.
 func (c *Connector) SendChat(ctx context.Context, authorization core.WriteAuthorization, message core.ChatMessageWrite) (core.WriteReceipt, error) {
 	if err := authorization.Permit(core.PreflightActionMessage, message.ChatRef, c.environment.Translator); err != nil {
 		return core.WriteReceipt{}, err
@@ -70,7 +63,7 @@ func (c *Connector) SendChat(ctx context.Context, authorization core.WriteAuthor
 	return c.post(ctx, message)
 }
 
-// post sends the message, then counts the images Graph shows in it: nothing is ever sent again for them.
+// Images are counted after the send: nothing is sent again for them.
 func (c *Connector) post(ctx context.Context, message core.ChatMessageWrite) (core.WriteReceipt, error) {
 	outgoing := outgoingMessage{Body: graphBody{ContentType: "html", Content: message.Body}}
 	if !message.HTML {
@@ -97,7 +90,6 @@ func (c *Connector) post(ctx context.Context, message core.ChatMessageWrite) (co
 	return receipt, nil
 }
 
-// OpenChat writes the first message to one person, or to several in a new group.
 func (c *Connector) OpenChat(ctx context.Context, authorization core.WriteAuthorization, chat core.NewChatWrite) (core.NewChatReceipt, error) {
 	if err := authorization.Permit(core.PreflightActionMessage, chat.TargetRef, c.environment.Translator); err != nil {
 		return core.NewChatReceipt{}, err
@@ -141,8 +133,7 @@ func leavingChat(err error, chatRef string) error {
 	return &left
 }
 
-// openPair creates the chat of two people. Graph gives the one they have when there is one: whatever happens here, no
-// message left, and another attempt finds the same chat.
+// Graph returns the existing chat of two people: a retry finds the same one.
 func (c *Connector) openPair(ctx context.Context, owner core.SourceAccount, recipient core.ChatTarget) (string, error) {
 	if strings.TrimSpace(owner.AccountID) == "" || strings.TrimSpace(recipient.User) == "" {
 		return "", c.refusal("msg.m365_analyse.one_on_one_members_required")
@@ -163,8 +154,7 @@ func (c *Connector) openPair(ctx context.Context, owner core.SourceAccount, reci
 	return created.ID, c.expectedType(created, typePair, "msg.m365_connecteur.chat_not_one_on_one") //nolint:misspell // catalogue key shared with Python
 }
 
-// openGroup creates a group. Graph makes a new one at each call: when it is not known whether it did, the write is
-// uncertain although no message left, so that nobody tries again before looking at Teams.
+// Graph makes a new group at each call: when unsure, nobody retries before looking at Teams.
 func (c *Connector) openGroup(ctx context.Context, owner core.SourceAccount, chat core.NewChatWrite) (string, error) {
 	outgoing := outgoingChat{Type: typeGroup, Topic: strings.TrimSpace(chat.Topic), Members: []outgoingMember{chatOwner(owner.AccountID)}}
 	known := map[string]bool{strings.ToLower(strings.TrimSpace(owner.AccountID)): true}
@@ -195,7 +185,6 @@ func (c *Connector) openGroup(ctx context.Context, owner core.SourceAccount, cha
 	return created.ID, c.expectedType(created, typeGroup, "msg.m365_connecteur.chat_not_group") //nolint:misspell // catalogue key shared with Python
 }
 
-// chatOwner names a member by their account id or their user name. Everyone in a chat is one of its owners.
 func chatOwner(user string) outgoingMember {
 	return outgoingMember{Type: "#microsoft.graph.aadUserConversationMember", Roles: []string{"owner"},
 		User: graphRoot + "/users('" + strings.ReplaceAll(strings.TrimSpace(user), "'", "''") + "')"}
@@ -211,7 +200,6 @@ func (c *Connector) expectedType(chat graphChat, expected, key string) error {
 	return failure
 }
 
-// expectedMembers reads the members again, and refuses any other than the owner and the recipients.
 func (c *Connector) expectedMembers(ctx context.Context, owner core.SourceAccount, chatRef string, recipients []core.ChatTarget) ([]core.SourcePerson, error) {
 	pair, tr := len(recipients) == 1, c.environment.Translator
 	people, err := c.ChatMembers(ctx, chatRef)
@@ -248,7 +236,6 @@ func (c *Connector) expectedMembers(ctx context.Context, owner core.SourceAccoun
 	return people, nil
 }
 
-// React sets a reaction on a message, or takes it away.
 func (c *Connector) React(ctx context.Context, authorization core.WriteAuthorization, reaction core.ReactionWrite) (core.WriteReceipt, error) {
 	if err := authorization.Permit(core.PreflightActionReaction, reaction.ChatRef, c.environment.Translator); err != nil {
 		return core.WriteReceipt{}, err
@@ -276,7 +263,6 @@ func (c *Connector) React(ctx context.Context, authorization core.WriteAuthoriza
 	return core.WriteReceipt{Status: response.Status}, nil
 }
 
-// NormalizeReaction gives the emoji of a name Graph used to know, or an emoji as it is.
 func (c *Connector) NormalizeReaction(text string) (string, error) {
 	return wire.NormalizeReaction(c.environment.Translator, text)
 }

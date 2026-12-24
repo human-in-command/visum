@@ -11,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// readLongChat runs the section of the chats, and adds what it read to seen.
 func readLongChat(t *testing.T, chat *longChat, cursors core.ConnectorCursors, seen map[string]bool) core.Collection {
 	t.Helper()
 	found, _, err := readSection(t, chat, core.CollectRequest{Cursors: cursors}, collectChats)
@@ -97,7 +96,6 @@ func TestTheBacklogsOfAPassAreBounded(t *testing.T) {
 		t.Errorf("%d requests", chat.asked)
 	}
 	next, _ := cursor[orderedMap[chatCursor]](found.Cursors, cursorChats)
-	// The chats that were not read come first on the next pass.
 	if want := []string{"c4", "c5", "c6", "c7", "c8", "c9", "c", "c0", "c1", "c2", "c3"}; !slices.Equal(next.refs, want) {
 		t.Errorf("got %v", next.refs)
 	}
@@ -127,7 +125,6 @@ func TestAnUnknownChatGivesItsRecentMessagesAlone(t *testing.T) {
 	}
 	expectRefs(t, found.Messages, "2", "3")
 
-	// It is refused: its preview is given. It fails: its cursor says from where to read it on the next pass.
 	for status, want := range map[int]string{
 		http.StatusForbidden:          `{"c":["2026-11-02T10:00:00Z","k"],"new":["2026-11-02T11:00:00Z","3"]}`,
 		http.StatusServiceUnavailable: `{"c":["2026-11-02T10:00:00Z","k"],"new":["2026-11-02T09:00:00Z",null]}`} {
@@ -145,7 +142,6 @@ func TestAnUnknownChatGivesItsRecentMessagesAlone(t *testing.T) {
 	}
 }
 
-// chatMessages is the address of the last messages of a chat.
 func chatMessages(ref string, limit int) string {
 	return fmt.Sprintf("/me/chats/%s/messages?$top=%d&$orderby=createdDateTime%%20desc&$select=%s", ref, limit, chatFields)
 }
@@ -163,7 +159,7 @@ func TestAHotChatIsReadEvenWhenTheListIsStill(t *testing.T) {
 	}
 	expectRefs(t, found.Messages, "5")
 	expectCursor(t, found.Cursors, cursorChats, `{"hot":["`+at+`","5"]}`)
-	expectWarnings(t, found, 2) // the one that is gone, and the count of those that are refused
+	expectWarnings(t, found, 2)
 	if len(found.Channels) != 1 || found.Channels[0].Title != "Hot" {
 		t.Errorf("got %+v", found.Channels)
 	}
@@ -228,7 +224,7 @@ func TestReactionsAreReadAgain(t *testing.T) {
 	}
 	expectRefs(t, found.Messages)
 	expectCursor(t, found.Cursors, cursorLimits, `["m365_reactions_403:told","m365_reactions_403:shut"]`)
-	expectWarnings(t, found, 3) // the refusal, the 429, and the count of the unreadable ones
+	expectWarnings(t, found, 3)
 	if asked := provider.addresses(); asked[len(asked)-1] != chatMessages("broken", reactionMessages) {
 		t.Errorf("the pass insists after a 429: %v", asked)
 	}

@@ -153,7 +153,6 @@ func TestAHistoryTooOldWarnsNamingTheAccountAndListsInstead(t *testing.T) {
 	if h, _ := cursor[string](col.Cursors, cursorHistory); h != "99" {
 		t.Errorf("history cursor %q, want the fresh position 99", h)
 	}
-	// no position time was stored: the start is left to the store
 	want := core.CollectionGap{Channel: mailGapChannel, To: passNowISO, Reason: core.GapHistoryExpired}
 	if !slices.Equal(col.Gaps, []core.CollectionGap{want}) {
 		t.Errorf("gaps %+v, want %+v", col.Gaps, want)

@@ -1,7 +1,3 @@
-// What a pass reads of the chats beside their new messages (ported from `_rattraper_chat`, `_relire_reactions` and
-// `_collecter_notes` of `assistant/connecteurs/m365/connecteur.py`): the rest of a long backlog, the reactions of the last
-// messages, and the notes of the owner.
-
 package m365
 
 import (
@@ -15,21 +11,18 @@ import (
 )
 
 const (
-	reactionMessages  = 10                    // the last messages read again by chat, in one call
-	reactionLimitMark = "m365_reactions_403:" // before the chat whose reactions are refused
+	reactionMessages  = 10
+	reactionLimitMark = "m365_reactions_403:"
 	cursorNotes       = "notes"
 	cursorLimits      = "limites_signalees" //nolint:misspell // stored name, shared with Python
 )
 
-// caughtUp is what reading a part of a gap gave: where the chat stands, and what it cost.
 type caughtUp struct {
 	cursor chatCursor
 	pages  int
 	read   bool
 }
 
-// catchUp reads a part of the gap of a chat. A passing failure keeps the rest for the next pass; a refusal gives it up,
-// and says so.
 func (p part) catchUp(ctx context.Context, ref string, seen chatCursor, maxPages int) (caughtUp, error) {
 	gap := *seen.gap
 	messages, pages, complete, err := p.readGap(ctx, ref, gap, maxPages)
@@ -50,9 +43,7 @@ func (p part) catchUp(ctx context.Context, ref string, seen chatCursor, maxPages
 	return caught, nil
 }
 
-// readGap reads a gap down from its top, the failed page counted. `lt` is the only filter Graph takes on this instant:
-// the bound is a millisecond later, so that no message of the very same instant is missed. The messages already read
-// come with a failure.
+// Graph's `lt` filter is the only one on an instant: the bound is a millisecond later, so no message of that instant is missed.
 func (p part) readGap(ctx context.Context, ref string, gap chatGap, maxPages int) (messages []graphChatMessage, pages int, complete bool, err error) {
 	address := fmt.Sprintf("/me/chats/%s/messages?$top=%d&$orderby=createdDateTime%%20desc&$filter=createdDateTime%%20lt%%20%s",
 		escapeID(ref), maxChatLimit, shiftMilliseconds(gap.Before, 1))
@@ -74,8 +65,6 @@ func (p part) readGap(ctx context.Context, ref string, gap chatGap, maxPages int
 	return messages, pages, false, nil
 }
 
-// readReactions reads again the last messages of some chats, for their reactions alone. A chat that refuses is told once
-// and for all; one that is gone counts with the unreadable ones. The first other failure, a 429 included, stops there.
 func (c *chatPass) readReactions(ctx context.Context) error {
 	limits, _ := cursor[[]string](c.request.Cursors, cursorLimits)
 	for _, ref := range c.request.ReactionChats {
@@ -111,7 +100,7 @@ func (c *chatPass) readReactions(ctx context.Context) error {
 	return setCursor(c.found.Cursors, cursorLimits, limits)
 }
 
-// giveReactions gives the reactions of each message. A chat without a message is given all the same: it was read.
+// A chat with no message is still given: it was read.
 func (c *chatPass) giveReactions(ref string, messages []graphChatMessage) {
 	if len(messages) == 0 {
 		c.found.Reactions = append(c.found.Reactions, core.SourceReactions{ChannelRef: ref, Reactions: []core.SourceReaction{}})
@@ -124,7 +113,6 @@ func (c *chatPass) giveReactions(ref string, messages []graphChatMessage) {
 	}
 }
 
-// collectNotes is the section of the notes of the owner: chats that Graph does not list.
 func collectNotes(ctx context.Context, p *pass, found *core.Collection) (bool, error) {
 	if len(p.request.NoteChats) == 0 {
 		return false, nil
@@ -147,7 +135,7 @@ func collectNotes(ctx context.Context, p *pass, found *core.Collection) (bool, e
 			last := run.messages[len(run.messages)-1]
 			stand, wasRead = stand.next(last.CreatedAt, last.ID, run.cut), true
 		}
-		if stand.gap != nil && run.cut == "" { // left by a previous pass
+		if stand.gap != nil && run.cut == "" {
 			caught, err := n.catchUp(ctx, ref, stand, maxChatPages)
 			if err != nil {
 				return false, err
@@ -161,7 +149,7 @@ func collectNotes(ctx context.Context, p *pass, found *core.Collection) (bool, e
 	return !known, setCursor(found.Cursors, cursorNotes, &seen)
 }
 
-// unreadableNotes names the chat in the failure of the section, with the mark the health of the collection counts.
+// The mark is what the health of the collection counts.
 func unreadableNotes(ref string, err error) error {
 	var failure *core.ConnectorError
 	if !errors.As(err, &failure) {

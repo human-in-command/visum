@@ -55,7 +55,6 @@ func TestSignInLoopbackPKCEStoresTokenAndClearsOwner(t *testing.T) {
 		return ctx.Err()
 	}
 
-	// Prime cached owner before re-signing in.
 	owner1, err := acc.Owner(context.Background())
 	if err != nil || owner1.Mail != "first@example.test" {
 		t.Fatalf("initial Owner: %+v, %v", owner1, err)
@@ -80,7 +79,6 @@ func TestSignInLoopbackPKCEStoresTokenAndClearsOwner(t *testing.T) {
 				state := u.Query().Get("state")
 				client := &http.Client{Timeout: 2 * time.Second}
 
-				// Request without state must return 404.
 				req404, reqErr := http.NewRequestWithContext(context.Background(), http.MethodGet, redirect, nil)
 				if reqErr != nil {
 					callbackDone <- reqErr
@@ -97,7 +95,6 @@ func TestSignInLoopbackPKCEStoresTokenAndClearsOwner(t *testing.T) {
 					return
 				}
 
-				// Callback with code and matching state returns 200.
 				cbURL := redirect + "?code=" + url.QueryEscape(testAuthCode) + "&state=" + url.QueryEscape(state)
 				req200, reqErr := http.NewRequestWithContext(context.Background(), http.MethodGet, cbURL, nil)
 				if reqErr != nil {
@@ -140,7 +137,6 @@ func TestSignInLoopbackPKCEStoresTokenAndClearsOwner(t *testing.T) {
 		t.Fatalf("unexpected auth URL query: %v", q)
 	}
 
-	// Verify PKCE S256 challenge matches code_verifier sent to token endpoint.
 	tokenReq := google.asked[2]
 	form, _ := url.ParseQuery(tokenReq.body)
 	if form.Get("grant_type") != "authorization_code" || form.Get("code") != testAuthCode ||
@@ -153,7 +149,6 @@ func TestSignInLoopbackPKCEStoresTokenAndClearsOwner(t *testing.T) {
 		t.Fatalf("PKCE challenge mismatch: got %q, want %q", gotChallenge, q.Get("code_challenge"))
 	}
 
-	// Verify stored token updated, RefusedAt cleared, lock released, and cached owner invalidated.
 	saved, found, _ := acc.tokens.ReadToken(context.Background(), Name)
 	if !found || saved.Access != secondAccess || saved.Refresh != secondRefresh || saved.RefusedAt != "" ||
 		acc.tokens.Writes() != 1 || acc.tokens.Held() {
@@ -302,8 +297,6 @@ func TestSignInFailuresLeaveStoredTokenUntouched(t *testing.T) {
 	}
 }
 
-// The exported paste hook runs the same flow as the internal one, so `visum connection` can offer
-// the pasted callback address without the package internals.
 func TestSignInWithPasteHookRunsTheFlow(t *testing.T) {
 	scopeLine := strings.Join(defaultScopes, " ")
 	google := &fakeGoogle{answers: []reply{

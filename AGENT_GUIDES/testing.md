@@ -23,7 +23,8 @@ Built-in guards that run inside the suite (fix failures at the root, never silen
 
 | Guard test | What it verifies |
 |---|---|
-| `internal/architecture_test.go` | Layering of the module, file size and naming, file headers, repository root layout, internal Markdown links |
+| `internal/architecture_test.go` | Layering of the module, file size and naming, repository root layout, internal Markdown links |
+| `internal/comments_test.go` | Comment lines per package, against a ceiling that only goes down |
 | `internal/store/schema_test.go` | Migration chain integrity, base schema, expected tables/columns |
 | `internal/core/errors_test.go` | The error catalogue: families, exit codes, every code |
 | `internal/core/i18n_test.go` | English and French catalogues in parity |

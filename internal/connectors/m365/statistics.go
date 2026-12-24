@@ -1,6 +1,3 @@
-// What the connector counts during a pass (ported from `statistiques` of `assistant/connecteurs/m365/graph.py`): the
-// answers of Graph by status, and the waits. `collect` reports them, and backs off after a 429.
-
 package m365
 
 import (
@@ -17,10 +14,9 @@ import (
 
 var _ core.ConnectorStatistics = (*Connector)(nil)
 
-// callStats counts since the last reset.
 type callStats struct {
 	mu       sync.Mutex
-	statuses []int // in the order they were first seen
+	statuses []int
 	counts   map[int]int64
 	waited   time.Duration
 }
@@ -37,7 +33,6 @@ func (s *callStats) answered(status int) {
 	s.counts[status]++
 }
 
-// retracted takes back the refusal of a token that is then renewed: the call is the one sent after it.
 func (s *callStats) retracted() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -50,7 +45,6 @@ func (s *callStats) retracted() {
 	}
 }
 
-// counting waits as wait does, and counts the pause.
 func (s *callStats) counting(wait func(context.Context, time.Duration) error) func(context.Context, time.Duration) error {
 	return func(ctx context.Context, pause time.Duration) error {
 		s.mu.Lock()
@@ -66,13 +60,11 @@ func (s *callStats) reset() {
 	s.statuses, s.counts, s.waited = nil, nil, 0
 }
 
-// ResetStatistics starts a new count.
 func (c *Connector) ResetStatistics() {
 	c.graph.stats.reset()
 	c.graph.throttle.forget()
 }
 
-// Statistics is the count since the last reset, under the keys of Python.
 func (c *Connector) Statistics() core.OrderedObject {
 	longest := 0.0
 	if wait := c.graph.throttle.wait(); wait != nil {

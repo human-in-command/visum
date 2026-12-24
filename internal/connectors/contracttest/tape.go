@@ -1,11 +1,4 @@
-// Package contracttest proves that an adapter keeps the contract of the connectors, offline. Nothing here opens a
-// connection, a database or a server: the network is a Tape of recorded exchanges, the secrets and the clock are
-// doubles, and no test waits.
-//
-// An adapter gives a Suite: how it is opened, one ReadCase for each of its reads and one WriteCase for each of its
-// writes. The suite plays each case once as recorded, then derives from it every failure the contract settles: a write
-// without its authorization, a provider that answers 4xx, 429 or 5xx, a silence, a cut connection. An adapter author
-// writes no failure test of their own, and cannot forget one.
+// An adapter writes no failure test of its own: the suite derives every failure.
 package contracttest
 
 import (
@@ -26,56 +19,50 @@ import (
 // Exchange is one recorded request and its answer. The fixture is synthetic: no real name, address or token.
 type Exchange struct {
 	Method      string            `json:"method"`
-	URL         string            `json:"url"`                    // whole, query included; the order of the query is free
+	URL         string            `json:"url"`
 	RequestJSON json.RawMessage   `json:"request_json,omitempty"` // compared by meaning; absent: the body is not checked
 	Status      int               `json:"status"`
 	Header      map[string]string `json:"header,omitempty"`
-	JSON        json.RawMessage   `json:"json,omitempty"` // the body of the answer
-	Text        string            `json:"text,omitempty"` // the body of the answer when it is not JSON
+	JSON        json.RawMessage   `json:"json,omitempty"`
+	Text        string            `json:"text,omitempty"`
 	// Commits marks the request after which the write has left: the send, not the draft before it.
 	Commits bool `json:"commits,omitempty"`
 
-	failure error // the exchange gets no answer
+	failure error
 }
 
-// The ways an exchange fails without an answer.
 var (
 	errSilence     error = silence{}
 	errCut               = io.ErrUnexpectedEOF
 	errUnreachable       = &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")}
 )
 
-// silence is a timeout as the network package tells one.
 type silence struct{}
 
 func (silence) Error() string   { return "i/o timeout" }
 func (silence) Timeout() bool   { return true }
 func (silence) Temporary() bool { return true }
 
-// errOffTape is the answer to a request the tape does not expect.
 var errOffTape = errors.New("contracttest: this request is not on the tape")
 
-// Tape is an http.RoundTripper that answers recorded exchanges, in their order, and nothing else. It never dials.
+// It never dials.
 type Tape struct {
 	mu        sync.Mutex
 	exchanges []Exchange
 	after     *Exchange // the answer to every request past the end, nil to refuse them
 	requests  []received
-	sealed    []string // the credentials seen, to look for them in what the adapter says
+	sealed    []string
 	problems  []string
 }
 
-// received is a request the tape was sent.
 type received struct {
 	method  string
 	address *url.URL
 }
 
-// NewTape is a tape of these exchanges.
 func NewTape(exchanges ...Exchange) *Tape { return &Tape{exchanges: exchanges} }
 
-// LoadExchanges reads exchanges recorded in a JSON file, a list of Exchange. An unknown key, and a header that carries
-// a credential, fail the test.
+// An unknown key, or a header that carries a credential, fails the test.
 func LoadExchanges(t testing.TB, files fs.FS, name string) []Exchange {
 	t.Helper()
 	data, err := fs.ReadFile(files, name)
@@ -107,7 +94,6 @@ func decodeExchanges(data []byte) ([]Exchange, error) {
 	return exchanges, nil
 }
 
-// RoundTrip answers the next exchange.
 func (tape *Tape) RoundTrip(request *http.Request) (*http.Response, error) {
 	var body []byte
 	if request.Body != nil {
@@ -141,7 +127,6 @@ func (tape *Tape) RoundTrip(request *http.Request) (*http.Response, error) {
 	return expected.answer(request)
 }
 
-// difference is how a request differs from the recorded one, "" when it does not.
 func (e Exchange) difference(request *http.Request, body []byte) string {
 	if request.Method != e.Method || !sameURL(request.URL, e.URL) {
 		return fmt.Sprintf("got %s %s, recorded %s %s", request.Method, request.URL, e.Method, e.URL)
@@ -168,7 +153,6 @@ func sameURL(got *url.URL, recorded string) bool {
 		reflect.DeepEqual(got.Query(), want.Query())
 }
 
-// answer is the recorded answer.
 func (e Exchange) answer(request *http.Request) (*http.Response, error) {
 	if e.failure != nil {
 		return nil, e.failure
@@ -188,7 +172,6 @@ func (e Exchange) answer(request *http.Request) (*http.Response, error) {
 	}, nil
 }
 
-// Requests is every request received, as "METHOD url", in order.
 func (tape *Tape) Requests() []string {
 	tape.mu.Lock()
 	defer tape.mu.Unlock()
@@ -199,7 +182,6 @@ func (tape *Tape) Requests() []string {
 	return requests
 }
 
-// received counts the requests that are the one of an exchange.
 func (tape *Tape) received(exchange Exchange) int {
 	tape.mu.Lock()
 	defer tape.mu.Unlock()
@@ -212,7 +194,6 @@ func (tape *Tape) received(exchange Exchange) int {
 	return count
 }
 
-// Problems is every request that was not the recorded one, and the number of exchanges nobody asked for.
 func (tape *Tape) Problems() []string {
 	tape.mu.Lock()
 	defer tape.mu.Unlock()

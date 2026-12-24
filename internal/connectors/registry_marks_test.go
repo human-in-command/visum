@@ -9,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// declaring answers capabilities only; marking adds the port.
 type declaring struct {
 	core.ConnectorRead
 	caps core.ConnectorCapabilities
@@ -23,7 +22,6 @@ func (marking) SetMark(context.Context, core.WriteAuthorization, core.MarkWrite)
 	return core.MarkReceipt{}, nil
 }
 
-// The marks of Capabilities(), of the descriptor and of the port agree, or the registry refuses the connector.
 func TestDeclarationGapsOnMarks(t *testing.T) {
 	caps := func(name string, marks ...core.MarkKind) declaring {
 		return declaring{caps: core.ConnectorCapabilities{Source: name, Label: name, CanRead: true, Marks: marks}}

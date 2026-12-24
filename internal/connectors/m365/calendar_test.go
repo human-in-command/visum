@@ -17,7 +17,6 @@ import (
 
 const calendarNow = "2026-03-27T22:30:00Z"
 
-// calendarOf is the address of a window of the calendar.
 func calendarOf(start, end string) string {
 	return "/me/calendarView?startDateTime=" + start + "&endDateTime=" + end + "&$top=100&$select=" + eventFields
 }
@@ -27,8 +26,7 @@ func meeting(id, subject string) string {
 		`"end":{"dateTime":"2026-03-28T09:00:00.0000000","timeZone":"UTC"}}`, id, subject)
 }
 
-// The expected signatures were computed by `analyser_evenement`: one that differs would tell every known event as
-// modified at the first pass in Go.
+// The signatures come from the Python side: a mismatch would show every known event as modified.
 func TestReadCalendarFromItsRecording(t *testing.T) {
 	token := stored(time.Hour)
 	tape := contracttest.NewTape(contracttest.LoadExchanges(t, recorded, "testdata/calendar.json")...)
@@ -86,7 +84,6 @@ func TestAnEventSignatureFollowsWhatCounts(t *testing.T) {
 			t.Errorf("%s: %s %s", name, got.Signature, got.CalendarSignature)
 		}
 	}
-	// The answer of the owner updates the event in silence.
 	if got := read(func(g *graphEvent) { g.Answer.Response = "declined" }); got.Signature != same.Signature ||
 		got.CalendarSignature == same.CalendarSignature {
 		t.Errorf("an answer: %s %s", got.Signature, got.CalendarSignature)
@@ -162,7 +159,6 @@ func changesOf(events []core.SourceEvent) []string {
 	return out
 }
 
-// The window holds whole days of the owner: the one that loses an hour too.
 func TestTheWindowFollowsTheDaysOfTheOwner(t *testing.T) {
 	current := &pass{Connector: &Connector{}, request: core.CollectRequest{Now: calendarNow, CalendarDays: 2}}
 	current.environment.Config = parisConfig{}

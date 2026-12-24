@@ -1,8 +1,3 @@
-// Package whatsapp implements the WhatsApp (GOWA) connector adapter (`assistant/connecteurs/whatsapp/`).
-//
-// GOWA (`aldinokemal/go-whatsapp-web-multidevice`) runs beside Visum as an external HTTP REST bridge.
-// This package implements the core connector ports over the shared connectors.Client: zero real network
-// dials, zero disk writes, strict secret redaction, and pre-flight authorization enforcement on every write.
 package whatsapp
 
 import (
@@ -15,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// Public connector identity and text limits matching `assistant/connecteurs/whatsapp/connecteur.py`.
 const (
 	Name         = "whatsapp"
 	Label        = "WhatsApp (GOWA)"
@@ -25,7 +19,6 @@ const (
 	defaultAttachmentMaxBytes int64 = 25 << 20
 )
 
-// Stored setting keys in the vault (`assistant/connecteurs/whatsapp/auth.py`).
 const (
 	settingURL      = "WHATSAPP_URL"
 	settingUser     = "WHATSAPP_USER"
@@ -50,13 +43,10 @@ type settings struct {
 // String redacts every setting field so logs and formatted values never expose URLs, device IDs, or passwords.
 func (settings) String() string { return redactedSettings }
 
-// GoString redacts every setting field under %#v formatting.
 func (settings) GoString() string { return redactedSettings }
 
-// Format redacts every setting field under all fmt verbs, including %+v and %#v.
 func (settings) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, redactedSettings) }
 
-// MarshalText redacts every setting field in structured encoding.
 func (settings) MarshalText() ([]byte, error) { return []byte(redactedSettings), nil }
 
 func loadSettings(env connectors.Environment) (settings, error) {

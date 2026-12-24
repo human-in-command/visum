@@ -1,5 +1,3 @@
-// Pure tests of the live Google Messages connection check, over an in-memory transport.
-
 package gmessages
 
 import (

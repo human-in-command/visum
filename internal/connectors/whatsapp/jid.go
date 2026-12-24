@@ -1,6 +1,3 @@
-// WhatsApp identifiers: normalizing a JID, validating a received reference before it enters a path, and turning a
-// phone number or a chat target into a JID.
-
 package whatsapp
 
 import (
@@ -16,7 +13,6 @@ var (
 	validDomainRe = regexp.MustCompile(`^[a-z0-9.-]+$`)
 )
 
-// normalizeJID strips the `wa:` prefix and any device suffix (`:4@s.whatsapp.net` -> `@s.whatsapp.net`).
 func normalizeJID(raw string) string {
 	s := strings.TrimSpace(raw)
 	if strings.HasPrefix(s, RefPrefix+":") {

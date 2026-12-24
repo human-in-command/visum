@@ -123,7 +123,7 @@ func TestMapMessageSMSMMSRCSAndRedaction(t *testing.T) {
 		ConversationID: "101",
 		ParticipantID:  "42-alt",
 		Timestamp:      ts,
-		Type:           2, // downloaded MMS
+		Type:           2,
 		Subject:        strPtr("Photo subject"),
 		MessageStatus:  &gmproto.MessageStatus{Status: gmproto.MessageStatusType_INCOMING_COMPLETE},
 		ReplyMessage:   &gmproto.ReplyMessage{MessageID: "5001"},
@@ -174,7 +174,6 @@ func TestMapMessageSMSMMSRCSAndRedaction(t *testing.T) {
 	if att.DownloadPath != "/chats/101/messages/5010/attachments/act-1" {
 		t.Errorf("unexpected download path: %q", att.DownloadPath)
 	}
-	// Ensure decryption keys never appear in serialized REST output.
 	encoded, err := json.Marshal(got)
 	if err != nil {
 		t.Fatalf("marshal message: %v", err)
@@ -183,7 +182,6 @@ func TestMapMessageSMSMMSRCSAndRedaction(t *testing.T) {
 		t.Errorf("serialized message leaked media key or upstream media ID: %s", string(encoded))
 	}
 
-	// Outgoing RCS typed on the phone.
 	outgoing := &gmproto.Message{
 		MessageID:      "5011",
 		ConversationID: "101",
@@ -201,7 +199,6 @@ func TestMapMessageSMSMMSRCSAndRedaction(t *testing.T) {
 		t.Errorf("outgoing phone message not flagged is_from_me: %+v", outMsg)
 	}
 
-	// System tombstone.
 	tomb := &gmproto.Message{
 		MessageID:     "5012",
 		Timestamp:     ts,

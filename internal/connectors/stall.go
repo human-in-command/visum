@@ -1,6 +1,5 @@
-// The time bound of a request. Like the socket timeout of the Python client, it bounds a silence and not the whole
-// exchange: a large attachment that keeps arriving is not cut, a server that stops answering is. A second bound, on the
-// whole exchange, stops a server that answers one byte at a time.
+// The time bound is a silence bound: a large upload that keeps arriving is not cut.
+// A second bound on the whole exchange stops a server that answers one byte at a time.
 
 package connectors
 
@@ -11,19 +10,15 @@ import (
 	"time"
 )
 
-// exchangeLimit bounds a whole exchange, whatever its progress.
 const exchangeLimit = 10 * time.Minute
 
-// errStalled ends an exchange that stopped moving.
 var errStalled = errors.New("no progress within the time limit")
 
-// stallGuard cancels a context when nothing moved for limit.
 type stallGuard struct {
 	limit time.Duration
 	timer *time.Timer
 }
 
-// guardStall is a context canceled after limit without a call to progress, and the function that releases it.
 func guardStall(parent context.Context, limit time.Duration) (context.Context, *stallGuard, func()) {
 	bounded, release := context.WithTimeoutCause(parent, exchangeLimit, errStalled)
 	ctx, cancel := context.WithCancelCause(bounded)
@@ -35,7 +30,6 @@ func guardStall(parent context.Context, limit time.Duration) (context.Context, *
 	}
 }
 
-// watch is a reader whose every read that gives bytes counts as progress.
 func (g *stallGuard) watch(reader io.Reader) io.Reader {
 	return &watchedReader{reader: reader, guard: g}
 }

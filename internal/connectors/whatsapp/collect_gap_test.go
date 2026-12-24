@@ -16,8 +16,6 @@ import (
 
 var gapStart = time.Date(2026, 1, 15, 8, 0, 0, 0, time.UTC)
 
-// pagedChat is one chat of total messages, one a minute from gapStart, served as the bridge does: paged by offset,
-// from start_time included, newest first unless oldestFirst.
 func pagedChat(t *testing.T, total int, oldestFirst bool) *Connector {
 	t.Helper()
 	conn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(req *http.Request) (*http.Response, error) {
@@ -88,7 +86,6 @@ func TestCollectChatCutOldestFirstReadsOn(t *testing.T) {
 }
 
 func TestCollectChatGapBounds(t *testing.T) {
-	// a chat discovered after the first pass, all of it newer than what is known: the start is unknown
 	other := core.ConnectorCursors{"chats": json.RawMessage(`{"wa:33639980003@s.whatsapp.net":{"ts":"` + gapMinute(0) + `"}}`)}
 	col := collectPass(t, pagedChat(t, 350, false), other)
 	if len(col.Gaps) != 1 || col.Gaps[0].From != "" || col.Gaps[0].To != gapMinute(50) {

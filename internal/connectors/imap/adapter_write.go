@@ -1,6 +1,3 @@
-// IMAP/SMTP write-port implementation: guarded draft creation, pre-flight verification,
-// defense-in-depth MIME read-back, Bcc stripping, and SMTP delivery.
-
 package imap
 
 import (
@@ -13,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// SendChat checks pre-flight authorization first, then reports that IMAP/SMTP has no chat.
 func (a *Adapter) SendChat(_ context.Context, authorization core.WriteAuthorization, message core.ChatMessageWrite) (core.WriteReceipt, error) {
 	if err := authorization.Permit(core.PreflightActionMessage, message.ChatRef, a.tr); err != nil {
 		return core.WriteReceipt{}, err
@@ -21,7 +17,6 @@ func (a *Adapter) SendChat(_ context.Context, authorization core.WriteAuthorizat
 	return core.WriteReceipt{}, &core.ConnectorError{Code: core.CodeExternal, Reason: a.tr.T("msg.imap_connecteur.no_chat")} //nolint:misspell // catalogue key shared with Python
 }
 
-// SendOwnerMail sends a plain-text notification mail to the owner alone when ENVOI=direct.
 func (a *Adapter) SendOwnerMail(ctx context.Context, authorization core.WriteAuthorization, mail core.OwnerMailWrite) (core.WriteReceipt, error) {
 	if err := authorization.Permit(core.PreflightActionMail, core.WriteOwnerMailRef, a.tr); err != nil {
 		return core.WriteReceipt{}, err
@@ -46,7 +41,6 @@ func (a *Adapter) SendOwnerMail(ctx context.Context, authorization core.WriteAut
 	return receipt.WriteReceipt, nil
 }
 
-// WriteMail creates a checked draft in IMAP Drafts or sends a verified RFC-5322 email via SMTP.
 func (a *Adapter) WriteMail(ctx context.Context, authorization core.WriteAuthorization, mail core.MailWrite) (core.MailReceipt, error) {
 	if err := authorization.Permit(core.PreflightActionMail, core.WriteMailRef(mail.Operation), a.tr); err != nil {
 		return core.MailReceipt{}, err

@@ -1,6 +1,4 @@
-// The star of a Gmail message (visum#843). A star is the STARRED label, and changing a label needs gmail.modify: that
-// wider right is asked at sign-in only when the owner turned marking on, so an earlier connection is refused here with
-// the sentence that says to reconnect, and the mail stays pending.
+// Marking needs gmail.modify, asked at sign-in only when marking is on: an earlier connection is refused until it reconnects (visum#843).
 
 package gmail
 
@@ -21,10 +19,8 @@ const (
 
 var _ core.ConnectorMarks = (*Connector)(nil)
 
-// AskMarkRight makes the next sign-in ask for the right a star needs.
 func (c *Connector) AskMarkRight() { c.markRight = true }
 
-// scopes are the rights a sign-in asks for.
 func (c *Connector) scopes() []string {
 	if c.markRight {
 		return append(slices.Clone(defaultScopes), scopeModify)
@@ -32,7 +28,6 @@ func (c *Connector) scopes() []string {
 	return defaultScopes
 }
 
-// SetMark stars a message, or removes its star.
 func (c *Connector) SetMark(ctx context.Context, authorization core.WriteAuthorization,
 	mark core.MarkWrite) (core.MarkReceipt, error) {
 	tr := c.environment.Translator

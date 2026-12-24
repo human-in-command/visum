@@ -1,10 +1,3 @@
-// The historical backfill of one Microsoft 365 account (ported from the history half of
-// `assistant/connecteurs/m365/connecteur.py`): every chat with its members, the pages of the messages of a chat
-// and the pages of the mails, read-only at the source. A resume follows the nextLink the previous page answered,
-// or asks Graph to start under the oldest item already read; when Graph refuses the filter, the pages are walked
-// again, reading nothing, until that date. Pure here too: what the current collection already covered of a
-// source, read from its cursors alone.
-
 package m365
 
 import (
@@ -18,29 +11,24 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// The two mail folders of the backfill, and the bounds of its pages.
 const (
 	historyMailFolderAll  = "recus"   // every folder: what was received //nolint:misspell // folder name shared with Python
 	historyMailFolderSent = "envoyes" //nolint:misspell // folder name shared with Python
-	historyChatsPages     = 60        // the chat list is cut there
-	historyMailTop        = 30        // the mails of one page
+	historyChatsPages     = 60
+	historyMailTop        = 30
 )
 
-// historyMailFolder is one mail source of the backfill: the address of its list and the date field that
-// orders it.
 type historyMailFolder struct {
 	path  string
 	field string
 }
 
-// historyMailFolders are the two mail sources of the backfill.
 var historyMailFolders = map[string]historyMailFolder{
 	historyMailFolderAll:  {"/me/messages", "receivedDateTime"},
 	historyMailFolderSent: {"/me/mailFolders/sentitems/messages", "sentDateTime"},
 }
 
-// ListHistoryChats lists every chat of the account with its members, and whether the list was cut
-// (`lister_chats_historique`). The notes chat is not in it: Graph does not list it.
+// The notes chat is not in it: Graph does not list it.
 func (c *Connector) ListHistoryChats(ctx context.Context) ([]core.HistoryChat, bool, error) {
 	owner, err := c.Owner(ctx)
 	if err != nil {
@@ -62,9 +50,6 @@ func (c *Connector) ListHistoryChats(ctx context.Context) ([]core.HistoryChat, b
 	return out, truncated, nil
 }
 
-// PageHistoryChat reads one page of the messages of a chat, newest first (`page_messages_chat`): the system
-// events and the deleted ones are left out. suite is the nextLink the previous page answered; before is the
-// raw date of the oldest message already read, a resume.
 func (c *Connector) PageHistoryChat(ctx context.Context, chatRef, suite, before string) (core.HistoryChatPage, error) {
 	owner, err := c.Owner(ctx)
 	if err != nil {
@@ -85,9 +70,7 @@ func (c *Connector) PageHistoryChat(ctx context.Context, chatRef, suite, before 
 	return core.HistoryChatPage{Messages: messages, Next: next, Oldest: historyOldest(raw, dateOf)}, nil
 }
 
-// PageHistoryMails reads one page of one mail folder, newest first, down to the window start (`page_mails`):
-// drafts, junk and the deleted ones are left out, and the attachments are not listed — one call per mail would
-// be too much. The envoyes folder is everything the account sent: no folder is read for it.
+// Attachments are not listed: one call per mail would be too much.
 func (c *Connector) PageHistoryMails(ctx context.Context, folder, suite, before, startISO string) (core.HistoryMailPage, error) {
 	owner, err := c.Owner(ctx)
 	if err != nil {
@@ -110,7 +93,7 @@ func (c *Connector) PageHistoryMails(ctx context.Context, folder, suite, before,
 	inWindow, done := []graphMail{}, false
 	for _, mail := range raw {
 		if !floor.IsZero() && instant(dateOf(mail)).Before(floor) {
-			done = true // the page crossed the window start: nothing older is read
+			done = true
 			continue
 		}
 		inWindow = append(inWindow, mail)
@@ -146,9 +129,7 @@ func (c *Connector) PageHistoryMails(ctx context.Context, folder, suite, before,
 		Oldest: historyOldest(raw, dateOf), Done: done || next == ""}, nil
 }
 
-// HistoryCollectionBound is what the current collection already covered of one source, read
-// from its cursors alone: seeded says whether the collection ever read the source, bound the UTC ISO date from
-// which the source is still the collection's, "" when that is unknown.
+// The bound is the UTC ISO date from which the source is still the collection's, "" when that is unknown.
 func (*Connector) HistoryCollectionBound(cursors core.ConnectorCursors, kind, ref string) (bool, string) {
 	if kind == "mails" {
 		if _, ok := cursors[cursorSeen]; !ok {
@@ -172,7 +153,6 @@ func (*Connector) HistoryCollectionBound(cursors core.ConnectorCursors, kind, re
 		var cursor chatCursor
 		if err := cursor.UnmarshalJSON(raw); err == nil {
 			if cursor.gap != nil {
-				// above the gap start, the backlog is still the collection's
 				return true, cursor.gap.Since
 			}
 			return true, cursor.at
@@ -181,9 +161,7 @@ func (*Connector) HistoryCollectionBound(cursors core.ConnectorCursors, kind, re
 	return true, startOfHistoryUnknownChat(chats)
 }
 
-// startOfHistoryUnknownChat is from when a chat never seen belongs to the collection: an hour before the
-// newest message seen in any chat; what is older is history, it was there at the previous pass
-// (`seuil_chat_inconnu`). No dated cursor: unknown.
+// No dated cursor: unknown.
 func startOfHistoryUnknownChat(chats map[string]json.RawMessage) string {
 	newest := ""
 	for _, raw := range chats {
@@ -201,9 +179,6 @@ func startOfHistoryUnknownChat(chats map[string]json.RawMessage) string {
 	return core.ToUTCISO(instant(newest).Add(-time.Hour))
 }
 
-// historyPage reads one page of a list: the nextLink the previous page answered, or the list under the raw
-// date of the oldest item already read (`_lire_page_historique`). When Graph refuses the filter, the pages are
-// walked again from the top, reading nothing, until that date.
 func historyPage[T any](ctx context.Context, g *graphClient, base, field, suite, before string,
 	dateOf func(T) string) (page []T, next string, err error) {
 	if suite != "" {
@@ -238,7 +213,6 @@ func historyOldest[T any](page []T, dateOf func(T) string) string {
 	return dateOf(page[len(page)-1])
 }
 
-// mailDateOf is the date field of a mail, by the name of the field that orders its list.
 func mailDateOf(field string) func(graphMail) string {
 	return func(m graphMail) string {
 		if field == "sentDateTime" {

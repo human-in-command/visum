@@ -1,6 +1,3 @@
-// The WhatsApp side of `visum connection` (`connexion` of `assistant/connecteurs/whatsapp/auth.py`): the read-only
-// session state, and the QR-free pairing that yields a code shown once, never stored nor logged.
-
 package whatsapp
 
 import (
@@ -17,12 +14,9 @@ import (
 
 var _ core.ConnectorConnectionProbe = (*Connector)(nil)
 
-// pairingInstruction is shown with the pairing code (the owner types it on the phone).
 const pairingInstruction = "On the phone: WhatsApp > Linked devices > Link a device > " +
 	"Link with phone number instead, then enter the pairing code."
 
-// deviceState is the session of the configured device, or of every slot when none is configured (slots filled only
-// then).
 type deviceState struct {
 	connected bool
 	id        string
@@ -30,7 +24,6 @@ type deviceState struct {
 	slots     []core.Value
 }
 
-// ConnectionCheck reads the session state. Without stateOnly, a device that is not paired gets a pairing code.
 func (c *Connector) ConnectionCheck(ctx context.Context, stateOnly bool, rights core.OrderedObject) (core.OrderedObject, error) {
 	device, err := c.deviceState(ctx)
 	if err != nil {
@@ -118,7 +111,6 @@ func (c *Connector) slotStates(ctx context.Context) (deviceState, error) {
 	return out, nil
 }
 
-// readable refuses an answer that has a body which is not JSON.
 func (c *Connector) readable(req connectors.Request, resp *connectors.Response) error {
 	if _, ok := wire.DecodeJSON(resp.Body); !ok && len(strings.TrimSpace(string(resp.Body))) > 0 {
 		return c.client.UnreadableReply(req, resp.Status)
@@ -126,7 +118,6 @@ func (c *Connector) readable(req connectors.Request, resp *connectors.Response) 
 	return nil
 }
 
-// pair asks a pairing code for the owner's number, creating a device slot only when none exists.
 func (c *Connector) pair(ctx context.Context, deviceID string, rights core.OrderedObject) (core.OrderedObject, error) {
 	if c.settings.phone == "" {
 		return core.OrderedObject{}, &core.ConnectorError{Code: core.CodeAuthRequired,
@@ -161,7 +152,6 @@ func (c *Connector) pair(ctx context.Context, deviceID string, rights core.Order
 	), nil
 }
 
-// pairingPost sends one pairing request. Every failure asks the owner to act.
 func (c *Connector) pairingPost(ctx context.Context, path string, payload map[string]any) (map[string]any, error) {
 	req, resp, err := c.doPostWrite(ctx, path, payload, nil)
 	if err == nil {

@@ -1,5 +1,4 @@
-// The thin client: send one request over the socket, replay the server's output as it arrives and answer its
-// exit code. A failure of the transport is an error, never an exit code.
+// A transport failure is an error, never an exit code.
 
 package ipc
 
@@ -11,14 +10,11 @@ import (
 	"net"
 )
 
-// noExit is the code answered beside an error: no command answered it.
 const noExit = -1
 
-// ErrServer is matched by the error of a request the server refused to run; its text says why.
 var ErrServer = errors.New("ipc: the server refused the request")
 
-// Forward runs req on the server listening at path, writes its output to stdout and stderr and returns its
-// exit code. When err is not nil the exit code is -1 and means nothing; the request may or may not have run.
+// When err is not nil, the request may or may not have run.
 func Forward(ctx context.Context, path string, req Request, stdout, stderr io.Writer) (exitCode int, err error) {
 	var dialer net.Dialer
 	conn, err := dialer.DialContext(ctx, "unix", path)
@@ -28,7 +24,6 @@ func Forward(ctx context.Context, path string, req Request, stdout, stderr io.Wr
 	return forward(ctx, conn, req, stdout, stderr)
 }
 
-// forward is Forward over an open connection, which it closes.
 func forward(ctx context.Context, conn net.Conn, req Request, stdout, stderr io.Writer) (int, error) {
 	defer func() { _ = conn.Close() }()
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
@@ -43,7 +38,6 @@ func forward(ctx context.Context, conn net.Conn, req Request, stdout, stderr io.
 	return code, nil
 }
 
-// exchange sends the request and reads the answer up to its exit frame.
 func exchange(conn io.ReadWriter, req Request, stdout, stderr io.Writer) (int, error) {
 	payload, err := EncodeRequest(req)
 	if err != nil {

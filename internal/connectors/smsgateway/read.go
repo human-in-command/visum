@@ -1,6 +1,3 @@
-// Unit reads of the SMS Gateway adapter: one conversation from the inbox, its 1-on-1 member derived from the E.164
-// phone number with zero network calls, and the refusal of mail reads.
-
 package smsgateway
 
 import (
@@ -26,7 +23,6 @@ func (c *Connector) resolveChannelRef(ref string) (chRef string, phone string, o
 	return RefPrefix + ":" + bare, "", true
 }
 
-// ReadChat returns the messages of one SMS channel, oldest first, strictly after query.After when set.
 func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.SourceMessage, error) {
 	chRef, _, ok := c.resolveChannelRef(query.Ref)
 	if !ok {
@@ -67,7 +63,6 @@ func (c *Connector) ReadMail(context.Context, string) (core.SourceMessage, error
 	return core.SourceMessage{}, c.unsupported()
 }
 
-// ChatMembers returns the single E.164 member of a 1-on-1 SMS channel without making any network call.
 func (c *Connector) ChatMembers(_ context.Context, chatRef string) ([]core.SourcePerson, error) {
 	_, phone, ok := c.resolveChannelRef(chatRef)
 	if !ok {

@@ -18,7 +18,6 @@ const (
 	joinedList = "/me/joinedTeams"
 )
 
-// sweep runs a pass of Teams where the chats are known and still.
 func sweep(t *testing.T, provider *teams, cursors string, change func(*core.CollectRequest)) core.Collection {
 	t.Helper()
 	request := core.CollectRequest{Scope: core.CollectChats, Now: sweepNow, Cursors: cursorsOf(t, cursors)}
@@ -40,7 +39,6 @@ func sweep(t *testing.T, provider *teams, cursors string, change func(*core.Coll
 
 func named(id, name string) string { return `{"id":"` + id + `","displayName":"` + name + `"}` }
 
-// channelPosts and replyPosts are the addresses of the messages of a channel and of the replies to one.
 func channelPosts(team, channel string) string {
 	return "/teams/" + team + "/channels/" + channel + "/messages?$top=50"
 }
@@ -129,7 +127,6 @@ func TestA429PausesTheSweepAndTheNextOneResumes(t *testing.T) {
 		t.Errorf("got %q", read.Warnings[0])
 	}
 
-	// The pause holds the next sweep back, and leaves everything where it was.
 	opened := openTeams(t, provider)
 	asked := len(provider.addresses())
 	waiting, err := opened.Collect(context.Background(), core.CollectRequest{Scope: core.CollectChats, Now: "2026-12-07T12:00:29Z", Cursors: read.Cursors})
@@ -154,7 +151,6 @@ func TestA429PausesTheSweepAndTheNextOneResumes(t *testing.T) {
 	for _, name := range []string{cursorTeamsPause, cursorTeamsResume, cursorTeamsIncomplete} {
 		expectCursor(t, resumed.Cursors, name, `null`)
 	}
-	// The store takes them away too.
 	merged := core.MergeCursors(read.Cursors, resumed.Cursors, core.CursorSectionsForPass(core.PassKindChats))
 	if _, kept := merged[cursorTeamsIncomplete]; kept || string(merged[cursorTeamsResume]) != `null` {
 		t.Errorf("the store keeps %s and %s", merged[cursorTeamsIncomplete], merged[cursorTeamsResume])
@@ -170,8 +166,6 @@ func TestA429BeforeTheSweepLeavesItAside(t *testing.T) {
 	expectCursor(t, read.Cursors, cursorTeamsIncomplete, `false`)
 	expectWarnings(t, read, 1)
 
-	// The chats were limited: not one read of the channels, and the stored resume team stays. Without a wait of Graph,
-	// the pause is the interval.
 	provider = &teams{answers: map[string]reply{chatMessages("a", reactionMessages): answer(http.StatusTooManyRequests, ``)}}
 	read = sweep(t, provider, stored, func(request *core.CollectRequest) {
 		request.ReactionChats, request.TeamChannelIntervalMin = []string{"a"}, 5
@@ -237,13 +231,11 @@ func TestACappedChannelAndRepliesWarnExplicitly(t *testing.T) {
 		t.Errorf("unexpected cap warning: %q", read.Warnings[0])
 	}
 
-	// Exactly 250 messages without @odata.nextLink on page 5 emits no warning.
 	page5 := fmt.Sprintf("%s&page=5", base)
 	answers[page5] = list(pageOf("m", 100, maxChatLimit)...)
 	exact := sweep(t, &teams{answers: answers}, stored, nil)
 	expectWarnings(t, exact, 0)
 
-	// Replies exceeding 250 warn with both the channel and the root message reference.
 	replyAnswers := map[string]reply{
 		joinedList:               list(named("t1", "Core")),
 		"/teams/t1/channels":     list(named("c1", "General")),

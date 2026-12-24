@@ -325,7 +325,6 @@ func TestReplyThreadingAndForwardEscaping(t *testing.T) {
 		},
 	})
 
-	// Reply with matching normalized subject keeps threadId and sets In-Reply-To / References.
 	acc, google := writingAccount(
 		t,
 		true,
@@ -365,7 +364,6 @@ func TestReplyThreadingAndForwardEscaping(t *testing.T) {
 		t.Fatalf("unexpected reply headers: %v", parsedMsg.Header)
 	}
 
-	// Reply with different subject omits threadId.
 	acc2, google2 := writingAccount(
 		t,
 		true,
@@ -389,7 +387,6 @@ func TestReplyThreadingAndForwardEscaping(t *testing.T) {
 		t.Fatalf("expected empty threadId when subject changes, got %q", createPayload.Message.ThreadID)
 	}
 
-	// Forward escapes third-party HTML in citation block and rejects mismatched original attachments.
 	acc3, google3 := writingAccount(
 		t,
 		true,
@@ -414,7 +411,6 @@ func TestReplyThreadingAndForwardEscaping(t *testing.T) {
 		t.Fatalf("expected escaped script in forwarded HTML part, got %q", fwdHTML)
 	}
 
-	// Forward refuses when original attachment list differs from pre-flight.
 	acc4, _ := writingAccount(t, true, answer(http.StatusOK, string(origMsg)))
 	_, err = acc4.WriteMail(ctx, permittedMail(t, core.PreflightActionMail, core.WriteMailRef(core.MailForward)), core.MailWrite{
 		Operation:     core.MailForward,

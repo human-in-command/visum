@@ -1,6 +1,3 @@
-// Pure tests of the IMAP_AUTHSERV_ID setting (visum#870): read from the settings secret, trimmed and lowercased,
-// and empty when absent. No server and no store: the connector is built, never dialed.
-
 package imap
 
 import (

@@ -1,7 +1,4 @@
-// Loading `assistant.ini` from disk (the half of `assistant/config.py` that touches the machine): the
-// path — `ASSISTANT_CONF` first, else the default of the running system — the bytes, the parse, the
-// retired-setting refusal, and the file laid over the built-in defaults. The demo configuration of a
-// trial base is assembled by the pure core; this loader never reads the workstation's file for it.
+// A trial base never reads the workstation's file: its demo configuration is built by the pure core.
 
 package platform
 
@@ -14,8 +11,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ConfEnvVar is the environment variable that overrides the configuration path (it keeps priority over
-// the default of the system, as in the Python implementation).
+// Keeps priority over the system default, as the Python implementation did.
 const ConfEnvVar = "ASSISTANT_CONF"
 
 // HomeDir is the current user's home directory ("" when unknown).
@@ -27,8 +23,6 @@ func HomeDir() string {
 	return home
 }
 
-// ConfigPath resolves the path of `assistant.ini`: the `ASSISTANT_CONF` environment variable first, else
-// the default of the running system.
 func ConfigPath() string {
 	if p := os.Getenv(ConfEnvVar); p != "" {
 		return p
@@ -36,18 +30,15 @@ func ConfigPath() string {
 	return DefaultConfigPath()
 }
 
-// DefaultConfigPath is the default path of `assistant.ini` of the running system, whatever `ASSISTANT_CONF` says.
-// A message naming the file to fix uses ConfigPath, the file actually loaded.
+// Ignores ASSISTANT_CONF: a message naming the file to fix uses ConfigPath, the one actually loaded.
 func DefaultConfigPath() string {
 	return core.ConfigPath(runtimeSystem(), environ(), HomeDir())
 }
 
-// runtimeSystem is the system of the running binary.
 func runtimeSystem() core.System {
 	return core.GoSystem(runtime.GOOS)
 }
 
-// environ is the environment as a map, for the pure core's path rules.
 func environ() map[string]string {
 	out := map[string]string{}
 	for _, kv := range os.Environ() {
@@ -57,7 +48,6 @@ func environ() map[string]string {
 	return out
 }
 
-// cutEnv splits one `KEY=VALUE` entry of os.Environ.
 func cutEnv(kv string) (string, string, bool) {
 	for i := 0; i < len(kv); i++ {
 		if kv[i] == '=' {
@@ -67,15 +57,11 @@ func cutEnv(kv string) (string, string, bool) {
 	return kv, "", false
 }
 
-// LoadConfig loads `assistant.ini` from disk: the defaults of the running system, the file laid over
-// them, and the refusal of a file that still holds a retired setting — never read as before, never
-// ignored. A missing file is not an error: the defaults alone answer, as the Python loader's `read` of
-// an absent path.
+// A missing file is not an error: the defaults alone answer. A retired setting is refused, never ignored.
 func LoadConfig() (*core.INIFile, error) {
 	return LoadConfigFrom(ConfigPath())
 }
 
-// LoadConfigFrom loads a configuration file of an explicit path over the defaults of the running system.
 func LoadConfigFrom(path string) (*core.INIFile, error) {
 	merged := core.DefaultINI(runtimeSystem())
 	data, err := os.ReadFile(path)
@@ -99,7 +85,6 @@ func LoadConfigFrom(path string) (*core.INIFile, error) {
 	return merged, nil
 }
 
-// joinSentences joins the refusal sentences of the retired settings.
 func joinSentences(sentences []string) string {
 	out := ""
 	for i, s := range sentences {
@@ -111,8 +96,6 @@ func joinSentences(sentences []string) string {
 	return out
 }
 
-// ProtectDirectoryTree protects a directory and the file it holds (`proteger` on both): the
-// configuration directory of the running system, for instance.
 func ProtectDirectoryTree(dir string) error {
 	if dir == "" {
 		return nil

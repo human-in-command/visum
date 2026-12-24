@@ -1,6 +1,3 @@
-// IMAP/SMTP on-demand reading methods: mail fetch, conversation thread read, live search,
-// Message-ID lookup, and in-memory attachment download.
-
 package imap
 
 import (
@@ -14,8 +11,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// checkRef rejects a malformed folder or UID before any network connection is opened, so a crafted
-// reference such as "INBOX:1\r\nLOGOUT" can never reach the IMAP command stream.
+// A crafted reference (CRLF in it) must never reach the IMAP command stream.
 func (a *Adapter) checkRef(folderWithVersion, uid string) error {
 	if isDigits(uid) && isSafeFolder(folderWithVersion) {
 		return nil
@@ -28,7 +24,7 @@ func (a *Adapter) checkRef(folderWithVersion, uid string) error {
 	}
 }
 
-// fetchRaw returns the mail as read under EXAMINE (no \Seen change), cut when it is too large.
+// EXAMINE: no \Seen change.
 func (a *Adapter) fetchRaw(ctx context.Context, cli *imapClient, folderWithVersion, uid string) (fetchedMail, error) {
 	if err := a.checkRef(folderWithVersion, uid); err != nil {
 		return fetchedMail{}, err
@@ -72,7 +68,6 @@ func (a *Adapter) fetchRaw(ctx context.Context, cli *imapClient, folderWithVersi
 	return mail, nil
 }
 
-// ReadMail fetches and normalizes one mail by its `<folder>[;UIDVALIDITY=<v>]:<uid>` reference.
 func (a *Adapter) ReadMail(ctx context.Context, messageRef string) (core.SourceMessage, error) {
 	folder, uid := SplitRef(messageRef, a.cfg.imapFolder)
 	if err := a.checkRef(folder, uid); err != nil {
@@ -95,7 +90,6 @@ func (a *Adapter) ReadMail(ctx context.Context, messageRef string) (core.SourceM
 	return msg, nil
 }
 
-// ReadConversation reads messages matching a conversation reference, optionally filtered after query.After.
 func (a *Adapter) ReadConversation(ctx context.Context, query core.ChatQuery) ([]core.SourceMessage, error) {
 	top := query.Limit
 	if top <= 0 {
@@ -152,7 +146,6 @@ func (a *Adapter) ReadConversation(ctx context.Context, query core.ChatQuery) ([
 	return out, nil
 }
 
-// SearchMail performs a live IMAP UID SEARCH TEXT query (or ALL when query is blank).
 func (a *Adapter) SearchMail(ctx context.Context, query string, limit int) ([]core.SourceMessage, error) {
 	top := limit
 	if top <= 0 {
@@ -212,7 +205,6 @@ func (a *Adapter) SearchMail(ctx context.Context, query string, limit int) ([]co
 	return out, nil
 }
 
-// FindMail searches for messages matching an internet Message-ID header, returning up to 5 current references.
 func (a *Adapter) FindMail(ctx context.Context, internetMessageID string) ([]string, error) {
 	value := strings.Trim(strings.TrimSpace(internetMessageID), "<>")
 	if value == "" || strings.ContainsAny(value, " \t\r\n") {
@@ -249,7 +241,6 @@ func (a *Adapter) FindMail(ctx context.Context, internetMessageID string) ([]str
 	return refs, nil
 }
 
-// ListAttachments returns the attachment metadata of one mail.
 func (a *Adapter) ListAttachments(ctx context.Context, messageRef string) ([]core.SourceFile, error) {
 	msg, err := a.ReadMail(ctx, messageRef)
 	if err != nil {
@@ -258,7 +249,6 @@ func (a *Adapter) ListAttachments(ctx context.Context, messageRef string) ([]cor
 	return msg.Attachments, nil
 }
 
-// ReadAttachment downloads one attachment in memory without writing to disk.
 func (a *Adapter) ReadAttachment(ctx context.Context, query core.AttachmentQuery) (core.AttachmentContent, error) {
 	folder, uid := SplitRef(query.MessageRef, a.cfg.imapFolder)
 	if err := a.checkRef(folder, uid); err != nil {
@@ -309,12 +299,10 @@ func (a *Adapter) ReadAttachment(ctx context.Context, query core.AttachmentQuery
 	}, nil
 }
 
-// ReadChat is unsupported by IMAP/SMTP.
 func (a *Adapter) ReadChat(_ context.Context, _ core.ChatQuery) ([]core.SourceMessage, error) {
 	return nil, &core.ConnectorError{Code: core.CodeExternal, Reason: a.tr.T("msg.imap_connecteur.no_chat")} //nolint:misspell // catalogue key shared with Python
 }
 
-// ChatMembers is unsupported by IMAP/SMTP.
 func (a *Adapter) ChatMembers(_ context.Context, _ string) ([]core.SourcePerson, error) {
 	return nil, &core.ConnectorError{Code: core.CodeExternal, Reason: a.tr.T("msg.imap_connecteur.no_chat")} //nolint:misspell // catalogue key shared with Python
 }

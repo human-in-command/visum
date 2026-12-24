@@ -1,6 +1,4 @@
-// The guarded writes of the Google Messages adapter: one `POST /send` per message, authorized first, with a mandatory
-// `Idempotency-Key` derived from the confirmed pre-flight, and never replayed. Whatever leaves the write uncertain (202,
-// a pending status, no confirmed message id, an unreadable answer, a 5xx, a cut) is a write_uncertain failure.
+// Never replayed: whatever leaves the write uncertain is write_uncertain, never retried.
 
 package gmessages
 
@@ -21,7 +19,6 @@ import (
 // A send budget of the bridge is 30 s of RPC, 5 s of echo wait and 3 s of read-back: stay above it.
 const sendTimeoutSeconds = 45
 
-// SendChat posts one plain-text message in an existing conversation after checking the pre-flight authorization.
 func (c *Connector) SendChat(
 	ctx context.Context, authorization core.WriteAuthorization, message core.ChatMessageWrite,
 ) (core.WriteReceipt, error) {
@@ -40,7 +37,6 @@ func (c *Connector) SendChat(
 	return sent.receipt, err
 }
 
-// OpenChat sends the first message to one person by phone number, in one single `POST /send`. A group is unsupported.
 func (c *Connector) OpenChat(
 	ctx context.Context, authorization core.WriteAuthorization, chat core.NewChatWrite,
 ) (core.NewChatReceipt, error) {
@@ -72,7 +68,6 @@ func (c *Connector) OpenChat(
 	}, nil
 }
 
-// SendOwnerMail refuses owner mail writes after verifying the pre-flight authorization.
 func (c *Connector) SendOwnerMail(
 	_ context.Context, authorization core.WriteAuthorization, _ core.OwnerMailWrite,
 ) (core.WriteReceipt, error) {
@@ -82,7 +77,6 @@ func (c *Connector) SendOwnerMail(
 	return core.WriteReceipt{}, c.unsupported()
 }
 
-// targetPhone is the E.164 number of a person to write to, from the number first, then the user and the reference.
 func (c *Connector) targetPhone(target core.ChatTarget) (string, bool) {
 	reader := c.phones()
 	for _, candidate := range []string{target.Phone, target.User, target.Ref} {

@@ -1,8 +1,3 @@
-// SMTP delivery client over the Go standard library (net/smtp, crypto/tls, net/textproto).
-// Enforces certificate verification on TLS/STARTTLS, refuses plaintext fallback when STARTTLS is requested,
-// distinguishes pre-DATA recipient rejections (certain) from failures during/after DATA (uncertain), and
-// never exposes credentials in errors.
-
 package imap
 
 import (
@@ -171,8 +166,7 @@ func authenticateSMTP(ctx context.Context, client *smtp.Client, cfg config, tr *
 	return nil
 }
 
-// sendSMTP delivers a Bcc-stripped RFC-5322 payload over SMTP. Refusal of all recipients before DATA is a certain
-// failure; any error once DATA payload transmission starts is reported as CodeWriteUncertain.
+// A refusal before DATA is certain; any error once DATA starts is uncertain.
 func sendSMTP(ctx context.Context, cfg config, opts adapterOptions, tr *core.Translator, from string, envelope []string, payload []byte) ([]string, error) {
 	client, cleanup, err := openSMTP(ctx, cfg, opts, tr)
 	if err != nil {

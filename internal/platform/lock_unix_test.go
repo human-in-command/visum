@@ -1,7 +1,3 @@
-// Tests of the POSIX file lock, ported from the Python `tests/test_plateforme.py`: an empty path locks
-// nothing, the lock is exclusive and non-blocking answers false, the freed lock is taken again, and the
-// lock file is protected 600.
-
 //go:build unix
 
 package platform
@@ -34,7 +30,7 @@ func TestLockExclusiveNonBlocking(t *testing.T) {
 		t.Fatal("a second non-blocking taker must fail")
 	}
 	a.Release()
-	c := NewFileLock(path, true) // freed: the blocking one goes through at once
+	c := NewFileLock(path, true)
 	if !c.Acquire() {
 		t.Fatal("the freed lock is taken again")
 	}

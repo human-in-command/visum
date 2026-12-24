@@ -22,7 +22,6 @@ func waiting(count int) json.RawMessage {
 	return raw
 }
 
-// collectBacklog runs one pass over a stored backlog: the discovery answers, then the mails read, then extra.
 func collectBacklog(
 	t *testing.T,
 	cursors core.ConnectorCursors,
@@ -63,7 +62,6 @@ func historyCursors(backlog int) core.ConnectorCursors {
 func TestABacklogOverItsCapRecordsOneGapHoldingTheDroppedMails(t *testing.T) {
 	col := collectBacklog(t, historyCursors(maxBacklog+maxCollectPages+3),
 		[]reply{answer(http.StatusOK, `{"historyId":"21"}`)}, []string{"b0", "b1", "b2", "b3"})
-	// the dropped mails arrived between the start of the backlog and now
 	want := []core.CollectionGap{{Channel: mailGapChannel, From: backlogSince, To: passNowISO, Reason: core.GapPageLimit}}
 	if !slices.Equal(col.Gaps, want) {
 		t.Errorf("gaps %+v, want %+v", col.Gaps, want)

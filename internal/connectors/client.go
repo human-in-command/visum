@@ -1,6 +1,4 @@
-// The HTTP client the adapters share (ported from `assistant/connecteurs/rest.py` and the reading half of
-// `assistant/connecteurs/m365/graph.py`). One request in, one answer or one classified failure out: no redirection is
-// followed, no cookie is kept, the answer is bounded, and a write is sent once.
+// No redirection is followed, no cookie is kept, and a write is sent once.
 
 package connectors
 
@@ -19,33 +17,29 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// The default bounds of a request.
 const (
 	DefaultTimeout  = 30 * time.Second
 	DefaultMaxBytes = 10 << 20
 
-	// maxErrorBytes bounds the body kept of an error answer: enough for the code of the provider.
+	// Enough of an error answer to read the code of the provider.
 	maxErrorBytes = 64 << 10
 	userAgent     = "visum"
 )
 
-// ClientOptions builds a Client. Transport is required: there is no default, so that nothing reaches the network by
-// omission. The other zero values are the defaults, and the zero Retry never sends a read twice.
+// Transport is required: nothing reaches the network by omission.
 type ClientOptions struct {
 	Transport  http.RoundTripper
 	Clock      core.Clock
 	Translator *core.Translator
-	Timeout    time.Duration // the longest silence of an exchange
-	MaxBytes   int64         // the largest answer
+	Timeout    time.Duration
+	MaxBytes   int64
 	Retry      RetryPolicy
-	// Sleep waits between two attempts of a read; nil waits for real.
+	// nil waits for real.
 	Sleep func(ctx context.Context, pause time.Duration) error
 }
 
-// Client sends the requests of one adapter.
 type Client struct{ options ClientOptions }
 
-// NewClient checks the options and fills the defaults.
 func NewClient(options ClientOptions) (*Client, error) {
 	if options.Transport == nil || options.Clock == nil {
 		return nil, errors.New("a connector client needs a transport and a clock")
@@ -62,8 +56,7 @@ func NewClient(options ClientOptions) (*Client, error) {
 	return &Client{options: options}, nil
 }
 
-// Request is one call. Any method but GET and HEAD is a write, sent once and classified as one, unless ReadOnly says
-// that the call changes nothing a person can see: a search, a token renewal.
+// Any method but GET and HEAD is a write, sent once, unless ReadOnly says that nothing a person can see changes.
 type Request struct {
 	Method      string
 	URL         string
@@ -81,7 +74,6 @@ func (r Request) isWrite() bool {
 	return !r.ReadOnly && r.Method != http.MethodGet && r.Method != http.MethodHead
 }
 
-// target is the address of the request as an error may show it.
 func (r Request) target(address *url.URL) string {
 	if r.HidePath {
 		address = &url.URL{Scheme: address.Scheme, Host: address.Host}
@@ -89,15 +81,14 @@ func (r Request) target(address *url.URL) string {
 	return safeURL(address)
 }
 
-// Response is one answer, read whole.
 type Response struct {
 	Status int
 	Header http.Header
 	Body   []byte
 }
 
-// Do sends a request. A failure is a *core.ConnectorError. When the provider answered with an error status, the
-// response comes with it: an adapter reads its own error code there. The body of a provider is never put in a reason.
+// On an error status the response comes with the failure, so an adapter reads its own error code.
+// A provider's body never goes into a reason.
 func (c *Client) Do(ctx context.Context, request Request) (*Response, error) {
 	address, err := CheckURL(request.URL, c.options.Translator)
 	if err != nil {
@@ -122,8 +113,7 @@ func (c *Client) Do(ctx context.Context, request Request) (*Response, error) {
 	}
 }
 
-// DoJSON sends a request and decodes the answer in out (nil to ignore it). An empty answer leaves out as it is. An
-// answer that is not the expected JSON is a failure, uncertain for a write.
+// An empty answer leaves out as it is. Not the expected JSON is a failure, uncertain for a write.
 func (c *Client) DoJSON(ctx context.Context, request Request, out any) (*Response, error) {
 	request.Header = request.Header.Clone()
 	if request.Header == nil {
@@ -145,8 +135,7 @@ func (c *Client) DoJSON(ctx context.Context, request Request, out any) (*Respons
 	return response, nil
 }
 
-// UnreadableReply is the failure of an answer that does not hold what the adapter needs, such as the id of the message
-// it created: for a write, its state is then uncertain.
+// A write whose answer lacks what it created (its id) leaves its state uncertain.
 func (c *Client) UnreadableReply(request Request, status int) error {
 	call := exchange{target: "?", write: request.isWrite(), tr: c.options.Translator}
 	if address, err := CheckURL(request.URL, c.options.Translator); err == nil {

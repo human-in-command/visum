@@ -1,5 +1,3 @@
-// Tests of the configuration loader: `ASSISTANT_CONF` keeps priority, a missing file answers the
-// defaults alone, the file is laid over the defaults, and a retired setting is refused.
 package platform
 
 import (

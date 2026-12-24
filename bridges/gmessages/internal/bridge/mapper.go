@@ -1,5 +1,4 @@
-// Pure mapping between Google Messages protobuf payloads (gmproto) and the bridge REST wire types.
-// Performs zero network, disk, or clock I/O.
+// Pure: no network, disk or clock I/O.
 package bridge
 
 import (
@@ -14,8 +13,7 @@ import (
 	"go.mau.fi/mautrix-gmessages/pkg/libgm/gmproto"
 )
 
-// MediaDescriptor holds server-side attachment decryption metadata kept in memory only.
-// Decryption keys are never serialized into REST responses or logs.
+// Its keys are never serialized into REST responses or logs.
 type MediaDescriptor struct {
 	ConversationID         string
 	MessageID              string
@@ -31,14 +29,12 @@ type MediaDescriptor struct {
 	Size                   int64
 }
 
-// MediaKey uniquely identifies one cached attachment descriptor.
 type MediaKey struct {
 	ConversationID string
 	MessageID      string
 	PartID         string
 }
 
-// FormatMicrosUTC formats a Google Messages microsecond epoch timestamp as UTC RFC3339.
 func FormatMicrosUTC(us int64) string {
 	if us <= 0 {
 		return ""
@@ -46,7 +42,6 @@ func FormatMicrosUTC(us int64) string {
 	return time.UnixMicro(us).UTC().Format(time.RFC3339)
 }
 
-// SanitizeFilename strips directory traversal, path separators, NULs, control characters, and leading dots.
 func SanitizeFilename(name string) string {
 	cleaned := strings.ReplaceAll(name, "\x00", "")
 	cleaned = strings.ReplaceAll(cleaned, "\\", "/")
@@ -75,7 +70,6 @@ func SanitizeFilename(name string) string {
 	return out
 }
 
-// SanitizeASCIIFilename returns a header-safe ASCII filename for Content-Disposition.
 func SanitizeASCIIFilename(name string) string {
 	safe := SanitizeFilename(name)
 	var b strings.Builder
@@ -95,7 +89,6 @@ func SanitizeASCIIFilename(name string) string {
 	return out
 }
 
-// ConversationProtocolString maps gmproto.ConversationType to the REST protocol string.
 func ConversationProtocolString(t gmproto.ConversationType) string {
 	switch t {
 	case gmproto.ConversationType_SMS:
@@ -109,7 +102,6 @@ func ConversationProtocolString(t gmproto.ConversationType) string {
 	}
 }
 
-// ConversationStatusString maps gmproto.ConversationStatus to the REST status string.
 func ConversationStatusString(s gmproto.ConversationStatus) string {
 	switch s {
 	case gmproto.ConversationStatus_ACTIVE:
@@ -135,7 +127,6 @@ func ConversationStatusString(s gmproto.ConversationStatus) string {
 	}
 }
 
-// MessageProtocolString maps Google Messages' numeric message type to the REST protocol string.
 func MessageProtocolString(t int64) string {
 	switch t {
 	case 1:
@@ -149,7 +140,6 @@ func MessageProtocolString(t int64) string {
 	}
 }
 
-// MapParticipant converts one gmproto.Participant to its REST representation.
 func MapParticipant(p *gmproto.Participant) Participant {
 	if p == nil {
 		return Participant{}
@@ -178,8 +168,7 @@ func MapParticipant(p *gmproto.Participant) Participant {
 	}
 }
 
-// MapConversation converts one gmproto.Conversation to its REST representation.
-// Latest-message preview text is intentionally omitted so callers always read messages at the source.
+// The latest-message preview is omitted on purpose: callers read messages at the source.
 func MapConversation(conv *gmproto.Conversation) Chat {
 	if conv == nil {
 		return Chat{Participants: []Participant{}}
@@ -293,7 +282,6 @@ func safePartID(actionMessageID, msgID string, idx int) string {
 	return cleaned
 }
 
-// MapMessage converts one gmproto.Message to its REST representation plus server-side media descriptors.
 func MapMessage(msg *gmproto.Message, fallbackConvID string, conv *gmproto.Conversation) (Message, []MediaDescriptor) {
 	if msg == nil {
 		return Message{Attachments: []Attachment{}, Reactions: []Reaction{}}, nil
@@ -469,7 +457,6 @@ func MapMessage(msg *gmproto.Message, fallbackConvID string, conv *gmproto.Conve
 	}, descriptors
 }
 
-// MapSettings extracts SIM metadata and optional IsDefaultSMSApp from a Settings event.
 func MapSettings(s *gmproto.Settings) ([]SIMInfo, *bool) {
 	if s == nil {
 		return []SIMInfo{}, nil

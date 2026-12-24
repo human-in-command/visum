@@ -1,6 +1,3 @@
-// Dry-run planned provider requests for the Gmail adapter (`requetes_mail` in
-// `assistant/connecteurs/gmail/connecteur.py`). Pure description: makes no network call.
-
 //nolint:misspell // the internal keys are French, translated at the boundary
 package gmail
 
@@ -8,7 +5,6 @@ import "github.com/human-in-command/visum/internal/core"
 
 var _ core.ConnectorMailRequests = (*Connector)(nil)
 
-// MailRequests returns the ordered Gmail calls a mail write would issue without executing them.
 func (c *Connector) MailRequests(req core.MailRequestsRequest) []core.OrderedObject {
 	tr := c.environment.Translator
 	call := func(method, path string, extra core.Field) core.OrderedObject {

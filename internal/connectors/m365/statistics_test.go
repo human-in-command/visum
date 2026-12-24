@@ -22,7 +22,7 @@ func TestTheAnswersOfGraphAreCounted(t *testing.T) {
 	valid := stored(time.Hour)
 	ok := answer(http.StatusOK, `{"id":"a"}`)
 	provider := &microsoft{answers: []reply{ok,
-		answer(http.StatusUnauthorized, `{}`), answer(http.StatusOK, renewedAnswer), ok, // the refusal and the renewal are no call
+		answer(http.StatusUnauthorized, `{}`), answer(http.StatusOK, renewedAnswer), ok,
 		answer(http.StatusServiceUnavailable, ``), ok, answer(http.StatusTooManyRequests, ``, "Retry-After", "5"), ok,
 		answer(http.StatusTooManyRequests, ``, "Retry-After", "120"),
 	}}
@@ -48,7 +48,6 @@ func TestTheAnswersOfGraphAreCounted(t *testing.T) {
 		t.Errorf("after a reset: %s", got)
 	}
 
-	// A token refused twice is a call that failed, as in Python.
 	provider = &microsoft{answers: []reply{answer(http.StatusUnauthorized, `{}`), answer(http.StatusOK, renewedAnswer),
 		answer(http.StatusUnauthorized, `{}`)}}
 	opened = openAccount(t, provider, &valid, application())

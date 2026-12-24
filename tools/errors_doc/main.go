@@ -1,10 +1,6 @@
-// Command errors_doc regenerates the error reference page (docs/reference/ERRORS.md) from the error catalogue
-// (locales/errors.json), keeping the hand-written introduction of the page. Run it from the repository root:
+// Command errors_doc regenerates docs/reference/ERRORS.md from locales/errors.json, keeping its hand-written introduction. Run it from the repository root:
 //
 //	go run ./tools/errors_doc
-//
-// It is the only writer of the generated part of the page; internal/core's errors_doc_test fails when the committed
-// page differs from the render.
 package main
 
 import (

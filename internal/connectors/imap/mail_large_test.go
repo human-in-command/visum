@@ -1,6 +1,3 @@
-// One mail never stops an account: a mail too large to fetch whole enters cut, an unreadable one is set aside as a gap,
-// and only a failure of the exchange stops the pass. No network, no server: the answers are given.
-
 package imap
 
 import (
@@ -91,7 +88,6 @@ func TestFetchBounded(t *testing.T) {
 	}
 }
 
-// The literal over the limit is dropped and the exchange stays in step.
 func TestAnOversizeLiteralIsDiscarded(t *testing.T) {
 	n := maxIMAPLiteralBytes + 1
 	stream := "* 1 FETCH (UID 7 RFC822 {" + strconv.Itoa(n) + "}\r\n" + strings.Repeat("x", n) + ")\r\nA0001 OK done\r\n"
@@ -166,7 +162,6 @@ func cutTranslator(t *testing.T) *core.Translator {
 	return tr
 }
 
-// A mail the server refuses to give is a gap of its own, and the pass goes on to the next ones.
 func TestARefusedMailIsSetAsideAsAGap(t *testing.T) {
 	a := &Adapter{tr: cutTranslator(t), clock: contracttest.Clock{}}
 	fetch := func(uid int) (fetchedMail, error) {
@@ -189,7 +184,6 @@ func TestARefusedMailIsSetAsideAsAGap(t *testing.T) {
 	}
 }
 
-// A refused mail is still dated, so that its gap covers it.
 func TestARefusedMailIsDated(t *testing.T) {
 	dated := scriptedAnswer{kind: "OK", lines: []imapLine{{text: `* 1 FETCH (UID 7 INTERNALDATE ` +
 		`"02-Jan-2026 10:00:00 +0000")`}}}

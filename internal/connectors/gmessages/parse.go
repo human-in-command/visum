@@ -1,6 +1,3 @@
-// Pure parsing of the bridge payloads (`GET /chats`, `/chats/{id}/messages`, `/chats/{id}/participants`) into core values:
-// references, instants, members, channels, messages and attachment descriptors. No network call, no clock.
-
 package gmessages
 
 import (
@@ -22,8 +19,7 @@ type listPage struct {
 	nextCursor string
 }
 
-// parseList reads a list answer: a bare list, `{"results": {"data": [...], "pagination": {...}}}`, `{"results": [...]}`
-// or `{"data": [...]}`. ok is false for anything else, so that an unexpected answer is never read as an empty list.
+// ok is false for anything else: an unexpected answer is never an empty list.
 func parseList(body []byte) (listPage, bool) {
 	decoded, ok := wire.DecodeJSON(body)
 	if !ok {
@@ -67,7 +63,6 @@ func listFromData(data, pagination any, container map[string]any) (listPage, boo
 	return page, true
 }
 
-// parseObject reads the `results` object of an answer.
 func parseObject(body []byte) (map[string]any, bool) {
 	decoded, ok := wire.DecodeJSON(body)
 	if !ok {
@@ -81,7 +76,6 @@ func parseObject(body []byte) (map[string]any, bool) {
 	return res, ok
 }
 
-// withoutPrefix strips the `gm:` prefix when there is one.
 func withoutPrefix(ref any) string {
 	s := wire.String(ref)
 	if len(s) >= len(RefPrefix)+1 && strings.EqualFold(s[:len(RefPrefix)+1], RefPrefix+":") {
@@ -99,7 +93,7 @@ func channelRef(conversationID any) string {
 
 func messageRef(messageID any) string { return channelRef(messageID) }
 
-// instantISO reads an RFC 3339 text or an epoch (seconds, milliseconds or microseconds) as UTC; "" when unreadable.
+// An RFC 3339 text or an epoch (seconds, milliseconds or microseconds); "" when unreadable.
 func instantISO(value, fallbackUS any) string {
 	switch typed := value.(type) {
 	case nil, bool:
@@ -170,7 +164,6 @@ func chatParticipants(chat map[string]any) []map[string]any {
 	return wire.ToObjects(list)
 }
 
-// ownerParticipantIDs are the participant ids the bridge marks `is_me` on a chat.
 func ownerParticipantIDs(chat map[string]any) []string {
 	var ids []string
 	for _, p := range chatParticipants(chat) {
@@ -183,7 +176,6 @@ func ownerParticipantIDs(chat map[string]any) []string {
 	return ids
 }
 
-// ownerPhonesOfChat are the numbers of the `is_me` participants of a chat.
 func (p phoneReader) ownerPhonesOfChat(chat map[string]any) []string {
 	var phones []string
 	for _, item := range chatParticipants(chat) {
@@ -213,7 +205,6 @@ func (p phoneReader) matches(item map[string]any, participantID, phone, number s
 	return false
 }
 
-// matchingParticipants are the participants that are this one, the visible ones first.
 func (p phoneReader) matchingParticipants(
 	source []map[string]any, participantID, phone, number string,
 ) []map[string]any {
@@ -231,7 +222,6 @@ func (p phoneReader) matchingParticipants(
 	return append(visible, hidden...)
 }
 
-// isSingleCounterpart is true for a 1-on-1 conversation with at most one counterpart other than the owner.
 func (p phoneReader) isSingleCounterpart(chat map[string]any) bool {
 	if chat == nil || wire.Bool(chat["is_group"]) {
 		return false
@@ -262,7 +252,7 @@ type nameQuery struct {
 	participants                         []map[string]any
 }
 
-// resolveName prefers the contact name the phone knows over a raw number; a label only, never an identity.
+// A name is a label only, never an identity.
 func (p phoneReader) resolveName(q nameQuery) string {
 	source := q.participants
 	if source == nil {
@@ -296,7 +286,7 @@ func (p phoneReader) resolveName(q nameQuery) string {
 	return ""
 }
 
-// participantMember is a participant as a member; the display name is only a label.
+// The display name is only a label.
 func (p phoneReader) participantMember(item, chat map[string]any, participants []map[string]any) core.SourcePerson {
 	owner := wire.Bool(item["is_me"])
 	phone, id := "", ""
@@ -314,7 +304,6 @@ func (p phoneReader) participantMember(item, chat map[string]any, participants [
 	return core.SourcePerson{Name: name, Phone: phone, MessagingID: messagingID(cmp.Or(phone, id))}
 }
 
-// mergeMembers keeps the first mention of a person and lets a real name replace a number used as a name.
 func (p phoneReader) mergeMembers(groups ...[]core.SourcePerson) []core.SourcePerson {
 	byKey := map[string]int{}
 	out := []core.SourcePerson{}
@@ -349,7 +338,6 @@ func membersFromMessages(messages []core.SourceMessage) []core.SourcePerson {
 	return out
 }
 
-// channel is a bridge chat as a channel, nil-ok false when it is ignored or unusable.
 func (p phoneReader) channel(raw map[string]any, messages []core.SourceMessage) (core.SourceChannel, bool) {
 	if raw == nil || isIgnoredChat(raw) {
 		return core.SourceChannel{}, false
@@ -418,7 +406,6 @@ func attachmentType(mimeType any, name string) string {
 	return "application/octet-stream"
 }
 
-// attachmentFiles are the `attachments[]` of a message; the id of a file is `<conversation>::<message>::<part>`.
 func attachmentFiles(raw map[string]any, convID, msgID string) []core.SourceFile {
 	list, _ := raw["attachments"].([]any)
 	var files []core.SourceFile
@@ -475,8 +462,6 @@ func (p phoneReader) sender(raw, chat map[string]any, direction string) (core.So
 	return core.SourcePerson{Name: name, Phone: phone, MessagingID: messagingID(cmp.Or(phone, id))}, fromOwner
 }
 
-// message is a bridge message as a core message. ok is false for a tombstone, a deleted or system message, an unreadable
-// instant, and a message of an ignored chat. chat is the parent chat payload when it is known.
 func (p phoneReader) message(raw, chat map[string]any, conversationID string) (core.SourceMessage, bool) {
 	if raw == nil || wire.Bool(raw["is_tombstone"]) || wire.Bool(raw["is_deleted"]) {
 		return core.SourceMessage{}, false
@@ -519,7 +504,7 @@ func (p phoneReader) message(raw, chat map[string]any, conversationID string) (c
 
 func boolPtr(v bool) *bool { return &v }
 
-// messageReadState reports the source read state (`true`, `false`, or `nil` when unknown) from `est_message_lu`.
+// The read state: true, false, or nil when unknown.
 func messageReadState(raw map[string]any, receivedAt string, fromOwner bool, chat map[string]any) *bool {
 	if fromOwner {
 		return boolPtr(true)
@@ -561,7 +546,6 @@ func nonEmpty(s string) any {
 	return s
 }
 
-// normalizeMessages are the messages kept from a page, oldest first.
 func (p phoneReader) normalizeMessages(raws []map[string]any, chat map[string]any, conversationID string) []core.SourceMessage {
 	out := make([]core.SourceMessage, 0, len(raws))
 	for _, raw := range raws {

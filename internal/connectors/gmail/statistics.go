@@ -1,6 +1,3 @@
-// Request and retry statistics for the Gmail connector (ported from `statistiques` of
-// `assistant/connecteurs/gmail/api.py`).
-
 package gmail
 
 import (
@@ -63,13 +60,11 @@ func (s *callStats) reset() {
 	s.statuses, s.counts, s.waited = nil, nil, 0
 }
 
-// ResetStatistics starts a new count.
 func (c *Connector) ResetStatistics() {
 	c.api.stats.reset()
 	c.api.throttle.forget()
 }
 
-// Statistics reports the HTTP counts and backoff waits since the last reset, using the keys shared with Python.
 func (c *Connector) Statistics() core.OrderedObject {
 	longest := 0.0
 	if wait := c.api.throttle.wait(); wait != nil {

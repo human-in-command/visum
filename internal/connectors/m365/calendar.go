@@ -1,6 +1,4 @@
-// The reads of the calendar (ported from `_collecter_agenda`, `lire_agenda` and `lire_evenement` of
-// `assistant/connecteurs/m365/connecteur.py`): the coming days at each pass, a window or one event on demand. Graph has
-// one calendar for the account: the calendars a caller names are those of other connectors, and change nothing here.
+// Graph has one calendar per account: a calendar named by a caller changes nothing here.
 
 package m365
 
@@ -15,16 +13,14 @@ import (
 
 const (
 	defaultCalendarDays = 14
-	maxCollectedPages   = 10 // of a hundred events
+	maxCollectedPages   = 10
 	maxWindowPages      = 5
 )
 
 var _ core.ConnectorCalendarRead = (*Connector)(nil)
 
-// inUTC asks for the times in UTC, and not in the zone of the mailbox.
 func inUTC() http.Header { return http.Header{"Prefer": {`outlook.timezone="UTC"`}} }
 
-// collectCalendar is the section of the calendar. Its cursor is the signature of each event of the window.
 func collectCalendar(ctx context.Context, p *pass, found *core.Collection) (bool, error) {
 	window, err := calendarWindow(p)
 	if err != nil {
@@ -55,7 +51,6 @@ func collectCalendar(ctx context.Context, p *pass, found *core.Collection) (bool
 	return !known, setCursor(found.Cursors, sectionCalendar, next)
 }
 
-// calendarWindow goes from midnight today, where the owner is, to midnight so many days later.
 func calendarWindow(p *pass) (core.TimeSpan, error) {
 	days := p.request.CalendarDays
 	if days <= 0 {
@@ -72,7 +67,6 @@ func calendarWindow(p *pass) (core.TimeSpan, error) {
 	return core.TimeSpan{Start: start, End: end}, nil
 }
 
-// ReadCalendar reads the events of a window.
 func (c *Connector) ReadCalendar(ctx context.Context, window core.TimeSpan, _ string) ([]core.SourceEvent, bool, error) {
 	return c.readEvents(ctx, window, maxWindowPages)
 }
@@ -88,7 +82,6 @@ func (c *Connector) readEvents(ctx context.Context, window core.TimeSpan, maxPag
 	return events, truncated, err
 }
 
-// ReadEvent reads an event by its id, and when Graph knows none, by its iCalendar UID.
 func (c *Connector) ReadEvent(ctx context.Context, ref, _ string) ([]core.SourceEvent, error) {
 	ref = strings.TrimSpace(ref)
 	if isBlankID(ref) {

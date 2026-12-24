@@ -1,5 +1,4 @@
-// Google Calendar event normalization and Python-compatible SHA-256 signatures (ported from `analyser_evenement` of
-// `assistant/connecteurs/gmail/agenda.py`). Pure: no network, no store, and no clock reads.
+// Signatures are stored with each event: their format must not change.
 
 package gmail
 

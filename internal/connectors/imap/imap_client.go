@@ -1,7 +1,3 @@
-// Minimal RFC-3501 IMAP4rev1 client over the Go standard library (net, crypto/tls, bufio).
-// Supports implicit TLS, STARTTLS (refusing plaintext fallback), and plain connections with strict
-// certificate verification, bounded deadlines, and zero secret leakage in errors.
-
 package imap
 
 import (
@@ -230,7 +226,7 @@ func parseLiteralSize(line string) (int, bool) {
 type imapLine struct {
 	text     string
 	literals [][]byte
-	oversize bool // a literal over maxIMAPLiteralBytes was read and dropped
+	oversize bool
 }
 
 func (c *imapClient) readResponseUnit(ctx context.Context) (imapLine, error) {
@@ -263,8 +259,7 @@ func (c *imapClient) readResponseUnit(ctx context.Context) (imapLine, error) {
 	}
 }
 
-// readLiteral reads the size bytes of a literal into buf, or drops them when buf is nil. Its delay is the reader's
-// (idleReader): a large mail on a slow link is not a silent server.
+// Its delay is the reader's: a large mail on a slow link is not a silent server.
 func (c *imapClient) readLiteral(ctx context.Context, size int, buf []byte) error {
 	c.setDeadline()
 	var err error
@@ -311,7 +306,7 @@ func (c *imapClient) writeBytes(ctx context.Context, data []byte) error {
 }
 
 type imapStatus struct {
-	kind string // "OK", "NO", "BAD"
+	kind string
 	text string
 }
 
@@ -329,7 +324,6 @@ func (c *imapClient) run(ctx context.Context, args ...imapArg) (imapStatus, []im
 			buf.WriteString(quoteIMAPString(arg.value))
 			continue
 		}
-		// Non-ASCII or control characters use an IMAP synchronizing literal.
 		fmt.Fprintf(&buf, "{%d}\r\n", len(arg.value))
 		if err := c.writeBytes(ctx, buf.Bytes()); err != nil {
 			return imapStatus{}, nil, err
@@ -410,7 +404,7 @@ func (c *imapClient) login(ctx context.Context, user, password string, tr *core.
 	return nil
 }
 
-// examineArgs opens a folder read-only: nothing in it changes, and no \Seen flag is set by a fetch.
+// EXAMINE: no \Seen flag is set by a fetch.
 func examineArgs(folder string) []imapArg {
 	return []imapArg{rawArg("EXAMINE"), stringArg(folder)}
 }
@@ -477,13 +471,10 @@ func (c *imapClient) uidSearch(ctx context.Context, args ...imapArg) ([]int, err
 	return uids, nil
 }
 
-// fetchMailArgs is the UID FETCH of one mail with its FLAGS in the same round trip.
 func fetchMailArgs(uid string) []imapArg {
 	return []imapArg{rawArg("UID"), rawArg("FETCH"), rawArg(uid), rawArg("(FLAGS RFC822)")}
 }
 
-// uidFetchMail fetches one mail by UID with its FLAGS, cut when it is too large (fetchBounded). The folder is
-// EXAMINEd, so no fetch sets the \Seen flag: the flags are read, never changed.
 func (c *imapClient) uidFetchMail(ctx context.Context, uid string) (fetchedMail, error) {
 	mail, err := fetchBounded(c.exchange(ctx), uid, fetchMailArgs(uid))
 	if errors.Is(err, errFetchRefused) {

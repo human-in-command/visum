@@ -1,5 +1,3 @@
-// The table of rights by part and level. Pure.
-
 package m365
 
 import (
@@ -66,7 +64,6 @@ func TestDraftMailReadCalendarNoChatAsksNoWriteItRefuses(t *testing.T) {
 	}
 }
 
-// A level says nothing of the parts that have no key: they keep their rights.
 func TestOneKeyLeavesTheOtherParts(t *testing.T) {
 	asked := strings.Fields(scopesWithin(signInScopes, core.AccountParts{Chat: core.LevelOff}))
 	for _, right := range []string{"Mail.Read", "Mail.Send", "Mail.ReadWrite", "Calendars.ReadWrite"} {

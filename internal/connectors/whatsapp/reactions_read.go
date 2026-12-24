@@ -1,6 +1,3 @@
-// Pure parsing of the reaction fields GOWA attaches to a message payload (field "reactions" of
-// GET /chat/{chat_jid}/messages) into core.SourceReaction entries, with no network call and no clock.
-
 package whatsapp
 
 import (
@@ -10,9 +7,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// parseReactions turns the reaction entries of one GOWA message into normalized core.SourceReaction
-// entries. A missing, empty or unreadable payload yields nil: the message is collected as before,
-// without reactions, so existing collection and cursors stay unchanged when no reactions are present.
+// A missing or unreadable payload yields nil: cursors stay unchanged when no reaction is present.
 func parseReactions(raw any) []core.SourceReaction {
 	items, ok := raw.([]any)
 	if !ok || len(items) == 0 {
@@ -30,8 +25,6 @@ func parseReactions(raw any) []core.SourceReaction {
 	return out
 }
 
-// parseReaction turns one GOWA chat reaction into a core.SourceReaction. The emoji is required;
-// everything else is derived or left blank when GOWA does not tell it.
 func parseReaction(raw any) (core.SourceReaction, bool) {
 	item, ok := raw.(map[string]any)
 	if !ok {

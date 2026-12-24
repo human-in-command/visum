@@ -1,6 +1,3 @@
-// The Gmail connector: registration, opening, capability declaration, connection rights, send mode, owner profile,
-// and clear refusal of unsupported chat operations (ported from `assistant/connecteurs/gmail/connecteur.py`).
-
 package gmail
 
 import (
@@ -21,7 +18,6 @@ const (
 	sendAsPath  = "/settings/sendAs"
 )
 
-// Connector reads and writes one Google / Gmail account.
 type Connector struct {
 	environment connectors.Environment
 	tokens      *connectors.TokenKeeper
@@ -30,27 +26,22 @@ type Connector struct {
 
 	ownerMu   sync.Mutex
 	owner     *core.SourceAccount
-	historyID string // mailbox history position read with the profile, the start of the next resume cursor
+	historyID string
 }
 
-// String names the connector and nothing it holds.
+// Names the connector only: what it holds stays out of logs.
 func (*Connector) String() string { return "gmail.Connector(source=" + Name + ")" }
 
-// GoString names the connector and nothing it holds.
 func (c *Connector) GoString() string { return c.String() }
 
-// Format names the connector under every verb.
 func (c *Connector) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, c.String()) }
 
-// MarshalText names the connector in structured encoding.
 func (c *Connector) MarshalText() ([]byte, error) { return []byte(c.String()), nil }
 
-// Register adds the Gmail connector to registry under Name.
 func Register(registry *connectors.Registry, tr *core.Translator) error {
 	return registry.RegisterWithCapabilities(Name, Open, (&Connector{}).Capabilities(), tr)
 }
 
-// Open opens the connector in an environment without making any network call.
 func Open(environment connectors.Environment) (core.ConnectorRead, error) {
 	limits, stats := &throttle{}, &callStats{}
 	environment.Sleep = stats.counting(environment.Wait)
@@ -85,7 +76,6 @@ func Open(environment connectors.Environment) (core.ConnectorRead, error) {
 	}, nil
 }
 
-// Capabilities declares what the Gmail and Google Calendar connector supports.
 func (*Connector) Capabilities() core.ConnectorCapabilities {
 	return core.ConnectorCapabilities{
 		Source:              Name,
@@ -103,7 +93,6 @@ func (*Connector) Capabilities() core.ConnectorCapabilities {
 	}
 }
 
-// Rights tells the state of the stored OAuth token without making a network call.
 func (c *Connector) Rights(ctx context.Context) (core.ConnectorRights, error) {
 	token, err := c.tokens.Token(ctx)
 	var failure *core.ConnectorError
@@ -116,7 +105,6 @@ func (c *Connector) Rights(ctx context.Context) (core.ConnectorRights, error) {
 	return tokenRights(token, c.environment), nil
 }
 
-// DraftOnly reports whether outbound mail is restricted to drafts (true unless ENVOI=direct).
 func (c *Connector) DraftOnly(context.Context) (bool, error) {
 	direct, err := isDirectSend(c.environment)
 	if err != nil {
@@ -125,7 +113,6 @@ func (c *Connector) DraftOnly(context.Context) (bool, error) {
 	return !direct, nil
 }
 
-// Owner returns the Gmail profile address of the account, cached after the first read.
 func (c *Connector) Owner(ctx context.Context) (core.SourceAccount, error) {
 	c.ownerMu.Lock()
 	defer c.ownerMu.Unlock()
@@ -135,7 +122,6 @@ func (c *Connector) Owner(ctx context.Context) (core.SourceAccount, error) {
 			return core.SourceAccount{}, err
 		}
 		if !complete {
-			// The alias list could not be read: serve the profile address now, ask again on the next call.
 			return owner, nil
 		}
 		c.owner = &owner
@@ -145,15 +131,13 @@ func (c *Connector) Owner(ctx context.Context) (core.SourceAccount, error) {
 	return owner, nil
 }
 
-// profileHistoryID is the mailbox history position read with the last profile ("" when unknown).
 func (c *Connector) profileHistoryID() string {
 	c.ownerMu.Lock()
 	defer c.ownerMu.Unlock()
 	return c.historyID
 }
 
-// readOwner reads the profile address and the send-as aliases, which all count as the owner. complete is false when
-// the alias list could not be read for a reason other than authentication, so the caller does not cache it.
+// complete is false when the aliases could not be read, so the owner is not cached.
 func (c *Connector) readOwner(ctx context.Context) (owner core.SourceAccount, complete bool, err error) {
 	var profile struct {
 		EmailAddress string `json:"emailAddress"`
@@ -170,6 +154,7 @@ func (c *Connector) readOwner(ctx context.Context) (owner core.SourceAccount, co
 		}
 	}
 	c.historyID = strings.TrimSpace(profile.HistoryID)
+	// Unreadable aliases serve the profile address alone, and the owner is asked again on the next call.
 	aliases, err := c.readAliases(ctx)
 	if endsPass(ctx, err) {
 		return core.SourceAccount{}, false, err
@@ -177,7 +162,6 @@ func (c *Connector) readOwner(ctx context.Context) (owner core.SourceAccount, co
 	return core.SourceAccount{Mail: address, Addresses: appendUnique([]string{address}, aliases...)}, err == nil, nil
 }
 
-// readAliases lists the addresses the account may send as (`sendAs`), lower-cased.
 func (c *Connector) readAliases(ctx context.Context) ([]string, error) {
 	var list struct {
 		SendAs []struct {
@@ -211,7 +195,7 @@ func (c *Connector) forgetOwner() {
 	c.ownerMu.Unlock()
 }
 
-// ReadChat refuses chat reads clearly because Gmail has no chat streams.
+// Gmail has no chat streams.
 func (c *Connector) ReadChat(context.Context, core.ChatQuery) ([]core.SourceMessage, error) {
 	return nil, &core.ConnectorError{
 		Code:   core.CodeExternal,
@@ -219,7 +203,7 @@ func (c *Connector) ReadChat(context.Context, core.ChatQuery) ([]core.SourceMess
 	}
 }
 
-// ChatMembers refuses chat member reads clearly because Gmail has no chat streams.
+// Gmail has no chat streams.
 func (c *Connector) ChatMembers(context.Context, string) ([]core.SourcePerson, error) {
 	return nil, &core.ConnectorError{
 		Code:   core.CodeExternal,

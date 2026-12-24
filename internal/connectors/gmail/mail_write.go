@@ -1,7 +1,4 @@
-// Guarded Gmail mail and chat writes (ported from `assistant/connecteurs/gmail/connecteur.py`): every outbound
-// mail enforces WriteAuthorization, verifies ENVOI=direct unless DraftOnly is requested, creates a MIME draft, reads it
-// back via format=raw, verifies recipients, attachments, inline images, and subject, and only then calls drafts.send.
-// Any failure before drafts.send deletes the draft and stays certain; SendChat refuses clearly.
+// A failure before drafts.send deletes the draft and is certain.
 
 package gmail
 
@@ -23,7 +20,6 @@ const (
 	maxErrorDetailRunes = 200
 )
 
-// SendChat verifies pre-flight authorization first, then refuses because Gmail has no chat streams.
 func (c *Connector) SendChat(
 	_ context.Context,
 	authorization core.WriteAuthorization,
@@ -39,7 +35,6 @@ func (c *Connector) SendChat(
 	}
 }
 
-// SendOwnerMail sends a plain-text notification mail to the owner's Gmail profile address alone.
 func (c *Connector) SendOwnerMail(
 	ctx context.Context,
 	authorization core.WriteAuthorization,
@@ -75,7 +70,6 @@ func (c *Connector) SendOwnerMail(
 	return receipt.WriteReceipt, nil
 }
 
-// WriteMail creates a verified Gmail draft and sends it unless DraftOnly is true.
 func (c *Connector) WriteMail(
 	ctx context.Context,
 	authorization core.WriteAuthorization,

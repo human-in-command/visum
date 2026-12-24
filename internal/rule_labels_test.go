@@ -8,9 +8,7 @@ import (
 	"testing"
 )
 
-// TestRuleLiteralsAreKeys fails when a production refusal of internal/core names its rule with a literal instead of
-// a rule_label locale key: such a label would stay in French in an English installation. The kept literals are the
-// ones the owner decided to leave as they are (issue #830). Pure: it reads source files only.
+// The literals kept are the ones the owner decided to leave (#830).
 func TestRuleLiteralsAreKeys(t *testing.T) {
 	kept := map[string]bool{"mail": true, "pre-flight": true, "[notification] mode": true}
 	literal := regexp.MustCompile(`(?:\bRule:\s*|\brule\s*:?=\s*)"([^"]*)"`)
@@ -29,8 +27,7 @@ func TestRuleLiteralsAreKeys(t *testing.T) {
 				t.Errorf("%s: rule label %q is a literal, want a rule_label locale key", rel, m[1])
 			}
 		}
-		// A label passed as an argument (capRefusal) is not a Rule: field: a setting name written as a
-		// literal is one, wherever it appears.
+		// A label passed as an argument (capRefusal) is not a Rule; a setting name written as a literal is.
 		for _, m := range settingLiteral.FindAllStringSubmatch(string(data), -1) {
 			t.Errorf("%s: setting label %q is a literal, want a rule_label locale key", rel, m[1])
 		}

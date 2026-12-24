@@ -1,7 +1,3 @@
-// The content of a file, in memory: those of a mail here (ported from `telecharger_piece_detail` of
-// `assistant/connecteurs/m365/connecteur.py`): a file as it is, an attached mail as an `.eml` with its text. A link to a
-// hosted file and any other attached item are refused, each with its own words.
-
 package m365
 
 import (
@@ -21,13 +17,11 @@ import (
 )
 
 const (
-	// maxFileBytes is the largest file read (`PIECE_LECTURE_MAX`).
 	maxFileBytes = 100 << 20
 	typeRawMail  = "message/rfc822"
 	mailSuffix   = ".eml"
 )
 
-// graphFile is an attachment with its content, or with the kind of the item it holds.
 type graphFile struct {
 	graphAttachment
 	Content []byte `json:"contentBytes"`
@@ -37,7 +31,6 @@ type graphFile struct {
 	} `json:"item"`
 }
 
-// ReadAttachment reads one file of a mail, of a chat or of a team channel: the channel says which (`voie_piece`).
 func (c *Connector) ReadAttachment(ctx context.Context, query core.AttachmentQuery) (core.AttachmentContent, error) {
 	limit := int64(maxFileBytes)
 	if query.MaxBytes > 0 {
@@ -59,7 +52,7 @@ func (c *Connector) readMailFile(ctx context.Context, query core.AttachmentQuery
 	}
 	path += "/attachments/" + escapeID(query.FileID)
 	var file graphFile
-	// The content comes in base64, a third longer than the file, with the fields around it.
+	// Base64 makes the content a third longer than the file.
 	if err := c.graph.getUpTo(ctx, path, nil, limit+limit/2+1<<20, &file); err != nil {
 		return core.AttachmentContent{}, c.mailFailure(err)
 	}
@@ -109,8 +102,8 @@ func (c *Connector) refusedAttachment(file graphFile) error {
 	return &core.ConnectorError{Code: core.CodeExternal, Reason: reason}
 }
 
-// attachedMail reads a raw mail. It never fails: what cannot be read is empty. The files of this mail have no id: they
-// stay in the `.eml`.
+// It never fails: what cannot be read is empty.
+// The files of this mail have no id: they stay in the `.eml`.
 func attachedMail(raw []byte) *core.SourceMessage {
 	read, err := mail.ReadMessage(bytes.NewReader(raw))
 	if err != nil {
@@ -139,16 +132,13 @@ func attachedMail(raw []byte) *core.SourceMessage {
 	return message
 }
 
-// maxPartDepth bounds the parts inside parts.
 const maxPartDepth = 20
 
-// mailParts gathers the first plain text, the first HTML text and the files of a raw mail.
 type mailParts struct {
 	plain, html *string
 	files       []core.SourceFile
 }
 
-// partHeader is the header of a mail or of one of its parts.
 type partHeader interface{ Get(key string) string }
 
 func (p *mailParts) add(header partHeader, raw []byte, depth int) {

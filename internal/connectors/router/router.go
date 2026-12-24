@@ -1,9 +1,4 @@
-// The external project-directory router (ported from `assistant/routeurs/commande.py` and the
-// registry of `assistant/routeurs/registre.py`): an outer tool is asked who handles a request and
-// what its projects are, JSON on stdout, by explicit argv — never a shell. The request replaces a
-// `{query}` argument or is appended as one argument. Every failure answers as an external failure
-// carrying no payload beyond the tool's own truncated complaint. It implements core.ExternalRouter;
-// the store layer injects it optionally, nil keeping the local base alone.
+// Never through a shell; a failure carries no payload beyond the tool's truncated complaint.
 
 package router
 
@@ -19,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/connectors/bridge"
 )
 
-// The catalogue codes of a router failure, by their internal names.
 const (
 	codeConfigInvalid = "config_invalide" //nolint:misspell // catalogue internal code
 	codeExternal      = "externe"         //nolint:misspell // catalogue internal code
@@ -28,13 +22,11 @@ const (
 // DefaultTimeoutSeconds is the router delay when [routage] delai_s says nothing. //nolint:misspell // configuration names, shared with Python
 const DefaultTimeoutSeconds = 15
 
-// QueryPlaceholder is the argument a routing query replaces (`{query}`).
 const QueryPlaceholder = "{query}"
 
 // routingSection is the [routage] configuration section. //nolint:misspell // configuration names, shared with Python
 const routingSection = "routage" //nolint:misspell // configuration section name, shared with Python
 
-// CommandRouter is the configured external router. It implements core.ExternalRouter.
 type CommandRouter struct {
 	name            string
 	command         []string
@@ -45,10 +37,9 @@ type CommandRouter struct {
 
 var _ core.ExternalRouter = (*CommandRouter)(nil)
 
-// Option customizes a CommandRouter at construction.
 type Option func(*CommandRouter)
 
-// WithRunner injects the process runner (nil keeps the real one).
+// Nil keeps the real runner.
 func WithRunner(run Runner) Option {
 	return func(r *CommandRouter) {
 		if run != nil {
@@ -57,7 +48,6 @@ func WithRunner(run Runner) Option {
 	}
 }
 
-// WithTimeoutSeconds bounds every call (at least one second).
 func WithTimeoutSeconds(seconds int) Option {
 	return func(r *CommandRouter) {
 		if seconds < 1 {
@@ -67,8 +57,7 @@ func WithTimeoutSeconds(seconds int) Option {
 	}
 }
 
-// New builds a router from its command texts: the who-handles command and the optional project-list
-// command, each split POSIX-style into an argv (no shell ever sees the result).
+// No shell ever sees the result.
 func New(name, commandText, projectsText string, opts ...Option) (*CommandRouter, error) {
 	if strings.TrimSpace(name) == "" {
 		name = "commande"
@@ -133,11 +122,9 @@ func splitRouterCommand(text, key string) ([]string, error) {
 	return argv, nil
 }
 
-// Name is the router name the answers carry.
 func (r *CommandRouter) Name() string { return r.name }
 
-// WithQuery puts one query into an argv (`avec_requete`): it replaces `{query}`, or is appended as
-// a single argument. No shell quoting is involved anywhere.
+// No shell quoting is involved anywhere.
 func WithQuery(argv []string, query string) []string {
 	out := make([]string, len(argv))
 	replaced := false
@@ -183,7 +170,7 @@ func (r *CommandRouter) call(ctx context.Context, argv []string) (string, error)
 	return result.Stdout, nil
 }
 
-// Projects is the outer project list, or (nil, false, nil) when no project command is set.
+// (nil, false, nil) when no project command is set.
 func (r *CommandRouter) Projects(ctx context.Context) ([]core.ExternalProject, bool, error) {
 	if len(r.projectsCommand) == 0 {
 		return nil, false, nil
@@ -200,8 +187,7 @@ func (r *CommandRouter) Projects(ctx context.Context) ([]core.ExternalProject, b
 	return projects, true, nil
 }
 
-// WhoHandles asks every query the request yields and makes candidates of the answers (the project
-// list failure only thins them, as in the reference).
+// A project-list failure only thins the candidates, as in the reference.
 func (r *CommandRouter) WhoHandles(ctx context.Context, request core.RoutingRequest) (core.ExternalOutcome, error) {
 	if len(r.command) == 0 {
 		return core.ExternalOutcome{}, &core.AppError{Code: codeExternal,
@@ -236,10 +222,8 @@ func (r *CommandRouter) WhoHandles(ctx context.Context, request core.RoutingRequ
 	return outcome, nil
 }
 
-// Resolve is the registry read (`registre.actif` + `registre.repli`): the external router the
-// configuration names (nil for the local base), the active router name, and the fallback name
-// ("" when no fallback stands). A dotted module name is refused: the Go binary loads no router
-// module — the named command router is the documented shape.
+// nil for the local base; the fallback name is "" when none stands.
+// A dotted module name is refused: the Go binary loads no router module.
 func Resolve(conf core.Config, run Runner) (core.ExternalRouter, string, string, error) {
 	active, _ := confValue(conf, "routeur")
 	if active == "" {

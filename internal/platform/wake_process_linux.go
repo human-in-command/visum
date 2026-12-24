@@ -1,5 +1,4 @@
-// What Linux does for the detached wake command (issue #840): liveness from /proc, and a systemd scope of its own
-// when Visum runs as a service, whose whole control group is killed when the pass ends.
+// As a service, the command runs in its own systemd scope: the service's group is killed at the end of the pass (#840).
 
 //go:build linux
 
@@ -18,12 +17,11 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// scopeTimeout bounds the talk with the user's systemd.
 const scopeTimeout = 10 * time.Second
 
 var errScope = errors.New("systemd-run cannot put the wake command in its own scope")
 
-// processIdentity is the start time of a running process (field 22 of /proc/<pid>/stat); a zombie has ended.
+// Field 22 of /proc/<pid>/stat is the start time; a zombie has ended.
 func processIdentity(pid int) (string, bool) {
 	raw, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
 	if err != nil {
@@ -37,7 +35,6 @@ func processIdentity(pid int) (string, bool) {
 	return fields[19], true
 }
 
-// wakeScopePrefix is the systemd-run call the command goes through when this process is in a service.
 func wakeScopePrefix() []string {
 	cgroup, err := os.ReadFile("/proc/self/cgroup")
 	if err != nil || !core.SystemdScopeNeeded(string(cgroup)) {
@@ -46,7 +43,6 @@ func wakeScopePrefix() []string {
 	return []string{"systemd-run", "--user", "--scope", "--quiet", "--collect", "--"}
 }
 
-// startDetached starts argv in a new session, through a scope when needed.
 func startDetached(argv []string, log *os.File) (int, bool, error) {
 	prefix := wakeScopePrefix()
 	if prefix == nil {
@@ -64,8 +60,7 @@ func startDetached(argv []string, log *os.File) (int, bool, error) {
 	return pid, true, awaitScope(pid, done)
 }
 
-// probeScope checks that a scope can be opened before the real start. Recent versions expand `$VAR` in the
-// arguments of a scope unless told not to; older ones do not know the option.
+// Recent systemd-run expand $VAR in the arguments unless told not to; older ones lack the option.
 func probeScope(prefix []string) ([]string, error) {
 	last := len(prefix) - 1
 	literal := append(append([]string{}, prefix[:last]...), "--expand-environment=no", "--")
@@ -83,8 +78,7 @@ func probeScope(prefix []string) ([]string, error) {
 	return nil, fmt.Errorf("%w: %w %s", errScope, err, strings.TrimSpace(string(out)))
 }
 
-// awaitScope waits until the command has left this service's control group: before that, the end of the pass would
-// still kill it. A command that already ended successfully has done its work.
+// Waits until the command has left the service's group: before that, the end of the pass would still kill it.
 func awaitScope(pid int, done <-chan error) error {
 	own, err := os.ReadFile("/proc/self/cgroup")
 	if err != nil {

@@ -88,7 +88,6 @@ func TestWritePrivateFileAndModeChecks(t *testing.T) {
 			t.Errorf("CheckPrivateFileMode accepted 0644 file, want error")
 		}
 
-		// Pre-existing shared directory permissions must not be silently mutated.
 		sharedDir := filepath.Join(t.TempDir(), "existing-shared")
 		if err := os.MkdirAll(sharedDir, 0o755); err != nil {
 			t.Fatalf("mkdir shared: %v", err)
@@ -284,7 +283,6 @@ func TestNoRetryWriteTransportAbortsServerErrorOnSend(t *testing.T) {
 		}),
 	}
 
-	// Outbound send context: 5xx closes body and returns ErrUpstreamServerError so libgm stops at attempt 1.
 	sendCtx := context.WithValue(context.Background(), noRetryOnSendContextKey{}, struct{}{})
 	req, err := http.NewRequestWithContext(sendCtx, http.MethodPost, "https://example.com/send", nil)
 	if err != nil {
@@ -301,7 +299,6 @@ func TestNoRetryWriteTransportAbortsServerErrorOnSend(t *testing.T) {
 		t.Error("expected response body to be closed on aborted 5xx send")
 	}
 
-	// Regular read context: 5xx passes through cleanly.
 	bodyRead := &trackingBody{Reader: strings.NewReader("read error")}
 	trRead := &noRetryWriteTransport{
 		base: roundTripFunc(func(_ *http.Request) (*http.Response, error) {
@@ -320,7 +317,6 @@ func TestNoRetryWriteTransportAbortsServerErrorOnSend(t *testing.T) {
 		t.Fatalf("read 503 RoundTrip = (%v, %v), want 503 response", resRead, err)
 	}
 
-	// Outbound send context with 4xx passes through unchanged.
 	body400 := &trackingBody{Reader: strings.NewReader("bad request")}
 	tr400 := &noRetryWriteTransport{
 		base: roundTripFunc(func(_ *http.Request) (*http.Response, error) {

@@ -1,5 +1,3 @@
-// The connector: how it opens, what it declares, and who the owner is.
-
 package m365
 
 import (
@@ -18,7 +16,6 @@ import (
 
 const ownerPath = "/me?$select=id,displayName,mail,userPrincipalName"
 
-// Connector reads one Microsoft 365 account.
 type Connector struct {
 	environment connectors.Environment
 	tokens      *connectors.TokenKeeper
@@ -31,28 +28,23 @@ type Connector struct {
 	folders   *mailFolders // nil until they were read
 }
 
-// String names the connector and nothing it holds.
+// Names the connector only: what it holds stays out of logs.
 func (*Connector) String() string { return "m365.Connector(source=" + Name + ")" }
 
-// GoString names the connector and nothing it holds.
 func (c *Connector) GoString() string { return c.String() }
 
-// Format names the connector under every verb.
 func (c *Connector) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, c.String()) }
 
-// MarshalText names the connector in structured encoding.
 func (c *Connector) MarshalText() ([]byte, error) { return []byte(c.String()), nil }
 
-// Register adds the connector to registry under Name.
 func Register(registry *connectors.Registry, tr *core.Translator) error {
 	return registry.RegisterWithCapabilities(Name, Open, (&Connector{}).Capabilities(), tr)
 }
 
-// Open opens the connector in an environment, without a call.
 func Open(environment connectors.Environment) (core.ConnectorRead, error) {
 	limits, stats := &throttle{}, &callStats{}
 	environment.Sleep = stats.counting(environment.Wait)
-	if environment.Transport != nil { // without one, the client refuses to be built
+	if environment.Transport != nil {
 		environment.Transport = throttleWatch{next: environment.Transport, throttle: limits, stats: stats}
 	}
 	client, err := environment.NewClient(connectors.ClientOptions{MaxBytes: maxAnswerBytes,
@@ -71,15 +63,12 @@ func Open(environment connectors.Environment) (core.ConnectorRead, error) {
 	return connector, nil
 }
 
-// Capabilities declares what the connector does. A draft asked for stays in the mailbox; otherwise the one a mail goes
-// through is taken away or sent.
 func (*Connector) Capabilities() core.ConnectorCapabilities {
 	return core.ConnectorCapabilities{Source: Name, Label: Label, CanRead: true, CanWrite: true, CanSend: true, Drafts: true,
 		SupportsPreflight: true, SupportsAttachments: true, Chats: true, MentionsOwner: true, BlindCopy: true,
 		InlineMailImages: true, ChatImages: true, CommentNeedsSend: true, Marks: []core.MarkKind{core.MarkFlag}}
 }
 
-// Rights tells the state of the connection from the stored token.
 func (c *Connector) Rights(ctx context.Context) (core.ConnectorRights, error) {
 	token, err := c.tokens.Token(ctx)
 	var failure *core.ConnectorError
@@ -92,10 +81,9 @@ func (c *Connector) Rights(ctx context.Context) (core.ConnectorRights, error) {
 	return tokenRights(token, c.environment), nil
 }
 
-// DraftOnly is always false: no setting of this connection closes the sending, it is the account that does.
+// No setting of this connection closes the sending: the account does.
 func (*Connector) DraftOnly(context.Context) (bool, error) { return false, nil }
 
-// Owner is the account behind the token (`/me`), read once.
 func (c *Connector) Owner(ctx context.Context) (core.SourceAccount, error) {
 	c.ownerMu.Lock()
 	defer c.ownerMu.Unlock()
