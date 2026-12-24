@@ -26,6 +26,11 @@ func messageConfirmDecl() commandDecl {
 // list, the same journaling as the reference (`message_statut`, reason `settled_by_reply #N`).
 func messageConfirmVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	conversation := v.posInt(0)
+	if hidden, err := native.db.ReachHidesChannel(context.Background(), conversation); err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	} else if hidden {
+		return writeAppFailure(native, internal, core.WriteTargetFound(native.db.Reach(), false), wantJSON, stdout, stderr)
+	}
 	result, err := native.db.MessageConfirm(context.Background(), conversation,
 		v.choice("issue") == "conclu", v.globals.actor, nowISO(native)) //nolint:misspell // internal dest name
 	if err != nil {

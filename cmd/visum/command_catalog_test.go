@@ -185,8 +185,8 @@ func TestADescriptorWithoutHandlerGivesNoCommand(t *testing.T) {
 }
 
 func TestReachAwareLeavesAreTheListOfLotL1(t *testing.T) {
-	want := "agenda list, attachment list, attachment read, auto state, brief, client-key can, context message, mail search, " +
-		"mail thread, message claim, message mark, message search, message show, preflight list, preflight show, proposal list, " +
+	want := "agenda list, attachment list, attachment read, auto state, client-key can, context message, exchanges, mail search, mail thread, " +
+		"message claim, message mark, message search, message show, mode show, preflight list, preflight show, proposal list, " +
 		"proposal show, search, " +
 		"space list, state, to-handle, wakeup close, wakeup list, wakeup show, welcome"
 	// the leaves over the owner's memory (#799) are the memory entries of the table

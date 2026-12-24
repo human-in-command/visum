@@ -144,7 +144,8 @@ func (r *aboutRun) trace(doc core.IndexedDocument) (AboutTrace, bool, error) {
 	if !r.said(core.FullDocumentText(doc)) {
 		return AboutTrace{}, false, nil
 	}
-	if r.opts.SpaceID != nil {
+	// under a reach, as with a space, a trace shows only when a message the call sees holds it
+	if r.opts.SpaceID != nil || r.db.reach != nil {
 		inSpace, err := r.inSpace(doc)
 		if err != nil || !inSpace {
 			return AboutTrace{}, false, err

@@ -44,7 +44,7 @@ func (d *DB) MemoryPromptsForWakeup(ctx context.Context, wakeupID int64, followU
 		if err != nil {
 			return err
 		}
-		unlinked, err := memoryPromptUnlinkedTopicLines(ctx, c, rows, translator)
+		unlinked, err := d.memoryPromptUnlinkedTopicLines(ctx, c, rows, translator)
 		if err != nil {
 			return err
 		}
@@ -174,7 +174,7 @@ func hasNoRecentFactOrNote(ctx context.Context, c *sql.Conn, personID int64, sin
 	return true, nil
 }
 
-func memoryPromptUnlinkedTopicLines(ctx context.Context, c *sql.Conn, rows []map[string]any, tr *core.Translator) ([]string, error) {
+func (d *DB) memoryPromptUnlinkedTopicLines(ctx context.Context, c *sql.Conn, rows []map[string]any, tr *core.Translator) ([]string, error) {
 	lines := []string{}
 	for _, m := range rows {
 		if m["sujet_id"] != nil {
@@ -188,7 +188,7 @@ func memoryPromptUnlinkedTopicLines(ctx context.Context, c *sql.Conn, rows []map
 		if status == "ignore" || status == "clos" || rowString(m, "canal_type") == "notes" {
 			continue
 		}
-		known, err := knownTopicsForMessage(ctx, c, intPtr(m, "canal_id"), intPtr(m, "auteur_personne_id"))
+		known, err := d.knownTopicsForMessage(ctx, c, intPtr(m, "canal_id"), intPtr(m, "auteur_personne_id"))
 		if err != nil {
 			return nil, err
 		}
@@ -197,7 +197,7 @@ func memoryPromptUnlinkedTopicLines(ctx context.Context, c *sql.Conn, rows []map
 	return lines, nil
 }
 
-func knownTopicsForMessage(ctx context.Context, c *sql.Conn, channelID, authorID *int64) ([]string, error) {
+func (d *DB) knownTopicsForMessage(ctx context.Context, c *sql.Conn, channelID, authorID *int64) ([]string, error) {
 	seen := map[string]bool{}
 	slugs := []string{}
 	addSlug := func(slug string) {
@@ -208,7 +208,7 @@ func knownTopicsForMessage(ctx context.Context, c *sql.Conn, channelID, authorID
 	}
 	if channelID != nil {
 		rows, err := rowMap(ctx, c,
-			"SELECT s.slug FROM message mm JOIN sujet s ON s.id=mm.sujet_id WHERE mm.canal_id=? "+
+			"SELECT s.slug FROM message mm JOIN sujet s ON s.id=mm.sujet_id WHERE mm.canal_id=? AND "+d.reachTopicCondition("s")+" "+
 				"GROUP BY s.id ORDER BY MAX(mm.recu_le) DESC", *channelID)
 		if err != nil {
 			return nil, err
@@ -220,7 +220,7 @@ func knownTopicsForMessage(ctx context.Context, c *sql.Conn, channelID, authorID
 	if authorID != nil && len(slugs) < 4 {
 		rows, err := rowMap(ctx, c,
 			"SELECT s.slug FROM personne_sujet ps JOIN sujet s ON s.id=ps.sujet_id "+
-				"WHERE ps.personne_id=? AND ps.valide_au IS NULL ORDER BY ps.id", *authorID)
+				"WHERE ps.personne_id=? AND ps.valide_au IS NULL AND "+d.reachTopicCondition("s")+" ORDER BY ps.id", *authorID)
 		if err != nil {
 			return nil, err
 		}

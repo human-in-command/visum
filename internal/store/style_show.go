@@ -223,7 +223,7 @@ func (d *DB) StyleResolve(ctx context.Context, opts StyleResolveOptions) (StyleR
 		}
 		var topic map[string]any
 		if opts.TopicRef != "" {
-			topic, err = ResolveStyleTopicOnConn(ctx, c, opts.TopicRef)
+			topic, err = d.ResolveStyleTopicOnConn(ctx, c, opts.TopicRef)
 			if err != nil {
 				return err
 			}

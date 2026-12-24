@@ -167,7 +167,7 @@ func (d *DB) readInventoryKnowledge(ctx context.Context, c *sql.Conn, natureWher
 		return err
 	}
 	if facts.PersonTopics, err = multiLabelMap(ctx, c,
-		"SELECT ps.personne_id, s.libelle AS label FROM personne_sujet ps JOIN sujet s ON s.id=ps.sujet_id WHERE ps.valide_au IS NULL", "personne_id", "label"); err != nil {
+		"SELECT ps.personne_id, s.libelle AS label FROM personne_sujet ps JOIN sujet s ON s.id=ps.sujet_id WHERE ps.valide_au IS NULL AND "+d.reachTopicCondition("s"), "personne_id", "label"); err != nil {
 		return err
 	}
 	if facts.PersonCases, err = multiLabelMap(ctx, c,

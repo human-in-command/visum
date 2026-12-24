@@ -167,12 +167,12 @@ func (d *DB) FindPreflightTopic(ctx context.Context, ref string) (*PreflightTopi
 	text := strings.TrimSpace(ref)
 	var out *PreflightTopicRow
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT * FROM sujet WHERE slug=?", text)
+		row, err := oneRow(ctx, c, "SELECT * FROM sujet WHERE slug=?"+d.namedTopic(), text)
 		if err != nil {
 			return err
 		}
 		if row == nil {
-			row, err = oneRow(ctx, c, "SELECT * FROM sujet WHERE lower(libelle)=lower(?)", text)
+			row, err = oneRow(ctx, c, "SELECT * FROM sujet WHERE lower(libelle)=lower(?)"+d.namedTopic(), text)
 			if err != nil {
 				return err
 			}

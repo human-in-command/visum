@@ -1623,15 +1623,19 @@ options:
   --text TEXT           the text of the message --receive delivers
 $ visum exchanges --help
 [exit 0]
-usage: visum exchanges [-h] --person PERSON [--n N] [--since SINCE] [--channel CHANNEL]
-       [--space SPACE] [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL]
+usage: visum exchanges [-h] [--person PERSON] [--conversation CONVERSATION] [--n N] [--since SINCE]
+       [--channel CHANNEL] [--space SPACE] [--category {personal,work,other}] [--account ACCOUNT]
+       [--tool TOOL]
 
-recent exchanges with a person across all channels, full text (read-only)
+recent exchanges with a person across all channels, or one whole conversation, full text (read-only)
 
 options:
   -h, --help                        show this help message and exit
   --person PERSON                   person (id, slug, name or email)
-  --n N                             number of exchanges (default 10; 50 with --since)
+  --conversation CONVERSATION       one whole conversation instead of a person: id, external
+                                    reference or title
+  --n N                             number of exchanges (default 10; 50 with --since; 200 with
+                                    --conversation)
   --since SINCE                     7d, 30d or YYYY-MM-DD
   --channel CHANNEL                 id, exact title, or type (one_on_one_chat, group_chat,
                                     conversation_mail…)

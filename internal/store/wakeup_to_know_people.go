@@ -88,7 +88,7 @@ func toKnowPersonCard(ctx context.Context, c *sql.Conn, pid int64, markers map[s
 
 // toKnowForgottenOnConn is `_oublis`: the topic, the unread files, the unlisted attachments and the missing
 // ticket of the last message of the situation.
-func toKnowForgottenOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, tr *core.Translator) ([]string, error) {
+func (d *DB) toKnowForgottenOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, tr *core.Translator) ([]string, error) {
 	m := sit.Message
 	opts := core.ForgottenOptions{}
 	if m != nil {
@@ -110,7 +110,7 @@ func toKnowForgottenOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation
 	opts.TopicAbsent = fromOthers && intPtr(m, "sujet_id") == nil
 	if opts.TopicAbsent {
 		var err error
-		if opts.KnownTopics, err = toKnowTopicSlugs(ctx, c, sit); err != nil {
+		if opts.KnownTopics, err = d.toKnowTopicSlugs(ctx, c, sit); err != nil {
 			return nil, err
 		}
 	}
@@ -125,7 +125,7 @@ func toKnowForgottenOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation
 
 // toKnowTopicSlugs is `_sujets_connus`: the topics already seen in the conversation, then those of the first
 // people, each once.
-func toKnowTopicSlugs(ctx context.Context, c *sql.Conn, sit ToKnowSituation) ([]string, error) {
+func (d *DB) toKnowTopicSlugs(ctx context.Context, c *sql.Conn, sit ToKnowSituation) ([]string, error) {
 	slugs, seen := []string{}, map[string]bool{}
 	take := func(rows []map[string]any) {
 		for _, row := range rows {
@@ -136,7 +136,7 @@ func toKnowTopicSlugs(ctx context.Context, c *sql.Conn, sit ToKnowSituation) ([]
 		}
 	}
 	if sit.Channel != nil {
-		rows, err := rowMap(ctx, c, "SELECT s.slug FROM message m JOIN sujet s ON s.id=m.sujet_id WHERE m.canal_id=? "+
+		rows, err := rowMap(ctx, c, "SELECT s.slug FROM message m JOIN sujet s ON s.id=m.sujet_id WHERE m.canal_id=? AND "+d.reachTopicCondition("s")+" "+
 			"GROUP BY s.id ORDER BY MAX(m.recu_le) DESC", mustInt(sit.Channel, "id"))
 		if err != nil {
 			return nil, err
@@ -146,7 +146,7 @@ func toKnowTopicSlugs(ctx context.Context, c *sql.Conn, sit ToKnowSituation) ([]
 	first, _ := core.CutList(sit.People, core.ToKnowMaxPeople)
 	for _, pid := range first {
 		rows, err := rowMap(ctx, c, "SELECT s.slug FROM personne_sujet ps JOIN sujet s ON s.id=ps.sujet_id "+
-			"WHERE ps.personne_id=? AND ps.valide_au IS NULL ORDER BY ps.id", pid)
+			"WHERE ps.personne_id=? AND ps.valide_au IS NULL AND "+d.reachTopicCondition("s")+" ORDER BY ps.id", pid)
 		if err != nil {
 			return nil, err
 		}

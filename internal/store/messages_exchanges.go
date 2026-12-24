@@ -57,14 +57,16 @@ type PartialReadingLine struct {
 
 // ExchangesResult is the answer of `exchanges`.
 type ExchangesResult struct {
-	Person         ExchangePerson       `json:"person"`
-	Period         ExchangePeriod       `json:"period"`
-	TotalFound     int                  `json:"total_found"`
-	Returned       int                  `json:"returned"`
-	Order          string               `json:"order"`
-	Exchanges      []core.ExchangeEntry `json:"exchanges"`
-	PartialReading *PartialReadingLine  `json:"partial_reading,omitempty"`
-	ResolutionNote string               `json:"-"`
+	Person ExchangePerson `json:"person"`
+	// Conversation is set instead of Person by `exchanges --conversation`.
+	Conversation   *ExchangeConversation `json:"conversation,omitempty"`
+	Period         ExchangePeriod        `json:"period"`
+	TotalFound     int                   `json:"total_found"`
+	Returned       int                   `json:"returned"`
+	Order          string                `json:"order"`
+	Exchanges      []core.ExchangeEntry  `json:"exchanges"`
+	PartialReading *PartialReadingLine   `json:"partial_reading,omitempty"`
+	ResolutionNote string                `json:"-"`
 }
 
 // ExchangeOptions is the read of `exchanges`.
@@ -310,6 +312,13 @@ func (d *DB) Exchanges(ctx context.Context, opts ExchangeOptions) (ExchangesResu
 	}
 	count := core.ExchangeCount(opts.N, sinceISO != nil)
 	personID := mustInt(personRow, "id")
+	hidden, err := d.ReachHidesPerson(ctx, personID)
+	if err != nil {
+		return ExchangesResult{}, err
+	}
+	if hidden {
+		return ExchangesResult{}, ErrPersonNotFound
+	}
 	nature := rowString(personRow, "nature")
 	result := ExchangesResult{
 		Person: ExchangePerson{

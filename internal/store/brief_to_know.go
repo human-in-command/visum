@@ -248,7 +248,7 @@ func (d *DB) briefForgotten(ctx context.Context, sit ToKnowSituation, opts Brief
 	tr *core.Translator) ([]string, error) {
 	out := []string{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		forgotten, err := briefForgottenOnConn(ctx, c, sit, opts, tr)
+		forgotten, err := d.briefForgottenOnConn(ctx, c, sit, opts, tr)
 		if err != nil {
 			return err
 		}
@@ -258,7 +258,7 @@ func (d *DB) briefForgotten(ctx context.Context, sit ToKnowSituation, opts Brief
 	return out, err
 }
 
-func briefForgottenOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, opts BriefToKnowOptions,
+func (d *DB) briefForgottenOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, opts BriefToKnowOptions,
 	tr *core.Translator) ([]string, error) {
 	forgotten := core.ForgottenOptions{}
 	m := sit.Message
@@ -281,7 +281,7 @@ func briefForgottenOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation,
 	forgotten.TopicAbsent = fromOthers && opts.TopicID == nil
 	if forgotten.TopicAbsent {
 		var err error
-		if forgotten.KnownTopics, err = toKnowTopicSlugs(ctx, c, sit); err != nil {
+		if forgotten.KnownTopics, err = d.toKnowTopicSlugs(ctx, c, sit); err != nil {
 			return nil, err
 		}
 	}

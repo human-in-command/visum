@@ -278,9 +278,9 @@ func (d *DB) TopicFindExact(ctx context.Context, ref string) (TopicRef, error) {
 		var err error
 		if isDigits(trimmed) {
 			number, _ := strconv.ParseInt(trimmed, 10, 64)
-			row, err = oneRow(ctx, c, "SELECT * FROM sujet WHERE id=?", number)
+			row, err = oneRow(ctx, c, "SELECT * FROM sujet WHERE id=?"+d.namedTopic(), number)
 		} else {
-			row, err = oneRow(ctx, c, "SELECT * FROM sujet WHERE slug=?", trimmed)
+			row, err = oneRow(ctx, c, "SELECT * FROM sujet WHERE slug=?"+d.namedTopic(), trimmed)
 		}
 		if err != nil {
 			return err

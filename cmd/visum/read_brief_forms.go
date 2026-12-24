@@ -231,6 +231,14 @@ func briefPeopleOf(ctx context.Context, native nativeRead, v *leafValues, canal,
 		if err != nil {
 			return nil, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), true
 		}
+		hidden, err := native.db.ReachHidesPerson(ctx, id)
+		if err != nil {
+			return nil, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), true
+		}
+		if hidden {
+			unknown := personNotFoundRefusal(native, strings.TrimSpace(ref))
+			return nil, failCode(native, internal, unknown.code, unknown.reason, wantJSON, stdout, stderr), true
+		}
 		people = append(people, id)
 	}
 	if len(people) > 0 || canal == nil {

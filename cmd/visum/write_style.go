@@ -397,7 +397,7 @@ func styleImportTopic(ctx context.Context, c *sql.Conn, native nativeRead,
 	if !isText {
 		return []string{native.rt.tr.T("msg.services_style.topic_slug_expected")} //nolint:misspell // message key, shared with Python
 	}
-	topic, err := store.ResolveStyleTopicOnConn(ctx, c, text)
+	topic, err := native.db.ResolveStyleTopicOnConn(ctx, c, text)
 	if err != nil {
 		if errors.Is(err, store.ErrTopicNotFound) {
 			return []string{native.rt.tr.T("msg.services_memoire.topic_not_found",

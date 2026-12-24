@@ -73,6 +73,9 @@ func (d *DB) ModeShow(ctx context.Context, opts ModeShowOptions) (ModeShowResult
 		if err != nil {
 			return err
 		}
+		if err := d.requireModeShowTargetsOnConn(ctx, c, opts, channelRow, personRow, topicRow); err != nil {
+			return err
+		}
 		if personRow != nil {
 			pid := mustInt(personRow, "id")
 			groups, err := governanceGroupIDs(ctx, c, &pid)
@@ -147,4 +150,44 @@ func (d *DB) ModeShow(ctx context.Context, opts ModeShowOptions) (ModeShowResult
 		result.Topic = textPtr(topicRow, "slug")
 	}
 	return result, nil
+}
+
+// requireModeShowTargetsOnConn refuses to a key with a reach, as unknown, a sealed conversation or person and a topic
+// no message in reach carries (#911). The cut of the tables has already hidden what is out of reach.
+func (d *DB) requireModeShowTargetsOnConn(ctx context.Context, c *sql.Conn, opts ModeShowOptions,
+	channel, person, topic map[string]any) error {
+	if d.reach == nil {
+		return nil
+	}
+	if channel != nil {
+		sealed, err := oneRow(ctx, c, "SELECT id FROM canal WHERE id=? AND "+sealedChannelCondition("canal"),
+			mustInt(channel, "id"))
+		if err != nil {
+			return err
+		}
+		if sealed != nil {
+			return &GovernanceEntityError{Kind: "channel", Ref: *opts.Channel}
+		}
+	}
+	if person != nil {
+		known, err := oneRow(ctx, c, "SELECT id FROM personne WHERE id=? AND "+d.reachPersonCondition("personne"),
+			mustInt(person, "id"))
+		if err != nil {
+			return err
+		}
+		if known == nil {
+			return &GovernanceEntityError{Kind: "person", Ref: *opts.Person}
+		}
+	}
+	if topic != nil {
+		known, err := oneRow(ctx, c, "SELECT id FROM sujet WHERE id=? AND "+d.reachTopicCondition("sujet"),
+			mustInt(topic, "id"))
+		if err != nil {
+			return err
+		}
+		if known == nil {
+			return &GovernanceEntityError{Kind: "topic", Ref: *opts.Topic}
+		}
+	}
+	return nil
 }
