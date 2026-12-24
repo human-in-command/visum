@@ -260,7 +260,7 @@ func routeFactsOnConn(ctx context.Context, c *sql.Conn, messages []core.WakeupMe
 		}
 		rows, err := rowMap(ctx, c, "SELECT m.id, c.compte_id, COALESCE(c.espace_id, a.espace_id) AS espace_id, "+
 			"COALESCE(m.sujet_id, d.sujet_id) AS sujet_id FROM message m JOIN canal c ON c.id=m.canal_id "+
-			"LEFT JOIN compte a ON a.id=c.compte_id LEFT JOIN dossier d ON d.id=m.dossier_id "+
+			"LEFT JOIN compte a ON a.id=c.compte_id LEFT JOIN main.dossier d ON d.id=m.dossier_id "+
 			"WHERE m.id IN ("+placeHolders(len(args))+")", args...)
 		if err != nil {
 			return nil, fmt.Errorf("place the messages of the wake-ups: %w", err)

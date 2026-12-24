@@ -276,7 +276,7 @@ func searchEmbeddingSealedExclusionSQL(tables []string) string {
 				"(SELECT id FROM proposition sdp WHERE "+sealedProposalCondition("sdp")+"))")
 		case "dossier":
 			branches = append(branches, "(objet_table='dossier' AND objet_id IN "+
-				"(SELECT id FROM dossier sdd WHERE "+sealedCaseCondition("sdd")+"))")
+				"(SELECT id FROM main.dossier sdd WHERE "+sealedCaseCondition("sdd")+"))")
 		}
 	}
 	if len(branches) == 0 {
