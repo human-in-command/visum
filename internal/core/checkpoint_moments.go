@@ -206,6 +206,34 @@ func ResolveCheckpointArg(table *ScheduleTable, value string, now time.Time, loc
 	return accepted, true
 }
 
+// NamedCheckpointMoment is the moment a checkpoint named by its hour is closed for: now when that hour has come
+// today, else the day before, whose checkpoint is the last to have rung (visum#924): one of 17h closed the next morning
+// is the evening's, and today's stays to close.
+func NamedCheckpointMoment(point string, now time.Time, loc *time.Location) time.Time {
+	tod, ok := ParseCheckpointLabel(point)
+	local := ToLocal(now, loc)
+	if !ok || tod.Minutes() <= local.Hour()*60+local.Minute() {
+		return now
+	}
+	return local.AddDate(0, 0, -1)
+}
+
+// LaterCheckpointKey is the later of two marks `YYYY-MM-DD 8h`: closing an earlier checkpoint never takes the mark
+// back. next wins over one that cannot be read.
+func LaterCheckpointKey(previous, next string) string {
+	moment := func(key string) (string, bool) {
+		day, label, _ := strings.Cut(key, " ")
+		tod, ok := ParseCheckpointLabel(label)
+		return fmt.Sprintf("%s %04d", day, tod.Minutes()), ok
+	}
+	before, okBefore := moment(previous)
+	after, okAfter := moment(next)
+	if okBefore && okAfter && before > after {
+		return previous
+	}
+	return next
+}
+
 // DueCheckpoint is the latest checkpoint of the schedule already due today, local time, however long ago,
 // on a day of the schedule ("" when none) (`point_echu`).
 func DueCheckpoint(now time.Time, loc *time.Location, schedule Schedule) string {

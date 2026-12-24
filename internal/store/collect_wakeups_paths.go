@@ -119,6 +119,14 @@ func (d *DB) planPathsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextI
 		if own[key.ID], err = keyStateOnConn(ctx, c, in, key.ID, mine, combined, state.PostponedMessages); err != nil {
 			return core.RoutedWakeupPlan{}, nil, err
 		}
+		if key.Reach == nil && subscribesCheckpoint(in.Paths.subscriptions, key.ID) && in.CheckpointOpen &&
+			state.Checkpoint != "" && !containsString(state.CheckpointsDone, state.Checkpoint) {
+			ofKey := own[key.ID]
+			if ofKey.Counts, err = countsOfKeyOnConn(ctx, c, in, state.Checkpoint, key.ID); err != nil {
+				return core.RoutedWakeupPlan{}, nil, err
+			}
+			own[key.ID] = ofKey
+		}
 		if key.Reach != nil && subscribesCheckpoint(in.Paths.subscriptions, key.ID) {
 			ofKey := own[key.ID]
 			if ofKey.Checkpoint, err = d.ownCheckpointOnConn(ctx, c, in, key); err != nil {
@@ -139,18 +147,19 @@ func (d *DB) planPathsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextI
 	if err := markAutoForOthersOnConn(ctx, c, in.Now, in.Paths.keys, routing.Messages); err != nil {
 		return core.RoutedWakeupPlan{}, nil, err
 	}
-	if err := countPathReportsOnConn(ctx, c, state.Backlog.Reports, in.Paths.keys, own); err != nil {
+	if err := countPathReportsOnConn(ctx, c, in, state, own); err != nil {
 		return core.RoutedWakeupPlan{}, nil, err
 	}
 	plan, err := core.PlanWakeupsByKey(state, own, routing, tr)
 	return plan, open, err
 }
 
-// countPathReportsOnConn writes in own what the checkpoint wake-up of each path counts (visum#912). total is the count
-// over every send, 0 when no report is due at this checkpoint.
-func countPathReportsOnConn(ctx context.Context, c *sql.Conn, total int64, keys []core.WakeupKey,
+// countPathReportsOnConn writes in own what the checkpoint wake-up of each path counts (visum#912). The count of the
+// state is over every send, 0 when no report is due at this checkpoint.
+func countPathReportsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, state core.WakeupState,
 	own map[int64]core.WakeupPathState) error {
-	if total == 0 {
+	keys := in.Paths.keys
+	if state.Backlog.Reports == 0 {
 		return nil
 	}
 	holders, err := cursorHoldersOnConn(ctx, c)
@@ -158,6 +167,10 @@ func countPathReportsOnConn(ctx context.Context, c *sql.Conn, total int64, keys 
 		return err
 	}
 	rows, err := rowMap(ctx, c, autoReportsSQL())
+	if err != nil {
+		return err
+	}
+	window, err := checkpointWindowOnConn(ctx, c, in, in.Family, state.Checkpoint)
 	if err != nil {
 		return err
 	}
@@ -171,6 +184,9 @@ func countPathReportsOnConn(ctx context.Context, c *sql.Conn, total int64, keys 
 			creator, channel := sendOwnerAndChannel(row)
 			if core.InWakeupReports(reader, creator, channel, holders) {
 				path.Reports++
+				if window.holds(rowString(row, "le")) {
+					path.NewReports++
+				}
 			}
 		}
 		own[reader.ID] = path

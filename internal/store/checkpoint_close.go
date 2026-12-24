@@ -76,7 +76,11 @@ func (d *DB) CloseCheckpoint(ctx context.Context, point string, at, now time.Tim
 			}
 		}
 		res.CursorBefore, res.CursorAfter = cursor.previous, nowISO
-		return moveCheckpointCursorOnConn(ctx, c, cursor.keyID, res.Key, nowISO)
+		mark := res.Key
+		if cursor.closed != nil {
+			mark = core.LaterCheckpointKey(*cursor.closed, res.Key)
+		}
+		return moveCheckpointCursorOnConn(ctx, c, cursor.keyID, mark, nowISO)
 	})
 	if err != nil {
 		return CloseCheckpointResult{}, err

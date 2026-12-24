@@ -9,6 +9,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"sort"
 	"time"
 
@@ -111,6 +112,7 @@ func signalHistoryOnConn(ctx context.Context, c *sql.Conn, wakeupID int64) (stri
 type wakeupEmission struct {
 	Now, Family, Point string
 	PointFamily        string // what its point is recorded under, "" for Family
+	PassID             int64
 	Sign               bool
 	ReadingIDs         []int64
 }
@@ -120,8 +122,13 @@ type wakeupEmission struct {
 func (d *DB) emitWakeupPathsOnConn(ctx context.Context, c *sql.Conn, paths []core.WakeupPathPlan,
 	open map[int64]pathOpenWakeups, em wakeupEmission, tr *core.Translator) (emitPlanOutcome, error) {
 	out := emitPlanOutcome{Lines: []WakeupReportLine{}}
+	recorded := map[int64]bool{}
 	for _, path := range paths {
 		of := em
+		if path.Counts != nil {
+			of.ReadingIDs = path.Counts.ReadingIDs
+		}
+		of.ReadingIDs = slices.DeleteFunc(slices.Clone(of.ReadingIDs), func(id int64) bool { return recorded[id] })
 		if path.Point != "" {
 			of.Point = path.Point
 		}
@@ -134,9 +141,9 @@ func (d *DB) emitWakeupPathsOnConn(ctx context.Context, c *sql.Conn, paths []cor
 		}
 		out.Lines = append(out.Lines, emitted.Lines...)
 		out.ToSignal = append(out.ToSignal, emitted.ToSignal...)
-		for _, item := range path.Wakeups {
-			if item.Reason == core.WakeupCheckpoint {
-				em.ReadingIDs = nil
+		if slices.ContainsFunc(path.Wakeups, func(w core.PlannedWakeup) bool { return w.Reason == core.WakeupCheckpoint }) {
+			for _, id := range of.ReadingIDs {
+				recorded[id] = true
 			}
 		}
 	}
@@ -160,14 +167,14 @@ func (d *DB) emitWakeupPlanOnConn(ctx context.Context, c *sql.Conn, path core.Wa
 	creations := []WakeupSignal{}
 	for _, item := range ordered {
 		rid, merged, created, err := d.upsertOneWakeupOnConn(ctx, c, item, path.KeyID, open.owner,
-			&targetID, &firstCreatedID, &mergedOwnerID, em.Now, em.Family)
+			&targetID, &firstCreatedID, &mergedOwnerID, em.Now, em.Family, tr)
 		if err != nil {
 			return emitPlanOutcome{}, err
 		}
 		if created {
 			creations = append(creations, WakeupSignal{ID: rid, Reason: item.Reason})
 		}
-		if err := d.linkWakeupMessagesAndPointOnConn(ctx, c, rid, item, em.Now, orFamily(em.PointFamily, em.Family), em.Point, em.ReadingIDs); err != nil {
+		if err := d.linkWakeupMessagesAndPointOnConn(ctx, c, rid, item, em); err != nil {
 			return emitPlanOutcome{}, err
 		}
 		lines = append(lines, WakeupReportLine{
@@ -206,7 +213,7 @@ func (d *DB) emitWakeupPlanOnConn(ctx context.Context, c *sql.Conn, path core.Wa
 
 func (d *DB) upsertOneWakeupOnConn(ctx context.Context, c *sql.Conn, item core.PlannedWakeup, keyID int64,
 	openOwner *openWakeupRow, targetID, firstCreatedID, mergedOwnerID **int64,
-	nowISO, family string) (int64, bool, bool, error) {
+	nowISO, family string, tr *core.Translator) (int64, bool, bool, error) {
 	detail := item.Detail
 	if family == "ombre" {
 		detail = "ombre"
@@ -240,12 +247,30 @@ func (d *DB) upsertOneWakeupOnConn(ctx context.Context, c *sql.Conn, item core.P
 	}
 	rid := **targetID
 	merged := *firstCreatedID == nil
-	if *firstCreatedID != nil && family != "ombre" {
+	switch {
+	case family == "ombre":
+	case item.Reason == core.WakeupCheckpoint: // named even in a wake-up opened before this pass (visum#924)
+		if err := d.joinCheckpointDetailOnConn(ctx, c, rid, item.Detail, tr); err != nil {
+			return 0, false, false, err
+		}
+	case *firstCreatedID != nil:
 		if err := d.appendWakeupDetailOnConn(ctx, c, rid, item.Detail); err != nil {
 			return 0, false, false, err
 		}
 	}
 	return rid, merged, false, nil
+}
+
+// joinCheckpointDetailOnConn names a checkpoint in the detail of the wake-up it joins.
+func (d *DB) joinCheckpointDetailOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, checkpoint string,
+	tr *core.Translator) error {
+	row, err := oneRow(ctx, c, "SELECT detail FROM reveil WHERE id=?", wakeupID)
+	if err != nil || row == nil {
+		return err
+	}
+	_, err = d.updateOnConn(ctx, c, "reveil", wakeupID, "code", 0,
+		Field{Name: "detail", Value: core.JoinCheckpointDetail(rowString(row, "detail"), checkpoint, tr)})
+	return err
 }
 
 // insertWakeupOnConn creates a wake-up of one path: the main one leaves the key empty.
@@ -277,7 +302,8 @@ func (d *DB) appendWakeupDetailOnConn(ctx context.Context, c *sql.Conn, wakeupID
 }
 
 func (d *DB) linkWakeupMessagesAndPointOnConn(ctx context.Context, c *sql.Conn, rid int64,
-	item core.PlannedWakeup, nowISO, family, point string, readingIDs []int64) error {
+	item core.PlannedWakeup, em wakeupEmission) error {
+	nowISO, family, point, readingIDs := em.Now, orFamily(em.PointFamily, em.Family), em.Point, em.ReadingIDs
 	for _, mid := range item.MessageIDs {
 		if _, err := c.ExecContext(ctx,
 			"INSERT OR IGNORE INTO reveil_message (reveil_id, message_id) VALUES (?,?)", rid, mid); err != nil {
@@ -289,6 +315,14 @@ func (d *DB) linkWakeupMessagesAndPointOnConn(ctx context.Context, c *sql.Conn, 
 	}
 	if _, err := d.insertOnConn(ctx, c, "historique", "code", 0, false,
 		Field{Name: "table_nom", Value: "reveil"}, Field{Name: "ligne_id", Value: rid},
+		Field{Name: "champ", Value: "point"}, Field{Name: "avant", Value: family},
+		Field{Name: "apres", Value: point}, Field{Name: "par", Value: "code"}, Field{Name: "le", Value: nowISO},
+	); err != nil {
+		return err
+	}
+	// the pass that told it: what arrives after is new at the next checkpoint (visum#926)
+	if _, err := d.insertOnConn(ctx, c, "historique", "code", 0, false,
+		Field{Name: "table_nom", Value: "passe"}, Field{Name: "ligne_id", Value: em.PassID},
 		Field{Name: "champ", Value: "point"}, Field{Name: "avant", Value: family},
 		Field{Name: "apres", Value: point}, Field{Name: "par", Value: "code"}, Field{Name: "le", Value: nowISO},
 	); err != nil {

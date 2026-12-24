@@ -68,6 +68,7 @@ func (d *DB) showWakeupsOnConn(ctx context.Context, c *sql.Conn, rows ...map[str
 func (d *DB) showWakeupsToOnConn(ctx context.Context, c *sql.Conn, by core.KeyCaller, rows ...map[string]any) error {
 	automatic := []int64{}
 	for _, row := range rows {
+		d.cutCheckpointOfOthers(row)
 		if rowString(row, "motif") == core.WakeupAutoChannel {
 			automatic = append(automatic, mustInt(row, "id"))
 		}
@@ -87,6 +88,18 @@ func (d *DB) showWakeupsToOnConn(ctx context.Context, c *sql.Conn, by core.KeyCa
 		showWakeupRow(row, rules, by, messages[mustInt(row, "id")])
 	}
 	return nil
+}
+
+// cutCheckpointOfOthers leaves a limited key the checkpoint of its own wake-ups only (visum#924): the numbers of
+// another are counted over conversations it may not reach.
+func (d *DB) cutCheckpointOfOthers(row map[string]any) {
+	detail, ok := row["detail"].(string)
+	if own := intPtr(row, "client_key_id"); !ok || d.reach == nil || own != nil && *own == d.keyCaller.ID {
+		return
+	}
+	if row["detail"] = core.WithoutCheckpointDetail(detail); row["detail"] == "" {
+		row["detail"] = nil
+	}
 }
 
 // showWakeupRow writes the reason a caller reads on one row of `reveil`. Pure.

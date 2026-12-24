@@ -29,6 +29,9 @@ type CheckpointBacklog struct {
 	CasesDue         int64
 	ProposedMandates int64
 	Reports          int64
+	// New is what arrived, was sent or came due since the previous checkpoint of the day, nil at the first one: a
+	// later checkpoint wakes for it alone (visum#926).
+	New *CheckpointBacklog
 }
 
 // RepeatedWarning is a collection warning seen several passes in a row.
@@ -382,25 +385,16 @@ func checkpointWakeup(state WakeupState, tr *Translator) *PlannedWakeup {
 		return nil
 	}
 	b := state.Backlog
-	var total int64
-	parts := []string{}
-	for _, part := range []struct {
-		name  string
-		count int64
-	}{
-		{"non_urgents", b.NotUrgent}, {"relances_dues", b.FollowUpsDue}, {"suites", b.NextSteps}, //nolint:misspell // names shared with Python
-		{"dossiers_dus", b.CasesDue}, {"mandats_proposes", b.ProposedMandates}, {"comptes_rendus", b.Reports}, //nolint:misspell // names shared with Python
-	} {
-		total += part.count
-		if part.count != 0 {
-			parts = append(parts, fmt.Sprintf("%s=%d", part.name, part.count))
-		}
+	total, parts := b.sum(), b.parts(tr)
+	if b.New != nil {
+		total = b.New.sum()
+		parts = tr.T("msg.regles.wakeup_checkpoint_new", StringParam("new", b.New.parts(tr)), StringParam("all", parts))
 	}
 	if total <= 0 {
 		return nil
 	}
 	return &PlannedWakeup{Reason: WakeupCheckpoint, MessageIDs: []int64{}, MergeInto: cloneInt64Ptr(state.OpenWakeupID),
-		Detail: tr.T("msg.regles.wakeup_checkpoint", StringParam("point", state.Checkpoint), StringParam("parts", strings.Join(parts, ", ")))}
+		Detail: tr.T("msg.regles.wakeup_checkpoint", StringParam("point", state.Checkpoint), StringParam("parts", parts))}
 }
 
 // decideConversations settles every conversation a closed space, the calm rule or a pace may hold.
