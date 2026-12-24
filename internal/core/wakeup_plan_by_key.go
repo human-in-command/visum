@@ -67,8 +67,12 @@ func PlanWakeupsByKey(state WakeupState, own map[int64]WakeupPathState, routing 
 		if c := own[path].Checkpoint; c != nil {
 			kept.Point, kept.OwnDay = c.Point, true
 		}
+		// a key with a reach is told a checkpoint from its own counts only, never from the installation's
+		borrowed := own[path].Checkpoint == nil && slices.ContainsFunc(keys, func(k subscribedKey) bool {
+			return k.ID == path && k.Reach != nil
+		})
 		for _, share := range routed {
-			if share.KeyID == path {
+			if share.KeyID == path && (!borrowed || share.Wakeup.Reason != WakeupCheckpoint) {
 				kept.Wakeups = append(kept.Wakeups, share.Wakeup)
 			}
 		}

@@ -82,6 +82,7 @@ func TestWriteTargetsAreReadFromTheCommandLine(t *testing.T) {
 		{proposalDecideDecl(), []string{"3", "--answer", "validated-as-is", "--approval", "yes"},
 			[]writeTargetRef{{targetProposal, "3"}}, false},
 		{proposalDropDecl(), []string{"3", "4"}, []writeTargetRef{{targetProposal, "3"}, {targetProposal, "4"}}, false},
+		{checkpointCloseLeaf(), []string{"--checkpoint", "current"}, nil, false}, // its cursor is the key's own
 		{reactDecl(), []string{"--message", "8", "--preflight", "PV-1"},
 			[]writeTargetRef{{targetMessage, "8"}, {targetPreflight, "PV-1"}}, false},
 		{mail("mail creer", mailCreateDecl()), []string{"--preflight", "PV-1"},
