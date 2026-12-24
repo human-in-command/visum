@@ -11,7 +11,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// obeyedTopic is the topic of a message the send obeys, the one set on it explicitly; nil when there is none.
+// Only a topic set explicitly on the message is obeyed; nil without one.
 func obeyedTopic(msg *PreflightMessageRow) *int64 {
 	if msg == nil || msg.TopicSource != "explicite" {
 		return nil

@@ -1,6 +1,5 @@
-// The storage of the claim on a message (#798): read with its holder's label, taken and released in one write
-// transaction so that two concurrent takes cannot both win. What a take or a release does is decided by the pure
-// core (core.TakeMessageClaim). Under the reach of a key, a message outside it is not found, as a missing one.
+// A claim is taken and released in one write transaction, so two takes cannot both win (#798).
+// Under the reach of a key, a message outside it is not found, as a missing one.
 
 package store
 
@@ -14,8 +13,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// readClaimOnConn is the claim row of a message with its holder's label, nil when there is none. An expired row is
-// answered too: the core says what it still holds.
+// nil when there is none; an expired row is answered too, the core says what it still holds.
 func readClaimOnConn(ctx context.Context, c *sql.Conn, messageID int64) (*core.MessageClaim, error) {
 	row, err := oneRow(ctx, c, "SELECT mc.client_key_id, mc.expires_at, k.label, k.revoked_at "+
 		"FROM message_claim mc LEFT JOIN main.client_key k ON k.id=mc.client_key_id WHERE mc.message_id=?", messageID)
@@ -31,8 +29,7 @@ func readClaimOnConn(ctx context.Context, c *sql.Conn, messageID int64) (*core.M
 		Revoked: rowString(row, "revoked_at") != ""}, nil
 }
 
-// claimOfMessageOnConn answers a readable message's claim; ErrMessageNotFound for an absent, sealed or
-// out-of-reach message, before anything of its claim is read.
+// ErrMessageNotFound for an absent, sealed or out-of-reach message, before anything of its claim is read.
 func claimOfMessageOnConn(ctx context.Context, c *sql.Conn, messageID int64) (*core.MessageClaim, error) {
 	row, err := oneRow(ctx, c, readableMessageByIDSQL(), messageID)
 	if err != nil {
@@ -44,7 +41,7 @@ func claimOfMessageOnConn(ctx context.Context, c *sql.Conn, messageID int64) (*c
 	return readClaimOnConn(ctx, c, messageID)
 }
 
-// claimJournal is a claim as a journal line writes it, nil for none.
+// nil for none.
 func claimJournal(claim *core.MessageClaim) any {
 	if claim == nil {
 		return nil
@@ -52,8 +49,7 @@ func claimJournal(claim *core.MessageClaim) any {
 	return fmt.Sprintf("client_key=%d expires_at=%s", claim.KeyID, core.ToUTCISO(claim.ExpiresAt))
 }
 
-// ClaimMessage takes or extends the claim of a message for by. It answers the claim standing after the call, which
-// is the other caller's, unchanged, when the outcome is core.ClaimHeld.
+// With core.ClaimHeld, the claim answered is the other caller's, unchanged.
 func (d *DB) ClaimMessage(ctx context.Context, messageID int64, by core.ClaimCaller, now time.Time, minutes int,
 	actor string) (core.MessageClaim, core.ClaimOutcome, error) {
 	var next core.MessageClaim
@@ -91,8 +87,7 @@ func (d *DB) ClaimMessage(ctx context.Context, messageID int64, by core.ClaimCal
 	return next, outcome, err
 }
 
-// ReleaseMessage releases the claim of a message for by. With core.ClaimReleaseRefused, the claim answered is the
-// one that stays.
+// With core.ClaimReleaseRefused, the claim answered is the one that stays.
 func (d *DB) ReleaseMessage(ctx context.Context, messageID int64, by core.ClaimCaller, now time.Time,
 	actor string) (*core.MessageClaim, core.ReleaseOutcome, error) {
 	var current *core.MessageClaim
@@ -114,8 +109,7 @@ func (d *DB) ReleaseMessage(ctx context.Context, messageID int64, by core.ClaimC
 	return current, outcome, err
 }
 
-// ClaimsOn reads the claim rows of the messages a write answers, expired ones included. A message that is absent,
-// sealed or out of reach gives none: the write answers for it as it always does.
+// Expired rows included. An absent, sealed or out-of-reach message gives none.
 func (d *DB) ClaimsOn(ctx context.Context, messageIDs []int64) ([]core.ClaimOn, error) {
 	var claims []core.ClaimOn
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -136,8 +130,6 @@ func (d *DB) ClaimsOn(ctx context.Context, messageIDs []int64) ([]core.ClaimOn, 
 	return claims, err
 }
 
-// AnsweredIDs are the messages a proposal answers: the one asked, the one it goes to, and the earlier messages of the
-// burst it closes, which are the ones still open.
 func (t ProposeTarget) AnsweredIDs() []int64 {
 	ids := []int64{t.RequestedID}
 	if id := t.TargetID(); id != t.RequestedID {

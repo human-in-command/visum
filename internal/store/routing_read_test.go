@@ -1,6 +1,3 @@
-// Unit tests of the routing reads: repo list and show, coverage, the local route with a person, an
-// external router answering and failing over, and the read-only guarantee.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 

@@ -1,6 +1,4 @@
-// Connection state derived from the vault for `visum connection --state` (ported from the
-// `connexion(etat=True)` methods of the built-in connectors). Purely offline: reads only the
-// database `secret` table and never prints or returns a secret value.
+// Purely offline: reads only the database `secret` table and never prints or returns a secret value.
 
 //nolint:misspell // secret nature and enum names shared with Python are French, byte for byte
 package store
@@ -17,10 +15,9 @@ import (
 
 const gmailCalendarScope = "https://www.googleapis.com/auth/calendar"
 
-// ConnectionStateResult holds the offline state of one connector (`connection --state`).
 type ConnectionStateResult struct {
 	Provider      string
-	Kind          string // "demo", "m365", "gmail", "imap", "sms_gateway", "bridge_invalid", "bridge_live"
+	Kind          string
 	Valid         bool
 	Connected     bool
 	ExpiresAt     *string
@@ -35,7 +32,6 @@ type ConnectionStateResult struct {
 	Settings      []string
 }
 
-// normalizeAppSettings upper-cases keys of a raw secret map, returning nil when absent.
 func normalizeAppSettings(raw map[string]any) (map[string]string, bool) {
 	if raw == nil {
 		return nil, false
@@ -51,7 +47,6 @@ func normalizeAppSettings(raw map[string]any) (map[string]string, bool) {
 	return out, true
 }
 
-// hasGmailCalendarScope reports whether token carries Google Calendar access (`gmail.auth.a_scope_agenda`).
 func hasGmailCalendarScope(token map[string]any) bool {
 	if token == nil {
 		return false
@@ -70,13 +65,11 @@ func hasGmailCalendarScope(token map[string]any) bool {
 	return false
 }
 
-// isValidPort reports whether raw parses as an integer port number.
 func isValidPort(raw string) bool {
 	_, err := strconv.Atoi(raw)
 	return err == nil
 }
 
-// validateConnectionURL checks rawURL when checkURL is non-nil, recording any error on res.
 func validateConnectionURL(res *ConnectionStateResult, checkURL func(string) error, rawURL string) bool {
 	if checkURL == nil {
 		return true
@@ -89,8 +82,7 @@ func validateConnectionURL(res *ConnectionStateResult, checkURL func(string) err
 	return true
 }
 
-// ConnectionState reads the offline connection state of provider for account (`""` = default).
-// checkURL validates REST endpoint URLs when provided.
+// An empty account is the default one; a nil checkURL validates no URL.
 func (d *DB) ConnectionState(ctx context.Context, provider, account, defaultCountryCode string,
 	checkURL func(string) error, now time.Time, tr *core.Translator, loc *time.Location) (*ConnectionStateResult, error) {
 	descriptor, known := core.ConnectorDescriptorOf(provider)

@@ -1,5 +1,5 @@
-// The origin a write gives to the element it writes (#930): the key with a reach that wrote it, or the space the call
-// named. A call with neither leaves the element of no known origin, unless a message proves it.
+// The origin of a written element (#930): the key with a reach, or the space the call named. With
+// neither, it has no known origin unless a message proves it.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -12,11 +12,10 @@ import (
 	"slices"
 )
 
-// SetOriginSpace puts the elements this call writes in a space, for a call of a key without a reach that names one.
+// Only for a call of a key without a reach that names a space.
 func (d *DB) SetOriginSpace(spaceID int64) { d.originSpace = spaceID }
 
-// markOriginOnConn records the origin this call gives to a row of a table of elements, a row it found already written
-// included: what a key writes on a person stays readable by it.
+// Also marks a row found already written: what a key writes on a person stays readable by it.
 func (d *DB) markOriginOnConn(ctx context.Context, c *sql.Conn, table string, id int64) error {
 	if !slices.Contains(originTables, table) {
 		return nil
@@ -45,8 +44,7 @@ func (d *DB) markOriginOnConn(ctx context.Context, c *sql.Conn, table string, id
 	return nil
 }
 
-// elementSource is where a write reads the current row of a table of elements: under a reach, the whole table, or a
-// row the cut hides would get a second current version.
+// Under a reach, reads the whole table: a row the cut hides would otherwise get a second current version.
 func (d *DB) elementSource(table string) string {
 	if d.reach == nil || !slices.Contains(originTables, table) {
 		return table
@@ -57,7 +55,6 @@ func (d *DB) elementSource(table string) string {
 // ErrElementHidden refuses a write over an element the key is not shown: it would replace what it does not read.
 var ErrElementHidden = errors.New("the card already holds a value this key does not read")
 
-// refuseHiddenOnConn is ErrElementHidden when the row a write would replace is one the cut leaves out.
 func (d *DB) refuseHiddenOnConn(ctx context.Context, c *sql.Conn, table string, id int64) error {
 	if d.reach == nil || !slices.Contains(originTables, table) {
 		return nil
@@ -82,8 +79,6 @@ func (d *DB) markFoundOnConn(ctx context.Context, c *sql.Conn, table string, id 
 	return d.markOriginOnConn(ctx, c, table, id)
 }
 
-// markCollectedOnConn records that the category and nature of a new card come from the account the
-// collection read it in.
 func markCollectedOnConn(ctx context.Context, c *sql.Conn, personID int64, origin channelOrigin) error {
 	id := origin.accountID
 	if id == nil {
@@ -96,7 +91,6 @@ func markCollectedOnConn(ctx context.Context, c *sql.Conn, personID int64, origi
 	return nil
 }
 
-// refuseHiddenVersionOnConn is refuseHiddenOnConn on the current version of a fact, a trust level or a topic.
 func (d *DB) refuseHiddenVersionOnConn(ctx context.Context, c *sql.Conn, table string, current map[string]any) error {
 	if current == nil || table != elementFact && table != elementTrust && table != elementTopic {
 		return nil

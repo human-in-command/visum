@@ -1,7 +1,4 @@
-// The repository qualification write (ported from `depot_qualifier`, `_poser_poste`, `_poser_agent`
-// and `_recalculer_statut` of `assistant/services_routage.py`): `repo qualify` sets a machine and/or
-// an agent of a repository, versioned and protected once the owner stated it, then recomputes the
-// routing status. The vocabulary lives in internal/core; this file holds the SQL.
+// A value the owner stated is protected against any weaker source (`repo qualify`).
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -13,33 +10,26 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// DepotQualifyInput is one `repo qualify`: the repository reference, the optional machine and agent
-// to set with their fields, and the stored source with the owner's approval when it demands it.
 type DepotQualifyInput struct {
-	DepotRef string
-	// machine
+	DepotRef  string
 	Poste     string
 	Order     *int64
 	Path      *string
-	DirName   *string // nom_annuaire
-	DirListed *int64  // coche_annuaire (0 or 1)
+	DirName   *string
+	DirListed *int64 // 0 or 1
 	Tool      *string
 	Model     *string
 	Note      *string
-	// agent
 	Address   string
 	Role      *string
 	Fil       *int64
 	AgentNote *string
-	// common
-	Source   string
-	ParoleID int64
-	By       string
-	Now      string
+	Source    string
+	ParoleID  int64
+	By        string
+	Now       string
 }
 
-// DepotQualifyResult is the answer of `repo qualify`: the repository, the outcome of each posed
-// line, the recomputed routing status and what still lacks.
 type DepotQualifyResult struct {
 	Depot         string
 	Faits         []DepotFact
@@ -47,14 +37,11 @@ type DepotQualifyResult struct {
 	Manque        []string
 }
 
-// DepotFact is the outcome of one posed machine or agent line.
 type DepotFact struct {
 	Quoi     string
 	Resultat string
 }
 
-// DepotQualify is `depot_qualifier`: a machine and/or an agent are versioned, an owner-stated line
-// is kept against any weaker source, and the routing status is recomputed, all in one transaction.
 func (d *DB) DepotQualify(ctx context.Context, in DepotQualifyInput) (DepotQualifyResult, error) {
 	var out DepotQualifyResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -100,8 +87,7 @@ func (d *DB) DepotQualify(ctx context.Context, in DepotQualifyInput) (DepotQuali
 	return out, err
 }
 
-// depotPosteSetOnConn is `_poser_poste`: one current machine version is closed and a new one opened,
-// unless the current line is owner-stated and the new source is weaker.
+// An owner-stated line is not replaced by a weaker source.
 func (d *DB) depotPosteSetOnConn(ctx context.Context, c *sql.Conn, depotID int64, poste string,
 	order *int64, path, dirName *string, dirListed *int64, tool, model, note *string,
 	source string, paroleID int64, now, by string) (string, error) {
@@ -172,8 +158,7 @@ func (d *DB) depotPosteSetOnConn(ctx context.Context, c *sql.Conn, depotID int64
 	return "inchange", nil
 }
 
-// depotAgentSetOnConn is `_poser_agent`: one current agent version is closed and a new one opened,
-// unless the current line is owner-stated and the new source is weaker.
+// An owner-stated line is not replaced by a weaker source.
 func (d *DB) depotAgentSetOnConn(ctx context.Context, c *sql.Conn, depotID int64, adresse string,
 	role *string, fil *int64, note *string, source string, paroleID int64, now, by string) (string, error) {
 	current, err := oneRow(ctx, c,

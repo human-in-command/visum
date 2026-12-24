@@ -1,5 +1,3 @@
-// The typed mail fields read back from their rows (visum#821). Pure: rows are values, no database.
-
 package store
 
 import (

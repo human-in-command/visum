@@ -1,8 +1,3 @@
-// The native `proposal decide` write (ported from `cmd_proposition_decider`, `_question_le`, `parole_deja_utilisee`
-// and `regler_messages` of `assistant/services_envoi.py`): the facts the approval is checked against, the owner's
-// answer with its effects in one transaction (the answer, the proposal decided, the waiting messages settled), and the
-// rules that were shown for the proposal.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -15,11 +10,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ErrProposalNotDecidable refuses an answer to a proposal that is no longer open or was never asked to the owner.
 var ErrProposalNotDecidable = errors.New("proposal not open for an answer")
 
-// ProposalDecisionFacts is a proposal as an answer reads it: its state, the text proposed, and when the question was
-// asked to the owner.
 type ProposalDecisionFacts struct {
 	ID         int64
 	State      string
@@ -29,7 +21,6 @@ type ProposalDecisionFacts struct {
 	QuestionAt string
 }
 
-// ProposalDecisionFactsOf reads the proposal an answer is about; ErrProposalNotFound when it is not there.
 func (d *DB) ProposalDecisionFactsOf(ctx context.Context, id int64) (ProposalDecisionFacts, error) {
 	var facts ProposalDecisionFacts
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -56,8 +47,8 @@ func (d *DB) ProposalDecisionFactsOf(ctx context.Context, id int64) (ProposalDec
 	return facts, err
 }
 
-// ApprovalUsed says whether an approval already backs an answer, a mail send or another gated write
-// (`parole_deja_utilisee`, #742): an approval serves once. The claim this call made is its own.
+// An approval serves once: an answer, a mail send or another gated write (#742).
+// The claim this call made is its own.
 func (d *DB) ApprovalUsed(ctx context.Context, approvalID int64) (bool, error) {
 	if d.callClaims[approvalID] {
 		return false, nil
@@ -82,8 +73,6 @@ func (d *DB) ApprovalUsed(ctx context.Context, approvalID int64) (bool, error) {
 	return used, err
 }
 
-// ProposalDecisionInput is one answer of the owner: what was said, the text it authorizes, the verdict computed from
-// the judgment, and the approval that backs it.
 type ProposalDecisionInput struct {
 	ProposalID int64
 	Answer     string
@@ -95,15 +84,13 @@ type ProposalDecisionInput struct {
 	Now        string
 }
 
-// ProposalDecisionResult is the answer written and the messages it settled.
 type ProposalDecisionResult struct {
 	AnswerID   int64
 	SettledIDs []int64
 	Status     string // the status the settled messages got, "" when none was settled
 }
 
-// DecideProposal writes the owner's answer in one transaction: the answer, the proposal decided, and, for "no
-// follow-up" or "refused", the messages that waited on the proposal. A proposal that is no longer open writes nothing.
+// One transaction. A proposal that is no longer open writes nothing.
 func (d *DB) DecideProposal(ctx context.Context, in ProposalDecisionInput) (ProposalDecisionResult, error) {
 	var out ProposalDecisionResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -139,8 +126,6 @@ func (d *DB) DecideProposal(ctx context.Context, in ProposalDecisionInput) (Prop
 	return out, err
 }
 
-// settleWaitingMessages is `regler_messages`: the messages the proposal held as proposed get the status of the
-// decision or drop, with its coded reason and optional approval behind it.
 func (d *DB) settleWaitingMessages(ctx context.Context, c *sql.Conn, proposal map[string]any,
 	settlement core.Settlement, proposalID int64, by string, approvalID int64, now string) ([]int64, error) {
 	rows, err := rowMap(ctx, c, "SELECT s.id, s.message_id, s.le, s.raison FROM message_statut s JOIN message m "+
@@ -168,7 +153,6 @@ func (d *DB) settleWaitingMessages(ctx context.Context, c *sql.Conn, proposal ma
 	return ids, nil
 }
 
-// ShownRule is a rule that was shown for a proposal and still applies, as the question after a refusal lists it.
 type ShownRule struct {
 	ID     int64
 	Text   string
@@ -176,8 +160,6 @@ type ShownRule struct {
 	EndsAt *string
 }
 
-// RulesShownFor lists the rules shown for a proposal that are neither removed nor past their end date at now, oldest
-// first (`apres_decision`).
 func (d *DB) RulesShownFor(ctx context.Context, proposalID int64, now string) ([]ShownRule, error) {
 	out := []ShownRule{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {

@@ -1,7 +1,5 @@
-// The native `wakeup show` (ported from `reveil_voir` in `services_etat.py`): the first command after a
-// wake-up. It reads the messages in full, then WRITES: the first call records that the wake-up was taken into
-// account, and records which rules it showed. A second call writes nothing. The order is the reference's: the
-// acknowledgement is written before the `to_know` blocks are read, the trace after them.
+// It WRITES, on the first call only: the acknowledgement before the `to_know` reads, the trace of the
+// rules shown after them (the reference's order). A second call writes nothing.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// WakeupShowInput is what one `wakeup show` needs.
 type WakeupShowInput struct {
 	ID             int64
 	FullRules      bool // the general rules in full, not as one line of ids
@@ -27,14 +24,12 @@ type WakeupShowInput struct {
 	EmbeddingModel string
 }
 
-// WakeupToKnowEntry is the `to_know` block of one conversation of the wake-up.
 type WakeupToKnowEntry struct {
 	ChannelID int64
 	Title     *string
 	Block     core.OrderedObject
 }
 
-// WakeupShowResult is the whole answer of `wakeup show`.
 type WakeupShowResult struct {
 	Wakeup      WakeupRow // with AcknowledgedAt reflecting the acknowledgement
 	FirstCall   bool
@@ -46,8 +41,7 @@ type WakeupShowResult struct {
 	Warnings    []string
 }
 
-// WakeupShowFull answers `wakeup show`: the reads, the acknowledgement on the first call of the caller it waits for,
-// the blocks, then the trace of the rules shown on the first call.
+// Acknowledges on the first call of the caller the wake-up waits for.
 func (d *DB) WakeupShowFull(ctx context.Context, in WakeupShowInput) (WakeupShowResult, error) {
 	data, found, err := d.WakeupShow(ctx, in.ID)
 	if err != nil {
@@ -97,8 +91,6 @@ func (d *DB) WakeupShowFull(ctx context.Context, in WakeupShowInput) (WakeupShow
 	return out, err
 }
 
-// wakeupToKnowBlocks reads the block of each conversation, and the trace of what they showed. The line of
-// upkeep is asked of each block until one carries it.
 func (d *DB) wakeupToKnowBlocks(ctx context.Context, in WakeupShowInput, out *WakeupShowResult) ([]ruleTraceEntry, error) {
 	sits, err := d.WakeupToKnowSituations(ctx, in.ID)
 	if err != nil {
@@ -123,8 +115,7 @@ func (d *DB) wakeupToKnowBlocks(ctx context.Context, in WakeupShowInput, out *Wa
 	return trace, nil
 }
 
-// traceToKnow records which rules were shown (and which line of upkeep), in one transaction: a rule in
-// `rule_shown`, a line of upkeep as a signal emitted now, so that it is not said again at once.
+// A shown line of upkeep is recorded as a signal emitted now, so it is not said again at once.
 func (d *DB) traceToKnow(ctx context.Context, trace []ruleTraceEntry, in WakeupShowInput) error {
 	by := in.By
 	if by == "" {

@@ -1,7 +1,3 @@
-// Collecting the learning-signal inputs (ported from `_donnees_personnes`, `_donnees_sujets` and
-// `_donnees_dossiers` of `assistant/services_apprentissage.py`): recent activity per person, the free
-// topics of recent pre-flights, and the open cases. Strictly read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -13,7 +9,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// learningReceivedSQL counts the messages received from other people, sealed messages excluded (#695).
+// Sealed messages are excluded (#695).
 func learningReceivedSQL() string {
 	return `
 		SELECT m.auteur_personne_id AS pid, substr(m.recu_le, 1, 10) AS j
@@ -23,7 +19,7 @@ func learningReceivedSQL() string {
 		  AND COALESCE(m.emetteur,'autrui') = 'autrui' AND ` + unsealedMessageCondition("m")
 }
 
-// learningSentMailsSQL counts the owner's sent mails by recipient, sealed messages excluded (#695).
+// Sealed messages are excluded (#695).
 func learningSentMailsSQL() string {
 	return `
 		SELECT md.personne_id AS pid, substr(m.recu_le, 1, 10) AS j
@@ -34,7 +30,7 @@ func learningSentMailsSQL() string {
 		  AND md.personne_id IS NOT NULL AND md.personne_id <> ? AND md.` + addressedRoles + ` AND ` + unsealedMessageCondition("m")
 }
 
-// learningSentChatsSQL counts the owner's sent one-to-one chats by member, sealed messages excluded (#695).
+// Sealed messages are excluded (#695).
 func learningSentChatsSQL() string {
 	return `
 		SELECT cm.personne_id AS pid, substr(m.recu_le, 1, 10) AS j
@@ -45,32 +41,30 @@ func learningSentChatsSQL() string {
 		  AND cm.personne_id IS NOT NULL AND cm.personne_id <> ? AND ` + unsealedMessageCondition("m")
 }
 
-// learningPreflightRecipientsSQL reads the recipients of the recent pre-flights, sealed targets excluded
-// (#695): their counts must not feed the signals.
+// Sealed targets are excluded: their counts must not feed the signals (#695).
 func learningPreflightRecipientsSQL() string {
 	return "SELECT destinataires FROM preflight WHERE cree_le >= ? AND " + unsealedPreflightCondition("preflight")
 }
 
-// learningPersonStylesSQL reads the open per-person style rows, sealed scopes excluded (#695).
+// Sealed scopes are excluded (#695).
 func learningPersonStylesSQL() string {
 	return "SELECT id, personne_id, statut FROM style_titulaire WHERE valide_au IS NULL AND personne_id IS NOT NULL AND " +
 		unsealedStyleCondition("style_titulaire") + " ORDER BY id"
 }
 
-// learningPeopleRowsSQL reads the human person rows, sealed persons excluded (#695): their signals are
-// nobody's business once sealed.
+// Sealed persons are excluded: their signals are nobody's business (#695).
 func learningPeopleRowsSQL() string {
 	return "SELECT id, slug, nom FROM personne WHERE nature='humain' AND est_titulaire=0 AND archive_le IS NULL " +
 		"AND id NOT IN (" + sealedPersonIDsSQL + ") ORDER BY id"
 }
 
-// learningFreeTopicsSQL reads the free-topic pre-flight subjects, sealed targets excluded (#695).
+// Sealed targets are excluded (#695).
 func learningFreeTopicsSQL() string {
 	return "SELECT sujet_texte, substr(cree_le, 1, 10) AS jour FROM preflight WHERE sujet_id IS NULL AND cree_le >= ? AND " +
 		unsealedPreflightCondition("preflight")
 }
 
-// learningCasesSQL reads the open cases with their last activity, sealed-only cases excluded (#695).
+// Sealed-only cases are excluded (#695).
 func learningCasesSQL() string {
 	return `
 		SELECT d.id, d.titre, d.etat, d.echeance, d.ouvert_le, d.cree_le,
@@ -79,7 +73,6 @@ func learningCasesSQL() string {
 		FROM dossier d WHERE d.etat NOT IN ('clos','abandonne') AND ` + unsealedCaseCondition("d") + ` ORDER BY d.id`
 }
 
-// learningPeopleOnConn is `_donnees_personnes`.
 func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]core.LearningPerson, error) {
 	titulaireRow, err := oneRow(ctx, c, "SELECT id FROM personne WHERE est_titulaire=1 ORDER BY id LIMIT 1")
 	if err != nil {
@@ -100,7 +93,6 @@ func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 			days[pid][day] = true
 		}
 	}
-	// Received messages from other people on the four conversation types.
 	rows, err := rowMap(ctx, c, learningReceivedSQL(), sinceISO, titulaireID)
 	if err != nil {
 		return nil, err
@@ -110,7 +102,6 @@ func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 		received[pid]++
 		addDays(pid, rowString(row, "j"))
 	}
-	// Sent mails: the recipients of the owner's conversation_mail messages.
 	rows, err = rowMap(ctx, c, learningSentMailsSQL(), sinceISO, titulaireID)
 	if err != nil {
 		return nil, err
@@ -120,7 +111,6 @@ func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 		sent[pid]++
 		addDays(pid, rowString(row, "j"))
 	}
-	// Sent one-to-one chats: the other member of the owner's chat_1a1 messages.
 	rows, err = rowMap(ctx, c, learningSentChatsSQL(), sinceISO, titulaireID)
 	if err != nil {
 		return nil, err
@@ -130,7 +120,6 @@ func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 		sent[pid]++
 		addDays(pid, rowString(row, "j"))
 	}
-	// Pre-flights: one count per recipient named in each recent pre-flight.
 	preflights := map[int64]int{}
 	rows, err = rowMap(ctx, c, learningPreflightRecipientsSQL(), sinceISO)
 	if err != nil {
@@ -232,7 +221,6 @@ func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 	return people, nil
 }
 
-// learningTopicsOnConn is `_donnees_sujets`: the free-topic pre-flights and the known topics.
 func learningTopicsOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]core.LearningFreeTopic, []string, error) {
 	rows, err := rowMap(ctx, c, learningFreeTopicsSQL(), sinceISO)
 	if err != nil {
@@ -258,7 +246,6 @@ func learningTopicsOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 	return items, known, nil
 }
 
-// learningCasesOnConn is `_donnees_dossiers`.
 func learningCasesOnConn(ctx context.Context, c *sql.Conn) ([]core.LearningCase, error) {
 	rows, err := rowMap(ctx, c, learningCasesSQL())
 	if err != nil {

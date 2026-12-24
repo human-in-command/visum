@@ -11,8 +11,7 @@ import (
 	"strconv"
 )
 
-// hiddenTrustOnConn is the persons whose current trust level the call is not shown. They are not said to be still
-// to qualify.
+// Persons whose current trust level the call is not shown are not said to be still to qualify.
 func (d *DB) hiddenTrustOnConn(ctx context.Context, c *sql.Conn) (map[int64]bool, error) {
 	out := map[int64]bool{}
 	if d.reach == nil {
@@ -29,7 +28,6 @@ func (d *DB) hiddenTrustOnConn(ctx context.Context, c *sql.Conn) (map[int64]bool
 	return out, nil
 }
 
-// shownColumn reads a column of the card of a person as the call is shown it: otherwise in its place.
 func (d *DB) shownColumn(column, idColumn, otherwise string) string {
 	if d.reach == nil {
 		return column
@@ -37,8 +35,8 @@ func (d *DB) shownColumn(column, idColumn, otherwise string) string {
 	return "CASE WHEN " + d.shownElement(elementCardTypes, idColumn) + " THEN " + column + " ELSE " + otherwise + " END"
 }
 
-// keepPlacementOnConn carries to a new version what the owner placed on the one it replaces: a space, or common to
-// every agent, is said of the element and not of its value of the day.
+// What the owner placed (a space, or common to every agent) is carried to the new version: it is said
+// of the element, not of its value of the day.
 func (d *DB) keepPlacementOnConn(ctx context.Context, c *sql.Conn, table string, replaces any, id int64) error {
 	if replaces == nil || table != elementFact && table != elementTrust && table != elementTopic {
 		return nil
@@ -51,7 +49,6 @@ func (d *DB) keepPlacementOnConn(ctx context.Context, c *sql.Conn, table string,
 	return d.noteCommonOnConn(ctx, c, table, id)
 }
 
-// noteCommonOnConn remembers that this call wrote a value every agent reads.
 func (d *DB) noteCommonOnConn(ctx context.Context, c *sql.Conn, table string, id int64) error {
 	var common int
 	if err := c.QueryRowContext(ctx, "SELECT COUNT(*) FROM main.element_origine WHERE table_nom=? AND ligne_id=? AND "+
@@ -62,10 +59,9 @@ func (d *DB) noteCommonOnConn(ctx context.Context, c *sql.Conn, table string, id
 	return nil
 }
 
-// WroteCommon says this call wrote a new value that every agent reads.
 func (d *DB) WroteCommon() bool { return d.wroteCommon }
 
-// shownNatureOf is the nature of a person as the call is shown it, "" when it is left out.
+// "" when the call is not shown it.
 func (d *DB) shownNatureOf(ctx context.Context, personID int64, nature string) (string, error) {
 	if d.reach == nil {
 		return nature, nil
@@ -78,8 +74,7 @@ func (d *DB) shownNatureOf(ctx context.Context, personID int64, nature string) (
 	return nature, nil
 }
 
-// shownCategoryOnConn is the category column of a person as this connection is shown it, for a read that has no
-// DB at hand: the elements are cut on a connection of a key with a reach, and on no other.
+// For a read with no DB at hand: elements are cut on the connection of a key with a reach, and no other.
 func shownCategoryOnConn(ctx context.Context, c *sql.Conn) (string, error) {
 	var cut int
 	if err := c.QueryRowContext(ctx, "SELECT COUNT(*) FROM temp.sqlite_master WHERE name=?", reachElementTable).

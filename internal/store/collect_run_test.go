@@ -61,7 +61,6 @@ func TestFormatPassOutcomeErrorAndNoteCursorEntry(t *testing.T) {
 
 func TestWindowElapsedAndMergeConversationTurn(t *testing.T) {
 	cfg := PassConfig{WindowStartHour: 8, WindowEndHour: 19, WindowWeekdaysOnly: true, Location: time.UTC}
-	// 2026-10-16 is Friday 10:00 UTC (inside) and 2026-10-17 is Saturday 10:00 UTC (outside).
 	if !isInDefaultWindow("2026-10-16T10:00:00Z", cfg) {
 		t.Error("Friday 10:00 UTC should be inside 8-19 weekdays window")
 	}

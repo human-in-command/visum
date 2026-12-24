@@ -1,8 +1,3 @@
-// Agenda blocks read (ported from `cmd_blocs` and `_rendre_bloc` of
-// `assistant/services_agenda.py`): the owner's blocks and their links to the official invitations,
-// which ones are to be proposed for removal, and candidate invitations for the unlinked. Strictly
-// read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -14,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// AgendaBlockInvitationRef is the invitation one block link names.
 type AgendaBlockInvitationRef struct {
 	ID          int64   `json:"id"`
 	Subject     *string `json:"subject"`
@@ -23,7 +17,6 @@ type AgendaBlockInvitationRef struct {
 	Cancelled   bool    `json:"cancelled"`
 }
 
-// AgendaBlockLinkLine is one block-to-invitation link as `agenda blocks` shows it.
 type AgendaBlockLinkLine struct {
 	Link              int64                    `json:"link"`
 	Status            string                   `json:"status"`
@@ -35,7 +28,6 @@ type AgendaBlockLinkLine struct {
 	Remark            string                   `json:"remark"`
 }
 
-// AgendaCandidateLine is one overlapping official invitation candidate for an unlinked block.
 type AgendaCandidateLine struct {
 	ID          int64   `json:"id"`
 	Subject     *string `json:"subject"`
@@ -44,7 +36,6 @@ type AgendaCandidateLine struct {
 	OwnerAnswer *string `json:"owner_answer"`
 }
 
-// AgendaBlockLine is one block as `agenda blocks` shows it.
 type AgendaBlockLine struct {
 	ID                        int64                 `json:"id"`
 	Subject                   *string               `json:"subject"`
@@ -57,7 +48,6 @@ type AgendaBlockLine struct {
 	CandidateInvitations      []AgendaCandidateLine `json:"candidate_invitations,omitempty"`
 }
 
-// AgendaBlocksResult is the answer of `agenda blocks`.
 type AgendaBlocksResult struct {
 	Total                     int               `json:"total"`
 	ToProposeRemoval          int               `json:"to_propose_for_removal"`
@@ -68,7 +58,6 @@ type AgendaBlocksResult struct {
 
 const agendaBlocksRule = "a block linked to the official invitation that replaces it is proposed for removal (risk of duplicate); a block without a link waits for its invitation"
 
-// AgendaBlocks is `agenda blocks` (`cmd_blocs`): today's blocks by default, every block with all.
 func (d *DB) AgendaBlocks(ctx context.Context, nowISO string, all bool, loc *time.Location) (AgendaBlocksResult, error) {
 	result := AgendaBlocksResult{Blocks: []AgendaBlockLine{}, Rule: agendaBlocksRule}
 	err := d.readConn(ctx, func(c *sql.Conn) error {

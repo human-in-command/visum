@@ -1,7 +1,3 @@
-// Reading the styles to validate (ported from `style_a_valider` of `assistant/services_style.py`):
-// `style to-validate`, one entry per contact and topic, grouped, with the text ready to put to the
-// owner. Strictly read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -13,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// StyleToValidateEntry is one contact/topic group of `style to-validate`.
 type StyleToValidateEntry struct {
 	Person *string `json:"person"`
 	Topic  *string `json:"topic"`
@@ -21,13 +16,11 @@ type StyleToValidateEntry struct {
 	Text   string  `json:"text"`
 }
 
-// StyleToValidateResult is the answer of `style to-validate`.
 type StyleToValidateResult struct {
 	Count      int                    `json:"count"`
 	ToValidate []StyleToValidateEntry `json:"to_validate"`
 }
 
-// styleToValidateKey is the grouping key of a proposed line: person, group, topic.
 func styleToValidateKey(row map[string]any) string {
 	value := func(key string) string {
 		if id, ok := mapInt(row, key); ok {
@@ -38,13 +31,13 @@ func styleToValidateKey(row map[string]any) string {
 	return value("personne_id") + "/" + value("groupe_id") + "/" + value("sujet_id")
 }
 
-// styleToValidateSQL reads the proposed style rows, sealed scopes excluded (#695).
+// Sealed scopes are excluded (#695).
 func styleToValidateSQL() string {
 	return styleJoinedQuery +
 		" WHERE st.statut='propose' AND st.valide_au IS NULL AND " + unsealedStyleCondition("st") + " ORDER BY st.id"
 }
 
-// StyleToValidate is `style to-validate` (style_a_valider). A nil or non-positive limit groups all.
+// A nil or non-positive limit groups all.
 func (d *DB) StyleToValidate(ctx context.Context, limit *int, tr *core.Translator) (StyleToValidateResult, error) {
 	translator := ruleTranslator(tr)
 	result := StyleToValidateResult{ToValidate: []StyleToValidateEntry{}}

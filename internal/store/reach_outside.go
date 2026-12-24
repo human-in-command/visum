@@ -1,7 +1,5 @@
-// What a write of a key with a reach runs on the whole database (#794): the sync of the configured spaces and
-// accounts, the storing of events read or written through an account of the reach, and the notice of a send to the
-// owner. The first two copy what the configuration or the source holds over rows the cut would hide, the last writes
-// the code's own line in the notes chat; none shows anything of what is out of reach.
+// Writes of a key with a reach that run on the whole database (#794): space and account sync, event storing,
+// owner notice. They copy configuration or source over rows the cut would hide, and show nothing out of reach.
 
 package store
 
@@ -11,7 +9,7 @@ import (
 	"fmt"
 )
 
-// SetReachWriting marks the call as an opened write of a key with a reach. A read never lifts the cut.
+// A read never lifts the cut.
 func (d *DB) SetReachWriting() { d.reachWriting = true }
 
 // OwnerNotice runs the notice of a write to the owner, composed by the code, on the whole database.

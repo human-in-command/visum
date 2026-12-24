@@ -1,8 +1,4 @@
-// Scoped search filtering, echo annotation, partial-reading hint, and pure search-state census
-// (ported from `assistant/services_recherche.py` `cmd_recherche`, `compter`, `cmd_etat`): resolves
-// `--space`, `--category`, `--account`, `--tool` channel filters into an exclusion map, detects
-// notification-mail echoes on returned messages, checks for newer exchanges hidden by the scope,
-// and computes per-type document/indexed/pending/orphan/passage counts without touching the model.
+// The search-state census never touches the model.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -20,14 +16,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// SearchTypeCount holds the document census for one object table (`par_type`).
 type SearchTypeCount struct {
 	Documents int
 	Indexed   int
 	Pending   int
 }
 
-// SearchProgressReport is what the status line of `welcome` says of the index.
 type SearchProgressReport struct {
 	Documents int
 	Indexed   int
@@ -35,7 +29,6 @@ type SearchProgressReport struct {
 	LastBatch *SearchLastBatch
 }
 
-// SearchLastBatch is the stored metadata of the most recent indexing batch (`dernier_lot`).
 type SearchLastBatch struct {
 	At             string   `json:"le"` //nolint:misspell // stored JSON key shared with Python
 	AtLocal        *string  `json:"-"`
@@ -45,14 +38,12 @@ type SearchLastBatch struct {
 	PendingAfter   int      `json:"en_attente_apres"` //nolint:misspell // stored JSON key shared with Python
 }
 
-// SearchLastFailure is the stored metadata of the most recent engine failure (`dernier_echec`).
 type SearchLastFailure struct {
 	Reason  string  `json:"raison"` //nolint:misspell // stored JSON key shared with Python
 	At      string  `json:"-"`
 	AtLocal *string `json:"-"`
 }
 
-// SearchStateReport is the store-side answer of `search state` (`compter` + `embedding_etat`).
 type SearchStateReport struct {
 	Model             string
 	Documents         int
@@ -68,8 +59,6 @@ type SearchStateReport struct {
 	LastFailure       *SearchLastFailure
 }
 
-// SearchScopeExclude resolves `--space`, `--category`, `--account`, `--tool` filters to the set of
-// object keys excluded from search results, matching `cmd_recherche` of `services_recherche.py`.
 func (d *DB) SearchScopeExclude(ctx context.Context, filters CoverageFilters) (map[core.SearchKey]bool, error) {
 	if filters.Space == nil && filters.Category == nil && filters.Account == nil && filters.Tool == nil {
 		return nil, nil
@@ -118,8 +107,6 @@ func (d *DB) SearchScopeExclude(ctx context.Context, filters CoverageFilters) (m
 	return exclude, nil
 }
 
-// SearchMessageEchoes maps each message id in ids that repeats an already collected chat message to
-// the original chat message id (`services_echos.originaux_par_ids`).
 func (d *DB) SearchMessageEchoes(ctx context.Context, messageIDs []int64) (map[int64]int64, error) {
 	if len(messageIDs) == 0 {
 		return map[int64]int64{}, nil
@@ -150,8 +137,6 @@ func (d *DB) SearchMessageEchoes(ctx context.Context, messageIDs []int64) (map[i
 	return out, nil
 }
 
-// SearchPartialReading reports whether a scoped search for a person missed a newer exchange outside
-// the scope (`services_echos.indice`).
 func (d *DB) SearchPartialReading(ctx context.Context, personID int64, nature string, sinceISO *string,
 	exclude map[core.SearchKey]bool, loc *time.Location) (*PartialReadingLine, error) {
 	if len(exclude) == 0 {
@@ -190,8 +175,6 @@ func (d *DB) SearchPartialReading(ctx context.Context, personID int64, nature st
 	return line, nil
 }
 
-// SearchState computes the pure read-only census of indexable documents, indexed heads, pending
-// passages, vector storage bytes, and stored batch/failure timestamps (`cmd_etat`).
 func (d *DB) SearchState(ctx context.Context, model string, loc *time.Location) (SearchStateReport, error) {
 	if strings.TrimSpace(model) == "" {
 		model = core.DefaultSearchModel
@@ -323,7 +306,6 @@ func (d *DB) loadAllSearchDocuments(ctx context.Context, c *sql.Conn) ([]core.In
 	return docs, nil
 }
 
-// loadAllSearchFiches is every document that is not a message, by table then id.
 func (d *DB) loadAllSearchFiches(ctx context.Context, c *sql.Conn) ([]core.IndexedDocument, error) {
 	admitAll := func(core.SearchKey) bool { return true }
 	docs := []core.IndexedDocument{}
@@ -342,9 +324,7 @@ func (d *DB) loadAllSearchFiches(ctx context.Context, c *sql.Conn) ([]core.Index
 	return docs, nil
 }
 
-// SearchProgress counts the documents, the indexed ones and the pending ones, with the last batch: the figures
-// SearchState gives, without what only `search state` shows. The messages are counted as they are read, never
-// held, and only one with a vector has its head hashed.
+// Messages are counted as they are read, never held, and only one with a vector has its head hashed.
 func (d *DB) SearchProgress(ctx context.Context, model string, loc *time.Location) (SearchProgressReport, error) {
 	if strings.TrimSpace(model) == "" {
 		model = core.DefaultSearchModel
@@ -374,7 +354,6 @@ func (d *DB) SearchProgress(ctx context.Context, model string, loc *time.Locatio
 	return report, nil
 }
 
-// countSearchMessages adds the message documents and the pending ones to the report.
 func countSearchMessages(ctx context.Context, c *sql.Conn, existing map[core.SearchKey]string,
 	report *SearchProgressReport) (err error) {
 	rows, err := c.QueryContext(ctx,

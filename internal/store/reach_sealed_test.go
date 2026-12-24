@@ -1,5 +1,3 @@
-// What a sealed person gives away: nothing to a key with a reach, and no date of their messages to anyone. Pure.
-
 package store
 
 import (

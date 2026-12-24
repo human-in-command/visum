@@ -1,6 +1,4 @@
-// The connector rights `state` shows, derived from the vault (ported from the `droits` readers of
-// the connector auth modules): validity, access-token expiry, short scope names and an error
-// sentence — with no network call and never a secret value.
+// No network call and never a secret value.
 
 //nolint:misspell // the secret nature names shared with Python are French, byte for byte
 package store
@@ -15,8 +13,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ConnectorRights is what `state` shows of the active connector's rights: validity, access-token
-// expiry, short scope names and an error sentence. Never a secret value.
+// Never holds a secret value.
 type ConnectorRights struct {
 	Valid     *bool
 	ExpiresAt *string
@@ -24,14 +21,12 @@ type ConnectorRights struct {
 	Err       *string
 }
 
-// rightsUnreadable is the `state` fallback when the rights cannot be read at all: the second result
-// tells the caller to warn with the same sentence.
+// The fallback when the rights cannot be read at all: the caller warns with the same sentence.
 func rightsUnreadable(tr *core.Translator, typeName string) (ConnectorRights, bool) {
 	text := tr.T("msg.services_etat.rights_unreadable", core.StringParam("erreur", typeName))
 	return ConnectorRights{Scopes: []string{}, Err: &text}, true
 }
 
-// tokenText reads a token field as text, false when absent or not a simple value.
 func tokenText(token map[string]any, key string) (string, bool) {
 	value, ok := token[key]
 	if !ok || value == nil {
@@ -60,8 +55,7 @@ func tokenText(token map[string]any, key string) (string, bool) {
 	}
 }
 
-// tokenExpirySeconds reads expires_at as epoch seconds, false when absent; a present non-numeric
-// value is reported separately by the caller.
+// expires_at is in epoch seconds.
 func tokenExpirySeconds(token map[string]any) (float64, bool, error) {
 	value, present := token["expires_at"]
 	if !present || value == nil {
@@ -77,14 +71,12 @@ func tokenExpirySeconds(token map[string]any) (float64, bool, error) {
 	}
 }
 
-// tokenRights is the m365/gmail rights reading (`droits` of their auth modules), picked fields only.
+// Only picked fields of the token are answered.
 func (d *DB) tokenRights(ctx context.Context, provider string, now time.Time, tr *core.Translator, loc *time.Location) (ConnectorRights, bool) {
 	rights, _, unreadable := d.tokenRightsForAccount(ctx, provider, "", now, tr, loc)
 	return rights, unreadable
 }
 
-// tokenRightsForAccount reads token rights for a specific vault account, returning the decoded token
-// alongside the rights for connector-specific checks (such as Gmail calendar scope presence).
 func (d *DB) tokenRightsForAccount(ctx context.Context, provider, account string, now time.Time, tr *core.Translator, loc *time.Location) (ConnectorRights, map[string]any, bool) {
 	token, err := NewVault(d, account).Read(ctx, provider, "jeton") //nolint:misspell // stored nature name, shared with Python
 	if err != nil {
@@ -135,12 +127,11 @@ func (d *DB) tokenRightsForAccount(ctx context.Context, provider, account string
 	return rights, token, false
 }
 
-// appSettings reads the app secret of a provider as upper-case string settings, never a value shown.
+// The app secret read here is never to be shown.
 func (d *DB) appSettings(ctx context.Context, provider string) (map[string]string, bool, error) {
 	return d.appSettingsForAccount(ctx, provider, "")
 }
 
-// appSettingsForAccount reads the app secret of one vault account as upper-case string settings.
 func (d *DB) appSettingsForAccount(ctx context.Context, provider, account string) (map[string]string, bool, error) {
 	value, err := NewVault(d, account).Read(ctx, provider, "app")
 	if err != nil {
@@ -160,7 +151,6 @@ func (d *DB) appSettingsForAccount(ctx context.Context, provider, account string
 	return out, true, nil
 }
 
-// appRights is the settings-based rights reading (imap, sms_gateway, whatsapp, gmessages).
 func (d *DB) appRights(ctx context.Context, provider string, tr *core.Translator) (ConnectorRights, bool) {
 	settings, present, err := d.appSettings(ctx, provider)
 	if err != nil {
@@ -231,7 +221,6 @@ func (d *DB) appRights(ctx context.Context, provider string, tr *core.Translator
 	}
 }
 
-// missingSettings lists the required keys absent or blank (all of them when no settings are stored).
 func missingSettings(settings map[string]string, present bool, required []string) []string {
 	missing := []string{}
 	for _, key := range required {
@@ -242,8 +231,7 @@ func missingSettings(settings map[string]string, present bool, required []string
 	return missing
 }
 
-// ConnectorRights reads the rights of one built-in connector from the vault, with no network call.
-// The second result is true when the rights are unreadable at all (the caller warns, as `state` does).
+// No network call. The second result is true when the rights are unreadable at all: the caller warns.
 func (d *DB) ConnectorRights(ctx context.Context, provider string, now time.Time, tr *core.Translator, loc *time.Location) (ConnectorRights, bool) {
 	descriptor, _ := core.ConnectorDescriptorOf(provider)
 	switch descriptor.State {

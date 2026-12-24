@@ -1,7 +1,5 @@
-// The client-key rows and their writes (#672): the `client_key` table of migration 45 holds the
-// SHA-256 hash of each key the owner issues — never the key itself — and its role (#795, migration 60).
-// Creation refuses a label an active key already carries (a revoked label may be reused), revocation closes the
-// key without deleting anything, and every write journals an audit line, never the key nor its hash. Each write runs in its own BEGIN IMMEDIATE transaction.
+// Only the SHA-256 hash of a key is stored, never the key (#672). A write journals an audit line, never the
+// key nor its hash. Revocation closes a key without deleting anything.
 
 package store
 
@@ -14,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ErrClientKeyDuplicateLabel refuses a new key whose label names an active one.
 var ErrClientKeyDuplicateLabel = errors.New("an active client key already carries this label")
 
 // ClientKeyRecord is one client key as the CLI reads it: the hash never leaves the store.
@@ -25,16 +22,16 @@ type ClientKeyRecord struct {
 	Role      string // one of core.ClientRoles; anything else is refused everything
 	CreatedAt string // stored UTC ISO
 	RevokedAt *string
-	Caps      core.AutoSendCaps // its own automatic-send caps, 0 for none (#797)
-	Suspended bool              // its automatic sends are suspended (#797)
+	Caps      core.AutoSendCaps // 0 for none (#797)
+	Suspended bool
 	Shared    *CheckpointReturn // on a revocation, the shared checkpoint moved back (visum#912)
 	Returned  int64             // on a revocation, the open wake-ups given back to the main path (#931)
 }
 
-// clientKeyColumns is what a read of a key takes, never its hash.
+// Never the hash.
 const clientKeyColumns = "id, label, prefix, role, created_at, revoked_at, auto_cap_hourly, auto_cap_daily, auto_suspended"
 
-// clientKeyFromRow reads one row of the client_key table (never the hash column).
+// Never reads the hash column.
 func clientKeyFromRow(row map[string]any) ClientKeyRecord {
 	return ClientKeyRecord{
 		ID:        mustInt(row, "id"),
@@ -48,11 +45,8 @@ func clientKeyFromRow(row map[string]any) ClientKeyRecord {
 	}
 }
 
-// CreateClientKeyWithReach inserts one client key with its hash, its owner-chosen label, its role (#795) and, in the
-// same transaction, its reach (#721): the spaces and accounts it may read, none leaving it unrestricted. A label an
-// active key already carries is refused (`ErrClientKeyDuplicateLabel`, case-insensitive on the trimmed label);
-// reusing the label of a revoked key is allowed. The journal line names the id, the label, the prefix and the role —
-// never the key or its hash.
+// No reach leaves the key unrestricted. A label an active key carries is refused, a revoked one may be reused.
+// The journal line never names the key nor its hash.
 func (d *DB) CreateClientKeyWithReach(ctx context.Context, label, keyHash, prefix, role, actor, createdAtUTC string,
 	spaceIDs, accountIDs []int64) (ClientKeyRecord, error) {
 	if err := core.CheckRoleReach(role, len(spaceIDs)+len(accountIDs) > 0); err != nil {
@@ -94,7 +88,6 @@ func (d *DB) CreateClientKeyWithReach(ctx context.Context, label, keyHash, prefi
 	return out, nil
 }
 
-// ListClientKeys answers every client key, revoked ones included, oldest first.
 func (d *DB) ListClientKeys(ctx context.Context) ([]ClientKeyRecord, error) {
 	var out []ClientKeyRecord
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -113,11 +106,8 @@ func (d *DB) ListClientKeys(ctx context.Context) ([]ClientKeyRecord, error) {
 	return out, nil
 }
 
-// RevokeClientKey closes one client key by its id: sql.ErrNoRows when the id matches no key. An
-// active key takes the revocation instant and journals it (naming the id, label and prefix only);
-// an already-revoked key keeps its original instant and writes nothing. changed says which. served says the call came
-// through the socket, where the last `admin` key is not revoked (`core.ErrLastAdminKey`). The wake-up subscriptions of
-// the key end with it, and its open wake-ups go back to the main path (visum#433).
+// An already-revoked key keeps its instant and writes nothing. Served through the socket, the last `admin` key is
+// not revoked. A revoked key's subscriptions end and its open wake-ups go back to the main path (visum#433).
 func (d *DB) RevokeClientKey(ctx context.Context, id int64, served bool, actor,
 	revokedAtUTC string) (ClientKeyRecord, bool, error) {
 	var out ClientKeyRecord
@@ -158,7 +148,6 @@ func (d *DB) RevokeClientKey(ctx context.Context, id int64, served bool, actor,
 	return out, changed, nil
 }
 
-// checkLastAdminOnConn applies core.CheckLastAdmin to one active key, inside the transaction that changes it.
 func checkLastAdminOnConn(ctx context.Context, c *sql.Conn, key ClientKeyRecord, served bool, next string) error {
 	var others int
 	if err := c.QueryRowContext(ctx, "SELECT COUNT(*) FROM client_key WHERE revoked_at IS NULL AND role=? AND id<>?",
@@ -168,10 +157,7 @@ func checkLastAdminOnConn(ctx context.Context, c *sql.Conn, key ClientKeyRecord,
 	return core.CheckLastAdmin(served, key.Role, next, others)
 }
 
-// SetClientKeyRole changes the role of one active key (#795): sql.ErrNoRows when the id matches no key,
-// ErrClientKeyRevoked for a revoked one, core.ErrAdminKeyReach for `admin` on a key with a reach, core.ErrLastAdminKey
-// when the call is served and would demote the last `admin` key. The journal line carries the caller. changed says
-// whether the role moved.
+// Served through the socket, the last `admin` key is not demoted; a key with a reach never becomes `admin` (#795).
 func (d *DB) SetClientKeyRole(ctx context.Context, id int64, role string, served bool,
 	actor string) (ClientKeyRecord, bool, error) {
 	var out ClientKeyRecord
@@ -218,7 +204,6 @@ func (d *DB) SetClientKeyRole(ctx context.Context, id int64, role string, served
 	return out, changed, nil
 }
 
-// CountActiveClientKeys answers how many client keys are still active (revocation pending on none).
 func (d *DB) CountActiveClientKeys(ctx context.Context) (int, error) {
 	var count int
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -231,9 +216,7 @@ func (d *DB) CountActiveClientKeys(ctx context.Context) (int, error) {
 	return count, nil
 }
 
-// LookupClientKeyByHash answers the record of the key whose hash the caller computed from a
-// presented key, with that stored hash so the verification can run in constant time. found is
-// false when no row carries the hash; the record never holds the key itself.
+// The stored hash is answered so that the caller verifies it in constant time.
 func (d *DB) LookupClientKeyByHash(ctx context.Context, keyHash string) (ClientKeyRecord, string, bool, error) {
 	var rec ClientKeyRecord
 	var storedHash string

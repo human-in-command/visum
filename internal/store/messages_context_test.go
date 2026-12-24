@@ -1,7 +1,3 @@
-// Unit tests of the context reads and the exchanges: `context message`, `context person` and
-// `context case` with their cards, applicable mandates, reply history and recent log, and
-// `exchanges` across channels with its refusals. Every read leaves the history journal unchanged.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -15,7 +11,6 @@ import (
 func seedContextFixture(t *testing.T, db *DB) messagesFixture {
 	t.Helper()
 	fx := seedMessagesFixture(t, db)
-	// The owner's reply in the one-to-one chat, and an owner mail addressed to her.
 	execState(t, db,
 		"INSERT INTO message (canal_id, ref_message, auteur_nom, de_titulaire, emetteur, recu_le, objet, corps_texte, statut) "+
 			"VALUES (?,?,?,?,?,?,?,?,?)",
@@ -30,8 +25,6 @@ func seedContextFixture(t *testing.T, db *DB) messagesFixture {
 	execState(t, db,
 		"INSERT INTO message_destinataire (message_id, nom, mail, role, personne_id) VALUES (?,?,?,?,?)",
 		ownerMail, "Nadia Essai", "nadia@fixture.test", "to", int64(31))
-	// Group exchanges: hers, then the owner's reply inside the window, and an owner message before any
-	// of hers (kept out by the group rule).
 	execState(t, db,
 		"INSERT INTO message (canal_id, ref_message, auteur_nom, de_titulaire, emetteur, recu_le, corps_texte, statut) VALUES (?,?,?,?,?,?,?,?)",
 		fx.groupID, "group-ref-early-owner", "Owner Fixture", 1, "titulaire", "2026-10-19T07:00:00Z",
@@ -44,14 +37,12 @@ func seedContextFixture(t *testing.T, db *DB) messagesFixture {
 		"INSERT INTO message (canal_id, ref_message, auteur_nom, de_titulaire, emetteur, recu_le, corps_texte, statut) VALUES (?,?,?,?,?,?,?,?)",
 		fx.groupID, "group-ref-owner", "Owner Fixture", 1, "titulaire", "2026-10-19T20:00:00Z",
 		"Friday works for the group.", "envoye") //nolint:misspell // stored sender and status values, shared with Python
-	// The send matrix: one rule aiming at the chat, one pure system default.
 	insertRow(t, db, "regle_mode",
 		Field{Name: "canal_id", Value: fx.chatID}, Field{Name: "envoi", Value: "proposition"},
 		Field{Name: "marque", Value: "ninja"})
 	insertRow(t, db, "regle_mode",
 		Field{Name: "envoi", Value: "jamais"}, Field{Name: "marque", Value: "marquee"},
 		Field{Name: "defaut_systeme", Value: int64(1)})
-	// A case, its member, and the chat message attached to it.
 	execState(t, db,
 		"INSERT INTO dossier (titre, etat, ouvert_le) VALUES (?,?,?)",
 		"Renewal case", "ouvert", "2026-10-20T08:00:00Z")
@@ -59,7 +50,6 @@ func seedContextFixture(t *testing.T, db *DB) messagesFixture {
 	execState(t, db, "INSERT INTO dossier_personne (dossier_id, personne_id) VALUES (?,?)", caseID, int64(31))
 	execState(t, db, "INSERT INTO dossier_etat (dossier_id, etat, le, par) VALUES (?,?,?,?)",
 		caseID, "ouvert", "2026-10-20T08:00:00Z", "agent")
-	// A proposal answered by the owner, and a real send, in the chat.
 	execState(t, db,
 		"INSERT INTO proposition (canal_id, message_id, destinataires, texte, action, etat, cree_le) VALUES (?,?,?,?,?,?,?)",
 		fx.chatID, fx.chatMsg, "nadia@fixture.test", "A proposed reply text.", "propose", "decidee", "2026-10-20T08:10:00Z")
@@ -70,7 +60,6 @@ func seedContextFixture(t *testing.T, db *DB) messagesFixture {
 	execState(t, db,
 		"INSERT INTO envoi (canal_id, message_id, mode, marque, le, simule, type) VALUES (?,?,?,?,?,?,?)",
 		fx.chatID, fx.chatMsg, "valide", "ninja", "2026-10-20T08:15:00Z", 0, "message")
-	// A log entry on the person.
 	execState(t, db,
 		"INSERT INTO journal (le, type, titre, texte, personne_id) VALUES (?,?,?,?,?)",
 		"2026-10-20T08:20:00Z", "interaction", "Contract discussion", "Discussed the renewal terms.", int64(31))

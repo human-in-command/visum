@@ -1,7 +1,3 @@
-// Reading pre-flights (ported from `assistant/services_preflight.py`): the listing with its
-// live computed states, and one card by reference with its confirmed text and rendered
-// context. Strictly read-only: opening, confirming and cancelling stay with the write path.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -17,21 +13,15 @@ import (
 )
 
 var (
-	// ErrInvalidPreflightState refuses a pre-flight state outside the known ones.
 	ErrInvalidPreflightState = errors.New("unknown preflight state")
-	// ErrPreflightNotFound refuses a reference that reads as no pre-flight
-	// (`preflight_introuvable`).
-	ErrPreflightNotFound = errors.New("preflight not found")
+	ErrPreflightNotFound     = errors.New("preflight not found")
 )
 
-// preflightRecipient is one stored recipient of a pre-flight, as decoded from its JSON.
 type preflightRecipient struct {
 	PersonID *int64 `json:"personne_id"`
 	Name     string `json:"nom"`
 }
 
-// decodePreflightRow maps one stored row to a pure record, decoding the recipients JSON.
-// The rendered context answers raw when the row carries one.
 func decodePreflightRow(row map[string]any) (core.PreflightRecord, json.RawMessage, error) {
 	for _, column := range []string{"destinataires", "contexte", "mode", "messages_vus"} {
 		if text, ok := mapText(row, column); ok && text != "" && !json.Valid([]byte(text)) {
@@ -63,7 +53,6 @@ func decodePreflightRow(row map[string]any) (core.PreflightRecord, json.RawMessa
 	return rec, rendered, nil
 }
 
-// PreflightListOptions is the read of `preflight list`.
 type PreflightListOptions struct {
 	State    string // a live state, "" for all; filters the listed page, as in Python
 	Limit    *int   // nil reads 20; 0 lists all
@@ -72,21 +61,18 @@ type PreflightListOptions struct {
 	Warn     func(string)
 }
 
-// preflightListSQL reads the pre-flight rows, sealed targets excluded (#695): quoted context, seen messages
-// and confirmed text stay hidden, listing and cutoff count alike.
+// Sealed targets are excluded (#695): quoted context, seen messages and confirmed text stay hidden, from the
+// listing and the cutoff count alike.
 func preflightListSQL() string {
 	return "SELECT * FROM preflight WHERE " + unsealedPreflightCondition("preflight") + " ORDER BY id DESC LIMIT ?"
 }
 
-// PreflightListResult is the answer of `preflight list`, with its cutoff summary.
 type PreflightListResult struct {
 	Preflights []core.PreflightSummary `json:"preflights"`
 	Total      int                     `json:"total"`
 	Truncated  bool                    `json:"truncated"`
 }
 
-// PreflightList is `preflight list` (cmd_lister): the most recent first, states computed
-// live at the reading instant; a state filter keeps only the matching lines of that page.
 func (d *DB) PreflightList(ctx context.Context, opts PreflightListOptions) (PreflightListResult, error) {
 	if opts.State != "" && !containsString(core.PreflightStates, opts.State) {
 		return PreflightListResult{}, fmt.Errorf("%w: %q", ErrInvalidPreflightState, opts.State)
@@ -126,12 +112,11 @@ func (d *DB) PreflightList(ctx context.Context, opts PreflightListOptions) (Pref
 	return result, nil
 }
 
-// preflightShowSQL reads one pre-flight row, sealed targets excluded (#695): they answer not found.
+// Sealed targets are excluded (#695): they answer not found.
 func preflightShowSQL() string {
 	return "SELECT * FROM preflight WHERE id=? AND " + unsealedPreflightCondition("preflight")
 }
 
-// PreflightShowResult is `preflight show`: the summary plus the bound text and context.
 type PreflightShowResult struct {
 	core.PreflightSummary
 	TextSHA256      *string         `json:"text_sha256"`
@@ -140,13 +125,11 @@ type PreflightShowResult struct {
 	ContextWithheld bool            // the context is older than a seal and is not read any more
 }
 
-// PreflightShowOptions is the read of `preflight show`.
 type PreflightShowOptions struct {
 	Now      string
 	Location *time.Location
 }
 
-// PreflightShow is `preflight show` (cmd_voir). An unreadable or absent reference is refused.
 func (d *DB) PreflightShow(ctx context.Context, reference string, opts PreflightShowOptions) (PreflightShowResult, error) {
 	id, err := core.ParsePreflightReference(reference)
 	if err != nil {

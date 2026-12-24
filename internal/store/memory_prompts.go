@@ -1,7 +1,3 @@
-// Deterministic memory prompts at the end of `wakeup close` (ported from
-// `assistant/services_memory_prompts.py`): reads people qualification, recent durable facts/notes,
-// unlinked topics and waiting messages without dated follow-ups. Strictly read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -17,9 +13,8 @@ var (
 	memoryPromptOpenCases    = []string{"ouvert", "attente_titulaire", "attente_tiers"}
 )
 
-// MemoryPromptsForWakeup computes the trailing `memory_prompts` block of `wakeup close`
-// (`pour_reveil`). Returns (empty, false, nil) when nothing is prompted (dry run, `nothing`
-// follow-up, `ignored` message status, or no promptable items).
+// Returns (empty, false, nil) when nothing is prompted: dry run, `nothing` follow-up, `ignored` message status,
+// or no promptable item.
 func (d *DB) MemoryPromptsForWakeup(ctx context.Context, wakeupID int64, followUp, msgStatus string,
 	dryRun bool, tr *core.Translator) (core.OrderedObject, bool, error) {
 	if dryRun || msgStatus == "ignore" || msgStatus == "ignored" || followUp == "rien" || followUp == "nothing" {

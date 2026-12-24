@@ -1,8 +1,4 @@
-// The `to_know` block of the drafting forms of `brief` (ported from `a_savoir` with `bref=True`,
-// `utile=True`, `a_verifier=True` in `assistant/services_brief.py`, issue #485): the rules of the
-// moment, the people in the brief form, the state, what may have been forgotten, the one rule
-// signal to check, and the related messages or meetings the local search finds. The trace of every
-// rule shown is returned for `brief` never to write it. Read-only.
+// Read-only: the trace of every rule shown is returned, and `brief` never writes it.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -16,24 +12,18 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// BriefToKnowOptions is one drafting form's block: the situation (the people, the conversation, the
-// message and its predecessors, the explicit topic and cases, the space), the moments whose rules
-// are wanted, and the search model of the near-duplicate rules.
 type BriefToKnowOptions struct {
 	ToKnowOptions
-	Moments []string
-	TopicID *int64
-	CaseIDs []int64
-	SpaceID *int64
-	// ShownIDs are the messages the answer shows elsewhere (the last messages): their excerpt and
-	// author are left out of the state, which would repeat them.
+	Moments  []string
+	TopicID  *int64
+	CaseIDs  []int64
+	SpaceID  *int64
 	ShownIDs []int64
 	Embedder core.Embedder
 	Model    string
 }
 
-// BriefToKnow is the block of one drafting form: a part that cannot be read is left out with a
-// warning, and the answer carries the trace of every rule shown and those warnings.
+// A part that cannot be read is left out with a warning, never failing the whole block.
 func (d *DB) BriefToKnow(ctx context.Context, sit ToKnowSituation, opts BriefToKnowOptions,
 	tr *core.Translator) ToKnowBlock {
 	moments := opts.Moments
@@ -122,8 +112,6 @@ func (d *DB) BriefToKnow(ctx context.Context, sit ToKnowSituation, opts BriefToK
 	return out
 }
 
-// briefRules is `_regles` for `brief`: the rules of the moment, plus the writing rule of the known
-// topic, and the trace of every rule shown.
 func (d *DB) briefRules(ctx context.Context, sit ToKnowSituation, opts BriefToKnowOptions,
 	moments []string, tr *core.Translator) ([]BriefRuleLine, []ruleTraceEntry, []string, error) {
 	var lines []BriefRuleLine
@@ -146,7 +134,6 @@ func (d *DB) briefRules(ctx context.Context, sit ToKnowSituation, opts BriefToKn
 			lines, trace = appendBriefRule(lines, trace, byID, pair.Rule, pair.Moment, opts.Location)
 		}
 		if opts.TopicID != nil && !containsString(moments, "writing") {
-			// a known topic: what to write about it too
 			shownWriting, _ := core.RulesToShow(stored, []string{"writing"}, target, opts.NowISO, 0)
 			lines, trace = appendBriefTopicRules(lines, trace, byID, shownWriting, opts.Location)
 		}
@@ -161,7 +148,6 @@ func (d *DB) briefRules(ctx context.Context, sit ToKnowSituation, opts BriefToKn
 	return lines, trace, cuts, nil
 }
 
-// briefMoreRulesCuts is the cut line of each moment whose rules did not fit in the block.
 func briefMoreRulesCuts(tr *core.Translator, moments []string, left map[string]int) []string {
 	cuts := []string{}
 	for _, moment := range moments {
@@ -172,7 +158,6 @@ func briefMoreRulesCuts(tr *core.Translator, moments []string, left map[string]i
 	return cuts
 }
 
-// appendBriefRule adds one rule shown, with its end date, and its trace.
 func appendBriefRule(lines []BriefRuleLine, trace []ruleTraceEntry, byID map[int64]loadedRule,
 	rule core.StoredRule, moment string, loc *time.Location) ([]BriefRuleLine, []ruleTraceEntry) {
 	line := BriefRuleLine{ID: rule.ID, Text: rule.Text, ToSort: rule.ToSort}
@@ -182,7 +167,6 @@ func appendBriefRule(lines []BriefRuleLine, trace []ruleTraceEntry, byID map[int
 	return append(lines, line), append(trace, ruleTraceEntry{ruleID: rule.ID, moment: moment})
 }
 
-// appendBriefTopicRules adds the writing rules that target a known topic and are not shown yet.
 func appendBriefTopicRules(lines []BriefRuleLine, trace []ruleTraceEntry, byID map[int64]loadedRule,
 	writing []core.RuleMoment, loc *time.Location) ([]BriefRuleLine, []ruleTraceEntry) {
 	shownIDs := map[int64]bool{}
@@ -198,8 +182,6 @@ func appendBriefTopicRules(lines []BriefRuleLine, trace []ruleTraceEntry, byID m
 	return lines, trace
 }
 
-// briefRuleTargetsOnConn is `contexte_regles` for the drafting forms: the people and their groups,
-// the conversation with its type, account and space, the explicit topic and cases, the message.
 func briefRuleTargetsOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation,
 	opts BriefToKnowOptions) (core.RuleTargetSet, error) {
 	set := core.RuleTargetSet{Person: append([]int64(nil), sit.People...)}
@@ -242,8 +224,6 @@ func briefRuleTargetsOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituatio
 	return set, nil
 }
 
-// briefForgotten is `_oublis` for the drafting forms: the explicit topic and cases stand in the
-// place of the ones the message carries.
 func (d *DB) briefForgotten(ctx context.Context, sit ToKnowSituation, opts BriefToKnowOptions,
 	tr *core.Translator) ([]string, error) {
 	out := []string{}
@@ -295,8 +275,6 @@ func (d *DB) briefForgottenOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSi
 	return core.ForgottenNotes(tr, forgotten), nil
 }
 
-// briefUseful is `_utile`: at most three messages or meetings of the space that look related, by the
-// local search. Uncertain.
 func (d *DB) briefUseful(ctx context.Context, sit ToKnowSituation, opts BriefToKnowOptions,
 	tr *core.Translator) (core.Value, error) {
 	space, err := d.briefSpace(ctx, sit)
@@ -327,9 +305,7 @@ func (d *DB) briefUseful(ctx context.Context, sit ToKnowSituation, opts BriefToK
 	return briefUsefulValue(answer.Results), nil
 }
 
-// briefUsefulExclusions is what the related search leaves out: the message of the situation and its
-// predecessors, the automated messages, the last messages of the conversation and, in the space the
-// form names, what belongs to another space.
+// Leaves out what the brief already shows, the automated messages and what belongs to another space.
 func (d *DB) briefUsefulExclusions(ctx context.Context, sit ToKnowSituation,
 	opts BriefToKnowOptions) (map[core.SearchKey]bool, error) {
 	exclude := map[core.SearchKey]bool{}
@@ -347,7 +323,7 @@ func (d *DB) briefUsefulExclusions(ctx context.Context, sit ToKnowSituation,
 		exclude[core.SearchKey{Table: "message", ID: id}] = true
 	}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		if sit.Channel != nil { // the last messages of the conversation are known
+		if sit.Channel != nil {
 			if err := excludeRows(ctx, c, exclude, "message",
 				"SELECT id FROM message WHERE canal_id=? ORDER BY recu_le DESC LIMIT 10",
 				mustInt(sit.Channel, "id")); err != nil {
@@ -371,7 +347,6 @@ func (d *DB) briefUsefulExclusions(ctx context.Context, sit ToKnowSituation,
 	return exclude, nil
 }
 
-// excludeRows adds the ids a query returns, as keys of the table, to the exclusions.
 func excludeRows(ctx context.Context, c *sql.Conn, exclude map[core.SearchKey]bool, table, query string,
 	args ...any) error {
 	rows, err := rowMap(ctx, c, query, args...)
@@ -384,8 +359,6 @@ func excludeRows(ctx context.Context, c *sql.Conn, exclude map[core.SearchKey]bo
 	return nil
 }
 
-// briefUsefulValue is the `utile` object of the block: the hits of the related search, uncertain by
-// nature, each with its type, id, date, person and excerpt when they are known.
 func briefUsefulValue(hits []SearchResultItem) core.Value {
 	results := make([]core.Value, 0, len(hits))
 	for _, hit := range hits {
@@ -398,7 +371,7 @@ func briefUsefulValue(hits []SearchResultItem) core.Value {
 		if hit.Person != nil && *hit.Person != "" {
 			obj.Set("personne", core.StringValue(*hit.Person)) //nolint:misspell // internal key, translated at the boundary
 		}
-		// `_extrait(r.get("extrait"), EXTRAIT_COURT)`: always present, cut short for the brief, secrets masked
+		// cut short, its secrets masked
 		excerpt := ""
 		if hit.Excerpt != nil {
 			excerpt = *hit.Excerpt
@@ -413,8 +386,7 @@ func briefUsefulValue(hits []SearchResultItem) core.Value {
 	))
 }
 
-// briefSpace is `espace_incertain`: whether several spaces are active and nothing says which one
-// this is (nil on a read failure, never shown then).
+// nil on a read failure, and then never shown.
 func (d *DB) briefSpace(ctx context.Context, sit ToKnowSituation) (*bool, error) {
 	var uncertain *bool
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -428,12 +400,8 @@ func (d *DB) briefSpace(ctx context.Context, sit ToKnowSituation) (*bool, error)
 	return uncertain, err
 }
 
-// briefUsefulBodyChars is the head of the message body the related query takes: 600 characters, as
-// `_utile` cuts it.
 const briefUsefulBodyChars = 600
 
-// briefUsefulText is the query of the related search: the topic, the names of the people, the head
-// of the message body (`_utile`).
 func (d *DB) briefUsefulText(ctx context.Context, sit ToKnowSituation, opts BriefToKnowOptions) (string, error) {
 	var query string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -483,8 +451,6 @@ func filterEmpty(parts []string) []string {
 	return out
 }
 
-// BriefLastMessages is `_derniers_messages`: the messages before the one of the situation, oldest
-// first, with their excerpt.
 func (d *DB) BriefLastMessages(ctx context.Context, sit ToKnowSituation, opts BriefToKnowOptions,
 	tr *core.Translator) ([]core.Value, []int64, error) {
 	if sit.Channel == nil {
@@ -525,8 +491,6 @@ func (d *DB) BriefLastMessages(ctx context.Context, sit ToKnowSituation, opts Br
 	return out, ids, err
 }
 
-// BriefMeetingRuleHeld is `_rendez_vous`: does a rule of the moment `meeting` hold here that was not
-// shown? Read-only.
 func (d *DB) BriefMeetingRuleHeld(ctx context.Context, sit ToKnowSituation, opts BriefToKnowOptions,
 	trace []ruleTraceEntry) (bool, error) {
 	held := false
@@ -553,7 +517,6 @@ func (d *DB) BriefMeetingRuleHeld(ctx context.Context, sit ToKnowSituation, opts
 	return held, err
 }
 
-// BriefPartMissingWarning renders the `part_missing` sentence of one part (for the wiring layer).
 func BriefPartMissingWarning(tr *core.Translator, part string, err error) string {
 	return briefPartMissingWarning(tr, part, err)
 }

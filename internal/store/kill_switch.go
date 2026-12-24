@@ -1,6 +1,5 @@
-// The one reader of the automatic-send kill switch in the store (#788): every command that must know whether automatic
-// sends are suspended goes through it, on a fresh read or inside an open connection. Two switches answer (#797): the
-// global one, above every key, and the one of the key that makes the call.
+// The one reader of the automatic-send kill switch (#788): every command goes through it.
+// Two switches answer (#797): the global one, above every key, and the calling key's.
 
 package store
 
@@ -18,15 +17,12 @@ const (
 	guardKeySwitchSQL  = "SELECT auto_suspended FROM main.client_key WHERE id=?"
 )
 
-// AutoSuspended says whether the automatic sends of the caller are suspended: by the global switch (`[reglage]
-// auto_suspendu` is "1", a missing setting reading as off) or by the switch of its own key. Every reader goes through
-// here or through autoSuspendedOnConn.
+// A missing global setting reads as off. Every reader goes through here or through autoSuspendedOnConn.
 func (d *DB) AutoSuspended(ctx context.Context) (bool, error) {
 	suspension, err := d.AutoSuspension(ctx)
 	return suspension.On(), err
 }
 
-// AutoSuspension is AutoSuspended with what suspends.
 func (d *DB) AutoSuspension(ctx context.Context) (core.AutoSuspension, error) {
 	var suspension core.AutoSuspension
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -37,7 +33,6 @@ func (d *DB) AutoSuspension(ctx context.Context) (core.AutoSuspension, error) {
 	return suspension, err
 }
 
-// autoSuspendedOnConn is AutoSuspended on a connection already held by a larger read.
 func (d *DB) autoSuspendedOnConn(ctx context.Context, c *sql.Conn) (bool, error) {
 	suspension, err := d.autoSuspensionOnConn(ctx, c)
 	return suspension.On(), err

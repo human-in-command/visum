@@ -1,6 +1,5 @@
-// The `to_know` block of `preflight open` (ported from `services_brief.a_savoir` with `moments=("writing",)`,
-// `a_trier=True`, `utile=False`, `a_verifier=False`, `compact_generales=False`). Strictly read-only: the rule trace
-// is returned for the caller to record via `TracePreflightRules` after inserting the pre-flight row.
+// The rule trace is returned, for the caller to record with TracePreflightRules
+// after inserting the pre-flight row.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -14,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// PreflightToKnowOptions configures the `to_know` reading of `preflight open`.
 type PreflightToKnowOptions struct {
 	Channel  PreflightChannelFull
 	PIDs     []int64
@@ -26,8 +24,7 @@ type PreflightToKnowOptions struct {
 	Location *time.Location
 }
 
-// PreflightToKnow assembles the `a_savoir` block and rule trace for `preflight open`. Any failing section is omitted
-// with a warning so `a_savoir` never blocks opening a pre-flight.
+// A failing section is omitted with a warning, so `to_know` never blocks opening a pre-flight.
 func (d *DB) PreflightToKnow(ctx context.Context, opts PreflightToKnowOptions, tr *core.Translator) ToKnowBlock {
 	moments := opts.Moments
 	if len(moments) == 0 {

@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// TestBriefUsefulValueMarksTheHitsUncertain pins the shape of the `utile` object: the hits of the related search
-// are always uncertain, each with its type, id, date and person, and an excerpt always (`_extrait`), cut short for the brief.
 func TestBriefUsefulValueMarksTheHitsUncertain(t *testing.T) {
 	date, person := "2026-10-01", "Camille Dupont"
 	long := strings.Repeat("word ", 30)

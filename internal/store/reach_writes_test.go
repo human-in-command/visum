@@ -1,6 +1,3 @@
-// Pure tests of the writes over the owner's memory under a reach (#799): what a new row hangs from, and the rules that
-// only run under a reach. No database is opened: a rule that would read one fails on the nil connection.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 

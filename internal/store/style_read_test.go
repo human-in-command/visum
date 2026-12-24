@@ -1,7 +1,3 @@
-// Unit tests of the style reads: the listing filters and cutoff, the full card with its chain,
-// approval and history, the resolution (validated, proposed only, none, mismatches), the groups to
-// validate, refusals, and the read-only guarantee.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -37,8 +33,7 @@ func seedStyleFixture(t *testing.T, db *DB) {
 		Field{Name: "dite_le", Value: "2026-11-01T09:00:00Z"}, Field{Name: "statut_verif", Value: "verifiee"},
 		Field{Name: "source", Value: "notes"}, Field{Name: "citation", Value: "short answers"})
 	insertStyle := func(id int64, status string, extra ...Field) {
-		// A validated line must cite the owner's word (schema check): source stated by the
-		// owner, approval row 1 above. Extra fields win over these defaults on the same column.
+		// A validated line must cite the owner's word (schema check). Extra fields win over these defaults.
 		source := "observe"
 		fields := []Field{
 			{Name: "id", Value: id}, {Name: "statut", Value: status},
@@ -65,21 +60,17 @@ func seedStyleFixture(t *testing.T, db *DB) {
 		}
 		insertRow(t, db, "style_titulaire", fields...)
 	}
-	// 1: older validated line for person 1, replaced by 5 and closed when 5 took over (the
-	// perimetre index only holds open lines). 2: proposed for person 1.
+	// The perimetre index only holds open lines: line 1 is closed when 5 takes over.
 	insertStyle(1, "valide", Field{Name: "personne_id", Value: int64(1)},
 		Field{Name: "valide_au", Value: "2026-11-02T08:00:00Z"})
 	insertStyle(2, "propose", Field{Name: "personne_id", Value: int64(1)},
 		Field{Name: "registre", Value: "formel"}, Field{Name: "exemples", Value: `["a short example"]`})
-	// 3: closed validated line for person 1 with a topic. 4: general (everyone) validated line.
 	insertStyle(3, "valide", Field{Name: "personne_id", Value: int64(1)}, Field{Name: "sujet_id", Value: int64(3)},
 		Field{Name: "valide_au", Value: "2026-11-01T08:00:00Z"})
 	insertStyle(4, "valide", Field{Name: "canal_type", Value: "chat_1a1"})
-	// 5: current validated line for person 1, replacing 1, with the owner's word.
 	insertStyle(5, "valide", Field{Name: "personne_id", Value: int64(1)},
 		Field{Name: "remplace_id", Value: int64(1)}, Field{Name: "parole_id", Value: int64(1)},
 		Field{Name: "longueur", Value: "detaillee"})
-	// 6: proposed line for person 2 on the topic; 7: a refused line, never resolved.
 	insertStyle(6, "propose", Field{Name: "personne_id", Value: int64(2)}, Field{Name: "sujet_id", Value: int64(3)})
 	insertStyle(7, "refuse", Field{Name: "personne_id", Value: int64(1)})
 	insertRow(t, db, "historique",
@@ -213,10 +204,6 @@ func TestStyleResolveValidatedProposedAndNone(t *testing.T) {
 		got.Context.Topic == nil || *got.Context.Topic != "fixture-topic" {
 		t.Fatalf("the context: %+v", got.Context)
 	}
-	// Person 2 has only a proposed line on this topic (and no validated line matches there:
-	// the general validated line is scoped to chat_1a1 without a channel here... it matches by
-	// type only when a channel type is given, so resolve by channel type to see the proposed path
-	// on a channel type with no validated line).
 	proposedDB := openTestDB(t)
 	seedPerson(t, proposedDB, 2, "acc-2", "Blair Sample")
 	insertRow(t, proposedDB, "style_titulaire",
@@ -234,8 +221,6 @@ func TestStyleResolveValidatedProposedAndNone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The proposed person line has no channel constraint, so it still matches on agenda; use a
-	// fresh person with no line at all for the none path.
 	seedPerson(t, proposedDB, 3, "acc-3", "Case Example")
 	none, _, err = proposedDB.StyleResolve(ctx, StyleResolveOptions{PersonRef: "acc-3", Translator: tr})
 	if err != nil {
@@ -279,7 +264,6 @@ func TestStyleToValidateGroupsAndLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Proposed lines: 2 (person 1) and 6 (person 2 on the topic) — two groups.
 	if result.Count != 2 || len(result.ToValidate) != 2 {
 		t.Fatalf("one entry per contact/topic: %+v", result)
 	}

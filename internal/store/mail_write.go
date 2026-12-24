@@ -1,6 +1,4 @@
-// Read-only SQLite helpers for `mail create`, `mail reply`, and `mail forward` (`assistant/services_mail.py`
-// and `assistant/services_envoi.py`): channel, message, proposal, send mode, read-only approval check, pre-flight
-// binding loader, and delivery conflict checks. All reads here leave SQLite unchanged.
+// All reads here leave SQLite unchanged.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// MailProposalRow holds a proposal row, its latest owner answer, its channel type, and its linked approval.
 type MailProposalRow struct {
 	ID            int64
 	MessageID     *int64
@@ -28,7 +25,6 @@ type MailProposalRow struct {
 	Approval      *ApprovalRecord
 }
 
-// MailPreflightRecord holds a stored pre-flight row for mail write verification.
 type MailPreflightRecord struct {
 	Sealed       core.SealedPreflight
 	Confirmed    core.ConfirmedMail
@@ -40,8 +36,7 @@ type MailPreflightRecord struct {
 	Mode         core.SendMode
 }
 
-// FindNewMailChannel returns the pseudo `conversation_mail` channel `mail-nouveau` without creating it
-// (`canal_nouveau(con, creer=False, ...)`).
+// Never creates the channel.
 func (d *DB) FindNewMailChannel(ctx context.Context, system string, accountID *int64) (*PreflightChannelFull, error) {
 	var out *PreflightChannelFull
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -63,7 +58,6 @@ func (d *DB) FindNewMailChannel(ctx context.Context, system string, accountID *i
 	return out, err
 }
 
-// MailMessageForWrite loads an email message, its channel, and its unread attachment count (`_message` + `nb_pieces_non_lues`).
 func (d *DB) MailMessageForWrite(ctx context.Context, id int64, tr *core.Translator) (*PreflightMessageRow, *PreflightChannelFull, int, error) {
 	var msg *PreflightMessageRow
 	var ch *PreflightChannelFull
@@ -112,7 +106,6 @@ func (d *DB) MailMessageForWrite(ctx context.Context, id int64, tr *core.Transla
 	return msg, ch, unread, err
 }
 
-// MailProposalForWrite loads a proposal, its latest `reponse_titulaire`, its channel type, and its approval (`_proposition`).
 func (d *DB) MailProposalForWrite(ctx context.Context, id int64, tr *core.Translator) (*MailProposalRow, error) {
 	var out *MailProposalRow
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -170,7 +163,6 @@ func loadProposalDetailsOnConn(ctx context.Context, c *sql.Conn, out *MailPropos
 	return nil
 }
 
-// MailSendMode resolves `mode_mail` and `engagement_du_mandat` without modifying the database.
 func (d *DB) MailSendMode(ctx context.Context, channelID int64, channelType string, msg *PreflightMessageRow,
 	personIDs []int64, now, defaultMark string) (core.SendMode, bool, error) {
 	rules, err := d.sendRules(ctx, now)
@@ -220,7 +212,7 @@ func (d *DB) MailSendMode(ctx context.Context, channelID int64, channelType stri
 	return mode, commitMandate, nil
 }
 
-// CheckNotesApprovalReadOnly verifies a `notes` approval without inserting into `parole` (`controler_notes(stocker=False)`).
+// Verifies without inserting into `parole`.
 func (d *DB) CheckNotesApprovalReadOnly(ctx context.Context, notesID string, tr *core.Translator) (ApprovalRecord, error) {
 	var record ApprovalRecord
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -257,7 +249,6 @@ func (d *DB) CheckNotesApprovalReadOnly(ctx context.Context, notesID string, tr 
 	return record, err
 }
 
-// ApprovalByThreadMsg reads a cached `parole` row for `(canal_fil, canal_msg)` when present.
 func (d *DB) ApprovalByThreadMsg(ctx context.Context, thread, message int64) (*ApprovalRecord, error) {
 	var out *ApprovalRecord
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -272,8 +263,7 @@ func (d *DB) ApprovalByThreadMsg(ctx context.Context, thread, message int64) (*A
 	return out, err
 }
 
-// ApprovalUsedForMail reports whether a `parole.id` already authorized another proposal, mail or gated write
-// (`parole_deja_utilisee`, #742).
+// An approval already used by another proposal, mail or gated write must not serve again (#742).
 func (d *DB) ApprovalUsedForMail(ctx context.Context, paroleID int64, proposalID *int64) (bool, error) {
 	if paroleID == 0 || d.callClaims[paroleID] {
 		return false, nil
@@ -310,8 +300,7 @@ func (d *DB) ApprovalUsedForMail(ctx context.Context, paroleID int64, proposalID
 	return used, err
 }
 
-// MailPreflightByRef loads a pre-flight row for mail verification (`sp.charger` + `_liaison_pf`), returning nil when absent
-// or unreadable.
+// nil when absent or unreadable.
 func (d *DB) MailPreflightByRef(ctx context.Context, reference string) (*MailPreflightRecord, error) {
 	if strings.TrimSpace(reference) == "" {
 		return nil, nil
@@ -399,8 +388,7 @@ func decodeMailPreflightJSON(row map[string]any, rec *MailPreflightRecord) {
 	}
 }
 
-// MailDeliveryConflict looks up any uncertain (`http IS NULL`) or already-sent (`http IS NOT NULL`) real delivery
-// sharing `cle_mail`.
+// A NULL `http` is an uncertain delivery, which blocks like a sent one.
 func (d *DB) MailDeliveryConflict(ctx context.Context, key string) (uncertainID, sentID *int64, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		row, err := oneRow(ctx, c,
@@ -437,7 +425,6 @@ func (d *DB) MailDeliveryConflict(ctx context.Context, key string) (uncertainID,
 	return uncertainID, sentID, err
 }
 
-// IsMailApprovalRefusal reports a refusal returned by `CheckNotesApprovalReadOnly`.
 func IsMailApprovalRefusal(err error) bool {
 	var refusals *core.RefusalsError
 	return errors.As(err, &refusals)

@@ -1,5 +1,3 @@
-// What every row of a triage list is read against: the follow rules, the common ones and those of the reading key.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -10,8 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// triageCommon is `_contexte_commun`: known people, active follow rules, last owner writings and
-// the owner's addresses.
 type triageCommonContext struct {
 	known     map[int64]bool
 	rules     []core.FollowRule
@@ -74,8 +70,6 @@ func triageCommon(ctx context.Context, c *sql.Conn, keyID int64) (triageCommonCo
 	}, nil
 }
 
-// triageFollowRules loads the active follow rules with their lineage, plus the implicit mute
-// rules of the do-not-handle topics (`regles_actives`).
 func triageFollowRules(ctx context.Context, c *sql.Conn) ([]core.FollowRule, map[int64]core.FollowRule, error) {
 	rules, err := loadActiveFollowRules(ctx, c)
 	if err != nil {
@@ -113,8 +107,6 @@ func triageFollowRules(ctx context.Context, c *sql.Conn) ([]core.FollowRule, map
 	return rules, byID, nil
 }
 
-// resolveForReader resolves the rules of the key that reads first, the common ones when none of its own applies:
-// it answers the rules that decided, and whether they are the key's own.
 func resolveForReader(common triageCommonContext, features core.FollowMessageFeatures, participates bool) (
 	core.FollowResolution, core.FollowMessageFeatures, []core.FollowRule, bool) {
 	if len(common.keyRules) > 0 {

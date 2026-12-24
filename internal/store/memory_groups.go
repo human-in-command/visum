@@ -1,8 +1,5 @@
-// Reading groups (ported from the read side of `assistant/services_groupe.py`): the groups
-// and who is in them, and one group card with the mandates and rules that use it and its
-// trace. Strictly read-only. The Python card reads its rules through the rule service
-// (`services_rule.charger` + `noyau/rule.active`); the two conditions of an active rule are
-// applied here as SQL, with `nowISO` injected.
+// The group card applies the two conditions of an active rule (`noyau/rule.active`) as SQL,
+// with nowISO injected: keep them in step.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,7 +12,6 @@ import (
 	"time"
 )
 
-// GroupMemberLine is one member of a group.
 type GroupMemberLine struct {
 	ID    int64   `json:"id"`
 	Slug  string  `json:"slug"`
@@ -23,7 +19,6 @@ type GroupMemberLine struct {
 	Since *string `json:"since"`
 }
 
-// GroupUsageLine is one mode-matrix row about a group (`regle_mode` + its mandate).
 type GroupUsageLine struct {
 	Mandate *int64  `json:"mandate"`
 	Title   *string `json:"title"`
@@ -31,7 +26,6 @@ type GroupUsageLine struct {
 	Send    string  `json:"send"`
 }
 
-// GroupTraceLine is one membership change in the history journal.
 type GroupTraceLine struct {
 	At      *string `json:"at"`
 	Person  *string `json:"person"`
@@ -39,8 +33,7 @@ type GroupTraceLine struct {
 	By      string  `json:"by"`
 }
 
-// GroupProfile is the card of a group (`group show`). Rules holds the ids of the active
-// rules targeting the group; Trace is present only when the journal has lines.
+// Trace is present only when the journal has lines.
 type GroupProfile struct {
 	ID       int64             `json:"id"`
 	Slug     string            `json:"slug"`
@@ -51,7 +44,6 @@ type GroupProfile struct {
 	Trace    []GroupTraceLine  `json:"trace,omitempty"`
 }
 
-// GroupListLine is one group of the listing, with the names of its members.
 type GroupListLine struct {
 	ID      int64    `json:"id"`
 	Slug    string   `json:"slug"`
@@ -59,12 +51,10 @@ type GroupListLine struct {
 	Members []string `json:"members"`
 }
 
-// GroupListResult is the answer of `group list`.
 type GroupListResult struct {
 	Groups []GroupListLine `json:"groups"`
 }
 
-// groupMembersOnConn reads the current members of a group, by name then id.
 func groupMembersOnConn(ctx context.Context, c *sql.Conn, groupID int64, loc *time.Location) ([]GroupMemberLine, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT gm.valide_du, pe.id, pe.slug, pe.nom FROM groupe_membre gm JOIN personne pe ON pe.id=gm.personne_id "+
@@ -82,8 +72,6 @@ func groupMembersOnConn(ctx context.Context, c *sql.Conn, groupID int64, loc *ti
 	return members, nil
 }
 
-// ResolveGroupOnConn reads a group by numeric id or by slug
-// (`services_regles.trouver_groupe`).
 func ResolveGroupOnConn(ctx context.Context, c *sql.Conn, ref string) (map[string]any, error) {
 	if isDigits(ref) {
 		id := mustParseDigits(ref)
@@ -110,7 +98,6 @@ func mustParseDigits(ref string) int64 {
 	return id
 }
 
-// GroupList is `group list` (groupe cmd_lister).
 func (d *DB) GroupList(ctx context.Context, loc *time.Location) (GroupListResult, error) {
 	result := GroupListResult{Groups: []GroupListLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -139,8 +126,7 @@ func (d *DB) GroupList(ctx context.Context, loc *time.Location) (GroupListResult
 	return result, nil
 }
 
-// groupUsageRowsOnConn reads the mode-matrix rows about a group (`services_groupe.usages`): the
-// system ones, those of active mandates, and of proposed ones, of every key.
+// The system rows, those of active mandates and of proposed ones, of every key.
 func groupUsageRowsOnConn(ctx context.Context, c *sql.Conn, groupID int64, nowISO string) ([]map[string]any, error) {
 	return rowMap(ctx, c,
 		"SELECT r.mandat_id, m.titre, m.etat, r.envoi, m.client_key_id AS mandat_client_key_id "+
@@ -160,14 +146,11 @@ func groupUsageLines(rows []map[string]any) []GroupUsageLine {
 	return usages
 }
 
-// groupContextUsages is every use of a group, which decides the approval, and the ones the caller sees, which a
-// refusal names.
+// all, every use of the group, decides the approval; shown, the ones the caller sees, is what a refusal names.
 func (d *DB) groupContextUsages(rows []map[string]any) (all, shown []GroupUsageLine) {
 	return groupUsageLines(rows), groupUsageLines(d.seenGroupUsages(rows))
 }
 
-// groupCardOnConn reads the card of a group (`services_groupe._fiche`): its members, the mandates
-// and the rules that use it, by the injected now.
 func (d *DB) groupCardOnConn(ctx context.Context, c *sql.Conn, group map[string]any, nowISO string,
 	loc *time.Location) (GroupProfile, error) {
 	gid := mustInt(group, "id")
@@ -198,8 +181,6 @@ func (d *DB) groupCardOnConn(ctx context.Context, c *sql.Conn, group map[string]
 	return profile, nil
 }
 
-// GroupShow is `group show` (groupe cmd_voir). nowISO is the injected « now » that decides
-// which mandates and rules still count.
 func (d *DB) GroupShow(ctx context.Context, ref string, nowISO string, loc *time.Location) (GroupProfile, error) {
 	var profile GroupProfile
 	err := d.readConn(ctx, func(c *sql.Conn) error {

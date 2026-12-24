@@ -1,8 +1,3 @@
-// The tone check of a text at its confirmation (ported from `verifier_ton_ou_reutiliser`, `verifier_ton` and
-// `textes_titulaire_canal_type` of `assistant/services_style.py`): a recent check of the same text in the same channel is
-// reused when no style rule and no message of the owner is newer than it, else the text is checked against the owner's
-// messages of the channel type. Reads only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -16,12 +11,11 @@ import (
 )
 
 const (
-	toneHistoryLimit   = 200 // the owner's messages the reference is built from
-	toneCacheScanLimit = 50  // the stored checks looked at for one text
+	toneHistoryLimit   = 200 // owner's messages
+	toneCacheScanLimit = 50  // stored checks
 )
 
-// ToneHistory is the recent bodies the owner wrote in channels of a type, the agent's drafts left out, newest first
-// (`textes_titulaire_canal_type`). A space, when there is one, isolates them.
+// The agent's drafts are left out; a space, when there is one, isolates the history.
 func (d *DB) ToneHistory(ctx context.Context, channelType string, spaceID *int64) ([]string, error) {
 	query := "SELECT m.corps_texte FROM message m JOIN canal c ON c.id=m.canal_id WHERE c.type=? AND " +
 		"(m.emetteur='titulaire' OR (m.emetteur IS NULL AND m.de_titulaire=1)) AND m.corps_texte IS NOT NULL " +
@@ -44,17 +38,15 @@ func (d *DB) ToneHistory(ctx context.Context, channelType string, spaceID *int64
 	return texts, err
 }
 
-// ToneRequest is a text whose tone is checked at its confirmation.
 type ToneRequest struct {
 	Text      string // the text as it is bound
 	Raw       string // the text as the call gave it, when the check reads that and not the bound one
 	Channel   PreflightChannel
 	Styles    []core.ToneStyle
 	MessageID *int64
-	Facts     PreflightFacts // the pre-flight, whose own stored check may be reused
+	Facts     PreflightFacts
 }
 
-// ToneResult is the tone check: as the context keeps it, and as the warning reads it.
 type ToneResult struct {
 	Value core.Value
 	Check core.ToneCheck
@@ -62,9 +54,8 @@ type ToneResult struct {
 
 type cachedTone struct{ stored, at string }
 
-// ToneOrReuse gives the tone check of a text (`verifier_ton_ou_reutiliser`). Any failure of the cache lookup falls back
-// to computing the check, so the cache never changes the answer. A channel with no tone to check (notes, agenda) gives
-// found false.
+// A failed cache lookup falls back to computing, so the cache never changes the answer.
+// found is false for a channel with no tone to check.
 func (d *DB) ToneOrReuse(ctx context.Context, req ToneRequest) (result ToneResult, found bool, err error) {
 	if req.Channel.Type == "notes" || req.Channel.Type == "agenda" {
 		return ToneResult{}, false, nil
@@ -80,7 +71,6 @@ func (d *DB) ToneOrReuse(ctx context.Context, req ToneRequest) (result ToneResul
 	return ToneResult{Value: core.ToneCheckValue(check), Check: check}, true, nil
 }
 
-// reusableTone looks for a stored check of the same text that still holds.
 func (d *DB) reusableTone(ctx context.Context, req ToneRequest) (ToneResult, bool) {
 	seal := core.SealText(req.Text)
 	candidates := d.toneCandidates(ctx, req, seal)
@@ -105,7 +95,6 @@ func (d *DB) reusableTone(ctx context.Context, req ToneRequest) (ToneResult, boo
 	return ToneResult{}, false
 }
 
-// toneCandidates are the stored checks of this text, the pre-flight's own first (`verifier_ton_ou_reutiliser`).
 func (d *DB) toneCandidates(ctx context.Context, req ToneRequest, seal string) []cachedTone {
 	var found []cachedTone
 	if req.Facts.TextSeal == seal {
@@ -150,7 +139,6 @@ func (d *DB) toneCandidates(ctx context.Context, req ToneRequest, seal string) [
 	return found
 }
 
-// toneOfContext is the stored tone check of a pre-flight context, as JSON text, when it holds one.
 func toneOfContext(stored string) (string, bool) {
 	context, _, ok := core.ParseConfirmContext(stored)
 	if !ok {
@@ -164,8 +152,6 @@ func toneOfContext(stored string) (string, bool) {
 	return text, err == nil
 }
 
-// toneGuards are the instants a stored check must be newer than: the last change of a style rule, and the last message of
-// the owner stored in a channel of the same type and space.
 func (d *DB) toneGuards(ctx context.Context, channel PreflightChannel) (styleChange, ownerMessage string, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		style, err := oneRow(ctx, c, "SELECT MAX(v) AS v FROM (SELECT MAX(COALESCE(valide_au, cree_le)) AS v FROM style_titulaire "+

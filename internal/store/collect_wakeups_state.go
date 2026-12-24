@@ -1,8 +1,3 @@
-// Wake-up planning and state reads inside a collection pass transaction (ported from
-// `assistant/collecte.py`): loads open wake-ups, postponed messages, conversation bursts, active
-// paces, reactive windows and collection health on the caller's open *sql.Conn, then runs
-// core.PlanWakeups and emits the plan.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -19,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// PassWakeupOptions configures wake-up planning and emission for one collection pass.
 type PassWakeupOptions struct {
 	Now                string
 	Zone               *time.Location
@@ -39,8 +33,7 @@ type PassWakeupOptions struct {
 	Translator         *core.Translator
 }
 
-// PassWakeupOutcome is what one pass planned and wrote for wake-ups (pending signals are delivered
-// after the pass transaction commits via DB.SignalWakeups).
+// PendingSignals are delivered only after the pass transaction commits (DB.SignalWakeups).
 type PassWakeupOutcome struct {
 	Wakeups        []WakeupReportLine
 	Postponed      []PostponedSummary
@@ -85,8 +78,6 @@ type builtWakeupInput struct {
 	ReadingIDs     []int64
 }
 
-// PlanAndEmitPassWakeups runs wake-up state loading, core.PlanWakeups, plan emission,
-// postponement tracking and resign selection inside one transaction (rolled back on opts.DryRun).
 // Caller delivers outcome.PendingSignals strictly after commit via DB.SignalWakeups.
 func (d *DB) PlanAndEmitPassWakeups(ctx context.Context, opts PassWakeupOptions) (PassWakeupOutcome, error) {
 	if opts.Now == "" {
@@ -315,7 +306,7 @@ func parseQuietMinutes(raw string) int {
 	return n
 }
 
-// openWakeupOnConn is the newest open wake-up of the path owns keeps, of one reason when reason names it.
+// An empty reason takes any reason.
 func openWakeupOnConn(ctx context.Context, c *sql.Conn, now time.Time, family, reason, owns string) (*openWakeupRow, error) {
 	cutoff := core.ToUTCISO(now.Truncate(time.Second).Add(-time.Duration(core.OpenWakeupMaxMinutes) * time.Minute))
 	query := "SELECT id, motif FROM reveil WHERE pris_en_compte_le IS NULL AND " + wakeupFamilyFilter(family) +

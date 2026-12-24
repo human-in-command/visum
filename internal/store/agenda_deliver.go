@@ -1,8 +1,5 @@
-// The reservation and the completion of a real calendar write (ported from the two transactions of `_ecriture` and
-// from `_maj_locale` of `assistant/services_agenda.py`). The reservation is one BEGIN IMMEDIATE transaction made before
-// anything leaves: a real `envoi` row without a status, guarded by the partial unique index on its key, and the
-// pre-flight consumed. A failure that proves nothing left is released by ReleaseSend. The completion records the proof
-// and makes the local calendar follow at once, the next collection pass confirming it.
+// The write is reserved before anything leaves (send row without status, guarded by the partial unique index on
+// its key, pre-flight consumed); a failure that proves nothing left is released by ReleaseSend.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -17,8 +14,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// AgendaReservation is one calendar write to reserve. EventID is nil for a creation. Operation is the operation asked
-// for, Text the canonical text the pre-flight sealed.
+// EventID is nil for a creation. Text is the canonical text the pre-flight sealed.
 type AgendaReservation struct {
 	EventID     *int64
 	ChannelID   int64
@@ -36,8 +32,7 @@ type AgendaReservation struct {
 	Translator  *core.Translator
 }
 
-// ReserveAgendaSend reserves a calendar write before it leaves, or refuses: an identical write still uncertain, or a
-// pre-flight another write used.
+// Refuses when an identical write is still uncertain, or another write used the pre-flight.
 func (d *DB) ReserveAgendaSend(ctx context.Context, in AgendaReservation) (int64, error) {
 	way := "valide"
 	if in.AutoWay {
@@ -75,9 +70,8 @@ func (d *DB) ReserveAgendaSend(ctx context.Context, in AgendaReservation) (int64
 	return id, nil
 }
 
-// AgendaCompletion is a calendar write that went out. EventID is nil for a creation; CreatedRef is the reference the
-// connector gave ("" without), TargetRef the one of the event written to. ApprovalID is the approval given with the
-// command, not the one behind a mandate.
+// EventID is nil for a creation. CreatedRef is "" when the connector gave no reference.
+// ApprovalID is the approval given with the command, not the one behind a mandate.
 type AgendaCompletion struct {
 	SendID      int64
 	PreflightID int64
@@ -94,8 +88,7 @@ type AgendaCompletion struct {
 	Translator  *core.Translator
 }
 
-// CompleteAgendaSend records a calendar write that went out, in one transaction, and answers the qualifications still
-// owed (nil when none).
+// The result is nil when no qualification is owed.
 func (d *DB) CompleteAgendaSend(ctx context.Context, in AgendaCompletion) (*core.OwedQualifications, error) {
 	var owed *core.OwedQualifications
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -124,8 +117,7 @@ func (d *DB) CompleteAgendaSend(ctx context.Context, in AgendaCompletion) (*core
 	return owed, nil
 }
 
-// followCalendarWriteOnConn makes the local calendar follow the write (`_maj_locale`). The `agenda/ecrit:<ref>` cursor
-// tells the collection the change it will see is ours.
+// The `agenda/ecrit:<ref>` cursor tells the collection that the change it will see is ours.
 func (d *DB) followCalendarWriteOnConn(ctx context.Context, c *sql.Conn, in AgendaCompletion) error {
 	ref := in.CreatedRef
 	if ref == "" {

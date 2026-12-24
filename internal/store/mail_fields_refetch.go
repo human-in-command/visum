@@ -1,7 +1,5 @@
-// The reads and the guarded writes of `message refetch-mail-fields` (visum#816): the stored mails still to visit
-// (no typed row, or one from an older parser, not yet marked gone), and the write of what the source gave back:
-// the `message_mail` row, the sender, reply-to and blind-copy rows. The body and the status are never written here.
-// A person is only looked up, never created: a refetch adds no one to the address book.
+// The body and the status are never written here. A person is only looked up, never created:
+// a refetch adds no one to the address book (visum#816).
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,10 +13,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// MailFieldLines reads the mails of one connector's mail channels that still need their typed fields: the remote id
-// known, no `message_mail` row or one from an older parser version, not marked gone at the source. With accountID,
-// only the channels of this account and the historical ones without an account. The second answer counts the sealed
-// mails the same query would have visited: they are skipped, never read.
+// With accountID, only its channels and the historical ones without an account.
+// Sealed mails are only counted (second result): skipped, never read.
 func (d *DB) MailFieldLines(ctx context.Context, provider string, accountID *int64) ([]core.RefetchMailLine, int, error) {
 	var lines []core.RefetchMailLine
 	sealed := 0
@@ -53,9 +49,7 @@ func (d *DB) MailFieldLines(ctx context.Context, provider string, accountID *int
 	return lines, sealed, err
 }
 
-// WriteMailFields writes the visited mails in one transaction. A mail the source read gives its typed row (replaced
-// when it is there from an older parser) and its address rows; a mail the source no longer has is marked, its row
-// kept as it is, so that a later run does not select it again.
+// A mail the source no longer has is marked, its row kept, so that a later run does not select it again.
 func (d *DB) WriteMailFields(ctx context.Context, batch []core.RefetchMailBatch) error {
 	if len(batch) == 0 {
 		return nil
@@ -79,8 +73,6 @@ func (d *DB) WriteMailFields(ctx context.Context, batch []core.RefetchMailBatch)
 	})
 }
 
-// replaceMailFields writes the typed row of one mail: inserted when absent, else every field replaced, and its
-// sender, reply-to and blind-copy rows added where they are missing.
 func replaceMailFields(ctx context.Context, c *sql.Conn, messageID int64, f core.SourceMailFacts) error {
 	listID := Field{Name: "mail_list_id", Value: nil}
 	if f.ListID != "" {
@@ -120,8 +112,7 @@ func replaceMailFields(ctx context.Context, c *sql.Conn, messageID int64, f core
 	return writeAddressRows(ctx, c, messageID, f.Addresses)
 }
 
-// writeAddressRows adds the sender, reply-to and blind-copy rows of a mail, each only when missing. The person is
-// looked up by the mail address, never created.
+// The person is looked up by the mail address, never created.
 func writeAddressRows(ctx context.Context, c *sql.Conn, messageID int64, addresses []core.SourceRecipient) error {
 	for _, address := range addresses {
 		switch address.Role {
@@ -143,7 +134,6 @@ func writeAddressRows(ctx context.Context, c *sql.Conn, messageID int64, address
 	return nil
 }
 
-// mailListIDOnConn is the row of a mailing-list identifier, created when it is new.
 func mailListIDOnConn(ctx context.Context, c *sql.Conn, listID string) (int64, error) {
 	if _, err := c.ExecContext(ctx, "INSERT OR IGNORE INTO mail_list (list_id) VALUES (?)", listID); err != nil {
 		return 0, fmt.Errorf("insert into mail_list: %w", err)

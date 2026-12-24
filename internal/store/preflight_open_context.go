@@ -1,7 +1,3 @@
-// Local context reading for `preflight open` (ported from `_personne`, `historique_style`, `dossiers`, `garde`,
-// `reactions_titulaire`, `ligne_images` and `_evaluer_qualification` metadata of `assistant/services_preflight.py`).
-// Strictly read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -16,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// PreflightContextBundle holds all SQLite-read context needed to assemble alerts, styles, qualification, and activity.
 type PreflightContextBundle struct {
 	ExtraRecipients   []string
 	MissingRecipients []string
@@ -38,7 +33,6 @@ type PreflightContextBundle struct {
 	ActivityMaxID     *int64
 }
 
-// PreflightContextInput is what `PreflightContextData` reads local context from for `preflight open`.
 type PreflightContextInput struct {
 	Channel        PreflightChannelFull
 	People         []PreflightPersonRow
@@ -55,7 +49,6 @@ type PreflightContextInput struct {
 	Translator     *core.Translator
 }
 
-// PreflightContextData reads all local context for `preflight open` in read-only queries.
 func (d *DB) PreflightContextData(ctx context.Context, in PreflightContextInput) (PreflightContextBundle, error) {
 	var out PreflightContextBundle
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -83,7 +76,6 @@ func (d *DB) PreflightContextData(ctx context.Context, in PreflightContextInput)
 	return out, nil
 }
 
-// appendMailQualCards adds mail recipient cards not already present in the qualification card list.
 func appendMailQualCards(cards []core.PersonCard, mailRecipients []core.MailRecipientDetail) []core.PersonCard {
 	if len(mailRecipients) == 0 {
 		return cards
@@ -172,17 +164,14 @@ func missingPersonNamesOnConn(ctx context.Context, c *sql.Conn, wanted, present 
 	return names, nil
 }
 
-// preflightOpenCasesSQL is the open-case query of `preflight open`, sealed-only cases hidden (#695): they
-// exist solely for sealed persons. Pure SQL text.
+// Sealed-only cases are hidden (#695): they exist solely for sealed persons.
 func preflightOpenCasesSQL(inClause string) string {
 	return "SELECT DISTINCT d.id, d.titre, d.etat, d.ne_jamais_relancer FROM dossier d " +
 		"LEFT JOIN dossier_personne dp ON dp.dossier_id=d.id WHERE d.etat NOT IN ('clos','abandonne') AND " +
 		"(dp.personne_id IN (" + inClause + ") OR d.sujet_id IS ?) AND " + unsealedCaseCondition("d") + " ORDER BY d.id"
 }
 
-// preflightStyleLinesSQL is the style query of `preflight open`, styles scoped to a sealed person or a
-// sealed conversation hidden (#695): their notes and quoted examples stay out of the resolution. Pure SQL
-// text.
+// Styles scoped to a sealed person or conversation are hidden (#695): their notes and quoted examples stay out.
 func preflightStyleLinesSQL() string {
 	return "SELECT * FROM style_titulaire WHERE valide_au IS NULL AND statut<>'refuse' AND " +
 		unsealedStyleCondition("style_titulaire") + " ORDER BY id"

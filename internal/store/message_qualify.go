@@ -1,8 +1,4 @@
-// The native write of `message qualify` (ported from `message_qualifier` in `assistant/services_etat.py`
-// and from `assistant/services_suite.py`): one transaction sets the topic, the case and the retry date
-// of a message, writes its status (or the "no answer needed" closure), and declares the follow-up (the
-// ticket link, the journal line of what is to be done, and the history line tying them). Every
-// reference is already resolved and every refusal already given before the transaction opens.
+// Every reference is resolved and every refusal given before the write transaction opens.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,8 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// QualifyMessage is what `message qualify` reads of one message (the row it may change and the
-// facts `required_actions` looks at).
 type QualifyMessage struct {
 	ID             int64
 	ChannelID      int64
@@ -28,18 +22,15 @@ type QualifyMessage struct {
 	Status         string
 	RetryAt        *string
 	HasAttachments bool
-	// FollowUp is true when a follow-up is declared on the message (`services_suite.courante`).
-	FollowUp bool
+	FollowUp       bool
 }
 
-// Required is what `required_actions` reads of this message.
 func (m QualifyMessage) Required() RequiredMessage {
 	return RequiredMessage{ID: m.ID, ChannelID: m.ChannelID, ChannelType: m.ChannelType,
 		AuthorPersonID: m.AuthorPersonID, TopicID: m.TopicID, Sender: m.Sender, Status: m.Status,
 		HasAttachments: m.HasAttachments}
 }
 
-// QualifyRead reads one message for `message qualify`; ErrMessageNotFound names the absent id.
 func (d *DB) QualifyRead(ctx context.Context, id int64) (QualifyMessage, error) {
 	var out QualifyMessage
 	found := false
@@ -75,8 +66,7 @@ func qualifyReadOnConn(ctx context.Context, c *sql.Conn, id int64) (QualifyMessa
 		HasAttachments: rowIntValue(row, "a_pieces") != 0, FollowUp: current != ""}, true, nil
 }
 
-// currentFollowUpOnConn is the history value of the follow-up declared on a message: a journal id, "" when none
-// (`services_suite.courante`).
+// A journal id, "" when none.
 func currentFollowUpOnConn(ctx context.Context, c *sql.Conn, messageID int64) (string, error) {
 	row, err := oneRow(ctx, c, "SELECT apres FROM historique WHERE table_nom='message' AND ligne_id=? AND champ='suite' "+
 		"ORDER BY id DESC LIMIT 1", messageID)
@@ -86,7 +76,6 @@ func currentFollowUpOnConn(ctx context.Context, c *sql.Conn, messageID int64) (s
 	return rowString(row, "apres"), nil
 }
 
-// GroupLinesFor is `lignes_groupes_lus` for these conversations: the line to say for each group still to decide.
 func (d *DB) GroupLinesFor(ctx context.Context, channels []int64, tr *core.Translator) ([]string, error) {
 	var lines []string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -97,12 +86,11 @@ func (d *DB) GroupLinesFor(ctx context.Context, channels []int64, tr *core.Trans
 	return lines, err
 }
 
-// MessageQualifyInput is one resolved `message qualify` gesture.
 type MessageQualifyInput struct {
 	ID          int64
-	Status      string  // "" leaves the status alone
-	NoReply     bool    // closes the message with the coded reason, even when it is closed already
-	Reason      *string // the agent's own words (`--reason`)
+	Status      string // "" leaves the status alone
+	NoReply     bool   // closes the message with the coded reason, even when it is closed already
+	Reason      *string
 	SetTopic    bool
 	TopicID     int64 // 0 clears the topic
 	SetCase     bool
@@ -117,13 +105,11 @@ type MessageQualifyInput struct {
 	Now         string
 }
 
-// MessageQualifyResult is the message as the write left it.
 type MessageQualifyResult struct {
 	Modified []string
 	After    QualifyMessage
 }
 
-// MessageQualify writes one gesture in one transaction (`message_qualifier`).
 func (d *DB) MessageQualify(ctx context.Context, in MessageQualifyInput) (MessageQualifyResult, error) {
 	before, err := d.QualifyRead(ctx, in.ID)
 	if err != nil {
@@ -158,7 +144,6 @@ func (d *DB) MessageQualify(ctx context.Context, in MessageQualifyInput) (Messag
 	return res, err
 }
 
-// qualifyChanges are the columns the gesture sets, in the order of the reference.
 func qualifyChanges(in MessageQualifyInput) []Field {
 	changes := []Field{}
 	if in.SetTopic {
@@ -185,8 +170,7 @@ func optionalID(id int64) any {
 	return id
 }
 
-// qualifyWritesStatus decides whether the status line is written (`_qualifier_statut_message`): the same
-// status is written again only to settle a `to_confirm` message (visum#132).
+// The same status is written again only to settle a `to_confirm` message (visum#132).
 func (d *DB) qualifyWritesStatus(ctx context.Context, in MessageQualifyInput, before QualifyMessage) (bool, error) {
 	if in.NoReply || in.Status == "" {
 		return false, nil
@@ -201,7 +185,6 @@ func (d *DB) qualifyWritesStatus(ctx context.Context, in MessageQualifyInput, be
 	return len(why) > 0 && why[0].State != nil && *why[0].State == core.StateToConfirm, nil
 }
 
-// qualifyStatusOnConn writes the status line: the closure of "no answer needed", or the status asked for.
 func (d *DB) qualifyStatusOnConn(ctx context.Context, c *sql.Conn, in MessageQualifyInput, writeStatus bool) (bool, error) {
 	switch {
 	case in.NoReply: // written even on a message already closed: it answers the checkpoint
@@ -217,8 +200,6 @@ func (d *DB) qualifyStatusOnConn(ctx context.Context, c *sql.Conn, in MessageQua
 	return false, nil
 }
 
-// qualifyFollowUpOnConn declares what the gesture says of the follow-up (`services_suite.noter`): the ticket
-// link, the journal line of what is to be done with its history line, or the end of the declared follow-up.
 func (d *DB) qualifyFollowUpOnConn(ctx context.Context, c *sql.Conn, in MessageQualifyInput, before QualifyMessage) error {
 	if in.Ticket != "" {
 		if _, err := linkOnConn(ctx, c, "message", in.ID, "tracker", core.DefaultLinkTypes["tracker"], in.Ticket, ""); err != nil {

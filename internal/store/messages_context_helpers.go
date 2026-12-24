@@ -1,7 +1,4 @@
-// Shared blocks of the context reads (ported from the helpers of `assistant/services_etat.py` and
-// `assistant/services_memoire.py`): message summaries enriched with their mode, the applicable
-// mandates, the rules of a situation, the reply history and the recent log. Every block is a SELECT
-// on a read connection; the matrix and the rule loader answer on their own reads.
+// Every block is a SELECT on a read connection.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,8 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// summarizeMessages enriches message rows (carrying canal_titre and canal_type) with their source-read
-// flag, follow rule and send mode. The mode matrix is read once, on its own connection.
 func (d *DB) summarizeMessages(ctx context.Context, rows []map[string]any, opts ContextOptions) ([]MessageSummaryLine, error) {
 	out := make([]MessageSummaryLine, 0, len(rows))
 	for _, row := range rows {
@@ -101,7 +96,6 @@ func (d *DB) summarizeMessages(ctx context.Context, rows []map[string]any, opts 
 	return out, nil
 }
 
-// applicableMandates lists the matrix rules aiming at a query, with the approval label of each mandate.
 func (d *DB) applicableMandates(ctx context.Context, opts ContextOptions, query core.ApplicableMandateQuery) ([]ApplicableMandateLine, error) {
 	rules, err := d.sendRules(ctx, d.governanceNow(opts.Now))
 	if err != nil {
@@ -169,7 +163,6 @@ func (d *DB) applicableMandates(ctx context.Context, opts ContextOptions, query 
 	return out, nil
 }
 
-// groupsOfPeople is the current groups of a set of people (the rule context groups).
 func groupsOfPeople(ctx context.Context, c *sql.Conn, personIDs []int64) ([]int64, error) {
 	if len(personIDs) == 0 {
 		return []int64{}, nil
@@ -189,7 +182,6 @@ func groupsOfPeople(ctx context.Context, c *sql.Conn, personIDs []int64) ([]int6
 	return out, nil
 }
 
-// contextRules is the rules of a situation (`du_contexte`): active rules touching it, general included.
 func (d *DB) contextRules(ctx context.Context, set core.RuleTargetSet, opts ContextOptions) ([]RuleLine, error) {
 	var loaded []loadedRule
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -213,7 +205,6 @@ func (d *DB) contextRules(ctx context.Context, set core.RuleTargetSet, opts Cont
 	return ruleLinesOf(shown, loaded, opts.Location, opts.Translator), nil
 }
 
-// sendHistoryOnConn is `_historique_envois`: proposals with their latest owner response, and sends.
 func sendHistoryOnConn(ctx context.Context, c *sql.Conn, channelIDs, messageIDs []int64, limit int, loc *time.Location) (SendHistory, error) {
 	history := SendHistory{Proposals: []ProposalHistoryLine{}, Sends: []SendHistoryLine{}}
 	if len(channelIDs) == 0 && len(messageIDs) == 0 {
@@ -265,7 +256,6 @@ func sendHistoryOnConn(ctx context.Context, c *sql.Conn, channelIDs, messageIDs 
 	return history, nil
 }
 
-// recentLogOnConn is the recent log of a person or a case (`journal_lister` without the cutoff notice).
 func recentLogOnConn(ctx context.Context, c *sql.Conn, personID, caseID *int64, limit int, loc *time.Location) ([]ContextLogLine, error) {
 	conds, params := journalReadConds(personID, caseID, "")
 	where := "WHERE " + strings.Join(conds, " AND ")

@@ -1,7 +1,3 @@
-// Writing follow-up rules (ported from `cible_depuis_args`, `poser` and `retirer` of
-// `assistant/services_suivi.py`): resolving axis targets, closing any active rule on the same
-// target when setting a new one, and closing an active rule on removal.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -15,16 +11,11 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// FollowSetResult is the answer of `FollowSet`: the newly created rule, and the ids of any
-// active rules on the same target that it closed and replaced.
 type FollowSetResult struct {
 	Rule     FollowLine
 	Replaced []int64
 }
 
-// ResolveFollowTarget resolves an axis target value into a `core.FollowTarget`: entity axes
-// (`sender`, `conversation`, `topic`, `account`) resolve against the database, refusing an unknown
-// or ambiguous reference with `*GovernanceEntityError`; non-entity axes store the normalized text.
 func (d *DB) ResolveFollowTarget(ctx context.Context, axis, value string) (core.FollowTarget, error) {
 	target := core.FollowTarget{Axis: axis}
 	switch axis {
@@ -66,8 +57,6 @@ func (d *DB) ResolveFollowTarget(ctx context.Context, axis, value string) (core.
 	}
 }
 
-// findFollowAccount resolves an account reference (`_trouver_compte`): numeric id, else exact
-// slug or identifier.
 func findFollowAccount(ctx context.Context, c *sql.Conn, ref string) (map[string]any, error) {
 	if id, err := strconv.ParseInt(ref, 10, 64); err == nil && isDigits(ref) {
 		row, err := oneRow(ctx, c, "SELECT * FROM compte WHERE id=?", id)
@@ -101,7 +90,6 @@ func findFollowAccount(ctx context.Context, c *sql.Conn, ref string) (map[string
 	return nil, fmt.Errorf("%w: account %q not found", ErrGovernanceEntityNotFound, ref)
 }
 
-// FollowSet writes a one-axis rule: its line as given, its one fact as condition.
 func (d *DB) FollowSet(ctx context.Context, target core.FollowTarget, level string, priority *int64,
 	keyID, paroleID int64, by, now string) (FollowSetResult, error) {
 	rule, ok := core.FollowConditionRuleOf(followRuleOfTarget(target, level))
@@ -112,7 +100,7 @@ func (d *DB) FollowSet(ctx context.Context, target core.FollowTarget, level stri
 	return d.writeFollowRule(ctx, target, rule, keyID, paroleID, by, now)
 }
 
-// FollowSetRule writes a condition rule, already validated: same replacement and journal as FollowSet.
+// The rule is already validated.
 func (d *DB) FollowSetRule(ctx context.Context, rule core.FollowConditionRule,
 	keyID, paroleID int64, by, now string) (FollowSetResult, error) {
 	canonical := rule.Canonical()
@@ -130,9 +118,7 @@ func followRuleOfTarget(target core.FollowTarget, level string) core.FollowRule 
 	return rule
 }
 
-// writeFollowRule closes any active rule of the same owner saying the same thing (keyID 0: the common ones),
-// writes the rule and its conditions,
-// traces every column of the line in `historique`, and returns the shown rule with the replaced ids.
+// A keyID of 0 means the common rules.
 func (d *DB) writeFollowRule(ctx context.Context, columns core.FollowTarget, rule core.FollowConditionRule,
 	keyID, paroleID int64, by, now string) (FollowSetResult, error) {
 	var out FollowSetResult
@@ -177,8 +163,6 @@ func (d *DB) writeFollowRule(ctx context.Context, columns core.FollowTarget, rul
 	return out, err
 }
 
-// closeSameFollowRules closes the active rules with the same `when` and `unless`, whatever their level
-// or priority.
 func (d *DB) closeSameFollowRules(ctx context.Context, c *sql.Conn, key string,
 	keyID, paroleID int64, by, now string) ([]int64, error) {
 	active, err := loadKeyFollowRules(ctx, c, keyID)
@@ -224,7 +208,6 @@ func (d *DB) insertTracedFollowRule(ctx context.Context, c *sql.Conn, values []F
 	return newID, nil
 }
 
-// FollowRuleStatus reads whether a follow_rule row exists and its `valide_au` timestamp (if any).
 func (d *DB) FollowRuleStatus(ctx context.Context, id int64) (bool, *string, error) {
 	var found bool
 	var validTo *string
@@ -242,7 +225,6 @@ func (d *DB) FollowRuleStatus(ctx context.Context, id int64) (bool, *string, err
 	return found, validTo, err
 }
 
-// FollowRemove closes an active follow_rule row, journals `valide_au`, and returns the closed rule.
 func (d *DB) FollowRemove(ctx context.Context, id int64, paroleID int64, by, now string) (FollowLine, error) {
 	var out FollowLine
 	err := d.tx(ctx, func(c *sql.Conn) error {

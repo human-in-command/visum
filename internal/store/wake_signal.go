@@ -1,6 +1,3 @@
-// The delivery of wake-up signals after a pass commits (`_signer`), and the record of what each one came to,
-// including the wake-ups a detached command holds while the previous agent still works (issue #840).
-
 package store
 
 import (
@@ -13,9 +10,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// SignalWakeups delivers wake-up notifications AFTER the pass transaction has committed (`_signer`)
-// and records each delivery result in its own short transaction. A held wake-up is not a delivery: it
-// has no outcome and is announced by a later start.
+// Called only after the pass transaction has committed. A held wake-up is not a delivery:
+// it has no outcome and is announced by a later start.
 func (d *DB) SignalWakeups(ctx context.Context, notifier core.WakeupNotifier,
 	toSignal []WakeupSignal, tr *core.Translator, nowFn func() string) ([]SignalOutcome, error) {
 	if notifier == nil || len(toSignal) == 0 {
@@ -66,15 +62,13 @@ func (d *DB) SignalWakeups(ctx context.Context, notifier core.WakeupNotifier,
 	return outcomes, nil
 }
 
-// signalSent is what a channel answered for one wake-up, with the held wake-ups its line announced.
 type signalSent struct {
 	ok, heldNow bool
 	detail      string
 	held        []int64
 }
 
-// signalPath is where one wake-up goes: the channel, nil when there is none, and the key it belongs to. own says the
-// channel is the key's; otherwise the line goes through the main one, with the key's label in front.
+// A nil channel means there is none.
 type signalPath struct {
 	channel core.WakeupNotifier
 	keyID   int64
@@ -83,8 +77,7 @@ type signalPath struct {
 	reason  string // the reason as that key reads it, the same as `wakeup show` (wakeup_reason.go)
 }
 
-// signalPathOf reads whose wake-up it is at the moment it is told, not when it was planned: a key revoked in between
-// has given it back to the main path.
+// Read when told, not when planned: a key revoked in between has given the wake-up back to the main path.
 func (d *DB) signalPathOf(ctx context.Context, notifier core.WakeupNotifier, sig WakeupSignal) (signalPath, error) {
 	var path signalPath
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -107,7 +100,7 @@ func (d *DB) signalPathOf(ctx context.Context, notifier core.WakeupNotifier, sig
 	return path, err
 }
 
-// deliverSignal hands one wake line to the channel; a channel error is a failed delivery.
+// A channel error is a failed delivery.
 func (d *DB) deliverSignal(ctx context.Context, path signalPath, sig WakeupSignal,
 	tr *core.Translator) (signalSent, error) {
 	line := core.WakeupSignalLine(sig.ID, path.reason, tr)
@@ -131,8 +124,6 @@ func (d *DB) deliverSignal(ctx context.Context, path signalPath, sig WakeupSigna
 	return sent, nil
 }
 
-// heldWakeups are the open wake-ups still waiting for a start of the same channel, other than except: those of the key
-// for its own channel, those of every path without a channel of its own for the main one.
 func (d *DB) heldWakeups(ctx context.Context, path signalPath, except int64) ([]int64, error) {
 	var ids []int64
 	same := "COALESCE(client_key_id,0) NOT IN (SELECT client_key_id FROM main.client_key_wake)"
@@ -154,7 +145,7 @@ func (d *DB) heldWakeups(ctx context.Context, path signalPath, except int64) ([]
 	return ids, err
 }
 
-// holdWakeup leaves a wake-up pending: not delivered and not failed, so the next pass offers it again.
+// Neither delivered nor failed, so the next pass offers it again.
 func (d *DB) holdWakeup(ctx context.Context, id int64, detail string) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		_, err := d.updateOnConn(ctx, c, "reveil", id, "code", 0,
@@ -163,7 +154,6 @@ func (d *DB) holdWakeup(ctx context.Context, id int64, detail string) error {
 	})
 }
 
-// recordSignal writes the delivery result of one wake-up and, when it started, of those it announced.
 func (d *DB) recordSignal(ctx context.Context, id int64, sent signalSent, nowISO string, tr *core.Translator) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		if err := d.writeSignalOnConn(ctx, c, id, sent.ok, sent.detail, nowISO); err != nil {
@@ -202,7 +192,7 @@ func (d *DB) writeSignalOnConn(ctx context.Context, c *sql.Conn, id int64, ok bo
 	return err
 }
 
-// RecordWakeTest is the journal line of one `wakeup test` run: what it came to, on no wake-up.
+// A wake test is journaled on no wake-up.
 func (d *DB) RecordWakeTest(ctx context.Context, status, actor, nowISO string) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		_, err := d.insertOnConn(ctx, c, "historique", actor, 0, false,

@@ -158,7 +158,7 @@ func TestCollectReactionInputsAndFilterSettledWakeups(t *testing.T) {
 	col := core.Collection{
 		Reactions: []core.SourceReactions{
 			{ChannelRef: "ch-1", MessageRef: "m-1", Reactions: []core.SourceReaction{{Reaction: "like", AccountID: "u1"}}},
-			{ChannelRef: "ch-empty", MessageRef: ""}, // cursor advances even with zero message items
+			{ChannelRef: "ch-empty", MessageRef: ""},
 		},
 		IgnoredReactionChats: []string{"ch-ignored"},
 		Messages: []core.SourceMessage{
@@ -261,7 +261,6 @@ func messageEditedAt(t *testing.T, db *DB, ref string) (string, string) {
 func TestIngestEditUpdatesBodyAndEditedAt(t *testing.T) {
 	db := openTestDB(t)
 
-	// first pass: insert the message
 	res := ingestEditMessage(t, db, "msg-edit-1", "original body", "")
 	if res.Counts.Inserted != 1 {
 		t.Fatalf("first insert: got %d, want 1", res.Counts.Inserted)
@@ -271,7 +270,6 @@ func TestIngestEditUpdatesBodyAndEditedAt(t *testing.T) {
 		t.Fatalf("first insert: body=%q edited=%q, want %q %q", body, edited, "original body", "")
 	}
 
-	// second pass: same ref, edited body and EditedAt set -> must update
 	res = ingestEditMessage(t, db, "msg-edit-1", "edited body", "2026-10-20T11:00:00Z")
 	if res.Counts.AlreadyKnown != 1 {
 		t.Fatalf("edit ingest: got %d already_known, want 1", res.Counts.AlreadyKnown)
@@ -280,7 +278,6 @@ func TestIngestEditUpdatesBodyAndEditedAt(t *testing.T) {
 	if body != "edited body" || edited != "2026-10-20T11:00:00Z" {
 		t.Fatalf("edit ingest: body=%q edited=%q, want %q %q", body, edited, "edited body", "2026-10-20T11:00:00Z")
 	}
-	// FTS5 must stay in sync via the message_au trigger
 	var ftsEdited, ftsOriginal []string
 	var ferr error
 	ferr = db.readConn(context.Background(), func(c *sql.Conn) error {
@@ -326,7 +323,6 @@ func TestIngestEditOlderEditedAtIsIgnored(t *testing.T) {
 
 	ingestEditMessage(t, db, "msg-edit-2", "original body", "2026-10-20T11:00:00Z")
 
-	// older edited_at must not overwrite
 	res := ingestEditMessage(t, db, "msg-edit-2", "newer body", "2026-10-20T09:00:00Z")
 	if res.Counts.AlreadyKnown != 1 {
 		t.Fatalf("older edit: got %d already_known, want 1", res.Counts.AlreadyKnown)
@@ -342,7 +338,6 @@ func TestIngestEditSameEditedAtAndBodyIsNoop(t *testing.T) {
 
 	ingestEditMessage(t, db, "msg-edit-3", "same body", "2026-10-20T11:00:00Z")
 
-	// same edited_at and same body -> no change
 	res := ingestEditMessage(t, db, "msg-edit-3", "same body", "2026-10-20T11:00:00Z")
 	if res.Counts.AlreadyKnown != 1 {
 		t.Fatalf("same edit: got %d already_known, want 1", res.Counts.AlreadyKnown)
@@ -358,7 +353,6 @@ func TestIngestEditEmptyEditedAtIsNoop(t *testing.T) {
 
 	ingestEditMessage(t, db, "msg-edit-4", "original body", "2026-10-20T11:00:00Z")
 
-	// empty EditedAt -> no change even if body differs
 	res := ingestEditMessage(t, db, "msg-edit-4", "different body", "")
 	if res.Counts.AlreadyKnown != 1 {
 		t.Fatalf("empty edited_at: got %d already_known, want 1", res.Counts.AlreadyKnown)
@@ -372,14 +366,12 @@ func TestIngestEditEmptyEditedAtIsNoop(t *testing.T) {
 func TestIngestEditPreservesStatut(t *testing.T) {
 	db := openTestDB(t)
 
-	// seed a message directly with a non-nouveau statut
 	execState(t, db, "INSERT INTO canal (systeme, type, ref_externe, titre) VALUES ('demo','chat_1a1','ch-edit-statut','Canal')")
 	cid := scalar(t, db, "SELECT MAX(id) FROM canal")
 	execState(t, db,
 		"INSERT INTO message (canal_id, ref_message, recu_le, corps_texte, statut, edited_at) "+
 			"VALUES (?, 'msg-edit-5', '2026-10-20T10:00:00Z', 'original', 'clos', '2026-10-20T10:00:00Z')", cid)
 
-	// edit ingest must not change statut
 	res := ingestEditMessage(t, db, "msg-edit-5", "edited body", "2026-10-20T11:00:00Z")
 	if res.Counts.AlreadyKnown != 1 {
 		t.Fatalf("statut-preserving edit: got %d already_known, want 1", res.Counts.AlreadyKnown)

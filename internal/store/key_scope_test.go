@@ -1,5 +1,3 @@
-// Pure tests of what the store keeps for the client key of a call (#797). No database is opened.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 

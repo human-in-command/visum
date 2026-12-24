@@ -1,10 +1,3 @@
-// The native `delivery resolve` write (ported from `envoi_resoudre` of `assistant/services_envoi_reprise.py` and
-// `clore_rafale_envoi` of `assistant/services_envoi.py`): the agent verified in the conversation whether an uncertain
-// send went out. A send that went out is completed, its proposal and message are marked sent, and the burst it covers
-// is closed, and what the pre-flight behind it put off is tied to it (`attacher_envoi` of
-// `assistant/services_qualification.py`); a send that did not go out frees the pre-flight the reservation consumed and
-// is deleted. One transaction.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -17,10 +10,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ErrDeliveryNotUncertain refuses a send that is not an uncertain reservation, or that is not there.
 var ErrDeliveryNotUncertain = errors.New("send is not an uncertain reservation")
 
-// uncertainDeliveryOnConn reads a send and answers it only when it is still an uncertain reservation.
 func uncertainDeliveryOnConn(ctx context.Context, c *sql.Conn, id int64) (map[string]any, error) {
 	row, err := oneRow(ctx, c, "SELECT * FROM envoi WHERE id=?", id)
 	if err != nil {
@@ -33,27 +24,23 @@ func uncertainDeliveryOnConn(ctx context.Context, c *sql.Conn, id int64) (map[st
 	return row, nil
 }
 
-// DeliveryResolution is what the agent verified: the send, its outcome, the reference they give for a send that went
-// out, and the two reasons the journals keep, already worded.
 type DeliveryResolution struct {
 	ID              int64
 	Outcome         string
 	MessageRef      string
 	By              string
 	Now             string
-	ConfirmedReason string // the status reason of the message of a send confirmed as gone
-	DeletedReason   string // the journal note of a reservation deleted as not sent
+	ConfirmedReason string
+	DeletedReason   string
 	Translator      *core.Translator
 }
 
-// DeliveryResolutionResult lists the burst messages a send confirmed as gone closed, and the qualifications its
-// pre-flight still owes (nil when none), with their reminder.
 type DeliveryResolutionResult struct {
 	ClosedIDs []int64
 	Deferred  *core.OwedQualifications
 }
 
-// ResolveDelivery settles an uncertain send in one transaction. A send that is no longer uncertain writes nothing.
+// A send that is no longer uncertain writes nothing.
 func (d *DB) ResolveDelivery(ctx context.Context, in DeliveryResolution) (DeliveryResolutionResult, error) {
 	var out DeliveryResolutionResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -73,7 +60,6 @@ func (d *DB) ResolveDelivery(ctx context.Context, in DeliveryResolution) (Delive
 	return out, err
 }
 
-// confirmDeliverySent completes the send, marks its proposal and message sent, and closes the burst it covers.
 func (d *DB) confirmDeliverySent(ctx context.Context, c *sql.Conn, send map[string]any, in DeliveryResolution) ([]int64, error) {
 	if _, err := c.ExecContext(ctx, "UPDATE envoi SET ref_message=?, http=? WHERE id=?",
 		core.ConfirmedSentReference(in.MessageRef), 200, in.ID); err != nil {
@@ -107,8 +93,7 @@ func (d *DB) confirmDeliverySent(ctx context.Context, c *sql.Conn, send map[stri
 		proposalID: proposalID, sentAt: sentAt}, in.By, in.Now)
 }
 
-// attachResolvedQualifications ties what the pre-flight that reserved the send put off to it, whatever the kind of the
-// send: a reaction or a calendar write owes them too.
+// Whatever the kind of the send: a reaction or a calendar write owes the qualifications too.
 func attachResolvedQualifications(ctx context.Context, c *sql.Conn, in DeliveryResolution) (*core.OwedQualifications,
 	error) {
 	preflight, err := oneRow(ctx, c, "SELECT id FROM preflight WHERE envoi_id=?", in.ID)
@@ -118,8 +103,7 @@ func attachResolvedQualifications(ctx context.Context, c *sql.Conn, in DeliveryR
 	return attachSendQualificationsOnConn(ctx, c, mustInt(preflight, "id"), in.ID, in.Now, in.Translator)
 }
 
-// freeDeliveryNotSent cancels the pre-flight the reservation consumed (a new send needs a new one, calendar writes
-// included), deletes the reservation, and journals why.
+// The consumed pre-flight is cancelled: a new send needs a new one, calendar writes included.
 func (d *DB) freeDeliveryNotSent(ctx context.Context, c *sql.Conn, in DeliveryResolution) error {
 	if _, err := c.ExecContext(ctx, "UPDATE preflight SET etat='annule', envoi_id=NULL WHERE envoi_id=?", in.ID); err != nil {
 		return fmt.Errorf("free the pre-flight of send #%d: %w", in.ID, err)
@@ -130,7 +114,6 @@ func (d *DB) freeDeliveryNotSent(ctx context.Context, c *sql.Conn, in DeliveryRe
 	return d.historizeOnConn(ctx, c, "envoi", in.ID, "reservation", "incertaine", in.DeletedReason, in.By, 0)
 }
 
-// burstOfSend is a completed send seen from its conversation.
 type burstOfSend struct {
 	channelID  int64
 	targetID   int64
@@ -139,9 +122,7 @@ type burstOfSend struct {
 	sentAt     string
 }
 
-// closeSendBurst is `clore_rafale_envoi`: the messages still proposed that the completed send covers get the status
-// sent, with the coded reason naming the send. The target message itself was marked by the caller. by and now are
-// whom and when the status lines name.
+// The caller has already marked the target message.
 func (d *DB) closeSendBurst(ctx context.Context, c *sql.Conn, send burstOfSend, by, now string) ([]int64, error) {
 	proposalRows, err := rowMap(ctx, c, "SELECT id, message_id, canal_id, etat, cree_le FROM proposition WHERE canal_id=?",
 		send.channelID)
@@ -189,7 +170,6 @@ func (d *DB) closeSendBurst(ctx context.Context, c *sql.Conn, send burstOfSend, 
 	return ids, nil
 }
 
-// burstMessages reads the messages of a conversation a burst is read from: those still proposed and the last 200.
 func burstMessages(ctx context.Context, c *sql.Conn, channelID int64) ([]core.TriageMessage, error) {
 	rows, err := rowMap(ctx, c, "SELECT id, recu_le, emetteur, de_titulaire, statut, auteur_personne_id FROM message "+
 		"WHERE canal_id=? AND (statut='propose' OR id IN ("+
@@ -209,7 +189,6 @@ func burstMessages(ctx context.Context, c *sql.Conn, channelID int64) ([]core.Tr
 	return out, nil
 }
 
-// proposedStatuses reads the status lines that put the messages of a conversation under a proposal.
 func proposedStatuses(ctx context.Context, c *sql.Conn, channelID int64) ([]core.ProposedStatus, error) {
 	rows, err := rowMap(ctx, c, "SELECT id, message_id, le, raison FROM message_statut WHERE statut='propose' AND "+
 		"message_id IN (SELECT id FROM message WHERE canal_id=? AND statut='propose') ORDER BY le, id", channelID)

@@ -1,9 +1,3 @@
-// Collection ingest in one SQLite transaction (ported from `ecrire_resultat` and
-// `corriger_emetteurs_envoyes` of `assistant/collecte.py`): writes channels, members, messages,
-// recipients, attachments, links and source read states from a core.Collection. Business rules
-// (sender, author attachment, incoming follow level, moved mail, mandate wake gating) live in
-// internal/core; this package owns SQL and transactional boundaries only.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -21,11 +15,10 @@ import (
 )
 
 var (
-	// errIngestDryRun rolls back a dry-run transaction while letting IngestCollection return its report.
+	// Rolls back a dry-run transaction while IngestCollection still returns its report.
 	errIngestDryRun = errors.New("ingest dry-run rollback")
 
-	// errIngestAborted marks a fatal transaction/savepoint or cancellation failure that must abort
-	// the entire batch instead of turning into per-item warnings.
+	// Fatal transaction, savepoint or cancellation failure: aborts the batch instead of becoming a per-item warning.
 	errIngestAborted = errors.New("ingest batch aborted")
 )
 
@@ -39,7 +32,6 @@ func isFatalIngestError(ctx context.Context, err error) bool {
 		ctx.Err() != nil
 }
 
-// IngestOptions configures one collection ingest batch.
 type IngestOptions struct {
 	System             string
 	AccountID          *int64
@@ -60,7 +52,6 @@ type IngestOptions struct {
 	DryRun             bool
 }
 
-// IngestCounts summarizes the message outcomes of one collection batch.
 type IngestCounts struct {
 	Inserted     int
 	AlreadyKnown int
@@ -69,8 +60,7 @@ type IngestCounts struct {
 	FromOwner    int
 }
 
-// IngestResult is what one collection batch wrote (or computed on DryRun), with zero untrusted
-// message text in any warning.
+// No warning carries untrusted message text.
 type IngestResult struct {
 	Messages        []core.WakeupMessage
 	Counts          IngestCounts
@@ -79,26 +69,23 @@ type IngestResult struct {
 	ChannelsTouched []int64
 	PersonsCreated  int
 	ChannelsCount   int
-	Recipients      int64 // the mail recipients written (to/cc), idempotently
+	Recipients      int64
 	Warnings        []string
 	FailedChannels  []string
 	FailedMails     []string
 	FailedEvents    []string
 }
 
-// channelRefEntry caches the stored id and type of one channel reference during a batch.
 type channelRefEntry struct {
 	id    int64
 	ctype string
 }
 
-// channelAttachment caches the inherited (topic, case) pair of a channel.
 type channelAttachment struct {
 	topicID *int64
 	caseID  *int64
 }
 
-// ingestBatch holds the per-batch caches and loaded rules inside one transaction.
 type ingestBatch struct {
 	db                 *DB
 	system             string
@@ -118,9 +105,9 @@ type ingestBatch struct {
 	ownerAddrSet       map[string]bool
 	ownerPhoneSet      map[string]bool
 	followRules        []core.FollowRule
-	keyFollows         []keyFollowSet           // the keys with rules of their own (visum#961)
-	keyFollowsOf       map[int64][]keyFollowSet // those that reach a conversation
-	incomingFacts      core.IncomingFollowInput // the facts of the message being stored
+	keyFollows         []keyFollowSet
+	keyFollowsOf       map[int64][]keyFollowSet
+	incomingFacts      core.IncomingFollowInput
 	matrix             []core.SendRule
 	incomingActive     bool
 	groupActiveDays    int
@@ -129,9 +116,9 @@ type ingestBatch struct {
 	sentRefs           map[string]bool
 	passRefs           map[string]bool
 	initialSections    map[string]bool
-	recipients         int64 // the mail recipients written by the batch
+	recipients         int64
 
-	sealedIngest // who is sealed, and what the batch says of each conversation
+	sealedIngest
 
 	ownerLoaded      bool
 	ownerIDVal       *int64
@@ -166,7 +153,6 @@ type followChannelMeta struct {
 	accountID *int64
 }
 
-// batchSnapshot captures the mutable batch caches before a savepoint.
 type batchSnapshot struct {
 	origins        map[int64]channelOrigin
 	followChannels map[int64]followChannelMeta
@@ -230,9 +216,7 @@ func cloneDedupCandidates(in []core.EventDedupCandidate) []core.EventDedupCandid
 	return out
 }
 
-// IngestCollection writes a connector Collection into SQLite inside one BEGIN IMMEDIATE transaction
-// (or rolls back on opts.DryRun). Every item runs in its own SAVEPOINT so a single unreadable or
-// failing item yields a safe warning without losing the rest of the batch.
+// Each item runs in its own SAVEPOINT: a failing one yields a safe warning without losing the rest of the batch.
 func (d *DB) IngestCollection(ctx context.Context, collection core.Collection, opts IngestOptions) (IngestResult, error) {
 	if strings.TrimSpace(opts.System) == "" {
 		return IngestResult{}, fmt.Errorf("ingest collection: system is required")
@@ -258,8 +242,7 @@ func (d *DB) IngestCollection(ctx context.Context, collection core.Collection, o
 	return result, nil
 }
 
-// ingestCollectionOnConn runs the ingest inside an existing transaction connection (reused by
-// collection passes so the entire pass stays in a single SQLite transaction).
+// Reused by collection passes, so an entire pass stays in one transaction.
 func (d *DB) ingestCollectionOnConn(ctx context.Context, c *sql.Conn,
 	collection core.Collection, opts IngestOptions) (IngestResult, error) {
 	batch, err := d.newIngestBatch(ctx, c, collection, opts)
@@ -410,9 +393,8 @@ func (d *DB) newIngestBatch(ctx context.Context, c *sql.Conn,
 	}, nil
 }
 
-// underSavepoint runs fn inside a named SQLite SAVEPOINT, restoring batch caches on error. Any
-// failure of SAVEPOINT, ROLLBACK TO, RELEASE or context cancellation wraps errIngestAborted so the
-// whole batch aborts cleanly instead of silently committing outside the enclosing transaction.
+// A failed SAVEPOINT, ROLLBACK TO or RELEASE, or a cancellation, wraps errIngestAborted: the batch must abort
+// rather than silently commit outside the enclosing transaction.
 func (b *ingestBatch) underSavepoint(ctx context.Context, c *sql.Conn, name string, fn func() error) error {
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("%w: %w", errIngestAborted, err)

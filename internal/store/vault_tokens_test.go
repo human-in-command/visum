@@ -1,5 +1,4 @@
-// Unit tests of the token port over the vault: the stored fields are those Python writes and reads
-// (`jeton_depuis_reponse` of its auth modules), in both directions. No database is opened.
+// The stored token fields are those Python's auth modules write and read, in both directions.
 //
 //nolint:misspell // the secret fields shared with Python are French, byte for byte
 package store

@@ -1,5 +1,3 @@
-// Pure tests of the reason of a wake-up as a client key reads it (#797). No database is opened.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -10,7 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// autoLine is an automatic mode line on one conversation, under a mandate that names key (nil for none).
 func autoLine(id, channel int64, key *int64) core.SendRule {
 	active, mandate := core.MandateStateActive, id+100
 	return core.SendRule{ID: id, ChannelID: &channel, Send: core.SendAuto, MandateID: &mandate, MandateState: &active,

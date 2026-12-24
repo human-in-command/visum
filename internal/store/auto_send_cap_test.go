@@ -1,5 +1,3 @@
-// Pure string-level unit tests for the automatic-send cap window SQL query (#674). No database.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 

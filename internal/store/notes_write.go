@@ -1,8 +1,5 @@
-// The rows of a line the code writes on its own in the owner's self-notes chat (ported from `ecrire_notes` of
-// `assistant/notification.py`): the notes chat of the active system, the load of the last hour and the wake-ups the
-// cap held back, then one transaction that opens a pre-flight already confirmed by the code, reserves the send and
-// consumes the pre-flight. A certain failure releases the send and cancels the pre-flight; a send that left keeps its
-// reference.
+// A line the code writes in the self-notes chat: a certain failure releases the send and cancels the pre-flight,
+// a send that left keeps its reference.
 
 //nolint:misspell // the stored values and column names are French, byte for byte
 package store
@@ -16,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// NotesChannel is the owner's self-notes chat as the store knows it.
 type NotesChannel struct {
 	ID        int64
 	System    string
@@ -25,8 +21,7 @@ type NotesChannel struct {
 	SpaceID   *int64
 }
 
-// NotesChannelsOf is every stored notes chat of a reference, whatever its connector or account: one reference can
-// answer on several accounts, and core.PickNotesTarget chooses among them. Empty when the collection has not met it.
+// One reference can answer on several accounts (core.PickNotesTarget chooses); empty when not collected yet.
 func (d *DB) NotesChannelsOf(ctx context.Context, ref string) ([]NotesChannel, error) {
 	out := []NotesChannel{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -44,8 +39,6 @@ func (d *DB) NotesChannelsOf(ctx context.Context, ref string) ([]NotesChannel, e
 	return out, err
 }
 
-// NotesLoad is what the gate of the notes chat weighs: the lines the code wrote there since the instant given
-// (`_envoyees_heure`) and the wake-ups the cap still holds back (`_retenues`).
 func (d *DB) NotesLoad(ctx context.Context, channelID int64, since string) (sent, held int, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		if err := c.QueryRowContext(ctx, "SELECT COUNT(*) FROM envoi WHERE canal_id=? AND message_id IS NULL "+
@@ -61,8 +54,6 @@ func (d *DB) NotesLoad(ctx context.Context, channelID int64, since string) (sent
 	return sent, held, err
 }
 
-// NotesReservation is one line to write in the notes chat: the text, the text marked, the subject of its
-// pre-flight, the mode the pre-flight records, and the instants.
 type NotesReservation struct {
 	Channel    NotesChannel
 	Text       string
@@ -74,14 +65,12 @@ type NotesReservation struct {
 	Translator *core.Translator
 }
 
-// NotesReserved is the pre-flight and the send of a line reserved in the notes chat.
 type NotesReserved struct {
 	PreflightID int64
 	SendID      int64
 }
 
-// ReserveNotes opens the pre-flight the code confirms itself, reserves the send and consumes the pre-flight, in one
-// transaction.
+// The code confirms this pre-flight itself: opened, reserved and consumed in one transaction.
 func (d *DB) ReserveNotes(ctx context.Context, in NotesReservation) (NotesReserved, error) {
 	var out NotesReserved
 	seal := core.SealText(in.Text)
@@ -109,7 +98,7 @@ func (d *DB) ReserveNotes(ctx context.Context, in NotesReservation) (NotesReserv
 	return out, err
 }
 
-// CancelNotes undoes a line that certainly did not leave: the send is released, then its pre-flight is cancelled.
+// Only for a line that certainly did not leave.
 func (d *DB) CancelNotes(ctx context.Context, reserved NotesReserved) error {
 	if err := d.ReleaseSend(ctx, reserved.SendID, nil); err != nil {
 		return err
@@ -122,7 +111,6 @@ func (d *DB) CancelNotes(ctx context.Context, reserved NotesReserved) error {
 	})
 }
 
-// RecordNotes keeps the reference and the status of a line that left, and links its message.
 func (d *DB) RecordNotes(ctx context.Context, sendID int64, system, ref string, status int) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		var refValue, statusValue any

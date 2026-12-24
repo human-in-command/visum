@@ -1,8 +1,3 @@
-// Collection conversation loop and request helpers (ported from `executer` and `_lot_conversation`
-// of `assistant/collecte.py`): runs the initial pass, optional end-of-pass indexing hook, and the
-// bounded hot/reactive/notes chat loop until quiet, off-hours, rate-limit (429), 3 consecutive
-// all-error turns, or loop budget exhaustion.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -22,8 +17,6 @@ type turnResult struct {
 	Signals []SignalOutcome
 }
 
-// RunCollection executes RunPass, optional end-of-pass search indexing, and (when Conversation is
-// enabled and the pass succeeded outside dry-run/seed) the hot/notes conversation loop (`executer`).
 func (d *DB) RunCollection(ctx context.Context, connector core.ConnectorRead, cfg PassConfig) (PassReport, error) {
 	if connector == nil {
 		return PassReport{}, fmt.Errorf("run collection: connector is required")
@@ -52,8 +45,7 @@ func (d *DB) RunCollection(ctx context.Context, connector core.ConnectorRead, cf
 	return report, nil
 }
 
-// indexingAnswer is the `indexation` entry of the report. The collection never fails for the indexing: an
-// error becomes a deferred answer carrying its reason (`indexer_fin_de_passe`).
+// The collection never fails for the indexing: an error becomes a deferred answer carrying its reason.
 func indexingAnswer(answer core.Value, err error) *core.Value {
 	if err != nil {
 		answer = core.ObjectValue(core.NewOrderedObject(

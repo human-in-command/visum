@@ -1,14 +1,11 @@
-// What a command opened to a key with a reach (#911) finds beyond the cut of the tables: a sealed person or message
-// is unknown to it. Its topics are in reach_topics.go.
-// Without a reach every condition holds, and nothing changes.
+// A sealed person or message is unknown to a key with a reach (#911); without a reach nothing changes.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
 import "context"
 
-// reachPersonCondition keeps a row of `personne` the call may name, alias naming it in the query. The cut of the
-// people already stands: this adds the sealed ones.
+// Adds the sealed persons to the cut of the people, which already stands.
 func (d *DB) reachPersonCondition(alias string) string {
 	if d.reach == nil {
 		return "1=1"

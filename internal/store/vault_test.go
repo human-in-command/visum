@@ -1,9 +1,3 @@
-// Unit tests of the connector vault (ported from tests/test_coffre.py): serialization and the reading
-// of the old files, account isolation, the merge of the app settings, the refusal recording, the
-// summary that names keys only — and the negative tests that matter most: no secret value ever reaches
-// an error, a rendering, a summary or the history journal. Every test opens its own in-memory
-// database; the legacy files live in a temporary folder.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -189,19 +183,16 @@ func TestVaultRecordRefusalOnlyWhenDefinitiveAndMatching(t *testing.T) {
 	if err := v.Write(ctx, "m365", "jeton", tokenFixture(), "connection"); err != nil {
 		t.Fatalf("write: %v", err)
 	}
-	// an error a renewal could clear: nothing recorded
 	v.RecordRefusal(ctx, "m365", tokenFixture(), "temporarily_unavailable")
 	if got, _ := v.Read(ctx, "m365", "jeton"); got["refuse_le"] != nil {
 		t.Fatal("a passing error records nothing")
 	}
-	// a token that is not the stored one: nothing recorded
 	other := tokenFixture()
 	other["refresh_token"] = "OTHER-SECRET"
 	v.RecordRefusal(ctx, "m365", other, "invalid_grant")
 	if got, _ := v.Read(ctx, "m365", "jeton"); got["refuse_le"] != nil {
 		t.Fatal("a different token records nothing")
 	}
-	// the stored token, refused for good: the date lands with it
 	v.RecordRefusal(ctx, "m365", tokenFixture(), "interaction_required")
 	got, _ := v.Read(ctx, "m365", "jeton")
 	if got["refuse_le"] == nil || got["refuse_le"] == "" {
@@ -275,7 +266,6 @@ func TestImportLegacyPoursThenRenamesWithoutOverwriting(t *testing.T) {
 	if _, err := os.Stat(envPath + legacySuffix); err != nil {
 		t.Fatalf("the legacy settings are renamed away: %v", err)
 	}
-	// a second pass takes in nothing: the files are gone
 	facts, err = v.ImportLegacy(ctx, []LegacyFile{
 		{Provider: "m365", Nature: "jeton", Path: tokenPath},
 	}, nil)
@@ -309,7 +299,6 @@ func TestImportLegacyNeverOverwritesAMigratedFileOrAStoredSecret(t *testing.T) {
 	if data, err := os.ReadFile(tokenPath + legacySuffix); err != nil || string(data) != "previous" {
 		t.Fatalf("the migrated file is never overwritten: %v %q", err, data)
 	}
-	// a stored secret wins over a legacy file dropped later
 	if err := v.Write(ctx, "m365", "jeton", map[string]any{"access_token": "STORED-SECRET"},
 		"connection"); err != nil {
 		t.Fatalf("write: %v", err)
@@ -378,7 +367,6 @@ func TestConnectionStateNeverExposesSecrets(t *testing.T) {
 		}
 	}
 
-	// Gmail without calendar scope warns; dedicated account is isolated.
 	acct := NewVault(db, "work_gmail")
 	if err := acct.Write(ctx, "gmail", "jeton", tokenFixture(), "connection"); err != nil {
 		t.Fatalf("write gmail token: %v", err)
@@ -394,7 +382,6 @@ func TestConnectionStateNeverExposesSecrets(t *testing.T) {
 		t.Fatal("gmail state leaked CLIENT_SECRET")
 	}
 
-	// IMAP with password stored never exposes password.
 	if err := v.Write(ctx, "imap", "app", map[string]any{
 		"IMAP_HOST": "imap.example", "IMAP_USER": "u@example.com", "IMAP_PASSWORD": "IMAP-PASSWORD-SECRET",
 	}, "settings"); err != nil {
@@ -408,7 +395,6 @@ func TestConnectionStateNeverExposesSecrets(t *testing.T) {
 		t.Fatal("imap state leaked password")
 	}
 
-	// WhatsApp with missing settings is invalid offline without network calls.
 	wa, err := db.ConnectionState(ctx, "whatsapp", "", "", nil, now, tr, time.UTC)
 	if err != nil || wa.Kind != "bridge_invalid" || wa.Valid || wa.Err == nil {
 		t.Fatalf("whatsapp invalid state: %+v err=%v", wa, err)

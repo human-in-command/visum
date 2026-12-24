@@ -1,7 +1,5 @@
-// Attendees of an agenda event (ported from `_Infos` and `presents` of
-// `assistant/services_agenda.py`): the organizer and the participants, resolved read-only — by the
-// owner's addresses, by their record, or by a known mail identity; never by their name, which gives
-// only a hint of labels. The pointed-out facts (management, client) are the recorded ones only.
+// Attendees resolve by the owner's addresses, their record or a known mail identity, never by name: a name only
+// gives a hint of labels.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -21,9 +19,8 @@ type agendaPersonInfo struct {
 	facts    map[string]string
 }
 
-// agendaPeopleInfo caches person records and the owner's addresses for one command read.
 type agendaPeopleInfo struct {
-	seal       *agendaSeal // for shownAgendaAttendees
+	seal       *agendaSeal
 	sealRead   bool
 	cache      map[int64]agendaPersonInfo
 	ownerAddrs map[string]bool
@@ -55,7 +52,6 @@ func newAgendaPeopleInfo(ctx context.Context, c *sql.Conn) (*agendaPeopleInfo, e
 	return infos, nil
 }
 
-// agendaSettingOnConn reads one setting as text on an open connection (value, present).
 func agendaSettingOnConn(ctx context.Context, c *sql.Conn, key string) (string, bool, error) {
 	value, err := settingOnConn(ctx, c, key)
 	if err != nil {
@@ -137,7 +133,6 @@ func containsInt64(list []int64, v int64) bool {
 	return false
 }
 
-// resolve maps one attendee (name, mail, record id) to its person, owner flag and attachment way.
 func (infos *agendaPeopleInfo) resolve(ctx context.Context, c *sql.Conn, name, mail string, personID *int64) (*int64, bool, *string, error) {
 	mailLower := strings.ToLower(strings.TrimSpace(mail))
 	if mailLower != "" && infos.ownerAddrs[mailLower] {
@@ -172,8 +167,8 @@ func (infos *agendaPeopleInfo) resolve(ctx context.Context, c *sql.Conn, name, m
 	return nil, false, nil, nil
 }
 
-// labelsOf is the recorded labels of a person; an unknown person named exactly like one sole record
-// gets its labels flagged "by name" — a hint, never an identity.
+// An unknown person named exactly like one sole record gets its labels flagged "by name": a hint, never an
+// identity.
 func (infos *agendaPeopleInfo) labelsOf(ctx context.Context, c *sql.Conn, name string, personID *int64) ([]string, error) {
 	if personID == nil && strings.TrimSpace(name) != "" {
 		if err := infos.indexNames(ctx, c); err != nil {
@@ -203,8 +198,6 @@ func (infos *agendaPeopleInfo) labelsOf(ctx context.Context, c *sql.Conn, name s
 	return core.AttendeeLabels(info.category, info.facts), nil
 }
 
-// agendaAttendees is the people of an event (`presents`): organizer first, then participants in order,
-// deduplicated by person, owner, or normalized name and mail.
 func agendaAttendees(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, infos *agendaPeopleInfo) ([]core.AgendaAttendee, error) {
 	out := []core.AgendaAttendee{}
 	seen := map[string]bool{}

@@ -1,6 +1,4 @@
-// Pure string-level tests for the sealed-derived filtering of the governance, send and pre-flight
-// reads (#695, #352): each built query carries the matching unsealed condition with the right alias.
-// No database.
+// Sealed-derived text must stay hidden from the governance, send and pre-flight reads (#695, #352).
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -10,8 +8,6 @@ import (
 	"testing"
 )
 
-// assertSQL fails when the built SQL does not embed the expected condition fragment, or when its
-// parentheses or quotes are left open.
 func assertSQL(t *testing.T, name, sql, condition string) {
 	t.Helper()
 	if !strings.Contains(sql, condition) {
@@ -43,7 +39,7 @@ func TestPreflightReadsHideSealed(t *testing.T) {
 }
 
 func TestPreflightListCutoffFromHidesSealed(t *testing.T) {
-	// The cutoff count receives the same condition, so the totals a listing reports exclude sealed rows.
+	// The totals a listing reports must exclude sealed rows too.
 	from := "preflight WHERE " + unsealedPreflightCondition("preflight")
 	if !strings.Contains(from, "preflight.destinataires") {
 		t.Errorf("the cutoff FROM must filter on the preflight row itself, got %q", from)

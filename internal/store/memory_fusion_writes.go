@@ -1,8 +1,3 @@
-// The person merge writes (ported from `assistant/services_fusion.py`): the coverage guard that
-// refuses a schema the merge does not cover, the row loading and the reference counts around two
-// people, the application of a plan inside one transaction, the dry run that computes it and rolls
-// it back, and the dismissed pairs of `person distinct`. The pure rules live in internal/core.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -18,17 +13,14 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// fusionTable is one table whose columns refer to a person, as the merge reads it. Simples: only
-// the ids count (the author of a reaction follows the person).
+// Simples: only the ids count (the author of a reaction follows the person).
 type fusionTable struct {
 	Table   string
 	Cols    []string
 	Simples bool
 }
 
-// fusionTraitees is the TRAITEES table of the reference, in order: the tables the merge moves, and
-// for each the columns referring to a person. The order is the order of the plan and of the
-// counts; it is the order of `noyau/fusion.py`, byte for byte.
+// The order is that of the plan and of the counts, byte for byte that of `noyau/fusion.py`.
 var fusionTraitees = []fusionTable{
 	{Table: "identite", Cols: []string{"personne_id"}},
 	{Table: "personne_alias", Cols: []string{"personne_id"}},
@@ -54,14 +46,12 @@ var fusionTraitees = []fusionTable{
 	{Table: "qualification_differee", Cols: []string{"personne_id"}, Simples: true},
 }
 
-// fusionPolymorphes are the references without a foreign key (objet_table = 'personne'): the type
-// column and the id column, in the order of the reference.
+// No foreign key, so FusionCoverage cannot see these: a new one must be listed here.
 var fusionPolymorphes = []struct{ Table, TypeCol, IDCol string }{
 	{Table: "note", TypeCol: "objet_table", IDCol: "objet_id"},
 	{Table: "lien", TypeCol: "objet_table", IDCol: "objet_id"},
 }
 
-// fusionIgnored are the columns referring to a person that the merge leaves alone, on purpose.
 var fusionIgnored = map[string]bool{
 	"personne.fusionnee_dans_id":       true, // the merge itself
 	"fusion_personne.garde_id":         true, // merge log
@@ -71,11 +61,10 @@ var fusionIgnored = map[string]bool{
 	"regle_urgence.personne_id":        true, // read-only history since visum#26
 }
 
-// fusionBatch is the size of the batches the postponed ids move in.
+// In ids.
 const fusionBatch = 400
 
-// FusionCoverageError lists the columns referring to a person that the merge does not handle: a
-// schema the merge would silently forget a table of.
+// A column the merge does not handle would be silently forgotten by it.
 type FusionCoverageError struct {
 	Columns []string
 }
@@ -84,12 +73,9 @@ func (e *FusionCoverageError) Error() string {
 	return "the merge does not cover: " + strings.Join(e.Columns, ", ")
 }
 
-// errFusionDryRun rolls the dry-run transaction back once the plan was computed.
 var errFusionDryRun = errors.New("dry run")
 
-// FusionCoverage is the read of `verifier_couverture`: every column of the schema referring to a
-// person must be handled or ignored by the merge. It answers the uncovered columns, sorted; an
-// empty answer means the merge can run.
+// An empty answer means every column referring to a person is covered: the merge can run.
 func (d *DB) FusionCoverage(ctx context.Context) ([]string, error) {
 	handled := map[string]bool{}
 	for _, table := range fusionTraitees {
@@ -136,8 +122,7 @@ func (d *DB) FusionCoverage(ctx context.Context) ([]string, error) {
 	return uncovered, nil
 }
 
-// fusionRowOf reads one stored row into the shape the planner reads: every column a rule reads has
-// a field, a table that does not select it leaves it nil.
+// A column the table does not select stays nil.
 func fusionRowOf(row map[string]any) core.FusionRow {
 	return core.FusionRow{
 		ID:            mustInt(row, "id"),
@@ -169,8 +154,7 @@ func fusionRowOf(row map[string]any) core.FusionRow {
 	}
 }
 
-// fusionLoadOnConn is `charger`: the rows of every table touching the two people, in the order the
-// reference iterates them.
+// The rows come in the order the reference iterates them.
 func (d *DB) fusionLoadOnConn(ctx context.Context, c *sql.Conn, gardeID, absorbeID int64) (map[string]core.FusionTableRows, error) {
 	out := map[string]core.FusionTableRows{}
 	for _, table := range fusionTraitees {
@@ -212,7 +196,6 @@ func (d *DB) fusionLoadOnConn(ctx context.Context, c *sql.Conn, gardeID, absorbe
 	return out, nil
 }
 
-// fusionLinesOnConn reads the rows of one table touching one person (`_lignes`).
 func (d *DB) fusionLinesOnConn(ctx context.Context, c *sql.Conn, table fusionTable, personID int64) ([]core.FusionRow, error) {
 	columns := table.Cols
 	conditions := make([]string, len(columns))
@@ -243,8 +226,7 @@ func (d *DB) fusionLinesOnConn(ctx context.Context, c *sql.Conn, table fusionTab
 	return out, nil
 }
 
-// fusionFollowConditions is what a follow rule is about beside the merged person, so that the merge only
-// closes a rule saying the same thing as one of the kept person.
+// Read so that the merge only closes a follow rule saying the same thing as one of the kept person.
 func fusionFollowConditions(ctx context.Context, c *sql.Conn, ruleID, personID int64) (*string, error) {
 	rows, err := rowMap(ctx, c, `SELECT clause, fact, value, personne_id, groupe_id, canal_id, sujet_id, compte_id,
 		espace_id FROM follow_condition WHERE rule_id=? ORDER BY clause, fact, value, groupe_id, canal_id,
@@ -279,8 +261,6 @@ func fusionFollowConditions(ctx context.Context, c *sql.Conn, ruleID, personID i
 	return &signature, nil
 }
 
-// fusionCountsOnConn is `comptes_references`: per table.column, how many rows point at each of the
-// two people; a column with no row on either side is left out.
 func (d *DB) fusionCountsOnConn(ctx context.Context, c *sql.Conn, gardeID, absorbeID int64) (core.OrderedObject, error) {
 	out := core.NewOrderedObject()
 	count := func(table, column, condition string) error {
@@ -318,7 +298,6 @@ func (d *DB) fusionCountsOnConn(ctx context.Context, c *sql.Conn, gardeID, absor
 	return out, nil
 }
 
-// FusionCounts is FusionCounts on an open connection.
 func (d *DB) FusionCounts(ctx context.Context, gardeID, absorbeID int64) (core.OrderedObject, error) {
 	var out core.OrderedObject
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -329,7 +308,7 @@ func (d *DB) FusionCounts(ctx context.Context, gardeID, absorbeID int64) (core.O
 	return out, err
 }
 
-// MergePersonInput is one merge, both people already resolved exactly.
+// Both people are already resolved exactly.
 type MergePersonInput struct {
 	GardeID   int64
 	AbsorbeID int64
@@ -338,7 +317,6 @@ type MergePersonInput struct {
 	Now       string
 }
 
-// MergeBrief is one person as the merge answers it.
 type MergeBrief struct {
 	ID     int64
 	Slug   string
@@ -346,8 +324,7 @@ type MergeBrief struct {
 	Nature string
 }
 
-// MergePersonResult is what `person merge` answers: the record id (nil for a dry run), the two
-// briefs, the plan counts, the reference counts before and after, the conflicts, the aliases.
+// The record id is nil for a dry run.
 type MergePersonResult struct {
 	FusionID   *int64
 	DryRun     bool
@@ -362,9 +339,7 @@ type MergePersonResult struct {
 	NameCrossesSpaces bool
 }
 
-// MergePerson runs the merge in one transaction (`personne_fusionner`): the coverage guard first,
-// then the counts, the plan, the application, the archive and the merge record. A dry run computes
-// the same plan and rolls everything back.
+// The coverage guard runs first; a dry run computes the same plan and rolls everything back.
 func (d *DB) MergePerson(ctx context.Context, in MergePersonInput, tr *core.Translator) (MergePersonResult, error) {
 	uncovered, err := d.FusionCoverage(ctx)
 	if err != nil {
@@ -441,13 +416,12 @@ func (d *DB) MergePerson(ctx context.Context, in MergePersonInput, tr *core.Tran
 	return out, err
 }
 
-// fusionBriefOf reads one person row into the brief the merge answers.
 func fusionBriefOf(row map[string]any) MergeBrief {
 	return MergeBrief{ID: mustInt(row, "id"), Slug: rowString(row, "slug"),
 		Name: personNameOf(row), Nature: rowString(row, "nature")}
 }
 
-// fusionAliasListValue is the stored form of the new aliases: [{alias, alias_normalise, origine}].
+// Stored form: [{alias, alias_normalise, origine}].
 func fusionAliasListValue(aliases []core.FusionNewAlias) core.Value {
 	items := make([]core.Value, 0, len(aliases))
 	for _, alias := range aliases {
@@ -460,7 +434,6 @@ func fusionAliasListValue(aliases []core.FusionNewAlias) core.Value {
 	return core.ListValue(items)
 }
 
-// fusionCategoryValue is the stored category takeover: null when there is none.
 func fusionCategoryValue(category *string) core.Value {
 	if category == nil {
 		return core.NullValue()
@@ -468,15 +441,11 @@ func fusionCategoryValue(category *string) core.Value {
 	return core.StringValue(*category)
 }
 
-// DistinctResult is what `person distinct` answers: the two briefs, in the given order, and whether
-// the pair was already dismissed.
 type DistinctResult struct {
 	Persons [2]MergeBrief
 	Already bool
 }
 
-// DistinctPersons dismisses a pair of people (`personne_distinguer`): the pair is no longer
-// suggested, uniting them stays possible. An already dismissed pair changes nothing.
 func (d *DB) DistinctPersons(ctx context.Context, firstID, secondID int64, by string) (DistinctResult, error) {
 	var out DistinctResult
 	err := d.tx(ctx, func(c *sql.Conn) error {

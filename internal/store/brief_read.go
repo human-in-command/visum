@@ -1,9 +1,4 @@
-// The day view of `brief` (ported from `vue_jour` of `assistant/services_vues.py`): what is left to
-// do today — last collection, urgencies, today's meetings, the open points of the shared triage
-// list with their last messages, the cases that ask for something today, follow-ups, the matters
-// closed without a reply, the conversations awaiting a third party, waiting drafts, deferred
-// qualifications and the rules for resuming. Reading only, and it neither scores nor sorts by
-// importance: what is left out is counted, with the notice that says so.
+// The day view neither scores nor sorts by importance: what is left out is counted, with its notice.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -18,19 +13,15 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// briefCollectionDays is how far back the day view looks (`services_vues.JOURS_COLLECTE`).
 const briefCollectionDays = 7
 
-// briefWarningPrefix is the failures prefix that is only a warning (`collecte._PREFIXE_AVERTISSEMENTS`).
 const briefWarningPrefix = "avertissements : " //nolint:misspell // stored failure prefix, shared with Python
 
-// BriefSourceLine is one source last read to the end.
 type BriefSourceLine struct {
 	Connector string  `json:"connector"`
 	AtLocal   *string `json:"at_local"`
 }
 
-// BriefDecisionLine is what was decided about a meeting (`_decision`).
 type BriefDecisionLine struct {
 	Decision string  `json:"decision"`
 	Label    string  `json:"label"`
@@ -38,7 +29,6 @@ type BriefDecisionLine struct {
 	Reason   *string `json:"reason,omitempty"`
 }
 
-// BriefAgendaLine is one meeting of the day (`_agenda`).
 type BriefAgendaLine struct {
 	ID            int64              `json:"id"`
 	StartLocal    *string            `json:"start_local"`
@@ -52,14 +42,11 @@ type BriefAgendaLine struct {
 	ConflictsWith []int64            `json:"conflicts_with,omitempty"`
 }
 
-// BriefDraftLine is one open draft proposal.
 type BriefDraftLine struct {
 	Proposal   int64   `json:"proposal"`
 	Recipients *string `json:"recipients"`
 }
 
-// BriefPointLine is one open point of the day view (`_point`): a conversation to handle with its
-// last message, the owner's last word in it, an open draft and what was noted on its messages.
 type BriefPointLine struct {
 	Conversation  *int64            `json:"conversation"`
 	Title         *string           `json:"title"`
@@ -74,27 +61,23 @@ type BriefPointLine struct {
 	Ticket        *string           `json:"ticket,omitempty"`
 }
 
-// BriefCaseDayLine is one case asking for something today (`_dossiers`).
 type BriefCaseDayLine struct {
 	CaseID int64  `json:"case_id"`
 	Title  string `json:"title"`
 	Reason string `json:"reason"`
 }
 
-// BriefAwaitingLine is one conversation where the owner waits for the others.
 type BriefAwaitingLine struct {
 	Conversation *int64  `json:"conversation"`
 	Title        *string `json:"title"`
 	AtLocal      *string `json:"at_local"`
 }
 
-// BriefToReadLine is one conversation to read.
 type BriefToReadLine struct {
 	Conversation *int64  `json:"conversation"`
 	Title        *string `json:"title"`
 }
 
-// BriefRuleLine is one rule in the brief block (`_regle`).
 type BriefRuleLine struct {
 	ID     int64   `json:"id"`
 	Text   string  `json:"text"`
@@ -102,7 +85,6 @@ type BriefRuleLine struct {
 	EndsAt *string `json:"ends_at,omitempty"`
 }
 
-// BriefDayResult is the answer of `brief day` (`vue_jour`): every section read.
 type BriefDayResult struct {
 	View                  string                 `json:"view"`
 	Instruction           string                 `json:"instruction"`
@@ -134,15 +116,11 @@ type BriefDayResult struct {
 	InFull                string                 `json:"in_full"`
 }
 
-// BriefDay is `brief day` (`vue_jour`): the collection, urgency, agenda, draft and rule sections
-// on one read connection; the triage sections (open points, cases, follow-ups, closed without a
-// reply, awaiting, to read, onboarding) from the shared triage list and the conversations view.
 func (d *DB) BriefDay(ctx context.Context, nowISO string, loc *time.Location, tr *core.Translator) (BriefDayResult, error) {
 	return d.BriefDayIn(ctx, nowISO, loc, tr, nil)
 }
 
-// BriefDayIn is BriefDay cut to a space (`--space`): what hangs on a conversation or an event of another space is
-// left out; the collection, the wake-ups, the mandates and the qualifications put off belong to no space.
+// The collection, wake-ups, mandates and put-off qualifications belong to no space, so --space never cuts them.
 func (d *DB) BriefDayIn(ctx context.Context, nowISO string, loc *time.Location, tr *core.Translator,
 	scope *core.SpaceScope) (BriefDayResult, error) {
 	result := BriefDayResult{
@@ -211,15 +189,12 @@ func (d *DB) BriefDayIn(ctx context.Context, nowISO string, loc *time.Location, 
 	return result, nil
 }
 
-// briefDayDraftsSQL is the open drafts of the day view, proposals of sealed conversations or sealed
-// messages hidden (#695). Pure SQL text.
+// Proposals of sealed conversations or sealed messages are hidden (#695).
 func briefDayDraftsSQL() string {
 	return "SELECT p.id, p.canal_id, p.destinataires, c.titre FROM proposition p LEFT JOIN canal c ON c.id=p.canal_id " +
 		"WHERE p.etat='ouverte' AND p.action='propose' AND " + unsealedProposalCondition("p") + " ORDER BY p.id DESC"
 }
 
-// briefDayTriage fills the triage-built sections of the day view (`vue_conversations` over the
-// shared list, the cases of `_dossiers`, the awaiting view and the onboarding block).
 func (d *DB) briefDayTriage(ctx context.Context, nowISO string, loc *time.Location, tr *core.Translator,
 	scope *core.SpaceScope, result *BriefDayResult) error {
 	pairs, err := d.TriageList(ctx, TriageOptions{})
@@ -282,9 +257,6 @@ func (d *DB) briefDayTriage(ctx context.Context, nowISO string, loc *time.Locati
 	return err
 }
 
-// --- collection coverage and calendar anchor (shared by the exchanges, search and agenda reads) ---
-
-// CoverageFilters are the space, category, account and tool cuts of a filtered reading.
 type CoverageFilters struct {
 	Space    *string
 	Category *string
@@ -292,20 +264,17 @@ type CoverageFilters struct {
 	Tool     *string
 }
 
-// CoverageAccountLine is one flagged account of the coverage block.
 type CoverageAccountLine struct {
 	Account           string
 	Provider          string
 	CoveredSinceLocal *string
 }
 
-// CollectionCoverageBlock is the `couverture` block: the flagged accounts and its warning sentence.
 type CollectionCoverageBlock struct {
 	Accounts []CoverageAccountLine
 	Warning  string
 }
 
-// coverageRecentDays is how recent a coverage counts without a since bound (`COUVERTURE_RECENTE_J`).
 const coverageRecentDays = 90
 
 func coverageFold(value *string) string {
@@ -315,8 +284,7 @@ func coverageFold(value *string) string {
 	return strings.ToLower(strings.TrimSpace(*value))
 }
 
-// CollectionCoverage is `bloc_couverture`: the accounts whose local coverage may be incomplete for
-// the reading, or nil when none is flagged.
+// nil when no account is flagged.
 func (d *DB) CollectionCoverage(ctx context.Context, filters CoverageFilters, sinceISO *string, nowISO string, loc *time.Location, tr *core.Translator) (*CollectionCoverageBlock, error) {
 	accounts := []core.CoverageAccount{}
 	locals := map[string]*string{}
@@ -368,8 +336,6 @@ func (d *DB) CollectionCoverage(ctx context.Context, filters CoverageFilters, si
 	return block, nil
 }
 
-// coverageAccountRows is `couverture_comptes`: the oldest stored message per active account, or per
-// system for the channels without an account when no account row stands and no account cut was asked.
 func coverageAccountRows(ctx context.Context, c *sql.Conn, filters CoverageFilters) ([]map[string]any, error) {
 	where := []string{"cp.actif=1"}
 	params := []any{}
@@ -410,8 +376,7 @@ func coverageAccountRows(ctx context.Context, c *sql.Conn, filters CoverageFilte
 		"FROM canal c LEFT JOIN message m ON m.canal_id=c.id WHERE "+strings.Join(whereC, " AND ")+" GROUP BY c.systeme ORDER BY c.systeme", paramsC...)
 }
 
-// AgendaAnchorWarning is `_avertir_couverture`: the calendar was never read, or was last read more
-// than six hours ago, as a warning sentence; "" when the anchor is fresh.
+// The warning when the calendar was never read or last read over six hours ago; "" when fresh.
 func (d *DB) AgendaAnchorWarning(ctx context.Context, nowISO string, loc *time.Location, tr *core.Translator) (string, error) {
 	translator := ruleTranslator(tr)
 	var warning string

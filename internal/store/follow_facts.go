@@ -1,5 +1,4 @@
-// Reading the stored values of the follow facts (visum#807): the one reader of every place that
-// resolves a follow rule, at collection, in triage and on the wake-up side.
+// The one reader of the follow facts, for collection, triage and wake-ups alike (visum#807).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -13,22 +12,19 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// followFacts reads the facts over one connection.
 type followFacts struct {
 	activeDays int
 	known      map[int64]bool // nil until first read
 	memo       *followMemo    // nil where the base may change between two reads of this reader
 }
 
-// followMemo keeps what a pass over many messages would read again and again: one query per conversation and per
-// author instead of one per message. Only a pass that writes nothing may hold one.
+// Saves one query per message. Only a pass that writes nothing may hold one.
 type followMemo struct {
 	spaces      map[int64]*int64
-	ownerWrites map[int64][]string // the instants the owner or the agent wrote in a group, oldest first
+	ownerWrites map[int64][]string // oldest first
 	authors     map[int64]followAuthor
 }
 
-// followAuthor is what the facts read of the person who wrote.
 type followAuthor struct {
 	nature string
 	groups []int64
@@ -38,7 +34,6 @@ func newFollowMemo() *followMemo {
 	return &followMemo{spaces: map[int64]*int64{}, ownerWrites: map[int64][]string{}, authors: map[int64]followAuthor{}}
 }
 
-// followMessage is what a message itself holds for the facts.
 type followMessage struct {
 	ReceivedAt     string
 	Recipients     []core.MessageRecipient
@@ -57,7 +52,6 @@ func newFollowFacts(ctx context.Context, c *sql.Conn) (*followFacts, error) {
 	return &followFacts{activeDays: days}, nil
 }
 
-// place reads the facts of the conversation of f, as of at.
 func (r *followFacts) place(ctx context.Context, c *sql.Conn, f core.FollowMessageFeatures,
 	at string) (core.FollowStoredFacts, error) {
 	out := core.FollowStoredFacts{ReceivedAt: at, GroupActiveDays: r.activeDays}
@@ -77,7 +71,6 @@ func (r *followFacts) place(ctx context.Context, c *sql.Conn, f core.FollowMessa
 	return out, nil
 }
 
-// space is the space of a conversation, nil for none.
 func (r *followFacts) space(ctx context.Context, c *sql.Conn, channel int64) (*int64, error) {
 	if r.memo != nil {
 		if space, held := r.memo.spaces[channel]; held {
@@ -98,7 +91,7 @@ func (r *followFacts) space(ctx context.Context, c *sql.Conn, channel int64) (*i
 	return space, nil
 }
 
-// lastOwnerWrite is when the owner or the agent last wrote in a conversation, as of at; "" for never.
+// "" for never.
 func (r *followFacts) lastOwnerWrite(ctx context.Context, c *sql.Conn, channel int64, at string) (string, error) {
 	if r.memo == nil {
 		row, err := oneRow(ctx, c,
@@ -128,7 +121,6 @@ func (r *followFacts) lastOwnerWrite(ctx context.Context, c *sql.Conn, channel i
 	return "", nil
 }
 
-// message reads the facts of one message: those of its conversation, its author and itself.
 func (r *followFacts) message(ctx context.Context, c *sql.Conn, f core.FollowMessageFeatures,
 	m followMessage) (core.FollowStoredFacts, error) {
 	out, err := r.place(ctx, c, f, m.ReceivedAt)
@@ -150,7 +142,6 @@ func (r *followFacts) message(ctx context.Context, c *sql.Conn, f core.FollowMes
 	return out, r.author(ctx, c, f.AuthorPersonID, &out)
 }
 
-// author reads the facts of the person who wrote; an author with no record is not known.
 func (r *followFacts) author(ctx context.Context, c *sql.Conn, pid *int64, out *core.FollowStoredFacts) error {
 	if r.known == nil {
 		rows, err := rowMap(ctx, c, triageKnownSQL)
@@ -178,7 +169,6 @@ func (r *followFacts) author(ctx context.Context, c *sql.Conn, pid *int64, out *
 	return nil
 }
 
-// person reads the nature and the current groups of an author.
 func (r *followFacts) person(ctx context.Context, c *sql.Conn, pid int64) (followAuthor, error) {
 	if r.memo != nil {
 		if held, ok := r.memo.authors[pid]; ok {
@@ -207,7 +197,6 @@ func (r *followFacts) person(ctx context.Context, c *sql.Conn, pid int64) (follo
 	return person, nil
 }
 
-// triageFollowFacts reads the follow facts of every row, by message id.
 func triageFollowFacts(ctx context.Context, c *sql.Conn, rows []map[string]any, common triageCommonContext,
 	recipients map[int64][]core.MessageRecipient) (map[int64]core.FollowStoredFacts, error) {
 	reader, err := newFollowFacts(ctx, c)
@@ -242,7 +231,6 @@ func triageFollowFacts(ctx context.Context, c *sql.Conn, rows []map[string]any, 
 	return out, nil
 }
 
-// mailRowIDs are the ids of the rows that are mails.
 func mailRowIDs(rows []map[string]any) []int64 {
 	out := []int64{}
 	for _, row := range rows {
@@ -253,8 +241,7 @@ func mailRowIDs(rows []map[string]any) []int64 {
 	return out
 }
 
-// storedMailFacts reads the typed fields of the listed messages that have them, by message id. A row with no
-// kind holds no field: it only notes a mail that could not be read again at the source.
+// A row with no kind holds no field: it only notes a mail that could not be read again at the source.
 func storedMailFacts(ctx context.Context, c *sql.Conn, messages []int64) (map[int64]*core.SourceMailFacts, error) {
 	out := map[int64]*core.SourceMailFacts{}
 	if len(messages) == 0 {
@@ -275,8 +262,7 @@ func storedMailFacts(ctx context.Context, c *sql.Conn, messages []int64) (map[in
 	return out, nil
 }
 
-// mailFactsOfRow is a `message_mail` row with its list identifier, as the facts it was written from. The
-// addresses are recipient rows and are not read here. Pure.
+// The addresses are recipient rows and are not read here.
 func mailFactsOfRow(row map[string]any) *core.SourceMailFacts {
 	return &core.SourceMailFacts{
 		Kind: rowString(row, "kind"), AutoSubmitted: rowString(row, "auto_submitted"),
@@ -288,7 +274,7 @@ func mailFactsOfRow(row map[string]any) *core.SourceMailFacts {
 	}
 }
 
-// boolPtrOrNil writes a fact the source may not tell: NULL then.
+// nil (the source does not tell) is written as NULL.
 func boolPtrOrNil(v *bool) any {
 	if v == nil {
 		return nil

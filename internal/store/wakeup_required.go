@@ -1,8 +1,4 @@
-// The `required_actions` reading of `wakeup show` (ported from `_actions_requises` and
-// `_sujets_connus_message` in `services_etat.py`): authors not qualified yet, attachments unread or
-// not listed, messages of others without a topic, topics whose repository is not qualified yet.
-// Strictly read-only, and from the database only: no external router is ever consulted. The pure
-// choices and the line shapes are in `core/wakeup_required.go`.
+// Strictly read-only, and from the database only: no external router is ever consulted.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// RequiredMessage is what `required_actions` reads of one message of the wake-up.
 type RequiredMessage struct {
 	ID             int64
 	ChannelID      int64
@@ -27,8 +22,7 @@ type RequiredMessage struct {
 	HasAttachments bool
 }
 
-// RequiredActions is the trailing block for these messages; the second result is false when there is
-// nothing to do (or no message). groups are the undecided-group lines the caller already computed.
+// false when there is nothing to do or no message.
 func (d *DB) RequiredActions(ctx context.Context, messages []RequiredMessage, groups []string,
 	tr *core.Translator) (block core.OrderedObject, found bool, err error) {
 	if len(messages) == 0 {
@@ -58,8 +52,7 @@ func (d *DB) RequiredActions(ctx context.Context, messages []RequiredMessage, gr
 	return block, found, nil
 }
 
-// requiredPeopleOnConn lists the authors still to qualify, each once, in the order of the messages.
-// shown keeps the address a person is named by to the ones the call is shown.
+// shown limits the address a person is named by to the ones the call is shown.
 func requiredPeopleOnConn(ctx context.Context, c *sql.Conn, messages []RequiredMessage,
 	shown string) ([]core.RequiredPerson, error) {
 	out := []core.RequiredPerson{}
@@ -93,7 +86,6 @@ func requiredPeopleOnConn(ctx context.Context, c *sql.Conn, messages []RequiredM
 	return out, nil
 }
 
-// requiredPersonCard is what the base knows of a person, for the qualification test.
 func requiredPersonCard(ctx context.Context, c *sql.Conn, pid int64, person map[string]any) (core.PersonCard, error) {
 	card := core.PersonCard{ID: &pid, Slug: rowString(person, "slug"), Name: personNameOf(person),
 		Nature: rowString(person, "nature")}
@@ -124,7 +116,6 @@ func requiredPersonCard(ctx context.Context, c *sql.Conn, pid int64, person map[
 	return card, nil
 }
 
-// requiredIdentifier is the person's latest current mail, or their slug.
 func requiredIdentifier(ctx context.Context, c *sql.Conn, pid int64, slug, shown string) (string, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT valeur FROM identite WHERE type='mail' AND personne_id=? AND valide_au IS NULL AND "+shown+
@@ -138,7 +129,6 @@ func requiredIdentifier(ctx context.Context, c *sql.Conn, pid int64, slug, shown
 	return slug, nil
 }
 
-// requiredPiecesOnConn lists the messages with attachments unread or not listed.
 func requiredPiecesOnConn(ctx context.Context, c *sql.Conn, messages []RequiredMessage,
 	tr *core.Translator) ([]core.RequiredPieces, error) {
 	ids := make([]any, len(messages))
@@ -168,8 +158,7 @@ func requiredPiecesOnConn(ctx context.Context, c *sql.Conn, messages []RequiredM
 	return out, nil
 }
 
-// piecesToListNote is `note_pieces_a_lister`: the note saying the list of attachments is missing, "" when
-// the message has none or when some are known. The database only, never the source.
+// "" when the message has no attachment or some are known. The database only, never the source.
 func piecesToListNote(ctx context.Context, c *sql.Conn, messageID int64, hasAttachments bool,
 	tr *core.Translator) (string, error) {
 	if !hasAttachments {
@@ -185,7 +174,6 @@ func piecesToListNote(ctx context.Context, c *sql.Conn, messageID int64, hasAtta
 	return tr.M("msg.services_memoire.attachments_not_listed", core.IntParam("id", messageID)), nil
 }
 
-// requiredTopicsOnConn lists the messages of others without a topic, with the topics they may be about.
 func (d *DB) requiredTopicsOnConn(ctx context.Context, c *sql.Conn, messages []RequiredMessage) ([]core.RequiredTopic, error) {
 	out := []core.RequiredTopic{}
 	for _, m := range messages {
@@ -202,8 +190,6 @@ func (d *DB) requiredTopicsOnConn(ctx context.Context, c *sql.Conn, messages []R
 	return out, nil
 }
 
-// knownTopicSlugs is `_sujets_connus_message`: the topics already seen in the conversation, then those of the
-// author, each once, cut at the display limit.
 func (d *DB) knownTopicSlugs(ctx context.Context, c *sql.Conn, channelID int64, authorID *int64) ([]string, error) {
 	rows, err := rowMap(ctx, c, "SELECT s.slug FROM message mm JOIN sujet s ON s.id=mm.sujet_id WHERE mm.canal_id=? AND "+d.reachTopicListed("s")+" "+
 		"GROUP BY s.id ORDER BY MAX(mm.recu_le) DESC", channelID)
@@ -230,7 +216,6 @@ func (d *DB) knownTopicSlugs(ctx context.Context, c *sql.Conn, channelID int64, 
 	return cut, nil
 }
 
-// requiredRoutingOnConn lists the topics of the messages whose repository is not qualified yet.
 func requiredRoutingOnConn(ctx context.Context, c *sql.Conn, messages []RequiredMessage,
 	tr *core.Translator) ([]core.RequiredRouting, error) {
 	topics, seen := []any{}, map[int64]bool{}

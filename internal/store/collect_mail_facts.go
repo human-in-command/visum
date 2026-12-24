@@ -1,6 +1,5 @@
-// Writing the typed mail fields at collection (visum#812): the `message_mail` row, the list it names,
-// the address roles and the reply link. What is read from the headers is stored as read: who may use it
-// is core's decision (SourceMailFacts.Trusted), at reading time.
+// Header values are stored as read: whether they may be trusted is core's decision at reading time
+// (SourceMailFacts.Trusted).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -14,11 +13,10 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// addressedRoles is the SQL condition of the recipient rows of people a mail was addressed to. The
-// `sender` and `reply_to` rows say who to answer, not who takes part.
+// The recipient rows of people a mail was addressed to; `sender` and `reply_to` say who to answer, not
+// who takes part.
 const addressedRoles = "role IN ('to','cc','bcc')"
 
-// mailFactsFields are the columns of `message_mail` for the facts, the list and the message aside. Pure.
 func mailFactsFields(f core.SourceMailFacts) []Field {
 	return []Field{
 		{Name: "kind", Value: nullString(f.Kind)},
@@ -35,7 +33,7 @@ func mailFactsFields(f core.SourceMailFacts) []Field {
 	}
 }
 
-// recordMailFacts writes the `message_mail` row of a message that has none; a stored one is kept.
+// A stored row is kept.
 func (b *ingestBatch) recordMailFacts(ctx context.Context, c *sql.Conn, messageID int64, f *core.SourceMailFacts) error {
 	if f == nil {
 		return nil
@@ -70,7 +68,7 @@ func (b *ingestBatch) recordMailFacts(ctx context.Context, c *sql.Conn, messageI
 	return nil
 }
 
-// ownerFactsOnConn drops from the facts about to be written the flag Visum set itself (visum#843).
+// Drops the flag Visum set itself, so it is not read as the owner's (visum#843).
 func ownerFactsOnConn(ctx context.Context, c *sql.Conn, messageID int64,
 	f core.SourceMailFacts) (core.SourceMailFacts, error) {
 	row, err := oneRow(ctx, c, "SELECT state FROM mail_mark WHERE message_id=?", messageID)
@@ -80,7 +78,6 @@ func ownerFactsOnConn(ctx context.Context, c *sql.Conn, messageID int64,
 	return core.OwnerMailFacts(f, core.MarkState(rowString(row, "state"))), nil
 }
 
-// recordStoredMailFacts is recordMailFacts for a mail already stored under this reference.
 func (b *ingestBatch) recordStoredMailFacts(ctx context.Context, c *sql.Conn, m core.SourceMessage) error {
 	if m.MailFacts == nil {
 		return nil
@@ -92,8 +89,7 @@ func (b *ingestBatch) recordStoredMailFacts(ctx context.Context, c *sql.Conn, m 
 	return b.recordMailFacts(ctx, c, mustInt(row, "id"), m.MailFacts)
 }
 
-// ingestMailAddresses writes the `sender`, `reply_to` and `bcc` rows of a new mail, their people
-// resolved as for `cc`; only a blind copy of the owner's may create one.
+// Only a blind copy of the owner's may create a person.
 func (b *ingestBatch) ingestMailAddresses(ctx context.Context, c *sql.Conn, messageID int64,
 	f *core.SourceMailFacts, createUnknown bool, channelID int64) error {
 	if f == nil {
@@ -113,8 +109,6 @@ func (b *ingestBatch) ingestMailAddresses(ctx context.Context, c *sql.Conn, mess
 	return nil
 }
 
-// repliedMessage is the stored message a new one answers: the connector's reference, else the message
-// id of `In-Reply-To`.
 func repliedMessage(ctx context.Context, c *sql.Conn, m core.SourceMessage) (*int64, error) {
 	lookups := [][2]string{{"SELECT id FROM message WHERE ref_message=?", m.ReplyToRef}}
 	if m.MailFacts != nil {

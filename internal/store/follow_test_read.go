@@ -1,6 +1,3 @@
-// Reading the messages a follow rule is tried on (visum#809): the incoming ones of a period, each with
-// the values its level is resolved from, as triage builds them. Nothing is written.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -14,8 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// followTestRows selects the messages others wrote since a moment, in the conversations a level applies
-// to, the newest first. The notes chat and the calendars are not judged this way.
 func followTestRows() string {
 	ours := "COALESCE(" + strings.ReplaceAll(triageReplyNamed, "r.", "m.") + ", 0)"
 	return fmt.Sprintf(triageMessagesSQL, "(m.recu_le>=? AND m.statut<>'ignore' AND NOT "+ours+
@@ -23,7 +18,6 @@ func followTestRows() string {
 		unsealedMessageCondition("m")) + " ORDER BY m.recu_le DESC, m.id DESC"
 }
 
-// FollowTest counts what the proposed rule would do to the messages received since sinceISO.
 func (d *DB) FollowTest(ctx context.Context, proposed core.FollowConditionRule,
 	sinceISO string) (core.FollowTestResult, error) {
 	var out core.FollowTestResult
@@ -82,7 +76,6 @@ func followTestMessages(ctx context.Context, c *sql.Conn,
 	return common.rules, out, nil
 }
 
-// followTestMessageOf is the input the collection resolves a level from, read back from a stored message.
 func followTestMessageOf(m TriageRow, common triageCommonContext, recipients map[int64][]core.MessageRecipient,
 	facts map[int64]core.FollowStoredFacts) core.FollowTestMessage {
 	account := m.AccountID

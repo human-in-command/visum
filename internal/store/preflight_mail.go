@@ -1,7 +1,3 @@
-// SQLite helpers for opening a mail pre-flight (`preflight open --action mail --mail-operation …`, ported from
-// `canal_nouveau`, `adresses_de_titulaire` fallback, `_personne_de_adresse`, `resoudre_destinataire`, and
-// `rafraichir_ref_message` of `assistant/services_mail.py`).
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -14,8 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// EnsureNewMailChannel looks up or creates the pseudo `conversation_mail` channel `mail-nouveau` for creating a mail
-// (`canal_nouveau(con, creer=True, ...)`).
 func (d *DB) EnsureNewMailChannel(ctx context.Context, system string, accountID, spaceID *int64) (*PreflightChannelFull, error) {
 	var existing *PreflightChannelFull
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -57,7 +51,6 @@ func (d *DB) EnsureNewMailChannel(ctx context.Context, system string, accountID,
 	return d.PreflightChannelFullOf(ctx, cid)
 }
 
-// OwnerMailAddressesInDB returns the current mail identities of owner persons (`adresses_de_titulaire` fallback).
 func (d *DB) OwnerMailAddressesInDB(ctx context.Context) ([]string, error) {
 	var out []string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -78,7 +71,7 @@ func (d *DB) OwnerMailAddressesInDB(ctx context.Context) ([]string, error) {
 	return out, err
 }
 
-// PersonOfMailAddress resolves a normalized lowercase email address to its active person row (`_personne_de_adresse`).
+// address must already be normalized, in lowercase.
 func (d *DB) PersonOfMailAddress(ctx context.Context, address string) (*int64, string, error) {
 	var pid *int64
 	var name string
@@ -100,8 +93,7 @@ func (d *DB) PersonOfMailAddress(ctx context.Context, address string) (*int64, s
 	return pid, name, err
 }
 
-// ResolveMailRecipient resolves one `--to` / `--cc` / `--bcc` token (email address or exact person reference)
-// (`resoudre_destinataire`).
+// A person reference must be exact.
 func (d *DB) ResolveMailRecipient(ctx context.Context, ref string, tr *core.Translator) (core.MailRecipientDetail, error) {
 	ref = strings.TrimSpace(ref)
 	if strings.Contains(ref, "@") {
@@ -168,7 +160,6 @@ func (d *DB) ResolveMailRecipient(ctx context.Context, ref string, tr *core.Tran
 	return core.MailRecipientDetail{Address: addrs[0], PersonID: &id, Name: pe.Name}, nil
 }
 
-// PreflightPersonByID loads one person row by numeric id for `preflight open`.
 func (d *DB) PreflightPersonByID(ctx context.Context, id int64) (*PreflightPersonRow, error) {
 	var out *PreflightPersonRow
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -182,8 +173,7 @@ func (d *DB) PreflightPersonByID(ctx context.Context, id int64) (*PreflightPerso
 	return out, err
 }
 
-// MoveMailRef updates a moved mail's remote ref and attachments in one transaction (`rafraichir_ref_message`), then
-// reloads its `PreflightMessageRow`.
+// The ref and the attachments move in one transaction.
 func (d *DB) MoveMailRef(ctx context.Context, messageID int64, fresh core.SourceMessage, now string,
 	tr *core.Translator) (*PreflightMessageRow, error) {
 	if err := d.tx(ctx, func(c *sql.Conn) error {

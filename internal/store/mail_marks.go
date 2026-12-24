@@ -1,6 +1,5 @@
-// The records of the marks of the owner's mails (visum#843): what the marking decision reads, the reservation taken
-// before a mark leaves, and its outcome. A row is never deleted except when nothing was sent for a reason that says
-// nothing about the mail; a write that may have left stays, so that nobody replays it.
+// A mark row is deleted only when nothing was sent, for a reason that says nothing about the mail;
+// a write that may have left stays, so that nobody replays it (visum#843).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -16,7 +15,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// MarkMail is one stored mail as marking reads it. Kind and Record are "" when it has no mark row.
+// Kind and Record are "" when the mail has no mark row.
 type MarkMail struct {
 	ID          int64
 	Ref         string
@@ -45,7 +44,6 @@ func markMailOf(row map[string]any) MarkMail {
 	}
 }
 
-// MarkMails reads the named mails, by id.
 func (d *DB) MarkMails(ctx context.Context, ids []int64) (map[int64]MarkMail, error) {
 	out := map[int64]MarkMail{}
 	if len(ids) == 0 {
@@ -69,7 +67,7 @@ func (d *DB) MarkMails(ctx context.Context, ids []int64) (map[int64]MarkMail, er
 	return out, err
 }
 
-// MarkMail reads one mail asked for by command, found false when there is none, or when it is sealed.
+// found is false for a sealed mail, as for a missing one.
 func (d *DB) MarkMail(ctx context.Context, id int64) (mail MarkMail, found bool, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		row, err := oneRow(ctx, c, markMailSQL+"m.id=? AND "+unsealedMessageCondition("m"), id)
@@ -82,7 +80,7 @@ func (d *DB) MarkMail(ctx context.Context, id int64) (mail MarkMail, found bool,
 	return mail, found, err
 }
 
-// MarkAttemptsSince counts the marks the code attempted since the instant given: what its hourly cap weighs.
+// The hourly cap weighs these attempts.
 func (d *DB) MarkAttemptsSince(ctx context.Context, since string) (n int, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		return c.QueryRowContext(ctx, "SELECT COUNT(*) FROM mail_mark WHERE origin=? AND attempted_at>?",
@@ -94,11 +92,10 @@ func (d *DB) MarkAttemptsSince(ctx context.Context, since string) (n int, err er
 	return n, nil
 }
 
-// markProblemsSQL counts through `message`, so a key with a reach counts its own marks only.
+// Counts through `message`, so a key with a reach counts its own marks only.
 const markProblemsSQL = "SELECT COALESCE(SUM(k.state='failed'),0), " +
 	"COALESCE(SUM(k.state IN ('reserved','uncertain')),0) FROM mail_mark k JOIN message m ON m.id=k.message_id"
 
-// MarkProblems counts the marks that failed, and those whose outcome is unknown.
 func (d *DB) MarkProblems(ctx context.Context) (failed, uncertain int, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		return c.QueryRowContext(ctx, markProblemsSQL).Scan(&failed, &uncertain)
@@ -109,11 +106,9 @@ func (d *DB) MarkProblems(ctx context.Context) (failed, uncertain int, err error
 	return failed, uncertain, nil
 }
 
-// ErrMarkTaken says the mail got a record that forbids this write since it was read.
 var ErrMarkTaken = errors.New("the mail already has a mark record")
 
-// MarkReservation is one mark about to be written or removed. From is the state the mail was read in: the reservation
-// is refused when it changed since.
+// The reservation is refused when the state changed since From was read.
 type MarkReservation struct {
 	MessageID  int64
 	Kind       core.MarkKind
@@ -123,7 +118,6 @@ type MarkReservation struct {
 	Now        string
 }
 
-// ReserveMark records that a write is about to leave, and answers the id of the mark.
 func (d *DB) ReserveMark(ctx context.Context, in MarkReservation) (id int64, err error) {
 	var approval any
 	if in.ApprovalID != 0 {
@@ -161,8 +155,7 @@ func (d *DB) ReserveMark(ctx context.Context, in MarkReservation) (id int64, err
 	return id, err
 }
 
-// SettleMark records what became of a reserved mark. It runs even when the call was cancelled: the outcome of a write
-// that left must be kept.
+// Runs even when the call was cancelled: the outcome of a write that left must be kept.
 func (d *DB) SettleMark(ctx context.Context, id int64, state core.MarkState, detail string) error {
 	var why any
 	if detail != "" {
@@ -177,7 +170,7 @@ func (d *DB) SettleMark(ctx context.Context, id int64, state core.MarkState, det
 	})
 }
 
-// ReleaseMark drops a reservation for which nothing left: the mail goes back to what it was read as.
+// Only for a reservation for which nothing left.
 func (d *DB) ReleaseMark(ctx context.Context, id int64, from core.MarkState) error {
 	if from != core.MarkNone {
 		return d.SettleMark(ctx, id, from, "")
@@ -190,8 +183,6 @@ func (d *DB) ReleaseMark(ctx context.Context, id int64, from core.MarkState) err
 	})
 }
 
-// MarkingStatus says whether marking is on, how many mails wait for their mark, and how many marks failed or are
-// uncertain. Read-only.
 func (d *DB) MarkingStatus(ctx context.Context) (core.MarkingStatus, error) {
 	status := core.MarkingStatus{}
 	enabled, since, err := d.MarkingSetting(ctx)
@@ -212,7 +203,6 @@ func (d *DB) MarkingStatus(ctx context.Context) (core.MarkingStatus, error) {
 	return status, nil
 }
 
-// MarkingSetting reads whether marking is on, and since when.
 func (d *DB) MarkingSetting(ctx context.Context) (enabled bool, since string, err error) {
 	value, _, err := d.Setting(ctx, core.SettingKey(core.SettingMarking, ""))
 	if err != nil || value != "true" {
@@ -222,8 +212,7 @@ func (d *DB) MarkingSetting(ctx context.Context) (enabled bool, since string, er
 	return true, since, err
 }
 
-// unmarkedMailSQL names the connectors of the open mails collected since the instant given that carry no mark, neither
-// a record nor the owner's own. It reads `message` so that a key with a reach sees its own only.
+// Reads `message` so that a key with a reach sees its own only.
 func unmarkedMailSQL() string {
 	return "SELECT DISTINCT c.systeme FROM message m JOIN canal c ON c.id=m.canal_id " +
 		"LEFT JOIN message_mail mm ON mm.message_id=m.id LEFT JOIN mail_mark k ON k.message_id=m.id " +
@@ -231,7 +220,6 @@ func unmarkedMailSQL() string {
 		"AND k.message_id IS NULL AND COALESCE(mm.flagged,0)=0"
 }
 
-// marksWaiting says such a mail exists on a connector that can mark.
 func (d *DB) marksWaiting(ctx context.Context, since string) (waiting bool, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		rows, err := rowMap(ctx, c, unmarkedMailSQL(), since)
@@ -251,8 +239,6 @@ func (d *DB) marksWaiting(ctx context.Context, since string) (waiting bool, err 
 	return waiting, nil
 }
 
-// MarkCandidates are the open mails collected since the instant given, as the marking decision reads them, from the
-// shared triage list.
 func (d *DB) MarkCandidates(ctx context.Context, since string) ([]core.MarkCandidate, error) {
 	// The triage list reads every open message: not worth it when no recent mail could take a mark.
 	waiting, err := d.marksWaiting(ctx, since)

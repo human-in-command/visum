@@ -1,8 +1,4 @@
-// The `to-handle` views (ported from `a_traiter`, `vue_conversations`, `vue_a_traiter` and
-// `vue_attente_reponse` of `assistant/services_etat.py`): conversations grouped by section, one
-// line per message, the explained state of named messages, and the conversations awaiting a
-// reply. Strictly read-only: every block is derived from the shared triage list and plain
-// reads; nothing is written, whoever reads.
+// Strictly read-only: nothing is written, whoever reads.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -17,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ToHandleOptions is the reading of one `to-handle` view.
 type ToHandleOptions struct {
 	NowISO               string
 	Location             *time.Location
@@ -36,7 +31,6 @@ type ToHandleOptions struct {
 	Space                *core.SpaceScope // --space: nil reads every space
 }
 
-// ToHandleResult is the conversations view of `to-handle` with its side blocks.
 type ToHandleResult struct {
 	Total          int
 	Counts         map[string]int
@@ -54,7 +48,6 @@ type ToHandleResult struct {
 	Checkpoint     *CheckpointExtras
 }
 
-// ChannelRow is one channel row as the views read it.
 type ChannelRow struct {
 	ID    int64
 	Title *string
@@ -62,21 +55,15 @@ type ChannelRow struct {
 	Ref   *string
 }
 
-// ToHandleConversations is `a_traiter` without a checkpoint: the grouped conversations, the
-// cases, and the suites, deferred qualifications, onboarding and closed-without-reply blocks.
 func (d *DB) ToHandleConversations(ctx context.Context, opts ToHandleOptions) (ToHandleResult, error) {
 	return d.toHandle(ctx, opts, "")
 }
 
-// ToHandleCheckpoints is `a_traiter --checkpoint LABEL`: the conversations view plus the
-// checkpoint blocks (since the previous checkpoint, today's agenda, reading summary, due
-// retries, proposed mandates, auto-send reports, and the weekly learning review). The
-// caller resolves LABEL from the schedule; an empty label is the default view.
+// An empty label is the default view; the caller resolves the label from the schedule.
 func (d *DB) ToHandleCheckpoint(ctx context.Context, opts ToHandleOptions, label string) (ToHandleResult, error) {
 	return d.toHandle(ctx, opts, label)
 }
 
-// toHandle assembles the conversations view and, when label is set, its checkpoint blocks.
 func (d *DB) toHandle(ctx context.Context, opts ToHandleOptions, label string) (ToHandleResult, error) {
 	pairs, err := d.TriageList(ctx, TriageOptions{ParticipationDays: opts.ParticipationDays})
 	if err != nil {
@@ -104,9 +91,6 @@ func (d *DB) toHandle(ctx context.Context, opts ToHandleOptions, label string) (
 	return result, nil
 }
 
-// conversationsView assembles `vue_conversations` and its side blocks. When checkPremier is
-// possible the caller decides about the closed-without-reply block, which the default view
-// and the first checkpoint carry.
 func (d *DB) conversationsView(ctx context.Context, pairs []TriagePair, opts ToHandleOptions, withClosedNoReply bool) (ToHandleResult, error) {
 	result := ToHandleResult{
 		Sections: map[string][]ToHandleConversation{},
@@ -165,8 +149,6 @@ func (d *DB) conversationsView(ctx context.Context, pairs []TriagePair, opts ToH
 	return result, nil
 }
 
-// fillConversationSide reads the per-conversation source flags and draft notes, then the
-// suites, deferred qualifications, onboarding and closed-without-reply blocks.
 func (d *DB) fillConversationSide(ctx context.Context, c *sql.Conn, result *ToHandleResult,
 	pairs []TriagePair, opts ToHandleOptions, withClosedNoReply bool) error {
 	ids := []int64{}
@@ -221,7 +203,6 @@ func (d *DB) fillConversationSide(ctx context.Context, c *sql.Conn, result *ToHa
 	return nil
 }
 
-// groupTriageConversations maps the shared list to the pure conversation grouping.
 func groupTriageConversations(pairs []TriagePair, channels map[int64]ChannelRow) []core.ConversationEntry {
 	convPairs := make([]core.ConversationPair, 0, len(pairs))
 	for _, pair := range pairs {
@@ -241,8 +222,6 @@ func groupTriageConversations(pairs []TriagePair, channels map[int64]ChannelRow)
 	return core.GroupConversations(convPairs, convChannels)
 }
 
-// toHandleConversationOf renders one grouped entry as the view shows it (local last time, the
-// confirm command when a reply may cover).
 func toHandleConversationOf(entry core.ConversationEntry, loc *time.Location, tr *core.Translator) ToHandleConversation {
 	out := ToHandleConversation{
 		Conversation: entry.Conversation, Title: entry.Title, ChannelType: entry.ChannelType,
@@ -254,7 +233,7 @@ func toHandleConversationOf(entry core.ConversationEntry, loc *time.Location, tr
 	return out
 }
 
-// channelRows reads every channel row by id (`_canaux`), sealed conversations hidden (#695).
+// Sealed conversations are hidden (#695).
 func channelRows(ctx context.Context, c *sql.Conn) (map[int64]ChannelRow, error) {
 	rows, err := rowMap(ctx, c, "SELECT id, titre, type, ref_externe FROM canal WHERE "+unsealedChannelCondition("canal"))
 	if err != nil {
@@ -268,12 +247,12 @@ func channelRows(ctx context.Context, c *sql.Conn) (map[int64]ChannelRow, error)
 	return out, nil
 }
 
-// waitingCasesSQL reads the cases that may wait (`SQL_DOSSIERS_ATTENTE`), sealed-only cases hidden (#695). Pure SQL text.
+// Sealed-only cases are hidden (#695).
 func waitingCasesSQL() string {
 	return "SELECT id, titre, etat, echeance FROM dossier WHERE etat IN ('ouvert','attente_titulaire','attente_tiers') AND " + unsealedCaseCondition("dossier")
 }
 
-// waitingCaseRows reads the cases that may wait (`SQL_DOSSIERS_ATTENTE`), sealed-only cases hidden (#695).
+// Sealed-only cases are hidden (#695).
 func waitingCaseRows(ctx context.Context, c *sql.Conn, scope *core.SpaceScope) ([]core.CaseRow, error) {
 	rows, err := rowMap(ctx, c, waitingCasesSQL())
 	if err != nil {
@@ -289,7 +268,6 @@ func waitingCaseRows(ctx context.Context, c *sql.Conn, scope *core.SpaceScope) (
 	return scopedCases(ctx, c, out, scope)
 }
 
-// newMessagesByCase counts, per case, its open messages still waiting (`nouveaux_par_dossier`).
 func newMessagesByCase(pairs []TriagePair) map[int64]int {
 	out := map[int64]int{}
 	for _, pair := range pairs {
@@ -300,7 +278,6 @@ func newMessagesByCase(pairs []TriagePair) map[int64]int {
 	return out
 }
 
-// triageStatesOf extracts the derived states of the pairs.
 func triageStatesOf(pairs []TriagePair) []core.ProcessingState {
 	states := make([]core.ProcessingState, len(pairs))
 	for i, pair := range pairs {
@@ -309,7 +286,6 @@ func triageStatesOf(pairs []TriagePair) []core.ProcessingState {
 	return states
 }
 
-// hiddenLine is `services_triage.ligne_masques`: what the view hides, or nil.
 func hiddenLine(tr *core.Translator, counts map[string]int) *string {
 	hidden := counts[core.StateInformational]
 	handled := counts[core.StateHandledByOwner] + counts[core.StateHandledAuto]
@@ -323,7 +299,6 @@ func hiddenLine(tr *core.Translator, counts map[string]int) *string {
 	return &line
 }
 
-// ToHandleMessagesResult is the per-message view (`vue_a_traiter`).
 type ToHandleMessagesResult struct {
 	Total          int
 	States         map[string]int
@@ -342,7 +317,6 @@ type ToHandleMessagesResult struct {
 	Checkpoint     *CheckpointExtras
 }
 
-// TriageSummaryWithState is one summary with its derived state fields appended.
 type TriageSummaryWithState struct {
 	Summary   TriageSummary
 	State     string
@@ -350,14 +324,10 @@ type TriageSummaryWithState struct {
 	CoveredBy *int64
 }
 
-// ToHandleMessages is `--messages`: `messages` to handle and to validate, `a_confirmer` and
-// `a_lire` sections, every count, and with `--all` the hidden sections.
 func (d *DB) ToHandleMessages(ctx context.Context, opts ToHandleOptions) (ToHandleMessagesResult, error) {
 	return d.toHandleMessages(ctx, opts, "")
 }
 
-// ToHandleMessagesCheckpoint is `--messages --checkpoint LABEL`: the per-message view plus
-// the checkpoint blocks.
 func (d *DB) ToHandleMessagesCheckpoint(ctx context.Context, opts ToHandleOptions, label string) (ToHandleMessagesResult, error) {
 	return d.toHandleMessages(ctx, opts, label)
 }
@@ -471,7 +441,6 @@ func (d *DB) toHandleMessages(ctx context.Context, opts ToHandleOptions, label s
 	return result, nil
 }
 
-// sortTriageByUrgency orders pairs by urgency rank, then age, then id (`cle_tri_a_traiter`).
 func sortTriageByUrgency(pairs []TriagePair) {
 	rank := func(urgency string) int {
 		switch urgency {
@@ -497,7 +466,6 @@ func sortTriageByUrgency(pairs []TriagePair) {
 	})
 }
 
-// ToHandleAwaitingResult is `--awaiting-reply` (`vue_attente_reponse`).
 type ToHandleAwaitingResult struct {
 	SinceLocal string
 	Total      int
@@ -505,9 +473,6 @@ type ToHandleAwaitingResult struct {
 	Cases      []core.WaitingCase
 }
 
-// ToHandleAwaiting is `a_traiter --awaiting-reply`: where the last word is the owner's or
-// the assistant's since the given instant (default handled by the caller), and the cases
-// waiting for a third party.
 func (d *DB) ToHandleAwaiting(ctx context.Context, sinceISO string, opts ToHandleOptions) (ToHandleAwaitingResult, error) {
 	var result ToHandleAwaitingResult
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -560,7 +525,6 @@ var awaitingDeadlinesSQL = `SELECT DISTINCT m.canal_id, d.id, d.echeance FROM me
     WHERE d.etat IN ('ouvert','attente_titulaire','attente_tiers') AND d.echeance IS NOT NULL AND ` + unsealedMessageCondition("m") + ` AND ` + unsealedCaseCondition("d") + `
     ORDER BY d.echeance, d.id`
 
-// caseDeadlinesByChannel is `_echeances_par_conversation`: the nearest deadline per channel.
 func caseDeadlinesByChannel(ctx context.Context, c *sql.Conn) (map[int64]core.CaseDeadline, error) {
 	rows, err := rowMap(ctx, c, awaitingDeadlinesSQL)
 	if err != nil {

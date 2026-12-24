@@ -1,6 +1,3 @@
-// Unit tests of the read-only state queries and the vault rights reading: seeded defaults, pass
-// failures counted in order, active mandates, open wake-ups, notes chats, reactive channels, and
-// rights that never carry a secret value.
 package store
 
 import (
@@ -13,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// execState writes rows on a transaction connection, the way a fixture would.
 func execState(t *testing.T, db *DB, query string, args ...any) {
 	t.Helper()
 	err := db.tx(context.Background(), func(c *sql.Conn) error {
@@ -170,7 +166,6 @@ func TestConnectorRightsFromVaultToken(t *testing.T) {
 	if rights.ExpiresAt == nil || !strings.HasPrefix(*rights.ExpiresAt, "2026-10-20T11:00:00") {
 		t.Fatalf("expiry: %v", rights.ExpiresAt)
 	}
-	// No secret value may ride along in any rendered field.
 	rendered := strings.Join(append(rights.Scopes, []string{*rights.ExpiresAt}...), " ")
 	if strings.Contains(rendered, "fixture-access") || strings.Contains(rendered, "fixture-refresh") {
 		t.Fatal("a secret value leaked into the rights")

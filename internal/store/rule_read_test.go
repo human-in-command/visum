@@ -1,6 +1,3 @@
-// Unit tests of the rule reads: the listing filters, cutoff and version markers, the full card with
-// its origin, ancestry and trace, the not-found refusal, and the read-only guarantee.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -22,8 +19,7 @@ func seedRulesFixture(t *testing.T, db *DB) {
 		Field{Name: "id", Value: int64(1)}, Field{Name: "canal_fil", Value: int64(12)},
 		Field{Name: "canal_msg", Value: int64(34)}, Field{Name: "statut_verif", Value: "verifiee"},
 		Field{Name: "source", Value: "bridge"}, Field{Name: "dite_le", Value: "2026-11-01T09:00:00Z"})
-	// The legacy decision table is read-only since migration 37; this in-memory fixture only
-	// seeds the row a carried-over rule came from, so its insert trigger comes off first.
+	// decision is read-only since migration 37: its insert trigger comes off to seed this fixture row.
 	execState(t, db, "DROP TRIGGER IF EXISTS decision_lecture_seule_insert")
 	insertRow(t, db, "decision",
 		Field{Name: "id", Value: int64(3)}, Field{Name: "texte", Value: "Earlier decision words."},
@@ -42,7 +38,7 @@ func seedRulesFixture(t *testing.T, db *DB) {
 		Field{Name: "ticket", Value: "PROJ-1"}, Field{Name: "rang", Value: int64(2)})
 	insertRule(3, "Ended rule text.", `["writing"]`, "deduit",
 		Field{Name: "fin_le", Value: "2026-11-10T08:00:00Z"})
-	// Newest first: remplacee_par_id points at the next version, a foreign key.
+	// Newest inserted first: remplacee_par_id is a foreign key to the next version.
 	insertRule(6, "Current wording.", `["writing"]`, "dit_titulaire",
 		Field{Name: "parole_id", Value: int64(1)})
 	insertRule(5, "Second wording.", `["writing"]`, "deduit",
@@ -87,7 +83,6 @@ func TestRuleListFiltersCutoffAndMarkers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// In force, newest first: 7 (to sort but standing), 6, 2, 1. Ended 3 and withdrawn 4-5 are out.
 	wantIDs := []int64{7, 6, 2, 1}
 	if len(active.Rules) != len(wantIDs) {
 		t.Fatalf("active rules: %+v", active.Rules)

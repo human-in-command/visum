@@ -1,7 +1,4 @@
-// The write operations of the relational memory (ported from the write half of
-// `assistant/services_memoire.py`): person creation, aliases, nature, trust, facts and topic links,
-// plus the exact person resolution and the topic lookup they start from. Every write runs in one
-// BEGIN IMMEDIATE transaction and feeds the history journal the way the depot does.
+// Every write runs in one BEGIN IMMEDIATE transaction and feeds the history journal.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -18,12 +15,10 @@ import (
 )
 
 var (
-	// ErrSlugTaken refuses a new person whose slug already exists (`deja_existant`).
 	ErrSlugTaken = errors.New("slug already taken")
 )
 
-// PersonWriteRef is a person reference as a write resolves it: the identity, and whether a fuzzy
-// reference resolved it (with its score, so the caller can refuse an approximate match).
+// Fuzzy and Score let the caller refuse an approximate match.
 type PersonWriteRef struct {
 	ID         int64
 	Slug       string
@@ -33,15 +28,10 @@ type PersonWriteRef struct {
 	Score      float64
 	IsOwner    bool
 	Archived   bool
-	MergedInto *int64 // fusionnee_dans_id, for the merge check
+	MergedInto *int64
 	Seal       core.TargetSeal
 }
 
-// ResolvePersonWrite resolves a person reference the way an exact write does
-// (`services_memoire.resoudre_personne`): by numeric id, by exact slug, by the slug of the name when
-// it is unambiguous, else by the unique fuzzy score at the resolution threshold. A numeric or blank
-// reference that finds nobody, and a reference nobody answers to, are ErrPersonNotFound; several
-// people answer to one, ErrAmbiguousPerson. Fuzzy and Score say how a fuzzy resolution came about.
 func (d *DB) ResolvePersonWrite(ctx context.Context, ref string) (PersonWriteRef, error) {
 	var out PersonWriteRef
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -52,9 +42,8 @@ func (d *DB) ResolvePersonWrite(ctx context.Context, ref string) (PersonWriteRef
 	return out, err
 }
 
-// ResolvePersonWriteOnConn is ResolvePersonWrite on an open connection: the exact reference first
-// (`resoudre_personne(con, ref, exact=True)` of `assistant/services_memoire.py`), a unique fuzzy one
-// at a perfect score, an approximate match left to the caller to refuse.
+// The exact reference first, then a unique fuzzy one at a perfect score; an approximate match is the
+// caller's to refuse.
 func ResolvePersonWriteOnConn(ctx context.Context, c *sql.Conn, ref string) (PersonWriteRef, error) {
 	row, note, err := resolvePersonOnConn(ctx, c, ref)
 	if err != nil {
@@ -76,8 +65,6 @@ func ResolvePersonWriteOnConn(ctx context.Context, c *sql.Conn, ref string) (Per
 	return out, nil
 }
 
-// AmbiguousPersonCandidates lists the candidates of an ambiguous person reference as the catalogue
-// message shows them ("#id name [slug] (score)", "; "-joined), on the connection the caller holds.
 func AmbiguousPersonCandidates(ctx context.Context, c *sql.Conn, ref string) (string, error) {
 	scores, byID, bestScore, _, err := scoredPersons(ctx, c, strings.TrimSpace(ref))
 	if err != nil {
@@ -92,14 +79,11 @@ func AmbiguousPersonCandidates(ctx context.Context, c *sql.Conn, ref string) (st
 	return strings.Join(parts, "; "), nil
 }
 
-// PersonNear is one indexed person close enough to a new name to warn of a possible duplicate.
 type PersonNear struct {
 	ID   int64
 	Name string
 }
 
-// PersonNearByName answers the people whose name is within the duplicate threshold of text
-// (`personne_ajouter`: every v_index name at proximity >= 0.85).
 func (d *DB) PersonNearByName(ctx context.Context, text string) ([]PersonNear, error) {
 	near := []PersonNear{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -118,7 +102,6 @@ func (d *DB) PersonNearByName(ctx context.Context, text string) ([]PersonNear, e
 	return near, err
 }
 
-// PersonAddInput is one person to create (`personne_ajouter`).
 type PersonAddInput struct {
 	Name     string
 	Slug     string // "" derives it from the name
@@ -128,15 +111,12 @@ type PersonAddInput struct {
 	Now      string
 }
 
-// PersonAddResult is the person created, as the reference answers it.
 type PersonAddResult struct {
 	ID   int64
 	Slug string
 	Name string
 }
 
-// PersonAdd creates a person with its signature alias and its first trust level, in one transaction
-// (`personne_ajouter`). A slug already taken is ErrSlugTaken, before anything is written.
 func (d *DB) PersonAdd(ctx context.Context, in PersonAddInput) (PersonAddResult, error) {
 	var out PersonAddResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -176,7 +156,6 @@ func (d *DB) PersonAdd(ctx context.Context, in PersonAddInput) (PersonAddResult,
 	return out, err
 }
 
-// PersonAliasAddInput is one alias to add (`personne_alias`).
 type PersonAliasAddInput struct {
 	PersonID int64
 	Alias    string
@@ -185,15 +164,12 @@ type PersonAliasAddInput struct {
 	ParoleID int64
 }
 
-// PersonAliasAddResult is the alias outcome: the new id, or the existing one refused as a creation
-// (Created false, ID 0, the reference answers then without an id).
+// An alias the person already carries is not created: Created is false and ID is 0.
 type PersonAliasAddResult struct {
 	ID      int64
 	Created bool
 }
 
-// PersonAliasAdd adds one alias of a person (personne_alias): an alias the person already carries in
-// its normalized form changes nothing and answers Created false.
 func (d *DB) PersonAliasAdd(ctx context.Context, in PersonAliasAddInput) (PersonAliasAddResult, error) {
 	var out PersonAliasAddResult
 	normalized := core.NormalizeName(in.Alias)
@@ -219,8 +195,6 @@ func (d *DB) PersonAliasAdd(ctx context.Context, in PersonAliasAddInput) (Person
 	return out, err
 }
 
-// PersonAliasesShared answers the slugs of the other people carrying the same normalized alias
-// (`personne_alias`: the shared-alias warning).
 func (d *DB) PersonAliasesShared(ctx context.Context, normalized string, personID int64) ([]string, error) {
 	slugs := []string{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -238,9 +212,8 @@ func (d *DB) PersonAliasesShared(ctx context.Context, normalized string, personI
 	return slugs, err
 }
 
-// PersonNatureSet changes the nature of a person (personne_nature), backed by the owner's approval
-// (paroleID, 0 for none), and answers the columns that really changed. The owner decides the
-// nature of a sender themselves (#355): the tool never sorts senders automatically.
+// The owner decides the nature of a sender themselves (#355): the tool never sorts senders automatically.
+// paroleID is 0 when no approval backs the change.
 func (d *DB) PersonNatureSet(ctx context.Context, personID int64, nature string, paroleID int64, by string) ([]string, error) {
 	// The category and the nature are one element: a key that is not shown it replaces neither.
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -272,8 +245,6 @@ func (d *DB) PersonNatureSet(ctx context.Context, personID int64, nature string,
 	})
 }
 
-// PersonTrustSet writes a new trust level of a person (personne_confiance): the source is the
-// owner's word when an approval backs it, otherwise presumed.
 func (d *DB) PersonTrustSet(ctx context.Context, personID int64, level string, reason *string,
 	paroleID int64, by, now string) (int64, bool, error) {
 	source := "suppose" //nolint:misspell // stored source value, shared with Python
@@ -287,7 +258,6 @@ func (d *DB) PersonTrustSet(ctx context.Context, personID int64, level string, r
 		now, by, paroleID)
 }
 
-// PersonFactSet writes a new version of a person fact (personne_fait), keyed by the attribute.
 func (d *DB) PersonFactSet(ctx context.Context, personID int64, attribute, value, source string,
 	proof *string, paroleID int64, by, now string) (int64, bool, error) {
 	return d.Version(ctx, "fait_personne",
@@ -297,8 +267,6 @@ func (d *DB) PersonFactSet(ctx context.Context, personID int64, attribute, value
 		now, by, paroleID)
 }
 
-// TopicFindExact resolves a topic reference exactly as the memory writes do
-// (`services_memoire.trouver_sujet`): numeric id, else exact slug; ErrTopicNotFound otherwise.
 func (d *DB) TopicFindExact(ctx context.Context, ref string) (TopicRef, error) {
 	var out TopicRef
 	trimmed := strings.TrimSpace(ref)
@@ -323,13 +291,11 @@ func (d *DB) TopicFindExact(ctx context.Context, ref string) (TopicRef, error) {
 	return out, err
 }
 
-// TopicRef is a topic as a write resolves it.
 type TopicRef struct {
 	ID   int64
 	Slug string
 }
 
-// PersonTopicLinkInput is one person-topic link to write (`personne_sujet_lier`).
 type PersonTopicLinkInput struct {
 	PersonID int64
 	TopicID  int64
@@ -341,16 +307,13 @@ type PersonTopicLinkInput struct {
 	Now      string
 }
 
-// PersonTopicLinkResult is the outcome of a person-topic link.
 type PersonTopicLinkResult struct {
-	HadLink bool // a current link was there (Remove answers false when there was none)
-	Removed bool // the link was closed
+	HadLink bool
+	Removed bool
 	ID      int64
 	Created bool
 }
 
-// PersonTopicLink links a person to a topic, or removes the link (`personne_sujet_lier`): the link
-// is versioned and journaled; removing closes the current version and journals the removal.
 func (d *DB) PersonTopicLink(ctx context.Context, in PersonTopicLinkInput) (PersonTopicLinkResult, error) {
 	var out PersonTopicLinkResult
 	err := d.tx(ctx, func(c *sql.Conn) error {

@@ -1,7 +1,4 @@
-// The write operations of the depot (ported from `assistant/noyau/depot.py`): the history journal,
-// plain inserts and updates, the versioned rows, the state journals of the mandates, the read-only
-// matrix, the sync cursors and the external links. Each named operation runs in its own BEGIN
-// IMMEDIATE transaction, so a failure leaves nothing behind.
+// Each named operation runs in its own BEGIN IMMEDIATE transaction: a failure leaves nothing behind.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,8 +12,6 @@ import (
 	"strings"
 )
 
-// historizeOnConn leaves one line in the history journal (depot.historiser): what changed, from what to
-// what, who asked, when. The values are rendered as text, NULL stays NULL.
 func (d *DB) historizeOnConn(ctx context.Context, c *sql.Conn, table string, lineID int64,
 	field string, before, after any, by string, paroleID int64) error {
 	if by == "" {
@@ -33,7 +28,6 @@ func (d *DB) historizeOnConn(ctx context.Context, c *sql.Conn, table string, lin
 	return nil
 }
 
-// textOrNull renders a journal value: NULL for nil, the text of the value otherwise.
 func textOrNull(v any) any {
 	if v == nil {
 		return nil
@@ -41,8 +35,6 @@ func textOrNull(v any) any {
 	return valueText(v)
 }
 
-// Insert writes one row from the given fields and answers its id (depot.inserer). Trace leaves one
-// journal line per column, the way the reference tables are traced.
 func (d *DB) Insert(ctx context.Context, table string, by string, paroleID int64, trace bool,
 	values ...Field) (int64, error) {
 	var id int64
@@ -57,7 +49,6 @@ func (d *DB) Insert(ctx context.Context, table string, by string, paroleID int64
 	return id, nil
 }
 
-// insertOnConn writes one row on an open transaction connection and answers its id.
 func (d *DB) insertOnConn(ctx context.Context, c *sql.Conn, table, by string, paroleID int64, trace bool,
 	values ...Field) (int64, error) {
 	if err := checkIdentifier(table); err != nil {
@@ -98,8 +89,6 @@ func (d *DB) insertOnConn(ctx context.Context, c *sql.Conn, table, by string, pa
 	return id, nil
 }
 
-// Update changes the given columns of one row of a reference table and answers the columns that really
-// changed, each leaving one journal line (depot.modifier). A row that is not there is refused.
 func (d *DB) Update(ctx context.Context, table string, lineID int64, by string, paroleID int64,
 	changes ...Field) ([]string, error) {
 	var changed []string
@@ -114,7 +103,6 @@ func (d *DB) Update(ctx context.Context, table string, lineID int64, by string, 
 	return changed, nil
 }
 
-// updateOnConn updates one row on an open transaction connection and journals each changed column.
 func (d *DB) updateOnConn(ctx context.Context, c *sql.Conn, table string, lineID int64, by string, paroleID int64,
 	changes ...Field) ([]string, error) {
 	if err := checkIdentifier(table); err != nil {
@@ -161,10 +149,7 @@ func (d *DB) updateOnConn(ctx context.Context, c *sql.Conn, table string, lineID
 	return changed, nil
 }
 
-// Version writes a new version of one row of a versioned table (depot.versionner). Key names the same
-// thing across versions; the current open version (valide_au NULL) is closed when a value changes and
-// the new row points at it through remplace_id; nothing changes when every value already holds, and
-// the current id comes back with created false. At, when not empty, is the version time.
+// An unchanged version returns the current id with created false. An empty at means now.
 func (d *DB) Version(ctx context.Context, table string, key []Field, values []Field, at, by string,
 	paroleID int64) (int64, bool, error) {
 	if err := d.checkVersioned(table); err != nil {
@@ -183,7 +168,6 @@ func (d *DB) Version(ctx context.Context, table string, key []Field, values []Fi
 	return id, created, nil
 }
 
-// checkVersioned refuses a version write on a table outside the sixteen versioned tables.
 func (d *DB) checkVersioned(table string) error {
 	if !versionedTables[table] {
 		return fmt.Errorf("%w: %s (versioned: %s)", ErrNotVersioned, table,
@@ -192,7 +176,6 @@ func (d *DB) checkVersioned(table string) error {
 	return nil
 }
 
-// versionOnConn is Version on an open transaction connection.
 func (d *DB) versionOnConn(ctx context.Context, c *sql.Conn, table string, key []Field, values []Field, at, by string,
 	paroleID int64) (int64, bool, error) {
 	if err := d.checkVersioned(table); err != nil {
@@ -239,7 +222,6 @@ func (d *DB) versionOnConn(ctx context.Context, c *sql.Conn, table string, key [
 	return id, created, d.markOriginOnConn(ctx, c, table, id)
 }
 
-// closeCurrentVersionOnConn closes the current version when there is one; it answers its id, or nil.
 func (d *DB) closeCurrentVersionOnConn(ctx context.Context, c *sql.Conn, table string,
 	current map[string]any, at string) (any, error) {
 	if current == nil {
@@ -252,7 +234,6 @@ func (d *DB) closeCurrentVersionOnConn(ctx context.Context, c *sql.Conn, table s
 	return current["id"], nil
 }
 
-// insertVersionOnConn opens the new version of the line and journals every given value.
 func (d *DB) insertVersionOnConn(ctx context.Context, c *sql.Conn, table string, key, values []Field,
 	at, by string, paroleID int64, current map[string]any, replaces any) (int64, bool, error) {
 	all := append([]Field{}, key...)
@@ -289,8 +270,6 @@ func (d *DB) insertVersionOnConn(ctx context.Context, c *sql.Conn, table string,
 	return id, true, nil
 }
 
-// versionParoleColumn adds the parole_id column when the table holds one and the given values do
-// not carry it.
 func versionParoleColumn(ctx context.Context, c *sql.Conn, table string, names []string, insertArgs []any,
 	paroleID int64) ([]string, []any, error) {
 	cols, err := tableColumns(ctx, c, table)
@@ -310,7 +289,6 @@ func versionParoleColumn(ctx context.Context, c *sql.Conn, table string, names [
 	return names, insertArgs, nil
 }
 
-// historizeVersionOnConn journals every given value against the version it came from.
 func (d *DB) historizeVersionOnConn(ctx context.Context, c *sql.Conn, table string, id int64,
 	values []Field, by string, paroleID int64, current map[string]any) error {
 	for _, f := range values {
@@ -325,8 +303,7 @@ func (d *DB) historizeVersionOnConn(ctx context.Context, c *sql.Conn, table stri
 	return nil
 }
 
-// CloseVersion closes one version (valide_au) without opening a new one: a removal
-// (depot.clore). At, when not empty, is the closing time.
+// An empty at means now.
 func (d *DB) CloseVersion(ctx context.Context, table string, lineID int64, at string) error {
 	if err := checkIdentifier(table); err != nil {
 		return err
@@ -336,7 +313,6 @@ func (d *DB) CloseVersion(ctx context.Context, table string, lineID int64, at st
 	})
 }
 
-// CloseVersionOnConn is CloseVersion on an open transaction connection.
 func (d *DB) CloseVersionOnConn(ctx context.Context, c *sql.Conn, table string, lineID int64, at string) error {
 	if err := checkIdentifier(table); err != nil {
 		return err
@@ -355,16 +331,12 @@ func (d *DB) CloseVersionOnConn(ctx context.Context, c *sql.Conn, table string, 
 	return nil
 }
 
-// stateJournal is the shape of one state journal table: the column that names the object, the state
-// column, and the object table whose cache it keeps fresh.
 var stateJournals = map[string]struct{ key, column, object string }{
 	"dossier_etat":   {"dossier_id", "etat", "dossier"},
 	"message_statut": {"message_id", "statut", "message"},
 	"mandat_etat":    {"mandat_id", "etat", "mandat"},
 }
 
-// AddState appends one line to a state journal and refreshes the cache column of the object
-// (depot.ajouter_etat). The reason, when not empty, says why.
 func (d *DB) AddState(ctx context.Context, stateTable string, objectID int64, state, by, reason string,
 	paroleID int64, at string) error {
 	j, ok := stateJournals[stateTable]
@@ -392,9 +364,7 @@ func (d *DB) AddState(ctx context.Context, stateTable string, objectID int64, st
 	})
 }
 
-// ExpireDueMandates moves every active mandate whose end date is reached to the expired state through
-// its journal, and answers their ids (depot.expirer_mandats_echus). Only the write path calls it:
-// reads compute an expired state without writing.
+// Only the write path calls it: reads compute an expired state without writing.
 func (d *DB) ExpireDueMandates(ctx context.Context, now string) ([]int64, error) {
 	var due []int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -432,7 +402,6 @@ func (d *DB) expireDueMandatesOnConn(ctx context.Context, c *sql.Conn, now strin
 	return due, nil
 }
 
-// AddStateOnConn is AddState on an open transaction connection.
 func (d *DB) AddStateOnConn(ctx context.Context, c *sql.Conn, stateTable string, objectID int64,
 	state, by, reason string, paroleID int64, at string) error {
 	j, ok := stateJournals[stateTable]
@@ -455,8 +424,7 @@ func (d *DB) AddStateOnConn(ctx context.Context, c *sql.Conn, stateTable string,
 	return nil
 }
 
-// MatrixAt reads the mode lines that count for the caller as if the mandates due at now were already expired: strictly
-// a read, nothing is written (depot.matrice_a). The rows answer as maps keyed by column name.
+// Due mandates count as expired, but nothing is written.
 func (d *DB) MatrixAt(ctx context.Context, now string) ([]map[string]any, error) {
 	var rows []map[string]any
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -470,8 +438,7 @@ func (d *DB) MatrixAt(ctx context.Context, now string) ([]map[string]any, error)
 	return rows, nil
 }
 
-// SetCursor writes one sync cursor: a technical state, no history line (depot.poser_curseur). An
-// account id of 0 is the shared cursor of the system.
+// A technical state with no history line. An account id of 0 is the shared cursor of the system.
 func (d *DB) SetCursor(ctx context.Context, system, key, value string, accountID int64) error {
 	now := d.nowISO()
 	return d.tx(ctx, func(c *sql.Conn) error {
@@ -490,9 +457,7 @@ func setCursorOnConn(ctx context.Context, c *sql.Conn, system, key, value string
 	return nil
 }
 
-// GetCursor reads one sync cursor, falling back to the shared cursor (account 0) when the account has
-// none of its own (depot.lire_curseur). Found is false when neither is there; the caller applies its
-// default.
+// Falls back to the shared cursor (account 0). Found is false when neither exists.
 func (d *DB) GetCursor(ctx context.Context, system, key string, accountID int64) (string, bool, error) {
 	var value string
 	found := false
@@ -517,8 +482,7 @@ func (d *DB) GetCursor(ctx context.Context, system, key string, accountID int64)
 	return value, found, err
 }
 
-// Link records one external link without an exact duplicate, answering its id (depot.lier). A label of
-// "" writes NULL.
+// A label of "" writes NULL.
 func (d *DB) Link(ctx context.Context, objectTable string, objectID int64, system, kind, value,
 	label string) (int64, error) {
 	var id int64
@@ -556,8 +520,6 @@ func linkOnConn(ctx context.Context, c *sql.Conn, objectTable string, objectID i
 	return id, nil
 }
 
-// Unlink drops one external link and leaves a line in the history journal (depot.delier). Before, when
-// not empty, is the value the journal names.
 func (d *DB) Unlink(ctx context.Context, linkID int64, by, before string, paroleID int64) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		if _, err := c.ExecContext(ctx, "DELETE FROM lien WHERE id=?", linkID); err != nil {
@@ -567,7 +529,7 @@ func (d *DB) Unlink(ctx context.Context, linkID int64, by, before string, parole
 	})
 }
 
-// oneRow reads the first row of a query as a map, nil when there is none.
+// Nil, with no error, when there is no row.
 func oneRow(ctx context.Context, c *sql.Conn, query string, args ...any) (map[string]any, error) {
 	rows, err := rowMap(ctx, c, query, args...)
 	if err != nil {

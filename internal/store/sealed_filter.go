@@ -1,12 +1,5 @@
-// Sealed persons, the single definition of a sealed stored message (#352). A message is sealed when its author is
-// sealed (`personne.scelle_le` set), or when it belongs to a conversation whose non-owner members are all sealed, at
-// least one: the owner's own messages there are sealed too. A group with one unsealed non-owner member keeps
-// everything but the sealed person's own messages. This file holds the SQL fragments the reads use (and the purge
-// will reuse) and the pure decision of the ingest; the ingest's reads live in sealed_ingest.go.
-//
-// The fragments name their tables in `main`: whether something is sealed is a fact of the whole database, never of
-// what a client key's reach shows (#721, #799). Read through the cut, a sealed person or an owner's address out of the
-// reach would be unknown, and the sealed row that rests on it would show.
+// Sealed persons (#352, #721, #799): the fragments name their tables in `main`, since whether something is sealed
+// is a fact of the whole database. Read through a key's reach, a sealed row would show.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store

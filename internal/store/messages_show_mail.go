@@ -1,5 +1,4 @@
-// The mail part of `message show`: the recipients, then the typed mail fields and the other address roles
-// (visum#817). Beside messages_show.go, which is at the file size limit.
+// Beside messages_show.go, which is at the file size limit (visum#817).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -12,8 +11,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// messageMail is the typed fields of a mail with its `sender`, `reply_to` and `bcc` addresses, as stored:
-// what may be used of them is core's decision. Nil for a mail stored without them.
+// As stored: what may be used of them is core's decision. Nil for a mail stored without them.
 func messageMail(ctx context.Context, c *sql.Conn, messageID int64) (*core.SourceMailFacts, error) {
 	stored, err := storedMailFacts(ctx, c, []int64{messageID})
 	if err != nil || stored[messageID] == nil {
@@ -33,7 +31,6 @@ func messageMail(ctx context.Context, c *sql.Conn, messageID int64) (*core.Sourc
 	return facts, nil
 }
 
-// messageRecipients is the stored To and Cc of a mail, the owner flagged by his stored addresses.
 func (d *DB) messageRecipients(ctx context.Context, c *sql.Conn, messageID int64) (*MessageRecipients, error) {
 	ownerRows, err := rowMap(ctx, c,
 		"SELECT valeur FROM identite WHERE personne_id IN (SELECT id FROM personne WHERE est_titulaire=1) AND valide_au IS NULL")

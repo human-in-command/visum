@@ -1,8 +1,3 @@
-// Message, recipient, attachment and incoming-follow-level SQL writes for collection ingest
-// (ported from `_enregistrer_message`, `_niveau_entrant` and `enregistrer_destinataires` of
-// `assistant/collecte.py`). Moved-mail updates, owner-exchange gating and calendar-invite dedup
-// live in collect_messages_helpers.go. Every operation runs on the caller's open transaction.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -17,10 +12,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// messageSkipReason returns a non-empty, content-free reason when a collected message must be
-// skipped before touching SQLite: either it fails structural validation or its channel was rejected
-// during channel validation. Messages whose channel was absent from the batch still proceed,
-// matching Python's on-demand channel creation.
+// The reason returned carries no message content. A channel absent from the batch does not skip the message:
+// it is created on demand.
 func messageSkipReason(m core.SourceMessage, rejectedChannels map[string]bool) string {
 	if problem := core.ValidateIngestMessage(m); problem != "" {
 		return problem
@@ -31,9 +24,8 @@ func messageSkipReason(m core.SourceMessage, rejectedChannels map[string]bool) s
 	return ""
 }
 
-// ingestMessages sorts messages chronologically and writes each inside its own SAVEPOINT so a
-// single item failure never aborts the batch and never leaks untrusted message content into
-// warnings. Fatal savepoint/context errors abort the entire batch.
+// One SAVEPOINT per message: a failure never aborts the batch nor leaks message content into warnings.
+// A savepoint or context error aborts the whole batch.
 func (b *ingestBatch) ingestMessages(ctx context.Context, c *sql.Conn,
 	messages []core.SourceMessage, channelMap map[string]*core.SourceChannel,
 	rejectedChannels map[string]bool, res *IngestResult) error {
@@ -87,9 +79,6 @@ func addIngestCounts(dst *IngestCounts, add IngestCounts) {
 	dst.FromOwner += add.FromOwner
 }
 
-// ingestMessage records one collected message (`collecte._enregistrer_message`): skips known refs,
-// updates moved mails in place, resolves sender/author/follow level, writes message/status/pieces/
-// links/recipients, and appends a wake-up candidate when applicable.
 func (b *ingestBatch) ingestMessage(ctx context.Context, c *sql.Conn, m core.SourceMessage,
 	channelID int64, channelType string, seeding bool,
 	wakeups *[]core.WakeupMessage, counts *IngestCounts) error {
@@ -421,7 +410,6 @@ func (b *ingestBatch) insertAttachments(ctx context.Context, c *sql.Conn, mid in
 	return nil
 }
 
-// ingestRecipients writes mail recipients (to/cc) idempotently (`collecte.enregistrer_destinataires`).
 func (b *ingestBatch) ingestRecipients(ctx context.Context, c *sql.Conn, messageID int64,
 	recipients []core.SourceRecipient, createUnknown bool, channelID int64) (int64, error) {
 	var added int64
@@ -438,8 +426,6 @@ func (b *ingestBatch) ingestRecipients(ctx context.Context, c *sql.Conn, message
 	return added, nil
 }
 
-// insertRecipient writes one recipient row, its person resolved by address, and says how many rows
-// it added.
 func (b *ingestBatch) insertRecipient(ctx context.Context, c *sql.Conn, messageID int64,
 	d core.SourceRecipient, createUnknown bool, channelID int64) (int64, error) {
 	mailLower := strings.ToLower(strings.TrimSpace(d.Mail))
@@ -532,7 +518,6 @@ func (b *ingestBatch) appendIncomingWakeup(ctx context.Context, c *sql.Conn, m c
 	return nil
 }
 
-// incomingWake says whether a level wakes, whether the message may be an incoming one, and whether it is.
 func (b *ingestBatch) incomingWake(m core.SourceMessage, channelType, nature, sender string,
 	res core.FollowResolution, hasLevel bool) (wakes, candidate, incoming bool) {
 	wakes = !hasLevel || core.FollowWakeAllowed(res, "", false)
@@ -554,7 +539,6 @@ func (b *ingestBatch) incomingWake(m core.SourceMessage, channelType, nature, se
 	return wakes, candidate, incoming
 }
 
-// keepKeyFollows keeps what the rules of each key decided for a stored message, when one of them applies to it.
 func (b *ingestBatch) keepKeyFollows(ctx context.Context, c *sql.Conn, m core.SourceMessage, mid, channelID int64,
 	channelType string, created bool, nature, sender string) error {
 	sets, err := b.keysReaching(ctx, c, channelID)
@@ -577,8 +561,7 @@ func (b *ingestBatch) keepKeyFollows(ctx context.Context, c *sql.Conn, m core.So
 	return saveKeyFollows(ctx, c, mid, rows)
 }
 
-// followFactsOfIncoming reads the follow facts of a message about to be stored. A person this very
-// message created is not known yet.
+// A person this very message created is not known yet.
 func (b *ingestBatch) followFactsOfIncoming(ctx context.Context, c *sql.Conn, f core.FollowMessageFeatures,
 	m followMessage, created bool) (core.FollowStoredFacts, error) {
 	reader, err := newFollowFacts(ctx, c)

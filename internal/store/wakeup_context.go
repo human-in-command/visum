@@ -1,8 +1,3 @@
-// The reads around a wake-up that `wakeup show` adds to its messages (ported from `reveil_voir` in
-// `services_etat.py`): the groups still to decide that no earlier wake-up said (`lignes_groupes_lus`),
-// the messages already seen of the same conversations (`_rafales`, `messages_vus`), and the "maybe the
-// same person as" suggestions (`services_fusion.suggestions`). Strictly read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -16,14 +11,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// SeenOpenLine counts the messages of a conversation already seen in an acknowledged wake-up, still open.
 type SeenOpenLine struct {
 	ChannelID int64
 	Title     *string
 	Messages  int64
 }
 
-// MergeHint is a "maybe the same person as" suggestion with its two gestures.
 type MergeHint struct {
 	ID          int64
 	Slug        string
@@ -33,15 +26,12 @@ type MergeHint struct {
 	DistinctCmd string
 }
 
-// WakeupContext is what surrounds the messages of a wake-up.
 type WakeupContext struct {
 	Groups     []string
 	SeenOpen   []SeenOpenLine
 	MergeHints map[int64][]MergeHint
 }
 
-// WakeupContext reads the groups to decide, the seen-again counts and the merge suggestions for the
-// messages of a wake-up. Nothing is written.
 func (d *DB) WakeupContext(ctx context.Context, wakeupID int64, messages []WakeupMessageRow,
 	tr *core.Translator) (WakeupContext, error) {
 	out := WakeupContext{Groups: []string{}, SeenOpen: []SeenOpenLine{}, MergeHints: map[int64][]MergeHint{}}
@@ -74,8 +64,6 @@ func (d *DB) WakeupContext(ctx context.Context, wakeupID int64, messages []Wakeu
 	return out, nil
 }
 
-// newGroupLinesOnConn is `lignes_groupes_lus` for the channels no earlier wake-up held: the line to say for
-// each group still to decide, by channel id.
 func newGroupLinesOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, channels []int64,
 	nowISO string, tr *core.Translator) ([]string, error) {
 	earlier, err := rowMap(ctx, c, "SELECT DISTINCT m.canal_id FROM reveil_message rm JOIN message m ON m.id=rm.message_id "+
@@ -135,8 +123,6 @@ func newGroupLinesOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, chann
 	return lines, nil
 }
 
-// seenOpenOnConn counts, per conversation, the messages of its burst that an earlier acknowledged wake-up
-// already held (`_rafales` then `messages_vus`), the wake-up's own messages left out.
 func seenOpenOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, channels []int64,
 	own map[int64]bool) ([]SeenOpenLine, error) {
 	ordered := append([]int64{}, channels...)
@@ -173,7 +159,6 @@ func seenOpenOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, channels [
 	return out, nil
 }
 
-// channelBurstOnConn is the burst of a conversation, from its last 200 visible messages (`_rafales`).
 func channelBurstOnConn(ctx context.Context, c *sql.Conn, channelID int64) ([]int64, error) {
 	rows, err := rowMap(ctx, c, "SELECT id, recu_le, emetteur, de_titulaire, statut, auteur_personne_id FROM message "+
 		"WHERE canal_id=? AND "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC, id DESC LIMIT 200", channelID)
@@ -193,8 +178,6 @@ func channelBurstOnConn(ctx context.Context, c *sql.Conn, channelID int64) ([]in
 	return core.BurstMessageIDs(messages, core.ActiveMessageStatuses, nil)
 }
 
-// seenBeforeOnConn counts those of the messages held by an acknowledged wake-up older than this one
-// (`messages_vus` with `avant`).
 func seenBeforeOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, ids []int64) (int64, error) {
 	if len(ids) == 0 {
 		return 0, nil
@@ -214,14 +197,11 @@ func seenBeforeOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, ids []in
 	return n, nil
 }
 
-// mergeSuggestionKeys maps the suggestion codes to their catalogue keys (`SUGGESTIONS`).
 var mergeSuggestionKeys = map[string]string{
 	"nom_identique": "msg.fusion.suggest_name", "alias_partage": "msg.fusion.suggest_alias",
 	"identite_partagee": "msg.fusion.suggest_identity", "membre_commun": "msg.fusion.suggest_member",
 }
 
-// mergeHintsOnConn is `services_fusion.suggestions`: for each person, the people they may be the same as, with
-// the command that unites the two records and the one that declares them distinct. A suggestion has no effect.
 func mergeHintsOnConn(ctx context.Context, c *sql.Conn, tr *core.Translator) (map[int64][]MergeHint, error) {
 	active, trust, err := duplicatesPeople(ctx, c)
 	if err != nil {

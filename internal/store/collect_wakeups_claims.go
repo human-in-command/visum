@@ -1,6 +1,3 @@
-// The claims of a pass (visum#928): which conversations each key woken for checkpoints counts, read for the pure core,
-// and the conversations another agent takes, told to the reader of a checkpoint.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -13,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// claimsOnConn are the conversations each key woken for checkpoints claims, none with no such key.
 func (p wakeupPathSet) claimsOnConn(ctx context.Context, c *sql.Conn) (map[int64]map[int64]bool, error) {
 	if !slices.ContainsFunc(p.keys, func(k core.WakeupKey) bool { return subscribesCheckpoint(p.subscriptions, k.ID) }) {
 		return nil, nil
@@ -43,8 +39,7 @@ func (p wakeupPathSet) claimsOnConn(ctx context.Context, c *sql.Conn) (map[int64
 	return core.CheckpointClaims(p.keys, p.subscriptions, channels), nil
 }
 
-// keptByClaims keeps what the path of keyID counts, nil with no claim at all: everything. What has no conversation is
-// counted.
+// nil with no claim at all: everything is counted, as is what has no conversation.
 func keptByClaims(keyID int64, claims map[int64]map[int64]bool) func(*int64) bool {
 	if len(claims) == 0 {
 		return nil
@@ -52,7 +47,6 @@ func keptByClaims(keyID int64, claims map[int64]map[int64]bool) func(*int64) boo
 	return func(channel *int64) bool { return channel == nil || core.CountsAtCheckpoint(keyID, *channel, claims) }
 }
 
-// countsOfKeyOnConn is what a key with no reach counts at point.
 func countsOfKeyOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, point string,
 	keyID int64) (*core.PointCounts, error) {
 	claims, err := in.Paths.claimsOnConn(ctx, c)
@@ -70,8 +64,6 @@ func countsOfKeyOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, 
 	return &core.PointCounts{Backlog: backlog, ReadingIDs: readingIDs}, nil
 }
 
-// takenByOnConn names, for a call with no reach, the other agents that count each conversation at their checkpoint and
-// that the call does not claim itself.
 func (d *DB) takenByOnConn(ctx context.Context, c *sql.Conn) (map[int64][]string, error) {
 	paths, err := wakeupPathsOnConn(ctx, c)
 	if err != nil {
@@ -95,7 +87,7 @@ func (d *DB) takenByOnConn(ctx context.Context, c *sql.Conn) (map[int64][]string
 	return taken, nil
 }
 
-// markTakenBy marks the conversations of a checkpoint that other agents take; nothing is left out.
+// Only marks: nothing is left out.
 func (d *DB) markTakenBy(ctx context.Context, sections map[string][]ToHandleConversation) error {
 	if d.reach != nil { // a key with a reach is told nothing of the others
 		return nil

@@ -1,11 +1,5 @@
-// The native `channel attach-members` (ported from `membres_rattacher` of
-// `assistant/services_canal_membres.py`, issue #479): repairs `canal_membre.personne_id` on what is
-// stored — (1) a noted account ref, an owner address or any known mail links to its person, by exact
-// identity only, never by display name; (2) a one-to-one chat left over falls back to its unique
-// other author (`membres.decider_repli`); (3) otherwise a one-to-one where nobody but the owner
-// wrote creates a to-qualify person with the member's mail, through the collection ingest. Group
-// chats link by identity only, no fallback and no creation. Replayed, never destructive: an existing
-// link is never replaced. A dry run computes the same links and rolls everything back.
+// Never destructive: an existing link is never replaced, and a dry run rolls everything back (#479).
+// Identity links are exact, never by display name; group chats get no fallback and no person creation.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -20,19 +14,14 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// errChannelAttachDryRun rolls the attachment transaction back on a dry run, after the projected
-// answer has been computed (the marker error of `_ASec` in the reference).
 var errChannelAttachDryRun = errors.New("channel attach dry-run rollback")
 
-// ChannelAttachInput is what the command hands to the attachment.
 type ChannelAttachInput struct {
 	DryRun bool
 	Now    string
 	Tr     *core.Translator
 }
 
-// ChannelAttachUnresolved is one free member no rule could link, with the stable refusal code and
-// its catalogue wording.
 type ChannelAttachUnresolved struct {
 	ChannelID     int64
 	Title         string
@@ -42,8 +31,6 @@ type ChannelAttachUnresolved struct {
 	Detail        string
 }
 
-// ChannelAttachResult is the answer of `channel attach-members`: the counts before and after the
-// plan, the links by way, and the unresolved cases.
 type ChannelAttachResult struct {
 	DryRun     bool
 	Before     core.OrderedObject
@@ -52,7 +39,6 @@ type ChannelAttachResult struct {
 	Unresolved []ChannelAttachUnresolved
 }
 
-// channelMemberLine is one free member row the attachment reads.
 type channelMemberLine struct {
 	id         int64
 	canalID    int64
@@ -63,7 +49,6 @@ type channelMemberLine struct {
 	title      string
 }
 
-// ChannelAttachMembers links the free chat members to their people (`canal membres-rattacher`).
 func (d *DB) ChannelAttachMembers(ctx context.Context, in ChannelAttachInput) (ChannelAttachResult, error) {
 	var out ChannelAttachResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -101,9 +86,6 @@ func (d *DB) ChannelAttachMembers(ctx context.Context, in ChannelAttachInput) (C
 	return out, err
 }
 
-// channelAttachPlanOnConn applies the links on the open transaction and answers the projected counts,
-// the links by way and the unresolved cases: the identity pass, then the one-to-one fallback pass,
-// then the owner chats no member identifies.
 func (d *DB) channelAttachPlanOnConn(ctx context.Context, c *sql.Conn, in ChannelAttachInput,
 	ownerAddresses map[string]bool, ownerID *int64) (core.OrderedObject, core.OrderedObject,
 	[]ChannelAttachUnresolved, error) {
@@ -111,7 +93,6 @@ func (d *DB) channelAttachPlanOnConn(ctx context.Context, c *sql.Conn, in Channe
 		core.AttachWayOwner: 0, core.AttachWayTeam: 0, core.AttachWayMail: 0,
 		core.AttachWayAuthor: 0, "personnes_creees": 0, //nolint:misspell // internal key, translated at the boundary
 	}
-	// the person creation goes through the collection ingest, as in the reference
 	batch := &ingestBatch{db: d, now: in.Now, tr: in.Tr,
 		origins: map[int64]channelOrigin{}, created: map[int64]bool{}, authors: map[string]int64{}}
 	rest, restOrder, err := channelAttachByIdentityOnConn(ctx, c, ownerAddresses, ownerID, linkings)
@@ -134,8 +115,7 @@ func (d *DB) channelAttachPlanOnConn(ctx context.Context, c *sql.Conn, in Channe
 	return after, attachLinkingsValue(linkings), unresolved, nil
 }
 
-// channelAttachByIdentityOnConn links every free member an exact identity settles (noted account,
-// owner address, known mail — never a display name) and answers the one-to-one leftovers, in order.
+// Exact identities only, never a display name.
 func channelAttachByIdentityOnConn(ctx context.Context, c *sql.Conn, ownerAddresses map[string]bool,
 	ownerID *int64, linkings map[string]int64) (map[int64][]channelMemberLine, []int64, error) {
 	rows, err := rowMap(ctx, c,
@@ -182,8 +162,6 @@ func channelAttachByIdentityOnConn(ctx context.Context, c *sql.Conn, ownerAddres
 	return rest, restOrder, nil
 }
 
-// channelAttachFallbackOnConn settles the one-to-one leftovers: the sole other author of the chat,
-// else a to-qualify person created with the member's mail, else the refused cases.
 func (d *DB) channelAttachFallbackOnConn(ctx context.Context, c *sql.Conn, batch *ingestBatch,
 	ownerID *int64, rest map[int64][]channelMemberLine, restOrder []int64,
 	linkings map[string]int64, tr *core.Translator) ([]ChannelAttachUnresolved, error) {
@@ -223,9 +201,6 @@ func (d *DB) channelAttachFallbackOnConn(ctx context.Context, c *sql.Conn, batch
 	return unresolved, nil
 }
 
-// channelAttachOwnerChatsOnConn lists the one-to-one chats where the owner wrote but no linked
-// member (besides the owner) identifies the interlocutor: the computed fallback covers them when one
-// author exists, else they stay open (`aucun_membre_enregistre`).
 func channelAttachOwnerChatsOnConn(ctx context.Context, c *sql.Conn, ownerID *int64,
 	tr *core.Translator) ([]ChannelAttachUnresolved, error) {
 	chats, err := rowMap(ctx, c,
@@ -259,13 +234,11 @@ func channelAttachOwnerChatsOnConn(ctx context.Context, c *sql.Conn, ownerID *in
 	return unresolved, nil
 }
 
-// channelUnresolvedOf is one free member the rules could not link, with its catalogue wording.
 func channelUnresolvedOf(line channelMemberLine, reason string, tr *core.Translator) ChannelAttachUnresolved {
 	return ChannelAttachUnresolved{ChannelID: line.canalID, Title: line.title, Mail: line.mail,
 		Reason: reason, Detail: attachReasonText(reason, tr)}
 }
 
-// attachReasonText is the catalogue wording of a refusal code (`membres.RAISONS`).
 func attachReasonText(reason string, tr *core.Translator) string {
 	if tr == nil {
 		return ""
@@ -273,7 +246,6 @@ func attachReasonText(reason string, tr *core.Translator) string {
 	return tr.T(core.MemberFallbackReasons[reason])
 }
 
-// attachLinkingsValue renders the links by way, in the order of the reference.
 func attachLinkingsValue(linkings map[string]int64) core.OrderedObject {
 	out := core.NewOrderedObject()
 	for _, way := range []string{core.AttachWayOwner, core.AttachWayTeam, core.AttachWayMail,
@@ -283,8 +255,6 @@ func attachLinkingsValue(linkings map[string]int64) core.OrderedObject {
 	return out
 }
 
-// ownerAddressesOnConn reads the owner addresses the base knows: the mail identities of the owner
-// person and the author mails of the owner's messages (`adresses_titulaire_en_base`).
 func ownerAddressesOnConn(ctx context.Context, c *sql.Conn) (map[string]bool, error) {
 	identities, err := rowMap(ctx, c,
 		"SELECT i.valeur FROM identite i JOIN personne p ON p.id=i.personne_id "+
@@ -307,8 +277,6 @@ func ownerAddressesOnConn(ctx context.Context, c *sql.Conn) (map[string]bool, er
 	return addresses, nil
 }
 
-// channelAttachCountsOnConn counts the chat members and the owner's messages an interlocutor
-// identifies, before and after the plan (`_comptes` of the reference, verbatim queries).
 func channelAttachCountsOnConn(ctx context.Context, c *sql.Conn, ownerAddresses map[string]bool) (core.OrderedObject, error) {
 	base := "FROM canal_membre cm JOIN canal c ON c.id=cm.canal_id WHERE c.type='chat_1a1' AND cm.parti_le IS NULL"
 	free, err := rowMap(ctx, c,
@@ -332,7 +300,7 @@ func channelAttachCountsOnConn(ctx context.Context, c *sql.Conn, ownerAddresses 
 	if err != nil {
 		return core.OrderedObject{}, err
 	}
-	// the reference lists the owner ids, or NULL when no owner exists: NOT IN (NULL) matches nothing
+	// NULL when no owner exists: NOT IN (NULL) matches nothing.
 	marks := "NULL"
 	if len(owners) > 0 {
 		ids := make([]string, 0, len(owners))
@@ -386,8 +354,6 @@ func channelAttachCountsOnConn(ctx context.Context, c *sql.Conn, ownerAddresses 
 	return out, nil
 }
 
-// channelAuthorsOnConn reads the already-linked members of a chat (the owner aside) and the person
-// ids of its `autrui` messages.
 func channelAuthorsOnConn(ctx context.Context, c *sql.Conn, canalID int64,
 	ownerID *int64) ([]int64, []int64, error) {
 	linkedRows, err := rowMap(ctx, c,
@@ -417,7 +383,6 @@ func channelAuthorsOnConn(ctx context.Context, c *sql.Conn, canalID int64,
 	return linked, authors, nil
 }
 
-// ownerIDOrZero is the owner id the pure fallback reads, 0 when no owner exists.
 func ownerIDOrZero(ownerID *int64) int64 {
 	if ownerID == nil {
 		return 0

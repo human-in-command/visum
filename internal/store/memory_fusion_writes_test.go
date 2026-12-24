@@ -1,8 +1,3 @@
-// Unit tests of the merge writes: the coverage guard over the real schema, the merge moving the
-// rows of the absorbed person, closing the duplicates and recording the merge, the dry run that
-// writes nothing, the preview rendering the stored record as written, the dismissed pairs and the
-// duplicate candidates. In-memory databases only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -15,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// fusionTestTranslator builds the translator the store merge reads the reasons with.
 func fusionTestTranslator(t *testing.T) *core.Translator {
 	t.Helper()
 	tr, err := core.NewTranslator("en")
@@ -25,8 +19,6 @@ func fusionTestTranslator(t *testing.T) *core.Translator {
 	return tr
 }
 
-// seedMergePerson builds the two people of a merge test, with one identifier each, one shared
-// identifier (in another case), one fact, one alias and one note on the absorbed.
 func seedMergePerson(t *testing.T, db *DB, keepID, absorbedID int64) {
 	t.Helper()
 	seedPerson(t, db, keepID, "keep-person", "Kept Person")
@@ -89,7 +81,6 @@ func TestMergePersonMovesClosesAndRecords(t *testing.T) {
 	if absorbed == nil || absorbed["archive_le"] == nil || absorbed["fusionnee_dans_id"] != int64(1) {
 		t.Fatalf("the absorbed is archived and merged: %+v", absorbed)
 	}
-	// The identifiers moved; the shared one closed (the kept one held it) and moved too.
 	for _, id := range []int64{11, 13} {
 		row := storeOne(t, db, "SELECT * FROM identite WHERE id=?", id)
 		if row == nil || row["personne_id"] != int64(1) {
@@ -100,7 +91,6 @@ func TestMergePersonMovesClosesAndRecords(t *testing.T) {
 	if closed["valide_au"] != "2026-12-17T10:00:00Z" {
 		t.Errorf("the shared identifier closed at the merge: %+v", closed)
 	}
-	// The fact, the alias and the note moved.
 	fact := storeOne(t, db, "SELECT * FROM fait_personne WHERE id=20")
 	if fact == nil || fact["personne_id"] != int64(1) {
 		t.Errorf("the fact moved: %+v", fact)
@@ -113,12 +103,10 @@ func TestMergePersonMovesClosesAndRecords(t *testing.T) {
 	if note == nil || note["objet_id"] != int64(1) {
 		t.Errorf("the note moved: %+v", note)
 	}
-	// The name and the slug of the absorbed became aliases of the kept one, traced.
 	aliases := storeMany(t, db, "SELECT * FROM personne_alias WHERE personne_id=1 ORDER BY id")
 	if len(aliases) != 2 {
 		t.Fatalf("the kept person carries two aliases: %+v", aliases)
 	}
-	// The closure is journaled, with the merge as its author.
 	journal := storeMany(t, db,
 		"SELECT * FROM historique WHERE table_nom='identite' AND ligne_id=13 ORDER BY id")
 	if len(journal) != 2 {
@@ -127,7 +115,6 @@ func TestMergePersonMovesClosesAndRecords(t *testing.T) {
 	if journal[0]["champ"] != "valide_au" || journal[1]["champ"] != "fermee_par" {
 		t.Errorf("the closure journals: %v %v", journal[0]["champ"], journal[1]["champ"])
 	}
-	// The record keeps the regrouped plan, valid JSON.
 	record := storeOne(t, db, "SELECT * FROM fusion_personne WHERE id=?", *result.FusionID)
 	if record == nil || record["garde_id"] != int64(1) || record["absorbe_id"] != int64(2) ||
 		record["par"] != "titulaire" || record["a_sec"] != int64(0) {
@@ -144,7 +131,6 @@ func TestMergePersonMovesClosesAndRecords(t *testing.T) {
 	if _, ok := stored["comptes_avant"].(map[string]any); !ok {
 		t.Errorf("the stored plan carries the counts: %v", stored)
 	}
-	// The answer: the briefs, the counts before and after, the conflicts.
 	if result.Garde.Name != "Kept Person" || result.Absorbe.Slug != "gone-person" ||
 		result.Absorbe.Nature != "humain" {
 		t.Errorf("the briefs: %+v %+v", result.Garde, result.Absorbe)
@@ -219,8 +205,6 @@ func TestMergePreviewRendersTheStoredRecord(t *testing.T) {
 	if len(preview.AliasAdded) != 1 || preview.AliasAdded[0] != "Gone Person" {
 		t.Errorf("the new aliases: %v", preview.AliasAdded)
 	}
-	// Without --ids, the postponed ids are counted: the gone identifier is reported, the shared
-	// one closed (the kept person already holds it, in another case).
 	identite, ok := preview.Actions.Get("identite.personne_id")
 	if !ok || identite.Kind != core.ValueObject {
 		t.Fatalf("the actions carry the table: %v", preview.Actions.Keys())
@@ -238,7 +222,6 @@ func TestMergePreviewRendersTheStoredRecord(t *testing.T) {
 	if reported.Kind != core.ValueList || len(reported.List) != 1 || reported.List[0].Int != 11 {
 		t.Errorf("--ids lists them whole: %v", reported)
 	}
-	// The refusals: a reference that is not a number, a record that is not there.
 	if _, err := db.MergePreview(ctx, "abc", false, loc); !errors.Is(err, ErrMergeIDNotNumeric) {
 		t.Errorf("a non-numeric id: %v", err)
 	}
@@ -338,7 +321,6 @@ func TestPersonDuplicatesSuggestsAndOrdersTheGestures(t *testing.T) {
 	if len(candidate.Reasons) != 1 || candidate.Reasons[0] != "nom_identique: sam same" {
 		t.Errorf("the reason: %v", candidate.Reasons)
 	}
-	// Neither is qualified: the older (lower id) is kept.
 	if candidate.MergeCmd != "visum person merge 1 2" {
 		t.Errorf("the merge gesture: %q", candidate.MergeCmd)
 	}
@@ -348,7 +330,6 @@ func TestPersonDuplicatesSuggestsAndOrdersTheGestures(t *testing.T) {
 	if result.Note == "" {
 		t.Error("the note stands")
 	}
-	// A dismissed pair is no longer suggested; uniting stays possible.
 	if _, err := db.DistinctPersons(ctx, 1, 2, "titulaire"); err != nil {
 		t.Fatal(err)
 	}
@@ -359,7 +340,6 @@ func TestPersonDuplicatesSuggestsAndOrdersTheGestures(t *testing.T) {
 	if after.Total != 0 {
 		t.Errorf("the dismissed pair is gone: %+v", after)
 	}
-	// The limit keeps the answer short; a zero limit means the default.
 	seedPerson(t, db, 4, "lee-same", "Lee Same")
 	seedPerson(t, db, 5, "lee-same-two", "Lee Same")
 	limited, err := db.PersonDuplicates(ctx, 1, tr)

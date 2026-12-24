@@ -1,8 +1,4 @@
-// Local semantic search indexing engine (ported from `indexer`, `documents`, `_ecrire_tetes`,
-// `_lots_de_passages`, `_decouper_lot` of `assistant/services_recherche.py`): indexes new or
-// modified heads and passages in budgeted batches via an injectable `core.Embedder` factory, cleans
-// up orphans, and records batch/failure state in `embedding_etat`. Never fails the caller on an
-// absent or failing embedder: postpones cleanly with its reason.
+// An absent or failing embedder never fails the caller: the pass is postponed with its reason.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -25,10 +21,8 @@ const (
 	searchPassageGroupCap = 200
 )
 
-// SearchEmbedderFactory opens an embedder for one indexing pass and returns its close function.
 type SearchEmbedderFactory func() (core.Embedder, func() error, error)
 
-// SearchIndexOptions configures one indexing pass (`indexer`).
 type SearchIndexOptions struct {
 	Model           string
 	BatchSize       int
@@ -44,7 +38,6 @@ type SearchIndexOptions struct {
 	EmbedderFactory SearchEmbedderFactory
 }
 
-// SearchIndexReport is the structured result of `search index`.
 type SearchIndexReport struct {
 	Model           string
 	IndexedThisPass int
@@ -68,7 +61,6 @@ type SearchIndexReport struct {
 	SplitThisPass   int
 }
 
-// SearchIndex runs one budgeted indexing pass (`indexer`). DryRun counts and plans without writing.
 func (d *DB) SearchIndex(ctx context.Context, opts SearchIndexOptions) (SearchIndexReport, error) {
 	cfg := normalizeIndexOptions(d, opts)
 	started := cfg.clock()
@@ -218,7 +210,6 @@ func applyIndexPlanCounts(report *SearchIndexReport, plan indexPlanData) {
 	report.ToSplitBefore = len(plan.toSplit)
 }
 
-// truncateFailureDetail caps an embedder failure detail the way the reference caps its reasons.
 func truncateFailureDetail(detail string) string {
 	runes := []rune(detail)
 	if len(runes) > 300 {
@@ -477,7 +468,6 @@ func (d *DB) writePassageGroupTx(ctx context.Context, model string, group []pass
 	})
 }
 
-// readableSearchDoc strips the quoted reply tail from a mail message before cutting passages.
 func (d *DB) readableSearchDoc(ctx context.Context, doc core.IndexedDocument) core.IndexedDocument {
 	if doc.Table != "message" {
 		return doc

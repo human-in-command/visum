@@ -1,7 +1,3 @@
-// Reading the learning signals (ported from `evaluer` and `cmd_signaux` of
-// `assistant/services_apprentissage.py`): `learning signals`, strictly read-only — marking a pass,
-// snoozing or ignoring are the writes of a later unit.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -14,13 +10,11 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// LearningSignalOptions is the read of `learning signals`. NowISO is the injected now; the window,
-// cap and maintenance interval fall back to the configured defaults handed in here (the router reads
-// the configuration), then to the built-in defaults.
+// Nil options fall back to the configured defaults handed in here, then to the built-in ones.
 type LearningSignalOptions struct {
 	NowISO            string
-	WindowDays        *int // the `--window` argument
-	Limit             *int // the `--limit` argument; nil reads the default cap, 0 selects all
+	WindowDays        *int
+	Limit             *int // nil reads the default cap, 0 selects all
 	Family            string
 	IncludeMasked     bool
 	DefaultWindowDays int
@@ -31,7 +25,6 @@ type LearningSignalOptions struct {
 	Translator        *core.Translator
 }
 
-// LearningSignalsResult is the answer of `learning signals`.
 type LearningSignalsResult struct {
 	Due                  bool                  `json:"due"`
 	LastMaintenanceLocal *string               `json:"last_maintenance_local"`
@@ -71,7 +64,6 @@ func learningResolvedInterval(opts LearningSignalOptions) int {
 	return core.LearningMaintenanceIntervalDays
 }
 
-// LearningSignals is `learning signals` (cmd_signaux).
 func (d *DB) LearningSignals(ctx context.Context, opts LearningSignalOptions) (LearningSignalsResult, error) {
 	if opts.Family != "" {
 		found := false

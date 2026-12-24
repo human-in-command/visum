@@ -1,8 +1,5 @@
-// `brief --about` (ported from `vue` of `assistant/services_propos.py`): where things stand with a client,
-// a topic or a person, in one read. Read only. What decides is whether a text says the subject (the
-// threshold of the weight of its words), never how close in meaning it is: the search only chooses which
-// conversations to show when there are too many; they are shown by date. This file holds the answer
-// types and the orchestration; the readers of each part live in brief_about_*.go.
+// What decides is whether a text says the subject, never how close in meaning it is: the search only chooses which
+// conversations to show when there are too many.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -17,10 +14,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ErrAboutNothingToSay is the subject that holds no useful word: the reference asks to say what.
 var ErrAboutNothingToSay = errors.New("brief --about: no useful word in the subject")
 
-// AboutOptions is one reading of the about view.
 type AboutOptions struct {
 	NowISO     string
 	Location   *time.Location
@@ -30,7 +25,6 @@ type AboutOptions struct {
 	Model      string
 }
 
-// AboutMessage is one message of the view (`_message`): who, when, the beginning of what it says.
 type AboutMessage struct {
 	ID      int64
 	Author  string
@@ -38,7 +32,6 @@ type AboutMessage struct {
 	Excerpt string
 }
 
-// AboutCard is the one person the subject names (`_fiche`).
 type AboutCard struct {
 	ID           int64
 	Name         string
@@ -47,13 +40,11 @@ type AboutCard struct {
 	SaidByOwner  string
 }
 
-// AboutPersonRef is a person the subject may be.
 type AboutPersonRef struct {
 	ID   int64
 	Name string
 }
 
-// AboutDiscussion is one conversation shown (`_discussion`).
 type AboutDiscussion struct {
 	Conversation int64
 	Title        *string
@@ -67,14 +58,12 @@ type AboutDiscussion struct {
 	Passage      *AboutMessage
 }
 
-// AboutAutomated is an automated sender that says the subject: how many mails, the last one.
 type AboutAutomated struct {
 	Author   string
 	Messages int
 	Last     int64
 }
 
-// AboutDecision is what was decided about a meeting (`_decision`).
 type AboutDecision struct {
 	Decision string
 	Label    string
@@ -82,7 +71,6 @@ type AboutDecision struct {
 	Reason   *string
 }
 
-// AboutMeeting is one meeting that says the subject or that the person attends.
 type AboutMeeting struct {
 	ID         int64
 	Subject    *string
@@ -91,7 +79,6 @@ type AboutMeeting struct {
 	Decision   *AboutDecision
 }
 
-// AboutTrace is a case, a note or a log entry that says the subject.
 type AboutTrace struct {
 	Type    string
 	ID      int64
@@ -100,14 +87,12 @@ type AboutTrace struct {
 	State   *string
 }
 
-// AboutNearby is one of the messages closest in meaning, shown when nothing says the subject.
 type AboutNearby struct {
 	AboutMessage
 	Title        *string
 	Conversation int64
 }
 
-// AboutResult is the answer of `brief --about`, every part in the order of the reference.
 type AboutResult struct {
 	Subject         string
 	Person          *AboutCard
@@ -129,7 +114,6 @@ type AboutResult struct {
 	SemanticReason  *string
 }
 
-// aboutChannel is the part of a conversation the view reads.
 type aboutChannel struct {
 	ID      int64
 	Title   *string
@@ -137,7 +121,6 @@ type aboutChannel struct {
 	SpaceID *int64
 }
 
-// aboutScope is the conversations the subject may be looked for in.
 type aboutScope struct {
 	channels  map[int64]aboutChannel
 	visible   map[int64]bool
@@ -146,8 +129,6 @@ type aboutScope struct {
 	counts    map[string]int64
 }
 
-// BriefAbout reads where things stand with a subject. A subject without a useful word is refused with
-// ErrAboutNothingToSay, as the reference refuses it.
 func (d *DB) BriefAbout(ctx context.Context, text string, opts AboutOptions) (AboutResult, error) {
 	subject := core.CleanSearchText(text)
 	words := core.UsefulWords(subject)
@@ -195,7 +176,6 @@ func (d *DB) BriefAbout(ctx context.Context, text string, opts AboutOptions) (Ab
 	return result, nil
 }
 
-// aboutScope reads the conversations, the weights of the words and the messages to leave out.
 func (d *DB) aboutScope(ctx context.Context, words []string, opts AboutOptions) (aboutScope, error) {
 	scope := aboutScope{
 		channels: map[int64]aboutChannel{}, visible: map[int64]bool{}, elsewhere: map[core.SearchKey]bool{},
@@ -245,8 +225,6 @@ func (d *DB) aboutScope(ctx context.Context, words []string, opts AboutOptions) 
 	return scope, err
 }
 
-// aboutStates is the state of each conversation the triage shows (`_etats`): to handle, first contacts,
-// to confirm, to read.
 func (d *DB) aboutStates(ctx context.Context, opts AboutOptions) (map[int64]string, error) {
 	pairs, err := d.TriageList(ctx, TriageOptions{})
 	if err != nil {
@@ -270,7 +248,6 @@ func (d *DB) aboutStates(ctx context.Context, opts AboutOptions) (map[int64]stri
 	return states, nil
 }
 
-// aboutRun is one reading on one connection.
 type aboutRun struct {
 	ctx          context.Context
 	c            *sql.Conn
@@ -285,7 +262,6 @@ type aboutRun struct {
 	personID     int64
 }
 
-// sortedVisibleDesc is the visible conversations, the highest id first.
 func (r *aboutRun) sortedVisibleDesc() []int64 {
 	ids := make([]int64, 0, len(r.scope.visible))
 	for id := range r.scope.visible {

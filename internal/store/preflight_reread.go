@@ -1,7 +1,3 @@
-// Reading a pre-flight's conversation again before it is confirmed (ported from `relire_discussion` and `noter_montres`
-// of `assistant/services_preflight.py`): the rows it reads in the database, the one read at the source, and the note
-// that messages were shown. The decision is `core.EvaluateMoved`; nothing here decides.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -15,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// PreflightChannel is a channel as a pre-flight reads it.
 type PreflightChannel struct {
 	ID        int64
 	Type      string
@@ -26,7 +21,6 @@ type PreflightChannel struct {
 	Title     string
 }
 
-// PreflightChannelOf reads a channel by its id, nil when there is none.
 func (d *DB) PreflightChannelOf(ctx context.Context, id int64) (*PreflightChannel, error) {
 	var channel *PreflightChannel
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -42,7 +36,6 @@ func (d *DB) PreflightChannelOf(ctx context.Context, id int64) (*PreflightChanne
 	return channel, err
 }
 
-// AccountOfID reads the slug and the provider of a stored account; ok is false when there is none.
 func (d *DB) AccountOfID(ctx context.Context, id int64) (slug, provider string, ok bool, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		row, err := oneRow(ctx, c, "SELECT slug, provider FROM compte WHERE id=?", id)
@@ -55,10 +48,9 @@ func (d *DB) AccountOfID(ctx context.Context, id int64) (slug, provider string, 
 	return slug, provider, ok, err
 }
 
-// refChunk is how many references a query takes at once, as Python does.
+// In references per query.
 const refChunk = 200
 
-// chunked runs a query for the references by chunks of refChunk.
 func chunked(refs []string, run func(chunk []string) error) error {
 	for start := 0; start < len(refs); start += refChunk {
 		if err := run(refs[start:min(start+refChunk, len(refs))]); err != nil {
@@ -68,7 +60,7 @@ func chunked(refs []string, run func(chunk []string) error) error {
 	return nil
 }
 
-// KnownMessageTimes is, for each reference already collected, the instant it entered the database.
+// The instant is the one each reference entered the database.
 func (d *DB) KnownMessageTimes(ctx context.Context, refs []string) (map[string]string, error) {
 	known := map[string]string{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -84,7 +76,6 @@ func (d *DB) KnownMessageTimes(ctx context.Context, refs []string) (map[string]s
 	return known, err
 }
 
-// AgentMessageRefs is, among the references, the ones the application or the agent wrote (`_ids_de_l_agent`).
 func (d *DB) AgentMessageRefs(ctx context.Context, refs []string) ([]string, error) {
 	var found []string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -110,7 +101,7 @@ func (d *DB) AgentMessageRefs(ctx context.Context, refs []string) ([]string, err
 	return found, err
 }
 
-// ParseShownRefs reads the stored list of the references already shown; anything else is an empty list.
+// A stored value that is not a list reads as an empty one.
 func ParseShownRefs(stored string) []string {
 	var refs []string
 	if json.Unmarshal([]byte(stored), &refs) != nil {
@@ -119,8 +110,6 @@ func ParseShownRefs(stored string) []string {
 	return refs
 }
 
-// NoteShown records that these messages were shown and that the pre-flight is to be confirmed again (`noter_montres`).
-// Seen are the references already noted; the new ones are added to them once each.
 func (d *DB) NoteShown(ctx context.Context, id int64, seen, shown []string, now string) error {
 	refs := append([]string{}, seen...)
 	for _, ref := range shown {
@@ -142,19 +131,17 @@ func (d *DB) NoteShown(ctx context.Context, id int64, seen, shown []string, now 
 	})
 }
 
-// RereadRequest is the conversation to read again at its source.
 type RereadRequest struct {
 	Ref      string
-	Since    string // the instant from which the source is read
-	OpenedAt string // the opening of the pre-flight
+	Since    string
+	OpenedAt string
 	Seen     []string
 }
 
-// rereadLimit is how many messages a chat is read for, as Python does.
+// In messages read per chat.
 const rereadLimit = 50
 
-// ReadChatSource reads a chat again at its source (`relire_discussion`, chats). Only this read may become a warning:
-// the caller turns its failure into "the conversation could not be read again".
+// Only a failure of this read may become a warning: "the conversation could not be read again".
 func ReadChatSource(ctx context.Context, connector core.ConnectorRead, req RereadRequest) ([]core.RereadMessage, error) {
 	read, err := connector.ReadChat(ctx, core.ChatQuery{Ref: req.Ref, After: req.Since, Limit: rereadLimit})
 	if err != nil {
@@ -163,8 +150,6 @@ func ReadChatSource(ctx context.Context, connector core.ConnectorRead, req Rerea
 	return core.RereadFromSource(read), nil
 }
 
-// ReadConversationSource reads a mail conversation again at its source (`relire_discussion`, `lire_conversation`).
-// When the connector does not implement ConnectorConversations, supported is false (`reread_unsupported`).
 func ReadConversationSource(ctx context.Context, connector core.ConnectorRead, req RereadRequest) ([]core.RereadMessage, bool, error) {
 	conv, ok := connector.(core.ConnectorConversations)
 	if !ok {
@@ -183,8 +168,7 @@ func ReadConversationSource(ctx context.Context, connector core.ConnectorRead, r
 	return core.RereadFromSource(filtered), true, nil
 }
 
-// SplitRereadMessages sorts what was read again with the database: the messages already collected and the ones the
-// application wrote. A failure here is a failure of the database and stops the command, never a warning.
+// A failure here is a failure of the database: it stops the command, never a warning.
 func (d *DB) SplitRereadMessages(ctx context.Context, messages []core.RereadMessage, req RereadRequest) (core.RereadSplit, error) {
 	refs := make([]string, 0, len(messages))
 	for _, m := range messages {
@@ -203,7 +187,6 @@ func (d *DB) SplitRereadMessages(ctx context.Context, messages []core.RereadMess
 	return core.SplitReread(messages, req.Since, req.OpenedAt, req.Seen, known, agent), nil
 }
 
-// HasExactMembersGuard reports whether an active `membres_exacts` guard covers this channel (`membres_a_confirmer`).
 func (d *DB) HasExactMembersGuard(ctx context.Context, channelID int64) (bool, error) {
 	guarded := false
 	err := d.readConn(ctx, func(c *sql.Conn) error {

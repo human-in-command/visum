@@ -1,6 +1,3 @@
-// Closing a checkpoint (ported from `clore_point` in `assistant/services_etat.py`): shared by
-// `checkpoint close` and `wakeup close` of a checkpoint wake-up (#448, #449).
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -12,18 +9,15 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// CloseCheckpointResult is the outcome of closing one checkpoint (`clore_point`).
 type CloseCheckpointResult struct {
 	Point         string
 	Key           string
 	AlreadyClosed bool
-	CursorBefore  *string // UTC ISO of the previous checkpoint before closing, nil when absent
-	CursorAfter   string  // UTC ISO of the previous checkpoint after closing
+	CursorBefore  *string // UTC ISO, nil when absent
+	CursorAfter   string  // UTC ISO
 	ReportedSends []int64
 }
 
-// closeReportsSQL reads the automatic sends a checkpoint close may mark as reported, with their creator; unsealed
-// only when asked. Pure SQL text.
 func closeReportsSQL(unsealedOnly bool) string {
 	sealed := ""
 	if unsealedOnly {
@@ -37,7 +31,6 @@ func closeReportsSQL(unsealedOnly bool) string {
 		ORDER BY e.id`
 }
 
-// reportedAtClose is the sends a close marks: those of the caller's path (pathDeliveries).
 func (d *DB) reportedAtClose(rows []map[string]any, holders core.CursorHolders) []int64 {
 	ids := []int64{}
 	for _, row := range d.pathDeliveries(rows, holders) {
@@ -46,9 +39,8 @@ func (d *DB) reportedAtClose(rows []map[string]any, holders core.CursorHolders) 
 	return ids
 }
 
-// CloseCheckpoint advances the caller's checkpoint cursor to `now` and marks the unreported automatic sends of its
-// path as reported (`bridge`/`compte_rendu`/`quotidien`). No-op when that cursor already closed
-// `core.CheckpointKey(point, at, loc)`. Under a reach, only the sends in reach and unsealed are marked and named.
+// No-op when the caller's cursor already closed this checkpoint key. Marks only the sends of its own path and,
+// under a reach, only those in reach and unsealed.
 func (d *DB) CloseCheckpoint(ctx context.Context, point string, at, now time.Time, loc *time.Location) (CloseCheckpointResult, error) {
 	res := CloseCheckpointResult{Point: point, Key: core.CheckpointKey(point, at, loc), ReportedSends: []int64{}}
 	nowISO := core.ToUTCISO(now)

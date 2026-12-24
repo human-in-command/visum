@@ -1,8 +1,3 @@
-// Unit tests of the delivery and pre-flight reads (ported from the `services_envoi`,
-// `services_envoi_reprise` and `services_preflight` read cases): register lines and
-// summary, proposals with their draft note, unreported and uncertain sends, and
-// the pre-flight listing and card. Every read checks that `historique` did not move.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -63,7 +58,6 @@ func seedDeliveriesBase(t *testing.T, db *DB) {
 	}
 	answer(1, 1, "valide_tel_quel", "juste")
 	answer(2, 2, "corrige", "a_tort_audacieux")
-	// The owner answered in the channel after draft 4 was written.
 	seedGovMessage(t, db, 2, 1, "2026-01-19T08:00:00Z", "nouveau", "titulaire")
 	seedGovSend(t, db, 1, 1, "valide", "message", "2026-01-20T10:00:00Z",
 		Field{Name: "proposition_id", Value: int64(1)}, Field{Name: "message_id", Value: int64(1)},
@@ -194,7 +188,6 @@ func TestUnreportedAndUncertainSends(t *testing.T) {
 	if unreported.Unreported[0].ID != 2 || unreported.Unreported[0].Mandate == nil || *unreported.Unreported[0].Mandate != "Intro answers" {
 		t.Fatalf("the first unreported send with its mandate: %+v", unreported.Unreported[0])
 	}
-	// Listing twice changes nothing: nothing gets marked as reported by a read.
 	again, err := db.UnreportedAutoDeliveries(ctx, parisLoc(t))
 	if err != nil || len(again.Unreported) != 2 {
 		t.Fatalf("still unreported after a read: %+v err=%v", again.Unreported, err)

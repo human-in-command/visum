@@ -1,7 +1,3 @@
-// Collection pass lifecycle, non-blocking lock, pass purge, hot/reactive chat tracking, answered
-// message detection, repeated-warning streaks and owner-setting sync (ported from
-// `assistant/collecte.py` and `assistant/services_collecte.py`).
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -30,17 +26,14 @@ const (
     ORDER BY id LIMIT ?)`
 )
 
-// RepeatedWarningAlert describes one warning streak that reached the alert threshold and has not
-// been alerted yet in its current unbroken run (`_avertissements_a_alerter`, visum#127).
+// One alert per unbroken warning streak (visum#127).
 type RepeatedWarningAlert struct {
 	Key   string
 	Text  string
 	Count int
 }
 
-// NewCollectionLock returns a non-blocking exclusive lock next to the canonical database file
-// reported by SQLite (`PRAGMA database_list`, symlinks resolved so Python and Go share the exact
-// same lock file). For an in-memory database, Acquire succeeds immediately without touching disk.
+// Symlinks are resolved so that Python and Go share the exact same lock file.
 func (d *DB) NewCollectionLock(ctx context.Context, name string) (*platform.FileLock, error) {
 	dbPath, err := d.mainDatabasePath(ctx)
 	if err != nil {
@@ -87,7 +80,6 @@ func resolveLockDBPath(path string) string {
 	return trimmed
 }
 
-// BeginPass inserts a new `passe` row and returns its id.
 func (d *DB) BeginPass(ctx context.Context, startISO, label string,
 	accountID *int64, mode string) (int64, error) {
 	if startISO == "" {
@@ -112,8 +104,6 @@ func (d *DB) beginPassOnConn(ctx context.Context, c *sql.Conn, startISO, label s
 	)
 }
 
-// FinishPass updates `fin`, increments `nouveaux` and appends errText (separated by " // ") on
-// passID.
 func (d *DB) FinishPass(ctx context.Context, passID int64, endISO string,
 	newCount int, errText string) error {
 	if endISO == "" {
@@ -140,9 +130,8 @@ func finishPassOnConn(ctx context.Context, c *sql.Conn, passID int64, endISO str
 	return nil
 }
 
-// PurgeOldPasses deletes expired `passe` rows while preserving the first pass, passes referenced
-// by stored messages, the last PassHistoryKeptPerReader passes per (connector, account), and each
-// reader's latest successful pass (`purger_passes`, visum#136).
+// Keeps the first pass, those stored messages cite, and each reader's recent and last successful ones
+// (visum#136).
 func (d *DB) PurgeOldPasses(ctx context.Context, nowISO string) (int64, error) {
 	if nowISO == "" {
 		nowISO = d.nowISO()
@@ -165,8 +154,6 @@ func (d *DB) PurgeOldPasses(ctx context.Context, nowISO string) (int64, error) {
 	return deleted, err
 }
 
-// AnsweredMessageIDs returns the subset of ids that the owner already answered directly soon after
-// (`repondus` / `ids_repondus`, visum#132 & #416). Strictly read-only.
 func (d *DB) AnsweredMessageIDs(ctx context.Context, ids []int64) (map[int64]bool, error) {
 	if len(ids) == 0 {
 		return map[int64]bool{}, nil
@@ -245,8 +232,6 @@ func answeredIDsFromDiscussionRows(rows []map[string]any, targetIDs []int64) map
 	return out
 }
 
-// ChatsToReread returns deduplicated hot and reactive chat refs belonging to (system, accountID)
-// at nowISO (`chats_a_relire`). Strictly read-only.
 func (d *DB) ChatsToReread(ctx context.Context, nowISO, system string, accountID *int64) ([]string, error) {
 	if nowISO == "" {
 		nowISO = d.nowISO()
@@ -282,9 +267,6 @@ func (d *DB) ChatsToReread(ctx context.Context, nowISO, system string, accountID
 	return core.LoopRefs(core.HotChatRefs(mine, nowISO), core.ReactiveChatRefs(mine, nowISO)), nil
 }
 
-// ConfiguredNoteChats returns configured notes chat refs that are already known as `type='notes'`
-// in SQLite AND whose "notes" section has already been seeded in the account's cursors
-// (`canaux_notes`). Strictly read-only.
 func (d *DB) ConfiguredNoteChats(ctx context.Context, system string, accountID int64,
 	configuredRaw string) ([]string, error) {
 	refs := core.ConfiguredNoteRefs(configuredRaw)
@@ -322,8 +304,6 @@ func (d *DB) ConfiguredNoteChats(ctx context.Context, system string, accountID i
 	return out, nil
 }
 
-// UpdateHotChats updates `canal.chaud_jusqu_a` on touched chats (`mettre_a_jour_chauds`) and
-// returns the total number of currently hot chats.
 func (d *DB) UpdateHotChats(ctx context.Context, channelIDs []int64, nowISO string) (int, error) {
 	if nowISO == "" {
 		nowISO = d.nowISO()
@@ -347,8 +327,6 @@ func (d *DB) UpdateHotChats(ctx context.Context, channelIDs []int64, nowISO stri
 	return count, err
 }
 
-// updateHotChatsOnConn updates `canal.chaud_jusqu_a` on touched chats inside the open pass
-// transaction (`mettre_a_jour_chauds`) and returns the total number of currently hot chats.
 func (b *ingestBatch) updateHotChatsOnConn(ctx context.Context, c *sql.Conn, channelIDs []int64) (int, error) {
 	for _, cid := range channelIDs {
 		ch, err := oneRow(ctx, c, "SELECT id, type, chaud_jusqu_a FROM canal WHERE id=?", cid)
@@ -410,8 +388,6 @@ func (b *ingestBatch) refreshOneHotChatOnConn(ctx context.Context, c *sql.Conn,
 	return err
 }
 
-// RecentPassErrors returns up to limit most recent `passe.erreurs` values for the same
-// (connecteur, compte_id) as passID (excluding dry-run passes other than passID). Strictly read-only.
 func (d *DB) RecentPassErrors(ctx context.Context, passID int64, label string, limit int) ([]string, error) {
 	var out []string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -440,8 +416,6 @@ func recentPassErrorsOnConn(ctx context.Context, c *sql.Conn, passID int64, labe
 	return out, nil
 }
 
-// RepeatedWarningsToAlert returns warnings that reached the repeated-warning threshold and have
-// not been alerted yet in their current unbroken streak (`_avertissements_a_alerter`). Strictly read-only.
 func (d *DB) RepeatedWarningsToAlert(ctx context.Context, family, label string,
 	passID int64, statuses []string) ([]RepeatedWarningAlert, error) {
 	var out []RepeatedWarningAlert
@@ -493,16 +467,13 @@ func repeatedWarningsToAlertOnConn(ctx context.Context, c *sql.Conn, family, lab
 	return out, nil
 }
 
-// SyncOwnerSettings unions ownerAddresses into `reglage.adresses_titulaire` and refreshes
-// `reglage.titulaire_nom` (lot N10).
+// A union: an owner address already stored is never dropped.
 func (d *DB) SyncOwnerSettings(ctx context.Context, ownerAddresses []string, ownerName string) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		return d.syncOwnerSettingsOnConn(ctx, c, ownerAddresses, ownerName)
 	})
 }
 
-// syncOwnerSettingsOnConn unions ownerAddresses into `reglage.adresses_titulaire` and refreshes
-// `reglage.titulaire_nom` inside the open pass transaction (lot N10).
 func (d *DB) syncOwnerSettingsOnConn(ctx context.Context, c *sql.Conn,
 	ownerAddresses []string, ownerName string) error {
 	if len(ownerAddresses) > 0 {

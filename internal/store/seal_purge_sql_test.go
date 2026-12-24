@@ -1,6 +1,3 @@
-// Pure SQL-text tests for person seal --purge (#668, #695): parameter counts, materialized selections,
-// foreign-key / self-reference ordering, and count coverage. No database.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -84,7 +81,6 @@ func TestDerivedLinkAndNoteSelectionsCoverDerivedStores(t *testing.T) {
 	}
 }
 
-// Every statement of the purge is bounded by a selection, never a whole table, and binds what it says it binds.
 func TestPurgeStepsStayInsideTheSelection(t *testing.T) {
 	for _, step := range purgeSteps() {
 		if step.count != nil && strings.Count(step.countSQL, "?") != 0 {
@@ -105,7 +101,7 @@ func TestPurgeStepsStayInsideTheSelection(t *testing.T) {
 	}
 }
 
-// Child rows, history rows, and self-references are cleared before parent deletions so PRAGMA foreign_keys=ON holds.
+// Children, history and self-references go before their parents so PRAGMA foreign_keys=ON holds.
 func TestPurgeStepsOrder(t *testing.T) {
 	position := map[string]int{}
 	index := 0
@@ -137,18 +133,15 @@ func TestPurgeStepsOrder(t *testing.T) {
 		mustPrecede("DELETE FROM historique", parent)
 	}
 
-	// Rules withdrawn before rule_target deleted; rule_target before message and dossier.
 	mustPrecede("UPDATE rule SET retiree_le=?", "DELETE FROM rule_target")
 	mustPrecede("DELETE FROM rule_target", "DELETE FROM message")
 	mustPrecede("DELETE FROM rule_target", "DELETE FROM dossier")
 
-	// Attachments, messages, wake-ups.
 	mustPrecede("DELETE FROM piece_fichier", "DELETE FROM piece")
 	mustPrecede("DELETE FROM piece", "DELETE FROM message")
 	mustPrecede("DELETE FROM reveil_message", "DELETE FROM reveil")
 	mustPrecede("DELETE FROM reveil_message", "DELETE FROM message")
 
-	// Derived stores before parents and before message/dossier.
 	mustPrecede("DELETE FROM qualification_differee", "DELETE FROM preflight")
 	mustPrecede("DELETE FROM preflight", "DELETE FROM message")
 	mustPrecede("DELETE FROM reponse_titulaire", "DELETE FROM proposition")
@@ -160,13 +153,11 @@ func TestPurgeStepsOrder(t *testing.T) {
 	mustPrecede("DELETE FROM journal", "DELETE FROM message")
 	mustPrecede("DELETE FROM journal", "DELETE FROM dossier")
 
-	// Self-referential FKs cleared before deleting note and style_titulaire.
 	mustPrecede("UPDATE note SET remplace_id=NULL", "DELETE FROM note")
 	mustPrecede("DELETE FROM note", "DELETE FROM message")
 	mustPrecede("DELETE FROM note", "DELETE FROM dossier")
 	mustPrecede("UPDATE style_titulaire SET remplace_id=NULL", "DELETE FROM style_titulaire")
 
-	// Message children & FTS before message; message & case children before dossier.
 	for _, earlier := range []string{
 		"fts", "DELETE FROM message_statut", "DELETE FROM message_destinataire",
 		"DELETE FROM message_reaction", "DELETE FROM message_claim", "UPDATE envoi SET message_id=NULL",
@@ -183,7 +174,6 @@ func TestPurgeStepsOrder(t *testing.T) {
 	}
 }
 
-// The claim on a purged message goes with it, and so does its journal line, keyed by the message id.
 func TestPurgeCoversTheMessageClaim(t *testing.T) {
 	want := "table_nom='message_claim' AND ligne_id IN " + purgedMessages
 	if !strings.Contains(derivedHistoryCondition(), want) {
@@ -201,7 +191,6 @@ func TestPurgedFilePathsSQL(t *testing.T) {
 	}
 }
 
-// Every count of the answer is fed by one step, so none is announced without being carried out.
 func TestPurgeStepsFeedEveryCount(t *testing.T) {
 	var counts core.SealPurgeCounts
 	for _, step := range purgeSteps() {

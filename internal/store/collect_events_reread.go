@@ -1,6 +1,4 @@
-// Absent-event re-reading before a collection write transaction (ported from `relire_absents` and
-// `relire_absents_sans_risque` of `assistant/collecte.py`, visum#167). Reads SQLite strictly
-// read-only and releases the connection BEFORE calling any external calendar reader.
+// Reads SQLite strictly read-only and releases the connection BEFORE calling any external calendar reader.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// RereadAbsentOptions configures absent-event re-reading before a collection write transaction.
 type RereadAbsentOptions struct {
 	System         string
 	AccountID      *int64
@@ -25,10 +22,8 @@ type RereadAbsentOptions struct {
 	Translator     *core.Translator
 }
 
-// RereadAbsentEvents reads upcoming stored meetings missing from a complete calendar window
-// (`relire_absents`, visum#167) and re-reads them by id through reader. It NEVER mutates SQLite and
-// NEVER holds a database connection while calling reader.ReadEvent. When collection.CalendarRead is
-// nil (partial read), it does nothing so events are never cancelled on a truncated reading.
+// Never mutates SQLite nor holds a connection while calling reader.ReadEvent. Does nothing on a partial read
+// (nil CalendarRead), so events are never cancelled on a truncated reading (visum#167).
 func (d *DB) RereadAbsentEvents(ctx context.Context, reader core.ConnectorCalendarRead,
 	collection *core.Collection, opts RereadAbsentOptions) error {
 	if collection == nil || collection.CalendarRead == nil || reader == nil {
@@ -66,8 +61,7 @@ func (d *DB) RereadAbsentEvents(ctx context.Context, reader core.ConnectorCalend
 	return rereadMissingFromSource(ctx, reader, collection, toRead, opts)
 }
 
-// RereadAbsentEventsSafe wraps RereadAbsentEvents so any failure becomes a content-free warning
-// and leaves collection restored to its pre-reread state (`relire_absents_sans_risque`).
+// Any failure becomes a content-free warning and leaves collection as it was before the reread.
 func (d *DB) RereadAbsentEventsSafe(ctx context.Context, reader core.ConnectorCalendarRead,
 	collection *core.Collection, opts RereadAbsentOptions) {
 	if collection == nil {

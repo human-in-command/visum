@@ -1,7 +1,3 @@
-// Unit tests of the case reads and the group reads: the listing filters and cutoff, the
-// full case card, group listing and card with mandates, rules and trace, refusals, and the
-// read-only guarantee.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -38,7 +34,6 @@ func TestCaseListFiltersAndCutoff(t *testing.T) {
 	if err != nil || len(open.Cases) != 2 || open.Total != 2 || open.Truncated {
 		t.Fatalf("open cases by default: %+v err=%v", open, err)
 	}
-	// deadline first, no deadline last
 	if open.Cases[0].ID != 1 || open.Cases[1].ID != 2 {
 		t.Fatalf("order: %+v", open.Cases)
 	}
@@ -149,7 +144,6 @@ func TestGroupListAndShow(t *testing.T) {
 	insertRow(t, db, "regle_mode",
 		Field{Name: "groupe_id", Value: gid}, Field{Name: "mandat_id", Value: int64(3)},
 		Field{Name: "envoi", Value: "auto"}, Field{Name: "marque", Value: "marquee"})
-	// a system row and an expired mandate row: only the live ones count
 	insertRow(t, db, "regle_mode",
 		Field{Name: "groupe_id", Value: gid}, Field{Name: "envoi", Value: "proposition"},
 		Field{Name: "marque", Value: "marquee"})
@@ -164,13 +158,11 @@ func TestGroupListAndShow(t *testing.T) {
 		Field{Name: "moments", Value: `["message_received"]`}, Field{Name: "source", Value: "deduit"})
 	insertRow(t, db, "rule_target",
 		Field{Name: "rule_id", Value: ruleID}, Field{Name: "groupe_id", Value: gid})
-	// a retired rule does not count
 	retired := insertRow(t, db, "rule",
 		Field{Name: "texte", Value: "Retired rule."}, Field{Name: "moments", Value: `["writing"]`},
 		Field{Name: "source", Value: "deduit"}, Field{Name: "retiree_le", Value: "2026-01-01T08:00:00Z"})
 	insertRow(t, db, "rule_target",
 		Field{Name: "rule_id", Value: retired}, Field{Name: "groupe_id", Value: gid})
-	// one membership journal line, an addition
 	insertRow(t, db, "historique",
 		Field{Name: "table_nom", Value: "groupe_membre"}, Field{Name: "ligne_id", Value: memberID},
 		Field{Name: "champ", Value: "membre"}, Field{Name: "apres", Value: "1"},

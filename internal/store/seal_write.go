@@ -1,6 +1,3 @@
-// The writes of a sealed person (#352, #668): the seal and its removal on the person row, and the purge of their
-// sealed messages, counted and carried out in one transaction from the SQL of seal_purge_sql.go.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -12,14 +9,13 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// SealState is a person's seal after a write.
 type SealState struct {
 	SealedAt       string // "" when not sealed
 	WritingAllowed bool   // the seal closes their reading only
 	Changed        bool
 }
 
-// sealedAtOnConn reads the `scelle_le` of one person, "" when not sealed.
+// "" when not sealed.
 func sealedAtOnConn(ctx context.Context, c *sql.Conn, personID int64) (string, error) {
 	row, err := oneRow(ctx, c, "SELECT scelle_le FROM personne WHERE id=?", personID)
 	if err != nil {
@@ -31,8 +27,7 @@ func sealedAtOnConn(ctx context.Context, c *sql.Conn, personID int64) (string, e
 	return rowString(row, "scelle_le"), nil
 }
 
-// PersonSeal seals a person on the owner's approval (paroleID), their reading only when writingAllowed; an already
-// sealed one keeps its instant and moves to the state asked for.
+// An already sealed person keeps its instant and moves to the state asked for.
 func (d *DB) PersonSeal(ctx context.Context, personID int64, writingAllowed bool, by string, paroleID int64,
 	now string) (SealState, error) {
 	out := SealState{WritingAllowed: writingAllowed}
@@ -62,7 +57,7 @@ func (d *DB) PersonSeal(ctx context.Context, personID int64, writingAllowed bool
 	return out, err
 }
 
-// PersonUnseal lifts the seal of a person; what a purge removed stays removed.
+// What a purge removed stays removed.
 func (d *DB) PersonUnseal(ctx context.Context, personID int64, by string, paroleID int64) (SealState, error) {
 	var out SealState
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -78,15 +73,14 @@ func (d *DB) PersonUnseal(ctx context.Context, personID int64, by string, parole
 	return out, err
 }
 
-// PurgeResult is what PersonPurge counted and, when applied, the recorded attachment file paths removed from the
-// database so the caller can unlink them from disk after the transaction commits.
+// The attachment paths are returned for the caller to unlink after the transaction commits.
 type PurgeResult struct {
 	Counts    core.SealPurgeCounts
 	FilePaths []string
 }
 
-// PersonPurge counts the sealed messages of a sealed person and what hangs on them and, when apply, removes them.
-// The counts are taken before the first change, from the same selection, so a dry run announces what an apply does.
+// Counts are taken before the first change, from the same selection, so a dry run announces what an
+// apply does.
 func (d *DB) PersonPurge(ctx context.Context, personID int64, by string, paroleID int64, now string,
 	apply bool) (PurgeResult, error) {
 	var out PurgeResult
@@ -158,7 +152,7 @@ func readPurgedFilePaths(ctx context.Context, c *sql.Conn) ([]string, error) {
 	return paths, nil
 }
 
-// selectPurge materializes what the purge of one person is about, before anything changes.
+// Materialized before anything changes.
 func selectPurge(ctx context.Context, c *sql.Conn, personID int64) error {
 	for _, s := range purgeSelections(personID) {
 		if _, err := c.ExecContext(ctx, s.sql, s.args...); err != nil {

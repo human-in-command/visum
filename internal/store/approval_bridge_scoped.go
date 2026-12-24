@@ -1,6 +1,5 @@
-// The approval of the control bridge cited by a key with a reach (#909): the check of the notes chat under a reach,
-// applied to a bridge message. It must be the owner's, recent and never used; every other case answers the one refusal,
-// which shows nothing of the message, and nothing is stored for it.
+// A bridge message that is not the owner's, recent and never used answers the one refusal (#909):
+// it shows nothing of the message, and nothing is stored for it.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -14,8 +13,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// CheckScopedBridgeApproval verifies the bridge message a key with a reach cites (core.VerifyScopedBridgeApproval),
-// then what it names (#796), and records and claims it in one transaction. A dry run writes nothing.
+// A dry run writes nothing.
 func (d *DB) CheckScopedBridgeApproval(ctx context.Context, req BridgeApprovalRequest, dryRun bool,
 	tr *core.Translator) (ApprovalRecord, error) {
 	refused := core.ScopedApprovalRefusal(core.ApprovalAskBridge, tr)
@@ -84,14 +82,12 @@ func (d *DB) CheckScopedBridgeApproval(ctx context.Context, req BridgeApprovalRe
 	return record, nil
 }
 
-// scopedReadFailed says a reading of the bridge ended in a refusal or a failure of the bridge.
 func scopedReadFailed(err error) bool {
 	var refusal *core.RefusalsError
 	return errors.As(err, &refusal) || core.IsBridgeFailure(err)
 }
 
-// scopedBridgeMessage is the message a key with a reach cites: its stored row when it was already verified, the bridge
-// left unread (a nil message), else the bridge answer, not recorded. The record keeps the id of a stored row.
+// A nil message means the approval was already verified and stored: the bridge is left unread.
 func (d *DB) scopedBridgeMessage(ctx context.Context, req BridgeApprovalRequest,
 	refused error) (ApprovalRecord, *core.BridgeMessage, core.ApprovalCheck, error) {
 	var none core.ApprovalCheck

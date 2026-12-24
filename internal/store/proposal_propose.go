@@ -1,8 +1,3 @@
-// The native `propose` for a received message or a first message to somebody, store side (ported from
-// `cmd_proposer`, `rafale_de`, `_mode` of `assistant/services_envoi.py` and `cmd_proposer`, `mode_personnes` of
-// `assistant/services_chat.py`): the target of a proposal, the facts the guardrails read, the one write, and what
-// the answer shows after the write (the card, the block to know, the activity of the other conversations).
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -16,14 +11,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// proposedStatus is the stored status of a message whose answer waits for the owner.
 const proposedStatus = "propose"
 
-// burstScanLimit is how many messages of the conversation the burst is looked for in.
+// In messages of the conversation.
 const burstScanLimit = 200
 
-// ProposeTarget is what a proposal answers: a received message with its burst, or a conversation opened for a first
-// message to somebody (`Message == nil`).
+// Message is nil for a conversation opened for a first message to somebody.
 type ProposeTarget struct {
 	Message     map[string]any
 	Channel     map[string]any
@@ -32,13 +25,10 @@ type ProposeTarget struct {
 	Pseudo      bool
 }
 
-// Retargeted says the burst moved the proposal to a later message than the one asked.
 func (t ProposeTarget) Retargeted() bool {
 	return t.Message != nil && mustInt(t.Message, "id") != t.RequestedID
 }
 
-// Covered are the messages the proposal covers: the earlier ones of the burst, then the target; empty for a first
-// message with no origin message.
 func (t ProposeTarget) Covered() []map[string]any {
 	if t.Message == nil {
 		return nil
@@ -46,7 +36,6 @@ func (t ProposeTarget) Covered() []map[string]any {
 	return append(slices.Clone(t.Precedents), t.Message)
 }
 
-// ProposeMessage reads the message of a proposal and its conversation (`_message`). An unknown one is ErrMessageNotFound.
 func (d *DB) ProposeMessage(ctx context.Context, messageID int64) (message, channel map[string]any, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		if message, err = oneRow(ctx, c, readableMessageByIDSQL(), messageID); err != nil {
@@ -66,8 +55,6 @@ func (d *DB) ProposeMessage(ctx context.Context, messageID int64) (message, chan
 	return message, channel, err
 }
 
-// ProposeTargetOf finds the message a proposal answers (`rafale_de`): the last message of the burst of the same person
-// in the conversation, or exactly the one asked. The earlier messages of the burst that are still open come with it.
 func (d *DB) ProposeTargetOf(ctx context.Context, message, channel map[string]any, exact bool) (ProposeTarget, error) {
 	target := ProposeTarget{Message: message, Channel: channel, RequestedID: mustInt(message, "id")}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -99,7 +86,6 @@ func (d *DB) ProposeTargetOf(ctx context.Context, message, channel map[string]an
 	return target, err
 }
 
-// burstScan reads the last messages of a conversation as the burst rule sees them, and the status of each.
 func burstScan(ctx context.Context, c *sql.Conn, channelID int64) ([]core.TriageMessage, map[int64]string, error) {
 	rows, err := rowMap(ctx, c, "SELECT id, recu_le, emetteur, de_titulaire, statut, auteur_personne_id FROM message "+
 		"WHERE canal_id=? ORDER BY recu_le DESC, id DESC LIMIT ?", channelID, burstScanLimit)
@@ -121,7 +107,6 @@ func burstScan(ctx context.Context, c *sql.Conn, channelID int64) ([]core.Triage
 	return metas, statusOf, nil
 }
 
-// messageRow reads one message, or says it is not there.
 func messageRow(ctx context.Context, c *sql.Conn, id int64) (map[string]any, error) {
 	row, err := oneRow(ctx, c, readableMessageByIDSQL(), id)
 	if err != nil {
@@ -133,20 +118,17 @@ func messageRow(ctx context.Context, c *sql.Conn, id int64) (map[string]any, err
 	return row, nil
 }
 
-// openStatus is a status of a message nobody handled yet, or whose answer waits for the owner.
 func openStatus(status string) bool {
 	return status == proposedStatus || slices.Contains(core.ActiveMessageStatuses, status)
 }
 
-// ProposeFacts are what the guardrails of a proposal read: the mode, the contacts, the attachments and the reactions.
 type ProposeFacts struct {
 	Mode          core.SendMode
 	Interlocutors []core.SendInterlocutor
 	Checks        core.ProposeChecks
 }
 
-// ProposeFactsOf locks the mode of the target and reads what the refusals look at. The due mandates expire first, as
-// `_mode` does: that is the one write of this step, and it stays even when a refusal follows.
+// The due mandates expire first: that one write stays even when a refusal follows.
 func (d *DB) ProposeFactsOf(ctx context.Context, target ProposeTarget, now, defaultMark string,
 	tr *core.Translator) (ProposeFacts, error) {
 	var facts ProposeFacts
@@ -187,8 +169,7 @@ func (d *DB) ProposeFactsOf(ctx context.Context, target ProposeTarget, now, defa
 	return facts, err
 }
 
-// ProposePersonFactsOf resolves the matrix mode for a first message to `personIDs` (`mode_personnes`), expiring due
-// mandates first. That expiry is the one write of this step and persists even when a refusal follows.
+// The due mandates expire first: that one write stays even when a refusal follows.
 func (d *DB) ProposePersonFactsOf(ctx context.Context, target ProposeTarget, personIDs []int64, names, now,
 	defaultMark string, tr *core.Translator) (ProposeFacts, error) {
 	var facts ProposeFacts
@@ -214,7 +195,7 @@ func (d *DB) ProposePersonFactsOf(ctx context.Context, target ProposeTarget, per
 	return facts, err
 }
 
-// ignoredTopicOf is the topic of a message that does not drive the matrix: it is not an explicit one.
+// A topic that is not explicit does not drive the matrix.
 func ignoredTopicOf(message map[string]any) *core.IgnoredTopic {
 	id := intPtr(message, "sujet_id")
 	if id == nil || rowString(message, "sujet_source") == "explicite" {
@@ -223,7 +204,6 @@ func ignoredTopicOf(message map[string]any) *core.IgnoredTopic {
 	return &core.IgnoredTopic{ID: *id, Inherited: rowString(message, "sujet_source") == "herite"}
 }
 
-// ownerReactionsOn are the reactions the owner placed by hand on these messages and kept (`reactions_titulaire`).
 func ownerReactionsOn(ctx context.Context, c *sql.Conn, messages []map[string]any) ([]core.OwnerReaction, error) {
 	ids := make([]int64, len(messages))
 	for i, m := range messages {
@@ -241,15 +221,12 @@ func ownerReactionsOn(ctx context.Context, c *sql.Conn, messages []map[string]an
 	return out, nil
 }
 
-// ProposeToneInput is a text whose tone is checked before it is proposed.
 type ProposeToneInput struct {
 	Text      string
 	Target    ProposeTarget
 	PersonIDs []int64
 }
 
-// ProposeTone checks the tone of the text as `verifier_ton_ou_reutiliser` does for a proposal: the style of each
-// contact of the conversation is the one that applies to them here. A conversation with no tone to check gives found false.
 func (d *DB) ProposeTone(ctx context.Context, in ProposeToneInput, tr *core.Translator) (ToneResult, bool, error) {
 	channelID := mustInt(in.Target.Channel, "id")
 	channel, err := d.PreflightChannelOf(ctx, channelID)
@@ -272,7 +249,6 @@ func (d *DB) ProposeTone(ctx context.Context, in ProposeToneInput, tr *core.Tran
 	return d.ToneOrReuse(ctx, ToneRequest{Text: normalized, Raw: in.Text, Channel: *channel, Styles: styles, MessageID: messageID})
 }
 
-// toneStylesOf are the validated style rules that apply to each of the people in this conversation (`resoudre_pour`).
 func (d *DB) toneStylesOf(ctx context.Context, personIDs []int64, channel *PreflightChannel, topicID *int64,
 	tr *core.Translator) ([]core.ToneStyle, error) {
 	var styles []core.ToneStyle
@@ -304,7 +280,6 @@ func (d *DB) toneStylesOf(ctx context.Context, personIDs []int64, channel *Prefl
 	return styles, err
 }
 
-// ProposeWriteInput is one proposal to write.
 type ProposeWriteInput struct {
 	Target     ProposeTarget
 	Facts      ProposeFacts
@@ -318,9 +293,6 @@ type ProposeWriteInput struct {
 	Translator *core.Translator
 }
 
-// ProposeWrite writes the proposal and puts the messages it covers under it, in one transaction: for a first message
-// without an origin message, a fresh proposal row is inserted; otherwise the entry of the message still open is
-// rewritten or inserted, and the target plus each open earlier message of the burst take the status "propose".
 func (d *DB) ProposeWrite(ctx context.Context, in ProposeWriteInput) (int64, error) {
 	var proposalID int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -371,10 +343,9 @@ func (d *DB) ProposeWrite(ctx context.Context, in ProposeWriteInput) (int64, err
 	return proposalID, err
 }
 
-// ProposeShownInput is what the answer of a proposal shows after the write.
 type ProposeShownInput struct {
 	Target        ProposeTarget
-	PersonIDs     []int64 // the contacts of the conversation, the owner left out
+	PersonIDs     []int64
 	ProposalID    int64
 	Text          string
 	Now           string
@@ -384,17 +355,15 @@ type ProposeShownInput struct {
 	Translator    *core.Translator
 }
 
-// ProposeShown is the card, the block to know, the activity of the other conversations and the warnings they give.
 type ProposeShown struct {
 	Card      core.Value
 	ToKnow    core.OrderedObject
 	Activity  *core.ActivityPreview
 	Freshness *core.FreshnessReport
-	Warnings  []string // the parts that could not be read, in the order they were tried
+	Warnings  []string
 }
 
-// ProposeShownOf reads what the answer shows, and records the rules it showed. A part that cannot be read is left out
-// with a warning: it never stops the command.
+// A part that cannot be read is left out with a warning: it never stops the command.
 func (d *DB) ProposeShownOf(ctx context.Context, in ProposeShownInput) ProposeShown {
 	tr := in.Translator
 	out := ProposeShown{Card: core.NullValue()}
@@ -421,7 +390,6 @@ func (d *DB) ProposeShownOf(ctx context.Context, in ProposeShownInput) ProposeSh
 	return out
 }
 
-// proposeCard is the card shown to the owner: each message received word for word, then the reply (`carte`).
 func (d *DB) proposeCard(ctx context.Context, in ProposeShownInput) (string, error) {
 	tr := in.Translator
 	var messages []core.CardMessage
@@ -458,7 +426,6 @@ func (d *DB) proposeCard(ctx context.Context, in ProposeShownInput) (string, err
 	return core.MessageCard(tr, messages, in.Text), nil
 }
 
-// proposeSituation is what the block to know is about: the contacts, the conversation, the message and its burst.
 func (d *DB) proposeSituation(in ProposeShownInput) ToKnowSituation {
 	var authorID *int64
 	if in.Target.Message != nil {
@@ -472,7 +439,6 @@ func (d *DB) proposeSituation(in ProposeShownInput) ToKnowSituation {
 	return sit
 }
 
-// traceRules records which rules the answer showed, for this proposal (`tracer`).
 func (d *DB) traceRules(ctx context.Context, trace []ruleTraceEntry, proposalID int64, now string) error {
 	if len(trace) == 0 {
 		return nil
@@ -491,8 +457,7 @@ func (d *DB) traceRules(ctx context.Context, trace []ruleTraceEntry, proposalID 
 	})
 }
 
-// proposeActivity is the activity of the other conversations about the same people and topic since the message, and the
-// freshness of the collection (`activite_et_fraicheur`). Neither blocks anything.
+// Advisory only: neither the activity nor the freshness blocks anything.
 func (d *DB) proposeActivity(ctx context.Context, in ProposeShownInput) (*core.ActivityPreview, *core.FreshnessReport, error) {
 	tr := in.Translator
 	owners, err := d.OwnerPersonIDs(ctx)
@@ -537,13 +502,10 @@ func (d *DB) proposeActivity(ctx context.Context, in ProposeShownInput) (*core.A
 	return preview, freshness, nil
 }
 
-// ChannelSystem is the connector the conversation belongs to, "" when it names none.
 func (t ProposeTarget) ChannelSystem() string { return rowString(t.Channel, "systeme") }
 
-// ChannelType is the type of the conversation.
 func (t ProposeTarget) ChannelType() string { return rowString(t.Channel, "type") }
 
-// PersonIDs are the contacts of the conversation who are not the owner, as the matrix knows them.
 func (f ProposeFacts) PersonIDs() []int64 {
 	ids := []int64{}
 	for _, who := range f.Interlocutors {
@@ -554,7 +516,6 @@ func (f ProposeFacts) PersonIDs() []int64 {
 	return ids
 }
 
-// PrecedentIDs are the earlier messages of the burst the proposal covers.
 func (t ProposeTarget) PrecedentIDs() []int64 {
 	ids := make([]int64, len(t.Precedents))
 	for i, m := range t.Precedents {
@@ -563,8 +524,6 @@ func (t ProposeTarget) PrecedentIDs() []int64 {
 	return ids
 }
 
-// proposeActivitySince returns the lower bound for external activity: the message timestamp, else the latest
-// received message of an existing chat, falling back to the recent activity window.
 func (d *DB) proposeActivitySince(ctx context.Context, target ProposeTarget, channelID int64, now string) (string, error) {
 	if target.Message != nil {
 		return rowString(target.Message, "recu_le"), nil
@@ -588,7 +547,7 @@ func (d *DB) proposeActivitySince(ctx context.Context, target ProposeTarget, cha
 	return core.RecentWindowStart(now, core.RecentActivityDays)
 }
 
-// TargetID is the message the proposal answers, 0 when there is no origin message.
+// 0 when there is no origin message.
 func (t ProposeTarget) TargetID() int64 {
 	if t.Message == nil {
 		return 0

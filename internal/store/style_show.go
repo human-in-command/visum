@@ -1,6 +1,3 @@
-// Reading one style line and resolving a style (ported from `style_voir` and `style_resoudre` of
-// `assistant/services_style.py`, with `trouver_canal` and `contexte_depuis_base`). Strictly read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -13,14 +10,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// StyleChainLine is one step of a line's replacement chain (`remplace_chaine`).
 type StyleChainLine struct {
 	ID         int64  `json:"id"`
 	Status     string `json:"status"`
 	InProgress bool   `json:"in_progress"`
 }
 
-// StyleApprovalLine is the owner's word behind a style line, as stored.
 type StyleApprovalLine struct {
 	ID             int64   `json:"id"`
 	ChannelThread  *int64  `json:"channel_thread"`
@@ -32,7 +27,6 @@ type StyleApprovalLine struct {
 	Citation       *string `json:"citation"`
 }
 
-// StyleHistoryLine is one `historique` line of a style row, as stored.
 type StyleHistoryLine struct {
 	Field  string  `json:"field"`
 	Before *string `json:"before"`
@@ -41,7 +35,6 @@ type StyleHistoryLine struct {
 	At     *string `json:"at"`
 }
 
-// StyleShowResult is the answer of `style show`.
 type StyleShowResult struct {
 	StyleLineView
 	ValidFrom     string             `json:"valid_from"`
@@ -51,12 +44,11 @@ type StyleShowResult struct {
 	History       []StyleHistoryLine `json:"history"`
 }
 
-// styleShowSQL reads one joined style row, sealed scopes excluded (#695): a sealed style answers not found.
+// Sealed scopes are excluded: a sealed style answers not found (#695).
 func styleShowSQL() string {
 	return styleJoinedQuery + " WHERE st.id=? AND " + unsealedStyleCondition("st")
 }
 
-// StyleShow is `style show` (style_voir).
 func (d *DB) StyleShow(ctx context.Context, id int64, tr *core.Translator) (StyleShowResult, error) {
 	var result StyleShowResult
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -72,7 +64,7 @@ func (d *DB) StyleShow(ctx context.Context, id int64, tr *core.Translator) (Styl
 			ValidFrom:     rowString(row, "valide_du"), ValidTo: textPtr(row, "valide_au"),
 			ReplacesChain: []StyleChainLine{}, History: []StyleHistoryLine{},
 		}
-		// The replacement chain, newest replacement first, bounded as the Python walk is.
+		// Bounded as the Python walk is.
 		current := row
 		for steps := 0; steps < 20; steps++ {
 			replacesID, ok := mapInt(current, "remplace_id")
@@ -127,8 +119,6 @@ func (d *DB) StyleShow(ctx context.Context, id int64, tr *core.Translator) (Styl
 	return result, nil
 }
 
-// FindStyleChannelOnConn is `trouver_canal` of the style service: by numeric id, else by exact
-// title, an ambiguous title refused.
 func FindStyleChannelOnConn(ctx context.Context, c *sql.Conn, ref string, tr *core.Translator) (map[string]any, error) {
 	ref = strings.TrimSpace(ref)
 	translator := ruleTranslator(tr)
@@ -165,7 +155,6 @@ func FindStyleChannelOnConn(ctx context.Context, c *sql.Conn, ref string, tr *co
 	return rows[0], nil
 }
 
-// StyleResolveContext is the context a resolution ran for, as shown.
 type StyleResolveContext struct {
 	Person      *string `json:"person"`
 	Channel     *string `json:"channel"`
@@ -173,7 +162,6 @@ type StyleResolveContext struct {
 	Topic       *string `json:"topic"`
 }
 
-// StyleResolveResult is the answer of `style resolve`.
 type StyleResolveResult struct {
 	Style            core.StyleValues       `json:"style"`
 	UsedLines        []int64                `json:"used_lines"`
@@ -186,7 +174,6 @@ type StyleResolveResult struct {
 	Warning          *string                `json:"warning,omitempty"`
 }
 
-// StyleResolveOptions is the read of `style resolve`: references as given, resolved here.
 type StyleResolveOptions struct {
 	PersonRef   string
 	ChannelRef  string
@@ -195,7 +182,7 @@ type StyleResolveOptions struct {
 	Translator  *core.Translator
 }
 
-// StyleResolve is `style resolve` (style_resoudre). The second answer is the person-resolution note.
+// The second answer is the person-resolution note.
 func (d *DB) StyleResolve(ctx context.Context, opts StyleResolveOptions) (StyleResolveResult, string, error) {
 	tr := ruleTranslator(opts.Translator)
 	var result StyleResolveResult
@@ -228,7 +215,6 @@ func (d *DB) StyleResolve(ctx context.Context, opts StyleResolveOptions) (StyleR
 				return err
 			}
 		}
-		// The context from the base (`contexte_depuis_base`).
 		groupRows, err := rowMap(ctx, c,
 			"SELECT groupe_id FROM groupe_membre WHERE personne_id=? AND valide_au IS NULL", personID)
 		if err != nil {

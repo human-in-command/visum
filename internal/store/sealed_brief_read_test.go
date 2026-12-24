@@ -1,6 +1,4 @@
-// Pure SQL-text tests of the brief, to-handle and preflight-open reads hiding derived text of sealed
-// persons (#695, #352): every query carries the matching unsealed condition, with the alias its query
-// gives the table. No database is opened.
+// Derived text of sealed persons must stay hidden from these reads (#695, #352).
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -10,7 +8,6 @@ import (
 	"testing"
 )
 
-// TestBriefSQLCarriesUnsealedConditions checks each brief query hides the sealed rows of its store.
 func TestBriefSQLCarriesUnsealedConditions(t *testing.T) {
 	cases := []struct {
 		name string
@@ -32,8 +29,6 @@ func TestBriefSQLCarriesUnsealedConditions(t *testing.T) {
 	}
 }
 
-// TestToHandleSQLCarriesUnsealedConditions checks each to-handle query hides the sealed rows of its
-// store, follow-ups and closed-without-reply included.
 func TestToHandleSQLCarriesUnsealedConditions(t *testing.T) {
 	cases := []struct {
 		name string
@@ -54,7 +49,6 @@ func TestToHandleSQLCarriesUnsealedConditions(t *testing.T) {
 	}
 }
 
-// TestAwaitingLastSQLHidesSealed checks the awaiting-reply view reads unsealed messages only.
 func TestAwaitingLastSQLHidesSealed(t *testing.T) {
 	for _, want := range []string{unsealedMessageCondition("message"), unsealedMessageCondition("m")} {
 		if !strings.Contains(awaitingLastSQL, want) {
@@ -63,8 +57,6 @@ func TestAwaitingLastSQLHidesSealed(t *testing.T) {
 	}
 }
 
-// TestPreflightOpenSQLCarriesUnsealedConditions checks the preflight-open context hides sealed-only
-// cases and sealed styles.
 func TestPreflightOpenSQLCarriesUnsealedConditions(t *testing.T) {
 	casesSQL := preflightOpenCasesSQL("?,?")
 	if !strings.Contains(casesSQL, unsealedCaseCondition("d")) {

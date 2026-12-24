@@ -1,6 +1,3 @@
-// What the owner reads and sets of the origins (#930): the elements of a card with where each comes from, and the
-// command that puts the ones of no known origin in a space, or declares them common to every agent.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -15,14 +12,14 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// CardElement is one element of a card and what is known of its origin, nothing for an unknown one.
+// No origin means an unknown one.
 type CardElement struct {
 	Table   string
 	ID      int64
 	Origins []string // "common", "space:<slug>", "key:<label>", "account:<slug>", "message"
 }
 
-// personElementsSQL reads the elements as (table, id) pairs, of one person, or of all of them for 0.
+// A personID of 0 reads the elements of everybody.
 func personElementsSQL(personID int64) string {
 	id := strconv.FormatInt(personID, 10)
 	arm := func(table, where, of string) string {
@@ -41,13 +38,12 @@ func personElementsSQL(personID int64) string {
 	}, " UNION ALL ")
 }
 
-// LimitedKeysExist says some key in service has a reach, so that origins matter.
 func (d *DB) LimitedKeysExist(ctx context.Context) (bool, error) {
 	return d.countsSome(ctx, "SELECT COUNT(*) FROM main.client_key WHERE revoked_at IS NULL AND id IN "+
 		"(SELECT client_key_id FROM main.client_key_reach)")
 }
 
-// CardOrigins reads the elements of one card with where each comes from. For a call without a reach only.
+// For a call without a reach only.
 func (d *DB) CardOrigins(ctx context.Context, personID int64) ([]CardElement, error) {
 	out := []CardElement{}
 	if d.reach != nil || personID == 0 {
@@ -111,15 +107,13 @@ func originWord(o core.ElementOrigin, names map[string]string) string {
 	return "message"
 }
 
-// Placing is what `person place` did to the elements asked for: how many it placed, how many still have no known
-// origin, and how many the owner had placed elsewhere, with where ("common", or a space slug).
+// Where the owner had placed the Elsewhere ones: "common", or a space slug.
 type Placing struct {
 	Placed, Left, Elsewhere int
 	Where                   []string
 }
 
-// PlaceElements gives an origin to every element of one person, or of all of them for 0, that has none: a space, or
-// common to every agent for space 0. One already placed is left where it is.
+// A personID of 0 is everybody, space 0 is common to every agent; an element already placed is left where it is.
 func (d *DB) PlaceElements(ctx context.Context, personID, spaceID int64) (Placing, error) {
 	column, value := "commun", int64(1)
 	if spaceID != 0 {
@@ -170,7 +164,6 @@ func (d *DB) PlaceElements(ctx context.Context, personID, spaceID int64) (Placin
 	return out, nil
 }
 
-// spaceSlugsOnConn is the slug of every space, by id.
 func spaceSlugsOnConn(ctx context.Context, c *sql.Conn) (map[int64]string, error) {
 	rows, err := rowMap(ctx, c, "SELECT id, slug FROM espace")
 	if err != nil {
@@ -183,8 +176,7 @@ func spaceSlugsOnConn(ctx context.Context, c *sql.Conn) (map[int64]string, error
 	return out, nil
 }
 
-// placedElsewhere is where the owner had placed an element, when it is not where it is now asked to go: "" otherwise.
-// Space 0 is common. Pure.
+// "" when the owner had not placed it elsewhere than asked. Space 0 is common.
 func placedElsewhere(origins []core.ElementOrigin, spaceID int64, spaces map[int64]string) string {
 	for _, o := range origins {
 		switch {
@@ -197,9 +189,8 @@ func placedElsewhere(origins []core.ElementOrigin, spaceID int64, spaces map[int
 	return ""
 }
 
-// ClearPlaced takes back what the owner placed on one person, or on all of them for 0: the spaces and "common". What
-// a key or a message gives stays. It answers how many elements it took an origin from, and how many of those asked for
-// are of no known origin.
+// Takes back only what the owner placed (spaces, "common"): what a key or a message gives stays.
+// A personID of 0 is everybody.
 func (d *DB) ClearPlaced(ctx context.Context, personID int64) (cleared, left int, err error) {
 	err = d.tx(ctx, func(c *sql.Conn) error {
 		rows, err := rowMap(ctx, c, personElementsSQL(personID))
@@ -227,7 +218,7 @@ func (d *DB) ClearPlaced(ctx context.Context, personID int64) (cleared, left int
 	return cleared, left, nil
 }
 
-// unplacedOnConn counts the elements of one person, or of all of them for 0, that have no known origin.
+// A personID of 0 counts everybody.
 func unplacedOnConn(ctx context.Context, c *sql.Conn, personID int64) (int, error) {
 	origins, err := elementOrigins(ctx, c, nil)
 	if err != nil {

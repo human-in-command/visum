@@ -1,6 +1,4 @@
-// Writing pre-flights (ported from `cmd_confirmer` and `cmd_annuler` of `assistant/services_preflight.py`): the stored
-// facts a confirmation reads, the binding of the confirmed text, and the cancellation. One transaction for each write.
-// Python journals neither of them in `historique`, and nor does this.
+// Neither a confirmation nor a cancellation is journaled in `historique`, as in Python.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -13,8 +11,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// PreflightFacts is a stored pre-flight as a write reads it. Mode and Context are the stored JSON, as written.
-// ChannelType is "" when the channel is not in the database.
+// Mode and Context are the stored JSON, as written. ChannelType is "" when the channel is not in the database.
 type PreflightFacts struct {
 	ID             int64
 	State          string
@@ -30,10 +27,10 @@ type PreflightFacts struct {
 	ChannelID      *int64
 	SpaceID        *int64
 	AccountID      *int64
-	EventID        *int64 // the calendar event an agenda action is about
-	MessageID      *int64 // the message a reply answers
+	EventID        *int64
+	MessageID      *int64
 	TopicID        *int64
-	Recipients     string // the stored JSON list
+	Recipients     string
 	SeenMessages   string // the stored JSON list of the references already shown, "" when none
 	ToReconfirm    bool
 	TextSeal       string // the seal of the text last confirmed, "" when none
@@ -44,8 +41,7 @@ type PreflightFacts struct {
 	SendID         *int64 // the send that consumed it, nil while none did
 }
 
-// PreflightFactsOf reads one pre-flight by its reference (`charger`). An unreadable or absent reference is
-// ErrPreflightNotFound.
+// An unreadable or absent reference is ErrPreflightNotFound.
 func (d *DB) PreflightFactsOf(ctx context.Context, reference string) (PreflightFacts, error) {
 	id, err := core.ParsePreflightReference(reference)
 	if err != nil {
@@ -98,8 +94,7 @@ func (d *DB) PreflightFactsOf(ctx context.Context, reference string) (PreflightF
 	return facts, nil
 }
 
-// ActiveCommitmentMandate says whether an active mandate allows commitments (`engagement_du_mandat`): the mandate the
-// mode names, when it is active, carries the field and serves the caller.
+// True only for the mandate the mode names, when it is active, carries the field and serves the caller.
 func (d *DB) ActiveCommitmentMandate(ctx context.Context, mandateID *int64) (bool, error) {
 	if mandateID == nil {
 		return false, nil
@@ -113,7 +108,6 @@ func (d *DB) ActiveCommitmentMandate(ctx context.Context, mandateID *int64) (boo
 	return allowed, err
 }
 
-// MessageSubjectOf reads the stored subject of one message, "" when absent.
 func (d *DB) MessageSubjectOf(ctx context.Context, id int64) (string, error) {
 	subject := ""
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -127,7 +121,6 @@ func (d *DB) MessageSubjectOf(ctx context.Context, id int64) (string, error) {
 	return subject, err
 }
 
-// PreflightBinding is what a confirmation writes: the text, its seal, the instant, the context as it is stored.
 type PreflightBinding struct {
 	ID             int64
 	Text           string
@@ -141,8 +134,8 @@ type PreflightBinding struct {
 	MailSeal       *string
 }
 
-// BindPreflight confirms a pre-flight that is open or confirmed and not reserved by a send, in one transaction, and
-// says whether it did (`cmd_confirmer`). False: another call used it in the meantime, nothing was written.
+// Only a pre-flight open or confirmed and not reserved by a send is bound. False: another call used it in the
+// meantime, nothing was written.
 func (d *DB) BindPreflight(ctx context.Context, in PreflightBinding) (bool, error) {
 	done := false
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -177,8 +170,7 @@ func (d *DB) BindPreflight(ctx context.Context, in PreflightBinding) (bool, erro
 	return done, err
 }
 
-// CancelPreflight cancels a pre-flight that is open or confirmed and not reserved by a send, in one transaction, and
-// says whether it did (`cmd_annuler`).
+// Only a pre-flight open or confirmed and not reserved by a send is cancelled.
 func (d *DB) CancelPreflight(ctx context.Context, id int64) (bool, error) {
 	done := false
 	err := d.tx(ctx, func(c *sql.Conn) error {

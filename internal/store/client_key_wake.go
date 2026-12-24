@@ -13,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// KeyWakeCommands answers the wake command of every active key that has one, by key id.
 func (d *DB) KeyWakeCommands(ctx context.Context) ([]core.KeyWakeCommand, error) {
 	var out []core.KeyWakeCommand
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -31,8 +30,7 @@ func (d *DB) KeyWakeCommands(ctx context.Context) ([]core.KeyWakeCommand, error)
 	return out, nil
 }
 
-// SetKeyWakeCommand writes the wake command of an active key, or removes it when command is empty. sql.ErrNoRows when
-// the key does not exist, ErrClientKeyRevoked when it is revoked.
+// An empty command removes it. sql.ErrNoRows for an unknown key, ErrClientKeyRevoked for a revoked one.
 func (d *DB) SetKeyWakeCommand(ctx context.Context, wake core.KeyWakeCommand, actor string) (ClientKeyRecord, error) {
 	var out ClientKeyRecord
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -60,8 +58,8 @@ func (d *DB) SetKeyWakeCommand(ctx context.Context, wake core.KeyWakeCommand, ac
 	return out, nil
 }
 
-// SubscribedKeyLabel is the label of a key that has a wake-up subscription, "" for any other: the cards of the owner's
-// thread name the agent only once the owner told several apart.
+// "" for a key without a wake-up subscription: the owner's thread cards name the agent only once the owner
+// told several apart.
 func (d *DB) SubscribedKeyLabel(ctx context.Context, keyID int64) (string, error) {
 	label := ""
 	err := d.readConn(ctx, func(c *sql.Conn) error {

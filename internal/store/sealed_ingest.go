@@ -1,6 +1,4 @@
-// Ingest side of the sealed persons (#352): reads who is sealed and who takes part in a conversation, stored and in
-// the collected batch, for the decision of sealed_filter.go. Persons are only looked up by their identifiers, never
-// created or completed here. When nobody is sealed, nothing more is read.
+// Persons are only looked up by their identifiers here, never created or completed (#352).
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -13,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// sealedIngest is the part of an ingest batch the sealed persons need.
 type sealedIngest struct {
 	sealed         map[int64]bool // sealed persons; their messages are dropped
 	sourceChannels map[string]*core.SourceChannel
@@ -38,8 +35,7 @@ func loadSealedPersonsOnConn(ctx context.Context, c *sql.Conn) (map[int64]bool, 
 	return out, nil
 }
 
-// sealedIdentity says whether the identifiers of a collected person are the owner's or a sealed person's. One sealed
-// match is enough.
+// One sealed match is enough.
 func (b *ingestBatch) sealedIdentity(ctx context.Context, c *sql.Conn, mail, accountID, appID, phone,
 	messagingID string) (sealedParticipant, error) {
 	var out sealedParticipant
@@ -66,7 +62,6 @@ func (b *ingestBatch) sealedIdentity(ctx context.Context, c *sql.Conn, mail, acc
 	return out, nil
 }
 
-// sealedMessage reports whether a collected message of the channel must be dropped.
 func (b *ingestBatch) sealedMessage(ctx context.Context, c *sql.Conn, m core.SourceMessage,
 	channelID int64, channelType string) (bool, error) {
 	if len(b.sealed) == 0 {
@@ -88,8 +83,7 @@ func (b *ingestBatch) sealedMessage(ctx context.Context, c *sql.Conn, m core.Sou
 	return dropsSealedMessage(author.Sealed, channelType, participants), nil
 }
 
-// mailParticipants are the recipients of a collected mail, the blind copies among its typed addresses
-// included.
+// The blind copies among the typed addresses are participants too.
 func mailParticipants(m core.SourceMessage) []core.SourceRecipient {
 	if m.MailFacts == nil {
 		return m.Recipients
@@ -97,9 +91,8 @@ func mailParticipants(m core.SourceMessage) []core.SourceRecipient {
 	return append(append([]core.SourceRecipient{}, m.Recipients...), m.MailFacts.Addresses...)
 }
 
-// conversationParticipants gathers the stored participants of a channel and those the batch brings: a new
-// conversation is judged on the whole batch, not on the messages written before this one. Cached per channel
-// ref, which a rolled-back savepoint cannot hand to another channel.
+// A new conversation is judged on the whole batch, not on the messages written before this one. Cached per
+// channel ref, which a rolled-back savepoint cannot hand to another channel.
 func (b *ingestBatch) conversationParticipants(ctx context.Context, c *sql.Conn, ref string,
 	channelID int64) ([]sealedParticipant, error) {
 	if cached, ok := b.participants[ref]; ok {

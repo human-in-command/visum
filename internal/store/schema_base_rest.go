@@ -1,11 +1,8 @@
-// The second half of the schema Visum 0.3.2 shipped (migration 23, BASE): its last tables, its indexes, its views and
-// the two triggers of the full-text index. The text is the Python one byte for byte (assistant/noyau/schema.py,
-// MIGRATIONS[BASE]): never edit it; a change of schema is a new migration.
+// Migration 23 of Visum 0.3.2, the Python text byte for byte: never edit it; a change of schema is a new
+// migration.
 
 package store
 
-// baseSQLTail is the second half of BaseSQL, from the table historique to the end.
-//
 //nolint:misspell // the shared French DDL of the Python schema, byte for byte
 const baseSQLTail = `CREATE TABLE "historique" (
   id INTEGER PRIMARY KEY, cree_le TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),

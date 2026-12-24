@@ -1,5 +1,3 @@
-// The cut `--space` makes in the local views (#646): the space, its conversations, and what of a list belongs to
-// them. Read-only.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -12,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// SpaceScopeOf reads the conversations of one space.
 func (d *DB) SpaceScopeOf(ctx context.Context, spaceID int64) (*core.SpaceScope, error) {
 	scope := &core.SpaceScope{ID: spaceID, Channels: map[int64]bool{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -31,7 +28,6 @@ func (d *DB) SpaceScopeOf(ctx context.Context, spaceID int64) (*core.SpaceScope,
 	return scope, nil
 }
 
-// scopedPairs keeps the messages of the space.
 func scopedPairs(pairs []TriagePair, scope *core.SpaceScope) []TriagePair {
 	if scope == nil {
 		return pairs
@@ -45,7 +41,6 @@ func scopedPairs(pairs []TriagePair, scope *core.SpaceScope) []TriagePair {
 	return kept
 }
 
-// scopedEvents keeps the events of the space.
 func scopedEvents(events []core.AgendaEvent, scope *core.SpaceScope) []core.AgendaEvent {
 	if scope == nil {
 		return events
@@ -59,7 +54,6 @@ func scopedEvents(events []core.AgendaEvent, scope *core.SpaceScope) []core.Agen
 	return kept
 }
 
-// scopedRows keeps the rows whose column names a conversation of the space.
 func scopedRows(rows []map[string]any, column string, scope *core.SpaceScope) []map[string]any {
 	if scope == nil {
 		return rows
@@ -73,7 +67,6 @@ func scopedRows(rows []map[string]any, column string, scope *core.SpaceScope) []
 	return kept
 }
 
-// scopedCases keeps the cases with a message in a conversation of the space.
 func scopedCases(ctx context.Context, c *sql.Conn, cases []core.CaseRow, scope *core.SpaceScope) ([]core.CaseRow, error) {
 	if scope == nil {
 		return cases, nil

@@ -1,7 +1,5 @@
-// The reason of a wake-up as a client key reads it (#797): the collection wakes for the automatic channels of every key,
-// and a key never learns from a wake-up that a channel is automatic under the mandate of another. One rule
-// (core.ShownWakeupReason) for the reads of a wake-up, for the report of the pass that raised it, for the line its wake
-// command receives and for its subscriptions by reason (#433). These are guards: they read `main` (reach_guards.go).
+// A client key never learns from a wake-up that a channel is automatic under another's mandate (#797).
+// These are guards: they read `main` (reach_guards.go).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -24,7 +22,6 @@ const (
 	guardPersonGroupsSQL = "SELECT personne_id, groupe_id FROM main.groupe_membre WHERE valide_au IS NULL"
 )
 
-// wokenMessagesOnConn reads messages as the mode lines weigh them, by id.
 func wokenMessagesOnConn(ctx context.Context, c *sql.Conn, ids []int64) (map[int64]core.WokenMessage, error) {
 	groupRows, err := rowMap(ctx, c, guardPersonGroupsSQL)
 	if err != nil {
@@ -46,7 +43,6 @@ func wokenMessagesOnConn(ctx context.Context, c *sql.Conn, ids []int64) (map[int
 	return out, nil
 }
 
-// wokenMessageFrom is one row of guardWokenMessagesSQL with the groups of its author. Pure.
 func wokenMessageFrom(row map[string]any, groups map[int64][]int64) core.WokenMessage {
 	author := core.SendInterlocutor{PersonID: intPtr(row, "auteur_personne_id")}
 	if author.PersonID != nil {
@@ -57,14 +53,11 @@ func wokenMessageFrom(row map[string]any, groups map[int64][]int64) core.WokenMe
 		Interlocutors: []core.SendInterlocutor{author}}}
 }
 
-// showWakeupsOnConn gives the rows of `reveil` the reason the caller reads.
 func (d *DB) showWakeupsOnConn(ctx context.Context, c *sql.Conn, rows ...map[string]any) error {
 	return d.showWakeupsToOnConn(ctx, c, d.keyCaller, rows...)
 }
 
-// showWakeupsToOnConn is showWakeupsOnConn for the caller given: the key a wake-up is delivered to, when it is the
-// collection that tells it. A wake-up that reads as an incoming message loses the detail that says otherwise. The mode
-// lines are read only when a row holds the automatic reason.
+// A wake-up that reads as an incoming message loses the detail that says otherwise.
 func (d *DB) showWakeupsToOnConn(ctx context.Context, c *sql.Conn, by core.KeyCaller, rows ...map[string]any) error {
 	automatic := []int64{}
 	for _, row := range rows {
@@ -90,8 +83,8 @@ func (d *DB) showWakeupsToOnConn(ctx context.Context, c *sql.Conn, by core.KeyCa
 	return nil
 }
 
-// cutCheckpointOfOthers leaves a limited key the checkpoint of its own wake-ups only (visum#924): the numbers of
-// another are counted over conversations it may not reach.
+// A limited key keeps the checkpoint of its own wake-ups only (visum#924): another's numbers are counted
+// over conversations it may not reach.
 func (d *DB) cutCheckpointOfOthers(row map[string]any) {
 	detail, ok := row["detail"].(string)
 	if own := intPtr(row, "client_key_id"); !ok || d.reach == nil || own != nil && *own == d.keyCaller.ID {
@@ -102,7 +95,6 @@ func (d *DB) cutCheckpointOfOthers(row map[string]any) {
 	}
 }
 
-// showWakeupRow writes the reason a caller reads on one row of `reveil`. Pure.
 func showWakeupRow(row map[string]any, rules []core.SendRule, by core.KeyCaller, messages []core.WokenMessage) {
 	stored := rowString(row, "motif")
 	shown := core.ShownWakeupReason(stored, rules, by, messages)
@@ -115,8 +107,7 @@ func showWakeupRow(row map[string]any, rules []core.SendRule, by core.KeyCaller,
 	}
 }
 
-// showReportLinesOnConn gives the wake-up lines of a pass the reason that the key running the collection reads. What is
-// stored, and what is told to each key, keep the reason of the plan.
+// Changes the report only: what is stored, and what is told to each key, keep the reason of the plan.
 func (d *DB) showReportLinesOnConn(ctx context.Context, c *sql.Conn, lines []WakeupReportLine) error {
 	rows := make([]map[string]any, len(lines))
 	for i, line := range lines {
@@ -131,7 +122,6 @@ func (d *DB) showReportLinesOnConn(ctx context.Context, c *sql.Conn, lines []Wak
 	return nil
 }
 
-// reportLineRow is a line of the report as a row of `reveil`. Pure.
 func reportLineRow(line WakeupReportLine) map[string]any {
 	return map[string]any{"id": line.WakeupID, "motif": line.Reason, "detail": line.Detail}
 }
@@ -159,7 +149,6 @@ func messagesOfWakeupsOnConn(ctx context.Context, c *sql.Conn, wakeups []int64) 
 	return out, nil
 }
 
-// markAutoForOthersOnConn notes on each message to route the keys to which its automatic channel is another caller's.
 func markAutoForOthersOnConn(ctx context.Context, c *sql.Conn, now string, keys []core.WakeupKey,
 	facts map[int64]core.WakeupRouteMessage) error {
 	ids := []int64{}
@@ -186,7 +175,6 @@ func markAutoForOthersOnConn(ctx context.Context, c *sql.Conn, now string, keys 
 	return nil
 }
 
-// autoForOthers are the keys that read an automatic wake-up for this message as an incoming one. Pure.
 func autoForOthers(rules []core.SendRule, keys []core.WakeupKey, message core.WokenMessage) []int64 {
 	var out []int64
 	for _, key := range keys {

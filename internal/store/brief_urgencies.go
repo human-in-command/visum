@@ -1,6 +1,3 @@
-// The urgency lines of `brief` (`_urgences`): what cannot wait in the day view — sends of unknown fate, sources no
-// longer read, approvals not sent, wake-ups, mandates, late answers and unanswered invitations.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -13,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// briefUrgencies is `_urgences` (the parts the ported store reads answer).
 func (d *DB) briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator,
 	scope *core.SpaceScope) ([]string, *DeferredQualification, error) {
 	lines := []string{}
@@ -55,14 +51,13 @@ func (d *DB) briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc
 	return lines, deferred, nil
 }
 
-// briefUncertainSendsSQL is the sends of unknown fate, sealed send records hidden (#695). Pure SQL text.
+// Sealed send records stay hidden (#695).
 func briefUncertainSendsSQL() string {
 	return "SELECT e.id, e.canal_id, c.titre AS canal FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id " +
 		"WHERE e.simule=0 AND e.ref_message IS NULL AND e.http IS NULL AND e.le>? AND " +
 		unsealedSendCondition("e") + " ORDER BY e.id"
 }
 
-// briefUncertainSends names the sends nobody knows the fate of.
 func briefUncertainSends(ctx context.Context, c *sql.Conn, sinceRow string, scope *core.SpaceScope) ([]string, error) {
 	lines := []string{}
 	uncertainRows, err := rowMap(ctx, c, briefUncertainSendsSQL(), sinceRow)
@@ -80,7 +75,6 @@ func briefUncertainSends(ctx context.Context, c *sql.Conn, sinceRow string, scop
 	return lines, nil
 }
 
-// briefSourceWarnings names the sources no longer read and the suspension of automatic sends.
 func (d *DB) briefSourceWarnings(ctx context.Context, c *sql.Conn, sinceRow string) ([]string, error) {
 	lines := []string{}
 	connectorRows, err := rowMap(ctx, c,
@@ -112,7 +106,7 @@ func (d *DB) briefSourceWarnings(ctx context.Context, c *sql.Conn, sinceRow stri
 	return lines, nil
 }
 
-// briefUnsentApprovalsSQL is the approved proposals not sent, sealed proposals hidden (#695). Pure SQL text.
+// Sealed proposals stay hidden (#695).
 func briefUnsentApprovalsSQL() string {
 	return `
 		SELECT p.id, p.canal_id, p.destinataires, c.titre FROM proposition p
@@ -126,7 +120,6 @@ func briefUnsentApprovalsSQL() string {
 		  AND ` + unsealedProposalCondition("p") + ` ORDER BY p.id`
 }
 
-// briefUnsentApprovals names the proposals approved and not sent.
 func briefUnsentApprovals(ctx context.Context, c *sql.Conn, sinceRow string, scope *core.SpaceScope) ([]string, error) {
 	lines := []string{}
 	approvedRows, err := rowMap(ctx, c, briefUnsentApprovalsSQL(), sinceRow)
@@ -146,14 +139,12 @@ func briefUnsentApprovals(ctx context.Context, c *sql.Conn, sinceRow string, sco
 	return lines, nil
 }
 
-// briefOwnerWaitWakeupsSQL counts the wake-ups not seen, sealed wake-ups hidden from the count (#695).
-// Pure SQL text.
+// Sealed wake-ups are left out of the count (#695).
 func briefOwnerWaitWakeupsSQL() string {
 	return "SELECT COUNT(*) AS n, MAX(id) AS last_id FROM reveil WHERE suite IS NULL AND pris_en_compte_le IS NULL " +
 		"AND COALESCE(detail,'')<>'ombre' AND " + unsealedWakeupCondition("reveil") //nolint:misspell // stored wakeup shadow mark, shared with Python
 }
 
-// briefOwnerWaits names the wake-ups not seen and the mandates waiting for the owner.
 func (d *DB) briefOwnerWaits(ctx context.Context, c *sql.Conn) ([]string, error) {
 	lines := []string{}
 	wakeupRow, err := oneRow(ctx, c, briefOwnerWaitWakeupsSQL()+" AND "+d.wakeupView.waiting("reveil"))
@@ -176,7 +167,7 @@ func (d *DB) briefOwnerWaits(ctx context.Context, c *sql.Conn) ([]string, error)
 	return lines, nil
 }
 
-// briefUnreportedSends counts the automatic sends still to report, those `report deliveries` lists to the caller.
+// Counts those `report deliveries` lists to the caller.
 func (d *DB) briefUnreportedSends(ctx context.Context, c *sql.Conn) ([]string, error) {
 	rows, err := rowMap(ctx, c, unreportedAutoDeliveriesSQL())
 	if err != nil {
@@ -192,7 +183,6 @@ func (d *DB) briefUnreportedSends(ctx context.Context, c *sql.Conn) ([]string, e
 	return nil, nil
 }
 
-// briefLateUrgencies names the late answers.
 func briefLateUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, scope *core.SpaceScope) ([]string, error) {
 	lines := []string{}
 	late, err := briefLateReplies(ctx, c, nowISO, loc, scope)
@@ -208,7 +198,6 @@ func briefLateUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *ti
 	return lines, nil
 }
 
-// briefInvitationUrgencies names the invitations without an answer.
 func briefInvitationUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator, scope *core.SpaceScope) ([]string, error) {
 	lines := []string{}
 	_, farEnd, err := core.DaysWindow(nowISO, 3650, 0, loc)

@@ -1,7 +1,3 @@
-// Pending agenda invitations (ported from the pending-invitations reads of
-// `assistant/services_agenda.py`): what still waits for the owner's answer, conflicts
-// and linked blocks included, and the morning point built on them. Strictly read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -13,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// PendingConflictRef is one overlap of a pending invitation.
 type PendingConflictRef struct {
 	ID          int64   `json:"id"`
 	Subject     *string `json:"subject"`
@@ -21,14 +16,12 @@ type PendingConflictRef struct {
 	Minutes     int     `json:"minutes"`
 }
 
-// LinkedBlockRef is one block linked to a pending invitation.
 type LinkedBlockRef struct {
 	ID         int64   `json:"id"`
 	Subject    *string `json:"subject"`
 	StartLocal *string `json:"start_local"`
 }
 
-// PendingInvitationLine is one invitation without an answer, rendered (`rendre_invitations`).
 type PendingInvitationLine struct {
 	AgendaEventLine
 	OrganizerLabels    []string             `json:"organizer_labels"`
@@ -38,13 +31,11 @@ type PendingInvitationLine struct {
 	LinkedBlocks       []LinkedBlockRef     `json:"linked_blocks"`
 }
 
-// AgendaPendingResult is the answer of `agenda pending`.
 type AgendaPendingResult struct {
 	Total       int                     `json:"total"`
 	Invitations []PendingInvitationLine `json:"invitations"`
 }
 
-// AgendaMorningConflicts is the conflicts half of the morning point.
 type AgendaMorningConflicts struct {
 	FromLocal            *string              `json:"from_local"`
 	ToLocal              *string              `json:"to_local"`
@@ -53,8 +44,6 @@ type AgendaMorningConflicts struct {
 	List                 []AgendaConflictLine `json:"list"`
 }
 
-// AgendaMorningPointResult is the morning point (`point_8h`): three days of conflicts and the
-// invitations without an answer.
 type AgendaMorningPointResult struct {
 	Conflicts             AgendaMorningConflicts `json:"conflicts"`
 	UnansweredInvitations AgendaPendingResult    `json:"unanswered_invitations"`
@@ -145,15 +134,13 @@ func renderPendingInvitations(ctx context.Context, c *sql.Conn, pending []core.A
 				StartLocal: localPtr(rowString(row, "debut"), loc),
 			})
 		}
-		// The embedded event line carries its own conflicts_with key; the pending view replaces it
-		// with the detailed refs above, so the JSON keeps a single detailed list.
+		// Drops the event line's own conflicts_with so the JSON keeps a single detailed list.
 		line.AgendaEventLine.ConflictsWith = nil
 		out = append(out, line)
 	}
 	return out, nil
 }
 
-// AgendaPending is `agenda pending`: the invitations still without the owner's answer.
 func (d *DB) AgendaPending(ctx context.Context, nowISO string, loc *time.Location) (AgendaPendingResult, error) {
 	result := AgendaPendingResult{Invitations: []PendingInvitationLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -179,13 +166,10 @@ func (d *DB) AgendaPending(ctx context.Context, nowISO string, loc *time.Locatio
 	return result, nil
 }
 
-// AgendaMorningPoint is `point_8h`: the conflicts of the coming three days and the unanswered
-// invitations, read-only.
 func (d *DB) AgendaMorningPoint(ctx context.Context, nowISO string, loc *time.Location) (AgendaMorningPointResult, error) {
 	return d.agendaMorningPoint(ctx, nowISO, loc, nil)
 }
 
-// agendaMorningPoint is AgendaMorningPoint cut to a space.
 func (d *DB) agendaMorningPoint(ctx context.Context, nowISO string, loc *time.Location,
 	scope *core.SpaceScope) (AgendaMorningPointResult, error) {
 	startISO, endISO, err := core.DaysWindow(nowISO, 3, 0, loc)
@@ -224,7 +208,6 @@ func (d *DB) agendaMorningPoint(ctx context.Context, nowISO string, loc *time.Lo
 	return result, nil
 }
 
-// morningConflicts fills the conflicts of the window that are not over yet.
 func morningConflicts(ctx context.Context, c *sql.Conn, out *AgendaMorningConflicts, startISO, endISO, nowISO string,
 	loc *time.Location, scope *core.SpaceScope) error {
 	events, err := agendaEventsQuery(ctx, c, startISO, endISO, nowISO, false, loc)

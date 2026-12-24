@@ -1,7 +1,3 @@
-// Collection cursor persistence, rate-limit backoff and active account resolution (ported from
-// `ligne_curseurs`, `lire_curseurs`, `ecrire_curseurs`, `compte_actif`, `compte_lu`,
-// `_recul_restant` and `_noter_limitation` of `assistant/collecte.py` and `services_collecte.py`).
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -18,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// RateLimitOutcome summarizes what RecordRateLimit wrote for a pass kind.
 type RateLimitOutcome struct {
 	NextBackoffSeconds int
 	PauseSeconds       int
@@ -26,8 +21,7 @@ type RateLimitOutcome struct {
 	Changed            bool
 }
 
-// ReadCursors reads the `etat` cursor row for (system, accountID), falling back to the legacy
-// account 0 row only when no row exists for accountID (`ligne_curseurs` / `lire_curseurs`).
+// The legacy account 0 row is read only when accountID has no row.
 func (d *DB) ReadCursors(ctx context.Context, system string,
 	accountID int64) (core.ConnectorCursors, *core.CursorRow, error) {
 	var cursors core.ConnectorCursors
@@ -59,7 +53,6 @@ func readCursorsOnConn(ctx context.Context, c *sql.Conn, system string,
 	return core.ParseCursorValue(chosen), chosen, nil
 }
 
-// WriteCursors writes the `etat` cursor JSON for (system, accountID) (`ecrire_curseurs`).
 func (d *DB) WriteCursors(ctx context.Context, system string, accountID int64,
 	cursors core.ConnectorCursors, nowISO string) error {
 	if nowISO == "" {
@@ -79,8 +72,7 @@ func writeCursorsOnConn(ctx context.Context, c *sql.Conn, system string, account
 	return setCursorOnConn(ctx, c, system, "etat", encoded, accountID, nowISO)
 }
 
-// MergeAndWritePassCursors atomically reads the live `etat` row, merges only the sections owned by
-// passKind, rolls back any failed chats/mails/events, and writes the merged cursors back.
+// One transaction, merging only the sections passKind owns; failed chats, mails and events are rolled back.
 func (d *DB) MergeAndWritePassCursors(ctx context.Context, system string, accountID int64,
 	passKind string, fresh core.ConnectorCursors, failedChats, failedMails, failedEvents []string,
 	nowISO string) (core.ConnectorCursors, error) {
@@ -97,8 +89,6 @@ func (d *DB) MergeAndWritePassCursors(ctx context.Context, system string, accoun
 	return out, err
 }
 
-// mergeAndWritePassCursorsOnConn reads the live `etat` row inside the open transaction, merges
-// only the sections owned by passKind, rolls back any failed chats/mails/events, and writes back.
 func mergeAndWritePassCursorsOnConn(ctx context.Context, c *sql.Conn, system string,
 	accountID int64, passKind string, fresh core.ConnectorCursors,
 	failedChats, failedMails, failedEvents []string, nowISO string) (core.ConnectorCursors, error) {
@@ -127,8 +117,7 @@ func encodeCursorsJSON(cursors core.ConnectorCursors) (string, error) {
 	return strings.TrimSuffix(buf.String(), "\n"), nil
 }
 
-// BackoffRemaining returns how many seconds remain in the active 429 pause for passKind
-// (`_recul_restant`), or 0 when no pause applies.
+// Seconds left in the 429 pause of passKind, 0 when none applies.
 func (d *DB) BackoffRemaining(ctx context.Context, passKind, nowISO string) (int, error) {
 	val, found, err := d.Setting(ctx, "recul_"+passKind+"_jusqua")
 	if err != nil || !found {
@@ -137,9 +126,7 @@ func (d *DB) BackoffRemaining(ctx context.Context, passKind, nowISO string) (int
 	return core.PauseRemainingSeconds(val, nowISO), nil
 }
 
-// RecordRateLimit updates `recul_<passKind>_s` and `recul_<passKind>_jusqua` after a pass
-// (`_noter_limitation`): doubles backoff on HTTP 429 (never below retryAfterMax), or resets to 0
-// once a pass completes without 429.
+// A 429 doubles the pause, never below retryAfterMax; a pass without one resets it to 0.
 func (d *DB) RecordRateLimit(ctx context.Context, passKind string, http429Count int,
 	retryAfterMax float64, nowISO string) (RateLimitOutcome, error) {
 	if nowISO == "" {
@@ -217,9 +204,7 @@ func (d *DB) writeRateLimitSettingsOnConn(ctx context.Context, c *sql.Conn,
 	return d.setSettingOnConn(ctx, c, keyUntil, untilVal, "code", 0)
 }
 
-// ActiveAccountForSystem returns (accountID, spaceID) for the first active configured account of
-// system already stored in `compte` (`compte_actif` / `compte_lu`). Strictly read-only: returns
-// (nil, nil) when no matching active account is in SQLite yet.
+// Read-only. (nil, nil) when no matching active account is stored yet.
 func (d *DB) ActiveAccountForSystem(ctx context.Context, accounts []core.Compte,
 	spacesBySlug map[string]core.Espace, system string) (*int64, *int64, error) {
 	active := core.FilterAccounts(accounts, spacesBySlug, core.AccountFilter{}, true)

@@ -1,7 +1,3 @@
-// Meeting decisions read (ported from `cmd_decisions` of `assistant/services_agenda.py`): the standing
-// decisions, or the history on demand, optionally for one event. Strictly read-only: noting a decision
-// is a write and stays with the wiring unit.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -15,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// AgendaDecisionEventRef is the event a decision row names.
 type AgendaDecisionEventRef struct {
 	ID         int64   `json:"id"`
 	Subject    *string `json:"subject"`
@@ -23,7 +18,6 @@ type AgendaDecisionEventRef struct {
 	Cancelled  bool    `json:"cancelled"`
 }
 
-// AgendaDecisionFullLine is one decision row as `agenda decisions` shows it.
 type AgendaDecisionFullLine struct {
 	ID         int64                   `json:"id"`
 	Decision   string                  `json:"decision"`
@@ -39,7 +33,6 @@ type AgendaDecisionFullLine struct {
 	Approval   *int64                  `json:"approval"`
 }
 
-// AgendaDecisionsOptions is the read of `agenda decisions`.
 type AgendaDecisionsOptions struct {
 	EventRef *string
 	History  bool
@@ -47,14 +40,12 @@ type AgendaDecisionsOptions struct {
 	Location *time.Location
 }
 
-// AgendaDecisionsResult is the answer of `agenda decisions`, with its cutoff summary.
 type AgendaDecisionsResult struct {
 	Decisions []AgendaDecisionFullLine `json:"decisions"`
 	Total     int                      `json:"total"`
 	Truncated bool                     `json:"truncated"`
 }
 
-// AgendaDecisionsList is `agenda decisions` (`cmd_decisions`).
 func (d *DB) AgendaDecisionsList(ctx context.Context, opts AgendaDecisionsOptions) (AgendaDecisionsResult, error) {
 	result := AgendaDecisionsResult{Decisions: []AgendaDecisionFullLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -146,7 +137,6 @@ func stringOf(value *string) string {
 	return *value
 }
 
-// agendaDecisionsOnConn is every standing meeting decision (`decisions_en_cours`).
 func agendaDecisionsOnConn(ctx context.Context, c *sql.Conn) ([]core.AgendaDecision, error) {
 	rows, err := rowMap(ctx, c, "SELECT * FROM reunion_decision WHERE valide_au IS NULL ORDER BY id")
 	if err != nil {

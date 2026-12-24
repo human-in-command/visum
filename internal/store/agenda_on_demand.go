@@ -1,8 +1,5 @@
-// On-demand calendar import (ported from `importer_depuis_connecteur` and `ancre_lecture` of
-// `assistant/services_agenda.py`): events read at the source on demand are stored the way a
-// collection pass stores them, silently (no message, no wake-up), and an event inside the
-// collection window keeps the collection anchor as its last-read mark, so a read beyond the window
-// never makes the agenda of the window read as gone between two passes.
+// An event inside the collection window keeps the collection anchor as its last-read mark, so a read beyond
+// the window never makes the agenda of the window read as gone between two passes.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -16,23 +13,18 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// AgendaOnDemandResult is what one on-demand import stored: how many events, and the anchor it
-// kept for them.
 type AgendaOnDemandResult struct {
 	Count        int
 	AnchorISO    string
 	WindowEndISO string
 }
 
-// AgendaCollectionWindowEnd is `fin_fenetre_collecte`: the end (UTC ISO) of the window the
-// collection reads; beyond it, an event is read on demand.
 func AgendaCollectionWindowEnd(nowISO string, loc *time.Location) (string, error) {
 	_, end, err := core.DaysWindow(nowISO, core.AgendaCollectionDays, 0, loc)
 	return end, err
 }
 
-// AgendaReadAnchor is `ancre_lecture`: the last read of the agenda BY THE COLLECTION (an event
-// read on demand beyond its window does not move it), "" when the calendar was never read.
+// Last read BY THE COLLECTION: an on-demand read beyond its window does not move it. "" when never read.
 func (d *DB) AgendaReadAnchor(ctx context.Context, windowEndISO string) (string, error) {
 	var anchor *string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -49,7 +41,6 @@ func (d *DB) AgendaReadAnchor(ctx context.Context, windowEndISO string) (string,
 	return *anchor, nil
 }
 
-// OwnerAddressesSetting is the `adresses_titulaire` setting as its non-empty items, as Python splits it.
 func (d *DB) OwnerAddressesSetting(ctx context.Context) ([]string, error) {
 	value, _, err := d.Setting(ctx, "adresses_titulaire")
 	if err != nil || value == "" {
@@ -64,7 +55,7 @@ func (d *DB) OwnerAddressesSetting(ctx context.Context) ([]string, error) {
 	return out, nil
 }
 
-// AccountRowBySlug is the database id and space of one account slug (nil each when it is not stored).
+// nil each when the account is not stored.
 func (d *DB) AccountRowBySlug(ctx context.Context, slug string) (accountID, spaceID *int64, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		row, rerr := oneRow(ctx, c, "SELECT id, espace_id FROM compte WHERE slug=?", slug)
@@ -77,8 +68,7 @@ func (d *DB) AccountRowBySlug(ctx context.Context, slug string) (accountID, spac
 	return accountID, spaceID, err
 }
 
-// AgendaEventLookup is `_chercher_en_base`: the local row by database id, remote ref or sole ical_uid,
-// nil when absent; a series with several occurrences is refused with ErrAmbiguousEvent.
+// nil when absent.
 func (d *DB) AgendaEventLookup(ctx context.Context, ref string) (*core.AgendaEvent, error) {
 	var found *core.AgendaEvent
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -89,10 +79,7 @@ func (d *DB) AgendaEventLookup(ctx context.Context, ref string) (*core.AgendaEve
 	return found, err
 }
 
-// ImportEventsOnDemand is `importer_depuis_connecteur`: the events read at the source on demand
-// are stored silently, one unique reference each, and the ones inside the collection window keep
-// the anchor as their last-read mark. Never a wake-up, never a message: the collection decides of
-// those, inside its own window.
+// Stored silently, never a wake-up nor a message: the collection decides of those, inside its own window.
 func (d *DB) ImportEventsOnDemand(ctx context.Context, events []core.SourceEvent, opts IngestOptions,
 	loc *time.Location) (AgendaOnDemandResult, error) {
 	seen := map[string]core.SourceEvent{}
@@ -137,8 +124,7 @@ func (d *DB) ImportEventsOnDemand(ctx context.Context, events []core.SourceEvent
 	return out, nil
 }
 
-// applyOnDemandAnchorOnConn keeps the collection anchor for every imported event inside the
-// window: its last-read mark is the collection's, not this read's.
+// The last-read mark of an event inside the window is the collection's, not this read's.
 func applyOnDemandAnchorOnConn(ctx context.Context, c *sql.Conn, events []core.SourceEvent,
 	anchor, windowEnd string) error {
 	if anchor == "" {

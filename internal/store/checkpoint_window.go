@@ -14,13 +14,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// checkpointWindow is from the previous checkpoint to the first look at this one. A nil window holds everything.
+// A nil window holds everything.
 type checkpointWindow struct {
 	sincePass, untilPass int64 // untilPass 0: no bound, the point is looked at for the first time
 	sinceAt, untilAt     time.Time
 }
 
-// holds says whether an instant falls in the window.
 func (w *checkpointWindow) holds(at string) bool {
 	if w == nil {
 		return true
@@ -29,7 +28,7 @@ func (w *checkpointWindow) holds(at string) bool {
 	return err == nil && t.After(w.sinceAt) && (w.untilAt.IsZero() || !t.After(w.untilAt))
 }
 
-// checkpointWindowOnConn is the window of point for family, nil at the first checkpoint of the day.
+// nil at the first checkpoint of the day.
 func checkpointWindowOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, family, point string) (
 	*checkpointWindow, error) {
 	rows, err := rowMap(ctx, c,
@@ -60,7 +59,6 @@ func checkpointWindowOnConn(ctx context.Context, c *sql.Conn, in wakeupContextIn
 	return &w, nil
 }
 
-// newsOnConn is what of total is new in the window, among the pairs and conversations of one path.
 func (w *checkpointWindow) newsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, pairs []TriagePair,
 	keep func(*int64) bool, total core.CheckpointBacklog) (*core.CheckpointBacklog, error) {
 	if w == nil {

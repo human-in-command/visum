@@ -1,7 +1,3 @@
-// Unit tests of the person write operations: the exact resolution, the creation with its alias and
-// first trust, the alias idempotence and the shared warning, the nature, trust, fact and topic
-// writes with their history journal. In-memory databases only, closed at the end of each test.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -12,7 +8,6 @@ import (
 	"testing"
 )
 
-// storeOne reads one row back for an assertion, nil when there is none.
 func storeOne(t *testing.T, db *DB, query string, args ...any) map[string]any {
 	t.Helper()
 	var row map[string]any
@@ -27,7 +22,6 @@ func storeOne(t *testing.T, db *DB, query string, args ...any) map[string]any {
 	return row
 }
 
-// storeMany reads the rows of a query back for an assertion.
 func storeMany(t *testing.T, db *DB, query string, args ...any) []map[string]any {
 	t.Helper()
 	var rows []map[string]any
@@ -65,8 +59,6 @@ func TestResolvePersonWriteFindsByIdSlugAndFuzzy(t *testing.T) {
 	if err != nil || byName.ID != 1 {
 		t.Fatalf("by name: %+v %v", byName, err)
 	}
-	// A fuzzy reference resolves with its score, so the caller can refuse an approximate match:
-	// the alias alone reaches the resolution threshold at a perfect score.
 	fuzzy, err := db.ResolvePersonWrite(ctx, "camille")
 	if err != nil || fuzzy.ID != 1 {
 		t.Fatalf("fuzzy: %+v %v", fuzzy, err)

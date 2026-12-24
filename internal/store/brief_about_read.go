@@ -1,7 +1,3 @@
-// The body of `brief --about` (`vue` of `assistant/services_propos.py`): what the subject is (people,
-// topics), the conversations that say it, then the meetings, the traces and the rules, and the closest
-// names when nothing says it.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -11,7 +7,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// read is `vue` after the words are weighed.
 func (r *aboutRun) read() (AboutResult, error) {
 	result := AboutResult{Subject: r.subject}
 	people, err := r.peopleNamed(r.subject)
@@ -69,8 +64,6 @@ func (r *aboutRun) read() (AboutResult, error) {
 	return r.readRest(result, found, topics)
 }
 
-// readRest reads the automated senders, the meetings, the traces and the rules, and settles the
-// answer: found, or the closest names.
 func (r *aboutRun) readRest(result AboutResult, found aboutFound, topics []int64) (AboutResult, error) {
 	var more *string
 	result.Automated, more = cutAbout(found.automated, core.ViewShortList, r)
@@ -98,8 +91,6 @@ func (r *aboutRun) readRest(result AboutResult, found aboutFound, topics []int64
 	return r.nothingFound(result, found)
 }
 
-// nothingFound adds what helps when nothing says the subject (`vue`): the names that look like it, the
-// people it may be, and the messages closest in meaning.
 func (r *aboutRun) nothingFound(result AboutResult, found aboutFound) (AboutResult, error) {
 	names, err := r.knownNames()
 	if err != nil {
@@ -122,7 +113,6 @@ func (r *aboutRun) nothingFound(result AboutResult, found aboutFound) (AboutResu
 	return result, nil
 }
 
-// choose is the conversations to show, how many are left out, and the ones shown at more length.
 func (r *aboutRun) choose(found aboutFound, sure []int64) ([]int64, int, map[int64]bool) {
 	bySearch := []int64{}
 	seen := map[int64]bool{}
@@ -173,13 +163,11 @@ func (r *aboutRun) choose(found aboutFound, sure []int64) ([]int64, int, map[int
 	return chosen, left, atCore
 }
 
-// more is the "and N more" line.
 func (r *aboutRun) more(n int) *string {
 	text := r.opts.Translator.M("msg.services_vues.more", core.IntParam("n", int64(n)))
 	return &text
 }
 
-// cutAbout cuts a list at its maximum and counts what is left, as `_liste` does.
 func cutAbout[T any](items []T, maximum int, r *aboutRun) ([]T, *string) {
 	cut, left := core.CutList(items, maximum)
 	if left == 0 {

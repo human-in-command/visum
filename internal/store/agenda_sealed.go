@@ -1,6 +1,5 @@
-// What the calendar reads say of the sealed persons (core.EventClosed): a closed event keeps its slot and loses its
-// title and organizer, and a sealed person is not named among the attendees of a meeting. The reads that show events
-// go through here; the guards of the writes read the whole event.
+// A closed event keeps its slot and loses its title and organizer, and no sealed person is named as attendee.
+// The reads that show events go through here; the guards of the writes read the whole event.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -24,7 +23,7 @@ type agendaSeal struct {
 	closed        map[int64]bool // every closed event once loadOnConn has run, nil before
 }
 
-// partySetOnConn reads how the persons matching condition are known. condition is one of the two literals below.
+// condition is written into the SQL: only the two literals below.
 func partySetOnConn(ctx context.Context, c *sql.Conn, condition string) (core.PartySet, error) {
 	set := core.NewPartySet()
 	ids := "SELECT id FROM main.personne WHERE " + condition
@@ -58,7 +57,6 @@ func agendaSealOnConn(ctx context.Context, c *sql.Conn) (*agendaSeal, error) {
 	return &agendaSeal{sealed: sealed, owner: owner}, nil
 }
 
-// closedRow says one event is closed by its own organizer and participants. row is an `evenement` row.
 func (s *agendaSeal) closedRow(row map[string]any, participants []core.EventParty) bool {
 	var organizer *core.EventParty
 	if mustInt(row, "est_organisateur") == 0 {
@@ -67,7 +65,7 @@ func (s *agendaSeal) closedRow(row map[string]any, participants []core.EventPart
 	return core.EventClosed(organizer, participants, s.sealed, s.owner)
 }
 
-// partiesOnConn reads the participants by event, of the events where selects. where is built of literals and numbers.
+// where is written into the SQL: build it of literals and numbers only.
 func partiesOnConn(ctx context.Context, c *sql.Conn, where string) (map[int64][]core.EventParty, error) {
 	out := map[int64][]core.EventParty{}
 	err := eachRow(ctx, c, closingParticipantsSQL+where, func(scan scanFunc) error {
@@ -87,8 +85,7 @@ func partiesOnConn(ctx context.Context, c *sql.Conn, where string) (map[int64][]
 	return out, err
 }
 
-// candidatesOnConn are the ids of the events a sealed person appears in at all, the only ones that may be closed. The
-// names are compared as core.NormalizeName reads them, once for each spelling stored.
+// Only an event a sealed person appears in can be closed; names are compared as core.NormalizeName reads them.
 func (s *agendaSeal) candidatesOnConn(ctx context.Context, c *sql.Conn) ([]int64, error) {
 	names := []any{}
 	err := eachRow(ctx, c, "SELECT nom FROM main.evenement_participant WHERE nom IS NOT NULL UNION "+
@@ -135,8 +132,7 @@ const (
 		"WHERE retire_le IS NULL"
 )
 
-// loadOnConn reads every closed event at once, for a read that goes through many events. A block is closed with an
-// invitation it is linked to.
+// A block is closed with an invitation it is linked to.
 func (s *agendaSeal) loadOnConn(ctx context.Context, c *sql.Conn) error {
 	if s == nil || s.closed != nil {
 		return nil
@@ -177,7 +173,6 @@ func (s *agendaSeal) loadOnConn(ctx context.Context, c *sql.Conn) error {
 	return nil
 }
 
-// closesOnConn says the event of this id is closed: from what loadOnConn read, else by reading this one alone.
 func (s *agendaSeal) closesOnConn(ctx context.Context, c *sql.Conn, eventID int64) (bool, error) {
 	if s == nil {
 		return false, nil
@@ -202,7 +197,6 @@ func (s *agendaSeal) closesOnConn(ctx context.Context, c *sql.Conn, eventID int6
 	return false, nil
 }
 
-// maskOnConn takes the title and the organizer off a closed event.
 func (s *agendaSeal) maskOnConn(ctx context.Context, c *sql.Conn, ev *core.AgendaEvent) error {
 	closed, err := s.closesOnConn(ctx, c, ev.ID)
 	if err != nil || !closed {
@@ -213,7 +207,6 @@ func (s *agendaSeal) maskOnConn(ctx context.Context, c *sql.Conn, ev *core.Agend
 	return nil
 }
 
-// maskAgendaEvent is maskOnConn for a caller that reads one event.
 func maskAgendaEvent(ctx context.Context, c *sql.Conn, ev *core.AgendaEvent) error {
 	seal, err := agendaSealOnConn(ctx, c)
 	if err != nil {
@@ -222,7 +215,6 @@ func maskAgendaEvent(ctx context.Context, c *sql.Conn, ev *core.AgendaEvent) err
 	return seal.maskOnConn(ctx, c, ev)
 }
 
-// shownAttendees are the attendees a read names: none of a closed event, and no sealed person of another.
 func (s *agendaSeal) shownAttendees(ev core.AgendaEvent, attendees []core.AgendaAttendee) []core.AgendaAttendee {
 	if s == nil {
 		return attendees
@@ -235,7 +227,6 @@ func (s *agendaSeal) shownAttendees(ev core.AgendaEvent, attendees []core.Agenda
 	})
 }
 
-// shownAgendaAttendees is agendaAttendees as a read names them. The sealed persons are read once for infos.
 func shownAgendaAttendees(ctx context.Context, c *sql.Conn, ev core.AgendaEvent,
 	infos *agendaPeopleInfo) ([]core.AgendaAttendee, error) {
 	if !infos.sealRead {
@@ -252,7 +243,6 @@ func shownAgendaAttendees(ctx context.Context, c *sql.Conn, ev core.AgendaEvent,
 	return infos.seal.shownAttendees(ev, attendees), nil
 }
 
-// shownSubject is the title a read gives of the event of this id, read apart from the event itself.
 func (s *agendaSeal) shownSubject(ctx context.Context, c *sql.Conn, eventID int64, subject *string) (*string, error) {
 	closed, err := s.closesOnConn(ctx, c, eventID)
 	if err != nil || !closed {
@@ -262,7 +252,6 @@ func (s *agendaSeal) shownSubject(ctx context.Context, c *sql.Conn, eventID int6
 	return &busy, nil
 }
 
-// shownEventSubject is shownSubject for a caller that reads one title.
 func shownEventSubject(ctx context.Context, c *sql.Conn, eventID int64, subject *string) (*string, error) {
 	seal, err := agendaSealOnConn(ctx, c)
 	if err != nil {
@@ -271,7 +260,6 @@ func shownEventSubject(ctx context.Context, c *sql.Conn, eventID int64, subject 
 	return seal.shownSubject(ctx, c, eventID, subject)
 }
 
-// shownTodayAgenda is todayAgenda as a read gives it.
 func shownTodayAgenda(ctx context.Context, c *sql.Conn, now time.Time, loc *time.Location,
 	scope *core.SpaceScope) ([]TodayAgendaEntry, error) {
 	entries, err := todayAgenda(ctx, c, now, loc, scope)
@@ -298,7 +286,6 @@ func shownTodayAgenda(ctx context.Context, c *sql.Conn, now time.Time, loc *time
 	return entries, nil
 }
 
-// EventClosedToReads says the event of this id is closed by the sealed persons.
 func (d *DB) EventClosedToReads(ctx context.Context, eventID int64) (bool, error) {
 	var closed bool
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -312,8 +299,7 @@ func (d *DB) EventClosedToReads(ctx context.Context, eventID int64) (bool, error
 	return closed, err
 }
 
-// shownDecision is a meeting decision as a read says it: on a closed event the decision stands, its reason is not
-// shown.
+// On a closed event the decision stands, its reason is not shown.
 func shownDecision(ctx context.Context, c *sql.Conn, seal *agendaSeal, decision core.AgendaDecision) (
 	core.AgendaDecision, error) {
 	if seal == nil || decision.Reason == nil {

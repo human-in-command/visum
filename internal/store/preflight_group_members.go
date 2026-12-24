@@ -1,5 +1,3 @@
-// Who a reply to a message of a group chat goes to, read for `preflight open --message` (#895). Strictly read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -11,17 +9,14 @@ import (
 	"strings"
 )
 
-// PreflightGroupMembers is who a reply to a group chat reaches. People are the members with a contact record, the
-// owner excluded, in the order of their records. Unknown are the members with no contact record, the owner excluded,
-// each named by its name, else its address, else its number. Hidden counts the members the reach of the key does not
-// show: they receive the reply too, and their names are not read.
+// Unknown have no contact record. Hidden counts the members out of the key's reach: they receive
+// the reply too, and their names are not read. The owner is in none of these.
 type PreflightGroupMembers struct {
 	People  []PreflightPersonRow
 	Unknown []string
 	Hidden  int
 }
 
-// PreflightGroupMembersOf reads the current members of a group chat (#895).
 func (d *DB) PreflightGroupMembersOf(ctx context.Context, channelID int64) (PreflightGroupMembers, error) {
 	var out PreflightGroupMembers
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -67,15 +62,12 @@ func (d *DB) PreflightGroupMembersOf(ctx context.Context, channelID int64) (Pref
 	return out, err
 }
 
-// groupMemberReader sorts the membership rows of a group: who the owner is, and the people already listed.
 type groupMemberReader struct {
 	owners     []int64
 	ownerMails map[string]bool
 	people     map[int64]bool
 }
 
-// unknown names the members of the rows with no contact record, the owner excluded, and answers the key of every
-// member the answer shows, listed or named.
 func (g groupMemberReader) unknown(rows []map[string]any) ([]string, map[string]bool) {
 	var names []string
 	shown := map[string]bool{}
@@ -93,7 +85,6 @@ func (g groupMemberReader) unknown(rows []map[string]any) ([]string, map[string]
 	return names, shown
 }
 
-// hidden counts the members of the rows the answer does not show, the owner excluded.
 func (g groupMemberReader) hidden(rows []map[string]any, shown map[string]bool) int {
 	count := 0
 	for _, row := range rows {
@@ -104,8 +95,7 @@ func (g groupMemberReader) hidden(rows []map[string]any, shown map[string]bool) 
 	return count
 }
 
-// groupMemberKey names a current membership row by its person, else by the row; owner reports whether the member is
-// the owner, by their person record or, without one, by an address of theirs.
+// The owner is known by their person record or, without one, by an address of theirs.
 func groupMemberKey(row map[string]any, owners []int64, ownerMails map[string]bool) (string, bool) {
 	if pid, known := mapInt(row, "personne_id"); known {
 		return "p" + strconv.FormatInt(pid, 10), slices.Contains(owners, pid)
@@ -115,7 +105,6 @@ func groupMemberKey(row map[string]any, owners []int64, ownerMails map[string]bo
 	return "r" + id, mail != "" && ownerMails[strings.ToLower(mail)]
 }
 
-// unknownMemberName names a member with no contact record: its name, else its address, else its number.
 func unknownMemberName(row map[string]any) string {
 	if name := rowString(row, "nom"); name != "" {
 		return name

@@ -1,6 +1,3 @@
-// The effective order of the listed follow rules (visum#808): the active ones as the resolver reads
-// them, then the removed ones.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -13,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// withFollowConditions fills the compiled form of each line from its condition rows.
 func withFollowConditions(ctx context.Context, c *sql.Conn, rows []map[string]any) ([]FollowLine, error) {
 	stored, err := rowMap(ctx, c,
 		"SELECT rule_id, clause, fact, value, COALESCE(personne_id, groupe_id, canal_id, sujet_id, compte_id, "+
@@ -40,7 +36,6 @@ func withFollowConditions(ctx context.Context, c *sql.Conn, rows []map[string]an
 	return lines, nil
 }
 
-// followLineByID reads one line as `follow list` shows it.
 func followLineByID(ctx context.Context, c *sql.Conn, id int64) (FollowLine, error) {
 	rows, err := rowMap(ctx, c, followRulesQuery+" WHERE f.id=?", id)
 	if err != nil {
@@ -53,8 +48,8 @@ func followLineByID(ctx context.Context, c *sql.Conn, id int64) (FollowLine, err
 	return lines[0], nil
 }
 
-// orderFollowLines puts the active rules in their effective order, those that say nothing after them,
-// then the removed ones; otherwise by id. Pure.
+// Effective order (visum#808): the active rules as the resolver reads them, those that say nothing after them,
+// then the removed ones.
 func orderFollowLines(lines []FollowLine) {
 	group := func(l FollowLine) int {
 		switch {

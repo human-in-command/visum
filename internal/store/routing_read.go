@@ -1,6 +1,4 @@
-// Repository and routing-coverage reads (ported from `depot_lister`, `depot_voir` and
-// `routage_couverture` of `assistant/services_routage.py`): repositories, their machines and agents,
-// their topics, and what is missing where. Strictly read-only.
+// Strictly read-only.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -16,10 +14,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ErrRepoNotFound refuses a repository reference that resolves to nobody (`repo_not_found`).
 var ErrRepoNotFound = errors.New("repository not found")
 
-// RepoLine is one repository as `repo list` shows it (`_resume_depot`).
 type RepoLine struct {
 	ID            int64    `json:"id"`
 	Name          string   `json:"name"`
@@ -31,14 +27,12 @@ type RepoLine struct {
 	Pseudo        bool     `json:"pseudo"`
 }
 
-// RepoListResult is the answer of `repo list`.
 type RepoListResult struct {
 	Repos     []RepoLine `json:"repos"`
 	Qualified int        `json:"qualified"`
 	ToQualify int        `json:"to_qualify"`
 }
 
-// RepoShowLine is the repository itself as `repo show` shows it.
 type RepoShowLine struct {
 	ID            int64   `json:"id"`
 	Name          string  `json:"name"`
@@ -48,7 +42,6 @@ type RepoShowLine struct {
 	RoutingStatus string  `json:"routing_status"`
 }
 
-// RepoTopicLine is one topic linked to a repository.
 type RepoTopicLine struct {
 	Slug   string  `json:"slug"`
 	Rank   int64   `json:"rank"`
@@ -56,7 +49,6 @@ type RepoTopicLine struct {
 	Source string  `json:"source"`
 }
 
-// RepoShowResult is the answer of `repo show`.
 type RepoShowResult struct {
 	Repo     RepoShowLine             `json:"repo"`
 	Machines []core.RoutingMachineOut `json:"machines"`
@@ -65,21 +57,18 @@ type RepoShowResult struct {
 	Missing  []string                 `json:"missing"`
 }
 
-// CoverageTopicLine is one topic without a repository.
 type CoverageTopicLine struct {
 	Slug  string `json:"slug"`
 	Label string `json:"label"`
 	Scope string `json:"scope"`
 }
 
-// RoutingCoverageTopics is the coverage of the topics.
 type RoutingCoverageTopics struct {
 	Total       int                 `json:"total"`
 	WithRepo    int                 `json:"with_repo"`
 	WithoutRepo []CoverageTopicLine `json:"without_repo"`
 }
 
-// RoutingCoverageRepos is the coverage of the repositories.
 type RoutingCoverageRepos struct {
 	Total          int      `json:"total"`
 	Qualified      int      `json:"qualified"`
@@ -88,7 +77,6 @@ type RoutingCoverageRepos struct {
 	WithoutTopic   []string `json:"without_topic"`
 }
 
-// RoutingCoverageResult is the answer of `routing coverage`.
 type RoutingCoverageResult struct {
 	Router   string                `json:"router"`
 	Fallback *string               `json:"fallback"`
@@ -132,7 +120,6 @@ func routingAgentOutOf(a core.RoutingAgent) core.RoutingAgentOut {
 	return core.RoutingAgentOut{Role: a.Role, Address: a.Address, Thread: a.Thread, Note: a.Note, Source: source}
 }
 
-// routingMachinesOnConn is every standing machine, optionally for one repository (`postes_en_cours`).
 func routingMachinesOnConn(ctx context.Context, c *sql.Conn, repoID *int64) ([]core.RoutingMachine, error) {
 	query := "SELECT * FROM depot_poste WHERE valide_au IS NULL"
 	args := []any{}
@@ -152,7 +139,6 @@ func routingMachinesOnConn(ctx context.Context, c *sql.Conn, repoID *int64) ([]c
 	return out, nil
 }
 
-// routingAgentsOnConn is every standing agent, optionally for one repository (`agents_en_cours`).
 func routingAgentsOnConn(ctx context.Context, c *sql.Conn, repoID *int64) ([]core.RoutingAgent, error) {
 	query := "SELECT * FROM depot_agent WHERE valide_au IS NULL"
 	args := []any{}
@@ -172,7 +158,6 @@ func routingAgentsOnConn(ctx context.Context, c *sql.Conn, repoID *int64) ([]cor
 	return out, nil
 }
 
-// topicRepoLinksOnConn is every standing topic-to-repository link with its names (`sujets_depots`).
 func topicRepoLinksOnConn(ctx context.Context, c *sql.Conn) ([]core.TopicRepoLink, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT sd.sujet_id, s.slug, s.libelle, sd.depot_id, d.nom AS depot, d.chemin, "+
@@ -194,7 +179,6 @@ func topicRepoLinksOnConn(ctx context.Context, c *sql.Conn) ([]core.TopicRepoLin
 	return out, nil
 }
 
-// repoByRefOnConn resolves a repository by id, exact name, or folded name (`_depot_par_nom`).
 func repoByRefOnConn(ctx context.Context, c *sql.Conn, ref string) (map[string]any, error) {
 	ref = strings.TrimSpace(ref)
 	var row map[string]any
@@ -246,8 +230,7 @@ func repoLineOf(row map[string]any, machines []core.RoutingMachine, agents []cor
 	}
 }
 
-// RepoResolveRef answers the standing repository a reference names (`_depot_par_nom`), so a caller
-// can honor the Python error precedence (an unknown repository is refused before any other check).
+// Lets a caller refuse an unknown repository before any other check.
 func (d *DB) RepoResolveRef(ctx context.Context, ref string) (string, error) {
 	var name string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -261,7 +244,6 @@ func (d *DB) RepoResolveRef(ctx context.Context, ref string) (string, error) {
 	return name, err
 }
 
-// RepoList is `repo list` (`depot_lister`), optionally filtered by routing status.
 func (d *DB) RepoList(ctx context.Context, statusFilter string) (RepoListResult, error) {
 	result := RepoListResult{Repos: []RepoLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -320,7 +302,6 @@ func routingAgentsOfID(agents []core.RoutingAgent, repoID int64) []core.RoutingA
 	return out
 }
 
-// RepoShow is `repo show` (`depot_voir`).
 func (d *DB) RepoShow(ctx context.Context, ref string) (RepoShowResult, error) {
 	result := RepoShowResult{
 		Machines: []core.RoutingMachineOut{}, Agents: []core.RoutingAgentOut{}, Topics: []RepoTopicLine{},
@@ -371,8 +352,6 @@ func (d *DB) RepoShow(ctx context.Context, ref string) (RepoShowResult, error) {
 	return result, nil
 }
 
-// RoutingCoverage is `routing coverage` (`routage_couverture`): the active router names are given by
-// the caller; the counts are read locally.
 func (d *DB) RoutingCoverage(ctx context.Context, routerName string, fallback *string) (RoutingCoverageResult, error) {
 	result := RoutingCoverageResult{
 		Router: routerName, Fallback: fallback,

@@ -1,9 +1,4 @@
-// The checkpoint blocks of `to-handle --checkpoint` (ported from the checkpoint branch of
-// `a_traiter` in `assistant/services_etat.py` and `vue_point` of
-// `assistant/services_lecture.py`): what arrived since the previous checkpoint and whether a
-// wake-up already flagged it, today's agenda, the reading summary, the due retries, the
-// proposed mandates, the unreported automatic sends and the weekly learning review. Strictly
-// read-only: nothing is marked or advanced; `checkpoint close` closes the checkpoint.
+// Strictly read-only: nothing is marked or advanced; `checkpoint close` closes the checkpoint.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -18,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// CheckpointExtras is the checkpoint-only part of `to-handle`.
 type CheckpointExtras struct {
 	Label            string
 	Since            SinceCheckpoint
@@ -34,7 +28,6 @@ type CheckpointExtras struct {
 	Muted            []MutedByRule
 }
 
-// SinceCheckpoint is `depuis_le_point_precedent`.
 type SinceCheckpoint struct {
 	SinceLocal string
 	Already    int
@@ -42,7 +35,6 @@ type SinceCheckpoint struct {
 	Messages   []ArrivalEntry
 }
 
-// ArrivalEntry is one message arrived since the previous checkpoint, with its signal state.
 type ArrivalEntry struct {
 	Summary         TriageSummary
 	State           string
@@ -52,14 +44,12 @@ type ArrivalEntry struct {
 	Signaled        *SignaledWakeup
 }
 
-// SignaledWakeup is the non-checkpoint wake-up that already flagged a message.
 type SignaledWakeup struct {
 	ID           int64
 	Reason       string
 	Acknowledged bool
 }
 
-// TodayAgendaEntry is one event of the local day (`agenda_du_jour`).
 type TodayAgendaEntry struct {
 	ID         int64
 	StartLocal string
@@ -69,7 +59,6 @@ type TodayAgendaEntry struct {
 	Online     bool
 }
 
-// ReadingBlock is `synthese_lecture` (`vue_point`).
 type ReadingBlock struct {
 	Groups            []ReadingGroupPublic
 	RemainingGroups   int
@@ -82,7 +71,6 @@ type ReadingBlock struct {
 	Weekly            *ReadingWeekly
 }
 
-// ReadingGroupPublic is one reading group as shown (`_groupe_public`).
 type ReadingGroupPublic struct {
 	Conversation *int64
 	Title        *string
@@ -96,7 +84,6 @@ type ReadingGroupPublic struct {
 	Known        bool
 }
 
-// ReadingWeekly is the weekly-review part of the reading block.
 type ReadingWeekly struct {
 	Groups        []ReadingGroupPublic
 	Messages      int
@@ -104,7 +91,6 @@ type ReadingWeekly struct {
 	MuteToSuggest []int64
 }
 
-// ProposedMandate is one mandate in the proposed state.
 type ProposedMandate struct {
 	ID            int64
 	Title         *string
@@ -113,14 +99,12 @@ type ProposedMandate struct {
 	ProposedLocal string
 }
 
-// WeeklyReviewBlock is the weekly learning review (`apprentissage`).
 type WeeklyReviewBlock struct {
 	SignalCount int
 	Signals     []core.LearningSignal
 	See         string
 }
 
-// checkpointExtras assembles the checkpoint blocks over the shared list.
 func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHandleOptions, label string, channels map[int64]ChannelRow) (*CheckpointExtras, error) {
 	extras := &CheckpointExtras{Label: label}
 	now, err := core.ParseUTC(opts.NowISO)
@@ -235,7 +219,6 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 	return d.reachCheckpointExtras(extras), nil
 }
 
-// checkpointBound is `borne_point`: the previous checkpoint of the caller's cursor, or the fallback bound.
 func (d *DB) checkpointBound(ctx context.Context, c *sql.Conn, now time.Time, loc *time.Location) (string, error) {
 	cursor, err := d.callerCursorOnConn(ctx, c)
 	if err != nil {
@@ -257,7 +240,6 @@ func (d *DB) checkpointBound(ctx context.Context, c *sql.Conn, now time.Time, lo
 	return core.BoundSinceCheckpoint(previous, now, loc, creation)
 }
 
-// sinceChosenPairs is `arrives_depuis` with its already-flagged joins, on the held connection.
 func (d *DB) sinceChosenPairs(ctx context.Context, c *sql.Conn, pairs []TriagePair, limit int, borne string) ([]TriagePair, map[int64]*SignaledWakeup, error) {
 	signaled := map[int64]*SignaledWakeup{}
 	bound, err := core.ParseUTC(borne)
@@ -313,7 +295,6 @@ func (d *DB) sinceChosenPairs(ctx context.Context, c *sql.Conn, pairs []TriagePa
 	return chosen, signaled, nil
 }
 
-// todayAgenda is `agenda_du_jour`: today's events in local bounds.
 func todayAgenda(ctx context.Context, c *sql.Conn, now time.Time, loc *time.Location,
 	scope *core.SpaceScope) ([]TodayAgendaEntry, error) {
 	startISO, endISO, err := localDayBounds(now, loc)
@@ -339,7 +320,6 @@ func todayAgenda(ctx context.Context, c *sql.Conn, now time.Time, loc *time.Loca
 	return out, nil
 }
 
-// localDayBounds is `bornes_jour_paris`.
 func localDayBounds(now time.Time, loc *time.Location) (string, string, error) {
 	zone := loc
 	if zone == nil {
@@ -352,7 +332,6 @@ func localDayBounds(now time.Time, loc *time.Location) (string, string, error) {
 	return core.ToUTCISO(startLocal), core.ToUTCISO(endLocal), nil
 }
 
-// dueTriageRows is `_relances`: the waiting messages whose retry deadline has passed.
 func dueTriageRows(ctx context.Context, c *sql.Conn, d *DB, opts ToHandleOptions) ([]TriageRow, error) {
 	days, err := replyLateDays(ctx, c)
 	if err != nil {
@@ -394,7 +373,7 @@ func dueTriageRows(ctx context.Context, c *sql.Conn, d *DB, opts ToHandleOptions
 	return out, nil
 }
 
-// replyLateDays reads the `reply_late_days` setting on the held connection, default when unreadable.
+// The default when the setting is unreadable.
 func replyLateDays(ctx context.Context, c *sql.Conn) (int, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT cle, valeur FROM reglage WHERE substr(cle, 1, ?)=?", len(core.SettingPrefix), core.SettingPrefix)
@@ -412,7 +391,6 @@ func replyLateDays(ctx context.Context, c *sql.Conn) (int, error) {
 	return 2, nil
 }
 
-// retryDeadline is `regles.echeance_relance` plus the due check of `relances_dues`.
 func retryDeadline(row map[string]any, nowISO string, lateDays int, loc *time.Location) (string, bool, error) {
 	if mustInt(row, "ne_jamais_relancer") != 0 {
 		return "", false, nil
@@ -447,7 +425,6 @@ func retryDeadline(row map[string]any, nowISO string, lateDays int, loc *time.Lo
 	return dueISO, !dueAt.After(now), nil
 }
 
-// briefDecisionLineOf is `_decision`.
 func briefDecisionLineOf(decision *core.AgendaDecision) *BriefDecisionLine {
 	if decision == nil {
 		return nil
@@ -458,7 +435,6 @@ func briefDecisionLineOf(decision *core.AgendaDecision) *BriefDecisionLine {
 	}
 }
 
-// briefAgendaOfDay is today's meetings, cancelled included (`_agenda`).
 func briefAgendaOfDay(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location,
 	scope *core.SpaceScope) ([]BriefAgendaLine, error) {
 	now, err := core.ParseUTC(nowISO)
@@ -522,7 +498,6 @@ func briefAgendaOfDay(ctx context.Context, c *sql.Conn, nowISO string, loc *time
 	return out, nil
 }
 
-// weeklyLearningReview is `services_apprentissage.revue` over the learning signals read.
 func (d *DB) weeklyLearningReview(ctx context.Context, opts ToHandleOptions) (*WeeklyReviewBlock, error) {
 	result, err := d.LearningSignals(ctx, LearningSignalOptions{
 		NowISO: opts.NowISO, WindowDays: opts.LearningWindow, Limit: opts.LearningLimit,

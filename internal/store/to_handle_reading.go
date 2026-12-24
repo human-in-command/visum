@@ -1,7 +1,4 @@
-// The reading summary of the checkpoint (`vue_point` of `assistant/services_lecture.py`):
-// the fresh to-read groups shown, the rest as one count, the old unread with the weekly
-// review date, and on the weekly review the grouped question with the conversations to
-// suggest for mute. Strictly read-only: nothing is closed by reading.
+// Strictly read-only: nothing is closed by reading.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -14,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// readingBlock is `services_lecture.vue_point`.
 func readingBlock(ctx context.Context, c *sql.Conn, pairs []TriagePair, opts ToHandleOptions, label string) (ReadingBlock, error) {
 	out := ReadingBlock{Groups: []ReadingGroupPublic{}}
 	summary, err := readingSummaryOnConn(ctx, c, pairs)
@@ -66,9 +62,7 @@ func readingBlock(ctx context.Context, c *sql.Conn, pairs []TriagePair, opts ToH
 	return out, nil
 }
 
-// readingSummaryOnConn builds the reading summary of the shared triage list (`services_lecture.synthese`,
-// pure core over stored rows): the channels, the known people and the checkpoint history the grouping
-// and the shown counts read. Every reader of the summary goes through this one reading.
+// Every reader of the summary goes through this one reading.
 func readingSummaryOnConn(ctx context.Context, c *sql.Conn, pairs []TriagePair) (core.ReadingSummary, error) {
 	knownRows, err := rowMap(ctx, c, triageKnownSQL)
 	if err != nil {
@@ -109,7 +103,7 @@ func readingSummaryOnConn(ctx context.Context, c *sql.Conn, pairs []TriagePair) 
 	return core.SummarizeReading(groups, core.ReadingShownCounts(history, groups), core.ReadingGroupsMax), nil
 }
 
-// seenReadingsOnConn are the showings of the checkpoints the agent saw (core.ReadingSeen, visum#926).
+// Only the showings of checkpoints the agent saw (visum#926).
 func seenReadingsOnConn(ctx context.Context, c *sql.Conn) ([]core.ReadingHistoryRow, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT h.id, h.ligne_id, h.apres, h.le, r.pris_en_compte_le, r.suite, "+
@@ -133,7 +127,6 @@ func seenReadingsOnConn(ctx context.Context, c *sql.Conn) ([]core.ReadingHistory
 	return history, nil
 }
 
-// readingGroupPublic is `_groupe_public`.
 func readingGroupPublic(group core.ReadingGroup) ReadingGroupPublic {
 	out := ReadingGroupPublic{
 		Conversation: group.ConversationID, Title: group.Title, ChannelType: group.ChannelType,
@@ -148,7 +141,7 @@ func readingGroupPublic(group core.ReadingGroup) ReadingGroupPublic {
 	return out
 }
 
-// seenByConversation is `revues_vues`: distinct local days of seen closures per conversation.
+// Counts distinct local days of seen closures per conversation.
 func seenByConversation(ctx context.Context, c *sql.Conn, loc *time.Location) (map[int64]int, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT m.canal_id, s.le FROM message_statut s JOIN message m ON m.id=s.message_id WHERE s.statut='clos' AND s.raison=?",

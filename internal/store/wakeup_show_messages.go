@@ -1,8 +1,3 @@
-// The messages of `wakeup show` as the native command renders them (ported from `reveil_voir` in
-// `services_etat.py`): the short summary of each message with its mode and follow rule, the whole text
-// (never a preview, with the quoted end of a mail cut away), the three messages before it, the images and the
-// attachment signals. Read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -13,7 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// WakeupShownPrevious is one of the three messages before a message of the wake-up, as shown.
 type WakeupShownPrevious struct {
 	Row   WakeupPreviousRow
 	Label string // who wrote it, "" when nobody is named
@@ -21,7 +15,6 @@ type WakeupShownPrevious struct {
 	Quote *MessageQuoteCut
 }
 
-// WakeupShownMessage is one message of the wake-up, as shown.
 type WakeupShownMessage struct {
 	Summary  MessageSummaryLine
 	Row      WakeupMessageRow
@@ -31,8 +24,7 @@ type WakeupShownMessage struct {
 	Hints    []MergeHint
 }
 
-// authorDisplay is the label of an author for the agent (`auteur_affiche`): an agent is never presented as the
-// owner. "" when the message names nobody.
+// An agent is never presented as the owner. "" when the message names nobody.
 func authorDisplay(sender *string, fromOwner bool, name, mail *string, tr *core.Translator) string {
 	switch {
 	case sender != nil && containsString(core.AgentSenders, *sender):
@@ -46,7 +38,6 @@ func authorDisplay(sender *string, fromOwner bool, name, mail *string, tr *core.
 	return textValue(mail)
 }
 
-// readableOf is `corps_lisible`: only a mail has its quoted end cut away.
 func readableOf(channelType string, body, subject *string, precedents []WakeupPrecedentRow) (*string, *MessageQuoteCut) {
 	if body == nil || *body == "" || channelType != "conversation_mail" {
 		return body, nil
@@ -59,7 +50,6 @@ func readableOf(channelType string, body, subject *string, precedents []WakeupPr
 	return &text, cut
 }
 
-// wakeupSummaries reads the short summaries of the wake-up messages, in the order of `WakeupShow`.
 func (d *DB) wakeupSummaries(ctx context.Context, wakeupID int64, opts ContextOptions) ([]MessageSummaryLine, error) {
 	var rows []map[string]any
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -76,7 +66,6 @@ func (d *DB) wakeupSummaries(ctx context.Context, wakeupID int64, opts ContextOp
 	return d.summarizeMessages(ctx, rows, opts)
 }
 
-// shapeWakeupMessages joins the summaries, the rows and the merge hints into the messages as shown.
 func shapeWakeupMessages(data WakeupShowData, summaries []MessageSummaryLine, hints map[int64][]MergeHint,
 	tr *core.Translator) []WakeupShownMessage {
 	out := make([]WakeupShownMessage, 0, len(data.Messages))

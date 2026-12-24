@@ -1,8 +1,3 @@
-// The two writes of the known conversations (ported from `canal_poser` and `canal_reactif` of
-// `assistant/services_canal.py`): `channel set` registers a conversation, `channel make-reactive` arms,
-// extends or removes its temporary reactive window. Both run in one transaction and journal every column
-// they change in `historique`, the way the reference does; the pure window computation is `core`.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -17,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ChannelSetInput is `channel set`: the system, the type, the external id and the optional title.
 type ChannelSetInput struct {
 	System string
 	Type   string
@@ -26,15 +20,12 @@ type ChannelSetInput struct {
 	By     string
 }
 
-// ChannelSetResult is the answer of `channel set`: the channel id and whether it was created.
 type ChannelSetResult struct {
 	ID      int64
 	Created bool
 }
 
-// ChannelSet is `channel set` (`canal_poser`): it creates the conversation when its (system, external ref)
-// pair is unknown and answers the existing one otherwise, without touching its title or type. The insert is
-// traced, one `historique` line per column.
+// A known (system, external ref) pair is answered as is: its title and type are never touched.
 func (d *DB) ChannelSet(ctx context.Context, in ChannelSetInput) (ChannelSetResult, error) {
 	var out ChannelSetResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -63,8 +54,7 @@ func (d *DB) ChannelSet(ctx context.Context, in ChannelSetInput) (ChannelSetResu
 	return out, err
 }
 
-// ChannelReactiveOptions is `channel make-reactive`: the conversation reference, the removal flag and the
-// requested duration (nil when the option never stood; the store then applies the reference default).
+// A nil duration means the option never stood: the store applies the reference default.
 type ChannelReactiveOptions struct {
 	Ref     string
 	Remove  bool
@@ -75,7 +65,6 @@ type ChannelReactiveOptions struct {
 	Tr      *core.Translator
 }
 
-// ChannelReactiveResult is the answer of `channel make-reactive` in stored terms; the command renders it.
 type ChannelReactiveResult struct {
 	ID            int64
 	Title         *string
@@ -90,28 +79,21 @@ type ChannelReactiveResult struct {
 	Postponed     int64
 }
 
-// ChannelAmbiguousError refuses a channel reference matched by several channels, with their ids.
 type ChannelAmbiguousError struct {
 	IDs []int64
 }
 
-// Error implements the error interface; the command words the ids with the catalogue message.
 func (e *ChannelAmbiguousError) Error() string { return "channel reference is ambiguous" }
 
-// ChannelNotReactiveError refuses a conversation that cannot enter reactive mode, with its type.
 type ChannelNotReactiveError struct {
 	ID   int64
 	Type string
 }
 
-// Error implements the error interface; the command words the type with the catalogue message.
 func (e *ChannelNotReactiveError) Error() string {
 	return "channel " + strconv.FormatInt(e.ID, 10) + " (" + e.Type + ") is not reactive"
 }
 
-// ChannelReactiveSet is `channel make-reactive` (`canal_reactif`): it resolves the conversation, refuses the
-// types that cannot enter reactive mode, computes the new bound with `core.ReactiveEnd` (never shorter than
-// the active window), writes `canal.reactif_jusqu_a` and journals the change. A removal writes NULL.
 func (d *DB) ChannelReactiveSet(ctx context.Context, in ChannelReactiveOptions) (ChannelReactiveResult, error) {
 	var out ChannelReactiveResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -173,9 +155,7 @@ func (d *DB) ChannelReactiveSet(ctx context.Context, in ChannelReactiveOptions) 
 	return out, err
 }
 
-// channelReactiveDecision settles the new bound, the effective duration and the action for one conversation:
-// the pure half of `canal_reactif`. A removal clears the bound, a new or expired window is armed, an active
-// one is prolonged without ever being shortened, and an unchanged one keeps its stored string.
+// An active window is never shortened; an unchanged one keeps its stored string.
 func channelReactiveDecision(stored string, remove bool, requested *int, now string, tr *core.Translator) (action string, updated *string, effective *int, activeBefore bool, err error) {
 	activeBefore, err = core.IsReactive(stored, now)
 	if err != nil {
@@ -209,7 +189,6 @@ func channelReactiveDecision(stored string, remove bool, requested *int, now str
 	return action, updated, effective, activeBefore, nil
 }
 
-// isReactiveType reports whether a conversation type may enter reactive mode.
 func isReactiveType(channelType string) bool {
 	for _, allowed := range ChannelReactiveTypes {
 		if allowed == channelType {
@@ -219,7 +198,7 @@ func isReactiveType(channelType string) bool {
 	return false
 }
 
-// channelRemainingMinutes is the whole minutes left in an active window, 0 when it is not active.
+// 0 when the window is not active.
 func channelRemainingMinutes(bound string, active bool, now string) (int, error) {
 	if !active {
 		return 0, nil
@@ -235,9 +214,7 @@ func channelRemainingMinutes(bound string, active bool, now string) (int, error)
 	return int(until.Sub(current).Seconds() / 60), nil
 }
 
-// channelOnConn resolves a conversation reference the way `trouver_canal` does: an id when the reference is
-// one, else an external reference, else an exact title; the first non-empty external-reference match wins,
-// and a doubt is refused with the ids. The row is read on the open transaction.
+// An ambiguous reference is refused with the ids rather than guessed.
 func channelOnConn(ctx context.Context, c *sql.Conn, ref string) (map[string]any, error) {
 	r := strings.TrimSpace(ref)
 	if isDigits(r) {

@@ -6,7 +6,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// The four converted rules are exactly the old silences, each mute and none holding for an ordinary message.
 func TestFollowDefaultRules(t *testing.T) {
 	rules := followDefaultRules()
 	if len(rules) != 4 {

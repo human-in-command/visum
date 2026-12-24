@@ -1,9 +1,5 @@
-// The fill of recorded gaps by the history backfill (#824): one planned gap is read over its window in gap mode (the
-// messages stored open, the collection bound ignored). Each page keeps the wake-up candidates it inserted on the gap,
-// in its own transaction; at the end, the planner runs on all of them and marks the gap filled in the same
-// transaction. A failed fill counts an attempt on its ledger row and gives the gap up at the limit; a cut one keeps
-// its position per gap and its candidates, and resumes at the next run. Nothing is written on a dry run. The verdicts
-// are decided in core; this file reads and writes.
+// Each page keeps its wake-up candidates in its own transaction; the planner marks the gap filled in the
+// same transaction as its writes. A dry run writes nothing.
 
 package store
 
@@ -18,9 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// GapFillRun is what one fill needs from its caller: the conduct of the history run (budget, clock, pauses, owner
-// addresses, the write journal), the abilities of the gap's connector, and the wake-up options of the planning (the
-// pass kind and label the caller gives its run, and the window of the owner).
 type GapFillRun struct {
 	History    HistoryConfig
 	Abilities  core.HistoryAbilities
@@ -29,29 +22,24 @@ type GapFillRun struct {
 	Translator *core.Translator
 }
 
-// GapFillOutcome is what one fill did. Exactly one of Filled, Failed and Cut holds, or none when the fill was a dry
-// run or its lock was busy (then Cut is set too: the next run tries it).
+// Exactly one of Filled, Failed, Cut holds; none on a dry run or a busy lock (which still sets Cut).
 type GapFillOutcome struct {
 	Report HistoryReport
 	Filled bool
 	Failed bool
-	// Reason is why a failed fill failed (a core.GapFill* verdict, "planning_failed" or "channel_not_found"), or the
-	// reservation of a filled one (core.GapFillNothingRead).
+	// Why it failed, or the reservation of a filled one (core.GapFillNothingRead).
 	Reason         string
-	GivenUp        bool // this failed attempt reached the limit
-	Cut            bool // the budget, a rate limit or a busy lock stopped it: it resumes next run
+	GivenUp        bool
+	Cut            bool
 	Wakeups        []WakeupReportLine
 	PendingSignals []WakeupSignal // delivered by the caller after commit, as a pass does
 }
 
-// gapCursorPrefix starts the cursor key of every gap: a fill keeps its own position, apart from the backfill's sources.
+// A gap fill keeps its own cursor position, apart from the backfill's sources.
 const gapCursorPrefix = "gap:"
 
-// gapCursorKey is the cursor key of one gap.
 func gapCursorKey(gapID int64) string { return fmt.Sprintf("%s%d", gapCursorPrefix, gapID) }
 
-// GapCandidates lists the gaps not filled, oldest first, with their failed attempts and the position a cut fill resumes
-// from, for core.PlanGapFills. Strictly read-only.
 func (d *DB) GapCandidates(ctx context.Context) ([]core.GapCandidate, error) {
 	var rows []map[string]any
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -80,9 +68,7 @@ func (d *DB) GapCandidates(ctx context.Context) ([]core.GapCandidate, error) {
 	return out, nil
 }
 
-// gapResumeCursor is the cursor a gap fill resumes from: a cut fill keeps its position; a fill whose window was read to
-// the end, or that met an unreadable source, starts again (a re-read is idempotent: the messages are known, and the
-// planner runs once, when the fill ends).
+// Only a cut fill resumes; any other starts again, safe because a re-read is idempotent.
 func gapResumeCursor(cursor *core.HistoryCursor) *core.HistoryCursor {
 	if cursor != nil && (cursor.State == "fait" || cursor.State == "illisible") {
 		return nil
@@ -90,8 +76,6 @@ func gapResumeCursor(cursor *core.HistoryCursor) *core.HistoryCursor {
 	return cursor
 }
 
-// FillGap runs one planned fill (core.PlanGapFills): it reads the gap's chat or folder over the planned window, then
-// either plans the candidates and marks the gap filled, counts a failed attempt, or keeps a cut position.
 func (d *DB) FillGap(ctx context.Context, fill core.GapFill, run GapFillRun) (GapFillOutcome, error) {
 	if run.History.Monotonic == nil {
 		return GapFillOutcome{}, errors.New("fill a gap: a clock is required")
@@ -124,8 +108,7 @@ func (d *DB) FillGap(ctx context.Context, fill core.GapFill, run GapFillRun) (Ga
 	return d.settleGapFill(ctx, fill, run, hr)
 }
 
-// gapSource is the source of a gap: its chat from the connector's listing, or its mail folder read by the window port.
-// found is false when the chat is not listed (or the listing was cut by the budget: hr.stop says so).
+// found is false for a chat not listed, or a listing cut by the budget (hr.stop says so).
 func (r *historyRun) gapSource(ctx context.Context, fill core.GapFill, key string) (historySource, bool) {
 	if !fill.Chat {
 		if r.abilities.Window == nil {
@@ -149,7 +132,6 @@ func (r *historyRun) gapSource(ctx context.Context, fill core.GapFill, key strin
 	return historySource{}, false
 }
 
-// settleGapFill decides how the fill ended from what its read reported, then plans its candidates and marks it filled.
 func (d *DB) settleGapFill(ctx context.Context, fill core.GapFill, run GapFillRun,
 	hr *historyRun) (GapFillOutcome, error) {
 	rep := hr.report
@@ -200,8 +182,6 @@ func (d *DB) settleGapFill(ctx context.Context, fill core.GapFill, run GapFillRu
 	return gapOutcome(hr, GapFillOutcome{Filled: true, Reason: reservation, Wakeups: lines, PendingSignals: signals}), nil
 }
 
-// planGapOnConn plans the candidates a gap carries, then clears them: the planner runs on the pending ones, and the
-// wake-ups that link one of those messages get the gap's name. The caller marks the gap filled, or not.
 func (d *DB) planGapOnConn(ctx context.Context, c *sql.Conn, fill core.GapFill,
 	run GapFillRun) ([]WakeupReportLine, []WakeupSignal, error) {
 	candidates, err := gapWakeupsOnConn(ctx, c, fill.Gap.ID)
@@ -243,9 +223,8 @@ func (d *DB) planGapOnConn(ctx context.Context, c *sql.Conn, fill core.GapFill,
 	return out.Wakeups, out.PendingSignals, nil
 }
 
-// gapFailure counts one failed attempt on the gap ledger row, and says whether this one gives the gap up. On that last
-// attempt the candidates kept so far are planned anyway, so that one unreadable mail does not cost the wake-ups of the
-// others; the gap is not marked filled. A dry run counts nothing.
+// On the last attempt the kept candidates are planned anyway, so one unreadable mail does not cost
+// the other wake-ups; the gap is not marked filled. A dry run counts nothing.
 func (d *DB) gapFailure(ctx context.Context, fill core.GapFill, run GapFillRun, hr *historyRun,
 	reason string) (GapFillOutcome, error) {
 	outcome := GapFillOutcome{Failed: true, Reason: reason}
@@ -291,7 +270,6 @@ func (d *DB) gapFailure(ctx context.Context, fill core.GapFill, run GapFillRun, 
 	return gapOutcome(hr, outcome), nil
 }
 
-// countGapAttempt writes the attempt count of a gap, and the instant it was given up when givenUpAt is set.
 func countGapAttempt(ctx context.Context, x interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }, attempts int, givenUpAt any, gapID int64) error {
@@ -303,15 +281,13 @@ func countGapAttempt(ctx context.Context, x interface {
 	return nil
 }
 
-// gapOutcome completes an outcome with the report of the read.
 func gapOutcome(hr *historyRun, out GapFillOutcome) GapFillOutcome {
 	out.Report = hr.report
 	out.Report.ElapsedSec = elapsedOf(hr.cfg.Monotonic() - hr.t0)
 	return out
 }
 
-// insertGapWakeupsOnConn keeps the wake-up candidates of one page on its gap, inside the page's transaction. A message
-// read again by a later run is the same candidate: the first one is kept.
+// A message read again by a later run is the same candidate: the first one is kept.
 func insertGapWakeupsOnConn(ctx context.Context, c *sql.Conn, gapID int64, messages []core.WakeupMessage) error {
 	const insert = "INSERT OR IGNORE INTO collection_gap_wakeup(gap_id, message_id, payload) VALUES (?,?,?)"
 	for _, m := range messages {
@@ -326,7 +302,6 @@ func insertGapWakeupsOnConn(ctx context.Context, c *sql.Conn, gapID int64, messa
 	return nil
 }
 
-// gapWakeupsOnConn reads the candidates a gap carries from every run that read its window.
 func gapWakeupsOnConn(ctx context.Context, c *sql.Conn, gapID int64) ([]core.WakeupMessage, error) {
 	rows, err := c.QueryContext(ctx, "SELECT payload FROM collection_gap_wakeup WHERE gap_id=? ORDER BY message_id", gapID)
 	if err != nil {
@@ -351,9 +326,6 @@ func gapWakeupsOnConn(ctx context.Context, c *sql.Conn, gapID int64) ([]core.Wak
 	return core.GapWakeupsOf(out), nil
 }
 
-// GapFillsRun is one run of the gap fills: the ledger's gaps are planned by core.PlanGapFills from what this run could
-// read (Read, Passed), and each planned fill runs in turn with the run Resolve gives its gap (its connector, its account,
-// its history conduct). A fill that is cut stops the run; the next one waits for the next run.
 type GapFillsRun struct {
 	Now       string // UTC ISO
 	Read      map[string]core.GapReaders
@@ -364,18 +336,15 @@ type GapFillsRun struct {
 	Resolve func(ctx context.Context, gap core.RecordedGap) (GapFillRun, bool)
 }
 
-// GapLookup says what a by-hand fill of one gap found.
 type GapLookup int
 
 const (
-	GapFound    GapLookup = iota
-	GapNotFound           // no such gap in the ledger
-	GapAlready            // the gap is filled already
+	GapFound GapLookup = iota
+	GapNotFound
+	GapAlready
 )
 
-// RunGapFills plans the gap fills of this run and runs them in order. The plan is returned whole, so the report can
-// name what was left out. The outcomes match the plan's fills in order, one per fill up to the first cut or budget
-// stop; the fills after that are not run, and the report names them as waiting for the next run.
+// The plan is returned whole; outcomes match its fills in order, up to the first cut or budget stop.
 func (d *DB) RunGapFills(ctx context.Context, in GapFillsRun) (core.GapFillPlan, []GapFillOutcome, error) {
 	candidates, err := d.GapCandidates(ctx)
 	if err != nil {
@@ -422,10 +391,7 @@ func (d *DB) RunGapFills(ctx context.Context, in GapFillsRun) (core.GapFillPlan,
 	return plan, outcomes, nil
 }
 
-// FillGapByID runs one gap by hand, past the age limit and the give-up (core.GapFillOfGap with force). It answers
-// GapNotFound for an unknown gap, GapAlready for a filled one, and otherwise the outcome of the fill, or the reason
-// the gap has no fill (Reason set, nothing run). A dry run plans the gap and reads nothing, as RunGapFills does. The
-// fill has the planner's budget of the run (core.GapFillBudgetSec when none is given), as the fills of a run do.
+// By hand, past the age limit and the give-up (force); a dry run plans the gap and reads nothing.
 func (d *DB) FillGapByID(ctx context.Context, id int64, in GapFillsRun) (core.GapFill, GapFillOutcome, GapLookup, error) {
 	candidate, lookup, err := d.gapCandidateByID(ctx, id)
 	if err != nil || lookup != GapFound {
@@ -453,7 +419,6 @@ func (d *DB) FillGapByID(ctx context.Context, id int64, in GapFillsRun) (core.Ga
 	return fill, out, GapFound, ferr
 }
 
-// gapCandidateByID is one gap of the ledger as a candidate: GapNotFound, or GapAlready when it is filled.
 func (d *DB) gapCandidateByID(ctx context.Context, id int64) (core.GapCandidate, GapLookup, error) {
 	var rows []map[string]any
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -483,16 +448,13 @@ func (d *DB) gapCandidateByID(ctx context.Context, id int64) (core.GapCandidate,
 	return candidate, GapFound, nil
 }
 
-// restartGapWindow sends the next run of a gap to the top of its window: the cursor of the gap is emptied, the messages
-// already written are known again and their candidates are kept once.
+// Restarting from the top is safe: written messages are known and their candidates kept once.
 func (d *DB) restartGapWindow(ctx context.Context, gapID int64, nowISO string) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		return setCursorOnConn(ctx, c, historySystemName, gapCursorKey(gapID), "{}", 0, nowISO)
 	})
 }
 
-// pendingGapWakeupsOnConn is the candidates a planning takes: those whose message is still open or owner's, answered
-// ones marked as such (core.GapWakeupsPending).
 func pendingGapWakeupsOnConn(ctx context.Context, c *sql.Conn,
 	candidates []core.WakeupMessage) ([]core.WakeupMessage, error) {
 	ids := make([]int64, len(candidates))
@@ -510,7 +472,6 @@ func pendingGapWakeupsOnConn(ctx context.Context, c *sql.Conn,
 	return core.GapWakeupsPending(candidates, open, answered), nil
 }
 
-// openMessageIDsOnConn is the set of the given messages still open or owner's: the test of a postponed message.
 func openMessageIDsOnConn(ctx context.Context, c *sql.Conn, ids []int64) (map[int64]bool, error) {
 	out := map[int64]bool{}
 	unique := uniqueInt64s(ids)
@@ -532,7 +493,6 @@ func openMessageIDsOnConn(ctx context.Context, c *sql.Conn, ids []int64) (map[in
 	return out, nil
 }
 
-// wakeupCarriesOnConn says whether a wake-up links one of the given messages: the gap's name goes only to those.
 func wakeupCarriesOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, ids map[int64]bool) (bool, error) {
 	rows, err := rowMap(ctx, c, "SELECT message_id FROM reveil_message WHERE reveil_id=?", wakeupID)
 	if err != nil {

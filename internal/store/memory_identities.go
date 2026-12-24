@@ -1,8 +1,3 @@
-// Reading the identifiers of people (ported from `personne_identites` of
-// `assistant/services_identites.py`): every current identifier with its system, account and
-// person, and which of them collection attached by name alone and still awaits a decision.
-// Strictly read-only: confirmations and removals are writes, out of this read unit.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -14,14 +9,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// IdentityPersonBrief is the person of an identity line.
 type IdentityPersonBrief struct {
 	ID   int64  `json:"id"`
 	Slug string `json:"slug"`
 	Name string `json:"name"`
 }
 
-// IdentityLine is one current identifier of `person identities`.
 type IdentityLine struct {
 	ID        int64               `json:"id"`
 	Person    IdentityPersonBrief `json:"person"`
@@ -34,7 +27,6 @@ type IdentityLine struct {
 	Confirmed bool                `json:"confirmed"`
 }
 
-// IdentitiesResult is the answer of `person identities`.
 type IdentitiesResult struct {
 	Identities []IdentityLine `json:"identities"`
 	Total      int            `json:"total"`
@@ -42,13 +34,9 @@ type IdentitiesResult struct {
 	Note       *string        `json:"note,omitempty"`
 }
 
-// byNameNote is the note shown while by-name attachments await a decision
-// (`msg.identites.by_name_note`, prog « visum »).
 const byNameNote = "some identifiers were linked by name alone: `visum person identities --by-name` lists them, " +
 	"then `visum person identity-confirm` keeps those that are right and `visum person identity-unlink` removes the others"
 
-// byNameIdentities reads the by-name set and the decisions on it
-// (`services_identites._par_nom`): {identity id: confirmed}.
 func byNameIdentities(ctx context.Context, c *sql.Conn) (map[int64]bool, map[int64]bool, error) {
 	journalRows, err := rowMap(ctx, c,
 		"SELECT ligne_id, apres, le FROM historique WHERE table_nom='personne' AND champ=?", core.IdentityAttachedField)
@@ -99,8 +87,6 @@ func byNameIdentities(ctx context.Context, c *sql.Conn) (map[int64]bool, map[int
 	return linked, confirmed, nil
 }
 
-// PersonIdentities is `person identities` (personne_identites), optionally for one person
-// and, with byNameOnly, only those linked by name alone and not yet confirmed.
 func (d *DB) PersonIdentities(ctx context.Context, personRef string, byNameOnly bool, loc *time.Location) (IdentitiesResult, error) {
 	var personID int64
 	hasPerson := false

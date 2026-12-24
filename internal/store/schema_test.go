@@ -17,11 +17,9 @@ import (
 	"time"
 )
 
-// baseFingerprint is the SHA-256 of the schema Visum 0.3.2 shipped (tests/test_schema.py, EMPREINTE_0_3_2): BaseSQL
-// must stay that text, byte for byte.
+// SHA-256 of the schema Visum 0.3.2 shipped: BaseSQL must stay that text, byte for byte.
 const baseFingerprint = "963068f56fc339d095c39dfcf25ebe2676e2e89a7aafaa170ac0ca8506a13d20"
 
-// The shape after LatestVersion (tests/test_schema.py: INDEX, VIEW, TRIGGER).
 var (
 	wantIndexes = []string{
 		"agenda_lien_inv", "agenda_lien_u", "alias_norm", "canal_compte", "canal_espace", "canal_membre_c",
@@ -47,7 +45,6 @@ var (
 		"lecon_lecture_seule_insert", "lecon_lecture_seule_update", "message_ai", "message_au",
 		"regle_urgence_lecture_seule_delete", "regle_urgence_lecture_seule_insert",
 		"regle_urgence_lecture_seule_update"}
-	// tablesAddedAfter032 are tests/test_schema.py's TABLES_AJOUTEES_APRES_0_3_2.
 	tablesAddedAfter032 = []string{"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule",
 		"personne_distincte", "rule", "rule_shown", "embedding_objet", "embedding_passage", "rule_target", "wake_pace",
 		"qualification_differee", "client_key", "piece_fichier", "parole_usage",
@@ -56,10 +53,8 @@ var (
 		"element_origine", "message_key_follow"}
 )
 
-// fixedNow is the clock of the migrations under test.
 func fixedNow() time.Time { return time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC) }
 
-// migrateForTest migrates with the fixed clock and fails the test on an error.
 func migrateForTest(t *testing.T, db *sql.DB) {
 	t.Helper()
 	if err := MigrateWith(context.Background(), db, MigrateOptions{Now: fixedNow}); err != nil {
@@ -67,7 +62,6 @@ func migrateForTest(t *testing.T, db *sql.DB) {
 	}
 }
 
-// names lists the first column of a query, in its order.
 func names(t *testing.T, db *sql.DB, query string, args ...any) []string {
 	t.Helper()
 	rows, err := db.Query(query, args...)
@@ -93,8 +87,7 @@ func names(t *testing.T, db *sql.DB, query string, args ...any) []string {
 	return out
 }
 
-// masterDump is sqlite_master as the parity reference writes it: the text of the FTS5 shadow tables is left out, as it
-// belongs to the SQLite version, not to the migrations.
+// The FTS5 shadow tables' text is left out: it belongs to the SQLite version, not to the migrations.
 func masterDump(t *testing.T, db *sql.DB) string {
 	t.Helper()
 	rows, err := db.Query("SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name")
@@ -130,7 +123,6 @@ func masterDump(t *testing.T, db *sql.DB) string {
 
 var stampPattern = regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$`)
 
-// cell writes one value the way the parity reference does; a time the migration wrote (not of the fixture) is <now>.
 func cell(t *testing.T, v any) string {
 	t.Helper()
 	switch x := v.(type) {
@@ -151,7 +143,6 @@ func cell(t *testing.T, v any) string {
 	}
 }
 
-// rowsDump writes every row of every table but the full-text index, by table name then rowid.
 func rowsDump(t *testing.T, db *sql.DB) string {
 	t.Helper()
 	tables := names(t, db, "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
@@ -198,7 +189,6 @@ func rowsDump(t *testing.T, db *sql.DB) string {
 	return b.String()
 }
 
-// load032 is a database as Visum 0.3.2 left it: its schema, user_version 1, and the rows of the fixture.
 func load032(t *testing.T, db *sql.DB) {
 	t.Helper()
 	fixture, err := os.ReadFile(filepath.Join("testdata", "v0_3_2_fixture.sql"))
@@ -210,7 +200,6 @@ func load032(t *testing.T, db *sql.DB) {
 	mustExec(t, db, string(fixture))
 }
 
-// sortedCopy returns a sorted copy of names.
 func sortedCopy(in []string) []string {
 	out := append([]string(nil), in...)
 	sort.Strings(out)
@@ -224,7 +213,6 @@ func assertNames(t *testing.T, what string, got, want []string) {
 	}
 }
 
-// assertShape checks the counts and names of the schema after LatestVersion.
 func assertShape(t *testing.T, db *sql.DB) {
 	t.Helper()
 	if got := queryInt(t, db, "PRAGMA user_version"); got != LatestVersion {
@@ -365,7 +353,6 @@ func TestMigratePopulated032Database(t *testing.T) {
 	migrateForTest(t, db)
 	assertShape(t, db)
 
-	// the full-text index came along: FTS5 and bm25 answer on the migrated database
 	if got := names(t, db, "SELECT CAST(rowid AS TEXT) FROM message_fts WHERE message_fts MATCH ? "+
 		"ORDER BY rowid", "budget"); strings.Join(got, ",") != "1,3" {
 		t.Errorf("full-text search for budget: got %v, want [1 3]", got)
@@ -382,7 +369,6 @@ func TestMigratePopulated032Database(t *testing.T) {
 	if got := queryInt(t, db, "SELECT count(*) FROM rule WHERE json_valid(moments)"); got != 9 {
 		t.Errorf("rules with valid JSON moments: got %d, want 9", got)
 	}
-	// the read-only triggers hold
 	if _, err := db.Exec("INSERT INTO decision (texte, valide_du) VALUES ('x', '2025-01-01T00:00:00Z')"); err == nil {
 		t.Error("a write to decision after migration 37 was accepted")
 	}
@@ -417,7 +403,6 @@ func TestMigrationsReplayedFindTheirWorkDone(t *testing.T) {
 	migrateForTest(t, db)
 	want := masterDump(t, db)
 
-	// 42 replayed on a database that lost its deferred qualifications makes them again, then does nothing
 	mustExec(t, db, "DROP TABLE qualification_differee")
 	mustExec(t, db, "PRAGMA user_version = 41")
 	migrateForTest(t, db)
@@ -430,7 +415,6 @@ func TestMigrationsReplayedFindTheirWorkDone(t *testing.T) {
 		t.Error("migrations 33 to 46 replayed on an up-to-date database changed its schema")
 	}
 
-	// 33 renames an older tracker-project column, values kept
 	mustExec(t, db, "INSERT INTO sujet (slug, libelle, projet_tracker) VALUES ('s', 'S', 'PRJ')")
 	mustExec(t, db, "ALTER TABLE sujet RENAME COLUMN projet_tracker TO projet_ancien")
 	mustExec(t, db, "PRAGMA user_version = 32")
@@ -442,7 +426,6 @@ func TestMigrationsReplayedFindTheirWorkDone(t *testing.T) {
 
 func TestMigration25GivesOldRoutingColumnsTheirGenericNames(t *testing.T) {
 	db := databaseAt(t, 24)
-	// an older database already holds the routing tables, its columns named after the directory tool it used
 	old := strings.NewReplacer("coche_annuaire", "coche_ancien", "nom_annuaire", "nom_ancien",
 		"adresse TEXT", "adresse_ancien TEXT", " fil INTEGER", " fil_ancien INTEGER").Replace(sqlRouting)
 	mustExec(t, db, old)
@@ -460,7 +443,6 @@ func TestMigration25GivesOldRoutingColumnsTheirGenericNames(t *testing.T) {
 	}
 }
 
-// assertRefusedIntact migrates and expects the refusal, the schema and the version untouched.
 func assertRefusedIntact(t *testing.T, db *sql.DB, want error) {
 	t.Helper()
 	before, version := masterDump(t, db), queryInt(t, db, "PRAGMA user_version")
@@ -505,7 +487,6 @@ func TestMigrateRefusesAnUnknownDatabase(t *testing.T) {
 	}
 }
 
-// databaseAt is a new database brought to version only, through the steps of the chain.
 func databaseAt(t *testing.T, version int64) *sql.DB {
 	t.Helper()
 	db := openMemoryDB(t)
@@ -534,7 +515,6 @@ func databaseAt(t *testing.T, version int64) *sql.DB {
 
 func TestMigrationAddingForeignKeyViolationsIsRolledBack(t *testing.T) {
 	db := databaseAt(t, 29)
-	// an urgency rule on a person who does not exist: migration 30 would copy the violation into follow_rule
 	mustExec(t, db, "PRAGMA foreign_keys = OFF")
 	mustExec(t, db, "INSERT INTO regle_urgence (type, personne_id, motif, valide_du) "+
 		"VALUES ('personne', 999, 'ghost', '2025-01-01T00:00:00Z')")
@@ -558,7 +538,6 @@ func TestMigrationAddingForeignKeyViolationsIsRolledBack(t *testing.T) {
 
 func TestMigrationToleratesForeignKeyViolationsAlreadyThere(t *testing.T) {
 	db := databaseAt(t, 29)
-	// a status of a message that does not exist: no migration touches it, it is not theirs to refuse
 	mustExec(t, db, "PRAGMA foreign_keys = OFF")
 	mustExec(t, db, "INSERT INTO message_statut (message_id, statut, le) VALUES (999, 'nouveau', '2025-01-01T00:00:00Z')")
 	migrateForTest(t, db)
@@ -622,7 +601,7 @@ func TestMigration47AddsHistoriqueAppelantColumn(t *testing.T) {
 	if !found {
 		t.Error("appelant column missing after migration 47")
 	}
-	// The journal takes the caller beside the strict actor: NULL when nothing authenticated the call.
+	// The caller is NULL when nothing authenticated the call.
 	mustExec(t, db, "INSERT INTO historique (table_nom, ligne_id, champ, par, le, appelant) "+
 		"VALUES ('personne', 1, 'nom', 'assistant', '2026-12-21T09:00:00Z', 'key:agent/abcd1234')")
 	if got := queryInt(t, db, "SELECT count(*) FROM historique WHERE appelant = 'key:agent/abcd1234'"); got != 1 {

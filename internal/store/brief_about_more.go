@@ -1,6 +1,3 @@
-// The rest of `brief --about` (`_reunions`, `_traces` and `_regles` of `assistant/services_propos.py`):
-// the meetings, the cases, notes and log entries, and the rules that say the subject or aim at it.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -13,8 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// meetings is the meetings of the month either side that say the subject, or that the person attends
-// (`_reunions`): the last passed ones and the next ones, three of each.
 func (r *aboutRun) meetings() ([]AboutMeeting, *string, error) {
 	now, err := core.ParseUTC(r.opts.NowISO)
 	if err != nil {
@@ -73,7 +68,6 @@ func (r *aboutRun) meetings() ([]AboutMeeting, *string, error) {
 	return list, nil, nil
 }
 
-// nonEmptyText is the text when it says something.
 func nonEmptyText(text *string) *string {
 	if text == nil || *text == "" {
 		return nil
@@ -81,7 +75,6 @@ func nonEmptyText(text *string) *string {
 	return text
 }
 
-// attends reports whether the person the subject names attends the event.
 func (r *aboutRun) attends(event core.AgendaEvent, infos *agendaPeopleInfo) (bool, error) {
 	if r.personID == 0 {
 		return false, nil
@@ -98,8 +91,6 @@ func (r *aboutRun) attends(event core.AgendaEvent, infos *agendaPeopleInfo) (boo
 	return false, nil
 }
 
-// traces is the cases, the notes and the log entries that say the subject, the open cases first then the
-// latest (`_traces`). With a space: those of its messages.
 func (r *aboutRun) traces() ([]AboutTrace, error) {
 	out := []AboutTrace{}
 	for _, table := range []string{"dossier", "note", "journal"} {
@@ -139,7 +130,6 @@ func derefText(text *string) string {
 	return *text
 }
 
-// trace is one document as a trace, and whether it says the subject in the space asked.
 func (r *aboutRun) trace(doc core.IndexedDocument) (AboutTrace, bool, error) {
 	if !r.said(core.FullDocumentText(doc)) {
 		return AboutTrace{}, false, nil
@@ -173,7 +163,6 @@ func (r *aboutRun) trace(doc core.IndexedDocument) (AboutTrace, bool, error) {
 	return trace, true, nil
 }
 
-// inSpace reports whether a trace belongs to a message of a visible conversation.
 func (r *aboutRun) inSpace(doc core.IndexedDocument) (bool, error) {
 	ids := []string{"0"}
 	if len(r.scope.visible) > 0 {
@@ -199,8 +188,6 @@ func (r *aboutRun) inSpace(doc core.IndexedDocument) (bool, error) {
 	return row != nil, err
 }
 
-// rules is the rules in force that aim at the person or the topics, or say the subject, the latest first
-// (`_regles`).
 func (r *aboutRun) rules(topics []int64) ([]BriefRuleLine, error) {
 	loaded, err := loadRulesOnConn(r.ctx, r.c)
 	if err != nil {

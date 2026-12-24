@@ -1,9 +1,4 @@
-// The native message and reading writes (ported from `assistant/services_etat.py` and
-// `assistant/services_lecture.py`, issue #453): `message confirm` decides every `to_confirm`
-// message of a conversation at once, `message sender` corrects who wrote a message (the owner's
-// approval backing an `owner` value), and `reading seen` closes the old unread messages on the
-// owner's approval. Each command writes in one transaction, journaling into `message_statut` and
-// `historique` as the reference does; a refusal writes nothing.
+// Each command writes in one transaction and journals it; a refusal writes nothing.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -17,18 +12,14 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// MessageConfirmResult is the answer of `message confirm` (`message_confirmer`).
 type MessageConfirmResult struct {
 	Conversation int64
 	Status       string // "clos" or "a_repondre", as stored
 	IDs          []int64
-	CoveredBy    []int64 // the covering replies, sorted and deduplicated
+	CoveredBy    []int64
 }
 
-// MessageConfirm settles every `to_confirm` message of one conversation at once (`message_confirmer`,
-// visum#132): settled closes them with the coded `settled_by_reply #N` reason, to_reply moves them to
-// a_repondre. Messages received after the covering reply are not touched. The whole decision is one
-// transaction over the shared triage list.
+// Messages received after the covering reply are not touched (visum#132).
 func (d *DB) MessageConfirm(ctx context.Context, conversation int64, settled bool, by, at string) (MessageConfirmResult, error) {
 	pairs, err := d.TriageList(ctx, TriageOptions{})
 	if err != nil {
@@ -83,7 +74,6 @@ func (d *DB) MessageConfirm(ctx context.Context, conversation int64, settled boo
 	return MessageConfirmResult{Conversation: conversation, Status: status, IDs: ids, CoveredBy: covered}, nil
 }
 
-// MessageSenderRow is the message row `message sender` reads before correcting it.
 type MessageSenderRow struct {
 	ID         int64
 	ChannelID  *int64
@@ -91,7 +81,6 @@ type MessageSenderRow struct {
 	Sender     *string // the stored `emetteur`, nil when it is not established
 }
 
-// MessageSender reads one message row for `message sender`; ErrMessageNotFound names the absent id.
 func (d *DB) MessageSender(ctx context.Context, id int64) (MessageSenderRow, error) {
 	var row MessageSenderRow
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -112,9 +101,7 @@ func (d *DB) MessageSender(ctx context.Context, id int64) (MessageSenderRow, err
 	return row, nil
 }
 
-// MessageSenderSet corrects who wrote a message (`message_emetteur`): the row is re-read inside the
-// transaction (`depot.modifier`), and the value is journaled into `historique` with the approval
-// backing it. A value already posed changes nothing and writes nothing.
+// The row is re-read inside the transaction; a value already set writes nothing.
 func (d *DB) MessageSenderSet(ctx context.Context, id int64, value, by string, paroleID int64) (bool, error) {
 	changed := false
 	err := d.tx(ctx, func(c *sql.Conn) error {

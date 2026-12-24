@@ -1,6 +1,3 @@
-// What `wakeup show` rendered, kept in `historique` (one line per show that rendered something new, per agent), and
-// read back by `wakeup close`.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -15,7 +12,6 @@ import (
 
 const shownHistoryField = "montres"
 
-// shownAgent names who was shown: the client key when the call has one, the actor otherwise.
 func (d *DB) shownAgent(by string) string {
 	if d.keyCaller.ID != 0 {
 		return "key:" + strconv.FormatInt(d.keyCaller.ID, 10)
@@ -26,7 +22,6 @@ func (d *DB) shownAgent(by string) string {
 	return by
 }
 
-// shownOnConn is the messages of a wake-up already rendered to the agent.
 func shownOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, agent string) (map[int64]bool, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT apres FROM historique WHERE table_nom='reveil' AND ligne_id=? AND champ=? AND avant=?",
@@ -47,8 +42,7 @@ func shownOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, agent string)
 	return shown, nil
 }
 
-// recordWakeupShown records what a show rendered and, in the same transaction, acknowledges the wake-up when asked
-// and no message was linked to it that the show did not render.
+// In one transaction: the wake-up is acknowledged only when every message linked to it was rendered.
 func (d *DB) recordWakeupShown(ctx context.Context, in WakeupShowInput, rendered []int64, acknowledge bool) (
 	acknowledged bool, err error) {
 	agent := d.shownAgent(in.By)
@@ -71,7 +65,6 @@ func (d *DB) recordWakeupShown(ctx context.Context, in WakeupShowInput, rendered
 	return acknowledged, err
 }
 
-// noteShownOnConn writes the line of the messages this agent is shown for the first time.
 func (d *DB) noteShownOnConn(ctx context.Context, c *sql.Conn, in WakeupShowInput, agent, by string, rendered []int64) error {
 	known, err := shownOnConn(ctx, c, in.ID, agent)
 	if err != nil {
@@ -94,7 +87,6 @@ func (d *DB) noteShownOnConn(ctx context.Context, c *sql.Conn, in WakeupShowInpu
 	return err
 }
 
-// allRenderedOnConn says every message linked to the wake-up is among those rendered.
 func allRenderedOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, rendered []int64) (bool, error) {
 	linked, err := rowMap(ctx, c,
 		"SELECT m.id FROM reveil_message rm JOIN message m ON m.id=rm.message_id WHERE rm.reveil_id=? AND "+

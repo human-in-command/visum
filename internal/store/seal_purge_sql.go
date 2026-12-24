@@ -1,13 +1,11 @@
-// The SQL of the purge of a sealed person's messages and derived stores (#668, #695), built by pure
-// functions: selections materialized once before anything changes, and ordered steps so foreign keys hold.
-// What "sealed" means stays in sealed_filter.go and sealed_derived_filter.go.
+// The purge of a sealed person (#668, #695): selections are materialized once before anything changes, and
+// steps are ordered so foreign keys hold. What "sealed" means: sealed_filter.go, sealed_derived_filter.go.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
 import "github.com/human-in-command/visum/internal/core"
 
-// The selected messages, attachments, and sealed conversations of the person.
 const (
 	purgedMessages = "(SELECT id FROM temp.seal_purge)"
 	purgedPieces   = "(SELECT id FROM piece WHERE message_id IN " + purgedMessages + ")"
@@ -15,7 +13,6 @@ const (
 	purgedLists    = "(SELECT id FROM temp.seal_purge_list)"
 )
 
-// purgeDropSQL drops all temporary selections materialized by selectPurge.
 var purgeDropSQL = []string{
 	"DROP TABLE temp.seal_purge_wakeup_blank",
 	"DROP TABLE temp.seal_purge_wakeup",
@@ -30,40 +27,37 @@ var purgeDropSQL = []string{
 	"DROP TABLE temp.seal_purge",
 }
 
-// personChannelsSQL selects the conversations one person takes part in; it takes the person id once.
+// Binds the person id once.
 func personChannelsSQL() string {
 	return "SELECT tp.canal_id FROM (" + channelParticipantsSQL("SELECT id FROM canal") + ") tp WHERE tp.personne_id=?"
 }
 
-// purgeSelectionSQL selects the sealed messages of one person: those they wrote, and those of the sealed
-// conversations they take part in. It takes the person id twice.
+// The person's own messages and those of their sealed conversations. Binds the person id twice.
 func purgeSelectionSQL() string {
 	return "CREATE TEMP TABLE seal_purge AS SELECT m.id AS id FROM message m WHERE " + sealedMessageCondition("m") +
 		" AND (COALESCE(m.auteur_personne_id,0)=? OR (m.canal_id IN (" + sealedChannelIDsSQL() + ") " +
 		"AND m.canal_id IN (" + personChannelsSQL() + ")))"
 }
 
-// purgeChannelSelectionSQL selects all sealed conversations the person takes part in (every channel type, titled
-// or not). It takes the person id once.
+// Every channel type, titled or not. Binds the person id once.
 func purgeChannelSelectionSQL() string {
 	return "CREATE TEMP TABLE seal_purge_channel AS SELECT id FROM canal WHERE " +
 		"id IN (" + sealedChannelIDsSQL() + ") AND id IN (" + personChannelsSQL() + ")"
 }
 
-// purgeListSelectionSQL selects the mailing lists the purged mails name, while their message_mail rows still say so.
+// Selected while the message_mail rows of the purged mails still name the lists.
 func purgeListSelectionSQL() string {
 	return "CREATE TEMP TABLE seal_purge_list AS SELECT DISTINCT mail_list_id AS id FROM message_mail " +
 		"WHERE mail_list_id IS NOT NULL AND message_id IN " + purgedMessages
 }
 
-// purgeSelectionSpec is one temp selection created before any counts or deletions run.
 type purgeSelectionSpec struct {
 	name string
 	sql  string
 	args []any
 }
 
-// purgeSelections lists all temp selections in dependency order for personID.
+// In dependency order.
 func purgeSelections(personID int64) []purgeSelectionSpec {
 	return []purgeSelectionSpec{
 		{"sealed messages", purgeSelectionSQL(), []any{personID, personID}},
@@ -80,12 +74,10 @@ func purgeSelections(personID int64) []purgeSelectionSpec {
 	}
 }
 
-// purgedFilePathsSQL lists the recorded attachment paths of the purged messages, in insertion order.
 func purgedFilePathsSQL() string {
 	return "SELECT chemin FROM piece_fichier WHERE piece_id IN " + purgedPieces + " ORDER BY id"
 }
 
-// purgeStep is one store of the purge: the count it announces and the statements that carry it out.
 type purgeStep struct {
 	count    func(*core.SealPurgeCounts) *int64 // nil: nothing announced
 	countSQL string
@@ -93,21 +85,19 @@ type purgeStep struct {
 	takesNow bool // every apply statement binds the instant of the call
 }
 
-// deleteStep counts and deletes the rows of table matching where.
 func deleteStep(count func(*core.SealPurgeCounts) *int64, table, where string) purgeStep {
 	return purgeStep{count: count, countSQL: "SELECT COUNT(*) FROM " + table + " WHERE " + where,
 		apply: []string{"DELETE FROM " + table + " WHERE " + where}}
 }
 
-// detachStep counts the rows pointing at a purged message and empties the pointer: the row has its own meaning.
+// Empties the pointer instead of deleting: the row has its own meaning.
 func detachStep(count func(*core.SealPurgeCounts) *int64, table, column string) purgeStep {
 	where := column + " IN " + purgedMessages
 	return purgeStep{count: count, countSQL: "SELECT COUNT(*) FROM " + table + " WHERE " + where,
 		apply: []string{"UPDATE " + table + " SET " + column + "=NULL WHERE " + where}}
 }
 
-// purgeSteps lists the stores in foreign-key order: child rows and history go before parents, and self-references
-// are cleared before deletion.
+// Foreign-key order: child rows and history before parents, self-references cleared before deletion.
 func purgeSteps() []purgeStep {
 	orphanedRules := derivedOrphanedRulesCondition()
 	semanticObjects := derivedSemanticObjectCondition()

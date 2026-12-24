@@ -1,6 +1,4 @@
-// Channel, channel-member and source-read-state SQL writes for collection ingest (ported from
-// `_canal`, `rattacher_membres`, `_poser_lien_unique` and `_appliquer_etats_lecture` of
-// `assistant/collecte.py`). Every operation runs on the caller's open transaction connection.
+// Every operation runs on the caller's open transaction connection.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -14,9 +12,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ingestChannels writes every collected channel inside its own savepoint, indexing valid channels
-// by ref for subsequent message ingest and recording rejected channel refs so their messages never
-// fall back to a forged group-chat channel. Fatal savepoint/context errors abort the batch.
+// A rejected channel ref is recorded so that its messages never fall back to a forged group-chat channel.
+// Fatal savepoint or context errors abort the batch.
 func (b *ingestBatch) ingestChannels(ctx context.Context, c *sql.Conn,
 	channels []core.SourceChannel, res *IngestResult) (map[string]*core.SourceChannel, map[string]bool, error) {
 	byRef := make(map[string]*core.SourceChannel, len(channels))
@@ -49,8 +46,6 @@ func (b *ingestBatch) ingestChannels(ctx context.Context, c *sql.Conn,
 	return byRef, rejected, nil
 }
 
-// ensureChannel returns (channelID, channelType), creating or updating the channel and its members
-// (`collecte._canal`).
 func (b *ingestBatch) ensureChannel(ctx context.Context, c *sql.Conn, ref string,
 	src *core.SourceChannel) (int64, string, error) {
 	if cached, ok := b.channels[ref]; ok {
@@ -156,7 +151,6 @@ func (b *ingestBatch) lookupChannelOnConn(ctx context.Context, c *sql.Conn, ref 
 	return row, nil
 }
 
-// attachMembers records channel members and resolves their person ids (`collecte.rattacher_membres`).
 func (b *ingestBatch) attachMembers(ctx context.Context, c *sql.Conn, channelID int64,
 	members []core.SourcePerson, channelType string) error {
 	if len(members) == 0 {
@@ -271,8 +265,6 @@ func (b *ingestBatch) resolveMemberPerson(ctx context.Context, c *sql.Conn, chan
 	return pid, err
 }
 
-// setUniqueLinkOnConn stores or updates one metadata link without creating duplicates
-// (`collecte._poser_lien_unique`).
 func setUniqueLinkOnConn(ctx context.Context, c *sql.Conn, objectTable string, objectID int64,
 	system, kind, value string) error {
 	row, err := oneRow(ctx, c,
@@ -302,11 +294,7 @@ const (
 	readStateChannel
 )
 
-// classifyReadState decides how one SourceReadState applies without touching SQLite:
-//   - empty ChannelRef -> ignore;
-//   - non-empty MessageRef with nil Read -> ignore (never fall through to channel-wide read);
-//   - non-empty MessageRef with non-nil Read -> message-level read state;
-//   - empty MessageRef -> channel-level read state.
+// A message ref with a nil Read is ignored: it never falls through to a channel-wide read state.
 func classifyReadState(item core.SourceReadState) readStateAction {
 	if strings.TrimSpace(item.ChannelRef) == "" {
 		return readStateIgnore
@@ -320,8 +308,7 @@ func classifyReadState(item core.SourceReadState) readStateAction {
 	return readStateChannel
 }
 
-// applyReadStates updates source read/unread metadata links (`non_lu_source`, `lu_source`) without
-// ever closing a message (`collecte._appliquer_etats_lecture`).
+// Read states never close a message.
 func (b *ingestBatch) applyReadStates(ctx context.Context, c *sql.Conn, states []core.SourceReadState) error {
 	for _, item := range states {
 		action := classifyReadState(item)

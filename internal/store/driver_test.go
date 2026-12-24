@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// openMemoryDB is an in-memory database for the test, closed when the test ends.
 func openMemoryDB(t *testing.T) *sql.DB {
 	t.Helper()
 	db, err := OpenMemory()
@@ -21,7 +20,6 @@ func openMemoryDB(t *testing.T) *sql.DB {
 	return db
 }
 
-// mustExec runs one statement, which the test expects to hold.
 func mustExec(t *testing.T, db *sql.DB, query string, args ...any) {
 	t.Helper()
 	if _, err := db.Exec(query, args...); err != nil {
@@ -29,7 +27,6 @@ func mustExec(t *testing.T, db *sql.DB, query string, args ...any) {
 	}
 }
 
-// queryInt reads the one integer one query answers.
 func queryInt(t *testing.T, db *sql.DB, query string, args ...any) int64 {
 	t.Helper()
 	var value int64
@@ -55,7 +52,6 @@ func TestFTS5AndBM25(t *testing.T) {
 	mustExec(t, db, `INSERT INTO docs(rowid, body) VALUES (?, ?)`, 1, "the quick brown fox")
 	mustExec(t, db, `INSERT INTO docs(rowid, body) VALUES (?, ?)`, 2, "the lazy dog sleeps")
 
-	// bm25 ranks the matches: the ranking runs, and the row that holds the term is the one it returns.
 	if got := queryInt(t, db, `SELECT count(*) FROM docs WHERE docs MATCH ?`, "quick"); got != 1 {
 		t.Errorf("matches for %q: got %d, want 1", "quick", got)
 	}

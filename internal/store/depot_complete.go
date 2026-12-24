@@ -1,8 +1,3 @@
-// The repository fill write (ported from `depot_completer` of `assistant/services_routage.py`): the
-// plan made of the real world is applied — repositories created, machine and agent lines versioned
-// with `referentiel` and `observe` sources, the routing status recomputed per repository. The plan
-// itself lives in internal/core; a machine absent from the real world is never deleted here.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -15,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// RepoSeeds answers the standing repositories as the planner sees them (`nom`, `chemin`).
 func (d *DB) RepoSeeds(ctx context.Context) ([]core.RepoSeed, error) {
 	seeds := []core.RepoSeed{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -31,8 +25,6 @@ func (d *DB) RepoSeeds(ctx context.Context) ([]core.RepoSeed, error) {
 	return seeds, err
 }
 
-// DepotCompleteInput is one `repo complete` run: the plan to apply, the home folder the stored paths
-// shorten to `~`, and who writes when.
 type DepotCompleteInput struct {
 	Plan core.RepoFillPlan
 	Home string
@@ -40,14 +32,12 @@ type DepotCompleteInput struct {
 	Now  string
 }
 
-// DepotCompleteDetail is what happened to one repository of the plan.
 type DepotCompleteDetail struct {
 	Depot         string
 	New           bool
 	RoutingStatus string
 }
 
-// DepotCompleteResult is the answer of the write: what was counted, repository by repository.
 type DepotCompleteResult struct {
 	Created   int
 	Machines  int
@@ -57,9 +47,7 @@ type DepotCompleteResult struct {
 	Detail    []DepotCompleteDetail
 }
 
-// DepotComplete applies the plan (`depot_completer` without `a_sec`): each repository of the plan is
-// created or its path stored, its machine and agent lines versioned, its routing status recomputed.
-// A machine or an agent absent from the real world is left exactly as it stands.
+// A machine or an agent absent from the real world is never deleted: it is left exactly as it stands.
 func (d *DB) DepotComplete(ctx context.Context, in DepotCompleteInput) (DepotCompleteResult, error) {
 	var out DepotCompleteResult
 	out.Detail = []DepotCompleteDetail{}
@@ -83,7 +71,6 @@ func (d *DB) DepotComplete(ctx context.Context, in DepotCompleteInput) (DepotCom
 
 type completeCounts struct{ created, machines, agents, unchanged, conserved int }
 
-// depotCompleteEntryOnConn applies one repository of the plan and answers its detail line.
 func (d *DB) depotCompleteEntryOnConn(ctx context.Context, c *sql.Conn, entry core.PlanEntry,
 	in DepotCompleteInput) (DepotCompleteDetail, completeCounts, error) {
 	var counts completeCounts
@@ -156,8 +143,6 @@ func tallyAgent(counts completeCounts, res string) completeCounts {
 	return counts
 }
 
-// recomputeRoutingStatusOnConn is `_recalculer_statut`: the routing status of one repository from
-// its standing machines and agents, stored back on the row.
 func (d *DB) recomputeRoutingStatusOnConn(ctx context.Context, c *sql.Conn, depotID int64, by string) (string, error) {
 	machines, err := routingMachinesOnConn(ctx, c, &depotID)
 	if err != nil {
@@ -175,7 +160,6 @@ func (d *DB) recomputeRoutingStatusOnConn(ctx context.Context, c *sql.Conn, depo
 	return status, nil
 }
 
-// tildeShorten replaces the home prefix of a stored path by `~`, as Python shortens `chemin_depot`.
 func tildeShorten(path *string, home string) *string {
 	if path == nil || home == "" {
 		return path

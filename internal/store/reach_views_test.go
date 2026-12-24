@@ -1,7 +1,3 @@
-// Pure tests of the cut a client key's reach installs (#721): the statements are built from the resolved ids, every
-// view reads `main` explicitly, the copy of a schema view keeps its text, and nothing changes without a reach. No
-// database is opened.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -35,7 +31,6 @@ func TestReachShadowsEveryConversationTable(t *testing.T) {
 	}
 }
 
-// fromTable finds the table after each FROM of a statement.
 var fromTable = regexp.MustCompile(`FROM\s+([\w.]+)`)
 
 func TestReachInstallStatementsReadMainAndTheResolvedIDs(t *testing.T) {
@@ -65,7 +60,6 @@ func TestReachInstallStatementsReadMainAndTheResolvedIDs(t *testing.T) {
 			continue
 		}
 		views++
-		// every table a view reads is named with its schema: main for the rows, temp for the ids
 		for _, m := range fromTable.FindAllStringSubmatch(stmt, -1) {
 			if !strings.HasPrefix(m[1], "main.") && !strings.HasPrefix(m[1], "temp.") {
 				t.Errorf("a view reads %q without its schema: %s", m[1], stmt)

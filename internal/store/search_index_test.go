@@ -1,7 +1,3 @@
-// Pure offline unit tests of search indexing, state census, and channel-scoped exclusion: dry-run
-// planning, head and passage indexing with an injectable fake embedder, orphan cleanup, engine
-// failure postponement, and `--space`/`--category`/`--account`/`--tool` filtering.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -77,7 +73,6 @@ func TestSearchIndexHeadsPassagesOrphansAndState(t *testing.T) {
 	if n := scalar(t, db, "SELECT COUNT(*) FROM embedding_passage"); n < 2 {
 		t.Errorf("expected passage embeddings for long message, got %d", n)
 	}
-	// State census reflects indexed documents, zero pending, and stored vector bytes.
 	state, err := db.SearchState(context.Background(), core.DefaultSearchModel, time.UTC)
 	if err != nil {
 		t.Fatalf("search state: %v", err)
@@ -85,7 +80,6 @@ func TestSearchIndexHeadsPassagesOrphansAndState(t *testing.T) {
 	if state.Pending != 0 || state.Indexed < 2 || state.VectorBytes == 0 || state.LastBatch == nil {
 		t.Fatalf("search state: %+v", state)
 	}
-	// Second pass is idempotent: no new embed calls.
 	beforeCalls := fake.calls
 	report2, err := db.SearchIndex(context.Background(), SearchIndexOptions{
 		Model: core.DefaultSearchModel, BatchSize: 4, Active: true, Force: true,
@@ -97,7 +91,6 @@ func TestSearchIndexHeadsPassagesOrphansAndState(t *testing.T) {
 	if report2.IndexedThisPass != 0 || fake.calls != beforeCalls {
 		t.Errorf("pass 2 re-embedded: report=%+v calls=%d->%d", report2, beforeCalls, fake.calls)
 	}
-	// Deleting a message cleans up its orphan embeddings on the next pass.
 	execState(t, db, "DELETE FROM message WHERE id=?", ids[0])
 	report3, err := db.SearchIndex(context.Background(), SearchIndexOptions{
 		Model: core.DefaultSearchModel, BatchSize: 4, Active: true, Force: true,
@@ -136,7 +129,6 @@ func TestSearchIndexPostponesOnEmbedderUnavailable(t *testing.T) {
 	if n := scalar(t, db, "SELECT COUNT(*) FROM embedding_etat WHERE cle='non_installe'"); n != 1 {
 		t.Errorf("expected non_installe state row, got %d", n)
 	}
-	// Non-unavailable failure records dernier_echec.
 	reportFail, err := db.SearchIndex(context.Background(), SearchIndexOptions{
 		Model: core.DefaultSearchModel, Active: true, Force: true,
 		Now: "2026-10-20T10:00:00Z",

@@ -1,8 +1,4 @@
-// The side blocks of `to-handle` (ported from `services_suite.vue`,
-// `services_sans_reponse.vue`, `services_qualification.dettes_actives` and
-// `services_brouillon.notes_de`): follow-ups whose day is due, messages closed without a
-// reply, qualifications put off with a send, and the draft notes of a conversation. Strictly
-// read-only: a view drops what has been settled since, without writing.
+// Strictly read-only: a view drops what has been settled since, without writing.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -17,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// SuiteEntry is one follow-up whose day is due (`services_suite.vue`).
 type SuiteEntry struct {
 	MessageID  int64
 	Title      *string
@@ -35,7 +30,6 @@ var suitesSQL = `SELECT m.id, m.canal_id, m.auteur_nom, m.echeance_relance, c.ti
     WHERE m.echeance_relance IS NOT NULL AND m.statut IN ('clos','ignore','envoye')
       AND ` + unsealedMessageCondition("m") + ` AND ` + unsealedJournalCondition("j") + ` ORDER BY m.echeance_relance, m.id`
 
-// suitesVue is `services_suite.vue`: only the follow-ups whose local day is due.
 func suitesVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator,
 	scope *core.SpaceScope) ([]SuiteEntry, error) {
 	now, err := core.ParseUTC(nowISO)
@@ -68,7 +62,6 @@ func suitesVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Locati
 	return out, nil
 }
 
-// localDay is the local calendar day of an instant, `YYYY-MM-DD`.
 func localDay(at time.Time, loc *time.Location) string {
 	zone := loc
 	if zone == nil {
@@ -78,7 +71,6 @@ func localDay(at time.Time, loc *time.Location) string {
 	return fmt.Sprintf("%04d-%02d-%02d", local.Year(), int(local.Month()), local.Day())
 }
 
-// NoReplyEntry is one message closed without a reply, shown once a day (`services_sans_reponse.vue`).
 type NoReplyEntry struct {
 	MessageID     int64
 	Conversation  int64
@@ -95,8 +87,8 @@ const noReplyTicketSQL = `COALESCE(
     (SELECT l.valeur FROM lien l WHERE l.systeme IN ('tracker','forge') AND ((l.objet_table='message' AND l.objet_id=m.id)
      OR (l.objet_table='dossier' AND l.objet_id=m.dossier_id)) ORDER BY l.id DESC LIMIT 1))`
 
-// noReplySQL is the messages closed since an instant without a reply. The instant comes twice: the messages with a status
-// since then are found first, so that the conditions below are not read for every closed message (#892).
+// The instant is bound twice: messages with a status since then are found first, so the conditions
+// are not read for every closed message (#892).
 func noReplySQL() string {
 	replyM := strings.ReplaceAll(triageReplySQL, "%s", "m")
 	replyR := strings.ReplaceAll(triageReplySQL, "%s", "r")
@@ -121,7 +113,6 @@ func noReplySQL() string {
     ORDER BY m.recu_le, m.id`
 }
 
-// closedNoReplyVue is `services_sans_reponse.vue`: the latest per conversation, oldest first.
 func closedNoReplyVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator,
 	scope *core.SpaceScope) ([]NoReplyEntry, error) {
 	now, err := core.ParseUTC(nowISO)
@@ -137,7 +128,6 @@ func closedNoReplyVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time
 	for _, row := range scopedRows(rows, "canal_id", scope) {
 		byChannel[mustInt(row, "canal_id")] = row
 	}
-	// Oldest first by (received, id) over the kept rows.
 	kept := make([]map[string]any, 0, len(byChannel))
 	for _, row := range byChannel {
 		kept = append(kept, row)
@@ -170,7 +160,6 @@ func sortRowsByReceived(rows []map[string]any) {
 	}
 }
 
-// DeferredContact is one contact whose qualification is still owed after a send.
 type DeferredContact struct {
 	Name        string
 	Identifier  string
@@ -179,13 +168,11 @@ type DeferredContact struct {
 	Repeated    bool
 }
 
-// DeferredSubject is one topic whose framing is still owed after a send.
 type DeferredSubject struct {
 	Name       string
 	Identifier string
 }
 
-// DeferredQualification is `qualification_differee` still owed (`dettes_actives`).
 type DeferredQualification struct {
 	Contacts     []DeferredContact
 	Subjects     []DeferredSubject
@@ -202,14 +189,12 @@ type deferredRow struct {
 	sendID     *int64
 }
 
-// deferredDebtsSQL is the qualification debts still owed (`dettes_actives`); a debt naming a sealed
-// person is filtered at resolution (#695), in `deferredPerson`. Pure SQL text.
+// A debt naming a sealed person is not filtered here but in deferredPerson (#695).
 func deferredDebtsSQL() string {
 	return "SELECT * FROM qualification_differee WHERE envoi_id IS NOT NULL AND levee_le IS NULL ORDER BY id"
 }
 
-// deferredQualifications is `dettes_actives`: the rows still owed today, summarized. A debt naming a
-// sealed person is hidden (#695): neither its contact nor its send count stands.
+// A debt naming a sealed person is hidden: neither its contact nor its send count stands (#695).
 func deferredQualifications(ctx context.Context, c *sql.Conn, tr *core.Translator) (*DeferredQualification, error) {
 	rows, err := rowMap(ctx, c, deferredDebtsSQL())
 	if err != nil {
@@ -231,7 +216,6 @@ func deferredQualifications(ctx context.Context, c *sql.Conn, tr *core.Translato
 	return summarizeDeferred(remaining, ruleTranslator(tr)), nil
 }
 
-// deferredRestante is `_restante`: the row as still owed today, or nil once resolved.
 func deferredRestante(ctx context.Context, c *sql.Conn, row map[string]any) (*deferredRow, error) {
 	out := deferredRow{
 		rowID: mustInt(row, "id"), typ: rowString(row, "type"),
@@ -282,8 +266,7 @@ func deferredRestante(ctx context.Context, c *sql.Conn, row map[string]any) (*de
 	return &out, nil
 }
 
-// deferredPerson follows a debt's person through merges (`_personne_courante`), reporting whether the
-// person the debt stands on is sealed (#695).
+// Follows merges, so the seal is read on the person the debt stands on now (#695).
 func deferredPerson(ctx context.Context, c *sql.Conn, personID *int64, identifier string) (int64, string, bool, bool, error) {
 	pid := int64(0)
 	if personID != nil {
@@ -329,7 +312,6 @@ func deferredPerson(ctx context.Context, c *sql.Conn, personID *int64, identifie
 	return 0, "", false, false, nil
 }
 
-// deferredQualified is `_qualifiee` over the current card of the person.
 func deferredQualified(ctx context.Context, c *sql.Conn, personID int64) (bool, error) {
 	row, err := oneRow(ctx, c,
 		"SELECT nature, est_titulaire, archive_le FROM personne WHERE id=?", personID)
@@ -380,7 +362,6 @@ func deferredQualified(ctx context.Context, c *sql.Conn, personID int64) (bool, 
 	return false, nil
 }
 
-// summarizeDeferred is `_resume` over the rows still owed, with per-contact send counts.
 func summarizeDeferred(rows []deferredRow, tr *core.Translator) *DeferredQualification {
 	sends := map[string]int{}
 	seenSend := map[string]map[int64]bool{}
@@ -441,7 +422,6 @@ func summarizeDeferred(rows []deferredRow, tr *core.Translator) *DeferredQualifi
 	return out
 }
 
-// deferredContactKey is `cle_contact`.
 func deferredContactKey(row deferredRow) string {
 	if row.personID != nil {
 		return fmt.Sprintf("person:%d", *row.personID)
@@ -449,7 +429,6 @@ func deferredContactKey(row deferredRow) string {
 	return "addr:" + strings.ToLower(row.identifier)
 }
 
-// deferredCommands is `commandes_dette`.
 func deferredCommands(row deferredRow, tr *core.Translator) []string {
 	if row.typ == "sujet" { //nolint:misspell // stored debt type, shared with Python
 		libelle := row.identifier
@@ -471,7 +450,6 @@ func deferredCommands(row deferredRow, tr *core.Translator) []string {
 	}
 }
 
-// sourceUnreadByChannel is `_non_lus_source_canaux`.
 func sourceUnreadByChannel(ctx context.Context, c *sql.Conn, ids []int64) (map[int64]bool, error) {
 	out := map[int64]bool{}
 	unique := []int64{}
@@ -501,13 +479,12 @@ func sourceUnreadByChannel(ctx context.Context, c *sql.Conn, ids []int64) (map[i
 	return out, nil
 }
 
-// draftNotesSQL is the open drafts of one conversation, sealed proposals hidden (#695). Pure SQL text.
+// Sealed proposals are hidden (#695).
 func draftNotesSQL() string {
 	return "SELECT id, canal_id, cree_le FROM proposition p WHERE p.canal_id=? AND p.etat='ouverte' AND p.action='propose' AND " +
 		unsealedProposalCondition("p") + " ORDER BY p.id"
 }
 
-// draftNotes is `services_brouillon.notes_de`: the lines about open drafts an answer followed.
 func draftNotes(ctx context.Context, c *sql.Conn, channelID int64, loc *time.Location, tr *core.Translator) ([]string, error) {
 	props, err := rowMap(ctx, c, draftNotesSQL(), channelID)
 	if err != nil {
@@ -526,7 +503,6 @@ func draftNotes(ctx context.Context, c *sql.Conn, channelID int64, loc *time.Loc
 	return out, nil
 }
 
-// brouillonNoteLine is `services_brouillon.etat`: the overtaken line, or "".
 func brouillonNoteLine(ctx context.Context, c *sql.Conn, prop map[string]any, loc *time.Location, tr *core.Translator) (string, error) {
 	created := rowString(prop, "cree_le")
 	channelID := mustInt(prop, "canal_id")
