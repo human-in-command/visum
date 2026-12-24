@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -44,24 +45,43 @@ func (d *DB) FollowRuleStates(ctx context.Context, ids []int64) (map[int64]Follo
 
 // All or none.
 func (d *DB) FollowRemoveAll(ctx context.Context, ids []int64, paroleID int64, by, now string) ([]FollowLine, error) {
-	return d.changeFollowRules(ctx, ids, "valide_au", nil, now, paroleID, by)
+	return d.changeFollowRules(ctx, ids, []followFieldChange{{column: "valide_au", after: now}}, paroleID, by)
 }
 
 // A confirmed rule keeps its level and its last rank.
 func (d *DB) FollowConfirm(ctx context.Context, ids []int64, paroleID int64, by string) ([]FollowLine, error) {
-	return d.changeFollowRules(ctx, ids, "origine", core.FollowOriginDefault, core.FollowOriginConfirmed, paroleID, by)
+	return d.changeFollowRules(ctx, ids, []followFieldChange{
+		{column: "origine", before: core.FollowOriginDefault, after: core.FollowOriginConfirmed},
+		{column: "parole_id", after: nullInt64(paroleID)},
+	}, paroleID, by)
 }
 
-func (d *DB) changeFollowRules(ctx context.Context, ids []int64, column string, before any, after string,
+type followFieldChange struct {
+	column        string
+	before, after any
+}
+
+func (d *DB) changeFollowRules(ctx context.Context, ids []int64, changes []followFieldChange,
 	paroleID int64, by string) ([]FollowLine, error) {
 	out := make([]FollowLine, 0, len(ids))
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		for _, id := range ids {
-			if _, err := c.ExecContext(ctx, "UPDATE follow_rule SET "+column+"=? WHERE id=?", after, id); err != nil {
-				return fmt.Errorf("set %s of follow_rule #%d: %w", column, id, err)
+			sets := make([]string, len(changes))
+			args := make([]any, 0, len(changes)+1)
+			for i, change := range changes {
+				sets[i] = change.column + "=?"
+				args = append(args, change.after)
 			}
-			if err := d.historizeOnConn(ctx, c, "follow_rule", id, column, before, after, by, paroleID); err != nil {
-				return err
+			args = append(args, id)
+			statement := "UPDATE follow_rule SET " + strings.Join(sets, ", ") + " WHERE id=?"
+			if _, err := c.ExecContext(ctx, statement, args...); err != nil {
+				return fmt.Errorf("update follow_rule #%d: %w", id, err)
+			}
+			for _, change := range changes {
+				if err := d.historizeOnConn(ctx, c, "follow_rule", id, change.column,
+					change.before, change.after, by, paroleID); err != nil {
+					return err
+				}
 			}
 			line, err := followLineByID(ctx, c, id)
 			if err != nil {
