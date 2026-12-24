@@ -1,8 +1,5 @@
-// Notification echoes (ported from `assistant/noyau/echos.py`, visum#69), pure: a chat platform also
-// mails a notification for a message already collected from the chat itself; stored as an ordinary
-// mail it would look unanswered. Recognition reads the sender, the subject pattern and the first
-// line of the body; matching finds the collected chat message it repeats, closest in time. Nothing
-// is written: the link is derived at read time, like the processing state.
+// A chat platform also mails a notification for a message already collected from the chat: as mail, it would look unanswered (visum#69).
+// Nothing is written: the link is derived at read time.
 
 package core
 
@@ -13,17 +10,14 @@ import (
 	"unicode"
 )
 
-// EchoNotificationSenders maps a platform to its notification sender addresses.
 var EchoNotificationSenders = map[string][]string{
 	"teams": {"no-reply@teams.mail.microsoft", "noreply@email.teams.microsoft.com"},
 }
 
-// EchoChatChannelTypes maps a platform to the channel types its chats are collected as.
 var EchoChatChannelTypes = map[string][]string{
 	"teams": {"chat_1a1", "chat_groupe", "canal_equipe"}, //nolint:misspell // stored channel types, shared with Python
 }
 
-// The echo matching window and excerpt bounds (`FENETRE_AVANT`, `FENETRE_APRES`, `EXTRAIT_*`).
 const (
 	EchoWindowBefore     = 24 * time.Hour
 	EchoWindowAfter      = 10 * time.Minute
@@ -32,8 +26,6 @@ const (
 	EchoExcerptNoNameMin = 8
 )
 
-// accentFold folds the accented Latin letters a name or a message carries onto their base letter,
-// the way the NFKD decomposition the Python implementation applies drops the combining marks.
 var accentFold = map[rune]string{
 	'à': "a", 'á': "a", 'â': "a", 'ã': "a", 'ä': "a", 'å': "a", 'æ': "ae",
 	'ç': "c", 'è': "e", 'é': "e", 'ê': "e", 'ë': "e",
@@ -51,7 +43,6 @@ var accentFold = map[rune]string{
 	'ŵ': "w", 'ŷ': "y", 'ź': "z", 'ż': "z", 'ž': "z", 'ſ': "s",
 }
 
-// NormalizeForEcho is lower case, no accents, single spaces.
 func NormalizeForEcho(text string) string {
 	var b strings.Builder
 	spacePending := false
@@ -79,8 +70,6 @@ func NormalizeForEcho(text string) string {
 	return b.String()
 }
 
-// EchoSkeleton is letters and digits only, lower case, no accents: the chat text and its
-// notification differ in spaces, punctuation, emoji and invisible characters, never in words.
 func EchoSkeleton(text string) string {
 	var b strings.Builder
 	for _, r := range NormalizeForEcho(text) {
@@ -91,7 +80,6 @@ func EchoSkeleton(text string) string {
 	return b.String()
 }
 
-// NotificationPlatform is the platform whose notification sender this address is, or false.
 func NotificationPlatform(address string) (string, bool) {
 	a := strings.ToLower(strings.TrimSpace(address))
 	for platform, senders := range EchoNotificationSenders {
@@ -111,7 +99,6 @@ var echoSubjectPatterns = []string{
 
 var echoSubjectRegexps = compileEchoSubjects()
 
-// compileEchoSubjects compiles the subject patterns case-insensitively.
 func compileEchoSubjects() []*regexp.Regexp {
 	out := make([]*regexp.Regexp, len(echoSubjectPatterns))
 	for i, p := range echoSubjectPatterns {
@@ -124,8 +111,7 @@ var echoSenderPattern = regexp.MustCompile(`(?i)^(.+?) (?:in|dans) (?:Microsoft 
 var echoSummaryPattern = regexp.MustCompile(`(?i)^(?:you have|you've got|new activity|vous avez|nouvelle activit)`) //nolint:misspell // French subject words, shared with Python
 var echoBannerPattern = regexp.MustCompile(`(?i)zjqcmqryfpfpt`)
 
-// NotifiedName is the person a notification is about: from the subject, else from the sender name
-// ("X in Teams"); false for a summary that names nobody.
+// False for a summary that names nobody.
 func NotifiedName(subject, authorName string) (string, bool) {
 	for _, pattern := range echoSubjectRegexps {
 		if m := pattern.FindStringSubmatch(strings.TrimSpace(subject)); m != nil {
@@ -143,8 +129,7 @@ func NotifiedName(subject, authorName string) (string, bool) {
 	return strings.TrimSpace(m[1]), true
 }
 
-// EchoExcerpt is the first non-empty line of a notification body as a skeleton, cut to the maximum,
-// or false when there is none. A security banner ends the search.
+// False when there is none. A security banner ends the search.
 func EchoExcerpt(body string) (string, bool) {
 	for _, line := range strings.Split(body, "\n") {
 		if echoBannerPattern.MatchString(line) {
@@ -162,7 +147,6 @@ func EchoExcerpt(body string) (string, bool) {
 	return "", false
 }
 
-// EchoMessage is a mail as the echo recognition reads it.
 type EchoMessage struct {
 	AuthorMail string
 	Subject    string
@@ -170,7 +154,6 @@ type EchoMessage struct {
 	Body       string
 }
 
-// EchoInfo is a recognized notification mail: its platform, the person it names, and its excerpt.
 type EchoInfo struct {
 	Platform string
 	Name     string
@@ -178,8 +161,6 @@ type EchoInfo struct {
 	Excerpt  string
 }
 
-// DetectEcho recognizes a notification mail of a platform whose chats are collected. A notification
-// without an excerpt cannot be matched.
 func DetectEcho(m EchoMessage) (EchoInfo, bool) {
 	platform, ok := NotificationPlatform(m.AuthorMail)
 	if !ok {
@@ -193,7 +174,6 @@ func DetectEcho(m EchoMessage) (EchoInfo, bool) {
 	return EchoInfo{Platform: platform, Name: name, HasName: hasName, Excerpt: excerpt}, true
 }
 
-// EchoWindow is (from, to) UTC ISO of the chat messages an echo received at receivedAt may repeat.
 func EchoWindow(receivedAt string) (string, string, error) {
 	t, err := ParseUTC(receivedAt)
 	if err != nil {
@@ -202,8 +182,6 @@ func EchoWindow(receivedAt string) (string, string, error) {
 	return ToUTCISO(t.Add(-EchoWindowBefore)), ToUTCISO(t.Add(EchoWindowAfter)), nil
 }
 
-// sameEchoPerson reports whether a notification name and a candidate author name are the same person:
-// one word set holds the other.
 func sameEchoPerson(name string, hasName bool, authorName string) bool {
 	if !hasName {
 		return true
@@ -230,7 +208,6 @@ func sameEchoPerson(name string, hasName bool, authorName string) bool {
 	return subset(a, b) || subset(b, a)
 }
 
-// EchoCandidate is a collected chat message an echo may repeat.
 type EchoCandidate struct {
 	ID          int64
 	ChannelType string
@@ -239,8 +216,6 @@ type EchoCandidate struct {
 	Body        string
 }
 
-// FindEchoOriginal is the id of the collected chat message the echo repeats, or false. The closest
-// one in time wins.
 func FindEchoOriginal(info EchoInfo, receivedAt string, candidates []EchoCandidate) (int64, bool) {
 	if !info.HasName && len([]rune(info.Excerpt)) < EchoExcerptNoNameMin {
 		return 0, false
@@ -282,22 +257,19 @@ func FindEchoOriginal(info EchoInfo, receivedAt string, candidates []EchoCandida
 	return bestID, found
 }
 
-// PartialMessage is the metadata a filtered reading carries.
 type PartialMessage struct {
 	ID          int64
 	ReceivedAt  string
 	ChannelType string
 }
 
-// PartialHint is the newest message a filtered reading missed.
 type PartialHint struct {
 	ID          int64
 	ChannelType string
 	ReceivedAt  string
 }
 
-// PartialReadingHint reports the newest message outside a filtered reading when it is newer than
-// every retained one: the filtered reading is not refused, it is informed.
+// The filtered reading is not refused, it is informed.
 func PartialReadingHint(all, retained []PartialMessage) (PartialHint, bool) {
 	retainedIDs := map[int64]bool{}
 	lastRetained := ""

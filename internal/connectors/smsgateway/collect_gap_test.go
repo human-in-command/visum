@@ -16,8 +16,6 @@ import (
 
 var gapStart = time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC)
 
-// pagedInbox is an inbox of total messages, one a minute from gapStart, served as the gateway does: paged by offset,
-// from `from` included, newest first unless oldestFirst.
 func pagedInbox(t *testing.T, total int, oldestFirst bool) core.ConnectorRead {
 	t.Helper()
 	conn, err := openWithTransport(t, baseSettings(), withHealthy(func(req *http.Request) (*http.Response, error) {
@@ -81,7 +79,6 @@ func TestCollectInboxCutOldestFirstReadsOn(t *testing.T) {
 		t.Fatalf("first pass: gaps = %+v, warnings = %v, messages = %d", first.Gaps, first.Warnings, len(first.Messages))
 	}
 	next := collectPass(t, conn, first.Cursors)
-	// the message of the cursor is read again: `from` is inclusive, the store knows it
 	if len(next.Gaps) != 0 || len(next.Warnings) != 0 || len(next.Messages) != 51 {
 		t.Errorf("next pass: gaps = %+v, warnings = %v, messages = %d", next.Gaps, next.Warnings, len(next.Messages))
 	}

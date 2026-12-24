@@ -1,6 +1,3 @@
-// Offline unit tests of the historical backfill of the WhatsApp adapter: the chat list, the pages of messages read by
-// offset, the collection bound of a chat and the refusals. The transport is an in-memory stub: no network, no database.
-
 package whatsapp
 
 import (

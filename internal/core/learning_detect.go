@@ -1,7 +1,3 @@
-// Learning signal detection (ported from `assistant/noyau/apprentissage.py`): what is missing on the
-// interlocutors, free topics, cases and mandate candidates that are really active. Pure: rows in,
-// signals out; every text comes from the translator handed in.
-
 package core
 
 import (
@@ -10,8 +6,6 @@ import (
 	"strings"
 )
 
-// LearningPerson is one interlocutor as the people detection reads it: activity over the window, the
-// stored trust, the facts, and the style standing.
 type LearningPerson struct {
 	ID           int64
 	Slug         string
@@ -21,23 +15,19 @@ type LearningPerson struct {
 	Days         int
 	Trust        *string // nil when unqualified
 	FactCount    int
-	AssumedFacts []string // attributes of the assumed or inferred facts
-	StyleStatus  string   // validated, proposed, or none, stored spelled
+	AssumedFacts []string
+	StyleStatus  string
 	StyleIDs     []int64
 }
 
-// learningPersonActive says whether a person is active enough to signal about (`_interlocuteur_actif`).
 func learningPersonActive(person LearningPerson, messageThreshold, preflightThreshold int) bool {
 	return person.Messages >= messageThreshold || person.Preflights >= preflightThreshold
 }
 
-// learningPersonScore is the activity score of a person (`_score_personne`).
 func learningPersonScore(person LearningPerson) int {
 	return person.Messages + 3*person.Preflights
 }
 
-// DetectLearningPeople is the `confiance`, `fiche` and `style` signals on active interlocutors
-// (`detecter_personnes`).
 func DetectLearningPeople(people []LearningPerson, windowDays, messageThreshold, preflightThreshold int, tr *Translator) []LearningSignal {
 	tr = translatorOrEnglish(tr)
 	signals := []LearningSignal{}
@@ -132,20 +122,15 @@ func DetectLearningPeople(people []LearningPerson, windowDays, messageThreshold,
 
 var learningTechnicalTopicPattern = regexp.MustCompile(`(?i)^\s*agenda\s*:`)
 
-// IsTechnicalTopic says whether a free topic is a calendar working note, never to be framed as a topic
-// (`est_sujet_technique`).
 func IsTechnicalTopic(text string) bool {
 	trimmed := strings.TrimSpace(text)
 	return trimmed == "" || learningTechnicalTopicPattern.MatchString(trimmed)
 }
 
-// NormalizeFreeTopic is the grouping key of a free topic (`normaliser_sujet_libre`): spaces melted,
-// lower-cased.
 func NormalizeFreeTopic(text string) string {
 	return strings.Join(strings.Fields(strings.ToLower(strings.TrimSpace(text))), " ")
 }
 
-// FreeTopicKey is the stable key of a free-topic signal (`cle_sujet_libre`).
 func FreeTopicKey(text string) string {
 	slug := SlugName(NormalizeFreeTopic(text))
 	if slug == "" {
@@ -154,14 +139,11 @@ func FreeTopicKey(text string) string {
 	return "sujet:" + slug //nolint:misspell // stored signal key, shared with Python
 }
 
-// LearningFreeTopic is one free-topic pre-flight over the window.
 type LearningFreeTopic struct {
 	Text string
 	Day  string // "" when the pre-flight carries no day
 }
 
-// DetectLearningTopics is the `sujet` signals: recurring free topics in pre-flight
-// (`detecter_sujets`), skipping the ones already known as topics.
 func DetectLearningTopics(items []LearningFreeTopic, knownSlugsOrLabels []string, windowDays, preflightThreshold, dayThreshold int, tr *Translator) []LearningSignal {
 	tr = translatorOrEnglish(tr)
 	known := map[string]bool{}
@@ -226,7 +208,6 @@ func DetectLearningTopics(items []LearningFreeTopic, knownSlugsOrLabels []string
 	return signals
 }
 
-// LearningCase is one open case as the case detection reads it.
 type LearningCase struct {
 	ID           int64
 	Title        string
@@ -235,9 +216,7 @@ type LearningCase struct {
 	LastActivity string // "" when nothing was ever recorded
 }
 
-// DetectLearningCases is the `dossier` signals (`detecter_dossiers`): an open case past its deadline,
-// or without activity for at least the inactive threshold. An unreadable stored instant reads as
-// absent, never as due.
+// An unreadable stored instant reads as absent, never as due.
 func DetectLearningCases(cases []LearningCase, nowISO string, inactiveDays int, tr *Translator) []LearningSignal {
 	tr = translatorOrEnglish(tr)
 	now, err := ParseUTC(nowISO)
@@ -331,8 +310,6 @@ func DetectLearningCases(cases []LearningCase, nowISO string, inactiveDays int, 
 	return signals
 }
 
-// LearningMandateCandidate is one mandate candidate as the mandate detection reads it, the coverage
-// already decided by the caller.
 type LearningMandateCandidate struct {
 	ChannelID     *int64
 	ChannelTitle  *string
@@ -349,9 +326,7 @@ type LearningMandateCandidate struct {
 	AlreadyCovered bool
 }
 
-// DetectLearningMandates is the mandate signals: a candidate with at least the threshold of as-is approvals
-// whose send declared no commitment (#834), never refused, and not already covered by an automatic or proposed
-// mandate. Approvals of committing replies, or never sent through a pre-flight, do not count.
+// Counts only as-is approvals whose send declared no commitment (#834); never a refused candidate.
 func DetectLearningMandates(candidates []LearningMandateCandidate, validationThreshold int, tr *Translator) []LearningSignal {
 	tr = translatorOrEnglish(tr)
 	signals := []LearningSignal{}

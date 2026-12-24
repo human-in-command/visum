@@ -1,5 +1,3 @@
-// Security primitives for the Google Messages bridge: loopback binding enforcement, mandatory Bearer token
-// validation, owner-only (0600) file storage, cookie parsing, and E.164 / idempotency-key validation.
 package bridge
 
 import (
@@ -18,17 +16,12 @@ import (
 	"strings"
 )
 
-// MinTokenBytes is the minimum accepted length for the mandatory Bearer authentication token.
 const MinTokenBytes = 16
 
-// TokenEnvVar is the environment variable name checked when --token-file is not supplied.
 const TokenEnvVar = "GMESSAGES_BRIDGE_TOKEN"
 
-// RequiredGoogleCookies lists the Google cookies required for Gaia emoji pairing.
 var RequiredGoogleCookies = []string{"SID", "HSID", "OSID", "SSID", "APISID", "SAPISID"}
 
-// ValidateLoopbackAddr checks that addr has an explicit host and port where the host is strictly loopback
-// (127.0.0.0/8, ::1, or localhost). It refuses wildcards (0.0.0.0, ::, empty host), LAN IPs, and external hostnames.
 func ValidateLoopbackAddr(addr string) (string, error) {
 	trimmed := strings.TrimSpace(addr)
 	if trimmed == "" {
@@ -60,8 +53,7 @@ func ValidateLoopbackAddr(addr string) (string, error) {
 	return net.JoinHostPort(ip.String(), portStr), nil
 }
 
-// IsLoopbackHostHeader reports whether an HTTP Host header targets strictly a loopback host
-// (127.0.0.0/8, ::1, or localhost), rejecting DNS-rebinding hostnames, wildcards, and non-loopback IPs.
+// DNS-rebinding hostnames are refused.
 func IsLoopbackHostHeader(hostHeader string) bool {
 	trimmed := strings.TrimSpace(hostHeader)
 	if trimmed == "" || strings.ContainsAny(trimmed, " \t\r\n/\\@") {
@@ -100,7 +92,6 @@ func IsLoopbackHostHeader(hostHeader string) bool {
 	return ip.Unmap().IsLoopback()
 }
 
-// CheckPrivateFileMode refuses files readable or writable by group or others on Unix systems.
 func CheckPrivateFileMode(path string) error {
 	info, err := os.Stat(path)
 	if err != nil {
@@ -115,8 +106,7 @@ func CheckPrivateFileMode(path string) error {
 	return nil
 }
 
-// LoadAuthToken loads the mandatory Bearer token from tokenFile (enforcing 0600 on Unix) or fallbackEnv.
-// Refuses empty or short tokens (< MinTokenBytes) so the bridge never starts without authentication.
+// Refuses short tokens so the bridge never starts without authentication.
 func LoadAuthToken(tokenFile, fallbackEnv string) (string, error) {
 	var raw string
 	if strings.TrimSpace(tokenFile) != "" {
@@ -144,7 +134,7 @@ func LoadAuthToken(tokenFile, fallbackEnv string) (string, error) {
 	return token, nil
 }
 
-// VerifyBearerHeader validates an HTTP Authorization header against expectedToken in constant time.
+// Compared in constant time.
 func VerifyBearerHeader(authHeader, expectedToken string) bool {
 	if expectedToken == "" {
 		return false
@@ -160,7 +150,6 @@ func VerifyBearerHeader(authHeader, expectedToken string) bool {
 	return subtle.ConstantTimeCompare([]byte(provided), []byte(expectedToken)) == 1
 }
 
-// GenerateToken produces a 32-byte cryptographically random hex token (64 hex chars).
 func GenerateToken() (string, error) {
 	buf := make([]byte, 32)
 	if _, err := rand.Read(buf); err != nil {
@@ -169,9 +158,7 @@ func GenerateToken() (string, error) {
 	return hex.EncodeToString(buf), nil
 }
 
-// WritePrivateFile writes data atomically to path with 0600 permissions.
-// When the parent directory does not yet exist, it is created with 0700 permissions; pre-existing
-// directories are left untouched so shared locations are never unexpectedly chmodded.
+// A pre-existing directory is left untouched: a shared location is never chmodded.
 func WritePrivateFile(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	_, statErr := os.Stat(dir)
@@ -224,8 +211,7 @@ func WritePrivateFile(path string, data []byte) error {
 	return nil
 }
 
-// ParseGoogleCookies parses Google cookies from either a JSON object or a Cookie header string,
-// and validates that all RequiredGoogleCookies are present. Error messages never include cookie values.
+// Error messages never include cookie values.
 func ParseGoogleCookies(raw []byte) (map[string]string, error) {
 	s := strings.TrimSpace(string(raw))
 	if s == "" {
@@ -267,7 +253,6 @@ func ParseGoogleCookies(raw []byte) (map[string]string, error) {
 	return m, nil
 }
 
-// ValidateIdempotencyKey checks that key is non-empty printable ASCII ([A-Za-z0-9._:-]) of length 1..255.
 func ValidateIdempotencyKey(key string) bool {
 	if len(key) == 0 || len(key) > 255 {
 		return false
@@ -284,7 +269,6 @@ func ValidateIdempotencyKey(key string) bool {
 	return true
 }
 
-// ValidateE164 checks a strict E.164 phone number (+[1-9][0-9]{6,14}).
 func ValidateE164(phone string) bool {
 	if len(phone) < 8 || len(phone) > 16 || phone[0] != '+' {
 		return false

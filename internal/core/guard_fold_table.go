@@ -1,14 +1,8 @@
-// Unicode folding data of the guardrails (`str.casefold`, and the NFKD fold of `normaliser` in
-// `assistant/noyau/regles.py`): the Go standard library has neither, and a term, a member or an author compared
-// without them would be missed. Generated from Python's unicodedata (Unicode 15.0.0) over every code point, never
-// edited by hand: a code point absent from a table folds to its simple lower case. The reading of these tables is in
-// guard_fold.go.
-//
-// A table is a list of groups, each one the code points that fold to one text: sources, U+001F, target, U+001E.
+// Generated from Python's unicodedata (Unicode 15.0.0): never edit by hand.
+// A code point absent from a table folds to its simple lower case.
 
 package core
 
-// guardCaseFoldData holds the full case folds that differ from the simple lower case.
 const guardCaseFoldData = "" +
 	"\u00b5\x1f\u03bc\x1e\u00df\u1e9e\x1fss\x1e\u0130\x1fi\u0307\x1e\u0149\x1f\u02bcn\x1e\u017f\x1fs\x1e\u01f0\x1fj\u030c\x1e\u0345\u1fbe\x1f\u03b9\x1e\u0390\u1fd3\x1f\u03b9\u0308\u0301" +
 	"\x1e\u03b0\u1fe3\x1f\u03c5\u0308\u0301\x1e\u03c2\x1f\u03c3\x1e\u03d0\x1f\u03b2\x1e\u03d1\x1f\u03b8\x1e\u03d5\x1f\u03c6\x1e\u03d6\x1f\u03c0\x1e\u03f0\x1f\u03ba\x1e\u03f1\x1f\u03c1" +
@@ -38,8 +32,6 @@ const guardCaseFoldData = "" +
 	"\u03b9\x1e\ufb00\x1fff\x1e\ufb01\x1ffi\x1e\ufb02\x1ffl\x1e\ufb03\x1fffi\x1e\ufb04\x1fffl\x1e\ufb05\ufb06\x1fst\x1e\ufb13\x1f\u0574\u0576\x1e\ufb14\x1f\u0574\u0565\x1e\ufb15\x1f" +
 	"\u0574\u056b\x1e\ufb16\x1f\u057e\u0576\x1e\ufb17\x1f\u0574\u056d\x1e"
 
-// guardTermFoldData holds the lower-case code points whose compatibility decomposition, combining marks dropped, is
-// another text. The Hangul syllables are decomposed by rule, not listed.
 const guardTermFoldData = "" +
 	"\u00a0\u00a8\u00af\u00b4\u00b8\u02d8\u02d9\u02da\u02db\u02dc\u02dd\u037a\u0384\u0385\u1fbd\u1fbf\u1fc0\u1fc1\u1fcd\u1fce\u1fcf\u1fdd\u1fde\u1fdf\u1fed\u1fee\u1ffd\u1ffe\u2000\u2001" +
 	"\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2017\u202f\u203e\u205f\u3000\u309b\u309c\ufc5e\ufc5f\ufc60\ufc61\ufc62\ufc63\ufe49\ufe4a\ufe4b\ufe4c\ufe70\ufe72\ufe74\ufe76" +
@@ -516,7 +508,6 @@ const guardTermFoldData = "" +
 	"\u4cf8\x1e\U0002fa12\x1f\U0002a105\x1e\U0002fa13\x1f\U0002a20e\x1e\U0002fa14\x1f\U0002a291\x1e\U0002fa16\x1f\u4d56\x1e\U0002fa18\x1f\u9efe\x1e\U0002fa19\x1f\u9f05\x1e\U0002fa1a\x1f" +
 	"\u9f0f\x1e\U0002fa1b\x1f\u9f16\x1e\U0002fa1d\x1f\U0002a600\x1e"
 
-// guardCombiningRanges are the code points with a combining class, which the term fold drops.
 var guardCombiningRanges = [][2]rune{
 	{0x0300, 0x034e}, {0x0350, 0x036f}, {0x0483, 0x0487}, {0x0591, 0x05bd}, {0x05bf, 0x05bf}, {0x05c1, 0x05c2}, {0x05c4, 0x05c5}, {0x05c7, 0x05c7},
 	{0x0610, 0x061a}, {0x064b, 0x065f}, {0x0670, 0x0670}, {0x06d6, 0x06dc}, {0x06df, 0x06e4}, {0x06e7, 0x06e8}, {0x06ea, 0x06ed}, {0x0711, 0x0711},

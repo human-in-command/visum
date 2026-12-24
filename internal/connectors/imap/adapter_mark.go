@@ -1,5 +1,4 @@
-// The \Flagged flag of an IMAP mail (visum#843). The flag is read under EXAMINE like every read; only when it differs
-// from what is asked is the folder opened read-write with SELECT, for that one UID STORE.
+// Read under EXAMINE; the folder is opened read-write only to store the flag (visum#843).
 
 package imap
 
@@ -16,7 +15,6 @@ const flaggedFlag = `\Flagged`
 
 var _ core.ConnectorMarks = (*Adapter)(nil)
 
-// SetMark flags a mail, or removes its flag.
 func (a *Adapter) SetMark(ctx context.Context, authorization core.WriteAuthorization,
 	mark core.MarkWrite) (core.MarkReceipt, error) {
 	if err := authorization.Permit(core.PreflightActionMark, mark.MessageRef, a.tr); err != nil {
@@ -40,7 +38,7 @@ func (a *Adapter) SetMark(ctx context.Context, authorization core.WriteAuthoriza
 	if err != nil {
 		return core.MarkReceipt{}, err
 	}
-	if flagged != mark.Clear { // flagged and asked to set, or not flagged and asked to remove
+	if flagged != mark.Clear {
 		return core.MarkReceipt{Already: true}, nil
 	}
 	if err := a.storeFlagged(ctx, cli, name, expected, uid, mark.Clear); err != nil {
@@ -54,7 +52,6 @@ func (a *Adapter) staleUID() error {
 		Reason: a.tr.T("msg.imap_connecteur.uid_stale")} //nolint:misspell // catalogue key shared with Python
 }
 
-// readFlagged reads whether the mail carries \Flagged, under EXAMINE.
 func (a *Adapter) readFlagged(ctx context.Context, cli *imapClient, folder, version, uid string) (bool, error) {
 	current, err := cli.examine(ctx, folder)
 	if errors.Is(err, errFolderInaccessible) || err == nil && version != "" && current != "" && current != version {
@@ -77,8 +74,7 @@ func (a *Adapter) readFlagged(ctx context.Context, cli *imapClient, folder, vers
 	return false, a.staleUID()
 }
 
-// storeFlagged opens the folder read-write and adds or removes \Flagged on one UID. A failure once the STORE may have
-// left is uncertain.
+// A failure once the STORE may have left is uncertain.
 func (a *Adapter) storeFlagged(ctx context.Context, cli *imapClient, folder, version, uid string, remove bool) error {
 	status, lines, err := cli.run(ctx, rawArg("SELECT"), stringArg(folder))
 	if err != nil {

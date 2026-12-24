@@ -1,6 +1,3 @@
-// Pure unit tests of by-name identity attachments (ported from TestRattacheesParLeNom of
-// tests/test_identites.py): type and instant matching, the legacy type name, merges followed,
-// loops that never hang, and the known-attribute english names.
 package core
 
 import "testing"
@@ -30,7 +27,6 @@ func TestIdentitiesLinkedByNameTypeAndInstant(t *testing.T) {
 	if got := linkedByName("graph:mail", 2, nil); len(got) != 0 {
 		t.Fatalf("another person: %v", got)
 	}
-	// past the tolerance nothing attaches
 	journal := []IdentityJournalRow{{LineID: 1, After: "graph:compte_id", At: "2026-10-16T08:05:00Z"}}
 	if got := IdentitiesLinkedByName(journal, identityRows, nil); len(got) != 0 {
 		t.Fatalf("five minutes later is too far: %v", got)

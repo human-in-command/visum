@@ -1,7 +1,4 @@
-// The pure rules of `brief --about` (ported from `assistant/noyau/vues.py` and the helpers of
-// `assistant/services_propos.py`): what a text must say to be about the subject, which people a name
-// designates, which one the unknown subject may be a misspelling of, and how the conversations found
-// are ordered. Visum gathers; the agent sorts, so nothing here scores by meaning.
+// Visum gathers; the agent sorts, so nothing here scores by meaning.
 
 package core
 
@@ -11,20 +8,17 @@ import (
 	"strings"
 )
 
-// The sizes of the about view of the reference.
 const (
-	AboutSearched        = 200 // messages the search gives, before they are gathered by conversation
-	AboutPersonDays      = 60  // a conversation of a person counts by itself when they wrote in it since
-	AboutMeetingDays     = 30  // the window of the meetings, either side of now
-	AboutMessagesFew     = 5   // messages of a conversation shown at the core
-	AboutMessagesMany    = 2   // messages of a conversation shown beside the core
-	AboutWordsMany       = 30  // words of a message beside the core
-	AboutOneWayThreads   = 3   // mails nobody answered, in as many conversations: an automated sender
-	AboutHistoryMessages = 30  // messages read of a conversation
+	AboutSearched        = 200 // messages the search returns
+	AboutPersonDays      = 60
+	AboutMeetingDays     = 30
+	AboutMessagesFew     = 5
+	AboutMessagesMany    = 2
+	AboutWordsMany       = 30
+	AboutOneWayThreads   = 3 // unanswered mails, in as many conversations: an automated sender
+	AboutHistoryMessages = 30
 )
 
-// AboutSaid builds the test of the reference: a text says the subject when it holds at least the
-// threshold of the weight of its words and every hyphenated name of the subject, whatever its spelling.
 func AboutSaid(words *WeightedWords, composites []*regexp.Regexp) func(string) bool {
 	return func(text string) bool {
 		if words.Part(text) < ViewTopicWordWeight {
@@ -40,15 +34,11 @@ func AboutSaid(words *WeightedWords, composites []*regexp.Regexp) func(string) b
 	}
 }
 
-// AboutPerson is one person a subject may name: the id and every spelling the person goes by (the name,
-// the slug, the aliases).
 type AboutPerson struct {
 	ID    int64
 	Names []string
 }
 
-// AboutPeopleNamed is the people the subject names (`_personnes`): the ones with exactly this name, else
-// the ones whose name, slug or alias holds all its words. The order of the input is kept.
 func AboutPeopleNamed(subject string, people []AboutPerson) []int64 {
 	wanted := WithoutAccent(subject)
 	words := strings.Fields(strings.ReplaceAll(wanted, "-", " "))
@@ -87,7 +77,6 @@ func aboutNameIn(list []string, wanted string) bool {
 	return false
 }
 
-// wordsHeld reports whether every wanted word stands among the held words.
 func wordsHeld(wanted, held []string) bool {
 	set := map[string]bool{}
 	for _, word := range held {
@@ -101,8 +90,6 @@ func wordsHeld(wanted, held []string) bool {
 	return true
 }
 
-// AboutSimilarIDs is the people shown when nothing says the subject (`vue`): ordered by the position of
-// their last appearance in the list, at most ViewShortList of them.
 func AboutSimilarIDs(ids []int64) []int64 {
 	last := map[int64]int{}
 	for i, id := range ids {

@@ -1,6 +1,3 @@
-// Pure unit tests of the rule signals (ported from the rule-signals cases of the Python suite): a rule
-// in order says nothing, the ones still to sort give their number only, never-shown, misfollowed,
-// pointless, ended, too many, duplicates, corrections without follow-up, and the shown-once notice.
 package core
 
 import (
@@ -59,7 +56,6 @@ func TestRuleSignalsNeverShownNeedsOldTraceAndItsMoment(t *testing.T) {
 	if len(ruleSignalKeysOfKind(signals, "rule:unused")) != 1 {
 		t.Fatalf("never shown with an old trace at its moment: %v", learningSignalKeys(signals))
 	}
-	// A trace whose moment never came up says nothing.
 	other := RuleSignalFacts{Spans: []RuleShownSpan{
 		{RuleID: 9, Moment: "closing", Start: "2026-10-01T10:00:00Z", End: "2026-11-20T10:00:00Z"},
 	}}
@@ -67,7 +63,6 @@ func TestRuleSignalsNeverShownNeedsOldTraceAndItsMoment(t *testing.T) {
 	if len(ruleSignalKeysOfKind(signals, "rule:unused")) != 0 {
 		t.Fatalf("no showing at its moment, no unused signal: %v", learningSignalKeys(signals))
 	}
-	// Attached recently: the clock restarts at the attachment.
 	recent := RuleSignalFacts{
 		Spans:      facts.Spans,
 		AttachedAt: map[int64]string{1: "2026-11-24T10:00:00Z"},
@@ -121,11 +116,9 @@ func TestRuleSignalsPointlessEndedUnconfirmedTooMany(t *testing.T) {
 	if len(ruleSignalKeysOfKind(signals, "rule:unconfirmed")) != 1 {
 		t.Fatalf("an unconfirmed rule signals: %v", learningSignalKeys(signals))
 	}
-	// Too many general rules at one moment: eight at writing.
 	many := []StoredRule{ended}
 	for i := 0; i < 8; i++ {
 		general := statedRule(int64(10+i), RuleTargetSet{})
-		// ended is not active, so it does not count toward the eight in force.
 		many = append(many, general)
 	}
 	signals = DetectRuleSignals(many, learningTestNow, RuleSignalFacts{}, parisZone(t), tr)
@@ -178,7 +171,6 @@ func TestCorrectionsWithoutFollowUp(t *testing.T) {
 	if got := CorrectionsWithoutFollowUp([]RuleCorrection{correction}, late, learningTestNow); len(got) != 1 {
 		t.Fatalf("a writing after the day does not: %+v", got)
 	}
-	// The detection carries it as a correction signal with no rule target.
 	tr := mustTranslator(t, "en")
 	signals := DetectRuleSignals(nil, learningTestNow, RuleSignalFacts{Corrections: []RuleCorrection{correction}}, parisZone(t), tr)
 	correctionSignals := ruleSignalKeysOfKind(signals, "rule:correction")

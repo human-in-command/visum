@@ -8,7 +8,6 @@ import (
 	"time"
 )
 
-// encodeValue renders a value compactly or fail the test.
 func encodeValue(t *testing.T, v Value, indented bool) string {
 	t.Helper()
 	out, err := EncodeJSON(v, indented)
@@ -18,7 +17,6 @@ func encodeValue(t *testing.T, v Value, indented bool) string {
 	return out
 }
 
-// getField is a field of an object value or fail the test.
 func getField(t *testing.T, obj OrderedObject, key string) Value {
 	t.Helper()
 	value, ok := obj.Get(key)
@@ -51,7 +49,6 @@ func TestOrderedObjectOrderAndReplacement(t *testing.T) {
 	if got := encodeValue(t, ObjectValue(obj), false); got != `{"b":3,"a":9,"c":4}` {
 		t.Errorf("rendered: got %s", got)
 	}
-	// Orders are deterministic across constructions and copies.
 	again := obj.Clone()
 	if !again.Equal(obj) {
 		t.Error("a clone is not equal to its original")
@@ -94,7 +91,7 @@ func TestNumberKindsPrintAsPythonPrintsThem(t *testing.T) {
 		{BoolValue(true), "true"},
 		{BoolValue(false), "false"},
 		{NullValue(), "null"},
-		{Value{}, "null"}, // the zero value is a null
+		{Value{}, "null"},
 		{StringValue("x"), `"x"`},
 		{ListValue([]Value{IntValue(1), FloatValue(12), StringValue("x")}), `[1,12.0,"x"]`},
 	} {
@@ -167,7 +164,6 @@ func TestJSONDecodeKeepsOrderAndNumberKinds(t *testing.T) {
 	if got := encodeValue(t, value, false); got != `{"b":99,"a":12.0,"c":[1,"x",null,true]}` {
 		t.Errorf("round trip: got %s", got)
 	}
-	// An object unmarshals as an object, and only as an object.
 	var obj OrderedObject
 	if err := obj.UnmarshalJSON([]byte(`{"x":1}`)); err != nil || obj.Len() != 1 {
 		t.Errorf("object decode: len %d, error %v", obj.Len(), err)
@@ -238,11 +234,9 @@ func TestTranslateKeysEnumsAndCollisions(t *testing.T) {
 	if got := getField(t, out.Object, "active"); !got.Equal(IntValue(1)) {
 		t.Errorf("the first of two keys taking one English name: got %+v, want 1", got)
 	}
-	// The collision keeps the second key's internal name; no datum is lost.
 	if got := getField(t, out.Object, "actifs"); !got.Equal(IntValue(2)) { //nolint:misspell // French internal catalogue key
 		t.Errorf("the colliding second key: got %+v, want 2 under its internal name", got)
 	}
-	// A value under a non-enumeration key is free text: never translated.
 	if got := getField(t, out.Object, "champ_libre"); !got.Equal(StringValue("nouveau")) { //nolint:misspell // French internal catalogue key
 		t.Errorf("free text under a plain key: got %+v, want it unchanged", got)
 	}
@@ -253,7 +247,6 @@ func TestTranslateKeysEnumsAndCollisions(t *testing.T) {
 	if len(items) != 1 || !getField(t, items[0].Object, "state").Equal(StringValue("new")) {
 		t.Error("an object in a list is not translated")
 	}
-	// The input is not changed by translation.
 	if got := getField(t, input.Object, "etat"); !got.Equal(StringValue("nouveau")) { //nolint:misspell // French internal catalogue key
 		t.Error("translation changed its input")
 	}
@@ -261,7 +254,6 @@ func TestTranslateKeysEnumsAndCollisions(t *testing.T) {
 
 func TestTranslateEnumListsAndExoticCollisions(t *testing.T) {
 	tr := mustTranslator(t, "en")
-	// An enumeration key holding a list: each known name in it translates.
 	out := Translate(ObjectValue(NewOrderedObject(
 		Field{Key: "code", Value: ListValue([]Value{
 			StringValue("preflight_expire"), StringValue("unlisted_code"), IntValue(3), //nolint:misspell // French internal catalogue key
@@ -281,12 +273,9 @@ func TestTranslateEnumListsAndExoticCollisions(t *testing.T) {
 	if got := getField(t, out.Object, "state"); !got.Equal(IntValue(3)) {
 		t.Errorf("a number under an enumeration key: got %+v, want 3", got)
 	}
-	// The documented edge of the Python algorithm: when the colliding second name kept
-	// internally is itself the English name already taken, the later assignment replaces
-	// the earlier value in place, exactly as dict assignment does.
 	exotic := Translate(ObjectValue(NewOrderedObject(
-		Field{Key: "actif", Value: IntValue(1)},  //nolint:misspell // French internal catalogue key
-		Field{Key: "active", Value: IntValue(2)}, // already the English name of the first
+		Field{Key: "actif", Value: IntValue(1)}, //nolint:misspell // French internal catalogue key
+		Field{Key: "active", Value: IntValue(2)},
 	)), tr)
 	if got := exotic.Object.Keys(); !reflect.DeepEqual(got, []string{"active"}) {
 		t.Fatalf("the exotic collision: keys %v, want [active]", got)
@@ -294,7 +283,6 @@ func TestTranslateEnumListsAndExoticCollisions(t *testing.T) {
 	if got := getField(t, exotic.Object, "active"); !got.Equal(IntValue(2)) {
 		t.Errorf("the exotic collision: got %+v, want the later value 2 in place", got)
 	}
-	// A nil translator translates nothing, and a scalar stands.
 	plain := Translate(inputForNilTranslator(), nil)
 	if !plain.Equal(inputForNilTranslator()) {
 		t.Error("a nil translator changes a value")
@@ -340,7 +328,6 @@ func TestSuccessEnvelope(t *testing.T) {
 	if got := encodeValue(t, ObjectValue(env), false); got != want {
 		t.Errorf("success envelope:\n got %s\nwant %s", got, want)
 	}
-	// The local time follows the zone handed in, and an indented rendering keeps one-space indent.
 	paris := parisZone(t)
 	env = SuccessEnvelope("etat", NullValue(), nil, now, paris, tr) //nolint:misspell // French internal catalogue key
 	if got := getField(t, env, "local_time"); !got.Equal(StringValue("2026-01-15T13:00+01:00")) {
@@ -355,8 +342,6 @@ func TestSuccessEnvelope(t *testing.T) {
 	}
 }
 
-// TestRefusalEnvelopeTranslatesTheRule checks that a rule naming an enumeration becomes English, as Python translates
-// the `regle` of its refusals, and that a rule written as a sentence stays as it is.
 func TestRefusalEnvelopeTranslatesTheRule(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	utc, _ := LoadLocation("UTC")
@@ -423,7 +408,6 @@ func TestFailureEnvelopeRefusalOrderAndErrorBlock(t *testing.T) {
 	if got := encodeValue(t, getField(t, env, "error"), false); got != wantError {
 		t.Errorf("error block:\n got %s\nwant %s", got, wantError)
 	}
-	// The refusals of the envelope never carry the fix.
 	if got := encodeValue(t, getField(t, env, "refusal"), false); strings.Contains(got, "do this") {
 		t.Errorf("the fix leaks into a refusal: %s", got)
 	}
@@ -439,18 +423,15 @@ func TestFailureEnvelopeOtherFailures(t *testing.T) {
 	if got := encodeValue(t, ObjectValue(env), false); got != want {
 		t.Errorf("app failure envelope (no local_time):\n got %s\nwant %s", got, want)
 	}
-	// A known wait prints as a float, as Python prints it.
 	env = FailureEnvelope("envoyer", &AppError{Code: "limite_debit", Reason: "HTTP 429", RetryAfter: ptr(12.0)}, now, utc, tr) //nolint:misspell // French internal catalogue key
 	if got := encodeValue(t, ObjectValue(env), false); !strings.Contains(got, `"retry_after":12.0`) {
 		t.Errorf("retry_after: got %s, want 12.0", got)
 	}
-	// A subcode comes through.
 	env = FailureEnvelope("envoyer", &AppError{Code: "contenu_bloque:literal_escape", Reason: "blocked"}, now, utc, tr) //nolint:misspell // French internal catalogue key
 	errObj := getField(t, env, "error").Object
 	if got := getField(t, errObj, "subcode"); !got.Equal(StringValue("literal_escape")) {
 		t.Errorf("subcode: got %+v", got)
 	}
-	// No failure at all answers as usage, under the command.
 	env = FailureEnvelope("envoyer", nil, now, utc, tr) //nolint:misspell // French internal catalogue key
 	if got := env.Keys(); !reflect.DeepEqual(got, []string{"ok", "command", "error"}) {
 		t.Errorf("nil failure keys: got %v", got)
@@ -471,7 +452,6 @@ func TestTranslateEnvelopeCommandValue(t *testing.T) {
 	if _, ok := out.Object.Get("commande"); ok { //nolint:misspell // French internal catalogue key
 		t.Error("the internal key survives translation")
 	}
-	// A non-object stands as translated alone.
 	if got := TranslateEnvelope(StringValue("etat"), tr); !got.Equal(StringValue("etat")) { //nolint:misspell // French internal catalogue key
 		t.Errorf("a bare value: got %+v", got)
 	}
@@ -530,24 +510,20 @@ func TestRenderTextFrenchAndEdges(t *testing.T) {
 		Field{Key: "missing", Value: NullValue()},
 		Field{Key: "nested", Value: ObjectValue(NewOrderedObject(Field{Key: "inner", Value: StringValue("x")}))},
 	))
-	// The French separator is " :".
 	want := "nom : visum\nmissing : -\nnested :\n  inner : x"
 	if got := RenderText(value, "fr"); got != want {
 		t.Errorf("french rendering:\n got %q\nwant %q", got, want)
 	}
-	// A language code normalizes; an unknown one reads as English.
 	if got := RenderText(value, "fr_FR.UTF-8"); !strings.Contains(got, "nom :") { //nolint:misspell // French internal catalogue key
 		t.Errorf("a POSIX fr code: got %q", got)
 	}
 	if got := RenderText(value, "de"); !strings.Contains(got, "nom:") { //nolint:misspell // French internal catalogue key
 		t.Errorf("an unknown code: got %q, want the English separator", got)
 	}
-	// In a list, null and empty string render plainly (Python prints them), unlike under a key.
 	list := ListValue([]Value{NullValue(), StringValue(""), BoolValue(false)})
 	if got := RenderText(list, "en"); got != "- None\n- \n- False" {
 		t.Errorf("a list of scalars: got %q", got)
 	}
-	// Nested lists, scalars and empties at the top level.
 	nested := ListValue([]Value{ListValue([]Value{IntValue(1), IntValue(2)})})
 	if got := RenderText(nested, "en"); got != "-\n  - 1\n  - 2" {
 		t.Errorf("a nested list: got %q", got)
@@ -567,7 +543,6 @@ func TestRenderTextFrenchAndEdges(t *testing.T) {
 			t.Errorf("rendering %s: got %q, want %q", c.in.Kind, got, c.want)
 		}
 	}
-	// An empty block in a list still takes its bare dash line.
 	withEmpty := ListValue([]Value{ObjectValue(NewOrderedObject()), StringValue("x")})
 	if got := RenderText(withEmpty, "en"); got != "-\n- x" {
 		t.Errorf("an empty object in a list: got %q", got)

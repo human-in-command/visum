@@ -1,5 +1,3 @@
-// Pure tests of the rules of `brief --about`.
-
 package core
 
 import (

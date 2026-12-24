@@ -9,7 +9,7 @@ func TestPlanGapFillsWidensARenumberedWindowOnly(t *testing.T) {
 	const from, to = "2026-10-19T10:00:00Z", "2026-10-19T11:00:00Z"
 	cases := []struct{ reason, wantFrom, wantTo string }{
 		{GapUIDValidityReset, "2026-10-19T09:00:00Z", "2026-10-19T12:00:00Z"},
-		{GapUnreadableMessage, "2026-10-12T10:00:00Z", to}, // no date for the mail: it can be older than the pass
+		{GapUnreadableMessage, "2026-10-12T10:00:00Z", to},
 	}
 	for _, c := range cases {
 		candidate := gapCandidate(1, "imap", "2026-10-19T11:00:00Z", from, to)
@@ -33,7 +33,6 @@ func TestSetAsideGapsOfAFill(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("gaps left = %+v, want %+v", got, want)
 	}
-	// the gap of one unreadable mail never leaves another in its place: it fails, and is given up in the end
 	fill.Gap.Reason = GapUnreadableMessage
 	if got := SetAsideGaps(fill, []CollectionGap{dated}); len(got) != 0 {
 		t.Errorf("an unreadable_message fill left %+v", got)

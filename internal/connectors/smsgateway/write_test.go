@@ -93,7 +93,6 @@ func TestSendPostsOnceAndClassifiesVerificationStates(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Success: deterministic id <= 36, single POST, exact payload.
 	verifyReply = func() *http.Response {
 		return jsonResponse(200, map[string]any{
 			"id": "visum-x", "state": "Pending",
@@ -114,7 +113,6 @@ func TestSendPostsOnceAndClassifiesVerificationStates(t *testing.T) {
 		t.Fatalf("unexpected POST payload: %+v", postBody)
 	}
 
-	// Verification showing all recipients Failed (without Sent/Delivered) is a certain failure, never retried.
 	posts = 0
 	verifyReply = func() *http.Response {
 		return jsonResponse(200, map[string]any{
@@ -127,7 +125,6 @@ func TestSendPostsOnceAndClassifiesVerificationStates(t *testing.T) {
 		t.Fatalf("expected certain Failed error with 1 POST, got err=%v posts=%d", err, posts)
 	}
 
-	// Ambiguous Failed states (missing recipients, mixed recipients, Sent in states, or verify timeout/unreadable) are uncertain.
 	uncertainCases := []struct {
 		name  string
 		reply func() *http.Response
@@ -168,7 +165,6 @@ func TestSendRefusalsAndPostFailures(t *testing.T) {
 	ref := "sms:" + testNadiaTel
 	auth := authorize(t, ref)
 
-	// Unreadable 200 on POST /messages is uncertain and never leaks body or secret.
 	posts := 0
 	badPostConn, _ := openWithTransport(t, baseSettings(), stubRoundTripper(func(*http.Request) (*http.Response, error) {
 		posts++
@@ -180,7 +176,6 @@ func TestSendRefusalsAndPostFailures(t *testing.T) {
 		t.Fatalf("unreadable POST must be uncertain without leaks: err=%v posts=%d", err, posts)
 	}
 
-	// Draft mode, empty body, over-limit body, HTML, images, groups, owner mail, bad target make 0 HTTP calls.
 	draftSettings := baseSettings()
 	draftSettings["ENVOI"] = "brouillon"
 	draftPosts := 0

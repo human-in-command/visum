@@ -1,8 +1,3 @@
-// Onboarding state derived from measured fill (ported from `assistant/noyau/mise_en_service.py`,
-// visum#342), pure: a source is in onboarding while it is fresh — commissioned within the window of
-// the injected now — and measured commissioning work remains on it. Nothing is stored; counts and
-// dates only, no clock, no heuristic.
-
 package core
 
 import (
@@ -10,14 +5,10 @@ import (
 	"time"
 )
 
-// OnboardingWindowDays is the commissioning nudge window; permanent debt stays on its own surfaces.
 const OnboardingWindowDays = 30
 
-// OnboardingState is the state name of an onboarding block.
 const OnboardingState = "en_mise_en_service" //nolint:misspell // internal state name, shared with Python
 
-// OnboardingSource is one measured source: its account and connector, when it was commissioned, and
-// what remains to do on it.
 type OnboardingSource struct {
 	Account         string
 	Connector       string
@@ -31,7 +22,7 @@ type OnboardingSource struct {
 	AgeDays         int
 }
 
-// OnboardingBlock is the onboarding block, or nothing when nothing is pending (zero noise).
+// Nil when nothing is pending.
 type OnboardingBlock struct {
 	State   string
 	Virgin  bool
@@ -39,9 +30,7 @@ type OnboardingBlock struct {
 	Lines   []string
 }
 
-// SystemFromLabel is the base system of a pass label: the Teams/Notes passes are labelled
-// `systeme:teams`, every other pass carries the bare system name. The second answer is false when
-// the label is empty. //nolint:misspell // internal label word, shared with Python
+// The second answer is false when the label is empty. //nolint:misspell // internal label word, shared with Python
 func SystemFromLabel(label string) (string, bool) {
 	base := strings.SplitN(label, ":", 2)[0]
 	if base == "" {
@@ -50,8 +39,7 @@ func SystemFromLabel(label string) (string, bool) {
 	return base, true
 }
 
-// OnboardingAgeDays is whole days from the commissioning instant to now (injected); false when
-// unmeasured. A commissioning in the future reads as a negative age, which is fresh.
+// Whole days; false when unmeasured. A future commissioning reads as a negative age, which is fresh.
 func OnboardingAgeDays(commissionedAt string, now time.Time) (int, bool) {
 	if commissionedAt == "" {
 		return 0, false
@@ -68,20 +56,17 @@ func OnboardingAgeDays(commissionedAt string, now time.Time) (int, bool) {
 	return days, true
 }
 
-// SourceInOnboarding reports whether this measured source is freshly commissioned and commissioning
-// work remains on it.
 func SourceInOnboarding(source OnboardingSource, now time.Time, windowDays int) bool {
 	age, ok := OnboardingAgeDays(source.CommissionedAt, now)
 	if !ok || age > windowDays {
 		return false
 	}
 	if source.Passes == 0 {
-		return true // configured, but no collection pass has run yet
+		return true
 	}
 	return source.PeopleToQualify > 0 || source.GroupsToDecide > 0
 }
 
-// onboardingSourceLines renders the header and steps of one pending source.
 func onboardingSourceLines(tr *Translator, source OnboardingSource) []string {
 	le := ""
 	if len(source.CommissionedAt) >= 10 {
@@ -116,8 +101,7 @@ func onboardingSourceLines(tr *Translator, source OnboardingSource) []string {
 	return lines
 }
 
-// EvaluateOnboarding is the onboarding block from measured sources, or nil when nothing is pending.
-// virginAt is the measured creation date of a database where nothing was ever collected, else "".
+// Nil when nothing is pending. virginAt is the creation date of a database where nothing was ever collected; "" otherwise.
 func EvaluateOnboarding(tr *Translator, sources []OnboardingSource, now time.Time, virginAt string, windowDays int) *OnboardingBlock {
 	pending := []OnboardingSource{}
 	for _, source := range sources {

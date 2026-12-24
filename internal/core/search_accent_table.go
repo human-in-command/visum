@@ -1,12 +1,7 @@
-// The accent fold table of the search text rules (`sans_accent` of the Python implementation, which applies
-// NFD decomposition and drops the combining marks U+0300 to U+036F): for every lower-case letter above ASCII
-// whose decomposition, marks dropped, is a plain ASCII letter run, what that fold gives. Generated from
-// Python's unicodedata by the same rule the Python code applies, never edited by hand: a letter the table
-// does not hold folds to itself, as in Python when the decomposition keeps a non-ASCII letter.
+// Generated from Python's unicodedata by the rule the Python code applies: never edit it by hand.
 
 package core
 
-// searchAccentFold maps a lower-case accented letter to the ASCII letters its decomposition keeps.
 var searchAccentFold = map[rune]string{
 	'\u00e0': "a", '\u00e1': "a", '\u00e2': "a", '\u00e3': "a", '\u00e4': "a", '\u00e5': "a",
 	'\u00e7': "c", '\u00e8': "e", '\u00e9': "e", '\u00ea': "e", '\u00eb': "e", '\u00ec': "i",

@@ -44,8 +44,6 @@ func TestAPhoneFailureTakesItsBridgeCodeAndKeepsTheRest(t *testing.T) {
 	}
 }
 
-// A phone that does not answer is a plain failure of a best-effort read, as an external one is: the chat metadata and
-// the attachment lookups leave the message without it instead of failing the whole read. Any other code stays fatal.
 func TestAPhoneOutageIsAPlainFailureOfABestEffortRead(t *testing.T) {
 	for _, code := range []string{core.CodeExternal, core.CodePhoneTimeout, core.CodePhoneUnreachable} {
 		if !isPlainFailure(&core.ConnectorError{Code: code}) {

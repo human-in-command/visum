@@ -1,6 +1,4 @@
-// The `command` channel of the wake-up notifier (ported from `executer_commande` and `Commande` of
-// `assistant/notification.py`): it runs the program the owner configured, without a shell and within a time limit, and
-// tells what came of it.
+// Runs the owner's program without a shell, within a time limit.
 
 package notifier
 
@@ -18,36 +16,27 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// The ways a wake command can fail to produce an exit code.
 var (
 	ErrCommandNotFound = errors.New("wake command not found")
 	ErrCommandTimeout  = errors.New("wake command timed out")
 )
 
-// pipeWaitDelay bounds the wait for the pipes of a command that already exited.
 const pipeWaitDelay = time.Second
 
-// CommandResult is one finished wake command.
 type CommandResult struct {
 	Code   int
 	Stdout string
 	Stderr string
 }
 
-// CommandRunner runs argv directly, never through a shell, bounded by timeout. It answers ErrCommandNotFound or
-// ErrCommandTimeout for those failures and another error when the process could not start. Tests inject a
-// stand-in so no process is launched.
 type CommandRunner func(ctx context.Context, argv []string, timeout time.Duration) (CommandResult, error)
 
-// CommandNotifier wakes by running `[notification] commande_reveil` with the wake line as its last argument.
 type CommandNotifier struct {
 	Conf core.Config
 	Run  CommandRunner
 	Tr   *core.Translator
 }
 
-// WakeArgv is the argv of the wake command: the configured words, parsed the POSIX way, then the line
-// (`argv_commande`).
 func WakeArgv(conf core.Config, line string, tr *core.Translator) ([]string, error) {
 	raw, _ := conf.Value("notification", "commande_reveil")
 	raw = strings.TrimSpace(raw)
@@ -62,23 +51,20 @@ func WakeArgv(conf core.Config, line string, tr *core.Translator) ([]string, err
 	return append(argv, line), nil
 }
 
-// CommandOutcome is what one waited run of the wake command came to.
 type CommandOutcome struct {
 	OK       bool
-	Exited   bool // the command gave an exit status
+	Exited   bool
 	Code     int
 	TimedOut bool
 	Detail   string
 }
 
-// Wake implements core.WakeupNotifier. A configuration error is an error; a command that fails is a fact
-// (false and its output).
+// A command that fails is a fact: false and its output, not an error.
 func (c *CommandNotifier) Wake(ctx context.Context, text string) (bool, string, error) {
 	outcome, err := c.Try(ctx, text)
 	return outcome.OK, outcome.Detail, err
 }
 
-// Try runs the wake command once and tells what came of it.
 func (c *CommandNotifier) Try(ctx context.Context, text string) (CommandOutcome, error) {
 	line, refused := core.WakeLine(text, c.Tr)
 	if refused != "" {
@@ -110,7 +96,6 @@ func (c *CommandNotifier) Try(ctx context.Context, text string) (CommandOutcome,
 	return CommandOutcome{OK: true, Exited: true, Detail: out}, nil
 }
 
-// failure is the detail of a command that gave no exit code.
 func (c *CommandNotifier) failure(err error, program string, seconds int) string {
 	switch {
 	case errors.Is(err, ErrCommandNotFound):
@@ -121,7 +106,6 @@ func (c *CommandNotifier) failure(err error, program string, seconds int) string
 	return c.Tr.T("msg.notification.wake_command_not_started", core.StringParam("erreur", err.Error()))
 }
 
-// runReal runs the command directly with the timeout as its bound.
 func runReal(ctx context.Context, argv []string, timeout time.Duration) (CommandResult, error) {
 	bounded, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

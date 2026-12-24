@@ -8,7 +8,6 @@ import (
 
 func TestPickNotesTargetFollowsTheChannelNotTheFirstAccount(t *testing.T) {
 	tr := approvalTestTranslator(t)
-	// Gmail comes first in the configuration and holds no notes chat: the only stored channel is Microsoft 365's.
 	index, err := PickNotesTarget("48:notes", []NotesTargetCandidate{{System: "m365", Account: "work", Active: true, Declared: true}}, tr)
 	if err != nil || index != 0 {
 		t.Fatalf("the single stored channel is the target: %d %v", index, err)
@@ -51,7 +50,6 @@ func TestPickNotesTargetRefusesAnAmbiguityNamingBothAccounts(t *testing.T) {
 
 func TestPickNotesTargetPrefersConfiguredActiveAccounts(t *testing.T) {
 	tr := approvalTestTranslator(t)
-	// A line of no account, or of a removed or deactivated account, never blocks the line of the active one.
 	mixed := []NotesTargetCandidate{
 		{System: "m365", Account: "", Active: false},
 		{System: "m365", Account: "old", Active: false, Declared: true},

@@ -56,7 +56,6 @@ func TestAnswersWithoutText(t *testing.T) {
 	}
 }
 
-// A converted rule comes after every rule somebody set, wider or narrower, negative priority included.
 func TestConvertedRulesComeLast(t *testing.T) {
 	lowest, person, domain := int64(-5), int64(7), "example.com"
 	converted := convertedRule(1, FollowCondition{FactNature: {FollowText("machine")}})
@@ -82,7 +81,6 @@ func TestConvertedRulesComeLast(t *testing.T) {
 	}
 }
 
-// The owner writing later in a group counts for a converted rule as it did for the triage before.
 func TestConvertedGroupRuleReadsLaterWritings(t *testing.T) {
 	out := false
 	rules := []FollowRule{convertedRule(1, convertedUnknownGroup)}
@@ -95,7 +93,6 @@ func TestConvertedGroupRuleReadsLaterWritings(t *testing.T) {
 	}
 }
 
-// An explanation never names a converted rule that was set aside.
 func TestExplanationLeavesOutRulesSetAside(t *testing.T) {
 	rules := []FollowRule{convertedRule(1, FollowCondition{FactNature: {FollowText("machine")}})}
 	m := triageMsg("nouveau")
@@ -112,7 +109,6 @@ func TestExplanationLeavesOutRulesSetAside(t *testing.T) {
 	}
 }
 
-// A meeting cancelled by an organizer declared a list is still recorded: the converted rule says nothing of it.
 func TestConvertedRuleKeepsAgendaChanges(t *testing.T) {
 	rules := []FollowRule{convertedRule(1, FollowCondition{FactNature: {FollowText("liste")}})}
 	event := FollowMessageFeatures{ChannelType: "agenda", AuthorNature: "liste", EventType: "cancellation"}
@@ -125,7 +121,6 @@ func TestConvertedRuleKeepsAgendaChanges(t *testing.T) {
 	}
 }
 
-// An exchange with a machine still wakes, and a converted rule decides no group.
 func TestConvertedRuleSilencesNoExchange(t *testing.T) {
 	machine := int64(4)
 	rules := []FollowRule{convertedRule(1, FollowCondition{FactNature: {FollowText("machine")}})}

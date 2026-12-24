@@ -1,5 +1,3 @@
-// The caller's identity on Linux, read from the kernel with SO_PEERCRED.
-
 package ipc
 
 import (
@@ -7,7 +5,6 @@ import (
 	"syscall"
 )
 
-// peerOf is the identity of the other end of conn, unknown when conn is not a Unix socket.
 func peerOf(conn net.Conn) Peer {
 	unix, ok := conn.(*net.UnixConn)
 	if !ok {

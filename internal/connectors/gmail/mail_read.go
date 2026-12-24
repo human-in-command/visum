@@ -1,7 +1,3 @@
-// On-demand mail reads for Gmail (ported from `lire_mail`, `lire_classe_source`, `lire_conversation`,
-// `chercher_mails`, `retrouver_mail`, `lister_pieces` and `telecharger_piece_detail` of
-// `assistant/connecteurs/gmail/connecteur.py`).
-
 package gmail
 
 import (
@@ -35,7 +31,6 @@ var (
 	_ core.ConnectorSourceClass   = (*Connector)(nil)
 )
 
-// ReadMail reads one message by its Gmail ID with full MIME normalization.
 func (c *Connector) ReadMail(ctx context.Context, messageRef string) (core.SourceMessage, error) {
 	raw, err := c.readRawMail(ctx, messageRef, "full")
 	if err != nil {
@@ -48,7 +43,6 @@ func (c *Connector) ReadMail(ctx context.Context, messageRef string) (core.Sourc
 	return c.analyzeMessage(ctx, raw, owner.Addresses)
 }
 
-// ReadSourceClass reads only labels (`format=minimal`) to determine primary vs other tab classification.
 func (c *Connector) ReadSourceClass(ctx context.Context, messageRef string) (string, error) {
 	raw, err := c.readRawMail(ctx, messageRef, "minimal")
 	if err != nil {
@@ -57,7 +51,6 @@ func (c *Connector) ReadSourceClass(ctx context.Context, messageRef string) (str
 	return sourceClass(raw.LabelIDs), nil
 }
 
-// ReadConversation reads messages of a Gmail thread, oldest first, excluding drafts, spam, and trash.
 func (c *Connector) ReadConversation(ctx context.Context, query core.ChatQuery) ([]core.SourceMessage, error) {
 	if isInvalidRef(query.Ref) {
 		return nil, c.staleMail(http.StatusNotFound, "")
@@ -97,7 +90,6 @@ func (c *Connector) ReadConversation(ctx context.Context, query core.ChatQuery) 
 	return messages, nil
 }
 
-// SearchMail searches Gmail using Gmail search query syntax and returns full messages in provider order.
 func (c *Connector) SearchMail(ctx context.Context, query string, limit int) ([]core.SourceMessage, error) {
 	top := min(max(cmp.Or(limit, defaultSearchLimit), 1), maxResultsLimit)
 	params := url.Values{
@@ -123,7 +115,6 @@ func (c *Connector) SearchMail(ctx context.Context, query string, limit int) ([]
 	return messages, nil
 }
 
-// FindMail locates current Gmail IDs matching an RFC 822 Message-ID.
 func (c *Connector) FindMail(ctx context.Context, internetMessageID string) ([]string, error) {
 	value := strings.Trim(strings.TrimSpace(internetMessageID), "<>")
 	if value == "" || strings.ContainsFunc(value, unicode.IsSpace) {
@@ -153,7 +144,6 @@ func (c *Connector) FindMail(ctx context.Context, internetMessageID string) ([]s
 	return refs, nil
 }
 
-// ListAttachments returns the non-inline file attachments of a message, identified by stable partId.
 func (c *Connector) ListAttachments(ctx context.Context, messageRef string) ([]core.SourceFile, error) {
 	raw, err := c.readRawMail(ctx, messageRef, "full")
 	if err != nil {
@@ -166,7 +156,6 @@ func (c *Connector) ListAttachments(ctx context.Context, messageRef string) ([]c
 	return files, nil
 }
 
-// ReadAttachment reads an attachment's bytes into memory without writing to disk.
 func (c *Connector) ReadAttachment(ctx context.Context, query core.AttachmentQuery) (core.AttachmentContent, error) {
 	tr := c.environment.Translator
 	if strings.TrimSpace(query.FileID) == "" {

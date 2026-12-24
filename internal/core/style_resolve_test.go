@@ -1,6 +1,3 @@
-// Pure unit tests of the style resolution (ported from the style cases of the Python suite): scope
-// matching and specificity, field-by-field merging, validated before proposed without mixing, and
-// the explanation.
 package core
 
 import (
@@ -72,7 +69,6 @@ func TestResolveStyleSpecificityAndMerge(t *testing.T) {
 	}
 	joined := strings.Join(resolution.Explanation, "\n")
 	if !strings.Contains(joined, "tutoiement=tu") {
-		// The explanation is locale text; it must at least name the taken field.
 		t.Fatalf("the explanation names the taken fields: %s", joined)
 	}
 }
@@ -131,7 +127,6 @@ func TestResolveStyleRefusedClosedAndUninformativeIgnored(t *testing.T) {
 	empty := styleLineFixture(3, StyleStatusValidated)
 	resolution := ResolveStyle([]StyleLine{refused, closed, empty}, StyleContext{}, tr)
 	if resolution.Validation != StyleValidationValidated {
-		// The current validated (but uninformative) line is retained; it contributes nothing.
 		t.Fatalf("the current line still decides the validation: %+v", resolution)
 	}
 	if len(resolution.UsedLines) != 0 {
@@ -162,7 +157,6 @@ func TestResolveStyleTieNewestAndScopeDescription(t *testing.T) {
 	if !strings.Contains(description, "#4") {
 		t.Fatalf("the scope names the person: %s", description)
 	}
-	// Examples merge as a list and stop the unknown markers below them.
 	withExamples := styleLineFixture(10, StyleStatusValidated)
 	withExamples.Examples = []string{"one example"}
 	below := styleLineFixture(9, StyleStatusValidated)

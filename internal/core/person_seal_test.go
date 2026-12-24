@@ -32,7 +32,6 @@ func TestSealDecisionIsIdempotent(t *testing.T) {
 	}
 }
 
-// The purge answer is built from numbers only, so no text of a message can be emitted through it.
 func TestSealPurgeCountsCarryNoText(t *testing.T) {
 	kind := reflect.TypeOf(SealPurgeCounts{})
 	for i := range kind.NumField() {

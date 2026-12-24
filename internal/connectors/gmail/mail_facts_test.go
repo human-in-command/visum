@@ -1,5 +1,3 @@
-// Pure tests of the typed mail fields read from a Gmail message (visum#813): synthetic format=full headers
-// and labels, no request and no store. The owner's Bcc and flag come from labels, the rest from headers.
 package gmail
 
 import (
@@ -10,12 +8,10 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// noPartFetch fails any attachment fetch: the fixtures carry their parts inline or have none.
 func noPartFetch(string) (string, error) {
 	return "", errors.New("no part fetch in a unit test")
 }
 
-// fixtureMail builds a format=full message from name and value pairs.
 func fixtureMail(labels []string, pairs ...string) gmailMessage {
 	headers := []gmailHeader{}
 	for i := 0; i+1 < len(pairs); i += 2 {
@@ -80,7 +76,6 @@ func TestMailingListFactsAreTrustedOnlyWithDMARC(t *testing.T) {
 	if trusted := passing.Trusted(); trusted.ListID != "news.example.test" || trusted.Unsubscribe != core.MailUnsubscribeOneClick {
 		t.Errorf("a passing list mail loses its facts: %+v", trusted)
 	}
-	// The same headers without a DMARC pass from the owner's provider count for nothing.
 	unverified := factsOf(t, fixtureMail(nil, headers...))
 	if unverified.DMARC != core.MailAbsent {
 		t.Errorf("dmarc without a provider verdict: %q", unverified.DMARC)
@@ -141,7 +136,6 @@ func TestNoReplyLinkWithoutInReplyTo(t *testing.T) {
 }
 
 func TestAnAuthenticationResultsFromAnotherServerIsNotRead(t *testing.T) {
-	// The sender wrote this header: its own authserv-id, a pass it claims. Google's verdict is absent.
 	raw := fixtureMail([]string{"INBOX"},
 		"From", "Alex Sample <alex@example.test>",
 		"Authentication-Results", "sender.example.test; dmarc=pass header.from=example.test",

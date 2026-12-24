@@ -1,6 +1,3 @@
-// Tests of the spaces and accounts read from the configuration, ported from the Python tests of
-// `assistant/noyau/espaces.py`: the single-connector fallback, the multi-space sections, the closed lists,
-// the account an item came through, and the CLI filters.
 package core
 
 import (

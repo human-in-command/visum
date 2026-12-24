@@ -1,5 +1,3 @@
-// Tests of the bridge adapter against the contract of `assistant/pont.py`, with an injected runner:
-// no process is launched and no shell is involved in any case.
 package bridge
 
 import (
@@ -23,7 +21,6 @@ func testConf(pairs ...string) *core.INIFile {
 	return f
 }
 
-// capture is a stand-in runner recording its call and answering canned results.
 type capture struct {
 	argv    []string
 	payload map[string]any
@@ -46,7 +43,6 @@ func answerJSON(t *testing.T, body string) RunResult {
 	return RunResult{Code: 0, Stdout: body}
 }
 
-// TestWakeChannel: the wake request carries `[bridge] channel` (trimmed) when set, and has no `channel` key otherwise.
 func TestWakeChannel(t *testing.T) {
 	for _, tc := range []struct {
 		name, setting string

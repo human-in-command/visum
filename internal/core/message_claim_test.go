@@ -1,6 +1,3 @@
-// Pure tests of the claim state machine (#798): take, take again by the same key (extends), conflict with another
-// key, release, expiry, release from the console. The clock arrives with each call; no database is opened.
-
 package core
 
 import (
@@ -13,8 +10,8 @@ var (
 	claimAgentA  = ClaimCaller{KeyID: 1}
 	claimAgentB  = ClaimCaller{KeyID: 2}
 	claimConsole = ClaimCaller{Console: true}
-	claimAdmin   = ClaimCaller{KeyID: 3, Admin: true} // an `admin` key (#795)
-	claimKeyless = ClaimCaller{}                      // no key, through the socket: not the owner's console
+	claimAdmin   = ClaimCaller{KeyID: 3, Admin: true}
+	claimKeyless = ClaimCaller{}
 )
 
 func heldByA(minutes int) *MessageClaim {
@@ -92,7 +89,6 @@ func TestAnAdminKeyReleasesAnyClaim(t *testing.T) {
 	if got := ReleaseMessageClaim(heldByA(10), claimAdmin, claimNow); got != ClaimReleased {
 		t.Errorf("admin: %v", got)
 	}
-	// releasing is all it gains: a take still conflicts
 	if _, outcome := TakeMessageClaim(heldByA(10), claimAdmin, claimNow, 30); outcome != ClaimHeld {
 		t.Errorf("admin take: %v", outcome)
 	}
@@ -118,7 +114,6 @@ func TestExpiredAndRevokedClaimsBlockNobody(t *testing.T) {
 	}
 }
 
-// What a write on a claimed message meets (preflight open and confirm, propose).
 func TestBlockingClaimIsAnothersActiveOne(t *testing.T) {
 	held := ClaimOn{MessageID: 7, Claim: *heldByA(10)}
 	for name, caller := range map[string]ClaimCaller{"other key": claimAgentB, "console": claimConsole, "keyless": claimKeyless} {
@@ -146,7 +141,6 @@ func TestNoClaimExpiredOrRevokedBlocksNothing(t *testing.T) {
 	}
 }
 
-// A reply that closes several messages is blocked by a claim of another on any of them.
 func TestBlockingClaimLooksAtEveryMessage(t *testing.T) {
 	mine := ClaimOn{MessageID: 7, Claim: MessageClaim{KeyID: 2, ExpiresAt: claimNow.Add(time.Minute)}}
 	theirs := ClaimOn{MessageID: 8, Claim: *heldByA(10)}

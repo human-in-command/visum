@@ -1,6 +1,3 @@
-// What a key reads of the mandates of another (#797): the numbers a stored line cites and the stored context of a
-// pre-flight. No test opens a database.
-
 package core
 
 import (
@@ -58,7 +55,6 @@ func TestSeenPreflightContextKeepsWhatIsSeen(t *testing.T) {
 	}
 }
 
-// The commitment can come from another mandate than the mode: its line goes, the mandate of the mode stays.
 func TestSeenPreflightContextHidesAnUnseenCommitmentMandate(t *testing.T) {
 	got := string(SeenPreflightContext(json.RawMessage(storedContext), `{"mandat_id":3,"engagement_mandat_id":5}`,
 		seesOnly(3)))

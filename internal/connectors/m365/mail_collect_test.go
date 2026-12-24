@@ -1,5 +1,3 @@
-// The cases of the Python tests of a whole collection, about the mails: a pass that is cut loses nothing.
-
 package m365
 
 import (
@@ -18,7 +16,7 @@ import (
 func TestCollectReadsDownToWhatIsKnown(t *testing.T) {
 	box := &mailbox{mails: mailNumbers(0, 10)}
 	read, numbers := box.collect(t, cursorsOf(t, `{"mails_vus":["m5"],"agenda":{}}`))
-	expectNumbers(t, numbers, 4, 6, 7, 8, 9) // the fourth shares the page of the known one
+	expectNumbers(t, numbers, 4, 6, 7, 8, 9)
 	expectWarnings(t, read, 0)
 	expectResume(t, read, minute(9), "")
 	if read.FirstPass || len(read.InitialSections) != 0 {
@@ -59,7 +57,7 @@ func TestWhatAPassLeavesIsReadByTheNextOnes(t *testing.T) {
 			t.Errorf("%s: the first pass gives %v", name, numbers)
 		}
 		given := set(nil)
-		box.mails = append(box.mails, mailNumber(45)) // one more arrives while the rest is still to read
+		box.mails = append(box.mails, mailNumber(45))
 		for passes := 0; ; passes++ {
 			for _, n := range numbers {
 				given[fmt.Sprint(n)] = true
@@ -71,7 +69,7 @@ func TestWhatAPassLeavesIsReadByTheNextOnes(t *testing.T) {
 		}
 		expectWarnings(t, read, 0)
 		expectResume(t, read, minute(45), "")
-		if len(given) != 45 { // from the first to the forty-fifth
+		if len(given) != 45 {
 			t.Errorf("%s: %d mails were given", name, len(given))
 		}
 	}
@@ -166,7 +164,6 @@ func TestEveryJunkFolderIsLeftOut(t *testing.T) {
 	}
 }
 
-// afterJunk is the cursors of a pass that saw the first mail in junk.
 func afterJunk(t *testing.T) core.ConnectorCursors {
 	t.Helper()
 	box := &mailbox{mails: append(mailNumbers(10, 20), mailIn(1, "JUNK"))}
@@ -182,7 +179,6 @@ func expectJunk(t *testing.T, read core.Collection, refs ...string) {
 	}
 }
 
-// takenOut is the first mail once it left junk: another id, the same old instant.
 func takenOut(folder string) testMail {
 	mail := mailIn(1, folder)
 	mail.id = "m99"
@@ -204,7 +200,6 @@ func TestAMailThatLeavesJunkIsGivenOnce(t *testing.T) {
 	if box.searches != 2 {
 		t.Errorf("%d searches", box.searches)
 	}
-	// The write of this mail failed: it is not a seen one, and comes again.
 	lost := first.Cursors
 	if err := setCursor(lost, cursorSeen, []string{"m19"}); err != nil {
 		t.Fatal(err)
@@ -268,7 +263,6 @@ func TestTheSearchesInJunkAreBounded(t *testing.T) {
 		t.Errorf("%d searches", box.searches)
 	}
 
-	// Once Graph throttled the pass, what can wait waits, until the next pass of the same connector.
 	throttling := true
 	box = &mailbox{mails: mailNumbers(10, 20), fails: func(string, url.Values) int {
 		if throttling {
@@ -320,9 +314,8 @@ func TestACollectedInvitationNamesItsEvent(t *testing.T) {
 	if got.MeetingType != "request" || got.EventRef != "event-1" || got.ICalUID != "uid-1" || !got.HasAttachments {
 		t.Errorf("got %+v", got)
 	}
-	expectWarnings(t, read, 1) // its attachments could not be listed: the mail is given all the same
+	expectWarnings(t, read, 1)
 
-	// An owner who has to sign in again ends the pass: it is not a detail of one mail.
 	provider = &microsoft{answers: []reply{answer(http.StatusOK, `{"id":"owner-1"}`), folder, none, answer(http.StatusUnauthorized, ``)}}
 	_, err = openAccount(t, provider, &token, nil).Collect(context.Background(), core.CollectRequest{Scope: core.CollectWithoutTeams})
 	if failure := failureOf(t, err); failure.Code != core.CodeAuthRequired {

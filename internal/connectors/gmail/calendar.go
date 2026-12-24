@@ -1,7 +1,3 @@
-// Google Calendar reads and calendar filtering (ported from `assistant/connecteurs/gmail/agenda.py`): listing and
-// filtering visible calendars, resolving calendar names/IDs, reading windows, and resolving single events or iCalUID
-// series.
-
 package gmail
 
 import (
@@ -212,7 +208,6 @@ func formatKnownCalendars(calendars []googleCalendar, tr *core.Translator) strin
 	return strings.Join(parts, ", ")
 }
 
-// ReadCalendar reads events across the filtered Google calendars within window.
 func (c *Connector) ReadCalendar(ctx context.Context, window core.TimeSpan, calendars string) ([]core.SourceEvent, bool, error) {
 	owner, err := c.Owner(ctx)
 	if err != nil {
@@ -226,7 +221,6 @@ func (c *Connector) ReadCalendar(ctx context.Context, window core.TimeSpan, cale
 	return events, truncated, nil
 }
 
-// ReadEvent reads an event by ref ("id" or "cal_id::ev_id") or falls back to iCalUID search across filtered calendars.
 func (c *Connector) ReadEvent(ctx context.Context, ref, calendars string) ([]core.SourceEvent, error) {
 	if err := c.requireCalendarScope(ctx); err != nil {
 		return nil, err

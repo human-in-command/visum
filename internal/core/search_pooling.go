@@ -1,7 +1,3 @@
-// Masked mean pooling and L2 normalization for transformer token embeddings (issue #486), matching
-// `assistant/embeddings_travailleur.py`: averages hidden states over active attention-mask tokens
-// (floored at 1e-9) and normalizes each vector to unit L2 length (floored at 1e-12), returning
-// float32 vectors ready for cosine similarity by dot product and SQLite BLOB storage. Pure: no I/O.
 package core
 
 import (
@@ -10,7 +6,6 @@ import (
 	"math"
 )
 
-// ErrInvalidTensorShape refuses a mismatch between tensor buffer lengths and declared dimensions.
 var ErrInvalidTensorShape = errors.New("invalid tensor shape")
 
 const (
@@ -18,9 +13,6 @@ const (
 	poolingNormFloor = 1e-12
 )
 
-// MaskedMeanPoolAndNormalize computes masked mean pooling over [batchSize, seqLen, hiddenDim]
-// hidden states weighted by [batchSize, seqLen] attentionMask (1 active, 0 padded), then L2
-// normalizes each resulting vector to float32 unit length.
 func MaskedMeanPoolAndNormalize(hidden []float32, attentionMask []int64, batchSize, seqLen, hiddenDim int) ([][]float32, error) {
 	if batchSize <= 0 || seqLen <= 0 || hiddenDim <= 0 {
 		return nil, fmt.Errorf("%w: non-positive dimensions (%d, %d, %d)", ErrInvalidTensorShape, batchSize, seqLen, hiddenDim)

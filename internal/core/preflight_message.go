@@ -1,7 +1,5 @@
-// The checks a chat message goes through when its pre-flight is confirmed (ported from `cmd_confirmer` of
-// `assistant/services_preflight.py`, the `message` action): the text, the content, the size of what leaves. Each stage
-// answers the refusal or the error in Python's order, and nothing here reads or writes: the conversation read again,
-// the tone and the database belong to the caller.
+// Pure: nothing here reads or writes; the caller owns the conversation and the database.
+// The stages run in Python's order.
 
 package core
 
@@ -12,14 +10,13 @@ import (
 	"unicode/utf8"
 )
 
-// codeManualMark refuses a text that starts with the mark the tool adds itself.
+// Refuses a text that starts with the mark the tool adds itself, so the mark cannot be faked.
 const codeManualMark = "marque_manuelle" //nolint:misspell // internal code shared with Python
 
-// longSingleBlock is how long a text is before one block of it is too much (`avertissements_texte`).
+// A block longer than this many characters is too much.
 const longSingleBlock = 400
 
-// disclaimerBranch is one branch of Python's `_DISCLAIMER` regex (`services_envoi.py`), matched with Unicode word
-// boundaries (`\w` = Unicode letter, Unicode number, or `_`) rather than Go's ASCII `\b`.
+// Unicode word boundaries, not Go's ASCII \b: the Python regex matches accented words.
 type disclaimerBranch struct {
 	re       *regexp.Regexp
 	leading  bool
@@ -60,7 +57,6 @@ func hasDisclaimer(text string) bool {
 	return false
 }
 
-// TextWarnings are the reminders of the guide on a text written in the owner's name (`avertissements_texte`).
 func TextWarnings(text string, tr *Translator) []string {
 	warnings := []string{}
 	if hasDisclaimer(text) {
@@ -72,15 +68,12 @@ func TextWarnings(text string, tr *Translator) []string {
 	return warnings
 }
 
-// MessageText is the text of a message pre-flight as the call gives it, with the mark of its mode.
 type MessageText struct {
 	Text      string
-	Mark      string // the mark of the mode: "marquee" or "ninja"
+	Mark      string
 	Reference string
 }
 
-// CheckMessageText normalizes the text and refuses what cannot be a message (`cmd_confirmer`): an empty text, a text that
-// starts with the mark the tool adds itself. The warnings of the guide come with the text, or with the refusal.
 func CheckMessageText(m MessageText, tr *Translator) (text string, warnings []string, err error) {
 	text = SealedText(m.Text)
 	if text == "" {
@@ -94,7 +87,6 @@ func CheckMessageText(m MessageText, tr *Translator) (text string, warnings []st
 	return text, warnings, nil
 }
 
-// CheckContentOverrides validates `--despite-content` override codes, returning an error on the first unknown code.
 func CheckContentOverrides(overrides []string, tr *Translator) ([]string, error) {
 	accepted, unknown := ContentOverrides(overrides)
 	if len(unknown) > 0 {
@@ -105,17 +97,13 @@ func CheckContentOverrides(overrides []string, tr *Translator) ([]string, error)
 	return accepted, nil
 }
 
-// ContentOutcome is what the content check leaves to the context of the pre-flight: the findings, the blocking codes the
-// call overrode, and the warnings the findings that do not block give.
 type ContentOutcome struct {
 	Findings Value
 	Used     []string
 	Warnings []string
 }
 
-// CheckMessageContent checks the content of a text for its target, in the owner's mark (`cmd_confirmer`). The overrides
-// name the blocking codes the call accepts: an unknown one is an error before anything is checked, a finding that still
-// blocks is a refusal each.
+// An unknown override code is an error before anything is checked.
 func CheckMessageContent(text, target, mark string, overrides []string, tr *Translator) (ContentOutcome, error) {
 	accepted, err := CheckContentOverrides(overrides, tr)
 	if err != nil {
@@ -134,7 +122,6 @@ func CheckMessageContent(text, target, mark string, overrides []string, tr *Tran
 	return outcome, nil
 }
 
-// ContentFindingsValue is the findings as the context keeps them (`controler_contenu`).
 func ContentFindingsValue(findings []ContentFinding) Value {
 	items := make([]Value, len(findings))
 	for i, f := range findings {
@@ -148,8 +135,7 @@ func ContentFindingsValue(findings []ContentFinding) Value {
 	return ListValue(items)
 }
 
-// MessageDelivery is how a message leaves: the mark of its mode, the hosted body images when any, and the plain text
-// limit of its connector when it sends plain text only (zero: none).
+// Limit is the plain-text limit of the connector, zero for none.
 type MessageDelivery struct {
 	Mark       string
 	MarkText   string
@@ -158,15 +144,12 @@ type MessageDelivery struct {
 	BodyImages []BodyImage
 }
 
-// MessageRendering is what leaves, to be read again, and the refusals of a size the chat would refuse.
 type MessageRendering struct {
-	Fields   []Field // the keys the confirmation shows
+	Fields   []Field
 	Refusals []Refusal
-	Warning  string // the HTML comes close to the limit; shown once the text is bound
+	Warning  string
 }
 
-// RenderMessage renders the message that would leave (`cmd_confirmer`): the plain text with its mark, or the HTML of the
-// chat (with inline images embedded when present), and the refusals of the size.
 func RenderMessage(text string, d MessageDelivery, tr *Translator) MessageRendering {
 	if d.Plain {
 		marked := ApplyMark(text, d.Mark, &d.MarkText)

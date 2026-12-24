@@ -59,10 +59,10 @@ func TestReactiveWindow(t *testing.T) {
 		{"", 600, 5, wakeAt(900)},
 		{"", 0, 1, wakeAt(60)},
 		{"", 0, ReactiveMaxMinutes, wakeAt(7200)},
-		{wakeAt(1800), 600, 5, wakeAt(1800)},  // never shortened
-		{wakeAt(1800), 600, 30, wakeAt(2400)}, // extended
-		{wakeAt(1800), 600, 20, wakeAt(1800)}, // same end
-		{wakeAt(-60), 0, 10, wakeAt(600)},     // over: replaced
+		{wakeAt(1800), 600, 5, wakeAt(1800)},
+		{wakeAt(1800), 600, 30, wakeAt(2400)},
+		{wakeAt(1800), 600, 20, wakeAt(1800)},
+		{wakeAt(-60), 0, 10, wakeAt(600)},
 	} {
 		if got, err := ReactiveEnd(c.current, wakeAt(c.now), c.minutes, tr); err != nil || got != c.want {
 			t.Errorf("ReactiveEnd(%q, +%d, %d) = %q, %v, want %q", c.current, c.now, c.minutes, got, err, c.want)
@@ -201,8 +201,7 @@ func TestWakeupSignalLine(t *testing.T) {
 	if line := WakeupSignalLine(12, WakeupUrgent, tr); !strings.Contains(line, "12") || !strings.Contains(line, WakeupUrgent) {
 		t.Errorf("signal = %q", line)
 	}
-	// Stored reasons stay stored; the line shows them in English, unchanged in French. Whole lines are
-	// compared: "checkpoint" itself contains "point", so a substring check proves nothing.
+	// Whole lines are compared: "checkpoint" contains "point", so a substring check proves nothing.
 	for reason, want := range map[string][2]string{
 		WakeupHealth:     {"wakeup 7: health", "réveil 7 : sante"},     //nolint:misspell // stored reasons shared with Python
 		WakeupCheckpoint: {"wakeup 7: checkpoint", "réveil 7 : point"}, //nolint:misspell // stored reasons shared with Python

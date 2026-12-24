@@ -1,8 +1,4 @@
-// Pure rules of the connector vault and `visum connection` (ported from `assistant/coffre.py`,
-// `assistant/services_connexion.py` and `assistant/connecteurs/__init__.py`): closed provider and
-// nature lists, allowed `app` keys per provider, KEY=VALUE parsing and validation without ever
-// exposing a value, target account resolution from CLI filters, legacy file path derivation, and
-// terminal/stream settings line reading. No file, database, network or clock access lives here.
+// Pure: no file, database, network or clock access.
 
 package core
 
@@ -14,33 +10,25 @@ import (
 	"strings"
 )
 
-// VaultProviders are the connectors whose secrets live in the vault (`coffre.PROVIDERS`), derived from the catalog.
 var VaultProviders = connectorNames(func(d ConnectorDescriptor) bool { return d.InVault }, false)
 
-// VaultNatures are the two kinds of secret row (`coffre.NATURES`): "jeton" holds an access token
-// bundle, "app" holds the settings of an old app.env.
 var VaultNatures = []string{"jeton", "app"} //nolint:misspell // stored nature name, shared with Python
 
-// BuiltInConnectors are the shipped connectors sorted alphabetically (`registre.INTEGRES`), derived from the catalog.
 var BuiltInConnectors = connectorNames(func(ConnectorDescriptor) bool { return true }, true)
 
-// IsKnownVaultProvider reports whether provider is in VaultProviders.
 func IsKnownVaultProvider(provider string) bool {
 	return slices.Contains(VaultProviders, provider)
 }
 
-// IsKnownVaultNature reports whether nature is in VaultNatures.
 func IsKnownVaultNature(nature string) bool {
 	return slices.Contains(VaultNatures, nature)
 }
 
-// IsBuiltInConnector reports whether provider is one of the shipped connectors.
 func IsBuiltInConnector(provider string) bool {
 	return slices.Contains(BuiltInConnectors, provider)
 }
 
-// AllowedAppKeys returns a copy of the `app` setting keys accepted for provider (`coffre.CLES_APP`),
-// or nil when the provider has no storable app settings.
+// nil when the provider has no storable app settings.
 func AllowedAppKeys(provider string) []string {
 	descriptor, ok := ConnectorDescriptorOf(provider)
 	if !ok || !descriptor.InVault {
@@ -49,8 +37,6 @@ func AllowedAppKeys(provider string) []string {
 	return slices.Clone(descriptor.AppKeys)
 }
 
-// ReadEnvText parses `KEY=VALUE` lines (`#` comments, stripped quotes), upper-casing keys when
-// asked (`coffre.lire_env_texte`). Pure.
 func ReadEnvText(text string, upper bool) map[string]string {
 	env := map[string]string{}
 	normalized := strings.ReplaceAll(text, "\r\n", "\n")
@@ -76,9 +62,7 @@ func ReadEnvText(text string, upper bool) map[string]string {
 	return env
 }
 
-// ValidateAppSettings parses KEY=VALUE lines for provider and checks that at least one setting was
-// read and every key is allowed (`services_connexion.reglages_admis`). Refusals name only key
-// names and never any value. Pure.
+// Refusals name only key names, never a value: settings are secrets.
 func ValidateAppSettings(provider, text string, tr *Translator) (map[string]string, error) {
 	allowed := AllowedAppKeys(provider)
 	if len(allowed) == 0 {
@@ -110,8 +94,7 @@ func ValidateAppSettings(provider, text string, tr *Translator) (map[string]stri
 	return values, nil
 }
 
-// ReadSettingsLines reads KEY=VALUE text from r when not on a terminal, or one hidden line at a
-// time until a blank line when on a terminal (`services_connexion.lire_entree`). Pure.
+// On a terminal, one hidden line at a time until a blank line: values are never echoed.
 func ReadSettingsLines(r io.Reader, isTTY bool, prompt string, stderr io.Writer,
 	readHiddenLine func() (string, error)) (string, error) {
 	if !isTTY {
@@ -146,8 +129,6 @@ func ReadSettingsLines(r io.Reader, isTTY bool, prompt string, stderr io.Writer,
 	return strings.Join(lines, "\n"), nil
 }
 
-// ConnectionTarget is the provider and optional account selected by the CLI filters of
-// `visum connection`.
 type ConnectionTarget struct {
 	Provider  string
 	Account   *Compte
@@ -191,9 +172,6 @@ func resolveAskedTarget(asked string, conf *INIFile, spaces SpaceAccounts, bySlu
 	return ConnectionTarget{Provider: asked, Account: nil, HasFilter: hasFilter}, nil
 }
 
-// NoActiveAccountError builds the `introuvable` error when no active account matches filter: if
-// filter.Space names no active space, the error points to `visum space list`; otherwise it reports
-// no matching active account.
 func NoActiveAccountError(spaces SpaceAccounts, filter AccountFilter, tr *Translator) error {
 	if space := strings.TrimSpace(filter.Space); space != "" && !HasActiveSpace(spaces.Spaces, space) {
 		return &AppError{
@@ -230,8 +208,6 @@ func resolveDefaultTarget(conf *INIFile, spaces SpaceAccounts, bySlug map[string
 	return ConnectionTarget{Provider: LegacyConnector, Account: nil, HasFilter: hasFilter}, nil
 }
 
-// ResolveConnectionTarget resolves the target provider and configured account from conf and the CLI
-// filters (`connecteurs.compte_de_objet` for CLI calls). Pure.
 func ResolveConnectionTarget(conf *INIFile, filter AccountFilter, tr *Translator) (ConnectionTarget, error) {
 	hasFilter := filter.Account != "" || filter.Connector != "" ||
 		filter.Space != "" || filter.Category != "" || filter.Tool != ""
@@ -249,8 +225,7 @@ func ResolveConnectionTarget(conf *INIFile, filter AccountFilter, tr *Translator
 	return resolveDefaultTarget(conf, spaces, bySlug, filter, hasFilter, tr)
 }
 
-// VaultAccountSlug returns the vault account key for account: its slug when it is a Gmail account
-// with a dedicated credential folder, "" otherwise (`connecteurs.slug_coffre`). Pure.
+// "" when it is not a Gmail account with its own credential folder.
 func VaultAccountSlug(account *Compte) string {
 	if account != nil && account.CredFolder != "" && account.Provider == "gmail" {
 		return account.Slug
@@ -258,8 +233,6 @@ func VaultAccountSlug(account *Compte) string {
 	return ""
 }
 
-// LegacyFileSpec describes one legacy credential file location in import order
-// (`coffre.fichiers_anciens`).
 type LegacyFileSpec struct {
 	Provider string
 	Account  string
@@ -268,7 +241,6 @@ type LegacyFileSpec struct {
 	Upper    bool
 }
 
-// parentDir returns the parent directory of path using the separator of system. Pure.
 func parentDir(system System, path string) string {
 	sep := "/"
 	if system == SystemWindows {
@@ -284,8 +256,6 @@ func parentDir(system System, path string) string {
 	return path[:idx]
 }
 
-// LegacyCredentialFiles lists the legacy credential files to import into the vault in order
-// (`coffre.fichiers_anciens`). Pure: no filesystem access.
 func LegacyCredentialFiles(system System, env map[string]string, home string, conf *INIFile,
 	expandUser func(string) string) []LegacyFileSpec {
 	d := Dirs(system, env, home)

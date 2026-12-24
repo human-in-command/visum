@@ -1,6 +1,4 @@
-// Google OAuth2 token renewal and rights inspection (ported from `assistant/connecteurs/gmail/auth.py`). When to
-// renew is decided by connectors.TokenKeeper; this file handles the refresh request, OAuth error mapping, and stored
-// token status.
+// When to renew is connectors.TokenKeeper's rule; this file does the refresh.
 
 package gmail
 
@@ -24,23 +22,20 @@ const (
 	scopeCalendar = "https://www.googleapis.com/auth/calendar"
 
 	defaultTokenLife = 3600            // seconds, when the answer does not say
-	maxTokenLife     = 366 * 24 * 3600 // seconds: beyond, the answer makes no sense
+	maxTokenLife     = 366 * 24 * 3600 // seconds: beyond a year the answer makes no sense
 )
 
-// defaultScopes are the OAuth scopes requested for Gmail mail and Google Calendar.
 var defaultScopes = []string{
 	"https://www.googleapis.com/auth/gmail.readonly",
 	"https://www.googleapis.com/auth/gmail.compose",
 	scopeCalendar,
 }
 
-// renewer asks Google OAuth2 for a new access token.
 type renewer struct {
 	environment connectors.Environment
 	http        *connectors.Client
 }
 
-// renew implements connectors.TokenRenewal.
 func (r renewer) renew(ctx context.Context, current core.ConnectorToken) (core.ConnectorToken, error) {
 	application, err := loadSettings(r.environment)
 	if err != nil {
@@ -74,7 +69,6 @@ func (r renewer) renew(ctx context.Context, current core.ConnectorToken) (core.C
 	return answer.token(current, r.environment.Clock.Now()), nil
 }
 
-// tokenAnswer is the JSON payload returned by Google's OAuth token endpoint.
 type tokenAnswer struct {
 	Access    string `json:"access_token"`
 	Refresh   string `json:"refresh_token"`
@@ -147,7 +141,6 @@ func formatOAuthError(code, description string, status int) string {
 	}
 }
 
-// hasCalendarScope reports whether the token carries Google Calendar access.
 func hasCalendarScope(token core.ConnectorToken) bool {
 	for _, raw := range strings.Fields(token.Scope) {
 		if raw == scopeCalendar {
@@ -161,7 +154,6 @@ func hasCalendarScope(token core.ConnectorToken) bool {
 	return false
 }
 
-// tokenRights inspects the stored token without a network call and without exposing any secret.
 func tokenRights(token core.ConnectorToken, environment connectors.Environment) core.ConnectorRights {
 	tr, now := environment.Translator, environment.Clock.Now()
 	rights := core.ConnectorRights{Scopes: core.ShortScopes(token.Scope)}

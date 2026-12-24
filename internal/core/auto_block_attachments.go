@@ -1,15 +1,10 @@
-// Optional automatic-mode attachment blocking (#675): pure configuration helpers, the approval
-// rule for disabling the guard, and guardrail evaluation (`auto_attachment_blocked`).
-
 package core
 
 import "strings"
 
-// SettingAutoBlockAttachments is the global boolean setting blocking attachments on automatic sends.
 const SettingAutoBlockAttachments = "auto_block_attachments"
 
-// ParseAutoBlockAttachmentsValue reads a stored `reglage` boolean value: absent, blank, false, or
-// invalid reads as false (off by default).
+// Absent, blank or invalid reads as off, by default.
 func ParseAutoBlockAttachmentsValue(raw string, present bool) bool {
 	if !present {
 		return false
@@ -22,16 +17,12 @@ func ParseAutoBlockAttachmentsValue(raw string, present bool) bool {
 	}
 }
 
-// BlockAttachmentsChangeRequiresApproval reports whether changing `auto_block_attachments` from
-// oldBlocked to newBlocked relaxes the guard and therefore requires the owner's approval: turning
-// it on (or keeping it unchanged) is free; turning it off while active (`true -> false`) requires
-// owner approval.
+// Only turning this guard off (true -> false) needs the owner's approval; turning it on or keeping it is free.
 func BlockAttachmentsChangeRequiresApproval(oldBlocked, newBlocked bool) bool {
 	return oldBlocked && !newBlocked
 }
 
-// EvaluateAutoBlockAttachments refuses an automatic send (not covered by a validated proposal or
-// owner approval) carrying any attachment or inline file when `auto_block_attachments` is enabled.
+// Refuses an automatic send with an attachment or inline file, unless a validated proposal or owner approval covers it.
 func EvaluateAutoBlockAttachments(blocked, automatic, hasAttachments bool, tr *Translator) []Refusal {
 	if !blocked || !automatic || !hasAttachments {
 		return nil

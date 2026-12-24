@@ -24,7 +24,6 @@ type stoppedClock struct{}
 
 func (stoppedClock) Now() time.Time { return testNow }
 
-// reply is what a double answers to every request: an answer, or an error.
 type reply struct {
 	status     int
 	body       string
@@ -32,7 +31,6 @@ type reply struct {
 	err        error
 }
 
-// roundTrips answers one reply to every request, counts them, and shows each one to see.
 type roundTrips struct {
 	count int
 	reply reply
@@ -54,7 +52,6 @@ func (r *roundTrips) RoundTrip(request *http.Request) (*http.Response, error) {
 	return &http.Response{StatusCode: r.reply.status, Header: header, Body: io.NopCloser(strings.NewReader(r.reply.body))}, nil
 }
 
-// testClient is a client on a double, and the pauses it asked for.
 func testClient(t *testing.T, transport http.RoundTripper, retry RetryPolicy) (*Client, *[]time.Duration) {
 	t.Helper()
 	pauses := &[]time.Duration{}
@@ -86,7 +83,7 @@ func TestClientClassifiesFailures(t *testing.T) {
 	cases := []struct {
 		name        string
 		answer      reply
-		read, write string // the code of each
+		read, write string
 	}{
 		{"400", reply{status: 400}, core.CodeExternal, core.CodeExternal},
 		{"401", reply{status: 401}, core.CodeAuthRequired, core.CodeAuthRequired},

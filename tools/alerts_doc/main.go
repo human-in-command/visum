@@ -1,9 +1,6 @@
-// Command alerts_doc regenerates the pre-flight alert page (docs/reference/ALERTS.md) from the alert catalogue
-// (locales/alerts.json). Run it from the repository root:
+// Command alerts_doc regenerates docs/reference/ALERTS.md from locales/alerts.json. Run it from the repository root:
 //
 //	go run ./tools/alerts_doc
-//
-// It is the only writer of the page; tools/alerts_doc's test fails when the committed page differs from the render.
 package main
 
 import (

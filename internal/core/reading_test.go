@@ -1,5 +1,3 @@
-// Pure unit tests of the reading summary (ported from tests/test_services_lecture.py): grouping,
-// shown counts, the fresh cap, old unread, and the weekly review helpers.
 package core
 
 import (
@@ -33,7 +31,6 @@ func TestGroupReadingAndSummary(t *testing.T) {
 	if len(groups) != 2 {
 		t.Fatalf("two groups expected, got %d", len(groups))
 	}
-	// Known sender first, even though the other group is more recent.
 	if groups[0].ConversationID == nil || *groups[0].ConversationID != 20 {
 		t.Fatalf("known group first: %+v", groups[0])
 	}
@@ -48,7 +45,6 @@ func TestGroupReadingAndSummary(t *testing.T) {
 	if shown[10] != 2 || shown[20] != 0 {
 		t.Fatalf("shown counts: %v", shown)
 	}
-	// A message never shown makes its group fresh again: the count is the minimum per message.
 	partialRows := []ReadingHistoryRow{
 		{ID: ptr(int64(1)), After: "[1]"},
 		{ID: ptr(int64(2)), After: "[1]"},
@@ -102,7 +98,7 @@ func TestWeeklyReviewHelpers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Date(2026, 10, 23, 7, 0, 0, 0, time.UTC) // a Friday
+	now := time.Date(2026, 10, 23, 7, 0, 0, 0, time.UTC)
 	loc := time.UTC
 	if !table.IsWeeklyReview("8h", now, loc) {
 		t.Fatal("Friday 08:00 is the default weekly review")

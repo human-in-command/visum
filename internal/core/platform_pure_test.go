@@ -1,6 +1,3 @@
-// Tests of the pure half of the system adapter, ported from the Python `tests/test_plateforme.py` (the
-// pure parts): system recognition, the paths of each system, the POSIX mode alert, and the reading of an
-// `icacls` output.
 package core
 
 import (
@@ -131,7 +128,6 @@ func TestParseICACLS(t *testing.T) {
 
 func TestResolveJournalPath(t *testing.T) {
 	home := "/home/u"
-	// The default DB path keeps the historical default journal (env override not set).
 	def := DatabasePath(SystemLinux, nil, home)
 	if def != "/home/u/.local/state/assistant/assistant.db" {
 		t.Errorf("default db: %q", def)
@@ -139,25 +135,20 @@ func TestResolveJournalPath(t *testing.T) {
 	if got := ResolveJournalPath(SystemLinux, nil, home, def); got != WritesLogPath(SystemLinux, nil, home) {
 		t.Errorf("default db journal: %q, want %q", got, WritesLogPath(SystemLinux, nil, home))
 	}
-	// A non-default DB puts the journal in the folder of the database.
 	if got := ResolveJournalPath(SystemLinux, nil, home, "/tmp/work/assistant.db"); got != "/tmp/work/ecritures.log" {
 		t.Errorf("non-default db journal: %q", got)
 	}
-	// A tilde path is expanded.
 	if got := ResolveJournalPath(SystemLinux, nil, home, "~/tmp/work/assistant.db"); got != "/home/u/tmp/work/ecritures.log" {
 		t.Errorf("tilde-expanded db journal: %q", got)
 	}
-	// A trailing separator is removed.
 	if got := ResolveJournalPath(SystemLinux, nil, home, "/tmp/work/assistant.db/"); got != "/tmp/work/ecritures.log" {
 		t.Errorf("trailing separator db journal: %q", got)
 	}
-	// The env override wins over everything else.
 	env := map[string]string{"ASSISTANT_ECRITURES_LOG": "/tmp/custom/ecritures.log"}
 	if got := ResolveJournalPath(SystemLinux, env, home, def); got != "/tmp/custom/ecritures.log" {
 		t.Errorf("env override journal: %q", got)
 	}
 
-	// macOS follows the same rules with its home layout.
 	macDef := DatabasePath(SystemMacOS, nil, "/home/u")
 	if got := ResolveJournalPath(SystemMacOS, nil, "/home/u", macDef); got != "/home/u/.local/state/m365/ecritures.log" {
 		t.Errorf("macos default journal: %q", got)
@@ -166,7 +157,6 @@ func TestResolveJournalPath(t *testing.T) {
 		t.Errorf("macos non-default journal: %q", got)
 	}
 
-	// Windows keeps the m365 journal beside its default DB, else in the folder of the DB.
 	wenv := map[string]string{
 		"APPDATA":      `C:\Users\dana\AppData\Roaming`,
 		"LOCALAPPDATA": `C:\Users\dana\AppData\Local`,
@@ -176,7 +166,6 @@ func TestResolveJournalPath(t *testing.T) {
 	if got := ResolveJournalPath(SystemWindows, wenv, "", wdef); got != `C:\Users\dana\AppData\Local\m365\ecritures.log` {
 		t.Errorf("windows default journal: %q", got)
 	}
-	// The comparison of Windows paths is case-insensitive and tolerant of "/" as a separator.
 	if !samePath(SystemWindows, `c:\users\dana\appdata\local\assistant\assistant.db`, wdef, "") {
 		t.Error("windows case difference should compare equal")
 	}

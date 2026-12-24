@@ -1,5 +1,3 @@
-// Pure tests of the live IMAP connection check, against the in-memory mail server.
-
 package imap
 
 import (

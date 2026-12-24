@@ -1,7 +1,4 @@
-// The incremental chats pass (`collecter` of `assistant/connecteurs/gmessages/connecteur.py`): `GET /chats`, then the
-// messages of every chat that changed, with one cursor per chat. It never marks anything read at the bridge. A chat that
-// fails keeps its cursor and warns; a chat whose pages were cut reports the window it skipped as a gap; a read state is
-// told only when the bridge gave it and it moved.
+// Never marks anything read at the bridge.
 
 package gmessages
 
@@ -16,15 +13,14 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// chatCursor is where one chat was read up to. Unread is nil until the bridge told it: an unknown state is never read
-// as "read".
+// Unread stays nil until the bridge tells it: an unknown state is never read as read.
 type chatCursor struct {
 	TS       string   `json:"ts,omitempty"`
 	Seen     []string `json:"vus,omitempty"` //nolint:misspell // cursor key shared with Python
 	Unread   *bool    `json:"non_lu,omitempty"`
 	LastID   string   `json:"dernier_id,omitempty"`
-	Floor    string   `json:"plancher,omitempty"` // the margin never goes before it
-	RereadAt string   `json:"relu_le,omitempty"`  // when its messages were last read
+	Floor    string   `json:"plancher,omitempty"`
+	RereadAt string   `json:"relu_le,omitempty"`
 }
 
 type collectState struct {
@@ -39,7 +35,6 @@ type collectState struct {
 	out              core.Collection
 }
 
-// Collect runs one chats pass over the inbox of the bridge.
 func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (core.Collection, error) {
 	if request.Scope == core.CollectWithoutTeams || request.Scope == core.CollectNotes {
 		return core.Collection{Cursors: wire.CloneCursors(request.Cursors)}, nil
@@ -97,7 +92,6 @@ func (cur chatCursor) clone() chatCursor {
 	return cur
 }
 
-// chatFacts are what `GET /chats` says of a chat, before any message is read.
 type chatFacts struct {
 	id, ref, lastID, lastAt string
 	unread                  bool
@@ -118,13 +112,11 @@ func readChatFacts(raw map[string]any) (chatFacts, bool) {
 	return facts, true
 }
 
-// unchanged is true when the list of chats proves that nothing arrived since the cursor.
 func (f chatFacts) unchanged(prev chatCursor) bool {
 	return prev.LastID != "" && prev.TS != "" && f.lastID != "" && f.lastAt != "" &&
 		f.lastID == prev.LastID && f.lastAt == prev.TS
 }
 
-// readStateChange is the read state to tell: only when the bridge gave it now, had given it before, and it moved.
 func (f chatFacts) readStateChange(prev chatCursor, hasPrev bool) (core.SourceReadState, bool) {
 	if !hasPrev || prev.Unread == nil || !f.unreadKnown || *prev.Unread == f.unread {
 		return core.SourceReadState{}, false
@@ -152,7 +144,6 @@ func (c *Connector) collectChats(ctx context.Context, rawChats []map[string]any,
 	return nil
 }
 
-// collectChat reads one chat. Only a dead connection is an error; a chat that cannot be read warns and keeps its cursor.
 func (c *Connector) collectChat(ctx context.Context, raw map[string]any, facts chatFacts, state *collectState) error {
 	reader := c.phones()
 	c.owner.learn(reader.ownerPhonesOfChat(raw))
@@ -211,7 +202,7 @@ func (c *Connector) collectChat(ctx context.Context, raw map[string]any, facts c
 	if !hasPrev && !state.initial {
 		threshold = state.threshold(read)
 	}
-	// where the margin stops: where the first pass left the chat, or the threshold that filtered a chat found later
+	// Where the margin stops: never before the floor already kept.
 	next.Floor = cmp.Or(prevCur.Floor, prevCur.TS, threshold, next.TS)
 	next.RereadAt = state.now
 	state.next[facts.ref] = next
@@ -222,8 +213,8 @@ func (c *Connector) collectChat(ctx context.Context, raw map[string]any, facts c
 	return nil
 }
 
-// cutGap is the window the page limit left unread: from where the chat was read up to, to the oldest message the pages
-// reached. The cursor moves past it, so the ledger keeps it (#766). An unknown bound stays "" for the store to complete.
+// The cursor moves past it, so the ledger keeps it (#766).
+// An unknown bound stays "" for the store to complete.
 func cutGap(ref, readUpTo string, read []core.SourceMessage) core.CollectionGap {
 	oldest := ""
 	for _, msg := range read {
@@ -234,8 +225,7 @@ func cutGap(ref, readUpTo string, read []core.SourceMessage) core.CollectionGap 
 	return core.CollectionGap{Channel: ref, From: readUpTo, To: oldest, Reason: core.GapPageLimit}
 }
 
-// lastKnownReadIncomingRef returns the newest already-known incoming message that the phone now marks read, so that
-// reading an older message before a newer message arrived on an unread chat still updates lu_source.
+// So that an older message read after a newer one still updates lu_source.
 func lastKnownReadIncomingRef(read, retained []core.SourceMessage) (string, bool) {
 	retainedRefs := make(map[string]bool, len(retained))
 	for _, msg := range retained {
@@ -250,7 +240,6 @@ func lastKnownReadIncomingRef(read, retained []core.SourceMessage) (string, bool
 	return lastRef, lastRef != ""
 }
 
-// withUnread is the cursor with the read state the bridge gave now, when it gave one.
 func withUnread(prev chatCursor, facts chatFacts) chatCursor {
 	cur := prev.clone()
 	if facts.unreadKnown {
@@ -278,7 +267,6 @@ func readFrom(prev chatCursor) string {
 	return wire.ReadFrom(prev.TS, cmp.Or(prev.Floor, prev.TS))
 }
 
-// threshold is since when the messages of a chat discovered after the first pass are kept.
 func (s *collectState) threshold(read []core.SourceMessage) string {
 	if s.unknownThreshold != "" {
 		return s.unknownThreshold
@@ -314,7 +302,6 @@ func filterCollected(read []core.SourceMessage, prev chatCursor, hasPrev bool, s
 	return out
 }
 
-// advanceCursor moves a chat cursor over the messages that were read, retained or not.
 func advanceCursor(prev chatCursor, hasPrev bool, facts chatFacts, read []core.SourceMessage) chatCursor {
 	cur := prev.clone()
 	latest := cur.TS

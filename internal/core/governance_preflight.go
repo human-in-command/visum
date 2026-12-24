@@ -1,7 +1,5 @@
-// Pre-flight readings as pure helpers (ported from the read-only part of
-// `assistant/noyau/preflight.py`): the effective state at an instant, the expiry shape, the
-// reference spelling, and the one-line summary a listing shows. Minting a confirmed text
-// binding and authorizing a send stay with the write path; nothing here reads a clock.
+// Minting a confirmed binding and authorizing a send stay on the write path: this file
+// authorizes nothing and reads no clock.
 
 package core
 
@@ -14,7 +12,7 @@ import (
 	"time"
 )
 
-// PreflightDurationMinutes is how long an opened pre-flight stays usable.
+// In minutes: how long an opened pre-flight stays usable.
 const PreflightDurationMinutes = 20
 
 // Stored pre-flight states and actions, shared with the Python schema byte for byte.
@@ -28,19 +26,15 @@ const (
 	PreflightActionMail     = "mail"
 	PreflightActionAgenda   = "agenda"
 	PreflightActionReaction = "reaction"
-	// PreflightActionMark is the action of the authorization of a mark (AuthorizeMark). No pre-flight is opened for
-	// it: it is not one of PreflightActions.
+	// No pre-flight is opened for a mark: it is not one of PreflightActions.
 	PreflightActionMark = "mark"
 )
 
-// PreflightStates are the five stored states, plus the computed expired state a reader sees.
 var PreflightStates = []string{PreflightStateOpen, PreflightStateConfirmed, PreflightStateConsumed, PreflightStateExpired, PreflightStateCancelled}
 
-// PreflightActions are the four declared actions.
 var PreflightActions = []string{PreflightActionMessage, PreflightActionMail, PreflightActionAgenda, PreflightActionReaction}
 
-// EffectivePreflightState is the state seen at nowISO: an open or confirmed pre-flight whose
-// expiry is reached already reads as expired. The comparison is lexical on the stored shape.
+// Compares instants as text: the stored shape makes that order correct.
 func EffectivePreflightState(state, expiresAt, nowISO string) string {
 	if (state == PreflightStateOpen || state == PreflightStateConfirmed) && expiresAt <= nowISO {
 		return PreflightStateExpired
@@ -48,14 +42,12 @@ func EffectivePreflightState(state, expiresAt, nowISO string) string {
 	return state
 }
 
-// PreflightExpiry is the expiry instant of a pre-flight opened at now, minutes later.
 func PreflightExpiry(now time.Time, minutes int) string {
 	return ToUTCISO(now.Add(time.Duration(minutes) * time.Minute))
 }
 
 var preflightReferencePattern = regexp.MustCompile(`^(?i)(?:pf-?)?([0-9]+)$`)
 
-// ParsePreflightReference reads a reference as handed in: an optional PF prefix and the id.
 func ParsePreflightReference(text string) (int64, error) {
 	m := preflightReferencePattern.FindStringSubmatch(strings.TrimSpace(text))
 	if m == nil {
@@ -68,19 +60,16 @@ func ParsePreflightReference(text string) (int64, error) {
 	return id, nil
 }
 
-// FormatPreflightReference spells a pre-flight id as readers cite it: PF-<id>.
 func FormatPreflightReference(id int64) string {
 	return fmt.Sprintf("PF-%d", id)
 }
 
-// NormalizePreflightText is a text as it is bound: Unix line endings, outer blanks removed.
 func NormalizePreflightText(text string) string {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
 	return pythonStrip(text)
 }
 
-// NormalizedMembers is an address list sorted, case-folded, with blanks and duplicates gone.
 func NormalizedMembers(addresses []string) []string {
 	seen := map[string]bool{}
 	out := []string{}
@@ -96,7 +85,6 @@ func NormalizedMembers(addresses []string) []string {
 	return out
 }
 
-// PreflightRecord is a stored pre-flight as the summary reads it, instants as stored.
 type PreflightRecord struct {
 	ID             int64
 	State          string
@@ -115,8 +103,6 @@ type PreflightRecord struct {
 	EventID        *int64
 }
 
-// PreflightSummary is the one-line rendering of a pre-flight in listings and cards: the
-// effective state, the local instants, and the stored references.
 type PreflightSummary struct {
 	Reference        string   `json:"reference"`
 	State            string   `json:"state"`
@@ -135,7 +121,7 @@ type PreflightSummary struct {
 	EventID          *int64   `json:"event"`
 }
 
-// localISOOrNil renders a stored instant in loc, nil when absent, as written when unreadable.
+// nil when absent; an unreadable stored instant is written as it is.
 func localISOOrNil(iso string, loc *time.Location) *string {
 	if iso == "" {
 		return nil
@@ -149,7 +135,6 @@ func localISOOrNil(iso string, loc *time.Location) *string {
 	return &out
 }
 
-// SummarizePreflight renders one record at nowISO in loc.
 func SummarizePreflight(rec PreflightRecord, nowISO string, loc *time.Location) PreflightSummary {
 	names := rec.RecipientNames
 	if names == nil {

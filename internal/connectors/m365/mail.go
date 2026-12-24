@@ -1,6 +1,3 @@
-// A mail of Graph as the rules read it (ported from the mail half of `assistant/connecteurs/m365/analyse.py`). Pure: no
-// call is made here.
-
 package m365
 
 import (
@@ -12,12 +9,11 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// mailFields is what every read of a mail asks for. Graph returns `internetMessageHeaders` only when asked for.
+// Graph returns internetMessageHeaders only when asked for.
 const mailFields = "id,receivedDateTime,sentDateTime,subject,from,toRecipients,ccRecipients,bodyPreview,body," +
 	"hasAttachments,conversationId,internetMessageId,isRead,inferenceClassification,isDraft,parentFolderId," +
 	"sender,replyTo,bccRecipients,importance,isReadReceiptRequested,flag,internetMessageHeaders"
 
-// The kinds of a meeting mail, and of an attachment, as Graph names them.
 const (
 	typePrefix          = "#microsoft.graph."
 	typeMeetingMail     = typePrefix + "eventMessage"
@@ -29,7 +25,7 @@ const (
 	typeCloudFile       = typePrefix + "referenceAttachment"
 )
 
-// graphMail is a mail as Graph gives it. Its instants are kept as they are written, to compare them with the cursor.
+// Instants are kept as written, to compare them with the cursor.
 type graphMail struct {
 	Type               string           `json:"@odata.type"`
 	ID                 string           `json:"id"`
@@ -67,7 +63,6 @@ type graphRecipient struct {
 	} `json:"emailAddress"`
 }
 
-// graphAttachment is an attachment without its content.
 type graphAttachment struct {
 	Type        string `json:"@odata.type"`
 	ID          string `json:"id"`
@@ -82,30 +77,25 @@ func (a graphAttachment) file() core.SourceFile {
 	return core.SourceFile{ID: a.ID, Name: a.Name, Type: a.ContentType, Size: max(a.Size, 0)}
 }
 
-// graphEventID names the event an invitation is about.
 type graphEventID struct {
 	ID      string `json:"id"`
 	ICalUID string `json:"iCalUId"`
 }
 
-// mailDetails is what is read of a mail apart from it.
 type mailDetails struct {
 	attachments []graphAttachment
 	listed      bool // the attachments were read: none is then an answer
 	event       *graphEventID
 }
 
-// channelRef is the conversation of the mail, the mail itself when it has none.
 func (m graphMail) channelRef() string { return cmp.Or(m.ConversationID, m.ID) }
 
-// needsAttachments says whether the attachments have to be listed. `hasAttachments` does not count the inline ones: an
-// image in the body asks for the list too.
+// hasAttachments does not count inline images: a body image asks for the list too.
 func (m graphMail) needsAttachments() bool {
 	return m.HasAttachments || m.Body != nil && pastedImage.MatchString(m.Body.Content)
 }
 
-// message is the normalized mail. mayBeOwner says that the address is enough to tell the owner: an address is easy to
-// forge, so a collected mail is theirs only when it is also one of the sent items.
+// An address is easy to forge: a mail is the owner's only when it is also in the sent items.
 func (m graphMail) message(owner core.SourceAccount, mayBeOwner bool, details mailDetails) core.SourceMessage {
 	var author core.SourcePerson
 	if m.From != nil {
@@ -149,7 +139,6 @@ func isOwner(owner core.SourceAccount, address string) bool {
 	return address != "" && slices.Contains(owner.Addresses, address)
 }
 
-// recipients are the people of a mail, each once by role.
 func (m graphMail) recipients() []core.SourceRecipient {
 	recipients, seen := []core.SourceRecipient{}, map[core.SourceRecipient]bool{}
 	for _, group := range []struct {
@@ -169,7 +158,6 @@ func (m graphMail) recipients() []core.SourceRecipient {
 	return recipients
 }
 
-// meetingType tells an invitation ("request") or its cancellation ("cancel"). An answer is neither.
 func (m graphMail) meetingType() string {
 	kind := strings.ToLower(m.MeetingMessageType)
 	canceled := kind == "meetingcancelled" //nolint:misspell // the value Graph gives
@@ -184,7 +172,6 @@ func (m graphMail) meetingType() string {
 	return ""
 }
 
-// meetingAnswers are the answers Graph names, in either of the two fields that can hold one.
 var meetingAnswers = map[string]string{
 	"accepted": "accepted", "meetingaccepted": "accepted", "declined": "declined", "meetingdeclined": "declined",
 	"tentativelyaccepted": "tentative", "meetingtentativelyaccepted": "tentative",
@@ -207,7 +194,6 @@ func (m graphMail) meetingResponse() string {
 	return "unknown"
 }
 
-// sourceClass is the tab of Outlook: focused or other. Anything else is not told.
 func sourceClass(class string) string {
 	switch strings.ToLower(strings.TrimSpace(class)) {
 	case "focused":

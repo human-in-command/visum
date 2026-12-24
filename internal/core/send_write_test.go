@@ -1,5 +1,3 @@
-// Pure tests of the write of a send: the refusals of the reservation, the journal line, the approval it names, and the
-// fate of the reservation after a failed write, certain or not.
 package core
 
 import (
@@ -18,7 +16,6 @@ func TestSendAlreadyReservedIsGuardrail(t *testing.T) {
 	}
 }
 
-// onlyRefusal is the one refusal an error carries.
 func onlyRefusal(t *testing.T, err error) Refusal {
 	t.Helper()
 	var refused *RefusalsError
@@ -161,7 +158,6 @@ func TestSendHTTPFailure(t *testing.T) {
 	}
 }
 
-// fakeWrite is a write port that answers what it is told, as a connector would.
 type fakeWrite struct {
 	receipt WriteReceipt
 	err     error
@@ -186,8 +182,6 @@ func (f *fakeWrite) SendOwnerMail(_ context.Context, authorization WriteAuthoriz
 
 var _ ConnectorWrite = (*fakeWrite)(nil)
 
-// TestSendWriteOutcome walks the write of a send as `cmd_envoyer` settles it: the receipt's status first, then whether
-// the failure may have left. A certain failure releases the reservation; any other keeps it.
 func TestSendWriteOutcome(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	preflight := &SealedPreflight{ID: 4, State: PreflightStateConfirmed, Action: PreflightActionMessage,
@@ -260,8 +254,7 @@ func TestUncertainSendFailure(t *testing.T) {
 	}
 }
 
-// TestJournalKindsKeepTeamsWithoutConnector is the #724 fallback: a channel whose connector is not known writes the
-// historical Microsoft 365 kinds, never a kind with an empty name ("-chat").
+// #724: an unknown connector writes the teams-* kinds, never a kind with an empty name.
 func TestJournalKindsKeepTeamsWithoutConnector(t *testing.T) {
 	if got := SendJournalKind("", TargetChat, false); got != SendJournalChat {
 		t.Errorf("chat without connector: %q", got)

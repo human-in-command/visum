@@ -26,7 +26,6 @@ func TestCalendarContradiction(t *testing.T) {
 			if got != "" {
 				checkSentence(t, decision, got)
 			}
-			// A note of the assistant binds nobody, but for a meeting that is called off.
 			got = CalendarContradiction(CalendarReply, answer, &AgendaDecision{ID: 3, Decision: decision, Source: "assistant"}, tr)
 			if (got != "") != (decision == AgendaDecisionCalledOff) {
 				t.Errorf("note of the assistant, %s, answer %s: %q", decision, answer, got)
@@ -189,7 +188,6 @@ func TestCalendarAlerts(t *testing.T) {
 	}
 }
 
-// TestCalendarAlertTexts holds the sentences Python writes for the same invitation.
 func TestCalendarAlertTexts(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	budget, untitled := agendaEvent(1, "2026-11-06T13:00:00Z", "2026-11-06T14:00:00Z"), agendaEvent(2, "2026-11-06T13:00:00Z", "2026-11-06T14:00:00Z")

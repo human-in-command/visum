@@ -1,8 +1,3 @@
-// Proactive learning signals: the selection (ported from `assistant/noyau/apprentissage.py` and the
-// varying of `assistant/noyau/rule_signals.py`). Pure: signals are values, the tracking (cooldown,
-// snooze, ignore) is handed in as a map, and the current instant is a parameter. A signal changes
-// nothing; it gives the command.
-
 package core
 
 import (
@@ -12,11 +7,8 @@ import (
 	"time"
 )
 
-// LearningFamilies are the signal families (`FAMILLES`), in their declared order. The names are the
-// stored ones: a signal key keeps its family prefix.
 var LearningFamilies = []string{"confiance", "fiche", "style", "sujet", "dossier", "mandat", "rule"} //nolint:misspell // stored family names, shared with Python
 
-// The learning thresholds and windows (`apprentissage.py`).
 const (
 	LearningWindowDays               = 30
 	LearningPersonMessageThreshold   = 5
@@ -30,15 +22,11 @@ const (
 	LearningMaintenanceIntervalDays  = 3
 )
 
-// LearningSignalOrder is what a short list shows first, all families together (`ORDRE` of
-// `rule_signals.py`): the best of each kind first, then the second best of each, and so on.
 var LearningSignalOrder = []string{
 	"rule:misfollowed", "rule:correction", "confiance", "rule:ended", "rule:too_many", "fiche", "sujet", "mandat",
 	"rule:pointless", "style", "rule:unconfirmed", "dossier", "rule:duplicate", "rule:unused", "rule:to_sort",
 }
 
-// LearningSignalTarget is who or what a signal is about: the union of the per-family targets, absent
-// fields left out.
 type LearningSignalTarget struct {
 	PersonID      *int64  `json:"person_id,omitempty"`
 	Slug          *string `json:"slug,omitempty"`
@@ -57,8 +45,7 @@ type LearningSignalTarget struct {
 	OtherRuleID   *int64  `json:"other_rule_id,omitempty"`
 }
 
-// LearningSignalMetrics is the measured facts behind a signal: the union of the per-family metrics,
-// absent fields left out, counted fields present even at zero where the Python signal counts them.
+// Counted fields are present even at zero, absent ones are left out.
 type LearningSignalMetrics struct {
 	Messages      *int     `json:"messages,omitempty"`
 	Preflights    *int     `json:"preflights,omitempty"`
@@ -76,8 +63,6 @@ type LearningSignalMetrics struct {
 	Refused       *int     `json:"refused,omitempty"`
 }
 
-// LearningSignalTracking is where a signal stands with the owner (`statut_suivi`): emitted (in
-// cooldown), snoozed, or ignored.
 type LearningSignalTracking struct {
 	State    string  `json:"state"`
 	Until    *string `json:"until"`
@@ -85,8 +70,7 @@ type LearningSignalTracking struct {
 	IssuedAt *string `json:"issued_at"`
 }
 
-// LearningSignal is one proactive signal (`apprentissage.py` and `rule_signals.py` produce the same
-// shape). The tracking is attached by the selection, nil when the signal was never tracked.
+// Tracking is nil when the signal was never tracked.
 type LearningSignal struct {
 	Key      string                  `json:"key"`
 	Family   string                  `json:"family"`
@@ -102,8 +86,6 @@ type LearningSignal struct {
 func learningIntPtr(value int) *int          { return &value }
 func learningStringPtr(value string) *string { return &value }
 
-// LearningSignalKind is the kind of signal a key belongs to (`sorte`): `rule:unused:12` reads
-// `rule:unused`, `trust:person:4` reads its family alone.
 func LearningSignalKind(key string) string {
 	parts := strings.Split(key, ":")
 	if len(parts) > 0 && parts[0] == "rule" {
@@ -118,15 +100,12 @@ func LearningSignalKind(key string) string {
 	return parts[0]
 }
 
-// LearningSignalStates are the valid tracking states of `signal_apprentissage`.
 const (
 	LearningStateIssued    = "emis"    //nolint:misspell // stored state value, shared with Python
 	LearningStatePostponed = "reporte" //nolint:misspell // stored state value, shared with Python
 	LearningStateIgnored   = "ignore"
 )
 
-// LearningFamilyFromKey is the family a key's prefix names: the second answer
-// is false when the key names none.
 func LearningFamilyFromKey(key string) (string, bool) {
 	if key == "" || !strings.Contains(key, ":") {
 		return "", false
@@ -138,8 +117,6 @@ func LearningFamilyFromKey(key string) (string, bool) {
 	return "", false
 }
 
-// ValidateLearningSignalKey trims key and checks that its prefix names a known learning family.
-// It returns the trimmed key, its family, and false when the key is invalid.
 func ValidateLearningSignalKey(key string) (string, string, bool) {
 	trimmed := strings.TrimSpace(key)
 	family, ok := LearningFamilyFromKey(trimmed)
@@ -149,17 +126,14 @@ func ValidateLearningSignalKey(key string) (string, string, bool) {
 	return trimmed, family, true
 }
 
-// ValidateLearningPostponeDays reports whether days is a valid positive snooze duration.
 func ValidateLearningPostponeDays(days int64) bool {
 	return days > 0
 }
 
-// ValidateLearningCooldownDays reports whether days is a valid non-negative cooldown duration.
 func ValidateLearningCooldownDays(days int64) bool {
 	return days >= 0
 }
 
-// LearningMandateKey is the stable key of a mandate signal (`cle_mandat`).
 func LearningMandateKey(channelID, personID, topicID *int64) string {
 	value := func(id *int64) int64 {
 		if id == nil {
@@ -170,7 +144,7 @@ func LearningMandateKey(channelID, personID, topicID *int64) string {
 	return fmt.Sprintf("mandat:%d:%d:%d", value(channelID), value(personID), value(topicID))
 }
 
-// LearningUntil is the instant days from nowISO, in UTC ISO (`calculer_jusqu_a`).
+// days is a count of days; the result is UTC ISO.
 func LearningUntil(nowISO string, days int) (string, error) {
 	now, err := ParseUTC(nowISO)
 	if err != nil {
@@ -179,7 +153,6 @@ func LearningUntil(nowISO string, days int) (string, error) {
 	return ToUTCISO(now.AddDate(0, 0, days)), nil
 }
 
-// learningBefore is the instant delta before nowISO in UTC ISO (the `_avant` of `rule_signals.py`).
 func learningBefore(nowISO string, delta time.Duration) (string, error) {
 	now, err := ParseUTC(nowISO)
 	if err != nil {
@@ -188,8 +161,7 @@ func learningBefore(nowISO string, delta time.Duration) (string, error) {
 	return ToUTCISO(now.Add(-delta)), nil
 }
 
-// LearningSignalMasked says whether a signal is masked (`est_masque`): ignored for good, or in
-// cooldown/snoozed until a future instant. An unreadable until-instant never masks.
+// An unreadable until-instant never masks.
 func LearningSignalMasked(tracking *LearningSignalTracking, nowISO string) bool {
 	if tracking == nil {
 		return false
@@ -215,7 +187,6 @@ func LearningSignalMasked(tracking *LearningSignalTracking, nowISO string) bool 
 	}
 }
 
-// LearningSelection is the filtered, sorted, varied and capped answer (`selectionner`).
 type LearningSelection struct {
 	Active    []LearningSignal
 	Masked    []LearningSignal
@@ -223,9 +194,7 @@ type LearningSelection struct {
 	ByFamily  map[string]int
 }
 
-// VaryLearningSignals interleaves signal kinds (`rule_signals.varier`): the best of each kind first,
-// then the second best of each. Scores do not compare across families, so the liveliest kind would
-// otherwise take every place.
+// Scores are not compared across families: each family is varied on its own.
 func VaryLearningSignals(signals []LearningSignal) []LearningSignal {
 	rankByKind := map[string]int{}
 	type ranked struct {
@@ -257,8 +226,7 @@ func VaryLearningSignals(signals []LearningSignal) []LearningSignal {
 	return out
 }
 
-// SelectLearningSignals filters, sorts by score, varies the kinds and caps the batch
-// (`selectionner`): a limit of zero or less selects everything.
+// A limit of zero or less selects everything.
 func SelectLearningSignals(signals []LearningSignal, trackingByKey map[string]LearningSignalTracking, nowISO string, limit int, family string, includeMasked bool) LearningSelection {
 	active := []LearningSignal{}
 	masked := []LearningSignal{}
@@ -305,8 +273,7 @@ func SelectLearningSignals(signals []LearningSignal, trackingByKey map[string]Le
 	return LearningSelection{Active: active, Masked: masked, Selection: selection, ByFamily: byFamily}
 }
 
-// LearningMaintenanceDue says whether a learning pass is due (`est_du`): never done, or at least
-// intervalDays since the last one. An unreadable instant is never due.
+// Never done is due; an unreadable instant is never due.
 func LearningMaintenanceDue(lastISO, nowISO string, intervalDays int) bool {
 	if lastISO == "" {
 		return true
@@ -322,7 +289,6 @@ func LearningMaintenanceDue(lastISO, nowISO string, intervalDays int) bool {
 	return !now.Before(last.AddDate(0, 0, intervalDays))
 }
 
-// LearningProactiveBlock is the block `welcome` renders (`bloc_proactif`).
 type LearningProactiveBlock struct {
 	Due                  bool             `json:"due"`
 	LastMaintenanceLocal *string          `json:"last_maintenance_local"`
@@ -335,8 +301,7 @@ type LearningProactiveBlock struct {
 	See                  string           `json:"show"`
 }
 
-// LearningProactiveBlockFor builds the proactive block from a selection: signals are presented only
-// when the review is due.
+// Signals are presented only when the review is due.
 func LearningProactiveBlockFor(selection LearningSelection, lastISO string, lastLocal *string, nowISO string, intervalDays int, tr *Translator) LearningProactiveBlock {
 	tr = translatorOrEnglish(tr)
 	due := len(selection.Active) > 0 && LearningMaintenanceDue(lastISO, nowISO, intervalDays)
@@ -362,7 +327,6 @@ func LearningProactiveBlockFor(selection LearningSelection, lastISO string, last
 	}
 }
 
-// learningActivitySummary is the activity sentence of a person signal.
 func learningActivitySummary(person LearningPerson, windowDays int, tr *Translator) string {
 	parts := []string{}
 	if person.Messages != 0 {

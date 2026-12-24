@@ -1,9 +1,3 @@
-// What is new since the last welcomed version (ported from `assistant/noyau/nouveautes.py`,
-// visum#57), pure: normalized version tags and comparable version keys, the selection of pull
-// request titles (`feat`, `fix`, `perf`, and any breaking change, breaking first, capped), and the
-// `new_since` section for `welcome` and `welcome --short`. The git call stays outside, in the entry
-// point that hands the titles in.
-
 package core
 
 import (
@@ -13,16 +7,12 @@ import (
 	"strings"
 )
 
-// SeenVersionKey is the settings key of the last welcomed version (`CLE_VERSION_VUE`).
 const SeenVersionKey = "version_vue" //nolint:misspell // stored settings key, shared with Python
 
-// NewsRepoURL is the default repository the release links point at.
 const NewsRepoURL = "https://github.com/human-in-command/visum"
 
-// NewsLineLimit caps the selected titles (`LIMITE_LIGNES`).
 const NewsLineLimit = 15
 
-// KnownTitleTypes and KeptTitleTypes are the normalized pull request title types.
 var (
 	KnownTitleTypes = []string{"feat", "fix", "perf", "refactor", "docs", "ci", "chore", "test"}
 	KeptTitleTypes  = []string{"feat", "fix", "perf"}
@@ -36,7 +26,6 @@ var (
 	issueParenPattern = regexp.MustCompile(`\(#\d+[^)]*\)`)
 )
 
-// NormalizeVersion strips whitespace and a leading `v` before digits; "" answers "".
 func NormalizeVersion(version string) string {
 	brut := strings.TrimSpace(version)
 	if brut == "" {
@@ -48,8 +37,6 @@ func NormalizeVersion(version string) string {
 	return brut
 }
 
-// VersionTag is the git/GitHub version tag (`0.4.1` -> `v0.4.1`); a PEP 440 pre-release
-// (`0.22.0rc1`) becomes a SemVer tag (`v0.22.0-rc.1`). The second answer is false when empty.
 func VersionTag(version string) (string, bool) {
 	v := NormalizeVersion(version)
 	if v == "" {
@@ -64,8 +51,6 @@ func VersionTag(version string) (string, bool) {
 	return "v" + v, true
 }
 
-// VersionKey is a comparable semver key, or false when unparseable. An RC sorts numerically,
-// under the matching stable; an RC and its dotted form compare equal.
 type VersionKey struct {
 	Major      int
 	Minor      int
@@ -76,8 +61,6 @@ type VersionKey struct {
 	Suffix     string
 }
 
-// Compare orders two keys: major, minor, patch, then a suffixed version before its stable, then
-// the suffix key (none, then other suffixes by text, then RC numbers).
 func (k VersionKey) Compare(other VersionKey) int {
 	if k.Major != other.Major {
 		return compareInts(k.Major, other.Major)
@@ -117,7 +100,6 @@ func compareInts(a, b int) int {
 	return 0
 }
 
-// VersionKeyOf reads a comparable semver key, or false when unparseable.
 func VersionKeyOf(version string) (VersionKey, bool) {
 	v := NormalizeVersion(version)
 	if v == "" {
@@ -143,7 +125,7 @@ func VersionKeyOf(version string) (VersionKey, bool) {
 	return key, true
 }
 
-// atoiDigits reads a whole number a regex has already shaped (0 on overflow).
+// Returns 0 on overflow.
 func atoiDigits(s string) int {
 	n, err := strconv.Atoi(s)
 	if err != nil {
@@ -152,20 +134,17 @@ func atoiDigits(s string) int {
 	return n
 }
 
-// IsNewerVersion reports whether both versions parse and installed is strictly newer than seen.
 func IsNewerVersion(installed, seen string) bool {
 	a, okA := VersionKeyOf(installed)
 	b, okB := VersionKeyOf(seen)
 	return okA && okB && a.Compare(b) > 0
 }
 
-// NewsLinks are the compare and release notes URLs between two versions.
 type NewsLinks struct {
 	Compare string
 	Release string
 }
 
-// NewsLinksOf builds the compare URL (`vA...vB`) and release notes URL for seen -> installed.
 func NewsLinksOf(seen, installed, repoURL string) NewsLinks {
 	tagA, _ := VersionTag(seen)
 	tagB, _ := VersionTag(installed)
@@ -176,7 +155,6 @@ func NewsLinksOf(seen, installed, repoURL string) NewsLinks {
 	}
 }
 
-// repoURLOr is the repository URL, or the default when empty.
 func repoURLOr(repoURL string) string {
 	if repoURL == "" {
 		return NewsRepoURL
@@ -184,7 +162,6 @@ func repoURLOr(repoURL string) string {
 	return repoURL
 }
 
-// CleanTitle drops the trailing ` (#PR)` when the title already carries an issue in parentheses.
 func CleanTitle(title string) string {
 	brut := strings.TrimSpace(title)
 	if m := prSuffixPattern.FindStringIndex(brut); m != nil && issueParenPattern.MatchString(brut[:m[0]]) {
@@ -193,14 +170,12 @@ func CleanTitle(title string) string {
 	return brut
 }
 
-// TitleInfo is a kept pull request title: its type, whether it breaks, and its cleaned line.
 type TitleInfo struct {
 	Type     string
 	Breaking bool
 	Line     string
 }
 
-// AnalyzeTitle keeps a normalized title if it is breaking or of a kept type.
 func AnalyzeTitle(title string) (TitleInfo, bool) {
 	brut := CleanTitle(title)
 	if brut == "" {
@@ -221,7 +196,6 @@ func AnalyzeTitle(title string) (TitleInfo, bool) {
 	return TitleInfo{Type: kind, Breaking: breaking, Line: brut}, true
 }
 
-// SelectTitles filters titles, puts the breaking ones first, and caps at limit lines.
 func SelectTitles(titles []string, limit int) ([]string, int) {
 	breaking := []string{}
 	other := []string{}
@@ -246,8 +220,7 @@ func SelectTitles(titles []string, limit int) ([]string, int) {
 	return all, len(breaking) + len(other)
 }
 
-// NewsSection is the `new_since` block for `welcome`, or false when nothing is newer. The dict
-// keeps its internal keys; the output boundary translates them.
+// Keys stay internal; the output boundary translates them.
 func NewsSection(tr *Translator, seen, installed string, titles []string, hasTitles bool, repoURL string, limit int) (Value, bool) {
 	if !IsNewerVersion(installed, seen) {
 		return Value{}, false
@@ -282,7 +255,6 @@ func NewsSection(tr *Translator, seen, installed string, titles []string, hasTit
 	return ObjectValue(obj), true
 }
 
-// NewsShortLine is the one-line `new_since` for `welcome --short`, or false when nothing is newer.
 func NewsShortLine(tr *Translator, seen, installed string, titles []string, hasTitles bool, limit int) (string, bool) {
 	if !IsNewerVersion(installed, seen) {
 		return "", false
@@ -303,10 +275,7 @@ func NewsShortLine(tr *Translator, seen, installed string, titles []string, hasT
 	return tr.M("accueil.nouveautes.court_sans_compte", StringParam("courante", tagB), StringParam("precedente", tagA)), true
 }
 
-// WelcomedVersionToRecord is the version a full `welcome` stores as the last welcomed one: the
-// installed version, normalized, when it parses and differs from the stored one (a downgrade
-// too, so the next call shows nothing). False when there is nothing to write, or when a development
-// build would replace a published version (dev_build.go relies on it).
+// Empty when a development build would replace a published version: dev_build.go relies on it.
 func WelcomedVersionToRecord(installed, seen string) (string, bool) {
 	if _, ok := VersionKeyOf(installed); !ok {
 		return "", false

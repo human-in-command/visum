@@ -1,4 +1,3 @@
-// Pure test of the account options under a reach.
 package core
 
 import "testing"

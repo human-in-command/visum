@@ -1,5 +1,3 @@
-// The brake of the automatic sends, weighed again where a send is reserved. No test opens a database.
-
 package core
 
 import (

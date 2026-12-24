@@ -1,5 +1,3 @@
-// Which messages the use of a pre-flight answers, and who it is for a claim. No test opens a database.
-
 package core
 
 import (
@@ -27,7 +25,6 @@ func TestClaimKeyID(t *testing.T) {
 		{"authenticated key", 3, false, 0, 3},
 		{"no key", 0, false, 0, 0},
 		{"open mode, presented and known", 0, true, 5, 5},
-		// an unknown or revoked key is nobody's: it does not hold the claim taken without a key
 		{"open mode, presented and unknown", 0, true, 0, -1},
 	}
 	for _, c := range cases {

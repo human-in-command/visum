@@ -1,7 +1,3 @@
-// Agenda conflicts (read-only half of `assistant/noyau/agenda.py`): which events occupy the owner,
-// overlaps between them, and the overlaps one candidate event would engage or lift. Pure: events and a
-// zone in, conflict pairs out. Nothing here composes a write.
-
 package core
 
 import (
@@ -9,8 +5,6 @@ import (
 	"time"
 )
 
-// AgendaNoBlockShownAs are the `showAs` values that never block a slot.
-// AgendaBlockingAllDayShownAs are the all-day `showAs` values that do block.
 var (
 	AgendaNoBlockShownAs        = []string{"free", "workingElsewhere"} //nolint:misspell // stored shown-as values, shared with Python
 	AgendaBlockingAllDayShownAs = []string{"busy", "oof"}              //nolint:misspell // stored shown-as values, shared with Python
@@ -21,8 +15,6 @@ var (
 	agendaAcceptedAnswer        = "accepted"                           //nolint:misspell // stored owner answer value, shared with Python
 )
 
-// CountsForConflict reports whether an event occupies the owner: not when it is
-// cancelled, declined by the owner, shown as free, or an all-day event that does not block.
 func CountsForConflict(ev AgendaEvent) bool {
 	if ev.Cancelled {
 		return false
@@ -43,7 +35,7 @@ func CountsForConflict(ev AgendaEvent) bool {
 	return true
 }
 
-// OverlapMinutes is the overlap of two events in minutes, 0 when they only touch (`chevauchement_minutes`).
+// Zero when they only touch.
 func OverlapMinutes(a, b AgendaEvent, loc *time.Location) (float64, error) {
 	a0, a1, err := EventBounds(a, loc)
 	if err != nil {
@@ -67,7 +59,6 @@ func OverlapMinutes(a, b AgendaEvent, loc *time.Location) (float64, error) {
 	return end.Sub(start).Minutes(), nil
 }
 
-// AgendaConflict is one overlapping pair, the earlier event first.
 type AgendaConflict struct {
 	A        AgendaEvent
 	B        AgendaEvent
@@ -76,7 +67,7 @@ type AgendaConflict struct {
 	Minutes  int
 }
 
-// AgendaOverlap is one event overlapping a candidate, with the overlap in whole minutes.
+// One event overlapping a candidate; the overlap is in whole minutes.
 type AgendaOverlap struct {
 	Event   AgendaEvent
 	Minutes int
@@ -118,9 +109,8 @@ func agendaLinkedPairs(linked [][2]int64) map[[2]int64]bool {
 	return pairs
 }
 
-// FindConflicts is the overlapping pairs among the events that count (`conflits`), sorted by overlap
-// start. `linked` holds the (block, invitation) id pairs not to count: a block normally covers the
-// invitation that replaces it.
+// linked: (block, invitation) id pairs not counted, since a block normally covers the invitation that
+// replaces it.
 func FindConflicts(events []AgendaEvent, linked [][2]int64, loc *time.Location) ([]AgendaConflict, error) {
 	counted, err := agendaSortedBounds(events, loc)
 	if err != nil {
@@ -166,8 +156,6 @@ func FindConflicts(events []AgendaEvent, linked [][2]int64, loc *time.Location) 
 	return out, nil
 }
 
-// OverlapsWith is the events of `others` that count and overlap `candidate`
-// (`chevauchements_avec`), earliest first. Linked pairs are excluded, as is the candidate itself.
 func OverlapsWith(candidate AgendaEvent, others []AgendaEvent, linked [][2]int64, loc *time.Location) ([]AgendaOverlap, error) {
 	ignored := agendaLinkedPairs(linked)
 	type scored struct {
@@ -208,8 +196,6 @@ func OverlapsWith(candidate AgendaEvent, others []AgendaEvent, linked [][2]int64
 	return out, nil
 }
 
-// IsUnansweredInvitation reports whether an event is an invitation still waiting for the owner's answer:
-// not organized by the owner, not a block, not answered.
 func IsUnansweredInvitation(ev AgendaEvent) bool {
 	if ev.IsOrganizer || ev.Block {
 		return false

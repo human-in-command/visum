@@ -1,5 +1,3 @@
-// Pure tests of the WhatsApp state read and pairing request, over an in-memory transport.
-
 package whatsapp
 
 import (
@@ -15,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// connectionBridge answers each "METHOD path" with its body, 404 otherwise, and records the calls and their bodies.
 type connectionBridge struct {
 	answers map[string]string
 	calls   []string

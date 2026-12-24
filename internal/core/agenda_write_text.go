@@ -1,7 +1,4 @@
-// The canonical text of a calendar write (ported from `texte_operation`, `lire_texte_operation` and `cle_reservation` of
-// `assistant/noyau/agenda.py`): the operation, the event it is about and everything that leaves, in one JSON text. The
-// pre-flight seals that text and the write computes it again, so a word or an hour that changes changes the seal. The
-// bytes are the ones Python writes: sorted keys, no blanks, only the escapes JSON requires. Pure.
+// Bytes must match Python's: a changed word or hour changes the seal.
 
 package core
 
@@ -15,7 +12,6 @@ import (
 	"unicode/utf8"
 )
 
-// The calendar operations, as stored.
 const (
 	CalendarReply   = "repondre"
 	CalendarCreate  = "creer"
@@ -24,38 +20,31 @@ const (
 	CalendarMeeting = "reunion"
 )
 
-// CalendarOperations are the five calendar operations.
 var CalendarOperations = []string{CalendarReply, CalendarCreate, CalendarModify, CalendarDelete, CalendarMeeting}
 
-// The answers to an invitation, as stored.
 const (
 	CalendarAnswerAccept    = "accepter"
 	CalendarAnswerDecline   = "decliner"
 	CalendarAnswerTentative = "provisoire"
 )
 
-// CalendarAnswers are the three answers to an invitation.
 var CalendarAnswers = []string{CalendarAnswerAccept, CalendarAnswerDecline, CalendarAnswerTentative}
 
-// The roles of an invitee, as stored.
 const (
 	InviteeRequired = "requis"
 	InviteeOptional = "facultatif"
 )
 
-// ErrNoInvitee is the error of a meeting without an invitee: that is a block.
 var ErrNoInvitee = errors.New("a meeting needs at least one invitee")
 
-// calendarTextPrefix starts the canonical text of a calendar write.
 const calendarTextPrefix = "agenda:"
 
-// CalendarInvitee is one person invited to a meeting.
 type CalendarInvitee struct {
 	Address string `json:"adresse"`
 	Role    string `json:"role"`
 }
 
-// CalendarFields is what a calendar write sets; a nil field is left alone. The instants are UTC ISO.
+// A nil field is left alone; instants are UTC ISO.
 type CalendarFields struct {
 	Calendar *string           `json:"agenda"`
 	Body     *string           `json:"corps"`
@@ -70,8 +59,7 @@ type CalendarFields struct {
 	Teams    *bool             `json:"teams"`
 }
 
-// CalendarWrite is one calendar write. EventRef is the reference of the event it is about, "" for a new one. Answer,
-// Comment and SendAnswer are read for a reply only, Fields for the operations that set some.
+// EventRef is empty for a new event.
 type CalendarWrite struct {
 	Operation  string
 	EventRef   string
@@ -81,8 +69,7 @@ type CalendarWrite struct {
 	Fields     CalendarFields
 }
 
-// writeJSONString writes a string as Python's `json.dumps(ensure_ascii=False)` does: quotes, backslashes and the control
-// characters below the space are escaped, and nothing else.
+// Escapes as Python's json.dumps(ensure_ascii=False) does, and nothing more.
 func writeJSONString(out *strings.Builder, text string) {
 	out.WriteByte('"')
 	for _, r := range text {
@@ -112,7 +99,6 @@ func writeJSONString(out *strings.Builder, text string) {
 	out.WriteByte('"')
 }
 
-// canonicalObject writes a JSON object whose keys arrive sorted.
 type canonicalObject struct {
 	out   strings.Builder
 	valid bool
@@ -147,8 +133,7 @@ func (o *canonicalObject) flag(key string, value *bool) {
 
 func (o *canonicalObject) String() string { return "{" + o.out.String() + "}" }
 
-// SortInvitees puts invitees in their canonical order (`trier_invites`): the required ones first, then by address. The
-// order of the options changes no seal.
+// Sorted so that the order of the options changes no seal.
 func SortInvitees(invitees []CalendarInvitee) []CalendarInvitee {
 	rank := func(role string) int {
 		switch role {
@@ -170,7 +155,6 @@ func SortInvitees(invitees []CalendarInvitee) []CalendarInvitee {
 	return sorted
 }
 
-// canonicalFields is the fields of a write, sorted by key.
 func canonicalFields(operation string, fields CalendarFields) (*canonicalObject, error) {
 	teams := fields.Teams
 	if operation == CalendarMeeting {
@@ -210,8 +194,7 @@ func canonicalFields(operation string, fields CalendarFields) (*canonicalObject,
 	return object, nil
 }
 
-// CanonicalCalendarText is the canonical text of a calendar write (`texte_operation`). An operation, an answer or a role
-// nobody knows has none, nor has a write about an event that names no event.
+// An unknown operation, answer or role has no text, nor does a write about an unnamed event.
 func CanonicalCalendarText(write CalendarWrite) (string, error) {
 	if !slices.Contains(CalendarOperations, write.Operation) {
 		return "", fmt.Errorf("%w: unknown calendar operation %q", ErrUnsealable, write.Operation)
@@ -251,7 +234,6 @@ func CanonicalCalendarText(write CalendarWrite) (string, error) {
 	return calendarTextPrefix + object.String(), nil
 }
 
-// SealCalendarWrite is the seal of a calendar write: the one of its canonical text.
 func SealCalendarWrite(write CalendarWrite) (string, error) {
 	text, err := CanonicalCalendarText(write)
 	if err != nil {
@@ -260,8 +242,7 @@ func SealCalendarWrite(write CalendarWrite) (string, error) {
 	return SealText(text), nil
 }
 
-// ReadCalendarText reads a canonical text back (`lire_texte_operation`), false when it is not exactly the one its
-// content gives: a text with another key, another order or another blank is not canonical.
+// False unless the text is exactly its own canonical form: other keys, order or blanks are refused.
 func ReadCalendarText(text string) (CalendarWrite, bool) {
 	raw, ok := strings.CutPrefix(text, calendarTextPrefix)
 	if !ok {
@@ -286,8 +267,6 @@ func ReadCalendarText(text string) (CalendarWrite, bool) {
 	return write, true
 }
 
-// CalendarReservationKey is the key that reserves a calendar write (`cle_reservation`): the event it is about, or the
-// text of a new one.
 func CalendarReservationKey(write CalendarWrite) (string, error) {
 	text, err := CanonicalCalendarText(write)
 	if err != nil {
@@ -299,8 +278,6 @@ func CalendarReservationKey(write CalendarWrite) (string, error) {
 	return write.Operation + ":" + sealOf(text)[:24], nil
 }
 
-// StoredCalendarOperation is the operation a calendar write is stored under (`operation_envoi`): a meeting is a
-// creation.
 func StoredCalendarOperation(operation string) string {
 	if operation == CalendarMeeting {
 		return CalendarCreate

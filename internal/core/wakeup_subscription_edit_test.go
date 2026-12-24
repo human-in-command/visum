@@ -1,5 +1,3 @@
-// Pure tests of the change of a key's wake-up subscriptions (visum#433).
-
 package core
 
 import (

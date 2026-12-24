@@ -8,7 +8,6 @@ import (
 
 const preflightOpenedAt = "2026-10-16T10:00:00Z"
 
-// rereadRefs is the references of some messages, in order.
 func rereadRefs(messages []RereadMessage) []string {
 	refs := []string{}
 	for _, m := range messages {
@@ -114,7 +113,6 @@ func TestEvaluateMoved(t *testing.T) {
 	}
 }
 
-// TestMovedText holds the text Python shows for the same message.
 func TestMovedText(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	message := RereadMessage{Ref: "m1", ReceivedAt: "2026-10-16T10:05:00Z", Body: "Not today", Subject: "Q3", AuthorName: "Ida",

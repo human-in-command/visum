@@ -1,5 +1,3 @@
-// Pure unit tests of the wake-up close selection rules (ported from `tests/test_wakeup_close.py`).
-
 package core
 
 import (
@@ -25,8 +23,8 @@ func TestSelectOpenWakeupMessagesOnlyOpenInWakeup(t *testing.T) {
 		{ID: 6, Status: "clos"},
 		{ID: 7, Status: "ignore"},
 		{ID: 8, Status: ""},
-		{ID: 9, Status: "nouveau"},     //nolint:misspell // open, but outside this wake-up
-		{ID: 10, Status: "a_repondre"}, // open, but outside this wake-up
+		{ID: 9, Status: "nouveau"}, //nolint:misspell // open, but outside this wake-up
+		{ID: 10, Status: "a_repondre"},
 	}
 	got := SelectOpenWakeupMessages(msgs, []int64{1, 2, 3, 4, 5, 6, 7, 8}, true, "")
 	if want := []int64{1, 2, 3, 4}; !slices.Equal(wakeupMsgIDs(got), want) {

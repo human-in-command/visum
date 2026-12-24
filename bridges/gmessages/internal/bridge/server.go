@@ -1,4 +1,3 @@
-// Loopback REST HTTP server for the Google Messages bridge (read endpoints, auth middleware, routing, and error mapping).
 package bridge
 
 import (
@@ -27,7 +26,6 @@ const (
 	maxAttachmentScan = 50
 )
 
-// ServerConfig configures the HTTP API handler.
 type ServerConfig struct {
 	AuthToken      string
 	ReadOnly       bool
@@ -39,7 +37,6 @@ type ServerConfig struct {
 	Now            func() time.Time
 }
 
-// Server serves the authenticated loopback REST API documented in bridges/gmessages/API.md.
 type Server struct {
 	backend        Backend
 	authToken      string
@@ -50,8 +47,7 @@ type Server struct {
 	idempotency    *IdempotencyStore
 	newTmpID       func() string
 	now            func() time.Time
-	// phoneSilent is set when a read timed out waiting for the paired phone, and cleared by the next read that
-	// succeeds: the status then says the phone does not answer, while the reads themselves keep being tried.
+	// Set when a read times out waiting for the phone, cleared by the next successful read; reads keep being tried.
 	phoneSilent atomic.Bool
 }
 
@@ -160,8 +156,6 @@ func splitEscapedPath(escaped string) ([]string, bool) {
 	return out, true
 }
 
-// ServeHTTP enforces DNS-rebinding/browser-origin guards, mandatory Bearer auth on every route,
-// panic isolation, deterministic dispatch, and zero-leak logging.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	start := s.now()
 	rt := &responseTracker{w: w, status: http.StatusOK}

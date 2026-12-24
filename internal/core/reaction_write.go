@@ -1,7 +1,4 @@
-// The reactions of a chat (ported from `assistant/noyau/reactions.py`): which chats are read again, what changed since,
-// who reacted, and which messages a reaction of the owner settles. A reaction of the application never counts as the
-// word of the owner. Pure: stored and read rows in, the decisions out. What a reaction is sent under is decided by
-// EvaluateReaction, and sealed by SealedReactionText.
+// A reaction of the application never counts as the owner's word. Pure: stored and read rows in, decisions out.
 
 package core
 
@@ -12,15 +9,12 @@ import (
 	"time"
 )
 
-// ReactionCandidate is a chat with a message of somebody else still to handle, and when the last one came.
 type ReactionCandidate struct {
 	Ref  string
 	Last string // UTC ISO, "" when unknown
 }
 
-// ChatsToReread is the chats whose reactions are read again at this pass (`chats_a_relire`), at most limit: the ones
-// never read first, then the ones read the longest ago, then the most recently active. One read less than interval
-// minutes ago waits. Reread gives the last reading of each chat.
+// A chat read less than interval minutes ago waits.
 func ChatsToReread(candidates []ReactionCandidate, reread map[string]string, nowISO string, limit, intervalMinutes int) ([]string, error) {
 	refs := []string{}
 	if limit <= 0 {
@@ -63,7 +57,7 @@ func ChatsToReread(candidates []ReactionCandidate, reread map[string]string, now
 	return refs, nil
 }
 
-// MessageReaction is one reaction on a message. ID is the stored one, zero for a reaction just read.
+// ID is zero for a reaction just read.
 type MessageReaction struct {
 	ID        int64
 	AccountID string
@@ -71,13 +65,11 @@ type MessageReaction struct {
 	FromOwner bool
 }
 
-// same reports whether two reactions are the same one: the same account, the same sign.
 func (r MessageReaction) same(other MessageReaction) bool {
 	return r.AccountID == other.AccountID && r.Reaction == other.Reaction
 }
 
-// ReactionChanges is what changed between the stored reactions and the ones read (`differences`): the new ones, each
-// once, and the ids of the ones that are gone. When nothing was read nothing changed: unknown is not empty.
+// When nothing was read nothing changed: unknown is not empty.
 func ReactionChanges(stored, seen []MessageReaction, read bool) (added []MessageReaction, removed []int64) {
 	added, removed = []MessageReaction{}, []int64{}
 	if !read {
@@ -96,8 +88,6 @@ func ReactionChanges(stored, seen []MessageReaction, read bool) (added []Message
 	return added, removed
 }
 
-// ReactionSender is who reacted (`emetteur`): the owner by hand, the agent on the account of the owner when the
-// application set a reaction on that message, or somebody else.
 func ReactionSender(reaction MessageReaction, setByApplication bool) string {
 	switch {
 	case !reaction.FromOwner:
@@ -109,10 +99,7 @@ func ReactionSender(reaction MessageReaction, setByApplication bool) string {
 	}
 }
 
-// SettledMessageIDs is the messages a reaction of the owner settles (`messages_pris_en_compte`): the one they reacted
-// to when somebody else wrote it and it is still active, and the active ones of the same author before it in the same
-// burst. What came after, what another person wrote and what is already proposed, closed or sent does not move. Of an
-// author nobody knows, only the message itself.
+// Of an author nobody knows, only the message itself.
 func SettledMessageIDs(messages []TriageMessage, messageID int64) ([]int64, error) {
 	at := slices.IndexFunc(messages, func(m TriageMessage) bool { return m.ID == messageID })
 	if at < 0 || IsTriageReplyMessage(messages[at]) || !slices.Contains(ActiveMessageStatuses, messages[at].Status) {

@@ -1,7 +1,4 @@
-// Who a Google Messages sender is: an E.164 phone read only from fields that hold a number (never a display name, a
-// bot or an e-mail), and the display name kept only as a label. A sender that is no valid E.164 number (a short code,
-// an alphanumeric sender, a toll-free label) keeps its cleaned identifier as its messaging identity instead of being
-// silently dropped (visum#669).
+// A sender that is no valid E.164 number keeps its cleaned identifier, never silently dropped (visum#669).
 
 package gmessages
 
@@ -26,15 +23,13 @@ var (
 		"phone_emergency": true, "satellite_esp": true, "phone_invalid_too_short": true,
 		"phone_invalid_too_long": true, "phone_invalid_length": true, "phone_invalid_country_code": true,
 	}
-	// noIdentityTypes are the source-declared identifier types that are no contact identity at all (an e-mail, a bot,
-	// the unknown-sender marker); every other type keeps at least its cleaned identifier (visum#669).
+	// Types that are no contact identity at all (visum#669): every other type keeps its cleaned identifier.
 	noIdentityTypes = map[string]bool{
 		"email": true, "bot": true, "penpal_bot": true, "unknown_sender": true, "unknown_dialable": true,
 	}
 	ignoredChatStatuses = map[string]bool{"deleted": true, "spam": true, "blocked": true, "trash": true}
 )
 
-// cleanText strips the invisible BiDi marks and the spaces around a text.
 func cleanText(v any) string {
 	if v == nil {
 		return ""
@@ -50,7 +45,6 @@ func compactNumber(text string) string {
 	return phoneSeparators.ReplaceAllString(s, "")
 }
 
-// phoneReader reads phone numbers with the default country code of the owner.
 type phoneReader struct{ defaultCountryCode string }
 
 func (p phoneReader) normalize(text string) (string, bool) {
@@ -68,7 +62,6 @@ func isPhoneType(identifierType string) bool {
 	return true
 }
 
-// participantPhone is the E.164 number of a participant, from number fields only; "" when there is none.
 func (p phoneReader) participantPhone(number, formatted, identifierType any) string {
 	if !isPhoneType(wire.RawString(identifierType)) {
 		return ""
@@ -84,10 +77,8 @@ func (p phoneReader) participantPhone(number, formatted, identifierType any) str
 	return ""
 }
 
-// fallbackIdentifier is the cleaned identifier of a sender that is no valid E.164 number (a short code, an
-// alphanumeric sender, a toll-free label), kept as the messaging identity so the sender is never silently dropped
-// (visum#669). A numeric identifier is compacted (separators dropped) so one number written two ways stays one
-// identity. Empty only for the types that are no contact identity at all.
+// Empty only for the types that are no contact identity at all.
+// A numeric identifier is compacted, so one number written two ways stays one identity.
 func (p phoneReader) fallbackIdentifier(number, formatted, identifierType any) string {
 	if noIdentityTypes[strings.ToLower(strings.TrimSpace(wire.RawString(identifierType)))] {
 		return ""
@@ -104,7 +95,6 @@ func (p phoneReader) fallbackIdentifier(number, formatted, identifierType any) s
 	return ""
 }
 
-// isNumberName is true when text is empty or only a raw or formatted number, so not a contact name.
 func (p phoneReader) isNumberName(text, phone, number, formatted string) bool {
 	s := cleanText(text)
 	if s == "" || s == unknownSenderMarker || numericFormRe.MatchString(s) {

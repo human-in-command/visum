@@ -1,11 +1,6 @@
-// File protection of the platform layer (ported from `proteger` of `assistant/plateforme.py`): chmod 700
-// (directory) / 600 (file) under POSIX; nothing under Windows, where chmod protects nothing — the
-// user-only ACL is set on the directories by `deploy/windows/installer.ps1`, and the alerts of a
-// missing ACL are read by the pure core (`core.ParseICACLS`).
+// Under Windows chmod protects nothing: the user-only ACL is set by deploy/windows/installer.ps1.
 
-// Package platform holds the system adapters of the Go binary: the parts that touch the machine the
-// binary runs on (file permissions, the exclusive lock, loading assistant.ini from disk), each behind a
-// thin, tested surface. Everything that decides lives in the pure core.
+// Package platform holds the system adapters: nothing here decides, the pure core does.
 package platform
 
 import (
@@ -15,7 +10,6 @@ import (
 	"strings"
 )
 
-// SamePath reports whether two paths designate the same filesystem entry (`coffre._meme_chemin`).
 func SamePath(a, b string) bool {
 	if a == "" || b == "" {
 		return false
@@ -42,9 +36,7 @@ func SamePath(a, b string) bool {
 	return absA == absB
 }
 
-// Protect applies owner-only permissions to a path: chmod 700 for a directory, 600 for a file, under
-// POSIX (`proteger`). Under Windows it does nothing and answers false: the user-only ACL is set at
-// installation, never by the running binary.
+// Under Windows it answers false: the user-only ACL is set at installation, never by the binary.
 func Protect(path string) (bool, error) {
 	if runtime.GOOS == "windows" {
 		return false, nil

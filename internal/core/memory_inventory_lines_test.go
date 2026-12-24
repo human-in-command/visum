@@ -1,7 +1,3 @@
-// Pure unit tests of the inventory answer built from typed rows (`BuildInventory`): each line
-// (volumes, span in local time, card, trust, mandates, follow rules, statuses, titles, topics,
-// links), the unattached detail, the floor, the status filter, the order, the limit and the
-// summary; then the style validation, the presentation reasons and the free members count.
 package core
 
 import (
@@ -11,9 +7,6 @@ import (
 	"time"
 )
 
-// inventoryFixture is the owner (1), a contact with exchanges both ways (2) and a silent one (3):
-// a mail channel (10), a one-to-one chat (11), an agent message that never counts, and an owner
-// message in a one-to-one chat where nobody else wrote (12).
 func inventoryFixture() InventoryFacts {
 	mandate := int64(40)
 	return InventoryFacts{
@@ -223,7 +216,6 @@ func TestInventoryStyleOnLine(t *testing.T) {
 	if line.Style != "valide" || line.OwnStyle {
 		t.Fatalf("a default validated style: %+v", line)
 	}
-	// validated by default only: the status still says not validated
 	if !reflect.DeepEqual(line.Statuses, []string{"jamais_presente", "style_non_valide"}) {
 		t.Fatalf("statuses: %v", line.Statuses)
 	}

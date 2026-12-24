@@ -10,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// lateInbox is an inbox whose content the test changes between passes, answered newest first from `from` included.
 func lateInbox(t *testing.T, at map[string]string) core.ConnectorRead {
 	t.Helper()
 	conn, err := openWithTransport(t, baseSettings(), withHealthy(func(req *http.Request) (*http.Response, error) {
@@ -79,7 +78,6 @@ func TestCollectMarginNeverBringsBackThePast(t *testing.T) {
 	if got := refs(collectPass(t, conn, first.Cursors)); !slices.Equal(got, []string{"sms:recent"}) {
 		t.Errorf("right after the first pass: %v", got)
 	}
-	// a base written before the margin: its cursor has no floor
 	upgraded := collectPass(t, conn, inboxCursorAt("2026-01-20T08:00:00Z"))
 	if got := refs(upgraded); !slices.Equal(got, []string{"sms:recent"}) {
 		t.Errorf("right after the upgrade: %v", got)
@@ -92,7 +90,6 @@ func TestCollectMarginNeverBringsBackThePast(t *testing.T) {
 }
 
 func TestCollectLoadedMarginIsNoGap(t *testing.T) {
-	// the pages are all full, but they reach what was already read
 	conn := pagedInbox(t, 1050, false)
 	cursors := inboxCursorAt(gapMinute(100))
 	cursors["chats"] = []byte(`{"@plancher":"` + gapMinute(0) + `"}`)

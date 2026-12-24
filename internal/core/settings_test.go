@@ -1,6 +1,3 @@
-// Tests of the personal settings, ported from the Python `tests/test_reglages.py`: the closed list of
-// eight, the refusals of the guardrail names, the written forms, `set > assistant.ini > default`, and
-// the per-space values.
 package core
 
 import (
@@ -320,21 +317,19 @@ espace = work
 	if got := table.ResolveSchedule("acc-1", ""); !sameTimes(got.Times, []TimeOfDay{{Hour: 8}}) {
 		t.Errorf("acc-1 follows the applied times: %+v", got.Times)
 	}
-	// a space with its own set value keeps it
 	set[SettingSpot{Name: "wake_hours", Space: "home"}] = "6-22"
 	set[SettingSpot{Name: "wake_days", Space: "home"}] = "mon-sun"
 	set[SettingSpot{Name: "checkpoint_times", Space: "home"}] = "20:00"
 	applied = ApplySettings(conf, set)
-	if s, e, w := windowOf(applied, "home"); s != 6 || e != 22 || w { // mon-sun: weekdays only FALSE
+	if s, e, w := windowOf(applied, "home"); s != 6 || e != 22 || w {
 		t.Errorf("home with its own set value: %d-%d %v", s, e, w)
 	}
 	table, _ = ReadScheduleTable(applied)
 	if got := table.ResolveSchedule("acc-1", ""); !sameTimes(got.Times, []TimeOfDay{{Hour: 20}}) {
 		t.Errorf("acc-1 follows its space's own set times: %+v", got.Times)
 	}
-	// reset: back to the file
 	applied = ApplySettings(conf, map[SettingSpot]string{})
-	if s, e, w := windowOf(applied, "home"); s != 7 || e != 23 || w { // the file says jours_ouvres_seulement = 0
+	if s, e, w := windowOf(applied, "home"); s != 7 || e != 23 || w {
 		t.Errorf("reset home: %d-%d %v", s, e, w)
 	}
 	table, _ = ReadScheduleTable(applied)

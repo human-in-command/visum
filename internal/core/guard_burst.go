@@ -1,9 +1,6 @@
-// The status changes a send brings to the messages it answers (ported from the burst part of
-// `assistant/noyau/regles.py`): which messages of others form one burst, which one a proposal answers, and which
-// proposed messages a completed send closes. Pure, and careful in one direction: a message put to the owner again
-// after a send, or still waiting under another proposal, is not closed by that send. The first half needs the instant
-// of the send: without it nothing tells what came after, and a message under one of its proposals closes, as in
-// Python. An unreadable instant is an error, never an order guessed.
+// A message put to the owner again after a send, or still waiting under another proposal, is not closed by that send.
+// Without the instant of the send nothing tells what came after: a message under one of its proposals closes, as in Python.
+// An unreadable instant is an error, never an order guessed.
 
 package core
 
@@ -14,25 +11,21 @@ import (
 	"strings"
 )
 
-// messageStatusProposed is the stored status of a message whose answer waits for the owner.
 const messageStatusProposed = "propose"
 
-// ActiveMessageStatuses are the statuses of a message nobody handled yet.
 var ActiveMessageStatuses = []string{"nouveau", "a_lire", "a_repondre"} //nolint:misspell // stored statuses shared with Python
 
-// BurstSendReason is the coded reason of a message closed with a completed send.
 func BurstSendReason(sendID int64) string { return fmt.Sprintf("burst_of_send #%d", sendID) }
 
 var proposalReasonPattern = ignoreCase(`^(?:proposal|proposition)[` + guardSpaceSet + `]+#(\p{Nd}+)`)
 
-// ProposalIDFromReason is the proposal a status reason names (`proposal #N`, with or without a suffix), or false.
 func ProposalIDFromReason(reason string) (int64, bool) {
 	id, _ := proposalInReason(reason)
 	return id, id != 0
 }
 
-// proposalInReason reads the proposal a status reason names. A number Go cannot hold still names a proposal, as in
-// Python: it comes back as 0, a proposal nobody knows, so that the message does not pass for one under no proposal.
+// A number Go cannot hold still names a proposal, as in Python: it comes back as 0, a proposal nobody knows.
+// So the message does not pass for one under no proposal.
 func proposalInReason(reason string) (id int64, named bool) {
 	text := strings.TrimFunc(reason, searchSpace)
 	groups := proposalReasonPattern.FindStringSubmatchIndex(text)
@@ -46,7 +39,6 @@ func proposalInReason(reason string) (id int64, named bool) {
 	return number, true
 }
 
-// conversationOrder orders messages from the oldest to the latest, ids breaking ties.
 func conversationOrder(messages []TriageMessage) ([]TriageMessage, error) {
 	for _, m := range messages {
 		if _, err := ParseUTC(m.ReceivedAt); err != nil {
@@ -58,12 +50,9 @@ func conversationOrder(messages []TriageMessage) ([]TriageMessage, error) {
 	return ordered, nil
 }
 
-// samePerson reports whether two person ids are known and equal.
 func samePerson(a, b *int64) bool { return a != nil && b != nil && *a == *b }
 
-// BurstMessageIDs lists the burst of a conversation, oldest first (`rafale`): the messages of others after the last
-// reply of the owner or of the agent. Statuses keeps only those statuses (nil keeps them all), author only that
-// person's messages (nil keeps everybody's).
+// nil statuses or a nil author keeps them all.
 func BurstMessageIDs(messages []TriageMessage, statuses []string, author *int64) ([]int64, error) {
 	ordered, err := conversationOrder(messages)
 	if err != nil {
@@ -84,9 +73,6 @@ func BurstMessageIDs(messages []TriageMessage, statuses []string, author *int64)
 	return ids, nil
 }
 
-// ProposalTarget is the message a proposal answers (`cible_proposition`): the last one the same person wrote in the
-// burst, with the earlier ones of that burst. The message itself, alone, when exact is asked, when its author is
-// unknown, when it is a reply, or when a reply already came after it.
 func ProposalTarget(messageID int64, messages []TriageMessage, exact bool) (int64, []int64, error) {
 	var target *TriageMessage
 	for i := range messages {
@@ -110,21 +96,19 @@ func ProposalTarget(messageID int64, messages []TriageMessage, exact bool) (int6
 	return messageID, []int64{}, nil
 }
 
-// ProposedStatus is one row of the status journal that put a message under a proposal.
 type ProposedStatus struct {
 	ID        int64
 	MessageID int64
 	Reason    string
-	At        string // UTC ISO, "" when unknown
+	At        string // UTC ISO; "" when unknown
 }
 
-// latestProposal is the last proposal a message was put under (0 when its number cannot be read), and when.
+// The last proposal a message was put under; 0 when its number cannot be read.
 type latestProposal struct {
 	proposalID int64
 	at         string
 }
 
-// latestProposals reads the last proposal of each message from the status journal.
 func latestProposals(rows []ProposedStatus) map[int64]latestProposal {
 	ordered := append([]ProposedStatus{}, rows...)
 	sort.SliceStable(ordered, func(i, j int) bool {
@@ -142,9 +126,6 @@ func latestProposals(rows []ProposedStatus) map[int64]latestProposal {
 	return latest
 }
 
-// ProposalMessageIDs lists the proposed messages that wait on a proposal (`messages_de_proposition`): those whose
-// last proposed status names it, and its own message when that status names no proposal. The rows are those of
-// messages still proposed.
 func ProposalMessageIDs(proposalID, targetID int64, rows []ProposedStatus) []int64 {
 	latest := latestProposals(rows)
 	ids := []int64{}
@@ -165,7 +146,7 @@ func ProposalMessageIDs(proposalID, targetID int64, rows []ProposedStatus) []int
 	return ids
 }
 
-// ProposalRecord is a stored proposal as the closing of a burst reads it; 0 is no message or no channel.
+// 0 is no message or no channel.
 type ProposalRecord struct {
 	ID        int64
 	MessageID int64
@@ -174,7 +155,7 @@ type ProposalRecord struct {
 	CreatedAt string
 }
 
-// instantAfter reports whether a is strictly after b; an absent instant is never after, nor before, another.
+// An absent ("") instant is never after, nor before, another.
 func instantAfter(a, b string) (bool, error) {
 	if a == "" || b == "" {
 		return false, nil
@@ -190,14 +171,11 @@ func instantAfter(a, b string) (bool, error) {
 	return first.After(second), nil
 }
 
-// ProposalCreatedAfter reports whether a proposal was created strictly after a send.
 func ProposalCreatedAfter(proposal ProposalRecord, sentAt string) (bool, error) {
 	return instantAfter(proposal.CreatedAt, sentAt)
 }
 
-// shieldedByLaterProposal says whether a message waits under a live proposal newer than a send: one created after it,
-// or one the message was put under again after it. That send does not close the message. A send without an instant
-// shields nothing.
+// A send without an instant shields nothing: the message waiting under a newer proposal is not closed by that send.
 func shieldedByLaterProposal(last latestProposal, named bool, proposals map[int64]ProposalRecord, sentAt string) (bool, error) {
 	if !named {
 		return false, nil
@@ -213,9 +191,8 @@ func shieldedByLaterProposal(last latestProposal, named bool, proposals map[int6
 	return instantAfter(last.at, sentAt)
 }
 
-// SentBurst is a completed send, seen from the conversation it went to.
 type SentBurst struct {
-	TargetID      int64 // the message it answers
+	TargetID      int64
 	Messages      []TriageMessage
 	ProposalIDs   []int64
 	ProposedRows  []ProposedStatus
@@ -224,7 +201,6 @@ type SentBurst struct {
 	IncludeTarget bool
 }
 
-// sameAuthorBefore lists who the author of a target wrote just before it, back to the last reply.
 func sameAuthorBefore(ordered []TriageMessage, targetID int64) map[int64]bool {
 	burst := map[int64]bool{}
 	index := -1
@@ -245,10 +221,8 @@ func sameAuthorBefore(ordered []TriageMessage, targetID int64) map[int64]bool {
 	return burst
 }
 
-// MessagesClosedBySend lists, oldest first, the proposed messages a completed send closes
-// (`messages_rafale_envoi`): those whose last proposal is one of the send's, and those of the same author's burst
-// before the target that are under no other proposal. A message of any other status is never listed, nor
-// one put to the owner again after the send, when SentAt says when that was.
+// Closes only proposed messages of the send's proposal, or of the same author's burst before the target.
+// Never a message of another status, nor one put to the owner again after SentAt.
 func MessagesClosedBySend(sent SentBurst) ([]int64, error) {
 	ordered, err := conversationOrder(sent.Messages)
 	if err != nil {
@@ -286,7 +260,6 @@ func MessagesClosedBySend(sent SentBurst) ([]int64, error) {
 	return ids, nil
 }
 
-// proposalsByID indexes proposals by their id.
 func proposalsByID(proposals []ProposalRecord) map[int64]ProposalRecord {
 	byID := map[int64]ProposalRecord{}
 	for _, p := range proposals {
@@ -295,7 +268,7 @@ func proposalsByID(proposals []ProposalRecord) map[int64]ProposalRecord {
 	return byID
 }
 
-// SendRecord is a stored send as the backfill of the bursts reads it; 0 is no proposal, no message or no channel.
+// 0 is no proposal, no message or no channel.
 type SendRecord struct {
 	ID          int64
 	ProposalID  int64
@@ -308,7 +281,7 @@ type SendRecord struct {
 	SentAt      string
 }
 
-// SendCompleted says whether a send really left: not simulated, a message or a mail, and accepted by the provider.
+// Counts only a real send (not simulated, a message or a mail) accepted by the provider.
 // A send with neither a status nor an external reference proves nothing.
 func SendCompleted(send SendRecord) bool {
 	if send.Simulated || (send.Kind != "" && send.Kind != "message" && send.Kind != "mail") {
@@ -320,7 +293,6 @@ func SendCompleted(send SendRecord) bool {
 	return *send.HTTPStatus < 300
 }
 
-// BurstClosure is one message to close, with the send that closes it.
 type BurstClosure struct {
 	MessageID  int64
 	ChannelID  int64
@@ -329,7 +301,6 @@ type BurstClosure struct {
 	Reason     string
 }
 
-// firstID is the first id that is set.
 func firstID(ids ...int64) int64 {
 	for _, id := range ids {
 		if id != 0 {
@@ -339,8 +310,7 @@ func firstID(ids ...int64) int64 {
 	return 0
 }
 
-// PlanBurstClosures plans the closing of the burst messages completed sends left open (`plan_rattrapage_rafales`), at
-// most once per message, the latest send first, ordered by send then by message.
+// Plans at most one closing per message, the latest send first.
 func PlanBurstClosures(sends []SendRecord, proposals []ProposalRecord, messagesByChannel map[int64][]TriageMessage, rows []ProposedStatus) ([]BurstClosure, error) {
 	completed := []SendRecord{}
 	for _, send := range sends {

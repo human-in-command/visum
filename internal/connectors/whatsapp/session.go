@@ -1,6 +1,4 @@
-// What a WhatsApp collection pass checks before it reads (visum#761): GOWA serves chats from its own store, so a device
-// that was logged out would answer with nothing new, like a quiet day. One status read per pass tells it, as
-// `auth_required`. And a chat whose last message is already behind its cursor is not read again.
+// A logged-out device answers with nothing new, like a quiet day (visum#761).
 
 package whatsapp
 
@@ -11,8 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// checkSession refuses a pass whose device is not logged in; a status that cannot be read fails the pass the same way
-// a chat list would.
 func (c *Connector) checkSession(ctx context.Context) error {
 	device, err := c.deviceState(ctx)
 	if err != nil {
@@ -24,9 +20,7 @@ func (c *Connector) checkSession(ctx context.Context) error {
 	return nil
 }
 
-// chatUnchanged says that GOWA's last message time of a chat is not after the cursor of that chat: nothing new can be
-// read there. Both are kept to the second (core.ToUTCISO), so a message in the cursor's own second counts as unchanged
-// until a newer one comes. An unknown or unreadable time, or a chat with no cursor time, is read as before.
+// Both are kept to the second (core.ToUTCISO): a message in the cursor's second counts as unchanged.
 func chatUnchanged(raw map[string]any, prev chatCursor) bool {
 	if prev.TS == "" {
 		return false

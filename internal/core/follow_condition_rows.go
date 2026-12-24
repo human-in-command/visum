@@ -1,6 +1,4 @@
-// The stored form of a condition rule (visum#806): one row per fact value, the columns a rule keeps on
-// its own line so that today's readers still work, and a loaded rule read back from its rows. Pure:
-// the SQL lives in the store.
+// One row per fact value; the axis columns stay so that today's readers still work (visum#806).
 
 package core
 
@@ -9,19 +7,16 @@ import (
 	"strconv"
 )
 
-// FollowConditions are the clauses of a loaded rule.
 type FollowConditions struct {
 	When   FollowCondition
 	Unless []FollowCondition
 }
 
-// hold says whether `when` holds and no `unless` does.
 func (c FollowConditions) hold(facts FollowFacts) bool {
 	return c.When.Holds(facts) &&
 		!slices.ContainsFunc(c.Unless, func(clause FollowCondition) bool { return clause.Holds(facts) })
 }
 
-// followCompiled is a stored rule as a condition rule. Without condition rows its one axis is read.
 func followCompiled(rule FollowRule) FollowConditionRule {
 	if rule.Conditions == nil {
 		converted, _ := FollowConditionRuleOf(rule)
@@ -34,8 +29,6 @@ func followCompiled(rule FollowRule) FollowConditionRule {
 	}
 }
 
-// FollowTargetKey is what a stored rule is about, comparable with FollowConditionRule.TargetKey; false
-// for a rule that says nothing.
 func FollowTargetKey(rule FollowRule) (string, bool) {
 	compiled := followCompiled(rule)
 	if len(compiled.When) == 0 {
@@ -44,8 +37,7 @@ func FollowTargetKey(rule FollowRule) (string, bool) {
 	return compiled.TargetKey(), true
 }
 
-// FollowConditionRow is one stored value: clause 0 is `when`, n the n-th `unless`. ID is set for a
-// row-id fact, Text for the others.
+// Clause 0 is `when`, n the n-th `unless`; ID is set for a row-id fact, Text for the others.
 type FollowConditionRow struct {
 	Clause int64
 	Fact   FollowFact
@@ -53,7 +45,6 @@ type FollowConditionRow struct {
 	ID     *int64
 }
 
-// FollowConditionRows are the rows of a rule, in canonical order.
 func FollowConditionRows(rule FollowConditionRule) []FollowConditionRow {
 	canonical := rule.Canonical()
 	rows := []FollowConditionRow{}
@@ -73,8 +64,7 @@ func FollowConditionRows(rule FollowConditionRule) []FollowConditionRow {
 	return rows
 }
 
-// FollowConditionsOfRows reads the rows of one rule back, nil without any. A fact this version does not
-// know (a `keyword` row of before) stays in its clause, which then never holds.
+// nil without rows. A fact this version does not know (a `keyword` row) stays in its clause, which never holds.
 func FollowConditionsOfRows(rows []FollowConditionRow) *FollowConditions {
 	if len(rows) == 0 {
 		return nil
@@ -102,17 +92,15 @@ func FollowConditionsOfRows(rows []FollowConditionRow) *FollowConditions {
 	return out
 }
 
-// followQualifierAxis is the stored axis of a rule made of qualifiers only.
 const followQualifierAxis = "qualifier"
 
-// followAxisNames are the stored axis names that differ from their anchor fact: the ones of the one-axis
-// rules, which stored rows and `follow list` keep.
+// Stored axis names that differ from their anchor fact; stored rows and `follow list` keep them.
 var followAxisNames = map[FollowFact]string{
 	FactPerson: "sender", FactChannelType: "source_type", FactChannelKind: "source_type",
 	FactSourceClass: "source_type",
 }
 
-// followAnchorFact is the most specific fact of a condition, "" when it holds qualifiers only.
+// "" when the condition holds qualifiers only.
 func followAnchorFact(c FollowCondition) FollowFact {
 	best, anchor := followRankQualifier, FollowFact("")
 	for _, fact := range c.facts() {
@@ -124,8 +112,6 @@ func followAnchorFact(c FollowCondition) FollowFact {
 	return anchor
 }
 
-// FollowRuleColumns are the columns a rule keeps on its own line: its axis, and the one value of its
-// anchor when it has one. A one-fact rule reads as the one-axis rule it is.
 func FollowRuleColumns(rule FollowConditionRule) FollowTarget {
 	anchor := followAnchorFact(rule.When)
 	if anchor == "" && len(rule.When) == 1 && len(rule.Unless) == 0 && rule.When[FactSourceClass] != nil {

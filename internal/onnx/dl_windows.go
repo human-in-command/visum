@@ -1,6 +1,4 @@
-// Windows dynamic library loader and wide-character path helper for ONNX Runtime (issue #486):
-// loads `onnxruntime.dll` via Win32 `LoadLibrary`/`GetProcAddress` with `CGO_ENABLED=0` and converts
-// model paths to UTF-16 (`const wchar_t*`, as `ORTCHAR_T` requires on Windows).
+// Loaded with Win32 so the binary keeps CGO_ENABLED=0 (#486). Paths are UTF-16, as ORTCHAR_T requires on Windows.
 
 //go:build windows
 
@@ -35,8 +33,7 @@ func closeLibrary(handle uintptr) {
 	}
 }
 
-// ortPathPtr returns a NUL-terminated UTF-16 path pointer (`const wchar_t*` on Windows) and a
-// keep-alive closure the caller invokes after the C call returns.
+// The closure keeps the path alive: call it after the C call returns.
 func ortPathPtr(path string) (unsafe.Pointer, func()) {
 	buf, err := syscall.UTF16FromString(path)
 	if err != nil || len(buf) == 0 {
@@ -45,5 +42,4 @@ func ortPathPtr(path string) (unsafe.Pointer, func()) {
 	return unsafe.Pointer(&buf[0]), func() { runtime.KeepAlive(buf) }
 }
 
-// applyNice is a no-op on Windows.
 func applyNice(_ int) {}

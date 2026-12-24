@@ -1,5 +1,3 @@
-// Pure unit tests of the since-last-welcome section (ported from tests/test_accueil_nouveautes.py):
-// version tags and keys, title selection, the welcome block and its one-line form.
 package core
 
 import "testing"
@@ -62,7 +60,6 @@ func TestAnalyzeAndSelectTitles(t *testing.T) {
 		t.Fatalf("capped=%v total=%d", capped, total)
 	}
 	if got := CleanTitle("feat: x (#12) (#34)"); got != "feat: x (#12)" {
-		// The trailing PR suffix is dropped only when an issue already stands in the title.
 		t.Fatalf("clean: %q", got)
 	}
 }
@@ -98,11 +95,11 @@ func TestWelcomedVersionToRecord(t *testing.T) {
 		installed, seen, want string
 		ok                    bool
 	}{
-		{"1.1.0-rc.5", "", "1.1.0-rc.5", true}, // first welcome: nothing seen yet
-		{"v1.2.0", "1.1.0", "1.2.0", true},     // upgrade
-		{"1.1.0", "1.2.0", "1.1.0", true},      // downgrade is recorded too
-		{"v1.2.0", "1.2.0", "", false},         // already recorded: no write
-		{"dev", "1.2.0", "", false},            // unparseable build: never stored
+		{"1.1.0-rc.5", "", "1.1.0-rc.5", true},
+		{"v1.2.0", "1.1.0", "1.2.0", true},
+		{"1.1.0", "1.2.0", "1.1.0", true},
+		{"v1.2.0", "1.2.0", "", false},
+		{"dev", "1.2.0", "", false},
 		{"", "1.2.0", "", false},
 	}
 	for _, c := range cases {
@@ -111,7 +108,6 @@ func TestWelcomedVersionToRecord(t *testing.T) {
 			t.Errorf("WelcomedVersionToRecord(%q, %q) = %q, %v; want %q, %v", c.installed, c.seen, got, ok, c.want, c.ok)
 		}
 	}
-	// The rule end to end: record, then nothing is new.
 	next, _ := WelcomedVersionToRecord("1.2.0", "1.1.0")
 	if IsNewerVersion("1.2.0", next) {
 		t.Error("nothing should be new once the installed version is recorded")

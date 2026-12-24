@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// TestMessageHTMLAsPythonWritesIt holds texts and the HTML `html_message` of Python gives them (taken from Python).
 func TestMessageHTMLAsPythonWritesIt(t *testing.T) {
 	for _, c := range []struct{ text, mark, markedText, want string }{
 		{"Hello **bold** and *it* and a [link](https://x.test/a?b=1&c=2).", "ninja", "",

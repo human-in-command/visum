@@ -1,12 +1,5 @@
-// The masking of secrets in a text to be shown (ported from `masquer_secrets` of
-// `assistant/noyau/recherche.py`): recognizable secrets are replaced by bullets, the label or identifier
-// that introduces them is kept. It covers connection strings, recognized tokens, bearer values, labeled
-// values (password, token, secret, api key and their French names) and long hex or base64-looking runs
-// outside addresses and file paths. False positives are preferred to leaks, the masking is idempotent, and
-// it protects excerpts only, never the reading at the source. Pure.
-//
-// The label patterns refuse look-behind, so the check on the character before a label is done by hand
-// where the match is consumed.
+// Masks secrets in the excerpts shown: false positives are preferred to leaks.
+// It protects excerpts only, never the reading at the source; masking is idempotent.
 
 package core
 
@@ -17,12 +10,10 @@ import (
 	"unicode/utf8"
 )
 
-// SecretMask replaces every recognized secret value.
 const SecretMask = "••••"
 
-// The whitespace of the patterns: Python's \s is the Unicode spaces (a no-break space before a colon, a
-// paragraph separator between a label and its value), where the Go pattern \s is ASCII only, so the class
-// is spelled out below and reused in every pattern that reads a separator or a value.
+// Go's \s matches ASCII spaces only: the Unicode spaces are spelled out below,
+// so no secret slips past a non-ASCII space.
 const (
 	secretSpaceClass    = "[ \t\n\v\f\r\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
 	secretNonSpaceClass = "[^ \t\n\v\f\r\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
@@ -31,8 +22,6 @@ const (
 	secretTokenWord     = "[^ \t\n\v\f\r\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000,;/|]"
 )
 
-// The secret patterns of the reference, as written there: the labels are the French and English words a
-// mail uses to introduce a value.
 var (
 	secretQualifierPattern = `(?:temporaire|provisoire|initial|actuel|nouveau|temporary|temp|new|current|wifi|wi-fi)`                                                                                                                                          //nolint:misspell // label words, shared with Python
 	secretLabelPattern     = `(?:mot` + secretSpaceClass + `+de` + secretSpaceClass + `+passe|password|passwd|pwd|mdp|pass|token|secret|api[` + " \t\n\v\f\r_-" + `]?key|apikey|cl[ée]` + secretSpaceClass + `+api|cl[ée]` + secretSpaceClass + `+secr[èe]te)` //nolint:misspell // label words, shared with Python
@@ -48,11 +37,8 @@ var (
 	secretSepWholeEstRe    = regexp.MustCompile(`(?i)^` + secretSpaceClass + `+(?:est|is)` + secretSpaceClass + `*$`)
 )
 
-// secretStopAfterLabelText holds the ordinary words that follow a label without being its value when no
-// separator stands (`_STOP_APRES_ETIQUETTE` of the reference).
 var secretStopAfterLabelText = "de du des d le la les l un une pour que qui quoi à a au aux et ou ne n pas sur dans par avec sans en ce cette ces of the to for and or in on your my our ton ta tes votre vos son sa ses mon ma mes notre nos leur est is was sont nécessaire necessaire requis oublié oublie perdu changé change expiré expire reçu recu envoyé envoye bien déjà deja aussi car mais" //nolint:misspell // ordinary words after a label, shared with Python
 
-// secretStopAfterLabel is the set of secretStopAfterLabelText.
 var secretStopAfterLabel = func() map[string]bool {
 	set := map[string]bool{}
 	for _, word := range strings.Fields(secretStopAfterLabelText) {
@@ -61,8 +47,6 @@ var secretStopAfterLabel = func() map[string]bool {
 	return set
 }()
 
-// splitSecretValue is (opening punctuation, core, closing punctuation) of a labeled value: the
-// punctuation around the secret is kept (`_decouper_val`).
 func splitSecretValue(value string) (string, string, string) {
 	parts := secretValueSplitRe.FindStringSubmatch(value)
 	if parts == nil {
@@ -71,7 +55,6 @@ func splitSecretValue(value string) (string, string, string) {
 	return parts[1], parts[2], parts[3]
 }
 
-// allSecretMask reports whether core is nothing but mask bullets already.
 func allSecretMask(core string) bool {
 	for _, r := range core {
 		if r != '•' {
@@ -81,7 +64,6 @@ func allSecretMask(core string) bool {
 	return len(core) > 0
 }
 
-// replaceSecretMatches applies replace to every match of re in text, groups included, left to right.
 func replaceSecretMatches(text string, re *regexp.Regexp, replace func(groups []string) string) string {
 	indexes := re.FindAllStringSubmatchIndex(text, -1)
 	if len(indexes) == 0 {
@@ -104,8 +86,6 @@ func replaceSecretMatches(text string, re *regexp.Regexp, replace func(groups []
 	return out.String()
 }
 
-// labeledSecretValue is the masking of one labeled value (`_remplacer_etiquette`): the full match
-// stands when the value is empty, already masked, or an ordinary word after a label with no separator.
 func labeledSecretValue(label, separator, value, full string) string {
 	opening, core, closing := splitSecretValue(value)
 	if core == "" || allSecretMask(core) {
@@ -124,8 +104,6 @@ func labeledSecretValue(label, separator, value, full string) string {
 	return label + separator + opening + SecretMask + closing
 }
 
-// maskLongRun is the masking of one long run (`_mot_long`): a hex run, or a mixed-case run with a digit,
-// is a secret; a slug-like run of three or more separators without that mix is a readable identifier.
 func maskLongRun(run string) string {
 	if secretHexRe.MatchString(run) {
 		return SecretMask
@@ -154,8 +132,6 @@ func maskLongRun(run string) string {
 	return run
 }
 
-// secretWordBeforeLabel reports whether the rune before a match start bars a label there: a word rune, or
-// one of @ . - (the look-behind of the reference).
 func secretWordBeforeLabel(text string, start int) bool {
 	if start == 0 {
 		return false
@@ -164,9 +140,6 @@ func secretWordBeforeLabel(text string, start int) bool {
 	return r == '@' || r == '.' || r == '-' || isSearchWordChar(r)
 }
 
-// maskLongRunsInWords masks the long runs word by word, outside addresses and file paths, as the
-// reference does: a word holding a scheme, starting with a slash, a tilde or www., or holding a backslash
-// is left whole, and a run right after a dot, slash or tilde inside its word is left whole.
 func maskLongRunsInWords(text string) string {
 	var out strings.Builder
 	wordStart := -1
@@ -192,8 +165,6 @@ func maskLongRunsInWords(text string) string {
 	return out.String()
 }
 
-// maskLongRunsInWord masks the long runs of one word, leaving a run that starts right after a dot, a
-// slash or a tilde inside the word whole (the reference checks the character before the run).
 func maskLongRunsInWord(word string) string {
 	if strings.Contains(word, "://") || strings.HasPrefix(word, "/") ||
 		strings.HasPrefix(word, "~") || strings.HasPrefix(word, "www.") ||
@@ -220,8 +191,6 @@ func maskLongRunsInWord(word string) string {
 	return out.String()
 }
 
-// MaskSecrets replaces the recognizable secrets of a text by SecretMask, keeping the label or identifier
-// that introduces them (`masquer_secrets`). An empty text answers empty.
 func MaskSecrets(text string) string {
 	if text == "" {
 		return text
@@ -238,8 +207,6 @@ func MaskSecrets(text string) string {
 	return maskLongRunsInWords(t)
 }
 
-// maskLabelledSecrets masks the values a secret label introduces, honoring the character before the
-// label the reference pattern refuses to follow.
 func maskLabelledSecrets(text string) string {
 	indexes := secretLabelRe.FindAllStringSubmatchIndex(text, -1)
 	if len(indexes) == 0 {
@@ -262,8 +229,6 @@ func maskLabelledSecrets(text string) string {
 	return out.String()
 }
 
-// labeledIdentifierValue masks the value after « identifier: X / » when it looks like a password rather
-// than an ordinary word (the identifiant rule of the reference).
 func labeledIdentifierValue(identifier, separator, value, full string) string {
 	opening, core, closing := splitSecretValue(value)
 	hasDigit, hasOther, hasUpper, hasLower := false, false, false, false

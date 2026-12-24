@@ -1,6 +1,3 @@
-// Pure unit tests of the send matrix (ported from the matrix cases of the Python suite):
-// specificity, the explicit never, mail defaults, commitment cover, the automatic-answer
-// obstacles, and the topics that would qualify a context.
 package core
 
 import (
@@ -82,7 +79,6 @@ func TestSendMatrixNeverExceptionSameMandate(t *testing.T) {
 	if mode.Send != SendAuto || *mode.RuleID != 2 {
 		t.Fatalf("a refined sibling of the same mandate may speak: %+v", mode)
 	}
-	// Without the topic the sibling does not match and the never stands.
 	mode = ResolveSendMode([]SendRule{neverRule, sibling}, govCtx(0, "", 7, 0), "")
 	if mode.Send != SendNever {
 		t.Fatalf("the never stands outside the refined scope: %+v", mode)

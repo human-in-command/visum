@@ -1,8 +1,3 @@
-// Pure calendar-event collection rules (ported from `assistant/noyau/agenda.py`,
-// `assistant/noyau/texte.py` and `assistant/collecte.py`): block-subject detection, meeting change
-// classification and proximity, wake/checkpoint outcomes, absent-event detection, moved-series
-// matching, recent self-write suppression and clear local time spans. No database, no clock, no I/O.
-
 package core
 
 import (
@@ -12,7 +7,6 @@ import (
 	"time"
 )
 
-// Calendar collection constants shared with Python (`assistant/noyau/agenda.py`, `collecte.py`).
 const (
 	EventRereadsPerPass      = 10 // vanished meetings re-read by id per pass
 	EventRereadIntervalHours = 24 // minimum hours between re-reads of the same vanished meeting
@@ -30,21 +24,16 @@ const (
 	EventMessageNew       = "agenda_nouveau" //nolint:misspell // stored message type shared with Python
 )
 
-// IsBlockSubject reports whether a calendar event subject carries the assistant block prefix
-// (`texte.est_bloc`), ignoring any leading Unicode whitespace.
 func IsBlockSubject(subject string) bool {
 	return strings.HasPrefix(strings.TrimLeftFunc(subject, searchSpace), assistantBlockMark)
 }
 
-// BlockSubject is the subject of a block of the assistant: its mark, once, then the text (`texte.sujet_de_bloc`).
 func BlockSubject(subject string) string {
 	subject = strings.TrimFunc(subject, searchSpace)
 	rest := strings.TrimFunc(strings.TrimPrefix(subject, assistantBlockMark), searchSpace)
 	return strings.TrimRight(assistantBlockMark+" "+rest, " ")
 }
 
-// EventMessageType maps an event's cancellation flag and change kind to its stored calendar message
-// type (`agenda_annule`, `agenda_modifie`, or `agenda_nouveau`).
 func EventMessageType(cancelled bool, change string) string {
 	if cancelled {
 		return EventMessageCancelled
@@ -55,9 +44,7 @@ func EventMessageType(cancelled bool, change string) string {
 	return EventMessageNew
 }
 
-// MeetingChange classifies what a fresh event reading changes on a known meeting
-// (`agenda.changement_reunion`, visum#167): "cancelled", "moved", or "" when nothing meaningful
-// changed (including already-cancelled or owner-declined meetings).
+// "" when nothing meaningful changed, including already-cancelled or owner-declined meetings.
 func MeetingChange(before *EventSnapshot, ev SourceEvent) string {
 	if before == nil || before.Cancelled || before.OwnerAnswer == "declined" || ev.OwnerAnswer == "declined" {
 		return ""
@@ -71,8 +58,7 @@ func MeetingChange(before *EventSnapshot, ev SourceEvent) string {
 	return ""
 }
 
-// MeetingChangeSoon reports whether the old or new span of a changed meeting falls within the next
-// days from nowISO, including a meeting currently underway (`agenda.changement_proche`).
+// days is the horizon in days from nowISO; a meeting underway counts.
 func MeetingChangeSoon(before *EventSnapshot, ev SourceEvent, nowISO string, days int) bool {
 	now, err := ParseUTC(nowISO)
 	if err != nil {
@@ -88,10 +74,7 @@ func MeetingChangeSoon(before *EventSnapshot, ev SourceEvent, nowISO string, day
 	return inHorizon(ev.Start, ev.End)
 }
 
-// MeetingChangeOutcome decides what a calendar change produces (`agenda.suite_changement`):
-//   - "rule" when an explicit follow rule sets level to "urgent" or "checkpoint";
-//   - "" when there is no movement or an explicit non-"follow" rule (e.g. "watch"/"mute") applies;
-//   - "wake" when the movement is soon, else "checkpoint".
+// "" when there is no movement or an explicit non-"follow" rule applies.
 func MeetingChangeOutcome(movement string, soon bool, level string, byRule bool) string {
 	if byRule && (level == "urgent" || level == "checkpoint") {
 		return EventOutcomeRule
@@ -105,8 +88,6 @@ func MeetingChangeOutcome(movement string, soon bool, level string, byRule bool)
 	return EventOutcomeCheckpoint
 }
 
-// FormatClearSpan renders a local time span as `2026-12-11 14:00-15:00` (same local day) or
-// `2026-12-11 23:00-2026-12-12 01:00` (`agenda.plage_claire`).
 func FormatClearSpan(startISO, endISO string, loc *time.Location) string {
 	start, errS := ParseUTC(startISO)
 	end, errE := ParseUTC(endISO)
@@ -121,8 +102,6 @@ func FormatClearSpan(startISO, endISO string, loc *time.Location) string {
 	return dl.Format("2006-01-02 15:04") + "-" + fl.Format("2006-01-02 15:04")
 }
 
-// StoredEventForAbsence is the subset of a stored `evenement` row needed to detect vanished meetings
-// and moved recurring series (`agenda.absents`, `agenda.series_deplacees`, `relire_absents`).
 type StoredEventForAbsence struct {
 	ID             int64
 	Ref            string
@@ -141,10 +120,6 @@ type StoredEventForAbsence struct {
 	AgendaName     string
 }
 
-// AbsentEvents returns the known upcoming meetings that a complete reading of window should have
-// shown and did not (`agenda.absents`, visum#167), sorted by (Start, ID). Meetings outside the
-// window, unseen for longer than AgendaAbsenceDays, already cancelled, organized by the owner,
-// assistant blocks, or declined by the owner are never returned.
 func AbsentEvents(known []StoredEventForAbsence, readRefs map[string]bool,
 	window TimeSpan, nowISO string) []StoredEventForAbsence {
 	if window.Start == "" || window.End == "" {
@@ -178,16 +153,11 @@ func AbsentEvents(known []StoredEventForAbsence, readRefs map[string]bool,
 	return out
 }
 
-// MovedSeriesMatch pairs one missing stored occurrence with the earliest new occurrence index in
-// the fresh reading that shares its iCal UID.
 type MovedSeriesMatch struct {
 	Missing  StoredEventForAbsence
 	NewIndex int
 }
 
-// MovedSeries detects whole recurring series that received new event references when moved
-// (`agenda.series_deplacees`, visum#167): every upcoming non-cancelled occurrence read for the
-// series iCal UID is absent from known refs.
 func MovedSeries(missing, known []StoredEventForAbsence, events []SourceEvent,
 	nowISO string) map[string]MovedSeriesMatch {
 	knownRefs := make(map[string]bool, len(known))
@@ -224,10 +194,7 @@ func MovedSeries(missing, known []StoredEventForAbsence, events []SourceEvent,
 	return out
 }
 
-// WrittenRecentlyByUs reports whether a cursor timestamp of our own calendar write on an event is
-// strictly less than minutes old at nowISO (`_ecrit_par_nous`). An empty cursor timestamp returns
-// (false, nil); an unparseable timestamp returns an error so the caller never mistakes an unreadable
-// self-write for someone else's change.
+// An empty timestamp is (false, nil); an unparseable one is an error, never taken for someone else's change.
 func WrittenRecentlyByUs(writtenAtISO, nowISO string, minutes int) (bool, error) {
 	if strings.TrimSpace(writtenAtISO) == "" {
 		return false, nil
@@ -246,16 +213,14 @@ func WrittenRecentlyByUs(writtenAtISO, nowISO string, minutes int) (bool, error)
 	return now.Sub(written) < time.Duration(minutes)*time.Minute, nil
 }
 
-// CursorRow is one stored `curseur` row for a system (AccountID 0 is the shared/legacy row).
+// AccountID 0 is the shared (legacy) row.
 type CursorRow struct {
 	AccountID int64
 	Value     string
 	UpdatedAt string
 }
 
-// ChooseCursorRow selects the `etat` cursor row for accountID (`choisir_ligne_curseurs`, visum#1):
-// the account's own row whenever present (even with an empty value), else the legacy row
-// (AccountID == 0), else nil. Never returns another account's row.
+// Never another account's row. The own row wins even with an empty value; else the legacy row, else nil.
 func ChooseCursorRow(rows []CursorRow, accountID int64) *CursorRow {
 	var legacy *CursorRow
 	for i := range rows {
@@ -271,8 +236,7 @@ func ChooseCursorRow(rows []CursorRow, accountID int64) *CursorRow {
 	return legacy
 }
 
-// ValidateIngestEvent checks that a collected calendar event carries the required structural fields.
-// Returned strings are content-free and safe to include in warnings.
+// The returned strings hold no event content, so they are safe in warnings.
 func ValidateIngestEvent(ev SourceEvent) string {
 	if strings.TrimSpace(ev.Ref) == "" {
 		return "missing event reference"

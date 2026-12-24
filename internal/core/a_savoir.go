@@ -1,8 +1,3 @@
-// The `to_know` block (ported from `assistant/noyau/a_savoir.py`): what the agent should have in
-// mind before acting. Pure: the choices, the order and the cuts; the reading is done by the services.
-// Seven parts, in a fixed order, an empty one left out; a cut part says so, with the command that
-// gives the rest. The block keeps its internal keys; the output boundary translates them.
-
 package core
 
 import (
@@ -10,12 +5,10 @@ import (
 	"strings"
 )
 
-// ToKnowPartsOrder is the order of the parts of the block (`PARTIES`).
 var ToKnowPartsOrder = []string{
 	"personnes", "regles", "general_rules_applied", "etat", "oublis", "a_verifier", "utile", //nolint:misspell // internal keys, translated at the boundary
 }
 
-// The cuts of the block (`MAX_PERSONNES` and friends).
 const (
 	ToKnowMaxPeople     = 5
 	ToKnowMaxGeneral    = 7
@@ -28,10 +21,8 @@ const (
 	ToKnowTwoPeopleDays = 10
 )
 
-// BriefPersonKeys are what is said of the people after the first one in a brief answer.
 var BriefPersonKeys = []string{"id", "nom", "fonction", "consignes"} //nolint:misspell // internal keys, translated at the boundary
 
-// ToKnowParts carries the seven parts of a block; a part holding nothing is left out.
 type ToKnowParts struct {
 	People              Value
 	Rules               Value
@@ -42,8 +33,7 @@ type ToKnowParts struct {
 	Useful              Value
 }
 
-// truthyValue is Python truthiness for an output value: null, false, zero, empty text, empty list
-// and empty object hold nothing.
+// Python truthiness: null, false, zero, empty text, list and object hold nothing.
 func truthyValue(v Value) bool {
 	switch v.Kind {
 	case ValueNull:
@@ -65,7 +55,6 @@ func truthyValue(v Value) bool {
 	}
 }
 
-// AssembleToKnow is the block: the parts that hold something, in order, then the cut lines.
 func AssembleToKnow(parts ToKnowParts, cuts []string) OrderedObject {
 	byKey := map[string]Value{
 		"personnes":             parts.People,
@@ -98,7 +87,6 @@ func AssembleToKnow(parts ToKnowParts, cuts []string) OrderedObject {
 	return obj
 }
 
-// GeneralRulesLine is the one compact line naming the general rules already applied, or false.
 func GeneralRulesLine(tr *Translator, ids []int64) (string, bool) {
 	if len(ids) == 0 {
 		return "", false
@@ -110,8 +98,6 @@ func GeneralRulesLine(tr *Translator, ids []int64) (string, bool) {
 	return tr.M("msg.a_savoir.general_rules_applied", StringParam("ids", strings.Join(parts, ", "))), true
 }
 
-// BriefPeople keeps everything about the first person, and only who the others are, with what the
-// owner asked about them.
 func BriefPeople(people []Value) []Value {
 	out := make([]Value, len(people))
 	for i, person := range people {
@@ -130,8 +116,6 @@ func BriefPeople(people []Value) []Value {
 	return out
 }
 
-// StateWithoutRepeat is the state without the words of a message shown elsewhere in the answer (or
-// twice in it): a repeated message loses its excerpt and author.
 func StateWithoutRepeat(state OrderedObject, shownIDs []int64) OrderedObject {
 	seen := map[int64]bool{}
 	for _, id := range shownIDs {
@@ -160,7 +144,6 @@ func StateWithoutRepeat(state OrderedObject, shownIDs []int64) OrderedObject {
 	return out
 }
 
-// CutList is (the first maximum elements, how many are left out).
 func CutList[T any](items []T, maximum int) ([]T, int) {
 	if maximum < 0 {
 		maximum = 0
@@ -171,7 +154,6 @@ func CutList[T any](items []T, maximum int) ([]T, int) {
 	return append([]T(nil), items[:maximum]...), len(items) - maximum
 }
 
-// PersonOrder puts the author of the message first, then the others, each once.
 func PersonOrder(authorID *int64, ids []int64) []int64 {
 	out := []int64{}
 	seen := map[int64]bool{}
@@ -192,7 +174,6 @@ func PersonOrder(authorID *int64, ids []int64) []int64 {
 	return out
 }
 
-// ForgottenOptions carries what ForgottenNotes reads.
 type ForgottenOptions struct {
 	TopicAbsent  bool
 	KnownTopics  []string
@@ -202,8 +183,6 @@ type ForgottenOptions struct {
 	ToList       string
 }
 
-// ForgottenNotes is what may have been forgotten, one line each with its command: the topic first,
-// then the unread files, then attachments nobody listed, then the missing ticket.
 func ForgottenNotes(tr *Translator, opts ForgottenOptions) []string {
 	lines := []string{}
 	if opts.TopicAbsent {
@@ -244,7 +223,6 @@ func ForgottenNotes(tr *Translator, opts ForgottenOptions) []string {
 	return lines
 }
 
-// IsTicketAbsent reports whether a topic followed in a tracker has no ticket noted.
 func IsTicketAbsent(hasProject bool, tickets []string) bool {
 	if !hasProject {
 		return false
@@ -257,7 +235,6 @@ func IsTicketAbsent(hasProject bool, tickets []string) bool {
 	return true
 }
 
-// CardMessage is one received message of the card shown to the owner: word for word.
 type CardMessage struct {
 	Author      string
 	When        string
@@ -265,7 +242,6 @@ type CardMessage struct {
 	Attachments []string
 }
 
-// MessageCard is the card: each message received, word for word, then the proposed reply.
 func MessageCard(tr *Translator, messages []CardMessage, reply string) string {
 	blocks := []string{}
 	for _, m := range messages {
@@ -283,8 +259,6 @@ func MessageCard(tr *Translator, messages []CardMessage, reply string) string {
 	return strings.Join(blocks, "\n\n")
 }
 
-// pythonSplitLines is `str.splitlines()`: the text cut at every line boundary Python knows, none kept, and no empty
-// last line for a final break.
 func pythonSplitLines(text string) []string {
 	lines := []string{}
 	start := 0

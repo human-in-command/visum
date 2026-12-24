@@ -1,5 +1,3 @@
-// Pure unit tests for GOWA reaction parsing, and collection integration with synthetic fixtures.
-
 package whatsapp
 
 import (

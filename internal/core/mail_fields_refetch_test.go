@@ -1,4 +1,3 @@
-// Pure tests of the mail-fields refetch (visum#816): the selection bounds and the walk, on fictional refs.
 package core
 
 import (
@@ -27,7 +26,6 @@ func TestSelectRefetchMailFieldsNewestFirstWithBounds(t *testing.T) {
 	if len(got) != 2 || got[0].ID != 2 || got[1].ID != 4 {
 		t.Fatalf("since and empty ref: %+v", got)
 	}
-	// the empty ref is dropped before the limit: the newest kept mail is #2
 	if limited := SelectRefetchMailFields(lines, "", 1); len(limited) != 1 || limited[0].ID != 2 {
 		t.Fatalf("limit 1: %+v", limited)
 	}

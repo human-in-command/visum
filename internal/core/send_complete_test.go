@@ -1,6 +1,3 @@
-// Pure tests of what a send that went out answers: the report owed after an automatic send, the reminder of the
-// qualifications still owed, and the answer itself, in Python's key order.
-
 //nolint:misspell // the internal keys and values are French, translated at the boundary
 package core
 
@@ -42,7 +39,6 @@ func TestPlanSendReport(t *testing.T) {
 	}
 }
 
-// TestPlanSendReportNotes: the owner reads their notes chat live, so nothing is reported and nothing is posted.
 func TestPlanSendReportNotes(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	report, post := PlanSendReport(true, PhaseAdoption, SupervisionAfterEach, ChannelNotes, false, tr)
@@ -165,8 +161,6 @@ func TestPostedImagesCheck(t *testing.T) {
 	}
 }
 
-// TestSendImagesInAnswer: the images show after the pre-flight in the dry run, without their content id once
-// numbered, and the check of the posted message follows the follow-up line of a send.
 func TestSendImagesInAnswer(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	images := NumberHostedImages([]InspectedAttachment{{Path: "/tmp/a.png", Name: "chart", Size: 10, Seal: "s",

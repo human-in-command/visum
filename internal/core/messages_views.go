@@ -1,7 +1,3 @@
-// What the brief views keep of what they read (ported from `assistant/noyau/vues.py`), pure: first words,
-// the cut lists, a failing source, why a case shows today, the words around a hit, close names, the
-// conversations chosen for a topic, and whose exchanges a meeting shows. Visum gathers; the agent sorts.
-
 package core
 
 import (
@@ -10,7 +6,6 @@ import (
 	"unicode/utf8"
 )
 
-// The brief view sizes of the reference.
 const (
 	ViewResemblance          = 0.75
 	ViewOpenPoints           = 8
@@ -35,18 +30,14 @@ const (
 	ViewFewConversations     = 2
 )
 
-// The reasons a case shows in the day view, most urgent first.
 const (
 	CaseReasonLate    = "late"
 	CaseReasonToday   = "today"
 	CaseReasonWaiting = "waiting"
 )
 
-// ViewCaseReasons is that order.
 var ViewCaseReasons = []string{CaseReasonLate, CaseReasonToday, CaseReasonWaiting}
 
-// FirstWords is the first n words of a text on one line, with an ellipsis when there are more. A text
-// already cut in that shape is returned as written.
 func FirstWords(text string, n int) string {
 	if n <= 0 {
 		n = ViewWords
@@ -64,8 +55,6 @@ func FirstWords(text string, n int) string {
 	return strings.Join(shown, " ") + more
 }
 
-// IsSourceFailing reports whether a source is failing: its last passes (latest first) all ended in an
-// error that is not a mere warning.
 func IsSourceFailing(errors []string, warningPrefix string) bool {
 	if len(errors) < ViewFailingPasses {
 		return false
@@ -78,9 +67,7 @@ func IsSourceFailing(errors []string, warningPrefix string) bool {
 	return true
 }
 
-// CaseReason is why an open case is seen today, from the local dates as rendered: "late", "today" or
-// "waiting" for the owner; "" when it is not. The deadline and now are local ISO strings; only their
-// dates are compared.
+// "" when the case is not seen today. Only the dates of the two local ISO strings are compared.
 func CaseReason(state, deadlineLocal, nowLocal string) string {
 	if deadlineLocal != "" && len(deadlineLocal) >= 10 && len(nowLocal) >= 10 {
 		if deadlineLocal[:10] <= nowLocal[:10] {
@@ -96,8 +83,6 @@ func CaseReason(state, deadlineLocal, nowLocal string) string {
 	return ""
 }
 
-// WordsAround is n words of a text around the first place where holds(words) is true, the beginning when
-// it holds nowhere.
 func WordsAround(text string, holds func(string) bool, n int) string {
 	words := strings.Fields(text)
 	if n <= 0 {
@@ -120,8 +105,6 @@ func WordsAround(text string, holds func(string) bool, n int) string {
 	return FirstWords(text, n)
 }
 
-// CloseNames is the names that look like text, three at most, closest first: a name misheard or
-// misspelt. The name itself and each of its long words are tried, accentless.
 func CloseNames(text string, names []string) []string {
 	want := WithoutAccent(text)
 	scores := map[string]float64{}
@@ -157,15 +140,12 @@ func CloseNames(text string, names []string) []string {
 	return out
 }
 
-// nameWordRuns splits a folded name into its word runs.
 func nameWordRuns(text string) []string {
 	return strings.FieldsFunc(text, func(r rune) bool {
 		return r != '_' && (r < 'a' || r > 'z') && (r < '0' || r > '9')
 	})
 }
 
-// ChooseConversations is the conversations to show for a topic and how many are left out: those known to
-// be about it, then of those the search found the best and the ones that said it last.
 func ChooseConversations(known, found, recent []int64) ([]int64, int) {
 	known = dedupeIDs(known)
 	foundSet := map[int64]bool{}
@@ -206,8 +186,6 @@ func dedupeIDs(ids []int64) []int64 {
 	return out
 }
 
-// AtCore is the conversations shown at more length: all of them when they are few, else the ones holding
-// half of the found messages, and the direct ones with the person asked about.
 func AtCore(chosen, foundPerMessage, direct []int64) []int64 {
 	if len(chosen) <= ViewFewConversations {
 		return append([]int64{}, chosen...)
@@ -229,8 +207,6 @@ func AtCore(chosen, foundPerMessage, direct []int64) []int64 {
 	return out
 }
 
-// OrderAttendees is the people of a meeting in the order their exchanges are shown: the organiser, then
-// those with something open, then the others as listed.
 func OrderAttendees(present []int64, organizer *int64, open map[int64]bool) []int64 {
 	ordered := dedupeIDs(present)
 	sort.SliceStable(ordered, func(i, j int) bool {
@@ -244,7 +220,6 @@ func OrderAttendees(present []int64, organizer *int64, open map[int64]bool) []in
 	return ordered
 }
 
-// MeetingMessage is one message as the meeting view reads it.
 type MeetingMessage struct {
 	ID         int64
 	ReceivedAt string
@@ -252,9 +227,7 @@ type MeetingMessage struct {
 	Direct     bool
 }
 
-// LatestMeetingMessages is the messages to show of someone, oldest first, since the bound at most and
-// never one already seen. For a close person: the last five of each side, those of their own chat first.
-// Otherwise the last one, whoever wrote it.
+// Counts are messages: five per side for a close person, else the last one.
 func LatestMeetingMessages(messages []MeetingMessage, close bool, sinceISO string, seen map[int64]bool) []MeetingMessage {
 	filtered := []MeetingMessage{}
 	for _, m := range messages {

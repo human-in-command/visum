@@ -1,4 +1,3 @@
-// Tests of the pure client-key label validation and access-mode helpers (#672).
 package core
 
 import (

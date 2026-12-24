@@ -1,4 +1,3 @@
-// Pure tests of the guardrails proper to a send: each refuses on its own, in Python's order, with Python's shape.
 package core
 
 import (
@@ -8,7 +7,6 @@ import (
 	"testing"
 )
 
-// TestSendCodesAreGuardrails checks that each code a send adds is a public code of the catalogue that exits 3.
 func TestSendCodesAreGuardrails(t *testing.T) {
 	for _, code := range []string{CodeForcedMark, CodeMailMark, CodeManualMark, CodeMessageAlreadySent} {
 		entry, known := Lookup(code)
@@ -38,8 +36,6 @@ func TestSendTargetKind(t *testing.T) {
 	}
 }
 
-// TestSendModeWaitsForTheOwnerOnAnotherTopic is the mode guard of a send: an automatic line on a topic waits for the
-// owner when the pre-flight declares no topic or another one, never when it declares the same or when none was given.
 func TestSendModeWaitsForTheOwnerOnAnotherTopic(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	topic := int64(7)
@@ -119,8 +115,6 @@ func TestSendClosedReason(t *testing.T) {
 	}
 }
 
-// TestMarkOverride is the mark guard: a mail has no mark, ninja is imposed by the code in the notes chat and in a guarded
-// channel, marked is free, and ninja elsewhere waits for the owner's approval.
 func TestMarkOverride(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	for _, c := range []struct {
@@ -154,8 +148,6 @@ func TestMarkOverride(t *testing.T) {
 	}
 }
 
-// TestMarkOverrideWithoutApproval is the approval guard of a switch to ninja: no approval is a refusal, its reason
-// prefixed with the override.
 func TestMarkOverrideWithoutApproval(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	_, err := PlanApproval(ApprovalVerifyNotes, "", nil, tr)
@@ -173,8 +165,6 @@ func TestMarkOverrideWithoutApproval(t *testing.T) {
 	}
 }
 
-// TestSendProposalRefusals is the single-send guard: a proposal already sent or refused by the owner, and a message
-// already answered without a proposal, are refused whatever the mode.
 func TestSendProposalRefusals(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	answer := func(a string) *string { return &a }
@@ -228,8 +218,6 @@ func TestSendMembers(t *testing.T) {
 	}
 }
 
-// TestGuardsByAccount is the members guard by name: a name designates one account, else the guard stays as it is and
-// the send is refused.
 func TestGuardsByAccount(t *testing.T) {
 	guard := "Ida " + noAddressMark
 	if !AnyGuardByName([]string{"a@x", guard}) || AnyGuardByName([]string{"a@x"}) {
@@ -265,7 +253,6 @@ func TestSendMovedBounds(t *testing.T) {
 	}
 }
 
-// TestSendSummaryKeepsPythonsShape checks the key order of a dry run and of its refusals, internal codes included.
 func TestSendSummaryKeepsPythonsShape(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	refusal := Refusal{Code: CodeMessageAlreadySent, RuleFirst: true, Rule: "r", Reason: "why"}

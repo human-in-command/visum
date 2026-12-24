@@ -17,8 +17,6 @@ func targetSlugs(plan CollectPlan) string {
 	return strings.Join(out, ",")
 }
 
-// Collection runs day and night: the plan has no clock, so the same accounts are visited at any hour, and a space's
-// own hours never hold an account back (they only decide wake-ups).
 func TestPlanCollectionMails(t *testing.T) {
 	night := &Espace{Slug: "night", HourStart: intPtr(21), HourEnd: intPtr(23)}
 	accounts := []PlanAccount{planAccount("day", true, nil), planAccount("late", true, night)}

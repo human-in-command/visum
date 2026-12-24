@@ -133,8 +133,6 @@ func TestTheAuthServIDPresenceReachesTheVerdictOnlyWhenKnown(t *testing.T) {
 	}
 }
 
-// A conversation-only account (Google Messages, WhatsApp) has its messages in its chat pass only: its mail pass
-// reads nothing and always succeeds, so it must never make the account look fresh while the chat pass is stopped.
 func TestEmptyMailPassDoesNotMakeAConversationAccountFresh(t *testing.T) {
 	for _, provider := range []string{"gmessages", "whatsapp", "sms_gateway"} {
 		in := HealthAccountInput{Account: "a", Provider: provider, Streams: []HealthStream{
@@ -161,7 +159,6 @@ func TestConversationAccountWithNoChatPassIsNeverCollected(t *testing.T) {
 	}
 }
 
-// A mail and conversation account is only as fresh as its least fresh read: one stopped pass degrades it.
 func TestMailAndConversationAccountIsOnlyAsFreshAsItsStalestPass(t *testing.T) {
 	in := HealthAccountInput{Account: "a", Provider: "m365", Streams: []HealthStream{
 		{Label: "m365", Statuses: []string{"", ""}, LastGoodAt: "2026-03-10T09:59:00Z"},
@@ -173,7 +170,6 @@ func TestMailAndConversationAccountIsOnlyAsFreshAsItsStalestPass(t *testing.T) {
 	}
 }
 
-// A stopped mail pass leaves the account stale, its age taken from the last mail pass that did not fail.
 func TestMailPassStoppedLeavesTheAccountStale(t *testing.T) {
 	in := HealthAccountInput{Account: "a", Provider: "gmail", Streams: []HealthStream{
 		{Label: "gmail", Statuses: failedStatuses(3, "ErreurConnecteur"), LastGoodAt: "2026-03-10T07:00:00Z"},
@@ -184,7 +180,6 @@ func TestMailPassStoppedLeavesTheAccountStale(t *testing.T) {
 	}
 }
 
-// The bridge's own reason for a silent phone reaches the verdict as the error code, with the fix about the phone.
 func TestPhoneCodeIsTheErrorCodeAndItsFix(t *testing.T) {
 	statuses := []string{"ECHEC : phone_unreachable (external, exit 4, HTTP 503)", "ECHEC : phone_unreachable (external, exit 4, HTTP 503)",
 		"ECHEC : phone_unreachable (external, exit 4, HTTP 503)", "ECHEC : phone_unreachable (external, exit 4, HTTP 503)",
@@ -202,7 +197,6 @@ func TestPhoneCodeIsTheErrorCodeAndItsFix(t *testing.T) {
 	}
 }
 
-// The demo connector of a trial database has nothing to collect: its account is neither stale nor never collected.
 func TestDemoAccountHasNothingToCollect(t *testing.T) {
 	in := HealthAccountInput{Account: "demo", Provider: "demo"}
 	got := EvaluateAccountHealth(in, healthNow(t), 60)

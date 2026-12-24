@@ -1,5 +1,3 @@
-// Pure RFC-5322 and MIME message construction, Bcc header stripping, and defense-in-depth read-back verification.
-
 package imap
 
 import (
@@ -28,7 +26,6 @@ var messageIDCounter atomic.Uint64
 
 var reHeaderEnd = regexp.MustCompile(`\r?\n(?:\r?\n)`)
 
-// BuildMIMEInput holds the fields required to construct an RFC-5322/MIME email.
 type BuildMIMEInput struct {
 	From         string
 	To           []string
@@ -41,7 +38,6 @@ type BuildMIMEInput struct {
 	Date         time.Time
 }
 
-// ParsedMIME holds the verified fields read back from a constructed RFC-5322 message.
 type ParsedMIME struct {
 	To        []string
 	Cc        []string
@@ -154,8 +150,7 @@ func splitMIMEType(raw string) (string, string) {
 	return parts[0], parts[1]
 }
 
-// BuildMIME builds an RFC-5322/MIME email (multipart/alternative, wrapped in multipart/mixed when files are attached).
-// Bcc is written as a Bcc header for Drafts/Sent copies and must be stripped via StripBccHeader before SMTP DATA.
+// Bcc is in the Drafts/Sent copies: StripBccHeader must run before SMTP DATA.
 func BuildMIME(in BuildMIMEInput) ([]byte, error) {
 	var buf bytes.Buffer
 	writeMIMEHeaders(&buf, in)
@@ -247,7 +242,6 @@ func writeAttachmentPart(mixedWriter *multipart.Writer, file core.OutgoingFile) 
 	return writeWrappedBase64(filePart, file.Content)
 }
 
-// normalizeCRLF converts multipart.Writer's bare LF line endings in MIME headers/boundaries to RFC-5322 CRLF.
 func normalizeCRLF(raw []byte) []byte {
 	var out bytes.Buffer
 	out.Grow(len(raw) + 64)
@@ -261,12 +255,10 @@ func normalizeCRLF(raw []byte) []byte {
 	return out.Bytes()
 }
 
-// StripBccHeader removes the Bcc header (and its folded continuation lines) from raw RFC-5322 bytes for SMTP DATA.
 func StripBccHeader(raw []byte) []byte {
 	loc := reHeaderEnd.FindIndex(raw)
 	var headers, body []byte
 	if loc != nil {
-		// Split right after the line break ending the last header line, keeping the blank separator line with body.
 		sepStart := loc[0] + 1
 		if raw[loc[0]] == '\r' {
 			sepStart = loc[0] + 2
@@ -299,7 +291,6 @@ func StripBccHeader(raw []byte) []byte {
 	return kept.Bytes()
 }
 
-// ReadBackMIME parses an RFC-5322 payload back in memory for defense-in-depth verification before sending.
 func ReadBackMIME(raw []byte) (ParsedMIME, error) {
 	msg, err := mail.ReadMessage(bytes.NewReader(raw))
 	if err != nil {
@@ -341,7 +332,6 @@ func addressMails(list []core.SourceRecipient) []string {
 	return out
 }
 
-// ForwardCitationHTML formats the short forwarded-message header block matching the Python connector.
 func ForwardCitationHTML(orig core.SourceMessage) string {
 	author := orig.Author.Name
 	if author == "" {

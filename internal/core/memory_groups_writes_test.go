@@ -1,6 +1,3 @@
-// Unit tests of the pure group rules: which memberships really change, and when a change needs
-// the owner's approval. No database, no I/O.
-
 package core
 
 import (
@@ -10,12 +7,10 @@ import (
 
 func TestGroupChangesKeepsEachRealChangeOnce(t *testing.T) {
 	members := map[int64]bool{2: true, 4: true}
-	// Adding: the one already in is not a change, the repeats count once.
 	adding := GroupChanges(members, []int64{3, 3, 2}, false)
 	if !reflect.DeepEqual(adding, []int64{3}) {
 		t.Errorf("the additions: %v", adding)
 	}
-	// Taking out: the one not in is not a change.
 	taking := GroupChanges(members, []int64{2, 9}, true)
 	if !reflect.DeepEqual(taking, []int64{2}) {
 		t.Errorf("the removals: %v", taking)

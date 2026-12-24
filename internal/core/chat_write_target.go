@@ -1,6 +1,4 @@
-// Who a first message reaches (ported from `assistant/noyau/chat.py`): the reference of a conversation that does not
-// exist yet, the known one that must be reused instead, and the single identity a person is reached by. Nothing is
-// guessed: two possible identities, or none, are a refusal. Pure: stored rows in, a target or a refusal out.
+// Nothing is guessed: two possible identities, or none, are a refusal, so no message goes to a wrong person.
 
 package core
 
@@ -12,13 +10,11 @@ import (
 	"strings"
 )
 
-// The prefixes of the reference of a conversation that is not created yet: with one person, with several.
 const (
 	newChatPrefix  = "chat-nouveau:"
 	newGroupPrefix = "chat-groupe-nouveau:"
 )
 
-// The same two prefixes, for a read that finds the people of a conversation not created yet in the database.
 const (
 	NewChatRefPrefix  = newChatPrefix
 	NewGroupRefPrefix = newGroupPrefix
@@ -29,11 +25,8 @@ var (
 	newGroupPattern = regexp.MustCompile(`^chat-groupe-nouveau:([0-9]+(?:,[0-9]+)+)$`)
 )
 
-// ErrNewChatRecipients is the error of a new conversation whose recipients do not fit: one known person, or at least two
-// for a group, the owner excluded.
 var ErrNewChatRecipients = errors.New("a new conversation needs one known person, a new group at least two")
 
-// NewChatRef is the reference of a chat not created yet with one person (`ref_pseudo`).
 func NewChatRef(personID int64) (string, error) {
 	if personID <= 0 {
 		return "", ErrNewChatRecipients
@@ -41,8 +34,6 @@ func NewChatRef(personID int64) (string, error) {
 	return newChatPrefix + strconv.FormatInt(personID, 10), nil
 }
 
-// PersonOfNewChatRef is the person of such a reference (`personne_de_ref`), false for any other one: only the text
-// NewChatRef writes reads back.
 func PersonOfNewChatRef(ref string) (int64, bool) {
 	match := newChatPattern.FindStringSubmatch(ref)
 	if match == nil {
@@ -58,7 +49,6 @@ func PersonOfNewChatRef(ref string) (int64, bool) {
 	return id, true
 }
 
-// NewGroupRef is the reference of a group not created yet (`ref_pseudo_groupe`): its recipients, each once, sorted.
 func NewGroupRef(personIDs []int64) (string, error) {
 	ids := idsWithout(personIDs, nil)
 	if len(ids) < 2 || ids[0] <= 0 {
@@ -71,8 +61,6 @@ func NewGroupRef(personIDs []int64) (string, error) {
 	return newGroupPrefix + strings.Join(texts, ","), nil
 }
 
-// PeopleOfNewGroupRef is the recipients of such a reference (`personnes_de_ref_groupe`), false for any other one: only
-// the text NewGroupRef writes reads back.
 func PeopleOfNewGroupRef(ref string) ([]int64, bool) {
 	match := newGroupPattern.FindStringSubmatch(ref)
 	if match == nil {
@@ -92,43 +80,35 @@ func PeopleOfNewGroupRef(ref string) ([]int64, bool) {
 	return ids, true
 }
 
-// startsLikeNewChat reports whether a reference is one of a conversation not created yet, readable or not: it is never
-// the one of a real chat (`est_ref_nouveau`).
 func startsLikeNewChat(ref string) bool {
 	return strings.HasPrefix(ref, newChatPrefix) || strings.HasPrefix(ref, newGroupPrefix)
 }
 
-// IsNewChatRef reports whether a reference is one of a conversation not created yet: with one person, or with a group
-// (`est_ref_nouveau`).
 func IsNewChatRef(ref string) bool {
 	_, pair := PersonOfNewChatRef(ref)
 	_, group := PeopleOfNewGroupRef(ref)
 	return pair || group
 }
 
-// NewConversationMembers is the member evidence of a first message that opens its conversation. Nobody can be read
-// before the send; that is accepted only when the reference is the one of a new conversation and the connector reads the
-// members again after the creation, before it posts. Otherwise the members are simply not read, and the send is refused.
+// Nobody can be read before the send. Empty members are accepted only for a new conversation whose connector
+// reads them again after the creation, before it posts; otherwise the send is refused.
 func NewConversationMembers(ref string, rereadAfterCreation bool) MemberEvidence {
 	return MemberEvidence{NewConversation: rereadAfterCreation && IsNewChatRef(ref)}
 }
 
-// KnownChat is a chat of the database. Members are the people attached to it; LastActivity is UTC ISO, "" when unknown.
+// LastActivity is a UTC ISO time, "" when unknown.
 type KnownChat struct {
-	ID           int64
-	Type         string
-	Ref          string
-	Members      []int64
-	LastActivity string
-	// HasNonOwnerMessage is true when somebody else than the owner wrote in the chat, attached to a person or not.
+	ID                 int64
+	Type               string
+	Ref                string
+	Members            []int64
+	LastActivity       string
 	HasNonOwnerMessage bool
 }
 
-// chatPeople is the members of a known chat, the owner left out.
 func (c KnownChat) chatPeople(ownerIDs []int64) []int64 { return idsWithout(c.Members, ownerIDs) }
 
-// ChooseExistingChat is the one-to-one chat already known with a person, the most recently active one when several are,
-// and the others; zero when there is none. A chat somebody else wrote in is never the owner's chat with themselves.
+// Zero when there is none. A chat somebody else wrote in is never the owner's chat with themselves.
 func ChooseExistingChat(chats []KnownChat, personID int64, ownerIDs []int64) (chosen int64, others []int64) {
 	excluded := ownerIDs
 	self := slices.Contains(ownerIDs, personID)
@@ -165,8 +145,7 @@ func ChooseExistingChat(chats []KnownChat, personID int64, ownerIDs []int64) (ch
 	return chosen, others
 }
 
-// ExistingGroups is the group chats already known with exactly these people, to warn: a new conversation is never merged
-// with one of them.
+// Not merged: a new conversation is never joined to one of them.
 func ExistingGroups(chats []KnownChat, personIDs, ownerIDs []int64) []int64 {
 	wanted, ids := idsWithout(personIDs, nil), []int64{}
 	for _, chat := range chats {
@@ -178,7 +157,6 @@ func ExistingGroups(chats []KnownChat, personIDs, ownerIDs []int64) []int64 {
 	return ids
 }
 
-// The kinds of identity a person is reached by, as stored.
 const (
 	identityAccount   = "compte_id"
 	identityMail      = "mail"
@@ -186,14 +164,12 @@ const (
 	identityMessaging = "messagerie_id"
 )
 
-// PersonIdentity is one current identity of a person.
 type PersonIdentity struct {
 	Type  string
 	Value string
 }
 
-// ChatTarget is who a chat is opened with. User is the identity given to the source and By its kind. Refusal is the
-// sentence that says why nobody can be reached, "" when somebody can; nothing else is to be used then.
+// Refusal is the sentence saying why nobody can be reached, "" when somebody can; nothing else is used then.
 type ChatTarget struct {
 	PersonID  int64
 	Name      string
@@ -207,7 +183,6 @@ type ChatTarget struct {
 	Refusal   string
 }
 
-// identityValues is the values of one kind, read by a function that may refuse some, each once, sorted.
 func identityValues(identities []PersonIdentity, kind string, read func(string) (string, bool)) []string {
 	values := []string{}
 	for _, identity := range identities {
@@ -222,8 +197,6 @@ func identityValues(identities []PersonIdentity, kind string, read func(string) 
 	return slices.Compact(values)
 }
 
-// ResolveChatTarget is who a chat is opened with (`cible_connecteur`): the account id first, else the mail address,
-// taken for the name of the account, with a warning.
 func ResolveChatTarget(identities []PersonIdentity, tr *Translator) ChatTarget {
 	accounts := identityValues(identities, identityAccount, func(v string) (string, bool) { return v, true })
 	mails := identityValues(identities, identityMail, func(v string) (string, bool) { return lowerText(v), true })
@@ -252,8 +225,6 @@ func ResolveChatTarget(identities []PersonIdentity, tr *Translator) ChatTarget {
 	return target
 }
 
-// ResolveMessagingTarget is who a phone messaging connector reaches (`cible_messagerie`). Prefix names the connector:
-// `sms` and `gm` only know a phone number, the others prefer the messaging id of the person.
 func ResolveMessagingTarget(identities []PersonIdentity, prefix, defaultCountryCode string, tr *Translator) ChatTarget {
 	prefix = strings.TrimRight(lowerText(strings.TrimFunc(prefix, searchSpace)), ":")
 	phones := identityValues(identities, identityPhone, func(v string) (string, bool) {
@@ -296,9 +267,6 @@ func ResolveMessagingTarget(identities []PersonIdentity, prefix, defaultCountryC
 	return target
 }
 
-// ChooseChatAccount is the account a person is reached from (`choisir_compte`): the requested one when it reaches them,
-// else the default one, else the only other one. Several others, or a requested one that does not reach them, are a
-// refusal. Without an account nor a refusal nobody reaches them, and the refusal of their identity says so.
 func ChooseChatAccount(requested, reachingDefault string, reachingOthers []string, tr *Translator) (account, refusal string) {
 	clean := func(text string) string { return strings.TrimFunc(text, searchSpace) }
 	requested, reachingDefault = clean(requested), clean(reachingDefault)
@@ -324,22 +292,19 @@ func ChooseChatAccount(requested, reachingDefault string, reachingOthers []strin
 	}
 }
 
-// PersonIdentities is a recipient of a new group and the identities they are reached by.
 type PersonIdentities struct {
 	PersonID   int64
 	Name       string
 	Identities []PersonIdentity
 }
 
-// GroupTargets is who a new group is opened with, in the order given. With a refusal nothing leaves.
+// With a refusal nothing leaves.
 type GroupTargets struct {
 	Targets  []ChatTarget
 	Refusals []string
 	Warnings []string
 }
 
-// ResolveGroupTargets is who a new group is opened with (`cibles_connecteur`). Two recipients that are the same account
-// are a refusal, and so are fewer than two recipients.
 func ResolveGroupTargets(people []PersonIdentities, tr *Translator) GroupTargets {
 	out := GroupTargets{Targets: []ChatTarget{}, Refusals: []string{}, Warnings: []string{}}
 	if len(people) < 2 {
@@ -368,9 +333,7 @@ func ResolveGroupTargets(people []PersonIdentities, tr *Translator) GroupTargets
 	return out
 }
 
-// NewChatRefusals turns the sentences that stop a new conversation into the refusal of its creation, none when there is
-// no sentence. Rule names the kind of conversation. The remedy names what is missing — an identifier for the
-// connector, or a connector that knows the person — never a pre-flight that would refuse the same way.
+// The remedy names what is missing, never a pre-flight that would refuse the same way.
 func NewChatRefusals(sentences []string, rule string, tr *Translator) []Refusal {
 	if len(sentences) == 0 {
 		return []Refusal{}
@@ -379,10 +342,8 @@ func NewChatRefusals(sentences []string, rule string, tr *Translator) []Refusal 
 	return []Refusal{{Code: CodeCannotCreateChat, Fix: &fix, Reason: strings.Join(sentences, tr.ListSeparator()), Rule: rule}}
 }
 
-// PairChatRefusal is the refusal that stops a first message to one person before any pre-flight, when the connector
-// cannot reach them (`target.Refusal`): nil when somebody can be reached. The reason names the person and what is
-// missing; the remedy is the same missing identifier, so the caller never sends the reader to a pre-flight that
-// fails with `cannot_create_chat`.
+// nil when somebody can be reached. The remedy is the missing identifier itself, never a pre-flight
+// that fails with cannot_create_chat.
 func PairChatRefusal(name string, target ChatTarget, tr *Translator) *RefusalsError {
 	if target.Refusal == "" {
 		return nil

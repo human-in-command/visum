@@ -1,7 +1,3 @@
-// SentencePiece precompiled character map normalizer (Darts-clone double-array trie), ported from
-// SentencePiece `normalizer.cc` and HuggingFace `tokenizers` so `multilingual-e5-small` and
-// `paraphrase-multilingual-MiniLM-L12-v2` normalize Unicode identically in pure Go with zero C or
-// Python dependencies. Pure: parses raw base64-decoded bytes in memory, no I/O.
 package core
 
 import (
@@ -13,16 +9,13 @@ import (
 	"unicode/utf8"
 )
 
-// ErrInvalidPrecompiledMap refuses a malformed SentencePiece precompiled_charsmap blob.
 var ErrInvalidPrecompiledMap = errors.New("invalid precompiled charsmap")
 
-// precompiledNormalizer runs longest-prefix replacement using a SentencePiece Darts-clone trie.
 type precompiledNormalizer struct {
 	trie       []uint32
 	normalized []byte
 }
 
-// parsePrecompiledNormalizer decodes a base64-encoded SentencePiece precompiled_charsmap.
 func parsePrecompiledNormalizer(encoded string) (*precompiledNormalizer, error) {
 	if encoded == "" {
 		return &precompiledNormalizer{}, nil
@@ -48,7 +41,6 @@ func parsePrecompiledNormalizer(encoded string) (*precompiledNormalizer, error) 
 	return &precompiledNormalizer{trie: trie, normalized: norm}, nil
 }
 
-// Darts-clone DoubleArrayUnit bit accessors (frozen format in darts.h).
 func dartsHasLeaf(unit uint32) bool { return ((unit >> 8) & 1) == 1 }
 func dartsValue(unit uint32) uint32 { return unit & ((1 << 31) - 1) }
 func dartsLabel(unit uint32) uint32 { return unit & ((1 << 31) | 0xFF) }
@@ -56,8 +48,7 @@ func dartsOffset(unit uint32) uint32 {
 	return (unit >> 10) << ((unit & (1 << 9)) >> 6)
 }
 
-// longestPrefix returns the longest matching byte length and normalized string offset at the start
-// of input, or (0, 0) when no rule matches.
+// (0, 0) when no rule matches.
 func (p *precompiledNormalizer) longestPrefix(input string) (int, int) {
 	if len(p.trie) == 0 || len(input) == 0 {
 		return 0, 0
@@ -89,7 +80,6 @@ func (p *precompiledNormalizer) longestPrefix(input string) (int, int) {
 	return longestLen, longestVal
 }
 
-// lookupNormalized reads the NUL-terminated replacement string starting at offset.
 func (p *precompiledNormalizer) lookupNormalized(offset int) (string, bool) {
 	if offset < 0 || offset >= len(p.normalized) {
 		return "", false
@@ -101,8 +91,6 @@ func (p *precompiledNormalizer) lookupNormalized(offset int) (string, bool) {
 	return string(p.normalized[offset:end]), true
 }
 
-// Normalize transforms input by applying the longest matching rule at every byte position, passing
-// unmatched valid UTF-8 runes through unchanged.
 func (p *precompiledNormalizer) Normalize(input string) string {
 	if len(p.trie) == 0 || input == "" {
 		return input

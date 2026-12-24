@@ -1,6 +1,4 @@
-// The pure decisions of `person seal` and `person unseal` (#352, #668): which options and targets are refused,
-// what a seal changes, and the answer of a purge, which carries counts only so that no message text, subject,
-// address or file name can ever be printed.
+// The purge answer carries counts only, so no message text, subject, address or file name can be printed (#352, #668).
 
 package core
 
@@ -9,19 +7,15 @@ import (
 	"io/fs"
 )
 
-// SealOptionsValid reports whether the purge options of `person seal` make sense: `--apply` confirms a purge, so it
-// is refused without `--purge`. Pure.
 func SealOptionsValid(purge, apply bool) bool {
 	return purge || !apply
 }
 
-// SealAllowed reports whether a person may be sealed: never the owner. Pure.
+// The owner can never be sealed.
 func SealAllowed(isOwner bool) bool {
 	return !isOwner
 }
 
-// SealDecision answers the `scelle_le` value a seal at now leaves, from the stored one: a person already sealed
-// keeps the instant of the first seal and nothing changes. Pure.
 func SealDecision(sealedAt, now string) (string, bool) {
 	if IsPersonSealed(sealedAt) {
 		return sealedAt, false
@@ -29,8 +23,7 @@ func SealDecision(sealedAt, now string) (string, bool) {
 	return now, true
 }
 
-// SealPurgeCounts is what a purge removes or detaches, and what its dry run announces. Every field is a number:
-// nothing of the purged messages can travel in it.
+// Numbers only: nothing of the purged messages can travel in it.
 type SealPurgeCounts struct {
 	Messages                int64
 	Attachments             int64
@@ -62,8 +55,7 @@ type SealPurgeCounts struct {
 	DetachedSends           int64
 }
 
-// AttachmentFileAction is what `person seal --purge --apply` does with one recorded attachment path from its Lstat
-// result: only a regular file may be removed.
+// Only a regular file may be removed.
 type AttachmentFileAction int
 
 const (
@@ -72,23 +64,17 @@ const (
 	AttachmentFileFailed
 )
 
-// AttachmentFileOutcome counts what `person seal --purge --apply` did with the recorded attachment files after the
-// database commit.
 type AttachmentFileOutcome struct {
 	Deleted int64
 	Missing int64
 	Failed  int64
 }
 
-// CanRemoveAttachmentFile reports whether a recorded path may be unlinked given its Lstat file mode: only a
-// regular file, never a symbolic link, directory, or special file. Pure.
+// Only a regular file: never a symbolic link, a directory or a special file.
 func CanRemoveAttachmentFile(mode fs.FileMode) bool {
 	return mode.IsRegular()
 }
 
-// DecideAttachmentFileRemoval decides the action for one recorded path from Lstat's error and mode: missing files
-// count as missing, non-regular entries and any other Lstat errors count as failed, and only regular files are
-// eligible for deletion. Pure.
 func DecideAttachmentFileRemoval(lstatErr error, mode fs.FileMode) AttachmentFileAction {
 	if lstatErr != nil {
 		if errors.Is(lstatErr, fs.ErrNotExist) {
@@ -102,8 +88,6 @@ func DecideAttachmentFileRemoval(lstatErr error, mode fs.FileMode) AttachmentFil
 	return AttachmentFileDelete
 }
 
-// AttachmentFilesValue shapes the `attachment_files` block of a purge: recorded vs untracked in a dry run, and
-// deleted / missing / failed / untracked once applied. Pure.
 func AttachmentFilesValue(recorded, untracked int64, applied bool, outcome AttachmentFileOutcome) Value {
 	number := func(key string, n int64) Field { return Field{Key: key, Value: IntValue(n)} }
 	if !applied {
@@ -120,8 +104,7 @@ func AttachmentFilesValue(recorded, untracked int64, applied bool, outcome Attac
 	))
 }
 
-// SealPurgeValue is the answer block of a purge: a dry run unless applied, with the backup taken before the
-// deletion (empty for a dry run). Pure.
+// The backup is taken before the deletion; empty for a dry run.
 func SealPurgeValue(counts SealPurgeCounts, outcome AttachmentFileOutcome, applied bool, backupPath, note string) Value {
 	number := func(key string, n int64) Field { return Field{Key: key, Value: IntValue(n)} }
 	block := ObjectValue(NewOrderedObject(

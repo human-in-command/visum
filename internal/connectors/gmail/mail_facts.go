@@ -1,7 +1,4 @@
-// The typed mail fields of a Gmail message (visum#813): the headers and labels that the format=full
-// response already carries, read by the shared wire parser, plus the owner's flag and the Bcc of the sent
-// copy. It exists so that parse.go stays under its size limit and the mapping is tested on its own. Pure:
-// no request, no store, no clock.
+// The typed fields of a Gmail mail (visum#813).
 
 package gmail
 
@@ -12,12 +9,10 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// gmailAuthServID is the authserv-id Google writes on every mail it receives. Only its Authentication-Results
-// count for DMARC: a result a sender wrote under another authserv-id is never read.
+// Only its Authentication-Results count for DMARC.
 const gmailAuthServID = "mx.google.com"
 
-// mailFacts reads the typed fields of a Gmail message. The result still holds what the sender set: every use
-// goes through core.SourceMailFacts.Trusted. meetingType is the iCalendar method found inline, "" if none.
+// The sender's values are not trusted: every use goes through core.SourceMailFacts.Trusted.
 func mailFacts(raw gmailMessage, meetingType string) *core.SourceMailFacts {
 	list := []wire.Header{}
 	if raw.Payload != nil {

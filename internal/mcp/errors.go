@@ -1,7 +1,3 @@
-// Error mapping for the MCP tool layer: Visum core.ErrorBlock and []core.Refusal are mapped verbatim into
-// MCP tool error details (isError: true), preserving code, exit, family, message, reason, fix, subcode,
-// retry_after and refusals without losing any guardrail information.
-
 package mcp
 
 import (
@@ -10,8 +6,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ToolError is the structured error details of an MCP tool result when IsError is true. It mirrors the
-// ErrorBlock of the Visum envelope plus the refusals.
 type ToolError struct {
 	Code       string         `json:"code"`
 	Exit       int            `json:"exit"`
@@ -24,8 +18,6 @@ type ToolError struct {
 	Refusals   []core.Refusal `json:"refusals,omitempty"`
 }
 
-// MapBlock maps a Visum core.ErrorBlock and its refusals into a ToolError, preserving every field of the block
-// and of each refusal.
 func MapBlock(block core.ErrorBlock, refusals []core.Refusal) ToolError {
 	t := ToolError{
 		Code:       block.Code,
@@ -43,8 +35,6 @@ func MapBlock(block core.ErrorBlock, refusals []core.Refusal) ToolError {
 	return t
 }
 
-// ExtractToolError inspects an error returned by a tool handler and, when it carries a Visum failure, maps
-// its block and refusals into a ToolError.
 func ExtractToolError(err error) (ToolError, bool) {
 	var failure core.Failure
 	if !errors.As(err, &failure) {

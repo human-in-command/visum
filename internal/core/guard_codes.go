@@ -1,10 +1,7 @@
-// The refusal codes the pure guardrails of this package emit, spelled as the public `error.code` of the catalogue
-// (`locales/errors.json`). A guardrail names its refusal through one of these constants, never by a literal:
-// a test checks that each one is in the catalogue, in the guardrail family (exit 3).
+// Spelled as the public error.code of the catalogue: a guardrail names its refusal through one of these, never by a literal.
 
 package core
 
-// The codes of a refused send, reaction or calendar write.
 const (
 	CodeAutoSuspended             = "auto_suspended"
 	CodeAutoSendCapReached        = "auto_send_cap_reached"

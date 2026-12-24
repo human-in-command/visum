@@ -1,8 +1,3 @@
-// Reading a follow-up rule written as JSON (visum#805): the shape refusals (unknown or duplicated key,
-// unknown fact, wrong JSON type) are decided here, before any reference is resolved. Names of people,
-// conversations and the like are resolved by the caller, through a function it hands in: no database
-// here.
-
 package core
 
 import (
@@ -20,11 +15,8 @@ type FollowRuleRef struct {
 	ID   int64
 }
 
-// FollowRuleResolver turns the reference of a row-id fact into its id. It refuses an unknown or ambiguous
-// name with its own error.
 type FollowRuleResolver func(fact FollowFact, ref FollowRuleRef) (int64, error)
 
-// followPublicSpellings are the public English spellings of the values stored in another one.
 var followPublicSpellings = map[FollowFact]map[string]string{
 	FactNature: {"human": "humain", "list": "liste"}, //nolint:misspell // stored natures shared with Python
 	FactChannelType: {
@@ -32,19 +24,17 @@ var followPublicSpellings = map[FollowFact]map[string]string{
 	},
 }
 
-// followRuleExample is the rule a refusal of unreadable JSON shows.
 const followRuleExample = `{"when":{"domain":"shop.example"},"level":"mute"}`
 
-// followRuleError is a usage refusal of a rule, worded by the catalogue.
 func followRuleError(tr *Translator, key string, params ...Param) error {
 	return &AppError{Reason: tr.T("msg.follow_rule."+key, params...)}
 }
 
-// followJSON is a JSON value that keeps the order and the repetitions of object keys.
+// Keeps object keys in order and repeated, so that a duplicated key can be refused.
 type followJSON struct {
 	object  []followMember
 	list    []followJSON
-	scalar  any // string, json.Number, bool or nil
+	scalar  any
 	isMap   bool
 	isArray bool
 }
@@ -92,8 +82,6 @@ func readFollowJSON(dec *json.Decoder, depth int) (followJSON, error) {
 	return out, err
 }
 
-// ParseFollowRule reads a rule written as JSON (`{"when":{…},"unless":[{…}],"level":"…","priority":N}`)
-// and resolves its references. The result still has to pass ValidateFollowConditionRule.
 func ParseFollowRule(text string, resolve FollowRuleResolver, tr *Translator) (FollowConditionRule, error) {
 	dec := json.NewDecoder(bytes.NewReader([]byte(text)))
 	dec.UseNumber()

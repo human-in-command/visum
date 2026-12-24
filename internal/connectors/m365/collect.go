@@ -1,6 +1,3 @@
-// One pass of collection (ported from `collecter` of `assistant/connecteurs/m365/connecteur.py`): the sections run one
-// after the other, and one that fails gives nothing, keeps its cursor and does not stop the others.
-
 package m365
 
 import (
@@ -13,23 +10,20 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// The names of the sections, shared with Python.
 const (
 	sectionMails    = "mails"
-	sectionCalendar = "agenda" // the name of its cursor too
+	sectionCalendar = "agenda"
 	sectionChats    = "chats"
 	sectionTeams    = "canaux_equipe" //nolint:misspell // stored name, shared with Python
 	sectionNotes    = "notes"
 )
 
-// pass is what the sections of one collection share.
 type pass struct {
 	*Connector
 	request core.CollectRequest
 	owner   core.SourceAccount
 }
 
-// part is what a section works on: the pass, and where it puts what it finds.
 type part struct {
 	*pass
 	found *core.Collection
@@ -39,14 +33,11 @@ func (p part) warn(key string, params ...core.Param) {
 	p.found.Warnings = append(p.found.Warnings, p.environment.Translator.T(key, params...))
 }
 
-// section reads one part of the account into found, and says whether it was never read before. Its cursors are put in
-// found too: they are kept only when it succeeds.
 type section struct {
 	name string
 	read func(ctx context.Context, p *pass, found *core.Collection) (initial bool, err error)
 }
 
-// sections are those of a pass.
 func sections(request core.CollectRequest) []section {
 	mails, calendar := section{sectionMails, collectMails}, section{sectionCalendar, collectCalendar}
 	notes := section{sectionNotes, collectNotes}
@@ -66,16 +57,13 @@ func sections(request core.CollectRequest) []section {
 	return run
 }
 
-// sectionParts is the part each section reads.
 var sectionParts = map[string]core.Part{sectionMails: core.PartMail, sectionCalendar: core.PartCalendar,
 	sectionChats: core.PartChat, sectionTeams: core.PartChat, sectionNotes: core.PartChat}
 
-// sectionsWithin leaves out the sections of a part that is off: it is neither read nor failed.
 func sectionsWithin(run []section, parts core.AccountParts) []section {
 	return slices.DeleteFunc(run, func(one section) bool { return !parts.Allows(sectionParts[one.name], core.LevelRead) })
 }
 
-// Collect runs one pass.
 func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (core.Collection, error) {
 	c.graph.throttle.forget() // a connector may serve several passes: the 429 of one says nothing of the next
 	parts, err := c.parts()
@@ -128,7 +116,7 @@ func emptyCollection() core.Collection {
 		InitialSections: []string{}, FailedSections: []string{}, Warnings: []string{}}
 }
 
-// merge adds what a section found. A null cursor stays in the collection: it tells the store to take its own away.
+// A null cursor stays in the collection: it tells the store to drop its own.
 func merge(out *core.Collection, found core.Collection) {
 	out.Channels = append(out.Channels, found.Channels...)
 	out.Messages = append(out.Messages, found.Messages...)
@@ -151,7 +139,6 @@ func dropNullCursors(cursors core.ConnectorCursors) {
 	}
 }
 
-// uniqueChannels keeps the first mention of each channel.
 func uniqueChannels(channels []core.SourceChannel) []core.SourceChannel {
 	seen := map[string]bool{}
 	return slices.DeleteFunc(channels, func(channel core.SourceChannel) bool {
@@ -161,7 +148,6 @@ func uniqueChannels(channels []core.SourceChannel) []core.SourceChannel {
 	})
 }
 
-// endsPass says that nothing more can be read: the caller gave up, or the owner has to sign in again.
 func endsPass(ctx context.Context, err error) bool {
 	if err == nil {
 		return false
@@ -170,7 +156,7 @@ func endsPass(ctx context.Context, err error) bool {
 	return ctx.Err() != nil || errors.As(err, &failure) && failure.Code == core.CodeAuthRequired
 }
 
-// cursor decodes one stored cursor. One that cannot be read is an absent one: its section starts again.
+// One that cannot be read is an absent one: its section starts again.
 func cursor[T any](cursors core.ConnectorCursors, name string) (value T, stored bool) {
 	raw := cursors[name]
 	if len(raw) == 0 || string(raw) == "null" {
@@ -183,7 +169,6 @@ func cursor[T any](cursors core.ConnectorCursors, name string) (value T, stored 
 	return read, true
 }
 
-// setCursor encodes a cursor, as the store keeps it.
 func setCursor(cursors core.ConnectorCursors, name string, value any) error {
 	encoded, err := json.Marshal(value)
 	if err != nil {

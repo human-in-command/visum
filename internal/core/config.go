@@ -1,9 +1,4 @@
-// The configuration file as the pure core sees it (ported from `assistant/config.py`): an INI parser with
-// Python configparser semantics (lower-cased keys, `=` or `:` delimiters, `#`/`;` whole-line comments,
-// indented continuation lines, duplicates refused), the built-in defaults laid under the file, the retired
-// settings a file may no longer hold, and the isolated demo configuration. No file is read here: parsing is
-// pure, the platform layer hands the bytes over. Interpolation (`%(...)s`) is not applied: a value is read
-// as written.
+// Pure: no file is read here. Interpolation (`%(...)s`) is not applied: a value is read as written.
 
 package core
 
@@ -13,26 +8,21 @@ import (
 	"strings"
 )
 
-// iniSection is one section of an INIFile: options in insertion order (the order the Python implementation
-// iterates sections and keys in), with lower-cased keys.
 type iniSection struct {
 	order   []string
 	options map[string]string
 }
 
-// INIFile is a parsed configuration: sections in insertion order, each option lower-cased, values as
-// written. It implements the Config and MutableConfig ports of the core; the zero value holds nothing.
+// The zero value holds nothing.
 type INIFile struct {
 	order    []string
 	sections map[string]*iniSection
 }
 
-// NewINI returns an empty configuration.
 func NewINI() *INIFile {
 	return &INIFile{sections: map[string]*iniSection{}}
 }
 
-// section returns the named section, or nil.
 func (f *INIFile) section(name string) *iniSection {
 	if f == nil || f.sections == nil {
 		return nil
@@ -40,7 +30,6 @@ func (f *INIFile) section(name string) *iniSection {
 	return f.sections[name]
 }
 
-// ensureSection returns the named section, created empty at the end if absent.
 func (f *INIFile) ensureSection(name string) *iniSection {
 	if s := f.section(name); s != nil {
 		return s
@@ -54,7 +43,6 @@ func (f *INIFile) ensureSection(name string) *iniSection {
 	return s
 }
 
-// Sections lists the section names in insertion order.
 func (f *INIFile) Sections() []string {
 	if f == nil {
 		return nil
@@ -62,12 +50,10 @@ func (f *INIFile) Sections() []string {
 	return append([]string(nil), f.order...)
 }
 
-// HasSection reports whether the section exists.
 func (f *INIFile) HasSection(name string) bool {
 	return f.section(name) != nil
 }
 
-// Value answers the raw value of an option, and whether it is declared (Config port).
 func (f *INIFile) Value(section, key string) (string, bool) {
 	s := f.section(section)
 	if s == nil {
@@ -77,18 +63,15 @@ func (f *INIFile) Value(section, key string) (string, bool) {
 	return v, ok
 }
 
-// Opt answers the value of an option, "" when the section or the option is absent, like the Python
-// `conf.get(section, key, fallback="")`.
+// "" when the section or the option is absent.
 func (f *INIFile) Opt(section, key string) string {
 	v, _ := f.Value(section, key)
 	return v
 }
 
-// falseWords are the INI spellings of false (`_FAUX` in the Python settings); anything else is true.
 var falseWords = map[string]bool{"0": true, "false": true, "non": true, "no": true, "off": true}
 
-// BoolINI reads a value as a yes/no: "" keeps def, the false words are false, everything else is true
-// (`_bool_ini`). It answers false when the option is absent.
+// "" keeps def; everything but the false words is true.
 func BoolINI(value string, def bool) bool {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
@@ -97,7 +80,6 @@ func BoolINI(value string, def bool) bool {
 	return !falseWords[strings.ToLower(trimmed)]
 }
 
-// Bool answers the value of an option read as yes/no, and whether it is declared (Config port).
 func (f *INIFile) Bool(section, key string) (bool, bool) {
 	s := f.section(section)
 	if s == nil {
@@ -110,8 +92,6 @@ func (f *INIFile) Bool(section, key string) (bool, bool) {
 	return BoolINI(v, true), true
 }
 
-// Int answers the value of an option read as a whole number, and whether it is declared and readable
-// (Config port).
 func (f *INIFile) Int(section, key string) (int, bool) {
 	v, ok := f.Value(section, key)
 	if !ok {
@@ -124,7 +104,7 @@ func (f *INIFile) Int(section, key string) (int, bool) {
 	return n, true
 }
 
-// Section returns a copy of a whole section (Config port): changing it changes nothing.
+// A copy: changing it changes nothing.
 func (f *INIFile) Section(name string) map[string]string {
 	s := f.section(name)
 	if s == nil {
@@ -137,7 +117,6 @@ func (f *INIFile) Section(name string) map[string]string {
 	return out
 }
 
-// Set writes an option (MutableConfig port), creating the section at the end when absent.
 func (f *INIFile) Set(section, key, value string) error {
 	key = strings.ToLower(key)
 	s := f.ensureSection(section)
@@ -148,7 +127,6 @@ func (f *INIFile) Set(section, key, value string) error {
 	return nil
 }
 
-// Delete removes an option and reports whether it was there (MutableConfig port).
 func (f *INIFile) Delete(section, key string) bool {
 	s := f.section(section)
 	if s == nil {
@@ -168,7 +146,6 @@ func (f *INIFile) Delete(section, key string) bool {
 	return true
 }
 
-// Clone returns a deep copy: changing one changes nothing in the other.
 func (f *INIFile) Clone() *INIFile {
 	out := NewINI()
 	if f == nil {
@@ -184,7 +161,6 @@ func (f *INIFile) Clone() *INIFile {
 	return out
 }
 
-// setOrdered writes an already lower-cased key, keeping first-insertion order on replace.
 func (s *iniSection) setOrdered(key, value string) error {
 	if _, exists := s.options[key]; !exists {
 		s.order = append(s.order, key)
@@ -193,8 +169,6 @@ func (s *iniSection) setOrdered(key, value string) error {
 	return nil
 }
 
-// Overlay lays another file over this one (the way `read_dict` then `read` lay the file over the defaults
-// in the Python loader): every section and option of other replaces or appends here.
 func (f *INIFile) Overlay(other *INIFile) {
 	if other == nil {
 		return
@@ -208,10 +182,7 @@ func (f *INIFile) Overlay(other *INIFile) {
 	}
 }
 
-// ParseINI parses configuration bytes. A line is a `[section]` header, an option (`key = value` or
-// `key : value`, key lower-cased), a continuation of the previous value (indented), a whole-line comment
-// (`#` or `;`) or blank; anything else is refused, as the Python parser refuses it. A repeated section or
-// option is refused, never silently merged. No default section: an option before any header is an error.
+// A repeated section or option is refused, never merged; an option before any header is an error.
 func ParseINI(data []byte) (*INIFile, error) {
 	f := NewINI()
 	current := (*iniSection)(nil)
@@ -238,7 +209,7 @@ func ParseINI(data []byte) (*INIFile, error) {
 			lastKey = ""
 			continue
 		}
-		if line[0] == ' ' || line[0] == '\t' { // a continuation of the previous value
+		if line[0] == ' ' || line[0] == '\t' {
 			if current == nil || lastKey == "" {
 				return nil, fmt.Errorf("line %d: continuation outside any option", lineNo)
 			}
@@ -249,8 +220,7 @@ func ParseINI(data []byte) (*INIFile, error) {
 		if current == nil {
 			return nil, fmt.Errorf("line %d: option %q before any section header", lineNo, trimmed)
 		}
-		// The first `=` or `:` of the line delimits the key, as the Python parser does: a value may hold
-		// the other sign (`url: https://example.com/?a=b`).
+		// The first `=` or `:` delimits the key: a value may hold the other sign.
 		cut := strings.IndexAny(trimmed, "=:")
 		if cut < 0 {
 			return nil, fmt.Errorf("line %d: %q is neither an option nor a section header", lineNo, trimmed)
@@ -269,24 +239,20 @@ func ParseINI(data []byte) (*INIFile, error) {
 	return f, nil
 }
 
-// RetiredSetting is a setting removed before 1.0 (visum#123): a file that still holds one is refused with
-// this sentence, never read as before and never ignored.
+// A setting removed before 1.0 (visum#123): a file that still holds it is refused, never read or ignored.
 type RetiredSetting struct {
 	Section     string
 	Option      string
 	Value       string // the refused value; "" refuses the option itself
-	Replacement string // what to use instead, as shown to the owner
+	Replacement string
 }
 
-// RetiredSettings is the closed list of the removed settings (`REGLAGES_RETIRES`).
 var RetiredSettings = []RetiredSetting{
 	{Section: "general", Option: "lang", Replacement: "[general] langue"},
 	{Section: "notification", Option: "bridge_cmd", Replacement: "[bridge] cmd"},
 	{Section: "notification", Option: "mode", Value: "commande", Replacement: "[notification] mode = command"},
 }
 
-// FindRetiredSettings lists what a configuration file still holds of RetiredSettings, one sentence each,
-// in the order of the closed list (`reglages_retires`). Pure: a file in, sentences out.
 func FindRetiredSettings(f *INIFile) []string {
 	out := []string{}
 	for _, r := range RetiredSettings {
@@ -305,18 +271,15 @@ func FindRetiredSettings(f *INIFile) []string {
 	return out
 }
 
-// CollectSection is the INI section of the collection window, as the Python implementation writes it
-// (a French word the file has kept: the section name is data, never prose).
+// Section name kept as stored in assistant.ini: data, never prose.
 const CollectSection = "collecte" //nolint:misspell // existing assistant.ini section name
 
-// defaultEntries is one section of the built-in defaults, in the order the Python loader declares them.
 type defaultEntries struct {
 	section string
 	options []struct{ key, value string }
 }
 
-// defaultSections is `_DEFAUTS_COMMUNS`: no secret, nothing an owner is forced to guess. The `base` and
-// Windows `recherche` entries are added by DefaultINI, which knows the system.
+// No secret here: the defaults hold nothing an owner is forced to guess.
 var defaultSections = []defaultEntries{
 	{"general", []struct{ key, value string }{
 		{"fuseau", ""},
@@ -380,9 +343,7 @@ var defaultSections = []defaultEntries{
 	{"gmail", []struct{ key, value string }{{"agendas", "*"}}},
 }
 
-// DefaultINI is the built-in configuration of a system (`defauts`): the common sections, then `[base]`
-// chemin`, and under Windows the semantic search cut (`[recherche] actif = 0`): it runs a child process
-// only on Linux and macOS.
+// Under Windows the semantic search is cut: it runs a child process only on Linux and macOS.
 func DefaultINI(system System) *INIFile {
 	f := NewINI()
 	for _, d := range defaultSections {
@@ -400,10 +361,8 @@ func DefaultINI(system System) *INIFile {
 	return f
 }
 
-// DemoINI is the configuration of a trial base (`visum demo`, `charger_demo`): the defaults alone,
-// connector `demo`, semantic search cut. Nothing of the workstation is carried over (no account, no
-// connector, no bridge): a real configuration present cannot make a real account join the trial base.
-// Only the language and the zone already chosen stay, as parameters.
+// Nothing of the workstation is carried over: a real configuration cannot make a real account join the trial base.
+// Only the language and the zone stay.
 func DemoINI(lang, timezone string) *INIFile {
 	f := DefaultINI(SystemLinux)
 	_ = f.Set("general", "langue", lang)

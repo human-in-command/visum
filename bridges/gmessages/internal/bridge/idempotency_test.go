@@ -28,12 +28,10 @@ func TestIdempotencyStoreLifecycleAndZeroPII(t *testing.T) {
 		t.Fatalf("Begin = (%v, %+v, %v), want BeginAcquired", outcome, rec, err)
 	}
 
-	// Same key while in flight -> BeginInFlight.
 	if out2, _, err := store.Begin("visum-PF-1-abc", h, "tmp-002"); err != nil || out2 != BeginInFlight {
 		t.Fatalf("in-flight Begin = (%v, %v), want BeginInFlight", out2, err)
 	}
 
-	// Same key with different payload -> BeginConflict.
 	otherHash := HashSendPayload(SendRequest{Phone: "+33639980199", Text: "Different text"})
 	if out3, _, err := store.Begin("visum-PF-1-abc", otherHash, "tmp-003"); err != nil || out3 != BeginConflict {
 		t.Fatalf("conflict Begin = (%v, %v), want BeginConflict", out3, err)
@@ -52,7 +50,6 @@ func TestIdempotencyStoreLifecycleAndZeroPII(t *testing.T) {
 		t.Fatalf("CompleteSuccess: %v", err)
 	}
 
-	// Verify 0600 permissions and zero content/phone leakage on disk.
 	if runtime.GOOS != "windows" {
 		fi, err := os.Stat(storePath)
 		if err != nil {
@@ -71,7 +68,6 @@ func TestIdempotencyStoreLifecycleAndZeroPII(t *testing.T) {
 		t.Errorf("idempotency store leaked message body or phone number on disk")
 	}
 
-	// Subsequent Begin replays cached result without re-acquiring.
 	out4, rec4, err := store.Begin("visum-PF-1-abc", h, "tmp-004")
 	if err != nil || out4 != BeginReplay || rec4.SendResult == nil || *rec4.SendResult.MessageID != "5099" {
 		t.Fatalf("replay Begin = (%v, %+v, %v)", out4, rec4, err)
@@ -91,7 +87,6 @@ func TestIdempotencyCrashRecoveryPromotesInFlightToUncertain(t *testing.T) {
 		t.Fatalf("s1.Begin = (%v, %v)", outcome, err)
 	}
 
-	// Simulate bridge restart while key was still in_flight.
 	s2, err := NewIdempotencyStore(storePath, func() time.Time { return now.Add(time.Minute) })
 	if err != nil {
 		t.Fatalf("NewIdempotencyStore s2: %v", err)

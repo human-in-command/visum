@@ -1,5 +1,4 @@
-// The wire format: a frame is a 1-byte type, a 4-byte big-endian payload length and the payload. Each type has
-// its own maximum size, checked before anything is allocated; unknown types and truncated frames are refused.
+// Each type's maximum size is checked before anything is allocated.
 
 package ipc
 
@@ -10,10 +9,9 @@ import (
 	"io"
 )
 
-// FrameType says what the payload of a frame holds.
 type FrameType byte
 
-// The frame types. A request goes from the client to the server, the four others the opposite way.
+// A request goes from the client to the server, the four others the opposite way.
 const (
 	FrameRequest FrameType = iota + 1
 	FrameStdout
@@ -22,18 +20,15 @@ const (
 	FrameError
 )
 
-// Size limits of a payload, by frame type.
 const (
-	// MaxOutputFrame bounds a stdout, stderr or error frame; longer output is split across frames.
 	MaxOutputFrame = 64 << 10
-	// MaxRequestFrame bounds an encoded request: MaxStdin in base64, plus arguments and environment.
+	// Larger than MaxStdin: the stdin travels in base64, plus arguments and environment.
 	MaxRequestFrame = 8 << 20
 
 	exitPayloadSize = 4
 	frameHeaderSize = 5
 )
 
-// Refusals of the frame codec.
 var (
 	ErrUnknownFrame   = errors.New("ipc: unknown frame type")
 	ErrFrameTooLarge  = errors.New("ipc: frame too large")
@@ -41,13 +36,11 @@ var (
 	ErrBadFrame       = errors.New("ipc: malformed frame")
 )
 
-// Frame is one decoded frame.
 type Frame struct {
 	Type    FrameType
 	Payload []byte
 }
 
-// maxPayload is the size limit of a frame type, ok=false when the type is unknown.
 func maxPayload(t FrameType) (int, bool) {
 	switch t {
 	case FrameRequest:
@@ -60,7 +53,6 @@ func maxPayload(t FrameType) (int, bool) {
 	return 0, false
 }
 
-// EncodeFrame renders a frame as its wire bytes.
 func EncodeFrame(f Frame) ([]byte, error) {
 	limit, known := maxPayload(f.Type)
 	if !known {
@@ -75,8 +67,7 @@ func EncodeFrame(f Frame) ([]byte, error) {
 	return append(out, f.Payload...), nil
 }
 
-// DecodeFrame reads the next frame of r. It answers io.EOF when r ends between two frames and
-// ErrTruncatedFrame when it ends inside one.
+// io.EOF between two frames, ErrTruncatedFrame inside one.
 func DecodeFrame(r io.Reader) (Frame, error) {
 	var header [frameHeaderSize]byte
 	if _, err := io.ReadFull(r, header[:]); err != nil {
@@ -104,14 +95,12 @@ func DecodeFrame(r io.Reader) (Frame, error) {
 	return Frame{Type: kind, Payload: payload}, nil
 }
 
-// EncodeExit is the payload of an exit frame.
 func EncodeExit(code int) []byte {
 	out := make([]byte, exitPayloadSize)
 	binary.BigEndian.PutUint32(out, uint32(int32(code)))
 	return out
 }
 
-// DecodeExit reads the exit code of an exit frame's payload.
 func DecodeExit(payload []byte) (int, error) {
 	if len(payload) != exitPayloadSize {
 		return 0, fmt.Errorf("%w: exit payload of %d bytes", ErrBadFrame, len(payload))

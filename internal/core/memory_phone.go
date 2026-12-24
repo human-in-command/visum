@@ -1,7 +1,4 @@
-// E.164 phone numbers (ported from `assistant/noyau/telephone.py`): pure normalization, no
-// network, no database. The default country code comes from `[general] default_country_code`
-// (empty by default: no country code is ever guessed). An ambiguous, short or alphanumeric
-// sender is refused, never repaired.
+// No country code is ever guessed. An ambiguous, short or alphanumeric sender is refused, never repaired.
 
 package core
 
@@ -13,12 +10,8 @@ import (
 	"unicode"
 )
 
-// ErrInvalidPhoneNumber refuses a text that is not a normalizable E.164 number
-// (`telephone.NumeroInvalide`).
 var ErrInvalidPhoneNumber = errors.New("phone number cannot be normalized to E.164")
 
-// The kinds of a phone refusal: where the normalization failed, so a write can render the
-// catalogue message of `telephone.normaliser` with the right parameters.
 const (
 	PhoneRefusalEmpty             = "empty"
 	PhoneRefusalChars             = "chars"
@@ -27,8 +20,6 @@ const (
 	PhoneRefusalNational          = "national"
 )
 
-// PhoneRefusal is the structured refusal of NormalizePhoneNumber: the kind of failure, and the
-// human error it carries.
 type PhoneRefusal struct {
 	Kind string
 	Err  error
@@ -36,12 +27,8 @@ type PhoneRefusal struct {
 
 func (r *PhoneRefusal) Error() string { return r.Err.Error() }
 
-// Unwrap keeps the catalogue error: `errors.Is(err, ErrInvalidPhoneNumber)` still holds.
 func (r *PhoneRefusal) Unwrap() error { return ErrInvalidPhoneNumber }
 
-// PhoneRefusalFailure renders the catalogue refusal of a phone normalization failure, exactly as
-// `telephone.normaliser` raises it (`ErreurUsage(str(e))`): the translated message, with the text
-// as given and the country code applied. An error that is not a PhoneRefusal passes through.
 func PhoneRefusalFailure(failure error, text, defaultCode string, tr *Translator) error {
 	var refusal *PhoneRefusal
 	if !errors.As(failure, &refusal) {
@@ -68,18 +55,13 @@ func PhoneRefusalFailure(failure error, text, defaultCode string, tr *Translator
 	}
 }
 
-// ErrInvalidCountryCode refuses a country code outside 1 to 3 digits not starting with 0 (the
-// ValueError of `telephone._valider_indicatif`).
 var ErrInvalidCountryCode = errors.New("invalid country code")
 
 var countryCodePattern = regexp.MustCompile(`^[1-9][0-9]{0,2}$`)
 
-// zeroInParens is the "(0)" a caller writes after the country code of an international number
-// (`_RE_ZERO_PARENTHESES`).
 var zeroInParens = regexp.MustCompile(`^([\s.\-]*[1-9][0-9]{0,2}[\s.\-]*)\(\s*0\s*\)`)
 
-// ValidateCountryCode reads a configured country code (« 33 », « +33 », « 1 »…) and answers
-// its digits without the plus, "" for an empty code. Anything else is refused.
+// The digits without the plus; "" for an empty code.
 func ValidateCountryCode(code string) (string, error) {
 	brut := strings.TrimSpace(code)
 	if brut == "" {
@@ -92,8 +74,6 @@ func ValidateCountryCode(code string) (string, error) {
 	return digits, nil
 }
 
-// phoneCharsAllowed is the alphabet of a number: digits, plus, and the usual separators
-// (`_RE_CARACTERES`).
 func phoneCharsAllowed(s string) bool {
 	for _, r := range s {
 		switch {
@@ -107,7 +87,6 @@ func phoneCharsAllowed(s string) bool {
 	return true
 }
 
-// stripPhoneSeparators drops spaces, dots, hyphens and parentheses (`_RE_SEPARATEURS`).
 func stripPhoneSeparators(s string) string {
 	var b strings.Builder
 	for _, r := range s {
@@ -119,17 +98,8 @@ func stripPhoneSeparators(s string) string {
 	return b.String()
 }
 
-// NormalizePhoneNumber normalizes text to E.164 (« +<8..15 digits ») or refuses it:
-//
-//   - spaces, dots, hyphens and parentheses go (and « (0) » right after a « + » or « 00 »);
-//   - « 00 » at the head is worth « + »;
-//   - any letter or other sign is refused, and « + » is allowed only at the head;
-//   - after « + »: 8 to 15 digits, none leading with 0;
-//   - national form: a country code is required — countryCode when it is given (an empty
-//     string included), else defaultCountryCode; a leading 0 drops one zero, except for
-//     country code 39 which keeps it; country code 1 takes exactly 10 digits.
-//
-// Pure: the caller resolves which code applies and passes both.
+// A letter or other sign is refused, never repaired. A nil countryCode uses defaultCountryCode;
+// an empty one means no country code.
 func NormalizePhoneNumber(text string, countryCode *string, defaultCountryCode string) (string, error) {
 	fail := func(kind, reason string) (string, error) {
 		return "", &PhoneRefusal{Kind: kind, Err: fmt.Errorf("%w: %s", ErrInvalidPhoneNumber, reason)}
@@ -202,8 +172,7 @@ func NormalizePhoneNumber(text string, countryCode *string, defaultCountryCode s
 	return "+" + complete, nil
 }
 
-// TryNormalizePhoneNumber is NormalizePhoneNumber for a best-effort read: "", false when the
-// text is not a number (`telephone.essayer`).
+// Best-effort read: a text that is not a number gives "", false; the refusal is dropped on purpose.
 func TryNormalizePhoneNumber(text string, countryCode *string, defaultCountryCode string) (string, bool) {
 	normalized, err := NormalizePhoneNumber(text, countryCode, defaultCountryCode)
 	if err != nil {

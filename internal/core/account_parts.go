@@ -1,6 +1,4 @@
-// The parts of an account (mail, calendar, chat) and the level the owner chose for each, read from the keys of
-// `[compte.<slug>]` (visum#908). A key that is absent restricts nothing: the account behaves as it did before these
-// keys existed. Pure: a parsed configuration in, levels out.
+// Absent part keys restrict nothing: the account behaves as before they existed (visum#908).
 
 package core
 
@@ -10,46 +8,42 @@ import (
 	"strings"
 )
 
-// Part is a part of an account. Its value is the name of its key in the configuration.
+// The value is the name of its configuration key.
 type Part string
 
-// The parts an account may have.
 const (
 	PartMail     Part = "mail"
 	PartCalendar Part = "calendar"
 	PartChat     Part = "chat"
 )
 
-// PartLevel is how much of a part Visum may use; "" says the owner chose nothing.
+// PartLevel is how much of a part Visum may use; empty means the owner chose nothing.
 type PartLevel string
 
-// The levels. A part takes only those partLevels lists for it.
 const (
 	LevelOff   PartLevel = "off"
 	LevelRead  PartLevel = "read"
-	LevelDraft PartLevel = "draft" // leaves a mail as a draft, sends nothing
+	LevelDraft PartLevel = "draft"
 	LevelSend  PartLevel = "send"
 	LevelWrite PartLevel = "write"
 )
 
-// Parts is every part, in the order they are told.
 var Parts = []Part{PartMail, PartCalendar, PartChat}
 
-// partLevels are the levels of each part, the narrowest first.
 var partLevels = map[Part][]PartLevel{
 	PartMail:     {LevelOff, LevelRead, LevelDraft, LevelSend},
 	PartCalendar: {LevelOff, LevelRead, LevelWrite},
 	PartChat:     {LevelOff, LevelRead, LevelSend},
 }
 
-// AccountParts are the levels chosen for an account, "" for a part its section says nothing about.
+// Empty level: the account's section says nothing about the part.
 type AccountParts struct {
 	Mail     PartLevel
 	Calendar PartLevel
 	Chat     PartLevel
 }
 
-// Level is the level chosen for a part, "" when none was.
+// Empty when none was chosen.
 func (p AccountParts) Level(part Part) PartLevel {
 	switch part {
 	case PartMail:
@@ -73,11 +67,10 @@ func (p *AccountParts) set(part Part, level PartLevel) {
 	}
 }
 
-// Chosen says whether any part has a level: without one, nothing changes for the account.
+// Without a level, nothing changes for the account.
 func (p AccountParts) Chosen() bool { return p != AccountParts{} }
 
-// Allows says whether a use of a part that needs the level `need` is within what was chosen. A part without a level
-// allows everything; a part or a level that does not exist allows nothing.
+// No level chosen allows everything; an unknown part or level allows nothing.
 func (p AccountParts) Allows(part Part, need PartLevel) bool {
 	levels := partLevels[part]
 	wanted := slices.Index(levels, need)
@@ -88,7 +81,6 @@ func (p AccountParts) Allows(part Part, need PartLevel) bool {
 	return chosen == "" || slices.Index(levels, chosen) >= wanted
 }
 
-// narrowest keeps, for each part, the narrower of the two levels; a level wins over none.
 func (p AccountParts) narrowest(other AccountParts) AccountParts {
 	out := p
 	for _, part := range Parts {
@@ -100,9 +92,8 @@ func (p AccountParts) narrowest(other AccountParts) AccountParts {
 	return out
 }
 
-// readAccountParts reads the levels of one account section. A value that is not a level of its part, and a key the
-// connector takes no level for, are errors that name the key: ignoring one would let the owner believe in a limit that
-// does not hold.
+// Invalid levels and keys the connector takes no level for are errors: ignoring one would let the owner
+// believe in a limit that does not hold.
 func readAccountParts(f *INIFile, section, slug, provider string) (AccountParts, error) {
 	out := AccountParts{}
 	descriptor, _ := ConnectorDescriptorOf(provider)
@@ -133,9 +124,7 @@ func joinLevels(levels []PartLevel) string {
 	return strings.Join(names, "|")
 }
 
-// ProviderParts are the levels that hold for a connector whose accounts share one stored connection: for each part,
-// the narrowest level any of its accounts in use chose. A level of this connector that cannot be read is an error,
-// never "no limit".
+// An unreadable level is an error, never "no limit".
 func ProviderParts(f *INIFile, provider string) (AccountParts, error) {
 	out := AccountParts{}
 	if f == nil {
@@ -154,8 +143,7 @@ func ProviderParts(f *INIFile, provider string) (AccountParts, error) {
 	return out, nil
 }
 
-// PartsFor are the levels that hold for a write made through one account: those of the connector, narrowed by the
-// account's own keys, in use or paused. account is its slug, "" when the call goes through none.
+// Empty account: the call goes through none.
 func PartsFor(f *INIFile, provider, account string) (AccountParts, error) {
 	out, err := ProviderParts(f, provider)
 	if err != nil || f == nil || account == "" {
@@ -177,8 +165,7 @@ func PartsFor(f *INIFile, provider, account string) (AccountParts, error) {
 	return out, nil
 }
 
-// levelAccounts are the accounts of a connector whose keys count: those in use, neither paused nor in a paused space.
-// With none in use they all count: pausing everything never lifts a limit.
+// With none in use, all count: pausing everything never lifts a limit.
 func levelAccounts(spaces SpaceAccounts, provider string) []Compte {
 	paused := map[string]bool{}
 	for _, space := range spaces.Spaces {
@@ -200,7 +187,6 @@ func levelAccounts(spaces SpaceAccounts, provider string) []Compte {
 	return used
 }
 
-// UnreadableLevels are the level keys that cannot be read, one error per account.
 func UnreadableLevels(f *INIFile) []error {
 	spaces, err := ReadSpaces(f)
 	if err != nil {
@@ -215,8 +201,7 @@ func UnreadableLevels(f *INIFile) []error {
 	return out
 }
 
-// DifferingPartsWarnings words, once per connector, accounts that share one connection and do not say the same
-// levels: the narrowest holds for all of them, and the owner is told so.
+// The narrowest level holds for all accounts sharing a connection; the owner is told so.
 func DifferingPartsWarnings(f *INIFile, path string, tr *Translator) []string {
 	spaces, err := ReadSpaces(f)
 	if err != nil {
@@ -247,13 +232,11 @@ func DifferingPartsWarnings(f *INIFile, path string, tr *Translator) []string {
 	return out
 }
 
-// CodePartLevel refuses a write above the level the owner chose for its part.
 const CodePartLevel = "part_level"
 
-// RequireLevel refuses a use of a part that needs more than the level chosen for the accounts of a connector, naming
-// the keys that say so. bare is for a caller whose key has a reach: it is told the part and the level, never an account
-// nor a section it may not know of. It reads the configuration alone, never the rights of a token: a token may hold more than what
-// was chosen. A configuration that cannot be read refuses.
+// Refuses a use above the chosen level, naming the keys. A bare caller gets the part and level only,
+// never an account or section. Reads the config alone, not the token's rights: a token may hold more.
+// An unreadable config refuses.
 func RequireLevel(f *INIFile, provider, account string, part Part, need PartLevel, tr *Translator, bare bool) error {
 	holds, err := PartsFor(f, provider, account)
 	if err != nil {
@@ -297,16 +280,12 @@ func RequireLevel(f *INIFile, provider, account string, part Part, need PartLeve
 	return &AppError{Code: CodePartLevel, Reason: tr.T("msg.levels.refused", params...), Fix: tr.T(fix, params...)}
 }
 
-// PartOff says whether a readable configuration turns a part off for the accounts of a connector. A configuration that
-// cannot be read turns nothing off here: what is told of a failure or of a gap is never hidden by it. Reading and
-// writing refuse such a configuration by themselves.
+// An unreadable configuration turns nothing off here, so a failure is never hidden; reads and writes refuse it.
 func PartOff(f *INIFile, provider string, part Part) bool {
 	holds, err := ProviderParts(f, provider)
 	return err == nil && !holds.Allows(part, LevelRead)
 }
 
-// gapPart is the part a recorded gap belongs to: a connector with chats records its gaps on a chat, the others on a
-// mail folder (GapFillOfGap).
 func gapPart(connector string) Part {
 	if descriptor, _ := ConnectorDescriptorOf(connector); descriptor.Chats {
 		return PartChat
@@ -314,7 +293,7 @@ func gapPart(connector string) Part {
 	return PartMail
 }
 
-// GapsOfReadParts leaves out the gaps of a part that is off: what is not read is not missing.
+// What is not read is not missing, so its gaps are left out.
 func GapsOfReadParts(f *INIFile, gaps []RecordedGap) []RecordedGap {
 	out := []RecordedGap{}
 	for _, gap := range gaps {

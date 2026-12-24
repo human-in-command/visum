@@ -58,9 +58,9 @@ type fakeMailServer struct {
 	dialErr           error
 	connections       int
 	writeEffects      int
-	flagged           map[int]bool // by UID
-	stores            []string     // the UID STORE commands received
-	dropStore         bool         // cut the connection on a STORE, without an answer
+	flagged           map[int]bool
+	stores            []string
+	dropStore         bool
 	serverTLS         *tls.Config
 	rootCAs           *x509.CertPool
 }
@@ -150,7 +150,6 @@ func (s *fakeMailServer) dial(_ context.Context, _, addr string) (net.Conn, erro
 	}
 	clientConn, serverConn := net.Pipe()
 	if hang {
-		// Hold server side open without replying so client deadlines trigger a timeout.
 		return clientConn, nil
 	}
 	_, port, _ := net.SplitHostPort(addr)

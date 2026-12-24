@@ -1,6 +1,4 @@
-// A calendar event of Graph and its normalization (ported from `analyser_evenement` and its two signatures, of
-// `assistant/connecteurs/m365/analyse.py`). The signatures are stored and compared from one pass to the next: they are
-// the ones Python computes, to the byte, or every known meeting would be told as modified.
+// Signatures are stored and compared byte for byte: a format change would show every meeting as modified.
 
 package m365
 
@@ -20,14 +18,12 @@ const (
 	signatureLength = 16
 )
 
-// attendeeRoles are the stored roles of the kinds Graph gives. Any other kind is a required attendee.
 var attendeeRoles = map[string]string{"optional": "facultatif", "resource": "ressource"} //nolint:misspell // stored values, shared with Python
 
 const requiredAttendee = "requis" //nolint:misspell // stored value, shared with Python
 
 var ownerAnswers = []string{"none", "organizer", "tentativelyAccepted", "accepted", "declined", "notResponded"}
 
-// windowsZones are the Windows names Graph may give a zone by.
 var windowsZones = map[string]string{"Romance Standard Time": "Europe/Paris", "W. Europe Standard Time": "Europe/Berlin",
 	"GMT Standard Time": "Europe/London", "Central Europe Standard Time": "Europe/Budapest"}
 
@@ -50,7 +46,6 @@ type graphEvent struct {
 	SeriesRef  string          `json:"seriesMasterId"`
 }
 
-// graphTime is a wall time and its zone.
 type graphTime struct {
 	DateTime string `json:"dateTime"`
 	Zone     string `json:"timeZone"`
@@ -90,7 +85,6 @@ func zoneNamed(name string) *time.Location {
 	return location
 }
 
-// event is the event, with nothing to tell of it: what changed is known only by a pass.
 func (g graphEvent) event() (core.SourceEvent, error) {
 	event := core.SourceEvent{Ref: g.ID, ICalUID: g.ICalUID, SeriesRef: g.SeriesRef, Type: g.Type,
 		Start: g.Start.utc(), End: g.End.utc(), AllDay: g.AllDay,
@@ -117,8 +111,6 @@ func (g graphEvent) event() (core.SourceEvent, error) {
 	return event, err
 }
 
-// calendarSignature covers what updates a stored event without a word to the owner: their answer, the organizer, how the
-// time is shown, and the attendees in any order (`signature_agenda`).
 func calendarSignature(event core.SourceEvent) (string, error) {
 	rows := make([][]string, len(event.Attendees))
 	for i, one := range event.Attendees {

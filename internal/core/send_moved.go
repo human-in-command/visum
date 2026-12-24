@@ -1,15 +1,8 @@
-// What a send does of its conversation read again (ported from `relire_discussion` and `controle_bouge` of
-// `assistant/services_preflight.py` as `cmd_envoyer` calls them): the instant the source is read from, the earlier of
-// the opening and of the message an automatic send answers, and the messages a dry run reports (`presenter_nouveaux`,
-// `presenter_bouge`).
-
 //nolint:misspell // the internal keys are French, translated at the boundary
 package core
 
 import "time"
 
-// EarlierInstant is the earlier of two instants (`min(..., key=temps.analyser)`); the first wins a tie and an instant
-// that does not read.
 func EarlierInstant(first, second string) string {
 	a, errA := ParseUTC(first)
 	b, errB := ParseUTC(second)
@@ -19,8 +12,7 @@ func EarlierInstant(first, second string) string {
 	return second
 }
 
-// SendMovedSince is the instant a send reads its conversation from: the creation of the proposal when it comes before
-// the opening of the pre-flight, else the opening (`min(prop["cree_le"], ligne_pf["cree_le"])`, compared as text).
+// The instants are compared as text, not parsed.
 func SendMovedSince(proposalCreatedAt *string, preflightCreatedAt string) string {
 	if proposalCreatedAt != nil && *proposalCreatedAt < preflightCreatedAt {
 		return *proposalCreatedAt
@@ -28,7 +20,6 @@ func SendMovedSince(proposalCreatedAt *string, preflightCreatedAt string) string
 	return preflightCreatedAt
 }
 
-// shownValue is one message shown, with the extra fields of a message of another conversation before its text.
 func shownValue(m ShownMessage, local *ActivityCandidate) Value {
 	obj := NewOrderedObject()
 	if local != nil {
@@ -59,9 +50,6 @@ func shownValue(m ShownMessage, local *ActivityCandidate) Value {
 	return ObjectValue(obj)
 }
 
-// SendMovedReport is what a dry run reports of the conversation read again (`bouge["nouveaux"]`): the new messages of
-// the conversation, those of other conversations, then the owner's (the ones written after the message answered when
-// there are any).
 func SendMovedReport(remote []RereadMessage, local []ActivityCandidate, owner []RereadMessage, loc *time.Location,
 	tr *Translator) []Value {
 	out := []Value{}

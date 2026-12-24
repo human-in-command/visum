@@ -1,5 +1,3 @@
-// Pure unit tests of memory prompt assembly and line formatting (`internal/core/memory_prompts.go`).
-
 package core
 
 import (

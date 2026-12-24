@@ -1,4 +1,3 @@
-// Pure tests of what a mail read at the source leaves out for the sealed persons.
 package core
 
 import "testing"

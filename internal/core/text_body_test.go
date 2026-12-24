@@ -1,7 +1,3 @@
-// Pure tests of `SameBody` (`meme_corps` of `assistant/noyau/texte.py`): a stored flat body matches
-// the flat form of its reread, a stored lineated body matches itself only, and dashes kept by a
-// plain-text body match the flat form that keeps them.
-
 package core
 
 import "testing"
@@ -12,12 +8,12 @@ func TestSameBody(t *testing.T) {
 		want           bool
 	}{
 		{"Hello there", "Hello there", true},
-		{"Hello there", "Hello  there", true},  // the reread carries a double space: both flat
-		{"", "", true},                         // both empty
-		{"Hello", "Hello\nworld", false},       // stored has no newline: the reread cannot gain one and match
-		{"Hello\nworld", "Hello\nworld", true}, // a lineated body matches itself
-		{"Hello\nworld", "Hello world", false}, // ... and only itself
-		{"- one - two", "- one\n- two", true},  // a flat stored body with bullets: the bullets leave in the flat reread
+		{"Hello there", "Hello  there", true},
+		{"", "", true},
+		{"Hello", "Hello\nworld", false},
+		{"Hello\nworld", "Hello\nworld", true},
+		{"Hello\nworld", "Hello world", false},
+		{"- one - two", "- one\n- two", true},
 		{"one two", "one two", true},
 	}
 	for _, c := range cases {
@@ -33,7 +29,7 @@ func TestFlatBody(t *testing.T) {
 	}{
 		{"", ""},
 		{"  hello   world  ", "hello world"},
-		{"- one\n- two", "one two"}, // every headed line loses its dash, blanks folded
+		{"- one\n- two", "one two"},
 	}
 	for _, c := range cases {
 		if got := flatBody(c.text); got != c.want {

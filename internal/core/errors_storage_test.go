@@ -1,5 +1,3 @@
-// A full disk and a newer database get their own code from the words of the error; a named code keeps its own.
-
 package core
 
 import "testing"

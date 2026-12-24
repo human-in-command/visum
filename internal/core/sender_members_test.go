@@ -80,7 +80,6 @@ func TestMemberAttachWayNeverMatchesByName(t *testing.T) {
 }
 
 func TestMemberFallbackReasonsCoverEveryFallbackRefusal(t *testing.T) {
-	// every reason the pure fallback can answer must carry its catalogue message key
 	reasons := map[string]bool{}
 	for _, refusals := range []struct {
 		authors []int64
@@ -88,10 +87,10 @@ func TestMemberFallbackReasonsCoverEveryFallbackRefusal(t *testing.T) {
 		linked  []int64
 		free    int
 	}{
-		{nil, 1, nil, 1},               // no other author
-		{[]int64{2, 3}, 1, nil, 1},     // several authors
-		{[]int64{2}, 1, nil, 2},        // several free members
-		{[]int64{2}, 1, []int64{2}, 1}, // author already a member
+		{nil, 1, nil, 1},
+		{[]int64{2, 3}, 1, nil, 1},
+		{[]int64{2}, 1, nil, 2},
+		{[]int64{2}, 1, []int64{2}, 1},
 	} {
 		_, reason := DecideOneToOneFallback(refusals.authors, refusals.owner, refusals.linked, refusals.free)
 		reasons[reason] = true

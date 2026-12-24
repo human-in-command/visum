@@ -9,35 +9,28 @@ import (
 	"slices"
 )
 
-// MaxFollowTestIDs bounds the messages named for one level change.
 const MaxFollowTestIDs = 20
 
-// FollowTestMessage is one stored message of the period, with what its level is resolved from.
 type FollowTestMessage struct {
 	ID          int64
-	HumanAuthor bool // the author's declared nature is human
+	HumanAuthor bool
 	Input       IncomingFollowInput
 }
 
-// FollowTestChange is the messages whose level would move from one to another; IDs are the first
-// MaxFollowTestIDs in the order the messages are given.
 type FollowTestChange struct {
 	From, To string
 	Count    int
 	IDs      []int64
 }
 
-// FollowTestResult is what a proposed rule would do.
 type FollowTestResult struct {
 	Messages     int
-	Decided      int // by the proposed rule
+	Decided      int
 	DecidedHuman int
 	Changes      []FollowTestChange
-	Replaces     []int64 // the active rules it says the same thing as, which setting it would close
+	Replaces     []int64
 }
 
-// CountFollowTest compares the level of each message under current with the level under current once
-// proposed is set: the rules it replaces are gone, and on a full tie it loses as the newest rule would.
 func CountFollowTest(current []FollowRule, proposed FollowConditionRule, messages []FollowTestMessage) FollowTestResult {
 	newest := int64(math.MaxInt64)
 	candidate := FollowRule{

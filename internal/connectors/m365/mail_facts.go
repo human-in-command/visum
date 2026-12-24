@@ -1,5 +1,4 @@
-// The typed fields of a mail of Graph (visum#814): its headers go through the shared parser, and what Graph
-// states in a field of its own wins over them. Pure: no call is made here.
+// What Graph states in a field of its own wins over the headers (visum#814).
 
 package m365
 
@@ -10,16 +9,13 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// flagSet is the flag status of a mail the owner flagged: "complete" and "notFlagged" are not flagged.
 const flagSet = "flagged"
 
-// graphHeader is one entry of `internetMessageHeaders`.
 type graphHeader struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
 }
 
-// mailFacts are the typed fields of a mail read with mailFields.
 func (m graphMail) mailFacts() core.SourceMailFacts {
 	headers := make([]wire.Header, len(m.Headers))
 	for i, header := range m.Headers {
@@ -39,9 +35,7 @@ func (m graphMail) mailFacts() core.SourceMailFacts {
 	if m.ReadReceipt != nil {
 		facts.ReadReceiptRequested = *m.ReadReceipt
 	}
-	// No verdict for now: a sender can write an Authentication-Results header, and whether Microsoft 365 puts its
-	// own above it on every mail is not verified on a test tenant yet (visum#814). The fields the sender sets are
-	// therefore not trusted.
+	// No verdict yet: a sender can write an Authentication-Results header, and Microsoft's own is not verified on a test tenant (visum#814).
 	facts.DMARC = core.MailAbsent
 	facts.Flagged = m.Flag.Status == flagSet
 	facts.Addresses = m.roleAddresses(facts.Addresses)
@@ -60,8 +54,6 @@ func nativeImportance(value string) string {
 	return core.MailOther
 }
 
-// roleAddresses are the sender, reply-to and bcc addresses: those of the fields of Graph, those of the headers
-// for a role Graph gives none. Graph names a sender on every mail: it counts when it is not the author.
 func (m graphMail) roleAddresses(fromHeaders []core.SourceRecipient) []core.SourceRecipient {
 	var sender []graphRecipient
 	if m.Sender != nil && (m.From == nil || !strings.EqualFold(m.Sender.Address.Address, m.From.Address.Address)) {
@@ -85,8 +77,6 @@ func (m graphMail) roleAddresses(fromHeaders []core.SourceRecipient) []core.Sour
 	return out
 }
 
-// nativeAddresses are the people of one field, each once, as the parser gives those of a header: a lower-case
-// mail address, and a name that is never a URL.
 func nativeAddresses(role string, people []graphRecipient) []core.SourceRecipient {
 	out, seen := []core.SourceRecipient{}, map[string]bool{}
 	for _, person := range people {

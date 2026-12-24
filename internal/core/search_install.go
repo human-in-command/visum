@@ -1,7 +1,3 @@
-// Pure installer catalog and dry-run planner for native Go ONNX local semantic search (issue #486):
-// pinned SHA-256 checksums for the supported quantized ONNX models, pinned official Microsoft ONNX
-// Runtime shared-library releases per OS/architecture, dry-run step planning, and smoke-test
-// evaluation. Pure: no network, no filesystem, no model execution.
 package core
 
 import (
@@ -12,23 +8,18 @@ import (
 	"strings"
 )
 
-// ONNXRuntimeVersion is the pinned Microsoft ONNX Runtime release downloaded by `search install`.
 const ONNXRuntimeVersion = "1.32.0"
 
-// The two model files required inside each model directory.
 const (
 	SearchModelFile     = "model_quantized.onnx"
 	SearchTokenizerFile = "tokenizer.json"
 )
 
 var (
-	// ErrUnknownSearchModel refuses a model name absent from the verified checksum catalog.
-	ErrUnknownSearchModel = errors.New("unknown search model")
-	// ErrUnsupportedRuntimePlatform refuses an OS/architecture without a pinned ONNX Runtime build.
+	ErrUnknownSearchModel         = errors.New("unknown search model")
 	ErrUnsupportedRuntimePlatform = errors.New("unsupported ONNX Runtime platform")
 )
 
-// SearchModelArtifact describes one downloadable file of a semantic search model.
 type SearchModelArtifact struct {
 	LocalName  string
 	RemotePath string
@@ -36,7 +27,6 @@ type SearchModelArtifact struct {
 	SHA256     string
 }
 
-// ONNXRuntimeRelease describes the pinned official ONNX Runtime archive for one OS/architecture.
 type ONNXRuntimeRelease struct {
 	Version     string
 	GOOS        string
@@ -47,7 +37,6 @@ type ONNXRuntimeRelease struct {
 	LibraryName string
 }
 
-// SearchInstallPlanInput holds the pure facts used to plan `visum search install`.
 type SearchInstallPlanInput struct {
 	Model          string
 	GOOS           string
@@ -59,7 +48,6 @@ type SearchInstallPlanInput struct {
 	Force          bool
 }
 
-// SearchInstallPlan is the dry-run or execution plan of `visum search install`.
 type SearchInstallPlan struct {
 	Model            string
 	Repository       string
@@ -71,7 +59,6 @@ type SearchInstallPlan struct {
 	Steps            []string
 }
 
-// SearchSmokeTestResult is the outcome of the three-sentence FR/EN smoke test.
 type SearchSmokeTestResult struct {
 	FrEn        float64
 	FrUnrelated float64
@@ -79,14 +66,13 @@ type SearchSmokeTestResult struct {
 	Dim         int
 }
 
-// SearchSmokeTestSentences are the three reference sentences (two FR/EN equivalents + one unrelated).
 var SearchSmokeTestSentences = []string{
 	"La migration du cluster Kubernetes est prévue en novembre.", //nolint:misspell // multilingual FR/EN smoke-test fixture shared with Python
 	"The Kubernetes cluster migration is planned for November.",
 	"Ma sœur prépare le repas de famille de dimanche.", //nolint:misspell // multilingual FR/EN smoke-test fixture shared with Python
 }
 
-// Pinned SHA-256 digests for the quantized ONNX models on HuggingFace (verified against reference).
+// Pinned SHA-256 digests; downloads are checked against them.
 var modelChecksums = map[string]map[string]string{
 	"multilingual-e5-small": {
 		SearchModelFile:     "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193",
@@ -98,7 +84,7 @@ var modelChecksums = map[string]map[string]string{
 	},
 }
 
-// Pinned SHA-256 digests from official microsoft/onnxruntime v1.32.0 GitHub release assets.
+// Pinned SHA-256 digests of the official release assets.
 var onnxRuntimeCatalog = map[string]ONNXRuntimeRelease{
 	"linux/amd64": {
 		Version:     ONNXRuntimeVersion,
@@ -147,7 +133,6 @@ var onnxRuntimeCatalog = map[string]ONNXRuntimeRelease{
 	},
 }
 
-// KnownInstallableSearchModels returns the sorted model names supported by `search install`.
 func KnownInstallableSearchModels() []string {
 	names := make([]string, 0, len(modelChecksums))
 	for name := range modelChecksums {
@@ -157,7 +142,6 @@ func KnownInstallableSearchModels() []string {
 	return names
 }
 
-// RuntimeLibraryName returns the platform shared-library filename for ONNX Runtime.
 func RuntimeLibraryName(goos string) string {
 	switch goos {
 	case "darwin":
@@ -169,7 +153,6 @@ func RuntimeLibraryName(goos string) string {
 	}
 }
 
-// ONNXRuntimeAsset looks up the pinned ONNX Runtime release asset for a given GOOS and GOARCH.
 func ONNXRuntimeAsset(goos, goarch string) (ONNXRuntimeRelease, error) {
 	key := goos + "/" + goarch
 	release, ok := onnxRuntimeCatalog[key]
@@ -179,7 +162,6 @@ func ONNXRuntimeAsset(goos, goarch string) (ONNXRuntimeRelease, error) {
 	return release, nil
 }
 
-// SearchModelArtifacts returns the pinned downloadable artifacts for a known model name.
 func SearchModelArtifacts(model string) ([]SearchModelArtifact, string, error) {
 	sums, ok := modelChecksums[model]
 	if !ok {
@@ -205,7 +187,6 @@ func SearchModelArtifacts(model string) ([]SearchModelArtifact, string, error) {
 	return artifacts, repo, nil
 }
 
-// PlanSearchInstall computes the installation steps without touching the filesystem or network.
 func PlanSearchInstall(input SearchInstallPlanInput) (SearchInstallPlan, error) {
 	model := strings.TrimSpace(input.Model)
 	if model == "" {
@@ -242,8 +223,6 @@ func PlanSearchInstall(input SearchInstallPlanInput) (SearchInstallPlan, error) 
 	}, nil
 }
 
-// EvaluateSmokeTest checks that the two FR/EN equivalent sentences rank closer than the unrelated
-// sentence and that vectors have a non-zero dimension.
 func EvaluateSmokeTest(vectors [][]float32) SearchSmokeTestResult {
 	if len(vectors) < 3 || len(vectors[0]) == 0 {
 		return SearchSmokeTestResult{}

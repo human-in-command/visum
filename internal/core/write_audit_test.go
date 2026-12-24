@@ -1,5 +1,3 @@
-// The write audit of a key with a reach. Pure.
-
 package core
 
 import (

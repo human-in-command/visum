@@ -1,5 +1,3 @@
-// The explanation line and the equivalence of the shorthand flags with a JSON rule (visum#808). Pure.
-
 package core
 
 import (

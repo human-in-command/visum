@@ -36,7 +36,6 @@ func TestCollectInitialEmptyAndIncremental(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Empty first pass closes bootstrap with chats={}, then the first real SMS runs an incremental pass.
 	first, err := conn.Collect(ctx, core.CollectRequest{})
 	if err != nil || !first.FirstPass || !slices.Equal(first.InitialSections, []string{"chats"}) || string(first.Cursors["chats"]) != "{}" {
 		t.Fatalf("empty bootstrap: %+v %v", first, err)
@@ -49,7 +48,6 @@ func TestCollectInitialEmptyAndIncremental(t *testing.T) {
 		t.Fatalf("first message after empty bootstrap: %+v %v", second, err)
 	}
 
-	// Third pass uses `from` cursor from the previous pass.
 	inbox = append(inbox, map[string]any{
 		"id": "sms-2", "sender": testClaireTel, "contentPreview": "Update", "createdAt": "2026-12-10T11:00:00Z",
 	})
@@ -61,7 +59,6 @@ func TestCollectInitialEmptyAndIncremental(t *testing.T) {
 		t.Fatalf("expected from cursor in query, got %q", seenQueries[len(seenQueries)-1])
 	}
 
-	// Excluded scopes make zero HTTP calls and preserve cursors.
 	callsBefore := len(seenQueries)
 	for _, scope := range []core.CollectScope{core.CollectWithoutTeams, core.CollectNotes} {
 		col, err := conn.Collect(ctx, core.CollectRequest{Scope: scope, Cursors: third.Cursors})
@@ -85,14 +82,12 @@ func TestCollectCorruptedChatCursorAndUnreadableReplies(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// One corrupted entry in `chats` is skipped while valid entries remain and the pass stays incremental.
 	corrupt := json.RawMessage(`{"sms:+33639980203":"2026-12-10T08:30:00Z","sms:bad":123,"sms:nil":null}`)
 	col, err := conn.Collect(ctx, core.CollectRequest{Cursors: core.ConnectorCursors{"chats": corrupt}})
 	if err != nil || col.FirstPass || gotFrom != "2026-12-10T08:30:00Z" {
 		t.Fatalf("expected valid cursor preserved without initial fallback: col=%+v from=%q err=%v", col, gotFrom, err)
 	}
 
-	// An HTTP 200 unreadable answer is always a ConnectorError, never an empty inbox.
 	for name, body := range map[string]string{
 		"html":       "<html>login</html>",
 		"empty":      "",
@@ -127,7 +122,6 @@ func TestCollectPaginationIsBounded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Pass 2 (non-initial) hits maxPages and stops.
 	col, err := conn.Collect(ctx, core.CollectRequest{Cursors: core.ConnectorCursors{"chats": json.RawMessage(`{}`)}})
 	if err != nil || pages != maxPages || len(col.Messages) != maxPages*pageSize {
 		t.Fatalf("expected %d pages (%d msgs), got pages=%d msgs=%d err=%v", maxPages, maxPages*pageSize, pages, len(col.Messages), err)

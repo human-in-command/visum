@@ -170,7 +170,6 @@ func TestSMSGatewayContract(t *testing.T) {
 					col := value.(core.Collection)
 					want := core.CollectionGap{Channel: "inbox", From: "2026-12-10T07:00:00Z",
 						To: "2026-12-10T10:00:00Z", Reason: core.GapPageLimit}
-					// the page is filled with empty objects too: one unreadable message, named once and recorded once
 					var unreadable []core.CollectionGap
 					for _, gap := range col.Gaps {
 						if gap.Reason == core.GapUnreadableMessage {
@@ -264,7 +263,6 @@ func TestRegisterSettingsRedactionAndMode(t *testing.T) {
 		t.Fatal("duplicate registration must fail")
 	}
 
-	// Missing required settings and public HTTP URL are refused with no secret in error.
 	for _, mutate := range []func(map[string]string){
 		func(m map[string]string) { delete(m, "SMS_GATEWAY_URL") },
 		func(m map[string]string) { delete(m, "SMS_GATEWAY_USER") },
@@ -281,7 +279,6 @@ func TestRegisterSettingsRedactionAndMode(t *testing.T) {
 		}
 	}
 
-	// DraftOnly, Rights without direct send, and strict formatting redaction.
 	draft := baseSettings()
 	draft["ENVOI"] = "brouillon"
 	conn, err := openWithTransport(t, draft, stubRoundTripper(func(*http.Request) (*http.Response, error) {
@@ -309,7 +306,6 @@ func TestRegisterSettingsRedactionAndMode(t *testing.T) {
 		t.Fatal("ReadMail must be refused")
 	}
 
-	// National phone numbers normalize only when general.default_country_code is configured.
 	natConn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(*http.Request) (*http.Response, error) {
 		return jsonResponse(200, []any{}), nil
 	}), mapConfig{"general.default_country_code": "33"})
@@ -349,14 +345,12 @@ func TestAttachmentGuardsAndErrors(t *testing.T) {
 		t.Fatalf("invalid attachment references must make 0 HTTP calls, got %d", calls)
 	}
 
-	// Missing attachment returns 404 with a translated message, never a raw msg.* key.
 	_, err = conn.ListAttachments(ctx, "sms:missing-id")
 	var ce *core.ConnectorError
 	if !errors.As(err, &ce) || ce.Status != http.StatusNotFound || strings.Contains(err.Error(), "msg.") {
 		t.Fatalf("expected translated 404 error without raw key, got %v", err)
 	}
 
-	// Declared size over limit and invalid JSON attachment payload.
 	serveMeta := func(size int64, makeResp func() *http.Response) *Connector {
 		c, _ := openWithTransport(t, baseSettings(), stubRoundTripper(func(req *http.Request) (*http.Response, error) {
 			if req.URL.EscapedPath() == "/inbox" {

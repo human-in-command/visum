@@ -1,8 +1,5 @@
-// Pure collection cursor rules (ported from `assistant/collecte.py`): pass kinds, section
-// partitioning, cursor parsing, multi-pass cursor merging and per-item error rollback. Two passes
-// of different kinds (e.g. Teams vs mails+agenda) never overwrite each other's sections, and any
-// failed chat, mail or event leaves its cursor unchanged so the next pass reads it again.
-// No database, no clock, no I/O.
+// Two passes of different kinds never overwrite each other's sections. A failed chat, mail or event keeps its cursor,
+// so the next pass reads it again.
 
 package core
 
@@ -12,7 +9,6 @@ import (
 	"strings"
 )
 
-// Collection pass kinds (`genre_passe`).
 const (
 	PassKindComplete = "complete"
 	PassKindMails    = "mails"
@@ -20,15 +16,12 @@ const (
 	PassKindNotes    = "notes"
 )
 
-// PassOptions selects which sources a collection pass reads (`genre_passe`).
 type PassOptions struct {
 	TeamsOnly    bool
 	NotesOnly    bool
 	WithoutTeams bool
 }
 
-// PassKind returns the canonical pass kind from options (`genre_passe`): "teams", "notes", "mails",
-// or "complete".
 func PassKind(opts PassOptions) string {
 	switch {
 	case opts.TeamsOnly:
@@ -42,8 +35,6 @@ func PassKind(opts PassOptions) string {
 	}
 }
 
-// PassLabel returns the stored `passe.connecteur` label (`etiquette_passe`): Teams and notes passes
-// carry the `:teams` suffix so health and status distinguish them from mail/agenda passes.
 func PassLabel(system, kind string) string {
 	if kind == PassKindChats || kind == PassKindNotes {
 		return system + ":teams"
@@ -51,7 +42,6 @@ func PassLabel(system, kind string) string {
 	return system
 }
 
-// CursorSectionsForPass returns the cursor keys owned by a pass kind (`SECTIONS_CURSEURS`).
 func CursorSectionsForPass(kind string) []string {
 	switch kind {
 	case PassKindMails:
@@ -72,8 +62,7 @@ func CursorSectionsForPass(kind string) []string {
 	}
 }
 
-// ParseCursorValue decodes the JSON object held by a CursorRow (`valeur_curseurs`), returning an
-// empty ConnectorCursors map when the row is nil, empty or unreadable.
+// An empty map when the row is nil, empty or unreadable.
 func ParseCursorValue(row *CursorRow) ConnectorCursors {
 	out := ConnectorCursors{}
 	if row == nil || strings.TrimSpace(row.Value) == "" {
@@ -85,9 +74,8 @@ func ParseCursorValue(row *CursorRow) ConnectorCursors {
 	return out
 }
 
-// MergeCursors merges fresh cursor sections into current (`fusion_curseurs`): only keys listed in
-// writtenSections are taken from fresh; all other keys stay as read from SQLite at write time so
-// concurrent passes of different kinds never clobber one another. `limites_signalees` is unioned.
+// Only the written sections come from fresh; the others stay as read at write time, so concurrent passes
+// never clobber one another.
 func MergeCursors(current, fresh ConnectorCursors, writtenSections []string) ConnectorCursors {
 	out := cloneCursors(current)
 	for _, key := range writtenSections {
@@ -113,9 +101,8 @@ func MergeCursors(current, fresh ConnectorCursors, writtenSections []string) Con
 	return out
 }
 
-// CursorsAfterErrors rolls back individual failed chats, mails and events in next to their values
-// in previous (`curseurs_apres_erreurs`) so the next pass reads them again. If "notes" was absent
-// from previous and a notes chat failed, "notes" is dropped so seeding stays initial.
+// Failed items roll back so the next pass reads them again; a notes cursor absent before is dropped, so seeding
+// stays initial.
 func CursorsAfterErrors(previous, next ConnectorCursors,
 	failedChats, failedMails, failedEvents []string) ConnectorCursors {
 	out := cloneCursors(next)
@@ -188,9 +175,7 @@ func rollbackSectionMapEntries(previous, out ConnectorCursors, section string, r
 	}
 }
 
-// AfterForNoteRead returns the `after` bound when re-reading a notes chat (`apres_pour_lecture`):
-// the latest stored message timestamp, else the first element of the notes cursor `[date, id]`,
-// else "".
+// "" when neither is known.
 func AfterForNoteRead(lastInDB string, noteCursor json.RawMessage) string {
 	if lastInDB != "" {
 		return lastInDB
@@ -290,8 +275,8 @@ func toStringSet(list []string) map[string]bool {
 	return out
 }
 
-// CursorsMayAdvance says whether a pass writes the cursors its source gave it. A pass that failed at its source never
-// does, whatever it gathered: the next pass reads again what this one could not read, so no message is lost.
+// A pass that failed at its source never advances its cursors, whatever it gathered: the next pass reads again
+// what it missed, so no message is lost.
 func CursorsMayAdvance(gathered bool, passError string) bool {
 	return gathered && passError == ""
 }

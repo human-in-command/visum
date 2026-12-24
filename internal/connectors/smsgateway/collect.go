@@ -1,7 +1,4 @@
-// The incremental inbox pass (`collecter` of `assistant/connecteurs/sms_gateway/connecteur.py`): the health read first
-// (collect_health.go), then bounded `GET /inbox` pages with a `from` cursor and per-channel timestamps. On any read
-// failure (including an unreadable 200 answer), the pass fails with an error so cursors stay untouched. An inbox cut
-// at the page bound is a gap.
+// A read failure fails the pass, so the cursors stay untouched.
 
 package smsgateway
 
@@ -17,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// Collect runs one inbox pass (`GET /inbox`) and updates per-channel and `depuis` cursors.
 func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (core.Collection, error) {
 	if request.Scope == core.CollectWithoutTeams || request.Scope == core.CollectNotes {
 		return core.Collection{Cursors: wire.CloneCursors(request.Cursors)}, nil
@@ -114,7 +110,6 @@ func (c *Connector) listLate(ctx context.Context, since, floor string, bound int
 	return c.listInbox(ctx, since, bound, maxPages)
 }
 
-// instants are when the messages were received, in the order the gateway answered them.
 func (c *Connector) instants(rawMsgs []map[string]any) []string {
 	answered := make([]string, 0, len(rawMsgs))
 	for _, raw := range rawMsgs {
@@ -125,7 +120,6 @@ func (c *Connector) instants(rawMsgs []map[string]any) []string {
 	return answered
 }
 
-// noteCut tells an inbox whose pages were all full: its gap, when messages since the cursor are skipped.
 func (c *Connector) noteCut(out *core.Collection, since string, rawMsgs []map[string]any) {
 	gap, warning := wire.PageCut(inboxChannel, since, since, c.instants(rawMsgs))
 	if gap != nil {

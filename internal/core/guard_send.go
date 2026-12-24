@@ -1,11 +1,5 @@
-// The outbound guardrails (ported from `controler_envoi`, `controler_reaction` and `controler_agenda` of
-// `assistant/noyau/regles.py`): every reason why a message, a reaction or a calendar write may not leave. Pure: what
-// the caller read arrives in the request, the answer is the list of every refusal that applies, and an empty list is
-// the only authorization.
-//
-// The zero value of a request refuses: a field the caller forgot reads as "not proven". Where Python lets a missing
-// value pass (no current instant to compare an expiry with, an unknown kind of target, a refused approval the caller
-// must report itself), this file refuses.
+// An empty list of refusals is the only authorization. The zero value of a request refuses: a forgotten field reads as "not proven".
+// Where Python lets a missing value pass (no current instant, an unknown kind of target, a refused approval), this file refuses.
 
 package core
 
@@ -21,7 +15,6 @@ const (
 	TargetMail  = "mail"
 )
 
-// The proposal states the send guardrail tells apart, as stored.
 const (
 	ProposalStateOpen      = "ouverte"    //nolint:misspell // stored state shared with Python
 	ProposalStateDecided   = "decidee"    //nolint:misspell // stored state shared with Python
@@ -30,8 +23,7 @@ const (
 	ProposalStateDropped   = "abandonnee" //nolint:misspell // stored state shared with Python
 )
 
-// MandateEvidence is the mandate a resolved mode names, as the automatic way checks it: its stored state, its end
-// ("" when it has none), and the approval that backs it with its check status and its source.
+// The mandate a resolved mode names; its end is "" when it has none.
 type MandateEvidence struct {
 	State          string
 	ExpiresAt      string
@@ -40,11 +32,9 @@ type MandateEvidence struct {
 	ApprovalSource string
 }
 
-// MemberEvidence is who is in the conversation and who is meant to be. Reread says the members were read again at the
-// source: without it, Seen proves nothing. ConfirmedAtPreflight marks a group with no exact-members guard, whose
-// expected members are the ones a pre-flight confirmed; ExpectedKnown says whether that confirmation exists. A chat
-// with no exact-members guard (TargetChat) is checked as one-to-one unless NewConversation says this very send opens
-// it, so there is nobody to read again yet; OneToOne adds that check to a one-to-one chat that has a guard.
+// Reread: without the members read again at the source, Seen proves nothing; OneToOne checks a one-to-one chat with a guard.
+// A TargetChat with no guard is checked as one-to-one, unless NewConversation opens it (nobody to read again yet).
+// ConfirmedAtPreflight: a group with no exact-members guard expects the members a pre-flight confirmed (ExpectedKnown: that exists).
 type MemberEvidence struct {
 	OneToOne             bool
 	NewConversation      bool
@@ -55,27 +45,24 @@ type MemberEvidence struct {
 	Expected             []string
 }
 
-// SendRequest is one message or mail about to leave, with everything the guardrail weighs.
 type SendRequest struct {
 	Mode              SendMode
 	AutoSuspended     bool
-	TargetKind        string // TargetChat, TargetGroup or TargetMail
-	TargetSealed      bool   // the target is sealed: refuse person_sealed regardless of mandates
+	TargetKind        string
+	TargetSealed      bool // the target is sealed: refuse person_sealed regardless of mandates
 	Proposal          ProposalDecision
 	Approval          ApprovalEvidence
 	Mandate           *MandateEvidence
 	VerifyMode        string // `[approval] verify`: only "none" accepts a declared approval
 	Now               string // UTC ISO
-	MailToOwner       bool   // the mail goes to the owner alone
+	MailToOwner       bool
 	Members           MemberEvidence
 	ForbiddenTerms    []string
 	Text              string
 	UnreadAttachments int
 }
 
-// ActionRequest is a reaction or a calendar write about to leave: no text, no mark, no proposal. ApprovalRefusal is
-// the refusal of an approval that was given and that the gate turned down: it stands in the answer in place of a
-// missing approval, so a refused approval can never read as an authorization.
+// ApprovalRefusal stands in place of a missing approval, so a refused approval never reads as an authorization.
 type ActionRequest struct {
 	Mode            SendMode
 	AutoSuspended   bool
@@ -84,12 +71,11 @@ type ActionRequest struct {
 	Mandate         *MandateEvidence
 	VerifyMode      string
 	Now             string
-	TargetKind      string         // read for a reaction only
-	TargetSealed    bool           // the target is sealed: refuse person_sealed regardless of mandates
-	Members         MemberEvidence // read for a reaction only
+	TargetKind      string
+	TargetSealed    bool // the target is sealed: refuse person_sealed regardless of mandates
+	Members         MemberEvidence
 }
 
-// modeRuleName names the matrix rule that decided, or the default of the matrix.
 func modeRuleName(tr *Translator, mode SendMode, defaultKey string) string {
 	if id := mode.ShownRuleID(); id != nil && *id != 0 {
 		return tr.T("rule_label.mode_rule", IntParam("id", *id))
@@ -100,8 +86,7 @@ func modeRuleName(tr *Translator, mode SendMode, defaultKey string) string {
 	return tr.T(defaultKey)
 }
 
-// mandateStands says whether a mandate is active at nowISO. An end that is reached, unreadable, or that no current
-// instant can be compared with, is an end reached.
+// An end that is reached, unreadable, or cannot be compared with the current instant counts as reached.
 func mandateStands(m *MandateEvidence, nowISO string) bool {
 	if m == nil {
 		return false
@@ -118,7 +103,6 @@ func mandateStands(m *MandateEvidence, nowISO string) bool {
 	return endErr == nil && nowErr == nil && now.Before(end)
 }
 
-// mandateRefusals checks the automatic way: an active mandate, backed by an approval that counts.
 func mandateRefusals(tr *Translator, m *MandateEvidence, verifyMode, nowISO, inactiveKey, ruleName string) []Refusal {
 	refusals := []Refusal{}
 	if !mandateStands(m, nowISO) {
@@ -133,7 +117,6 @@ func mandateRefusals(tr *Translator, m *MandateEvidence, verifyMode, nowISO, ina
 	return refusals
 }
 
-// suspendedRefusal is the refusal of the kill switch.
 func suspendedRefusal(tr *Translator) Refusal {
 	return Refusal{Code: CodeAutoSuspended, Reason: tr.T("regles.auto_suspendu"), Rule: tr.T("rule_label.setting_auto_suspended")}
 }
@@ -143,7 +126,6 @@ func unknownModeRefusal(tr *Translator, send, ruleName string) Refusal {
 	return Refusal{Code: CodeUnknownMode, Reason: tr.T("regles.mode_inconnu", StringParam("envoi", send)), Rule: ruleName}
 }
 
-// proposalRefusals checks the proposal way: a proposal the owner decided, on an approval that counts.
 func proposalRefusals(tr *Translator, req SendRequest, ruleName string) []Refusal {
 	if !req.Proposal.Present {
 		reason := req.Mode.OnOwnerAgreement
@@ -153,7 +135,7 @@ func proposalRefusals(tr *Translator, req SendRequest, ruleName string) []Refusa
 		return []Refusal{{Code: CodeProposalMissing, Reason: reason, Rule: ruleName}}
 	}
 	refusals := []Refusal{}
-	// The approval is checked apart, so the two refusals are told apart: here it is taken as verified.
+	// Checked apart, so the two refusals are told apart: here the approval is taken as verified.
 	verified := ApprovalEvidence{Present: true, CheckStatus: ApprovalStatusVerified}
 	if !ProposalValidated(req.Proposal, verified, req.VerifyMode) {
 		detail := tr.T("regles.proposition_non_validee_detail")
@@ -169,10 +151,8 @@ func proposalRefusals(tr *Translator, req SendRequest, ruleName string) []Refusa
 	return refusals
 }
 
-// EvaluateSend answers every reason why a message or a mail may not leave; an empty list authorizes it.
-//
-// The kill switch stops the automatic way only: a proposal the owner validated themselves still goes. An explicit
-// never refuses whatever the proposal says.
+// The kill switch stops the automatic way only: a proposal the owner validated themselves still goes.
+// An explicit never refuses whatever the proposal says.
 func EvaluateSend(req SendRequest, tr *Translator) []Refusal {
 	// A sealed target is never contacted, whatever the mode, the mandate, or the owner's approval.
 	refusals := sealedPersonRefusals(req.TargetSealed, tr)
@@ -220,7 +200,6 @@ func EvaluateSend(req SendRequest, tr *Translator) []Refusal {
 	return refusals
 }
 
-// hasRefusal reports whether a list holds a refusal of this code.
 func hasRefusal(refusals []Refusal, code string) bool {
 	for _, r := range refusals {
 		if r.Code == code {
@@ -230,8 +209,7 @@ func hasRefusal(refusals []Refusal, code string) bool {
 	return false
 }
 
-// undecidedProposalRefusal refuses a send that names a proposal still open, or dropped, whatever the mode: the
-// automatic way never jumps over a question put to the owner.
+// Refuses a send naming a proposal still open or dropped, whatever the mode: the automatic way never jumps over a question put to the owner.
 func undecidedProposalRefusal(tr *Translator, proposal ProposalDecision) *Refusal {
 	if !proposal.Present {
 		return nil
@@ -249,13 +227,11 @@ func undecidedProposalRefusal(tr *Translator, proposal ProposalDecision) *Refusa
 		Reason: tr.T("regles.proposition_non_decidee", StringParam("etat", state)), Rule: tr.T("rule_label.proposal")}
 }
 
-// actionTexts are the catalogue keys that differ between a reaction and a calendar write.
 type actionTexts struct {
 	defaultRule, never, approvalMissing, inactiveMandate string
 }
 
-// actionDecisionRefusals checks who decided a reaction or a calendar write: the mandate on the automatic way, the
-// approval of the owner otherwise. The kill switch stops the automatic way unless the owner said it themselves.
+// The kill switch stops the automatic way unless the owner said it themselves.
 func actionDecisionRefusals(req ActionRequest, tr *Translator, texts actionTexts) []Refusal {
 	refusals := sealedPersonRefusals(req.TargetSealed, tr)
 	if req.ApprovalRefusal != nil {
@@ -290,7 +266,6 @@ func actionDecisionRefusals(req ActionRequest, tr *Translator, texts actionTexts
 	return refusals
 }
 
-// EvaluateReaction answers every reason why a reaction may not be set or removed; an empty list authorizes it.
 func EvaluateReaction(req ActionRequest, tr *Translator) []Refusal {
 	refusals := actionDecisionRefusals(req, tr, actionTexts{
 		defaultRule: "regles.matrice_defaut", never: "regles.mode_jamais",
@@ -302,7 +277,6 @@ func EvaluateReaction(req ActionRequest, tr *Translator) []Refusal {
 	return append(refusals, memberRefusals(tr, req.Members, req.TargetKind)...)
 }
 
-// EvaluateCalendarWrite answers every reason why a calendar write may not be done; an empty list authorizes it.
 func EvaluateCalendarWrite(req ActionRequest, tr *Translator) []Refusal {
 	return actionDecisionRefusals(req, tr, actionTexts{
 		defaultRule: "regles.agenda_defaut", never: "regles.mode_jamais_agenda",
@@ -310,7 +284,6 @@ func EvaluateCalendarWrite(req ActionRequest, tr *Translator) []Refusal {
 	})
 }
 
-// unexpectedMembers lists who was seen in a group without being expected there, each once, sorted.
 func unexpectedMembers(seen, expected []string) []string {
 	known := map[string]bool{}
 	for _, member := range expected {
@@ -329,11 +302,9 @@ func unexpectedMembers(seen, expected []string) []string {
 	return extra
 }
 
-// unsafeAddressMark flags an address the source does not guarantee, the same text in every language: it is compared.
+// Flags an address the source does not guarantee; compared by its exact text, so it stays the same in every language.
 const unsafeAddressMark = "(unverified address)"
 
-// memberRefusals checks who reads the message (`_refus_membres`): nobody unexpected in a group, two people at most in
-// a one-to-one chat with the expected contact among them. Members that were not read again are a refusal.
 func memberRefusals(tr *Translator, ev MemberEvidence, targetKind string) []Refusal {
 	refusals := []Refusal{}
 	if targetKind != TargetChat && targetKind != TargetGroup {
@@ -381,7 +352,6 @@ func memberRefusals(tr *Translator, ev MemberEvidence, targetKind string) []Refu
 	return refusals
 }
 
-// missingMembers lists the expected members that were not seen, sorted.
 func missingMembers(seen, expected []string) []string {
 	present := map[string]bool{}
 	for _, member := range seen {
@@ -397,7 +367,6 @@ func missingMembers(seen, expected []string) []string {
 	return missing
 }
 
-// MarkSentence says in one line which signature mark leaves with the text (`phrase_marque`), to read before sending.
 func MarkSentence(mark string, markedText *string, mail bool, tr *Translator) string {
 	if mail {
 		return tr.T("regles.phrase_marque_mail", StringParam("raison", tr.T("regles.raison_marque_mail")))

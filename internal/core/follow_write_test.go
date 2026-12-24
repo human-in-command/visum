@@ -1,6 +1,3 @@
-// Pure negative and validation unit tests for `follow set` and `follow remove` guardrails.
-// No database, no clock, no server.
-
 package core
 
 import (

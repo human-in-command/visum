@@ -1,7 +1,4 @@
-// Splitting [bridge] cmd into an argv the POSIX way (the shlex.split half of `assistant/pont.py`):
-// whitespace separates words, single quotes are literal, double quotes resolve a backslash only
-// before $, `, ", \ or a newline, and a backslash outside quotes escapes the next character. No
-// shell ever sees the result.
+// No shell ever sees the result.
 package bridge
 
 import (
@@ -11,7 +8,6 @@ import (
 	"strings"
 )
 
-// SplitCommand splits one configured command line into words.
 func SplitCommand(text string) ([]string, error) {
 	var words []string
 	var current strings.Builder
@@ -83,7 +79,6 @@ func SplitCommand(text string) ([]string, error) {
 	return words, nil
 }
 
-// expandUser is os.path.expanduser for the executable word.
 func expandUser(path string) string {
 	if path == "" || path[0] != '~' {
 		return path

@@ -1,6 +1,3 @@
-// Pure tests of the plan path by path (visum#433): the pace and the open wake-up are kept per key, a message that waits
-// for one key still wakes the others, and an install with no subscription plans as before.
-
 package core
 
 import (
@@ -22,7 +19,6 @@ func planByKey(t *testing.T, state WakeupState, own map[int64]WakeupPathState, r
 	return plan
 }
 
-// pathIDs reads a plan as the messages each path is woken for.
 func pathIDs(plan RoutedWakeupPlan) map[int64][]int64 {
 	out := map[int64][]int64{}
 	for _, p := range plan.Paths {
@@ -41,7 +37,6 @@ func postponedIDs(plan RoutedWakeupPlan) []int64 {
 	return ids
 }
 
-// groupMessage is a message of a group that does not name the owner: a pace may hold it.
 func groupMessage(id, channel int64, seconds int) WakeupMessage {
 	unnamed := false
 	return WakeupMessage{ID: id, ChannelID: channel, ChannelType: ChannelTypeGroupChat, ReceivedAt: wakeAt(seconds),
@@ -95,7 +90,6 @@ func TestPaceIsKeptPerKey(t *testing.T) {
 		t.Errorf("the message still waits for key 1: postponed %v, done %v", postponedIDs(first), first.Done)
 	}
 
-	// The next pass, once the pace of key 1 has run out: key 2 has the message already.
 	waiting := m
 	waiting.PostponedAt = wakeAt(3600)
 	state = WakeupState{Now: wakeAt(5000), PostponedMessages: []WakeupMessage{waiting}}

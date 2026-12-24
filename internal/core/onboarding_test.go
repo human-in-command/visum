@@ -1,5 +1,3 @@
-// Pure unit tests of the onboarding verdict (ported from tests/test_mise_en_service.py): a fresh
-// source with measured work remaining prompts, once the work is done or the window passed, never.
 package core
 
 import (
@@ -21,7 +19,7 @@ func TestSystemFromLabelAndAge(t *testing.T) {
 	if !ok || age != 0 {
 		t.Fatalf("23 hours is 0 whole days, got %d %v", age, ok)
 	}
-	age, ok = OnboardingAgeDays("2026-10-21T11:00:00Z", onboardingNow) // in the future: skew reads negative
+	age, ok = OnboardingAgeDays("2026-10-21T11:00:00Z", onboardingNow)
 	if !ok || age != -2 {
 		t.Fatalf("negative age floors like Python, got %d %v", age, ok)
 	}

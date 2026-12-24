@@ -1,9 +1,6 @@
-// The recipients of an outgoing mail (ported from the writing half of `assistant/noyau/mail.py`): the exact lists a mail
-// leaves with, always declared, never taken from the original mail, the blocklist, and the comparison of a declaration
-// with the draft read back. Pure: lists in, lists and refusals out.
-//
-// An address that leaves is read more strictly than one that is only displayed: it must be well formed, in valid UTF-8,
-// without any Unicode space nor control character.
+// Recipients of an outgoing mail: always declared, never taken from the original mail or the blocklist. Pure.
+// An address that leaves is read more strictly than a displayed one: well formed, valid UTF-8,
+// with no Unicode space nor control character.
 
 package core
 
@@ -14,7 +11,6 @@ import (
 	"unicode/utf8"
 )
 
-// writeAddress is an address fit to write to: lower case, outer blanks removed; false when it does not read as one.
 func writeAddress(address string) (string, bool) {
 	normalized := lowerText(strings.TrimFunc(address, searchSpace))
 	if !utf8.ValidString(address) || strings.ContainsFunc(normalized, func(r rune) bool {
@@ -28,7 +24,6 @@ func writeAddress(address string) (string, bool) {
 	return normalized, true
 }
 
-// writeDomain is the domain of an address fit to write to.
 func writeDomain(address string) (string, bool) {
 	normalized, ok := writeAddress(address)
 	if !ok {
@@ -37,7 +32,6 @@ func writeDomain(address string) (string, bool) {
 	return normalized[strings.LastIndexByte(normalized, '@')+1:], true
 }
 
-// writeAddresses is the addresses of a list, each once, in order; the first one that does not read stops it.
 func writeAddresses(addresses []string) (readable []string, unreadable string, ok bool) {
 	readable = []string{}
 	for _, raw := range addresses {
@@ -52,7 +46,6 @@ func writeAddresses(addresses []string) (readable []string, unreadable string, o
 	return readable, "", true
 }
 
-// looseAddresses is some addresses as they are compared: lower case, outer blanks removed, readable or not.
 func looseAddresses(addresses []string) []string {
 	out := []string{}
 	for _, address := range addresses {
@@ -63,7 +56,6 @@ func looseAddresses(addresses []string) []string {
 	return out
 }
 
-// OriginalMail is the mail an outgoing one answers or forwards.
 type OriginalMail struct {
 	ID         int64
 	AuthorMail string
@@ -71,7 +63,7 @@ type OriginalMail struct {
 	Subject    string
 }
 
-// MailDraftRecipients is what an outgoing mail asks for. Original is nil for a new mail.
+// Original is nil for a new mail.
 type MailDraftRecipients struct {
 	Operation string
 	Original  *OriginalMail
@@ -79,17 +71,14 @@ type MailDraftRecipients struct {
 	Owner     []string
 }
 
-// ResolvedRecipients is the exact recipients of a mail, the errors that stop it, and what was taken away. With an error
-// the lists must not be used.
+// With an error the lists must not be used.
 type ResolvedRecipients struct {
 	MailRecipients
 	Errors  []string
 	Removed []string
 }
 
-// ResolveMailRecipients is the exact recipients of a mail (`calculer_destinataires`): never the other recipients of the
-// original, never an inherited blind copy. A reply without a recipient goes to the original sender, unless that is the
-// owner; a forward and a new mail must name one. The owner is taken out of the copies, and no address is written twice.
+// Never the original's other recipients nor an inherited blind copy: no leak.
 func ResolveMailRecipients(draft MailDraftRecipients, tr *Translator) ResolvedRecipients {
 	out := ResolvedRecipients{Errors: []string{}, Removed: []string{}}
 	fail := func(reason string) ResolvedRecipients {
@@ -142,8 +131,6 @@ func ResolveMailRecipients(draft MailDraftRecipients, tr *Translator) ResolvedRe
 	return out
 }
 
-// writeBlocklist is the patterns of a blocklist, ready to be compared: lower case, split on the separators of the
-// setting, one leading at sign at most.
 func writeBlocklist(patterns []string) []string {
 	out := []string{}
 	for _, pattern := range patterns {
@@ -164,7 +151,6 @@ func writeBlocklist(patterns []string) []string {
 	return out
 }
 
-// BlocklistRefusals refuses each recipient the blocklist names (`liste_noire`, `refus_liste_noire`).
 func BlocklistRefusals(recipients MailRecipients, patterns []string, tr *Translator) []Refusal {
 	refusals := []Refusal{}
 	recipients = MailRecipients{To: looseAddresses(recipients.To), Cc: looseAddresses(recipients.Cc), Bcc: looseAddresses(recipients.Bcc)}
@@ -175,7 +161,6 @@ func BlocklistRefusals(recipients MailRecipients, patterns []string, tr *Transla
 	return refusals
 }
 
-// ForbiddenRecipients is the addresses the blocklist names: the check a write port makes again.
 func ForbiddenRecipients(recipients MailRecipients, patterns []string) []string {
 	out := []string{}
 	for _, hit := range BlocklistHits(recipients, writeBlocklist(patterns)) {
@@ -184,15 +169,13 @@ func ForbiddenRecipients(recipients MailRecipients, patterns []string) []string 
 	return out
 }
 
-// RecipientGap is what differs in one role between two lists of recipients.
 type RecipientGap struct {
 	Role    string
 	Extra   []string
 	Missing []string
 }
 
-// comparedAddresses is a list as it is compared: normalized, sorted, each once. An address that does not read is kept as
-// it is written, so it can only be one too many.
+// An unreadable address is kept as written, so it can only count as one too many.
 func comparedAddresses(addresses []string) []string {
 	out := []string{}
 	for _, address := range addresses {
@@ -206,8 +189,7 @@ func comparedAddresses(addresses []string) []string {
 	return slices.Compact(out)
 }
 
-// CompareMailRecipients compares what is declared with what is there, role by role (`comparer_destinataires`); no gap
-// means the same lists. A blind copy nobody declared is one too many.
+// A blind copy nobody declared is one too many.
 func CompareMailRecipients(declared, actual MailRecipients) []RecipientGap {
 	gaps := []RecipientGap{}
 	without := func(list, other []string) []string {
@@ -231,7 +213,6 @@ func CompareMailRecipients(declared, actual MailRecipients) []RecipientGap {
 	return gaps
 }
 
-// DescribeRecipientGap is the two lists in one readable sentence (`libelle_ecart`).
 func DescribeRecipientGap(declared, actual MailRecipients, tr *Translator) string {
 	list := func(addresses []string) string {
 		if len(addresses) == 0 {

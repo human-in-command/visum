@@ -1,4 +1,3 @@
-// RPC wrappers, SIM payload resolution, and bounded conversation/media caches for LiveBackend.
 package bridge
 
 import (
@@ -110,7 +109,6 @@ func (b *LiveBackend) GetFullSizeImage(ctx context.Context, messageID, actionMes
 	return msg, err
 }
 
-// ResolveSIMPayload picks the best SIMPayload for outgoing messages on conv from conversation metadata or Settings.
 func (b *LiveBackend) ResolveSIMPayload(conv *gmproto.Conversation) *gmproto.SIMPayload {
 	if conv != nil {
 		if sp := conv.GetSimCard().GetSIMData().GetSIMPayload(); sp != nil {
@@ -163,7 +161,6 @@ func (b *LiveBackend) ResolveSIMPayload(conv *gmproto.Conversation) *gmproto.SIM
 	return nil
 }
 
-// CacheConversation stores one conversation in a bounded FIFO cache.
 func (b *LiveBackend) CacheConversation(conv *gmproto.Conversation) {
 	if conv == nil {
 		return
@@ -188,14 +185,12 @@ func (b *LiveBackend) CacheConversation(conv *gmproto.Conversation) {
 	b.convCache[id] = conv
 }
 
-// CachedConversation returns the last cached conversation metadata for conversationID, or nil.
 func (b *LiveBackend) CachedConversation(conversationID string) *gmproto.Conversation {
 	b.convMu.RLock()
 	defer b.convMu.RUnlock()
 	return b.convCache[conversationID]
 }
 
-// RememberMedia stores server-side attachment decryption descriptors in a bounded in-memory cache.
 func (b *LiveBackend) RememberMedia(descriptors []MediaDescriptor) {
 	if len(descriptors) == 0 {
 		return
@@ -220,7 +215,6 @@ func (b *LiveBackend) RememberMedia(descriptors []MediaDescriptor) {
 	}
 }
 
-// LookupMedia retrieves one cached server-side attachment descriptor.
 func (b *LiveBackend) LookupMedia(key MediaKey) (MediaDescriptor, bool) {
 	b.mediaMu.RLock()
 	defer b.mediaMu.RUnlock()

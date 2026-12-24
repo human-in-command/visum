@@ -1,6 +1,3 @@
-// Pure tests of what belongs to one client key (#797): its mandates, its automatic-send caps, its suspension. Each
-// one proves something a key must never do through another.
-
 package core
 
 import (
@@ -65,7 +62,6 @@ func TestMandateServesItsKeyOnly(t *testing.T) {
 	}
 }
 
-// scopedRule is a mode line on the channel 7 under an active mandate that allows commitments.
 func scopedRule(id, mandate int64, key *int64, send string) SendRule {
 	active, channel := MandateStateActive, int64(7)
 	return SendRule{ID: id, ChannelID: &channel, Send: send, Mark: MarkMarquee, MandateID: &mandate,
@@ -104,7 +100,7 @@ func TestAutomaticModeOfAKeyNeverServesAnother(t *testing.T) {
 
 func TestNeverWithoutAKeyHoldsEveryKey(t *testing.T) {
 	own := scopedRule(1, 10, keyID(4), SendAuto)
-	own.TopicID = keyID(3) // more specific than the owner's never, which still wins
+	own.TopicID = keyID(3)
 	rules := []SendRule{own, scopedRule(2, 11, nil, SendNever), scopedRule(3, 12, keyID(5), SendNever)}
 	kept := ScopeSendRules(rules, KeyCaller{ID: 4, Role: RoleSender})
 	if ids := ruleIDs(kept); !slices.Equal(ids, []int64{1, 2}) {
@@ -121,7 +117,6 @@ func TestNeverWithoutAKeyHoldsEveryKey(t *testing.T) {
 	if mode.Send != SendNever || mode.CommitmentMandateID != nil {
 		t.Errorf("mode %s, commitment %v: the owner's never holds", mode.Send, mode.CommitmentMandateID)
 	}
-	// the never of key 5 says nothing of the others
 	if got := modeOnChannel7(ScopeSendRules(rules[2:], KeyCaller{})).Send; got != SendProposal {
 		t.Errorf("a never of another key gave %s to a call without a key", got)
 	}
@@ -180,7 +175,6 @@ func TestWhatTheCollectionWokeForReadsAsTheCallersOwn(t *testing.T) {
 	if got := ShownWakeupReason(WakeupAutoChannel, []SendRule{ofA, elsewhere}, b, both); got != WakeupAutoChannel {
 		t.Errorf("a wake-up with a message of B's own automatic channel reads %s", got)
 	}
-	// and the mode the same readers show is resolved on the lines of the caller alone
 	if got := modeOnChannel7(ScopeSendRules([]SendRule{ofA}, b)); got.Send != SendProposal || got.MandateID != nil {
 		t.Errorf("key B reads mode %s under mandate %v", got.Send, got.MandateID)
 	}
@@ -245,13 +239,12 @@ func TestCapsCountEachKeyApart(t *testing.T) {
 	now := time.Date(2026, 12, 22, 15, 0, 0, 0, time.UTC)
 	en := mustTranslator(t, "en")
 	at := func(minutes int) string { return ToUTCISO(now.Add(-time.Duration(minutes) * time.Minute)) }
-	// three sends of key 4, one of key 5, one without a key
 	sends := []AutoSend{{at(50), 4}, {at(40), 4}, {at(30), 4}, {at(20), 5}, {at(10), 0}}
 	for _, c := range []struct {
 		name string
 		caps ScopedCaps
 		key  int64
-		want []string // a word of each refusal, in order
+		want []string
 	}{
 		{"key 4 reached its own cap", ScopedCaps{Key: AutoSendCaps{Hourly: 3}}, 4, []string{"this client key"}},
 		{"the sends of key 4 do not spend the cap of key 5", ScopedCaps{Key: AutoSendCaps{Hourly: 2}}, 5, nil},

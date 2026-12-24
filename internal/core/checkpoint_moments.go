@@ -1,8 +1,3 @@
-// The moments of a checkpoint schedule in time (the other half of `assistant/noyau/points.py`): the
-// effective schedules of each scope, the labels and texts shown to the owner, the checkpoint a pass must
-// emit (including the catch-up of a missed one, visum#127), the weekly moments, and the next checkpoints
-// of a schedule. Pure: the current time is a parameter, the zone is a parameter.
-
 package core
 
 import (
@@ -12,8 +7,6 @@ import (
 	"time"
 )
 
-// Scopes lists the effective schedules of the table (`portees`): the default first, then each space and
-// account that overrides something, by slug.
 func (t *ScheduleTable) Scopes() []ScheduleScope {
 	out := []ScheduleScope{{Kind: ScheduleScopeDefault, Schedule: t.ResolveSchedule("", "")}}
 	for _, slug := range sortedKeys(t.Spaces) {
@@ -29,7 +22,6 @@ func (t *ScheduleTable) Scopes() []ScheduleScope {
 	return out
 }
 
-// sortedKeys lists the keys of a string-keyed map, sorted.
 func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
@@ -39,8 +31,6 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
-// DistinctSchedules lists every distinct effective schedule of the table, the default first
-// (`horaires`).
 func (t *ScheduleTable) DistinctSchedules() []Schedule {
 	out := []Schedule{}
 	for _, scope := range t.Scopes() {
@@ -51,7 +41,6 @@ func (t *ScheduleTable) DistinctSchedules() []Schedule {
 	return out
 }
 
-// sameDays and sameTimes compare the schedule parts for DistinctSchedules.
 func containsSchedule(list []Schedule, s Schedule) bool {
 	for _, other := range list {
 		if sameTimes(other.Times, s.Times) && sameInts(other.Days, s.Days) &&
@@ -62,7 +51,6 @@ func containsSchedule(list []Schedule, s Schedule) bool {
 	return false
 }
 
-// sameTimes reports whether two time lists are equal, order included.
 func sameTimes(a, b []TimeOfDay) bool {
 	if len(a) != len(b) {
 		return false
@@ -75,7 +63,6 @@ func sameTimes(a, b []TimeOfDay) bool {
 	return true
 }
 
-// sameInts reports whether two int lists are equal, order included.
 func sameInts(a, b []int) bool {
 	if len(a) != len(b) {
 		return false
@@ -88,7 +75,6 @@ func sameInts(a, b []int) bool {
 	return true
 }
 
-// AllCheckpointTimes is every checkpoint time configured, all scopes (`toutes_heures`).
 func (t *ScheduleTable) AllCheckpointTimes() []TimeOfDay {
 	seen := map[int]bool{}
 	out := []TimeOfDay{}
@@ -104,13 +90,10 @@ func (t *ScheduleTable) AllCheckpointTimes() []TimeOfDay {
 	return out
 }
 
-// FormatCheckpointTime renders a time of day as `08:00` (`texte_heure`).
 func FormatCheckpointTime(tod TimeOfDay) string {
 	return fmt.Sprintf("%02d:%02d", tod.Hour, tod.Minute)
 }
 
-// FormatCheckpointDays renders day numbers as `mon-fri` when more than two contiguous days, else a
-// comma list (`texte_jours`).
 func FormatCheckpointDays(days []int) string {
 	sorted := append([]int(nil), days...)
 	sort.Ints(sorted)
@@ -124,12 +107,10 @@ func FormatCheckpointDays(days []int) string {
 	return strings.Join(names, ",")
 }
 
-// FormatWeeklyMoment renders a weekly moment as `fri 17:00` (`texte_hebdo`).
 func FormatWeeklyMoment(w WeeklyMoment) string {
 	return WeekdayNames[w.Day] + " " + FormatCheckpointTime(w.Time)
 }
 
-// ParseCheckpointLabel reads a checkpoint label or clock time, "" when unreadable (`depuis_etiquette`).
 func ParseCheckpointLabel(text string) (TimeOfDay, bool) {
 	tod, err := ParseCheckpointTime(text, "checkpoint")
 	if err != nil {
@@ -138,26 +119,19 @@ func ParseCheckpointLabel(text string) (TimeOfDay, bool) {
 	return tod, true
 }
 
-// CurrentCheckpointLabel is the latest checkpoint already rung today of the table's times, else the first
-// of the day (`point_courant`, any scope).
 func (t *ScheduleTable) CurrentCheckpointLabel(now time.Time, loc *time.Location) string {
 	return CurrentCheckpoint(now, loc, t.AllCheckpointTimes())
 }
 
-// FirstCheckpoint is the first checkpoint of the default schedule: the morning one, agenda conflicts
-// (`premier_point`).
 func (t *ScheduleTable) FirstCheckpoint() string {
 	return t.Default.Times[0].Label()
 }
 
-// WorkingDays is the working days of the default schedule (`jours_ouvres`): deadlines are counted in
-// working days.
 func (t *ScheduleTable) WorkingDays() []int {
 	return t.Default.Days
 }
 
-// AcceptCheckpoint validates a `--checkpoint` value (`accepte`): "courant", a configured time, or one of
-// the historical 8h|13h|17h; "" when refused.
+// Returns "" when refused.
 func (t *ScheduleTable) AcceptCheckpoint(text string) string {
 	if text == "" || text == "courant" || text == "current" {
 		return "courant"
@@ -179,15 +153,10 @@ func (t *ScheduleTable) AcceptCheckpoint(text string) string {
 	return ""
 }
 
-// CheckpointKey formats the per-day checkpoint key (`cle_point`): `YYYY-MM-DD 8h` in the caller's
-// local date.
 func CheckpointKey(point string, at time.Time, loc *time.Location) string {
 	return LocalDay(at, loc) + " " + point
 }
 
-// ResolveCheckpointArg resolves a `--checkpoint` flag value (`_point_saisi`): `current`/`courant`/""
-// maps to CurrentCheckpointLabel, a configured or historical time maps to its canonical label
-// (`8h`, `12h30`), and an unknown value returns ok=false.
 func ResolveCheckpointArg(table *ScheduleTable, value string, now time.Time, loc *time.Location) (string, bool) {
 	if table == nil {
 		table = &ScheduleTable{
@@ -206,9 +175,8 @@ func ResolveCheckpointArg(table *ScheduleTable, value string, now time.Time, loc
 	return accepted, true
 }
 
-// NamedCheckpointMoment is the moment a checkpoint named by its hour is closed for: now when that hour has come
-// today, else the day before, whose checkpoint is the last to have rung (visum#924): one of 17h closed the next morning
-// is the evening's, and today's stays to close.
+// Closed for the day before when its hour is not yet today (visum#924): a 17h checkpoint closed the next
+// morning is the evening's, and today's stays to close.
 func NamedCheckpointMoment(point string, now time.Time, loc *time.Location) time.Time {
 	tod, ok := ParseCheckpointLabel(point)
 	local := ToLocal(now, loc)
@@ -218,8 +186,7 @@ func NamedCheckpointMoment(point string, now time.Time, loc *time.Location) time
 	return local.AddDate(0, 0, -1)
 }
 
-// LaterCheckpointKey is the later of two marks `YYYY-MM-DD 8h`: closing an earlier checkpoint never takes the mark
-// back. next wins over one that cannot be read.
+// Closing an earlier checkpoint never takes the mark back; next wins over an unreadable one.
 func LaterCheckpointKey(previous, next string) string {
 	moment := func(key string) (string, bool) {
 		day, label, _ := strings.Cut(key, " ")
@@ -234,8 +201,7 @@ func LaterCheckpointKey(previous, next string) string {
 	return next
 }
 
-// DueCheckpoint is the latest checkpoint of the schedule already due today, local time, however long ago,
-// on a day of the schedule ("" when none) (`point_echu`).
+// The latest due today, however long ago; "" when none.
 func DueCheckpoint(now time.Time, loc *time.Location, schedule Schedule) string {
 	local := ToLocal(now, loc)
 	if !containsInt(schedule.Days, pythonWeekday(local.Weekday())) {
@@ -255,7 +221,6 @@ func DueCheckpoint(now time.Time, loc *time.Location, schedule Schedule) string 
 	return due.Label()
 }
 
-// containsInt reports whether the list holds the value.
 func containsInt(list []int, v int) bool {
 	for _, i := range list {
 		if i == v {
@@ -265,11 +230,8 @@ func containsInt(list []int, v int) bool {
 	return false
 }
 
-// CheckpointToEmit is the checkpoint this pass must consider, "" when none (visum#127): the one that has
-// just rung (CheckpointOfDay), else the latest one due today when no pass has considered it yet — a
-// machine asleep, an outage or a pause is caught up at the first pass that follows, once. Done holds the
-// checkpoints of today already emitted, or already considered with nothing pending; what arrives after
-// those waits for the next one. An older missed checkpoint is covered by the latest.
+// A checkpoint missed while the machine slept, failed or paused is caught up once, at the next pass
+// (visum#127); "" when none.
 func CheckpointToEmit(now time.Time, loc *time.Location, schedule Schedule, done []string) string {
 	if point := CheckpointOfDay(now, loc, scheduleToTimes(schedule), DefaultCheckpointToleranceMinutes); point != "" {
 		return point
@@ -281,7 +243,6 @@ func CheckpointToEmit(now time.Time, loc *time.Location, schedule Schedule, done
 	return point
 }
 
-// scheduleToTimes pairs a schedule with a tolerance-aware CheckpointOfDay over its days.
 func scheduleToTimes(s Schedule) CheckpointSchedule {
 	days := make([]time.Weekday, len(s.Days))
 	for i, d := range s.Days {
@@ -290,8 +251,6 @@ func scheduleToTimes(s Schedule) CheckpointSchedule {
 	return CheckpointSchedule{Times: s.Times, Days: days}
 }
 
-// IsWeeklyMoment reports whether a checkpoint is the weekly one of a schedule (`est_hebdo`): the label
-// matches the moment's time, on the moment's day, local time.
 func IsWeeklyMoment(key, point string, now time.Time, loc *time.Location, schedule Schedule) bool {
 	var moment WeeklyMoment
 	switch key {
@@ -306,8 +265,6 @@ func IsWeeklyMoment(key, point string, now time.Time, loc *time.Location, schedu
 	return point == moment.Time.Label() && pythonWeekday(local.Weekday()) == moment.Day
 }
 
-// WeeklyOutOfSchedule lists the weekly keys whose moment is not a checkpoint of the schedule: they never
-// fire in that scope (`hebdo_hors_horaire`).
 func WeeklyOutOfSchedule(schedule Schedule) []string {
 	out := []string{}
 	for _, key := range []string{"weekly_report", "weekly_review"} {
@@ -324,7 +281,6 @@ func WeeklyOutOfSchedule(schedule Schedule) []string {
 	return out
 }
 
-// containsTime reports whether the list holds the time of day.
 func containsTime(list []TimeOfDay, tod TimeOfDay) bool {
 	for _, t := range list {
 		if t == tod {
@@ -334,8 +290,6 @@ func containsTime(list []TimeOfDay, tod TimeOfDay) bool {
 	return false
 }
 
-// NextWeeklyDate is the local date (YYYY-MM-DD) of the next weekly moment of any scope, today included
-// (`prochaine_hebdo`).
 func (t *ScheduleTable) NextWeeklyDate(key string, now time.Time, loc *time.Location) string {
 	local := ToLocal(now, loc)
 	best := ""
@@ -359,15 +313,14 @@ func (t *ScheduleTable) NextWeeklyDate(key string, now time.Time, loc *time.Loca
 	return best
 }
 
-// NextCheckpoints lists the next n checkpoints of a schedule, strictly after now, as local ISO times
-// (`prochains`). The search stops after 14 days: a schedule with no day or no time answers nothing.
+// Searches at most 14 days ahead; a schedule with no day or no time answers nothing.
 func NextCheckpoints(now time.Time, loc *time.Location, schedule Schedule, n int) []string {
 	zone := locOrLocal(loc)
 	local := ToLocal(now, loc)
-	// Python truncates to the minute before comparing: a checkpoint at the current minute counts.
+	// Truncated to the minute, as the Python version does: a checkpoint at the current minute counts.
 	p := time.Date(local.Year(), local.Month(), local.Day(), local.Hour(), local.Minute(), 0, 0, zone)
 	out := []string{}
-	// The cursor is a bare calendar date (in UTC only as a vessel): stepping it cannot be bent by a zone.
+	// The cursor is a bare calendar date, in UTC only as a vessel: a zone cannot bend its steps.
 	cursor := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 	limit := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, 14)
 	for len(out) < n && !cursor.After(limit) {

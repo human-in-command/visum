@@ -71,7 +71,6 @@ func TestImageRefusals(t *testing.T) {
 	}
 }
 
-// TestImageContentID holds the content ids `mail.cid_image` gives.
 func TestImageContentID(t *testing.T) {
 	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
 	for _, c := range []struct{ name, seal, want string }{

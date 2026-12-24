@@ -1,7 +1,4 @@
-// The authorization of one outbound write (ported from `autorisation_envoi` of `assistant/services_preflight.py` and
-// `exiger_autorisation` of `assistant/connecteurs/base.py`). The core issues it, from a confirmed pre-flight only; the
-// write port of a connector checks it before anything leaves the machine. Pure: the stored pre-flight and the instant
-// arrive with the call.
+// Only the core issues a write authorization, from a confirmed pre-flight; the write port checks it before anything leaves the machine.
 
 package core
 
@@ -10,9 +7,7 @@ import (
 	"strconv"
 )
 
-// The targets of the writes that do not go to a channel the store knows.
 const (
-	// WriteOwnerMailRef is the target of a mail to the owner alone.
 	WriteOwnerMailRef = "mail:owner"
 
 	mailWritePrefix     = "mail:"
@@ -20,11 +15,9 @@ const (
 	calendarNewEvent    = "creation"
 )
 
-// WriteMailRef is the target of a mail write: its operation, one of MailOperations.
 func WriteMailRef(operation string) string { return mailWritePrefix + operation }
 
-// WriteCalendarRef is the target of a calendar write: the event it is about, or the creation of one when eventRef is
-// empty (`canal_agenda_ref`).
+// Empty eventRef: the creation of an event.
 func WriteCalendarRef(eventRef string) string {
 	if eventRef == "" {
 		eventRef = calendarNewEvent
@@ -32,17 +25,14 @@ func WriteCalendarRef(eventRef string) string {
 	return calendarWritePrefix + eventRef
 }
 
-// AuthorizedWrite is the one write an authorization is asked for. Subject is the account the write acts for. Action is
-// one of PreflightActions. TargetRef is the reference of the channel, or a Write…Ref value.
 type AuthorizedWrite struct {
 	Subject   string
 	Action    string
 	TargetRef string
 }
 
-// AuthorizeWrite issues the authorization of a write from its pre-flight, or refuses with every reason. The pre-flight
-// must be confirmed, still valid at nowISO and never used, and opened for this very action. It is the only way to a
-// valid WriteAuthorization, and it replaces none of the checks of the send: EvaluatePreflightUse decides those.
+// The only way to a valid WriteAuthorization: the pre-flight must be confirmed, unused and opened for this action.
+// It replaces none of the checks of the send.
 func AuthorizeWrite(preflight *SealedPreflight, write AuthorizedWrite, nowISO string, tr *Translator) (WriteAuthorization, error) {
 	if preflight == nil || preflight.ID <= 0 {
 		return WriteAuthorization{}, NewRefusals(preflightRefusal(CodePreflightMissing, tr.M("preflight.absent")))
@@ -62,8 +52,7 @@ func AuthorizeWrite(preflight *SealedPreflight, write AuthorizedWrite, nowISO st
 	return issued, nil
 }
 
-// Permit is the check of the write port: an adapter calls it first, and nothing leaves when it answers an error. It
-// answers nil only for an authorization the core issued, for this action and this target. The refusal exits 3.
+// Called first by every write port: nothing leaves on error. Nil only for an authorization the core issued, for this action and target.
 func (a WriteAuthorization) Permit(action, targetRef string, tr *Translator) error {
 	switch {
 	case !a.Valid():

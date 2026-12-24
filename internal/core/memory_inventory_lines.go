@@ -1,7 +1,4 @@
-// The contact inventory, pure, from typed rows to the answer of `person inventory` (ported from
-// `assistant/services_inventaire.py`): the store reads the rows, this file decides each line
-// (card, style, statuses, topics, titles, links), the unattached detail, the filter, the order,
-// the limit and the summary. No database, no clock: the zone of the local times is injected.
+// Pure: typed rows in, the answer of `person inventory` out; no database, no clock. The local time zone is injected.
 
 package core
 
@@ -11,7 +8,6 @@ import (
 	"time"
 )
 
-// InventoryReceived counts what a contact received, per family plus the total.
 type InventoryReceived struct {
 	Mail    int `json:"mail"`
 	Chat1a1 int `json:"chat_1a1"`
@@ -19,14 +15,12 @@ type InventoryReceived struct {
 	Total   int `json:"total"`
 }
 
-// InventorySent counts what the owner sent a contact directly, per family plus the total.
 type InventorySent struct {
 	Mail    int `json:"mail"`
 	Chat1a1 int `json:"chat_1a1"`
 	Total   int `json:"total"`
 }
 
-// MandateRef is one mode-matrix row about the contact (`v_matrice`).
 type MandateRef struct {
 	Rule    int64  `json:"rule"`
 	Send    string `json:"send"`
@@ -34,13 +28,11 @@ type MandateRef struct {
 	Mandate *int64 `json:"mandate"`
 }
 
-// FollowRef is one follow-up rule on the contact.
 type FollowRef struct {
 	Rule  int64  `json:"rule"`
 	Level string `json:"level"`
 }
 
-// InventoryLine is one contact of the inventory, as `person inventory` shows it.
 type InventoryLine struct {
 	ID                  int64             `json:"id"`
 	Slug                string            `json:"slug"`
@@ -66,14 +58,12 @@ type InventoryLine struct {
 	Statuses            []string          `json:"statuses"`
 }
 
-// UnattachedInfo counts the one-to-one chats where the owner wrote with no interlocutor.
 type UnattachedInfo struct {
 	Channels      int                `json:"channels"`
 	OwnerMessages int                `json:"owner_messages"`
 	Detail        []UnattachedDetail `json:"detail"`
 }
 
-// UnattachedDetail is one such channel.
 type UnattachedDetail struct {
 	Channel       int64   `json:"channel"`
 	Title         *string `json:"title"`
@@ -81,7 +71,6 @@ type UnattachedDetail struct {
 	Reason        string  `json:"reason"`
 }
 
-// InventoryResult is the answer of `person inventory`.
 type InventoryResult struct {
 	Total       int               `json:"total"`
 	Shown       int               `json:"shown"`
@@ -94,41 +83,36 @@ type InventoryResult struct {
 	Lines       []InventoryLine   `json:"contacts"`
 }
 
-// InventoryPerson is one contact the inventory may list, in the order the store read them.
 type InventoryPerson struct {
 	ID   int64
 	Slug string
 	Name string
 }
 
-// InventoryFacts is everything the store read for one inventory: the messages to aggregate and
-// what is known of each contact, keyed by person id unless said otherwise.
 type InventoryFacts struct {
-	OwnerID        int64              // 0 when no owner card exists
-	Messages       []InventoryMessage // the messages of the inventory channel types
-	MailRecipients map[int64][]int64  // message id to known recipient person ids
-	ChannelMembers map[int64][]int64  // channel id to current member person ids
-	FreeMembers    map[int64]int      // one-to-one channel id to unattached non-owner members
-	People         []InventoryPerson  // the contacts of the nature read, owner and archived excluded
-	TopicLabels    map[int64]string   // topic id to label
-	CaseTitles     map[int64]string   // case id to title
-	ChannelTitles  map[int64]string   // channel id to title
-	HasFacts       map[int64]bool     // a current fact exists
-	Trust          map[int64]string   // the current trust level, absent when none
-	TrustHidden    map[int64]bool     // a current level the reader is not shown (#930)
+	OwnerID        int64 // 0 when no owner card exists
+	Messages       []InventoryMessage
+	MailRecipients map[int64][]int64
+	ChannelMembers map[int64][]int64
+	FreeMembers    map[int64]int
+	People         []InventoryPerson
+	TopicLabels    map[int64]string
+	CaseTitles     map[int64]string
+	ChannelTitles  map[int64]string
+	HasFacts       map[int64]bool
+	Trust          map[int64]string // the current trust level, absent when none
+	TrustHidden    map[int64]bool   // a current level the reader is not shown (#930)
 	Mandates       map[int64][]MandateRef
 	FollowUp       map[int64][]FollowRef
-	PersonTopics   map[int64][]string // the labels of the topics attached to the person
-	PersonCases    map[int64][]string // the titles of the cases attached to the person
-	PersonLinks    map[int64][]string // the labels of the links of the person
-	Presentations  map[int64][]string // what proves the owner was approached, deduplicated and sorted
+	PersonTopics   map[int64][]string
+	PersonCases    map[int64][]string
+	PersonLinks    map[int64][]string
+	Presentations  map[int64][]string
 	Styles         []InventoryStyleRow
-	GroupsOf       map[int64]map[int64]bool // person id to the set of their group ids
+	GroupsOf       map[int64]map[int64]bool
 }
 
-// InventoryView is how the inventory is asked: an already validated sort ("" reads volume) and
-// status, the nature as asked, the floor and the limit (nil reads their defaults, 1 and 100),
-// the summary mode, and the zone of the local times.
+// Sort "" reads as volume; nil floor and limit read as 1 and 100.
 type InventoryView struct {
 	Sort        string
 	Status      string
@@ -139,8 +123,6 @@ type InventoryView struct {
 	Location    *time.Location
 }
 
-// The inventory caps (`services_inventaire`): topics, channel titles and links per contact, and
-// the length of a shown title or link.
 const (
 	inventoryTopicsShown  = 6
 	inventoryTitlesShown  = 5
@@ -148,7 +130,6 @@ const (
 	inventoryPreviewWidth = 60
 )
 
-// BuildInventory answers `person inventory` from the store's rows (`services_inventaire.cmd_inventaire`).
 func BuildInventory(facts InventoryFacts, view InventoryView) InventoryResult {
 	sortBy := view.Sort
 	if sortBy == "" {
@@ -209,7 +190,7 @@ func BuildInventory(facts InventoryFacts, view InventoryView) InventoryResult {
 	return result
 }
 
-// lastISO is the last exchange, "" when none.
+// "" when there was no exchange.
 func (e *InventoryEntry) lastISO() string {
 	if e.HasLast {
 		return e.Last
@@ -217,8 +198,6 @@ func (e *InventoryEntry) lastISO() string {
 	return ""
 }
 
-// inventoryLine is one contact as `person inventory` shows it: volumes, span, channels, what is
-// known of them, and the status tags.
 func inventoryLine(facts InventoryFacts, person InventoryPerson, entry *InventoryEntry, loc *time.Location) InventoryLine {
 	pid := person.ID
 	trust, trustKnown := facts.Trust[pid]
@@ -273,8 +252,6 @@ func inventoryLine(facts InventoryFacts, person InventoryPerson, entry *Inventor
 	}
 }
 
-// channelTypes lists the channel types the contact appears in, mail, one-to-one then group:
-// the contexts the style validation is read in. A team channel reads as a group chat.
 func (e *InventoryEntry) channelTypes() []string {
 	types := []string{}
 	for _, pair := range []struct{ kind, family string }{
@@ -287,10 +264,6 @@ func (e *InventoryEntry) channelTypes() []string {
 	return types
 }
 
-// inventoryTopics answers the topics of one contact (`services_inventaire._sujets`): the topics
-// and cases of their exchanges, counted, plus the ones attached to them at zero; most counted
-// first, then by label, six at most. A case reads « case: <title> »; an id with no label is
-// skipped.
 func inventoryTopics(entry *InventoryEntry, topicLabels, caseTitles map[int64]string, personTopics, personCases []string) []string {
 	counts := map[string]int{}
 	for sid, n := range entry.TopicCounts {
@@ -332,8 +305,6 @@ func inventoryTopics(entry *InventoryEntry, topicLabels, caseTitles map[int64]st
 
 func inventoryCaseLabel(title string) string { return fmt.Sprintf("case: %s", title) }
 
-// inventoryChannelTitles lists the distinct non-empty titles of the contact's channels, sorted,
-// five at most, each cut for display.
 func inventoryChannelTitles(entry *InventoryEntry, channelTitles map[int64]string) []string {
 	titleSet := map[string]bool{}
 	for _, fam := range []string{FamilyMail, FamilyChat1a1, FamilyGroup} {
@@ -351,7 +322,7 @@ func inventoryChannelTitles(entry *InventoryEntry, channelTitles map[int64]strin
 	return inventoryPreviews(titles, inventoryTitlesShown)
 }
 
-// inventoryPreviews keeps the first limit labels, each cut for display; never nil.
+// Never nil.
 func inventoryPreviews(labels []string, limit int) []string {
 	out := []string{}
 	for i, label := range labels {
@@ -363,8 +334,6 @@ func inventoryPreviews(labels []string, limit int) []string {
 	return out
 }
 
-// inventoryUnattached details the one-to-one chats where the owner wrote with no interlocutor,
-// by channel id, with their titles cut for display.
 func inventoryUnattached(unattached map[int64]*UnattachedChannel, channelTitles map[int64]string) UnattachedInfo {
 	ids := make([]int64, 0, len(unattached))
 	for cid := range unattached {

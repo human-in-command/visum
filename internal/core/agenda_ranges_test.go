@@ -1,6 +1,3 @@
-// Unit tests of the agenda windows and bounds: local day ranges, daylight-saving midnights, all-day
-// bounds read at local midnight, living events and absent ones.
-
 package core
 
 import (
@@ -15,7 +12,7 @@ func TestDayWindowAndDatesWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if start != "2026-10-23T22:00:00Z" || end != "2026-10-26T23:00:00Z" { // DST ends inside: 25h day
+	if start != "2026-10-23T22:00:00Z" || end != "2026-10-26T23:00:00Z" {
 		t.Fatalf("day window: %s -> %s", start, end)
 	}
 	if _, _, err := DayWindow("2026-02-30", loc, 0); err == nil {

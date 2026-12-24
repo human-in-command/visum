@@ -1,6 +1,3 @@
-// On-demand single-message read of a Teams team channel (ported from `lire_message_canal_equipe` of
-// `assistant/connecteurs/m365/connecteur.py`).
-
 package m365
 
 import (
@@ -11,7 +8,6 @@ import (
 
 var _ core.ConnectorTeamChannelRead = (*Connector)(nil)
 
-// ReadTeamChannelMessage reads one message (or reply) of a team channel from Graph.
 func (c *Connector) ReadTeamChannelMessage(ctx context.Context, channelRef, messageRef,
 	parentRef string) (*core.SourceMessage, error) {
 	team, channel, ok := teamChannel(channelRef)

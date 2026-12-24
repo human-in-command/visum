@@ -2,7 +2,6 @@ package core
 
 import "testing"
 
-// The expected texts are those `html.unescape` gives.
 func TestUnescapeHTMLReadsReferencesAsPythonDoes(t *testing.T) {
 	for source, want := range map[string]string{
 		"":                                 "",

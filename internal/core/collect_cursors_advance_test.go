@@ -2,8 +2,6 @@ package core
 
 import "testing"
 
-// A pass that failed at its source never moves the cursors it would have written: the next pass reads the same
-// messages again, so none is lost.
 func TestAFailedPassNeverAdvancesItsCursors(t *testing.T) {
 	failed := PassFailureText(CodeExternal, 503)
 	if CursorsMayAdvance(true, failed) {

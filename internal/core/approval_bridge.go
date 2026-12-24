@@ -1,7 +1,4 @@
-// The bridge step of the owner's approval (ported from `controler` and `_ligne_verifiee` of `assistant/paroles.py`):
-// how the message the control bridge gave back is read, which refusal answers a bridge that refuses the reading or an
-// approval that does not count, and when an approval cited outside the owner's thread is only warned about. Pure: the
-// bridge call and the database are the caller's; every doubt ends in a refusal, never in an approval.
+// Every doubt ends in a refusal, never in an approval.
 
 package core
 
@@ -11,14 +8,10 @@ import (
 	"strings"
 )
 
-// CodeApprovalUnverifiable is the public code of a bridge that refused to read the cited approval.
 const CodeApprovalUnverifiable = "approval_unverifiable"
 
-// codeBridgeFailed is the internal code of a failure of the control bridge.
 const codeBridgeFailed = "pont_echec" //nolint:misspell // catalogue internal code
 
-// bridgeMessageText reads one field of a bridge message as Python does when it takes a text: a string as it is,
-// nothing for anything else.
 func bridgeMessageText(msg Value, key string) (string, bool) {
 	value, present := msg.Object.Get(key)
 	if !present || value.Kind != ValueString {
@@ -27,7 +20,6 @@ func bridgeMessageText(msg Value, key string) (string, bool) {
 	return value.Text, true
 }
 
-// bridgeIdentifier renders a thread or channel the way `str()` does: its text or its number; false when absent.
 func bridgeIdentifier(msg Value, key string) (string, bool) {
 	value, present := msg.Object.Get(key)
 	if !present {
@@ -52,7 +44,6 @@ func bridgeIdentifier(msg Value, key string) (string, bool) {
 	}
 }
 
-// bridgeAuthor is the handle of a bridge message author: the `handle` of an object, or the text of a plain string.
 func bridgeAuthor(msg Value) string {
 	author, present := msg.Object.Get("author")
 	if !present {
@@ -71,8 +62,7 @@ func bridgeAuthor(msg Value) string {
 	}
 }
 
-// BridgeApprovalMessage reads the message object the bridge answered into the form the check takes. The channel is
-// `channel`, or `thread_id` when that one is null or absent, as `verifier_parole` reads it.
+// The channel is `channel`, or `thread_id` when that one is null or absent.
 func BridgeApprovalMessage(msg Value) *BridgeMessage {
 	if msg.Kind != ValueObject {
 		return nil
@@ -95,16 +85,13 @@ func BridgeApprovalMessage(msg Value) *BridgeMessage {
 	return out
 }
 
-// IsBridgeFailure says err is a failure of the bridge itself, whose text is the bridge's own words: a key with a reach
-// is told the one refusal instead, since those words could tell a missing message from another one (#909).
+// Bridge words are not shown to a key with a reach: they could tell a missing message from another (#909).
 func IsBridgeFailure(err error) bool {
 	var failure *AppError
 	return errors.As(err, &failure) && failure.Code == codeBridgeFailed
 }
 
-// BridgeReadRefusal answers the refusal of a bridge that denies reading the thread (`controler`): an external
-// failure whose text says « refus » or « denied » is a refusal of the guardrail family. Nil when the failure is any
-// other (a configuration error included): it is answered as it stands.
+// Nil for any other failure, configuration errors included: it is answered as it stands.
 func BridgeReadRefusal(err error, thread int64, tr *Translator) *RefusalsError {
 	var failure *AppError
 	if !errors.As(err, &failure) || failure.Code != codeBridgeFailed {
@@ -122,8 +109,7 @@ func BridgeReadRefusal(err error, thread int64, tr *Translator) *RefusalsError {
 		Rule: tr.T("regle.parole_titulaire")})
 }
 
-// BridgeApprovalRefusal is the refusal of a bridge approval whose check is not verified (`refus_pour`); nil when
-// it is verified. A wrong author is answered in the mode of the check: the remedy cites a thread reference.
+// Nil when verified.
 func BridgeApprovalRefusal(check ApprovalCheck, thread, message int64, expectedAuthor string, tr *Translator) error {
 	code, reason, refused := ApprovalStatusRefusal(check.Status, check.Author, expectedAuthor, tr)
 	if !refused {
@@ -138,8 +124,7 @@ func BridgeApprovalRefusal(check ApprovalCheck, thread, message int64, expectedA
 		StringParam("fil", strconv.FormatInt(thread, 10)), StringParam("msg", strconv.FormatInt(message, 10)))})
 }
 
-// OutsideOwnerThreadWarning is the warning of an approval cited in a thread other than the owner's: only its author
-// is verified. False when it is the owner's thread.
+// Outside the owner's thread only the author is verified; false inside it.
 func OutsideOwnerThreadWarning(thread int64, ownerThread string, tr *Translator) (string, bool) {
 	cited := strconv.FormatInt(thread, 10)
 	if cited == ownerThread {
@@ -148,8 +133,7 @@ func OutsideOwnerThreadWarning(thread int64, ownerThread string, tr *Translator)
 	return tr.T("warn.parole.hors_fil", StringParam("fil", cited), StringParam("fil_titulaire", ownerThread)), true
 }
 
-// BridgeReferenceText is the reference `approval verify` builds from its two numbers, a thread and a message, in
-// the language in force: the reference may be quoted back in a refusal, and both spellings read back alike.
+// Quoted back in refusals; both spellings read back alike.
 func BridgeReferenceText(thread, message int64, tr *Translator) string {
 	return tr.T("msg.paroles.thread_ref",
 		StringParam("fil", strconv.FormatInt(thread, 10)), StringParam("msg", strconv.FormatInt(message, 10))) //nolint:misspell // catalogue parameters shared with Python

@@ -95,7 +95,6 @@ func TestAnAnswerThatIsNotAListIsNeverAnEmptyPage(t *testing.T) {
 	}
 }
 
-// TestTheTokenGoesToGraphAlone: a next page is an address the answer chose.
 func TestTheTokenGoesToGraphAlone(t *testing.T) {
 	valid := stored(time.Hour)
 	for _, next := range []string{"https://graph.microsoft.com.example.com/v1.0/me", "https://example.com/v1.0/me",

@@ -5,7 +5,6 @@ package core
 
 import "slices"
 
-// HideTopicRules marks the lines of the topics hidden to the caller. The decision they give does not change.
 func HideTopicRules(rules []SendRule, hidden []int64) []SendRule {
 	out := slices.Clone(rules)
 	for i := range out {
@@ -16,8 +15,7 @@ func HideTopicRules(rules []SendRule, hidden []int64) []SendRule {
 	return out
 }
 
-// ShownRuleID is the number of the deciding line as an answer says it, nil for a hidden one. What is stored keeps
-// RuleID.
+// nil for a hidden line; what is stored keeps RuleID.
 func (m SendMode) ShownRuleID() *int64 {
 	if m.HiddenRule {
 		return nil

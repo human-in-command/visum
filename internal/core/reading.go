@@ -1,7 +1,4 @@
-// Reading summary of `to read` (ported from `assistant/noyau/lecture.py`, visum#29), pure: the code
-// groups, caps, counts and dates; it never closes a to-read message. A group shown at ReadingOldShown
-// checkpoints without a signal is old unread; a weekly review checkpoint is the moment the owner may
-// close those in bulk. The schedule side reuses the checkpoint table of checkpoints.go.
+// Never closes a to-read message: the owner closes old unread groups in bulk at a weekly review (visum#29).
 
 package core
 
@@ -14,7 +11,6 @@ import (
 	"time"
 )
 
-// The reading summary constants (`GROUPES_MAX`, `MONTRES_ANCIEN`, `RAISON_VU`, `CHAMP_LECTURE`).
 const (
 	ReadingGroupsMax    = 5
 	ReadingOldShown     = 2
@@ -22,7 +18,6 @@ const (
 	ReadingHistoryField = "lecture"
 )
 
-// ReadingMessage is one message of the shared list as the grouping reads it.
 type ReadingMessage struct {
 	ID             int64
 	ConversationID *int64
@@ -32,27 +27,23 @@ type ReadingMessage struct {
 	ChannelType    string
 }
 
-// ReadingPair is a message with its derived processing state.
 type ReadingPair struct {
 	Message ReadingMessage
 	State   string
 }
 
-// ReadingChannel is the channel row a group reads its title, type and team from.
 type ReadingChannel struct {
 	Title       *string
 	Type        string
 	ExternalRef string
 }
 
-// ReadingSource is where a group comes from: a team, or its senders.
 type ReadingSource struct {
 	IsTeam  bool
 	Team    string
 	Senders []string
 }
 
-// ReadingGroup is one conversation of the to-read messages.
 type ReadingGroup struct {
 	ConversationID *int64
 	Title          *string
@@ -65,7 +56,7 @@ type ReadingGroup struct {
 	Shown          int
 }
 
-// sameConversation reports whether two conversation ids are the same (both absent counts as same).
+// Both absent counts as the same.
 func sameConversation(a, b *int64) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
@@ -73,7 +64,7 @@ func sameConversation(a, b *int64) bool {
 	return *a == *b
 }
 
-// conversationKey is the map key of a conversation id (0 for an absent one).
+// 0 for an absent one.
 func conversationKey(id *int64) int64 {
 	if id == nil {
 		return 0
@@ -81,8 +72,6 @@ func conversationKey(id *int64) int64 {
 	return *id
 }
 
-// GroupReading groups the to-read messages, one group per conversation, with its source. Order: a
-// known sender first, then the most recent.
 func GroupReading(pairs []ReadingPair, channels map[int64]ReadingChannel, known map[int64]bool) []ReadingGroup {
 	type bucket struct {
 		key  *int64
@@ -178,7 +167,6 @@ func GroupReading(pairs []ReadingPair, channels map[int64]ReadingChannel, known 
 	return groups
 }
 
-// ReadingShownValue is the value of a history row: a JSON array of the sorted, deduplicated ids.
 func ReadingShownValue(ids []int64) string {
 	seen := map[int64]bool{}
 	uniq := []int64{}
@@ -196,7 +184,6 @@ func ReadingShownValue(ids []int64) string {
 	return "[" + strings.Join(parts, ", ") + "]"
 }
 
-// ReadingHistoryRow is one history row whose value lists the ids a checkpoint showed.
 type ReadingHistoryRow struct {
 	ID     *int64
 	LineID *int64
@@ -204,9 +191,7 @@ type ReadingHistoryRow struct {
 	After  string
 }
 
-// ReadingShownCounts answers "shown at N checkpoints" per conversation: a message counts the
-// distinct checkpoints that showed it; a group counts its least shown message, so a new message
-// makes it fresh again. Keyed by conversation id (0 for an absent one).
+// Keyed by conversation id; 0 for an absent one.
 func ReadingShownCounts(rows []ReadingHistoryRow, groups []ReadingGroup) map[int64]int {
 	byMessage := map[int64]map[string]bool{}
 	for _, row := range rows {
@@ -247,14 +232,11 @@ func ReadingShownCounts(rows []ReadingHistoryRow, groups []ReadingGroup) map[int
 	return out
 }
 
-// ReadingCount is a groups/messages tally of a reading summary part.
 type ReadingCount struct {
 	Groups   int
 	Messages int
 }
 
-// ReadingSummary is the reading summary of a checkpoint: the fresh groups shown (at most the cap),
-// the rest not shown, and the old unread groups.
 type ReadingSummary struct {
 	Groups    []ReadingGroup
 	Remaining ReadingCount
@@ -262,8 +244,6 @@ type ReadingSummary struct {
 	OldCount  ReadingCount
 }
 
-// SummarizeReading splits groups into fresh and old unread, caps the fresh ones shown, and tallies
-// the rest. Each group gains its shown count.
 func SummarizeReading(groups []ReadingGroup, shown map[int64]int, maximum int) ReadingSummary {
 	if maximum < 0 {
 		maximum = 0
@@ -294,7 +274,6 @@ func SummarizeReading(groups []ReadingGroup, shown map[int64]int, maximum int) R
 	return ReadingSummary{Groups: shownHere, Remaining: count(rest), Old: old, OldCount: count(old)}
 }
 
-// ReadingShownIDs lists the ids of the to-read messages a checkpoint shows: those of its fresh groups.
 func ReadingShownIDs(summary ReadingSummary) []int64 {
 	ids := []int64{}
 	for _, g := range summary.Groups {
@@ -304,7 +283,6 @@ func ReadingShownIDs(summary ReadingSummary) []int64 {
 	return ids
 }
 
-// IsWeeklyReview reports whether a checkpoint is the weekly review in any scope.
 func (t *ScheduleTable) IsWeeklyReview(point string, now time.Time, loc *time.Location) bool {
 	for _, scope := range t.Scopes() {
 		if IsWeeklyMoment("weekly_review", point, now, loc, scope.Schedule) {
@@ -314,13 +292,10 @@ func (t *ScheduleTable) IsWeeklyReview(point string, now time.Time, loc *time.Lo
 	return false
 }
 
-// NextWeeklyReviewDate is the local date of the next weekly review, today included.
 func (t *ScheduleTable) NextWeeklyReviewDate(now time.Time, loc *time.Location) string {
 	return t.NextWeeklyDate("weekly_review", now, loc)
 }
 
-// SuggestMute lists the conversations to suggest moving from watch to mute: old unread now, and
-// closed seen at two earlier weekly reviews (seenDays counts distinct days per conversation).
 func SuggestMute(old []ReadingGroup, seenDays map[int64]int) []int64 {
 	out := []int64{}
 	for _, g := range old {

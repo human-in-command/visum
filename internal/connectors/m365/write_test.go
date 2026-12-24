@@ -33,14 +33,12 @@ func permitted(t *testing.T, action, targetRef string) core.WriteAuthorization {
 	return authorization
 }
 
-// writing opens a connected account on the answers of Graph.
 func writing(t *testing.T, answers ...reply) (*account, *microsoft) {
 	t.Helper()
 	provider, token := &microsoft{answers: answers}, stored(time.Hour)
 	return openAccount(t, provider, &token, application()), provider
 }
 
-// methods are the requests received, as "POST /me/messages".
 func (m *microsoft) methods() []string {
 	out := []string{}
 	for _, one := range m.asked {

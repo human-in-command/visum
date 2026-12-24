@@ -1,6 +1,3 @@
-// The network delay of a read runs while nothing arrives, not over the whole of an answer. No network: the source and
-// its deadline are given.
-
 package imap
 
 import (

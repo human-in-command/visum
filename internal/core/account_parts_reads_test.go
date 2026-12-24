@@ -1,5 +1,3 @@
-// What the levels of an account change in reading: refusals, health and gaps. Pure.
-
 package core
 
 import (

@@ -1,6 +1,3 @@
-// Normalizer, pre-tokenizer, and post-processor steps for the pure-Go HuggingFace `tokenizer.json`
-// pipeline (issue #486): Precompiled charsmap, Replace, Lowercase, WhitespaceSplit, Metaspace,
-// BertPreTokenizer, and TemplateProcessing. Pure: stdlib only, zero I/O.
 package core
 
 import (
@@ -150,8 +147,6 @@ func (s metaspaceStep) split(pieces []string) []string {
 	return out
 }
 
-// splitBeforeMarker splits s at each occurrence of marker while keeping marker attached to the
-// following chunk, matching HuggingFace Metaspace pre-tokenization.
 func splitBeforeMarker(s, marker string) []string {
 	if s == "" || marker == "" {
 		return nil

@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// Which check weighs a given approval (#909): a key with a reach follows `[approval] verify` like any other, and only a
-// verified approval gets the stricter check.
 func TestApprovalControlFollowsTheSettingAndTheReach(t *testing.T) {
 	tr := testTranslator(t)
 	for _, c := range []struct {
@@ -34,7 +32,6 @@ func TestApprovalControlFollowsTheSettingAndTheReach(t *testing.T) {
 			t.Errorf("limited=%v verify=%q %q: control %d, want %d", c.limited, c.verify, c.reference, got, c.want)
 		}
 	}
-	// `notes` still takes no thread reference, from any key
 	reference := "thread 3 msg 8"
 	if _, err := PlanApproval(ApprovalVerifyNotes, "bridge", &reference, tr); err == nil {
 		t.Error("verify = notes accepted a thread reference")

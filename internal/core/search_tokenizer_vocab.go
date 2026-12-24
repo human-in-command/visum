@@ -1,7 +1,3 @@
-// The reading of a Unigram vocabulary, the bulk of a `tokenizer.json`: hundreds of thousands of `["piece", score]`
-// pairs, read at every search. The usual form is scanned by hand; anything else is left to encoding/json, which
-// also words the refusals. Pure.
-
 package core
 
 import (
@@ -12,13 +8,11 @@ import (
 	"unicode/utf8"
 )
 
-// vocabEntry is one piece of a Unigram vocabulary, its id being its rank.
 type vocabEntry struct {
 	piece string
 	score float64
 }
 
-// unigramVocab reads the `vocab` of a Unigram model.
 func unigramVocab(raw json.RawMessage) ([]vocabEntry, error) {
 	if entries, ok := scanUnigramVocab(string(raw)); ok {
 		return entries, nil
@@ -46,8 +40,6 @@ func decodeUnigramVocab(raw json.RawMessage) ([]vocabEntry, error) {
 	return entries, nil
 }
 
-// scanUnigramVocab scans a vocabulary already known to be valid JSON; false for any other shape than an array of
-// pairs of a string and a number.
 func scanUnigramVocab(s string) ([]vocabEntry, bool) {
 	i := 0
 	eat := func(want byte) bool {
@@ -98,7 +90,6 @@ func scanUnigramVocab(s string) ([]vocabEntry, bool) {
 	}
 }
 
-// scanVocabString reads the string starting after its opening quote at i, and where it ends.
 func scanVocabString(s string, i int) (string, int, bool) {
 	escaped := false
 	for j := i; j < len(s); j++ {

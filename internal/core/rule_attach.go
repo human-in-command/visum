@@ -1,7 +1,3 @@
-// The pure part of `rule attach` (ported from `cmd_rattacher`, `_fin` and `_rattachement` of
-// `assistant/services_rule.py`): merging the axes given over the rule's own, settling moments, end and rank,
-// the end date the owner's approval guards, and the one readable line the journal keeps.
-
 //nolint:misspell // the axis names, error codes and message keys are shared with Python, byte for byte
 package core
 
@@ -11,41 +7,35 @@ import (
 	"time"
 )
 
-// RuleAttachAxisOrder is the order the target options are read in (`OPTIONS_AXE`).
 var RuleAttachAxisOrder = []string{"personne", "groupe", "sujet", "discussion", "type_discussion", "compte", "espace"}
 
-// RuleClearable maps what `--clear` empties to its axis, or to `fin_le` (the end) and `rang` (the rank).
 var RuleClearable = map[string]string{
 	"person": "personne", "group": "groupe", "topic": "sujet", "conversation": "discussion",
 	"conversation-type": "type_discussion", "account": "compte", "space": "espace", "case": "dossier",
 	"message": "message", "until": "fin_le", "rank": "rang",
 }
 
-// RuleClearChoices is the closed list of `--clear` values, in the order Python declares them.
 var RuleClearChoices = []string{"person", "group", "topic", "conversation", "conversation-type", "account", "space",
 	"case", "message", "until", "rank"}
 
-// RuleAxisColumns is the column of `rule_target` each axis fills (`TOUTES_COLONNES`).
 var RuleAxisColumns = map[string]string{
 	"discussion": "canal_id", "personne": "personne_id", "groupe": "groupe_id", "sujet": "sujet_id",
 	"type_discussion": "canal_type", "compte": "compte_id", "espace": "espace_id", "dossier": "dossier_id",
 	"message": "message_id",
 }
 
-// RuleAxis is the values of one axis of a rule: row ids, or stored conversation types for `type_discussion`.
 type RuleAxis struct {
 	Axis  string
 	IDs   []int64
 	Types []string
 }
 
-// RuleAxisNames is the readable names of one axis, under the English name of the axis.
 type RuleAxisNames struct {
 	Axis  string
 	Names []string
 }
 
-// RuleAxisOf reads one axis of a target set, empty when the set holds nothing on it.
+// Empty when the set holds nothing on the axis.
 func RuleAxisOf(set RuleTargetSet, axis string) RuleAxis {
 	out := RuleAxis{Axis: axis}
 	switch axis {
@@ -71,10 +61,8 @@ func RuleAxisOf(set RuleTargetSet, axis string) RuleAxis {
 	return out
 }
 
-// Len is how many values the axis holds.
 func (a RuleAxis) Len() int { return len(a.IDs) + len(a.Types) }
 
-// RuleAxesInOrder lists the filled axes of a set in the given order.
 func RuleAxesInOrder(set RuleTargetSet, order []string) []RuleAxis {
 	var out []RuleAxis
 	for _, axis := range order {
@@ -85,8 +73,6 @@ func RuleAxesInOrder(set RuleTargetSet, order []string) []RuleAxis {
 	return out
 }
 
-// MergeRuleAxes keeps the axes the rule has but `cleared`, in their order, replaces the axes given and appends the
-// new ones (`cibles = {...}; cibles.update(donnees)`): each axis given replaces that axis, the rest stays.
 func MergeRuleAxes(current []RuleAxis, cleared map[string]bool, given []RuleAxis) []RuleAxis {
 	givenBy := map[string]RuleAxis{}
 	for _, a := range given {
@@ -112,20 +98,18 @@ func MergeRuleAxes(current []RuleAxis, cleared map[string]bool, given []RuleAxis
 	return out
 }
 
-// RuleAttachInput is what `rule attach` settles besides the targets.
 type RuleAttachInput struct {
 	Rule      StoredRule
-	Moments   []string // the moments given, empty when none
-	EndText   *string  // `--until`, as typed
+	Moments   []string
+	EndText   *string
 	ClearEnd  bool
-	Rank      *int64 // `--rank`
+	Rank      *int64
 	ClearRank bool
 	Now       string // UTC ISO
 	Loc       *time.Location
 }
 
-// RuleAttachPlan is the moments, end and rank the rule ends up with; EndChanged says the end date moves, which is
-// what takes the owner's approval on a rule the owner stated.
+// EndChanged marks a moved end date: it takes the owner's approval on a rule the owner stated.
 type RuleAttachPlan struct {
 	Moments    []string
 	EndsAt     string // "" for no end
@@ -133,8 +117,6 @@ type RuleAttachPlan struct {
 	EndChanged bool
 }
 
-// PlanRuleAttach settles moments, end and rank in the order Python checks them: a rule left without a moment is
-// refused (usage), then the end date is read and must lie ahead.
 func PlanRuleAttach(in RuleAttachInput, tr *Translator) (RuleAttachPlan, error) {
 	moments := dedupeStrings(in.Moments)
 	if len(moments) == 0 {
@@ -165,8 +147,6 @@ func PlanRuleAttach(in RuleAttachInput, tr *Translator) (RuleAttachPlan, error) 
 	return RuleAttachPlan{Moments: moments, EndsAt: ends, Rank: rank, EndChanged: ends != in.Rule.EndsAt}, nil
 }
 
-// RuleEndInstant is `_fin`: a day runs to the end of that day, local time; any other text is an instant. The
-// answer is UTC ISO and must lie after now.
 func RuleEndInstant(text, now string, loc *time.Location, tr *Translator) (string, error) {
 	trimmed := pythonStrip(text)
 	end, err := DeadlineInstant(trimmed, loc)
@@ -186,8 +166,7 @@ func RuleEndInstant(text, now string, loc *time.Location, tr *Translator) (strin
 	return end, nil
 }
 
-// RuleAttachmentLine is `_rattachement`: where a rule is attached, in one readable line, what the journal keeps.
-// endsLocal is the end in local time ("" for none).
+// endsLocal is the end in local time; "" for none.
 func RuleAttachmentLine(moments []string, axes []RuleAxisNames, endsLocal string, rank *int64, toSort bool) string {
 	moment := "-"
 	if len(moments) > 0 {

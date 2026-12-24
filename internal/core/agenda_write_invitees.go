@@ -1,7 +1,3 @@
-// The invitees of a meeting (ported from `invites_reunion`, `invites_hors_domaine` and `comparer_invites` of
-// `assistant/noyau/agenda.py`): always named, never deduced, each once, the owner never among them, and the same ones at
-// the write as at the confirmation. Pure: addresses in, lists and sentences out.
-
 package core
 
 import (
@@ -9,16 +5,13 @@ import (
 	"strings"
 )
 
-// ResolvedInvitees is the invitees of a meeting in their canonical order, the errors that stop it, and what was taken
-// away. With an error the list must not be used.
+// With an error the list must not be used.
 type ResolvedInvitees struct {
 	Invitees []CalendarInvitee
 	Errors   []string
 	Removed  []string
 }
 
-// ResolveInvitees is the invitees of a meeting (`invites_reunion`): a required one stays required, the owner is never
-// invited to their own meeting, and there is at least one.
 func ResolveInvitees(required, optional, owner []string, tr *Translator) ResolvedInvitees {
 	out := ResolvedInvitees{Invitees: []CalendarInvitee{}, Errors: []string{}, Removed: []string{}}
 	own := looseAddresses(owner)
@@ -54,8 +47,6 @@ func ResolveInvitees(required, optional, owner []string, tr *Translator) Resolve
 	return out
 }
 
-// DomainsOf is the domains of the addresses of the owner, each once, sorted (`domaines_de`). The ones that do not read
-// are left out.
 func DomainsOf(addresses []string) []string {
 	domains := []string{}
 	for _, address := range addresses {
@@ -67,8 +58,7 @@ func DomainsOf(addresses []string) []string {
 	return slices.Compact(domains)
 }
 
-// InviteesOutside is the invitees out of the domains of the owner (`invites_hors_domaine`): a warning to confirm, never
-// a refusal. Without a known domain, everybody is.
+// Warning to confirm, never a refusal; with no known domain, everyone counts as outside.
 func InviteesOutside(invitees []CalendarInvitee, ownerDomains []string) []CalendarInvitee {
 	domains := []string{}
 	for _, domain := range ownerDomains {
@@ -85,8 +75,7 @@ func InviteesOutside(invitees []CalendarInvitee, ownerDomains []string) []Calend
 	return out
 }
 
-// CompareInvitees compares the invitees a pre-flight declares with the ones given afterwards (`comparer_invites`); two
-// empty lists mean the same invitees. A role that changed is a difference.
+// Two empty lists mean the same invitees; a changed role is a difference.
 func CompareInvitees(declared, given []CalendarInvitee) (extra, missing []CalendarInvitee) {
 	without := func(list, other []CalendarInvitee) []CalendarInvitee {
 		out := []CalendarInvitee{}

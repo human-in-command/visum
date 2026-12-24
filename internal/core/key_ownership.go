@@ -1,6 +1,4 @@
-// A pre-flight, a proposal and a send belong to the client key that created them (#796): another key does not use
-// them, and an approval that names one of them serves no other key. Pure: the creator and the caller arrive with the
-// call.
+// A pre-flight, a proposal and a send belong to the client key that created them (#796): no other key uses them.
 
 package core
 
@@ -10,48 +8,41 @@ import (
 	"strconv"
 )
 
-// CodeCreatedByAnotherKey refuses a key the use of a row another key created, or that no key created.
 const CodeCreatedByAnotherKey = "created_by_another_key"
 
-// The tables whose rows have a creating key that is checked at their use.
 const (
 	OwnedPreflight = "preflight"
 	OwnedProposal  = "proposition"
 )
 
-// KeyCaller is the client key that authenticated a call; the zero value is a call without one.
+// The zero value is a call without a key.
 type KeyCaller struct {
 	ID   int64
 	Role string
 }
 
-// Unrestricted says the call governs: no key, or one of the `owner` or `admin` role. It uses any row, and acts under
-// the mandates that name no key (key_scope.go).
 func (c KeyCaller) Unrestricted() bool {
 	return c.ID == 0 || c.Role == RoleOwner || c.Role == RoleAdmin
 }
 
-// RowCreator is the key that created a row, with its label; the zero value is a row without a creating key.
+// The zero value is a row without a creating key.
 type RowCreator struct {
 	KeyID int64
 	Label string
 }
 
-// MayUseRow says whether by may use a row created by the key creator (0: none).
+// Creator 0 means no key created the row.
 func MayUseRow(creator int64, by KeyCaller) bool { return by.Unrestricted() || creator == by.ID }
 
-// MayRewriteEntry says whether by may rewrite the open note entry of a message into its own proposal: never another
-// key's. An entry no key wrote holds nobody's proposal and is rewritten as before.
+// Never another key's proposal; an entry no key wrote is rewritten as before.
 func MayRewriteEntry(creator int64, by KeyCaller) bool { return creator == 0 || MayUseRow(creator, by) }
 
-// Designation is one pre-flight or proposal a text names.
 type Designation struct {
 	Table string
 	ID    int64
 }
 
-// The written references, and nothing else: the word (PF, pre-flight, pré-vol; proposal, proposition), then its number,
-// with marks between them and one of the ways to write "number". A text is never interpreted beyond these.
+// Only these written references count; a text is never read beyond them.
 var designationPatterns = []struct {
 	table   string
 	pattern *regexp.Regexp
@@ -61,13 +52,10 @@ var designationPatterns = []struct {
 }
 
 const (
-	// designationMarks are what stands between the word and its number: blanks (the no-break ones included), short dashes,
-	// a colon, `#`, `=`, brackets and Markdown marks. A comma or a full stop starts something else.
 	designationMarks  = "[\\s\\x{00a0}\\x{202f}\\-\\x{2010}-\\x{2013}:#=()\\[\\]*_`]*"
 	designationNumber = designationMarks + `(?:number|num[ée]ro|n[ro]\.?|n[°º.])?` + designationMarks + `(\d+)\b`
 )
 
-// DesignatedRows are the pre-flights and proposals the texts name, each once, pre-flights first.
 func DesignatedRows(texts ...string) []Designation {
 	var out []Designation
 	for _, p := range designationPatterns {
@@ -83,7 +71,6 @@ func DesignatedRows(texts ...string) []Designation {
 	return out
 }
 
-// OwnershipRefusal is the refusal of a row the caller may not use; cited says an approval named it.
 func OwnershipRefusal(row Designation, creator RowCreator, cited bool, tr *Translator) Refusal {
 	ref := tr.T("msg.client_key.row_proposal", IntParam("id", row.ID))
 	if row.Table == OwnedPreflight {
@@ -102,8 +89,7 @@ func OwnershipRefusal(row Designation, creator RowCreator, cited bool, tr *Trans
 	return Refusal{Code: CodeCreatedByAnotherKey, Reason: text, Fix: &remedy}
 }
 
-// DecisionRefusal is OwnershipRefusal for the answer to a proposal. A caller with a reach, an `owner` one included,
-// is sent to a key without a reach: a role alone would not do.
+// A role alone does not pass: a caller with a reach, owner included, is sent to a key without one.
 func DecisionRefusal(row Designation, creator RowCreator, limited bool, tr *Translator) Refusal {
 	refusal := OwnershipRefusal(row, creator, false, tr)
 	if !limited {
@@ -119,10 +105,7 @@ func DecisionRefusal(row Designation, creator RowCreator, limited bool, tr *Tran
 	return refusal
 }
 
-// UseRefusal answers the use of a row, nil when it is allowed or left to the verb. found says the row is there; shown,
-// that the reach of the key shows it, always true without a reach. A row a reach does not show is not told from a
-// missing one: a target of the command is left to the verb, which answers it as not found, and an approval that names
-// it gets the one refusal of an approval cited under a reach.
+// A row the key's reach does not show is answered as missing, never as refused.
 func UseRefusal(row Designation, creator RowCreator, found, shown, cited bool, by KeyCaller, step ApprovalStep,
 	tr *Translator) error {
 	switch {

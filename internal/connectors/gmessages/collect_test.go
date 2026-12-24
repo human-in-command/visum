@@ -122,8 +122,6 @@ func TestCollectIncrementalReadStatesAndFrozenChat(t *testing.T) {
 		}
 	}
 
-	// The owner reads Nadia on the phone; nothing else moved: no message request, one read state. The group chat
-	// fails: its cursor stays, its warning is told, and no read state is invented.
 	bridge.chats[0]["unread"] = false
 	bridge.chats[1]["last_message_id"], bridge.chats[1]["last_message_timestamp"] = "msg-g2", "2026-01-15T08:20:00Z"
 	bridge.failChat[testGroupConv] = true
@@ -149,7 +147,6 @@ func TestCollectIncrementalReadStatesAndFrozenChat(t *testing.T) {
 		t.Fatalf("the new read state is kept: %+v", after["gm:"+testNadiaConv])
 	}
 
-	// The group recovers and the bridge stops telling the unread flag: a missing flag is not "read".
 	bridge.failChat[testGroupConv] = false
 	bridge.messages[testGroupConv] = append(bridge.messages[testGroupConv],
 		messagePayload("msg-g2", testGroupConv, "2026-01-15T08:20:00Z", "Again", "p-claire", testClaireTel, false))
@@ -216,7 +213,6 @@ func TestCollectChatDiscoveredLaterKeepsTheRecentWindowOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The latest known cursor is 09:05: the window opens at 08:05.
 	if len(second.Messages) != 1 || second.Messages[0].Ref != "gm:msg-c2" || len(second.Channels) != 1 {
 		t.Fatalf("expected only the recent message of the new chat, got %+v", second)
 	}
@@ -292,7 +288,6 @@ func TestListsThatCannotBeReadAreErrors(t *testing.T) {
 		}
 	}
 
-	// A null list is an empty one, and a second page that fails is never swallowed.
 	conn, _ := openWithTransport(t, baseSettings(), stubRoundTripper(func(*http.Request) (*http.Response, error) {
 		return textResponse(200, `{"ok":true,"results":{"data":null,"pagination":{"has_more":false}}}`, nil), nil
 	}), nil)
@@ -404,8 +399,7 @@ func TestChatMembersReadNationalNumbersWithAndWithoutDefaultCountryCode(t *testi
 		}}}), nil
 	})
 	without, _ := openWithTransport(t, baseSettings(), rt, nil)
-	// visum#669: without a default country code the national number is no E.164 phone, but the
-	// sender is still a member carrying its cleaned identifier as messaging identity.
+	// visum#669: without a country code, a national number is no E.164 phone.
 	if members, err := without.ChatMembers(ctx, "gm:"+testGroupConv); err != nil || len(members) != 2 ||
 		members[1].Phone != "" || members[1].MessagingID != "gm:0639980003" {
 		t.Fatalf("without a default code the national number keeps its identifier as identity: %+v %v", members, err)

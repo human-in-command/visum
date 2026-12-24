@@ -1,12 +1,9 @@
-// Tests of the setting service, ported from the Python tests of `assistant/services_reglages.py`: the
-// refusals of an unknown name or space, and the refusal of an invalid value before any write.
 package core
 
 import (
 	"testing"
 )
 
-// memorySettingStore is a fake store: nothing is written to disk, and the writes are counted.
 type memorySettingStore struct {
 	rows    map[string]string
 	puts    int
@@ -91,7 +88,6 @@ func TestSetListReset(t *testing.T) {
 	if err != nil || len(lines) != 1 || lines[0].Origin != OriginDefault {
 		t.Errorf("after reset the default holds: %+v %v", lines, err)
 	}
-	// a space of its own
 	spaceINI := mustParseINI(t, "[espace.home]\n")
 	if _, err := SetSetting(store, spaceINI, "wake_hours", "9-18", "home", "owner@example.com"); err != nil {
 		t.Fatalf("set for a space: %v", err)

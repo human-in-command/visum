@@ -1,4 +1,3 @@
-// Pure test of who names and who is shown a topic under a reach (#929).
 package core
 
 import "testing"

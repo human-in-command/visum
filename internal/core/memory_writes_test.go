@@ -1,6 +1,3 @@
-// Unit tests of the pure rules of the memory writes: the write-resolution decision and the
-// deadline reading. No database, no clock: the instants are injected.
-
 package core
 
 import (
@@ -15,11 +12,11 @@ func TestWriteResolutionRefusesOnlyAnApproximateFuzzyMatch(t *testing.T) {
 		score float64
 		ok    bool
 	}{
-		{false, 0, true},    // an exact reference always writes
-		{false, 0.5, true},  // the score of an exact reference is never read
-		{true, 1.0, true},   // a perfect fuzzy match writes
-		{true, 0.99, false}, // an approximate match never writes
-		{true, 0.8, false},  // the resolution threshold is not enough for a write
+		{false, 0, true},
+		{false, 0.5, true},
+		{true, 1.0, true},
+		{true, 0.99, false},
+		{true, 0.8, false},
 	}
 	for _, c := range cases {
 		if got := WriteResolutionOK(c.fuzzy, c.score); got != c.ok {
@@ -33,7 +30,6 @@ func TestDeadlineInstantReadsADayAsNineAndATextAsWritten(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A plain day is that local day at 9h (winter zone: 9h Paris is 8h UTC).
 	day, err := DeadlineInstant("2026-10-20", paris)
 	if err != nil {
 		t.Fatalf("a plain day: %v", err)
@@ -41,7 +37,6 @@ func TestDeadlineInstantReadsADayAsNineAndATextAsWritten(t *testing.T) {
 	if day != "2026-10-20T07:00:00Z" {
 		t.Errorf("a plain day: got %q, want the 9h Paris instant", day)
 	}
-	// An instant with a wall time keeps its hour, in the configured zone.
 	wall, err := DeadlineInstant("2026-10-20T14:30", paris)
 	if err != nil {
 		t.Fatalf("a wall time: %v", err)
@@ -49,7 +44,6 @@ func TestDeadlineInstantReadsADayAsNineAndATextAsWritten(t *testing.T) {
 	if wall != "2026-10-20T12:30:00Z" {
 		t.Errorf("a wall time: got %q, want 14:30 Paris in UTC", wall)
 	}
-	// A zone it carries stands as written.
 	zoned, err := DeadlineInstant("2026-10-20T14:30+03:00", paris)
 	if err != nil {
 		t.Fatalf("a zoned instant: %v", err)
@@ -106,7 +100,6 @@ func TestPhoneRefusalRendersTheCatalogueMessage(t *testing.T) {
 			t.Errorf("%q: got %s %q, want %s %q", c.input, refusal.Code, refusal.Reason, c.code, c.reason)
 		}
 	}
-	// A national number with a country code that reads as none carries it in the message.
 	_, err = NormalizePhoneNumber("0123", nil, "33")
 	if err == nil {
 		t.Fatal("a short national number must be refused")
@@ -120,8 +113,6 @@ func TestPhoneRefusalRendersTheCatalogueMessage(t *testing.T) {
 	}
 }
 
-// TestNoteApprovalRequired proves the approval gate of `note add` (`note_ajouter`): the owner's own
-// note is never written without their verified word, the assistant's never needs one.
 func TestNoteApprovalRequired(t *testing.T) {
 	if !NoteApprovalRequired("titulaire") { //nolint:misspell // stored author value, shared with Python
 		t.Error("a note the owner authored must require their approval")
@@ -134,8 +125,6 @@ func TestNoteApprovalRequired(t *testing.T) {
 	}
 }
 
-// TestNoteAuthorValues is the stored vocabulary of the note authors: the assistant's word and the
-// owner's, nothing else.
 func TestNoteAuthorValues(t *testing.T) {
 	if len(NoteAuthorValues) != 2 || NoteAuthorValues[0] != "assistant" ||
 		NoteAuthorValues[1] != "titulaire" { //nolint:misspell // stored author value, shared with Python

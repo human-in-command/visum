@@ -1,26 +1,17 @@
-// The fill plan of `repo complete` (ported from `planifier` of `assistant/noyau/routage.py`): what
-// the real world says about repositories — an outer directory seen by machine, git folders on this
-// machine — turned into machine and agent lines to pose, without inventing anything. Pure: views and
-// the translator in, a plan out.
-
 package core
 
 import "strings"
 
-// GitFolder is one repository folder on this machine (`trouver_dossiers_git` answer).
 type GitFolder struct {
 	Name string
 	Path string
 }
 
-// RepoSeed is a standing repository as the planner sees it: its name and stored path, if any.
 type RepoSeed struct {
 	Name string
 	Path *string
 }
 
-// PlanMachine is one machine line of the plan, with the source note the directory or the git folder
-// gave it; `Order` is set once every machine of the repository is known.
 type PlanMachine struct {
 	Name            string
 	Path            *string
@@ -31,16 +22,12 @@ type PlanMachine struct {
 	Order           int
 }
 
-// PlanAgent is one agent line of the plan: the address, a role only when a single one was seen, the
-// seen session types as its note.
 type PlanAgent struct {
 	Address string
 	Role    *string
 	Note    *string
 }
 
-// PlanEntry is one repository of the plan: to create or already standing, the path to store, the
-// machine and agent lines to pose and where each came from.
 type PlanEntry struct {
 	Name      string
 	New       bool
@@ -50,30 +37,22 @@ type PlanEntry struct {
 	Sources   []string
 }
 
-// PlanIgnored is a repository name the plan refuses: neither declared in the directory nor a known
-// git repository.
 type PlanIgnored struct {
 	Name   string
 	Reason string
 }
 
-// PlanMissing is a repository the directory knows on a machine but that is missing there.
 type PlanMissing struct {
 	Machine string
 	Name    string
 }
 
-// RepoFillPlan is the answer of the planner: one entry per repository, in the order they were first
-// seen, with what was ignored and what is missing.
 type RepoFillPlan struct {
 	Entries []PlanEntry
 	Ignored []PlanIgnored
 	Missing []PlanMissing
 }
 
-// PlanRepoFill plans the fill from the real world (`planifier`), inventing nothing: a repository is
-// created only when it is really there — declared in the directory, or a git folder on the main
-// machine.
 func PlanRepoFill(tr *Translator, dbRepos []RepoSeed, external []ProjectMachineView,
 	folders []GitFolder, mainMachine string) RepoFillPlan {
 	state := newPlanState(dbRepos)
@@ -82,8 +61,6 @@ func PlanRepoFill(tr *Translator, dbRepos []RepoSeed, external []ProjectMachineV
 	return state.finish(external, mainMachine)
 }
 
-// planState carries the plan under construction: the entries by key, in the order they were first
-// seen, and what the standing repositories and the git folders are.
 type planState struct {
 	plan       RepoFillPlan
 	byKey      map[string]*PlanEntry
@@ -109,8 +86,6 @@ func newPlanState(dbRepos []RepoSeed) planState {
 	return state
 }
 
-// entry is the plan's entry for a repository name, created on first sight under the standing name
-// when one matches (`entree`).
 func (s *planState) entry(name string) *PlanEntry {
 	key := RepoKey(name)
 	if e := s.byKey[key]; e != nil {
@@ -129,8 +104,6 @@ func (s *planState) entry(name string) *PlanEntry {
 	return e
 }
 
-// planDirectoryRepos walks the outer directory: a missing repository is reported, an unlisted one
-// ignored, the others become machine lines.
 func planDirectoryRepos(s *planState, tr *Translator, external []ProjectMachineView, folders []GitFolder) {
 	for _, view := range external {
 		if view.Live {
@@ -167,8 +140,6 @@ func planDirectoryRepos(s *planState, tr *Translator, external []ProjectMachineV
 	}
 }
 
-// planGitFolders walks the git folders of the main machine: one machine line each, the folder path
-// as the repository's stored path.
 func planGitFolders(s *planState, tr *Translator, folders []GitFolder, mainMachine string) {
 	if mainMachine == "" {
 		return
@@ -188,8 +159,6 @@ func planGitFolders(s *planState, tr *Translator, folders []GitFolder, mainMachi
 	}
 }
 
-// finish freezes the plan: machine orders, agent lines, the depot path of the main machine, and the
-// entries in the order they were first seen.
 func (s planState) finish(external []ProjectMachineView, mainMachine string) RepoFillPlan {
 	for _, e := range s.order {
 		s.finalizePath(e, mainMachine)
@@ -228,12 +197,11 @@ func machineOf(e *PlanEntry, name string) *PlanMachine {
 	return nil
 }
 
-// machineFromDirectory is one machine line as the outer directory states it (`note_seen_in_directory`).
 func machineFromDirectory(name string, repoView ProjectRepoView, tr *Translator) PlanMachine {
 	machine := PlanMachine{Name: name,
 		Path: repoView.Path,
 		Note: tr.T("msg.routage.note_seen_in_directory"), //nolint:misspell // internal message key
-		Tool: nil,                                        // the projected view carries no tool list (`outil_principal` of none)
+		Tool: nil,
 	}
 	applyDirectoryListing(&machine, repoView)
 	return machine
@@ -246,8 +214,6 @@ func fillMachineFromDirectory(machine *PlanMachine, repoView ProjectRepoView, tr
 	applyDirectoryListing(machine, repoView)
 }
 
-// applyDirectoryListing sets the directory side of a machine line: listed or not, and the directory
-// name or the short repository name when the view gave none (`d.get("nom_annuaire") or d["nom"]`).
 func applyDirectoryListing(machine *PlanMachine, repoView ProjectRepoView) {
 	machine.DirectoryListed = repoView.DirectoryListed
 	if repoView.DirectoryName != "" {
@@ -259,9 +225,6 @@ func applyDirectoryListing(machine *PlanMachine, repoView ProjectRepoView) {
 	machine.DirectoryName = &name
 }
 
-// planAgentsOf gathers the agent sessions seen on each machine under this repository's entry: the
-// address once, a role only when a single one was seen, the session types in the order they came as
-// its note.
 func planAgentsOf(e *PlanEntry, external []ProjectMachineView) {
 	types := map[string][]string{}
 	for _, view := range external {
@@ -280,7 +243,6 @@ func planAgentsOf(e *PlanEntry, external []ProjectMachineView) {
 	}
 }
 
-// planSessionKnown tells whether the session belongs to this entry, and registers its address once.
 func planSessionKnown(e *PlanEntry, session ProjectSessionView) bool {
 	if session.Repo == "" || session.Address == "" || !sessionBelongs(session.Repo, e) {
 		return false
@@ -294,7 +256,6 @@ func planSessionKnown(e *PlanEntry, session ProjectSessionView) bool {
 	return true
 }
 
-// planSessionAdd records the session's type under its address, once per type, in the order they came.
 func planSessionAdd(types map[string][]string, session ProjectSessionView) {
 	if session.Type == nil || *session.Type == "" {
 		return
@@ -307,8 +268,6 @@ func planSessionAdd(types map[string][]string, session ProjectSessionView) {
 	types[session.Address] = append(types[session.Address], *session.Type)
 }
 
-// sessionBelongs tells whether a session's repository is this entry's repository (`cle_depot` equal,
-// or one of the entry's machine lines named under the same repository).
 func sessionBelongs(repo string, e *PlanEntry) bool {
 	if RepoKey(repo) == RepoKey(e.Name) {
 		return true

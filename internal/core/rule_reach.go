@@ -1,6 +1,6 @@
-// What a client key with a reach sees of the owner's rules (#910). A rule is seen when every kind of target it names
-// is within the reach; a conversation type alone restricts nothing. The targets the reach does not show are dropped
-// from a seen rule, which never leaves a kind empty, so a restricted rule never reads as a general one. Pure.
+// What a client key with a reach sees of the owner's rules (#910): a rule is seen only when
+// every kind of target it names is within the reach. Targets the reach does not show are dropped,
+// but a kind is never left empty, so a restricted rule never reads as a general one.
 
 //nolint:misspell // the stored keys of the rendered context are French, shared with Python
 package core
@@ -10,7 +10,6 @@ import (
 	"slices"
 )
 
-// RuleInReach says whether a rule with these targets is seen by a reach that shows `seen`, and the targets it shows.
 func RuleInReach(targets, seen RuleTargetSet) (RuleTargetSet, bool) {
 	ok := true
 	keep := func(named, shown []int64) []int64 {
@@ -42,9 +41,7 @@ func RuleInReach(targets, seen RuleTargetSet) (RuleTargetSet, bool) {
 	return kept, true
 }
 
-// SeenContextRules cuts the stored context of a pre-flight to the rules the caller sees: the lines of its rule list
-// and the numbers of the general rules applied. Its cut lines go too: they count the rules of whoever opened it. A
-// context with nothing to hide is returned as stored, and one that cannot be read is not returned.
+// Cut lines go too: they would count the rules of whoever opened the pre-flight.
 func SeenContextRules(raw json.RawMessage, sees func(int64) bool) json.RawMessage {
 	if len(raw) == 0 {
 		return raw
@@ -92,7 +89,6 @@ func SeenContextRules(raw json.RawMessage, sees func(int64) bool) json.RawMessag
 	return json.RawMessage(out)
 }
 
-// withoutKey is the object with every field but one.
 func withoutKey(object OrderedObject, key string) OrderedObject {
 	kept := NewOrderedObject()
 	for _, field := range object.Fields() {

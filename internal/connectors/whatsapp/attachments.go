@@ -1,6 +1,3 @@
-// Attachment reads of the WhatsApp (GOWA) adapter: listing the files of a message, and downloading one in memory
-// from the JSON answer (with a same-origin `file_url`) or from direct binary bytes.
-
 package whatsapp
 
 import (
@@ -16,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ListAttachments searches recent chats for messageRef and returns its attachment descriptors.
 func (c *Connector) ListAttachments(ctx context.Context, messageRef string) ([]core.SourceFile, error) {
 	target := strings.TrimSpace(messageRef)
 	if !strings.HasPrefix(target, RefPrefix+":") {
@@ -44,7 +40,6 @@ func (c *Connector) ListAttachments(ctx context.Context, messageRef string) ([]c
 	return nil, c.attachmentNotFound(target)
 }
 
-// ReadAttachment downloads one attachment in memory from GOWA (JSON metadata + file_url or direct binary).
 func (c *Connector) ReadAttachment(ctx context.Context, query core.AttachmentQuery) (core.AttachmentContent, error) {
 	chatJID, messageID, ok := parseAttachmentID(query.FileID)
 	if !ok {

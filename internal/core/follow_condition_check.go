@@ -1,7 +1,3 @@
-// Validation of a condition rule (visum#805): shape and limits, value types, combinations of facts that
-// no message can satisfy, and self-contradictions. Every refusal names the fact and the reason. Pure:
-// what is stored about a named conversation or person is handed in by the caller.
-
 package core
 
 import (
@@ -10,7 +6,6 @@ import (
 	"strings"
 )
 
-// FollowConversationInfo is what is stored about a conversation a rule names.
 type FollowConversationInfo struct {
 	ChannelType   string
 	SocialNetwork bool
@@ -18,15 +13,12 @@ type FollowConversationInfo struct {
 	SpaceID       *int64
 }
 
-// FollowRuleContext is what is stored about the rows a rule names; a row absent from it constrains
-// nothing.
+// A row absent from the context constrains nothing.
 type FollowRuleContext struct {
 	Conversations map[int64]FollowConversationInfo
 	PersonNatures map[int64]string
 }
 
-// ValidateFollowConditionRule refuses a rule that is malformed, that no message can match, or whose
-// `unless` contradicts its `when`.
 func ValidateFollowConditionRule(rule FollowConditionRule, ctx FollowRuleContext, tr *Translator) error {
 	if err := ValidateFollowLevel(rule.Level, tr); err != nil {
 		return err
@@ -114,14 +106,11 @@ func validateFollowValue(spec followFactSpec, v FollowValue, tr *Translator) err
 	return nil
 }
 
-// followWorld is one kind of place a message can come from.
 type followWorld struct {
 	channelType string
 	social      bool
 }
 
-// followWorlds are the places a message satisfying the condition can come from; with none, the fact
-// that left none.
 func followWorlds(c FollowCondition, ctx FollowRuleContext) ([]followWorld, FollowFact) {
 	worlds := []followWorld{{channelType: ChannelAgenda}}
 	for _, channelType := range []string{ChannelMail, "chat_1a1", "chat_groupe", ChannelTypeTeam} {
@@ -136,7 +125,6 @@ func followWorlds(c FollowCondition, ctx FollowRuleContext) ([]followWorld, Foll
 	return worlds, ""
 }
 
-// followNeverMatches names the fact that leaves no message able to satisfy the condition.
 func followNeverMatches(c FollowCondition, ctx FollowRuleContext) (FollowFact, bool) {
 	if worlds, fact := followWorlds(c, ctx); len(worlds) == 0 {
 		return fact, true
@@ -147,7 +135,6 @@ func followNeverMatches(c FollowCondition, ctx FollowRuleContext) (FollowFact, b
 	return followStoredMismatch(c, ctx)
 }
 
-// followWorldAllows says whether a message of this place can carry one of the values of the fact.
 func followWorldAllows(w followWorld, fact FollowFact, values []FollowValue, ctx FollowRuleContext) bool {
 	has := func(text string) bool { return slices.Contains(values, FollowText(text)) }
 	switch fact { //nolint:exhaustive // any other fact is possible in every place
@@ -175,8 +162,6 @@ func followWorldAllows(w followWorld, fact FollowFact, values []FollowValue, ctx
 	}
 }
 
-// followStoredMismatch compares the account, space and nature facts with what is stored about the named
-// conversations and people.
 func followStoredMismatch(c FollowCondition, ctx FollowRuleContext) (FollowFact, bool) {
 	conversationAllows := func(fact FollowFact, of func(FollowConversationInfo) *int64) bool {
 		if len(c[fact]) == 0 || len(c[FactConversation]) == 0 {
@@ -202,10 +187,8 @@ func followStoredMismatch(c FollowCondition, ctx FollowRuleContext) (FollowFact,
 	return "", false
 }
 
-// followImplies says whether clause holds whenever when holds. A channel type or kind is implied when
-// every place `when` leaves possible satisfies it, whatever fact narrowed them. Any other fact must be
-// in when, with no value beyond the clause's: a group list in when means "in one of them", so the same
-// test holds.
+// A channel type or kind is implied when every place `when` leaves possible satisfies it.
+// Other facts must be in `when` with no extra value; a group list in `when` means one of them, so the same test holds.
 func followImplies(when, clause FollowCondition, ctx FollowRuleContext) bool {
 	worlds, _ := followWorlds(when, ctx)
 	for fact, values := range clause {
@@ -223,7 +206,6 @@ func followImplies(when, clause FollowCondition, ctx FollowRuleContext) bool {
 	return true
 }
 
-// followClauseMeets refuses an `unless` that no message satisfying `when` can satisfy.
 func followClauseMeets(when, clause FollowCondition, ctx FollowRuleContext, tr *Translator) error {
 	both := FollowCondition{}
 	for fact, values := range when {
@@ -254,7 +236,6 @@ func followFactNames(c FollowCondition) string {
 	return strings.Join(names, ", ")
 }
 
-// followPublicValue is a stored value as it is written on the public surface.
 func followPublicValue(fact FollowFact, v FollowValue) string {
 	for public, stored := range followPublicSpellings[fact] {
 		if stored == v.Text {

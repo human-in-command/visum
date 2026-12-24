@@ -7,10 +7,8 @@ import (
 
 const preflightNow = "2026-10-16T10:00:00Z"
 
-// confirmedSeal is the seal of the text every pre-flight of these tests confirms.
 var confirmedSeal = SealText("Good evening")
 
-// confirmedPreflight is a pre-flight every check lets go with allowedUse.
 func confirmedPreflight(change func(*SealedPreflight)) *SealedPreflight {
 	p := &SealedPreflight{ID: 12, State: PreflightStateConfirmed, ExpiresAt: "2026-10-16T10:20:00Z", Action: PreflightActionMessage,
 		ChannelID: 5, SpaceID: ptr(int64(1)), AccountID: ptr(int64(1)), MessageID: ptr(int64(40)), Commitment: CommitmentNo, TextSeal: confirmedSeal,
@@ -21,7 +19,6 @@ func confirmedPreflight(change func(*SealedPreflight)) *SealedPreflight {
 	return p
 }
 
-// allowedUse is the write that confirmedPreflight was confirmed for.
 func allowedUse(change func(*PreflightUse)) PreflightUse {
 	u := PreflightUse{Action: PreflightActionMessage, ChannelID: 5, SpaceID: ptr(int64(1)), AccountID: ptr(int64(1)), MessageID: ptr(int64(40)),
 		TextSeal: confirmedSeal, RecipientIDs: []int64{2, 1}, OwnerIDs: []int64{1}, Now: preflightNow}
@@ -41,7 +38,6 @@ func TestEvaluatePreflightUse(t *testing.T) {
 		use       func(*PreflightUse)
 		want      []string
 	}{
-		// What goes.
 		{"confirmed, as declared", nil, nil, nil},
 		{"last second", nil, func(u *PreflightUse) { u.Now = "2026-10-16T10:19:59Z" }, nil},
 		{"the source names nobody", nil, func(u *PreflightUse) { u.RecipientIDs = nil }, nil},
@@ -53,7 +49,6 @@ func TestEvaluatePreflightUse(t *testing.T) {
 		{"committing, under a mandate", func(p *SealedPreflight) { p.Commitment = CommitmentYes }, func(u *PreflightUse) { u.CommitmentMandate = true }, nil},
 		{"committing, on the owner's agreement", func(p *SealedPreflight) { p.Commitment = CommitmentYes }, func(u *PreflightUse) { u.Agreement = OwnerAgreement{Checked: true} }, nil},
 
-		// The state.
 		{"ends now", nil, func(u *PreflightUse) { u.Now = "2026-10-16T10:20:00Z" }, []string{CodePreflightExpired}},
 		{"over", nil, func(u *PreflightUse) { u.Now = "2026-10-17T10:00:00Z" }, []string{CodePreflightExpired}},
 		{"stored as expired", func(p *SealedPreflight) { p.State = PreflightStateExpired }, nil, []string{CodePreflightExpired}},
@@ -70,7 +65,6 @@ func TestEvaluatePreflightUse(t *testing.T) {
 		{"confirmed but tied to a send", func(p *SealedPreflight) { p.SendID = id(9) }, nil, []string{CodePreflightAlreadyUsed}},
 		{"opened, over", func(p *SealedPreflight) { p.State = PreflightStateOpen }, func(u *PreflightUse) { u.Now = "2026-10-17T10:00:00Z" }, []string{CodePreflightExpired}},
 
-		// The target.
 		{"another action", nil, func(u *PreflightUse) { u.Action = PreflightActionMail }, []string{CodePreflightActionDifferent}},
 		{"action nobody knows, on both sides", func(p *SealedPreflight) { p.Action = "call" }, func(u *PreflightUse) { u.Action = "call" }, []string{CodePreflightActionDifferent}},
 		{"another channel", nil, func(u *PreflightUse) { u.ChannelID = 6 }, []string{CodePreflightChannelDifferent}},
@@ -85,13 +79,11 @@ func TestEvaluatePreflightUse(t *testing.T) {
 		{"another message", nil, func(u *PreflightUse) { u.MessageID = id(41) }, []string{CodePreflightMessageDifferent}},
 		{"message not said", nil, func(u *PreflightUse) { u.MessageID = nil }, nil},
 
-		// The recipients.
 		{"one more", nil, func(u *PreflightUse) { u.RecipientIDs = []int64{3, 2, 1} }, []string{CodePreflightRecipientsDifferent}},
 		{"one fewer", func(p *SealedPreflight) { p.Recipients = append(p.Recipients, PreflightRecipient{PersonID: id(3)}) }, nil, []string{CodePreflightRecipientsDifferent}},
 		{"somebody else", nil, func(u *PreflightUse) { u.RecipientIDs = []int64{3} }, []string{CodePreflightRecipientsDifferent}},
 		{"nobody declared", func(p *SealedPreflight) { p.Recipients = nil }, nil, []string{CodePreflightRecipientsDifferent}},
 
-		// The text.
 		{"another text", nil, func(u *PreflightUse) { u.TextSeal = SealText("Good evening!") }, []string{CodePreflightTextDifferent}},
 		{"text not said", nil, func(u *PreflightUse) { u.TextSeal = "" }, []string{CodePreflightTextDifferent}},
 		{"confirmed without a seal", func(p *SealedPreflight) { p.TextSeal = "" }, nil, []string{CodePreflightTextDifferent}},
@@ -99,19 +91,16 @@ func TestEvaluatePreflightUse(t *testing.T) {
 		{"seals that are no seal", func(p *SealedPreflight) { p.TextSeal = "x" }, func(u *PreflightUse) { u.TextSeal = "x" }, []string{CodePreflightTextDifferent}},
 		{"over, with another text", nil, func(u *PreflightUse) { u.Now, u.TextSeal = "2026-10-17T10:00:00Z", SealText("no") }, []string{CodePreflightExpired, CodePreflightTextDifferent}},
 
-		// The members.
 		{"somebody joined", group, func(u *PreflightUse) { u.MemberSeal = SealMembers(append([]string{"c@example.com"}, members...)) }, []string{CodePreflightMembersDifferent}},
 		{"members not read", group, nil, []string{CodePreflightMembersDifferent}},
 		{"seal that is not the one of the members", func(p *SealedPreflight) { p.Members, p.MemberSeal = members, SealMembers([]string{"x"}) },
 			func(u *PreflightUse) { u.MemberSeal = SealMembers([]string{"x"}) }, []string{CodePreflightMembersDifferent}},
 
-		// The commitment.
 		{"committing, no mandate", func(p *SealedPreflight) { p.Commitment = CommitmentYes }, nil, []string{CodeCommitmentWithoutMandate}},
 		{"commitment not declared", func(p *SealedPreflight) { p.Commitment = "" }, nil, []string{CodeCommitmentWithoutMandate}},
 		{"committing, agreement with a gap", func(p *SealedPreflight) { p.Commitment = CommitmentYes },
 			func(u *PreflightUse) { u.Agreement = OwnerAgreement{Checked: true, Gaps: []string{AgreementGapText}} }, []string{CodeCommitmentWithoutMandate}},
 
-		// Every refusal is told, in order.
 		{"everything at once", func(p *SealedPreflight) {
 			p.State, p.SendID, p.Commitment, p.EventID = PreflightStateConsumed, id(9), CommitmentYes, id(4)
 		},
@@ -130,7 +119,6 @@ func TestEvaluatePreflightUse(t *testing.T) {
 	}
 }
 
-// TestEmptyPreflightUse checks that nothing filled in authorizes nothing.
 func TestEmptyPreflightUse(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	checkRefusals(t, "no pre-flight", EvaluatePreflightUse(nil, allowedUse(nil), tr), CodePreflightMissing)
@@ -142,7 +130,6 @@ func TestEmptyPreflightUse(t *testing.T) {
 	}
 }
 
-// TestPreflightUseReasons holds the sentences Python writes for the same refusals.
 func TestPreflightUseReasons(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	for _, c := range []struct {

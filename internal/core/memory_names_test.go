@@ -1,6 +1,3 @@
-// Pure unit tests of dictated names (ported from tests/test_noms.py and the homonym cases of
-// tests/test_identites.py): normalization, slugs, phonetic proximity, homonyms, the
-// resolution decision and the flat preview.
 package core
 
 import "testing"
@@ -20,7 +17,6 @@ func TestNormalizeNameStripsAccentsAndPunctuation(t *testing.T) {
 			t.Errorf("NormalizeName(%q) = %q, want %q", input, got, want)
 		}
 	}
-	// a combining accent folds the same way as the precomposed letter
 	if got := NormalizeName("René"); got != "rene" {
 		t.Errorf("combining accent: got %q", got)
 	}
@@ -47,7 +43,6 @@ func TestNameWordsDropsParticles(t *testing.T) {
 }
 
 func TestPhoneticKeyFoldsSounds(t *testing.T) {
-	// the dictated spellings of one name share a key
 	if PhoneticKey("René") != PhoneticKey("Rene") {
 		t.Fatalf("rene keys differ: %q vs %q", PhoneticKey("René"), PhoneticKey("Rene"))
 	}
@@ -111,7 +106,6 @@ func TestDecideResolution(t *testing.T) {
 	if verdict != ResolutionAmbiguous || len(ids) != 3 || ids[0] != 3 || ids[1] != 7 || ids[2] != 9 {
 		t.Fatalf("several, best first then id: %s %v", verdict, ids)
 	}
-	// the threshold itself counts
 	if verdict, _ := DecideResolution([]ScoredEntity{{ID: 1, Score: 0.8}}, 0.8); verdict != ResolutionUnique {
 		t.Fatalf("at the threshold: %s", verdict)
 	}

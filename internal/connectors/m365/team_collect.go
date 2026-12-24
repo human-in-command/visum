@@ -1,7 +1,3 @@
-// The team channels of a pass (ported from `_collecter_canaux_equipe` of `assistant/connecteurs/m365/connecteur.py`).
-// Graph lists them team by team and limits these reads more than the others: a 429 ends the sweep cleanly, the next one
-// waits as long as Graph asked, and starts again from the team it stopped at.
-
 package m365
 
 import (
@@ -22,14 +18,14 @@ import (
 
 const (
 	maxTeamPages           = 10
-	maxTeamChannelPages    = 10 // for the channels of one team
-	maxTeamMessagePages    = 5  // for the messages of one channel, and for the replies to one message
+	maxTeamChannelPages    = 10
+	maxTeamMessagePages    = 5
 	defaultTeamChannelDays = 14
 	maxTeamPause           = 24 * time.Hour // a wait out of reason does not hold the sweeps for good
 	unknownCount           = "?"
 )
 
-// The cursors of the team channels, shared with Python.
+// The cursors of the team channels are stored under these names.
 const (
 	cursorTeams           = "canaux_equipe"               //nolint:misspell // stored name, shared with Python
 	cursorTeamsSweptAt    = "canaux_equipe_le"            //nolint:misspell // stored name, shared with Python
@@ -38,7 +34,6 @@ const (
 	cursorTeamsResume     = "canaux_equipe_reprise_depuis"
 )
 
-// errThrottled stops a channel between two reads, once Graph answered a 429 to this pass.
 var errThrottled = errors.New("throttled")
 
 type graphTeam struct {
@@ -46,25 +41,21 @@ type graphTeam struct {
 	Name string `json:"displayName"`
 }
 
-// teamSweep reads the team channels of one pass.
 type teamSweep struct {
 	part
-	initial    bool // the first sweep, or one that never came to its end
+	initial    bool
 	start      string
 	stored     orderedMap[chatCursor]
 	next       orderedMap[chatCursor]
 	read       int
-	unreadable map[string]bool // the teams and the channels that are refused or gone
+	unreadable map[string]bool
 }
 
-// teamStop is where a 429 stopped a sweep: the channels left in the team, the teams not reached, and the wait Graph asked
-// for, nil when it gave none.
 type teamStop struct {
 	channels, teams string
-	wait            *float64
+	wait            *float64 // the wait Graph asked for, nil when it gave none
 }
 
-// collectTeams is the section of the team channels.
 func collectTeams(ctx context.Context, p *pass, found *core.Collection) (bool, error) {
 	stored, known := cursor[orderedMap[chatCursor]](p.request.Cursors, cursorTeams)
 	incomplete, _ := cursor[bool](p.request.Cursors, cursorTeamsIncomplete)
@@ -109,7 +100,6 @@ func collectTeams(ctx context.Context, p *pass, found *core.Collection) (bool, e
 	return s.initial, s.save(p.request.Now, nil, nil, nil)
 }
 
-// waits says that this pass leaves the channels alone: Graph asked to wait, or the last sweep is too recent.
 func (s *teamSweep) waits() bool {
 	if s.request.ForceTeamChannels {
 		return false
@@ -126,7 +116,7 @@ func (s *teamSweep) interval() time.Duration {
 	return time.Duration(max(s.request.TeamChannelIntervalMin, 0)) * time.Minute
 }
 
-// giveWay ends a sweep on a 429. What was read is kept.
+// What was read is kept.
 func (s *teamSweep) giveWay(stop teamStop, from string) error {
 	s.warn("msg.m365_connecteur.team_channels_throttled_429", core.IntParam("read", int64(s.read)), //nolint:misspell // catalogue key shared with Python
 		core.StringParam("remaining", stop.channels), core.StringParam("equipes", stop.teams)) //nolint:misspell // parameter of the catalogue
@@ -141,7 +131,7 @@ func (s *teamSweep) giveWay(stop teamStop, from string) error {
 	return s.save("", until, optional(from), s.initial)
 }
 
-// save stores where the sweep stands. A null cursor takes the stored one away.
+// A null cursor takes the stored one away.
 func (s *teamSweep) save(sweptAt string, pause, resume, incomplete any) error {
 	cursors := s.found.Cursors
 	errs := []error{setCursor(cursors, cursorTeams, &s.next), setCursor(cursors, cursorTeamsPause, pause),
@@ -167,7 +157,6 @@ func (s *teamSweep) warnRefused() {
 	}
 }
 
-// readTeam reads the channels of a team. left counts the teams not read yet, this one included.
 func (s *teamSweep) readTeam(ctx context.Context, team graphTeam, left int) (*teamStop, error) {
 	if s.graph.throttle.limited() {
 		return &teamStop{unknownCount, strconv.Itoa(left), nil}, nil
@@ -210,7 +199,6 @@ func (s *teamSweep) readTeam(ctx context.Context, team graphTeam, left int) (*te
 	return nil, nil
 }
 
-// deferred counts the channels left for the next sweep: one that is refused is not.
 func (s *teamSweep) deferred(team graphTeam, channels []graphTeam) int {
 	count := 0
 	for _, channel := range channels {
@@ -221,7 +209,6 @@ func (s *teamSweep) deferred(team graphTeam, channels []graphTeam) int {
 	return count
 }
 
-// readChannel gives the new messages of a channel and the new replies to those that moved. It fails only when the sweep
 type pagedMessages struct {
 	messages []graphChatMessage
 	pages    int
@@ -243,8 +230,6 @@ type channelReadState struct {
 	progressMade   bool
 }
 
-// readChannel gives the new messages of a channel, pending remainders from prior capped passes, and replies to those
-// that moved. It fails only when the sweep has to stop; other failures warn and keep the pending cursor intact.
 func (s *teamSweep) readChannel(ctx context.Context, team, channel graphTeam) error {
 	ref := team.ID + "/" + channel.ID
 	seen, known := s.stored.get(ref)
@@ -468,7 +453,6 @@ func (st *channelReadState) commit(emitChannel bool) {
 	st.sweep.next.set(st.ref, nextCursor)
 }
 
-// skipChannel tells why a channel is not read. It gives back the failures that stop the sweep.
 func (s *teamSweep) skipChannel(ctx context.Context, ref, short string, err error) error {
 	switch {
 	case endsPass(ctx, err), errors.Is(err, errThrottled), hasStatus(err, http.StatusTooManyRequests):
@@ -481,9 +465,6 @@ func (s *teamSweep) skipChannel(ctx context.Context, ref, short string, err erro
 	return nil
 }
 
-// readChannelPages reads up to maxPages pages of channel messages or replies whose instant is after a bound, the oldest
-// first. On resume, expired skip tokens (400/404/410) are dropped with a warning, and partial progress is returned on
-// 429 or server errors.
 func (s *teamSweep) readChannelPages(ctx context.Context, startURL, after, short, messageID string, maxPages int,
 	isResume bool, at func(graphChatMessage) string) (pagedMessages, error) {
 	if maxPages <= 0 {
@@ -568,8 +549,6 @@ func channelTitle(team, channel graphTeam) string {
 	return strings.Join(names, " / ")
 }
 
-// channelCursor is the last activity of a channel once these messages were read. A channel that is still empty is known
-// from now on.
 func channelCursor(seen chatCursor, read []graphChatMessage, now string) chatCursor {
 	best := chatCursor{at: seen.at, id: seen.id}
 	for _, message := range read {

@@ -1,7 +1,4 @@
-// Automatic answers as pure readings (ported from the automatic part of
-// `assistant/noyau/regles.py`): when an automatic mode must still wait for an agreement,
-// which topics would qualify a context, and how the signature mark is applied. Decisions
-// only; nothing is sent or stored here.
+// Decisions only: nothing is sent or stored here.
 
 package core
 
@@ -11,7 +8,6 @@ import (
 	"strings"
 )
 
-// ApplyMark puts the signature mark on a text once, when the mark is the marked one.
 func ApplyMark(text, mark string, markedText *string) string {
 	if mark != MarkMarquee {
 		return text
@@ -26,8 +22,7 @@ func ApplyMark(text, mark string, markedText *string) string {
 	return m + "\n" + text
 }
 
-// QualifiedAutoTopic is one topic that, once declared, would make a context automatic under a
-// mandate: what a wake-up may hint at, never a send by itself.
+// What a wake-up may hint at, never a send by itself.
 type QualifiedAutoTopic struct {
 	TopicID   int64  `json:"topic_id"`
 	Send      string `json:"send"`
@@ -36,8 +31,7 @@ type QualifiedAutoTopic struct {
 	RuleID    *int64 `json:"mode_rule_id"`
 }
 
-// AutoTopicsIfQualified answers the topics that would make this context automatic under a
-// mandate. Empty when the context already carries a topic, or is notes or agenda.
+// Empty when the context already carries a topic, or is notes or agenda.
 func AutoTopicsIfQualified(rules []SendRule, ctx SendContext, presumedTopicID *int64, defaultMark string) []QualifiedAutoTopic {
 	out := []QualifiedAutoTopic{}
 	if ctx.TopicID != nil || (ctx.ChannelType != nil && (*ctx.ChannelType == ChannelNotes || *ctx.ChannelType == ChannelAgenda)) {
@@ -72,10 +66,8 @@ func AutoTopicsIfQualified(rules []SendRule, ctx SendContext, presumedTopicID *i
 	return out
 }
 
-// ClosedMessageStatuses are the message statuses that are done.
 var ClosedMessageStatuses = []string{"clos", "ignore"} // the stored statuses shared with Python
 
-// MessageForAuto is one message as the automatic-answer check reads it.
 type MessageForAuto struct {
 	ID        int64
 	Status    string
@@ -92,9 +84,8 @@ const (
 	AutoObstacleTopicToDeclare  = "sujet_a_dire"      //nolint:misspell // stored code shared with Python
 )
 
-// AutoObstacle says why a message whose mode is automatic still waits for an agreement, or ""
-// when nothing stands in the way: an automatic send only answers somebody, still open, nobody
-// on our side wrote after it, on the topic the mode names and the declared ones.
+// Why an automatic message still waits for an agreement, or "" when nothing does.
+// An automatic send answers only an open message that nobody on our side wrote to after it.
 func AutoObstacle(mode SendMode, channelType string, msg *MessageForAuto, answeredAfter bool, declaredTopicIDs []int64) string {
 	if mode.Send != SendAuto || channelType == ChannelNotes || channelType == ChannelAgenda {
 		return ""
@@ -119,7 +110,6 @@ func AutoObstacle(mode SendMode, channelType string, msg *MessageForAuto, answer
 	return ""
 }
 
-// OnOwnerAgreement turns a mode into a proposal once an obstacle is met, with the reason.
 func OnOwnerAgreement(mode SendMode, obstacle string, messageID *int64) SendMode {
 	if obstacle == "" {
 		return mode

@@ -43,7 +43,6 @@ func TestSessionCompletenessAndCanReauth(t *testing.T) {
 		t.Fatal("complete Gaia session must be both complete and reauth-eligible")
 	}
 
-	// Missing cookies: cannot connect directly, CAN reauth with fresh cookies.
 	noCookies := makeCompleteGaiaAuthData()
 	noCookies.SetCookies(nil)
 	if isSessionComplete(noCookies) {
@@ -53,21 +52,18 @@ func TestSessionCompletenessAndCanReauth(t *testing.T) {
 		t.Error("Gaia session without cookies but with pairing keys must be reauth-eligible")
 	}
 
-	// Missing PairingID: neither complete nor reauth-eligible.
 	noPairing := makeCompleteGaiaAuthData()
 	noPairing.PairingID = [16]byte{}
 	if isSessionComplete(noPairing) || CanReauthSession(noPairing) {
 		t.Error("Gaia session without PairingID must fail both checks")
 	}
 
-	// Missing TachyonAuthToken: neither complete nor reauth-eligible.
 	noToken := makeCompleteGaiaAuthData()
 	noToken.TachyonAuthToken = nil
 	if isSessionComplete(noToken) || CanReauthSession(noToken) {
 		t.Error("session without TachyonAuthToken must fail both checks")
 	}
 
-	// Missing Mobile.SourceID: fail-closed, must not be reauth-eligible.
 	emptyMobileID := makeCompleteGaiaAuthData()
 	emptyMobileID.Mobile = &gmproto.Device{SourceID: "   "}
 	if CanReauthSession(emptyMobileID) {
@@ -111,7 +107,6 @@ func TestCredentialErrorClassification(t *testing.T) {
 		}
 	}
 
-	// Regular RPC 403/404 are not credential errors on data routes, but 403/404 on ListenFatalError/Connect are fatal.
 	for _, err := range []error{rpc403, rpc404} {
 		if isLibGMCredentialError(err) {
 			t.Errorf("isLibGMCredentialError(%v) = true, want false", err)
@@ -144,7 +139,7 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 		t.Fatalf("unexpected initial status: %+v", st)
 	}
 
-	// Cookie rotation after UpdateCookiesFromResponse is persisted in 0600 on observeRPC (no lossy dirty flag).
+	// Persisted at once, 0600, with no lossy dirty flag.
 	rotatedCookie := "CANARY_ROTATED_SID_VAL"
 	b.cli.AuthData.SetCookies(map[string]string{
 		"SID":     rotatedCookie,
@@ -171,7 +166,6 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 		}
 	}
 
-	// Second cookie rotation via long-poll ListenRecovered is also persisted in 0600.
 	rotatedCookie2 := "CANARY_ROTATED_SID_VAL_2"
 	b.cli.AuthData.SetCookies(map[string]string{
 		"SID":     rotatedCookie2,
@@ -192,7 +186,6 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 		t.Fatalf("second rotated cookie not persisted on disk: got %q", reloaded.Cookies["SID"])
 	}
 
-	// AuthTokenRefreshed persists rotated Tachyon token.
 	rotatedTok := "CANARY_ROTATED_TACHYON_TOKEN"
 	b.cli.AuthData.TachyonAuthToken = []byte(rotatedTok)
 	b.handleEvent(&events.AuthTokenRefreshed{})
@@ -206,7 +199,6 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 		t.Fatalf("rotated tachyon token not persisted on disk")
 	}
 
-	// UserAlertEvent BROWSER_INACTIVE surfaces as disconnected, then BROWSER_ACTIVE clears it.
 	b.handleEvent(&gmproto.UserAlertEvent{AlertType: gmproto.AlertType_BROWSER_INACTIVE})
 	st = b.Status()
 	if st.State != "disconnected" || st.LastErrorCode != "bridge_disconnected" {
@@ -218,7 +210,6 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 		t.Fatalf("BROWSER_ACTIVE did not clear last_error_code: %+v", st)
 	}
 
-	// First transient PingFailed is ignored; repeated sets bridge_disconnected, cleared by PhoneRespondingAgain.
 	b.handleEvent(&events.PingFailed{Error: errors.New("temporary"), ErrorCount: 1})
 	if st := b.Status(); st.LastErrorCode != "" || st.SessionRevoked {
 		t.Fatalf("first transient PingFailed changed status unexpectedly: %+v", st)
@@ -237,7 +228,6 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 		t.Fatalf("credential PingFailed status = %+v, want revoked", st)
 	}
 
-	// RPC credential error (e.g., 401 invalid credentials) immediately updates /status to revoked.
 	sessPath2 := filepath.Join(t.TempDir(), "session2.json")
 	if err := SaveSession(sessPath2, makeCompleteGaiaAuthData()); err != nil {
 		t.Fatalf("SaveSession 2: %v", err)
@@ -253,7 +243,6 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 		t.Fatalf("RPC 401 status = %+v, want revoked", st)
 	}
 
-	// ListenFatalError with HTTP 403 on polling also transitions to revoked.
 	sessPath3 := filepath.Join(t.TempDir(), "session3.json")
 	if err := SaveSession(sessPath3, makeCompleteGaiaAuthData()); err != nil {
 		t.Fatalf("SaveSession 3: %v", err)
@@ -271,7 +260,6 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 		t.Fatalf("ListenFatalError 403 status = %+v, want revoked", st)
 	}
 
-	// Incomplete session file on disk loads safely as unpaired (not error, not paired).
 	incompletePath := filepath.Join(t.TempDir(), "incomplete.json")
 	if err := SaveSession(incompletePath, libgm.NewAuthData()); err != nil {
 		t.Fatalf("SaveSession incomplete: %v", err)
@@ -285,12 +273,10 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 		t.Fatalf("incomplete session status = %+v, want unpaired", st)
 	}
 
-	// Events or RPC observations after Close must not race or panic on WaitGroup.
 	b.Close()
 	b.handleEvent(&events.AuthTokenRefreshed{})
 	b.observeRPC(nil)
 
-	// Logs must never contain rotated cookie or token values.
 	logText := logs.String()
 	for _, secret := range []string{rotatedCookie, rotatedCookie2, rotatedTok, "owner@example.invalid"} {
 		if strings.Contains(logText, secret) {

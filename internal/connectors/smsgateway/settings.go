@@ -1,8 +1,3 @@
-// Package smsgateway implements the Android SMS Gateway connector adapter (`assistant/connecteurs/sms_gateway/`).
-//
-// The self-hosted gateway (`capcom6/android-sms-gateway`) exposes a loopback/HTTPS REST API with HTTP Basic
-// authentication. This package implements the core connector ports over the shared connectors.Client: zero real
-// network dials, zero disk writes, strict secret redaction, and pre-flight authorization on every write.
 package smsgateway
 
 import (
@@ -15,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// Public connector identity and text limits (`assistant/connecteurs/sms_gateway/connecteur.py`).
 const (
 	Name         = "sms_gateway"
 	Label        = "SMS gateway"
@@ -23,7 +17,6 @@ const (
 	MaxTextRunes = 1600
 )
 
-// Stored setting keys in the vault (`assistant/connecteurs/sms_gateway/auth.py`).
 const (
 	settingURL      = "SMS_GATEWAY_URL"
 	settingUser     = "SMS_GATEWAY_USER"
@@ -46,13 +39,10 @@ type settings struct {
 // String redacts every setting field so logs and formatted values never expose the URL, the phone, the user or the password.
 func (settings) String() string { return redactedSettings }
 
-// GoString redacts every setting field under %#v formatting.
 func (settings) GoString() string { return redactedSettings }
 
-// Format redacts every setting field under all fmt verbs, including %+v and %#v.
 func (settings) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, redactedSettings) }
 
-// MarshalText redacts every setting field in structured encoding.
 func (settings) MarshalText() ([]byte, error) { return []byte(redactedSettings), nil }
 
 func loadSettings(env connectors.Environment) (settings, error) {

@@ -1,5 +1,3 @@
-// People, cursors and write keys shared by the adapters: the merge of members, the copy of cursors, the idempotency key.
-
 package wire
 
 import (
@@ -14,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// PersonKey is what tells two mentions of one person: the messaging id, then the phone, the account and the mail.
 func PersonKey(m core.SourcePerson) string {
 	for _, key := range []string{m.MessagingID, m.Phone, m.AccountID, m.Mail} {
 		if key != "" {
@@ -24,7 +21,6 @@ func PersonKey(m core.SourcePerson) string {
 	return ""
 }
 
-// MergePeople joins groups of people in order, keeping the first mention of each keyed person.
 func MergePeople(groups ...[]core.SourcePerson) []core.SourcePerson {
 	seen := map[string]bool{}
 	out := []core.SourcePerson{}
@@ -43,14 +39,12 @@ func MergePeople(groups ...[]core.SourcePerson) []core.SourcePerson {
 	return out
 }
 
-// CloneCursors is a copy of the cursors of a connector.
 func CloneCursors(src core.ConnectorCursors) core.ConnectorCursors {
 	out := make(core.ConnectorCursors, len(src))
 	maps.Copy(out, src)
 	return out
 }
 
-// SetChatCursors is base with the version 1 and the chat cursors given, which the connector encodes as one value.
 func SetChatCursors(base core.ConnectorCursors, chats any) (core.ConnectorCursors, error) {
 	encoded, err := json.Marshal(chats)
 	if err != nil {
@@ -62,9 +56,7 @@ func SetChatCursors(base core.ConnectorCursors, chats any) (core.ConnectorCursor
 	return cursors, nil
 }
 
-// ParseChatCursors decodes `cursors["chats"]` entry by entry, keeping every valid object cursor keyed by
-// normalizeKey(key) and skipping unreadable entries without falling back to an initial pass unless the `"chats"` map
-// itself is absent, null or unreadable.
+// An unreadable entry is skipped; only an absent or unreadable chats map restarts the pass.
 func ParseChatCursors[T any](cursors core.ConnectorCursors, normalizeKey func(string) string) (prev map[string]T, initial bool) {
 	prev = map[string]T{}
 	trimmed := bytes.TrimSpace(cursors["chats"])
@@ -101,8 +93,8 @@ var (
 	unsafeKeyColonRe = regexp.MustCompile(`[^A-Za-z0-9._:-]`)
 )
 
-// IdempotencyKey is the key of a write, stable for one confirmed pre-flight and one target: at most 255 characters of
-// `[A-Za-z0-9._-]`, or of `[A-Za-z0-9._:-]` when the bridge accepts a colon.
+// Stable for one confirmed pre-flight and one target.
+// At most 255 characters of [A-Za-z0-9._-], or of [A-Za-z0-9._:-] when the bridge accepts a colon.
 func IdempotencyKey(preflightID, targetRef string, allowColon bool) string {
 	sum := sha256.Sum256([]byte(preflightID + "|" + targetRef))
 	digest := hex.EncodeToString(sum[:])[:20]
@@ -118,8 +110,6 @@ func IdempotencyKey(preflightID, targetRef string, allowColon bool) string {
 	return cleaned
 }
 
-// UnknownChatThreshold is since when the messages of a chat discovered after the first pass are kept: one hour before
-// the latest instant of the known chat cursors; without any, one day before the latest message read from this chat.
 // "" keeps everything.
 func UnknownChatThreshold(cursorTimes, messageTimes []string) string {
 	delta := time.Hour

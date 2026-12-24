@@ -1,5 +1,3 @@
-// The condition rules resolve as one-axis rules did (visum#805), then add precedence by priority and an
-// explanation.
 package core
 
 import (
@@ -18,9 +16,6 @@ func asConditionRules(rules []FollowRule) []FollowConditionRule {
 	return out
 }
 
-// resolveByAxis is the resolution as it was before the condition model (visum#26): `urgent` first,
-// then the axis order, a channel type before a kind, the most attentive level, the lowest id. It is the
-// oracle of the equivalence.
 func resolveByAxis(rules []FollowRule, m FollowMessageFeatures, defaultLevel string) FollowResolution {
 	touched := []FollowRule{}
 	for _, rule := range rules {
@@ -64,8 +59,6 @@ func assertSameResolution(t *testing.T, rules []FollowRule, m FollowMessageFeatu
 	}
 }
 
-// The cases of the tests of ResolveFollowRule, then every ordered pair of one-axis rules on several
-// messages. A class rule ties with a channel type and beats a kind, in both resolvers.
 func TestFollowConditionsEquivalentToOneAxisRules(t *testing.T) {
 	features := FollowMessageFeatures{AuthorPersonID: followPtr(3), ChannelID: followPtr(5)}
 	senderWatch := FollowRule{ID: followPtr(1), Axis: "sender", PersonID: followPtr(3), Level: "watch"}
@@ -137,7 +130,6 @@ func TestFollowConditionsEveryFactTypeListAndUnknown(t *testing.T) {
 			t.Errorf("%s: got %v", tc.name, got)
 		}
 	}
-	// An absent fact never satisfies an unless: the rule still applies.
 	rule := conditionRule(1, "mute", FollowCondition{FactTeam: {FollowText("team-a")}})
 	rule.Unless = []FollowCondition{{FactMentionsOwner: {FollowBool(true)}}}
 	if got := ResolveFollowConditions([]FollowConditionRule{rule}, facts, "follow"); got.Level != "mute" {

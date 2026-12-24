@@ -10,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// fakeWakeHost keeps the marker in memory and starts nothing.
 type fakeWakeHost struct {
 	marker   []byte
 	alive    bool
@@ -66,7 +65,6 @@ func TestDetachedWakeThatDoesNotStartIsNotStarted(t *testing.T) {
 	}
 }
 
-// The timeout belongs to the waited channel only: detach = 1 takes the channel that has none.
 func TestDetachChoosesTheChannelWithoutTimeout(t *testing.T) {
 	waited := false
 	run := func(_ context.Context, _ []string, timeout time.Duration) (CommandResult, error) {

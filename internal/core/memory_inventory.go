@@ -1,11 +1,6 @@
-// The contact inventory, pure (ported from `assistant/noyau/inventaire.py`, with the sender
-// read of `noyau/emetteur.py` and the one-to-one fallback of `noyau/membres.py`): lists in,
-// aggregates out, no database, no clock.
-//
-// Who is the owner here? Only what `message.emetteur` / `message.de_titulaire` say (set by the
-// connector from the account id and addresses) and `personne.est_titulaire`: never a name
-// fragment. A namesake is a contact like any other. Messages of the agent never count as the
-// owner's, nor as their correspondent's.
+// Pure: lists in, aggregates out; no database, no clock.
+// The owner is decided by the stored sender and personne.est_titulaire, never by a name fragment:
+// a namesake is a contact like any other. Agent messages never count as the owner's.
 
 package core
 
@@ -14,8 +9,6 @@ import (
 	"strings"
 )
 
-// The channel types of the inventory and the families they fold into
-// (`inventaire.TYPE_VERS_FAMILLE`).
 const (
 	ChannelTypeMail      = "conversation_mail"
 	ChannelTypeChat1a1   = "chat_1a1"
@@ -26,7 +19,6 @@ const (
 	FamilyGroup          = "groupe"
 )
 
-// The stored sender values (`message.emetteur`).
 const (
 	SenderOwner         = "titulaire"
 	SenderAgent         = "assistant"
@@ -34,21 +26,17 @@ const (
 	SenderOther         = "autrui"
 )
 
-// The sender kinds the inventory decides between (`inventaire.qui`).
 const (
 	SenderKindOwner = "owner"
 	SenderKindAgent = "agent"
 	SenderKindOther = "other_party"
 )
 
-// InventoryStatusTags are the status tags of a contact.
 var InventoryStatusTags = []string{"jamais_presente", "sans_fiche", "style_non_valide", "sans_mandat", "a_qualifier"}
 
-// InventorySorts are the inventory sort orders (`inventaire.TRIS`).
 var InventorySorts = []string{"volume", "recent", "nom"}
 
-// ChannelFamily folds a channel type into its inventory family: « mail », « chat_1a1 »,
-// « groupe », or false for the rest (notes, agenda: outside the inventory).
+// false for the rest: notes and agenda are outside the inventory.
 func ChannelFamily(channelType string) (string, bool) {
 	switch channelType {
 	case ChannelTypeMail:
@@ -62,13 +50,11 @@ func ChannelFamily(channelType string) (string, bool) {
 	}
 }
 
-// IsAgentSender says whether a stored sender is the agent (`emetteur.DE_AGENT`).
 func IsAgentSender(sender string) bool {
 	return sender == SenderAgent || sender == SenderPresumedAgent
 }
 
-// IsOwnerSender is the owner test (`emetteur.est_de_titulaire`): the sender column when it is
-// set, the de_titulaire fallback while it is NULL.
+// A NULL sender falls back to the from-owner flag.
 func IsOwnerSender(sender string, senderKnown, fromOwner bool) bool {
 	if senderKnown {
 		return sender == SenderOwner
@@ -76,8 +62,6 @@ func IsOwnerSender(sender string, senderKnown, fromOwner bool) bool {
 	return fromOwner
 }
 
-// SenderKindOf is « owner » | « agent » | « other_party » by the sender only
-// (`inventaire.qui`).
 func SenderKindOf(sender string, senderKnown, fromOwner bool) string {
 	if IsAgentSender(sender) {
 		return SenderKindAgent
@@ -104,15 +88,11 @@ type InventoryMessage struct {
 	CaseKnown      bool
 }
 
-// UnattachedChannel is one one-to-one channel where the owner wrote with no interlocutor: how
-// many of the owner's messages it holds, and why no fallback answered.
 type UnattachedChannel struct {
 	Messages int
 	Reason   string
 }
 
-// InventoryEntry is the aggregate of one contact: received per family, sent per family, sent
-// to groups, first and last exchange, the channels seen and the topics and cases counted.
 type InventoryEntry struct {
 	ReceivedMail  int
 	ReceivedChat  int
@@ -129,8 +109,6 @@ type InventoryEntry struct {
 	CaseCounts    map[int64]int
 }
 
-// NewInventoryEntry is an empty aggregate (`inventaire._entree`): zero counts, no channel,
-// no span.
 func NewInventoryEntry() *InventoryEntry {
 	return &InventoryEntry{
 		ChannelIDs:  map[string]map[int64]bool{FamilyMail: {}, FamilyChat1a1: {}, FamilyGroup: {}},
@@ -139,7 +117,6 @@ func NewInventoryEntry() *InventoryEntry {
 	}
 }
 
-// ReceivedIn answers how many messages of one family the contact sent the owner.
 func (e *InventoryEntry) ReceivedIn(family string) int {
 	switch family {
 	case FamilyMail:
@@ -153,7 +130,6 @@ func (e *InventoryEntry) ReceivedIn(family string) int {
 	}
 }
 
-// SentIn answers how many messages of one family the owner sent the contact directly.
 func (e *InventoryEntry) SentIn(family string) int {
 	switch family {
 	case FamilyMail:
@@ -165,20 +141,16 @@ func (e *InventoryEntry) SentIn(family string) int {
 	}
 }
 
-// ReceivedTotal is every received message, all families.
 func (e *InventoryEntry) ReceivedTotal() int {
 	return e.ReceivedMail + e.ReceivedChat + e.ReceivedGroup
 }
 
-// SentTotal is every directly sent message, groups excluded.
 func (e *InventoryEntry) SentTotal() int { return e.SentMail + e.SentChat }
 
-// Volume is the exchanges, direct and group, received and sent (`inventaire.volume`).
 func (e *InventoryEntry) Volume() int {
 	return e.ReceivedTotal() + e.SentTotal() + e.SentGroups
 }
 
-// touch stretches first/last to the received instant.
 func (e *InventoryEntry) touch(receivedAt string) {
 	if receivedAt == "" {
 		return
@@ -207,8 +179,7 @@ func addChannel(e *InventoryEntry, family string, channelID int64) {
 	e.ChannelIDs[family][channelID] = true
 }
 
-// dedupeInOrder drops repeats, keeping the first occurrence; 0 and ownerID are kept here and
-// skipped by the caller loop, as in Python.
+// 0 and ownerID are kept here; the caller loop skips them, as Python does.
 func dedupeInOrder(ids []int64) []int64 {
 	seen := map[int64]bool{}
 	out := []int64{}
@@ -221,11 +192,8 @@ func dedupeInOrder(ids []int64) []int64 {
 	return out
 }
 
-// DecideOneToOneFallback decides the interlocutor of an unresolved one-to-one chat
-// (`membres.decider_repli`): the unique « other » author of the channel. It answers the person
-// id, or 0 with the refusal reason of the Python module. authors holds the author ids of the
-// channel's other-party messages (0 ignored); freeMembers is how many unattached members the
-// chat holds besides the owner (default 1 at the call site).
+// 0 with a refusal reason when undecided. Author 0 is ignored.
+// freeMembers is the unattached members besides the owner; the call site defaults it to 1.
 func DecideOneToOneFallback(authors []int64, ownerID int64, alreadyAttached []int64, freeMembers int) (int64, string) {
 	distinct := map[int64]bool{}
 	for _, a := range authors {
@@ -259,14 +227,7 @@ func containsInt64(list []int64, v int64) bool {
 	return false
 }
 
-// AggregateInventory folds the messages into one entry per contact, never the owner
-// (`inventaire.agreger`).
-//
-//   - mailRecipients: message id to known recipient person ids (to + cc);
-//   - channelMembers: channel id to member person ids (the owner included, dropped here);
-//   - freeMembers: channel id to unattached non-owner members (bounds the fallback; absent = 1);
-//   - unattached: when non-nil, filled with the one-to-one channels where the owner wrote
-//     with no interlocutor.
+// The owner is never an entry. A channel absent from freeMembers counts as 1 free member.
 func AggregateInventory(messages []InventoryMessage, mailRecipients map[int64][]int64,
 	channelMembers map[int64][]int64, ownerID int64, freeMembers map[int64]int,
 	unattached map[int64]*UnattachedChannel) map[int64]*InventoryEntry {
@@ -350,7 +311,6 @@ func AggregateInventory(messages []InventoryMessage, mailRecipients map[int64][]
 			countTopic(e, m)
 			continue
 		}
-		// a message of the owner: to whom?
 		var targets []int64
 		switch fam {
 		case FamilyMail:
@@ -389,8 +349,6 @@ func AggregateInventory(messages []InventoryMessage, mailRecipients map[int64][]
 	return out
 }
 
-// InventoryRow is one line of the inventory as the pure filter, sort and summary read it. The
-// store layer fills it; the numbers keep the aggregation honest.
 type InventoryRow struct {
 	PersonID      int64
 	Name          string
@@ -401,9 +359,7 @@ type InventoryRow struct {
 	Statuses      []string
 }
 
-// InventoryStatuses answers the status tags of one contact (`inventaire.statuts`): never
-// presented, no card, style not validated, no mandate, trust to qualify. trustKnown is false
-// when the contact has no trust level at all.
+// trustKnown is false when the contact has no trust level at all.
 func InventoryStatuses(hasCard bool, trustLevel string, trustKnown bool, styleValidation string, hasMandate, presented bool) []string {
 	tags := []string{}
 	if !presented {
@@ -433,8 +389,7 @@ func hasString(list []string, v string) bool {
 	return false
 }
 
-// FilterInventoryRows keeps the rows at or past minMessages in the given status ("": every
-// status) (`inventaire.filtrer`).
+// status "" means every status.
 func FilterInventoryRows(rows []InventoryRow, status string, minMessages int) []InventoryRow {
 	out := []InventoryRow{}
 	for _, row := range rows {
@@ -445,9 +400,6 @@ func FilterInventoryRows(rows []InventoryRow, status string, minMessages int) []
 	return out
 }
 
-// SortInventoryRows orders the rows (`inventaire.trier`): by name ascending; by last exchange
-// then volume, newest first; else by volume then last exchange, newest first — an unknown
-// order reads as volume, as in Python.
 func SortInventoryRows(rows []InventoryRow, sortBy string) []InventoryRow {
 	out := append([]InventoryRow{}, rows...)
 	switch sortBy {
@@ -473,7 +425,6 @@ func SortInventoryRows(rows []InventoryRow, sortBy string) []InventoryRow {
 	return out
 }
 
-// InventorySummary counts the rows by status (`inventaire.resume`).
 type InventorySummary struct {
 	Contacts       int   `json:"contacts"`
 	NeverPresented int   `json:"never_presented"`
@@ -486,7 +437,6 @@ type InventorySummary struct {
 	ByStatus       []int `json:"-"` // counts in InventoryStatusTags order, for callers that index
 }
 
-// SummarizeInventory counts the given rows (`inventaire.resume`).
 func SummarizeInventory(rows []InventoryRow) InventorySummary {
 	summary := InventorySummary{Contacts: len(rows), ByStatus: make([]int, len(InventoryStatusTags))}
 	for _, row := range rows {

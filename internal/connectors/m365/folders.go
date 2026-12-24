@@ -1,7 +1,3 @@
-// The mail folders that decide what is kept (ported from `_dossiers_mail` and `_mails_retenus` of
-// `assistant/connecteurs/m365/connecteur.py`): a mail of the owner is one of the sent items, and neither junk nor the
-// deleted items are collected.
-
 package m365
 
 import (
@@ -18,7 +14,7 @@ const (
 	maxFolderPages = 30
 )
 
-// mailFolders are the ids of the folders that count. Junk and trash hold their subfolders, at any depth.
+// Junk and trash hold subfolders at any depth: they are all listed.
 type mailFolders struct {
 	sent  string
 	junk  []string
@@ -30,7 +26,6 @@ type graphFolder struct {
 	Children int    `json:"childFolderCount"`
 }
 
-// discards says whether a mail is left out: a draft, junk, or a deleted mail.
 func (f *mailFolders) discards(mail graphMail) bool {
 	return mail.Draft || mail.FolderID != "" && (f.isJunk(mail) || slices.Contains(f.trash, mail.FolderID))
 }
@@ -39,8 +34,7 @@ func (f *mailFolders) isJunk(mail graphMail) bool { return slices.Contains(f.jun
 
 func (f *mailFolders) isSent(mail graphMail) bool { return f.sent != "" && mail.FolderID == f.sent }
 
-// mailFolders reads the folders once. A folder that does not exist is absent; any other failure goes up: without them,
-// nothing tells an answer of the owner.
+// A folder that does not exist is absent; any other failure goes up: without them, nothing tells an answer of the owner.
 func (c *Connector) mailFolders(ctx context.Context) (*mailFolders, error) {
 	c.foldersMu.Lock()
 	defer c.foldersMu.Unlock()
@@ -79,7 +73,6 @@ func (c *Connector) wellKnownFolder(ctx context.Context, name string) (graphFold
 	return folder, err
 }
 
-// folderTree is the id of a folder and of every folder under it, with one read for each folder that has some.
 func (c *Connector) folderTree(ctx context.Context, root graphFolder) ([]string, error) {
 	if root.ID == "" {
 		return nil, nil
@@ -114,14 +107,12 @@ func (c *Connector) folderTree(ctx context.Context, root graphFolder) ([]string,
 	return ids, nil
 }
 
-// keptMail is a mail to give, and whether it is one the account sent.
 type keptMail struct {
 	graphMail
 	sent bool
 }
 
-// keep leaves out the drafts, junk, the deleted mails and those already known. The received copy of a mail that is also
-// in the sent items is a sent one. The folders are read only when there is something new.
+// The received copy of a mail that is also in the sent items is the sent one.
 func (c *Connector) keep(ctx context.Context, mails []graphMail, known map[string]bool) ([]keptMail, error) {
 	fresh := []graphMail{}
 	for _, mail := range mails {
@@ -151,13 +142,11 @@ func (c *Connector) keep(ctx context.Context, mails []graphMail, known map[strin
 	return kept, nil
 }
 
-// hasStatus says whether a failure is an answer of one of these statuses.
 func hasStatus(err error, statuses ...int) bool {
 	failure := asFailure(err)
 	return failure != nil && slices.Contains(statuses, failure.Status)
 }
 
-// asFailure is the failure of a connector an error holds, nil when it holds none.
 func asFailure(err error) *core.ConnectorError {
 	var failure *core.ConnectorError
 	if errors.As(err, &failure) {

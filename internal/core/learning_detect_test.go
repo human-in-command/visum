@@ -1,6 +1,3 @@
-// Pure unit tests of the learning detection and selection (ported from the apprentissage cases of
-// the Python suite): technical topics and keys, people thresholds and families, free topics, cases,
-// mandate candidates, masking, the cap, varying, and the proactive block.
 package core
 
 import "testing"
@@ -145,10 +142,10 @@ func TestDetectLearningMandates(t *testing.T) {
 			NonCommitting: nonCommitting, ValidatedAsIs: asIs, Refused: refused, AlreadyCovered: covered}
 	}
 	candidates := []LearningMandateCandidate{
-		of(10, 5, 5, 0, false), // five non-committing approvals suggest
-		of(11, 4, 5, 0, false), // four plus one committing do not
-		of(12, 7, 7, 1, false), // a refusal still blocks
-		of(13, 9, 9, 0, true),  // already covered
+		of(10, 5, 5, 0, false),
+		of(11, 4, 5, 0, false),
+		of(12, 7, 7, 1, false),
+		of(13, 9, 9, 0, true),
 		{Proposals: 10, NonCommitting: 9, ValidatedAsIs: 9},
 	}
 	signals := DetectLearningMandates(candidates, LearningMandateValidations, tr)
@@ -191,7 +188,6 @@ func TestSelectLearningSignalsMaskingCapAndBlock(t *testing.T) {
 	if selection.ByFamily["confiance"] != 6 {
 		t.Fatalf("by family counts the active: %v", selection.ByFamily)
 	}
-	// Family filter and include-masked.
 	onlyMaskedIncluded := SelectLearningSignals(signals, tracking, learningTestNow, 0, "confiance", true)
 	if len(onlyMaskedIncluded.Selection) != 8 {
 		t.Fatalf("all and masked included: %v", learningSignalKeys(onlyMaskedIncluded.Selection))
@@ -200,7 +196,6 @@ func TestSelectLearningSignalsMaskingCapAndBlock(t *testing.T) {
 	if len(none.Active) != 0 {
 		t.Fatalf("the family filter empties: %v", none.Active)
 	}
-	// The proactive block: due when never maintained, not due two days later.
 	tr := mustTranslator(t, "en")
 	block := LearningProactiveBlockFor(selection, "", nil, learningTestNow, 3, tr)
 	if !block.Due || len(block.Signals) != 5 || block.Instruction == nil {

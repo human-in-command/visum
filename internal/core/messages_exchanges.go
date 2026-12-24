@@ -1,7 +1,5 @@
-// Recent exchanges with a person across channels (ported from `assistant/noyau/echanges.py`), pure: the
-// selection rules, the reply window, the since bound and the bounded full text. The code returns the texts
-// and never qualifies a tone. A candidate is metadata only; the body is read after the selection, at the
-// source, so a preview never stands in for the message itself.
+// The body is read at the source after selection: a preview never stands in for the message.
+// The texts are returned unqualified: no tone is judged.
 
 package core
 
@@ -14,9 +12,7 @@ import (
 	"unicode/utf8"
 )
 
-// The exchange sizes of the reference: a retained text is cut at 6,000 characters after masking, a group
-// reply counts inside the 24 hours that follow a message of the person, and the defaults are 10 exchanges,
-// 50 with a since bound.
+// Units: a retained text is cut at 6,000 characters after masking; the group window is 24 hours.
 const (
 	ExchangeTextBound        = 6000
 	ExchangeReplyWindowHours = 24
@@ -24,28 +20,22 @@ const (
 	ExchangeSinceCount       = 50
 )
 
-// ExchangeTruncationNote is appended to a retained text cut at the bound.
 const ExchangeTruncationNote = "[truncated]" //nolint:misspell // wording of the note, kept short on purpose
 
-// The exchange directions, in the English keys of the public surface.
 const (
 	ExchangeFromAgent  = "from_agent"
 	ExchangeFromOwner  = "from_owner"
 	ExchangeFromPerson = "from_contact"
 )
 
-// ExchangeChannelTypes are the channel types an exchange filter names.
 var ExchangeChannelTypes = []string{
 	"conversation_mail", "chat_1a1", "chat_groupe", "canal_equipe", "notes", //nolint:misspell // stored channel types, shared with Python
 }
 
-// ExchangeDirectTypes are the types that never need the group reply rule.
 var ExchangeDirectTypes = []string{"chat_1a1", "conversation_mail", "notes", "agenda"} //nolint:misspell // stored channel types, shared with Python
 
-// AutomatedPersonNatures are the person natures whose own messages are set aside.
 var AutomatedPersonNatures = []string{"machine", "liste"} //nolint:misspell // stored natures, shared with Python
 
-// ExchangeCandidate is one message as the exchange selection reads it: metadata only, no body yet.
 type ExchangeCandidate struct {
 	ID              int64
 	ChannelID       int64
@@ -57,7 +47,6 @@ type ExchangeCandidate struct {
 	HasAuthorPerson bool
 }
 
-// ExchangeChannelTitle answers the title a channel is shown under: its title, else its reference.
 func ExchangeChannelTitle(title, ref *string, channelID int64) string {
 	if title != nil && *title != "" {
 		return *title
@@ -68,7 +57,6 @@ func ExchangeChannelTitle(title, ref *string, channelID int64) string {
 	return fmt.Sprintf("#%d", channelID)
 }
 
-// ExchangeDirection is who wrote a candidate: the agent (never the owner), the owner, or the person.
 func ExchangeDirection(m ExchangeCandidate) string {
 	if m.Sender != nil {
 		if containsString(AgentSenders, *m.Sender) {
@@ -85,7 +73,6 @@ func ExchangeDirection(m ExchangeCandidate) string {
 	return ExchangeFromPerson
 }
 
-// IsOwnerWritten reports whether the owner wrote a candidate, the sender column winning over the flag.
 func IsOwnerWritten(m ExchangeCandidate) bool {
 	if m.Sender != nil {
 		return *m.Sender == "titulaire" //nolint:misspell // stored sender value, shared with Python
@@ -93,8 +80,7 @@ func IsOwnerWritten(m ExchangeCandidate) bool {
 	return m.FromOwner
 }
 
-// BoundExchangeText masks the secrets of a text, then cuts it at bound characters: the masking comes first,
-// so a secret is never cut in two. The note names the cut in the caller's wording.
+// Masks secrets before cutting, so a secret is never cut in two.
 func BoundExchangeText(text string, bound int, note string) (string, bool) {
 	if bound <= 0 {
 		bound = ExchangeTextBound
@@ -114,8 +100,6 @@ var exchangeSincePattern = regexp.MustCompile(`^(\d{1,4})[jd]$`) //nolint:misspe
 
 var exchangeDatePattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 
-// ExchangeSinceBound reads a since option ("7d", "30d" or a local date at midnight) to a UTC ISO bound. The
-// now instant and the zone are parameters: this file reads no clock.
 func ExchangeSinceBound(text, nowISO string, loc *time.Location) (string, error) {
 	s := strings.ToLower(strings.TrimSpace(text))
 	if m := exchangeSincePattern.FindStringSubmatch(s); m != nil {
@@ -139,9 +123,6 @@ func ExchangeSinceBound(text, nowISO string, loc *time.Location) (string, error)
 	return "", fmt.Errorf("unreadable since %q: expected 7d, 30d or YYYY-MM-DD", text)
 }
 
-// GroupReplyKeep is the group rule: among the owner messages of one group channel, the ones that answer the
-// person — after one of hers, and either within the reply window that follows it or before her next message.
-// An owner message before any of hers, or more than the window after the last with none of hers after, is out.
 func GroupReplyKeep(owner, person []ExchangeCandidate, windowHours int) []ExchangeCandidate {
 	if windowHours <= 0 {
 		windowHours = ExchangeReplyWindowHours
@@ -180,9 +161,6 @@ func GroupReplyKeep(owner, person []ExchangeCandidate, windowHours int) []Exchan
 	return kept
 }
 
-// CombineExchanges merges the three candidate sets, deduplicated by id, oldest first (received, then id):
-// what the person wrote, the direct owner messages (one-to-one chats and mails to her), and the group owner
-// messages kept by the group rule. A machine or list person's own messages are set aside when asked.
 func CombineExchanges(author, direct, group []ExchangeCandidate, excludeAutomated bool, windowHours int) []ExchangeCandidate {
 	if excludeAutomated {
 		author = nil
@@ -225,8 +203,7 @@ func CombineExchanges(author, direct, group []ExchangeCandidate, excludeAutomate
 	return out
 }
 
-// FilterExchanges applies, after the group rule, the since bound (received at or after) and the channel
-// filter (a type or a channel id). A nil slice leaves its axis open; an empty non-nil slice matches nothing.
+// A nil slice leaves its axis open; an empty one matches nothing.
 func FilterExchanges(messages []ExchangeCandidate, sinceISO *string, types []string, channelIDs []int64) []ExchangeCandidate {
 	out := []ExchangeCandidate{}
 	var bound *time.Time
@@ -257,7 +234,7 @@ func FilterExchanges(messages []ExchangeCandidate, sinceISO *string, types []str
 	return out
 }
 
-// LastExchanges is the last n of an already chronological list, order kept; nothing when n is not positive.
+// Nothing when n is not positive.
 func LastExchanges(messages []ExchangeCandidate, n int) []ExchangeCandidate {
 	if n <= 0 {
 		return []ExchangeCandidate{}
@@ -268,7 +245,7 @@ func LastExchanges(messages []ExchangeCandidate, n int) []ExchangeCandidate {
 	return append([]ExchangeCandidate{}, messages[len(messages)-n:]...)
 }
 
-// ExchangeCount is how many exchanges a command returns: the asked count, else 50 with a since bound, else 10.
+// Counts are exchanges: 10 by default, 50 with a since bound.
 func ExchangeCount(requested *int, hasSince bool) int {
 	if requested != nil {
 		return *requested
@@ -279,11 +256,9 @@ func ExchangeCount(requested *int, hasSince bool) int {
 	return ExchangeDefaultCount
 }
 
-// ExchangeConversationMax is how many messages a whole conversation returns when no count is asked (#911).
+// Messages a whole conversation returns when no count is asked (#911).
 const ExchangeConversationMax = 200
 
-// ConversationCount is how many messages `exchanges --conversation` returns: the asked count, else
-// ExchangeConversationMax. Pure.
 func ConversationCount(requested *int) int {
 	if requested != nil {
 		return *requested
@@ -291,8 +266,6 @@ func ConversationCount(requested *int) int {
 	return ExchangeConversationMax
 }
 
-// ExchangeBody is the full text of a retained message: a mail keeps its subject line, an empty body falls
-// back to the subject.
 func ExchangeBody(channelType, subject, body string) string {
 	if channelType == "conversation_mail" && subject != "" { //nolint:misspell // stored channel type, shared with Python
 		return "Subject: " + subject + "\n" + body
@@ -303,8 +276,6 @@ func ExchangeBody(channelType, subject, body string) string {
 	return body
 }
 
-// ExchangeEntry is one retained exchange, ready to render: the bounded, masked full text, its direction and
-// its channel, with no qualification of tone.
 type ExchangeEntry struct {
 	ID          int64   `json:"id"`
 	WhenLocal   string  `json:"when_local"`
@@ -317,7 +288,7 @@ type ExchangeEntry struct {
 	EchoOf      *int64  `json:"echo_of,omitempty"`
 }
 
-// PresentExchange builds one entry from a full candidate: the text is masked and bounded, never summarized.
+// The text is masked and bounded, never summarized.
 func PresentExchange(c ExchangeCandidate, channelTitle, whenLocal, subject, body, note string) ExchangeEntry {
 	text, truncated := BoundExchangeText(ExchangeBody(c.ChannelType, subject, body), ExchangeTextBound, note)
 	return ExchangeEntry{
@@ -326,8 +297,6 @@ func PresentExchange(c ExchangeCandidate, channelTitle, whenLocal, subject, body
 	}
 }
 
-// ExtractLine is a one-line excerpt cut at a word end: spaces collapsed, the cut at a word boundary, an
-// ellipsis added when cut.
 func ExtractLine(text string, bound int) (string, bool) {
 	flat := strings.Join(strings.Fields(text), " ")
 	runes := []rune(flat)

@@ -1,5 +1,3 @@
-// Who may use a pre-flight or a proposal (#796), and which ones an approval names. No test opens a database.
-
 package core
 
 import (
@@ -40,13 +38,11 @@ func TestMayRewriteEntry(t *testing.T) {
 	if !MayRewriteEntry(4, other) || !MayRewriteEntry(3, KeyCaller{ID: 9, Role: RoleOwner}) {
 		t.Error("the creator or an owner was refused")
 	}
-	// a note entry nobody's key wrote is no one's proposal: it is rewritten as before
 	if !MayRewriteEntry(0, other) {
 		t.Error("an entry without a creating key was refused")
 	}
 }
 
-// One case per form Visum itself writes a pre-flight or a proposal in, in English and in French.
 func TestDesignatedRows(t *testing.T) {
 	pf := []Designation{{Table: "preflight", ID: 12}}
 	prop := []Designation{{Table: "proposition", ID: 7}}
@@ -68,7 +64,6 @@ func TestDesignatedRows(t *testing.T) {
 		{"la proposition 7", prop},
 		{"Proposition n° 7 corrigée, et rien de noté", prop},
 		{"Proposition n°\u00a07", prop},
-		// the other ways a person writes the same reference
 		{"ok for proposal number 7", prop},
 		{"ok for proposal no 7", prop},
 		{"ok for proposal no. 7", prop},

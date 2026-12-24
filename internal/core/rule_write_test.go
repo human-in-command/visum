@@ -84,21 +84,18 @@ func TestPlanRuleAddReplacementGuardrails(t *testing.T) {
 		{ID: 3, Text: "Gone rule", Source: RuleSourceInferred, Moments: []string{"writing"}, WithdrawnAt: "2026-01-01T00:00:00Z"},
 	}
 	quote := "Exact owner quote"
-	// Replacement existence is checked before approval, even when --quote is present.
 	if _, err := PlanRuleAdd(RuleAddInput{
 		Text: "New", Moments: []string{"writing"}, Quote: &quote, ReplaceIDs: []int64{2, 99},
 		Existing: existing, Now: "2026-02-01T00:00:00Z",
 	}, tr); ruleWriteCode(t, err) != "introuvable" {
 		t.Fatalf("missing replacement code = %q", ruleWriteCode(t, err))
 	}
-	// Already withdrawn replacement is refused as state conflict (all-or-nothing).
 	if _, err := PlanRuleAdd(RuleAddInput{
 		Text: "New", Moments: []string{"writing"}, ReplaceIDs: []int64{2, 3},
 		Existing: existing, Now: "2026-02-01T00:00:00Z",
 	}, tr); ruleWriteCode(t, err) != "etat_conflit" {
 		t.Fatalf("withdrawn replacement code = %q", ruleWriteCode(t, err))
 	}
-	// Replacing an owner-stated rule requires approval; replacing only an inferred rule does not.
 	planStated, err := PlanRuleAdd(RuleAddInput{
 		Text: "New", Moments: []string{"writing"}, ReplaceIDs: []int64{2, 1, 2},
 		Existing: existing, Now: "2026-02-01T00:00:00Z",

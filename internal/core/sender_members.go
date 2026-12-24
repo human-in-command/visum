@@ -1,11 +1,5 @@
-// Pure rules of the sender backfill and the channel-member attachment (ported from the loops of
-// `emetteur_reprendre` in `assistant/services_emetteur.py` and `membres_rattacher` in
-// `assistant/services_canal_membres.py`): which stored messages get a sender value, and by which
-// way a free chat member links to a person. No database, no filesystem, no clock.
-
 package core
 
-// Ways a free chat member links to a person, shared with Python (`membres_rattacher`).
 const (
 	AttachWayOwner  = "titulaire"  //nolint:misspell // internal way name, translated at the boundary
 	AttachWayTeam   = "par_compte" //nolint:misspell // internal way name, translated at the boundary
@@ -13,9 +7,8 @@ const (
 	AttachWayAuthor = "par_repli"  //nolint:misspell // internal way name, translated at the boundary
 )
 
-// SenderBackfillLine is one stored message row as the backfill reads it: Sender is the stored
-// `emetteur` ("" when NULL), ChannelTitle the title of its channel, FromOwner the owner-side flag
-// (the notes chat counts every post as owner-side: the provider signs with the owner's account).
+// Sender is "" when the stored emetteur is NULL. In the notes chat every post counts as owner-side:
+// the provider signs with the owner's account.
 type SenderBackfillLine struct {
 	ID           int64
 	Ref          string
@@ -27,19 +20,15 @@ type SenderBackfillLine struct {
 	FromOwner    bool
 }
 
-// SenderBackfillChange is one planned sender update: the message id and the value it takes.
 type SenderBackfillChange struct {
 	ID     int64
 	Sender string
 }
 
-// SenderValues is the closed list of `emetteur` values (`emetteur.VALEURS`).
 var SenderValues = []string{SenderOwner, SenderAgent, SenderPresumedAgent, SenderOther}
 
-// SenderBackfillPlan is the update plan of the backfill (`emetteur_reprendre`): every message whose
-// decided sender differs from the stored one, skipping the ones already settled by the collection
-// or by hand — unless their Graph id names a send, which is the assistant's own writing. Changes
-// counts each planned value, every value present even at zero.
+// Skips the messages settled by the collection or by hand, unless their Graph id names a send of the assistant.
+// Changes has every value present, even at zero.
 func SenderBackfillPlan(lines []SenderBackfillLine, sentRefs map[string]bool,
 	writes []WriteLogEntry, mark string) ([]SenderBackfillChange, map[string]int64) {
 	plan := []SenderBackfillChange{}
@@ -66,9 +55,7 @@ func SenderBackfillPlan(lines []SenderBackfillLine, sentRefs map[string]bool,
 	return plan, changes
 }
 
-// MemberAttachWay decides how one free chat member can link to a person (`membres_rattacher`): the
-// noted account ref alone is certain; a known owner address links to the owner; any other address
-// links by identity. Never a display name. Returns "" when no identity can decide.
+// Never by display name: a name is no identity. "" when no identity can decide.
 func MemberAttachWay(accountRef, mail string, ownerAddresses map[string]bool, hasOwner bool) string {
 	if accountRef != "" {
 		return AttachWayTeam
@@ -82,8 +69,7 @@ func MemberAttachWay(accountRef, mail string, ownerAddresses map[string]bool, ha
 	return AttachWayMail
 }
 
-// MemberFallbackReasons maps each refusal of the one-to-one fallback to its catalogue message key
-// (`membres.RAISONS`); the codes are stable and shared with Python.
+// Codes are stable and shared with Python: renaming one breaks the refusal.
 var MemberFallbackReasons = map[string]string{
 	"aucun_auteur_autrui":      "msg.membres.no_other_author",       //nolint:misspell // refusal code shared with Python
 	"plusieurs_auteurs":        "msg.membres.several_authors",       //nolint:misspell // refusal code shared with Python

@@ -1,5 +1,4 @@
-// The window reader of Gmail (#773): the mails received between two instants, read page by page to fill a gap of the
-// ledger. Strictly read-only: it lists and gets, and never changes a mail or a label.
+// Read-only: it never changes a mail or a label.
 
 package gmail
 
@@ -15,8 +14,6 @@ import (
 
 var _ core.ConnectorHistoryWindow = (*Connector)(nil)
 
-// PageHistoryWindow reads one page of the mails received within [fromISO, toISO], newest first. suite is the Next of
-// the previous page. Drafts, spam and trash are left out, as by the collection pass.
 func (c *Connector) PageHistoryWindow(
 	ctx context.Context,
 	folder, fromISO, toISO, suite string,
@@ -64,7 +61,7 @@ func (c *Connector) PageHistoryWindow(
 	for _, item := range list.Messages {
 		raw, err := c.readRawMail(ctx, item.ID, "full")
 		if hasStatus(err, http.StatusNotFound) {
-			continue // removed since it was listed
+			continue
 		}
 		if err != nil {
 			return core.HistoryMailPage{}, err

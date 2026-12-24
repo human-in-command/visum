@@ -1,8 +1,4 @@
-// Zero-leak structured logger for the Google Messages bridge.
-//
-// Only fixed technical metadata (event name, HTTP method, route pattern, status, duration, integer counts,
-// and catalog error codes) may be logged. Message bodies, contacts, phone numbers, conversation titles,
-// conversation or message IDs, cookies, auth tokens, and decryption keys are never accepted or printed.
+// Zero-leak: only fixed technical metadata is logged, never bodies, contacts, phone numbers, IDs, cookies, tokens or keys.
 package bridge
 
 import (
@@ -11,12 +7,10 @@ import (
 	"os"
 )
 
-// SafeLogger emits JSON log lines strictly limited to non-sensitive technical fields.
 type SafeLogger struct {
 	log *slog.Logger
 }
 
-// NewSafeLogger creates a structured JSON logger writing to w (defaults to os.Stderr when w is nil).
 func NewSafeLogger(w io.Writer) *SafeLogger {
 	if w == nil {
 		w = os.Stderr
@@ -25,7 +19,6 @@ func NewSafeLogger(w io.Writer) *SafeLogger {
 	return &SafeLogger{log: slog.New(h)}
 }
 
-// Event logs a technical lifecycle event with optional safe code.
 func (l *SafeLogger) Event(event, code string) {
 	if l == nil || l.log == nil {
 		return
@@ -37,7 +30,6 @@ func (l *SafeLogger) Event(event, code string) {
 	l.log.Info(event, slog.String("code", code))
 }
 
-// Listen logs the validated loopback bind address at startup.
 func (l *SafeLogger) Listen(addr string, readOnly bool) {
 	if l == nil || l.log == nil {
 		return
@@ -45,7 +37,7 @@ func (l *SafeLogger) Listen(addr string, readOnly bool) {
 	l.log.Info("bridge_listen", slog.String("listen", addr), slog.Bool("read_only", readOnly))
 }
 
-// HTTPRequest logs one handled HTTP request using only the static route pattern (never raw paths, queries, or headers).
+// Logs the route pattern only: never raw paths, queries or headers.
 func (l *SafeLogger) HTTPRequest(method, routePattern string, status int, durationMS int64, errorCode string) {
 	if l == nil || l.log == nil {
 		return

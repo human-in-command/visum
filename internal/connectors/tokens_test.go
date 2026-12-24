@@ -15,20 +15,18 @@ import (
 
 const keptConnector = "sample"
 
-// storedToken is a synthetic token that ends after life.
 func storedToken(name string, life time.Duration) core.ConnectorToken {
 	return core.ConnectorToken{Access: "synthetic-access-" + name, Refresh: "synthetic-refresh-" + name,
 		Scope: "Mail.Read", ExpiresAt: contracttest.Now.Add(life)}
 }
 
-// renewals is a provider that counts what it is asked.
 type renewals struct {
 	tokens *contracttest.Tokens
 	calls  int
-	asked  []string // the refresh tokens received
+	asked  []string
 	answer core.ConnectorToken
 	err    error
-	locked bool // the lock was held at each call
+	locked bool
 }
 
 func (r *renewals) renew(_ context.Context, current core.ConnectorToken) (core.ConnectorToken, error) {
@@ -71,7 +69,7 @@ func TestKeeperUsesAValidTokenAsItIs(t *testing.T) {
 
 func TestKeeperRenewsATokenCloseToItsEnd(t *testing.T) {
 	worn := storedToken("first", time.Minute)
-	worn.RefusedAt = "2026-01-14T08:00:00Z" // a refusal does not stop a new attempt, and a new token ends it
+	worn.RefusedAt = "2026-01-14T08:00:00Z"
 	next := storedToken("second", time.Hour)
 	tokens := contracttest.NewTokens(keptConnector, worn)
 	kept, provider := keeper(t, tokens, next, nil)
@@ -90,8 +88,6 @@ func TestKeeperRenewsATokenCloseToItsEnd(t *testing.T) {
 	}
 }
 
-// TestKeeperReadsAgainUnderTheLock: another process renewed the token while this one waited. Renewing it again would
-// end the token the other one has just received.
 func TestKeeperReadsAgainUnderTheLock(t *testing.T) {
 	elsewhere := storedToken("elsewhere", time.Hour)
 	for name, first := range map[string]core.ConnectorToken{
@@ -154,7 +150,6 @@ func TestKeeperWithoutAToken(t *testing.T) {
 	}
 }
 
-// brokenStore fails with an error that quotes what it holds.
 type brokenStore struct {
 	*contracttest.Tokens
 	secret                     string
@@ -199,7 +194,6 @@ func TestKeeperNeverQuotesTheStore(t *testing.T) {
 	}
 }
 
-// TestKeeperStoresANewConnection: it replaces whatever a renewal of the old one stored while the lock was awaited.
 func TestKeeperStoresANewConnection(t *testing.T) {
 	signedIn := storedToken("signed-in", time.Hour)
 	tokens := contracttest.NewTokens(keptConnector, storedToken("first", -time.Hour))

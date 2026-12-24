@@ -1,25 +1,16 @@
-// Which wake-up channel a configuration means (`[notification] mode`) once the configured accounts are known: an
-// absent mode follows the accounts (the self-notes chat when a Microsoft 365 account is configured, as every install
-// has always done; no channel otherwise, `none`), and the notes chat default `48:notes` exists only with such an
-// account. It exists because a configuration without Microsoft 365 must not aim its wake-ups at a Teams chat that
-// cannot exist. Pure: the caller hands the configuration; nothing here reads a file, a database or a clock.
+// A configuration without Microsoft 365 must never aim its wake-ups at a Teams chat that cannot exist.
 
 package core
 
 import "strings"
 
-// NotificationModeNone is `[notification] mode = none`: no channel wakes the agent. The wake-ups are kept and listed
-// by `welcome` as open, to be read on demand, never as signals that failed.
+// No channel wakes the agent; wake-ups are kept and listed as open, never as failed signals.
 const NotificationModeNone = "none"
 
-// NotesChatDefault is the Microsoft Teams self-notes chat, the default of the `chats_notes` setting where a
-// Microsoft 365 account is configured.
 const NotesChatDefault = "48:notes"
 
-// Microsoft365Configured reports whether a Microsoft 365 account is configured: a declared account of that provider,
-// or the one the loader synthesizes from the connector settings when no account is declared (the rule of ReadSpaces).
-// An inactive account counts, as it always did. An unreadable account section answers true: the install keeps the
-// mode it had rather than silently losing its wake-ups.
+// An inactive account counts. An unreadable account section answers true, so the install keeps its mode
+// rather than silently losing its wake-ups.
 func Microsoft365Configured(f *INIFile) bool {
 	spaces, err := ReadSpaces(f)
 	if err != nil {
@@ -33,10 +24,7 @@ func Microsoft365Configured(f *INIFile) bool {
 	return false
 }
 
-// ResolveNotificationMode is `[notification] mode` given whether a Microsoft 365 account is configured. An absent
-// value (an empty setting) follows the accounts: notes with a Microsoft 365 account, none without. The removed
-// spelling `commande` and an unknown value are configuration errors. An explicit `notes` needs a Microsoft 365
-// account, since the self-notes chat lives there: without one its fix is to name a wake command or `none`.
+// An empty value follows the accounts: notes with a Microsoft 365 account, none without.
 func ResolveNotificationMode(raw string, microsoft365 bool, tr *Translator) (string, error) {
 	if raw == "" {
 		if microsoft365 {
@@ -59,16 +47,13 @@ func ResolveNotificationMode(raw string, microsoft365 bool, tr *Translator) (str
 	return mode, nil
 }
 
-// ConfiguredNotificationMode is the wake-up channel of a configuration: `[notification] mode` resolved against its
-// accounts (ResolveNotificationMode). Every reader of the mode goes through here, never through the raw setting.
+// Every reader of the mode goes through here, never through the raw setting.
 func ConfiguredNotificationMode(f *INIFile, tr *Translator) (string, error) {
 	raw, _ := f.Value("notification", "mode")
 	return ResolveNotificationMode(raw, Microsoft365Configured(f), tr)
 }
 
-// ApplyAccountDefaults lays the default of the collection notes chat over a loaded configuration: `48:notes` when a
-// Microsoft 365 account is configured and `chats_notes` is absent. It runs after the file is laid over the defaults,
-// so an account declared in the file decides, and a declared `chats_notes` (even empty) is never replaced.
+// A declared chats_notes, even an empty one, is never replaced by the default.
 func ApplyAccountDefaults(f *INIFile) {
 	if _, declared := f.Value(CollectSection, "chats_notes"); declared || !Microsoft365Configured(f) {
 		return
@@ -76,17 +61,13 @@ func ApplyAccountDefaults(f *INIFile) {
 	_ = f.Set(CollectSection, "chats_notes", NotesChatDefault)
 }
 
-// NotesModeWithoutMicrosoft365 says whether `[notification] mode` is set to notes while no Microsoft 365 account is
-// configured: a configuration error for the wake-ups, which the collection reports as a warning and carries on with
-// (the wake-ups are then kept, as in none), never a refusal to collect.
+// A configuration error for the wake-ups only: the collection warns and carries on, never refuses.
 func NotesModeWithoutMicrosoft365(f *INIFile) bool {
 	raw, _ := f.Value("notification", "mode")
 	return strings.ToLower(pythonStrip(raw)) == "notes" && !Microsoft365Configured(f)
 }
 
-// NotesLineBlocked says why no line can be written in the notes chat at all, before any lookup of the database: the
-// mode is in error or none, or the collection declares no notes chat. The answer is the reason the line is not sent,
-// never an error after a send has gone out. "" when the line may go on.
+// "" when the line may go on; the reason is known before any send, never after one.
 func NotesLineBlocked(mode string, modeErr error, chatsNotes string, tr *Translator) string {
 	if modeErr != nil {
 		return modeErr.Error()

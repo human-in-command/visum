@@ -11,7 +11,6 @@ func markCandidate(id int64) MarkCandidate {
 
 func openGate() MarkGate { return MarkGate{Enabled: true, Since: markSince, HourlyCap: 10} }
 
-// With the setting off, the default, nothing is ever planned.
 func TestPlanMarksSettingOff(t *testing.T) {
 	setting, ok := SettingByName(SettingMarking)
 	if !ok || setting.Default != "false" {

@@ -1,8 +1,4 @@
-// Dictated names (ported from `assistant/noyau/noms.py`): added or not, a person search has to
-// find the same person from a dictated spelling (« René », « Renée »). Pure:
-// lists and strings in, strings and scores out, no database, no clock. The resolution decision of
-// `services_memoire.decider_resolution` and the one-line preview of `services_memoire.apercu`
-// live here too, beside the proximity they judge.
+// Dictated names: a person search finds the same person from any dictated spelling. Pure: no database, no clock.
 
 package core
 
@@ -14,15 +10,11 @@ import (
 	"unicode"
 )
 
-// nameParticles are the words a name search drops before comparing (« de », « van »…).
 var nameParticles = map[string]bool{
 	"de": true, "du": true, "des": true, "la": true, "le": true, "van": true, "von": true, "d": true,
 }
 
-// foldedLetters maps a precomposed letter to the ASCII letters its compatibility decomposition
-// gives, the way `unicodedata.normalize("NFKD", ...)` unfolds them for the Latin scripts
-// names use. A letter with no decomposition (œ, æ, ß, ł…) is not here: it falls to a space,
-// as in Python.
+// Letters with no decomposition (œ, æ, ß, ł) are not here: they become a space, as in Python.
 var foldedLetters = map[rune]string{
 	'à': "a", 'á': "a", 'â': "a", 'ã': "a", 'ä': "a", 'å': "a", 'ā': "a", 'ă': "a", 'ą': "a",
 	'ǎ': "a", 'ȁ': "a", 'ȃ': "a", 'ạ': "a", 'ả': "a", 'ấ': "a", 'ầ': "a", 'ẩ': "a", 'ẫ': "a",
@@ -51,8 +43,6 @@ var foldedLetters = map[rune]string{
 	'ﬀ': "ff", 'ﬁ': "fi", 'ﬂ': "fl", 'ﬃ': "ffi", 'ﬄ': "ffl", 'ﬅ': "st", 'ﬆ': "st",
 }
 
-// NormalizeName is lower case, without accents, punctuation turned into spaces and the spaces
-// compacted (`noms.normaliser`).
 func NormalizeName(text string) string {
 	var b strings.Builder
 	for _, r := range text {
@@ -74,13 +64,10 @@ func NormalizeName(text string) string {
 	return strings.Join(strings.Fields(b.String()), " ")
 }
 
-// SlugName is a name as a slug: the normalized form joined by hyphens (« Camille René » reads
-// « camille-rene »), the shape of the card file names (`noms.slug`).
 func SlugName(name string) string {
 	return strings.ReplaceAll(NormalizeName(name), " ", "-")
 }
 
-// NameWords is the normalized words of a name without its particles (`noms.mots`).
 func NameWords(text string) []string {
 	words := []string{}
 	for _, w := range strings.Fields(NormalizeName(text)) {
@@ -91,8 +78,7 @@ func NameWords(text string) []string {
 	return words
 }
 
-// phoneticSteps are the coarse French sound substitutions of `noms.cle_phonetique`, in their
-// order: a later step sees the output of the earlier ones.
+// Applied in order: a later step sees the output of the earlier ones.
 var phoneticSteps = [][2]string{
 	{"ph", "f"}, {"qu", "k"}, {"ck", "k"}, {"ch", "5"}, {"sh", "5"}, {"gn", "n"}, {"eau", "o"},
 	{"au", "o"}, {"ou", "u"}, {"ai", "e"}, {"ei", "e"}, {"oi", "wa"}, {"an", "a"}, {"am", "a"},
@@ -102,9 +88,6 @@ var phoneticSteps = [][2]string{
 	{"b", "p"}, {"d", "t"}, {"g", "k"}, {"v", "f"},
 }
 
-// PhoneticKey is the coarse phonetic key of one normalized word (`noms.cle_phonetique`): the
-// substitutions above, doubled letters collapsed, inner vowels dropped past three letters, and
-// a silent final consonant removed.
 func PhoneticKey(word string) string {
 	m := strings.ReplaceAll(NormalizeName(word), " ", "")
 	if m == "" {
@@ -140,9 +123,6 @@ func PhoneticKey(word string) string {
 	return string(key)
 }
 
-// NameProximity scores two names from 0 to 1 (`noms.proximite`): 1 when they are identical
-// once normalized, then word by word — an exact word, a prefix of the other, equal phonetic
-// keys of at least two letters, or a close spelling — averaged over the query words.
 func NameProximity(query, candidate string) float64 {
 	q, c := NormalizeName(query), NormalizeName(candidate)
 	if q == "" || c == "" {
@@ -179,8 +159,6 @@ func NameProximity(query, candidate string) float64 {
 	return math.RoundToEven(points/float64(len(mq))*1000) / 1000
 }
 
-// relativeNameDistance is 1 - Levenshtein/length, kept only past clear typos
-// (`noms._distance_relative`).
 func relativeNameDistance(a, b string) float64 {
 	ar, br := []rune(a), []rune(b)
 	if absInt(len(ar)-len(br)) > 2 || minInt(len(ar), len(br)) < 4 {
@@ -232,16 +210,12 @@ func maxInt(a, b int) int {
 
 func min3(a, b, c int) int { return minInt(minInt(a, b), c) }
 
-// PersonNameRef is one carrier of a name, as the homonym search reads it: an id and the name
-// it carries.
 type PersonNameRef struct {
 	ID   int64
 	Name string
 }
 
-// HomonymIDs answers the ids of the carriers of exactly this name (normalized), except
-// exceptID — 0 excludes nobody (`noms.homonymes`). Sorted, each id once; an empty normalized
-// name has no homonym.
+// exceptID 0 excludes nobody; an empty normalized name has no homonym.
 func HomonymIDs(name string, carriers []PersonNameRef, exceptID int64) []int64 {
 	n := NormalizeName(name)
 	if n == "" {
@@ -259,27 +233,19 @@ func HomonymIDs(name string, carriers []PersonNameRef, exceptID int64) []int64 {
 	return ids
 }
 
-// ResolutionVerdict is the decision of DecideResolution.
 type ResolutionVerdict string
 
 const (
-	// ResolutionUnique: exactly one candidate reaches the threshold.
-	ResolutionUnique ResolutionVerdict = "unique"
-	// ResolutionAmbiguous: several candidates reach it, best score first.
+	ResolutionUnique    ResolutionVerdict = "unique"
 	ResolutionAmbiguous ResolutionVerdict = "ambiguous"
-	// ResolutionNone: no candidate reaches it.
-	ResolutionNone ResolutionVerdict = "none"
+	ResolutionNone      ResolutionVerdict = "none"
 )
 
-// ScoredEntity is one candidate of a fuzzy resolution: its id and its score.
 type ScoredEntity struct {
 	ID    int64
 	Score float64
 }
 
-// DecideResolution judges a fuzzy reference (`services_memoire.decider_resolution`): the
-// candidates at or past threshold, best score first then id; one is unique, several are
-// ambiguous, none is none.
 func DecideResolution(scores []ScoredEntity, threshold float64) (ResolutionVerdict, []int64) {
 	good := []ScoredEntity{}
 	for _, s := range scores {
@@ -309,8 +275,7 @@ func DecideResolution(scores []ScoredEntity, threshold float64) (ResolutionVerdi
 
 var whitespaceRunes = regexp.MustCompile(`\s+`)
 
-// PreviewText is the flat one-line preview of a text (`services_memoire.apercu`): whitespace
-// collapsed, then cut at limit runes with an ellipsis when it is longer.
+// limit is in runes.
 func PreviewText(text string, limit int) string {
 	t := strings.TrimSpace(whitespaceRunes.ReplaceAllString(text, " "))
 	runes := []rune(t)

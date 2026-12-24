@@ -1,8 +1,4 @@
-// Native Go ONNX embedder adapter (issue #486): implements `core.Embedder` using the pure-Go
-// tokenizer, model task prefixes (`query: ` / `passage: `), dynamically loaded `libonnxruntime`
-// (`CGO_ENABLED=0`), masked mean pooling, and L2 normalization. Zero Python runtime or venv, zero
-// daemon, zero open port, bounded threads, and Unix `nice` priority lowering. The inference runner
-// is injectable so unit tests run completely offline without loading any native library or model.
+// Native ONNX embedder (#486): no Python, no daemon, no open port. The runner is injectable: tests run offline.
 package onnx
 
 import (
@@ -20,7 +16,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// Settings holds the `[recherche]` engine configuration read from assistant.ini with defaults.
 type Settings struct {
 	RuntimeDir  string
 	ModelDir    string
@@ -36,7 +31,6 @@ type Settings struct {
 	GOARCH      string
 }
 
-// LibraryPath returns the expected path to the platform ONNX Runtime shared library.
 func (s Settings) LibraryPath() string {
 	goos := s.GOOS
 	if goos == "" {
@@ -45,18 +39,16 @@ func (s Settings) LibraryPath() string {
 	return filepath.Join(s.RuntimeDir, core.RuntimeLibraryName(goos))
 }
 
-// ModelPath returns the expected path to `model_quantized.onnx`.
 func (s Settings) ModelPath() string {
 	return filepath.Join(s.ModelDir, core.SearchModelFile)
 }
 
-// TokenizerPath returns the expected path to `tokenizer.json`.
 func (s Settings) TokenizerPath() string {
 	return filepath.Join(s.ModelDir, core.SearchTokenizerFile)
 }
 
 // MissingFiles lists what is absent on disk for native ONNX inference (empty when installed).
-// Pure filesystem stat check: never loads any library or model.
+// A stat of the files only: no library or model is loaded.
 func MissingFiles(s Settings) []string {
 	missing := []string{}
 	if _, err := os.Stat(s.LibraryPath()); err != nil {
@@ -70,7 +62,6 @@ func MissingFiles(s Settings) []string {
 	return missing
 }
 
-// InstallStatus describes the on-disk installation state of the native ONNX search engine.
 type InstallStatus struct {
 	Installed      bool
 	Missing        []string
@@ -92,8 +83,6 @@ type manifestFile struct {
 	InstalledAt    string            `json:"installe_le"` //nolint:misspell // manifest key shared with Python
 }
 
-// InspectInstallation reads the on-disk state of the native ONNX runtime and model directories
-// without loading the model.
 func InspectInstallation(s Settings) InstallStatus {
 	missing := MissingFiles(s)
 	var manifest manifestFile
@@ -138,14 +127,12 @@ func dirSizeMB(root string) float64 {
 	return math.Round(float64(total)/1e5) / 10
 }
 
-// Runner is the minimal tensor-execution interface satisfied by `*Session` and test doubles.
 type Runner interface {
 	Run(inputIDs, attentionMask, tokenTypeIDs []int64, batchSize, seqLen int) ([]float32, int, error)
 	Dimension() int
 	Close() error
 }
 
-// Embedder runs local semantic embeddings in pure Go + dynamically loaded libonnxruntime.
 type Embedder struct {
 	model     string
 	tokenizer *core.Tokenizer
@@ -155,8 +142,7 @@ type Embedder struct {
 
 var _ core.Embedder = (*Embedder)(nil)
 
-// NewEmbedder loads `tokenizer.json` and opens an ONNX Runtime session with bounded threads and
-// lowered process priority (`nice`). Returns `core.ErrEmbedderUnavailable` when files are missing.
+// Returns core.ErrEmbedderUnavailable when files are missing.
 func NewEmbedder(s Settings) (*Embedder, error) {
 	if missing := MissingFiles(s); len(missing) > 0 {
 		return nil, fmt.Errorf("%w: missing %s", core.ErrEmbedderUnavailable, strings.Join(missing, "; "))
@@ -177,8 +163,6 @@ func NewEmbedder(s Settings) (*Embedder, error) {
 	return NewEmbedderWithRunner(s.Model, tok, session), nil
 }
 
-// NewEmbedderWithRunner constructs an Embedder from an already parsed Tokenizer and an injectable
-// Runner (used by offline unit tests without loading any shared library or model).
 func NewEmbedderWithRunner(model string, tok *core.Tokenizer, runner Runner) *Embedder {
 	if model == "" {
 		model = core.DefaultSearchModel
@@ -191,7 +175,6 @@ func NewEmbedderWithRunner(model string, tok *core.Tokenizer, runner Runner) *Em
 	}
 }
 
-// Dimension reports the embedding vector dimension announced by the model.
 func (e *Embedder) Dimension() int {
 	if e.runner == nil {
 		return 0
@@ -199,9 +182,6 @@ func (e *Embedder) Dimension() int {
 	return e.runner.Dimension()
 }
 
-// Embed implements core.Embedder: prefixes each text with its model task prefix (`query: ` or
-// `passage: `), tokenizes and pads the batch, runs ONNX inference, and returns masked mean-pooled,
-// L2-normalized float32 unit vectors.
 func (e *Embedder) Embed(ctx context.Context, texts []string, kind core.EmbedKind) ([][]float32, error) {
 	if len(texts) == 0 {
 		return [][]float32{}, nil
@@ -238,7 +218,6 @@ func (e *Embedder) Embed(ctx context.Context, texts []string, kind core.EmbedKin
 	return vectors, nil
 }
 
-// Close releases the underlying ONNX Runtime session and shared library handle.
 func (e *Embedder) Close() error {
 	if e == nil || e.runner == nil {
 		return nil

@@ -1,6 +1,3 @@
-// Pure unit tests of the style proposal checks (ported from the proposal cases of the Python suite):
-// a valid proposal, the required person, closed enumerations and unknown fields, channel exclusivity,
-// examples, lengths, normalization and comparison, corrections, and the validation text.
 package core
 
 import (

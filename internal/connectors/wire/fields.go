@@ -1,9 +1,3 @@
-// Tolerant readers of loosely typed JSON payloads, shared by the adapters whose bridge answers JSON.
-
-// Package wire holds what two connector adapters read the same way from a bridge payload: tolerant JSON fields, a
-// strict JSON decoding, plain-text cuts, safe file names, the merge of people, cursor copies and the idempotency key of
-// a write. It also normalizes reactions: the names Microsoft 365 used to know and the emoji guardrails, shared by every
-// connector. Nothing here knows a provider, makes a call or reads a clock.
 package wire
 
 import (
@@ -17,7 +11,6 @@ import (
 	"strings"
 )
 
-// FirstField is the first of keys that the object holds with a value: a null and an empty text are skipped.
 func FirstField(m map[string]any, keys ...string) any {
 	for _, key := range keys {
 		v, ok := m[key]
@@ -32,7 +25,6 @@ func FirstField(m map[string]any, keys ...string) any {
 	return nil
 }
 
-// FirstNonNil is the first value that is not nil.
 func FirstNonNil(vals ...any) any {
 	for _, v := range vals {
 		if v != nil {
@@ -42,7 +34,6 @@ func FirstNonNil(vals ...any) any {
 	return nil
 }
 
-// MapField is m[key], nil for a nil map.
 func MapField(m map[string]any, key string) any {
 	if m == nil {
 		return nil
@@ -50,7 +41,7 @@ func MapField(m map[string]any, key string) any {
 	return m[key]
 }
 
-// RawString is the text of a value as it is, "" for nil.
+// "" for nil.
 func RawString(v any) string {
 	if v == nil {
 		return ""
@@ -61,12 +52,10 @@ func RawString(v any) string {
 	return fmt.Sprint(v)
 }
 
-// String is RawString without the spaces around it.
 func String(v any) string {
 	return strings.TrimSpace(RawString(v))
 }
 
-// Bool reads a JSON boolean, a number (non-zero is true) or the texts "true" and "1".
 func Bool(v any) bool {
 	switch b := v.(type) {
 	case bool:
@@ -83,7 +72,6 @@ func Bool(v any) bool {
 	}
 }
 
-// Int reads a counter; a value outside 32 bits is no usable counter and reads as absent.
 func Int(v any) *int {
 	n := Int64(v)
 	if n == nil {
@@ -97,7 +85,6 @@ func Int(v any) *int {
 	return &val
 }
 
-// Int64 reads an integer field, nil when the value is not one.
 func Int64(v any) *int64 {
 	switch n := v.(type) {
 	case nil, bool:
@@ -126,7 +113,6 @@ func Int64(v any) *int64 {
 	}
 }
 
-// IsZeroOrEmpty says that a value is absent, empty or a zero.
 func IsZeroOrEmpty(v any) bool {
 	if v == nil || v == "" {
 		return true
@@ -137,7 +123,6 @@ func IsZeroOrEmpty(v any) bool {
 	return false
 }
 
-// DecodeJSON decodes one JSON value, numbers kept as json.Number. Anything after the value makes it unreadable.
 func DecodeJSON(body []byte) (any, bool) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
@@ -152,7 +137,6 @@ func DecodeJSON(body []byte) (any, bool) {
 	return out, true
 }
 
-// ToObjects keeps the objects of a decoded list.
 func ToObjects(items []any) []map[string]any {
 	out := make([]map[string]any, 0, len(items))
 	for _, item := range items {

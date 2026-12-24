@@ -1,6 +1,3 @@
-// Pure unit tests of the derived processing state (ported from the triage cases of
-// tests/test_services_lecture.py and tests/test_cases_triage.py): precedence of proposal, explicit
-// status, case, urgency, follow-up level and code defaults, terminal closures, coverage by a reply.
 package core
 
 import "testing"
@@ -206,7 +203,6 @@ func TestProcessingStateCoveredByOwnerReply(t *testing.T) {
 	if got.State != StateToConfirm || got.Cause != "owner_reply" || got.CoveredBy == nil || *got.CoveredBy != 8 {
 		t.Fatalf("covered by reply: %+v", got)
 	}
-	// A status set after the reply is the agent's decision: no cover any more.
 	m.StatusBy = ptr("assistant")
 	m.StatusAt = "2026-10-20T10:00:00Z"
 	got = ProcessingStateOf(m, []TriageMessage{reply}, ctx)

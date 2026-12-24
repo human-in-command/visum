@@ -1,10 +1,6 @@
-// The reach of a client key (#721): the spaces and accounts a key may read, and what of the database falls inside
-// it. A key with no reach entry is unrestricted, as before; a key with a reach sees a conversation when its account
-// is in reach, or, for a conversation with no account, when its space is. A space in reach brings every account it
-// holds, resolved at each call, so an account added later to the space joins the reach. Deny by default: a key with
-// a reach may run only the leaves the command table of cmd/visum marks reach-aware, the reads cut to it, or opened to
-// writes, one by one (write_reach.go); every other leaf is refused (`outside_reach`). Pure: the rows arrive with the
-// call.
+// Client key reach (#721). Deny by default: a key with a reach runs only the leaves marked reach-aware in cmd/visum,
+// the reads cut to it, or the writes opened one by one (write_reach.go); any other leaf is refused as outside_reach.
+// A key with no reach entry is unrestricted. Pure: the rows arrive with the call.
 
 package core
 
@@ -14,17 +10,13 @@ import (
 	"strings"
 )
 
-// CodeOutsideReach refuses a call of a key with a reach: a leaf whose reads are not cut to a reach yet, or a
-// target the reach does not hold.
 const CodeOutsideReach = "outside_reach"
 
-// ReachEntry is one row of a key's reach: a space or an account, never both.
 type ReachEntry struct {
 	SpaceID   int64 // 0 when the row names an account
 	AccountID int64 // 0 when the row names a space
 }
 
-// ReachAccount is one account as the resolution reads it: its id, its space, and the names a call may give it.
 type ReachAccount struct {
 	ID         int64
 	SpaceID    int64
@@ -32,16 +24,12 @@ type ReachAccount struct {
 	Identifier string
 }
 
-// ReachChannel is one conversation as the resolution reads it: its account and its own space, each possibly
-// absent.
 type ReachChannel struct {
 	ID        int64
 	AccountID *int64
 	SpaceID   *int64
 }
 
-// ReachEvent is one calendar event as the resolution reads it: its conversation, account and space, each possibly
-// absent.
 type ReachEvent struct {
 	ID        int64
 	ChannelID *int64
@@ -49,9 +37,7 @@ type ReachEvent struct {
 	SpaceID   *int64
 }
 
-// Reach is the resolved reach of one key: the accounts it reaches (named, or held by a named space), the spaces it
-// sees (named, or holding a reached account), the conversations and events in reach, and the slugs of the reached
-// accounts, which the reads at the source go by. A nil *Reach is no restriction at all.
+// A nil *Reach is no restriction at all.
 type Reach struct {
 	Accounts     map[int64]bool
 	Spaces       map[int64]bool
@@ -62,8 +48,7 @@ type Reach struct {
 	KeyID        int64 // the key it restricts, 0 when resolved from entries alone
 }
 
-// ResolveReach resolves a key's reach entries against the accounts, conversations and events of the database. No
-// entry answers nil: the key is unrestricted.
+// No entry gives nil: the key is unrestricted.
 func ResolveReach(entries []ReachEntry, accounts []ReachAccount, channels []ReachChannel, events []ReachEvent) *Reach {
 	if len(entries) == 0 {
 		return nil
@@ -100,7 +85,6 @@ func ResolveReach(entries []ReachEntry, accounts []ReachAccount, channels []Reac
 	return r
 }
 
-// holdsPlace is the rule of a conversation: its account in reach, or, with no account, its space named in reach.
 func (r *Reach) holdsPlace(accountID, spaceID *int64) bool {
 	if accountID != nil {
 		return r.Accounts[*accountID]
@@ -108,13 +92,12 @@ func (r *Reach) holdsPlace(accountID, spaceID *int64) bool {
 	return spaceID != nil && r.namedSpaces[*spaceID]
 }
 
-// HoldsChannel says a conversation is in reach; a nil reach holds everything.
+// A nil reach holds everything.
 func (r *Reach) HoldsChannel(id int64) bool {
 	return r == nil || r.Channels[id]
 }
 
-// HoldsEvent says an event is in reach: by its conversation when it has one, else by its account, else by its
-// space. A nil reach holds everything.
+// A nil reach holds everything.
 func (r *Reach) HoldsEvent(channelID, accountID, spaceID *int64) bool {
 	if r == nil {
 		return true
@@ -125,20 +108,18 @@ func (r *Reach) HoldsEvent(channelID, accountID, spaceID *int64) bool {
 	return r.holdsPlace(accountID, spaceID)
 }
 
-// HoldsAccountSlug says an account, by its slug, is in reach; a nil reach holds every account.
+// A nil reach holds every account.
 func (r *Reach) HoldsAccountSlug(slug string) bool {
 	return r == nil || r.AccountSlugs[slug]
 }
 
-// HoldsSource says a read at the source through this account stays in reach: a nil reach reads through any account;
-// a reach reads only through an account it holds, never through a connector no account names.
+// A nil reach reads through any account; a reach reads only through an account it holds,
+// never through a connector no account names.
 func (r *Reach) HoldsSource(account *Compte) bool {
 	return r == nil || (account != nil && r.AccountSlugs[account.Slug])
 }
 
-// HoldsTrialSource is HoldsSource for a trial database, whose configuration names no account and whose reads all go
-// to the demo connector: the account the read names decides, and naming none, or that connector, asks for any account
-// the reach holds.
+// On a trial database, naming no account or the demo connector asks for any account the reach holds.
 func (r *Reach) HoldsTrialSource(asked, connector string) bool {
 	if r == nil {
 		return true
@@ -147,7 +128,7 @@ func (r *Reach) HoldsTrialSource(asked, connector string) bool {
 	return len(r.AccountSlugs) > 0 && (asked == "" || asked == connector || r.AccountSlugs[asked])
 }
 
-// SourceTargetsInReach keeps the source-read targets whose account the reach holds; a nil reach keeps them all.
+// A nil reach keeps them all.
 func (r *Reach) SourceTargetsInReach(targets []ConnectionTarget) []ConnectionTarget {
 	if r == nil {
 		return targets
@@ -161,8 +142,7 @@ func (r *Reach) SourceTargetsInReach(targets []ConnectionTarget) []ConnectionTar
 	return kept
 }
 
-// AccountsInReach keeps the configured accounts the reach holds, so that choosing one for a write never sees, counts
-// or names another (#931); a nil reach keeps them all.
+// So that a write never sees, counts or names another account (#931); a nil reach keeps them all.
 func (r *Reach) AccountsInReach(accounts []Compte) []Compte {
 	if r == nil {
 		return accounts
@@ -176,7 +156,6 @@ func (r *Reach) AccountsInReach(accounts []Compte) []Compte {
 	return kept
 }
 
-// SortedIDs answers the ids of a set in ascending order, for a stable materialization.
 func SortedIDs(set map[int64]bool) []int64 {
 	out := make([]int64, 0, len(set))
 	for id := range set {
@@ -186,8 +165,6 @@ func SortedIDs(set map[int64]bool) []int64 {
 	return out
 }
 
-// ResolveReachAccountRef finds the accounts a reference names: its id, else its exact slug, else its slug or its
-// identifier compared case-insensitively. Several matches are ambiguous; none is unknown.
 func ResolveReachAccountRef(accounts []ReachAccount, ref string) []ReachAccount {
 	trimmed := strings.TrimSpace(ref)
 	if trimmed == "" {
@@ -217,12 +194,10 @@ func ResolveReachAccountRef(accounts []ReachAccount, ref string) []ReachAccount 
 	return folded
 }
 
-// ReachSearchTypes are the search tables a key with a reach may query: the ones the reach cuts. People, topics,
-// cases, rules, notes and the journal are not partitioned by space and stay out of its search.
+// People, topics, cases, rules, notes and the journal are not cut by space, so they stay out of a reach's search.
 var ReachSearchTypes = []string{"message", "evenement", "proposition"} //nolint:misspell // internal table names, shared with Python
 
-// ReachSearchTypesOf narrows the search types a call asks for (all of SearchQueryTypes when none) to the ones a
-// key with a reach may query. An empty answer means nothing the call asked for is in reach.
+// An empty answer means nothing the call asked for is in reach.
 func ReachSearchTypesOf(asked []string) []string {
 	if len(asked) == 0 {
 		asked = SearchQueryTypes
@@ -240,7 +215,6 @@ func ReachSearchTypesOf(asked []string) []string {
 	return out
 }
 
-// OutsideReachError is the `outside_reach` refusal with its reason.
 func OutsideReachError(reason string) *AppError {
 	return &AppError{Code: CodeOutsideReach, Reason: reason}
 }

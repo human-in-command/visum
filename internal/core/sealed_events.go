@@ -1,28 +1,23 @@
-// Calendar events and the sealed persons. An event organized by a sealed person, or whose participants other than the
-// owner are all sealed, is closed: a read keeps its slot and says nothing else, so that the slot is not booked twice.
-// In a meeting of several the sealed person is not named. Pure: the rows arrive from the store.
+// A closed event keeps its slot and says nothing else, so the slot is not booked twice.
+// A sealed person is never named in a meeting of several.
 
 package core
 
 import "strings"
 
-// ClosedEventSubject stands for the title of a closed event.
 const ClosedEventSubject = "busy"
 
-// EventParty is one person of an event, as far as the store knows them.
 type EventParty struct {
 	PersonID   *int64
 	Mail, Name string
 }
 
-// PartySet are persons known by identifier, by address and by name.
 type PartySet struct {
 	IDs   map[int64]bool
 	Mails map[string]bool // lower case
 	Names map[string]bool // NormalizeName
 }
 
-// NewPartySet is an empty set.
 func NewPartySet() PartySet {
 	return PartySet{IDs: map[int64]bool{}, Mails: map[string]bool{}, Names: map[string]bool{}}
 }
@@ -40,7 +35,6 @@ func (s PartySet) Add(id int64, mail, name string) {
 	}
 }
 
-// Holds says a party is one of the set: by identifier or address, and by name when nothing else identifies them.
 func (s PartySet) Holds(p EventParty) bool {
 	if p.PersonID != nil {
 		return s.IDs[*p.PersonID]
@@ -51,8 +45,7 @@ func (s PartySet) Holds(p EventParty) bool {
 	return s.Names[NormalizeName(p.Name)]
 }
 
-// EventClosed says an event is closed by the sealed persons. organizer is nil when the owner organizes it or nothing
-// names one.
+// Organizer is nil when the owner organizes the event or nothing names one.
 func EventClosed(organizer *EventParty, participants []EventParty, sealed, owner PartySet) bool {
 	if organizer != nil && sealed.Holds(*organizer) {
 		return true

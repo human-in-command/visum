@@ -1,7 +1,3 @@
-// Terminal-aware secret input on Unix (ported from `lire_entree` in `assistant/services_connexion.py`):
-// reads the full stream when stdin is redirected, or disables terminal echo and reads line by line
-// until a blank line when stdin is a TTY.
-
 //go:build linux || darwin || freebsd || openbsd || netbsd
 
 package platform
@@ -16,7 +12,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// ReadSettingsInput reads KEY=VALUE settings from stdin, disabling echo when stdin is a TTY.
 func ReadSettingsInput(stdin *os.File, prompt string, stderr io.Writer) (string, error) {
 	if stdin == nil {
 		return "", nil

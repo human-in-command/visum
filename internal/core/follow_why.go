@@ -1,6 +1,3 @@
-// What a reader is told about follow rules (visum#808): the rules of a store in their effective order, why
-// one decided a message, and that in one line. Pure: rules and facts are values handed in by the caller.
-
 package core
 
 import (
@@ -8,11 +5,8 @@ import (
 	"strings"
 )
 
-// CompiledFollowRule is a stored rule as a condition rule, the form precedence and texts read.
 func CompiledFollowRule(rule FollowRule) FollowConditionRule { return followCompiled(rule) }
 
-// ExplainFollowRules says why ResolveFollowRule answers what it does on m: what the winner matched,
-// what it outranked and what an `unless` excluded.
 func ExplainFollowRules(rules []FollowRule, m FollowMessageFeatures, defaultLevel string) FollowExplanation {
 	compiled := []FollowConditionRule{}
 	for _, rule := range rules {
@@ -23,7 +17,6 @@ func ExplainFollowRules(rules []FollowRule, m FollowMessageFeatures, defaultLeve
 	return ResolveFollowConditions(compiled, FollowFactsOf(m), defaultLevel)
 }
 
-// FollowValueJSON is a value of a fact as the public surface writes it: a row id, a bool or a text.
 func FollowValueJSON(fact FollowFact, v FollowValue) Value {
 	spec, _, _ := followSpecOf(fact)
 	switch spec.kind {
@@ -36,7 +29,6 @@ func FollowValueJSON(fact FollowFact, v FollowValue) Value {
 	return StringValue(followPublicValue(fact, v))
 }
 
-// followRuleNumber names a rule in a line: its id, or what an implicit rule comes from.
 func followRuleNumber(rule FollowConditionRule) string {
 	if rule.ID == nil {
 		return rule.Implicit
@@ -44,8 +36,6 @@ func followRuleNumber(rule FollowConditionRule) string {
 	return "#" + strconv.FormatInt(*rule.ID, 10)
 }
 
-// FollowWhyText is an explanation on one line: the level, the rule that decided with the facts it holds
-// and the criterion that beat the next one, then each rule an `unless` set aside.
 func FollowWhyText(e FollowExplanation, name FollowRefName, tr *Translator) string {
 	parts := []string{}
 	if e.Level != "" {
@@ -77,7 +67,6 @@ func FollowWhyText(e FollowExplanation, name FollowRefName, tr *Translator) stri
 	return strings.Join(parts, " · ")
 }
 
-// FollowPriorityOf reads the argument of `follow priority`: an integer, or `none` to clear it.
 func FollowPriorityOf(text string, tr *Translator) (*int64, error) {
 	text = strings.TrimSpace(text)
 	if strings.EqualFold(text, "none") {

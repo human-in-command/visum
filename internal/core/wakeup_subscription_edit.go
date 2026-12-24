@@ -1,7 +1,3 @@
-// The change of the wake-up subscriptions of a client key (visum#433): which axes and reasons exist, how a stored value
-// reads, what a subscription adds or an unsubscription leaves, and which ones the key's reach keeps from ever matching.
-// Pure: the store writes the result, `client-key subscribe|unsubscribe` words it.
-
 package core
 
 import (
@@ -9,10 +5,8 @@ import (
 	"strconv"
 )
 
-// SubscriptionReasons are the wake-up reasons a key may subscribe to: every one the planner gives.
 var SubscriptionReasons = WakeupReasonPriority
 
-// Value is a subscription's target as stored: the id of the account, space or topic, or the stored reason.
 func (s WakeupSubscription) Value() string {
 	if s.Axis == SubscriptionReason {
 		return s.Reason
@@ -20,7 +14,6 @@ func (s WakeupSubscription) Value() string {
 	return strconv.FormatInt(s.TargetID, 10)
 }
 
-// SubscriptionOf reads a stored subscription; false for an axis, an id or a reason that is none.
 func SubscriptionOf(keyID int64, axis, value string) (WakeupSubscription, bool) {
 	out := WakeupSubscription{KeyID: keyID, Axis: axis}
 	switch axis {
@@ -35,7 +28,6 @@ func SubscriptionOf(keyID int64, axis, value string) (WakeupSubscription, bool) 
 	return WakeupSubscription{}, false
 }
 
-// AddSubscriptions is what a key is subscribed to after asked, and which of them are new, each once, in order.
 func AddSubscriptions(have, asked []WakeupSubscription) (all, added []WakeupSubscription) {
 	all = slices.Clone(have)
 	for _, s := range asked {
@@ -46,7 +38,6 @@ func AddSubscriptions(have, asked []WakeupSubscription) (all, added []WakeupSubs
 	return all, added
 }
 
-// RemoveSubscriptions is what a key stays subscribed to without asked, and which of them were removed.
 func RemoveSubscriptions(have, asked []WakeupSubscription) (left, removed []WakeupSubscription) {
 	for _, s := range have {
 		if slices.Contains(asked, s) {
@@ -58,9 +49,8 @@ func RemoveSubscriptions(have, asked []WakeupSubscription) (left, removed []Wake
 	return left, removed
 }
 
-// SubscriptionsOutOfReach are the subscriptions that wake nothing under a key's reach: an account or a space the
-// reach does not hold, and the health reason, whose wake-up counts over the whole database. A nil
-// reach holds everything; a topic has no place of its own and is not told apart.
+// A key with a reach never gets the health reason: it counts the whole database.
+// A nil reach holds everything.
 func SubscriptionsOutOfReach(subscriptions []WakeupSubscription, reach *Reach) []WakeupSubscription {
 	if reach == nil {
 		return nil

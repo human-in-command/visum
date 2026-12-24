@@ -1,5 +1,3 @@
-// Pure tests of the client-key roles (#795): each role against each class, and the rules of the admin keys.
-
 package core
 
 import (
@@ -11,7 +9,7 @@ func TestRoleAllowsEachClass(t *testing.T) {
 	classes := []CommandClass{ClassRead, ClassDraft, ClassSend, ClassGovernance, ClassKeyAdmin, ClassConsole}
 	for _, c := range []struct {
 		role string
-		want []bool // one per class, in the order above
+		want []bool
 	}{
 		{RoleReader, []bool{true, false, false, false, false, false}},
 		{RoleDrafter, []bool{true, true, false, false, false, false}},

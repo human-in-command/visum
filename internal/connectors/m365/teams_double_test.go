@@ -1,5 +1,3 @@
-// The double of Teams: fixed answers by address, and a long chat in memory.
-
 package m365
 
 import (
@@ -22,7 +20,6 @@ const chatList = "/me/chats?$expand=lastMessagePreview,members&$top=50"
 
 var theOwner = core.SourceAccount{Name: "Owner", Mail: ownAddress, Addresses: []string{ownAddress}, AccountID: "owner-1"}
 
-// teams answers each address of Graph with what it holds, and 404 for the others.
 type teams struct {
 	answers map[string]reply
 	asked   []sent
@@ -46,7 +43,6 @@ func (d *teams) RoundTrip(request *http.Request) (*http.Response, error) {
 	return response, err
 }
 
-// addresses are the paths asked, the identity and the list of the chats left out.
 func (d *teams) addresses() []string {
 	out := []string{}
 	for _, one := range d.asked {
@@ -62,7 +58,6 @@ func list(items ...string) reply {
 	return answer(http.StatusOK, `{"value":[`+strings.Join(items, ",")+`]}`)
 }
 
-// post is a message of Graph. Each extra is a field, `"name":value`.
 func post(id, at string, extra ...string) string {
 	fields := append([]string{fmt.Sprintf(`"id":%q,"createdDateTime":%q,"messageType":"message"`, id, at),
 		`"from":{"user":{"id":"other-1","displayName":"Alex"}}`, `"body":{"contentType":"text","content":"t"}`}, extra...)
@@ -75,7 +70,6 @@ func openTeams(t *testing.T, transport http.RoundTripper) *account {
 	return openAccount(t, transport, &token, nil)
 }
 
-// readSection runs one section alone, on a connector just opened.
 func readSection(t *testing.T, transport http.RoundTripper, request core.CollectRequest,
 	read func(context.Context, *pass, *core.Collection) (bool, error)) (core.Collection, bool, error) {
 	t.Helper()
@@ -109,7 +103,6 @@ func expectCursor(t *testing.T, cursors core.ConnectorCursors, name, want string
 	}
 }
 
-// longChat is a chat of so many messages, one a second, that every reference reaches. The list shows it as "c".
 type longChat struct {
 	count   int
 	refuses int // the status given to a read of its messages, 0 to answer it

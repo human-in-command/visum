@@ -2,7 +2,6 @@ package core
 
 import "testing"
 
-// A checkpoint that joins an open wake-up is named in it with its numbers of now, once (visum#924).
 func TestJoinCheckpointDetail(t *testing.T) {
 	for _, lang := range []string{"en", "fr"} {
 		tr, err := NewTranslator(lang)

@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// agreedCheck is a send the owner agreed to word for word.
 func agreedCheck(change func(*AgreementCheck)) AgreementCheck {
 	c := AgreementCheck{
 		Proposal: &AgreedProposal{State: ProposalStateDecided, Text: "See you on Friday", Recipients: "Ida, Lou"},
@@ -92,7 +91,7 @@ func TestMayAwaitAgreement(t *testing.T) {
 		{PreflightActionMail, SendProposal, MailForward, true},
 		{PreflightActionMail, SendProposal, "", false},
 		{PreflightActionMessage, SendNever, "", false},
-		{PreflightActionMessage, "", "", true}, // Python only refuses the mode never
+		{PreflightActionMessage, "", "", true},
 		{PreflightActionMessage, "unknown", "", true},
 		{PreflightActionMail, SendNever, MailReply, false},
 		{PreflightActionReaction, SendProposal, "", false},

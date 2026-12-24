@@ -1,7 +1,3 @@
-// The incremental chats pass of the WhatsApp (GOWA) adapter (`collecter` of `assistant/connecteurs/whatsapp/`): the
-// session check first (session.go), per-chat cursors, unchanged chats skipped, the window kept for a chat discovered
-// after the first pass, the warning of a chat that failed, and the gap of a chat cut at the page bound.
-
 package whatsapp
 
 import (
@@ -16,9 +12,9 @@ import (
 
 type chatCursor struct {
 	TS       string   `json:"ts,omitempty"`
-	Seen     []string `json:"vus,omitempty"`      //nolint:misspell // cursor key shared with Python
-	Floor    string   `json:"plancher,omitempty"` // the margin never goes before it
-	RereadAt string   `json:"relu_le,omitempty"`  // when its messages were last read
+	Seen     []string `json:"vus,omitempty"` //nolint:misspell // cursor key shared with Python
+	Floor    string   `json:"plancher,omitempty"`
+	RereadAt string   `json:"relu_le,omitempty"`
 }
 
 type collectState struct {
@@ -36,7 +32,6 @@ type collectState struct {
 	gaps             []core.CollectionGap
 }
 
-// Collect runs one incremental chats pass across non-ignored GOWA chats.
 func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (core.Collection, error) {
 	if request.Scope == core.CollectWithoutTeams || request.Scope == core.CollectNotes {
 		return core.Collection{Cursors: wire.CloneCursors(request.Cursors)}, nil
@@ -94,7 +89,7 @@ func (c *Connector) collectChats(ctx context.Context, rawChats []map[string]any,
 		}
 		prevCur, hasPrev := state.prev[jid]
 		if hasPrev && chatUnchanged(raw, prevCur) && !wire.RereadDue(state.now, prevCur.TS, prevCur.RereadAt) {
-			continue // its cursor is already carried over by copyChatCursorsWithPrefix
+			continue
 		}
 		rawMsgs, cut, err := c.listLate(ctx, jid, prevCur)
 		if err != nil {
@@ -147,8 +142,6 @@ func readFrom(prev chatCursor) string {
 	return wire.ReadFrom(prev.TS, cmp.Or(prev.Floor, prev.TS))
 }
 
-// setFloor records where the margin of a chat stops: where the first pass left it, or the threshold that filtered a
-// chat discovered later.
 func (s *collectState) setFloor(jid string, prev chatCursor, hasPrev bool, readMsgs []core.SourceMessage) {
 	key := RefPrefix + ":" + jid
 	cur := s.next[key]
@@ -161,8 +154,7 @@ func (s *collectState) setFloor(jid string, prev chatCursor, hasPrev bool, readM
 	s.next[key] = cur
 }
 
-// noteCut tells the chat whose pages were all full: its gap, when messages the pass would have kept are skipped. A
-// chat with no cursor keeps only what is recent enough, so older messages cut there are not missed.
+// A chat with no cursor keeps only what is recent: older cut messages are not missed.
 func (s *collectState) noteCut(jid, cursor string, hasPrev bool, rawMsgs []map[string]any, readMsgs []core.SourceMessage) {
 	floor := cursor
 	if !hasPrev {
@@ -183,11 +175,7 @@ func (s *collectState) noteCut(jid, cursor string, hasPrev bool, rawMsgs []map[s
 	}
 }
 
-// collectReactions re-reads the last messages of each chat in request.ReactionChats, for their
-// reactions alone. No extra call when the list is empty: collection and cursors stay unchanged.
-// A chat read error warns and continues without failing the pass; the chat is reported as
-// ignored so its reread cursor advances. A chat that yields no messages still emits an empty
-// Reactions entry so its cursor advances per the core.SourceReactions contract.
+// A chat that fails is reported as ignored, so its reread cursor still advances.
 func (c *Connector) collectReactions(ctx context.Context, request core.CollectRequest, state *collectState) {
 	if len(request.ReactionChats) == 0 {
 		return

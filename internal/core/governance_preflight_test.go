@@ -1,5 +1,3 @@
-// Pure unit tests of the pre-flight readings: effective state, expiry, reference spelling,
-// text and member normalization, and the summary rendering.
 package core
 
 import (

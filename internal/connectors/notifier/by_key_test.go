@@ -1,5 +1,3 @@
-// Tests of the channel of each client key (visum#433), with stand-ins: no process is started.
-
 package notifier
 
 import (

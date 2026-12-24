@@ -1,19 +1,14 @@
-// What `agenda confirm` reads of the declaration of a calendar pre-flight and checks against what is given again
-// (ported from `cmd_confirmer` of `assistant/services_agenda.py`): the operation and the answer declared at opening,
-// the exact invitees of a meeting. Pure: the stored context in, verdicts out.
-
 package core
 
 import "strings"
 
-// DeclaredCalendar is what a calendar pre-flight declared at opening.
 type DeclaredCalendar struct {
 	Operation string
 	Answer    *string
 	Invitees  []CalendarInvitee
 }
 
-// ReadDeclaredCalendar reads the `agenda` declaration of a stored context; what is not there is left empty.
+// Missing fields read as empty.
 func ReadDeclaredCalendar(stored OrderedObject) DeclaredCalendar {
 	out := DeclaredCalendar{Invitees: []CalendarInvitee{}}
 	declared, ok := stored.Get("agenda")
@@ -37,7 +32,6 @@ func ReadDeclaredCalendar(stored OrderedObject) DeclaredCalendar {
 	return out
 }
 
-// declaredInvitee reads one invitee of a stored declaration.
 func declaredInvitee(item Value) (CalendarInvitee, bool) {
 	if item.Kind != ValueObject {
 		return CalendarInvitee{}, false
@@ -50,11 +44,10 @@ func declaredInvitee(item Value) (CalendarInvitee, bool) {
 	return CalendarInvitee{Address: address.Text, Role: role.Text}, true
 }
 
-// pythonNone is how a missing text reads in a message that Python formats.
+// A missing text reads as Python's None in messages, byte for byte.
 const pythonNone = "None"
 
-// CheckConfirmAnswer refuses an answer that differs from the one declared at opening (a reply only): another answer is
-// another pre-flight.
+// Refuses a different answer: another answer is another pre-flight (replies only).
 func CheckConfirmAnswer(declared DeclaredCalendar, given string, tr *Translator) error {
 	if declared.Operation != CalendarReply {
 		return nil
@@ -73,7 +66,6 @@ func CheckConfirmAnswer(declared DeclaredCalendar, given string, tr *Translator)
 		StringParam("answer", given), StringParam("declared", shown))}
 }
 
-// CheckConfirmInvitees refuses invitees that are not exactly those declared at opening.
 func CheckConfirmInvitees(declared, given []CalendarInvitee, tr *Translator) error {
 	extra, missing := CompareInvitees(declared, given)
 	if len(extra) == 0 && len(missing) == 0 {

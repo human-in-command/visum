@@ -1,6 +1,4 @@
-// The mails that leave junk (ported from `_suivre_indesirables` of `assistant/connecteurs/m365/connecteur.py`). One taken
-// out keeps its old instant, so the list of the new mails never shows it: the pass remembers what is in junk, and looks
-// for what is no longer there.
+// A mail taken out of junk keeps its old instant: the new-mail list never shows it, so junk is remembered.
 
 package m365
 
@@ -16,20 +14,17 @@ import (
 
 const (
 	maxFollowedJunk = 500
-	maxJunkPages    = 3  // for each junk folder, a hundred mails by page
-	maxJunkSearches = 20 // for each pass
+	maxJunkPages    = 3
+	maxJunkSearches = 20
 )
 
-// junkFollowed is what following junk gave. folders is nil when junk could not be read.
 type junkFollowed struct {
 	recovered []graphMail
 	memory    *junkMemory
-	folders   *mailFolders
+	folders   *mailFolders // nil when junk could not be read
 }
 
-// followJunk looks for the mails that were in junk at the previous pass and are not any more. Their id changed: they are
-// searched by their internet message id. One that is given stays remembered until it is a seen mail, so that a write
-// that failed is tried again. A failure is told and loses nothing.
+// A taken-out mail changed id: it is searched by its internet message id. One not yet given stays remembered, so that a failed write is tried again.
 func (m *mailPass) followJunk(ctx context.Context) (junkFollowed, error) {
 	known, _ := cursor[junkMemory](m.request.Cursors, cursorJunk)
 	folders, present, floor, err := m.listJunk(ctx)
@@ -48,7 +43,7 @@ func (m *mailPass) followJunk(ctx context.Context) (junkFollowed, error) {
 		if _, still := present.values[ref]; still {
 			continue
 		}
-		tooOld := floor != "" && !instant(mail.receivedAt).After(instant(floor)) // older than the list that was read
+		tooOld := floor != "" && !instant(mail.receivedAt).After(instant(floor))
 		if tooOld || searches >= maxJunkSearches || m.graph.throttle.limited() {
 			followed.memory.set(ref, mail)
 			continue
@@ -107,18 +102,16 @@ func (m *mailPass) listJunk(ctx context.Context) (folders *mailFolders, present 
 	return folders, present, floor, nil
 }
 
-// junkMail is how a mail of junk is found again. It is stored as `[internetMessageId, instant]`.
+// Stored as `[internetMessageId, instant]`: keep the shape.
 type junkMail struct {
 	internetID string
-	receivedAt string // as Graph wrote it
+	receivedAt string
 }
 
-// MarshalJSON writes the pair.
 func (m junkMail) MarshalJSON() ([]byte, error) {
 	return json.Marshal([]any{m.internetID, optional(m.receivedAt)})
 }
 
-// UnmarshalJSON reads the pair. The instant may be null.
 func (m *junkMail) UnmarshalJSON(data []byte) error {
 	var fields []string
 	if err := json.Unmarshal(data, &fields); err != nil {
@@ -131,7 +124,6 @@ func (m *junkMail) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// junkMemory is the mails of junk by id, in their order: it says which are searched first.
 type junkMemory struct{ orderedMap[junkMail] }
 
 func (j *junkMemory) remember(mail graphMail) {
@@ -140,7 +132,6 @@ func (j *junkMemory) remember(mail graphMail) {
 	}
 }
 
-// add remembers those of these mails that are in junk.
 func (j *junkMemory) add(mails []graphMail, folders *mailFolders) {
 	for _, mail := range mails {
 		if folders.isJunk(mail) {
@@ -149,7 +140,6 @@ func (j *junkMemory) add(mails []graphMail, folders *mailFolders) {
 	}
 }
 
-// bounded keeps the most recent mails, in their order.
 func (j *junkMemory) bounded(limit int) *junkMemory {
 	if len(j.refs) <= limit {
 		return j

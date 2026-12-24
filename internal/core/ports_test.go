@@ -9,8 +9,7 @@ import (
 	"time"
 )
 
-// fixtureSecret is a synthetic secret value: its only job is to prove that no rendering of a SecretMap (or of a
-// value that contains one) ever prints it.
+// Synthetic secret: no rendering of a SecretMap may ever print it.
 const fixtureSecret = "fixture-secret-value-never-printed"
 
 const fixtureTenant = "fixture-tenant-value-never-printed"
@@ -50,7 +49,6 @@ func TestSecretMapRedactsEveryRendering(t *testing.T) {
 		}
 	}
 
-	// Names are not secrets: they are shown, sorted, and the values stay readable through Get at the point of use.
 	if got, want := m.Names(), []string{"api_key", "tenant_id"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("names: got %v, want %v", got, want)
 	}
@@ -102,7 +100,7 @@ func TestSecretMapZeroValueHoldsNothing(t *testing.T) {
 	if string(encoded) != "{}" {
 		t.Errorf("zero value marshals as %s, want {}", encoded)
 	}
-	m.Set("api_key", fixtureSecret) // a zero value cannot be filled; it stays empty rather than half-full
+	m.Set("api_key", fixtureSecret)
 	if m.Len() != 0 {
 		t.Error("setting a zero SecretMap fills it")
 	}
@@ -138,7 +136,6 @@ func TestWriteAuthorizationSealed(t *testing.T) {
 		t.Errorf("issue does not trim its facts: %q, %q, valid %t", trimmed.Subject(), trimmed.PreflightID(), trimmed.Valid())
 	}
 
-	// A wrong seal is invalid even with both facts present: the seal is what the core checks, not the facts.
 	forged := issued
 	forged.seal = "forged-seal"
 	if forged.Valid() {
@@ -157,7 +154,6 @@ func TestWriteAuthorizationSealed(t *testing.T) {
 		}
 	}
 
-	// No field is exported: another package has no way to assemble a sealed value (or to fake its facts).
 	typ := reflect.TypeOf(WriteAuthorization{})
 	for i := 0; i < typ.NumField(); i++ {
 		if typ.Field(i).IsExported() {

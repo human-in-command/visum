@@ -1,4 +1,3 @@
-// What the sender sets counts only with a DMARC pass (visum#811).
 package core
 
 import (

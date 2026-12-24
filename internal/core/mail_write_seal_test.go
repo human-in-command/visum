@@ -6,13 +6,11 @@ import (
 	"testing"
 )
 
-// oneRecipient is the recipients of the simplest mail, allRoles the ones of a mail with every role.
 var (
 	oneRecipient = MailRecipients{To: []string{"ida@example.com"}}
 	allRoles     = MailRecipients{To: []string{"zoe@example.com", "ida@example.com"}, Cc: []string{"lou@example.org"}, Bcc: []string{"archive@example.org"}}
 )
 
-// TestSealMail holds the seals `mail.hash_mail` gives to the same mails.
 func TestSealMail(t *testing.T) {
 	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
 	plan, capital, other := MailFile{Name: "plan.pdf", Size: 1200, Seal: a}, MailFile{Name: "Plan.pdf", Size: 90, Seal: b}, MailFile{Name: "plan.pdf", Size: 300, Seal: b}
@@ -110,7 +108,6 @@ func TestMailBindingRefusals(t *testing.T) {
 	}
 }
 
-// TestMailReservationKey holds the keys `mail.cle_reservation` gives.
 func TestMailReservationKey(t *testing.T) {
 	create := func(subject string) MailContent {
 		return MailContent{Operation: MailCreate, Subject: subject, Recipients: oneRecipient}

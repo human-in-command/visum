@@ -1,5 +1,3 @@
-// Tests of the calls the dry run of a first message shows, without any call.
-
 package smsgateway
 
 import (

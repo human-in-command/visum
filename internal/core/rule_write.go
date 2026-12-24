@@ -1,14 +1,8 @@
-// The pure guardrails of the rule writes (ported from `_trouver`, `_exiger_en_place`, `cmd_ajouter`,
-// `cmd_confirmer` and `cmd_retirer` of `assistant/services_rule.py`): an unknown rule, a rule already
-// removed or replaced, an empty text, a past end date, and a rule the owner already stated are refused
-// before anything is written.
-
 //nolint:misspell // the error codes and message keys are shared with Python, byte for byte
 package core
 
 import "time"
 
-// RuleNotFound is the refusal of a rule id that is not there (exit 5).
 func RuleNotFound(id int64, tr *Translator) error {
 	return &AppError{
 		Code:   "introuvable",
@@ -16,7 +10,6 @@ func RuleNotFound(id int64, tr *Translator) error {
 	}
 }
 
-// CheckRuleInPlace refuses a rule already removed or replaced (exit 6): nothing about it can change.
 func CheckRuleInPlace(rule StoredRule, tr *Translator) error {
 	if rule.WithdrawnAt != "" {
 		return &AppError{
@@ -27,7 +20,6 @@ func CheckRuleInPlace(rule StoredRule, tr *Translator) error {
 	return nil
 }
 
-// CheckRuleConfirmable refuses confirming a rule that is gone or that the owner already stated (exit 6).
 func CheckRuleConfirmable(rule StoredRule, tr *Translator) error {
 	if err := CheckRuleInPlace(rule, tr); err != nil {
 		return err
@@ -41,7 +33,7 @@ func CheckRuleConfirmable(rule StoredRule, tr *Translator) error {
 	return nil
 }
 
-// RuleRemovalReason is the reason the journal keeps for a removal: the one given, else a dash (`raison or "-"`).
+// A dash when no reason is given.
 func RuleRemovalReason(reason string) string {
 	if reason == "" {
 		return "-"
@@ -49,7 +41,6 @@ func RuleRemovalReason(reason string) string {
 	return reason
 }
 
-// RuleAddText trims and validates the text of a new rule (`cmd_ajouter`): blank text is refused as usage.
 func RuleAddText(raw string, tr *Translator) (string, error) {
 	text := pythonStrip(raw)
 	if text == "" {
@@ -58,7 +49,6 @@ func RuleAddText(raw string, tr *Translator) (string, error) {
 	return text, nil
 }
 
-// RuleAddInput is the pure input of `rule add` once target references are resolved.
 type RuleAddInput struct {
 	Text       string
 	Moments    []string
@@ -73,9 +63,6 @@ type RuleAddInput struct {
 	Loc        *time.Location
 }
 
-// RuleAddPlan is what `rule add` decides purely before the approval gate and transaction:
-// normalized fields, whether owner approval is required, same-target rules, and exclusions for
-// similar-rule search.
 type RuleAddPlan struct {
 	Text            string
 	Moments         []string
@@ -90,9 +77,6 @@ type RuleAddPlan struct {
 	Advice          string
 }
 
-// PlanRuleAdd checks all pure `rule add` invariants in Python's order (`cmd_ajouter`): text, end
-// date, replacements (all-or-nothing), approval requirement, same-target rules, and similarity
-// exclusions.
 func PlanRuleAdd(in RuleAddInput, tr *Translator) (RuleAddPlan, error) {
 	text, err := RuleAddText(in.Text, tr)
 	if err != nil {
@@ -144,7 +128,6 @@ func PlanRuleAdd(in RuleAddInput, tr *Translator) (RuleAddPlan, error) {
 	}, nil
 }
 
-// checkRuleReplacements verifies every replaced rule exists and stands in place before anything is written.
 func checkRuleReplacements(replaceIDs []int64, byID map[int64]StoredRule, tr *Translator) (bool, map[int64]bool, error) {
 	needsApproval := false
 	replacedSet := make(map[int64]bool, len(replaceIDs))
@@ -164,8 +147,6 @@ func checkRuleReplacements(replaceIDs []int64, byID map[int64]StoredRule, tr *Tr
 	return needsApproval, replacedSet, nil
 }
 
-// similarExcludedRuleIDs collects rule ids excluded from `_ressemblantes`: same-target rules,
-// replaced rules, and rules inactive at now.
 func similarExcludedRuleIDs(existing, sameTargets []StoredRule, replacedSet map[int64]bool, now string) map[int64]bool {
 	excluded := make(map[int64]bool, len(sameTargets)+len(replacedSet))
 	for _, r := range sameTargets {
@@ -182,12 +163,11 @@ func similarExcludedRuleIDs(existing, sameTargets []StoredRule, replacedSet map[
 	return excluded
 }
 
-// RuleReplaceHint formats the merge/replacement hint when same-target or similar rules exist.
 func RuleReplaceHint(id int64, tr *Translator) string {
 	return tr.M("msg.services_rule.replace_hint", IntParam("id", id))
 }
 
-// RuleLengthAdvice returns the length advice when a rule exceeds RuleAdvisedWords, else "".
+// "" when the rule is within RuleAdvisedWords.
 func RuleLengthAdvice(text string, tr *Translator) string {
 	words := RuleWords(text)
 	if words <= RuleAdvisedWords {

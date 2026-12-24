@@ -74,7 +74,6 @@ func TestMeetingChangeSoonAndOutcome(t *testing.T) {
 	if MeetingChangeSoon(farBefore, farEv, now, 7) {
 		t.Error("meeting > 7 days out must not be soon")
 	}
-	// Moved from soon to far: old time is still within horizon, so still soon.
 	if !MeetingChangeSoon(before, farEv, now, 7) {
 		t.Error("meeting moved from near future to far future must still be soon")
 	}
@@ -137,7 +136,6 @@ func TestAbsentEventsAndMovedSeries(t *testing.T) {
 	if len(missing) != 2 || missing[0].ID != 3 || missing[1].ID != 2 {
 		t.Fatalf("AbsentEvents: got %+v, want IDs [3, 2]", missing)
 	}
-	// Empty window (partial read) must yield zero absents.
 	if empty := AbsentEvents(known, map[string]bool{}, TimeSpan{}, now); len(empty) != 0 {
 		t.Fatalf("partial read with empty window must yield no absents: got %+v", empty)
 	}
@@ -188,15 +186,12 @@ func TestChooseCursorRow(t *testing.T) {
 		{AccountID: 2, Value: ""},
 		{AccountID: 3, Value: `{"other":true}`},
 	}
-	// Present account row with empty value wins over legacy row with content.
 	if got := ChooseCursorRow(rows, 2); got == nil || got.AccountID != 2 || got.Value != "" {
 		t.Fatalf("empty account row must beat legacy row: got %+v", got)
 	}
-	// Absent account falls back to legacy row (0), never another account.
 	if got := ChooseCursorRow(rows, 9); got == nil || got.AccountID != 0 {
 		t.Fatalf("absent account must fall back to legacy row 0: got %+v", got)
 	}
-	// Without legacy row, absent account returns nil (never another account's row).
 	noLegacy := []CursorRow{{AccountID: 3, Value: `{"other":true}`}}
 	if got := ChooseCursorRow(noLegacy, 9); got != nil {
 		t.Fatalf("must never return another account's cursor row: got %+v", got)

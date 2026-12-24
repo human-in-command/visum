@@ -1,17 +1,9 @@
-// Pure validation and guardrails for `follow set` and `follow remove` (ported from
-// `assistant/services_suivi.py`): single-axis selection, target normalization and validation, level
-// validation, and removal state checks. No I/O, no clock reads, no database calls.
-
 package core
 
 import "strings"
 
-// FollowEventChangeTargets are the valid targets for the `event_change` axis, in the order
-// `suivi.CHANGEMENTS` declares them.
 var FollowEventChangeTargets = []string{"cancelled", "modified", "any"}
 
-// FollowTarget is the resolved target of a `follow_rule` row: one axis, an optional text target,
-// and at most one entity id (person, conversation, topic, or account).
 type FollowTarget struct {
 	Axis           string
 	Target         *string
@@ -21,8 +13,6 @@ type FollowTarget struct {
 	AccountID      *int64
 }
 
-// SelectFollowAxis checks that exactly one follow-up axis is given and answers `(axis, trimmedValue)`.
-// Zero or multiple axes are refused as a usage error.
 func SelectFollowAxis(axes map[string]string, tr *Translator) (string, string, error) {
 	selectedAxis := ""
 	selectedVal := ""
@@ -42,8 +32,6 @@ func SelectFollowAxis(axes map[string]string, tr *Translator) (string, string, e
 	return selectedAxis, selectedVal, nil
 }
 
-// ValidateFollowTargetValue validates and normalizes the target value for non-entity axes
-// (`event_change`, `source_type`, `domain`, `team`) and returns the trimmed value for entity axes.
 func ValidateFollowTargetValue(axis, value string, tr *Translator) (string, error) {
 	trimmed := strings.TrimSpace(value)
 	switch axis {
@@ -68,7 +56,6 @@ func ValidateFollowTargetValue(axis, value string, tr *Translator) (string, erro
 	}
 }
 
-// ValidateFollowLevel checks that `level` is one of `FollowLevels`.
 func ValidateFollowLevel(level string, tr *Translator) error {
 	if !containsString(FollowLevels, level) {
 		return &AppError{Reason: tr.T("msg.services_suivi.bad_level",
@@ -77,7 +64,6 @@ func ValidateFollowLevel(level string, tr *Translator) error {
 	return nil
 }
 
-// CanConfirmFollowRule refuses anything but an active converted rule nobody confirmed (visum#960).
 func CanConfirmFollowRule(found bool, validTo *string, origin string, id int64, tr *Translator) error {
 	if err := CanRemoveFollowRule(found, validTo, id, tr); err != nil {
 		return err
@@ -91,8 +77,6 @@ func CanConfirmFollowRule(found bool, validTo *string, origin string, id int64, 
 	return nil
 }
 
-// CanRemoveFollowRule enforces the pure guardrails of `follow remove`: an unknown rule is refused
-// with exit 5 (not found), and a rule already closed is refused with exit 6 (state conflict).
 func CanRemoveFollowRule(found bool, validTo *string, id int64, tr *Translator) error {
 	if !found {
 		return &AppError{

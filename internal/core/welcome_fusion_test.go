@@ -1,7 +1,3 @@
-// Tests of the duplicate-person candidates (ported from the read-only half of
-// `assistant/noyau/fusion.py`): shared names, aliases and identities suggest a pair; a
-// dismissed pair stays out; two different natures never suggest a merge.
-//
 //nolint:misspell // the stored vocabulary shared with Python is French, byte for byte
 package core
 

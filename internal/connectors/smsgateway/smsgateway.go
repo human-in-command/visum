@@ -1,5 +1,4 @@
-// The SMS Gateway connector: capabilities, Basic-authenticated GET helper, and bounded offset pagination over
-// `GET /inbox`. A 200 answer that cannot be decoded as an inbox list is always an error, never an empty inbox.
+// A 200 answer that cannot be decoded is an error, never an empty inbox.
 
 package smsgateway
 
@@ -29,7 +28,6 @@ const (
 	inboxChannel         = "inbox" // the channel of a gap: the gateway has one inbox for every number
 )
 
-// Connector is the Android SMS Gateway adapter implementing the core connector ports.
 type Connector struct {
 	settings settings
 	client   *connectors.Client
@@ -40,16 +38,12 @@ type Connector struct {
 // String redacts every connector field so logs never expose the URL, user, password or phone.
 func (Connector) String() string { return "smsgateway.Connector(source=" + Name + ")" }
 
-// GoString redacts every connector field under %#v formatting.
 func (c Connector) GoString() string { return c.String() }
 
-// Format redacts every connector field under all fmt verbs, including %+v and %#v.
 func (c Connector) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, c.String()) }
 
-// MarshalText redacts every connector field in structured encoding.
 func (c Connector) MarshalText() ([]byte, error) { return []byte(c.String()), nil }
 
-// Open constructs an SMS Gateway connector from the injected environment without making any network call.
 func Open(env connectors.Environment) (core.ConnectorRead, error) {
 	loaded, err := loadSettings(env)
 	if err != nil {
@@ -62,12 +56,10 @@ func Open(env connectors.Environment) (core.ConnectorRead, error) {
 	return &Connector{settings: loaded, client: client, tr: env.Translator, stats: &callStats{}}, nil
 }
 
-// Register adds the SMS Gateway connector to registry under Name.
 func Register(registry *connectors.Registry, tr *core.Translator) error {
 	return registry.RegisterWithCapabilities(Name, Open, (&Connector{}).Capabilities(), tr)
 }
 
-// Capabilities declares what the SMS Gateway adapter supports.
 func (*Connector) Capabilities() core.ConnectorCapabilities {
 	return core.ConnectorCapabilities{
 		Source:            Name,
@@ -84,17 +76,14 @@ func (*Connector) Capabilities() core.ConnectorCapabilities {
 	}
 }
 
-// Rights reports the connection rights derived from settings, without any secret.
 func (c *Connector) Rights(context.Context) (core.ConnectorRights, error) {
 	return c.settings.rights(), nil
 }
 
-// Owner returns the configured E.164 phone number of the gateway owner.
 func (c *Connector) Owner(context.Context) (core.SourceAccount, error) {
 	return c.settings.ownerAccount(), nil
 }
 
-// DraftOnly reports whether direct sending is closed (`ENVOI != direct`).
 func (c *Connector) DraftOnly(context.Context) (bool, error) {
 	return !c.settings.directSend, nil
 }
@@ -144,9 +133,8 @@ func (c *Connector) inboxPage(
 	return items, rawCount, nil
 }
 
-// listInbox reads bounded `GET /inbox` pages (`bound == 0` reads up to pageLimit * pageSize). cut tells that the page
-// bound stopped the read on a full page: the gateway may hold more. The gateway answers newest first (`ORDER BY
-// createdAt DESC, id DESC`), from `from` included, so what a cut leaves unread is older than what was read.
+// bound == 0 reads up to pageLimit * pageSize.
+// What a cut leaves unread is older than what was read: the gateway answers newest first.
 func (c *Connector) listInbox(
 	ctx context.Context, since string, bound, pageLimit int,
 ) (all []map[string]any, cut bool, err error) {

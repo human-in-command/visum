@@ -1,6 +1,3 @@
-// Pure unit tests of the one-line version history markers (ported from tests/test_versions.py): marker
-// formatting, truncation, `remplace_id` walking, inverted rule links where a merge counts as one step,
-// and the style summaries with their English enum names.
 package core
 
 import (
@@ -57,7 +54,6 @@ func TestVersionMarkerTruncatesPreviousValues(t *testing.T) {
 	if got := TruncateVersion(NewVersionStep(tooLong), MaxVersionValue); utf8.RuneCountInString(got) != 50 {
 		t.Errorf("a truncated value is 50 runes, got %d", utf8.RuneCountInString(got))
 	}
-	// a multi-byte character is never cut in two: the limit counts runes
 	accented := strings.Repeat("é", 60)
 	got := TruncateVersion(NewVersionStep(accented), MaxVersionValue)
 	if utf8.RuneCountInString(got) != 50 {

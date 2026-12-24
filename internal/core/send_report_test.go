@@ -1,5 +1,3 @@
-// Tests of the report of an automatic send: its text, its preview, where it went and the link of the send.
-
 package core
 
 import (
@@ -32,7 +30,6 @@ func TestComposeSendReport(t *testing.T) {
 	}
 }
 
-// TestSendPreview: the preview of the send keeps the space before the ellipsis, unlike the memory preview.
 func TestSendPreview(t *testing.T) {
 	if got := SendPreview("ab cd", 4); got != "ab …" {
 		t.Errorf("SendPreview = %q", got)

@@ -1,17 +1,9 @@
-// The plain-text rendering of an answer, ported from `rendre_texte` in `assistant/cli.py`: the generic
-// screen of a command outside `--json`, keys and lists with no flourish. The separator carries the
-// language: `key: value` in English, `key : value` in French. Command-specific screens stay with the
-// commands that own them; this is the rendering of data handed to it.
-
 package core
 
 import "strings"
 
-// RenderText renders a value as text lines joined by "\n", with no trailing newline. lang is a language
-// code (normalized; anything but French reads as English). Objects print one `key: value` per line,
-// nested objects and lists under their key, lists one `- item` per line with a bare `-` over a nested
-// block. In an object, null and empty string print `-`; elsewhere Python's plain rendering stands (null
-// is `None`, a bool `True`, a number as Python prints it). An empty object or list renders "".
+// Null and empty string print as `-` inside an object; an empty object or list renders "".
+// Anything but French reads as English; no trailing newline.
 func RenderText(v Value, lang string) string {
 	resolved := DefaultLanguage
 	if normalized, err := NormalizeLanguage(lang); err == nil && normalized != "" {
@@ -20,7 +12,6 @@ func RenderText(v Value, lang string) string {
 	return strings.Join(renderTextLines(v, resolved, 0), "\n")
 }
 
-// renderTextLines is the recursive rendering, two spaces of indent per level.
 func renderTextLines(v Value, lang string, indent int) []string {
 	sep := ":"
 	if lang == LangFrench {
@@ -58,8 +49,6 @@ func renderTextLines(v Value, lang string, indent int) []string {
 	}
 }
 
-// isBlockValue reports whether a value breaks onto following lines under its key: a non-empty object or
-// list. An empty one stays on the key line, printing `{}` or `[]` as Python does.
 func isBlockValue(v Value) bool {
 	switch v.Kind {
 	case ValueObject:
@@ -73,8 +62,6 @@ func isBlockValue(v Value) bool {
 	}
 }
 
-// leafText is an object value printed on its key line: `-` for null and empty string, the plain Python
-// rendering otherwise (an empty object or list included).
 func leafText(v Value) string {
 	if v.Kind == ValueNull || (v.Kind == ValueString && v.Text == "") {
 		return "-"

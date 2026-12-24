@@ -9,8 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// renderArgs joins the words of IMAP arguments as the command line reads them: a raw word as it is, a string
-// argument (such as a folder name) by its value.
 func renderArgs(args []imapArg) string {
 	words := make([]string, 0, len(args))
 	for _, arg := range args {
@@ -33,7 +31,6 @@ func mustUTC(t *testing.T, s string) time.Time {
 }
 
 func TestWindowSearchCrossesMidnightInUTC(t *testing.T) {
-	// 23:30 on the 1st at +01:00 is 22:30 UTC on the 1st: the day is taken in UTC, then widened by one day each side
 	from := mustUTC(t, "2026-03-01T23:30:00+01:00")
 	to := mustUTC(t, "2026-03-02T00:30:00Z")
 	got := renderArgs(windowSearchArgs(from, to))
@@ -73,12 +70,12 @@ func TestMessageInWindowIsExactAndInclusive(t *testing.T) {
 	from := mustUTC(t, "2026-01-02T00:00:00Z")
 	to := mustUTC(t, "2026-01-03T12:00:00Z")
 	cases := map[string]bool{
-		"01-Jan-2026 23:59:59 +0000": false, // the day-granular search returns it, the instant is before the window
-		"02-Jan-2026 00:00:00 +0000": true,  // the start is inside
-		"03-Jan-2026 12:00:00 +0000": true,  // the end is inside
-		"03-Jan-2026 12:00:01 +0000": false, // one second after the end
-		"03-Jan-2026 13:00:00 +0100": true,  // 12:00 UTC, the offset is honored
-		" 2-Jan-2026 01:00:00 +0000": true,  // a space-padded day is read
+		"01-Jan-2026 23:59:59 +0000": false,
+		"02-Jan-2026 00:00:00 +0000": true,
+		"03-Jan-2026 12:00:00 +0000": true,
+		"03-Jan-2026 12:00:01 +0000": false,
+		"03-Jan-2026 13:00:00 +0100": true,
+		" 2-Jan-2026 01:00:00 +0000": true,
 	}
 	for internal, want := range cases {
 		if got := messageInWindow(internal, "", from, to); got != want {
@@ -90,14 +87,12 @@ func TestMessageInWindowIsExactAndInclusive(t *testing.T) {
 func TestMessageInWindowFallsBackOnTheReceivedDate(t *testing.T) {
 	from := mustUTC(t, "2026-01-02T00:00:00Z")
 	to := mustUTC(t, "2026-01-03T12:00:00Z")
-	// no readable INTERNALDATE: the received date decides
 	if !messageInWindow("", "2026-01-02T10:00:00Z", from, to) {
 		t.Error("a mail received inside the window must be kept when its INTERNALDATE is unreadable")
 	}
 	if messageInWindow("not an internal date", "2025-12-31T10:00:00Z", from, to) {
 		t.Error("a mail received before the window must be dropped")
 	}
-	// neither date reads: the mail is kept, never dropped in silence
 	if !messageInWindow("", "", from, to) {
 		t.Error("a mail that neither date reads must be kept")
 	}

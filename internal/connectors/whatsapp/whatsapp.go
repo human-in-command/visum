@@ -1,6 +1,3 @@
-// The WhatsApp (GOWA) connector: its capabilities, the read port, the HTTP helpers that carry the credential and the
-// device header, and the bounded pagination of every list.
-
 package whatsapp
 
 import (
@@ -31,7 +28,6 @@ const (
 	maxSeenPerChat           = 200
 )
 
-// Connector is the WhatsApp (GOWA) adapter implementing the core connector ports.
 type Connector struct {
 	settings settings
 	client   *connectors.Client
@@ -41,16 +37,12 @@ type Connector struct {
 // String redacts every connector field so logs never expose URLs, device IDs, or credentials.
 func (Connector) String() string { return "whatsapp.Connector(source=" + Name + ")" }
 
-// GoString redacts every connector field under %#v formatting.
 func (c Connector) GoString() string { return c.String() }
 
-// Format redacts every connector field under all fmt verbs, including %+v and %#v.
 func (c Connector) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, c.String()) }
 
-// MarshalText redacts every connector field in structured encoding.
 func (c Connector) MarshalText() ([]byte, error) { return []byte(c.String()), nil }
 
-// Open constructs a WhatsApp connector from the injected environment without making any network call.
 func Open(env connectors.Environment) (core.ConnectorRead, error) {
 	loaded, err := loadSettings(env)
 	if err != nil {
@@ -67,12 +59,10 @@ func Open(env connectors.Environment) (core.ConnectorRead, error) {
 	}, nil
 }
 
-// Register adds the WhatsApp connector to registry under Name.
 func Register(registry *connectors.Registry, tr *core.Translator) error {
 	return registry.RegisterWithCapabilities(Name, Open, (&Connector{}).Capabilities(), tr)
 }
 
-// Capabilities declares what the WhatsApp adapter supports.
 func (*Connector) Capabilities() core.ConnectorCapabilities {
 	return core.ConnectorCapabilities{
 		Source:            Name,
@@ -89,22 +79,18 @@ func (*Connector) Capabilities() core.ConnectorCapabilities {
 	}
 }
 
-// Rights reports the connection rights derived from settings without exposing any secret.
 func (c *Connector) Rights(context.Context) (core.ConnectorRights, error) {
 	return c.settings.rights(), nil
 }
 
-// Owner returns the owner phone and WhatsApp messaging identity derived from settings.
 func (c *Connector) Owner(context.Context) (core.SourceAccount, error) {
 	return c.settings.ownerAccount(), nil
 }
 
-// DraftOnly reports whether direct sending is closed (`ENVOI != direct`).
 func (c *Connector) DraftOnly(context.Context) (bool, error) {
 	return !c.settings.directSend, nil
 }
 
-// ReadChat returns the messages of one chat, oldest first, optionally filtered strictly after query.After.
 func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.SourceMessage, error) {
 	jid, ok := parseJIDFromRef(query.Ref, c.settings.defaultCountryCode)
 	if !ok {
@@ -147,7 +133,6 @@ func (c *Connector) ReadMail(context.Context, string) (core.SourceMessage, error
 	return core.SourceMessage{}, c.unsupported()
 }
 
-// ChatMembers returns the participants of a group chat or the owner and counterpart of a 1:1 chat.
 func (c *Connector) ChatMembers(ctx context.Context, chatRef string) ([]core.SourcePerson, error) {
 	jid, ok := parseJIDFromRef(chatRef, c.settings.defaultCountryCode)
 	if !ok {
@@ -207,7 +192,7 @@ func (c *Connector) doGetAbsoluteWithAccept(
 	return req, resp, err
 }
 
-// doGetDeviceJSON is doGetJSON for a path that names the device slot, a secret setting: an error tells the host only.
+// The path names the device slot, a secret setting: an error tells the host only.
 func (c *Connector) doGetDeviceJSON(
 	ctx context.Context, apiPath string,
 ) (connectors.Request, *connectors.Response, error) {
@@ -217,7 +202,6 @@ func (c *Connector) doGetDeviceJSON(
 	return req, resp, err
 }
 
-// getRequest is a GET with the credential and the device header.
 func (c *Connector) getRequest(targetURL string, maxBytes int64, accept string) connectors.Request {
 	headers := http.Header{}
 	if accept != "" {
@@ -301,9 +285,7 @@ func (c *Connector) listGroupParticipants(ctx context.Context, groupJID string) 
 	return members, nil
 }
 
-// paginateList reads the pages of a list. cut tells that the page bound stopped the read on a full page: the source
-// may hold more. The bridge (GOWA) answers the messages of a chat newest first (`ORDER BY timestamp DESC, id DESC`),
-// from start_time included, so what a cut leaves unread is older than what was read.
+// What a cut leaves unread is older than what was read: the bridge answers newest first.
 func (c *Connector) paginateList(
 	ctx context.Context, apiPath string, baseParams url.Values, maxPages, pageSize int,
 ) (all []map[string]any, cut bool, err error) {

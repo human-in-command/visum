@@ -1,13 +1,7 @@
-// What a send that went out answers (ported from the end of `cmd_envoyer` in `assistant/services_envoi.py`, with
-// `construire_rappel_envoi` of `assistant/noyau/qualification.py` for the reminder). Pure: the report owed to the
-// owner after an automatic send and where it went (send_report.go), and the answer of the send, the answer of its dry
-// run completed with the proof of the write.
-
 //nolint:misspell // the internal keys and values are French, translated at the boundary
 package core
 
-// SendReport is the report owed after an automatic send (`compte_rendu`): the phase, whether a report goes after each
-// send and whether it waits for the daily point. Reason says why the owner gets none, "" otherwise.
+// Reason is why the owner gets none, "" otherwise.
 type SendReport struct {
 	Phase     string
 	AfterEach bool
@@ -16,12 +10,9 @@ type SendReport struct {
 	Sent      *SentReport // where the report went, nil when it did not go
 	Error     string      // why the report did not go, "" when it went or was not posted
 	Relay     bool        // relayed to the agent in command or none mode: no chat was tried, nothing failed
-	Text      string      // the report text the agent passes on to the owner, when Relay is set
+	Text      string
 }
 
-// PlanSendReport is the report of a send, nil for a send the owner validated. post says the report goes right after
-// the send (an automatic send reported after each, without `--no-bridge`). In the owner's notes chat the owner reads
-// the send live, and gets no report.
 func PlanSendReport(autoWay bool, phase, supervision, channelType string, noBridge bool,
 	tr *Translator) (report *SendReport, post bool) {
 	if !autoWay {
@@ -36,13 +27,10 @@ func PlanSendReport(autoWay bool, phase, supervision, channelType string, noBrid
 	return report, report.AfterEach && !noBridge
 }
 
-// CodeSendReportRequired is the public code of a send whose mandate requires a report after each send and that asked
-// to drop it (`--no-bridge`).
 const CodeSendReportRequired = "send_report_required"
 
-// RequireSendReport refuses `--no-bridge` on a send whose report is due right after it: the owner chose that
-// supervision, the agent it supervises cannot switch it off. nil when no report is due (a send the owner validated,
-// a report at the checkpoint, none, or the owner's notes chat) or when the report is not dropped. Pure.
+// The agent under supervision cannot drop a report the owner required.
+// nil when no report is due or the report is not dropped.
 func RequireSendReport(report *SendReport, noBridge bool, tr *Translator) error {
 	if report == nil || !report.AfterEach || !noBridge {
 		return nil
@@ -51,8 +39,7 @@ func RequireSendReport(report *SendReport, noBridge bool, tr *Translator) error 
 		Reason: tr.T("refus.envoi.compte_rendu_obligatoire")})
 }
 
-// SendReportValue is the report as the answer gives it, null for a send without one: where it went when it went
-// (`canal_fil` and `canal_msg` over the bridge, `notes_envoi` in the notes chat), or why it did not.
+// null in the answer for a send without a report.
 func SendReportValue(report *SendReport) Value {
 	if report == nil {
 		return NullValue()
@@ -80,8 +67,6 @@ func SendReportValue(report *SendReport) Value {
 	return ObjectValue(obj)
 }
 
-// QualificationReminderValue is the reminder of what a send still owes, as the answer gives it
-// (`qualification_differee`): the sentence, the contacts and the topics when there are any, then the commands.
 func QualificationReminderValue(owed *OwedQualifications) Value {
 	if owed == nil {
 		return NullValue()
@@ -117,8 +102,7 @@ func QualificationReminderValue(owed *OwedQualifications) Value {
 	return ObjectValue(obj)
 }
 
-// SendDone is what a send that went out adds to the answer of its dry run. MessageRef is "" and Status 0 when the
-// connector gave none. Commitment says the pre-flight declared a commitment; MessageID names the message answered.
+// MessageRef is "" and Status 0 when the connector gave none.
 // MemoryPrompts is nil when nothing is prompted.
 type SendDone struct {
 	SendID        int64
@@ -134,11 +118,9 @@ type SendDone struct {
 	ClosedIDs     []int64
 	Deferred      *OwedQualifications
 	MemoryPrompts *OrderedObject
-	ImagesCheck   *Value // the images read back in the posted message, nil for a send without image
+	ImagesCheck   *Value // nil for a send without image
 }
 
-// SendDoneValue is the answer of a send that went out, in Python's key order: the answer of the dry run, then the
-// proof of the write, and what follows it when there is any.
 func SendDoneValue(summary SendSummary, done SendDone, tr *Translator) Value {
 	out := SendSummaryValue(summary, tr).Object
 	ref, status, html := NullValue(), NullValue(), NullValue()
@@ -180,9 +162,7 @@ func SendDoneValue(summary SendSummary, done SendDone, tr *Translator) Value {
 	return ObjectValue(out)
 }
 
-// PostedImagesCheck is what a send with images says of the posted message (`relecture_images`): the images declared,
-// the ones the source shows (null when it was not read again), and the gap, which is also a warning ("" without gap).
-// Nothing is ever sent again.
+// Nothing is ever sent again. The gap is also a warning; "" without a gap.
 func PostedImagesCheck(declared int, hosted *int, tr *Translator) (Value, string) {
 	gap := PostedImagesGap(declared, hosted, tr)
 	seen, told := NullValue(), NullValue()

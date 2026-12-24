@@ -1,10 +1,5 @@
-// Follow-up rules as the triage reads them (ported from `assistant/noyau/suivi.py`, visum#26): the
-// rule label, the channel kind, the code-default level when no rule applies, and whether a stored
-// urgency is still carried by a rule in force. Pure: rules are values handed in by the caller.
-
 package core
 
-// FollowRule is one active follow-up rule as the urgency check reads it.
 type FollowRule struct {
 	ID             *int64
 	Axis           string
@@ -30,11 +25,8 @@ const (
 	FollowOriginConfirmed = "defaut_confirme" //nolint:misspell // stored value, French like the schema
 )
 
-// IsDefault ranks a converted rule after every rule somebody set; a priority given to it claims it.
 func (r FollowRule) IsDefault() bool { return r.Origin != "" && r.Priority == nil }
 
-// Label is `suivi.libelle_regle` for this rule: the target is the last of person, conversation, topic
-// and account that is set, else the rule's own target text.
 func (r FollowRule) Label() TriageRuleLabel {
 	target := NullValue()
 	if r.Target != "" {
@@ -48,8 +40,6 @@ func (r FollowRule) Label() TriageRuleLabel {
 	return TriageRuleLabel{ID: r.ID, Axis: r.Axis, Target: target, Implicit: r.Implicit}
 }
 
-// ChannelKind is the kind of a channel (`suivi.genre`): "calendar", "mailbox", "instant_messaging" or
-// "social_network"; the second answer is false for any other type.
 func ChannelKind(channelType string, socialNetwork bool) (string, bool) {
 	switch channelType {
 	case "agenda":
@@ -67,7 +57,6 @@ func ChannelKind(channelType string, socialNetwork bool) (string, bool) {
 	}
 }
 
-// FollowFeatures is what the code-default follow level reads.
 type FollowFeatures struct {
 	Known             bool
 	Automated         bool
@@ -80,7 +69,7 @@ type FollowFeatures struct {
 	MeetingAnswer     bool // a refusal or a tentative answer without text
 }
 
-// DefaultFollowLevel is the level with no rule. It never mutes (visum#960): silence is a rule somebody can see.
+// DefaultFollowLevel never mutes (visum#960): silence is a rule somebody can see.
 func DefaultFollowLevel(f FollowFeatures) string {
 	if f.MeetingAnswer {
 		return "checkpoint"
@@ -110,7 +99,6 @@ func DefaultFollowLevel(f FollowFeatures) string {
 	return "follow"
 }
 
-// followLevelState maps a follow-up level to the state and cause it gives an open message.
 var followLevelState = map[string][2]string{
 	"mute":       {StateInformational, "mute"},
 	"watch":      {StateToRead, "watch"},
@@ -118,15 +106,12 @@ var followLevelState = map[string][2]string{
 	"follow":     {StateToHandle, "follow"},
 }
 
-// followDefaultLevel maps a state to the level its code default stands for.
 var followDefaultLevel = map[string]string{
 	StateToHandle:      "follow",
 	StateToRead:        "watch",
 	StateInformational: "mute",
 }
 
-// FollowUrgency is the urgency a resolution writes at collection: immediate for an urgent rule, point
-// for an explicit checkpoint rule, else none.
 func FollowUrgency(level string, hasRule bool) string {
 	if !hasRule {
 		return "aucune" //nolint:misspell // stored urgency value, shared with Python
@@ -141,7 +126,6 @@ func FollowUrgency(level string, hasRule bool) string {
 	}
 }
 
-// ruleCarriesUrgency reports whether an active rule still carries the urgency rule rid gave.
 func ruleCarriesUrgency(rule FollowRule, rid int64, urgency string) bool {
 	mine := rule.ID != nil && *rule.ID == rid
 	for _, replaced := range rule.ReplacedIDs {
@@ -155,7 +139,6 @@ func ruleCarriesUrgency(rule FollowRule, rid int64, urgency string) bool {
 	return rule.Level == "urgent" || FollowUrgency(rule.Level, true) == urgency
 }
 
-// UrgencyActive is the stored urgency of a message if a rule still in force carries it, else none.
 func UrgencyActive(m TriageMessage, level string, rules []FollowRule) string {
 	urgency := m.Urgency
 	if urgency != "immediate" && urgency != "point" {

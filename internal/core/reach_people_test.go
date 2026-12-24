@@ -1,5 +1,3 @@
-// Pure tests of what a key with a reach keeps of the people and accounts it does not see: the owner's rules on a
-// recipient still hold, and a trial database routes through an account of the reach.
 package core
 
 import "testing"

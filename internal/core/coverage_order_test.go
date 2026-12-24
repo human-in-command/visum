@@ -1,6 +1,3 @@
-// Coverage reads a conversation without sorting it: on random conversations it answers what the sort and the
-// first reply in order answer.
-
 package core
 
 import (
@@ -9,7 +6,6 @@ import (
 	"testing"
 )
 
-// coverageBySorting is Coverage as it was first written: the conversation sorted, its replies taken in order.
 func coverageBySorting(message TriageMessage, discussion []TriageMessage, channelType string) (CoverageResult, bool) {
 	ordered := append([]TriageMessage(nil), discussion...)
 	sortTriageMessages(ordered)

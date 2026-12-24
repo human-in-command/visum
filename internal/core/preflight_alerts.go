@@ -1,7 +1,3 @@
-// The alerts of a pre-flight (ported from `assembler_alertes` of `assistant/noyau/preflight.py`): what the code knows
-// that the one who writes must read first, and the questions to put to the owner. Deterministic and pure: the context
-// in, the alerts out, the blocking ones first.
-
 package core
 
 import (
@@ -9,24 +5,22 @@ import (
 	"strings"
 )
 
-// The severities of an alert, as stored. A blocking one stops the confirmation of the pre-flight.
+// A blocking severity stops the confirmation.
 const (
 	AlertBlocking  = "bloquant"
 	AlertAttention = "attention"
 	AlertInfo      = "info"
 )
 
-// PreflightAlert is one alert of a pre-flight.
 type PreflightAlert struct {
 	Code     string
 	Severity string
 	Text     string
 }
 
-// Blocks reports whether an alert stops the confirmation. A severity nobody knows does.
+// An unknown severity blocks too.
 func (a PreflightAlert) Blocks() bool { return a.Severity != AlertAttention && a.Severity != AlertInfo }
 
-// alertRank orders the alerts, the blocking ones first.
 func alertRank(a PreflightAlert) int {
 	switch a.Severity {
 	case AlertInfo:
@@ -38,33 +32,28 @@ func alertRank(a PreflightAlert) int {
 	}
 }
 
-// sortAlerts orders alerts by severity, keeping the order of their appearance.
 func sortAlerts(alerts []PreflightAlert) []PreflightAlert {
 	slices.SortStableFunc(alerts, func(a, b PreflightAlert) int { return alertRank(a) - alertRank(b) })
 	return alerts
 }
 
-// The perimeters of a topic that change what may be written, as stored.
 const (
 	topicNotToHandle  = "ne_pas_traiter"
 	topicOwnerOnly    = "titulaire_seul"
 	topicProjectAgent = "agent_de_projet"
 )
 
-// The states of a writing style, as the pre-flight reads them.
 const (
 	styleNotValidated = "non_validee"
 	styleUnknown      = "aucun"
 )
 
-// PreflightTopic is the known topic of a pre-flight.
 type PreflightTopic struct {
 	Label     string
 	Perimeter string
 }
 
-// PreflightPerson is one person a pre-flight writes to. Trust is "" when nobody qualified it. UncertainFacts are the
-// names of the facts that are assumed or inferred.
+// Trust is "" when nobody qualified it.
 type PreflightPerson struct {
 	Name            string
 	IsOwner         bool
@@ -74,7 +63,6 @@ type PreflightPerson struct {
 	UncertainFacts  []string
 }
 
-// PreflightCase is an open case of the conversation.
 type PreflightCase struct {
 	ID            int64
 	Title         string
@@ -82,8 +70,6 @@ type PreflightCase struct {
 	NeverFollowUp bool
 }
 
-// PreflightContext is everything the alerts read. ExtraRecipients and MissingRecipients are the gaps between the
-// declared recipients and the real ones.
 type PreflightContext struct {
 	Mode              SendMode
 	AutoSuspended     bool
@@ -99,7 +85,6 @@ type PreflightContext struct {
 	GuardTypes        []string
 }
 
-// alertList gathers alerts and questions.
 type alertList struct {
 	alerts    []PreflightAlert
 	questions []string
@@ -111,7 +96,6 @@ func (l *alertList) add(code, severity, text string) {
 
 func (l *alertList) ask(text string) { l.questions = append(l.questions, text) }
 
-// PreflightAlerts is the alerts of a pre-flight and the questions to put to the owner (`assembler_alertes`).
 func PreflightAlerts(c PreflightContext, tr *Translator) ([]PreflightAlert, []string) {
 	list := &alertList{alerts: []PreflightAlert{}, questions: []string{}}
 	modeAlerts(list, c, tr)
@@ -156,7 +140,7 @@ func PreflightAlerts(c PreflightContext, tr *Translator) ([]PreflightAlert, []st
 	return sortAlerts(list.alerts), list.questions
 }
 
-// modeAlerts tells what the send mode asks for. A mode nobody knows blocks, as it does at the send.
+// A mode nobody knows blocks, as it does at the send.
 func modeAlerts(list *alertList, c PreflightContext, tr *Translator) {
 	switch c.Mode.Send {
 	case SendNever:
@@ -179,7 +163,6 @@ func modeAlerts(list *alertList, c PreflightContext, tr *Translator) {
 	}
 }
 
-// topicAlerts tells what the perimeter of the topic allows, or that the topic is not known yet.
 func topicAlerts(list *alertList, c PreflightContext, tr *Translator) {
 	if c.Topic == nil {
 		if c.FreeTopic != "" {
@@ -205,7 +188,6 @@ func topicAlerts(list *alertList, c PreflightContext, tr *Translator) {
 	}
 }
 
-// personAlerts tells what is not established about a recipient: the trust, the facts, the writing style.
 func personAlerts(list *alertList, person PreflightPerson, tr *Translator) {
 	if person.IsOwner {
 		return

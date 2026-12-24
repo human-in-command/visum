@@ -1,7 +1,4 @@
-// The content check of a draft (ported from `assistant/noyau/contenu.py`, visum#110): the defects no human would
-// write. An escape sequence written out and a placeholder left unfilled block the message; markup the target does not
-// render and a text that looks cut short only warn. Pure: no clock, no base. Positions are counted in characters, and
-// an excerpt never shows a secret.
+// Positions are in characters; an excerpt never shows a secret.
 
 package core
 
@@ -13,7 +10,7 @@ import (
 	"unicode/utf8"
 )
 
-// The findings, stable names: the first two block.
+// The first two block a message; the others only warn.
 const (
 	ContentLiteralEscape    = "literal_escape"
 	ContentUnfilled         = "unfilled_placeholder"
@@ -21,7 +18,6 @@ const (
 	ContentTruncated        = "truncated_text"
 )
 
-// The rendering targets.
 const (
 	ContentTargetChat  = "chat"
 	ContentTargetMail  = "mail_html"
@@ -32,7 +28,7 @@ const (
 	blockedDetailCount = 5
 )
 
-// unrenderedMarkup lists the markup each target shows as typed. An unknown target is read as a chat.
+// An unknown target is read as a chat.
 var unrenderedMarkup = map[string][]string{
 	ContentTargetChat: {markupHTMLTag, markupCodeFence, markupInlineCode, markupLowLineBold, markupStrikethrough},
 	ContentTargetMail: {markupHTMLTag, markupHeading, markupTable, markupBlockquote, markupCodeFence, markupInlineCode,
@@ -41,8 +37,6 @@ var unrenderedMarkup = map[string][]string{
 		markupCodeFence, markupInlineCode, markupLowLineBold, markupStrikethrough},
 }
 
-// ContentTargetFor is the rendering target of a channel type (`cible_de`). plainMail is the mail the owner sends
-// themselves, as plain text.
 func ContentTargetFor(channelType string, plainMail bool) string {
 	switch {
 	case channelType != ChannelMail:
@@ -53,7 +47,7 @@ func ContentTargetFor(channelType string, plainMail bool) string {
 	return ContentTargetMail
 }
 
-// ContentFinding is one defect: its code, where it starts (in characters), a short excerpt, whether it blocks.
+// A defect; its start is in characters.
 type ContentFinding struct {
 	Code     string
 	Excerpt  string
@@ -61,30 +55,27 @@ type ContentFinding struct {
 	Blocking bool
 }
 
-// isBlockingContent says whether a finding stops a message.
 func isBlockingContent(code string) bool {
 	return code == ContentLiteralEscape || code == ContentUnfilled
 }
 
-// span is a piece of a text, in characters.
+// Start and end are in characters.
 type span struct{ start, end int }
 
-// runeSpan turns byte offsets of a text into characters. A masked text has as many characters as the original.
+// A masked text has as many characters as the original.
 func runeSpan(text string, start, end int) span {
 	first := utf8.RuneCountInString(text[:start])
 	return span{first, first + utf8.RuneCountInString(text[start:end])}
 }
 
-// contentCheck is a draft under check: the original, and the same text without the marks Visum puts itself.
 type contentCheck struct {
 	original []rune
-	secrets  []span // what MaskSecrets hides in the whole text, in order
+	secrets  []span
 	surface  string
 	findings []ContentFinding
 }
 
-// secretSpans are the places MaskSecrets hides in a text, in characters. The text kept around the masks is found again
-// in the original, from the left and from the right: where the two readings differ, the widest place is hidden.
+// The kept text is found again from the left and from the right; where the two differ, the widest place is hidden.
 func secretSpans(text string) []span {
 	kept := strings.Split(MaskSecrets(text), SecretMask)
 	starts := make([]int, len(kept)-1)
@@ -110,7 +101,6 @@ func secretSpans(text string) []span {
 	return spans
 }
 
-// visible is a piece of the original with its secrets masked, as decided on the whole text.
 func (c *contentCheck) visible(low, high int) string {
 	var out strings.Builder
 	at := low
@@ -126,7 +116,7 @@ func (c *contentCheck) visible(low, high int) string {
 	return out.String()
 }
 
-// excerpt is what surrounds a defect, on one line, secrets masked.
+// On one line, with the secrets masked.
 func (c *contentCheck) excerpt(at span) string {
 	low, high := max(0, at.start-excerptRadius), min(len(c.original), at.end+excerptRadius)
 	piece := lineBreaksPattern.ReplaceAllLiteralString(c.visible(low, high), " ")
@@ -147,7 +137,6 @@ func (c *contentCheck) add(code string, at span) {
 	c.findings = append(c.findings, ContentFinding{Code: code, Excerpt: c.excerpt(at), Position: at.start, Blocking: isBlockingContent(code)})
 }
 
-// addSorted adds findings of one kind in the order of the text.
 func (c *contentCheck) addSorted(code string, spans []span) {
 	sort.SliceStable(spans, func(i, j int) bool {
 		if spans[i].start != spans[j].start {
@@ -160,7 +149,6 @@ func (c *contentCheck) addSorted(code string, spans []span) {
 	}
 }
 
-// findEscapes finds the escape sequences written out, code and paths aside.
 func (c *contentCheck) findEscapes() {
 	surface := maskAll(c.surface, contentCodeFence, contentInlineCode, contentURL, contentWindowsPath)
 	for _, m := range literalEscapePattern.spans(surface) {
@@ -168,7 +156,6 @@ func (c *contentCheck) findEscapes() {
 	}
 }
 
-// findPlaceholders finds the placeholders left unfilled, each place once.
 func (c *contentCheck) findPlaceholders() {
 	surface := maskAll(c.surface, contentCodeFence, contentInlineCode, contentURL, contentAngleAddr)
 	taken := [][2]int{}
@@ -187,7 +174,7 @@ func (c *contentCheck) findPlaceholders() {
 	}
 	for _, m := range singleBracePattern.spans(surface) {
 		if strings.HasSuffix(surface[:m[0]], "/") && strings.HasPrefix(surface[m[1]:], "/") {
-			continue // part of a path pattern, not prose
+			continue
 		}
 		take(m)
 	}
@@ -206,7 +193,6 @@ func (c *contentCheck) findPlaceholders() {
 	c.addSorted(ContentUnfilled, spans)
 }
 
-// findMarkup finds the first use of each markup the target does not render.
 func (c *contentCheck) findMarkup(target string) {
 	kinds, known := unrenderedMarkup[target]
 	if !known {
@@ -235,7 +221,6 @@ func (c *contentCheck) findMarkup(target string) {
 	c.addSorted(ContentUnrenderedMarkup, spans)
 }
 
-// firstUnbalanced is the place of the first bracket or quotation mark without its pair, false when all have theirs.
 func firstUnbalanced(surface []rune) (int, bool) {
 	closing := map[rune]rune{')': '(', ']': '[', '}': '{', '»': '«'}
 	opened := map[rune][]int{'(': nil, '[': nil, '{': nil, '«': nil}
@@ -274,7 +259,6 @@ func firstUnbalanced(surface []rune) (int, bool) {
 	return first, first >= 0
 }
 
-// findTruncation finds one sign that the text was cut short.
 func (c *contentCheck) findTruncation() {
 	surface := maskAll(c.surface, contentCodeFence, contentInlineCode, contentURL, contentAngleAddr, contentEmoticon,
 		contentListNumber, contentInches)
@@ -302,8 +286,7 @@ func (c *contentCheck) findTruncation() {
 	}
 }
 
-// CheckContent lists the defects of a draft for a target (`controler_contenu`), the blocking ones first, then in the
-// order of the text. mark is the signature mark that leaves with the text, "" for none: it is never a defect.
+// mark is the signature mark that leaves with the text, "" for none; it is never a defect.
 func CheckContent(text, target, mark string) []ContentFinding {
 	if strings.TrimFunc(text, searchSpace) == "" {
 		return []ContentFinding{}
@@ -332,8 +315,7 @@ func CheckContent(text, target, mark string) []ContentFinding {
 	return check.findings
 }
 
-// ContentOverrides reads the codes of `--despite-content` (`normaliser_contournements`): the blocking codes named,
-// sorted, and what is none of them, in order. A warning cannot be overridden: it blocks nothing.
+// A warning cannot be overridden: it blocks nothing.
 func ContentOverrides(given []string) (codes, unknown []string) {
 	codes, unknown = []string{}, []string{}
 	for _, raw := range given {
@@ -354,8 +336,6 @@ func ContentOverrides(given []string) (codes, unknown []string) {
 	return codes, unknown
 }
 
-// SplitContentBlocks parts the blocking findings (`partitionner_blocages`): those that still block, and the overridden
-// codes that did something.
 func SplitContentBlocks(findings []ContentFinding, overridden []string) (remaining []ContentFinding, used []string) {
 	remaining, used = []ContentFinding{}, []string{}
 	for _, f := range findings {
@@ -371,7 +351,6 @@ func SplitContentBlocks(findings []ContentFinding, overridden []string) (remaini
 	return remaining, used
 }
 
-// contentLine is the one-line message of a finding.
 func contentLine(f ContentFinding, tr *Translator) string {
 	key := "msg.content.advisory_warning"
 	if f.Blocking {
@@ -380,7 +359,6 @@ func contentLine(f ContentFinding, tr *Translator) string {
 	return tr.T(key, StringParam("code", f.Code), IntParam("position", int64(f.Position)), StringParam("excerpt", f.Excerpt))
 }
 
-// ContentWarnings are the one-line warnings of some findings (`avertissements`), the blocking ones on request.
 func ContentWarnings(findings []ContentFinding, withBlocking bool, tr *Translator) []string {
 	lines := []string{}
 	for _, f := range findings {
@@ -391,7 +369,6 @@ func ContentWarnings(findings []ContentFinding, withBlocking bool, tr *Translato
 	return lines
 }
 
-// ContentBlockedReason sums up in one reason the findings that still block (`raison_blocage`).
 func ContentBlockedReason(remaining []ContentFinding, tr *Translator) string {
 	codes, details := []string{}, []string{}
 	for i, f := range remaining {
@@ -406,12 +383,10 @@ func ContentBlockedReason(remaining []ContentFinding, tr *Translator) string {
 	return tr.T("msg.content.blocked_reason", StringParam("details", strings.Join(details, ", ")), StringParam("codes", strings.Join(codes, ", ")))
 }
 
-// contentBlockedSubcoded is the base of the code each finding is refused under in the list of refusals: Python spells it
-// by its internal name there, `code:finding`, and the error itself by the public code.
+// The subcode base in the refusal list is the internal name Python uses (`code:finding`); the error keeps the public code.
 const contentBlockedSubcoded = "contenu_bloque" //nolint:misspell // internal name shared with Python
 
-// ContentRefusals are the refusals of the findings that still block, one each, with the finding as subcode and where it
-// stands (`contenu_bloque:CODE`, its excerpt and its position); an empty list lets the text go.
+// One refusal per blocking finding; an empty list lets the text go.
 func ContentRefusals(remaining []ContentFinding, tr *Translator) []Refusal {
 	refusals := []Refusal{}
 	for _, f := range remaining {

@@ -1,7 +1,3 @@
-// The reads of Microsoft Graph (ported from the reading half of `assistant/connecteurs/m365/graph.py`): one request
-// with the token of the owner, renewed once when Graph refuses it, and the pages of a list. The waits of a read that is
-// throttled or meets a server error are those of connectors.RetryPolicy.
-
 package m365
 
 import (
@@ -27,11 +23,9 @@ const (
 	maxAnswerBytes = 64 << 20
 )
 
-// insufficientPrivileges is the cause Graph gives some refusals of Teams in its sentence and not in its code. The owner
-// needs it to know what to ask their administrator for.
+// Graph gives this cause in the sentence of some Teams refusals, not in the code: the owner needs it.
 const insufficientPrivileges = "InsufficientPrivileges"
 
-// graphClient sends the reads of one account.
 type graphClient struct {
 	http     *connectors.Client
 	tokens   *connectors.TokenKeeper
@@ -42,7 +36,6 @@ type graphClient struct {
 	permit func(method, address string) error
 }
 
-// allowed is what permit says of a request.
 func (g *graphClient) allowed(request connectors.Request) error {
 	if g.permit == nil {
 		return nil
@@ -50,8 +43,7 @@ func (g *graphClient) allowed(request connectors.Request) error {
 	return g.permit(request.Method, request.URL)
 }
 
-// throttle is what Graph said of its limits during a pass, even to a read that was then sent again: the optional reads of
-// the pass stop there.
+// Graph's limits are kept for the whole pass, even for a read sent again: optional reads stop there.
 type throttle struct {
 	mu      sync.Mutex
 	seen    bool
@@ -73,7 +65,6 @@ func (t *throttle) forget() {
 	t.seen, t.longest = false, 0
 }
 
-// limited says whether Graph answered a 429.
 func (t *throttle) limited() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -91,15 +82,13 @@ func (t *throttle) wait() *float64 {
 	return &longest
 }
 
-// throttleWatch notes every answer on its way to the client, which hides the ones it sends a read again after. The
-// sign-in is no read of the account: it is left out.
+// The sign-in is no read of the account: it is left out.
 type throttleWatch struct {
 	next     http.RoundTripper
 	throttle *throttle
 	stats    *callStats
 }
 
-// RoundTrip implements http.RoundTripper.
 func (w throttleWatch) RoundTrip(request *http.Request) (*http.Response, error) {
 	response, err := w.next.RoundTrip(request)
 	if err == nil && !strings.HasPrefix(request.URL.String(), loginRoot) {
@@ -111,14 +100,12 @@ func (w throttleWatch) RoundTrip(request *http.Request) (*http.Response, error) 
 	return response, err
 }
 
-// page is one page of a Graph list.
 type page[T any] struct {
 	Value    *[]T   `json:"value"` // nil when the answer is not a list
 	NextLink string `json:"@odata.nextLink"`
 }
 
-// get reads address in out: a path under graphRoot, or the whole address of a next page. The query is sent as it is
-// written: Graph refuses some requests whose `$` and commas are encoded. An answer without a body is a failure.
+// The query goes as written: Graph refuses some requests whose `$` and commas are encoded.
 func (g *graphClient) get(ctx context.Context, address string, header http.Header, out any) error {
 	return g.getUpTo(ctx, address, header, 0, out)
 }
@@ -130,8 +117,7 @@ func (g *graphClient) getUpTo(ctx context.Context, address string, header http.H
 		return err
 	}
 	request.MaxBytes = maxBytes
-	// A whole address is a next page Graph gave: it belongs to the part of the read that gave it, whatever its form
-	// (`/me/mailFolders('inbox')/messages`), and that read was permitted.
+	// A whole address is a next page Graph gave: it was permitted with the read that gave it.
 	if strings.HasPrefix(address, "/") {
 		if err := g.allowed(request); err != nil {
 			return err
@@ -149,7 +135,6 @@ func (g *graphClient) getUpTo(ctx context.Context, address string, header http.H
 	return nil
 }
 
-// getBytes reads a content that is not JSON (`…/$value`), maxBytes at most.
 func (g *graphClient) getBytes(ctx context.Context, address string, maxBytes int64) (*connectors.Response, error) {
 	request, err := g.read(address, nil)
 	if err != nil {
@@ -164,7 +149,6 @@ func (g *graphClient) getBytes(ctx context.Context, address string, maxBytes int
 	})
 }
 
-// send runs a read with the token of the owner, renewed once when Graph refuses it.
 func (g *graphClient) send(ctx context.Context, request connectors.Request,
 	call func(connectors.Request) (*connectors.Response, error)) (*connectors.Response, error) {
 	var err error
@@ -185,7 +169,7 @@ func (g *graphClient) send(ctx context.Context, request connectors.Request,
 	return response, nil
 }
 
-// read is the request of an address. The token of the owner goes to Graph alone: a next page elsewhere is refused.
+// The token of the owner goes to Graph alone: a next page elsewhere is refused.
 func (g *graphClient) read(address string, header http.Header) (connectors.Request, error) {
 	if strings.HasPrefix(address, "/") {
 		address = graphRoot + address
@@ -201,7 +185,7 @@ func (g *graphClient) read(address string, header http.Header) (connectors.Reque
 	return connectors.Request{Method: http.MethodGet, URL: address, Header: header}, nil
 }
 
-// getPage reads one page of a list. An answer that is not a list is a failure, never an empty page.
+// An answer that is not a list is a failure, never an empty page.
 func getPage[T any](ctx context.Context, g *graphClient, address string, header http.Header) ([]T, string, error) {
 	var answer page[T]
 	if err := g.get(ctx, address, header, &answer); err != nil {
@@ -217,7 +201,6 @@ func getPage[T any](ctx context.Context, g *graphClient, address string, header 
 	return *answer.Value, answer.NextLink, nil
 }
 
-// getPages follows a list from address, maxPages at most. truncated says that more was left to read.
 func getPages[T any](ctx context.Context, g *graphClient, address string, maxPages int, header http.Header) (items []T, truncated bool, err error) {
 	items = []T{}
 	for read := 0; address != "" && read < maxPages; read++ {
@@ -230,7 +213,7 @@ func getPages[T any](ctx context.Context, g *graphClient, address string, maxPag
 	return items, address != "", nil
 }
 
-// graphFailure adds to a failure the code Graph gave. Its sentence is never quoted: it can repeat what was asked.
+// Graph's sentence is never quoted: it can repeat what was asked.
 func graphFailure(err error, response *connectors.Response) error {
 	var failure *core.ConnectorError
 	if response == nil || !errors.As(err, &failure) {
@@ -271,8 +254,6 @@ func providerCode(text string) string {
 	return ""
 }
 
-// escapeID writes an identifier in a path (`19:…@unq.gbl.spaces`, the base64 id of a mail): everything but `:` and `@`
-// is encoded (`graph.quoter`).
 func escapeID(id string) string {
 	return strings.NewReplacer("+", "%20", "%3A", ":", "%40", "@").Replace(url.QueryEscape(id))
 }

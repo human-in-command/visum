@@ -1,5 +1,3 @@
-// The counts of a follow rule's dry run (visum#809). Pure.
-
 package core
 
 import (

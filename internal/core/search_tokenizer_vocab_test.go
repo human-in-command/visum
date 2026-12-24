@@ -1,5 +1,3 @@
-// The hand scan of a vocabulary answers what encoding/json answers, or gives way to it.
-
 package core
 
 import (

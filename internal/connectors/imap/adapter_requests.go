@@ -1,14 +1,9 @@
-// Dry-run planned provider requests for the IMAP/SMTP adapter (`requetes_mail` in
-// `assistant/connecteurs/imap/connecteur.py`). Pure description: makes no network call.
-
 package imap
 
 import "github.com/human-in-command/visum/internal/core"
 
 var _ core.ConnectorMailRequests = (*Adapter)(nil)
 
-// MailRequests returns the ordered IMAP/SMTP calls that a mail write would issue without
-// executing them (`requetes_mail`).
 func (a *Adapter) MailRequests(req core.MailRequestsRequest) []core.OrderedObject {
 	var calls []core.OrderedObject
 	if req.Operation != core.MailCreate {

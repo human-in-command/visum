@@ -1,8 +1,4 @@
-// Style proposals: the pure checks around them (ported from `valider_proposition` of
-// `assistant/noyau/style.py` and the pure helpers of `assistant/services_style.py`): what an import
-// item may hold, how a correction parses, what comparable values a proposal normalizes to, and the
-// short text put to the owner for validation. Nothing here resolves a person, a channel or a topic —
-// that is the store layer's work.
+// Resolves nothing: a person, a channel or a topic is the store layer's work.
 
 package core
 
@@ -14,23 +10,20 @@ import (
 	"strings"
 )
 
-// StyleProposalFields are the fields an import item may carry (`CHAMPS_IMPORT`).
 var StyleProposalFields = []string{
 	"personne", "groupe", "canal_type", "canal", "sujet", "confiance", "exemples", //nolint:misspell // stored field names, shared with Python
 	"tutoiement", "registre", "longueur", "emojis", "ouverture", "cloture", "langue", "notes", //nolint:misspell // stored field names, shared with Python
 }
 
-// StyleTextMax is the length bound of each free-text field (`MAX_TEXTE`).
+// Length bound of each free-text field, in runes.
 var StyleTextMax = map[string]int{"ouverture": 120, "cloture": 120, "langue": 20, "notes": 600} //nolint:misspell // stored field names, shared with Python
 
-// The bounds on examples.
 const (
 	StyleExamplesMax       = 10
 	StyleExampleMaxRunes   = 240
 	styleProposalTrustName = "confiance" //nolint:misspell // stored field name, shared with Python
 )
 
-// StyleEnumValues are the closed values of each enumerated field (`ENUMS`).
 var StyleEnumValues = map[string][]string{
 	"tutoiement": {"tu", "vous", "variable", "inconnu"},                               //nolint:misspell // stored values, shared with Python
 	"registre":   {"familier", "cordial", "neutre", "formel", "technique", "inconnu"}, //nolint:misspell // stored values, shared with Python
@@ -39,9 +32,7 @@ var StyleEnumValues = map[string][]string{
 	"confiance":  {"faible", "moyenne", "haute"},                                      //nolint:misspell // stored values, shared with Python
 }
 
-// StyleProposal is one item of a style import file, typed for the pure check. ExtraFields names the
-// fields the caller saw that the typed shape does not carry — the check refuses them, as the Python
-// dict check does. Channel and Topic are the references as written (an id or a title/slug).
+// ExtraFields names fields the typed shape does not carry; the check refuses them.
 type StyleProposal struct {
 	Person    string
 	HasPerson bool
@@ -62,14 +53,12 @@ type StyleProposal struct {
 
 	Examples    []string
 	HasExamples bool
-	// ExamplesValid is false when the caller found examples that cannot be read as a list of
-	// non-blank texts at all (the Python check then refuses the item as a whole).
+	// False when the examples are unreadable: the whole item is refused.
 	ExamplesValid bool
 
 	ExtraFields []string
 }
 
-// enumPointerOf reads an enumerated field pointer of a proposal.
 func styleProposalEnumOf(prop StyleProposal, field string) *string {
 	switch field {
 	case "tutoiement":
@@ -87,7 +76,6 @@ func styleProposalEnumOf(prop StyleProposal, field string) *string {
 	}
 }
 
-// styleProposalTextOf reads a text-or-reference field pointer of a proposal.
 func styleProposalTextOf(prop StyleProposal, field string) *string {
 	switch field {
 	case "canal_type":
@@ -109,8 +97,6 @@ func styleProposalTextOf(prop StyleProposal, field string) *string {
 	}
 }
 
-// styleProposalIsInformative says whether a proposal carries anything worth taking in a field
-// (`_informatif` on a proposal dict): past the unknown marker, a non-blank text, or examples.
 func styleProposalIsInformative(prop StyleProposal, field string) bool {
 	switch field {
 	case "exemples":
@@ -124,9 +110,6 @@ func styleProposalIsInformative(prop StyleProposal, field string) bool {
 	}
 }
 
-// ValidateStyleProposal checks one import item (`valider_proposition`): the person's presence, the
-// closed enumerations, the text lengths, channel-versus-type exclusivity, and the examples. It
-// resolves nothing. The second answer holds the refusal lines, in the Python order.
 func ValidateStyleProposal(prop StyleProposal, tr *Translator) (bool, []string) {
 	tr = translatorOrEnglish(tr)
 	errorsList := []string{}
@@ -204,8 +187,6 @@ func anyExampleTooLong(examples []string) bool {
 	return false
 }
 
-// StyleProposalValues are the comparable column values of a proposal (`normaliser_valeurs`): defaults
-// filled, texts trimmed or absent, examples as their JSON text.
 type StyleProposalValues struct {
 	AddressForm string
 	Register    string
@@ -219,7 +200,6 @@ type StyleProposalValues struct {
 	Trust       string
 }
 
-// NormalizeStyleProposal fills a proposal into its comparable values.
 func NormalizeStyleProposal(prop StyleProposal) StyleProposalValues {
 	valueOrUnknown := func(value *string) string {
 		if value == nil || *value == "" {
@@ -255,7 +235,7 @@ func NormalizeStyleProposal(prop StyleProposal) StyleProposalValues {
 	return out
 }
 
-// styleTextOfValue reads a stored value the way the comparison does (`_texte`): absent or empty is nil.
+// Absent or empty is nil.
 func styleTextOfValue(value *string) *string {
 	if value == nil || *value == "" {
 		return nil
@@ -271,8 +251,7 @@ func styleTextsEqual(a, b *string) bool {
 	return *a == *b
 }
 
-// SameStyleValues says whether a stored line and comparable values hold the same style
-// (`memes_valeurs`): every field compared as text, absent and empty alike.
+// Every field is compared as text; absent and empty are alike.
 func SameStyleValues(line StyleLine, values StyleProposalValues) bool {
 	if line.AddressForm != values.AddressForm || line.Register != values.Register ||
 		line.Length != values.Length || line.Emojis != values.Emojis || line.Trust != values.Trust {
@@ -282,9 +261,7 @@ func SameStyleValues(line StyleLine, values StyleProposalValues) bool {
 		!styleTextsEqual(line.Language, values.Language) || !styleTextsEqual(line.Notes, values.Notes) {
 		return false
 	}
-	// Examples compare through their parsed lists, the way `_texte` compares the stored JSON text
-	// against the normalized one only when both are read back: the caller stores the JSON text, so
-	// compare the texts after parsing both sides to the same JSON shape.
+	// The stored examples are JSON text: both sides are parsed to the same JSON shape before the comparison.
 	lineExamples := ""
 	if len(line.Examples) > 0 {
 		lineExamples = marshalStyleExamples(line.Examples)
@@ -292,7 +269,7 @@ func SameStyleValues(line StyleLine, values StyleProposalValues) bool {
 	return styleTextsEqual(styleStringPtr(lineExamples), values.Examples)
 }
 
-// marshalStyleExamples is the JSON text of an examples list, without HTML escaping.
+// JSON text without HTML escaping, as the stored text was written.
 func marshalStyleExamples(examples []string) string {
 	var buffer bytes.Buffer
 	encoder := json.NewEncoder(&buffer)
@@ -310,7 +287,6 @@ func styleStringPtr(value string) *string {
 	return &value
 }
 
-// StyleCorrections are the parsed `--correct field=value` items (`parse_corrections`).
 type StyleCorrections struct {
 	AddressForm *string
 	Register    *string
@@ -325,8 +301,6 @@ type StyleCorrections struct {
 	HasExamples bool
 }
 
-// ParseStyleCorrections reads correction items: the examples take JSON when they start with `[`,
-// else `|`-separated texts. An unreadable item is refused.
 func ParseStyleCorrections(items []string, tr *Translator) (StyleCorrections, error) {
 	tr = translatorOrEnglish(tr)
 	out := StyleCorrections{}
@@ -387,8 +361,6 @@ func ParseStyleCorrections(items []string, tr *Translator) (StyleCorrections, er
 var styleYouPattern = regexp.MustCompile(`\btu(toi\w*)?\b`)
 var styleFormalPattern = regexp.MustCompile(`\bvou(s|voi\w*)\b`)
 
-// AddressFormFromFact reads the informal or formal address from a profile fact:
-// both words mean variable, neither means unknown.
 func AddressFormFromFact(value string) string {
 	lowered := strings.ToLower(value)
 	informal := styleYouPattern.MatchString(lowered)
@@ -405,10 +377,9 @@ func AddressFormFromFact(value string) string {
 	}
 }
 
-// StyleToValidateLine is one proposed line as the validation text reads it.
 type StyleToValidateLine struct {
 	ID           int64
-	ChannelScope string // the readable channel scope
+	ChannelScope string
 	AddressForm  string
 	Register     string
 	Length       string
@@ -420,8 +391,6 @@ type StyleToValidateLine struct {
 	Trust        string
 }
 
-// StyleValidationText is the short text put to the owner (`texte_a_valider`): one contact or topic,
-// its proposed lines and their examples.
 func StyleValidationText(name, topicLabel string, lines []StyleToValidateLine, tr *Translator) string {
 	tr = translatorOrEnglish(tr)
 	parts := make([]string, 0, len(lines))

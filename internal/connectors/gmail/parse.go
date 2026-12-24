@@ -1,7 +1,3 @@
-// Pure Gmail payload and MIME parsers (ported from `assistant/connecteurs/gmail/analyse.py`): normalization to
-// core.SourceMessage and core.SourceChannel, HTML-to-plain conversion, inline image extraction, address parsing, and
-// inline iCalendar extraction. No network, no store, and no clock reads live here.
-
 package gmail
 
 import (
@@ -74,7 +70,6 @@ type gmailBody struct {
 
 type partFetcher func(attachmentID string) (string, error)
 
-// sourceClass classifies a message as "other" when Gmail assigns a non-Primary category tab, else "primary".
 func sourceClass(labels []string) string {
 	for _, label := range labels {
 		if slices.Contains(otherCategoryLabels, label) {
@@ -464,7 +459,6 @@ func collectRecipients(headers map[string]string) []core.SourceRecipient {
 	return recipients
 }
 
-// inlineICal extracts the first VEVENT UID and METHOD from inline text/calendar parts without fetching external parts.
 func inlineICal(payload *gmailPart) (uid, meetingType string) {
 	for _, part := range leafParts(payload) {
 		if !strings.EqualFold(part.MimeType, "text/calendar") || part.Body == nil || part.Body.Data == "" {

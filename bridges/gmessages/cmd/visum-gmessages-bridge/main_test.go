@@ -29,14 +29,12 @@ func TestCLIVersionHelpAndGuards(t *testing.T) {
 		t.Errorf("--help output missing subcommands: %q", out.String())
 	}
 
-	// Refuse non-loopback listen address before touching anything else.
 	out.Reset()
 	errBuf.Reset()
 	if code := runCLI([]string{"serve", "--listen", "0.0.0.0:8765"}, nil, &out, &errBuf); code != 2 {
 		t.Fatalf("non-loopback serve exit = %d, want 2 (stderr=%q)", code, errBuf.String())
 	}
 
-	// Refuse starting without a Bearer auth token.
 	t.Setenv(bridge.TokenEnvVar, "")
 	out.Reset()
 	errBuf.Reset()
@@ -44,7 +42,6 @@ func TestCLIVersionHelpAndGuards(t *testing.T) {
 		t.Fatalf("missing auth token serve exit = %d, want 2 (stderr=%q)", code, errBuf.String())
 	}
 
-	// Refuse pair and reauth without --cookies-file.
 	out.Reset()
 	errBuf.Reset()
 	if code := runCLI([]string{"pair"}, nil, &out, &errBuf); code != 2 {
@@ -56,7 +53,6 @@ func TestCLIVersionHelpAndGuards(t *testing.T) {
 		t.Fatalf("reauth without cookies exit = %d, want 2", code)
 	}
 
-	// token-gen --out writes a 64-hex-char 0600 file.
 	tokPath := filepath.Join(t.TempDir(), "bridge.token")
 	out.Reset()
 	errBuf.Reset()

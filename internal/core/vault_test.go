@@ -51,7 +51,7 @@ func TestValidateAppSettings(t *testing.T) {
 		t.Fatalf("parsed values: %v", vals)
 	}
 
-	// Negative tests: unknown provider, empty input, unknown key (never leak secret value).
+	// Refusals never leak a secret value.
 	for _, tc := range []struct {
 		name     string
 		provider string
@@ -85,13 +85,12 @@ func TestValidateAppSettings(t *testing.T) {
 }
 
 func TestReadSettingsLines(t *testing.T) {
-	// Non-TTY reads the full stream.
 	got, err := ReadSettingsLines(strings.NewReader("TENANT_ID=t\nCLIENT_ID=c\n"), false, "Prompt", nil, nil)
 	if err != nil || got != "TENANT_ID=t\nCLIENT_ID=c\n" {
 		t.Fatalf("non-TTY: got %q err=%v", got, err)
 	}
 
-	// TTY writes prompt once to stderr and stops on blank line without echoing values.
+	// Values are never echoed to stderr.
 	var stderr bytes.Buffer
 	inputs := []string{"TENANT_ID=t-secret", "CLIENT_ID=c-secret", ""}
 	idx := 0
@@ -110,7 +109,6 @@ func TestReadSettingsLines(t *testing.T) {
 		t.Fatal("stderr leaked secret")
 	}
 
-	// TTY handles EOF cleanly.
 	stderr.Reset()
 	idx = 0
 	eofInputs := []string{"TENANT_ID=t"}
@@ -160,13 +158,11 @@ actif = 1
 		t.Fatalf("ParseINI: %v", err)
 	}
 
-	// Default chooses first active account.
 	target, err := ResolveConnectionTarget(conf, AccountFilter{}, tr)
 	if err != nil || target.Provider != "m365" || target.Account == nil || target.Account.Slug != "work_m365" || target.HasFilter {
 		t.Fatalf("default: %+v err=%v", target, err)
 	}
 
-	// Explicit account selects gmail_two and sets VaultAccountSlug.
 	target, err = ResolveConnectionTarget(conf, AccountFilter{Account: "gmail_two"}, tr)
 	if err != nil || target.Provider != "gmail" || VaultAccountSlug(target.Account) != "gmail_two" || !target.HasFilter {
 		t.Fatalf("explicit account: %+v err=%v", target, err)
@@ -175,26 +171,22 @@ actif = 1
 		t.Fatal("VaultAccountSlug only applies to gmail")
 	}
 
-	// Ambiguous connector with two gmail accounts fails with reference_ambigue.
 	_, err = ResolveConnectionTarget(conf, AccountFilter{Connector: "gmail"}, tr)
 	var appErr *AppError
 	if !errors.As(err, &appErr) || appErr.Code != "reference_ambigue" {
 		t.Fatalf("expected reference_ambigue, got %v", err)
 	}
 
-	// Filter with an unknown space fails with introuvable pointing to `visum space list`.
 	_, err = ResolveConnectionTarget(conf, AccountFilter{Space: "unknown"}, tr)
 	if !errors.As(err, &appErr) || appErr.Code != "introuvable" || !strings.Contains(appErr.Reason, "visum space list") {
 		t.Fatalf("expected introuvable pointing to visum space list, got %v", err)
 	}
 
-	// Filter with a known space and an unmatched tool keeps no_active_account_matches.
 	_, err = ResolveConnectionTarget(conf, AccountFilter{Space: "pro", Tool: "gcal"}, tr)
 	if !errors.As(err, &appErr) || appErr.Code != "introuvable" || strings.Contains(appErr.Reason, "visum space list") {
 		t.Fatalf("expected no_active_account_matches for known space, got %v", err)
 	}
 
-	// Unknown connector passes through as explicit provider name without account.
 	target, err = ResolveConnectionTarget(conf, AccountFilter{Connector: "bogus"}, tr)
 	if err != nil || target.Provider != "bogus" || target.Account != nil || !target.HasFilter {
 		t.Fatalf("unknown connector: %+v err=%v", target, err)

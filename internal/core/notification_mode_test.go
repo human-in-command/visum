@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// accountsINI is a configuration declaring one account per given provider, in order. No account
-// declared means the connector settings decide, as in the loader.
 func accountsINI(t *testing.T, providers ...string) *INIFile {
 	t.Helper()
 	f := NewINI()

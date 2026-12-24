@@ -88,7 +88,6 @@ func TestParseMessageAndChannel(t *testing.T) {
 		t.Fatalf("unexpected channel: %+v", ch)
 	}
 
-	// Alphanumeric / short-code sender keeps message without inventing a phone identity or member.
 	rawAlpha := map[string]any{
 		"id":             "sms-2",
 		"sender":         "INFO-EXAMPLE",
@@ -103,14 +102,12 @@ func TestParseMessageAndChannel(t *testing.T) {
 		t.Fatalf("unexpected alpha channel: %+v", alphaCh)
 	}
 
-	// National number normalizes only when default_country_code is set.
 	nat, _ := parseMessage(map[string]any{"id": "n1", "sender": "06 39 98 02 03", "createdAt": "2026-12-10T10:00:00Z"}, "")
 	natWithCode, _ := parseMessage(map[string]any{"id": "n1", "sender": "06 39 98 02 03", "createdAt": "2026-12-10T10:00:00Z"}, "33")
 	if nat.Author.Phone != "" || natWithCode.Author.Phone != "+33639980203" {
 		t.Fatalf("default_country_code mismatch: without=%q with=%q", nat.Author.Phone, natWithCode.Author.Phone)
 	}
 
-	// Missing id or unreadable date is skipped.
 	for _, bad := range []map[string]any{
 		nil,
 		{"id": "", "createdAt": "2026-12-10T10:00:00Z"},
@@ -121,7 +118,6 @@ func TestParseMessageAndChannel(t *testing.T) {
 		}
 	}
 
-	// Normalized messages are sorted oldest-first by ReceivedAt, then Ref.
 	sorted := normalizeMessages([]map[string]any{
 		{"id": "b", "sender": testNadiaTel, "createdAt": "2026-12-10T10:00:00Z"},
 		{"id": "a", "sender": testNadiaTel, "createdAt": "2026-12-10T10:00:00Z"},

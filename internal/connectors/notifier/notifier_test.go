@@ -1,4 +1,3 @@
-// Tests of the wake-up notifier with injected runners and senders: no process is launched, no database opened.
 package notifier
 
 import (

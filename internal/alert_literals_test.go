@@ -9,13 +9,9 @@ import (
 	"testing"
 )
 
-// literalAlertCode matches an alert code written as a literal in an emitter: `list.add("code",` or a PreflightAlert
-// literal whose Code is a string. Every emitted alert must use a constant of internal/core/alert_codes.go, so that the
-// catalogue sees it (locales/alerts.json).
+// Every alert must use a constant of internal/core/alert_codes.go, or the catalogue does not see it.
 var literalAlertCode = regexp.MustCompile(`list\.add\("|PreflightAlert\{\{?\s*Code:\s*"`)
 
-// TestAlertEmittersUseConstants walks the production sources of internal/ and cmd/visum and refuses a literal alert code
-// in an emitter. The constants of alert_codes.go are the only way to name one. Reads the source, not the database.
 func TestAlertEmittersUseConstants(t *testing.T) {
 	for _, root := range []string{"core", "../cmd/visum"} {
 		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {

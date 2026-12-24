@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// incoming is a message of someone else in a one-to-one chat, received some seconds after the start.
 func incoming(id int64, seconds int, changes ...func(*WakeupMessage)) WakeupMessage {
 	m := WakeupMessage{ID: id, ChannelID: 1, ChannelType: ChannelTypeChat1a1, Incoming: true, ReceivedAt: wakeAt(seconds)}
 	for _, change := range changes {
@@ -45,7 +44,6 @@ func unnamedInGroup(m *WakeupMessage) {
 	m.ChannelType, m.MentionsOwner = ChannelTypeGroupChat, ptr(false)
 }
 
-// burstOf lists a burst as pairs of an id and seconds.
 func burstOf(pairs ...int) []BurstMessage {
 	out := []BurstMessage{}
 	for i := 0; i+1 < len(pairs); i += 2 {
@@ -54,7 +52,6 @@ func burstOf(pairs ...int) []BurstMessage {
 	return out
 }
 
-// planLines writes a plan as short lines: "reason [ids]" and "wait channel [ids]".
 func planLines(t *testing.T, state WakeupState) []string {
 	t.Helper()
 	state.Zone = parisZone(t)
@@ -82,7 +79,6 @@ func planLines(t *testing.T, state WakeupState) []string {
 	return lines
 }
 
-// TestPlanWakeups covers a pass message by message, conversation by conversation.
 func TestPlanWakeups(t *testing.T) {
 	burst := map[int64][]BurstMessage{1: burstOf(1, 0, 2, 45, 3, 90)}
 	three := []WakeupMessage{incoming(1, 0), incoming(2, 45), incoming(3, 90)}
@@ -100,7 +96,6 @@ func TestPlanWakeups(t *testing.T) {
 		{"merged into the open wake-up", WakeupState{Now: wakeAt(0), OpenWakeupID: ptr(int64(12)), OpenOwnerWakeupID: ptr(int64(13)), NewMessages: []WakeupMessage{incoming(1, 0, urgent), incoming(2, 0, ownerNotes)}},
 			[]string{"titulaire [2] into 13", "urgent [1] into 12"}}, //nolint:misspell // stored reason
 
-		// Calm.
 		{"still moving", WakeupState{Now: wakeAt(100), CalmMinutes: 2, NewMessages: three, Bursts: burst}, []string{"wait 1 [1 2 3]"}},
 		{"quiet", WakeupState{Now: wakeAt(400), CalmMinutes: 2, PostponedMessages: heldThree, Bursts: burst}, []string{"message_entrant [1 2 3]"}}, //nolint:misspell // stored reason
 		{"a fourth message does not hold the others", WakeupState{Now: wakeAt(400), CalmMinutes: 2, PostponedMessages: heldThree, NewMessages: []WakeupMessage{incoming(4, 395)},
@@ -113,7 +108,6 @@ func TestPlanWakeups(t *testing.T) {
 		{"the owner's notes never wait", WakeupState{Now: wakeAt(100), CalmMinutes: 2, NewMessages: []WakeupMessage{incoming(9, 99, ownerNotes, inChannel(7)), incoming(1, 95)}}, []string{"titulaire [9]", "wait 1 [1]"}},                 //nolint:misspell // stored reason
 		{"a silent message wakes nobody", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{incoming(1, 0, withoutReason)}}, []string{}},
 
-		// The owner's exchange (visum#416).
 		{"the exchange joins the incoming wake-up", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{incoming(1, 0), ownerMsg(2, 0)}}, []string{"message_entrant [1 2]"}}, //nolint:misspell // stored reason
 		{"an answered message that would not wake stays silent", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{answeredMsg(1, 0, withoutReason)}}, []string{}},
 		{"the owner's exchange wakes at quiet", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0)}}, []string{"message_entrant [1]"}}, //nolint:misspell // stored reason
@@ -126,12 +120,10 @@ func TestPlanWakeups(t *testing.T) {
 		{"a pace never holds the owner's exchange", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0)}, Paces: map[int64]ConversationPace{1: {Minutes: 120, LastWakeupAt: wakeAt(0)}}}, []string{"message_entrant [1]"}}, //nolint:misspell // stored reason
 		{"the owner's notes stay immediate", WakeupState{Now: wakeAt(0), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0, ownerNotes)}}, []string{"titulaire [1]"}},                                                                                   //nolint:misspell // stored reason
 
-		// Reactive window.
 		{"reactive, still moving", WakeupState{Now: wakeAt(100), CalmMinutes: 2, NewMessages: three, Bursts: burst, ReactiveUntil: map[int64]string{1: wakeAt(1800)}}, []string{"message_entrant [1 2 3]"}}, //nolint:misspell // stored reason
 		{"reactive, over", WakeupState{Now: wakeAt(100), CalmMinutes: 2, NewMessages: three, Bursts: burst, ReactiveUntil: map[int64]string{1: wakeAt(100)}}, []string{"wait 1 [1 2 3]"}},
 		{"reactive, another conversation", WakeupState{Now: wakeAt(100), CalmMinutes: 2, NewMessages: three, Bursts: burst, ReactiveUntil: map[int64]string{2: wakeAt(1800)}}, []string{"wait 1 [1 2 3]"}},
 
-		// Pace.
 		{"paced, quiet", WakeupState{Now: wakeAt(600), CalmMinutes: 2, NewMessages: []WakeupMessage{incoming(3, 0, unnamedInGroup)}, PostponedMessages: []WakeupMessage{incoming(1, -900, unnamedInGroup, postponedAt(-900))},
 			Paces: map[int64]ConversationPace{1: {Minutes: 120, LastWakeupAt: wakeAt(-1200)}}}, []string{"wait 1 [3 1]"}},
 		{"paced, interval over", WakeupState{Now: wakeAt(600), CalmMinutes: 2, NewMessages: []WakeupMessage{incoming(3, 0, unnamedInGroup)}, PostponedMessages: []WakeupMessage{incoming(1, -900, unnamedInGroup, postponedAt(-900))},
@@ -144,7 +136,6 @@ func TestPlanWakeups(t *testing.T) {
 		{"paced, reactive", WakeupState{Now: wakeAt(600), CalmMinutes: 2, NewMessages: []WakeupMessage{incoming(1, 0, unnamedInGroup)}, ReactiveUntil: map[int64]string{1: wakeAt(900)},
 			Paces: map[int64]ConversationPace{1: {Minutes: 120, LastWakeupAt: wakeAt(0)}}}, []string{"message_entrant [1]"}}, //nolint:misspell // stored reason
 
-		// Outside working hours.
 		{"outside hours, the owner's notes only", WakeupState{Now: wakeAt(0), OutsideHours: true, NewMessages: []WakeupMessage{incoming(1, 0, urgent), incoming(2, 0, ownerNotes), incoming(3, 0)}}, []string{"titulaire [2]"}}, //nolint:misspell // stored reason
 		{"outside hours, open space", WakeupState{Now: wakeAt(600), CalmMinutes: 2, OutsideHours: true, OpenChannels: map[int64]bool{1: true, 2: true}, NewMessages: []WakeupMessage{incoming(1, 0, urgent), incoming(2, 0, inChannel(2))}}, []string{"urgent [1]"}},
 		{"outside hours, open space, still moving", WakeupState{Now: wakeAt(30), CalmMinutes: 2, OutsideHours: true, OpenChannels: map[int64]bool{1: true}, NewMessages: []WakeupMessage{incoming(1, 0, urgent)}}, []string{"wait 1 [1]"}},
@@ -157,7 +148,6 @@ func TestPlanWakeups(t *testing.T) {
 	}
 }
 
-// TestPlanWakeupsDates checks that a postponement keeps its first date, and what a plan remembers of the last message.
 func TestPlanWakeupsDates(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	state := WakeupState{Now: wakeAt(130), CalmMinutes: 2, PostponedMessages: []WakeupMessage{incoming(1, 90, postponedAt(100))},
@@ -192,7 +182,7 @@ func TestWakeupDetail(t *testing.T) {
 	if !reflect.DeepEqual(ids, []int64{3}) || !strings.HasSuffix(detail, tr.T("msg.regles.wakeup_already_seen", IntParam("n", 2))) {
 		t.Errorf("messages already seen: %v, %q", ids, detail)
 	}
-	seen[2].Seen = true // a waiting message is always carried
+	seen[2].Seen = true
 	if _, ids := detailOf(state); !reflect.DeepEqual(ids, []int64{3}) {
 		t.Errorf("a waiting message already seen was left out: %v", ids)
 	}
@@ -210,7 +200,6 @@ func TestWakeupDetail(t *testing.T) {
 	if detail, _ := detailOf(state); !strings.Contains(detail, "#3, #12") {
 		t.Errorf("topics to qualify: %q", detail)
 	}
-	// The owner's exchange (visum#416): the instruction and the answered count.
 	state = WakeupState{Now: wakeAt(0), CalmMinutes: 2,
 		PostponedMessages: []WakeupMessage{answeredMsg(1, -300), answeredMsg(2, -290)},
 		NewMessages:       []WakeupMessage{ownerMsg(3, -150)}}
@@ -299,7 +288,6 @@ func TestHealthWakeup(t *testing.T) {
 	}
 }
 
-// TestPlanWakeupsUnreadable checks that an instant that does not read stops the pass instead of losing a message.
 func TestPlanWakeupsUnreadable(t *testing.T) {
 	unread := func(m *WakeupMessage) { m.ReceivedAt = "soon" }
 	for name, state := range map[string]WakeupState{

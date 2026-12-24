@@ -23,20 +23,18 @@ const (
 	sampleSecret = "synthetic-secret-value"
 )
 
-// faults is what a sample adapter does wrong. The zero value keeps the contract.
 type faults struct {
-	skipsPermit    bool // sends without reading the authorization
-	checksLate     bool // checks the authorization after the first request
-	swallows       bool // tells a failed call as a success
-	insists        bool // sends a write again when it fails
-	forgetsDoubt   bool // tells every failed write as certain
-	leaksError     bool // quotes its token in its errors
+	skipsPermit    bool
+	checksLate     bool
+	swallows       bool
+	insists        bool
+	forgetsDoubt   bool
+	leaksError     bool
 	leaksLog       bool
 	localHours     bool
-	sendsUnchecked bool // sends the draft although it could not be read again
+	sendsUnchecked bool
 }
 
-// sample is a small adapter of an imaginary provider: one mail to read, one to send in three requests.
 type sample struct {
 	core.ConnectorRead // nil: the suite calls only what its cases call
 	client             *connectors.Client
@@ -129,7 +127,6 @@ func (s *sample) SendOwnerMail(ctx context.Context, authorization core.WriteAuth
 	return core.WriteReceipt{Status: http.StatusAccepted}, err
 }
 
-// certain tells a failure as one that sent nothing: true of a draft, false of a send.
 func (s *sample) certain(err error) error {
 	return &core.ConnectorError{Code: core.CodeExternal, Reason: err.Error()}
 }
@@ -170,7 +167,6 @@ func sampleSuite(t *testing.T, wrong faults) Suite {
 
 func TestSuitePassesAnAdapterThatKeepsTheContract(t *testing.T) { Run(t, sampleSuite(t, faults{})) }
 
-// TestSuiteFindsEveryFault is the proof that the suite is not blind: each fault alone is found, by the check meant to.
 func TestSuiteFindsEveryFault(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -195,7 +191,6 @@ func TestSuiteFindsEveryFault(t *testing.T) {
 	}
 }
 
-// allProblems is everything Run would report.
 func allProblems(suite Suite) []string {
 	problems := suite.declarationProblems()
 	for _, read := range suite.Reads {
@@ -230,7 +225,6 @@ func TestSuiteRefusesACaseItCannotProve(t *testing.T) {
 	}
 }
 
-// TestSuiteLooksForTokens: the token of a connector that renews one is a secret, and so is the one it is renewed into.
 func TestSuiteLooksForTokens(t *testing.T) {
 	stored := core.ConnectorToken{Access: "synthetic-first-access", Refresh: "synthetic-first-refresh"}
 	renewed := core.ConnectorToken{Access: "synthetic-second-access", Refresh: "synthetic-second-refresh"}
@@ -284,7 +278,6 @@ func TestTapeIsStrict(t *testing.T) {
 	}
 }
 
-// ask sends a request to a tape, and reports whether it was answered.
 func ask(t *testing.T, tape *Tape, method, address, body string) bool {
 	t.Helper()
 	request, err := http.NewRequestWithContext(context.Background(), method, address, strings.NewReader(body))

@@ -1,14 +1,8 @@
-// The owner's approval tied to what it decides (ported from `refus_liaison_decision` and `refus_liaison_surcharge`
-// of `assistant/paroles.py`): an approval that answers a proposal must follow the question and, from the
-// bridge, from the owner's thread; an approval is used once. Pure: the stored approval, the owner's thread and the
-// question instant arrive with the call.
-
 package core
 
 import "strconv"
 
-// approvalAfter reports an approval said strictly after the question (`_posterieure`). A missing or unreadable
-// instant proves nothing: false.
+// A missing or unreadable instant proves nothing: false.
 func approvalAfter(r ApprovalRow, questionAt string) bool {
 	if r.SaidAt == nil {
 		return false
@@ -24,9 +18,7 @@ func approvalAfter(r ApprovalRow, questionAt string) bool {
 	return said.After(asked)
 }
 
-// ApprovalDecisionRefusals are the refusals of an approval deciding a proposal asked at questionAt. A declared
-// approval has no thread and no instant to check; a verified one must follow the question and, from the
-// bridge, from the owner's thread. An approval already used for another decision is refused in every mode.
+// An approval already used for another decision is refused in every mode.
 func ApprovalDecisionRefusals(r ApprovalRow, ownerThread string, alreadyUsed bool, questionAt string,
 	tr *Translator) []Refusal {
 	refusals := []Refusal{}
@@ -59,9 +51,7 @@ func ApprovalDecisionRefusals(r ApprovalRow, ownerThread string, alreadyUsed boo
 	return refusals
 }
 
-// ApprovalOverrideRefusals are the refusals of an approval authorizing a signature-mark override: from the
-// bridge, it must be given in the owner's thread; it is used once. Each reads code, rule, reason, as
-// `refus_liaison_surcharge` writes them.
+// From the bridge, the approval must be given in the owner's thread; it is used once.
 func ApprovalOverrideRefusals(r ApprovalRow, ownerThread string, alreadyUsed bool, tr *Translator) []Refusal {
 	refusals := []Refusal{}
 	rule := tr.T("regle.parole_surcharge")

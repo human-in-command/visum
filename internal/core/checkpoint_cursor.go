@@ -1,12 +1,11 @@
-// Which checkpoint cursor a call reads and moves (visum#912), pure. A client key with a wake-up subscription holds a
-// cursor of its own; every other call shares the installation's.
+// A key with a wake-up subscription holds a checkpoint cursor of its own (visum#912); other calls share the installation's.
 
 package core
 
-// CursorHolders are the keys with a checkpoint cursor of their own, each with its reach, nil for unrestricted.
+// Each key with a cursor of its own, with its reach; nil for unrestricted.
 type CursorHolders map[int64]*Reach
 
-// CheckpointCursorKey is the key whose cursor a call of callerID reads and moves, 0 for the shared one.
+// 0 for the shared cursor.
 func CheckpointCursorKey(callerID int64, holders CursorHolders) int64 {
 	if _, holds := holders[callerID]; holds {
 		return callerID
@@ -14,9 +13,7 @@ func CheckpointCursorKey(callerID int64, holders CursorHolders) int64 {
 	return MainWakeupKey
 }
 
-// ReportCursor is the cursor an unreported automatic send belongs to, decided at each read: the one of the key that
-// made it, as long as that key has a cursor and still sees the conversation; the shared one for every other send.
-// Each send so belongs to one cursor, and none is left to nobody.
+// Each send belongs to exactly one cursor, so none is left to nobody.
 func ReportCursor(creator, channel int64, holders CursorHolders) int64 {
 	if reach, holds := holders[creator]; holds && creator != MainWakeupKey && reach.HoldsChannel(channel) {
 		return creator
@@ -24,14 +21,12 @@ func ReportCursor(creator, channel int64, holders CursorHolders) int64 {
 	return MainWakeupKey
 }
 
-// OnCheckpointPath says whether a send is callerID's to list and mark as reported: one of its own cursor. A call
-// without a key, which open mode alone allows and where no key is told apart, takes every send.
+// A call without a key (open mode only) takes every send.
 func OnCheckpointPath(creator, channel, callerID int64, holders CursorHolders) bool {
 	return callerID == MainWakeupKey || ReportCursor(creator, channel, holders) == CheckpointCursorKey(callerID, holders)
 }
 
-// InWakeupReports says whether a send counts in the checkpoint wake-up of a path, the zero caller being the main one:
-// only what the agent woken there can then list.
+// The zero caller is the main path: it counts only what the agent woken there can list.
 func InWakeupReports(path KeyCaller, creator, channel int64, holders CursorHolders) bool {
 	if path.ID == MainWakeupKey {
 		return ReportCursor(creator, channel, holders) == MainWakeupKey
@@ -39,32 +34,29 @@ func InWakeupReports(path KeyCaller, creator, channel int64, holders CursorHolde
 	return MayUseRow(creator, path) && OnCheckpointPath(creator, channel, path.ID, holders)
 }
 
-// ReleasedCheckpointCursor is the previous checkpoint of the shared cursor once a key gives up its own (revoked, or
-// no longer subscribed): the earlier of the two, so nothing the key had not reported is passed over. nil is "none
-// yet", the earliest. rewound says the shared cursor moved back.
+// The earlier of the two, so nothing the key had not reported is passed over; nil is "none yet", the earliest.
 func ReleasedCheckpointCursor(shared, own *string) (*string, bool) {
 	switch {
 	case shared == nil:
 		return nil, false
 	case own == nil:
 		return nil, true
-	case *own < *shared: // stored UTC ISO texts of one shape, ordered as instants
+	case *own < *shared: // ISO UTC texts of one shape: string order is time order
 		return own, true
 	default:
 		return shared, false
 	}
 }
 
-// OwnCheckpoint is the checkpoint of a key with a reach (visum#912): the point due at the hours of its accounts, what
-// was already sent or looked at today, and what waits in its reach. Point is "" when none is due.
+// Point is "" when none is due.
 type OwnCheckpoint struct {
 	Point   string
 	Done    []string
 	Backlog CheckpointBacklog
 }
 
-// InReach is the table cut to the spaces and accounts a reach holds, by slug: the times and the refusals it words name
-// nothing of another one. An account keeps what it inherits from its space.
+// Cut to the spaces and accounts of a reach, by slug, so the times and refusals name nothing of another one.
+// An account keeps what it inherits from its space.
 func (t *ScheduleTable) InReach(spaces, accounts map[string]bool) *ScheduleTable {
 	cut := &ScheduleTable{Default: t.Default, Spaces: map[string]ScheduleOverride{},
 		Accounts: map[string]AccountSchedule{}}

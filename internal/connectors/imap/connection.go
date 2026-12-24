@@ -1,6 +1,3 @@
-// The live IMAP connection check of `visum connection` (`connexion` of `assistant/connecteurs/imap/connecteur.py`):
-// sign in, select the collected folder read-only, sign out. The state without a call is answered from the vault.
-
 package imap
 
 import (
@@ -13,7 +10,6 @@ import (
 
 var _ core.ConnectorConnectionProbe = (*Adapter)(nil)
 
-// ConnectionCheck opens the mailbox without altering anything and tells the servers in use.
 func (a *Adapter) ConnectionCheck(ctx context.Context, stateOnly bool, rights core.OrderedObject) (core.OrderedObject, error) {
 	if stateOnly {
 		return core.NewOrderedObject(

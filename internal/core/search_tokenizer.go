@@ -1,9 +1,3 @@
-// Pure-Go HuggingFace `tokenizer.json` tokenizer for local semantic search (issue #486): supports
-// SentencePiece Unigram (Viterbi dynamic programming over the vocabulary pieces with Precompiled normalizer,
-// Metaspace pre-tokenizer, and TemplateProcessing, as used by `multilingual-e5-small` and
-// `paraphrase-multilingual-MiniLM-L12-v2`) and WordPiece (`##` continuing subwords). Pure: takes
-// raw JSON bytes and text values, performs zero I/O, and produces padded int64 tensors ready for
-// ONNX Runtime.
 package core
 
 import (
@@ -14,16 +8,12 @@ import (
 	"unicode/utf8"
 )
 
-// DefaultMaxTokens is the maximum sequence length enforced by the embedder (matching `MAX_TOKENS`).
 const DefaultMaxTokens = 512
 
-// unigramUnkPenalty is SentencePiece's standard penalty below the minimum vocabulary score.
 const unigramUnkPenalty = 10.0
 
-// ErrInvalidTokenizer refuses a malformed or unsupported `tokenizer.json`.
 var ErrInvalidTokenizer = errors.New("invalid tokenizer")
 
-// TokenBatch holds padded, row-major int64 tensors for a batch of encoded texts.
 type TokenBatch struct {
 	InputIDs      []int64
 	AttentionMask []int64
@@ -32,7 +22,6 @@ type TokenBatch struct {
 	SeqLen        int
 }
 
-// unigramPiece is what a Unigram vocabulary holds of one piece.
 type unigramPiece struct {
 	id    int64
 	score float64
@@ -51,7 +40,6 @@ type templateItem struct {
 	tokenID    int64
 }
 
-// Tokenizer encodes texts into token ID sequences and padded ONNX input tensors.
 type Tokenizer struct {
 	modelType   string
 	unkID       int64
@@ -91,7 +79,6 @@ type rawModel struct {
 	Vocab                   json.RawMessage `json:"vocab"`
 }
 
-// ParseTokenizerJSON parses a HuggingFace `tokenizer.json` document into a ready Tokenizer.
 func ParseTokenizerJSON(data []byte) (*Tokenizer, error) {
 	var raw rawTokenizerFile
 	if err := json.Unmarshal(data, &raw); err != nil {
@@ -166,7 +153,6 @@ func (t *Tokenizer) loadUnigramModel(model rawModel) error {
 	return nil
 }
 
-// addPiece records a piece; a piece listed twice keeps its best score, the first one on a tie.
 func (t *Tokenizer) addPiece(piece string, id int64, score float64) {
 	if held, ok := t.pieces[piece]; ok && score <= held.score {
 		return
@@ -203,8 +189,6 @@ func (t *Tokenizer) loadWordPieceModel(model rawModel) error {
 	return nil
 }
 
-// Encode converts a single text into token IDs, applying normalization, pre-tokenization, subword
-// segmentation, post-processing template (e.g. `<s> ... </s>`), and truncation to maxLength.
 func (t *Tokenizer) Encode(text string, maxLength int) []int64 {
 	if maxLength <= 0 {
 		maxLength = DefaultMaxTokens
@@ -265,8 +249,6 @@ func (t *Tokenizer) applyTemplateAndTruncate(seqIDs []int64, maxLength int) []in
 	return out
 }
 
-// encodeUnigram segments one pre-tokenized piece using SentencePiece Viterbi dynamic programming
-// with consecutive <unk> fusion.
 func (t *Tokenizer) encodeUnigram(piece string) []int64 {
 	n := len(piece)
 	if n == 0 {
@@ -303,7 +285,6 @@ func (t *Tokenizer) encodeUnigram(piece string) []int64 {
 
 func (t *Tokenizer) relaxUnigramFrom(piece string, pos, runeLen int, bestScore []float64, bestLen []int, bestID []int64) bool {
 	matchedSingle := false
-	// a piece is valid UTF-8, so in a valid text it can only end where a character starts
 	whole := utf8.ValidString(piece[pos:])
 	for end := pos + 1; end <= len(piece) && end-pos <= t.longest; end++ {
 		if whole && end < len(piece) && !utf8.RuneStart(piece[end]) {
@@ -349,7 +330,6 @@ func (t *Tokenizer) backtrackUnigram(n int, bestLen []int, bestID []int64) []int
 	return out
 }
 
-// encodeWordPiece segments one word using greedy longest-match subword lookup.
 func (t *Tokenizer) encodeWordPiece(word string) []int64 {
 	if utf8.RuneCountInString(word) > t.wpMaxWord {
 		return []int64{t.unkID}
@@ -381,7 +361,6 @@ func (t *Tokenizer) encodeWordPiece(word string) []int64 {
 	return out
 }
 
-// EncodeBatch encodes texts and pads all rows to the longest encoded sequence in the batch.
 func (t *Tokenizer) EncodeBatch(texts []string, maxLength int) TokenBatch {
 	batchSize := len(texts)
 	if batchSize == 0 {

@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// A key with a reach that subscribed to checkpoints is woken with its own counts, never the installation's.
 func TestAKeyWithAReachGetsItsOwnCheckpoint(t *testing.T) {
 	tr, err := NewTranslator(DefaultLanguage)
 	if err != nil {
@@ -43,8 +42,6 @@ func TestAKeyWithAReachGetsItsOwnCheckpoint(t *testing.T) {
 	}
 }
 
-// Every unreported send is announced by exactly one checkpoint wake-up, the one of the path that lists it: with the
-// keys of cursorHolders all woken for checkpoints, whether or not one without a reach takes the whole point.
 func TestEverySendIsAnnouncedOnce(t *testing.T) {
 	tr, err := NewTranslator(DefaultLanguage)
 	if err != nil {
@@ -68,7 +65,7 @@ func TestEverySendIsAnnouncedOnce(t *testing.T) {
 					if InWakeupReports(KeyCaller{ID: path, Role: RoleDrafter}, creator, channel, taking) {
 						state.Reports = 1
 					}
-					if holders[path] != nil { // a key with a reach counts its own checkpoint
+					if holders[path] != nil {
 						state.Checkpoint = &OwnCheckpoint{Point: "8h", Backlog: CheckpointBacklog{Reports: state.Reports}}
 					}
 					own[path] = state
@@ -94,7 +91,6 @@ func TestEverySendIsAnnouncedOnce(t *testing.T) {
 	}
 }
 
-// A checkpoint is named by its label (`8h`, `12h30`): an account rings at its own, on its days only (visum#920).
 func TestScheduleRingingAtALabel(t *testing.T) {
 	eight, err := NewTimeOfDay(8, 0)
 	if err != nil {

@@ -1,4 +1,3 @@
-// The typed mail fields, header by header (visum#811), on fictional values.
 package wire
 
 import (
@@ -125,7 +124,6 @@ func TestMailFactsForgeReasons(t *testing.T) {
 	}
 }
 
-// Subjects and body parts change nothing, and no URL or raw value is kept.
 func TestMailFactsReadNeitherSubjectNorBody(t *testing.T) {
 	headers := []string{
 		"List-Id", "Secret phrase <list.fixture.example>", "List-Unsubscribe", "<https://fixture.example/u?t=1>",
