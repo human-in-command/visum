@@ -15,6 +15,9 @@ import (
 // readTable finds the table after each FROM and JOIN of a statement, a parenthesis (a subquery) left out.
 var readTable = regexp.MustCompile(`(?:FROM|JOIN)\s+([\w.]+)`)
 
+// withName finds the name a statement gives to its own WITH table, which has no schema.
+var withName = regexp.MustCompile(`\bWITH\s+(?:RECURSIVE\s+)?(\w+)`)
+
 func TestReachCutsThePeopleForEveryCommandAndTheRestOfTheMemoryWhenAsked(t *testing.T) {
 	r := &core.Reach{Channels: map[int64]bool{3: true}}
 	without := strings.Join(reachStatements(r, false), "\n")
@@ -58,8 +61,12 @@ func TestPeopleInReachIncludeTheOrganisersOfItsMeetings(t *testing.T) {
 
 func TestReachMemoryStatementsNameTheSchemaOfEveryTable(t *testing.T) {
 	for _, stmt := range append(append(reachPeopleStatements(), reachMemoryStatements()...), reachRuleStatements()...) {
+		local := map[string]bool{}
+		for _, m := range withName.FindAllStringSubmatch(stmt, -1) {
+			local[m[1]] = true
+		}
 		for _, m := range readTable.FindAllStringSubmatch(stmt, -1) {
-			if m[1] == "merged" { // the recursive table of the statement itself
+			if local[m[1]] {
 				continue
 			}
 			if !strings.HasPrefix(m[1], "main.") && !strings.HasPrefix(m[1], "temp.") {

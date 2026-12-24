@@ -348,6 +348,8 @@ type MergePersonResult struct {
 	After      core.OrderedObject
 	Conflicts  []core.FusionAction
 	AliasAdded []core.FusionNewAlias
+	// NameCrossesSpaces: the absorbed card is from a space the kept one is not, whose keys will read the kept name.
+	NameCrossesSpaces bool
 }
 
 // MergePerson runs the merge in one transaction (`personne_fusionner`): the coverage guard first,
@@ -386,6 +388,10 @@ func (d *DB) MergePerson(ctx context.Context, in MergePersonInput, tr *core.Tran
 			},
 			Rows: rows,
 		}, tr)
+		crosses, err := d.mergeCrossesSpacesOnConn(ctx, c, in.GardeID, in.AbsorbeID)
+		if err != nil {
+			return err
+		}
 		if err := d.fusionApplyOnConn(ctx, c, plan, in.By, in.Now); err != nil {
 			return err
 		}
@@ -412,7 +418,7 @@ func (d *DB) MergePerson(ctx context.Context, in MergePersonInput, tr *core.Tran
 			Garde:    fusionBriefOf(gardeRow),
 			Absorbe:  fusionBriefOf(absorbeRow),
 			Counts:   plan.Counts, Before: before, After: after,
-			Conflicts: plan.Conflicts, AliasAdded: plan.AliasToAdd,
+			Conflicts: plan.Conflicts, AliasAdded: plan.AliasToAdd, NameCrossesSpaces: crosses,
 		}
 		if in.DryRun {
 			return errFusionDryRun

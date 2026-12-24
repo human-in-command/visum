@@ -228,7 +228,7 @@ func reachDropStatements() []string {
 	for _, t := range []string{reachSpaceTable, reachAccountTable, reachChannelTable, reachEventTable, reachPersonTable,
 		reachCaseTable, reachRuleTable, reachTargetTable, reachElementTable, reachKeyTable, reachSubjectTable,
 		reachSealedTable, reachSealedAddressTable, reachSealedChannelTable, reachNamedProposalTable,
-		reachNamedPreflightTable, reachSealedMemberTable} {
+		reachNamedPreflightTable, reachSealedMemberTable, reachMergedTable} {
 		stmts = append(stmts, "DROP TABLE IF EXISTS temp."+t)
 	}
 	return stmts

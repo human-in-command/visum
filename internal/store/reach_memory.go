@@ -1,6 +1,6 @@
 // The people and the owner's memory under a client key's reach, on top of the conversation cut of reach_views.go. The
 // people in reach are the ones who appear in a conversation or a meeting in reach (author, recipient, member, reaction,
-// participant, organiser), the owner, and the people the owner merged into one of them. They are read once per call from
+// participant, organiser), the owner, and the absorbed cards in reach by their own rows (reach_merged.go). They are read once per call from
 // the cut views, then the tables that name a person by row are shadowed the same way as the conversation tables, for
 // every command: whatever resolves a person finds nobody else, and the cases are cut the same way. The styles are cut
 // only for the commands over that memory (the memory entries of the command table, #799). What is known of a person in
@@ -29,8 +29,8 @@ type reachView struct{ table, where string }
 // reachPeopleViews are the tables that name a person, and the cases, shadowed besides reachViews for every command.
 var reachPeopleViews = []reachView{
 	{"personne", "+t.id IN " + reachPeople},
-	{"personne_alias", "+t.personne_id IN " + reachPeople},
-	{"identite", "+t.personne_id IN " + reachPeople},
+	{"personne_alias", "+t.personne_id IN " + reachPeople + notFromUnreachedMerge(elementAlias)},
+	{"identite", "+t.personne_id IN " + reachPeople + notFromUnreachedMerge(elementIdentity)},
 	{"dossier", "+t.id IN (SELECT id FROM temp." + reachCaseTable + ")"},
 }
 
@@ -52,12 +52,6 @@ const reachPersonFill = "INSERT INTO temp." + reachPersonTable + " (id) " +
 	"UNION SELECT organisateur_id FROM temp.evenement WHERE organisateur_id IS NOT NULL " +
 	"UNION SELECT id FROM main.personne WHERE est_titulaire=1"
 
-// reachMergedFill adds the people merged into a person in reach, through every merge: their card says where they went.
-const reachMergedFill = "INSERT OR IGNORE INTO temp." + reachPersonTable + " (id) " +
-	"WITH RECURSIVE merged(id) AS (" +
-	"SELECT p.id FROM main.personne p WHERE p.fusionnee_dans_id IN " + reachPeople +
-	" UNION SELECT p.id FROM main.personne p JOIN merged ON merged.id=p.fusionnee_dans_id) SELECT id FROM merged"
-
 // reachSealedDrop takes the sealed persons out of the people in reach, with the cards merged into them: a key with a
 // reach is answered for them as for a person that does not exist, by every command.
 const reachSealedDrop = "DELETE FROM temp." + reachPersonTable + " WHERE id IN (" +
@@ -72,8 +66,10 @@ const reachCaseFill = "INSERT INTO temp." + reachCaseTable + " (id) " +
 // reachPeopleStatements cut the people and the cases on a connection whose conversation cut is in place. Pure.
 func reachPeopleStatements() []string {
 	stmts := []string{"CREATE TEMP TABLE " + reachPersonTable + " (id INTEGER PRIMARY KEY)", reachPersonFill,
-		reachMergedFill, reachSealedDrop,
-		"CREATE TEMP TABLE " + reachCaseTable + " (id INTEGER PRIMARY KEY)", reachCaseFill}
+		reachMergedFill()}
+	stmts = append(stmts, reachMergedHiddenStatements()...)
+	stmts = append(stmts, reachSealedDrop,
+		"CREATE TEMP TABLE "+reachCaseTable+" (id INTEGER PRIMARY KEY)", reachCaseFill)
 	for _, v := range reachPeopleViews {
 		stmts = append(stmts, v.create())
 	}
