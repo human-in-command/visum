@@ -62,6 +62,8 @@ func (d *DB) ReleaseApproval(ctx context.Context, approvalID int64) error {
 	})
 }
 
+func (d *DB) KeepApproval(approvalID int64) { delete(d.callClaims, approvalID) }
+
 // Refuses an approval too old to be cited or already spent; writes nothing.
 func (d *DB) CheckCitedApproval(ctx context.Context, record ApprovalRecord, now string, tr *core.Translator) error {
 	return d.readConn(ctx, func(c *sql.Conn) error { return d.citedApprovalOnConn(ctx, c, record, now, tr) })

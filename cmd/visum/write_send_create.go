@@ -23,6 +23,7 @@ func (r *sendRun) deliverNew(ctx context.Context, opener core.ConnectorChatOpene
 	if err != nil {
 		return r.createFailed(ctx, c, d, err)
 	}
+	r.keepMarkApproval(c)
 	chatRef := opened.ChatRef
 	if chatRef == "" && r.first.pairTarget != nil {
 		chatRef = r.first.pairTarget.Ref
@@ -82,6 +83,7 @@ func (r *sendRun) createFailed(ctx context.Context, c *sendCheck, d *sendDeliver
 		}
 		return r.fail(cause)
 	}
+	r.keepMarkApproval(c)
 	if chatRef != "" {
 		final, err := r.attachChat(ctx, chatRef, nil)
 		if err != nil {

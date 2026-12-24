@@ -55,6 +55,6 @@ func refuseInstalled(ctx context.Context, path string, busyMs int) (err error) {
 		return nil
 	}
 	return fmt.Errorf("this is a development build (%s): it does not open %s, the database of an installation "+
-		"(version %s). Use the installed visum, or set %s=1 to open it anyway",
-		guardedProgram, path, welcomed.String, core.DevBuildOpenEnv)
+		"(version %s). Use the installed visum",
+		guardedProgram, path, welcomed.String)
 }

@@ -55,6 +55,6 @@ func sayConfWarnings(commandInternal string, warnings []string, stderr io.Writer
 		if _, seen := confWarned.LoadOrStore(warning, true); seen {
 			continue
 		}
-		_, _ = io.WriteString(stderr, "! "+warning+"\n")
+		_ = writeScreenText(stderr, "! "+warning+"\n")
 	}
 }

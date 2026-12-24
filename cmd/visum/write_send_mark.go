@@ -19,6 +19,12 @@ type markSwitch struct {
 	approval *int64
 }
 
+func (r *sendRun) keepMarkApproval(c *sendCheck) {
+	if c.markApproval != nil {
+		r.native.db.KeepApproval(*c.markApproval)
+	}
+}
+
 func (r *sendRun) markOverride(ctx context.Context, c *sendCheck) (markSwitch, error) {
 	tr := r.native.rt.tr
 	out := core.DecideMarkOverride(core.MarkOverride{Chosen: r.v.choice("marque"), Default: c.defaultMark,

@@ -112,7 +112,7 @@ func writeBlockFailure(argv []string, code, reason string, stdout, stderr io.Wri
 	if block.Fix != nil {
 		fix = *block.Fix
 	}
-	_, err := io.WriteString(stderr, "visum: error: "+reason+"\n  fix: "+fix+"\n")
+	err := writeScreenText(stderr, "visum: error: "+reason+"\n  fix: "+fix+"\n")
 	return outcome(block.Exit, err)
 }
 

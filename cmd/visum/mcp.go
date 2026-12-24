@@ -167,7 +167,7 @@ func runMCP(argv []string, req request, prog0 string, stdout, stderr io.Writer) 
 	}
 	if keyRefusal != nil {
 		// stdout carries the protocol: the reason the list is empty goes to stderr
-		_, _ = fmt.Fprintf(stderr, "visum mcp: no tool is listed: %v\n", keyRefusal)
+		_ = writeScreenText(stderr, fmt.Sprintf("visum mcp: no tool is listed: %v\n", keyRefusal))
 	}
 	listing.all = parsed.allTools
 	runner.listing = listing
@@ -184,7 +184,7 @@ func runMCP(argv []string, req request, prog0 string, stdout, stderr io.Writer) 
 		Info: mcp.ServerInfo{Name: "visum", Version: version},
 	})
 	if err := srv.Serve(ctx); err != nil && ctx.Err() == nil {
-		_, _ = fmt.Fprintf(stderr, "visum mcp: %v\n", err)
+		_ = writeScreenText(stderr, fmt.Sprintf("visum mcp: %v\n", err))
 		return exitCrash
 	}
 	return exitOK

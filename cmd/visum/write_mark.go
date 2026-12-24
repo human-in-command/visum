@@ -69,6 +69,12 @@ func (w markWriter) connector(ctx context.Context, mail store.MarkMail) (core.Co
 	return marks, nil
 }
 
+func (w markWriter) keepApproval(approvalID int64, failure error) {
+	if failure == nil || core.WriteMayHaveLeft(failure) {
+		w.native.db.KeepApproval(approvalID)
+	}
+}
+
 // The error is Visum's own failure; a failure of the provider is in the result.
 func (w markWriter) write(ctx context.Context, request markRequest, at string) (markResult, error) {
 	tr := w.native.rt.tr
@@ -102,6 +108,7 @@ func (w markWriter) write(ctx context.Context, request markRequest, at string) (
 	if out.released {
 		return out, w.native.db.ReleaseMark(ctx, id, request.mail.Record)
 	}
+	w.keepApproval(request.approvalID, failure)
 	uncertain := out.state == core.MarkUncertain
 	if uncertain || failure == nil && !receipt.Already {
 		kind := demoJournalKind(request.mail.Connector, core.MarkJournalKind(request.mail.Connector, uncertain))

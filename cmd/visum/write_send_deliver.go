@@ -175,6 +175,7 @@ func (r *sendRun) writeFailed(ctx context.Context, c *sendCheck, d *sendDelivery
 		}
 		return r.fail(cause)
 	}
+	r.keepMarkApproval(c)
 	r.journal(d.kind+core.SendJournalUncertainSuffix, d.target, d.approval, c.markedText)
 	if r.first != nil {
 		return r.fail(core.UncertainFirstSendFailure(d.reserved.SendID, r.first.names, cause, r.native.rt.tr))
