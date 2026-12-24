@@ -1,5 +1,3 @@
-// Pure tests of the command table (#835): it and the help catalogue describe the same leaves, both ways, and what
-// derives from it (command words, verbs, MCP tools, reach) holds. Nothing is opened.
 package main
 
 import (
@@ -86,8 +84,6 @@ func requireSameOptions(t *testing.T, d commandDescriptor, entry catalogueEntry)
 	}
 }
 
-// requireSamePositionals matches positionals in order, by their public name or by the English reading of the internal
-// name the parser cites in its errors.
 func requireSamePositionals(t *testing.T, d commandDescriptor, entry catalogueEntry) {
 	t.Helper()
 	declared := d.declaration().positionals
@@ -189,7 +185,6 @@ func TestReachAwareLeavesAreTheListOfLotL1(t *testing.T) {
 		"message claim, message mark, message search, message show, mode show, preflight list, preflight show, proposal list, " +
 		"proposal show, search, " +
 		"space list, state, to-handle, topic list, wakeup close, wakeup list, wakeup show, welcome"
-	// the leaves over the owner's memory (#799) are the memory entries of the table
 	leaves := slices.DeleteFunc(reachAwareLeaves(), reachCutsMemory)
 	if got := strings.Join(leaves, ", "); got != want {
 		t.Errorf("reach-aware leaves:\n got %s\nwant %s", got, want)

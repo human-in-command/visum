@@ -1,6 +1,3 @@
-// Context assembly, alerts, hot qualification, persistence, and JSON rendering for `preflight open` (second half of
-// `cmd_ouvrir` in `assistant/services_preflight.py`). Split from `write_preflight_open.go` to keep each file focused
-// and below the architecture line limit.
 package main
 
 import (
@@ -152,8 +149,7 @@ func (r *preflightOpenRun) readGroupMembers(ctx context.Context) (core.Value, in
 	return stringListValue(core.MemberLabels(raw)), 0, false
 }
 
-// undrivenTopic names the declared topic a reply to a message will not obey at the send, nil when it does or when
-// no message is answered.
+// nil when the send obeys the declared topic or no message is answered.
 func (r *preflightOpenRun) undrivenTopic(topic *store.PreflightTopicRow) *core.UndrivenTopic {
 	if topic == nil || r.msg == nil || r.action != core.PreflightActionMessage ||
 		core.DeclaredTopicDrives(topic.ID, r.msg.TopicID, r.msg.TopicSource) {

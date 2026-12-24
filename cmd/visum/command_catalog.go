@@ -1,5 +1,4 @@
-// The command table of the CLI (#835): one descriptor per command leaf. The top-level command words, the verbs of
-// every group, the MCP tools and the leaves a key with a reach may run all derive from it.
+// One descriptor per command leaf (#835): command words, verbs, MCP tools and reach leaves derive from this table.
 
 package main
 
@@ -12,13 +11,11 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// commandEffect is the strongest thing a leaf can do.
 type commandEffect int
 
 const (
-	// effectRead: the leaf reads. The documented exceptions of the pure-read guarantee (REFERENCE.md) stay here.
+	// The documented exceptions of the pure-read guarantee (REFERENCE.md) are effectRead too.
 	effectRead commandEffect = iota + 1
-	// effectLocal: the leaf writes the database or a file of this machine.
 	effectLocal
 	// effectExternal: the leaf can write outside: send, react, change a mailbox or a calendar, notify.
 	effectExternal
@@ -26,36 +23,29 @@ const (
 	effectGovernance
 )
 
-// mcpExposure says in which list of `visum mcp` the leaf is a tool. Every leaf is one of the full list
-// (--all-tools) unless it says mcpNever; the short list, the default one, is chosen leaf by leaf. In both lists, a
-// server whose calls need a client key shows only what the role of its key allows (listedAsTool).
+// Every leaf is in the full `visum mcp` list unless mcpNever; when calls need a client key, both lists show
+// only what the key's role allows (listedAsTool).
 type mcpExposure int
 
 const (
-	// mcpFull: a tool of the full list only.
 	mcpFull mcpExposure = iota
-	// mcpShort: a tool of both lists.
 	mcpShort
-	// mcpNever: not a tool: it serves a protocol or a socket, manages the keys, prints the manual, builds a demo,
+	// mcpNever: serves a protocol or a socket, manages the keys, prints the manual, builds a demo,
 	// reads standard input or never returns.
 	mcpNever
 )
 
-// toolName is the MCP name of a leaf, from its public path: "agenda block propose-removal" is
-// agenda_block_propose_removal.
 func (d commandDescriptor) toolName() string {
 	return strings.NewReplacer(" ", "_", "-", "_").Replace(d.path)
 }
 
-// mcpListing is what a tool list is asked for: all is the full list; gated says the calls of the server need a
-// client key (protected mode), and role is the role of that key, "" when it has none that verifies.
+// role is that of the client key in protected mode (gated), "" when no key verifies.
 type mcpListing struct {
 	all, gated bool
 	role       string
 }
 
-// listedAsTool says `visum mcp` lists the leaf in this listing. The list is a convenience: the gate of each call
-// stays the guard.
+// The list is a convenience: the gate of each call stays the guard.
 func (d commandDescriptor) listedAsTool(listing mcpListing) bool {
 	if d.mcp == mcpNever || (d.mcp == mcpFull && !listing.all) {
 		return false
@@ -63,10 +53,8 @@ func (d commandDescriptor) listedAsTool(listing mcpListing) bool {
 	return !listing.gated || core.RoleAllows(listing.role, d.gateClass())
 }
 
-// commandDescriptor declares one command leaf. A leaf answered over an open database gives verb; a leaf that reads
-// its own command line gives run, its internal name and, for the catalogue, its arguments.
 type commandDescriptor struct {
-	path   string // the public path, e.g. "proposal decide": the key of the help catalogue
+	path   string
 	verb   func() verbDecl
 	name   string // internal name, of a leaf with run only
 	run    commandFunc
@@ -75,8 +63,7 @@ type commandDescriptor struct {
 	mcp    mcpExposure
 	// class: what a client key needs to call the leaf (#795), the worst of what its options can do. Deny by default.
 	class core.CommandClass
-	// forms: the sub-commands and options of the leaf that need a higher class than it, by the word typed. They are
-	// read after the command line, so the leaf checks them itself (requireFormRole).
+	// Higher classes by the word typed, read after the command line: the leaf checks them itself (requireFormRole).
 	forms map[string]core.CommandClass
 	// ownPath: a key with a reach (visum#433), or a reader (#911), runs the leaf on its own wake-ups only, so it needs a
 	// subscription.
@@ -96,7 +83,6 @@ type commandDescriptor struct {
 	reachWrite bool
 }
 
-// internalName is the internal name of the leaf, the one the envelope and the gates carry.
 func (d commandDescriptor) internalName() string {
 	if d.verb != nil {
 		return d.verb().internal
@@ -104,7 +90,6 @@ func (d commandDescriptor) internalName() string {
 	return d.name
 }
 
-// declaration is the options and positionals the leaf accepts.
 func (d commandDescriptor) declaration() commandDecl {
 	switch {
 	case d.verb != nil:
@@ -115,13 +100,11 @@ func (d commandDescriptor) declaration() commandDecl {
 	return commandDecl{}
 }
 
-// commandRouters are the objects whose verbs are chosen by their own reader rather than by runGroup.
 func commandRouters() map[string]commandFunc {
 	return map[string]commandFunc{"agenda": runAgenda, "wakeup": runWakeup}
 }
 
-// commandTable is every command leaf of the CLI. It is a function, not a variable: the handlers reach the usage
-// failure, which lists the commands derived from it.
+// A function, not a variable: the handlers reach the usage failure, which lists the commands derived from it.
 func commandTable() []commandDescriptor { //nolint:funlen // a table: one line per command
 	return []commandDescriptor{
 		{path: "agenda block link", verb: agendaBlockLinkDecl, class: core.ClassDraft, effect: effectLocal},
@@ -358,7 +341,6 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 	}
 }
 
-// commandOf is the descriptor of one public path.
 func commandOf(path string) (commandDescriptor, bool) {
 	for _, d := range commandTable() {
 		if d.path == path {
@@ -368,7 +350,7 @@ func commandOf(path string) (commandDescriptor, bool) {
 	return commandDescriptor{}, false
 }
 
-// verbOf is the database leaf of one public path of the table; a path without one answers an empty declaration.
+// A path without a database leaf answers an empty declaration.
 func verbOf(path string) verbDecl {
 	if d, ok := commandOf(path); ok && d.verb != nil {
 		return d.verb()
@@ -376,7 +358,6 @@ func verbOf(path string) verbDecl {
 	return verbDecl{}
 }
 
-// verbsOf are the words that may follow prefix ("wakeup", "agenda block"), alphabetical: the invalid-choice listing.
 func verbsOf(prefix string) []string {
 	verbs := map[string]bool{}
 	for _, d := range commandTable() {
@@ -388,8 +369,7 @@ func verbsOf(prefix string) []string {
 	return slices.Sorted(maps.Keys(verbs))
 }
 
-// groupDeclOf is the group of one object word. A sub-group ("block" of agenda) stands among the verbs without a
-// leaf: its router reads it before runGroup would.
+// A sub-group ("block" of agenda) has no leaf among the verbs: its router reads it before runGroup would.
 func groupDeclOf(object string) groupDecl {
 	group := groupDecl{object: object, verbs: map[string]verbDecl{}, order: verbsOf(object)}
 	for _, verb := range group.order {
@@ -398,7 +378,6 @@ func groupDeclOf(object string) groupDecl {
 	return group
 }
 
-// commandsFrom derives the handler of every command word of a table.
 func commandsFrom(table []commandDescriptor) map[string]commandFunc {
 	routers := commandRouters()
 	handlers := map[string]commandFunc{}
@@ -420,13 +399,11 @@ func commandsFrom(table []commandDescriptor) map[string]commandFunc {
 	return handlers
 }
 
-// reachAwareLeaf says a key with a reach may run this leaf.
 func reachAwareLeaf(path string) bool {
 	d, ok := commandOf(path)
 	return ok && d.reach
 }
 
-// reachAwareLeaves are the leaves a key with a reach may run, sorted.
 func reachAwareLeaves() []string {
 	out := []string{}
 	for _, d := range commandTable() {
@@ -438,19 +415,16 @@ func reachAwareLeaves() []string {
 	return out
 }
 
-// reachCutsMemory says a reach cuts the owner's memory too for this leaf.
 func reachCutsMemory(path string) bool {
 	d, ok := commandOf(path)
 	return ok && d.memory
 }
 
-// reachWriteLeaf says a key with a reach may run this write.
 func reachWriteLeaf(path string) bool {
 	d, ok := commandOf(path)
 	return ok && d.reachWrite
 }
 
-// reachWriteLeaves are the writes a key with a reach may run, sorted.
 func reachWriteLeaves() []string {
 	out := []string{}
 	for _, d := range commandTable() {

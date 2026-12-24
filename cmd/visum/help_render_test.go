@@ -10,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// requireNativeHelp runs one help line and checks it: exit 0, plain usage and nothing on stderr.
 func requireNativeHelp(t *testing.T, argv ...string) {
 	t.Helper()
 	stdout, stderr, code := call(t, argv...)
@@ -121,8 +120,6 @@ func TestNativeHelpDoesNotOpenTheDatabase(t *testing.T) {
 	}
 }
 
-// TestRouteHelpIsNative covers the bare route read, whose external-router fallback must not
-// apply when no external router is configured.
 func TestRouteHelpIsNative(t *testing.T) {
 	settingEnv(t)
 	requireNativeHelp(t, "route", "--help")
@@ -134,15 +131,12 @@ func TestRouteHelpIsNative(t *testing.T) {
 	}
 }
 
-// TestWriteVerbHelpIsNative: the write verbs render their --help from the catalogue.
 func TestWriteVerbHelpIsNative(t *testing.T) {
 	requireNativeHelp(t, "preflight", "open", "--help")
 	requireNativeHelp(t, "mandate", "set", "--help")
 	requireNativeHelp(t, "preflight", "confirm", "--help")
 }
 
-// TestHelpLinesFitTheWidth renders the help of every catalogued command and checks that no line
-// runs past the help width, unless a single word is too long to be broken.
 func TestHelpLinesFitTheWidth(t *testing.T) {
 	c, err := loadHelpCatalogue()
 	if err != nil {
@@ -174,8 +168,6 @@ func TestHelpLinesFitTheWidth(t *testing.T) {
 	}
 }
 
-// TestFrenchHelpRendering checks that the help follows the configured language: the catalogue
-// carries locale keys, the renderer translates them, here in French.
 func TestFrenchHelpRendering(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
@@ -199,8 +191,6 @@ func TestFrenchHelpRendering(t *testing.T) {
 	}
 }
 
-// TestMailToHelpDescribesRecipient proves that --to on mail and preflight open describes a
-// recipient (arg.to) while agenda list --to keeps the end-date description (arg.au).
 func TestMailToHelpDescribesRecipient(t *testing.T) {
 	for _, argv := range [][]string{
 		{"mail", "create", "--help"},

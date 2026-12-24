@@ -9,15 +9,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// Pure: reads the connectors guide as text. No database, no server, no network.
-// The Built-In Connectors table of AGENT_GUIDES/connectors.md must list every entry of core.ConnectorCatalog once, with
-// the same name and label, and no other row.
 func TestConnectorsGuideTableMatchesCatalog(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "AGENT_GUIDES", "connectors.md"))
 	if err != nil {
 		t.Fatalf("read connectors guide: %v", err)
 	}
-	rows := map[string]string{} // connector name -> label, as the guide's table gives them
+	rows := map[string]string{}
 	inTable := false
 	for _, line := range strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n") {
 		if strings.HasPrefix(line, "## ") {

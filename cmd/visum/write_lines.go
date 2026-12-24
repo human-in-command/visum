@@ -1,7 +1,3 @@
-// The reading of a structured free value of the command line (ported from `convertir_libre` of `assistant/cli.py`):
-// the `pairs` form of `--line`, and the target form of a scope `table:id` (`note add <on>`, `note list --on`): its
-// English key and value names become the internal ones at the token, and an old internal name that has another
-// English name is refused, as the Python parser does.
 package main
 
 import (
@@ -11,8 +7,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// inverseNames is `_inverse`: English name to internal name over the given categories, dashes stripped on both
-// sides; an English name two internal names share is left out, so it is never translated.
+// An English name two internal names share is left out, so it is never translated.
 func inverseNames(categories ...string) map[string]string {
 	inverse := map[string]string{}
 	ambiguous := map[string]bool{}
@@ -33,8 +28,6 @@ func inverseNames(categories ...string) map[string]string {
 	return inverse
 }
 
-// internalName is `_interne`: the internal name of an English name; an internal name that has another English
-// name is refused; anything else (a text, an id) stands as written.
 func internalName(token string, inverse map[string]string, categories ...string) (string, error) {
 	if internal, ok := inverse[token]; ok {
 		return internal, nil
@@ -50,8 +43,7 @@ func internalName(token string, inverse map[string]string, categories ...string)
 	return token, nil
 }
 
-// categoryLookupKeys yields the keys to check in category when refusing a legacy internal name:
-// options in names.json carry leading `--` whereas pair keys do not.
+// Options in names.json carry a leading `--`, pair keys do not.
 func categoryLookupKeys(category, token string) []string {
 	if category == core.CategoryOptions && !strings.HasPrefix(token, "-") {
 		return []string{token, "--" + token}
@@ -59,9 +51,8 @@ func categoryLookupKeys(category, token string) []string {
 	return []string{token}
 }
 
-// pairKeys builds the English-to-internal key map for `key=value` pairs: unambiguous entries in
-// CategoryOptions take precedence over CategoryKeys so an option name like `send` (`--envoi`) is not
-// dropped when CategoryKeys maps multiple synonyms (`envoi`, `envoyer`) to `send`.
+// CategoryOptions take precedence over CategoryKeys, where several synonyms (`envoi`, `envoyer`) map to `send`
+// and would drop an option name (`--envoi`).
 func pairKeys() map[string]string {
 	keys := inverseNames(core.CategoryKeys)
 	for english, french := range inverseNames(core.CategoryOptions) {
@@ -70,9 +61,6 @@ func pairKeys() map[string]string {
 	return keys
 }
 
-// convertScopeToken reads a `table:id` value (`convertir_libre("cible", ...)`): the word before the
-// ":" becomes its internal name among the values and keys, and an internal name that has another
-// English name is refused, as the Python parser does. A value without a ":" stands as written.
 func convertScopeToken(value string) (string, error) {
 	table, rest, hasSep := strings.Cut(value, ":")
 	if !hasSep {
@@ -86,7 +74,7 @@ func convertScopeToken(value string) (string, error) {
 	return internal + ":" + rest, nil
 }
 
-// pythonStrip is str.strip(): the Unicode spaces and the information separators Python also strips.
+// str.strip() of Python also strips the information separators.
 func pythonStrip(text string) string {
 	return strings.TrimFunc(text, func(r rune) bool {
 		return r == ' ' || (r >= '\t' && r <= '\r') || (r >= 0x1c && r <= 0x1f) || r == 0x85 || r == 0xa0 ||
@@ -95,9 +83,6 @@ func pythonStrip(text string) string {
 	})
 }
 
-// convertPairs reads a `key=value;key=value` value (`convertir_libre("paires", ...)`): each key becomes its
-// internal name among the options and keys, each value its internal name — consulting the style field's own
-// enum table first (`_valeur_de_champ`), then the global values table. A part without `=` stands as written.
 func convertPairs(value string) (string, error) {
 	keys := pairKeys()
 	values := inverseNames(core.CategoryValues)
@@ -118,8 +103,6 @@ func convertPairs(value string) (string, error) {
 	return strings.Join(out, ";"), nil
 }
 
-// pairFieldValue resolves a pair's value (`_valeur_de_champ`): when the field has a closed style
-// enum table, its English names win before falling back to the global values inverse map.
 func pairFieldValue(field, val string, values map[string]string) string {
 	if enumVals, ok := core.StyleEnumValues[field]; ok {
 		for _, internal := range enumVals {

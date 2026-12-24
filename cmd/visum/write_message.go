@@ -1,8 +1,4 @@
-// The native message writes (ported from `assistant/services_etat.py` and
-// `assistant/services_emetteur.py`, issue #453): `message confirm` settles every `to_confirm`
-// message of a conversation that a reply of the owner covers, and `message sender` corrects who
-// wrote a message — the owner's approval is demanded only for an `owner` value, never for another
-// sender, and nothing is written on a refusal.
+// `message sender` demands the owner's approval only for an `owner` value, and writes nothing on a refusal.
 package main
 
 import (
@@ -13,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// messageConfirmDecl is the native `message confirm`.
 func messageConfirmDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "discussion", required: true, isInt: true, help: "arg.message confirmer.discussion"}}, //nolint:misspell // internal positional name
@@ -22,8 +17,6 @@ func messageConfirmDecl() commandDecl {
 	}
 }
 
-// messageConfirmVerb answers `message confirm` natively: one transaction over the shared triage
-// list, the same journaling as the reference (`message_statut`, reason `settled_by_reply #N`).
 func messageConfirmVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	conversation := v.posInt(0)
 	if hidden, err := native.db.ReachHidesChannel(context.Background(), conversation); err != nil {
@@ -46,7 +39,6 @@ func messageConfirmVerb(native nativeRead, v *leafValues, internal string, wantJ
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// messageSenderDecl is the native `message sender`.
 func messageSenderDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.message sender.id"}},
@@ -58,11 +50,9 @@ func messageSenderDecl() commandDecl {
 	}
 }
 
-// corrigibleSenders are the stored `emetteur` values a hand correction may pose (`CORRIGEABLES`).
 var corrigibleSenders = []string{"titulaire", "assistant", "autrui"} //nolint:misspell // stored sender values, shared with Python
 
-// messageSenderVerb answers `message sender` natively: the approval gate runs only for `owner`
-// (a blank approval is refused there), and a value already posed changes nothing.
+// The approval gate runs only for `owner`, and refuses a blank approval there.
 func messageSenderVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	id := v.posInt(0)
@@ -95,7 +85,6 @@ func messageSenderVerb(native nativeRead, v *leafValues, internal string, wantJS
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// messageBackfillBurstsDecl is the native `message backfill-bursts [--dry-run] [--apply]`.
 func messageBackfillBurstsDecl() commandDecl {
 	return commandDecl{options: []optDecl{
 		{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"},                              //nolint:misspell // internal dest name
@@ -103,8 +92,7 @@ func messageBackfillBurstsDecl() commandDecl {
 	}}
 }
 
-// messageBackfillBurstsVerb answers `message backfill-bursts`: dry run by default, `--apply`
-// writes in one transaction, and `--dry-run --apply` together are refused as a usage error.
+// Dry run by default: only `--apply` writes.
 func messageBackfillBurstsVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	dryRun, apply := v.flag("a_sec"), v.flag("appliquer") //nolint:misspell // internal dest names
 	if dryRun && apply {
@@ -118,8 +106,7 @@ func messageBackfillBurstsVerb(native nativeRead, v *leafValues, internal string
 	return succeed(native, internal, backfillBurstsData(result, apply, native.rt.tr), nil, wantJSON, stdout, stderr)
 }
 
-// backfillBurstsData builds the untranslated response object of `message backfill-bursts` in the
-// exact field order of `services_envoi.cmd_rafale_reprendre`.
+// The field order is that of `services_envoi.cmd_rafale_reprendre`.
 func backfillBurstsData(result store.BackfillBurstsResult, apply bool, tr *core.Translator) core.Value {
 	messages := make([]core.Value, len(result.Plan))
 	for i, item := range result.Plan {
@@ -138,7 +125,6 @@ func backfillBurstsData(result store.BackfillBurstsResult, apply bool, tr *core.
 	)
 }
 
-// burstClosureValue renders one `plan_rattrapage_rafales` item with its exact internal keys.
 func burstClosureValue(item core.BurstClosure) core.Value {
 	proposalID := core.NullValue()
 	if item.ProposalID != 0 {

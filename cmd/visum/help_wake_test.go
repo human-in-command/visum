@@ -9,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// wakeConf is a configuration holding the given `key = value` lines in [notification].
 func wakeConf(t *testing.T, lines ...string) *core.INIFile {
 	t.Helper()
 	f := core.NewINI()
@@ -25,7 +24,6 @@ func wakeConf(t *testing.T, lines ...string) *core.INIFile {
 	return f
 }
 
-// TestWakeHelpLinesAreReadByTheWakeCommand: every line of the page parses, the wake line last.
 func TestWakeHelpLinesAreReadByTheWakeCommand(t *testing.T) {
 	for lang, tr := range helpPageTranslators(t) {
 		for _, line := range wakeCommandLines {
@@ -47,7 +45,6 @@ func TestWakeHelpLinesAreReadByTheWakeCommand(t *testing.T) {
 	}
 }
 
-// TestWakeupTestPlanMatchesWakeArgv: the dry run shows the argument list a real wake-up runs, the line last.
 func TestWakeupTestPlanMatchesWakeArgv(t *testing.T) {
 	tr := helpPageTranslators(t)["en"]
 	conf := wakeConf(t, "mode = command", `commande_reveil = my-agent --flag "two words; $x"`)
@@ -69,7 +66,6 @@ func TestWakeupTestPlanMatchesWakeArgv(t *testing.T) {
 	}
 }
 
-// TestWakeupTestTriesTheCommandWhateverTheMode: none or a wrong mode only warns.
 func TestWakeupTestTriesTheCommandWhateverTheMode(t *testing.T) {
 	tr := helpPageTranslators(t)["en"]
 	for _, mode := range []string{"none", "nonsense"} {

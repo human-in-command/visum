@@ -1,6 +1,5 @@
-// The route of a reaction: the connector and the account of the conversation of the message, never those of the first
-// configured account (#648). `react`, its dry run and the confirmation of a reaction pre-flight all choose here. The
-// verb enters here too, with the refusals that come before anything is read.
+// A reaction goes through the connector and account of its message's conversation, never those of the
+// first configured account (#648): `react`, its dry run and its pre-flight confirmation all choose here.
 package main
 
 import (
@@ -15,9 +14,8 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// chooseReactionRoute chooses as `core.ChooseSource` does for any stored channel; a trial database keeps the demo
-// connector. When no account can be chosen the provider is still named, so that a connector that cannot react is
-// refused for that before anything is said of its accounts.
+// A trial database keeps the demo connector. With no account to choose, the provider is still named: a
+// connector that cannot react is refused before anything is said of its accounts.
 func chooseReactionRoute(accounts []core.Compte, trial bool, system, storedSlug, storedProvider, active string,
 	tr *core.Translator) (core.SourceChoice, error) {
 	if trial {
@@ -30,13 +28,11 @@ func chooseReactionRoute(accounts []core.Compte, trial bool, system, storedSlug,
 	return choice, nil
 }
 
-// reactionRoute is the chosen route of one reaction, and why no account could be chosen when none could.
 type reactionRoute struct {
 	core.SourceChoice
 	ChooseErr error
 }
 
-// resolveReactionRoute reads what chooseReactionRoute weighs: the system and the stored account of the channel.
 func resolveReactionRoute(ctx context.Context, native nativeRead, system string,
 	accountID *int64) (reactionRoute, error) {
 	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
@@ -66,10 +62,6 @@ func resolveReactionRoute(ctx context.Context, native nativeRead, system string,
 	return reactionRoute{SourceChoice: choice, ChooseErr: chooseErr}, nil
 }
 
-// reactVerb answers `react` natively, on the connector and the account of the conversation of the message: a source no
-// shipped connector answers for is refused as the registry refuses it, a shipped connector that validates no reaction
-// name as the capability check refuses it, and a connector Go cannot open fails as its own failure. Nothing is handed
-// over any more.
 func reactVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	messageID, _ := v.intValue("message")
@@ -108,8 +100,6 @@ func reactVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	return run.execute(ctx, conn, route.Provider)
 }
 
-// unknownReactSource refuses a source no shipped connector answers for (`registre.charger`): a configuration
-// failure naming the source and the known connectors.
 func unknownReactSource(native nativeRead, internal, system string, wantJSON bool, stdout, stderr io.Writer) int {
 	reason := native.rt.tr.T("msg.registre.unknown_connector", //nolint:misspell // message key shared with Python
 		core.StringParam("connector", system),

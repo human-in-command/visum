@@ -1,6 +1,3 @@
-// Tests of the fictional rows of `visum demo --two-spaces`, without any database: they stay invented, they leave the
-// numbers of the plain trial database alone, and every space has its mail and its open wake-up.
-
 package main
 
 import (

@@ -1,10 +1,5 @@
-// The native `react` (ported from `cmd_reagir` of `assistant/services_reaction.py`): every check that comes before
-// the call to the source — the reaction itself, the matrix mode, the owner's word or the mandate, the kill switch,
-// the members read again at the source, the pre-flight of the reaction, the discussion that moved, the earlier
-// reaction of uncertain outcome — and `--dry-run`, which writes nothing. A reaction that passes every guard is
-// delivered natively by write_react_deliver.go: authorized, reserved, written once, then completed or released. A
-// source no shipped connector answers for is refused as the registry refuses it, and a shipped connector that does
-// not validate a reaction name is refused as the capability check refuses it, before anything is read.
+// Every guard of `react` runs before the reaction is written, once; --dry-run writes nothing.
+// A source no shipped connector can validate the reaction name of is refused before anything is read.
 
 //nolint:misspell // the internal command and dest names are French, byte for byte
 package main
@@ -20,7 +15,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// reactDecl is the native `react --message N --reaction R [--remove] [--approval ...] [--preflight PF-N] [--dry-run]`.
 func reactDecl() verbDecl {
 	return verbDecl{
 		internal: "reagir", //nolint:misspell // internal command name, shared with Python
@@ -38,7 +32,6 @@ func reactDecl() verbDecl {
 	}
 }
 
-// reactRun is one native `react`.
 type reactRun struct {
 	native   nativeRead
 	v        *leafValues
@@ -48,10 +41,10 @@ type reactRun struct {
 	stderr   io.Writer
 	warnings []string
 
-	activeSystem string         // the system of the connector of the message, subject of the write authorization
-	approvalID   *int64         // the owner's given approval, recorded for a real reaction (nil in a dry run)
-	channel      map[string]any // the conversation of the message, kept for the summary
-	seenMembers  []string       // who was read again at the source, for the member seal of the pre-flight check
+	activeSystem string // the system of the connector of the message, subject of the write authorization
+	approvalID   *int64 // the owner's given approval, recorded for a real reaction (nil in a dry run)
+	channel      map[string]any
+	seenMembers  []string // who was read again at the source, for the member seal of the pre-flight check
 }
 
 func (r *reactRun) fail(err error) int {
@@ -62,7 +55,6 @@ func (r *reactRun) failStore(err error) int {
 	return failUsage(r.native, r.internal, err.Error(), r.wantJSON, r.stdout, r.stderr)
 }
 
-// reactFacts is what the guards of one reaction weigh, once read.
 type reactFacts struct {
 	reaction         string
 	remove           bool
@@ -76,7 +68,7 @@ type reactFacts struct {
 	expected         []string
 }
 
-// load reads what the guards weigh, in Python's order, until the owner's word. done says the answer is written.
+// done says the answer is already written.
 func (r *reactRun) load(ctx context.Context, conn core.ConnectorRead) (reactFacts, int, bool) {
 	tr := r.native.rt.tr
 	rn, err := connectors.Ability[core.ConnectorReactionNames](conn, "valider_reaction", tr)
@@ -134,7 +126,6 @@ func (r *reactRun) load(ctx context.Context, conn core.ConnectorRead) (reactFact
 		seen: seen, expected: expectedMembers}, 0, false
 }
 
-// execute walks the guards in Python's order, then answers the dry-run, the refusals, or delivers the reaction.
 func (r *reactRun) execute(ctx context.Context, conn core.ConnectorRead, activeSystem string) int {
 	tr := r.native.rt.tr
 	facts, code, done := r.load(ctx, conn)
@@ -153,8 +144,8 @@ func (r *reactRun) execute(ctx context.Context, conn core.ConnectorRead, activeS
 	if approval != nil {
 		approvalEvidence = *approval
 	}
-	// a refused approval does not stop the command: its refusals accumulate, and the first stands in the
-	// answer of the send guardrail in place of a missing approval, so it is never doubled
+	// A refused approval does not stop the command: its first refusal stands in the answer of the
+	// send guardrail in place of a missing approval, so that it is never doubled.
 	var approvalRefusal *core.Refusal
 	if len(gateRefusals) > 0 {
 		approvalRefusal = &gateRefusals[0]
@@ -171,7 +162,7 @@ func (r *reactRun) execute(ctx context.Context, conn core.ConnectorRead, activeS
 			Reread: seen != nil, Seen: seen, ConfirmedAtPreflight: facts.groupNoGuard,
 			ExpectedKnown: expectedMembers != nil, Expected: expectedMembers},
 	}, tr)
-	// the guardrail answers the gate's first refusal first, so the gate's refusals keep their place ahead of it
+	// the guardrail answers the gate's first refusal first: the gate's refusals stay ahead of it
 	decisionRefusals := evaluated
 	if len(gateRefusals) > 1 {
 		decisionRefusals = append(slices.Clone(gateRefusals), evaluated[1:]...)
@@ -195,8 +186,7 @@ func (r *reactRun) execute(ctx context.Context, conn core.ConnectorRead, activeS
 	return r.deliver(ctx, conn, facts, voieAuto, moved)
 }
 
-// writeGuards walks the guards that come after the decision: the pre-flight of the reaction, the discussion that
-// moved, the earlier reaction of uncertain outcome. The decision refusals arrive assembled, to keep Python's order.
+// The decision refusals arrive assembled, to keep the order of the refusals.
 func (r *reactRun) writeGuards(ctx context.Context, conn core.ConnectorRead, facts reactFacts, voieAuto bool,
 	seal string) ([]core.Refusal, []core.ShownMessage, error) {
 	tr := r.native.rt.tr
@@ -240,16 +230,12 @@ func (r *reactRun) writeGuards(ctx context.Context, conn core.ConnectorRead, fac
 	return refusals, moved, nil
 }
 
-// answer shows the summary of a dry run, which writes nothing.
 func (r *reactRun) answer(reaction string, remove bool, mode core.SendMode, refusals []core.Refusal,
 	moved []core.ShownMessage, voieAuto bool) int {
 	fields := r.summaryFields(mode, reaction, remove, refusals, moved, voieAuto)
 	return succeed(r.native, r.internal, objectOf(fields...), r.warnings, r.wantJSON, r.stdout, r.stderr)
 }
 
-// summaryFields is the summary every reaction answers (`resume` of `cmd_reagir`), in Python's key order, before a
-// reaction that went out adds its proof: authorized or not, simulated or real, the mode, the way, the reaction and
-// its sense, every refusal, the explanation, the conversation, the pre-flight, and what moved since it opened.
 func (r *reactRun) summaryFields(mode core.SendMode, reaction string, remove bool, refusals []core.Refusal,
 	moved []core.ShownMessage, voieAuto bool) []core.Field {
 	tr := r.native.rt.tr
@@ -279,10 +265,8 @@ func (r *reactRun) summaryFields(mode core.SendMode, reaction string, remove boo
 	return fields
 }
 
-// reactMembers reads who is in the conversation and who is meant to be (`membres_du_chat`): the members read again at
-// the source, the expected ones the guard or a confirmed pre-flight names, and the owner's own mail among the expected.
-// A guard written by name is replaced by the account it designates, as the send does. A connector failure is a
-// warning and nobody is seen; any other failure stops the command.
+// A connector failure is a warning and nobody is seen; any other failure stops the command.
+// A guard written by name is replaced by the account it designates, as the send does.
 func (r *reactRun) reactMembers(ctx context.Context, conn core.ConnectorRead, channel map[string]any, target string,
 	guardExpected, confirmed []string) (seen, expected []string, err error) {
 	tr := r.native.rt.tr
@@ -308,7 +292,7 @@ func (r *reactRun) reactMembers(ctx context.Context, conn core.ConnectorRead, ch
 	if readErr != nil {
 		var external *core.ConnectorError
 		if !errors.As(readErr, &external) {
-			return nil, nil, readErr // not a connector failure: the command stops on it, as Python's propagates
+			return nil, nil, readErr // not a connector failure: the command stops on it
 		}
 		r.warnings = append(r.warnings, tr.T("msg.services_envoi.chat_members_not_reread",
 			core.StringParam("erreur", external.Error())))
@@ -329,8 +313,7 @@ func (r *reactRun) reactMembers(ctx context.Context, conn core.ConnectorRead, ch
 	return seen, expected, nil
 }
 
-// loadPreflight reads the pre-flight the reaction names, once (`charger`): a group without a guard reads its confirmed
-// members from it, and its use is checked against the same row.
+// The pre-flight is read once: the expected members and the check of its use come from the same row.
 func (r *reactRun) loadPreflight(ctx context.Context, needed bool) (*store.ReactPreflight, error) {
 	if !needed && r.v.text("preflight") == "" && r.v.flag("simuler") {
 		return nil, nil
@@ -342,7 +325,6 @@ func (r *reactRun) loadPreflight(ctx context.Context, needed bool) (*store.React
 	return &preflight, nil
 }
 
-// verifyPreflight checks the pre-flight of the reaction against what leaves (`verifier`).
 func (r *reactRun) verifyPreflight(ctx context.Context, preflight *store.ReactPreflight, message, channel map[string]any,
 	seal string, commitmentMandate bool, now string) ([]core.Refusal, error) {
 	tr := r.native.rt.tr
@@ -368,9 +350,6 @@ func (r *reactRun) verifyPreflight(ctx context.Context, preflight *store.ReactPr
 		MemberSeal: memberSeal, CommitmentMandate: commitmentMandate, Now: now}, tr), nil
 }
 
-// rereadChat reads the conversation again at the source (`relire_discussion`, the chat half): the messages of others
-// and of the owner since the pre-flight was opened, and — for a reaction that answers a message — the owner's replies
-// after that message, the base counting even when the source did not answer.
 func (r *reactRun) rereadChat(ctx context.Context, conn core.ConnectorRead, facts store.PreflightFacts,
 	channel, message map[string]any, voieAuto bool) (core.RereadSplit, []core.RereadMessage, string, error) {
 	split, state := core.RereadSplit{}, core.RereadNotNeeded
@@ -386,7 +365,7 @@ func (r *reactRun) rereadChat(ctx context.Context, conn core.ConnectorRead, fact
 	replyAfter := ""
 	if voieAuto {
 		replyAfter = rowStringOf(message, "recu_le")
-		if replyAfter != "" && (since == "" || replyAfter < since) { // read from the earlier bound
+		if replyAfter != "" && (since == "" || replyAfter < since) {
 			since = replyAfter
 		}
 	}
@@ -415,8 +394,8 @@ func (r *reactRun) rereadChat(ctx context.Context, conn core.ConnectorRead, fact
 	return split, ownerReplies, core.RereadDone, err
 }
 
-// checkMoved rereads the discussion since the pre-flight was opened (`controle_bouge`): the messages that arrived are
-// shown, and a real reaction is refused until the pre-flight is confirmed again; a dry-run reports and asks nothing.
+// New messages since the pre-flight was opened refuse a real reaction until it is confirmed again;
+// a dry run reports them and asks nothing.
 func (r *reactRun) checkMoved(ctx context.Context, conn core.ConnectorRead, facts store.PreflightFacts,
 	channel, message map[string]any, simulated, voieAuto bool) ([]core.ShownMessage, []core.Refusal, error) {
 	split, ownerReplies, state, err := r.rereadChat(ctx, conn, facts, channel, message, voieAuto)
@@ -453,8 +432,6 @@ func (r *reactRun) checkMoved(ctx context.Context, conn core.ConnectorRead, fact
 	return outcome.Shown, outcome.Refusals, nil
 }
 
-// localActivity reads the local database again (the local reading of `controle_bouge`), with the freshness of the
-// collection. localActive says whether anything local could be checked.
 func (r *reactRun) localActivity(ctx context.Context, facts store.PreflightFacts, channel map[string]any,
 	shown []string) ([]core.RereadMessage, bool, error) {
 	if slices.Contains(core.ActivityExcludedChannelTypes, rowStringOf(channel, "type")) {
@@ -488,12 +465,10 @@ func (r *reactRun) localActivity(ctx context.Context, facts store.PreflightFacts
 	return core.RereadFromActivity(found, tr.Prog), true, nil
 }
 
-// autoSuspended reads the kill switch (`auto_suspendu`).
 func (r *reactRun) autoSuspended(ctx context.Context) (bool, error) {
 	return r.native.db.AutoSuspended(ctx)
 }
 
-// channelLabel is the conversation as the summary names it: its title, else its external reference.
 func (r *reactRun) channelLabel() string {
 	if title := rowStringOf(r.channel, "titre"); title != "" {
 		return title
@@ -501,7 +476,6 @@ func (r *reactRun) channelLabel() string {
 	return refOf(r.channel)
 }
 
-// preflightLabel is the pre-flight the summary names, or the sentence that says a real reaction needs one.
 func (r *reactRun) preflightLabel(tr *core.Translator) string {
 	if reference := r.v.text("preflight"); reference != "" {
 		return reference
@@ -509,8 +483,7 @@ func (r *reactRun) preflightLabel(tr *core.Translator) string {
 	return tr.M("msg.services_reaction.preflight_absent")
 }
 
-// ownerReplies is the owner messages after the one an automatic reaction answers (`reponses_du_titulaire`): those
-// read again at the source and those already in the base, each once, the ones the application wrote left out.
+// The owner's replies leave out the messages the application wrote.
 func (r *reactRun) ownerReplies(ctx context.Context, channel, message map[string]any,
 	read []core.RereadMessage) ([]core.RereadMessage, error) {
 	replyAfter := rowStringOf(message, "recu_le")

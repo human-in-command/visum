@@ -1,5 +1,4 @@
-// Opening the connector of one account from a command. It is the only place of cmd/visum that knows which adapters are
-// ported to Go; a command that needs a connector asks for it here and decides itself what it does of a refusal.
+// the only place of cmd/visum that knows the adapters: a command asks here for a connector
 
 package main
 
@@ -19,9 +18,8 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// newConnectorRegistry registers every adapter shipped with Visum. A connector missing from it is unknown: opening it
-// is refused with the list of the known ones (`Registry.Names`). A trial database (`trial`) locks the
-// registry on the demo connector: it never reaches a real account, and no caller can forget it.
+// a connector missing here is unknown. A trial database locks the registry on the demo connector:
+// it never reaches a real account, and no caller can forget it
 func newConnectorRegistry(tr *core.Translator, trial bool) (*connectors.Registry, error) {
 	registry := connectors.NewRegistry()
 	for _, register := range []func(*connectors.Registry, *core.Translator) error{
@@ -39,9 +37,7 @@ func newConnectorRegistry(tr *core.Translator, trial bool) (*connectors.Registry
 	return registry, nil
 }
 
-// connectorSupportsChats returns a predicate backed by the registered Go adapters so non-chat ":teams" passes
-// can be excluded from collection freshness warnings without hardcoding provider names. A provider whose chats are off
-// has none either.
+// lets freshness warnings skip non-chat ":teams" passes without naming providers; chats off counts as none
 func connectorSupportsChats(tr *core.Translator, conf *core.INIFile) func(string) bool {
 	registry, err := newConnectorRegistry(tr, false)
 	if err != nil {
@@ -52,11 +48,9 @@ func connectorSupportsChats(tr *core.Translator, conf *core.INIFile) func(string
 	}
 }
 
-// processTransport is the one HTTP transport of the process: its connections are shared by every connector opened.
 var processTransport = sync.OnceValue(connectors.NewTransport)
 
-// withTransport gives the environment the transport of the process when the caller brought none: a connector client
-// refuses to open without one.
+// a connector client refuses to open without a transport
 func withTransport(env connectors.Environment) connectors.Environment {
 	if env.Transport == nil {
 		env.Transport = processTransport()
@@ -64,10 +58,8 @@ func withTransport(env connectors.Environment) connectors.Environment {
 	return env
 }
 
-// openConnector opens the connector `name` for an account, nil for the default one. Its secrets and its tokens come from
-// the vault, under the account that core.VaultAccountSlug names: most connectors keep theirs under the default account,
-// whatever the account that is read. What the caller put in env.Account, env.Secrets or env.Tokens is replaced; the
-// caller gives the rest of the environment (configuration, clock, translator; the transport is the process's own unless the caller brings one). It makes no network call.
+// secrets and tokens come from the vault under core.VaultAccountSlug (most connectors use the default account);
+// env.Account, env.Secrets and env.Tokens are replaced. It makes no network call.
 func openConnector(db *store.DB, registry *connectors.Registry, name string, account *core.Compte,
 	env connectors.Environment) (core.ConnectorRead, error) {
 	if db == nil || registry == nil {

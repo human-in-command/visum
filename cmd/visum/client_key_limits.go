@@ -1,6 +1,4 @@
-// The limits of one client key on the command line (#797): `client-key caps ID` sets its own automatic-send caps,
-// `auto suspend|resume --key ID` its own suspension, `mandate set --key ID` its mandates. `state`, `welcome` and `auto
-// state` show the key that calls its own limits. The global caps and the global suspension stay above every key.
+// A key's own caps and suspension (#797) never lift the global ones, which stay above every key.
 
 package main
 
@@ -15,12 +13,10 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// keyOption is the `--key ID` option of a command that acts for one client key.
 func keyOption(help string) optDecl {
 	return optDecl{flag: "--key", dest: "cle_client", kind: optInt, help: help} //nolint:misspell // internal dest name
 }
 
-// clientKeyFailure writes the refusal of a command that names a key: not there, revoked, or a rule of the keys.
 func clientKeyFailure(native nativeRead, internal string, id int64, err error, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	tr := native.rt.tr
@@ -36,10 +32,9 @@ func clientKeyFailure(native nativeRead, internal string, id int64, err error, w
 	}
 }
 
-// keyCapMax is the highest cap a key may have, the bound of the global caps.
+// Same bound as the global caps.
 const keyCapMax = 100000
 
-// clientKeyCapsDecl is the native `client-key caps <id> [--hourly N] [--daily N] [--approval A]`.
 func clientKeyCapsDecl() verbDecl {
 	return verbDecl{
 		internal: "cle-client plafonds", //nolint:misspell // internal command name, translated at the boundary
@@ -55,8 +50,7 @@ func clientKeyCapsDecl() verbDecl {
 	}
 }
 
-// clientKeyCapsVerb answers `client-key caps`: the caps given are set, the other keeps its value. Raising or removing
-// one asks for the owner's approval, as for the global caps.
+// Raising or removing a cap asks for the owner's approval, as for the global caps.
 func clientKeyCapsVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	tr, id := native.rt.tr, v.posInt(0)
@@ -102,7 +96,6 @@ func clientKeyCapsVerb(native nativeRead, v *leafValues, internal string, wantJS
 	), nil, wantJSON, stdout, stderr)
 }
 
-// capsValue is a pair of caps, null for none.
 func capsValue(caps core.AutoSendCaps) core.Value {
 	limit := func(n int) core.Value {
 		if n <= 0 {
@@ -113,8 +106,7 @@ func capsValue(caps core.AutoSendCaps) core.Value {
 	return objectOf(fld("hourly", limit(caps.Hourly)), fld("daily", limit(caps.Daily)))
 }
 
-// setKeySuspended is `auto suspend|resume --key ID`: the switch of one key moves, the global one does not. done is
-// false when the call names no key.
+// Moves the switch of one key, never the global one; done is false when the call names no key.
 func setKeySuspended(native nativeRead, v *leafValues, internal string, suspended bool, approvalID int64,
 	warnings []string, wantJSON bool, stdout, stderr io.Writer) (code int, done bool) {
 	id, named := v.intValue("cle_client") //nolint:misspell // internal dest name
@@ -133,8 +125,7 @@ func setKeySuspended(native nativeRead, v *leafValues, internal string, suspende
 	))), true
 }
 
-// callerKeyFields are the limits of the calling key, as `state`, `welcome` and `auto state` show them: nothing for a
-// call without a key.
+// Only the calling key's own limits; nothing for a call without a key.
 func callerKeyFields(limits *store.CallerKeyLimits, loc *time.Location) []core.Field {
 	if limits == nil {
 		return nil
@@ -148,7 +139,6 @@ func callerKeyFields(limits *store.CallerKeyLimits, loc *time.Location) []core.F
 	))}
 }
 
-// mandateKeyValue is the key a mandate names, null for none.
 func mandateKeyValue(id *int64, label *string) core.Value {
 	if id == nil {
 		return core.NullValue()

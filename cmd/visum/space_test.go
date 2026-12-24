@@ -1,4 +1,3 @@
-// Pure unit tests of `visum space list` value shaping and rendering (no database opened).
 package main
 
 import (

@@ -1,5 +1,3 @@
-// Tests of the shared command-line reading: the global options after the command, the value options
-// of the native commands, and the Python interpreter resolution.
 package main
 
 import (

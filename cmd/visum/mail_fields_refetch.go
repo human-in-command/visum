@@ -1,8 +1,4 @@
-// The native `message refetch-mail-fields` command (visum#816), on the model of `message refetch-source-class`
-// (kept apart from mail_refetch.go, which is at its size limit). The stored mails that lack their typed fields
-// (`message_mail`) are reread at the source, one at a time, paced, within an optional time budget. Dry run by
-// default: nothing is written and no backup is taken. `--apply` backs the database up first, then writes only the
-// typed rows, the address rows and the gone marks. A run cut by --limit or by the budget resumes from the database.
+// dry run by default: --apply backs the database up first, then writes only typed rows, address rows and gone marks
 
 package main
 
@@ -15,15 +11,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// mailFieldsPlan is one account the run reads: its configuration, the mails chosen in it, and, once opened, its
-// connector. Only an account holding a chosen mail is opened.
 type mailFieldsPlan struct {
 	account core.Compte
 	chosen  []core.RefetchMailLine
 	conn    core.ConnectorRead
 }
 
-// mailFieldsAccountReport is one account's counts.
 type mailFieldsAccountReport struct {
 	slug      string
 	provider  string
@@ -32,7 +25,6 @@ type mailFieldsAccountReport struct {
 	remaining int
 }
 
-// mailFieldsReport is the assembled answer of `message refetch-mail-fields`.
 type mailFieldsReport struct {
 	dryRun     bool
 	backup     *string
@@ -46,9 +38,7 @@ type mailFieldsReport struct {
 	message    string
 }
 
-// messageRefetchMailFieldsVerb answers `message refetch-mail-fields` natively: every configured account (or the one
-// --account names) is checked for its mails lacking typed fields, and only those holding one are read. The budget is
-// read as whole seconds.
+// --budget-seconds is read as whole seconds
 func messageRefetchMailFieldsVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
@@ -75,8 +65,7 @@ func messageRefetchMailFieldsVerb(native nativeRead, v *leafValues, internal str
 	return succeed(native, internal, mailFieldsReportValue(report), nil, wantJSON, stdout, stderr)
 }
 
-// mailFieldsBudget reads --budget-seconds: absent is no budget, below 1 is the reference's usage refusal. The
-// second answer says the refusal was already written.
+// no --budget-seconds is no budget; the second answer says a refusal was already written
 func mailFieldsBudget(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) (time.Duration, int, bool) {
 	if !v.has("budget") { //nolint:misspell // internal dest name
@@ -90,9 +79,8 @@ func mailFieldsBudget(native nativeRead, v *leafValues, internal string, wantJSO
 	return time.Duration(n) * time.Second, 0, true
 }
 
-// runRefetchMailFields selects each account's mails first, so that only an account holding one is opened (a
-// messaging account without e-mail is never touched). It then takes the backup once under --apply and walks each
-// planned account: the reads, paced, the budget shared by the whole run, the writes only under --apply.
+// only an account holding a chosen mail is opened (a messaging account without e-mail is never touched)
+// one backup under --apply, before any write; the budget is shared by the whole run
 func runRefetchMailFields(ctx context.Context, native nativeRead, accounts []core.Compte,
 	since string, limit int, budget time.Duration, apply bool) (mailFieldsReport, error) {
 	report := mailFieldsReport{dryRun: !apply}
@@ -162,8 +150,7 @@ func runRefetchMailFields(ctx context.Context, native nativeRead, accounts []cor
 	return report, nil
 }
 
-// mailFieldsWalk runs one account's pass: each chosen mail is reread once, paced; a written batch reaches the base
-// only under --apply. A write error is kept and returned once the pass has run down.
+// a write error is kept and returned once the pass has run down
 func mailFieldsWalk(ctx context.Context, native nativeRead, plan mailFieldsPlan,
 	apply bool, expired func() bool) (core.RefetchMailTally, error) {
 	var writeErr error
@@ -185,8 +172,6 @@ func mailFieldsWalk(ctx context.Context, native nativeRead, plan mailFieldsPlan,
 	return tally, writeErr
 }
 
-// mailFieldsReportValue is the answer data of `message refetch-mail-fields`, with the internal keys of the reference
-// (translated at the boundary by `succeed`).
 func mailFieldsReportValue(report mailFieldsReport) core.Value {
 	perAccount := make([]core.Value, len(report.perAccount))
 	for i, line := range report.perAccount {
@@ -220,7 +205,6 @@ func mailFieldsReportValue(report mailFieldsReport) core.Value {
 	)
 }
 
-// mailFieldsOptions are the options of `message refetch-mail-fields`: the backfill's shared ones and the budget.
 func mailFieldsOptions() []optDecl {
 	options := refetchOptions("arg.message relire-champs-mail", true)
 	budget := optDecl{flag: "--budget-seconds", dest: "budget", kind: optInt, help: "arg.message relire-champs-mail.budget", metavar: "SECONDS"} //nolint:misspell // internal dest name

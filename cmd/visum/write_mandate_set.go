@@ -1,6 +1,5 @@
-// The native `mandate set` (ported from `cmd_mandat_poser` of `assistant/services_regles.py`): a mandate with at
-// least one matrix line, proposed, or active at once when the owner's approval backs it. The lines are checked
-// and their references resolved before anything is written; the end date is read in the configured zone.
+// A mandate is only proposed unless the owner's approval backs it; every line is checked and resolved
+// before anything is written.
 package main
 
 import (
@@ -11,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// mandateSetDecl is the native `mandate set`.
 func mandateSetDecl() verbDecl {
 	return verbDecl{
 		internal: "mandat poser", //nolint:misspell // internal command name, translated at the boundary
@@ -40,7 +38,6 @@ func mandateSetDecl() verbDecl {
 	}
 }
 
-// mandateLineFromOptions is the line the `--send` options describe.
 func mandateLineFromOptions(v *leafValues) core.MandateLineDraft {
 	return core.MandateLineDraft{
 		Channel: textOptPtr(v, "canal"), ChannelType: textOptPtr(v, "canal_type"), Person: textOptPtr(v, "personne"), //nolint:misspell // internal dest names
@@ -49,8 +46,6 @@ func mandateLineFromOptions(v *leafValues) core.MandateLineDraft {
 	}
 }
 
-// resolveMandateLine checks one line and resolves its references (`_ligne`); a refusal is written and its exit
-// code answered with false.
 func resolveMandateLine(native nativeRead, internal string, draft core.MandateLineDraft, defaultMark string,
 	wantJSON bool, stdout, stderr io.Writer) (store.MandateLineRow, int, bool) {
 	send, mark, err := core.CheckMandateLine(draft, defaultMark, native.rt.tr)
@@ -70,7 +65,6 @@ func resolveMandateLine(native nativeRead, internal string, draft core.MandateLi
 		GroupID: ids.GroupID, TopicID: ids.TopicID, Send: send, Mark: mark, MarkedText: draft.MarkedText}, 0, true
 }
 
-// mandateSetVerb answers `mandate set`.
 func mandateSetVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	tr := native.rt.tr
 	fromOptions := mandateLineFromOptions(v)

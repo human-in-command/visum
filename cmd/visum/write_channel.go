@@ -1,8 +1,3 @@
-// The native channel writes (ported from `canal_poser` and `canal_reactif` of `assistant/services_canal.py`):
-// `channel set` registers a conversation and `channel make-reactive` arms, extends or removes its temporary
-// reactive window. The pure window logic is in `internal/core`, the SQL in `internal/store`; this file reads
-// the options, resolves the reference in the store and words the refusals and the response.
-
 package main
 
 import (
@@ -16,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// channelSetDecl is the native `channel set --ref REF --type TYPE [--title TITLE] [--system SYSTEM]`.
 func channelSetDecl() verbDecl {
 	return verbDecl{
 		internal: "canal poser", //nolint:misspell // internal command name, translated at the boundary
@@ -32,7 +26,6 @@ func channelSetDecl() verbDecl {
 	}
 }
 
-// channelMakeReactiveDecl is the native `channel make-reactive CANAL [--minutes N] [--remove]`.
 func channelMakeReactiveDecl() verbDecl {
 	return verbDecl{
 		internal: "canal reactif", //nolint:misspell // internal command name, translated at the boundary
@@ -47,7 +40,6 @@ func channelMakeReactiveDecl() verbDecl {
 	}
 }
 
-// channelSetVerb answers `channel set`.
 func channelSetVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ref := v.text("ref")
 	system := v.text("systeme")
@@ -72,7 +64,6 @@ func channelSetVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	), nil, wantJSON, stdout, stderr)
 }
 
-// channelMakeReactiveVerb answers `channel make-reactive`.
 func channelMakeReactiveVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ref := strings.TrimSpace(v.pos(0))
@@ -118,8 +109,6 @@ func channelMakeReactiveVerb(native nativeRead, v *leafValues, internal string, 
 	return succeed(native, internal, objectOf(fields...), warnings, wantJSON, stdout, stderr)
 }
 
-// channelMakeReactiveFailure maps a `channel make-reactive` store error to its catalogue refusal: an
-// ambiguous reference, a non-reactive conversation type, an unknown channel or an out-of-range duration.
 func channelMakeReactiveFailure(native nativeRead, internal, ref string, err error, wantJSON bool, stdout, stderr io.Writer) int {
 	var ambiguous *store.ChannelAmbiguousError
 	if errors.As(err, &ambiguous) {
@@ -153,9 +142,6 @@ func channelMakeReactiveFailure(native nativeRead, internal, ref string, err err
 	return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 }
 
-// channelReactiveWindowWarning returns the outside-collection-window warning when the reactive window is
-// active but the current instant is outside the collection window. The bound itself is now + duration,
-// never a window edge.
 func channelReactiveWindowWarning(native nativeRead, active bool) ([]string, error) {
 	if !active {
 		return nil, nil
@@ -172,8 +158,7 @@ func channelReactiveWindowWarning(native nativeRead, active bool) ([]string, err
 	return nil, nil
 }
 
-// collectionWindow reads the general collection window for the outside-window warning. The reactive bound
-// itself is now + duration (`core.ReactiveEnd`), never a window edge.
+// Read for the warning only: the reactive bound is now + duration (core.ReactiveEnd), never a window edge.
 func collectionWindow(conf *core.INIFile) (start, end int, weekdaysOnly bool, startText, endText string, err error) {
 	start, end, weekdaysOnly, err = core.CollectionWindow(conf)
 	if err != nil {

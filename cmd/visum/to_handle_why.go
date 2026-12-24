@@ -1,6 +1,3 @@
-// The follow part of `to-handle --why` (visum#808): the rule that decided, its priority, what it matched,
-// outranked and was excluded; in text mode, all of it on one line.
-
 package main
 
 import (
@@ -20,7 +17,6 @@ func followMatchedValue(matched []core.FollowMatchedFact) core.Value {
 	return core.ListValue(out)
 }
 
-// addFollowWhy adds the explanation to one entry of `--why`.
 func addFollowWhy(obj *core.OrderedObject, entry store.TriageWhyEntry, name core.FollowRefName,
 	tr *core.Translator, wantJSON bool) {
 	why := entry.Follow

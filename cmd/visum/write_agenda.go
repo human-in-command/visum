@@ -1,7 +1,3 @@
-// The six calendar write verbs (ported from `_ecriture` and `cmd_*` of `assistant/services_agenda.py`): `agenda reply`,
-// `agenda create`, `agenda meeting`, `agenda modify`, `agenda delete`, and `agenda block remove`. Guard evaluation,
-// `--dry-run` and native refusals are here; a write every guardrail lets through is delivered by
-// write_agenda_deliver.go. A connector without a calendar goes through the guardrails and fails at the request.
 package main
 
 import (
@@ -206,8 +202,8 @@ func (c *agendaWriteCall) routeProvider(ctx context.Context) (string, *core.Comp
 	return activeSystemOf(c.native.conf), nil, nil
 }
 
-// newEventRoute is where a creation without any filter goes (`_ecriture`): the active connector writes it, and the
-// first active account, which may be of another system, gives its secrets and its agenda.
+// Without any filter, the active connector writes, while the first active account, which may be of
+// another system, gives its secrets and its agenda.
 func (c *agendaWriteCall) newEventRoute(accounts []core.Compte, bySlug map[string]core.Espace) (string, *core.Compte) {
 	system := demo.Name
 	if !c.trial {
@@ -241,8 +237,7 @@ func filterExplicitProvider(accounts []core.Compte, bySlug map[string]core.Espac
 	return filter.Connector, nil, nil
 }
 
-// unusableConnector refuses a system no connector answers to, and one a trial database locks out (`charger`). A
-// connector that is there but has no calendar passes: the request preview says what it cannot do.
+// A connector without a calendar passes: the request preview says what it cannot do.
 func unusableConnector(native nativeRead, system string, trial bool) error {
 	registry, err := newConnectorRegistry(native.rt.tr, trial)
 	if err != nil {
@@ -498,8 +493,7 @@ func (c *agendaWriteCall) loadSealedPreflight(ctx context.Context, preflightRef 
 	}, 0, false
 }
 
-// trialNoCalendar is the refusal of a calendar write on a trial database: it has no calendar to write in, whatever
-// the account asked for (#931).
+// A trial database has no calendar, whatever the account asked for (#931).
 func trialNoCalendar(tr *core.Translator) error {
 	return &core.AppError{Code: core.CodeUnsupportedCapability, Reason: tr.T("msg.demo.no_calendar")}
 }

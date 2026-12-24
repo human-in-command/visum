@@ -9,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// fillGapsFixture is a plan of two fills (the first with an assumed start) and one gap left out, with its outcomes.
 func fillGapsFixture() (core.GapFillPlan, []store.GapFillOutcome) {
 	first := core.GapFill{Gap: core.RecordedGap{ID: 7, Connector: "imap", Account: "pro", Channel: "INBOX"},
 		From: "2026-03-01T08:00:00Z", To: "2026-03-05T18:00:00Z", AssumedStart: true}

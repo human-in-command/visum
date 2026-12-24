@@ -1,7 +1,4 @@
-// The guardrails of the native `send` (ported from `cmd_envoyer` of `assistant/services_envoi.py`, between the source
-// and the reservation): the mode locked with the topic of the pre-flight, a mark asked with `--mark`, the members of the
-// conversation read again, the body that would leave, the rules of the send, the pre-flight it presents, and the
-// conversation read again since. Every refusal that applies is gathered, in Python's order, before any answer.
+// every refusal that applies is gathered, in Python's order, before any answer
 
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
@@ -14,11 +11,10 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// sendCheck is what the guardrails of one send found.
 type sendCheck struct {
 	facts                store.SendFacts
 	defaultMark          string
-	mode                 core.SendMode // the mode, with the mark asked when there is one
+	mode                 core.SendMode
 	target               string
 	seen                 []string // the members read again, nil when they were not
 	expected             []string // the members meant to be there, nil when nobody confirmed them
@@ -32,13 +28,12 @@ type sendCheck struct {
 	autoBlockAttachments bool
 	refusals             []core.Refusal
 	moved                *sendMoved
-	markApproval         *int64                     // the approval behind a switch of mark, nil without
-	images               []core.InspectedAttachment // the inline images, numbered for the hosted contents
-	imageContents        map[string][]byte          // their contents, by name
+	markApproval         *int64 // the approval behind a switch of mark, nil without
+	images               []core.InspectedAttachment
+	imageContents        map[string][]byte
 	imageRefusals        []core.Refusal
 }
 
-// check runs every guardrail, then answers the dry run or the refusal, or delivers the send.
 func (r *sendRun) check(ctx context.Context) int {
 	declared := core.SendDeclaredTopic{Present: r.declared != nil}
 	if r.declared != nil {
@@ -97,8 +92,7 @@ func (r *sendRun) check(ctx context.Context) int {
 	return r.deliver(ctx, c)
 }
 
-// qualifyTopicFix tells, on a missing proposal, that the topic the pre-flight declared is not the one of the message,
-// so the matrix did not use it: the fix of the refusal then names the command that makes the message carry it.
+// a declared topic that is not the message's is not used by the matrix: the fix names how to make it carry it
 func (r *sendRun) qualifyTopicFix(ctx context.Context, c *sendCheck) error {
 	if r.declared == nil || r.declared.TopicID == nil || r.target.Message == nil {
 		return nil
@@ -124,8 +118,6 @@ func (r *sendRun) qualifyTopicFix(ctx context.Context, c *sendCheck) error {
 	return nil
 }
 
-// sendFacts locks the mode of the send and reads what its guardrails weigh: those of the message answered, or of the
-// people a first message goes to, with what the creation of their conversation would take.
 func (r *sendRun) sendFacts(ctx context.Context, declared core.SendDeclaredTopic) (store.SendFacts, error) {
 	if r.first == nil {
 		return r.native.db.SendFactsOf(ctx, store.SendFactsInput{Target: r.target, Declared: declared,
@@ -140,7 +132,7 @@ func (r *sendRun) sendFacts(ctx context.Context, declared core.SendDeclaredTopic
 	return facts, r.readCreation(ctx)
 }
 
-// ownerMail is the owner's address at the source (`moi`), "" when the source does not answer.
+// "" when the source does not answer
 func (r *sendRun) ownerMail(ctx context.Context) string {
 	owner, err := r.connector.Owner(ctx)
 	if err != nil {
@@ -149,8 +141,7 @@ func (r *sendRun) ownerMail(ctx context.Context) string {
 	return owner.Mail
 }
 
-// readMembers is `membres_du_chat`: who is meant to be in the conversation, and who is there, read again at the
-// source. The members that cannot be read again are a warning here and a refusal of the guardrail.
+// members that cannot be read again are a warning here and a refusal of the guardrail
 func (r *sendRun) readMembers(ctx context.Context, c *sendCheck) error {
 	channelType, ref := cmdRowString(r.target.Channel, "type"), cmdRowString(r.target.Channel, "ref_externe")
 	c.target = core.SendTargetKind(channelType, len(c.facts.GuardMembers) > 0 && channelType != core.ChannelMail)
@@ -196,8 +187,6 @@ func (r *sendRun) readMembers(ctx context.Context, c *sendCheck) error {
 	return nil
 }
 
-// render builds the text and the body that would leave, and answers the refusals proper to a send
-// (`controles_locaux`). A plain-text connector sends no HTML, nor does a mail.
 func (r *sendRun) render(ctx context.Context, c *sendCheck) ([]core.Refusal, error) {
 	tr := r.native.rt.tr
 	caps := r.connector.Capabilities()
@@ -227,8 +216,7 @@ func (r *sendRun) render(ctx context.Context, c *sendCheck) ([]core.Refusal, err
 		Closed: core.SendClosedReason(caps.Source, draftOnly, tr)}, tr), nil
 }
 
-// filterUnsupportedChannelRefusals drops EvaluateSend's empty-target unsupported_channel refusal when c.target == ""
-// so LocalSendRefusals alone emits the single refusal naming canal["type"], matching Python.
+// an empty target would be refused twice: only LocalSendRefusals names canal["type"], as Python does
 func filterUnsupportedChannelRefusals(refusals []core.Refusal) []core.Refusal {
 	out := make([]core.Refusal, 0, len(refusals))
 	for _, ref := range refusals {
@@ -239,8 +227,6 @@ func filterUnsupportedChannelRefusals(refusals []core.Refusal) []core.Refusal {
 	return out
 }
 
-// evaluate gathers the refusals of the rules of the send (`controler_envoi`), the local ones, the ones of the mark,
-// then the last checks of the proposal and of the message.
 func (r *sendRun) evaluate(c *sendCheck, local, override []core.Refusal) {
 	tr := r.native.rt.tr
 	if r.target.Proposal != nil {
@@ -285,8 +271,6 @@ func (r *sendRun) autoBlockAttachmentsRefusals(c *sendCheck) []core.Refusal {
 		r.v.all("inline"), c.images, r.native.rt.tr)
 }
 
-// sendAutoBlockAttachmentsRefusals checks whether an automatic send carrying inline files/images
-// must be refused when `auto_block_attachments` is enabled.
 func sendAutoBlockAttachmentsRefusals(blocked, autoWay bool, proposal core.ProposalDecision,
 	approval core.ApprovalEvidence, verifyMode string, inlineArgs []string, images []core.InspectedAttachment,
 	tr *core.Translator) []core.Refusal {
@@ -295,8 +279,7 @@ func sendAutoBlockAttachmentsRefusals(blocked, autoWay bool, proposal core.Propo
 	return core.EvaluateAutoBlockAttachments(blocked, automatic, hasAttachments, tr)
 }
 
-// memberEvidence is who is in the conversation and who is meant to be. A first message checks a chat as one-to-one
-// only when it exists and is one (`chat_individuel`), and no group against members confirmed at the pre-flight.
+// a first message counts as one-to-one only when the chat already exists and is one
 func (r *sendRun) memberEvidence(c *sendCheck) core.MemberEvidence {
 	channelType := cmdRowString(r.target.Channel, "type")
 	ev := core.MemberEvidence{OneToOne: channelType == core.ChannelTypeChat1a1 || channelType == core.ChannelNotes,
@@ -309,9 +292,7 @@ func (r *sendRun) memberEvidence(c *sendCheck) core.MemberEvidence {
 	return ev
 }
 
-// preflightRefusals checks the pre-flight the send presents (`verifier`): confirmed, bound to this text, this
-// conversation, these people and this action, and the owner's agreement behind a commitment. As in Python, a send binds
-// neither a space nor an account, and members that were not read again are not compared with the sealed ones.
+// as in Python, a send binds no space nor account, and members not read again are not compared with the sealed ones
 func (r *sendRun) preflightRefusals(c *sendCheck) []core.Refusal {
 	tr := r.native.rt.tr
 	check := core.AgreementCheck{Approval: c.approval, VerifyMode: r.verify, Text: r.text,
@@ -350,8 +331,7 @@ func (r *sendRun) preflightRefusals(c *sendCheck) []core.Refusal {
 	return append(core.EvaluatePreflightUse(&sealed, use, tr), r.sealedImageRefusals(c)...)
 }
 
-// sealedForSend is the stored pre-flight as a send checks it. The composition sealed at the confirmation is compared
-// only when the send read the members again (`empreinte_membres` of both sides known), as Python does.
+// the sealed composition is compared only when the send read the members again, as Python does
 func sealedForSend(f store.PreflightFacts, memberSeal string) core.SealedPreflight {
 	sealed := core.SealedPreflight{ID: f.ID, State: f.State, ExpiresAt: f.ExpiresAt, Action: f.Action,
 		EventID: f.EventID, MessageID: f.MessageID, SendID: f.SendID, Commitment: f.Commitment, TextSeal: f.TextSeal}
@@ -370,7 +350,6 @@ func sealedForSend(f store.PreflightFacts, memberSeal string) core.SealedPreflig
 	return sealed
 }
 
-// interlocutorIDs are the people the send goes to that have a record (`inter_ids`).
 func interlocutorIDs(c *sendCheck) []int64 {
 	ids := []int64{}
 	for _, who := range c.facts.Interlocutors {
@@ -381,7 +360,6 @@ func interlocutorIDs(c *sendCheck) []int64 {
 	return ids
 }
 
-// summary is the answer of the dry run (`resume`).
 func (r *sendRun) summary(c *sendCheck) core.Value {
 	if r.first != nil {
 		return core.FirstSendSummaryValue(r.firstSummaryOf(c), r.native.rt.tr)
@@ -389,7 +367,6 @@ func (r *sendRun) summary(c *sendCheck) core.Value {
 	return core.SendSummaryValue(r.summaryOf(c), r.native.rt.tr)
 }
 
-// summaryOf is what the dry run reports, which a real send completes.
 func (r *sendRun) summaryOf(c *sendCheck) core.SendSummary {
 	s := core.SendSummary{Mode: c.mode, DefaultMark: c.defaultMark, AutoWay: c.autoWay, Simulated: r.simulated,
 		TargetKind: c.target, MarkedText: c.markedText, HTML: c.html, Refusals: c.refusals, Channel: r.channelName(),

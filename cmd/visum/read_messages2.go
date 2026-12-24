@@ -1,7 +1,3 @@
-// The JSON data objects of the native message readings (issue #402): internal keys in the
-// reference order, translated at the output boundary like every native command. The sentence
-// blocks the store leaves as ids or flags (quoted cut, attachments to summarise, images, the
-// owner-not-in-recipients note, the partial-reading line) are worded here, with the translator.
 package main
 
 import (
@@ -12,8 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// messageSummaryObject is one short message line (`resume_message`), with its preview when
-// withPreview holds (the context reading drops it for the whole text).
 func messageSummaryObject(line store.MessageSummaryLine, withPreview bool) core.OrderedObject {
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(line.ID)),
@@ -39,7 +33,6 @@ func messageSummaryObject(line store.MessageSummaryLine, withPreview bool) core.
 	return obj
 }
 
-// messageSummaryValue is one summary with its follow rule and source flag (`_messages_resumes`).
 func messageSummaryValue(line store.MessageSummaryLine) core.Value {
 	obj := messageSummaryObject(line, true)
 	if line.FollowRule != nil {
@@ -51,7 +44,6 @@ func messageSummaryValue(line store.MessageSummaryLine) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// messageModeValue is the `mode` resume of one message (`resume_mode`).
 func messageModeValue(mode *core.SendMode) core.Value {
 	if mode == nil {
 		return core.NullValue()
@@ -65,8 +57,7 @@ func messageModeValue(mode *core.SendMode) core.Value {
 	)
 }
 
-// messageShowValue is the answer of `message show` (`message_voir`): the local view, and the
-// `frais` object of the `--fresh` reread when the caller read one (nil otherwise).
+// frais is the `--fresh` reread, nil when the caller read none.
 func messageShowValue(result store.MessageShowResult, frais *core.Value, native nativeRead) core.Value {
 	obj := messageSummaryObject(result.MessageSummaryLine, true)
 	obj.Set("edited_at", nullableTextValue(result.EditedLocal))
@@ -142,14 +133,11 @@ func messageShowValue(result store.MessageShowResult, frais *core.Value, native 
 	return core.ObjectValue(obj)
 }
 
-// appendAttachmentsValue sets the pieces block of `message show` in its reference position: the
-// list (or null when none is listed), what remains to summarise and the images line.
 func appendAttachmentsValue(obj *core.OrderedObject, result store.MessageShowResult, native nativeRead) {
 	appendAttachmentsBlock(obj, result.ID, store.MessageAttachments{NotListed: result.AttachmentsNotListed,
 		Lines: result.Attachments, ToSummarise: result.ToSummarise, Images: result.ImageAttachments}, native)
 }
 
-// appendAttachmentsBlock is the pieces block both `message show` and `attachment list` answer (`_pieces_connues`).
 func appendAttachmentsBlock(obj *core.OrderedObject, messageID int64, block store.MessageAttachments, native nativeRead) {
 	if block.NotListed {
 		obj.Set("pieces", core.NullValue())                                                                          //nolint:misspell // internal key, translated at the boundary
@@ -198,12 +186,10 @@ func appendAttachmentsBlock(obj *core.OrderedObject, messageID int64, block stor
 		core.IntParam("n", int64(len(block.Images))), core.StringParam("commandes", strings.Join(commands, ", "))))) //nolint:misspell // French locale term shared with Python
 }
 
-// int64Text is a decimal id as written in a sentence.
 func int64Text(id int64) string {
 	return strconv.FormatInt(id, 10)
 }
 
-// recipientsValue is the stored recipients of a mail (`destinataires_mail`).
 func recipientsValue(recipients *store.MessageRecipients, native nativeRead) core.Value {
 	values := make([]core.Value, len(recipients.List))
 	for i, entry := range recipients.List {
@@ -224,7 +210,6 @@ func recipientsValue(recipients *store.MessageRecipients, native nativeRead) cor
 	)
 }
 
-// recentConversationValue is the recent conversation around a message (`discussion_recente`).
 func recentConversationValue(items []store.RecentMessageLine, native nativeRead) core.Value {
 	values := make([]core.Value, len(items))
 	for i, item := range items {
@@ -240,7 +225,6 @@ func recentConversationValue(items []store.RecentMessageLine, native nativeRead)
 	return core.ListValue(values)
 }
 
-// afficheAuthor is `auteur_affiche` for one recent message.
 func afficheAuthor(item store.RecentMessageLine, native nativeRead) string {
 	if item.Sender != nil && (*item.Sender == "assistant" || *item.Sender == "assistant_presume") { //nolint:misspell // stored sender values, shared with Python
 		return "[agent]"
@@ -254,7 +238,6 @@ func afficheAuthor(item store.RecentMessageLine, native nativeRead) string {
 	return *item.Author
 }
 
-// contextMessageValue is the answer of `context message` (`contexte_message`), empty blocks omitted.
 func contextMessageValue(result store.ContextMessageResult, native nativeRead) core.Value {
 	obj := core.NewOrderedObject()
 	message := messageSummaryObject(result.Message.MessageSummaryLine, false)
@@ -303,7 +286,6 @@ func contextMessageValue(result store.ContextMessageResult, native nativeRead) c
 	return core.ObjectValue(obj)
 }
 
-// contextPersonValue is the answer of `context person` (`contexte_personne`).
 func contextPersonValue(result store.ContextPersonResult, native nativeRead) core.Value {
 	recent := make([]core.Value, len(result.RecentMessages))
 	for i, line := range result.RecentMessages {
@@ -325,7 +307,6 @@ func contextPersonValue(result store.ContextPersonResult, native nativeRead) cor
 	return core.ObjectValue(obj)
 }
 
-// contextCaseValue is the answer of `context case` (`contexte_dossier`).
 func contextCaseValue(result store.ContextCaseResult, native nativeRead) core.Value {
 	people := make([]core.Value, len(result.People))
 	for i, profile := range result.People {
@@ -347,7 +328,6 @@ func contextCaseValue(result store.ContextCaseResult, native nativeRead) core.Va
 	return core.ObjectValue(obj)
 }
 
-// ruleLinesValue is a list of context rules.
 func ruleLinesValue(lines []store.RuleLine) core.Value {
 	values := make([]core.Value, len(lines))
 	for i, line := range lines {
@@ -356,7 +336,6 @@ func ruleLinesValue(lines []store.RuleLine) core.Value {
 	return core.ListValue(values)
 }
 
-// applicableMandatesValue is the matrix rules aiming at a context (Python applicable-mandates helper).
 func applicableMandatesValue(lines []store.ApplicableMandateLine) core.Value {
 	values := make([]core.Value, len(lines))
 	for i, line := range lines {
@@ -373,7 +352,6 @@ func applicableMandatesValue(lines []store.ApplicableMandateLine) core.Value {
 	return core.ListValue(values)
 }
 
-// replyHistoryValue is the past proposals and sends of a context (`_historique_envois`).
 func replyHistoryValue(history store.SendHistory) core.Value {
 	proposals := make([]core.Value, len(history.Proposals))
 	for i, entry := range history.Proposals {
@@ -407,7 +385,6 @@ func replyHistoryValue(history store.SendHistory) core.Value {
 	)
 }
 
-// recentLogValue is the recent log entries of a context (`journal_lister`).
 func recentLogValue(lines []store.ContextLogLine) core.Value {
 	values := make([]core.Value, len(lines))
 	for i, entry := range lines {
@@ -430,8 +407,7 @@ func recentLogValue(lines []store.ContextLogLine) core.Value {
 	return core.ListValue(values)
 }
 
-// channelLineValue is one known conversation (`canal_lister`): a conversation never messaged
-// keeps its null `dernier`, as the reference answers it.
+// A conversation never messaged keeps a null `dernier`.
 func channelLineValue(line store.ChannelLine) core.Value {
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(line.ID)),
@@ -450,7 +426,6 @@ func channelLineValue(line store.ChannelLine) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// reactiveChannelValue is one conversation in reactive mode (`canal_reactifs`).
 func reactiveChannelValue(line store.ReactiveChannelLine) core.Value {
 	return objectOf(
 		fld("canal", core.IntValue(line.Channel)),   //nolint:misspell // internal key, translated at the boundary
@@ -463,7 +438,6 @@ func reactiveChannelValue(line store.ReactiveChannelLine) core.Value {
 	)
 }
 
-// exchangesValue is the answer of `exchanges` (`echanges`), coverage block included.
 func exchangesValue(result store.ExchangesResult, native nativeRead, coverage *store.CollectionCoverageBlock) core.Value {
 	entries := make([]core.Value, len(result.Exchanges))
 	for i, entry := range result.Exchanges {
@@ -493,7 +467,6 @@ func exchangesValue(result store.ExchangesResult, native nativeRead, coverage *s
 	return core.ObjectValue(obj)
 }
 
-// exchangesSubject is who or what the exchanges are read from: the person, or the conversation.
 func exchangesSubject(result store.ExchangesResult) core.Field {
 	if c := result.Conversation; c != nil {
 		return fld("conversation", objectOf(
@@ -510,7 +483,6 @@ func exchangesSubject(result store.ExchangesResult) core.Field {
 	))
 }
 
-// exchangeEntryValue is one exchange (`presenter`).
 func exchangeEntryValue(entry core.ExchangeEntry) core.Value {
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(entry.ID)),
@@ -528,7 +500,6 @@ func exchangeEntryValue(entry core.ExchangeEntry) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// partialReadingSentence is `indice`: a newer exchange stands outside the filtered reading.
 func partialReadingSentence(partial *store.PartialReadingLine, name, slug string, native nativeRead) string {
 	ref := slug
 	if ref == "" {
@@ -543,7 +514,6 @@ func partialReadingSentence(partial *store.PartialReadingLine, name, slug string
 		core.StringParam("quand", when), core.StringParam("ref", ref)) //nolint:misspell // internal param names
 }
 
-// coverageValue is the `couverture` block of a filtered reading.
 func coverageValue(block *store.CollectionCoverageBlock) core.Value {
 	accounts := make([]core.Value, len(block.Accounts))
 	for i, account := range block.Accounts {
@@ -559,7 +529,7 @@ func coverageValue(block *store.CollectionCoverageBlock) core.Value {
 	)
 }
 
-// shownNatureValue is the nature of a person, null when the key is not shown it, as on their card.
+// Null when the key is not shown the nature, as on the person's card.
 func shownNatureValue(nature string) core.Value {
 	if nature == "" {
 		return core.NullValue()

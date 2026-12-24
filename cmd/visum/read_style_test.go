@@ -1,6 +1,3 @@
-// Pure unit tests of the native `style import` and `style seed` helpers (issue #445): the wildcard
-// person references, the typed reading of one import item, the weak proposal built from profile
-// facts and its weakest source. No database is opened here.
 package main
 
 import (

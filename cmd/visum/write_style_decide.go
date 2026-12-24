@@ -1,7 +1,4 @@
-// The native owner-gated style decision commands (issue #446): `style validate` promotes a
-// proposed style row (with optional `--correct` overrides creating a new version and closing the
-// prior proposal and any standing validated row for the same scope), and `style refuse` declines a
-// standing style row. Both enforce state-conflict checks and `--approval` before writing.
+// Owner-gated style decisions: the state conflict and `--approval` are checked before any write.
 package main
 
 import (
@@ -15,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// styleValidateDecl is the native `style validate ID --approval REF [--correct FIELD=VALUE ...]`.
 func styleValidateDecl() commandDecl {
 	return commandDecl{
 		options: []optDecl{
@@ -26,7 +22,6 @@ func styleValidateDecl() commandDecl {
 	}
 }
 
-// styleRefuseDecl is the native `style refuse ID --approval REF`.
 func styleRefuseDecl() commandDecl {
 	return commandDecl{
 		options:     []optDecl{approvalOption(true)},
@@ -34,8 +29,6 @@ func styleRefuseDecl() commandDecl {
 	}
 }
 
-// styleValidateVerb answers `style validate` natively (`style_valider`): lookup, state-conflict
-// check, `--correct` parsing/validation, approval gate, then traced store writes.
 func styleValidateVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	row, outcome := styleDecisionRow(native, v, internal, wantJSON, stdout, stderr)
@@ -77,8 +70,6 @@ func styleValidateVerb(native nativeRead, v *leafValues, internal string, wantJS
 	return succeed(native, internal, core.ObjectValue(obj), nil, wantJSON, stdout, stderr)
 }
 
-// styleRefuseVerb answers `style refuse` natively (`style_refuser`): lookup, state-conflict check,
-// approval gate, then traced store write.
 func styleRefuseVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	row, outcome := styleDecisionRow(native, v, internal, wantJSON, stdout, stderr)
@@ -107,7 +98,6 @@ func styleRefuseVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// styleDecisionRow parses the positional id and loads the target `style_titulaire` row (`trouver`).
 func styleDecisionRow(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) (store.StyleDecisionRow, *gateOutcome) {
 	raw := v.pos(0)

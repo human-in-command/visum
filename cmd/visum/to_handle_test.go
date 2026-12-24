@@ -1,6 +1,3 @@
-// Tests of the native `to-handle` command on a fresh temporary database: the grouped and
-// per-message views empty, the explained state of a missing message, the parser refusals of
-// `--why` and `--checkpoint`, and the first checkpoint.
 package main
 
 import (

@@ -1,9 +1,3 @@
-// The native case writes (ported from `dossier_ouvrir`, `dossier_etat`, `dossier_lier` and
-// `dossier_delier` of `assistant/services_memoire.py`): `case open` opens a case with its burst,
-// `case state` changes its status with the closure cascade, `case link` attaches an external
-// object and `case unlink` removes one on the owner's approval. The SQL is the store's, the pure
-// rules the core's; this file reads the options, gates the approvals and words the refusals.
-
 //nolint:misspell // the internal command names of the registry are French, byte for byte
 package main
 
@@ -19,8 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// caseOpenDecl is the native
-// `case open <title> [--topic ...] [--deadline ...] [--person ...] [--from-message ...] [--state ...] [--never-retry]`.
 func caseOpenDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "title", required: true, help: "arg.case open.title"}},
@@ -35,8 +27,6 @@ func caseOpenDecl() commandDecl {
 	}
 }
 
-// caseStateDecl is the native
-// `case state <id> --state <state> [--reason ...] [--deadline ...] [--dry-run] [--approval ...]`.
 func caseStateDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "id", required: true, help: "arg.case state.id"}},
@@ -50,7 +40,6 @@ func caseStateDecl() commandDecl {
 	}
 }
 
-// caseLinkDecl is the native `case link <id> <system> <value> [--type ...] [--caption ...]`.
 func caseLinkDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{
@@ -63,7 +52,6 @@ func caseLinkDecl() commandDecl {
 	}
 }
 
-// caseUnlinkDecl is the native `case unlink <id> --approval <reference>`.
 func caseUnlinkDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.dossier delier.id"}},
@@ -71,7 +59,6 @@ func caseUnlinkDecl() commandDecl {
 	}
 }
 
-// caseOpenVerb answers `case open`.
 func caseOpenVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	title := pythonStrip(v.pos(0))
 	if title == "" {
@@ -143,7 +130,6 @@ func caseOpenVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return succeed(native, internal, objectOf(fields...), warnings, wantJSON, stdout, stderr)
 }
 
-// caseStateVerb answers `case state`.
 func caseStateVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	raw := v.pos(0)
 	id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
@@ -200,7 +186,6 @@ func caseStateVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	return succeed(native, internal, objectOf(fields...), nil, wantJSON, stdout, stderr)
 }
 
-// caseLinkVerb answers `case link`.
 func caseLinkVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	raw := v.pos(0)
 	id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
@@ -239,8 +224,7 @@ func caseLinkVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return succeed(native, internal, objectOf(fields...), nil, wantJSON, stdout, stderr)
 }
 
-// caseUnlinkVerb answers `case unlink`: the link is read and validated before the approval gate,
-// as the reference reads it, then removed on the owner's approval.
+// The link is read and validated before the approval gate, as the reference does.
 func caseUnlinkVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	raw := v.pos(0)
 	id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
@@ -281,9 +265,7 @@ func caseUnlinkVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, objectOf(fields...), nil, wantJSON, stdout, stderr)
 }
 
-// resolveCasePerson resolves one `case open --person` reference: the reading of
-// `resoudre_personne` without the exactness rule — a fuzzy match stands, and the warning says from
-// where it was resolved.
+// No exactness rule here: a fuzzy match stands, and the warning says what it was resolved from.
 func resolveCasePerson(native nativeRead, ref, internal string, wantJSON bool,
 	stdout, stderr io.Writer, warnings *[]string) (int64, int, bool) {
 	trimmed := strings.TrimSpace(ref)
@@ -308,9 +290,8 @@ func resolveCasePerson(native nativeRead, ref, internal string, wantJSON bool,
 	return person.ID, 0, true
 }
 
-// caseDeadline reads the `--deadline` option and, when it never stood and the case waits for the
-// owner while its state stands, the working-days deadline of `[case] waiting_owner_days`. The
-// current state ("" for a new case) says whether the state stands.
+// The waiting-owner deadline applies only when `--deadline` never stood and the state stands;
+// a current state of "" means a new case.
 func caseDeadline(native nativeRead, v *leafValues, state, current, internal string, wantJSON bool,
 	stdout, stderr io.Writer) (string, int, bool) {
 	if text := textOptPtr(v, "echeance"); text != nil && *text != "" { //nolint:misspell // internal dest name
@@ -331,7 +312,6 @@ func caseDeadline(native nativeRead, v *leafValues, state, current, internal str
 	return parsed, 0, true
 }
 
-// caseDeadlineValue is the `echeance_paris` field: the stored UTC instant as the owner reads it.
 func caseDeadlineValue(raw string, loc *time.Location) core.Value {
 	parsed, err := core.ParseUTC(raw)
 	if err != nil {
@@ -340,8 +320,7 @@ func caseDeadlineValue(raw string, loc *time.Location) core.Value {
 	return core.StringValue(core.LocalISO(parsed, loc))
 }
 
-// waitingOwnerDays is `[case] waiting_owner_days`: the working days before a case waiting for the
-// owner is due, the default when the setting is absent or not a positive count.
+// In working days; the default when the setting is absent or not a positive count.
 func waitingOwnerDays(native nativeRead) int {
 	if days, err := strconv.Atoi(native.conf.Opt("case", "waiting_owner_days")); err == nil && days > 0 {
 		return days

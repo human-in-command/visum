@@ -1,4 +1,3 @@
-// The `exchanges` command: the last exchanges with a person across every channel, or one whole conversation (#911).
 package main
 
 import (
@@ -11,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// exchangesLeaf is the bare `exchanges`.
 func exchangesLeaf() verbDecl {
 	return verbDecl{
 		internal: "echanges", //nolint:misspell // internal command name, translated at the boundary
@@ -30,7 +28,6 @@ func exchangesLeaf() verbDecl {
 	}
 }
 
-// exchangesVerb answers `exchanges` natively.
 func exchangesVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	opts := store.ExchangeOptions{
 		PersonRef:  strings.TrimSpace(v.text("personne")), //nolint:misspell // internal dest name
@@ -71,8 +68,7 @@ func exchangesVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	return succeed(native, internal, exchangesValue(result, native, coverage), warnings, wantJSON, stdout, stderr)
 }
 
-// conversationExchanges answers `exchanges --conversation`: a conversation out of reach, sealed or absent gets the
-// same refusal.
+// A conversation out of reach, sealed or absent gets the same refusal.
 func conversationExchanges(native nativeRead, v *leafValues, internal string, opts store.ExchangeOptions,
 	wantJSON bool, stdout, stderr io.Writer) int {
 	ref := strings.TrimSpace(v.text("discussion"))
@@ -101,7 +97,6 @@ func conversationExchanges(native nativeRead, v *leafValues, internal string, op
 		wantJSON, stdout, stderr)
 }
 
-// exchangesCutWarnings says when older exchanges were left out, and how to read them all.
 func exchangesCutWarnings(native nativeRead, result store.ExchangesResult) []string {
 	if result.TotalFound <= result.Returned {
 		return nil
@@ -110,7 +105,6 @@ func exchangesCutWarnings(native nativeRead, result store.ExchangesResult) []str
 		core.IntParam("total", int64(result.TotalFound)))}
 }
 
-// coverageFiltersOf is the space, category, account and tool cuts of a bare command.
 func coverageFiltersOf(v *leafValues) store.CoverageFilters {
 	return store.CoverageFilters{
 		Space: textOptPtr(v, "espace"), Category: textOptPtr(v, "categorie"), //nolint:misspell // internal dest names
@@ -126,7 +120,6 @@ func channelRefOf(opts store.ExchangeOptions) string {
 	return *opts.ChannelRef
 }
 
-// exchangesFailure maps an exchanges refusal of the store to its catalogue refusal.
 func exchangesFailure(native nativeRead, internal, ref, channelRef string, err error, wantJSON bool, stdout, stderr io.Writer) int {
 	switch {
 	case errors.Is(err, store.ErrChannelNotFound):
@@ -141,5 +134,4 @@ func exchangesFailure(native nativeRead, internal, ref, channelRef string, err e
 	}
 }
 
-// channelTypesText is the exchange channel types cited by the unresolved-channel refusal.
 func channelTypesText() string { return strings.Join(core.ExchangeChannelTypes, ", ") }

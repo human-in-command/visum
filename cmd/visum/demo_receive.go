@@ -1,6 +1,5 @@
-// `visum demo --receive work|home`: a fictional message arrives in the trial database of `--two-spaces`. It goes
-// through the collection pass of a real message, so the wake-up it raises follows the subscriptions, the reach and the
-// wake commands of the client keys. It opens no other file than the trial database and calls no provider.
+// The fictional message goes through the real collection pass.
+// Only the trial database is opened, and no provider is called.
 
 //nolint:misspell // the SQL names and internal French values shared with Python are French, byte for byte
 package main
@@ -17,7 +16,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// demoArrival is the conversation a fictional message arrives in, for one account of the two-spaces trial.
 type demoArrival struct {
 	chatRef, title, author, mail, text string
 }
@@ -29,10 +27,9 @@ var demoArrivals = map[string]demoArrival{
 		"Also, could you bring the photo album on Saturday?"},
 }
 
-// demoMessageAge is how long ago the arriving message was written: past the calm delay, so it wakes at once.
+// Past the calm delay, so the arrival wakes at once.
 const demoMessageAge = (core.CalmMinutes + 1) * time.Minute
 
-// demoArrivalMessage is the message as the source would give it. Pure.
 func demoArrivalMessage(arrival demoArrival, text string, now time.Time) core.SourceMessage {
 	if text == "" {
 		text = arrival.text
@@ -46,20 +43,17 @@ func demoArrivalMessage(arrival demoArrival, text string, now time.Time) core.So
 	}
 }
 
-// demoSource is the trial connector with one message waiting.
 type demoSource struct {
 	core.ConnectorRead
 	channel core.SourceChannel
 	message core.SourceMessage
 }
 
-// Collect gives the waiting message.
 func (s demoSource) Collect(_ context.Context, request core.CollectRequest) (core.Collection, error) {
 	return core.Collection{Channels: []core.SourceChannel{s.channel}, Messages: []core.SourceMessage{s.message},
 		Cursors: request.Cursors}, nil
 }
 
-// receiveDemo delivers one message to an account of an existing two-spaces trial database.
 func receiveDemo(rt runtimeConfig, folder, account, text string) (core.Value, core.Failure) {
 	ctx := context.Background()
 	refused := func(reason string) (core.Value, core.Failure) {
@@ -139,7 +133,7 @@ func receiveDemo(rt runtimeConfig, folder, account, text string) (core.Value, co
 	)), nil
 }
 
-// demoPassConfig is the pass of the arrival: open at every hour, so the trial wakes whenever it is tried.
+// Open at every hour, so the trial wakes whenever it is tried.
 func demoPassConfig(rt runtimeConfig, accountID, spaceID int64, wake core.WakeupNotifier) store.PassConfig {
 	return store.PassConfig{
 		Mode: "reel", AccountID: &accountID, SpaceID: &spaceID, WindowStartHour: 0, WindowEndHour: 24,

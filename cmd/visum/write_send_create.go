@@ -1,8 +1,6 @@
-// The first message that creates its conversation (ported from the write of `envoyer` in
-// `assistant/services_chat.py`): the connector opens the conversation, reads its members again and posts only when they
-// are exactly those expected. The conversation not created yet then takes the real one (`rattacher_chat_cree`). A
-// failure that proves nothing left releases the reservation, and keeps a group opened without a message for the next
-// attempt; any other failure keeps the reservation, and the send follows the conversation that may hold it.
+// A first message posts only when the members read again are exactly those expected. A failure that proves nothing
+// left releases the reservation (keeping a group opened without a message); any other keeps it, so nothing is sent
+// twice.
 
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
@@ -16,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// deliverNew opens the conversation with the first message, and records the conversation it opened.
 func (r *sendRun) deliverNew(ctx context.Context, opener core.ConnectorChatOpener,
 	authorization core.WriteAuthorization, c *sendCheck, d *sendDelivery, plan sendReportPlan) int {
 	opened, err := opener.OpenChat(ctx, authorization, r.newChatWrite(c))
@@ -39,8 +36,6 @@ func (r *sendRun) deliverNew(ctx context.Context, opener core.ConnectorChatOpene
 	return r.complete(ctx, c, d, opened.WriteReceipt, plan)
 }
 
-// newChatWrite is the first message as the connector opens the conversation with it: the person of a conversation of
-// two, or the members of a group with the title the pre-flight sealed and the group a previous attempt left.
 func (r *sendRun) newChatWrite(c *sendCheck) core.NewChatWrite {
 	write := core.NewChatWrite{TargetRef: cmdRowString(r.target.Channel, "ref_externe"), Body: c.markedText,
 		Images: outgoingImages(c)}
@@ -55,7 +50,6 @@ func (r *sendRun) newChatWrite(c *sendCheck) core.NewChatWrite {
 	return write
 }
 
-// createFailed settles a first message that did not open its conversation, or did not post in it.
 func (r *sendRun) createFailed(ctx context.Context, c *sendCheck, d *sendDelivery, cause error) int {
 	tr := r.native.rt.tr
 	var failure *core.ConnectorError
@@ -106,8 +100,6 @@ func (r *sendRun) createFailed(ctx context.Context, c *sendCheck, d *sendDeliver
 	return r.fail(core.UncertainFirstSendFailure(d.reserved.SendID, r.first.names, cause, tr))
 }
 
-// attachChat records the conversation the first message created and its members (`rattacher_chat_cree`), and answers
-// the conversation the send belongs to.
 func (r *sendRun) attachChat(ctx context.Context, chatRef string, members []core.SourcePerson) (int64, error) {
 	owner, err := r.connector.Owner(ctx)
 	if err != nil {

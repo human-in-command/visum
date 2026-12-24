@@ -7,14 +7,11 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// TestWakeupTestExitPerStatus: one run per status gives its exit code. A command that did not start, timed out or
-// ended with a non-zero status is an external failure (exit 4) whose reason is the run's detail; a command that
-// started, a run held by the previous one, and an exit of 0 are no failure.
 func TestWakeupTestExitPerStatus(t *testing.T) {
 	cases := []struct {
 		name string
 		ran  wakeupTestRun
-		want int // the exit code; 0 when the run is no failure
+		want int // 0 when the run is no failure
 	}{
 		{"started", wakeupTestRun{status: "started", detail: "wake started"}, 0},
 		{"held", wakeupTestRun{status: "held", detail: "wake held"}, 0},

@@ -1,5 +1,3 @@
-// The write audit of `state`: the journal against the sends of the database, over the reach of the caller.
-
 package main
 
 import (
@@ -9,8 +7,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// writeAudit counts the journal lines and the real sends since an instant. A key with a reach is told of its own sends
-// alone (visum#932): the two counts are cut to them, so another agent's send raises no alert and is not revealed.
+// A key with a reach counts its own sends alone (visum#932): another agent's send raises no alert and is not
+// revealed.
 func writeAudit(ctx context.Context, native nativeRead, since string) (journal, sends int64, err error) {
 	lines := writesLogLines(native)
 	if native.db.Reach() == nil {

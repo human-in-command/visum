@@ -8,8 +8,6 @@ import (
 	"github.com/human-in-command/visum"
 )
 
-// TestEveryLeafArgumentHasHelpText walks the help catalogue: every option and positional of every leaf command has a
-// help key, and that key exists in both locales. Pure: it reads the embedded catalogues only.
 func TestEveryLeafArgumentHasHelpText(t *testing.T) {
 	c, err := loadHelpCatalogue()
 	if err != nil {
@@ -29,8 +27,6 @@ func TestEveryLeafArgumentHasHelpText(t *testing.T) {
 	}
 }
 
-// TestProposalDecideAnswerHasItsOwnHelp checks that --answer of `proposal decide` lists its four values, and not the
-// calendar text it used to share with `agenda reply`.
 func TestProposalDecideAnswerHasItsOwnHelp(t *testing.T) {
 	en := localeKeys(t, visum.EnJSON)
 	c, err := loadHelpCatalogue()
@@ -55,7 +51,6 @@ func TestProposalDecideAnswerHasItsOwnHelp(t *testing.T) {
 	t.Fatal("proposal decide has no --answer option")
 }
 
-// localeKeys reads the keys of one locale file.
 func localeKeys(t *testing.T, data []byte) map[string]string {
 	t.Helper()
 	keys := map[string]string{}
@@ -65,7 +60,6 @@ func localeKeys(t *testing.T, data []byte) map[string]string {
 	return keys
 }
 
-// requireHelpKey checks one argument: a help key, present in every locale.
 func requireHelpKey(t *testing.T, public, arg string, text catalogueText, locales map[string]map[string]string) {
 	t.Helper()
 	if text.Key == "" {

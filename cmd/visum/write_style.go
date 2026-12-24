@@ -1,7 +1,4 @@
-// The native style write commands (issue #445): `style import` reads a JSON file of style proposals
-// and proposes them (`--dry-run` computes the plan without writing), `style seed` turns the profile
-// style facts into weak proposals. Both are idempotent and never touch a validated line; the
-// owner-gated verbs (`style validate`, `style refuse`) stay with Python.
+// Neither `style import` nor `style seed` ever touches a validated line: validating is the owner's.
 package main
 
 import (
@@ -19,7 +16,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// styleImportDecl is the native `style import --file PATH [--dry-run]`.
 func styleImportDecl() commandDecl {
 	return commandDecl{
 		options: []optDecl{
@@ -29,12 +25,9 @@ func styleImportDecl() commandDecl {
 	}
 }
 
-// errStyleDryRun is the marker error that makes the import transaction roll back.
+// Returned to roll the transaction back: a dry run writes nothing.
 var errStyleDryRun = errors.New("style dry run")
 
-// styleImportVerb answers `style import` (`style importer`): reads a JSON file of style proposals,
-// validates and scopes each one, proposes it in a transaction, and answers a summary. With
-// `--dry-run` the same plan is computed but nothing is written.
 func styleImportVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	file := v.text("fichier") //nolint:misspell // internal dest name
@@ -112,7 +105,6 @@ func styleImportVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// styleImportRecord files one accepted import item in its report bucket.
 func styleImportRecord(rapport *styleImportRapport, entry *styleImportEntry) {
 	switch entry.State {
 	case "cree":
@@ -125,7 +117,6 @@ func styleImportRecord(rapport *styleImportRapport, entry *styleImportEntry) {
 	}
 }
 
-// styleImportRapport is the collected result of `style import`.
 type styleImportRapport struct {
 	DryRun      bool
 	Total       int
@@ -135,7 +126,6 @@ type styleImportRapport struct {
 	Rejects     []styleImportReject
 }
 
-// styleImportEntry is one accepted import item.
 type styleImportEntry struct {
 	Index     int
 	ID        int64
@@ -144,8 +134,6 @@ type styleImportEntry struct {
 	StateText string
 }
 
-// styleImportEntriesValue is the list of accepted import items (`crees` / `nouvelles_versions` /
-// `inchanges`), the unchanged ones carrying their state.
 func styleImportEntriesValue(entries []styleImportEntry, withState bool) core.Value {
 	values := make([]core.Value, len(entries))
 	for i, entry := range entries {
@@ -162,15 +150,13 @@ func styleImportEntriesValue(entries []styleImportEntry, withState bool) core.Va
 	return core.ListValue(values)
 }
 
-// styleImportReject is one rejected import item. Person is the raw person reference of the item
-// (null when the item is not even a JSON object).
+// Person is the item's raw reference, null when the item is not a JSON object.
 type styleImportReject struct {
 	Index   int
 	Person  core.Value
 	Reasons []string
 }
 
-// styleImportRejectsValue is the list of rejected import items (`rejetes`).
 func styleImportRejectsValue(rejects []styleImportReject) core.Value {
 	values := make([]core.Value, len(rejects))
 	for i, reject := range rejects {
@@ -183,8 +169,7 @@ func styleImportRejectsValue(rejects []styleImportReject) core.Value {
 	return core.ListValue(values)
 }
 
-// styleImportItem validates and proposes one import item inside the open transaction. A database
-// failure propagates: the whole import rolls back, exactly as the Python transaction does.
+// A database failure is returned, never turned into a reject: the whole import rolls back.
 func styleImportItem(ctx context.Context, c *sql.Conn, native nativeRead, actor string, index int,
 	rawItem map[string]any, vues map[[5]any]bool) (*styleImportEntry, *styleImportReject, error) {
 	personRaw, _ := rawItem["personne"] //nolint:misspell // stored field name, shared with Python
@@ -220,7 +205,6 @@ func styleImportItem(ctx context.Context, c *sql.Conn, native nativeRead, actor 
 	return &styleImportEntry{Index: index, ID: answer.ID, Person: personSlug, State: answer.Action}, nil, nil
 }
 
-// styleProposalOfItem converts one raw JSON import item into a typed StyleProposal.
 func styleProposalOfItem(raw map[string]any) core.StyleProposal {
 	prop := core.StyleProposal{}
 	if pers, ok := raw["personne"]; ok { //nolint:misspell // stored field name, shared with Python
@@ -262,8 +246,6 @@ func styleProposalOfItem(raw map[string]any) core.StyleProposal {
 	return prop
 }
 
-// styleProposalExamplesOfItem reads the examples of one raw import item: a JSON list directly, or a
-// JSON text holding a list (the stored shape); anything else leaves them invalid.
 func styleProposalExamplesOfItem(raw map[string]any, prop *core.StyleProposal) {
 	ex, ok := raw["exemples"] //nolint:misspell // stored field name, shared with Python
 	if !ok || ex == nil {
@@ -286,7 +268,6 @@ func styleProposalExamplesOfItem(raw map[string]any, prop *core.StyleProposal) {
 	}
 }
 
-// styleExamplesJSON parses examples from a JSON text holding a list.
 func styleExamplesJSON(raw string) ([]string, error) {
 	var decoded []any
 	if err := json.Unmarshal([]byte(raw), &decoded); err != nil {
@@ -299,10 +280,6 @@ func styleExamplesJSON(raw string) ([]string, error) {
 	return out, nil
 }
 
-// styleImportScope resolves the scope of one import item: personne/groupe first, then canal and
-// sujet for every item alike (the Python service resolves them whatever the person branch found).
-// It returns the cle map, the rejection reasons, and the person slug as the report shows it (the
-// wildcard default names `*`, or `groupe:<ref>` when a group narrows it).
 func styleImportScope(ctx context.Context, c *sql.Conn, native nativeRead,
 	raw map[string]any, prop core.StyleProposal) (map[string]any, []string, string) {
 	cle := map[string]any{
@@ -327,8 +304,6 @@ func styleImportScope(ctx context.Context, c *sql.Conn, native nativeRead,
 	return cle, raisons, slug
 }
 
-// styleImportEveryone resolves the wildcard default scope: no person, optionally narrowed by a
-// group; it answers the slug the report shows.
 func styleImportEveryone(ctx context.Context, c *sql.Conn, native nativeRead,
 	raw map[string]any, cle map[string]any, raisons *[]string) string {
 	g, ok := raw["groupe"] //nolint:misspell // stored field name, shared with Python
@@ -348,8 +323,7 @@ func styleImportEveryone(ctx context.Context, c *sql.Conn, native nativeRead,
 	return "groupe:" + ref
 }
 
-// styleImportPerson resolves the person of one import item exactly (an approximate match is
-// refused before anything is written) and answers its slug.
+// An approximate person match is refused before anything is written.
 func styleImportPerson(ctx context.Context, c *sql.Conn, native nativeRead, pers string,
 	cle map[string]any, raisons *[]string) string {
 	person, err := store.ResolvePersonWriteOnConn(ctx, c, pers)
@@ -371,7 +345,6 @@ func styleImportPerson(ctx context.Context, c *sql.Conn, native nativeRead, pers
 	return person.Slug
 }
 
-// styleImportChannel resolves the optional channel of one import item.
 func styleImportChannel(ctx context.Context, c *sql.Conn, native nativeRead,
 	raw map[string]any, cle map[string]any) []string {
 	ch, ok := raw["canal"] //nolint:misspell // stored field name, shared with Python
@@ -386,7 +359,6 @@ func styleImportChannel(ctx context.Context, c *sql.Conn, native nativeRead,
 	return nil
 }
 
-// styleImportTopic resolves the optional topic of one import item: a slug (text), never a number.
 func styleImportTopic(ctx context.Context, c *sql.Conn, native nativeRead,
 	raw map[string]any, cle map[string]any) []string {
 	subj, ok := raw["sujet"] //nolint:misspell // stored field name, shared with Python
@@ -409,8 +381,6 @@ func styleImportTopic(ctx context.Context, c *sql.Conn, native nativeRead,
 	return nil
 }
 
-// stylePersonError words a person resolution failure as the Python service embeds it: the catalogue
-// message of the failure, wrapped in the style person error line.
 func stylePersonError(ctx context.Context, c *sql.Conn, native nativeRead, ref string, err error) string {
 	tr := native.rt.tr
 	detail := err.Error()
@@ -426,7 +396,6 @@ func stylePersonError(ctx context.Context, c *sql.Conn, native nativeRead, ref s
 	return tr.T("msg.services_style.person_error", core.StringParam("erreur", detail)) //nolint:misspell // message parameter names, shared with Python
 }
 
-// styleGroupError words a group resolution failure with its catalogue message.
 func styleGroupError(native nativeRead, ref string, err error) string {
 	if errors.Is(err, store.ErrGroupNotFound) {
 		return native.rt.tr.T("msg.services_regles.entity_not_found",
@@ -436,7 +405,6 @@ func styleGroupError(native nativeRead, ref string, err error) string {
 	return err.Error()
 }
 
-// isTous reports whether a person reference names the default "everyone" scope.
 func isTous(pers string) bool {
 	switch strings.ToLower(strings.TrimSpace(pers)) {
 	case "*", "tous", "tout", "defaut", "d\u00e9faut", "default": //nolint:misspell // stored TOUS values, shared with Python

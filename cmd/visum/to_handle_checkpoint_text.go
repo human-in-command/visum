@@ -1,6 +1,4 @@
-// The text screen of the checkpoint blocks of `to-handle --checkpoint` (visum#924). It is drawn from the same object as
-// the JSON answer, so a section added there shows here without a word more: the automatic sends to report first, then
-// the others in the order of the JSON, the empty ones left out.
+// Drawn from the same object as the JSON answer, so a section added there shows here too (visum#924).
 package main
 
 import (
@@ -11,10 +9,9 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// screenTextMax cuts a long text of the screen; the JSON answer keeps it whole.
+// Cuts a long text on the screen only: the JSON answer keeps it whole.
 const screenTextMax = 160
 
-// checkpointScreen is the sections of a checkpoint as lines, under the names the JSON answer gives them.
 func checkpointScreen(extras *store.CheckpointExtras, native nativeRead) []string {
 	blocks := core.NewOrderedObject()
 	appendCheckpointBlocks(&blocks, extras, native)
@@ -44,7 +41,6 @@ func boolRank(b bool) int {
 	return 0
 }
 
-// emptyScreenValue says a value shows nothing: null, an empty text, list or object.
 func emptyScreenValue(v core.Value) bool {
 	switch v.Kind {
 	case core.ValueNull:
@@ -61,7 +57,6 @@ func emptyScreenValue(v core.Value) bool {
 	return false
 }
 
-// screenBlock writes a list or an object: one line per item of a list, its plain values side by side.
 func screenBlock(v core.Value, pad string) []string {
 	lines := []string{}
 	if v.Kind == core.ValueList {
@@ -90,7 +85,6 @@ func screenBlock(v core.Value, pad string) []string {
 	return lines
 }
 
-// screenFields splits an object into its plain values, written `key: value`, and its lists and objects.
 func screenFields(v core.Value) (plain []string, nested []core.Field) {
 	for _, field := range v.Object.Fields() {
 		switch {
@@ -104,7 +98,6 @@ func screenFields(v core.Value) (plain []string, nested []core.Field) {
 	return plain, nested
 }
 
-// screenLeaf is one value on one line, a long text cut.
 func screenLeaf(v core.Value) string {
 	text := strings.Join(strings.Fields(core.RenderText(v, core.DefaultLanguage)), " ")
 	if runes := []rune(text); len(runes) > screenTextMax {

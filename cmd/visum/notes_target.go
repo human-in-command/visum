@@ -1,7 +1,5 @@
-// The stored notes chat a notes line goes to, and whether its connector runs natively. One reference may answer on several
-// accounts: each stored channel is matched to its account, and the account's own chats_notes decides (core.PickNotesTarget).
-// Before, the lookup followed the first configured account's connector, so a Microsoft 365 account configured after another
-// one lost its notes chat. The connector of the chosen channel is the one that writes the line.
+// each stored channel is matched to its account, whose chats_notes decides, never the first account's
+// connector: a Microsoft 365 account configured after another one lost its notes chat that way
 
 package main
 
@@ -13,13 +11,13 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// notesTarget is the stored notes chat a line goes to and the account it belongs to, nil when the channel has none.
+// the account is nil when the channel has none
 type notesTarget struct {
 	channel store.NotesChannel
 	account *core.Compte
 }
 
-// target finds the notes chat a reference names, found false when the collection has not met it yet.
+// found is false when the collection has not met the chat yet
 func (n notesWriter) target(ctx context.Context, ref string) (notesTarget, bool, error) {
 	rows, err := n.native.db.NotesChannelsOf(ctx, ref)
 	if err != nil || len(rows) == 0 {
@@ -58,7 +56,6 @@ func (n notesWriter) target(ctx context.Context, ref string) (notesTarget, bool,
 	return target, true, nil
 }
 
-// accountsByID maps the stored id of each configured account to the account, for the accounts the database knows.
 func (n notesWriter) accountsByID(ctx context.Context, accounts []core.Compte) (map[int64]core.Compte, error) {
 	out := map[int64]core.Compte{}
 	for _, account := range accounts {
@@ -73,8 +70,7 @@ func (n notesWriter) accountsByID(ctx context.Context, accounts []core.Compte) (
 	return out, nil
 }
 
-// notesSystemNative says whether the connector of a notes channel is one this binary runs natively: the rule of
-// resolveReactionSource, applied to the channel's own connector rather than to the first account's.
+// judged on the channel's own connector, not on the first account's
 func notesSystemNative(ctx context.Context, native nativeRead, system string) (bool, error) {
 	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
 	if err != nil {

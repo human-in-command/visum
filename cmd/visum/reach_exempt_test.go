@@ -1,11 +1,8 @@
-// Pure test of the reach of every command (#799): each leaf of the command table either honours the reach of a client
-// key or is refused to one for a reason written here. A new command fails this test until one of the two is chosen.
 package main
 
 import "testing"
 
-// reachExempt are the leaves refused to a key with a reach, by reason. A leaf leaves this list when it is marked
-// `reach` or `reachWrite` in the command table.
+// a new command is marked `reach`/`reachWrite` in the command table, or listed here with its reason (#799)
 var reachExempt = map[string][]string{
 	"settles a decision or a delivery of the owner's, and is not cut to a reach": {
 		"delivery resolve", "delivery uncertain",

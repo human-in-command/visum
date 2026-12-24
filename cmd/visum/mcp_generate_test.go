@@ -54,7 +54,6 @@ func TestEveryLeafNotFlaggedOutIsATool(t *testing.T) {
 	}
 }
 
-// The default list is short: the tools that existed before the list was generated, and message_claim.
 func TestTheShortListIsTheHistoricToolsAndMessageClaim(t *testing.T) {
 	want := append(slices.Clone(historicTools), "message_claim")
 	slices.Sort(want)
@@ -65,8 +64,6 @@ func TestTheShortListIsTheHistoricToolsAndMessageClaim(t *testing.T) {
 	}
 }
 
-// Every tool has a schema a client accepts, and every argument it declares reaches the parser of its command as what
-// it is: no unknown token, no value left out, every positional in place.
 func TestEveryToolCallReadsBackThroughTheParser(t *testing.T) {
 	cat, err := loadHelpCatalogue()
 	if err != nil {

@@ -1,5 +1,3 @@
-// Pure unit tests of the send check for `auto_block_attachments` (#675). No SQLite database is opened.
-
 package main
 
 import (

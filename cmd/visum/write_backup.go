@@ -1,6 +1,4 @@
-// The native `visum backup` (ported from `cmd_sauvegarder` of `assistant/services_collecte.py` and
-// `assistant/sauvegarde.py`): a consistent online copy of the database, owner-only, checked, then rotated. The
-// copy and the rotation are the store's and the core's; this file reads the options and words the failures.
+// `visum backup` copies the live database owner-only and checks the copy before rotating.
 package main
 
 import (
@@ -16,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// backupDecl is the native `backup [--dir DIR] [--keep N]`.
 func backupDecl() verbDecl {
 	return verbDecl{
 		internal: "sauvegarder", //nolint:misspell // internal command name, translated at the boundary
@@ -28,7 +25,6 @@ func backupDecl() verbDecl {
 	}
 }
 
-// strerror is the reason of a system error the way Python's `strerror` starts it: with a capital.
 func strerror(detail string) string {
 	first, size := utf8.DecodeRuneInString(detail)
 	if size == 0 {
@@ -37,7 +33,6 @@ func strerror(detail string) string {
 	return string(unicode.ToUpper(first)) + detail[size:]
 }
 
-// backupFailure words a failed backup, for `backup` and for the writes that take one first.
 func backupFailure(native nativeRead, internal string, err error, wantJSON bool, stdout, stderr io.Writer) int {
 	tr := native.rt.tr
 	var folder *store.BackupFolderError
@@ -57,7 +52,6 @@ func backupFailure(native nativeRead, internal string, err error, wantJSON bool,
 	}
 }
 
-// backupVerb answers `backup`.
 func backupVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	keep := 0
 	if v.has("garder") { //nolint:misspell // internal dest name

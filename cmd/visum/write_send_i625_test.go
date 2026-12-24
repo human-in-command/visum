@@ -1,6 +1,3 @@
-// Pure unit tests of the native #625 send routing, empty-target refusal filtering, and `agenda block`
-// usage parsing. No SQLite database is opened.
-
 package main
 
 import (

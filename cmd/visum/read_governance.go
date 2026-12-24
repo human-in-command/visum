@@ -1,9 +1,3 @@
-// The native read-only governance commands (issue #401): approvals, the send mode and matrix,
-// mandates, the automatic-send switch and phase, pre-flights, proposals, the decision register,
-// candidates, uncertain deliveries and the deliveries report. The approval and mandate writes are
-// native since #408 (write_approval.go, write_mandate*.go); the other write verbs stay with Python;
-// `report deliveries` answers natively only in its read-only --reading form, the marking form
-// staying with Python.
 package main
 
 import (
@@ -16,12 +10,10 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// defaultMarkOf is the configured default mark, as the welcome and to-handle reads receive it.
 func defaultMarkOf(native nativeRead) string {
 	return native.rt.conf.Opt("general", "marque_defaut") //nolint:misspell // section and key names, shared with Python
 }
 
-// textOptPtr is an optional text option as a pointer, nil when it never stood.
 func textOptPtr(v *leafValues, dest string) *string {
 	if !v.has(dest) {
 		return nil
@@ -30,7 +22,6 @@ func textOptPtr(v *leafValues, dest string) *string {
 	return &value
 }
 
-// int64OptPtr is an optional integer option as an int64 pointer, nil when it never stood.
 func int64OptPtr(v *leafValues, dest string) *int64 {
 	n, ok := v.intValue(dest)
 	if !ok {
@@ -39,7 +30,7 @@ func int64OptPtr(v *leafValues, dest string) *int64 {
 	return &n
 }
 
-// intBoolValue is a stored 0/1 flag as the reference answers it: an integer, not a boolean.
+// An integer, not a boolean, as the reference answers a stored flag.
 func intBoolValue(flag bool) core.Value {
 	if flag {
 		return core.IntValue(1)
@@ -47,8 +38,7 @@ func intBoolValue(flag bool) core.Value {
 	return core.IntValue(0)
 }
 
-// rawJSONValue is a stored JSON text as a value, null when there is none. The store only hands
-// back validated JSON, so an unreadable text reads null rather than failing the answer.
+// The store only hands back validated JSON, so an unreadable text reads null rather than failing the answer.
 func rawJSONValue(raw json.RawMessage) core.Value {
 	if len(raw) == 0 {
 		return core.NullValue()
@@ -60,9 +50,6 @@ func rawJSONValue(raw json.RawMessage) core.Value {
 	return value
 }
 
-// --- approval ---
-
-// approvalListLeaf is `approval list`.
 func approvalListLeaf() verbDecl {
 	return verbDecl{
 		internal: "parole lister", //nolint:misspell // internal command name, translated at the boundary
@@ -74,7 +61,6 @@ func approvalListLeaf() verbDecl {
 	}
 }
 
-// approvalListVerb answers `approval list` natively.
 func approvalListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	sink := &warnSink{}
@@ -98,7 +84,6 @@ func approvalListVerb(native nativeRead, v *leafValues, internal string, wantJSO
 	return succeed(native, internal, data, sink.lines, wantJSON, stdout, stderr)
 }
 
-// approvalLineValue is one recorded approval (`parole lister`).
 func approvalLineValue(line store.ApprovalLine) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(line.ID)),
@@ -115,9 +100,6 @@ func approvalLineValue(line store.ApprovalLine) core.Value {
 	)
 }
 
-// --- mode ---
-
-// modeMatrixLeaf is `mode matrix`.
 func modeMatrixLeaf() verbDecl {
 	return verbDecl{
 		internal: "mode matrice", //nolint:misspell // internal command name, translated at the boundary
@@ -125,7 +107,6 @@ func modeMatrixLeaf() verbDecl {
 	}
 }
 
-// modeShowLeaf is `mode show`.
 func modeShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "mode voir", //nolint:misspell // internal command name, translated at the boundary
@@ -139,7 +120,6 @@ func modeShowLeaf() verbDecl {
 	}
 }
 
-// modeEntityFailure maps a refused reference of `mode show` to its catalogue refusal.
 func modeEntityFailure(native nativeRead, internal string, err error, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	var refusal *store.GovernanceEntityError
@@ -163,7 +143,6 @@ func modeEntityFailure(native nativeRead, internal string, err error, wantJSON b
 	return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 }
 
-// modeShowVerb answers `mode show` natively.
 func modeShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	// a key with a reach reads the mode of a conversation it holds, never the matrix through a person or a topic (#911)
@@ -206,8 +185,6 @@ func modeShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return succeed(native, internal, data, sink.lines, wantJSON, stdout, stderr)
 }
 
-// sendModeValue is one resolved send mode (`mode voir`), with its owner-agreement sentence last,
-// as the reference appends it.
 func sendModeValue(mode core.SendMode) core.Value {
 	obj := core.NewOrderedObject(
 		fld("envoi", core.StringValue(mode.Send)),                             //nolint:misspell // internal key, translated at the boundary
@@ -227,7 +204,6 @@ func sendModeValue(mode core.SendMode) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// modeMatrixVerb answers `mode matrix` natively.
 func modeMatrixVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.ModeMatrix(context.Background(), store.ModeMatrixOptions{
@@ -253,7 +229,6 @@ func modeMatrixVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// matrixLineValue is one line of `mode matrix`, its group members last when it names a group.
 func matrixLineValue(line store.MatrixLine) core.Value {
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(line.ID)),
@@ -275,9 +250,6 @@ func matrixLineValue(line store.MatrixLine) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// --- mandate ---
-
-// mandateListLeaf is `mandate list`.
 func mandateListLeaf() verbDecl {
 	return verbDecl{
 		internal: "mandat lister", //nolint:misspell // internal command name, translated at the boundary
@@ -288,7 +260,6 @@ func mandateListLeaf() verbDecl {
 	}
 }
 
-// mandateSuggestionsLeaf is `mandate suggestions`.
 func mandateSuggestionsLeaf() verbDecl {
 	return verbDecl{
 		internal: "mandat suggestions", //nolint:misspell // internal command name, translated at the boundary
@@ -296,7 +267,6 @@ func mandateSuggestionsLeaf() verbDecl {
 	}
 }
 
-// mandateListVerb answers `mandate list` natively.
 func mandateListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	sink := &warnSink{}
@@ -321,7 +291,6 @@ func mandateListVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	return succeed(native, internal, data, sink.lines, wantJSON, stdout, stderr)
 }
 
-// mandateLineValue is one mandate of `mandate list`, expiry and review as the reference adds them.
 func mandateLineValue(line store.MandateLine) core.Value {
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(line.ID)),
@@ -357,7 +326,6 @@ func mandateLineValue(line store.MandateLine) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// mandateRuleLineValue is one matrix rule of a mandate, its group and members appended last.
 func mandateRuleLineValue(line store.MandateRuleLine) core.Value {
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(line.ID)),
@@ -383,7 +351,6 @@ func mandateRuleLineValue(line store.MandateRuleLine) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// mandateSuggestionsVerb answers `mandate suggestions` natively.
 func mandateSuggestionsVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.MandateSuggestions(context.Background(), store.MandateSuggestionsOptions{
@@ -402,7 +369,6 @@ func mandateSuggestionsVerb(native nativeRead, v *leafValues, internal string, w
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// candidateLineValues are candidate figures, each with its current mode when the read resolved one.
 func candidateLineValues(lines []store.CandidateLine) []core.Value {
 	values := make([]core.Value, len(lines))
 	for i, line := range lines {
@@ -436,22 +402,18 @@ func candidateLineValues(lines []store.CandidateLine) []core.Value {
 	return values
 }
 
-// mandateConfirmLeaf is `mandate confirm`.
 func mandateConfirmLeaf() verbDecl {
 	return mandateDecideDecl("mandat confirmer", "arg.mandate confirm", "--reason", "raison", "arg.raison", mandateConfirmVerb) //nolint:misspell // internal names, translated at the boundary
 }
 
-// mandateRefuseLeaf is `mandate refuse`.
 func mandateRefuseLeaf() verbDecl {
 	return mandateDecideDecl("mandat refuser", "arg.mandate refuse", "--reason", "raison", "arg.raison", mandateRefuseVerb) //nolint:misspell // internal names, translated at the boundary
 }
 
-// mandateReviewLeaf is `mandate review`.
 func mandateReviewLeaf() verbDecl {
 	return mandateDecideDecl("mandat revoir", "arg.mandate review", "--remark", "remarque", "arg.mandate review.remark", mandateReviewVerb) //nolint:misspell // internal names, translated at the boundary
 }
 
-// mandateRevokeLeaf is `mandate revoke`.
 func mandateRevokeLeaf() verbDecl {
 	return mandateDecideDecl("mandat revoquer", "arg.mandate revoke", "--reason", "raison", "arg.raison", mandateRevokeVerb) //nolint:misspell // internal names, translated at the boundary
 }

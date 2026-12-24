@@ -1,7 +1,3 @@
-// The native read-only governance commands, middle part (issue #401): the automatic-send switch,
-// the adoption phase and pre-flights. The switch and phase writes are native since #408
-// (write_settings.go); `preflight cancel` and `preflight confirm` are native (write_preflight*.go),
-// and `preflight open` answers core, chat, mail, and calendar actions natively (write_preflight_open*.go).
 package main
 
 import (
@@ -13,9 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// --- auto and phase ---
-
-// autoStateLeaf is `auto state`.
 func autoStateLeaf() verbDecl {
 	return verbDecl{
 		internal: "auto etat", //nolint:misspell // internal command name, translated at the boundary
@@ -23,7 +16,6 @@ func autoStateLeaf() verbDecl {
 	}
 }
 
-// autoStateVerb answers `auto state` natively.
 func autoStateVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	data, err := autoStateValue(native)
@@ -33,7 +25,6 @@ func autoStateVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// phaseShowLeaf is `phase show`.
 func phaseShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "phase voir", //nolint:misspell // internal command name, translated at the boundary
@@ -41,7 +32,6 @@ func phaseShowLeaf() verbDecl {
 	}
 }
 
-// phaseShowVerb answers `phase show` natively.
 func phaseShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.PhaseShow(context.Background())
@@ -65,9 +55,6 @@ func phaseShowVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// --- preflight ---
-
-// preflightListLeaf is `preflight list`.
 func preflightListLeaf() verbDecl {
 	return verbDecl{
 		internal: "preflight lister", //nolint:misspell // internal command name, shared with Python
@@ -79,7 +66,6 @@ func preflightListLeaf() verbDecl {
 	}
 }
 
-// preflightShowLeaf is `preflight show`.
 func preflightShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "preflight voir", //nolint:misspell // internal command name, shared with Python
@@ -88,12 +74,10 @@ func preflightShowLeaf() verbDecl {
 	}
 }
 
-// preflightNotFoundReason is the refusal of an unreadable or absent pre-flight reference.
 func preflightNotFoundReason(native nativeRead, ref string) string {
 	return native.rt.tr.T("erreur.preflight.introuvable", core.StringParam("ref", ref)) //nolint:misspell // internal message key and param name
 }
 
-// preflightListVerb answers `preflight list` natively.
 func preflightListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	sink := &warnSink{}
@@ -119,7 +103,6 @@ func preflightListVerb(native nativeRead, v *leafValues, internal string, wantJS
 	return succeed(native, internal, data, sink.lines, wantJSON, stdout, stderr)
 }
 
-// preflightShowVerb answers `preflight show` natively.
 func preflightShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ref := v.pos(0)
@@ -158,7 +141,6 @@ func preflightShowVerb(native nativeRead, v *leafValues, internal string, wantJS
 	return succeed(native, internal, core.ObjectValue(obj), warnings, wantJSON, stdout, stderr)
 }
 
-// preflightSummaryValue is one pre-flight as listed and shown (`_resume`).
 func preflightSummaryValue(summary core.PreflightSummary) core.Value {
 	return objectOf(
 		fld("reference", core.StringValue(summary.Reference)),
@@ -179,7 +161,7 @@ func preflightSummaryValue(summary core.PreflightSummary) core.Value {
 	)
 }
 
-// creatorValue is the label of the key that created a pre-flight or a proposal, null when none did (#796).
+// null when no key created it (#796).
 func creatorValue(native nativeRead, table string, id int64) (core.Value, error) {
 	label, err := native.db.CreatorLabel(context.Background(), table, id)
 	if err != nil || label == "" {

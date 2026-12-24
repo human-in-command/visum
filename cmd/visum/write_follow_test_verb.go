@@ -1,5 +1,4 @@
-// `follow test` (visum#809): what a rule would do to the stored messages of a period, before it is set.
-// Reads only, and asks no approval.
+// `follow test` (visum#809) only reads, so it asks no approval.
 
 package main
 
@@ -10,10 +9,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// followTestSince is the period tried when --since is not given.
 const followTestSince = "30d"
 
-// followTestDecl is the native `follow test --rule <json>`.
 func followTestDecl() verbDecl {
 	return verbDecl{
 		internal: "suivi essayer", //nolint:misspell // internal command name, translated at the boundary

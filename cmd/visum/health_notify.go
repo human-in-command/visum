@@ -1,9 +1,6 @@
-// The alert of `visum health --notify` (#765), the dead-man's switch on its own timer, which also answers when no
-// collection pass ran at all. It reads the verdicts on a database that answers within seconds, decides which incident
-// is new (core.PlanHealthAlerts), tells it through the configured notifier, and keeps one mark per incident in
-// reglage (an unreadable database keeps its mark in a file beside it). It is the one read command that writes, and
-// only those marks. Exit 4 while anything is degraded, told now
-// or earlier, and also when the database cannot be read at all.
+// `health --notify` (#765), the dead-man's switch on its own timer, is the one read command that writes, and only
+// its alert marks (in reglage, or in a file beside an unreadable database). Exit 4 while anything is degraded,
+// told now or earlier, and also when the database cannot be read at all.
 package main
 
 import (
@@ -21,22 +18,18 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// healthCommand is the command word of the check, as the envelope names it.
 const healthCommand = "health"
 
-// healthNotifyBusyMs bounds every wait of the check on the database: it answers in seconds, never the store's 30 s.
+// Milliseconds: the check answers in seconds, never after the store's 30 s wait.
 const healthNotifyBusyMs = 5000
 
-// healthMarkBy is who the history journal names when the check writes a mark: the code, not a person (the journal
-// accepts only code, assistant or titulaire).
+// The history journal accepts only code, assistant or titulaire: a mark is written by the code.
 const healthMarkBy = "code"
 
-// healthMarkSuffix names the file beside the database that keeps the mark of an unreadable database: a database that
-// cannot be read cannot keep its own mark. It is 0600 and removed as soon as the database reads again.
+// A database that cannot be read cannot keep its own mark: it goes in a 0600 file beside it, removed as soon
+// as the database reads again.
 const healthMarkSuffix = ".health-alert"
 
-// healthCheck is what the check could read: the native state, the verdicts and the marks of the last alerts when the
-// database opened and answered, otherwise why it did not.
 type healthCheck struct {
 	native         nativeRead
 	readable       bool
@@ -52,8 +45,6 @@ type healthCheck struct {
 	keyless bool
 }
 
-// readHealthForAlert opens the database with the short busy timeout and reads the verdicts and the marks. When it
-// cannot, it reads the mark of the unreadable database from its file beside the database.
 func readHealthForAlert(ctx context.Context, rt runtimeConfig, argv []string, globals globalOpts) healthCheck {
 	open := func(c context.Context, path string) (*store.DB, error) {
 		return store.OpenDepotBusy(c, path, healthNotifyBusyMs)
@@ -84,7 +75,7 @@ func readHealthForAlert(ctx context.Context, rt runtimeConfig, argv []string, gl
 	return healthCheck{unreadable: err.Error(), markPath: markPath, unreadableMark: readUnreadableMark(markPath)}
 }
 
-// unreadableMarkPath is the file that keeps the mark of an unreadable database: beside it, "" for an in-memory one.
+// "" for an in-memory database.
 func unreadableMarkPath(dbPath string) string {
 	if dbPath == "" || dbPath == ":memory:" {
 		return ""
@@ -92,8 +83,7 @@ func unreadableMarkPath(dbPath string) string {
 	return dbPath + healthMarkSuffix
 }
 
-// readUnreadableMark is the instant kept in the mark file, "" when there is none or it cannot be read (then the
-// incident is told again: a mark that cannot be read silences nothing).
+// "" when the mark is absent or unreadable: the incident is told again, as such a mark silences nothing.
 func readUnreadableMark(path string) string {
 	if path == "" {
 		return ""
@@ -105,14 +95,13 @@ func readUnreadableMark(path string) string {
 	return strings.TrimSpace(string(raw))
 }
 
-// close releases the database of a check that could read it.
 func (c healthCheck) close() {
 	if c.readable {
 		_ = c.native.db.Close()
 	}
 }
 
-// plan decides what to tell now. A database that cannot be read is itself the incident, told once a day while it lasts.
+// An unreadable database is itself the incident, told once a day while it lasts.
 func (c healthCheck) plan(now time.Time) core.HealthAlertPlan {
 	if !c.readable {
 		if !core.UnreadableAlertDue(c.unreadableMark, now) {
@@ -123,15 +112,14 @@ func (c healthCheck) plan(now time.Time) core.HealthAlertPlan {
 	return core.PlanHealthAlerts(c.report, c.marks, now)
 }
 
-// alertOutcome is what became of the text told: whether the notifier took it, and its detail.
 type alertOutcome struct {
 	text string
 	sent bool
 	why  string
 }
 
-// tellHealthAlert sends the incidents as one line through the configured notifier. A notifier that cannot be built
-// or fails is a fact of the answer, never a crash: nothing is marked, so the next run tells it again.
+// A notifier that cannot be built or fails is a fact of the answer, never a crash: nothing is marked, so
+// the next run tells it again.
 func tellHealthAlert(ctx context.Context, rt runtimeConfig, c healthCheck, items []core.HealthAlertItem,
 	warnings *[]string) alertOutcome {
 	text := core.HealthAlertText(items, rt.tr)
@@ -157,9 +145,8 @@ func tellHealthAlert(ctx context.Context, rt runtimeConfig, c healthCheck, items
 	return alertOutcome{text: text, sent: sent, why: detail}
 }
 
-// recordHealthMarks writes the mark of every incident told, and drops the marks of the incidents that are over. When the
-// database cannot be read, its mark is the file beside it, written only once the alert went. A write that fails is a
-// warning: the worst case is one alert repeated.
+// An unreadable database's mark is written only once the alert went. A write that fails is a warning: the
+// worst case is one alert repeated.
 func recordHealthMarks(ctx context.Context, c healthCheck, plan core.HealthAlertPlan, sent bool, now time.Time,
 	warnings *[]string) {
 	if !c.readable {
@@ -190,7 +177,6 @@ func recordHealthMarks(ctx context.Context, c healthCheck, plan core.HealthAlert
 	}
 }
 
-// runHealthNotify is `visum health --notify`: the check, its alert, its marks, and the answer with the alert in it.
 func runHealthNotify(prog0 string, argv []string, globals globalOpts, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	rt, code, ok := loadRuntime(prog0, healthCommand, argv, wantJSON, stdout, stderr)
@@ -235,7 +221,6 @@ func runHealthNotify(prog0 string, argv []string, globals globalOpts, wantJSON b
 	return code
 }
 
-// alertValue is the alert of this run in the answer: its text, whether the notifier took it, and why not.
 func alertValue(outcome alertOutcome) core.Value {
 	return objectOf(
 		fld("text", core.StringValue(outcome.text)),
@@ -244,7 +229,6 @@ func alertValue(outcome alertOutcome) core.Value {
 	)
 }
 
-// withAlert lays the alert of the run on the answer (null when nothing was new to tell).
 func withAlert(data core.Value, alert core.Value) core.Value {
 	if data.Kind == core.ValueObject {
 		data.Object.Set("alert", alert)
@@ -252,7 +236,6 @@ func withAlert(data core.Value, alert core.Value) core.Value {
 	return data
 }
 
-// unreadableHealthValue is the answer when the database could not be read: degraded, with why.
 func unreadableHealthValue(reason string, alert core.Value) core.Value {
 	return objectOf(
 		fld("degraded", core.BoolValue(true)),

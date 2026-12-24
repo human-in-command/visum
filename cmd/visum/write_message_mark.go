@@ -1,6 +1,5 @@
-// The native `message mark` command (visum#843): the agent marks one mail in the owner's mailbox on the owner's
-// approval, or removes a mark Visum set itself. Refusals come first (unknown message, not a mail, a connector that
-// cannot mark, a write whose outcome is unknown), then the approval; nothing is written on a refusal.
+// marks a mail only on the owner's approval, or removes a mark Visum set itself (visum#843);
+// refusals come before the approval, and nothing is written on a refusal
 
 package main
 
@@ -12,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// messageMarkDecl is the native `message mark ID [--remove] [--approval …]`.
 func messageMarkDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.message mark.id"}},
@@ -23,7 +21,6 @@ func messageMarkDecl() commandDecl {
 	}
 }
 
-// messageMarkVerb answers `message mark` natively.
 func messageMarkVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	tr := native.rt.tr
@@ -78,7 +75,6 @@ func messageMarkVerb(native nativeRead, v *leafValues, internal string, wantJSON
 		stdout, stderr)
 }
 
-// markData is the answer of `message mark`: the state of the mail's mark, and whether this call wrote it.
 func markData(id int64, kind core.MarkKind, state core.MarkState, changed bool) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(id)),

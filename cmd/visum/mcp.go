@@ -1,6 +1,5 @@
-// The `visum mcp` command (#677): serve Visum's read and guarded write commands over stdio JSON-RPC 2.0
-// (MCP), running each tool call as a child process of this binary (`--json <object> <verb> ...`) so every
-// guardrail, SHA-256 pre-flight, approval check, and mandate applies identically to the CLI. Zero ports.
+// every MCP tool call runs as a child of this binary, so each guardrail, pre-flight, approval and mandate
+// applies as on the CLI. Zero ports.
 
 package main
 
@@ -19,10 +18,9 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// mcpArgs is the reading of tokens after `mcp`.
 type mcpArgs struct {
 	db         string
-	actor      string // English actor name ("assistant", "owner", "code")
+	actor      string
 	invalidAs  string
 	socketSet  bool
 	help       bool
@@ -31,7 +29,6 @@ type mcpArgs struct {
 	unknown    []string
 }
 
-// parseMCPArgs reads the tokens after `mcp`. Pure.
 func parseMCPArgs(tokens []string) mcpArgs {
 	var parsed mcpArgs
 	for i := 0; i < len(tokens); i++ {
@@ -88,14 +85,13 @@ func englishActorOf(internal string) string {
 	return ""
 }
 
-// mcpCommandDecl declares the option of `mcp` its own help lists; parseMCPArgs reads the command line.
+// only feeds the help: parseMCPArgs is what reads the command line
 func mcpCommandDecl() commandDecl {
 	return commandDecl{options: []optDecl{{flag: "--all-tools", dest: "tous_outils", kind: optFlag, help: "arg.mcp.all-tools"}}} //nolint:misspell // internal dest name
 }
 
-// readMCPListing reads, once, what the server may list (#800): the gate is asked as for any command, with the key the
-// server was started with. In open mode it asks for none and nothing is filtered; in protected mode the role of the key
-// filters, and keyRefusal says why a missing or invalid key lists nothing.
+// the gate is asked as for any command, with the server's key (#800): open mode filters nothing; in protected
+// mode the role filters, and keyRefusal says why a missing or invalid key lists nothing
 func readMCPListing(ctx context.Context, argv []string, prog0, dbPath, presented string,
 	stderr io.Writer) (listing mcpListing, keyRefusal, err error) {
 	rt, _, ok := loadRuntime(prog0, "mcp", argv, false, stderr, stderr)
@@ -122,7 +118,6 @@ func readMCPListing(ctx context.Context, argv []string, prog0, dbPath, presented
 	return mcpListing{}, nil, nil
 }
 
-// runMCP answers `visum mcp` by serving the MCP JSON-RPC 2.0 protocol over os.Stdin and stdout.
 func runMCP(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	tr := bootstrapTranslator(os.Getenv, prog0)
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)

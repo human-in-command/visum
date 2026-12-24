@@ -1,8 +1,5 @@
-// The native `mail dedupe` verb (ported from `assistant/services_mail.py`, issue #457): the
-// duplicate rows a moved mail leaves behind, listed by internet_message_id — dry run by default,
-// nothing written; `--apply` handles the movable pairs in one transaction (the oldest row keeps
-// the newest remote id, attachments included, the duplicate closes ignore). The other `mail`
-// verbs stay with Python: they read at the source connector.
+// Dry run by default. `--apply` handles the movable pairs in one transaction: the oldest row keeps the
+// newest remote id and the attachments, the duplicate closes as ignored.
 package main
 
 import (
@@ -13,15 +10,12 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// mailDedupeDecl is the native `mail dedupe` leaf: the single --apply flag.
 func mailDedupeDecl() commandDecl {
 	return commandDecl{options: []optDecl{
 		{flag: "--apply", dest: "appliquer", kind: optFlag, help: "arg.appliquer"}, //nolint:misspell // internal dest name
 	}}
 }
 
-// mailDedupeVerb answers `mail dedupe` natively: the pairs as listed (the same shape as the
-// reference), the movable/unmovable counts, the applied keep ids, and the summary message.
 func mailDedupeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	apply := v.flag("appliquer") //nolint:misspell // internal dest name
@@ -33,8 +27,6 @@ func mailDedupeVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, mailDedupeValue(result), nil, wantJSON, stdout, stderr)
 }
 
-// mailDedupeValue is the answer data of `mail dedupe`, with the internal keys of the reference
-// (translated at the boundary by `succeed`).
 func mailDedupeValue(result store.MailDedupeResult) core.Value {
 	pairs := make([]core.Value, len(result.Pairs))
 	for i, pair := range result.Pairs {

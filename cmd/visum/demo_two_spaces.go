@@ -1,6 +1,4 @@
-// The second space of `visum demo --two-spaces`: the fictional owner gets a work account on the rows of the plain
-// trial database, a home space with its own account, people, chat and mail, and one open wake-up in each space, so
-// that client keys limited to one space can be tried. The plain rows are added to, never renumbered.
+// The rows of the plain trial database are added to, never renumbered.
 
 //nolint:misspell // the SQL names and internal French values shared with Python are French, byte for byte
 package main
@@ -22,19 +20,16 @@ const (
 	demoHomeAddress = "alex@morgan.example"
 )
 
-// demoHomePeople are the invented people of the home space; the owner is the one of the plain trial database.
 var demoHomePeople = []demoPerson{
 	{"nina-morgan", "Nina Morgan", "nina@morgan.example", "famille", "Architect", "Fernleaf Studio"},
 	{"omar-said", "Omar Said", "omar.said@harbour-lettings.example", "externe", "Letting Agent", "Harbour Lettings"},
 }
 
-// demoHomeTopics are the topics of the home space; its messages are left to qualify.
 var demoHomeTopics = []demoTopic{
 	{"family", "Family", "assistant", "birthday,family"},
 	{"flat-lease", "Flat lease", "assistant", "lease,flat,rent"},
 }
 
-// demoHomeChannel is one conversation of the home space.
 type demoHomeChannel struct {
 	ref, kind, title, member string
 }
@@ -44,7 +39,7 @@ var demoHomeChannels = []demoHomeChannel{
 	{"conv-lease", "conversation_mail", "Flat lease renewal", ""},
 }
 
-// demoHomeMessage is one message of the home space, under a fixed number so a guide can name it.
+// Fixed numbers, so that a guide can name a message.
 type demoHomeMessage struct {
 	id                                  int64
 	channel, author, subject, text, tag string
@@ -58,19 +53,16 @@ var demoHomeMessages = []demoHomeMessage{
 		"Could you confirm that you want to renew it?", "a_repondre", 26 * time.Hour},
 }
 
-// demoWakeup is one open wake-up of the main path: the reason and the message it is about.
 type demoWakeup struct {
 	reason  string
 	message int64
 }
 
-// demoWakeups is one wake-up in each space: the budget mail at work, the lease mail at home.
 var demoWakeups = []demoWakeup{{core.WakeupUrgent, demoBudgetMessageID}, {core.WakeupIncoming, 202}}
 
 // demoBudgetMessageID is the budget mail of the plain trial database, numbered after its request message.
 const demoBudgetMessageID = 46
 
-// demoKeyCommands are the commands that create the three keys of the trial: a work agent, a home agent, a reader.
 func demoKeyCommands(prog, db string) []string {
 	create := func(label, role, reach string) string {
 		return fmt.Sprintf("%s --db %s client-key create --label %s --role %s%s", prog, db, label, role, reach)
@@ -82,7 +74,6 @@ func demoKeyCommands(prog, db string) []string {
 	}
 }
 
-// fillDemoHome adds the two accounts, the home space and the wake-ups to a filled trial database.
 func fillDemoHome(ctx context.Context, db *store.DB, instant time.Time) error {
 	var workSpaceID, ownerID int64
 	if err := db.Tx(ctx, func(ops core.StoreOps) error {
@@ -112,7 +103,6 @@ func fillDemoHome(ctx context.Context, db *store.DB, instant time.Time) error {
 	if err != nil {
 		return err
 	}
-	// Every conversation and meeting of the plain trial database belongs to the work account.
 	if err := db.Tx(ctx, func(ops core.StoreOps) error {
 		// the addresses too, as a collection notes the account it read them from
 		for _, query := range []string{"UPDATE canal SET compte_id=?", "UPDATE evenement SET compte_id=?",
@@ -135,7 +125,6 @@ func fillDemoHome(ctx context.Context, db *store.DB, instant time.Time) error {
 	return demoOpenWakeups(ctx, db, instant)
 }
 
-// demoHomeRows writes the people, the conversations and the messages of the home space.
 func demoHomeRows(ctx context.Context, db *store.DB, instant time.Time, ownerID, spaceID, accountID int64) error {
 	day := 24 * time.Hour
 	ids := map[string]int64{}
@@ -207,7 +196,6 @@ func demoHomeRows(ctx context.Context, db *store.DB, instant time.Time, ownerID,
 	return nil
 }
 
-// demoOpenWakeups leaves one wake-up of the main path open in each space.
 func demoOpenWakeups(ctx context.Context, db *store.DB, instant time.Time) error {
 	for _, wakeup := range demoWakeups {
 		id, err := insertDemoRow(ctx, db, "reveil", field("le", isoAt(instant, -10*time.Minute)),

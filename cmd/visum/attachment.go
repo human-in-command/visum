@@ -1,9 +1,3 @@
-// The native `attachment list` and `attachment read` commands (ported from `piece_lister` and `piece_lire` of
-// `assistant/services_etat.py`, issue #469): the attachments of one message are read at the source and recorded as
-// the collection records them, and one file is downloaded into the pieces directory and marked read. Both commands
-// validate the purely local failures first (unknown message or piece, missing remote ids), then resolve the channel
-// source and connector natively.
-
 package main
 
 import (
@@ -25,7 +19,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// attachmentListLeaf is `attachment list`.
 func attachmentListLeaf() verbDecl {
 	return verbDecl{
 		internal: "piece lister", //nolint:misspell // internal command name, translated at the boundary
@@ -36,7 +29,6 @@ func attachmentListLeaf() verbDecl {
 	}
 }
 
-// attachmentReadLeaf is `attachment read`.
 func attachmentReadLeaf() verbDecl {
 	return verbDecl{
 		internal: "piece lire", //nolint:misspell // internal command name, translated at the boundary
@@ -47,7 +39,6 @@ func attachmentReadLeaf() verbDecl {
 	}
 }
 
-// attachmentListVerb answers `attachment list`: the source listing is recorded, then the known block is answered.
 func attachmentListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	id, code := attachmentIDOfArg(native, v, internal, "label.table.message", wantJSON, stdout, stderr)
@@ -103,7 +94,6 @@ func attachmentListVerb(native nativeRead, v *leafValues, internal string, wantJ
 	return succeed(native, internal, core.ObjectValue(data), nil, wantJSON, stdout, stderr)
 }
 
-// attachmentReadVerb answers `attachment read`: one file is downloaded, stored and marked read.
 func attachmentReadVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	pieceID, code := attachmentIDOfArg(native, v, internal, "label.table.piece", wantJSON, stdout, stderr)
@@ -176,8 +166,6 @@ func attachmentReadVerb(native nativeRead, v *leafValues, internal string, wantJ
 	return succeed(native, internal, core.ObjectValue(data), nil, wantJSON, stdout, stderr)
 }
 
-// attachmentIDOfArg parses the id positional: a non-numeric token is the parser's numeric-id refusal, named by the
-// table the command reads.
 func attachmentIDOfArg(native nativeRead, v *leafValues, internal, labelKey string, wantJSON bool,
 	stdout, stderr io.Writer) (int64, int) {
 	ref := strings.TrimSpace(v.pos(0))
@@ -188,7 +176,6 @@ func attachmentIDOfArg(native nativeRead, v *leafValues, internal, labelKey stri
 	return id, -1
 }
 
-// attachmentLookupFailure answers a missing message or piece row with its catalogue refusal.
 func attachmentLookupFailure(native nativeRead, internal string, err error, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	if errors.Is(err, store.ErrMessageNotFound) {
@@ -204,7 +191,7 @@ func attachmentLookupFailure(native nativeRead, internal string, err error, want
 	return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 }
 
-// attachmentIDOfText is the id a wrapped attachment-not-found error names (the store appends "#<id>").
+// The id is parsed from the error text: the store appends "#<id>".
 func attachmentIDOfText(err error) int64 {
 	text := err.Error()
 	at := strings.LastIndex(text, "#")
@@ -218,8 +205,6 @@ func attachmentIDOfText(err error) int64 {
 	return id
 }
 
-// attachmentSource resolves the channel of the message and opens its connector natively. The local failures were
-// answered above, as the reference answers them before its connector.
 func attachmentSource(ctx context.Context, native nativeRead, _ *leafValues, internal string, channelID int64,
 	wantJSON bool, stdout, stderr io.Writer) (*store.PreflightChannel, core.ConnectorRead, int, bool) {
 	channel, err := native.db.PreflightChannelOf(ctx, channelID)
@@ -241,7 +226,6 @@ func attachmentSource(ctx context.Context, native nativeRead, _ *leafValues, int
 	return channel, conn, 0, false
 }
 
-// teamReplyParentRef returns the remote ref of the parent message when reading a reply in a team channel.
 func teamReplyParentRef(ctx context.Context, native nativeRead, channel *store.PreflightChannel,
 	message store.MessageSourceRow) string {
 	if channel.Type != core.ChannelTypeTeam || message.ReplyToID == nil {
@@ -254,8 +238,7 @@ func teamReplyParentRef(ctx context.Context, native nativeRead, channel *store.P
 	return parent.MessageRef
 }
 
-// readMessageAtSource is `_message_source`: a mail by its id (with the one stale-id retry), a team channel message
-// by its reference, or a chat message among the twenty that follow its instant. Nil says the source no longer has it.
+// A nil message means the source no longer has it.
 func readMessageAtSource(ctx context.Context, native nativeRead, conn core.ConnectorRead,
 	channel *store.PreflightChannel, message store.MessageSourceRow) (*core.SourceMessage, error) {
 	if channel.Type == core.ChannelMail {
@@ -299,8 +282,8 @@ func readMessageAtSource(ctx context.Context, native nativeRead, conn core.Conne
 	return nil, nil
 }
 
-// downloadAttachment reads one file at the source, the channel saying the way (`voie_piece`); a mail whose id answers
-// nothing is found again by its internet message id and read ONE more time, the stored ids moving first.
+// A mail whose id answers nothing is found by its internet message id and read ONE more time only,
+// the stored ids moving first.
 func downloadAttachment(ctx context.Context, native nativeRead, conn core.ConnectorRead,
 	channel *store.PreflightChannel, message store.MessageSourceRow, piece store.AttachmentLine) (core.AttachmentContent,
 	store.MessageSourceRow, store.AttachmentLine, error) {
@@ -335,9 +318,7 @@ func downloadAttachment(ctx context.Context, native nativeRead, conn core.Connec
 	return content, message, piece, nil
 }
 
-// refreshMovedMail is `rafraichir_ref_message`: the mail is found again, read-only, by its internet message id, and
-// the base takes the new remote ids exactly as the collection does. Never a guess: without an internet id, or with no
-// or several results, the failure is the caller's. The answer is the message row, read again.
+// Never a guess: without an internet message id, or with no or several results, the failure stands.
 func refreshMovedMail(ctx context.Context, native nativeRead, conn core.ConnectorRead,
 	message store.MessageSourceRow) (store.MessageSourceRow, error) {
 	internetID := strings.TrimSpace(message.InternetID)
@@ -370,7 +351,6 @@ func refreshMovedMail(ctx context.Context, native nativeRead, conn core.Connecto
 	return native.db.MessageForListing(ctx, message.ID)
 }
 
-// instantMinusOneSecond is the instant a chat read starts from (`recu_le` less one second, UTC ISO).
 func instantMinusOneSecond(stored string) (string, error) {
 	at, err := core.ParseUTC(stored)
 	if err != nil {
@@ -379,7 +359,6 @@ func instantMinusOneSecond(stored string) (string, error) {
 	return core.ToUTCISO(at.Add(-time.Second)), nil
 }
 
-// piecesDirectory is the directory of the downloaded files, created and protected as the reference creates it.
 func piecesDirectory() (string, error) {
 	directory := os.Getenv("ASSISTANT_PIECES")
 	if directory == "" {
@@ -398,7 +377,6 @@ func piecesDirectory() (string, error) {
 	return absDirectory, nil
 }
 
-// environmentMap is the environment of the process, for the pure core's path rules.
 func environmentMap() map[string]string {
 	out := map[string]string{}
 	for _, entry := range os.Environ() {
@@ -408,9 +386,7 @@ func environmentMap() map[string]string {
 	return out
 }
 
-// storeAttachmentFile writes the downloaded content under the pieces directory, owner-only and NEVER over
-// an existing file (`_ecrire_fichier_sur`): a homonym gets " (2)", " (3)"… before its extension. The answer is the
-// stored path.
+// Owner-only and NEVER over an existing file: a homonym gets " (2)", " (3)"… before its extension.
 func storeAttachmentFile(directory, name string, content []byte) (string, error) {
 	root, ext := splitFileExt(name)
 	for n := 1; ; n++ {
@@ -434,7 +410,6 @@ func storeAttachmentFile(directory, name string, content []byte) (string, error)
 	}
 }
 
-// splitFileExt is the (root, extension) pair of a file name, the extension with its dot, both empty parts kept.
 func splitFileExt(name string) (string, string) {
 	at := strings.LastIndex(name, ".")
 	if at <= 0 {
@@ -443,8 +418,6 @@ func splitFileExt(name string) (string, string) {
 	return name[:at], name[at:]
 }
 
-// attachedMailValue is the mail a downloaded file holds, readable without opening the .eml (`analyser_eml`): its
-// sender, subject, text and files, and its date in local time — null when the source gave none.
 func attachedMailValue(mail *core.SourceMessage, native nativeRead) core.Value {
 	files := make([]core.Value, len(mail.Attachments))
 	for i, file := range mail.Attachments {
@@ -463,7 +436,6 @@ func attachedMailValue(mail *core.SourceMessage, native nativeRead) core.Value {
 	)
 }
 
-// senderOf is the displayed sender of an attached mail, its address when it has no name.
 func senderOf(mail *core.SourceMessage) *string {
 	if mail.Author.Name != "" {
 		return ptrString(mail.Author.Name)
@@ -474,10 +446,8 @@ func senderOf(mail *core.SourceMessage) *string {
 	return nil
 }
 
-// ptrString gives the pointer of a copy of the text, for the nullable fields of an answer.
 func ptrString(text string) *string { return &text }
 
-// nilIfEmpty is an empty text as the null the reference answers, a text of its own otherwise.
 func nilIfEmpty(text string) *string {
 	if text == "" {
 		return nil

@@ -1,5 +1,4 @@
-// The gap ledger as `collection state` and `welcome` show it (#766): the windows a connector could not read while its
-// cursor moved past them, recorded in the last days and not filled yet, newest first.
+// #766: a gap is a window a connector could not read while its cursor moved past it.
 package main
 
 import (
@@ -8,7 +7,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// collectionGapsValue is the `gaps` list: one object per gap, times in local time, null for a bound nobody knows.
+// A bound nobody knows is null.
 func collectionGapsValue(gaps []core.RecordedGap, loc *time.Location, now string) core.Value {
 	items := make([]core.Value, len(gaps))
 	for i, gap := range gaps {
@@ -34,7 +33,7 @@ func collectionGapsValue(gaps []core.RecordedGap, loc *time.Location, now string
 	return core.ListValue(items)
 }
 
-// withCollectionGaps adds the `collection_gaps` block to the data of `welcome`, only when a gap waits.
+// The block is added only when a gap waits.
 func withCollectionGaps(data core.Value, gaps []core.RecordedGap, loc *time.Location, now string) core.Value {
 	if len(gaps) == 0 || data.Kind != core.ValueObject {
 		return data
@@ -43,7 +42,6 @@ func withCollectionGaps(data core.Value, gaps []core.RecordedGap, loc *time.Loca
 	return data
 }
 
-// textOrNil is a pointer to text, nil when it is empty.
 func textOrNil(text string) *string {
 	if text == "" {
 		return nil

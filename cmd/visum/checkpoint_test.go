@@ -1,4 +1,3 @@
-// Tests of the native `checkpoint list` and `checkpoint close` commands, and their native help.
 package main
 
 import (

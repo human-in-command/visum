@@ -1,7 +1,4 @@
-// The overview of the objects: the list of `visum --help`, one line per object, grouped by use in the order of a day,
-// and the verbs an object lists when it is called without one (`visum topic`). Every line comes from the object's
-// description: its group in commandGroups, or the summary key of a single command, given in objectOverview below. The
-// one table places each object of the command table in exactly one group, and a pure test checks it.
+// every object of the command table is in exactly one group of objectOverview (a pure test checks it)
 package main
 
 import (
@@ -14,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// The groups of the overview, in the order of a day.
 const (
 	useStart    = "start"
 	useRead     = "read"
@@ -25,7 +21,6 @@ const (
 	useSetup    = "setup"
 )
 
-// objectUses are the groups of the overview, with the locale key of their heading, in the order they are shown.
 var objectUses = []struct{ use, heading string }{
 	{useStart, "help.objects.start"},
 	{useRead, "help.objects.read"},
@@ -36,13 +31,12 @@ var objectUses = []struct{ use, heading string }{
 	{useSetup, "help.objects.setup"},
 }
 
-// objectRow places one object of the command table: its group, and for a single command (no verb) the locale key of
-// its one-line summary. A group's summary is its description in commandGroups, so its key is empty.
+// the summary key is empty for a group: its summary is its description in commandGroups
 type objectRow struct {
 	word, use, summary string
 }
 
-// objectOverview places every object of the command table in one group. Within a group, the order is this one.
+// the order here is the order shown within a group
 var objectOverview = []objectRow{
 	{"welcome", useStart, "obj.welcome"}, {"to-handle", useStart, "obj.to-handle"}, {"brief", useStart, "obj.brief"},
 	{"state", useStart, "obj.state"}, {"health", useStart, "obj.health"},
@@ -71,7 +65,6 @@ var objectOverview = []objectRow{
 	{"mode", useSetup, ""}, {"checkpoint", useSetup, ""}, {"setting", useSetup, ""}, {"report", useSetup, ""},
 }
 
-// objectSummary is the one-line description of a top-level object, false when it has none.
 func objectSummary(word string) (catalogueText, bool) {
 	for _, row := range objectOverview {
 		if row.word != word {
@@ -86,8 +79,7 @@ func objectSummary(word string) (catalogueText, bool) {
 	return catalogueText{}, false
 }
 
-// objectEffects is the strongest effect of the verbs of each top-level object of the command table. It is a check of
-// the table, not a grouping: the groups are the ones of objectOverview.
+// a check of the table, not a grouping: the groups are those of objectOverview
 func objectEffects() map[string]commandEffect {
 	strongest := map[string]commandEffect{}
 	for _, d := range commandTable() {
@@ -99,8 +91,6 @@ func objectEffects() map[string]commandEffect {
 	return strongest
 }
 
-// objectsOverview is the list of the objects for `visum --help`: the heading, then one section per group, each object
-// on one line.
 func objectsOverview(tr *core.Translator) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\n", helpRaw(tr, "help.objects.title"))
@@ -128,8 +118,6 @@ func objectsOverview(tr *core.Translator) string {
 	return b.String()
 }
 
-// mainHelp is the page of `visum --help`: the usage, the global options and the objects. The English layout of the
-// options is the one the CLI has always printed; the words are in the catalogue.
 func mainHelp(tr *core.Translator) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\n\n", helpRaw(tr, "help.main.usage"))
@@ -147,8 +135,6 @@ func mainHelp(tr *core.Translator) string {
 	return b.String()
 }
 
-// mainOption writes one global option: its flag in a column of 13, its text after it (two spaces when the flag is
-// longer than the column).
 func mainOption(b *strings.Builder, flag, text string) {
 	if len(flag) >= 13 {
 		fmt.Fprintf(b, "  %s  %s\n", flag, text)
@@ -157,9 +143,7 @@ func mainOption(b *strings.Builder, flag, text string) {
 	fmt.Fprintf(b, "  %-13s%s\n", flag, text)
 }
 
-// writeVerbsRequired is the usage failure of an object called without its verb (`visum topic`): the failure, then the
-// verbs of the object, one line each, on the error stream. The exit code is the usage one, as it always was; the JSON
-// envelope keeps its reason and fix only.
+// the exit code stays the usage one, and the JSON envelope keeps its reason and fix only
 func writeVerbsRequired(argv []string, object string, stdout, stderr io.Writer) int {
 	code := writeUsage(argv, stringPointer(object), "the following arguments are required: <verb>", stdout, stderr)
 	if wantsJSON(argv) {
@@ -186,13 +170,8 @@ func writeVerbsRequired(argv []string, object string, stdout, stderr io.Writer) 
 	return code
 }
 
-// verbSeparators are where the description of a verb may stop on its line, outside its parentheses: before a
-// parenthesis, a colon, a semicolon or a comma.
 var verbSeparators = []string{" (", ": ", "; ", ", "}
 
-// oneSentence is the first sentence of a help text, on one line of at most limit characters. Too long, it stops at the
-// last separator that fits (a clause is clearer than a cut word), else at the last word that fits, with "..." on the
-// end. An abbreviation ("e.g.") does not end the sentence.
 func oneSentence(text string, limit int) string {
 	text = strings.Join(strings.Fields(text), " ")
 	for i := 0; i+1 < len(text); i++ {
@@ -234,5 +213,5 @@ func oneSentence(text string, limit int) string {
 	return cut + "..."
 }
 
-// minClause is the shortest clause a verb's line keeps when it stops before a separator.
+// characters
 const minClause = 12

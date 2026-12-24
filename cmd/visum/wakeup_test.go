@@ -1,5 +1,3 @@
-// Tests of the native `wakeup list` command on a seeded temporary database, and of the native
-// leaf help (`wakeup show`, `wakeup close`, `wakeup incoming` and the pace verbs).
 package main
 
 import (
@@ -11,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// seedWakeupCmd writes one canal, two messages, one wake-up and an image attachment.
 func seedWakeupCmd(t *testing.T, dbPath string) {
 	t.Helper()
 	db, err := store.OpenDepot(context.Background(), dbPath)

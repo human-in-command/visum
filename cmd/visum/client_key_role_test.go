@@ -1,5 +1,3 @@
-// Pure tests of the role check on the command table (#795): the class of every leaf, what each role reaches, and the
-// leaves the gate never sees. Nothing is opened.
 package main
 
 import (
@@ -11,8 +9,7 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// The leaves no role is checked on: `demo`, `help`, `mcp` and `serve` open no data of the owner themselves, and
-// `client-key wake` is refused to every key before the roles (visum#433).
+// These open no data of the owner, and `client-key wake` is refused to every key before the roles (visum#433).
 var roleExemptLeaves = []string{"client-key wake", "demo", "help", "mcp", "serve"}
 
 func leavesOfClass(class core.CommandClass) []string {
@@ -43,8 +40,8 @@ func TestConsoleAndKeyLeavesAreClosedLists(t *testing.T) {
 	}
 }
 
-// What an `owner` key runs is everything a key could call before the roles, but the key management, which the socket
-// refused then: every existing key migrates to `owner` and loses nothing.
+// Every existing key migrates to `owner` and must lose nothing: all it could call before the roles,
+// but the key management, which the socket refused then.
 func TestOwnerAllowsEveryLeafAKeyCouldCall(t *testing.T) {
 	for _, d := range commandTable() {
 		if slices.Contains(roleExemptLeaves, d.path) || d.class == core.ClassKeyAdmin {
@@ -118,8 +115,8 @@ func TestRoleWitnessLeaves(t *testing.T) {
 	}
 }
 
-// The wake command of a key is a program Visum runs: no key writes it, `admin` included, nor any call through the
-// socket, and the refusal names no role that would do (visum#433).
+// A key's wake command is a program Visum runs: no key writes it, `admin` included, nor any socket call,
+// and the refusal names no role that would do (visum#433).
 func TestConsoleLeafIsRefusedToEveryKeyAndTheSocket(t *testing.T) {
 	rt := runtimeConfig{tr: bootstrapTranslator(func(string) string { return "en" }, "visum"), prog: "visum"}
 	for _, c := range []struct {
@@ -156,7 +153,7 @@ func TestRoleRefusalNamesTheRoleNeeded(t *testing.T) {
 	}
 }
 
-// The gate finds the class by the internal name of the command: two leaves must not share one.
+// Two leaves must not share an internal name: the gate finds the class by it.
 func TestEveryInternalNameFindsItsOwnLeaf(t *testing.T) {
 	for _, d := range commandTable() {
 		if got := catalogueLeafOf(d.internalName()); got != d.path {
@@ -165,7 +162,6 @@ func TestEveryInternalNameFindsItsOwnLeaf(t *testing.T) {
 	}
 }
 
-// The sub-commands and options that do more than their leaf: each role against each.
 func TestRoleAgainstTheStrongerForms(t *testing.T) {
 	rt := runtimeConfig{tr: bootstrapTranslator(func(string) string { return "en" }, "visum"), prog: "visum"}
 	for _, c := range []struct {
@@ -194,7 +190,6 @@ func TestRoleAgainstTheStrongerForms(t *testing.T) {
 	}
 }
 
-// Every form declared is above the class of its leaf, and `search` declares each sub-command that is not a read.
 func TestStrongerFormsAreAboveTheirLeaf(t *testing.T) {
 	for _, d := range commandTable() {
 		for form, class := range d.forms {

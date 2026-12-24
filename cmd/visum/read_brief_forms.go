@@ -1,10 +1,4 @@
-// The drafting forms of `brief` (`cmd_brief` of assistant/services_brief.py, issue #485): --message,
-// --person, --conversation, --topic, --space and --moment give the `a_savoir` block read-only: the
-// rules of the moments, the people, the state, what may have been forgotten, the related messages,
-// the last messages of the conversation and the meeting rule still to check. The references are
-// answered in the order of the reference, and a refusal stops the reading before anything is shown.
-// The text output is the generic rendering of the same answer (the reference has no screen of its own
-// for these forms), so both outputs are native.
+// The drafting forms of `brief` are read-only, and a refusal stops them before anything is shown (#485).
 
 package main
 
@@ -18,13 +12,10 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// briefFormsWanted reports whether a drafting form stands on the command line, the references the
-// reference reads (`message`, `personne`, `discussion`, `sujet`).
 func briefFormsWanted(v *leafValues) bool {
 	return v.has("message") || v.has("personne") || v.has("discussion") || v.has("sujet")
 }
 
-// briefFormVerb answers the drafting form natively, in JSON or in the generic text rendering.
 func briefFormVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
@@ -49,7 +40,7 @@ func briefFormVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 		fields = append(fields, fld("derniers_messages", core.ListValue(lastMessages))) //nolint:misspell // internal key, translated at the boundary
 	}
 	if form.message != nil && !slices.Contains(form.moments, "meeting") {
-		// `_rendez_vous`: a meeting rule holds here that was not shown; a read that fails says nothing
+		// A meeting rule that holds but was not shown is said; a failed read says nothing, on purpose.
 		if held, herr := native.db.BriefMeetingRuleHeld(ctx, form.sit, form.opts, block.Trace); herr == nil && held {
 			text := native.rt.tr.M("msg.services_brief.meeting", //nolint:misspell // internal message key
 				core.IntParam("id", store.BriefRowInt(form.message, "id")))
@@ -59,7 +50,6 @@ func briefFormVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	return succeed(native, internal, objectOf(fields...), block.Warnings, wantJSON, stdout, stderr)
 }
 
-// briefForm is one resolved drafting form: what the block is about and the options of its reading.
 type briefForm struct {
 	sit     store.ToKnowSituation
 	opts    store.BriefToKnowOptions
@@ -67,9 +57,6 @@ type briefForm struct {
 	message map[string]any
 }
 
-// resolveBriefForm reads the references of the form in the order of `cmd_brief`: the message, the
-// conversation (which must hold the message), the space (which must hold the conversation), the
-// people, then the topic. The second answer is the refusal already written, when there is one.
 func resolveBriefForm(ctx context.Context, native nativeRead, v *leafValues, internal string,
 	wantJSON bool, stdout, stderr io.Writer) (briefForm, int, bool) {
 	var form briefForm
@@ -135,7 +122,6 @@ func resolveBriefForm(ctx context.Context, native nativeRead, v *leafValues, int
 	return form, 0, false
 }
 
-// authorOf is the author of the message of the form, nil without one.
 func authorOf(message map[string]any) *int64 {
 	if message == nil {
 		return nil
@@ -143,7 +129,6 @@ func authorOf(message map[string]any) *int64 {
 	return store.BriefRowInt64Ptr(message, "auteur_personne_id") //nolint:misspell // internal key
 }
 
-// briefMessageRef is `--message`: the message by its numeric id, or the refusal already written.
 func briefMessageRef(ctx context.Context, native nativeRead, v *leafValues, internal string,
 	wantJSON bool, stdout, stderr io.Writer) (map[string]any, int, bool) {
 	if !v.has("message") {
@@ -165,8 +150,6 @@ func briefMessageRef(ctx context.Context, native nativeRead, v *leafValues, inte
 	return row, 0, false
 }
 
-// briefConversationRef is `--conversation`: the conversation the reference names, the same lookup as
-// a rule target.
 func briefConversationRef(ctx context.Context, native nativeRead, v *leafValues, internal string,
 	wantJSON bool, stdout, stderr io.Writer) (map[string]any, int, bool) {
 	if !v.has("discussion") {
@@ -186,7 +169,6 @@ func briefConversationRef(ctx context.Context, native nativeRead, v *leafValues,
 	return row, 0, false
 }
 
-// briefChannelOfMessage is the conversation of the message: the one the form named must be it.
 func briefChannelOfMessage(ctx context.Context, native nativeRead, message, named map[string]any,
 	internal string, wantJSON bool, stdout, stderr io.Writer) (map[string]any, int, bool) {
 	if named != nil && store.BriefRowInt(named, "id") != store.BriefRowInt(message, "canal_id") {
@@ -202,7 +184,6 @@ func briefChannelOfMessage(ctx context.Context, native nativeRead, message, name
 	return row, 0, false
 }
 
-// briefSpaceRef is `--space`: the space by its id or slug, the rule target lookup.
 func briefSpaceRef(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) (*int64, int, bool) {
 	if !v.has("espace") {
@@ -218,8 +199,6 @@ func briefSpaceRef(native nativeRead, v *leafValues, internal string, wantJSON b
 	return &id, 0, false
 }
 
-// briefPeopleOf is `--person` (each reference, the rule target lookup), or else the interlocutors of
-// the conversation when none is named.
 func briefPeopleOf(ctx context.Context, native nativeRead, v *leafValues, canal, message map[string]any,
 	internal string, wantJSON bool, stdout, stderr io.Writer) ([]int64, int, bool) {
 	people := []int64{}
@@ -251,7 +230,6 @@ func briefPeopleOf(ctx context.Context, native nativeRead, v *leafValues, canal,
 	return ids, 0, false
 }
 
-// briefTopicRef is `--topic`, else the topic of the message: the topic by its id or slug.
 func briefTopicRef(ctx context.Context, native nativeRead, v *leafValues, message map[string]any,
 	internal string, wantJSON bool, stdout, stderr io.Writer) (*int64, int, bool) {
 	if !v.has("sujet") {
@@ -273,8 +251,6 @@ func briefTopicRef(ctx context.Context, native nativeRead, v *leafValues, messag
 	return &id, 0, false
 }
 
-// spaceScopeOf is the `--space` of a local view (#646): nil without it. The third answer says the refusal was
-// already written.
 func spaceScopeOf(native nativeRead, given bool, ref, internal string, wantJSON bool,
 	stdout, stderr io.Writer) (*core.SpaceScope, int, bool) {
 	if !given {

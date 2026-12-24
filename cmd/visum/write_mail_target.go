@@ -1,5 +1,3 @@
-// Target routing and connector opening for native `mail create`, `mail reply`, and `mail forward`.
-
 package main
 
 import (
@@ -173,9 +171,8 @@ func pickMailCreateProvider(conf *core.INIFile, tr *core.Translator, spaces core
 	return m365.Name, nil, nil
 }
 
-// openMailConnector opens the target connector under the process trial lock, falling back to an
-// offline non-mail stub when a chat/SMS connector fails only because its bridge settings are absent
-// (matching Python, which checks `--draft` and refuses at `requetes_mail` rather than bridge auth).
+// A chat or SMS connector failing only for absent bridge settings becomes an offline stub, so that a
+// mail write is refused for what it asks, not for the bridge sign-in.
 func openMailConnector(native nativeRead, provider string, account *core.Compte, isTrial bool) (core.ConnectorRead, error) {
 	registry, err := newConnectorRegistry(native.rt.tr, isTrial || provider == demo.Name)
 	if err != nil {

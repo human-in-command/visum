@@ -1,20 +1,13 @@
-// The shared reading of one command line for the native commands: the leaf option parser of the first
-// native commands (setting, demo, state, wakeup, checkpoint, to-handle, welcome) and the group-verb
-// reader, both reproducing the failures the Python parser prints for a malformed call. The general
-// declarative parser used by the read-only families lives in dispatch_read.go.
 package main
 
 import (
 	"strings"
 )
 
-// looksLikeOption reports whether a token reads as an option rather than a value: it starts with - and
-// is not a negative number, which the Python parser still takes as a positional value.
 func looksLikeOption(token string) bool {
 	return strings.HasPrefix(token, "-") && token != "-" && !isNegativeNumber(token)
 }
 
-// isNegativeNumber reports whether a token is a plain negative number (-5, -1.5).
 func isNegativeNumber(token string) bool {
 	if len(token) < 2 || token[0] != '-' {
 		return false
@@ -33,30 +26,28 @@ func isNegativeNumber(token string) bool {
 	return seenDigit
 }
 
-// leafSpec declares the value options one native command accepts after its verb.
 type leafSpec struct {
 	allowSpace      bool
 	allowDir        bool
 	allowForce      bool
 	allowTwoSpaces  bool
-	allowReceive    bool // --receive and --text with a value (demo)
+	allowReceive    bool
 	allowAll        bool
 	allowLimit      bool
-	allowCheckpoint bool // --checkpoint with an optional value
-	allowWhy        bool // --why with one or more values
-	allowMessages   bool // --messages flag
-	allowAwaiting   bool // --awaiting-reply flag
-	allowSince      bool // --since with a value
-	allowShort      bool // --short flag
-	allowNotify     bool // --notify flag (health: the alert of a degraded collection)
-	allowApproval   bool // --approval with a value
+	allowCheckpoint bool
+	allowWhy        bool
+	allowMessages   bool
+	allowAwaiting   bool
+	allowSince      bool
+	allowShort      bool
+	allowNotify     bool
+	allowApproval   bool
 }
 
-// leafParse is the reading of the tokens after a native command word.
 type leafParse struct {
 	globals       globalOpts
 	positionals   []string
-	unknown       []string // option-like tokens the command does not accept
+	unknown       []string
 	space         string
 	spaceSet      bool
 	dir           string
@@ -71,7 +62,7 @@ type leafParse struct {
 	checkpoint    string
 	checkpointSet bool
 	why           []string
-	whyMissing    bool // --why stood with no value at all
+	whyMissing    bool
 	messages      bool
 	awaiting      bool
 	since         string
@@ -80,13 +71,12 @@ type leafParse struct {
 	notify        bool
 	approval      string
 	approvalSet   bool
-	help          bool   // -h or --help stood in option position: the caller hands the line to Python
-	missingOpt    string // a value option left without its value ("--space", "--db", ...)
-	invalidAs     string // an --as value outside the closed list
+	help          bool
+	missingOpt    string
+	invalidAs     string
 }
 
-// parseLeaf reads tokens (after the command word, or after the verb of setting) against spec. before
-// holds the globals read before the command; the same globals are accepted again here and win.
+// Globals read before the command are accepted again after it, and the later one wins.
 func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 	parsed := leafParse{globals: before}
 	afterDash := false
@@ -138,7 +128,7 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 				parsed.missingOpt = token
 				return parsed
 			}
-			i++ // the value is consumed: the loop step moves past it
+			i++
 			applyValueOption(&parsed, token, value)
 		case strings.HasPrefix(token, "--db="):
 			parsed.globals.db = strings.TrimPrefix(token, "--db=")
@@ -182,8 +172,6 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 	return parsed
 }
 
-// optionValue is the value of the option at index i: the next token, unless there is none or it reads
-// as an option. The second result is false when the value is absent.
 func optionValue(tokens []string, i int) (string, bool) {
 	if i+1 >= len(tokens) || looksLikeOption(tokens[i+1]) {
 		return "", false
@@ -191,7 +179,6 @@ func optionValue(tokens []string, i int) (string, bool) {
 	return tokens[i+1], true
 }
 
-// applyValueOption stores the value of --db, --as, --space or --dir.
 func applyValueOption(parsed *leafParse, option, value string) {
 	switch option {
 	case "--receive":
@@ -221,7 +208,6 @@ func applyValueOption(parsed *leafParse, option, value string) {
 	}
 }
 
-// applyActor records an --as value, or its refusal.
 func applyActor(parsed *leafParse, value string) {
 	if internal, ok := actorByEnglish[value]; ok {
 		parsed.globals.actor = internal
@@ -230,24 +216,20 @@ func applyActor(parsed *leafParse, value string) {
 	}
 }
 
-// unrecognizedReason joins the tokens a call carries beyond what its command accepts.
 func unrecognizedReason(tokens []string) string {
 	return "unrecognized arguments: " + strings.Join(tokens, " ")
 }
 
-// groupVerb is the reading of the tokens between a group command word and its verb.
 type groupVerb struct {
 	verb       string
-	at         int // index of the verb in the tokens, -1 when there is none
+	at         int // -1 when there is no verb
 	globals    globalOpts
-	unknown    []string // option-like tokens before the verb the group does not accept
-	help       bool     // -h or --help stood before the verb: the caller hands the line to Python
-	missingOpt string   // a value option left without its value ("--db", "--as", ...)
-	invalidAs  string   // an --as value outside the closed list
+	unknown    []string
+	help       bool
+	missingOpt string
+	invalidAs  string
 }
 
-// readGroupVerb reads up to the verb of a group command: global options stand there too, -h hands
-// the line to Python, and anything else option-like is collected for the caller to refuse.
 func readGroupVerb(rest []string, before globalOpts) groupVerb {
 	parsed := groupVerb{at: -1, globals: before}
 	afterDash := false
@@ -293,7 +275,6 @@ func readGroupVerb(rest []string, before globalOpts) groupVerb {
 	return parsed
 }
 
-// isGroupGlobal reports whether token is a global option read before a verb.
 func isGroupGlobal(token string) bool {
 	switch token {
 	case "--json", "--db", "--as", "--client-key":
@@ -303,7 +284,6 @@ func isGroupGlobal(token string) bool {
 		strings.HasPrefix(token, "--client-key=")
 }
 
-// groupGlobalValue reads the value of a global option before a verb.
 func groupGlobalValue(token string, tokens []string, i int) (string, bool, string) {
 	if strings.HasPrefix(token, "--db=") {
 		return strings.TrimPrefix(token, "--db="), false, ""
@@ -324,7 +304,6 @@ func groupGlobalValue(token string, tokens []string, i int) (string, bool, strin
 	return value, true, ""
 }
 
-// applyGroupGlobal records one global option read before a verb.
 func applyGroupGlobal(opts *globalOpts, token, value string) {
 	switch {
 	case token == "--json":

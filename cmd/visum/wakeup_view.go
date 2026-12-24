@@ -1,6 +1,5 @@
-// Who a wake-up read is for (visum#433): the client key of the call when it has a wake-up subscription, the owner's
-// terminal, or the main path. As for a claim, a key presented in open mode is verified: a wrong or revoked one is
-// refused rather than read as no key, which would hand it the wake-ups of the main path.
+// a key presented in open mode is still verified: a wrong or revoked one is refused, not read as no key,
+// which would hand it the wake-ups of the main path (visum#433)
 
 package main
 
@@ -10,7 +9,7 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// seeWakeups sets whose wake-ups the call reads. With no subscription it does nothing: every caller reads them all.
+// with no subscription nothing is set: every caller reads all the wake-ups
 func seeWakeups(ctx context.Context, native nativeRead, globals globalOpts) error {
 	subscriptions, err := native.db.WakeSubscriptions(ctx)
 	if err != nil || len(subscriptions) == 0 {

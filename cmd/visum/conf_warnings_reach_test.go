@@ -1,5 +1,5 @@
-// Pure test of the configuration warnings under the client-key gate (#799): they name accounts of the whole
-// installation, so a refused call and a key with a reach are told none.
+// The configuration warnings name accounts of the whole installation: a refused call and a key with a
+// reach are told none (#799).
 package main
 
 import (

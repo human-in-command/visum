@@ -1,7 +1,3 @@
-// The native merge family of `person` (ported from `assistant/services_fusion.py`): `merge` and
-// its `--dry-run`, `merge-preview` over the stored merge records, `duplicates` over the candidate
-// pairs, and `distinct` over the dismissed ones. The coverage guard, the check and the plan are the
-// store's and the core's; this file reads the options, words the refusals and renders the answers.
 package main
 
 import (
@@ -14,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// mergeDecl is the native `person merge <keep> <absorbed> [--dry-run] [--force-nature]`.
 func mergeDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "keep", required: true, help: "arg.personne fusionner.garde"}, {name: "absorbed", required: true, help: "arg.personne fusionner.absorbe"}},
@@ -25,7 +20,6 @@ func mergeDecl() commandDecl {
 	}
 }
 
-// mergePreviewDecl is the native `person merge-preview <id> [--ids]`.
 func mergePreviewDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "id", required: true, help: "arg.personne fusion-voir.id"}},
@@ -33,21 +27,18 @@ func mergePreviewDecl() commandDecl {
 	}
 }
 
-// duplicatesDecl is the native `person duplicates [--limit N]`.
 func duplicatesDecl() commandDecl {
 	return commandDecl{
 		options: []optDecl{{flag: "--limit", dest: "limite", kind: optInt, help: "arg.limite"}}, //nolint:misspell // internal dest name
 	}
 }
 
-// distinctDecl is the native `person distinct <personne> <autre>`.
 func distinctDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "personne", required: true, help: "arg.personne distinguer.personne"}, {name: "autre", required: true, help: "arg.personne distinguer.autre"}}, //nolint:misspell // internal positional names
 	}
 }
 
-// mergeVerb answers `person merge`.
 func mergeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	rule := native.rt.tr.T("msg.services_fusion.rule_label") //nolint:misspell // internal message key
 	uncovered, err := native.db.FusionCoverage(context.Background())
@@ -111,7 +102,6 @@ func mergeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	return succeed(native, internal, objectOf(fields...), warnings, wantJSON, stdout, stderr)
 }
 
-// mergePreviewVerb answers `person merge-preview`.
 func mergePreviewVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ref := pythonStrip(v.pos(0))
 	result, err := native.db.MergePreview(context.Background(), ref, v.flag("ids"), native.rt.loc)
@@ -144,7 +134,6 @@ func mergePreviewVerb(native nativeRead, v *leafValues, internal string, wantJSO
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// duplicatesVerb answers `person duplicates`.
 func duplicatesVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	limit := 30
 	if value := v.limitPtr("limite"); value != nil { //nolint:misspell // internal dest name
@@ -174,7 +163,6 @@ func duplicatesVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// distinctVerb answers `person distinct`.
 func distinctVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	first, code, ok := resolveWritePerson(native, v.pos(0), internal, wantJSON, stdout, stderr)
 	if !ok {
@@ -199,7 +187,6 @@ func distinctVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// fusionCoverageFailure is the refusal of a schema the merge does not cover.
 func fusionCoverageFailure(native nativeRead, internal string, uncovered []string, rule string,
 	wantJSON bool, stdout, stderr io.Writer) int {
 	reason := native.rt.tr.T("msg.services_fusion.schema_not_covered", //nolint:misspell // internal message key
@@ -209,7 +196,6 @@ func fusionCoverageFailure(native nativeRead, internal string, uncovered []strin
 	}), native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
 }
 
-// fusionCheckOf reads a resolved person into the shape the merge check reads.
 func fusionCheckOf(person store.PersonWriteRef) core.FusionCheckPerson {
 	return core.FusionCheckPerson{
 		ID: person.ID, Slug: person.Slug, Nature: person.Nature,
@@ -217,7 +203,7 @@ func fusionCheckOf(person store.PersonWriteRef) core.FusionCheckPerson {
 	}
 }
 
-// fusionIDValue is the merge record id: null for a dry run.
+// Null for a dry run.
 func fusionIDValue(id *int64) core.Value {
 	if id == nil {
 		return core.NullValue()
@@ -225,7 +211,6 @@ func fusionIDValue(id *int64) core.Value {
 	return core.IntValue(*id)
 }
 
-// mergeBriefValue is one person as the merge answers it.
 func mergeBriefValue(brief store.MergeBrief) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(brief.ID)),
@@ -235,7 +220,7 @@ func mergeBriefValue(brief store.MergeBrief) core.Value {
 	)
 }
 
-// mergeBriefValuePtr is one person as the merge preview answers it: null when the row is gone.
+// Null when the row is gone.
 func mergeBriefValuePtr(brief *store.MergeBrief) core.Value {
 	if brief == nil {
 		return core.NullValue()
@@ -243,7 +228,6 @@ func mergeBriefValuePtr(brief *store.MergeBrief) core.Value {
 	return mergeBriefValue(*brief)
 }
 
-// fusionConflictsValue is the list of the actions that are not reports.
 func fusionConflictsValue(conflicts []core.FusionAction) core.Value {
 	items := make([]core.Value, 0, len(conflicts))
 	for _, conflict := range conflicts {
@@ -263,7 +247,6 @@ func fusionConflictsValue(conflicts []core.FusionAction) core.Value {
 	return core.ListValue(items)
 }
 
-// fusionAliasNamesValue is the list of the alias texts the merge adds.
 func fusionAliasNamesValue(aliases []core.FusionNewAlias) core.Value {
 	texts := make([]core.Value, 0, len(aliases))
 	for _, alias := range aliases {

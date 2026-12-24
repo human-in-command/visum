@@ -1,5 +1,4 @@
-// Pure declaration tests of `person seal` and `person unseal` (#668): both are the owner's decisions, so both
-// declare a required `--approval`.
+// `person seal` and `unseal` are the owner's decisions: both require `--approval` (#668).
 
 package main
 

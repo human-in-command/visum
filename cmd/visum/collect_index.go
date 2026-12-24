@@ -1,5 +1,4 @@
-// The end-of-pass search indexing of a collection (`indexer_fin_de_passe`): a bounded budget, never a failure of the
-// collection. It shares its options with `search index` through searchONNXSettings.
+// A bounded budget, and never a failure of the collection.
 package main
 
 import (
@@ -10,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// indexer is the hook a pass calls after its commit: full says whether the pass was inside the collection window.
 func (c *collectCall) indexer(cfg store.PassConfig) func(ctx context.Context, full bool, remSec float64) (core.Value, error) {
 	settings := searchONNXSettings(c.native.conf)
 	return func(ctx context.Context, full bool, remSec float64) (core.Value, error) {

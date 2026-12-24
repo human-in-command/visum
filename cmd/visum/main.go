@@ -1,8 +1,5 @@
 // Command visum is the Go entry point of the Visum CLI.
-//
-// The global options --version and --help are answered here, then the command word chooses its
-// native implementation; a missing or unknown command is a usage failure. A collection pass holds
-// the shared update locks before anything runs.
+// A collection pass holds the shared update locks before anything runs.
 package main
 
 import (
@@ -17,9 +14,7 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// version carries no release number in the source: the release build injects the tag's own
-// with -ldflags "-X main.version=...", and a plain source build falls back to a development
-// value so --version still answers something.
+// The release build injects the tag with -ldflags "-X main.version=..."; a source build keeps this fallback.
 var version = "0.0.0-dev"
 
 // The exit codes of the CLI contract, and the one of a message that could not be written.
@@ -29,23 +24,20 @@ const (
 	exitUsage = 2
 )
 
-// envelope is the JSON answer of a failed call that ran no command. The field order is the one the CLI
-// prints.
+// The field order is the one the CLI prints.
 type envelope struct {
 	OK      bool            `json:"ok"`
 	Command *string         `json:"command"` // null: a failed call ran no command
 	Error   core.ErrorBlock `json:"error"`
 }
 
-// request is what a command line asks for, read the way the Python parser reads it up to the command word.
 type request struct {
-	option  string // "help" or "version": a global option that answers by itself ends the reading
-	command string // the first word that is neither a global option nor the value of one; "" when there is none
-	index   int    // index of command in argv, len(argv) when there is none
-	missing string // "--db", "--as", "--client-key" or "--socket" whose value is absent, before any command
+	option  string
+	command string
+	index   int // index of command in argv, len(argv) when there is none
+	missing string
 }
 
-// scan reads argv, without the program name, up to the command word. Pure.
 func scan(argv []string) request {
 	r := request{index: len(argv)}
 	for i := 0; i < len(argv); i++ {
@@ -89,7 +81,6 @@ func scan(argv []string) request {
 	return r
 }
 
-// wantsJSON reports whether --json stands before any --, wherever it stands, as json_demande does in Python.
 func wantsJSON(argv []string) bool {
 	for _, arg := range argv {
 		switch arg {
@@ -102,12 +93,10 @@ func wantsJSON(argv []string) bool {
 	return false
 }
 
-// commandList is every command word, in alphabetical order.
 func commandList() string {
 	return strings.Join(slices.Sorted(maps.Keys(commands)), ", ")
 }
 
-// usageReason says what is wrong with a call that ran no command, in the vocabulary of the Python parser.
 func usageReason(r request) string {
 	switch {
 	case r.missing != "":
@@ -122,8 +111,6 @@ func usageReason(r request) string {
 	}
 }
 
-// writeUsage writes a usage failure: the JSON envelope on stdout with --json, the two-line form on stderr
-// without. command is the public command name, or nil when no command ran.
 func writeUsage(argv []string, command *string, reason string, stdout, stderr io.Writer) int {
 	block := core.NewErrorBlock("usage", reason, nil, nil)
 	if wantsJSON(argv) {
@@ -140,15 +127,12 @@ func writeUsage(argv []string, command *string, reason string, stdout, stderr io
 	return outcome(exitUsage, err)
 }
 
-// stringPointer is the command of a usage envelope.
 func stringPointer(s string) *string { return &s }
 
-// run answers one command line and returns its exit code.
 func run(argv []string, stdout, stderr io.Writer) int {
 	return runArgs(argv, "visum", stdout, stderr)
 }
 
-// runArgs is run with the program name as invoked, for the {prog} of the texts.
 func runArgs(argv []string, prog0 string, stdout, stderr io.Writer) int {
 	r := scan(argv)
 	switch r.option {
@@ -168,23 +152,19 @@ func runArgs(argv []string, prog0 string, stdout, stderr io.Writer) int {
 	return writeUsage(argv, nil, usageReason(r), stdout, stderr)
 }
 
-// commandFunc answers one command word.
 type commandFunc func(argv []string, req request, prog0 string, stdout, stderr io.Writer) int
 
-// bare is the handler of a command with no verb.
 func bare(decl func() verbDecl) commandFunc {
 	return func(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 		return runBare(argv, req, prog0, stdout, stderr, decl())
 	}
 }
 
-// commands is every command word of the CLI, derived from the command table. It is filled at init time: some
-// handlers reach the usage failure, which lists this map.
+// Filled at init time: some handlers reach the usage failure, which lists this map.
 var commands map[string]commandFunc
 
 func init() { commands = commandsFrom(commandTable()) }
 
-// outcome is the exit code of the call: the one it earned, unless its message could not be written.
 func outcome(code int, err error) int {
 	if err != nil {
 		return exitCrash

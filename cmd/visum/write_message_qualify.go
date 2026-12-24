@@ -1,8 +1,3 @@
-// The native `message qualify` command (ported from `message_qualifier` in `assistant/services_etat.py`):
-// sets the status, topic, case and retry date of one message, or closes it with "no answer needed", and
-// declares a follow-up. The refusals come in the order of the reference (unknown message, nothing to
-// qualify, `--no-reply` with another status, an incoherent follow-up, an unknown topic or case, an
-// unreadable date, then the optional approval); nothing is written on a refusal.
 package main
 
 import (
@@ -15,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// messageQualifyDecl is the native `message qualify`.
 func messageQualifyDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "id", required: true, help: "arg.message qualify.id"}},
@@ -34,10 +28,8 @@ func messageQualifyDecl() commandDecl {
 	}
 }
 
-// isClearWord reports whether a value is the word that clears a field, `none` or its stored form.
 func isClearWord(value, stored string) bool { return value == "none" || value == stored }
 
-// messageQualifyVerb answers `message qualify` natively.
 func messageQualifyVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	raw := v.pos(0)
@@ -72,8 +64,8 @@ func messageQualifyVerb(native nativeRead, v *leafValues, internal string, wantJ
 	return succeed(native, internal, data, blocks.Warnings, wantJSON, stdout, stderr)
 }
 
-// qualifyInput runs the refusals of the reference in their order and resolves the gesture; the second result is
-// the retry day Visum chose when none was named ("" otherwise).
+// Refusals come in the reference's order and write nothing. The second result is the retry day Visum chose
+// when none was named, "" otherwise.
 func qualifyInput(native nativeRead, v *leafValues, internal string, row store.QualifyMessage, wantJSON bool,
 	stdout, stderr io.Writer) (store.MessageQualifyInput, string, int, bool) {
 	in := store.MessageQualifyInput{ID: row.ID, Status: v.choice("statut"), NoReply: v.flag("sans_reponse"), //nolint:misspell // internal dest names
@@ -119,7 +111,6 @@ func qualifyInput(native nativeRead, v *leafValues, internal string, row store.Q
 	return in, chosen, code, ok
 }
 
-// qualifyReferences resolves the topic, the case and the retry date, then the optional approval, in that order.
 func qualifyReferences(native nativeRead, v *leafValues, internal string, in *store.MessageQualifyInput, retry *string,
 	wantJSON bool, stdout, stderr io.Writer) (int, bool) {
 	if ref := textOptPtr(v, "sujet"); ref != nil { //nolint:misspell // internal dest name
@@ -160,8 +151,6 @@ func qualifyReferences(native nativeRead, v *leafValues, internal string, in *st
 	return code, ok
 }
 
-// qualifyOutput is the answer: what changed, the message as it stands, the follow-up and the trailing
-// `required_actions` of the message.
 func qualifyOutput(ctx context.Context, native nativeRead, in store.MessageQualifyInput, chosen string,
 	result store.MessageQualifyResult, blocks store.QualifyBlocks) (core.Value, error) {
 	after := result.After
@@ -198,9 +187,6 @@ func qualifyOutput(ctx context.Context, native nativeRead, in store.MessageQuali
 	return objectOf(fields...), nil
 }
 
-// qualifyBlockFields are the briefing blocks in the order of the reference: the rules of the topic, the agent
-// of its project, the closing rules (joined to the first list when it stands), the line of the general rules,
-// and what is left to do.
 func qualifyBlockFields(native nativeRead, blocks store.QualifyBlocks) []core.Field {
 	fields := []core.Field{}
 	rules := blocks.TopicRules

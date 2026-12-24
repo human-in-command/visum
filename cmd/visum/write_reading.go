@@ -1,6 +1,4 @@
-// The native `reading` group (issue #453): `reading seen` closes the old unread messages (all, or
-// those of `--conversation`) on the owner's approval, reason `seen_per_owner`. `--dry-run` answers
-// the same plan without writing anything, and a missing approval is refused before any write.
+// `reading seen` closes messages only on the owner's approval, refused before any write when missing (#453)
 package main
 
 import (
@@ -14,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// readingSeenLeaf is `reading seen`.
 func readingSeenLeaf() verbDecl {
 	return verbDecl{
 		internal: "lecture vus", //nolint:misspell // internal command name, translated at the boundary
@@ -29,8 +26,6 @@ func readingSeenLeaf() verbDecl {
 	}
 }
 
-// readingSeenVerb answers `reading seen` natively (`cmd_lecture_vus`): the plan of the old unread
-// groups, then — unless `--dry-run` — the approval gate and one closure transaction.
 func readingSeenVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	groups, err := native.db.ReadingOldGroups(ctx)
@@ -70,7 +65,7 @@ func readingSeenVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	return succeed(native, internal, core.ObjectValue(obj), nil, wantJSON, stdout, stderr)
 }
 
-// readingGroupsChosen keeps the old groups of the chosen conversations, every one when none is named.
+// no chosen conversation keeps every group
 func readingGroupsChosen(groups []store.ReadingOldGroup, chosen map[int64]bool) []store.ReadingOldGroup {
 	if len(chosen) == 0 {
 		return groups
@@ -84,7 +79,6 @@ func readingGroupsChosen(groups []store.ReadingOldGroup, chosen map[int64]bool) 
 	return out
 }
 
-// readingChosenIDs is the sorted union of the ids of the kept groups.
 func readingChosenIDs(groups []store.ReadingOldGroup) []int64 {
 	ids := []int64{}
 	for _, group := range groups {
@@ -94,8 +88,7 @@ func readingChosenIDs(groups []store.ReadingOldGroup) []int64 {
 	return ids
 }
 
-// readingConversationsText cites the chosen conversations, sorted as numbers (7 before 10), as the
-// refusal does.
+// sorted as numbers (7 before 10), as the refusal cites them
 func readingConversationsText(chosen map[int64]bool) string {
 	ids := make([]int64, 0, len(chosen))
 	for id := range chosen {

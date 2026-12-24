@@ -1,7 +1,4 @@
-// The fictional rows of a trial database (ported from `assistant/demo.py`): invented people, topics,
-// conversations, mails, one meeting, one mandate and one topic marked do-not-handle, all dated from
-// the creation instant, plus the standing proposal on the request message. Nothing here is read from
-// a workstation: the rows are constants of this file.
+// Every row is invented and constant: a trial database reads nothing from the workstation.
 
 //nolint:misspell // the SQL names and internal French values shared with Python are French, byte for byte
 package main
@@ -29,12 +26,10 @@ const (
 	demoSystem            = "demo"
 )
 
-// demoPerson is one invented row of the trial cast.
 type demoPerson struct {
 	slug, name, mail, category, job, organisation string
 }
 
-// demoPeople is the cast of `assistant/demo.py`, in its order.
 var demoPeople = []demoPerson{
 	{"alex-morgan", "Alex Morgan", "alex.morgan@larkspur.example", "titulaire", "Head of Delivery", "Larkspur Analytics"},
 	{"daniel-okafor", "Daniel Okafor", "daniel.okafor@brightwater-foods.example", "client", "Operations Director", "Brightwater Foods"},
@@ -48,13 +43,11 @@ var demoPeople = []demoPerson{
 	{"sofia-lindqvist", "Sofia Lindqvist", "sofia@northfjord-recruiting.example", "externe", "Recruiter", "Northfjord Recruiting"},
 }
 
-// demoChatMembers are the members of the two fictional group chats, by chat reference.
 var demoChatMembers = map[string][]string{
 	"chat-daniel":   {"alex-morgan", "daniel-okafor"},
 	"chat-delivery": {"alex-morgan", "priya-raman", "tomas-ibarra", "kofi-mensah"},
 }
 
-// demoTopic is one invented topic row.
 type demoTopic struct {
 	slug, label, scope, keywords string
 }
@@ -65,7 +58,6 @@ var demoTopics = []demoTopic{
 	{"recruiting-offers", "Recruiting offers", "ne_pas_traiter", "recruiting,job offer,position"},
 }
 
-// demoSummary is what the filling created, for the envelope and the standing proposal.
 type demoSummary struct {
 	people       int
 	messages     int64
@@ -73,7 +65,6 @@ type demoSummary struct {
 	chatDanielID int64
 }
 
-// insertDemoRow writes one row without a history line, like the trial filling does.
 func insertDemoRow(ctx context.Context, db *store.DB, table string, fields ...store.Field) (int64, error) {
 	return db.Insert(ctx, table, "code", 0, false, fields...)
 }
@@ -84,7 +75,6 @@ func isoAt(instant time.Time, delta time.Duration) string {
 	return core.ToUTCISO(instant.Add(delta))
 }
 
-// fillDemo writes the fictional rows into a fresh trial database.
 func fillDemo(ctx context.Context, db *store.DB, instant time.Time) (demoSummary, error) {
 	summary := demoSummary{people: len(demoPeople), topics: len(demoTopics)}
 	if err := db.SetSetting(ctx, demoMarkerKey, "1", "code", 0); err != nil {
@@ -143,8 +133,8 @@ func fillDemo(ctx context.Context, db *store.DB, instant time.Time) (demoSummary
 		topicIDs[topic.slug] = id
 	}
 
-	// The conversations date from the fictional history (identities valid for 90 days): the trial source is not a
-	// fresh one, so no onboarding block asks to agree a history lookback that a trial database never collects.
+	// Conversations date from the fictional history (identities valid 90 days), so the trial source is not
+	// fresh and no onboarding block asks for a history lookback it would never collect.
 	channel := func(kind, ref, title string) (int64, error) {
 		return insertDemoRow(ctx, db, "canal",
 			field("systeme", demoSystem), field("type", kind), field("ref_externe", ref),
@@ -221,7 +211,6 @@ func fillDemo(ctx context.Context, db *store.DB, instant time.Time) (demoSummary
 		_, err := insertDemoRow(ctx, db, "message", fields...)
 		return err
 	}
-	// Chat one-to-one with a client: the request, fixed as message 42.
 	if err := message(chatDanielID, "alex-morgan", isoAt(instant, -6*day),
 		"Hi Daniel, the first dashboard draft is ready for review.", "", "clos", "brightwater-dashboard", 0); err != nil {
 		return summary, err
@@ -235,7 +224,6 @@ func fillDemo(ctx context.Context, db *store.DB, instant time.Time) (demoSummary
 			"Our board meets on Monday.", "", "a_repondre", "brightwater-dashboard", demoRequestMessageID); err != nil {
 		return summary, err
 	}
-	// Team chat.
 	if err := message(chatTeamID, "priya-raman", isoAt(instant, -5*time.Hour),
 		"The nightly data load for Brightwater finished without errors.", "", "a_lire", "brightwater-dashboard", 0); err != nil {
 		return summary, err
@@ -248,7 +236,6 @@ func fillDemo(ctx context.Context, db *store.DB, instant time.Time) (demoSummary
 		"Daniel asked me about the renewal date, I said Alex would confirm.", "", "a_lire", "brightwater-dashboard", 0); err != nil {
 		return summary, err
 	}
-	// Mails.
 	if err := message(mailBudgetID, "hannah-becker", isoAt(instant, -20*time.Hour),
 		"Alex, please send me your delivery forecast for Q3 by Thursday. Numbers only, I will consolidate.",
 		"Q3 budget review", "a_repondre", "quarterly-budget", 0); err != nil {
@@ -268,7 +255,6 @@ func fillDemo(ctx context.Context, db *store.DB, instant time.Time) (demoSummary
 		"An opportunity you might like", "nouveau", "recruiting-offers", 0); err != nil {
 		return summary, err
 	}
-	// Self-notes: the agreement, fixed as message 108.
 	if err := message(notesID, "alex-morgan", isoAt(instant, -30*time.Minute),
 		"OK to reply to Daniel: thanks, I will review this tomorrow morning.", "", "clos", "", demoApprovalMessageID); err != nil {
 		return summary, err
@@ -303,7 +289,6 @@ func fillDemo(ctx context.Context, db *store.DB, instant time.Time) (demoSummary
 	return summary, nil
 }
 
-// nilString binds an empty subject as NULL, the way the reference binds None.
 func nilString(s string) any {
 	if s == "" {
 		return nil
@@ -311,7 +296,6 @@ func nilString(s string) any {
 	return s
 }
 
-// demoStyleMessage writes the style note in the notes chat and the recorded utterance it backs.
 func demoStyleMessage(ctx context.Context, db *store.DB, instant time.Time, ids map[string]int64, notesID int64) (int64, error) {
 	day := 24 * time.Hour
 	alex := ids["alex-morgan"]
@@ -339,7 +323,6 @@ func demoStyleMessage(ctx context.Context, db *store.DB, instant time.Time, ids 
 	return paroleID, nil
 }
 
-// demoTrustAndStyle writes the client's trust level and the validated writing style.
 func demoTrustAndStyle(ctx context.Context, db *store.DB, instant time.Time, ids map[string]int64, paroleID int64) error {
 	day := 24 * time.Hour
 	daniel := ids["daniel-okafor"]
@@ -357,7 +340,6 @@ func demoTrustAndStyle(ctx context.Context, db *store.DB, instant time.Time, ids
 	return err
 }
 
-// demoMeeting writes the fictional meeting and its participants.
 func demoMeeting(ctx context.Context, db *store.DB, instant time.Time, ids map[string]int64, agendaID, spaceID int64) error {
 	day := 24 * time.Hour
 	eventID, err := insertDemoRow(ctx, db, "evenement",
@@ -395,9 +377,6 @@ func demoMeeting(ctx context.Context, db *store.DB, instant time.Time, ids map[s
 	return nil
 }
 
-// proposeDemo writes the standing proposal on the request message, exactly as the reference proposer
-// leaves it for this fixed trial cast: no mode rule matches, the mark is the default, the tone check
-// samples the one validated style.
 func proposeDemo(ctx context.Context, db *store.DB, instant time.Time, tr *core.Translator, chatDanielID int64) (int64, error) {
 	options := []string{
 		tr.T("msg.services_envoi.option_send_as_is"),

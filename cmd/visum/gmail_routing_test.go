@@ -1,7 +1,3 @@
-// Pure unit tests of the Gmail routing decisions of issue #576: which connectors Go answers for,
-// which of them send plain text only, and how the Gmail connection rights are rendered. No
-// database, no server, no network.
-
 package main
 
 import (
@@ -17,8 +13,7 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// Gmail is routed to Go, yet it composes MIME mail: it must never sit in the plain-text list, and
-// the plain-text connectors must stay exactly the chat adapters.
+// Gmail composes MIME mail: it must never sit in the plain-text list.
 func TestGmailIsRoutedButNeverPlainText(t *testing.T) {
 	if !slices.Contains(routedConnectors, gmail.Name) {
 		t.Fatalf("gmail must be routed to Go, routed = %v", routedConnectors)
@@ -37,8 +32,7 @@ func TestGmailIsRoutedButNeverPlainText(t *testing.T) {
 	}
 }
 
-// The `droits` object of a Gmail connection answer carries the token facts, never the token, and
-// the calendar warning only when the calendar scope is missing.
+// The token must never appear in the answer.
 func TestGmailConnectionRightsRendering(t *testing.T) {
 	expires := "2027-01-01T00:00:00Z"
 	problem := "the token expired"

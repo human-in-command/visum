@@ -1,9 +1,3 @@
-// The native group writes (ported from `cmd_ajouter` and `cmd_membre` of
-// `assistant/services_groupe.py`): `group add` creates a group with its first members, `group
-// member` puts people in or takes them out, on the owner's approval when a mode or a mandate uses
-// the group. The SQL is the store's, the pure rules the core's; this file reads the options,
-// gates the approval and words the refusals.
-
 //nolint:misspell // the internal command names of the registry are French, byte for byte
 package main
 
@@ -18,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// groupAddDecl is the native `group add <name> [--person <person>...]`.
 func groupAddDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "name", required: true, help: "arg.groupe ajouter.nom"}},
@@ -28,8 +21,6 @@ func groupAddDecl() commandDecl {
 	}
 }
 
-// groupMemberDecl is the native
-// `group member <ref> --person <person>... [--remove] [--approval <reference>]`.
 func groupMemberDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "ref", required: true, help: "arg.groupe membre.ref"}},
@@ -41,7 +32,6 @@ func groupMemberDecl() commandDecl {
 	}
 }
 
-// groupAddVerb answers `group add`.
 func groupAddVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	name := strings.Join(strings.Fields(v.pos(0)), " ")
 	slug := core.SlugName(name)
@@ -66,9 +56,8 @@ func groupAddVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return succeed(native, internal, core.ObjectValue(groupCardObject(profile)), nil, wantJSON, stdout, stderr)
 }
 
-// groupMemberVerb answers `group member`: the group is read first, then the people, then the
-// change is judged — a real change in a group a mode or a mandate uses needs the owner's
-// approval, and the refusal names what uses it.
+// A real change in a group that a mode or a mandate uses needs the owner's approval; the refusal names what
+// uses it.
 func groupMemberVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ref := v.pos(0)
 	info, err := native.db.GroupContext(context.Background(), ref, nowISO(native))
@@ -110,8 +99,6 @@ func groupMemberVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	return succeed(native, internal, core.ObjectValue(obj), nil, wantJSON, stdout, stderr)
 }
 
-// groupCardObject is the group card (`services_groupe._fiche`): its id, slug and name, its
-// members, the mandates and the rules that use it. `group show` adds the trace on top.
 func groupCardObject(profile store.GroupProfile) core.OrderedObject {
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(profile.ID)),
@@ -146,9 +133,7 @@ func groupCardObject(profile store.GroupProfile) core.OrderedObject {
 	return obj
 }
 
-// groupInUseMessage is the reason a group change needs the owner's approval: the group and the mode-matrix
-// lines that use it, each named by its mandate or by its send mode. usages are those the caller sees: with none to
-// name, the sentence lists nothing.
+// usages are those the caller sees: with none to name, the sentence lists nothing.
 func groupInUseMessage(tr *core.Translator, name string, usages []store.GroupUsageLine) string {
 	if len(usages) == 0 {
 		return tr.T("msg.services_groupe.in_use_unlisted", //nolint:misspell // internal message key
@@ -170,8 +155,7 @@ func groupInUseMessage(tr *core.Translator, name string, usages []store.GroupUsa
 		core.StringParam("nom", name), core.StringParam("usages", strings.Join(parts, ", ")))
 }
 
-// resolveGroupPeople reads the `--person` references of a group write: the exact resolution of
-// `services_rule.cible` (an archived person is not there), the first bad reference refuses the call.
+// Exact resolution (an archived person is not found); the first bad reference refuses the whole call.
 func resolveGroupPeople(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) ([]int64, int, bool) {
 	people := []int64{}

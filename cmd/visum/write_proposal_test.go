@@ -1,6 +1,3 @@
-// Pure tests of the `proposal drop` CLI declaration, argument parsing, ID deduplication, and
-// translated JSON output shape. No database, no network, no server.
-
 //nolint:misspell // the internal command, dest, and JSON field names shared with Python are French
 package main
 

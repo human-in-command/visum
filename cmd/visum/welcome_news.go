@@ -1,4 +1,3 @@
-// The `nouveautes` (new_since) block of `welcome` and the recording of the welcomed version.
 package main
 
 import (
@@ -14,9 +13,8 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// recordWelcomedVersion stores the installed version as the last welcomed one, once the full
-// welcome has been built (so a failed read never marks news as seen). `--short` writes
-// nothing, nor does a client key with a reach (#721): the news are for the owner's own agent. A failed write is a warning, not a failure: the welcome itself succeeded.
+// stored only once the full welcome is built, so a failed read marks no news as seen; a failed write is a warning
+// `--short` writes nothing, nor does a key with a reach: the news are for the owner's own agent (#721)
 func recordWelcomedVersion(native nativeRead, seen, actor string, short bool) string {
 	if short || native.db.Reach() != nil {
 		return ""
@@ -31,8 +29,7 @@ func recordWelcomedVersion(native nativeRead, seen, actor string, short bool) st
 	return ""
 }
 
-// welcomeNews is the `nouveautes` block: the new-since section when the installed version is
-// newer than the last welcomed one. The git titles stay a local, offline read.
+// the git titles stay a local, offline read
 func welcomeNews(result store.WelcomeResult, native nativeRead, short bool) (core.Value, bool) {
 	tr := native.rt.tr
 	seen := core.NormalizeVersion(result.SeenVersion)
@@ -51,7 +48,6 @@ func welcomeNews(result store.WelcomeResult, native nativeRead, short bool) (cor
 	return core.NewsSection(tr, seen, installed, titles, hasTitles, "", core.NewsLineLimit)
 }
 
-// welcomeGitTitles is `titres_git`: local commit subjects between the two version tags.
 func welcomeGitTitles(seen, installed string) ([]string, bool) {
 	root, found := welcomeInstallRoot()
 	if !found {

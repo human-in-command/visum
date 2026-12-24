@@ -1,6 +1,3 @@
-// Running the accounts of one `collect` call (`cmd_collecter` after the plan): the pass configuration of each account,
-// its connector, its statistics and the back-off they ask for, and the isolation of one account's error from the
-// others when several are visited.
 package main
 
 import (
@@ -13,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// collectRun is one call that has its plan, its lock and its notifier.
 type collectRun struct {
 	call     *collectCall
 	plan     core.CollectPlan
@@ -23,14 +19,12 @@ type collectRun struct {
 	failed   []accountFailure
 }
 
-// accountFailure is an account whose pass of this run failed: its stable error code and the text it is told with.
 type accountFailure struct {
 	account string
 	code    string
 	text    string
 }
 
-// passedAccounts is the set of accounts that had a good pass in this run; never nil.
 func (r *collectRun) passedAccounts() map[string]bool {
 	if r.passed == nil {
 		r.passed = map[string]bool{}
@@ -38,7 +32,6 @@ func (r *collectRun) passedAccounts() map[string]bool {
 	return r.passed
 }
 
-// answer runs the targets and writes the report: the flat report of a single account, or the report per account.
 func (r *collectRun) answer(ctx context.Context) int {
 	c := r.call
 	if len(r.plan.Targets) == 1 {
@@ -73,8 +66,8 @@ func (r *collectRun) answer(ctx context.Context) int {
 	return c.succeed(many)
 }
 
-// runMany visits every target; an error of one account is its own answer and never stops the others. A failed account
-// is named in the warnings: the pass goes on, and it answers ok while one account at least was read.
+// One account's error never stops the others: it is named in the warnings,
+// and the pass answers ok while one account at least was read.
 func (r *collectRun) runMany(ctx context.Context) core.Value {
 	perAccount := core.NewOrderedObject()
 	names := make([]core.Value, 0, len(r.plan.Targets))
@@ -109,7 +102,6 @@ func (r *collectRun) runMany(ctx context.Context) core.Value {
 	)
 }
 
-// noteFailure says that the pass of an account failed: the warning names it, and the run keeps it for the answer.
 func (r *collectRun) noteFailure(slug, code, message string) {
 	c := r.call
 	r.failed = append(r.failed, accountFailure{account: slug, code: code, text: message})
@@ -117,8 +109,6 @@ func (r *collectRun) noteFailure(slug, code, message string) {
 		core.StringParam("compte", slug), core.StringParam("erreur", message))) //nolint:misspell // internal param names
 }
 
-// runTarget runs the pass of one account and answers its report. indexes says whether this pass may close with the
-// search indexing (the last account of a call).
 func (r *collectRun) runTarget(ctx context.Context, target core.PlanTarget, indexes bool) (core.OrderedObject, error) {
 	c := r.call
 	account := target.Account
@@ -159,8 +149,6 @@ func (r *collectRun) runTarget(ctx context.Context, target core.PlanTarget, inde
 	return report, nil
 }
 
-// noteThrottling is the throttling balance of a pass (`_noter_limitation`): a 429 seen backs the next passes off, a quiet
-// pass resets the back-off. It answers the line to report, or null.
 func (r *collectRun) noteThrottling(ctx context.Context, stats core.ConnectorStatistics, hasStats bool) (core.Value, error) {
 	c := r.call
 	if c.dryRun {
@@ -181,8 +169,6 @@ func (r *collectRun) noteThrottling(ctx context.Context, stats core.ConnectorSta
 	return core.StringValue(line), nil
 }
 
-// throttlingOf reads the 429 count and the longest Retry-After out of the statistics of a connector. The third
-// answer is the Retry-After as the line shows it ("?" when the provider gave none).
 func throttlingOf(stats core.OrderedObject) (int, float64, string) {
 	count, retryAfter, shown := 0, 0.0, "?"
 	if v, ok := stats.Get("http_429"); ok && v.Kind == core.ValueInt {
@@ -197,7 +183,6 @@ func throttlingOf(stats core.OrderedObject) (int, float64, string) {
 	return count, retryAfter, shown
 }
 
-// numberOf is a number value as a float, 0 for any other value.
 func numberOf(v core.Value) float64 {
 	switch v.Kind { //nolint:exhaustive // only the numbers count
 	case core.ValueInt:
@@ -208,7 +193,6 @@ func numberOf(v core.Value) float64 {
 	return 0
 }
 
-// reportError is the `erreur` text of a report, "" when it has none.
 func reportError(report core.OrderedObject) string {
 	if v, ok := report.Get("erreur"); ok && v.Kind == core.ValueString { //nolint:misspell // internal key, translated at the boundary
 		return v.Text
@@ -216,7 +200,6 @@ func reportError(report core.OrderedObject) string {
 	return ""
 }
 
-// passConfig is the pass configuration of one target, from the call and the configuration file.
 func (r *collectRun) passConfig(target core.PlanTarget, indexes bool) store.PassConfig {
 	c := r.call
 	conf := c.native.conf
@@ -255,8 +238,6 @@ func (r *collectRun) passConfig(target core.PlanTarget, indexes bool) store.Pass
 	return cfg
 }
 
-// gmailCalendars is the legacy `[gmail] agendas` setting, every calendar by default; core.CalendarsOf reads it for
-// Gmail accounts only.
 func gmailCalendars(conf *core.INIFile) string {
 	if v, ok := conf.Value("gmail", "agendas"); ok {
 		return v
@@ -264,7 +245,7 @@ func gmailCalendars(conf *core.INIFile) string {
 	return "*"
 }
 
-// readWriteJournal reads `ecritures.log` read-only: nothing when it cannot be read (`lire_journal_ecritures`).
+// A journal that cannot be read gives nothing, on purpose.
 func readWriteJournal(native nativeRead) []core.WriteLogEntry {
 	data, err := os.ReadFile(journalPathFor(native))
 	if err != nil {

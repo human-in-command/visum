@@ -1,5 +1,3 @@
-// The native `visum checkpoint` commands: `checkpoint list` (from `point_lister`) and
-// `checkpoint close` (from `point_clore` -> `clore_point`). Leaf `--help` lines stay with Python.
 package main
 
 import (
@@ -12,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// checkpointListLeaf is `checkpoint list`.
 func checkpointListLeaf() verbDecl {
 	return verbDecl{
 		internal: "point lister", //nolint:misspell // internal command name, translated at the boundary
@@ -21,7 +18,6 @@ func checkpointListLeaf() verbDecl {
 	}
 }
 
-// checkpointCloseLeaf is `checkpoint close`.
 func checkpointCloseLeaf() verbDecl {
 	return verbDecl{
 		internal: "point clore", //nolint:misspell // internal command name, translated at the boundary
@@ -30,7 +26,6 @@ func checkpointCloseLeaf() verbDecl {
 	}
 }
 
-// checkpointCloseDecl is the native `checkpoint close [--checkpoint HH:MM|current]`.
 func checkpointCloseDecl() commandDecl {
 	return commandDecl{
 		options: []optDecl{
@@ -39,7 +34,6 @@ func checkpointCloseDecl() commandDecl {
 	}
 }
 
-// checkpointListVerb answers `checkpoint list`.
 func checkpointListVerb(native nativeRead, _ *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	table, err := core.ReadScheduleTable(native.conf)
 	if err != nil {
@@ -87,7 +81,6 @@ func checkpointListVerb(native nativeRead, _ *leafValues, internal string, wantJ
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// checkpointCloseVerb answers `checkpoint close`.
 func checkpointCloseVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	table, err := core.ReadScheduleTable(native.conf)
 	if err != nil {
@@ -139,7 +132,7 @@ func refuseSharedCursor(native nativeRead) error {
 	return core.OutsideReachError(native.rt.tr.T("msg.client_key.checkpoint_own_only"))
 }
 
-// scheduleInReach is the schedules a call may see: all of them, or those of its reach.
+// A key with a reach sees the schedules of its reach only.
 func scheduleInReach(native nativeRead, table *core.ScheduleTable) (*core.ScheduleTable, error) {
 	reach := native.db.Reach()
 	if reach == nil {
@@ -152,7 +145,6 @@ func scheduleInReach(native nativeRead, table *core.ScheduleTable) (*core.Schedu
 	return table.InReach(spaces, reach.AccountSlugs), nil
 }
 
-// closeCheckpointObject builds the internal payload of `clore_point` for `checkpoint close` and `wakeup close`.
 func closeCheckpointObject(res store.CloseCheckpointResult, loc *time.Location, tr *core.Translator) core.Value {
 	if res.AlreadyClosed {
 		return objectOf(

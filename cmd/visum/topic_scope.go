@@ -11,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// topicScopeLeaf is `topic scope`.
 func topicScopeLeaf() verbDecl {
 	return verbDecl{
 		internal: "sujet perimetre", //nolint:misspell // internal command name, translated at the boundary
@@ -27,7 +26,7 @@ func topicScopeLeaf() verbDecl {
 	}
 }
 
-// topicScopeVerb answers `topic scope`: the spaces of the topic replaced whole, or removed with --clear.
+// --space replaces the topic's spaces whole, it never adds to them.
 func topicScopeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	clearing := v.flag("vider") //nolint:misspell // internal dest name
 	if clearing == v.has("espace") {

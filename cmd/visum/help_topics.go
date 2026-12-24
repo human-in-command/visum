@@ -1,6 +1,5 @@
-// The native `visum help [topic]` command: pages that live in the binary because the guides do not travel with it,
-// so an agent with no network and no checkout still finds them. Every page is prose from the locale catalogues, and
-// the configuration and JSON samples are language-neutral constants checked against the code that reads them.
+// The help pages live in the binary: the guides do not travel with it, and an agent may have no network and
+// no checkout.
 package main
 
 import (
@@ -12,14 +11,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// helpTopic is one page: the locale key of its one-line summary and its renderer.
 type helpTopic struct {
 	summaryKey string
 	render     func(tr *core.Translator) string
 }
 
-// helpTopics are the pages of `visum help`, each with the locale key of its one-line summary and its renderer. A
-// function, not a variable: the `mcp` page reads the command table, which holds the handler of `help`.
+// A function, not a variable: the `mcp` page reads the command table, which holds the handler of `help`.
 func helpTopics() map[string]helpTopic {
 	return map[string]helpTopic{
 		"bridge": {summaryKey: "help.topic.bridge", render: renderBridgeHelp},
@@ -32,7 +29,6 @@ func helpTopics() map[string]helpTopic {
 	}
 }
 
-// helpTopicNames lists the topics, sorted.
 func helpTopicNames() []string {
 	names := make([]string, 0, len(helpTopics()))
 	for name := range helpTopics() {
@@ -42,7 +38,7 @@ func helpTopicNames() []string {
 	return names
 }
 
-// runHelp answers `help [topic]` natively: the list of topics, or one page. Nothing is opened but the catalogue.
+// Nothing is opened but the catalogue.
 func runHelp(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
@@ -76,7 +72,6 @@ func runHelp(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 	return outcome(exitOK, writeText(stdout, topic.render(tr)))
 }
 
-// renderHelpTopics is the list of the pages, one line each.
 func renderHelpTopics(tr *core.Translator) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\n\n%s\n\n", helpFill(tr, helpRaw(tr, "help.topics.objects")), helpRaw(tr, "help.topics.title"))
@@ -89,7 +84,7 @@ func renderHelpTopics(tr *core.Translator) string {
 	return b.String()
 }
 
-// helpRaw is a locale text as written: no `{field}` is substituted, so a page may hold braces.
+// No `{field}` is substituted, so a page may hold braces.
 func helpRaw(tr *core.Translator, key string) string {
 	if catalogue, ok := tr.Catalog(tr.Language()); ok {
 		if text, found := catalogue[key]; found {
@@ -104,7 +99,6 @@ func helpRaw(tr *core.Translator, key string) string {
 	return key
 }
 
-// helpFill puts the program name where a page cites it as `{prog}`.
 func helpFill(tr *core.Translator, text string) string {
 	prog := tr.Prog
 	if prog == "" {
@@ -113,8 +107,6 @@ func helpFill(tr *core.Translator, text string) string {
 	return strings.ReplaceAll(text, "{prog}", prog)
 }
 
-// helpParagraph writes one wrapped paragraph, every line starting with indent; the lines of a "- " item are
-// carried two columns further.
 func helpParagraph(b *strings.Builder, tr *core.Translator, indent, text string) {
 	text = helpFill(tr, text)
 	cont := indent
@@ -125,7 +117,6 @@ func helpParagraph(b *strings.Builder, tr *core.Translator, indent, text string)
 	fmt.Fprintf(b, "%s%s\n", indent, wrapped)
 }
 
-// helpCode writes lines as they are, indented: a sample is never wrapped.
 func helpCode(b *strings.Builder, indent string, lines ...string) {
 	for _, line := range lines {
 		if line == "" {
@@ -136,7 +127,6 @@ func helpCode(b *strings.Builder, indent string, lines ...string) {
 	}
 }
 
-// helpCommandDecl declares the positional `runHelp` reads through parseLeaf.
 func helpCommandDecl() commandDecl {
 	return commandDecl{positionals: []posDecl{{name: "topic", help: "arg.help_topic"}}}
 }

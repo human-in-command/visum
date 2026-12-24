@@ -1,6 +1,5 @@
-// The gate of the creating key (#796), before any verb that writes runs: a pre-flight or a proposal the command line
-// names is used by the key that created it, by an `owner` or `admin` key, or by a call without a key. What an approval
-// names is checked where the approval is verified, in the store.
+// #796: a pre-flight or proposal a write names is used only by the key that created it, by an `owner`
+// or `admin` key, or without a key. What an approval names is checked in the store.
 
 //nolint:misspell // the internal command and dest names are French, byte for byte
 package main
@@ -13,8 +12,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ownedRowsOf are the pre-flights and proposals the command line of a write names: the targets of writeTargetsOf, and
-// the proposal `preflight open` binds. A reference that cannot be read names none. Pure.
+// A reference that cannot be read names none.
 func ownedRowsOf(internal string, v *leafValues) []core.Designation {
 	targets, _ := writeTargetsOf(internal, v)
 	if n, ok := v.intValue("proposition"); internal == "preflight ouvrir" && ok && n != 0 {
@@ -40,7 +38,6 @@ func ownedRowsOf(internal string, v *leafValues) []core.Designation {
 	return rows
 }
 
-// requireOwnedRows refuses a write on a pre-flight or a proposal another key created.
 func requireOwnedRows(ctx context.Context, native nativeRead, internal string, v *leafValues) error {
 	if native.db == nil {
 		return nil

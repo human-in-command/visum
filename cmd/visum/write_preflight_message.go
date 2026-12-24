@@ -1,5 +1,3 @@
-// The native `preflight confirm` of a chat message, reaction, or mail (ported from `cmd_confirmer` of
-// `assistant/services_preflight.py`).
 package main
 
 import (
@@ -14,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// messageRun is one confirmation of a message or reaction, from its checks to its write.
 type messageRun struct {
 	native   nativeRead
 	v        *leafValues
@@ -25,28 +22,25 @@ type messageRun struct {
 
 	facts            store.PreflightFacts
 	mode             core.PreflightModeFacts
-	context          core.OrderedObject // the stored context, as it is rewritten
+	context          core.OrderedObject
 	alerts           []core.PreflightAlert
 	source           messageSource
-	reaction         reactionRoute // the connector a reaction pre-flight is confirmed on
+	reaction         reactionRoute
 	mandate          bool
 	connectorOpenErr error
 	warnings         []string
 }
 
-// fail answers a refusal or an error of the core.
 func (r *messageRun) fail(err error) int {
 	return writeAppFailure(r.native, r.internal, err, r.wantJSON, r.stdout, r.stderr)
 }
 
-// failStore answers a failure of the database: it stops the command, it is never a warning.
+// A failure of the database stops the command: it is never a warning.
 func (r *messageRun) failStore(err error) int {
 	return failUsage(r.native, r.internal, err.Error(), r.wantJSON, r.stdout, r.stderr)
 }
 
-// confirm answers `preflight confirm` of a chat message, reaction, or mail, once Go is decided to answer it. The
-// checks follow Python's order: the pre-flight, the text (or reaction), the content, mail/inline preparation and size,
-// the conversation, the tone, the group members, then the write.
+// The checks follow Python's order.
 func (r *messageRun) confirm() int {
 	tr := r.native.rt.tr
 	reference := core.FormatPreflightReference(r.facts.ID)
@@ -90,7 +84,6 @@ func (r *messageRun) needsChannelConnector() bool {
 	return r.source.Channel.Type == core.ChannelTypeChat1a1 || r.source.Channel.Type == core.ChannelTypeGroupChat
 }
 
-// prepareText reads `--text` or `--file`, validates reaction or message/mail text, and checks unexpected mail options.
 func (r *messageRun) prepareText(reference string) (string, int, bool) {
 	tr := r.native.rt.tr
 	raw, err := readConfirmText(r.v, tr)
@@ -150,7 +143,6 @@ type confirmedBody struct {
 	mail          *mailConfirmOutcome
 }
 
-// checkBodyAndFiles checks overrides, seen summary, content, mail attachments/subject, and chat inline images/size.
 func (r *messageRun) checkBodyAndFiles(text string, caps core.ConnectorCapabilities) (confirmedBody, int, bool) {
 	tr := r.native.rt.tr
 	if r.facts.Action == core.PreflightActionReaction {
@@ -184,7 +176,6 @@ func (r *messageRun) checkBodyAndFiles(text string, caps core.ConnectorCapabilit
 	return confirmedBody{content: content, rendering: rendering, chatImages: images, chatImageJSON: dbJSON}, 0, false
 }
 
-// checkTone computes or reuses the tone check for message and mail confirmations.
 func (r *messageRun) checkTone(text string) (store.ToneResult, bool, int, bool) {
 	if (r.facts.Action != core.PreflightActionMessage && r.facts.Action != core.PreflightActionMail) ||
 		r.source.Channel.ID == 0 {
@@ -204,13 +195,11 @@ func (r *messageRun) checkTone(text string) (store.ToneResult, bool, int, bool) 
 	return tone, found, 0, false
 }
 
-// toneStyles are the style rules the pre-flight was opened with.
 func (r *messageRun) toneStyles() []core.ToneStyle {
 	styles, _ := r.context.Get("style")
 	return core.ToneStylesOf(styles)
 }
 
-// checkContentOnly checks the content of a message or mail and notes it in the context.
 func (r *messageRun) checkContentOnly(text string, plain bool) (core.ContentOutcome, int, bool) {
 	tr := r.native.rt.tr
 	channelType := r.source.Channel.Type
@@ -240,7 +229,7 @@ func (r *messageRun) checkContentOnly(text string, plain bool) (core.ContentOutc
 	return content, 0, false
 }
 
-// freshnessThreshold is the minutes after which a collection counts as stale (`[preflight] collection_freshness_min`).
+// In minutes.
 func freshnessThreshold(conf *core.INIFile) int {
 	if minutes, ok := conf.Int("preflight", "collection_freshness_min"); ok {
 		return minutes
@@ -248,8 +237,7 @@ func freshnessThreshold(conf *core.INIFile) int {
 	return core.CollectionStaleMinutes
 }
 
-// collectionFreshnessWarning evaluates collection freshness for local activity checks, ignoring ":teams" passes
-// for connectors that do not support chats.
+// The ":teams" passes are ignored for connectors that do not support chats.
 func collectionFreshnessWarning(ctx context.Context, native nativeRead) (string, error) {
 	passes, err := native.db.CollectionPasses(ctx)
 	if err != nil {
@@ -263,8 +251,6 @@ func collectionFreshnessWarning(ctx context.Context, native nativeRead) (string,
 	return "", nil
 }
 
-// rereadFailureText is how a failed reading of the source is told: the reason of an external failure, cut at 200
-// characters, or the kind of the failure.
 func rereadFailureText(err error) string {
 	var failure *core.ConnectorError
 	if errors.As(err, &failure) {
@@ -273,8 +259,7 @@ func rereadFailureText(err error) string {
 	return "Exception"
 }
 
-// rereadChat reads the conversation of the channel again (`relire_discussion`). A channel that does not exist yet or
-// is not a readable chat/mail conversation is not read. A failure of the source is a warning, a failure of the database stops the command.
+// A failure of the source is a warning, a failure of the database stops the command.
 func (r *messageRun) rereadChat(connector core.ConnectorRead) (split core.RereadSplit, state string, err error) {
 	if r.source.Channel.Ref == core.NewMailChannelRef || core.IsNewChatRef(r.source.Channel.Ref) {
 		return core.RereadSplit{}, core.RereadNotNeeded, nil
@@ -325,7 +310,6 @@ func (r *messageRun) rereadChat(connector core.ConnectorRead) (split core.Reread
 	return split, core.RereadDone, err
 }
 
-// localActivity reads the local database again (the local reading of `controle_bouge`), with the freshness of the collection.
 func (r *messageRun) localActivity(shown []string) ([]core.RereadMessage, bool, error) {
 	if slices.Contains(core.ActivityExcludedChannelTypes, r.source.Channel.Type) {
 		return nil, false, nil
@@ -355,8 +339,7 @@ func (r *messageRun) localActivity(shown []string) ([]core.RereadMessage, bool, 
 	return core.RereadFromActivity(found, tr.Prog), true, nil
 }
 
-// checkMoved reads the conversation again, then the local database, and refuses when messages arrived since the
-// pre-flight was opened (`controle_bouge`). Messages shown are noted before the refusal: the next confirmation passes.
+// The messages shown are noted before the refusal, so the next confirmation passes.
 func (r *messageRun) checkMoved(connector core.ConnectorRead) (int, bool) {
 	split, state, err := r.rereadChat(connector)
 	if err != nil {
@@ -392,8 +375,7 @@ func (r *messageRun) checkMoved(connector core.ConnectorRead) (int, bool) {
 	return r.fail(core.NewRefusals(outcome.Refusals...)), true
 }
 
-// confirmMembers re-reads and seals group chat members (`membres_a_confirmer`, `lire_membres_groupe`), updating the
-// stored context even when unreadable (matching Python's non-blocking behavior at confirmation).
+// Unreadable members do not block the confirmation, as in Python; the stored context is updated all the same.
 func (r *messageRun) confirmMembers(connector core.ConnectorRead) (core.GroupMembersOutcome, bool, int, bool) {
 	ctx, tr := context.Background(), r.native.rt.tr
 	guarded, err := r.native.db.HasExactMembersGuard(ctx, r.source.Channel.ID)
@@ -450,8 +432,7 @@ func (r *messageRun) confirmMembers(connector core.ConnectorRead) (core.GroupMem
 	return outcome, true, 0, false
 }
 
-// bind writes the confirmation and answers it (`cmd_confirmer`). The write is one transaction; the pre-flight another
-// call used meanwhile is a refusal.
+// One transaction: a pre-flight another call used meanwhile is a refusal.
 func (r *messageRun) bind(text string, body confirmedBody, tone store.ToneResult,
 	toneFound bool, members core.GroupMembersOutcome, membersConfirmed bool) int {
 	ctx, tr := context.Background(), r.native.rt.tr

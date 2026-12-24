@@ -1,10 +1,4 @@
-// The native `visum state` command (from `services_etat.etat`): application status read from the
-// database — last pass and its failures, collect mode and phase, active mandates, open wake-ups,
-// notes chats, reactive channels, the write audit against `ecritures.log`, the connector rights
-// from the vault (no network call, no secret value), and the database file facts. The database is
-// opened the way the reference opens it (migrations applied), a trial database switches to the
-// isolated demo configuration, and the set values of the database are laid over the configuration
-// (`services_reglages.appliquer`) before anything is read.
+// `visum state` reads the vault's connector rights with no network call and never a secret value.
 package main
 
 import (
@@ -24,26 +18,20 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// auditSinceFloor is the lower bound of the write audit window.
 const auditSinceFloor = "2026-10-16T11:35:00Z"
 
-// nativeRead is one opened native read: runtime, depot, effective configuration and the call time.
 type nativeRead struct {
 	rt   runtimeConfig
 	db   *store.DB
 	conf *core.INIFile
 	now  time.Time
-	// gateWarnings gathers the warnings of the approval gate (an approval cited outside the owner's thread): they
-	// open the warnings of the answer, as `ctx.avertir` does in Python.
+	// The gate's warnings (an approval cited outside the owner's thread) must reach the answer: they open its warnings.
 	gateWarnings *warnSink
-	// clientKey is the client key the call authenticated with, nil when the gate asked for none.
+	// clientKey is nil when the gate asked for no client key.
 	clientKey *store.ClientKeyRecord
 }
 
-// openNativeRead loads the configuration, opens the database (migrating it), switches a trial
-// database to the demo configuration and lays the set values over it. On failure the answer is
-// written and ok is false with the exit code to return. The client-key gate of protected mode runs
-// right after the database opens, before any user data is read.
+// The client-key gate of protected mode runs right after the database opens, before any user data is read.
 func openNativeRead(prog0, internal string, argv []string, globals globalOpts, wantJSON bool,
 	stdout, stderr io.Writer) (nativeRead, int, bool) {
 	rt, code, ok := loadRuntime(prog0, internal, argv, wantJSON, stdout, stderr)
@@ -60,8 +48,7 @@ func openNativeRead(prog0, internal string, argv []string, globals globalOpts, w
 	return native, 0, true
 }
 
-// effectiveConf is the configuration a call reads: the file's (the demo one for a trial database) with the set values
-// of the database laid over it (`services_reglages.appliquer`). A watch asks again before each round.
+// A watch calls this before each round, so values set meanwhile apply.
 func effectiveConf(ctx context.Context, db *store.DB, rt runtimeConfig) (*core.INIFile, error) {
 	confFile := rt.conf
 	isTrial, _, err := db.Setting(ctx, "demo")
@@ -81,13 +68,11 @@ func effectiveConf(ctx context.Context, db *store.DB, rt runtimeConfig) (*core.I
 	return confFile, nil
 }
 
-// failUsage writes one usage failure of a native read command.
 func failUsage(native nativeRead, internal, reason string, wantJSON bool, stdout, stderr io.Writer) int {
 	return writeFailure(internal, &core.AppError{Code: "usage", Reason: reason},
 		native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
 }
 
-// localTextValue renders a stored UTC instant in local time, null when absent.
 func localTextValue(raw *string, loc *time.Location) core.Value {
 	if raw == nil {
 		return core.NullValue()
@@ -99,7 +84,6 @@ func localTextValue(raw *string, loc *time.Location) core.Value {
 	return core.StringValue(core.LocalISO(at, loc))
 }
 
-// nullableTextValue is a string value, or null when the pointer is nil.
 func nullableTextValue(raw *string) core.Value {
 	if raw == nil {
 		return core.NullValue()
@@ -107,7 +91,6 @@ func nullableTextValue(raw *string) core.Value {
 	return core.StringValue(*raw)
 }
 
-// int64ListValue is a list of integer values.
 func int64ListValue(ids []int64) core.Value {
 	items := make([]core.Value, len(ids))
 	for i, id := range ids {
@@ -116,9 +99,7 @@ func int64ListValue(ids []int64) core.Value {
 	return core.ListValue(items)
 }
 
-// activeSystemOf is the active connector name of a configuration: the provider of its first
-// account (the loader synthesizes accounts from the connector settings when none is declared),
-// else the connector module setting. It names no connector a configuration does not name: "" then.
+// "" when the configuration names no connector: none is ever invented.
 func activeSystemOf(conf *core.INIFile) string {
 	if spaces, err := core.ReadSpaces(conf); err == nil && len(spaces.Accounts) > 0 {
 		return spaces.Accounts[0].Provider
@@ -126,7 +107,6 @@ func activeSystemOf(conf *core.INIFile) string {
 	return strings.TrimSpace(conf.Opt("connecteur", "module"))
 }
 
-// activeAccountSlugs are the slugs of the active accounts of one system, in configuration order.
 func activeAccountSlugs(conf *core.INIFile, system string) []string {
 	spaces, err := core.ReadSpaces(conf)
 	if err != nil {
@@ -145,7 +125,6 @@ func activeAccountSlugs(conf *core.INIFile, system string) []string {
 	return slugs
 }
 
-// notesRefs are the configured notes chat references of the collection settings.
 func notesRefs(conf *core.INIFile) []string {
 	refs := []string{}
 	for _, ref := range strings.Split(conf.Opt(core.CollectSection, "chats_notes"), ",") {
@@ -156,7 +135,6 @@ func notesRefs(conf *core.INIFile) []string {
 	return refs
 }
 
-// formatOctets renders a file size as the reference does: B, KB or MB at one decimal.
 func formatOctets(n int64, tr *core.Translator) string {
 	if n < 1024 {
 		return tr.T("msg.services_etat.bytes", core.StringParam("n", fmt.Sprintf("%d", n)))
@@ -167,7 +145,7 @@ func formatOctets(n int64, tr *core.Translator) string {
 	return tr.T("msg.services_etat.megabytes", core.StringParam("n", fmt.Sprintf("%.1f", float64(n)/(1024*1024))))
 }
 
-// writesLogLines reads the write journal lines, empty when the journal is unreadable.
+// An unreadable write journal reads as no line rather than failing the command.
 func writesLogLines(native nativeRead) []string {
 	data, err := os.ReadFile(journalPathFor(native))
 	if err != nil {
@@ -180,8 +158,7 @@ func writesLogLines(native nativeRead) []string {
 	return strings.Split(text, "\n")
 }
 
-// compareJournal is the pure write audit (`comparer_journal_envois`): journal lines dated at or
-// after since, draft lines skipped, unreadable lines skipped, against the sends counted in base.
+// Draft lines are not sends, and unreadable lines are skipped rather than failing the audit.
 func compareJournal(lines []string, sends int64, since string) (journal int64, coherent bool) {
 	sinceAt, err := core.ParseUTC(since)
 	if err != nil {
@@ -195,7 +172,6 @@ func compareJournal(lines []string, sends int64, since string) (journal int64, c
 	return journal, journal == sends
 }
 
-// journalSendInstant is when a journal line says something was sent, false for a draft line or an unreadable one.
 func journalSendInstant(line string) (time.Time, bool) {
 	fields := strings.Split(line, "\t")
 	if len(fields) > 1 && fields[1] == "mail-brouillon" { //nolint:misspell // stored journal type, shared with Python
@@ -205,7 +181,6 @@ func journalSendInstant(line string) (time.Time, bool) {
 	return at, err == nil
 }
 
-// runState answers `state` natively.
 func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
@@ -282,14 +257,12 @@ func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer
 		wantJSON, stdout, stderr)
 }
 
-// autoSendSafetyState holds the optional guardrails shown in `state` and `welcome`: the
-// automatic-send caps, attachment blocking, and the effective access mode.
 type autoSendSafetyState struct {
 	caps             core.AutoSendCaps
 	capStatus        core.AutoSendCapStatus
 	blockAttachments bool
 	accessMode       string
-	key              *store.CallerKeyLimits // the limits of the calling key (#797), nil without one
+	key              *store.CallerKeyLimits // nil without a calling key (#797)
 }
 
 func readAutoSendSafetyState(ctx context.Context, db *store.DB, conf *core.INIFile, now time.Time) (autoSendSafetyState, error) {
@@ -318,8 +291,6 @@ func readAutoSendSafetyState(ctx context.Context, db *store.DB, conf *core.INIFi
 	}, nil
 }
 
-// stateData builds the internal data object of `state`, and the warnings its reading raises after
-// the rights one (database permissions, write audit), in the reference order.
 func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateNotesChat,
 	reactive []store.StateReactiveChannel, rights store.ConnectorRights,
 	safety autoSendSafetyState) (core.Value, []string, error) {
@@ -327,7 +298,6 @@ func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateN
 	ctx := context.Background()
 	warnings := []string{}
 
-	// Write audit: journal lines against real sends over the last 24 hours (floored).
 	since := core.ToUTCISO(native.now.Add(-24 * time.Hour))
 	if since < auditSinceFloor {
 		since = auditSinceFloor
@@ -485,8 +455,6 @@ func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateN
 	return data, warnings, nil
 }
 
-// stateBase is the `base` block: path, size, permissions (POSIX) or ACL verdict (Windows), with
-// the warnings the reference raises for a readable-by-others database or folder.
 func stateBase(native nativeRead, path string) (core.Value, []string) {
 	tr := native.rt.tr
 	warnings := []string{}
@@ -522,13 +490,10 @@ func stateBase(native nativeRead, path string) (core.Value, []string) {
 	return core.ObjectValue(obj), warnings
 }
 
-// folderProblem is one folder whose protection the reference would flag, with its warning text.
 type folderProblem struct {
 	warning string
 }
 
-// windowsFolderProblems checks the state folders' ACLs with icacls, as the reference does under
-// Windows: the configuration and state folders of both systems, and the database folder.
 func windowsFolderProblems(dbPath string, tr *core.Translator) []folderProblem {
 	dirs := core.Dirs(core.GoSystem(runtime.GOOS), environMap(), platform.HomeDir())
 	folders := []string{dirs.Conf, dirs.Etat, dirs.ConfM365, dirs.EtatM365}

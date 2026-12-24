@@ -1,13 +1,9 @@
-// Suggestions for a mistyped option name or choice value: the closest known name within two edits, so that an argument
-// error can say "did you mean …?". It exists because a typo was reported as a missing argument or without a remedy.
-// Pure: it reads and writes nothing.
-
 package main
 
-// suggestMaxDistance is the furthest edit distance at which a known name is suggested.
+// In edits.
 const suggestMaxDistance = 2
 
-// editDistance is the Levenshtein distance between two strings, counted in runes.
+// Counted in runes.
 func editDistance(a, b string) int {
 	ra, rb := []rune(a), []rune(b)
 	prev := make([]int, len(rb)+1)
@@ -29,7 +25,6 @@ func editDistance(a, b string) int {
 	return prev[len(rb)]
 }
 
-// closestName is the candidate closest to token when one is within suggestMaxDistance edits; a tie keeps the first.
 func closestName(token string, candidates []string) (string, bool) {
 	best, bestDistance := "", suggestMaxDistance+1
 	for _, c := range candidates {
@@ -40,7 +35,7 @@ func closestName(token string, candidates []string) (string, bool) {
 	return best, bestDistance <= suggestMaxDistance
 }
 
-// didYouMean is the suffix an error adds for a suggestion of token, "" when no candidate is close.
+// "" when no candidate is close.
 func didYouMean(token string, candidates []string) string {
 	if c, ok := closestName(token, candidates); ok {
 		return ", did you mean " + c + "?"
@@ -48,8 +43,7 @@ func didYouMean(token string, candidates []string) string {
 	return ""
 }
 
-// unknownFlagHint is the suffix for the option-like tokens a command does not accept when one of its declared flags
-// is close to one of them, "" otherwise.
+// "" when no declared flag is close to an unaccepted token.
 func unknownFlagHint(tokens []string, decl commandDecl) string {
 	flags := make([]string, 0, len(decl.options))
 	for _, opt := range decl.options {
@@ -64,7 +58,6 @@ func unknownFlagHint(tokens []string, decl commandDecl) string {
 	return ""
 }
 
-// choiceNames are the English choices of one option, the names a user types.
 func choiceNames(choices []string) []string {
 	names := make([]string, len(choices))
 	for i, internal := range choices {

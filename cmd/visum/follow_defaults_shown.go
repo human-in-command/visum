@@ -1,6 +1,3 @@
-// What `welcome` and a checkpoint say of the follow rules of visum#960: the converted rules to confirm or remove,
-// starting rules for a base with none, and what each rule kept mute since the previous checkpoint.
-
 package main
 
 import (
@@ -10,7 +7,7 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// startingFollowRules are offered to a base with no rule; none is set without the owner's approval.
+// Offered to a base with no rule; none is set without the owner's approval.
 var startingFollowRules = []string{
 	`{"when":{"unsubscribe":["link","one_click"],"known":false},"level":"mute"}`,
 	`{"when":{"unsubscribe":["link","one_click"]},"level":"watch"}`,

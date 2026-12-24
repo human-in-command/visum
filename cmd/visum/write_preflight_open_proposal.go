@@ -1,5 +1,3 @@
-// What `preflight open` takes from the proposal of `--proposal` and from the message answered: the text it binds, the
-// recipient and the qualified topic.
 package main
 
 import (
@@ -12,7 +10,7 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// readBoundProposal reads the proposal of `--proposal` and the text it binds, before anything is written.
+// Runs before anything is written.
 func (r *preflightOpenRun) readBoundProposal(ctx context.Context) (int, bool) {
 	id, ok := r.v.intValue("proposition") //nolint:misspell // internal dest name
 	if !ok || id == 0 {
@@ -43,8 +41,7 @@ func (r *preflightOpenRun) readBoundProposal(ctx context.Context) (int, bool) {
 	return 0, false
 }
 
-// requireUnclaimedTarget refuses a message another caller holds, named by `--message` or by the proposal, before
-// anything is read at the source or written.
+// A message another caller holds is refused before anything is read at the source or written.
 func (r *preflightOpenRun) requireUnclaimedTarget(ctx context.Context) error {
 	var ids []int64
 	if id, ok := r.v.intValue("message"); ok && id != 0 {
@@ -56,15 +53,12 @@ func (r *preflightOpenRun) requireUnclaimedTarget(ctx context.Context) error {
 	return requireUnclaimed(ctx, r.native, r.v, ids...)
 }
 
-// proposalElsewhere refuses a `--message` or `--channel` that is not the one of the proposal.
 func (r *preflightOpenRun) proposalElsewhere() int {
 	return r.fail(core.NewRefusals(core.Refusal{Code: core.CodeProposalForOtherMessage,
 		Rule:   r.native.rt.tr.T("rule_label.proposal"),
 		Reason: r.native.rt.tr.T("msg.services_preflight.proposal_elsewhere", core.IntParam("id", r.bound.ID))}))
 }
 
-// inferFromTarget takes from the message answered, or the conversation of the proposal, what the command line did
-// not say: the recipient and the qualified topic.
 func (r *preflightOpenRun) inferFromTarget(ctx context.Context) error {
 	if r.action == core.PreflightActionAgenda {
 		return nil
@@ -118,11 +112,8 @@ func (r *preflightOpenRun) inferFromTarget(ctx context.Context) error {
 	return err
 }
 
-// messageRecipientsOf is who a message answered without --recipient goes to (#895). In a group chat, the members the
-// reply reaches: the people with a contact record, the owner excluded, all listed in the answer. The members with no
-// contact record and those a key's reach hides still receive the reply, so the answer warns about them by name, or
-// without names. A group with no known member asks for --recipient. Elsewhere, the author of the message. The guard on
-// inconsistent recipients stays as it is.
+// Who an answer without --recipient goes to (#895). Group members with no contact record, or hidden by
+// a key's reach, still receive it: the answer warns of them, the hidden ones without names.
 func (r *preflightOpenRun) messageRecipientsOf(ctx context.Context) ([]string, []string, error) {
 	tr := r.native.rt.tr
 	if r.channel != nil && r.channel.Type == core.ChannelTypeGroupChat {

@@ -1,8 +1,4 @@
-// Package main help renderer: native --help / -h for the Visum CLI, driven by one catalogue.
-//
-// The embedded catalogue cmd/visum/help_texts.json is rendered from the command table (help_generate.go);
-// this file only formats it, for a leaf command or a verb group alike. A command missing from the
-// catalogue is a usage failure. Rendering is strictly side-effect free.
+// Rendering help is strictly side-effect free.
 package main
 
 import (
@@ -23,13 +19,11 @@ var helpTextsEmbed []byte
 
 const helpWidth = 100
 
-// catalogueText is one help text: its locale key when it has one, its literal fallback otherwise.
 type catalogueText struct {
 	Key  string `json:"key,omitempty"`
 	Text string `json:"text,omitempty"`
 }
 
-// catalogueOption is one option of a leaf command, exactly as the Python parser exposes it.
 type catalogueOption struct {
 	Flags         []string      `json:"flags,omitempty"`
 	Help          catalogueText `json:"help,omitempty"`
@@ -39,7 +33,6 @@ type catalogueOption struct {
 	VariadicValue bool          `json:"variadicValue,omitempty"`
 }
 
-// cataloguePositional is one positional of a leaf command; Name is its public name.
 type cataloguePositional struct {
 	Name     string        `json:"name,omitempty"`
 	Help     catalogueText `json:"help,omitempty"`
@@ -47,7 +40,6 @@ type cataloguePositional struct {
 	Variadic bool          `json:"variadic,omitempty"`
 }
 
-// catalogueEntry is one entry of the catalogue: either a leaf command or a group.
 type catalogueEntry struct {
 	Kind        string                   `json:"kind,omitempty"`
 	Description catalogueText            `json:"description,omitempty"`
@@ -56,7 +48,6 @@ type catalogueEntry struct {
 	Verbs       map[string]catalogueText `json:"verbs,omitempty"`
 }
 
-// catalogue is the root of the embedded JSON catalogue.
 type catalogue struct {
 	Version  int                       `json:"version,omitempty"`
 	Commands map[string]catalogueEntry `json:"commands,omitempty"`
@@ -80,7 +71,6 @@ func loadHelpCatalogue() (*catalogue, error) {
 	return helpCatalogue, nil
 }
 
-// catalogueEntryFor returns the catalogue entry of one public command path ("rule add", "state", …).
 func catalogueEntryFor(public string) (catalogueEntry, bool) {
 	c, err := loadHelpCatalogue()
 	if err != nil {
@@ -90,9 +80,8 @@ func catalogueEntryFor(public string) (catalogueEntry, bool) {
 	return entry, ok
 }
 
-// helpTranslator answers the translator of the help texts: the language of the environment and
-// of the configuration, without opening the database. A language that does not normalize falls
-// back to English, like the rest of the CLI answer.
+// The language is read without opening the database: help stays side-effect free.
+// A language that does not normalize falls back to English.
 func helpTranslator() *core.Translator {
 	configLang := ""
 	if conf, err := platform.LoadConfig(); err == nil {
@@ -109,8 +98,6 @@ func helpTranslator() *core.Translator {
 	return tr
 }
 
-// resolveHelpText resolves one catalogue text in the translator's language; in English, option names
-// cited in the text are anglicized, as `i18n.t_cmd` and `i18n.t_arg` do.
 func resolveHelpText(tr *core.Translator, text catalogueText) string {
 	resolved := tr.TOr(text.Key, text.Text)
 	if tr.Language() == core.LangEnglish {
@@ -119,8 +106,6 @@ func resolveHelpText(tr *core.Translator, text catalogueText) string {
 	return resolved
 }
 
-// writeHelp renders the help of one public command path, leaf or group; a path absent from the
-// catalogue is a usage failure.
 func writeHelp(argv []string, public string, stdout, stderr io.Writer) int {
 	entry, ok := catalogueEntryFor(public)
 	if !ok {
@@ -133,8 +118,6 @@ func writeHelp(argv []string, public string, stdout, stderr io.Writer) int {
 	return writeLeafHelp(public, entry, tr, stdout)
 }
 
-// optionDisplay renders the flags + metavar part of one option, as shown in the options section.
-// An option without a metavar takes no value.
 func optionDisplay(opt catalogueOption) string {
 	flags := strings.Join(opt.Flags, ", ")
 	if opt.Metavar == "" {
@@ -150,8 +133,6 @@ func optionDisplay(opt catalogueOption) string {
 	}
 }
 
-// optionUsage renders one option as it appears in the usage line: the display form, bracketed
-// when the option is optional.
 func optionUsage(opt catalogueOption) string {
 	disp := optionDisplay(opt)
 	if opt.Required {
@@ -160,7 +141,6 @@ func optionUsage(opt catalogueOption) string {
 	return "[" + disp + "]"
 }
 
-// positionalDisplay renders one positional: its public name, variadic dots included.
 func positionalDisplay(pos cataloguePositional) string {
 	name := pos.Name
 	if pos.Variadic {
@@ -169,7 +149,6 @@ func positionalDisplay(pos cataloguePositional) string {
 	return name
 }
 
-// positionalUsage renders one positional as it appears in the usage line.
 func positionalUsage(pos cataloguePositional) string {
 	name := positionalDisplay(pos)
 	if pos.Required {
@@ -178,12 +157,9 @@ func positionalUsage(pos cataloguePositional) string {
 	return "[" + name + "]"
 }
 
-// helpColumnCap bounds the name column: a name that does not fit in it with its two spaces goes on its own line, as
-// argparse does with an action too wide for the help position.
+// In columns: a longer name goes on its own line, as argparse does.
 const helpColumnCap = 44
 
-// columnWidth answers the name column of a two-column section: the longest name plus the two
-// separating spaces, between 22 and helpColumnCap.
 func columnWidth(names []string) int {
 	width := 22
 	for _, name := range names {
@@ -197,8 +173,6 @@ func columnWidth(names []string) int {
 	return width
 }
 
-// printArgLine prints one line of a two-column section (options, positionals, verbs), wrapping
-// the text at the help width with continuation lines kept on the description column.
 func printArgLine(b *strings.Builder, name, text string, width int) {
 	column := width + 2
 	if text == "" {
@@ -221,12 +195,10 @@ func printArgLine(b *strings.Builder, name, text string, width int) {
 	}
 }
 
-// printHelpOption prints the -h/--help line of the options section.
 func printHelpOption(b *strings.Builder, width int) {
 	printArgLine(b, "-h, --help", "show this help message and exit", width)
 }
 
-// writeLeafHelp renders one leaf command from its catalogue entry.
 func writeLeafHelp(public string, entry catalogueEntry, tr *core.Translator, stdout io.Writer) int {
 	var b strings.Builder
 	usage := []string{"usage: visum", public, "[-h]"}
@@ -267,7 +239,6 @@ func writeLeafHelp(public string, entry catalogueEntry, tr *core.Translator, std
 	return outcome(exitOK, err)
 }
 
-// writeGroupHelp renders one verb group from its catalogue entry: one phrase per verb, sorted.
 func writeGroupHelp(public string, entry catalogueEntry, tr *core.Translator, stdout io.Writer) int {
 	var b strings.Builder
 	fmt.Fprintf(&b, "usage: visum %s [-h] <verb> ...\n\n", public)
@@ -292,8 +263,6 @@ func writeGroupHelp(public string, entry catalogueEntry, tr *core.Translator, st
 	return outcome(exitOK, err)
 }
 
-// wrapUsageParts joins the usage elements and wraps at the help width, breaking between
-// elements only, continuation lines aligned under the command words as argparse does.
 func wrapUsageParts(parts []string) string {
 	indent := strings.Repeat(" ", len("usage: "))
 	var b strings.Builder
@@ -312,8 +281,6 @@ func wrapUsageParts(parts []string) string {
 	return b.String()
 }
 
-// wrapText wraps text at width; indent prefixes the continuation lines only, so they keep their
-// column. A single word longer than the width stays whole.
 func wrapText(text, indent string, width int) string {
 	words := strings.Fields(text)
 	if len(words) == 0 {

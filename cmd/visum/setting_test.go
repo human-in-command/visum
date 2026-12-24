@@ -1,5 +1,3 @@
-// Tests of the native setting command end to end on a temporary database: the envelope is the
-// Python one, byte shapes included, and the writes land in the reglage table.
 package main
 
 import (
@@ -13,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// settingEnv isolates one setting test in a temporary home, config and database.
 func settingEnv(t *testing.T) (dir, dbPath string) {
 	t.Helper()
 	dir = t.TempDir()
@@ -77,7 +74,6 @@ func TestSettingListOnAFreshDatabase(t *testing.T) {
 	if first["name"] != "wake_hours" || first["value"] != "8-20" || first["space"] != nil {
 		t.Errorf("first line: %+v", first)
 	}
-	// Opening migrated the fresh file to the latest version.
 	db, err := store.OpenDepot(context.Background(), dbPath)
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +115,6 @@ func TestSettingSetAndReset(t *testing.T) {
 	if line["value"] != "2" || line["origin"] != "default" {
 		t.Errorf("after reset the default holds: %+v", line)
 	}
-	// Text mode renders the same lines without the envelope.
 	stdout, _, code = call(t, "setting", "list")
 	if code != 0 || !strings.Contains(stdout, "name: wake_hours") || !strings.Contains(stdout, "settings:") {
 		t.Errorf("text list: exit %d\n%s", code, stdout)
@@ -219,7 +214,6 @@ func TestSettingAccessModeResetReadsTheFile(t *testing.T) {
 	if err := conf.Set("general", core.SettingAccessMode, core.AccessModeProtected); err != nil {
 		t.Fatal(err)
 	}
-	// the file says protected: a reset keeps protected, no relaxation, no approval
 	if settingChangeRequiresApproval(conf, core.SettingAccessMode, "", false, "", false) {
 		t.Error("resetting access_mode while the file says protected must not require approval")
 	}
@@ -229,11 +223,9 @@ func TestSettingAccessModeResetReadsTheFile(t *testing.T) {
 	if settingChangeRequiresApproval(conf, core.SettingAccessMode, core.AccessModeOpen, true, "", false) {
 		t.Error("resetting a set open while the file says protected must not require approval")
 	}
-	// nothing protected anywhere: a reset relaxes nothing
 	if settingChangeRequiresApproval(nil, core.SettingAccessMode, core.AccessModeOpen, true, "", false) {
 		t.Error("resetting a set open with no protected mode anywhere must not require approval")
 	}
-	// the set value is the only protected one: a reset drops to the file's open, and relaxes
 	if !settingChangeRequiresApproval(nil, core.SettingAccessMode, core.AccessModeProtected, true, "", false) {
 		t.Error("resetting a set protected with no protected mode in the file must require approval")
 	}

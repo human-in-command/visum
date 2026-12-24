@@ -1,6 +1,5 @@
-// The marks the collection sets by itself (visum#843): once the passes are done, every newly collected mail that the
-// triage leaves to a human is marked, under the gate of the line the code writes to the owner: the kill switch and the
-// hourly cap of `[notification]`. A mail the gate holds stays pending for a later pass.
+// The marks the collection sets itself (visum#843) pass the gate of the code's line to the owner: the kill switch
+// and hourly cap of `[notification]`. A held mail stays pending for a later pass.
 
 package main
 
@@ -12,11 +11,10 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// codeMarkApproval is what the write journal says a mark of the code rests on: the owner's turn-on of the setting.
+// What the write journal says a mark of the code rests on: the owner turned the setting on.
 const codeMarkApproval = "marking (code)"
 
-// marks plans and writes the marks of this run; it answers null when marking is off or the run is dry. A failure is a
-// warning: it never fails the collection.
+// null when marking is off or the run is dry. A failure is a warning: it never fails the collection.
 func (r *collectRun) marks(ctx context.Context) core.Value {
 	c := r.call
 	if c.dryRun {

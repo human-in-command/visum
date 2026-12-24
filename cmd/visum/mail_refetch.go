@@ -1,9 +1,5 @@
-// The native `mail refetch-bodies` and `message refetch-source-class` commands (ported from
-// `cmd_relire_corps` and `cmd_relire_classe_source` of `assistant/services_mail.py`, issues #70,
-// #27 and #478). Both reread at the source, one mail at a time, throttled; dry run by default:
-// nothing is written and no backup is taken. `--apply` backs the database up first, then writes
-// only what a concurrent collection cannot have changed. A connector without the asked ability is
-// refused or skipped by name, and an unknown or trial-locked connector is refused natively.
+// Both refetch commands are dry runs by default (nothing written, no backup); --apply backs the database up first,
+// then writes only what a concurrent collection cannot have changed.
 
 package main
 
@@ -16,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// refetchOptions are the shared options of the two backfills, account flag first when there is one.
 func refetchOptions(keys string, account bool) []optDecl {
 	options := []optDecl{}
 	if account {
@@ -29,8 +24,6 @@ func refetchOptions(keys string, account bool) []optDecl {
 	)
 }
 
-// refetchLimit reads --limit: absent is no limit, below 1 is the reference's usage refusal. The
-// second answer says the refusal was already written. The int64 is bounds-checked before the cast.
 func refetchLimit(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) (int, int, bool) {
 	if !v.has("limite") { //nolint:misspell // internal dest name
@@ -47,8 +40,7 @@ func refetchLimit(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return int(n), 0, true
 }
 
-// refetchSince reads --since: without a zone, the local one, as every entered date is read. The
-// second answer says the refusal was already written.
+// A --since without a zone is local time, as every entered date is read.
 func refetchSince(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) (string, int, bool) {
 	value := v.text("depuis") //nolint:misspell // internal dest name
@@ -63,7 +55,6 @@ func refetchSince(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return since, 0, true
 }
 
-// refetchBodyKept is one account the body refetch reads: its connector reads single bodies again.
 type refetchBodyKept struct {
 	name     string
 	provider string
@@ -71,9 +62,6 @@ type refetchBodyKept struct {
 	reader   core.ConnectorMailBodyRefetch
 }
 
-// mailRefetchBodiesVerb answers `mail refetch-bodies` natively: the pass visits every active account whose
-// connector reads single bodies again (a Microsoft 365 ability, #646). When none has it, the command is refused as
-// the reference refuses it.
 func mailRefetchBodiesVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
@@ -123,9 +111,7 @@ func mailRefetchBodiesVerb(native nativeRead, v *leafValues, internal string, wa
 	return succeed(native, internal, report, append(accountReadWarnings(native, reads), stops...), wantJSON, stdout, stderr)
 }
 
-// runRefetchBodies rereads the flattened bodies of each account and answers the report, with one warning per
-// account whose pass stopped itself when several are read. --limit holds per account. --apply backs the database up
-// once, first, then writes batch by batch the bodies whose structure alone differs.
+// --apply backs the database up once, first, then writes only the bodies whose structure alone differs.
 func runRefetchBodies(ctx context.Context, native nativeRead, kept []refetchBodyKept,
 	since string, limit int, apply bool) (core.Value, []string, error) {
 	selections, selected, err := selectRefetchAccounts(ctx, native, kept, since, limit)
@@ -189,7 +175,6 @@ func runRefetchBodies(ctx context.Context, native nativeRead, kept []refetchBody
 	return report, stops, nil
 }
 
-// selectRefetchAccounts picks the bodies each account rereads, a mail being reread once, and counts them.
 func selectRefetchAccounts(ctx context.Context, native nativeRead, kept []refetchBodyKept,
 	since string, limit int) ([][]core.RefetchBodyLine, int, error) {
 	perProvider := map[string]int{}
@@ -200,7 +185,6 @@ func selectRefetchAccounts(ctx context.Context, native nativeRead, kept []refetc
 	selections := make([][]core.RefetchBodyLine, len(kept))
 	selected := 0
 	for i, entry := range kept {
-		// the mails of one connector are cut by account only when several of its accounts are read
 		var accountID *int64
 		if perProvider[entry.provider] > 1 && entry.account != nil {
 			accountID = accountIDOf(native, *entry.account)
@@ -224,7 +208,7 @@ func selectRefetchAccounts(ctx context.Context, native nativeRead, kept []refetc
 	return selections, selected, nil
 }
 
-// refetchBodiesValue is the answer data of `mail refetch-bodies`: counts and ids, never message text.
+// Counts and ids, never message text.
 func refetchBodiesValue(dryRun bool, backup core.Value, selected, remaining int, tally core.RefetchTally,
 	message string) core.Value {
 	return objectOf(
@@ -245,22 +229,17 @@ func refetchBodiesValue(dryRun bool, backup core.Value, selected, remaining int,
 	)
 }
 
-// refetchClassKept is one account the native backfill keeps: its configuration and its opened
-// connector, which the ability check has already said reads the source classification.
 type refetchClassKept struct {
 	account core.Compte
 	conn    core.ConnectorSourceClass
 }
 
-// refetchClassSkipped is one account the backfill skips: the connector cannot read the source
-// classification again, and the reason says so.
 type refetchClassSkipped struct {
 	slug     string
 	provider string
 	reason   string
 }
 
-// refetchClassAccountReport is one account's counts, the reference's per-account block.
 type refetchClassAccountReport struct {
 	slug      string
 	provider  string
@@ -269,7 +248,6 @@ type refetchClassAccountReport struct {
 	remaining int
 }
 
-// refetchClassReport is the assembled answer of `message refetch-source-class`.
 type refetchClassReport struct {
 	dryRun     bool
 	backup     *string
@@ -285,10 +263,6 @@ type refetchClassReport struct {
 	message    string
 }
 
-// messageRefetchSourceClassVerb answers `message refetch-source-class` natively: every configured
-// account whose connector reads the source classification again (or one with --account), the
-// others skipped with their reason. One account outside the Go registry hands the whole line to
-// Python, before any read at the source and before any write.
 func messageRefetchSourceClassVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
@@ -316,8 +290,6 @@ func messageRefetchSourceClassVerb(native nativeRead, v *leafValues, internal st
 	return succeed(native, internal, refetchClassValue(report), nil, wantJSON, stdout, stderr)
 }
 
-// refetchClassAccounts reads the accounts the backfill covers: every active one, or the one
-// --account names. None matching is the reference's not-found refusal.
 func refetchClassAccounts(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) ([]core.Compte, int, bool) {
 	spaces, err := readSpacesOrConfigError(native.conf)
@@ -337,9 +309,6 @@ func refetchClassAccounts(native nativeRead, v *leafValues, internal string, wan
 	return filtered, 0, false
 }
 
-// refetchClassAbility opens each account's connector and keeps the ones that read the source
-// classification again; the others are skipped with the reference's reason. A connector that
-// cannot be opened is an external failure, as the reference's `charger` is.
 func refetchClassAbility(ctx context.Context, native nativeRead, internal string, accounts []core.Compte,
 	wantJSON bool, stdout, stderr io.Writer) ([]refetchClassKept, []refetchClassSkipped, int, bool) {
 	kept := make([]refetchClassKept, 0, len(accounts))
@@ -360,8 +329,7 @@ func refetchClassAbility(ctx context.Context, native nativeRead, internal string
 	return kept, skipped, 0, false
 }
 
-// runRefetchClasses walks each kept account: the still-empty rows are reread at the source, one
-// at a time, throttled; --apply backs the database up first and writes only rows still empty.
+// --apply backs the database up first and writes only rows still empty.
 func runRefetchClasses(ctx context.Context, native nativeRead, kept []refetchClassKept,
 	skipped []refetchClassSkipped, since string, limit int, apply bool) (refetchClassReport, error) {
 	tr := native.rt.tr
@@ -418,12 +386,11 @@ func runRefetchClasses(ctx context.Context, native nativeRead, kept []refetchCla
 	return report, nil
 }
 
-// classTallySeen is the rows one account's pass finished with.
 func classTallySeen(tally core.RefetchClassTally) int {
 	return tally.Filled + tally.NoClass + tally.Missing + tally.Errors
 }
 
-// accountIDOf is the database id of one account's slug, nil when it is not in base.
+// nil when the account is not in the database.
 func accountIDOf(native nativeRead, account core.Compte) *int64 {
 	id, err := native.db.AccountIDBySlug(context.Background(), account.Slug)
 	if err != nil {
@@ -432,8 +399,7 @@ func accountIDOf(native nativeRead, account core.Compte) *int64 {
 	return id
 }
 
-// refetchClassWalk runs one account's pass: each row is reread once, throttled, and a written
-// batch reaches the base only under --apply.
+// A batch reaches the database only under --apply.
 func refetchClassWalk(ctx context.Context, native nativeRead, entry refetchClassKept,
 	chosen []core.RefetchClassLine, apply bool) (core.RefetchClassTally, error) {
 	var walkErr error
@@ -450,8 +416,6 @@ func refetchClassWalk(ctx context.Context, native nativeRead, entry refetchClass
 	return tally, walkErr
 }
 
-// refetchClassValue is the answer data of `message refetch-source-class`, with the internal keys
-// of the reference (translated at the boundary by `succeed`).
 func refetchClassValue(report refetchClassReport) core.Value {
 	perAccount := make([]core.Value, len(report.perAccount))
 	for i, line := range report.perAccount {
@@ -498,7 +462,6 @@ func refetchClassValue(report refetchClassReport) core.Value {
 	)
 }
 
-// classCountsValue is the filled count per source class.
 func classCountsValue(byClass map[string]int) core.Value {
 	return objectOf(
 		fld(core.SourceClassPrimary, core.IntValue(int64(byClass[core.SourceClassPrimary]))),
@@ -506,8 +469,7 @@ func classCountsValue(byClass map[string]int) core.Value {
 	)
 }
 
-// refetchFailuresValue is the counted failures of one pass, a null status when the call got no
-// answer.
+// A null status: the call got no answer.
 func refetchFailuresValue(failures []core.RefetchFailure) core.Value {
 	values := make([]core.Value, len(failures))
 	for i, failure := range failures {
@@ -520,7 +482,7 @@ func refetchFailuresValue(failures []core.RefetchFailure) core.Value {
 	return core.ListValue(values)
 }
 
-// nullableStopValue is the stop token of a pass, null when it ran to its end.
+// null when the pass ran to its end.
 func nullableStopValue(stop string) core.Value {
 	if stop == "" {
 		return core.NullValue()

@@ -1,6 +1,3 @@
-// The native routing and repository reads (issue #402): `route`, `routing coverage`, `repo
-// list` and `repo show`. The router is the one [routage] names: the local base, or a command router
-// (internal/connectors/router); anything else is a configuration error.
 package main
 
 import (
@@ -14,9 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// --- route (bare command) ---
-
-// routeLeaf is the bare `route`.
 func routeLeaf() verbDecl {
 	return verbDecl{
 		internal: "router", //nolint:misspell // internal command name, translated at the boundary
@@ -30,7 +24,6 @@ func routeLeaf() verbDecl {
 	}
 }
 
-// routeVerb answers `route`: the configured router first, the base when it fails and a fallback stands.
 func routeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	opts := store.RouteOptions{
 		PersonRef: strings.TrimSpace(v.text("personne")), //nolint:misspell // internal dest name
@@ -69,7 +62,6 @@ func routeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	return succeed(native, internal, routeValue(result), warnings, wantJSON, stdout, stderr)
 }
 
-// routeFailure maps a route refusal of the store to its catalogue refusal.
 func routeFailure(native nativeRead, internal string, err error, wantJSON bool, stdout, stderr io.Writer) int {
 	var refusal *core.AppError
 	if errors.As(err, &refusal) && refusal.Code != "" {
@@ -81,7 +73,6 @@ func routeFailure(native nativeRead, internal string, err error, wantJSON bool, 
 	return personFailure(native, internal, "", err, wantJSON, stdout, stderr)
 }
 
-// routeValue is the answer of `route` (`router`).
 func routeValue(result store.RouteResult) core.Value {
 	candidates := make([]core.Value, len(result.Candidates))
 	for i, candidate := range result.Candidates {
@@ -125,7 +116,7 @@ func routeValue(result store.RouteResult) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// routingCandidateValue is one candidate, its keys in the reference order.
+// Keys in the reference order.
 func routingCandidateValue(candidate core.RoutingCandidate) core.Value {
 	obj := core.NewOrderedObject(fld("depot", core.StringValue(candidate.Repo))) //nolint:misspell // internal key, translated at the boundary
 	if candidate.BaseRepo != nil {
@@ -162,7 +153,6 @@ func routingCandidateValue(candidate core.RoutingCandidate) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// routingMachineValue is one machine of a candidate (`postes_sortie`).
 func routingMachineValue(machine core.RoutingMachineOut) core.Value {
 	return objectOf(
 		fld("poste", core.StringValue(machine.Machine)),                //nolint:misspell // internal key, shared with Python
@@ -176,7 +166,6 @@ func routingMachineValue(machine core.RoutingMachineOut) core.Value {
 	)
 }
 
-// routingAgentValue is one agent (`agent_sortie`).
 func routingAgentValue(agent core.RoutingAgentOut) core.Value {
 	return objectOf(
 		fld("role", nullableTextValue(agent.Role)),
@@ -187,9 +176,6 @@ func routingAgentValue(agent core.RoutingAgentOut) core.Value {
 	)
 }
 
-// --- routing coverage ---
-
-// routingCoverageLeaf is `routing coverage`.
 func routingCoverageLeaf() verbDecl {
 	return verbDecl{
 		internal: "routage couverture", //nolint:misspell // internal command name, translated at the boundary
@@ -197,7 +183,6 @@ func routingCoverageLeaf() verbDecl {
 	}
 }
 
-// routingCoverageVerb answers `routing coverage` natively.
 func routingCoverageVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	_, routerName, fallbackName, err := router.Resolve(native.rt.conf, nil)
 	if err != nil {
@@ -214,7 +199,6 @@ func routingCoverageVerb(native nativeRead, v *leafValues, internal string, want
 	return succeed(native, internal, routingCoverageValue(result), nil, wantJSON, stdout, stderr)
 }
 
-// routingCoverageValue is the answer of `routing coverage` (`routage_couverture`).
 func routingCoverageValue(result store.RoutingCoverageResult) core.Value {
 	withoutRepo := make([]core.Value, len(result.Topics.WithoutRepo))
 	for i, topic := range result.Topics.WithoutRepo {
@@ -242,9 +226,6 @@ func routingCoverageValue(result store.RoutingCoverageResult) core.Value {
 	)
 }
 
-// --- repo ---
-
-// repoListLeaf is `repo list`.
 func repoListLeaf() verbDecl {
 	return verbDecl{
 		internal: "depot lister", //nolint:misspell // internal command name, translated at the boundary
@@ -255,7 +236,6 @@ func repoListLeaf() verbDecl {
 	}
 }
 
-// repoShowLeaf is `repo show`.
 func repoShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "depot voir",                                                                                                       //nolint:misspell // internal command name, translated at the boundary
@@ -264,7 +244,6 @@ func repoShowLeaf() verbDecl {
 	}
 }
 
-// repoListVerb answers `repo list` natively.
 func repoListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	result, err := native.db.RepoList(context.Background(), v.choice("statut")) //nolint:misspell // internal dest name
 	if err != nil {
@@ -291,7 +270,6 @@ func repoListVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// repoShowVerb answers `repo show` natively.
 func repoShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ref := strings.TrimSpace(v.pos(0))
 	result, err := native.db.RepoShow(context.Background(), ref)
@@ -305,7 +283,6 @@ func repoShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return succeed(native, internal, repoShowValue(result), nil, wantJSON, stdout, stderr)
 }
 
-// repoShowValue is the answer of `repo show` (`depot_voir`).
 func repoShowValue(result store.RepoShowResult) core.Value {
 	machines := make([]core.Value, len(result.Machines))
 	for i, machine := range result.Machines {

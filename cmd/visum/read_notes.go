@@ -1,8 +1,3 @@
-// The native `visum note` and `log` commands (issue #437 for the reads, issue #442 for the writes):
-// `note list`, `note add`, `note remove` and `log list`, `log add`, ported from
-// `assistant/services_memoire.py` (`note_lister`, `note_ajouter`, `note_retirer`, `journal_lister`,
-// `journal_ajouter`), plus the native `link search` (`lien_chercher`).
-
 //nolint:misspell // the internal command and dest names cited in the comments are French, shared with Python
 package main
 
@@ -16,27 +11,20 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// journalTypeValues are the stored journal type values for `log list --type` (TYPES_JOURNAL).
 var journalTypeValues = []string{"interaction", "correction", "lecon", "operation", "audit"}
 
-// noteAddLeaf is `note add`.
 func noteAddLeaf() verbDecl {
 	return verbDecl{internal: "note ajouter", decl: noteAddDecl(), native: noteAddVerb}
 }
 
-// noteListLeaf is `note list`.
 func noteListLeaf() verbDecl {
 	return verbDecl{internal: "note lister", decl: noteListDecl(), native: noteListVerb}
 }
 
-// noteRemoveLeaf is `note remove`.
 func noteRemoveLeaf() verbDecl {
 	return verbDecl{internal: "note retirer", decl: noteRemoveDecl(), native: noteRemoveVerb}
 }
 
-// noteListDecl is the leaf reading of `note list`. The `--on` scope is read at the token: the
-// public table word becomes the internal one, and an internal word is refused, as the Python
-// parser does (`convertir_libre`'s target form).
 func noteListDecl() commandDecl {
 	return commandDecl{options: []optDecl{
 		{flag: "--on", dest: "sur", kind: optText, convert: convertScopeToken, help: "arg.note lister.sur"}, //nolint:misspell // internal dest name
@@ -45,7 +33,6 @@ func noteListDecl() commandDecl {
 	}}
 }
 
-// noteListVerb answers `note list` natively.
 func noteListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	sink := &warnSink{}
@@ -90,8 +77,6 @@ func noteListVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return succeed(native, internal, data, sink.lines, wantJSON, stdout, stderr)
 }
 
-// englishScopeTables is the public pipe list of the tables a scope may name
-// (`parse_portee`'s refusal, `person|case|topic|message|channel|attachment`).
 func englishScopeTables() string {
 	names := make([]string, len(core.ScopeTables))
 	for i, table := range core.ScopeTables {
@@ -104,17 +89,14 @@ func englishScopeTables() string {
 	return strings.Join(names, "|")
 }
 
-// logAddLeaf is `log add`.
 func logAddLeaf() verbDecl {
 	return verbDecl{internal: "journal ajouter", decl: logAddDecl(), native: logAddVerb}
 }
 
-// logListLeaf is `log list`.
 func logListLeaf() verbDecl {
 	return verbDecl{internal: "journal lister", decl: logListDecl(), native: logListVerb}
 }
 
-// logListDecl is the leaf reading of `log list`.
 func logListDecl() commandDecl {
 	return commandDecl{options: []optDecl{
 		{flag: "--person", dest: "personne", kind: optText, help: "arg.personne"}, //nolint:misspell // internal dest name
@@ -124,7 +106,6 @@ func logListDecl() commandDecl {
 	}}
 }
 
-// logListVerb answers `log list` natively.
 func logListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	sink := &warnSink{}
@@ -167,12 +148,10 @@ func logListVerb(native nativeRead, v *leafValues, internal string, wantJSON boo
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
-// linkSearchLeaf is `link search`.
 func linkSearchLeaf() verbDecl {
 	return verbDecl{internal: "lien chercher", decl: linkSearchDecl(), native: linkSearchVerb}
 }
 
-// linkSearchDecl is the leaf reading of `link search`.
 func linkSearchDecl() commandDecl {
 	return commandDecl{positionals: []posDecl{
 		{name: "systeme", required: true, public: "system", help: "arg.lien chercher.systeme"}, //nolint:misspell // internal positional name
@@ -180,7 +159,6 @@ func linkSearchDecl() commandDecl {
 	}}
 }
 
-// linkSearchVerb answers `link search` natively.
 func linkSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	system := v.pos(0)
@@ -215,7 +193,6 @@ func linkSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// linkHitValues is the links block of `link search`.
 func linkHitValues(hits []store.LinkHit) []core.Value {
 	values := make([]core.Value, len(hits))
 	for i, hit := range hits {
@@ -231,7 +208,6 @@ func linkHitValues(hits []store.LinkHit) []core.Value {
 	return values
 }
 
-// linkMessageValues is the recent-messages block of a linked case.
 func linkMessageValues(lines []store.LinkMessageLine) []core.Value {
 	values := make([]core.Value, len(lines))
 	for i, line := range lines {
@@ -245,7 +221,6 @@ func linkMessageValues(lines []store.LinkMessageLine) []core.Value {
 	return values
 }
 
-// linkLogValues is the recent log lines of a linked case or ticket.
 func linkLogValues(lines []store.LinkLogLine) []core.Value {
 	values := make([]core.Value, len(lines))
 	for i, line := range lines {

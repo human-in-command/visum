@@ -1,6 +1,3 @@
-// Pure tests of the wake-up subscriptions on the command line (visum#433): the options of both verbs, the public names
-// of the reasons, and the answer. No SQLite database is opened.
-
 package main
 
 import (

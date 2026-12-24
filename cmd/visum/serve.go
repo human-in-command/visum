@@ -1,7 +1,5 @@
-// The `visum serve` command (#679): listen on a local Unix socket and run each request as a child process of
-// this binary, so that the agent's OS user never needs read access to the database or the tokens. The socket is
-// handed over by systemd (socket activation, descriptor 3) or opened here with the permission checks of
-// internal/ipc.
+// `visum serve` (#679) runs each request of the Unix socket in a child process, so that the agent's OS
+// user never needs read access to the database or the tokens.
 package main
 
 import (
@@ -20,18 +18,15 @@ import (
 	"github.com/human-in-command/visum/internal/ipc"
 )
 
-// systemdFirstFD is the descriptor systemd gives the first socket it passes.
 const systemdFirstFD = 3
 
-// serveArgs is the reading of what follows the word `serve`.
 type serveArgs struct {
 	socket  string
 	help    bool
-	missing bool     // --socket stood with no value
-	unknown []string // tokens that serve does not accept
+	missing bool // --socket stood with no value
+	unknown []string
 }
 
-// parseServeArgs reads the tokens after `serve`. Pure.
 func parseServeArgs(tokens []string) serveArgs {
 	var parsed serveArgs
 	for i := 0; i < len(tokens); i++ {
@@ -57,14 +52,11 @@ func parseServeArgs(tokens []string) serveArgs {
 	return parsed
 }
 
-// systemdSocketPassed reports whether systemd handed this very process one socket: LISTEN_PID is its pid and
-// LISTEN_FDS is 1. Pure.
 func systemdSocketPassed(getenv func(string) string, pid int) bool {
 	return getenv("LISTEN_PID") == strconv.Itoa(pid) && getenv("LISTEN_FDS") == "1"
 }
 
-// listenerFromSystemd turns descriptor 3 into a listener. The original descriptor is closed: the listener holds
-// a close-on-exec copy, so no child inherits the socket.
+// Descriptor 3 is closed: the listener holds a close-on-exec copy, so no child inherits the socket.
 func listenerFromSystemd() (net.Listener, error) {
 	file := os.NewFile(systemdFirstFD, "systemd-socket")
 	if file == nil {
@@ -78,7 +70,6 @@ func listenerFromSystemd() (net.Listener, error) {
 	return listener, nil
 }
 
-// openServeListener is the socket of the server: the one systemd passed, else the one at path.
 func openServeListener(path string) (net.Listener, error) {
 	if systemdSocketPassed(os.Getenv, os.Getpid()) {
 		return listenerFromSystemd()
@@ -86,7 +77,6 @@ func openServeListener(path string) (net.Listener, error) {
 	return ipc.Listen(path)
 }
 
-// runServe answers `visum serve [--socket PATH]`.
 func runServe(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	tr := bootstrapTranslator(os.Getenv, prog0)
 	parsed := parseServeArgs(argv[req.index+1:])
@@ -126,7 +116,6 @@ func runServe(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	return exitOK
 }
 
-// serveCommandDecl declares the option parseServeArgs reads.
 func serveCommandDecl() commandDecl {
 	return commandDecl{options: []optDecl{{flag: "--socket", dest: "socket", kind: optText, help: "arg.serve.socket", metavar: "PATH"}}}
 }

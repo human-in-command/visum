@@ -1,5 +1,3 @@
-// Tests of the native `welcome` command on a fresh temporary database: the short counts,
-// the full lists, the owner fallback name, and the absence of any welcomed-version write.
 package main
 
 import (
@@ -60,7 +58,6 @@ func TestWelcomeFullOnAFreshDatabase(t *testing.T) {
 	if learning == nil || learning["due"] != false {
 		t.Errorf("learning block: %+v", data["learning"])
 	}
-	// A second full welcome answers the same data (nothing was recorded by the first).
 	second, _, code := call(t, "--json", "welcome")
 	if code != 0 {
 		t.Fatalf("second welcome: exit %d", code)

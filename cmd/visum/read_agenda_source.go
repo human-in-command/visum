@@ -1,8 +1,4 @@
-// The on-demand source reads of the agenda commands (ported from `lire_a_la_demande`,
-// `trouver_evenement`, `_agendas`, `_compte_demande` and the `--read-source` branch of
-// `cmd_lister` of `assistant/services_agenda.py`, issue #485): one event and its day reread
-// read-only at the account of the event, or a whole window reread before the listing. Unknown,
-// trial-locked, or non-calendar connectors are refused natively.
+// The on-demand reads of the agenda commands are read-only at the source (#485).
 
 package main
 
@@ -17,14 +13,11 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// agendaSource is the system and the account a source read goes through (`source` of the reference).
 type agendaSource struct {
 	System  string
 	Account *core.Compte
 }
 
-// agendaSourceAccountOf resolves the account a source read of `system` goes through, from the
-// stored slug and provider of the account when one is stored.
 func agendaSourceAccountOf(ctx context.Context, native nativeRead, system, slug, provider string,
 ) (agendaSource, error) {
 	spaces, err := readSpacesOrConfigError(native.conf)
@@ -49,8 +42,6 @@ func agendaSourceAccountOf(ctx context.Context, native nativeRead, system, slug,
 	return agendaSource{System: choice.Provider, Account: choice.Account}, nil
 }
 
-// agendaSourceAccount resolves the account a source read of `ligne` goes through: the system of
-// its channel, its own account id or the channel's, or the default account without either.
 func agendaSourceAccount(ctx context.Context, native nativeRead,
 	ligne *core.AgendaEvent) (agendaSource, error) {
 	system, slug, provider := "", "", ""
@@ -82,8 +73,7 @@ func agendaSourceAccount(ctx context.Context, native nativeRead,
 	return agendaSourceAccountOf(ctx, native, system, slug, provider)
 }
 
-// agendaCalendars is `_agendas`: the agendas a connector that filters them reads, "*" when none is
-// chosen.
+// "*" means no calendar is chosen.
 func agendaCalendars(conn core.ConnectorRead, account *core.Compte, native nativeRead) string {
 	if !conn.Capabilities().CalendarFilter || account == nil {
 		return ""
@@ -91,9 +81,6 @@ func agendaCalendars(conn core.ConnectorRead, account *core.Compte, native nativ
 	return core.CalendarsOf(*account, gmailCalendars(native.conf))
 }
 
-// agendaRereadEventAtSource is `lire_a_la_demande` under `trouver_evenement`: the event `ref` AND
-// the events of its day, reread read-only at the account of `ligne` and stored silently. The
-// second answer is the exit code already written when the third says the call was answered.
 func agendaRereadEventAtSource(ctx context.Context, native nativeRead, _ *leafValues, internal string,
 	ref string, ligne *core.AgendaEvent, wantJSON bool, stdout, stderr io.Writer) ([]string, int, bool) {
 	source, err := agendaSourceAccount(ctx, native, ligne)
@@ -140,8 +127,7 @@ func agendaRereadEventAtSource(ctx context.Context, native nativeRead, _ *leafVa
 		core.IntParam("n", int64(n)))}, 0, false
 }
 
-// agendaRereadFailure is a failed on-demand reread: the whole call fails when no local row stands,
-// otherwise the row is used and said possibly stale.
+// A failed reread is swallowed when a local row stands: the row is used and said possibly stale.
 func agendaRereadFailure(native nativeRead, internal string, err error, ligne *core.AgendaEvent,
 	key string, wantJSON bool, stdout, stderr io.Writer) ([]string, int, bool) {
 	if ligne == nil {
@@ -152,8 +138,7 @@ func agendaRereadFailure(native nativeRead, internal string, err error, ligne *c
 	return []string{warning}, 0, false
 }
 
-// agendaDayNeighbours is the day of the reread events, read together with them: the conflicts are
-// evaluated on the day whole.
+// The whole day is reread with the events: conflicts are evaluated on the day whole.
 func agendaDayNeighbours(ctx context.Context, native nativeRead, reader core.ConnectorCalendarRead,
 	cal string, evs []core.SourceEvent) ([]core.SourceEvent, error) {
 	tous := append([]core.SourceEvent(nil), evs...)
@@ -176,10 +161,6 @@ func agendaDayNeighbours(ctx context.Context, native nativeRead, reader core.Con
 	return tous, nil
 }
 
-// agendaReadSourceWindow is the `--read-source` branch of `cmd_lister`: the window is reread read-only at every
-// account the filters keep that reads a calendar (#646) and stored silently, each account's events under it, with
-// one warning per account. The second answer is the exit code already written when the third says the call was
-// answered.
 func agendaReadSourceWindow(ctx context.Context, native nativeRead, v *leafValues, internal string,
 	start, end string, wantJSON bool, stdout, stderr io.Writer) ([]string, int, bool) {
 	sources, err := agendaSourcesOfArgs(ctx, native, v)
@@ -250,8 +231,6 @@ func agendaReadSourceWindow(ctx context.Context, native nativeRead, v *leafValue
 	return append(warnings, accountReadWarnings(native, reads)...), 0, false
 }
 
-// agendaSourcesOfArgs is the accounts a window reread visits. `--account` and `--connector` name one account, read
-// as `_compte_demande` with `compte_de_objet` did; otherwise every active account the other filters keep (#646).
 func agendaSourcesOfArgs(ctx context.Context, native nativeRead, v *leafValues) ([]agendaSource, error) {
 	filter := core.AccountFilter{
 		Space: v.text("espace"), Category: v.text("categorie"), //nolint:misspell // internal dest names
@@ -279,8 +258,6 @@ func agendaSourcesOfArgs(ctx context.Context, native nativeRead, v *leafValues) 
 	return []agendaSource{source}, nil
 }
 
-// agendaCalendarRefusal is `registre.capacite` of the reference: the connector does not read
-// events on demand.
 func agendaCalendarRefusal(native nativeRead, conn core.ConnectorRead) error {
 	return &core.AppError{
 		Code:   core.CodeUnsupportedCapability,
@@ -288,8 +265,6 @@ func agendaCalendarRefusal(native nativeRead, conn core.ConnectorRead) error {
 	}
 }
 
-// agendaExternalReason is the reason of the `ErreurExterne` of a failed on-demand read: the
-// sentence of its message key, with the detail of the connector error.
 func agendaExternalReason(native nativeRead, err error, key string) string {
 	detail := err.Error()
 	var cerr *core.ConnectorError
@@ -299,8 +274,6 @@ func agendaExternalReason(native nativeRead, err error, key string) string {
 	return native.rt.tr.T(key, core.StringParam("detail", detail))
 }
 
-// agendaExternalError is the `ErreurExterne` of a failed on-demand read: the sentence of its
-// message key, with the detail, carrying the code and the retry delay of the connector error.
 func agendaExternalError(native nativeRead, err error, key string) error {
 	failure := &core.AppError{Code: "externe", Reason: agendaExternalReason(native, err, key)} //nolint:misspell // internal error code
 	var cerr *core.ConnectorError
@@ -315,14 +288,11 @@ func agendaExternalError(native nativeRead, err error, key string) error {
 	return failure
 }
 
-// agendaExternalFailure writes agendaExternalError.
 func agendaExternalFailure(native nativeRead, internal string, err error, key string,
 	wantJSON bool, stdout, stderr io.Writer) int {
 	return writeAppFailure(native, internal, agendaExternalError(native, err, key), wantJSON, stdout, stderr)
 }
 
-// agendaImportOnDemand is `importer_depuis_connecteur` behind a source read: the events are stored
-// silently, and the answer is how many were stored.
 func agendaImportOnDemand(ctx context.Context, native nativeRead, events []core.SourceEvent,
 	system string, account *core.Compte) (int, error) {
 	var accountID, spaceID *int64
@@ -346,12 +316,8 @@ func agendaImportOnDemand(ctx context.Context, native nativeRead, events []core.
 	return result.Count, nil
 }
 
-// readSourceMaxDays is the widest window an on-demand source read may cover (62 days at most).
 const readSourceMaxDays = 62
 
-// agendaDecisionsEventOnDemand is the on-demand reread of `agenda decisions --event` under
-// `trouver_evenement`: the local row of `ref`, reread at its source when it is absent or stale
-// (`a_relire`), read-only. The listing that follows resolves the reference again, as Python does.
 func agendaDecisionsEventOnDemand(native nativeRead, v *leafValues, internal, ref string,
 	ctx context.Context, wantJSON bool, stdout, stderr io.Writer) ([]string, int, bool) {
 	ligne, err := native.db.AgendaEventLookup(ctx, ref)
@@ -364,8 +330,6 @@ func agendaDecisionsEventOnDemand(native nativeRead, v *leafValues, internal, re
 	return agendaRereadEventAtSource(ctx, native, v, internal, ref, ligne, wantJSON, stdout, stderr)
 }
 
-// agendaReadSourceWindowOf is the `--read-source` branch under `agenda list`: the window of the
-// options, at most 62 days, reread read-only at the accounts the filters keep and stored silently.
 func agendaReadSourceWindowOf(native nativeRead, v *leafValues, internal string,
 	opts store.AgendaListOptions, wantJSON bool, stdout, stderr io.Writer) ([]string, int, bool) {
 	start, end, err := store.AgendaWindowOf(opts)

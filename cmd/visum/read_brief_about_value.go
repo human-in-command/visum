@@ -1,5 +1,3 @@
-// The answer and the screen of `brief --about` (`vue` and `texte` of assistant/services_propos.py): the
-// keys in the order of the reference, translated at the boundary, and the text screen.
 package main
 
 import (
@@ -10,7 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// briefAboutMessageObject is one message of the view.
 func briefAboutMessageObject(message store.AboutMessage) core.OrderedObject {
 	return core.NewOrderedObject(
 		fld("id", core.IntValue(message.ID)),
@@ -20,7 +17,6 @@ func briefAboutMessageObject(message store.AboutMessage) core.OrderedObject {
 	)
 }
 
-// briefAboutValue is the answer of `brief --about`, every key in the order of the reference.
 func briefAboutValue(result store.AboutResult, wholeStore bool, native nativeRead) core.Value {
 	obj := core.NewOrderedObject(
 		fld("vue", core.StringValue("about")),          //nolint:misspell // internal key, translated at the boundary
@@ -59,14 +55,12 @@ func briefAboutValue(result store.AboutResult, wholeStore bool, native nativeRea
 	return core.ObjectValue(obj)
 }
 
-// setOptionalText sets a key when the text stands.
 func setOptionalText(obj *core.OrderedObject, key string, text *string) {
 	if text != nil {
 		obj.Set(key, core.StringValue(*text))
 	}
 }
 
-// briefAboutSetPeople sets the people the subject may be, when there are some.
 func briefAboutSetPeople(obj *core.OrderedObject, result store.AboutResult) {
 	if len(result.People) == 0 {
 		return
@@ -78,7 +72,6 @@ func briefAboutSetPeople(obj *core.OrderedObject, result store.AboutResult) {
 	obj.Set("personnes", core.ListValue(people)) //nolint:misspell // internal key, translated at the boundary
 }
 
-// briefAboutSetLists sets the automated senders, the meetings, the traces and the rules.
 func briefAboutSetLists(obj *core.OrderedObject, result store.AboutResult) {
 	if len(result.Automated) > 0 {
 		values := make([]core.Value, len(result.Automated))
@@ -123,7 +116,6 @@ func briefAboutSetLists(obj *core.OrderedObject, result store.AboutResult) {
 	setOptionalText(obj, "regles_autres", result.MoreRules) //nolint:misspell // internal key, translated at the boundary
 }
 
-// briefAboutCard is the one person the subject names (`_fiche`).
 func briefAboutCard(card store.AboutCard) core.Value {
 	obj := core.NewOrderedObject(fld("id", core.IntValue(card.ID)), fld("nom", core.StringValue(card.Name))) //nolint:misspell // internal key, translated at the boundary
 	if card.Function != "" {
@@ -138,7 +130,6 @@ func briefAboutCard(card store.AboutCard) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// briefAboutDiscussionValue is one conversation shown (`_discussion`).
 func briefAboutDiscussionValue(discussion store.AboutDiscussion) core.Value {
 	obj := core.NewOrderedObject(
 		fld("conversation", core.IntValue(discussion.Conversation)),
@@ -171,7 +162,6 @@ func briefAboutDiscussionValue(discussion store.AboutDiscussion) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// briefAboutMeetingValue is one meeting of the view (`_reunions`).
 func briefAboutMeetingValue(meeting store.AboutMeeting) core.Value {
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(meeting.ID)),
@@ -193,7 +183,6 @@ func briefAboutMeetingValue(meeting store.AboutMeeting) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// briefAboutScreen is `texte` of the about view.
 func briefAboutScreen(result store.AboutResult, wholeStore bool, native nativeRead) []string {
 	tr := native.rt.tr
 	lines := []string{briefAboutInstruction(result, wholeStore, native)}
@@ -232,7 +221,6 @@ func briefAboutScreen(result store.AboutResult, wholeStore bool, native nativeRe
 	return briefAboutScreenRest(lines, result, tr)
 }
 
-// briefAboutDiscussionLines is one conversation of the screen.
 func briefAboutDiscussionLines(discussion store.AboutDiscussion, tr *core.Translator) []string {
 	notes := []string{}
 	if discussion.Space != "" {
@@ -270,7 +258,6 @@ func briefAboutDiscussionLines(discussion store.AboutDiscussion, tr *core.Transl
 	return lines
 }
 
-// briefAboutScreenRest is the automated senders, the meetings, the traces and the rules of the screen.
 func briefAboutScreenRest(lines []string, result store.AboutResult, tr *core.Translator) []string {
 	if len(result.Automated) > 0 {
 		who := make([]string, len(result.Automated))

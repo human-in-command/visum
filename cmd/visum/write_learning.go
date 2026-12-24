@@ -1,6 +1,3 @@
-// The native learning signal write commands (ported from `assistant/services_apprentissage.py`):
-// `learning ignore`, `learning postpone`, `learning reset`, and `learning mark-done`. Pure
-// validation lives in internal/core; SQL upsert/delete lives in internal/store.
 package main
 
 import (
@@ -59,7 +56,6 @@ func learningRequireKey(native nativeRead, raw, internal string, wantJSON bool, 
 	return key, family, 0, true
 }
 
-// learningIgnoreVerb answers `learning ignore` (`cmd_ignorer`).
 func learningIgnoreVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	key, family, code, ok := learningRequireKey(native, v.pos(0), internal, wantJSON, stdout, stderr)
 	if !ok {
@@ -80,7 +76,6 @@ func learningIgnoreVerb(native nativeRead, v *leafValues, internal string, wantJ
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// learningPostponeVerb answers `learning postpone` (`cmd_reporter`).
 func learningPostponeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	key, family, code, ok := learningRequireKey(native, v.pos(0), internal, wantJSON, stdout, stderr)
 	if !ok {
@@ -121,7 +116,6 @@ func learningPostponeVerb(native nativeRead, v *leafValues, internal string, wan
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// learningResetVerb answers `learning reset` (`cmd_reinitialiser`).
 func learningResetVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	key := pythonStrip(v.pos(0))
 	res, err := native.db.LearningReset(context.Background(), key, v.globals.actor)
@@ -141,7 +135,6 @@ func learningResetVerb(native nativeRead, v *leafValues, internal string, wantJS
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// learningMarkDoneVerb answers `learning mark-done` (`cmd_marquer_fait`).
 func learningMarkDoneVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	cooldown := int64(confIntValue(native.conf, "apprentissage", "cooldown_jours", core.LearningCooldownDays)) //nolint:misspell // section and key names, shared with Python
 	if c := int64OptPtr(v, "jours_cooldown"); c != nil {                                                       //nolint:misspell // internal dest name

@@ -1,8 +1,3 @@
-// The native `send` (ported from `cmd_envoyer` of `assistant/services_envoi.py`), its first half: the checks of the
-// command line, what the send answers, the source that answers for its conversation, then every guardrail and the
-// answer of `--dry-run`. A first message (`--person`, or a proposal without an original message) is read by
-// write_send_first.go. A real send that every guardrail lets through is delivered by write_send_deliver.go.
-
 //nolint:misspell // the internal command and dest names of the registry are French, byte for byte
 package main
 
@@ -17,13 +12,10 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// routedSendConnectors are the connectors whose sends route through the channel's account (`ENVOI_PAR_CANAL`).
 var routedSendConnectors = core.RoutedSendConnectors
 
-// sendMarks are the marks `--mark` accepts, as stored.
 var sendMarks = []string{core.MarkMarquee, "ninja"}
 
-// sendDecl is the native `send [--proposal ID | --message ID --text ... | --preflight PF-N] [--dry-run]`.
 func sendDecl() verbDecl {
 	return verbDecl{
 		internal: "envoyer",
@@ -48,7 +40,6 @@ func sendDecl() verbDecl {
 	}
 }
 
-// sendRun is one native `send`, from its command line to its answer.
 type sendRun struct {
 	native   nativeRead
 	v        *leafValues
@@ -61,16 +52,16 @@ type sendRun struct {
 	target    store.SendTarget
 	text      string
 	source    messageSource
-	connector core.ConnectorRead    // the connector that sends, and reads the members (`connecteur_du_canal`)
-	reader    core.ConnectorRead    // the connector that reads the conversation again, at the channel's account
+	connector core.ConnectorRead
+	reader    core.ConnectorRead
 	account   *core.Compte          // the account the send goes through, nil for the active connector's own
 	declared  *store.PreflightFacts // the pre-flight given, nil when none was given or found
-	sealed    *store.PreflightFacts // the same, read with the target for the text it sealed
-	fromSeal  bool                  // the target of the send is the pre-flight's own: nothing else names it
-	first     *firstSend            // a first message, nil for a reply
-	routed    bool                  // whether the opened connector sends for this channel's system
+	sealed    *store.PreflightFacts
+	fromSeal  bool       // the target of the send is the pre-flight's own: nothing else names it
+	first     *firstSend // a first message, nil for a reply
+	routed    bool
 	verify    string
-	seal      core.TargetSeal // of a send the seal lets pass
+	seal      core.TargetSeal
 	simulated bool
 }
 
@@ -82,7 +73,6 @@ func (r *sendRun) failUsage(reason string) int {
 	return failUsage(r.native, r.internal, reason, r.wantJSON, r.stdout, r.stderr)
 }
 
-// sendVerb answers `send`.
 func sendVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	run := &sendRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
 		simulated: v.flag("simuler")}
@@ -112,7 +102,6 @@ func (r *sendRun) execute(ctx context.Context) int {
 	return r.check(ctx)
 }
 
-// readTarget checks the command line in Python's order and reads the proposal or the message the send answers.
 func (r *sendRun) readTarget(ctx context.Context) (int, bool) {
 	tr := r.native.rt.tr
 	proposalID, hasProposal := r.optionalID("proposition")
@@ -207,8 +196,7 @@ func (r *sendRun) readTarget(ctx context.Context) (int, bool) {
 	return 0, false
 }
 
-// checkSealedTarget refuses a pre-flight that cannot say alone what to send: one that sealed no text yet, or one of
-// another write than a message.
+// A pre-flight that cannot say alone what to send is refused: no text sealed yet, or a write other than a message.
 func (r *sendRun) checkSealedTarget() error {
 	tr := r.native.rt.tr
 	if r.sealed.ConfirmedText == "" {
@@ -224,8 +212,6 @@ func (r *sendRun) checkSealedTarget() error {
 			core.StringParam("recu", core.PreflightActionMessage))})
 }
 
-// readSealedChannel reads a first message from the conversation of the pre-flight, when it answers no message and no
-// proposal.
 func (r *sendRun) readSealedChannel(ctx context.Context) (int, bool) {
 	if r.v.text("fichier") != "" || r.sealed.ChannelID == nil {
 		return r.failUsage(r.native.rt.tr.T("msg.services_envoi.file_only_with_person")), true
@@ -262,7 +248,6 @@ func (r *sendRun) useSealedBytes(given string) error {
 	return err
 }
 
-// lookupFailure answers a proposal or a message that is not there, and any other failure of the database.
 func (r *sendRun) lookupFailure(err error, id int64) int {
 	tr := r.native.rt.tr
 	switch {
@@ -277,8 +262,6 @@ func (r *sendRun) lookupFailure(err error, id int64) int {
 	}
 }
 
-// chooseSource opens the connector that sends for the conversation (`connecteur_du_canal`) and reads the pre-flight
-// given.
 func (r *sendRun) chooseSource(ctx context.Context) (int, bool) {
 	if _, err := readSpacesOrConfigError(r.native.conf); err != nil {
 		return r.fail(err), true
@@ -296,8 +279,6 @@ func (r *sendRun) chooseSource(ctx context.Context) (int, bool) {
 	return r.loadDeclaredPreflight(ctx)
 }
 
-// openSendConnectors selects and opens the sending and reading connectors matching `connecteur_du_canal`:
-// connectors with `ENVOI_PAR_CANAL` route by channel account; all others use the active connector.
 func (r *sendRun) openSendConnectors(ctx context.Context) error {
 	trialVal, _, err := r.native.db.Setting(ctx, demoMarkerKey)
 	if err != nil {
@@ -354,7 +335,6 @@ func (r *sendRun) openSendConnectors(ctx context.Context) error {
 	return nil
 }
 
-// loadDeclaredPreflight loads the `--preflight` row when given, refusing corrupt JSON natively.
 func (r *sendRun) loadDeclaredPreflight(ctx context.Context) (int, bool) {
 	if !r.v.has("preflight") {
 		return 0, false

@@ -1,7 +1,5 @@
-// The write of a mark in the owner's mailbox (visum#843): the one path of the marks the collection sets by itself and of
-// `message mark`. A mark is reserved, authorized (action `mark`), written once through the connector of the mail's
-// account, then settled: a certain failure is kept as failed, a write that may have left as uncertain, and neither is
-// replayed.
+// The one path of automatic and manual marks (visum#843): reserved, authorized, written once.
+// A certain failure is kept as failed, a possible write as uncertain; neither is replayed.
 
 package main
 
@@ -14,24 +12,21 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// markWriter writes marks. warn receives the warnings of the write journal.
 type markWriter struct {
 	native nativeRead
 	warn   func(string)
 }
 
-// markRequest is one mark to set, or to remove.
 type markRequest struct {
 	mail       store.MarkMail
 	kind       core.MarkKind
 	origin     string
 	approvalID int64
-	approval   string // as the write journal names it
+	approval   string
 	remove     bool
 }
 
-// markResult is what became of a mark. Failure is the connector's, nil when it answered. Released says nothing left and
-// nothing was recorded: the mail stays as it was.
+// Released: nothing left and nothing was recorded. Failure is nil when the connector answered.
 type markResult struct {
 	id       int64
 	state    core.MarkState
@@ -40,7 +35,7 @@ type markResult struct {
 	failure  error
 }
 
-// connector is the marking port of the mail's account; an error leaves nothing reserved.
+// An error leaves nothing reserved.
 func (w markWriter) connector(ctx context.Context, mail store.MarkMail) (core.ConnectorMarks, error) {
 	spaces, err := core.ReadSpaces(w.native.conf)
 	if err != nil {
@@ -74,8 +69,7 @@ func (w markWriter) connector(ctx context.Context, mail store.MarkMail) (core.Co
 	return marks, nil
 }
 
-// write reserves, writes and settles one mark. The error is a failure of Visum's own (connector not opened, database):
-// the failure of the provider is in the result.
+// The error is Visum's own failure; a failure of the provider is in the result.
 func (w markWriter) write(ctx context.Context, request markRequest, at string) (markResult, error) {
 	tr := w.native.rt.tr
 	port, err := w.connector(ctx, request.mail)

@@ -10,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// Every section the JSON answer of a checkpoint adds shows in its text, the automatic sends to report first (visum#924).
 func TestTheTextOfACheckpointShowsEverySectionOfTheJSON(t *testing.T) {
 	tr, err := core.NewTranslator(core.DefaultLanguage)
 	if err != nil {

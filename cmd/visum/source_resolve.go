@@ -1,4 +1,3 @@
-// Shared source, configuration, and trial-locked connector opening helpers for native Go handlers.
 package main
 
 import (
@@ -9,8 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// readSpacesOrConfigError parses spaces and accounts from conf, turning any validation failure into a
-// `config_invalid` application error (exit 2) as `config.charger()` does in Python.
 func readSpacesOrConfigError(conf *core.INIFile) (core.SpaceAccounts, error) {
 	spaces, err := core.ReadSpaces(conf)
 	if err != nil {
@@ -19,8 +16,7 @@ func readSpacesOrConfigError(conf *core.INIFile) (core.SpaceAccounts, error) {
 	return spaces, nil
 }
 
-// openTrialConnector opens provider with account in a registry locked to demo whenever the database is
-// a trial database (`demo = 1`), refusing unknown or locked connectors with `config_invalid` (exit 2).
+// A trial database (demo = 1) locks the registry to demo: an unknown or locked connector is refused.
 func openTrialConnector(ctx context.Context, native nativeRead, provider string,
 	account *core.Compte) (core.ConnectorRead, error) {
 	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
@@ -41,7 +37,6 @@ func openTrialConnector(ctx context.Context, native nativeRead, provider string,
 	})
 }
 
-// resolveChannelSource resolves the provider and account that read a stored channel (`connecteurs.source_du_canal`).
 func resolveChannelSource(ctx context.Context, native nativeRead, system string,
 	accountID *int64) (core.SourceChoice, error) {
 	spaces, err := readSpacesOrConfigError(native.conf)
@@ -77,7 +72,6 @@ func resolveChannelSource(ctx context.Context, native nativeRead, system string,
 	return choice, err
 }
 
-// capabilityMissingError builds the refusal emitted when a connector lacks an optional capability.
 func capabilityMissingError(tr *core.Translator, provider, key string) error {
 	return core.CapabilityMissingError(provider, key, tr)
 }

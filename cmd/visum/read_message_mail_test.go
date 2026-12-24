@@ -1,5 +1,3 @@
-// The rendering of the typed mail fields by `message show` (visum#817). Pure: results are values.
-
 package main
 
 import (

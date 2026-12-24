@@ -1,10 +1,5 @@
-// The real reaction of the native `react`, once every guardrail let it through (ported from the second half of
-// `cmd_reagir` in `assistant/services_reaction.py`): the authorization of the pre-flight, the approval it rests on,
-// the reservation, the one external write, then the release of the reservation after a failure that proves nothing
-// left, or the uncertain line of the write journal after any other. A reaction that went out is completed here: its
-// journal line, one transaction that records it, and the answer. On a trial database the separate demo write port
-// refuses, as the trial connector does in Python; a connector without the reaction ability fails as a certain
-// connector error, and the reservation is released.
+// The one external write of `react`, behind a reservation: released only after a failure that proves nothing left,
+// kept with an uncertain line in the write journal after any other, so a reaction is never written twice.
 
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
@@ -19,14 +14,12 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// reactDelivery is what the write of one reaction names: the approval trace it rests on and its reservation.
 type reactDelivery struct {
 	traceID  *int64
-	approval string // `ref_parole`
+	approval string
 	sendID   int64
 }
 
-// deliver reserves the reaction, writes it once, and settles the reservation by the outcome of the write.
 func (r *reactRun) deliver(ctx context.Context, conn core.ConnectorRead, facts reactFacts, voieAuto bool,
 	moved []core.ShownMessage) int {
 	tr := r.native.rt.tr
@@ -51,7 +44,6 @@ func (r *reactRun) deliver(ctx context.Context, conn core.ConnectorRead, facts r
 	return r.completeReact(ctx, facts, d, receipt, moved, voieAuto)
 }
 
-// authorizeReact issues the authorization of the one write from the pre-flight presented (`autorisation_envoi`).
 func (r *reactRun) authorizeReact(facts reactFacts) (core.WriteAuthorization, error) {
 	var sealed *core.SealedPreflight
 	if facts.preflight != nil {
@@ -62,9 +54,7 @@ func (r *reactRun) authorizeReact(facts reactFacts) (core.WriteAuthorization, er
 	return core.AuthorizeWrite(sealed, write, nowISO(r.native), r.native.rt.tr)
 }
 
-// approvalTrace is the approval the reaction rests on (`parole_trace`): the owner's given one, or else the one
-// behind the mandate, with the reference the journal and the answer give (`ref_parole`). No approval row behind the
-// id: the reaction names none, as `parole_trace` is then empty.
+// nil when no approval row stands behind the id: the reaction then names none.
 func (r *reactRun) approvalTrace(ctx context.Context, facts reactFacts, voieAuto bool) (*int64, string, error) {
 	id := r.approvalID
 	if id == nil && facts.mandate != nil {
@@ -92,7 +82,6 @@ func (r *reactRun) approvalTrace(ctx context.Context, facts reactFacts, voieAuto
 	return id, core.SendApprovalReference(label, voieAuto, mandateID, preflightID), nil
 }
 
-// reservation is the reaction to reserve: no proposal, the approval trace, the pre-flight consumed on the seal.
 func (r *reactRun) reservation(facts reactFacts, voieAuto bool, traceID *int64) store.ReactionReservation {
 	return store.ReactionReservation{
 		MessageID: mustIntRow(facts.message, "id"), ChannelID: mustIntRow(facts.channel, "id"),
@@ -102,7 +91,7 @@ func (r *reactRun) reservation(facts reactFacts, voieAuto bool, traceID *int64) 
 		PreflightID: preflightIDOf(facts), Now: nowISO(r.native), Location: r.native.rt.loc, Translator: r.native.rt.tr}
 }
 
-// preflightIDOf is the consumed pre-flight of a reaction, 0 when none was presented.
+// 0 when no pre-flight was presented.
 func preflightIDOf(facts reactFacts) int64 {
 	if facts.preflight == nil {
 		return 0
@@ -110,7 +99,6 @@ func preflightIDOf(facts reactFacts) int64 {
 	return facts.preflight.Facts.ID
 }
 
-// writeReact is the one external call: the reaction set or removed on the message, of the connector that can react.
 func (r *reactRun) writeReact(ctx context.Context, conn core.ConnectorRead, authorization core.WriteAuthorization,
 	facts reactFacts) (core.WriteReceipt, error) {
 	write := core.ReactionWrite{ChatRef: refOf(facts.channel),
@@ -125,7 +113,7 @@ func (r *reactRun) writeReact(ctx context.Context, conn core.ConnectorRead, auth
 	return writer.React(ctx, authorization, write)
 }
 
-// writeReactFailed settles a failed write: released when nothing left, kept with an uncertain journal line otherwise.
+// Released only when nothing left; otherwise kept, with an uncertain journal line.
 func (r *reactRun) writeReactFailed(ctx context.Context, facts reactFacts, d *reactDelivery, cause error) int {
 	if !core.WriteMayHaveLeft(cause) {
 		if err := r.native.db.ReleaseReaction(ctx, d.sendID); err != nil {
@@ -137,8 +125,7 @@ func (r *reactRun) writeReactFailed(ctx context.Context, facts reactFacts, d *re
 	return r.fail(core.UncertainReactionFailure(d.sendID, cause, r.native.rt.tr))
 }
 
-// completeReact records a reaction that went out and answers it. The journal line comes first: a journal that cannot
-// be written is a warning, the database records the reaction.
+// The journal line comes before the database record.
 func (r *reactRun) completeReact(ctx context.Context, facts reactFacts, d *reactDelivery, receipt core.WriteReceipt,
 	moved []core.ShownMessage, voieAuto bool) int {
 	journal := r.journal(demoJournalKind(r.activeSystem, core.ReactJournalKind(r.activeSystem)), r.channelLabel(),
@@ -165,8 +152,7 @@ func (r *reactRun) completeReact(ctx context.Context, facts reactFacts, d *react
 		r.wantJSON, r.stdout, r.stderr)
 }
 
-// journal appends one line to the write journal (`_journaliser`) and answers its path. A journal that cannot be
-// written is a warning: the database records the reaction.
+// A journal that cannot be written is a warning: the database records the reaction.
 func (r *reactRun) journal(kind, target, approval, reaction string) string {
 	path := journalPathFor(r.native)
 	line, err := core.SendJournalLine(nowISO(r.native), kind, target, approval, reaction)
@@ -180,7 +166,6 @@ func (r *reactRun) journal(kind, target, approval, reaction string) string {
 	return path
 }
 
-// reactConnectorLabel names the connector in a failure (`LIBELLE`, or else the system of the channel).
 func (r *reactRun) reactConnectorLabel(conn core.ConnectorRead, facts reactFacts) string {
 	if label := conn.Capabilities().Label; label != "" {
 		return label

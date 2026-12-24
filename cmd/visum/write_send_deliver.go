@@ -1,8 +1,5 @@
-// The real send of the native `send`, once every guardrail let it through (ported from the second half of
-// `cmd_envoyer` in `assistant/services_envoi.py`): the authorization of the pre-flight, the reservation, the one
-// external write, then the release of the reservation after a failure that proves nothing left, or the uncertain line
-// of the write journal after any other. A first message that creates its conversation is written by
-// write_send_create.go. A write that went out is completed by write_send_complete.go.
+// A send is reserved, then written once. The reservation is released only after a failure that proves
+// nothing left; after any other, the write journal keeps an uncertain line.
 
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
@@ -18,10 +15,9 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// sendDelivery is what the write of one send names: the approval it rests on, its journal line, and its reservation.
 type sendDelivery struct {
 	approvalID *int64
-	approval   string // `ref_parole`
+	approval   string
 	kind       string
 	target     string
 	reserved   store.SendReserved
@@ -29,7 +25,6 @@ type sendDelivery struct {
 	chatRef    string // the reference the connector gave the conversation it created, "" otherwise
 }
 
-// deliver reserves the send, writes it once, and settles the reservation by the outcome of the write.
 func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
 	tr := r.native.rt.tr
 	writer := r.writer()
@@ -76,8 +71,7 @@ func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
 	return r.complete(ctx, c, d, receipt, plan)
 }
 
-// writer is the write port of the send: the simulated writes of a trial database, or the connector's own; nil when
-// the connector writes nothing natively.
+// nil when the connector writes nothing natively; a trial database gets simulated writes.
 func (r *sendRun) writer() core.ConnectorWrite {
 	if r.source.Provider == demo.Name {
 		return demo.NewWrites(r.native.rt.tr)
@@ -86,7 +80,6 @@ func (r *sendRun) writer() core.ConnectorWrite {
 	return writer
 }
 
-// authorize issues the authorization of the one write from the pre-flight presented (`autorisation_envoi`).
 func (r *sendRun) authorize(c *sendCheck) (core.WriteAuthorization, error) {
 	write := core.AuthorizedWrite{Subject: r.source.Provider, Action: core.PreflightActionMessage,
 		TargetRef: cmdRowString(r.target.Channel, "ref_externe")}
@@ -104,8 +97,7 @@ func (r *sendRun) authorize(c *sendCheck) (core.WriteAuthorization, error) {
 	return core.AuthorizeWrite(sealed, write, nowISO(r.native), r.native.rt.tr)
 }
 
-// approvalTrace is the approval the send rests on (`parole_trace`): the owner's, or else the one behind the mandate,
-// with the reference the journal and the answer give (`ref_parole`).
+// The owner's approval, or else the one behind the mandate.
 func (r *sendRun) approvalTrace(ctx context.Context, c *sendCheck) (*int64, string, error) {
 	id := intField(r.target.Approval, "id")
 	if id == nil && c.facts.Mandate != nil {
@@ -130,7 +122,6 @@ func (r *sendRun) approvalTrace(ctx context.Context, c *sendCheck) (*int64, stri
 	return id, core.SendApprovalReference(label, c.autoWay, mandateID, r.declared.ID), nil
 }
 
-// reservation is the send to reserve, with the proposal a send by message, or a first message, creates.
 func (r *sendRun) reservation(c *sendCheck, approvalID *int64) store.SendReservation {
 	key, message := "id", "msg.services_envoi.auto_send_covered_by_mandate"
 	if r.first != nil {
@@ -154,8 +145,7 @@ func (r *sendRun) reservation(c *sendCheck, approvalID *int64) store.SendReserva
 	return in
 }
 
-// write is the one external call: a mail to the owner alone, or a message in the conversation, as plain text on a
-// connector that sends no HTML.
+// A mail goes to the owner alone.
 func (r *sendRun) write(ctx context.Context, writer core.ConnectorWrite, authorization core.WriteAuthorization,
 	c *sendCheck) (core.WriteReceipt, error) {
 	if c.target == core.TargetMail {
@@ -192,8 +182,7 @@ func (r *sendRun) writeFailed(ctx context.Context, c *sendCheck, d *sendDelivery
 	return r.fail(core.UncertainSendFailure(d.reserved.SendID, cause, r.native.rt.tr))
 }
 
-// journal appends one line to the write journal (`_journaliser`) and answers its path. A journal that cannot be
-// written is a warning: the database records the send.
+// A journal that cannot be written is a warning: the database records the send.
 func (r *sendRun) journal(kind, target, approval, text string) string {
 	path, warning := appendWriteJournal(r.native, nowISO(r.native), kind, target, approval, text)
 	if warning != "" {
@@ -202,8 +191,7 @@ func (r *sendRun) journal(kind, target, approval, text string) string {
 	return path
 }
 
-// appendWriteJournal appends one line, dated at, to the write journal (`_journaliser`): its path, and the warning of a
-// journal that cannot be written ("" when it was).
+// The warning is "" when the line was written.
 func appendWriteJournal(native nativeRead, at, kind, target, approval, text string) (string, string) {
 	path := journalPathFor(native)
 	line, err := core.SendJournalLine(at, kind, target, approval, text)
@@ -216,7 +204,6 @@ func appendWriteJournal(native nativeRead, at, kind, target, approval, text stri
 	return path, ""
 }
 
-// appendJournalLine appends a line to the journal, its folder created first.
 func appendJournalLine(path, line string) (err error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
@@ -230,7 +217,6 @@ func appendJournalLine(path, line string) (err error) {
 	return err
 }
 
-// channelName is how the answer and the journal name the conversation: its title, or else its reference.
 func (r *sendRun) channelName() string {
 	if title := cmdRowString(r.target.Channel, "titre"); title != "" {
 		return title
@@ -238,7 +224,6 @@ func (r *sendRun) channelName() string {
 	return cmdRowString(r.target.Channel, "ref_externe")
 }
 
-// connectorLabel names the connector in a failure (`LIBELLE`, or else the system of the channel).
 func (r *sendRun) connectorLabel() string {
 	if label := r.connector.Capabilities().Label; label != "" {
 		return label

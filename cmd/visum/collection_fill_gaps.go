@@ -1,6 +1,3 @@
-// The gap fills of a collection run and the by-hand verb `collection fill-gaps` (#825): the connectors of the accounts
-// read their recorded gaps back over the planned windows (#823, #824). A collect run fills after its passes; a dry run
-// only lists the plan; a busy history lock skips the fills and says so. Each command builds its connectors once.
 package main
 
 import (
@@ -15,14 +12,12 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// gapFillTarget is an account whose connector may read its gaps back.
 type gapFillTarget struct {
 	provider string
 	account  core.Compte
 }
 
-// gapFillSetup is what a command has to open the connectors of its accounts. passed names the accounts that had a
-// good pass in this run; nil means every account counts (a fill asked for by hand).
+// passed: the accounts with a good pass in this run; nil counts every account (a fill asked by hand)
 type gapFillSetup struct {
 	native  nativeRead
 	reg     *connectors.Registry
@@ -35,7 +30,6 @@ type gapFillSetup struct {
 	passed  map[string]bool
 }
 
-// gapFillConn is one account's connector and what it can read back.
 type gapFillConn struct {
 	source    string
 	conn      core.ConnectorRead
@@ -45,15 +39,14 @@ type gapFillConn struct {
 	spaceID   int64
 }
 
-// gapFillContext is the connectors of one command, with what the planner needs from them.
 type gapFillContext struct {
 	setup  gapFillSetup
-	conns  map[string]gapFillConn // by account slug
+	conns  map[string]gapFillConn
 	read   map[string]core.GapReaders
 	passed map[core.GapSource]bool
 }
 
-// build opens the connector of every target. A target that cannot be opened reads nothing back in this run.
+// a target that cannot be opened reads nothing back in this run
 func (s gapFillSetup) build(ctx context.Context) *gapFillContext {
 	fc := &gapFillContext{setup: s, conns: map[string]gapFillConn{}, read: map[string]core.GapReaders{},
 		passed: map[core.GapSource]bool{}}
@@ -86,14 +79,12 @@ func (s gapFillSetup) build(ctx context.Context) *gapFillContext {
 	return fc
 }
 
-// run is the store's run of this command: the planner's inputs and the resolver of each gap's connector.
 func (fc *gapFillContext) run(now string, dryRun bool, budgetSec int) store.GapFillsRun {
 	return store.GapFillsRun{Now: now, Read: fc.read, Passed: fc.passed, BudgetSec: budgetSec, DryRun: dryRun,
 		Resolve: fc.resolve}
 }
 
-// resolve gives the run of one gap: its connector, its account's cursor and owner, the owner's window for the wake-ups.
-// false when its account has no connector now, or the connector is not the one that recorded the gap.
+// false: no connector for the account now, or not the connector that recorded the gap
 func (fc *gapFillContext) resolve(ctx context.Context, gap core.RecordedGap) (store.GapFillRun, bool) {
 	conn, ok := fc.conns[gap.Account]
 	if !ok || conn.source != gap.Connector {
@@ -127,8 +118,6 @@ func (fc *gapFillContext) resolve(ctx context.Context, gap core.RecordedGap) (st
 		Location: native.rt.loc, Translator: native.rt.tr}, true
 }
 
-// gapFillEntry is one gap of `gap_fills`: the gap and its window in local time, whether its start was assumed, what its
-// fill read, inserted and woke, and the outcome of the fill (or the reason it did not run).
 func gapFillEntry(fill core.GapFill, outcome string, out store.GapFillOutcome, loc *time.Location) core.OrderedObject {
 	return core.NewOrderedObject(
 		fld("id", core.IntValue(fill.Gap.ID)),
@@ -148,7 +137,6 @@ func gapFillEntry(fill core.GapFill, outcome string, out store.GapFillOutcome, l
 	)
 }
 
-// textOrNullValue is the text, null when it is empty.
 func textOrNullValue(text string) core.Value {
 	if text == "" {
 		return core.NullValue()
@@ -156,8 +144,7 @@ func textOrNullValue(text string) core.Value {
 	return core.StringValue(text)
 }
 
-// notifierOf is the wake-up notifier of a verb that may deliver signals, nil when none can be built; its warnings go to
-// warn.
+// nil when no notifier can be built
 func notifierOf(native nativeRead, warn func(string)) core.WakeupNotifier {
 	wake, err := notifier.New(native.conf, notifier.Options{Translator: native.rt.tr,
 		Notes: notesWriter{native: native, warn: warn}, Host: wakeHost(native)})
@@ -173,7 +160,6 @@ func notifierOf(native nativeRead, warn func(string)) core.WakeupNotifier {
 	return all
 }
 
-// gapLeftOutEntry is one gap the plan left out: its reason is its outcome.
 func gapLeftOutEntry(left core.GapLeftOut, loc *time.Location) core.OrderedObject {
 	gap := left.Gap
 	return core.NewOrderedObject(
@@ -194,7 +180,6 @@ func gapLeftOutEntry(left core.GapLeftOut, loc *time.Location) core.OrderedObjec
 	)
 }
 
-// gapFillOutcomeName names what a fill came to: filled, failed, cut, busy, or the reason it did not run.
 func gapFillOutcomeName(out store.GapFillOutcome) string {
 	switch {
 	case out.Filled:
@@ -211,12 +196,9 @@ func gapFillOutcomeName(out store.GapFillOutcome) string {
 	return "unknown"
 }
 
-// gapNotRun is the outcome of a fill the run did not reach because an error stopped it before.
 const gapNotRun = "not_run"
 
-// gapFillsValue is the `gap_fills` list: the planned fills in order with their outcomes, then the gaps left out with
-// their reason. outcomes match the fills in order (store.RunGapFills); after a busy lock the rest are busy too, after
-// an error they are not_run, and a dry run has no outcomes: its fills are listed as planned.
+// outcomes match the fills in order (store.RunGapFills)
 func gapFillsValue(plan core.GapFillPlan, outcomes []store.GapFillOutcome, dryRun, failed bool, loc *time.Location) core.Value {
 	items := make([]core.Value, 0, len(plan.Fills)+len(plan.LeftOut))
 	busy := len(outcomes) > 0 && outcomes[len(outcomes)-1].Reason == "busy"
@@ -243,8 +225,7 @@ func gapFillsValue(plan core.GapFillPlan, outcomes []store.GapFillOutcome, dryRu
 	return core.ListValue(items)
 }
 
-// deliverGapSignals sends the wake-up signals of the fills after their commit, as a pass does, and names what could
-// not be sent.
+// the wake-up signals go out after the fills are committed, as in a pass
 func deliverGapSignals(ctx context.Context, db *store.DB, notify core.WakeupNotifier, native nativeRead,
 	outcomes []store.GapFillOutcome) []string {
 	var warnings []string
@@ -263,7 +244,7 @@ func deliverGapSignals(ctx context.Context, db *store.DB, notify core.WakeupNoti
 	return warnings
 }
 
-// gapReservationWarnings says which gap was closed without a mail read: the doubt is told, not only listed.
+// a gap closed without a mail read is a doubt: told, not only listed
 func gapReservationWarnings(fill core.GapFill, out store.GapFillOutcome, native nativeRead) []string {
 	if !out.Filled || out.Reason != core.GapFillNothingRead {
 		return nil
@@ -272,9 +253,7 @@ func gapReservationWarnings(fill core.GapFill, out store.GapFillOutcome, native 
 		core.StringParam("channel", fill.Gap.Channel))}
 }
 
-// gapFillsRun is the planner and the fills of one command: the list for its report, and the wake-up signals of the
-// fills that planned any, delivered after their commit. An error of the run is a warning: the fills that were made
-// are listed and signalled all the same.
+// an error of the run is a warning: the fills made are still listed and signalled, after their commit
 func gapFillsRun(ctx context.Context, db *store.DB, fc *gapFillContext, notify core.WakeupNotifier,
 	dryRun bool, budgetSec int) (core.Value, []string) {
 	native := fc.setup.native
@@ -292,8 +271,7 @@ func gapFillsRun(ctx context.Context, db *store.DB, fc *gapFillContext, notify c
 	return gapFillsValue(plan, outcomes, dryRun, err != nil, native.rt.loc), warnings
 }
 
-// gapFillSynced is the ids of the accounts a fill writes under. A dry run writes nothing: the ids of the existing rows
-// are read instead, as `collection history` does, and stay zero for an account with no row yet.
+// a dry run writes nothing: existing ids are read, zero for an account with no row yet
 func gapFillSynced(ctx context.Context, db *store.DB, spaces core.SpaceAccounts, dryRun bool) (store.SpaceSyncResult, error) {
 	if !dryRun {
 		return db.SyncSpaceAccounts(ctx, spaces)
@@ -309,8 +287,6 @@ func gapFillSynced(ctx context.Context, db *store.DB, spaces core.SpaceAccounts,
 	return out, nil
 }
 
-// gapFills runs the fills of this collect run after its passes (#825). A dry run lists them and fills nothing; a run
-// with no gap waiting opens no connector.
 func (r *collectRun) gapFills(ctx context.Context) core.Value {
 	c := r.call
 	waiting, err := c.native.db.GapCandidates(ctx)
@@ -331,8 +307,7 @@ func (r *collectRun) gapFills(ctx context.Context) core.Value {
 	return value
 }
 
-// collectionFillGapsVerb is `collection fill-gaps [--gap ID] [--budget-seconds SEC] [--dry-run]`: the fills of the
-// planner, or one gap by hand (past the age limit and the give-up).
+// --gap runs one gap by hand, past the age limit and the give-up
 func collectionFillGapsVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
@@ -406,7 +381,6 @@ func collectionFillGapsVerb(native nativeRead, v *leafValues, internal string, w
 	return succeed(native, internal, fillGapsData(entry), warnings, wantJSON, stdout, stderr)
 }
 
-// fillGapsData is the answer of `fill-gaps`: the list under `gap_fills`.
 func fillGapsData(list core.Value) core.Value {
 	return core.ObjectValue(core.NewOrderedObject(fld("gap_fills", list)))
 }

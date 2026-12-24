@@ -1,7 +1,3 @@
-// The native `visum setting list|set|reset` command (from `assistant/services_reglages.py`): the
-// decision lives in the core setting service, the rows live in the store, and this file only reads
-// the command line, opens the database (migrations applied by the store), and renders the answer in
-// the public envelope. A trial database switches the file configuration to the isolated demo one.
 package main
 
 import (
@@ -18,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// settingStoreAdapter is the core setting store port over the SQLite depot.
 type settingStoreAdapter struct {
 	db         *store.DB
 	ctx        context.Context
@@ -27,22 +22,18 @@ type settingStoreAdapter struct {
 
 var _ core.SettingStore = (*settingStoreAdapter)(nil)
 
-// SettingRows answers every set value of the reglage table.
 func (a *settingStoreAdapter) SettingRows() (map[string]string, error) {
 	return a.db.SettingRows(a.ctx, core.SettingPrefix)
 }
 
-// PutSetting writes one set value, by its holder.
 func (a *settingStoreAdapter) PutSetting(key, value, by string) error {
 	return a.db.SetSetting(a.ctx, key, value, by, a.approvalID)
 }
 
-// DeleteSetting drops one set value, by its holder.
 func (a *settingStoreAdapter) DeleteSetting(key, by string) (bool, error) {
 	return a.db.DeleteSettingWithApproval(a.ctx, key, by, a.approvalID)
 }
 
-// runSetting answers `setting list|set|reset` natively.
 func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
@@ -50,7 +41,6 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	}
 	rest := argv[req.index+1:]
 
-	// Read up to the verb: global options stand here too, and -h hands the line to Python.
 	globals := before
 	unknownBefore := []string{}
 	verb := ""
@@ -294,15 +284,13 @@ func gmailMarkReconnect(ctx context.Context, rt runtimeConfig, db *store.DB, now
 	return ""
 }
 
-// settingIsGuarded reports whether some change of the setting needs the owner's approval.
 func settingIsGuarded(name string) bool {
 	return core.IsAutoCapSetting(name) || name == core.SettingAutoBlockAttachments ||
 		name == core.SettingAccessMode || name == core.SettingMarking
 }
 
-// settingChangeRequiresApproval reports whether changing or resetting a guarded setting
-// relaxes the guard and therefore requires owner approval. confFile is the configuration as the
-// file gives it: the effective old access mode reads from it when the database says nothing.
+// Only a change that relaxes a guard needs the owner's approval. confFile is the file's own configuration:
+// the old access mode reads from it when the database says nothing.
 func settingChangeRequiresApproval(confFile *core.INIFile, name, oldRaw string, oldFound bool,
 	value string, isSet bool) bool {
 	if core.IsAutoCapSetting(name) {
@@ -379,7 +367,6 @@ func failReleasingApproval(ctx context.Context, db *store.DB, approvalID int64, 
 	return fail(err.Error())
 }
 
-// isSettingGlobal reports whether token is a global option read before the verb.
 func isSettingGlobal(token string, _ []string, _ int) bool {
 	switch token {
 	case "--json", "--db", "--as", "--client-key":
@@ -389,8 +376,6 @@ func isSettingGlobal(token string, _ []string, _ int) bool {
 		strings.HasPrefix(token, "--client-key=")
 }
 
-// settingGlobalValue reads the value of a global option before the verb. missing names the option when
-// its value is absent; consumed says the next token was taken as the value.
 func settingGlobalValue(token string, tokens []string, i int) (string, bool, string) {
 	if strings.HasPrefix(token, "--db=") {
 		return strings.TrimPrefix(token, "--db="), false, ""
@@ -411,7 +396,6 @@ func settingGlobalValue(token string, tokens []string, i int) (string, bool, str
 	return value, true, ""
 }
 
-// applySettingGlobal records one global option read before the verb.
 func applySettingGlobal(opts *globalOpts, token, value string) {
 	switch {
 	case token == "--json":
@@ -427,9 +411,7 @@ func applySettingGlobal(opts *globalOpts, token, value string) {
 	}
 }
 
-// settingRefusal is the Python _visee validation, with its exact sentences: an unknown name, a space
-// on a setting that has none, an undeclared space, and (for set) a value the type refuses. value, when
-// asked, is normalized in place through the pointer the caller passes by re-reading its own variable.
+// value, when asked (set), is normalized in place through the pointer: the caller re-reads its own variable.
 func settingRefusal(rt runtimeConfig, confFile *core.INIFile, name, space string, value *string, checkValue bool) (string, bool) {
 	setting, known := core.SettingByName(name)
 	if !known {
@@ -464,7 +446,6 @@ func settingRefusal(rt runtimeConfig, confFile *core.INIFile, name, space string
 	return "", false
 }
 
-// settingsData is the data of a setting answer: the lines, in the public vocabulary.
 func settingsData(lines []core.SettingLine, tr *core.Translator) core.Value {
 	items := make([]core.Value, len(lines))
 	for i, line := range lines {
@@ -486,7 +467,6 @@ func settingsData(lines []core.SettingLine, tr *core.Translator) core.Value {
 	))
 }
 
-// settingSetDecl declares what `setting set` takes, read by runSetting.
 func settingSetDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "name", required: true, help: "arg.setting set.name"}, {name: "value", required: true, help: "arg.setting set.value"}},
@@ -494,12 +474,10 @@ func settingSetDecl() commandDecl {
 	}
 }
 
-// settingResetDecl declares what `setting reset` takes, read by runSetting.
 func settingResetDecl() commandDecl {
 	return commandDecl{positionals: []posDecl{{name: "name", required: true, help: "arg.setting reset.name"}}, options: settingWriteOptions("arg.reglage reinitialiser.espace")}
 }
 
-// settingWriteOptions are the options of the two writes of setting.
 func settingWriteOptions(spaceHelp string) []optDecl {
 	return []optDecl{
 		{flag: "--space", dest: "space", kind: optText, help: spaceHelp},

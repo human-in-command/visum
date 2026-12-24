@@ -1,7 +1,3 @@
-// The rendering half of the native `react` (ported from the summary `cmd_reagir` builds in
-// `assistant/services_reaction.py`): the dry-run fields, the refusals as the summary keeps them, the messages a moved
-// discussion gained, and the small row readers of the maps the store answers. Pure: values in, values out.
-
 //nolint:misspell // the internal keys of the summary are French, translated at the boundary
 package main
 
@@ -11,7 +7,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// reactRefusalValue is one refusal as the dry-run summary keeps it, with the public code.
 func reactRefusalValue(refusal core.Refusal) core.Value {
 	rule := core.NullValue()
 	if refusal.Rule != "" {
@@ -33,7 +28,6 @@ func reactRefusalValue(refusal core.Refusal) core.Value {
 	return objectOf(fields...)
 }
 
-// reactMovedValue is the messages the discussion gained, as the dry-run summary shows them (`presenter_nouveaux`).
 func reactMovedValue(shown []core.ShownMessage) core.Value {
 	values := make([]core.Value, len(shown))
 	for i, m := range shown {
@@ -54,15 +48,13 @@ func reactMovedValue(shown []core.ShownMessage) core.Value {
 	return core.ListValue(values)
 }
 
-// notesChatRef matches the reference of the owner's notes chat (`N:notes`).
 var notesChatRef = regexp.MustCompile(`^[0-9]+:notes$`)
 
-// notesRef says a channel reference is the owner's notes chat (`N:notes`).
 func notesRef(ref string) bool {
 	return notesChatRef.MatchString(ref)
 }
 
-// membersOrNil is the member list, or nil when empty: no confirmed composition reads as none.
+// Nil when empty: no confirmed composition reads as none.
 func membersOrNil(items []string) []string {
 	if len(items) == 0 {
 		return nil
@@ -70,7 +62,6 @@ func membersOrNil(items []string) []string {
 	return items
 }
 
-// refsOf lists the source references of messages.
 func refsOf(messages []core.RereadMessage) []string {
 	refs := make([]string, 0, len(messages))
 	for _, m := range messages {
@@ -81,7 +72,7 @@ func refsOf(messages []core.RereadMessage) []string {
 	return refs
 }
 
-// verifyModeOf is the `[approval] verify` mode, "" when unreadable (the gate then refuses).
+// "" when the mode is unreadable: the gate then refuses.
 func verifyModeOf(native nativeRead) string {
 	mode, err := core.ApprovalVerifyMode(native.conf.Opt("approval", "verify"), native.rt.tr)
 	if err != nil {
@@ -90,9 +81,7 @@ func verifyModeOf(native nativeRead) string {
 	return mode
 }
 
-// rowStringOf and the other small row readers below keep the maps the store answers readable.
-
-// rowStringOf reads a text column of a row, "" when the row or the column is absent.
+// "" when the row or the column is absent.
 func rowStringOf(row map[string]any, key string) string {
 	if row == nil {
 		return ""
@@ -103,7 +92,7 @@ func rowStringOf(row map[string]any, key string) string {
 	return ""
 }
 
-// mustIntRow reads an integer column of a row, 0 when absent.
+// 0 when the row or the column is absent.
 func mustIntRow(row map[string]any, key string) int64 {
 	if row == nil {
 		return 0
@@ -114,5 +103,4 @@ func mustIntRow(row map[string]any, key string) int64 {
 	return 0
 }
 
-// refOf is the external reference of a channel.
 func refOf(channel map[string]any) string { return rowStringOf(channel, "ref_externe") }

@@ -1,7 +1,5 @@
-// The native mandate writes (ported from `assistant/services_regles.py`): `mandate set`, the owner's decisions
-// `mandate confirm|refuse|revoke|review`, and `mandate topics`. The order of the checks is the reference one:
-// options and lines, references, end date, then the owner's approval gate, and only then the writes, so a
-// refused call writes nothing but what Python writes too (a declared approval is recorded by the gate itself).
+// Every check and the owner's approval gate come before the writes: a refused call writes nothing but a
+// declared approval, which the gate itself records.
 package main
 
 import (
@@ -13,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// cellValue is one stored value as the reference answers it: integers, reals and texts as they are, NULL null.
 func cellValue(value any) core.Value {
 	switch v := value.(type) {
 	case nil:
@@ -33,7 +30,6 @@ func cellValue(value any) core.Value {
 	}
 }
 
-// orderedObject is a stored row as an object, its columns in the table order.
 func orderedObject(row store.OrderedRow) core.OrderedObject {
 	obj := core.NewOrderedObject()
 	for _, f := range row {
@@ -42,7 +38,6 @@ func orderedObject(row store.OrderedRow) core.OrderedObject {
 	return obj
 }
 
-// mandateRecordValue is a mandate as the write commands answer it (`_mandat_complet`).
 func mandateRecordValue(record store.MandateRecord) core.Value {
 	obj := orderedObject(record.Columns)
 	obj.Set("expire_paris", nullableTextValue(record.ExpiresLocal)) //nolint:misspell // internal key, translated at the boundary
@@ -68,7 +63,6 @@ func mandateRecordValue(record store.MandateRecord) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// mandateAnswer writes the full mandate after a write, with the extra fields and warnings of the command.
 func mandateAnswer(native nativeRead, internal string, id int64, extra []core.Field, warnings []string,
 	wantJSON bool, stdout, stderr io.Writer) int {
 	record, err := native.db.MandateFull(context.Background(), id, native.rt.loc)
@@ -88,7 +82,6 @@ func notesWarning(native nativeRead, id int64, approval store.MandateApproval, o
 		core.StringParam("parole", *approval.NotesLabel), core.IntParam("n", outside))}
 }
 
-// lineEntityFailure maps a refused line or topic reference to its catalogue refusal.
 func lineEntityFailure(native nativeRead, internal string, err error, wantJSON bool, stdout, stderr io.Writer) int {
 	var refusal *store.GovernanceEntityError
 	if errors.As(err, &refusal) {
@@ -108,8 +101,6 @@ func lineEntityFailure(native nativeRead, internal string, err error, wantJSON b
 	return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 }
 
-// mandateDecideDecl declares one owner decision on a mandate.
-// page is the help key prefix of the decision, reasonHelp the help key of its free text.
 func mandateDecideDecl(internal, page, reasonFlag, reasonDest, reasonHelp string, native verbFunc) verbDecl {
 	return verbDecl{
 		internal: internal,
@@ -124,7 +115,6 @@ func mandateDecideDecl(internal, page, reasonFlag, reasonDest, reasonHelp string
 	}
 }
 
-// mandateStateOf reads the state of the mandate a decision names, refusing an unknown one.
 func mandateStateOf(native nativeRead, id int64) (string, error) {
 	state, err := native.db.MandateState(context.Background(), id)
 	if errors.Is(err, store.ErrMandateNotFound) {
@@ -133,7 +123,6 @@ func mandateStateOf(native nativeRead, id int64) (string, error) {
 	return state, err
 }
 
-// decideMandate is `_changer_etat`: the state the decision starts from, the owner's approval, the new state.
 func decideMandate(native nativeRead, v *leafValues, internal string, from []string, to, defaultReasonKey string,
 	wantJSON bool, stdout, stderr io.Writer) int {
 	id := v.posInt(0)
@@ -162,7 +151,6 @@ func decideMandate(native nativeRead, v *leafValues, internal string, from []str
 		wantJSON, stdout, stderr)
 }
 
-// containsValue reports whether list holds value.
 func containsValue(list []string, value string) bool {
 	for _, item := range list {
 		if item == value {
@@ -187,7 +175,6 @@ func mandateRevokeVerb(native nativeRead, v *leafValues, internal string, wantJS
 		core.MandateStateRevoked, "msg.services_regles.revoked_by_owner", wantJSON, stdout, stderr)
 }
 
-// mandateReviewVerb answers `mandate review`: the owner keeps an active mandate (`cmd_mandat_revoir`).
 func mandateReviewVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	id := v.posInt(0)
 	state, err := mandateStateOf(native, id)
@@ -211,7 +198,6 @@ func mandateReviewVerb(native nativeRead, v *leafValues, internal string, wantJS
 		wantJSON, stdout, stderr)
 }
 
-// mandateTopicsDecl is the native `mandate topics ID --topic T... --approval A`.
 func mandateTopicsDecl() verbDecl {
 	return verbDecl{
 		internal: "mandat sujets", //nolint:misspell // internal command name, translated at the boundary
@@ -226,7 +212,6 @@ func mandateTopicsDecl() verbDecl {
 	}
 }
 
-// mandateTopicsVerb answers `mandate topics` (`cmd_mandat_sujets`).
 func mandateTopicsVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	id := v.posInt(0)

@@ -1,7 +1,3 @@
-// The native read-only memory commands over people (issue #401): `person search`, `person show`
-// and `person identities`. The merge-suggestion block of the Python card is not ported by the
-// store read, so it stands absent here as in the store; the person writes and the merge family
-// are native since #419 (write_memory_person.go, write_memory_fusion.go).
 package main
 
 import (
@@ -14,87 +10,70 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// personAddLeaf is `person add`.
 func personAddLeaf() verbDecl {
 	return verbDecl{internal: "personne ajouter", decl: personAddDecl(), native: personAddVerb}
 }
 
-// personAliasLeaf is `person alias`.
 func personAliasLeaf() verbDecl {
 	return verbDecl{internal: "personne alias", decl: personAliasDecl(), native: personAliasVerb}
 }
 
-// personDistinctLeaf is `person distinct`.
 func personDistinctLeaf() verbDecl {
 	return verbDecl{internal: "personne distinguer", decl: distinctDecl(), native: distinctVerb}
 }
 
-// personDuplicatesLeaf is `person duplicates`.
 func personDuplicatesLeaf() verbDecl {
 	return verbDecl{internal: "personne doublons", decl: duplicatesDecl(), native: duplicatesVerb}
 }
 
-// personFactLeaf is `person fact`.
 func personFactLeaf() verbDecl {
 	return verbDecl{internal: "personne fait", decl: personFactDecl(), native: personFactVerb}
 }
 
-// personIdentitiesLeaf is `person identities`.
 func personIdentitiesLeaf() verbDecl {
 	return verbDecl{internal: "personne identites", decl: commandDecl{positionals: []posDecl{{name: "person", public: "personne", help: "arg.personne identites.personne"}}, options: []optDecl{{flag: "--by-name", dest: "par_nom", kind: optFlag, help: "arg.personne identites.par-nom"}}}, native: personIdentitiesVerb}
 }
 
-// personIdentityAddLeaf is `person identity-add`.
 func personIdentityAddLeaf() verbDecl {
 	return verbDecl{internal: "personne identite-ajouter", decl: identityAddDecl(), native: identityAddVerb} //nolint:misspell // internal command name
 }
 
-// personIdentityConfirmLeaf is `person identity-confirm`.
 func personIdentityConfirmLeaf() verbDecl {
 	return verbDecl{internal: "personne identite-confirmer", decl: identityDecisionDecl("arg.personne identite-confirmer.identite"), native: identityConfirmVerb} //nolint:misspell // internal command name
 }
 
-// personIdentityUnlinkLeaf is `person identity-unlink`.
 func personIdentityUnlinkLeaf() verbDecl {
 	return verbDecl{internal: "personne identite-retirer", decl: identityDecisionDecl("arg.personne identite-retirer.identite"), native: identityUnlinkVerb} //nolint:misspell // internal command name
 }
 
-// personInventoryLeaf is `person inventory`.
 func personInventoryLeaf() verbDecl {
 	return verbDecl{internal: "personne inventaire", decl: personInventoryDecl(), native: personInventoryVerb}
 }
 
-// personMergeLeaf is `person merge`.
 func personMergeLeaf() verbDecl {
 	return verbDecl{internal: "personne fusionner", decl: mergeDecl(), native: mergeVerb}
 }
 
-// personMergePreviewLeaf is `person merge-preview`.
 func personMergePreviewLeaf() verbDecl {
 	return verbDecl{internal: "personne fusion-voir", decl: mergePreviewDecl(), native: mergePreviewVerb}
 }
 
-// personNatureLeaf is `person nature`.
 func personNatureLeaf() verbDecl {
 	return verbDecl{internal: "personne nature", decl: personNatureDecl(), native: personNatureVerb}
 }
 
-// personPlaceLeaf is `person place`.
 func personPlaceLeaf() verbDecl {
 	return verbDecl{internal: "personne ranger", decl: personPlaceDecl(), native: personPlaceVerb} //nolint:misspell // internal command name
 }
 
-// personSealLeaf is `person seal`.
 func personSealLeaf() verbDecl {
 	return verbDecl{internal: "personne sceller", decl: personSealDecl(), native: personSealVerb}
 }
 
-// personUnsealLeaf is `person unseal`.
 func personUnsealLeaf() verbDecl {
 	return verbDecl{internal: "personne desceller", decl: personUnsealDecl(), native: personUnsealVerb}
 }
 
-// personSearchLeaf is `person search`.
 func personSearchLeaf() verbDecl {
 	return verbDecl{
 		internal: "personne chercher", //nolint:misspell // internal command name, translated at the boundary
@@ -106,7 +85,6 @@ func personSearchLeaf() verbDecl {
 	}
 }
 
-// personShowLeaf is `person show`.
 func personShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "personne voir", //nolint:misspell // internal command name, translated at the boundary
@@ -115,17 +93,14 @@ func personShowLeaf() verbDecl {
 	}
 }
 
-// personTopicLeaf is `person topic`.
 func personTopicLeaf() verbDecl {
 	return verbDecl{internal: "personne sujet", decl: personTopicDecl(), native: personTopicVerb}
 }
 
-// personTrustLeaf is `person trust`.
 func personTrustLeaf() verbDecl {
 	return verbDecl{internal: "personne confiance", decl: personTrustDecl(), native: personTrustVerb}
 }
 
-// personFailure maps a person-resolution error of the store to its catalogue refusal.
 func personFailure(native nativeRead, internal, ref string, err error, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	switch {
@@ -140,14 +115,12 @@ func personFailure(native nativeRead, internal, ref string, err error, wantJSON 
 	}
 }
 
-// personResolvedWarning is the « resolved from … » warning of a fuzzy person reference.
 func personResolvedWarning(native nativeRead, ref string, id int64, name, slug string) string {
 	return native.rt.tr.T("msg.services_memoire.resolved_from", //nolint:misspell // internal message key
 		core.StringParam("ref", ref), core.IntParam("id", id),
 		core.StringParam("nom", name), core.StringParam("slug", slug)) //nolint:misspell // internal param name
 }
 
-// personSearchVerb answers `person search` natively.
 func personSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.PersonSearch(context.Background(), v.pos(0), v.limitPtr("limite"), native.rt.loc) //nolint:misspell // internal dest name
@@ -179,7 +152,6 @@ func personSearchVerb(native nativeRead, v *leafValues, internal string, wantJSO
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// personShowVerb answers `person show` natively.
 func personShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ref := v.pos(0)
@@ -200,13 +172,10 @@ func personShowVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, card, warnings, wantJSON, stdout, stderr)
 }
 
-// personProfileValue is the full card of a person, as the reference builds it.
 func personProfileValue(profile store.PersonProfile) core.Value {
 	return personProfileValueHist(profile, true)
 }
 
-// personProfileValueHist is the card, with its fact and trust histories when withHistory holds
-// (the context readings show the card without its histories).
 func personProfileValueHist(profile store.PersonProfile, withHistory bool) core.Value {
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(profile.ID)),
@@ -294,7 +263,6 @@ func personProfileValueHist(profile store.PersonProfile, withHistory bool) core.
 	return core.ObjectValue(obj)
 }
 
-// personFactsValue is a list of person facts, current or history.
 func personFactsValue(facts []store.FactLine) core.Value {
 	values := make([]core.Value, len(facts))
 	for i, fact := range facts {
@@ -312,7 +280,6 @@ func personFactsValue(facts []store.FactLine) core.Value {
 	return core.ListValue(values)
 }
 
-// personTrustValue is one current or historical trust level.
 func personTrustValue(trust store.TrustLine) core.Value {
 	return objectOf(
 		fld("niveau", core.StringValue(trust.Level)),   //nolint:misspell // internal key, translated at the boundary
@@ -324,7 +291,6 @@ func personTrustValue(trust store.TrustLine) core.Value {
 	)
 }
 
-// personIdentitiesVerb answers `person identities` natively.
 func personIdentitiesVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ref := v.pos(0)

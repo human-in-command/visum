@@ -1,5 +1,3 @@
-// The native `preflight confirm` and `preflight cancel` (ported from `cmd_confirmer` and `cmd_annuler` of
-// `assistant/services_preflight.py`). All actions (calendar, chat message, reaction, mail) are answered natively.
 package main
 
 import (
@@ -15,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// preflightConfirmDecl is the native `preflight confirm`.
 func preflightConfirmDecl() verbDecl {
 	return verbDecl{
 		internal: "preflight confirmer", //nolint:misspell // internal command name, shared with Python
@@ -36,7 +33,6 @@ func preflightConfirmDecl() verbDecl {
 	}
 }
 
-// preflightCancelDecl is the native `preflight cancel`.
 func preflightCancelDecl() verbDecl {
 	return verbDecl{
 		internal: "preflight annuler", //nolint:misspell // internal command name, shared with Python
@@ -45,8 +41,7 @@ func preflightCancelDecl() verbDecl {
 	}
 }
 
-// lookupPreflightFacts reads a pre-flight by reference, accepting any Unicode decimal digits like Python `\d` and
-// answering unreadable or missing references with `preflight_introuvable` (exit 5).
+// Any Unicode decimal digit is accepted in a reference, like Python's `\d`.
 func lookupPreflightFacts(ctx context.Context, native nativeRead, internal, ref string, wantJSON bool,
 	stdout, stderr io.Writer) (store.PreflightFacts, int, bool) {
 	reference, readable := core.CalendarPreflightReference(ref)
@@ -91,7 +86,6 @@ func isValidConfirmShape(facts store.PreflightFacts, source messageSource) bool 
 	}
 }
 
-// preflightConfirmVerb answers `preflight confirm` (`cmd_confirmer`).
 func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
@@ -155,8 +149,8 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// useBoundText gives the confirmation of a pre-flight opened on a proposal the text it bound: as the text of the call
-// when none is given, and else the only one accepted. A pre-flight that is over is left to its own refusal.
+// A pre-flight opened on a proposal accepts only the text it bound. One that is over is left to its
+// own refusal.
 func useBoundText(native nativeRead, v *leafValues, internal string, facts store.PreflightFacts,
 	stored core.OrderedObject, wantJSON bool, stdout, stderr io.Writer) (int, bool) {
 	bound, ok := core.BoundProposalOf(stored)
@@ -205,8 +199,7 @@ func activeConnectorName(ctx context.Context, native nativeRead) (string, error)
 	return activeSystemOf(native.conf), nil
 }
 
-// staticPlainTextCapabilities are the declared limits of a plain-text connector, for when it cannot open because its
-// settings are missing; they come from core.ConnectorCatalog.
+// For a plain-text connector that cannot open because its settings are missing.
 func staticPlainTextCapabilities(provider string) (core.ConnectorCapabilities, bool) {
 	d, known := core.ConnectorDescriptorOf(provider)
 	if !known || !d.PlainText {
@@ -312,7 +305,6 @@ func cmpOr(a, b string) string {
 	return b
 }
 
-// confirmationOf is a stored pre-flight as its confirmation is judged.
 func confirmationOf(facts store.PreflightFacts, mode core.PreflightModeFacts, mandate bool,
 	alerts []core.PreflightAlert, now string) core.PreflightConfirmation {
 	return core.PreflightConfirmation{Reference: core.FormatPreflightReference(facts.ID), State: facts.State,
@@ -320,9 +312,8 @@ func confirmationOf(facts store.PreflightFacts, mode core.PreflightModeFacts, ma
 		MailOperation: facts.MailOperation, CommitmentMandate: mandate, Alerts: alerts, Now: now}
 }
 
-// calendarConfirmation binds the text of a calendar pre-flight (the calendar half of `cmd_confirmer`) and answers
-// the data of the confirmation, or the error that refused it. The text is read once the pre-flight is known to be
-// usable, so that a pre-flight that is over is refused before its text is looked at.
+// The text is read once the pre-flight is known to be usable, so that a pre-flight that is over is
+// refused before its text is looked at.
 func calendarConfirmation(native nativeRead, facts store.PreflightFacts, mode core.PreflightModeFacts,
 	stored core.OrderedObject, alerts []core.PreflightAlert, mandate bool, readText func() (string, error),
 	seen string, overrides []string) (core.Value, error) {
@@ -368,7 +359,7 @@ func calendarConfirmation(native nativeRead, facts store.PreflightFacts, mode co
 	), nil
 }
 
-// localInstant is a stored UTC instant in the local time of the call (`p`); an instant that does not read is shown as stored.
+// An instant that does not read is shown as stored.
 func localInstant(iso string, native nativeRead) string {
 	parsed, err := core.ParseUTC(iso)
 	if err != nil {
@@ -377,7 +368,6 @@ func localInstant(iso string, native nativeRead) string {
 	return core.LocalISO(parsed, native.rt.loc)
 }
 
-// preflightCancelVerb answers `preflight cancel` (`cmd_annuler`).
 func preflightCancelVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()

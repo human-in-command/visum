@@ -1,6 +1,3 @@
-// Pure tests of the `reading seen` helpers of #453: the kept groups, the sorted ids, and the
-// numeric order of the conversations the refusal cites. No database, no server.
-
 package main
 
 import (

@@ -1,5 +1,3 @@
-// Pure tests of the collect command: its declaration, the statistics it reads, and the shape of its report. No
-// database is opened and no connector is called.
 package main
 
 import (
@@ -106,7 +104,6 @@ func TestCollectReportOmitsIndexationWhenNothingIndexed(t *testing.T) {
 	}
 }
 
-// quietReport is the answer of a single-account pass as `answer` writes it.
 func quietReport(account string, inserted int, wakeups int, err string) core.Value {
 	report := collectReport(store.PassReport{
 		Messages: store.IngestCounts{Inserted: inserted},

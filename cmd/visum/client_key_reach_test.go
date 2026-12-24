@@ -1,6 +1,3 @@
-// Pure tests of the reach of a client key on the command line (#721): every reach-aware leaf is a leaf of the
-// catalogue, the gate finds the leaf of an internal command name, and the reach answers its spaces and accounts. No
-// SQLite database is opened.
 package main
 
 import (

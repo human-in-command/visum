@@ -1,7 +1,3 @@
-// The opening of the native read side (#765): openNativeOn opens the database of a read with a given open function and
-// returns the failure instead of writing it, so that `health --notify` can answer a database it could not read with a
-// short busy timeout. openNativeRead (state.go) keeps its answer and its exit codes; both paths share the same gates.
-
 package main
 
 import (
@@ -14,9 +10,8 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// openNativeOn opens the database of a read with the configuration it loaded, through open (the store's default, or
-// a shorter busy timeout). internal is the internal name of the command, which the role and the reach of a client key
-// are checked against. The failure is returned, not written: the caller decides what it answers.
+// The failure is returned, not written, so that `health --notify` can answer a database it could not read (#765).
+// The role and the reach of a client key are checked against internal.
 func openNativeOn(rt runtimeConfig, internal string, argv []string, globals globalOpts,
 	open func(context.Context, string) (*store.DB, error)) (nativeRead, error) {
 	now := time.Now()
@@ -63,8 +58,6 @@ func openNativeOn(rt runtimeConfig, internal string, argv []string, globals glob
 		clientKey: keyRec}, nil
 }
 
-// nativeFailure is the failure a read answers when its database cannot be opened: the error's own refusal when it
-// is one (a client key), a usage failure otherwise.
 func nativeFailure(err error) core.Failure {
 	var failure core.Failure
 	if errors.As(err, &failure) {

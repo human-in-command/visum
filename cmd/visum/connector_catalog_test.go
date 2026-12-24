@@ -12,9 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// Pure: no database, no server, no network. A connector the registry knows must be in core.ConnectorCatalog and in
-// every list that stays hand-written; each failure names the connector and the list.
-
 func TestCatalogCoversTheRegistry(t *testing.T) {
 	registry := testRegistry(t, false)
 	for _, name := range registry.Names() {
@@ -61,7 +58,6 @@ func TestCatalogDescriptorsAreComplete(t *testing.T) {
 	}
 }
 
-// TestDerivedListsHoldEveryConnector guards the lists derived from the catalog against a regression to a hand-written list.
 func TestDerivedListsHoldEveryConnector(t *testing.T) {
 	for _, name := range testRegistry(t, false).Names() {
 		d, _ := core.ConnectorDescriptorOf(name)
@@ -99,8 +95,7 @@ func chatMetaOK(name string, d core.ConnectorDescriptor) bool {
 	return known && meta.chats == d.Chats && meta.prefix == d.ChatPrefix && meta.canCreateGroup == d.CanCreateGroup && meta.label == d.Label
 }
 
-// handWritten are the lists whose logic is more than a lookup: each one still names its connectors in a switch, which
-// this test reads as text. A connector of the given states must appear as `case "<name>"` in the file.
+// read as text: a connector of the given states must appear as `case "<name>"` in the file
 var handWritten = []struct {
 	file, function, list string
 	states               []core.ConnectorStateKind
@@ -133,8 +128,6 @@ func TestHandWrittenSwitchesNameTheirConnectors(t *testing.T) {
 	}
 }
 
-// TestLocalesCarryTheConnectorKeys reads the locales (read only): every sentence the catalog or a connector's
-// settings check names must exist in English and in French.
 func TestLocalesCarryTheConnectorKeys(t *testing.T) {
 	for _, file := range []string{"../../locales/en.json", "../../locales/fr.json"} {
 		raw, err := os.ReadFile(file)
@@ -162,12 +155,9 @@ func TestLocalesCarryTheConnectorKeys(t *testing.T) {
 	}
 }
 
-// readBackPackages is the package of each catalog connector under internal/connectors, for the check of its ReadBack flag.
 var readBackPackages = map[string]string{"m365": "m365", "imap": "imap", "whatsapp": "whatsapp", "gmessages": "gmessages",
 	"sms_gateway": "smsgateway", "gmail": "gmail", "demo": "demo"}
 
-// TestReadBackMatchesTheHistoryPorts reads the sources (read only): a connector whose package has a history port
-// (PageHistoryChat or PageHistoryWindow) must be ReadBack in core.ConnectorCatalog, and the others must not be.
 func TestReadBackMatchesTheHistoryPorts(t *testing.T) {
 	port := regexp.MustCompile(`func \([^)]*\) PageHistory(Chat|Window)\(`)
 	for _, d := range core.ConnectorCatalog {
@@ -199,7 +189,6 @@ func TestReadBackMatchesTheHistoryPorts(t *testing.T) {
 	}
 }
 
-// functionBody is the text of the Go function `name` of a source file, up to the next top-level declaration.
 func functionBody(t *testing.T, source, name string) string {
 	t.Helper()
 	at := strings.Index(source, "func "+name+"(")
@@ -216,8 +205,6 @@ func functionBody(t *testing.T, source, name string) string {
 	return rest
 }
 
-// Pure: the readable name of a connector comes from the catalog. A name the catalog does not know is shown as given,
-// never as "Graph" (the label of Microsoft 365 alone).
 func TestConnectorLabelOfAnUnknownNameIsTheNameGiven(t *testing.T) {
 	for _, name := range []string{"outlook-onprem", "Exchange", "xmpp_bridge"} {
 		if got := connectorLabelFor(name); got != name {
@@ -232,8 +219,6 @@ func TestConnectorLabelOfAnUnknownNameIsTheNameGiven(t *testing.T) {
 	}
 }
 
-// Pure: a configuration that names no connector has no active one; the legacy reading is the account's own, never a
-// guess here.
 func TestActiveSystemNamesNoConnectorWhenNoneIsConfigured(t *testing.T) {
 	conf, err := core.ParseINI([]byte("[espace.s]\nheure_debut = morning\n"))
 	if err != nil {

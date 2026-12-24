@@ -1,8 +1,4 @@
-// Mail-operation opening for `preflight open --action mail --mail-operation …` (ported from
-// `services_mail.preparer_ouverture`, `_message_mail`, `_connecteur_pour`, `adresses_de_titulaire`,
-// `resoudre_listes`, `resoudre_bcc`, and `pieces_origine` of `assistant/services_mail.py`).
-// Routing and message/channel checks run read-only first so any non-native mail connector delegates cleanly
-// to Python before anything is written to SQLite.
+// Routing and message checks run read-only first, before anything is written to the database.
 package main
 
 import (
@@ -36,7 +32,7 @@ type mailOpenOutcome struct {
 	msg      *store.PreflightMessageRow
 	prepared core.MailOpenPrepared
 	lines    []core.MailRecipientDetail
-	warnings []string // emitted via ctx.avertir during preparer_ouverture (owner address reading)
+	warnings []string
 }
 
 func planMailOpen(ctx context.Context, native nativeRead, v *leafValues, mailOp string,

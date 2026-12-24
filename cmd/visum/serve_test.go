@@ -41,7 +41,6 @@ func TestServedPathOption(t *testing.T) {
 	}
 }
 
-// pathMetavar is what the catalogue calls the value of an option that names a file or a folder.
 var pathMetavar = regexp.MustCompile(`^(FILE|PATH|DIR|DIRECTORY|FOLDER|ATTACH|NAME=PATH)$`)
 
 // storedOnlyPaths are the options with a path metavar whose value is stored and never opened.
