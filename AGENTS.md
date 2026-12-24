@@ -29,6 +29,8 @@ Entry point for any AI agent (Claude Code, Codex, Gemini CLI, Cursor, GitHub Cop
 ## Autonomy & Verification
 
 - **Updating these files**: update a measured fact (path, command, count) only in the same PR as the code change that moved it; report any out-of-scope discrepancy to the maintainer before editing. Adding, changing, or relaxing a rule — or touching Non-Negotiable Rules or this clause — requires maintainer approval.
+- **One place per information**: [docs/README.md](docs/README.md) says where each kind of document goes and what is kept up to date. An agent guide states rules and where to look. It names code only inside a rule or a step, never to describe it.
+- **An issue's origin says what to check, not who is right**: first confirm the problem in the current code, and ask before changing the product's logic when nothing says the maintainer accepted it. → [issues](AGENT_GUIDES/issues.md)
 - **Verification**: `gofmt -l .` (prints nothing), `go vet ./...`, `golangci-lint run`, `go test ./...`, and `python3 tools/leak_gate.py check` (or follow `AGENT.local.md` when CI runs tests). User-facing messages live in `locales/`, rules in `internal/core/`, storage in `internal/store/`.
 
 ## CLI Contract
@@ -52,7 +54,8 @@ Before a development or maintenance task, pick the guides that apply and read th
 | [database.md](AGENT_GUIDES/database.md) | local database and migrations: SQLite schema, immutable numbered migrations |
 | [command-contract.md](AGENT_GUIDES/command-contract.md) | command contract, i18n, error codes, JSON output envelope |
 | [testing.md](AGENT_GUIDES/testing.md) | pure offline unit tests, negative guardrail tests, running the suite |
-| [workflow.md](AGENT_GUIDES/workflow.md) | issues, worktrees, branches, pull requests, CI, leak gate, change discipline |
+| [issues.md](AGENT_GUIDES/issues.md) | write, label, assign or take an issue |
+| [workflow.md](AGENT_GUIDES/workflow.md) | worktrees, branches, pull requests, CI, leak gate, change discipline |
 | [deployment.md](AGENT_GUIDES/deployment.md) | install, schedule, run, back up, or upgrade on Linux, macOS, Windows, Docker |
 | [release.md](AGENT_GUIDES/release.md) | versions, release notes, `changelog.json`, tags, binaries, GHCR image |
 | [agent-trials.md](AGENT_GUIDES/agent-trials.md) | trials played by agents before a stable version, with their acceptance criteria |
@@ -63,6 +66,7 @@ Before a development or maintenance task, pick the guides that apply and read th
 
 | Document | Contents |
 |---|---|
+| [docs/README.md](docs/README.md) | Where each kind of document goes, and what is kept up to date |
 | [docs/guides/VISION.md](docs/guides/VISION.md) | The six principles that settle design choices |
 | [docs/guides/GETTING_STARTED.md](docs/guides/GETTING_STARTED.md) | What Visum does, Day 1 onboarding, adoption phase, and earned autonomy |
 | [docs/guides/INSTALL.md](docs/guides/INSTALL.md) | Step-by-step workstation setup (binary, Docker, source build, Linux, macOS, Windows) |
