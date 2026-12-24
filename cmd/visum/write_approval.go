@@ -128,7 +128,7 @@ func claimApproval(native nativeRead, internal string, id int64, wantJSON bool, 
 func requireLinkedApproval(native nativeRead, v *leafValues, internal string, reference *string, wantJSON bool,
 	stdout, stderr io.Writer) (store.MandateApproval, *gateOutcome) {
 	tr := native.rt.tr
-	plan, err := core.PlanApproval(givenApprovalVerify(native), native.conf.Opt("notification", "mode"),
+	plan, err := core.PlanApproval(native.conf.Opt("approval", "verify"), native.conf.Opt("notification", "mode"),
 		reference, tr)
 	if err != nil {
 		return store.MandateApproval{}, &gateOutcome{writeAppFailure(native, internal, err, wantJSON, stdout, stderr)}

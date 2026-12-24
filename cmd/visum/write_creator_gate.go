@@ -45,6 +45,10 @@ func requireOwnedRows(ctx context.Context, native nativeRead, internal string, v
 	if native.db == nil {
 		return nil
 	}
+	// an answer of the owner is recorded by the key that asked, a reach binding even a governing one (#909)
+	if internal == "proposition decider" {
+		return native.db.RequireDecidable(ctx, v.posInt(0))
+	}
 	for _, row := range ownedRowsOf(internal, v) {
 		if err := native.db.RequireCreator(ctx, row.Table, row.ID); err != nil {
 			return err

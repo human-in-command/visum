@@ -150,7 +150,7 @@ func (d *DB) reuseOrCreateEntry(ctx context.Context, c *sql.Conn, message, chann
 	if previous != nil {
 		id := mustInt(previous, "id")
 		if creator, _ := mapInt(previous, creatorKeyColumn); !core.MayRewriteEntry(creator, d.keyCaller) {
-			return 0, d.requireCreatorOnConn(ctx, c, core.Designation{Table: core.OwnedProposal, ID: id}, false)
+			return 0, d.requireCreatorOnConn(ctx, c, core.Designation{Table: core.OwnedProposal, ID: id}, false, core.ApprovalDeclare)
 		}
 		if _, err := d.updateTracedOnConn(ctx, c, "proposition", id, in.By, 0, values...); err != nil {
 			return id, err

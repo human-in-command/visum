@@ -87,7 +87,7 @@ func TestRoleWitnessLeaves(t *testing.T) {
 		{core.RoleDrafter, "preflight open", false},
 		{core.RoleDrafter, "person alias", false},
 		{core.RoleSender, "send", true},
-		{core.RoleSender, "proposal decide", false},
+		{core.RoleSender, "proposal decide", true},
 		{core.RoleSender, "rule add", false},
 		{core.RoleSender, "mandate set", false},
 		{core.RoleSender, "setting set", false},

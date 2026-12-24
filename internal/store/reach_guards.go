@@ -167,19 +167,25 @@ func (d *DB) scopedApprovalUsedOnConn(ctx context.Context, c *sql.Conn, messageI
 	}
 	for _, row := range rows {
 		id := mustInt(row, "id")
-		if d.scopedClaims[id] {
-			continue
-		}
-		used, err := approvalUsedOnConn(ctx, c, id)
+		used, err := d.scopedApprovalRowUsedOnConn(ctx, c, id)
 		if err != nil || used {
 			return used, err
 		}
-		send, err := oneRow(ctx, c, guardScopedApprovalSQL, id)
-		if err != nil || send != nil {
-			return send != nil, err
-		}
 	}
 	return false, nil
+}
+
+// scopedApprovalRowUsedOnConn is scopedApprovalUsedOnConn for one stored approval.
+func (d *DB) scopedApprovalRowUsedOnConn(ctx context.Context, c *sql.Conn, approvalID int64) (bool, error) {
+	if d.scopedClaims[approvalID] {
+		return false, nil
+	}
+	used, err := approvalUsedOnConn(ctx, c, approvalID)
+	if err != nil || used {
+		return used, err
+	}
+	send, err := oneRow(ctx, c, guardScopedApprovalSQL, approvalID)
+	return send != nil, err
 }
 
 // claimScopedApprovalOnConn spends an approval at the instant it is accepted, in the same transaction: a key with a
