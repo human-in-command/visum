@@ -1,7 +1,3 @@
-// Pure Microsoft Graph calendar request preview (ported from `requete_agenda` of
-// `assistant/connecteurs/m365/connecteur.py` and `corps_*` of `analyse.py`): builds the HTTP method, path, and
-// ordered JSON body for `--dry-run` without touching the network.
-
 package m365
 
 import (
@@ -15,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// PreviewCalendarRequest builds the HTTP call that `WriteCalendar` would make, without network I/O.
 func PreviewCalendarRequest(write core.CalendarWrite, loc *time.Location, tr *core.Translator) (core.CalendarRequestPreview, error) {
 	switch write.Operation {
 	case core.CalendarReply:
@@ -304,7 +299,7 @@ func previewGraphBody(contentType, content string) core.Value {
 	))
 }
 
-// ianaZoneName mirrors Python `temps.nom_fuseau()`: returns an explicit location name or resolves `TZ`/`/etc/localtime`.
+// Same name as the Python side: the preview must match what is sent.
 func ianaZoneName(loc *time.Location) string {
 	if loc != nil {
 		if name := loc.String(); name != "" && name != "Local" {

@@ -1,7 +1,4 @@
-// Link systems (ported from `assistant/noyau/liens.py`): documented names, the legacy rename
-// deduction and exact duplicate detection — plus the object scope a link names
-// (« person:3 », `services_memoire.parse_portee` / `nom_portee`). Pure: rows in, maps and ids
-// out, no database, no I/O.
+// Pure: rows in, maps and ids out; no database, no I/O.
 
 package core
 
@@ -13,27 +10,18 @@ import (
 	"strings"
 )
 
-// FixedLinkSystems are the documented systems that are not connectors
-// (`liens.SYSTEMES_FIXES`).
 var FixedLinkSystems = []string{"bridge", "tracker", "forge", "web", "fichier"}
 
-// IntegratedConnectors are the connectors the registry delivers (`registre.INTEGRES`), sorted:
-// the systems a link may name beyond the fixed ones (`services_memoire.systemes_lien`). Derived from the catalog.
 var IntegratedConnectors = BuiltInConnectors
 
-// DefaultLinkTypes is the link type of a fixed system when none is given
-// (`liens.TYPE_DEFAUT`).
 var DefaultLinkTypes = map[string]string{
 	"bridge": "fil", "tracker": "ticket", "forge": "depot", "web": "url", "fichier": "chemin",
 }
 
-// SystemLinkTypes are the link types that belong unambiguously to the control bridge or the
-// issue tracker (`liens.TYPES_SYSTEME`).
 var SystemLinkTypes = map[string]string{
 	"fil": "bridge", "msg": "bridge", "question": "bridge", "compte_rendu": "bridge", "ticket": "tracker",
 }
 
-// LinkRow is one `lien` row as the rename deduction reads it.
 type LinkRow struct {
 	ID          int64
 	ObjectTable string
@@ -44,21 +32,15 @@ type LinkRow struct {
 	Label       string
 }
 
-// KnownLinkSystems answers the systems a link may name: the known connectors first, then the
-// fixed systems (`services_memoire.systemes_lien`).
 func KnownLinkSystems(connectorNames []string) []string {
 	out := append([]string{}, connectorNames...)
 	return append(out, FixedLinkSystems...)
 }
 
-// IsKnownLinkSystem says whether system is documented (a known connector or a fixed system).
 func IsKnownLinkSystem(system string, knownSystems []string) bool {
 	return containsString(knownSystems, system)
 }
 
-// LinkTypeDefault is the type to store for a link (`services_memoire.cle_lien`): the given
-// type, else the fixed default of its system, else « message » for a connector system and
-// « ref » for anything else.
 func LinkTypeDefault(system, linkType string, connectorNames []string) string {
 	if linkType != "" {
 		return linkType
@@ -72,9 +54,7 @@ func LinkTypeDefault(system, linkType string, connectorNames []string) string {
 	return "ref"
 }
 
-// LinkRenames deduces {legacy system: target system} from the link types of unknown systems
-// (`liens.renommages`). An unknown system is mapped only when its rows vote unambiguously for
-// one target; zero votes or a tie leaves it untouched.
+// A tie or zero votes leaves a system untouched: only an unambiguous vote renames it.
 func LinkRenames(rows []LinkRow, knownSystems []string) map[string]string {
 	known := map[string]bool{}
 	for _, s := range knownSystems {
@@ -114,10 +94,7 @@ func LinkRenames(rows []LinkRow, knownSystems []string) map[string]string {
 	return out
 }
 
-// LinkMigrationPlan answers the rename map and the duplicate ids to drop
-// (`liens.plan_migration`): rows grouped by (object, target system, type, value); in a group
-// touched by a rename with several rows, the keeper is the row already on the target system,
-// else one with a non-empty label, else the lowest id. Pure and idempotent.
+// Pure and idempotent.
 func LinkMigrationPlan(rows []LinkRow, knownSystems []string) (map[string]string, []int64) {
 	renames := LinkRenames(rows, knownSystems)
 	if len(renames) == 0 {
@@ -176,10 +153,8 @@ func LinkMigrationPlan(rows []LinkRow, knownSystems []string) (map[string]string
 	return renames, dupes
 }
 
-// ScopeTables are the tables a scope may name, stored values (`services_memoire.TABLES_PORTEE`).
 var ScopeTables = []string{"personne", "dossier", "sujet", "message", "canal", "piece"}
 
-// scopeEnglishNames maps a stored table to its public (English) scope word.
 var scopeEnglishNames = map[string]string{
 	"personne": "person", "dossier": "case", "sujet": "topic",
 	"message": "message", "canal": "channel", "piece": "attachment",
@@ -187,8 +162,6 @@ var scopeEnglishNames = map[string]string{
 
 var scopePattern = regexp.MustCompile(`^\s*([a-z_]+)\s*[:#/]\s*([0-9]+)\s*$`)
 
-// ParseScopeRef reads « person:3 » (or the stored table word) into its stored table and id
-// (`services_memoire.parse_portee`). Both vocabularies are accepted; anything else is refused.
 func ParseScopeRef(text string) (string, int64, error) {
 	m := scopePattern.FindStringSubmatch(text)
 	if m == nil {
@@ -196,7 +169,6 @@ func ParseScopeRef(text string) (string, int64, error) {
 	}
 	word := m[1]
 	table := word
-	// stored vocabulary first, then the public one
 	if !containsString(ScopeTables, word) {
 		found := ""
 		for stored, english := range scopeEnglishNames {
@@ -217,8 +189,6 @@ func ParseScopeRef(text string) (string, int64, error) {
 	return table, id, nil
 }
 
-// ScopeRef renders a stored table and id as the public scope word
-// (« person:3 », `services_memoire.nom_portee`). An unknown table keeps its stored spelling.
 func ScopeRef(table string, id int64) string {
 	if english, ok := scopeEnglishNames[table]; ok {
 		return fmt.Sprintf("%s:%d", english, id)

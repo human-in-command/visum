@@ -1,8 +1,3 @@
-// Pure sender, author and channel-member resolution rules for collection ingest (ported from
-// `assistant/noyau/emetteur.py`, `assistant/noyau/membres.py`, `assistant/noyau/regles.py` and
-// `assistant/collecte.py`). No database, no filesystem, no clock: inputs are values handed in by
-// the caller.
-
 package core
 
 import (
@@ -12,7 +7,6 @@ import (
 	"time"
 )
 
-// Author nature and attachment outcomes shared with Python.
 const (
 	NatureHuman   = "humain" //nolint:misspell // stored person nature shared with Python
 	NatureMachine = "machine"
@@ -21,26 +15,21 @@ const (
 	AttachCreate     = "creer"    //nolint:misspell // attachment decision shared with Python
 	AttachUnknown    = "inconnu"  //nolint:misspell // attachment decision shared with Python
 
-	// WriteJournalWindowSeconds is the +/- tolerance (3 minutes) around a write-log entry.
 	WriteJournalWindowSeconds = 180
 )
 
 var (
-	// writeJournalTypes are the write-log types ParseWriteJournal keeps for Teams sender attribution: Microsoft 365
-	// message writes only (a reaction is not a message), so a send of another connector (whatsapp-chat,
-	// gmessages-groupe, …) can never be taken for a Teams write.
+	// Microsoft 365 message writes only: a send of another connector can never be taken for a Teams write.
 	writeJournalTypes = []string{"teams", "teams-chat", "teams-canal-auto"}
 )
 
-// WriteLogEntry is one Teams write line parsed from `ecritures.log`.
 type WriteLogEntry struct {
 	Instant time.Time
 	Type    string
 	Target  string
 }
 
-// ParseWriteJournal parses the contents of `ecritures.log` (`emetteur.lire_ecritures`): only Teams
-// write types are kept, and unreadable lines are skipped without failing collection.
+// Unreadable lines are skipped on purpose, so one bad line never fails the collection.
 func ParseWriteJournal(text string) []WriteLogEntry {
 	out := []WriteLogEntry{}
 	for _, raw := range strings.Split(text, "\n") {
@@ -58,8 +47,7 @@ func ParseWriteJournal(text string) []WriteLogEntry {
 	return out
 }
 
-// WriteTargetMatches reports whether a write-log target points to channelTitle
-// (`emetteur.cible_correspond`). An empty channel title never matches.
+// An empty channel title never matches.
 func WriteTargetMatches(target, channelTitle, writeType string) bool {
 	titleNorm := NormalizeName(channelTitle)
 	if titleNorm == "" {
@@ -85,8 +73,6 @@ func WriteTargetMatches(target, channelTitle, writeType string) bool {
 	return matched > 0
 }
 
-// InWriteJournal reports whether any entry in entries targets channelTitle within +/-windowSeconds
-// of receivedAt (`emetteur.dans_une_ecriture`).
 func InWriteJournal(receivedAt, channelTitle string, entries []WriteLogEntry, windowSeconds int) bool {
 	if len(entries) == 0 {
 		return false
@@ -108,8 +94,7 @@ func InWriteJournal(receivedAt, channelTitle string, entries []WriteLogEntry, wi
 	return false
 }
 
-// HasAgentMark reports whether text begins (after optional Unicode whitespace) with the agent
-// signature mark (`emetteur.porte_la_marque`). An empty mark defaults to DefaultMarkText.
+// An empty mark defaults to DefaultMarkText.
 func HasAgentMark(text, mark string) bool {
 	if mark == "" || mark == DefaultMarkText {
 		return agentMarkPattern.MatchString(text)
@@ -132,11 +117,7 @@ func HasAgentMark(text, mark string) bool {
 	return re.MatchString(text)
 }
 
-// DecideMessageSender determines who actually wrote a message (`emetteur.decider_emetteur`):
-//   - "assistant" if its reference is in sentRefs, or (when FromOwner) its body starts with the mark;
-//   - "autrui" if it is not from the owner's account (a third party quoting the mark stays "autrui");
-//   - "assistant_presume" if FromOwner and it matches a recent write-log entry for channelTitle;
-//   - "titulaire" otherwise.
+// A third party quoting the mark stays "autrui": only the owner's own messages can be the assistant's.
 func DecideMessageSender(msg SourceMessage, sentRefs map[string]bool, mark string,
 	writes []WriteLogEntry, channelTitle string) string {
 	if msg.Ref != "" && sentRefs[msg.Ref] {
@@ -154,8 +135,7 @@ func DecideMessageSender(msg SourceMessage, sentRefs map[string]bool, mark strin
 	return SenderOwner
 }
 
-// NotesMessageAuthor separates the owner from the assistant in the notes chat
-// (`regles.auteur_message_notes`), where the provider signs every post with the owner's account.
+// The provider signs every notes post with the owner's account, so sentByApp is what tells the assistant apart.
 func NotesMessageAuthor(body string, sentByApp bool) string {
 	if sentByApp || HasAgentMark(body, DefaultMarkText) {
 		return SenderAgent
@@ -163,22 +143,17 @@ func NotesMessageAuthor(body string, sentByApp bool) string {
 	return SenderOwner
 }
 
-// AuthorNature returns "humain" (`collecte.nature_auteur`) for every new sender, with no
-// auto-classification: the sender is never guessed to be a machine/service by address patterns
-// (noreply, mailer-daemon, postmaster, teams.mail, ...) or by having no identifier. A sender is
-// only "machine" (or "liste") when the owner explicitly declared that nature on the person record.
+// Never guessed from an address pattern or a missing identifier: a sender is a machine or a list only when the
+// owner declared it on the person record.
 func AuthorNature(name, mail, accountID, phone, messagingID, defaultCountryCode string) string {
 	return NatureHuman
 }
 
-// AuthorIdentifier is one certain identifier of an author (`(type, value)`).
 type AuthorIdentifier struct {
 	Type  string
 	Value string
 }
 
-// AuthorIdentifiers returns the certain identifiers of an author, most certain first:
-// account id, application id, lower-cased mail, E.164 phone, messaging id.
 func AuthorIdentifiers(mail, accountID, appID, phone, messagingID, defaultCountryCode string) []AuthorIdentifier {
 	out := []AuthorIdentifier{}
 	add := func(kind, val string) {
@@ -198,18 +173,14 @@ func AuthorIdentifiers(mail, accountID, appID, phone, messagingID, defaultCountr
 	return out
 }
 
-// ResolvedIdentifier pairs an AuthorIdentifier with the person id already carrying it (nil if free).
+// nil when the identifier is free.
 type ResolvedIdentifier struct {
 	Type     string
 	Value    string
 	PersonID *int64
 }
 
-// DecideAuthorAttachment settles how an author attaches to a person (visum#144): never by display
-// name. Returns (way, personID, freeIdentifiers):
-//   - (AttachByIdentity, pid, free): first known carrier wins and receives only unclaimed identifiers;
-//   - (AttachCreate, nil, all): no identifier is known -> create a new "to qualify" person;
-//   - (AttachUnknown, nil, nil): no certain identifier -> no person attached.
+// Never by display name. The first known carrier wins and receives only the unclaimed identifiers (visum#144).
 func DecideAuthorAttachment(identifiers []ResolvedIdentifier) (string, *int64, []AuthorIdentifier) {
 	if len(identifiers) == 0 {
 		return AttachUnknown, nil, nil
@@ -229,9 +200,6 @@ func DecideAuthorAttachment(identifiers []ResolvedIdentifier) (string, *int64, [
 	return AttachByIdentity, carrier, free
 }
 
-// PersonSlugBase computes the base slug for a newly created person (`_creer_personne` in
-// `assistant/collecte.py`): from name, else mail local-part, else phone, else messaging id, else
-// "inconnu".
 func PersonSlugBase(name, mail, phone, messagingID string) string {
 	if name != "" {
 		if base := SlugName(name); base != "" {
@@ -258,7 +226,6 @@ func PersonSlugBase(name, mail, phone, messagingID string) string {
 	return AttachUnknown
 }
 
-// StoredChannelMember is an active row of `canal_membre` as member matching reads it.
 type StoredChannelMember struct {
 	ID         int64
 	Mail       string
@@ -267,9 +234,7 @@ type StoredChannelMember struct {
 	AccountRef string
 }
 
-// MatchChannelMember finds the existing `canal_membre` row for member (`membres.ligne_du_membre`,
-// visum#144), or nil: account/messaging ref first, then lower-cased mail, then normalized name only
-// for address-less rows without another account ref.
+// nil when none matches. A name alone matches only a row with no address and no other account ref (visum#144).
 func MatchChannelMember(rows []StoredChannelMember, member SourcePerson) *StoredChannelMember {
 	ref := member.AccountID
 	if ref == "" {

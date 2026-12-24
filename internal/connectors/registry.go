@@ -1,6 +1,5 @@
-// The registry of the connectors (ported from `assistant/connecteurs/registre.py`): the one place that turns a name
-// into an adapter. The core and the commands name no provider; the entry point registers the adapters it ships, and
-// everything else asks here. A registry is a value and not a global: two tests, or two databases, share nothing.
+// The core and the commands name no provider: the entry point registers the adapters it ships.
+// A registry is a value, not a global: two tests or two databases share nothing.
 
 package connectors
 
@@ -17,17 +16,15 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// DefaultConnector is the connector of a configuration that names none: the legacy reading (core.LegacyConnector).
 const DefaultConnector = core.LegacyConnector
 
-// Environment is everything an adapter may touch, injected when it is opened. An adapter that needs the hour, a secret
-// or the network takes it from here: it reads no environment variable, no file and no clock of its own.
+// An adapter reads no environment variable, file or clock of its own: all of it comes from here.
 type Environment struct {
-	Account    string // the slug of the account, "" for the default one; Secrets is already scoped to it
+	Account    string // "" for the default one
 	Through    string // the slug of the account the call goes through, "" without one: its own limits hold for writes
 	Config     core.Config
 	Secrets    core.SecretStore
-	Tokens     core.TokenStore // scoped as Secrets; nil when the connector has no renewable token
+	Tokens     core.TokenStore // nil when the connector has no renewable token
 	Clock      core.Clock
 	Transport  http.RoundTripper
 	Translator *core.Translator
@@ -35,14 +32,12 @@ type Environment struct {
 	Reached    bool                                                 // the caller has a reach: a refusal names no account
 }
 
-// NewClient is the HTTP client of an adapter in this environment. The adapter gives its own bounds and retry policy;
-// the transport, the clock and the wait always come from the environment.
+// The adapter gives its own bounds and retry policy; the transport, the clock and the wait come from the environment.
 func (e Environment) NewClient(options ClientOptions) (*Client, error) {
 	options.Transport, options.Clock, options.Translator, options.Sleep = e.Transport, e.Clock, e.Translator, e.Sleep
 	return NewClient(options)
 }
 
-// Wait pauses as this environment does: for real when it was given no Sleep.
 func (e Environment) Wait(ctx context.Context, pause time.Duration) error {
 	if e.Sleep != nil {
 		return e.Sleep(ctx, pause)
@@ -53,15 +48,13 @@ func (e Environment) Wait(ctx context.Context, pause time.Duration) error {
 // Factory opens an adapter in an environment. It reads its settings and makes no call.
 type Factory func(Environment) (core.ConnectorRead, error)
 
-// Registry holds the known connectors.
 type Registry struct {
 	mu           sync.RWMutex
 	factories    map[string]Factory
 	capabilities map[string]core.ConnectorCapabilities
-	only         string // when set, the only connector that can be opened
+	only         string
 }
 
-// NewRegistry is an empty registry.
 func NewRegistry() *Registry {
 	return &Registry{
 		factories:    map[string]Factory{},
@@ -69,13 +62,12 @@ func NewRegistry() *Registry {
 	}
 }
 
-// Register adds a connector under its stored name. A name is taken once: a second adapter never hides the first.
+// A name is taken once: a second adapter never hides the first.
 func (r *Registry) Register(name string, factory Factory, tr *core.Translator) error {
 	return r.register(name, factory, nil, tr)
 }
 
-// RegisterWithCapabilities adds a connector together with its declared capabilities so callers can inspect them
-// (for example, chat support) without opening an account vault.
+// Lets callers read the capabilities without opening an account vault.
 func (r *Registry) RegisterWithCapabilities(name string, factory Factory, caps core.ConnectorCapabilities,
 	tr *core.Translator) error {
 	return r.register(name, factory, &caps, tr)
@@ -98,8 +90,7 @@ func (r *Registry) register(name string, factory Factory, caps *core.ConnectorCa
 	return nil
 }
 
-// SupportsChats reports whether a registered provider declares chat support. Providers without recorded
-// capabilities or not registered here default to true so unknown sources are never silently dropped.
+// Unknown providers answer true: an unknown source is never silently dropped.
 func (r *Registry) SupportsChats(provider string) bool {
 	if r == nil {
 		return true
@@ -113,15 +104,13 @@ func (r *Registry) SupportsChats(provider string) bool {
 	return caps.Chats
 }
 
-// Names is the known connectors, sorted.
 func (r *Registry) Names() []string {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return slices.Sorted(maps.Keys(r.factories))
 }
 
-// Lock leaves one connector: a trial database opens the demo and never a real account, whatever an object or an
-// account asks for. There is no way back, and a second lock on another name is refused.
+// A trial database locks to the demo: no real account opens, and there is no way back.
 func (r *Registry) Lock(name string, tr *core.Translator) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -135,8 +124,8 @@ func (r *Registry) Lock(name string, tr *core.Translator) error {
 	return nil
 }
 
-// Open opens a connector by its name; an empty name is the default one, or the one the registry is locked on. An
-// adapter that does not answer to its name, or does not do what it declares, is refused.
+// An empty name is the default one, or the one the registry is locked on.
+// An adapter that does not answer to its name, or does not do what it declares, is refused.
 func (r *Registry) Open(name string, environment Environment) (core.ConnectorRead, error) {
 	tr := environment.Translator
 	factory, name, err := r.factory(name, tr)
@@ -172,8 +161,7 @@ func (r *Registry) factory(name string, tr *core.Translator) (Factory, string, e
 	return factory, name, nil
 }
 
-// DeclarationGaps is what a connector declares without doing it, or does without declaring it; empty when it is
-// consistent. The read port itself is checked by the compiler.
+// The read port itself is checked by the compiler.
 func DeclarationGaps(name string, connector core.ConnectorRead) []string {
 	if connector == nil {
 		return []string{"ConnectorRead"}
@@ -211,9 +199,7 @@ func DeclarationGaps(name string, connector core.ConnectorRead) []string {
 	return gaps
 }
 
-// Ability is a connector seen through one more interface of the core (core.ConnectorWrite, core.ConnectorMailSearch…),
-// or a clear refusal when it does not have it (`registre.capacite`). key is the last part of the message that names the
-// ability (`label.capacite.<key>`); an unknown one reads "this operation".
+// key is the last part of label.capacite.<key>; an unknown one reads "this operation".
 func Ability[T any](connector core.ConnectorRead, key string, tr *core.Translator) (T, error) {
 	if able, ok := connector.(T); ok {
 		return able, nil

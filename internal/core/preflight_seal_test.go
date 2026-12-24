@@ -8,10 +8,8 @@ import (
 	"testing"
 )
 
-// messageKeyShape is the shape of a message key: a reason that has it was not found in the catalogue.
 var messageKeyShape = regexp.MustCompile(`^[a-z_]+(\.[a-z_0-9]+)+$`)
 
-// checkSentence checks that a text is a sentence of the catalogue, every parameter filled in.
 func checkSentence(t *testing.T, name, text string) {
 	t.Helper()
 	if text == "" || messageKeyShape.MatchString(text) || strings.ContainsAny(text, "{}") {
@@ -19,8 +17,6 @@ func checkSentence(t *testing.T, name, text string) {
 	}
 }
 
-// checkRefusals checks the codes of some refusals, in order, that each is a public code of the catalogue, and that each
-// says why.
 func checkRefusals(t *testing.T, name string, got []Refusal, want ...string) {
 	t.Helper()
 	if codes := refusalCodes(got); !slices.Equal(codes, want) {
@@ -37,7 +33,6 @@ func checkRefusals(t *testing.T, name string, got []Refusal, want ...string) {
 	}
 }
 
-// TestPreflightCodesAreInTheCatalogue checks every new code: public name and exit code.
 func TestPreflightCodesAreInTheCatalogue(t *testing.T) {
 	guardrails := []string{
 		CodePreflightMissing, CodePreflightNotConfirmed, CodePreflightAlreadyUsed, CodePreflightActionDifferent,
@@ -65,7 +60,6 @@ func TestPreflightCodesAreInTheCatalogue(t *testing.T) {
 	}
 }
 
-// TestSealText holds the seals `preflight.hash_texte` gives to the same texts.
 func TestSealText(t *testing.T) {
 	const evening = "15a421e4cf7651fe408f10eb19d401b65dd0e9ae7a60c50d126500c5902d37d7"
 	for _, c := range []struct{ text, want string }{
@@ -92,7 +86,6 @@ func TestSealText(t *testing.T) {
 	}
 }
 
-// TestSealMembers holds the seals `preflight.empreinte_membres` gives to the same compositions.
 func TestSealMembers(t *testing.T) {
 	const (
 		pair    = "af57dada4e91468fea19119d4cf41852f7143a9d564ec27e740461b0d87e7a06"

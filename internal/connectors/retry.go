@@ -1,5 +1,4 @@
-// When a read is sent again (ported from `attente_reprise` of `assistant/connecteurs/m365/graph.py`). A write never is:
-// its failure goes up, with the delay the provider asked for, and the caller decides.
+// A write is never sent again: its failure goes up, and the caller decides.
 
 package connectors
 
@@ -11,17 +10,15 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// RetryPolicy bounds the new attempts of a read. The zero value never sends one twice. Attempts counts the first one.
-// A read waits only once on a 429, and only when the provider asks for at most MaxRateLimitPause: beyond, the whole
-// pass steps back instead of insisting.
+// Attempts counts the first one; the zero value never sends one twice.
+// A read waits once on a 429, and only when the provider asks for at most MaxRateLimitPause: beyond, the pass steps back.
 type RetryPolicy struct {
 	Attempts          int
-	FirstPause        time.Duration // doubled at each attempt, without a Retry-After
+	FirstPause        time.Duration
 	MaxPause          time.Duration
 	MaxRateLimitPause time.Duration
 }
 
-// DefaultReadRetry is the policy of a cloud provider.
 func DefaultReadRetry() RetryPolicy {
 	return RetryPolicy{Attempts: 3, FirstPause: 1500 * time.Millisecond, MaxPause: 20 * time.Second,
 		MaxRateLimitPause: 10 * time.Second}
@@ -48,7 +45,6 @@ func (p RetryPolicy) pause(write bool, failure *core.ConnectorError, attempt int
 	return 0, false
 }
 
-// sleepFor waits, or gives the reason the context ended first.
 func sleepFor(ctx context.Context, pause time.Duration) error {
 	timer := time.NewTimer(pause)
 	defer timer.Stop()

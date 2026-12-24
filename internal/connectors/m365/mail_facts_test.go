@@ -8,7 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// absentFacts are the facts of a mail that says nothing: no header, no flag, no other address.
 func absentFacts() core.SourceMailFacts {
 	return core.SourceMailFacts{Kind: core.MailAbsent, AutoSubmitted: core.MailAbsent, Precedence: core.MailAbsent,
 		Unsubscribe: core.MailAbsent, Importance: core.MailAbsent, DMARC: core.MailAbsent,

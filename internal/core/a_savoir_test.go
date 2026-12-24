@@ -1,5 +1,3 @@
-// Pure unit tests of the to-know block (ported from the a_savoir cases): part order and omission,
-// the brief cuts, the forgotten lines, and the card shown to the owner.
 package core
 
 import (

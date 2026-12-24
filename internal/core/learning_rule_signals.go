@@ -1,7 +1,5 @@
-// The signals that keep the rules in good order (ported from `assistant/noyau/rule_signals.py`, the
-// `rule` family of `learning signals`). Pure: everything is counted on certain facts — dates, links,
-// the shown trace — never guessed from the words; the one exception, `duplicate`, says it is uncertain.
-// A rule still to sort gives none of its own signals: only their number is said.
+// Counted on certain facts only, never guessed from the words; a rule still to sort gives none of its own
+// signals, only their number.
 
 package core
 
@@ -12,14 +10,11 @@ import (
 	"time"
 )
 
-// RuleSignalScores are the base scores of the kinds, most useful first (`SCORES`).
 var RuleSignalScores = map[string]int{
 	"misfollowed": 80, "correction": 70, "ended": 60, "too_many": 55, "pointless": 50, "unconfirmed": 35,
 	"duplicate": 30, "unused": 25, "to_sort": 20,
 }
 
-// RuleSignalShowableKinds are the kinds a short notice may show about one shown rule
-// (`SUR_UNE_REGLE_MONTREE`).
 var RuleSignalShowableKinds = []string{"misfollowed", "pointless", "unconfirmed", "duplicate"}
 
 // The windows of the rule signals, in days and hours (`rule_signals.py`).
@@ -34,7 +29,6 @@ const (
 	RuleSignalDuplicateThreshold      = 0.92
 )
 
-// RuleShownSpan is the shown trace of one rule at one moment: between its first and last showing.
 type RuleShownSpan struct {
 	RuleID int64
 	Moment string
@@ -42,40 +36,34 @@ type RuleShownSpan struct {
 	End    string
 }
 
-// RuleCorrection is one owner correction or refusal, with the context it was made in.
 type RuleCorrection struct {
 	ID      int64
 	At      string
 	Context RuleTargetSet
 }
 
-// RuleWritten is one thing written down (a rule, a fact, a style): when, and what it targets — an
-// empty target set is a general one.
+// An empty target set is a general one.
 type RuleWritten struct {
 	At      string
 	Targets RuleTargetSet
 }
 
-// RuleDuplicatePair is two rules and how close their words are.
 type RuleDuplicatePair struct {
 	A, B       int64
 	Similarity float64
 }
 
-// RuleSignalFacts is everything the rule signals read besides the rules themselves
-// (`detecter` parameters).
 type RuleSignalFacts struct {
 	Spans          []RuleShownSpan
-	AttachedAt     map[int64]string // last time a rule was attached, by rule id
+	AttachedAt     map[int64]string
 	ArchivedPeople []int64
 	DormantTopics  []int64
-	Misfollowed    map[int64]int // proposals a rule was shown for that the owner corrected or refused
+	Misfollowed    map[int64]int
 	Corrections    []RuleCorrection
 	Written        []RuleWritten
 	DuplicatePairs []RuleDuplicatePair
 }
 
-// ruleSignalOf builds one signal of the family (`_signal`).
 func ruleSignalOf(kind, suffix string, ruleID *int64, extraScore int, target LearningSignalTarget, params ...Param) LearningSignal {
 	return LearningSignal{
 		Key: "rule:" + kind + ":" + suffix, Family: "rule", Score: RuleSignalScores[kind] + extraScore,
@@ -83,7 +71,6 @@ func ruleSignalOf(kind, suffix string, ruleID *int64, extraScore int, target Lea
 	}
 }
 
-// ruleSignalTexts fills a signal's title, reason and action from its kind and parameters.
 func ruleSignalTexts(signal *LearningSignal, kind string, tr *Translator, params ...Param) {
 	signal.Title = tr.T("msg.rule_signals."+kind+"_title", params...)
 	signal.Reason = tr.T("msg.rule_signals."+kind+"_reason", params...)
@@ -106,7 +93,6 @@ func learningLocalDayOrRange(iso string, loc *time.Location) string {
 	return LocalDay(parsed, loc)
 }
 
-// DetectRuleSignals is every signal about the rules (`detecter`).
 func DetectRuleSignals(rules []StoredRule, nowISO string, facts RuleSignalFacts, loc *time.Location, tr *Translator) []LearningSignal {
 	tr = translatorOrEnglish(tr)
 	sorted := []StoredRule{}
@@ -150,7 +136,6 @@ func DetectRuleSignals(rules []StoredRule, nowISO string, facts RuleSignalFacts,
 		}
 	}
 	for _, correction := range CorrectionsWithoutFollowUp(facts.Corrections, facts.Written, nowISO) {
-		// The Python signal carries no rule target for a correction; the id is in the key and the texts.
 		signal := ruleSignalOf("correction", fmt.Sprintf("%d", correction.ID), nil, 0, LearningSignalTarget{})
 		ruleSignalTexts(&signal, "correction", tr,
 			IntParam("id", correction.ID), StringParam("jour", learningLocalDayOrRange(correction.At, loc)))
@@ -198,7 +183,6 @@ func DetectRuleSignals(rules []StoredRule, nowISO string, facts RuleSignalFacts,
 	return signals
 }
 
-// ruleSignalsOfOne is the signals about one active rule (`_d_une_regle`).
 func ruleSignalsOfOne(rule StoredRule, nowISO string, facts RuleSignalFacts, tr *Translator) []LearningSignal {
 	signals := []LearningSignal{}
 	rid := rule.ID
@@ -283,8 +267,6 @@ func ruleSignalsOfOne(rule StoredRule, nowISO string, facts RuleSignalFacts, tr 
 	return signals
 }
 
-// CorrectionsWithoutFollowUp is the corrections nothing was written down after within a day
-// (`sans_suite`): no rule, fact or style about the same people or conversation, nor a general one.
 func CorrectionsWithoutFollowUp(corrections []RuleCorrection, written []RuleWritten, nowISO string) []RuleCorrection {
 	start, err := learningBefore(nowISO, time.Duration(RuleSignalCorrectionDays)*24*time.Hour)
 	if err != nil {
@@ -318,9 +300,7 @@ func CorrectionsWithoutFollowUp(corrections []RuleCorrection, written []RuleWrit
 	return out
 }
 
-// LearningRuleSignalToShow is the one rule signal a short notice shows (`a_montrer`): about a shown
-// rule, not put aside, nor already shown within the between-showings window. The second answer is
-// false when none qualifies.
+// The second answer is false when none qualifies.
 func LearningRuleSignalToShow(signals []LearningSignal, shownRuleIDs []int64, trackingByKey map[string]LearningSignalTracking, nowISO string) (LearningSignal, bool) {
 	shown := map[int64]bool{}
 	for _, id := range shownRuleIDs {

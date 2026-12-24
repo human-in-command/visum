@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// TestRenderReferenceIsDeterministic checks the render of a small catalogue: families in their order, codes in the order
-// of the catalogue, an empty fix as an em dash, and the leading rows before the families. The catalogue is not the error
-// catalogue: the renderer serves any catalogue of this shape.
 func TestRenderReferenceIsDeterministic(t *testing.T) {
 	c := Catalogue{
 		Families: []Family{{Name: "usage", Exit: 2, Meaning: "Bad call."}, {Name: "conflict", Exit: 6, Meaning: "Changed."}},

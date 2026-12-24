@@ -26,7 +26,6 @@ func latePass(t *testing.T, cursors core.ConnectorCursors) core.Collection {
 }
 
 func TestCollectLateMessagesAndFloor(t *testing.T) {
-	// the Nadia chat holds 09:00 and 09:05; its cursor stands at 09:02
 	cursor := func(extra string) core.ConnectorCursors {
 		return core.ConnectorCursors{"chats": json.RawMessage(
 			`{"gm:` + testNadiaConv + `":{"ts":"2026-01-15T09:02:00Z"` + extra + `},"gm:` + testGroupConv +
@@ -46,7 +45,6 @@ func TestCollectLateMessagesAndFloor(t *testing.T) {
 }
 
 func TestCollectLoadedMarginIsNoGap(t *testing.T) {
-	// every page says there is more, but the pages reach what was already read
 	bridge := newBridge(t)
 	page := 0
 	conn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(req *http.Request) (*http.Response, error) {
@@ -71,8 +69,6 @@ func TestCollectLoadedMarginIsNoGap(t *testing.T) {
 }
 
 func TestCollectUnchangedChatIsRereadHourlyWhileActive(t *testing.T) {
-	// the list says nothing moved in the group since 08:10: its last message is under 24 hours old, so it is read
-	// again once an hour, and stamped with the time it was read
 	cursors := core.ConnectorCursors{"chats": json.RawMessage(
 		`{"gm:` + testGroupConv + `":{"ts":"2026-01-15T08:10:00Z","dernier_id":"msg-g1"}}`)}
 	for now, want := range map[string]int{"2026-01-15T10:00:00Z": 1, "": 0} {
@@ -93,7 +89,6 @@ func TestCollectUnchangedChatIsRereadHourlyWhileActive(t *testing.T) {
 			t.Errorf("now %q: relu_le = %q", now, at)
 		}
 	}
-	// read at 10:00: not again at 10:30, again at 11:00
 	stamped := core.ConnectorCursors{"chats": json.RawMessage(
 		`{"gm:` + testGroupConv + `":{"ts":"2026-01-15T08:10:00Z","dernier_id":"msg-g1","relu_le":"2026-01-15T10:00:00Z"}}`)}
 	for now, want := range map[string]int{"2026-01-15T10:30:00Z": 0, "2026-01-15T11:00:00Z": 1} {

@@ -1,6 +1,4 @@
-// The sign-in of the owner with a device code (ported from `assistant/connecteurs/m365/connexion.py`): Microsoft gives a
-// short code, the owner types it on its page in any browser, and the token is asked for until they did. Neither the
-// token nor the device code, which is worth the token once the owner agreed, is ever shown.
+// Neither the token nor the device code is ever shown.
 
 package m365
 
@@ -16,8 +14,7 @@ import (
 )
 
 const (
-	// signInScopes is what a new connection asks for (`auth.SCOPES_CONNEXION`), and nothing more: an organization that
-	// consents for its members blocks a sign-in that asks for a scope it did not consent to.
+	// An organization that consents for its members blocks a sign-in that asks for more.
 	signInScopes    = defaultScopes + " Calendars.ReadWrite Mail.ReadWrite"
 	deviceCodeGrant = "urn:ietf:params:oauth:grant-type:device_code"
 	deviceCodePage  = "https://microsoft.com/devicelogin"
@@ -29,13 +26,11 @@ const (
 	slowDownStep    = 5 * time.Second
 )
 
-// The answers of the token endpoint that are no refusal.
 const (
 	answerPending  = "authorization_pending"
 	answerSlowDown = "slow_down"
 )
 
-// deviceCode is what Microsoft gives to start a sign-in.
 type deviceCode struct {
 	Device    string `json:"device_code"`
 	User      string `json:"user_code"`
@@ -44,9 +39,7 @@ type deviceCode struct {
 	Interval  any    `json:"interval"`
 }
 
-// SignIn connects the account again, or for the first time. show receives each line for the owner as soon as it is
-// known: the page to open, the code to type there, how long it waits. It returns once the token is stored. The stored
-// token is left as it is until then, whatever happens.
+// The stored token is left as it is until a new one is stored.
 func (c *Connector) SignIn(ctx context.Context, show func(line string)) (core.ConnectorRights, error) {
 	application, err := loadSettings(c.environment)
 	if err != nil {
@@ -85,8 +78,7 @@ func (c *Connector) SignIn(ctx context.Context, show func(line string)) (core.Co
 // personalTenant is the tenant of the personal Microsoft accounts, which have no chats or teams.
 const personalTenant = "consumers"
 
-// checkPersonal refuses, before any request, a personal account whose chats are not off: the rights of chats and teams
-// exist for work and school accounts only. No key at all asks for them too.
+// The chat and team rights exist for work and school accounts only: a personal account is refused before any request.
 func checkPersonal(application settings, parts core.AccountParts, tr *core.Translator) error {
 	if strings.EqualFold(application.tenant, personalTenant) && parts.Chat != core.LevelOff {
 		return &core.AppError{Code: core.CodeConfigInvalid, Reason: tr.T("msg.m365_connexion.personal_needs_chat_off")}
@@ -107,7 +99,6 @@ func (c *Connector) askDeviceCode(ctx context.Context, application settings, sco
 	return code, nil
 }
 
-// awaitToken asks for the token until the owner agreed, refused, or let the code end.
 func (c *Connector) awaitToken(ctx context.Context, application settings, code deviceCode, life time.Duration) (core.ConnectorToken, error) {
 	tr, clock := c.environment.Translator, c.environment.Clock
 	interval := secondsOf(code.Interval, defaultInterval, maxInterval)
@@ -151,7 +142,8 @@ func (c *Connector) forgetAccount() {
 	c.foldersMu.Unlock()
 }
 
-// secondsOf is a number of seconds of an answer, the default one when it is absent or makes no sense.
+// The device code's life and its interval are both in seconds.
+// The default one when the answer is absent or makes no sense.
 func secondsOf(told any, byDefault, most int64) time.Duration {
 	seconds := byDefault
 	if read := wire.Int64(told); read != nil && *read > 0 && *read <= most {

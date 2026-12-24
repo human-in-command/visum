@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// Pure: a parsed configuration in, named values out. A section without `provider` is the legacy reading.
-
 func TestAccountWithoutProviderIsTheLegacyConnector(t *testing.T) {
 	spaces, err := ReadSpaces(mustParseINI(t, "[compte.perso]\nidentifiant = a@example.test\n"))
 	if err != nil {

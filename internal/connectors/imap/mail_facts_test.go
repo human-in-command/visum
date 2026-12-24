@@ -1,6 +1,3 @@
-// Pure tests of the typed mail fields read from an IMAP message (visum#815): RFC 822 fixtures with fictional
-// values, FETCH lines as text, no server and no store. The flags are read, never set: the argument lists are
-// checked here, and the folder is EXAMINEd before any fetch (fetchRaw).
 package imap
 
 import (
@@ -14,13 +11,11 @@ import (
 
 var factsNow = time.Date(2026, 1, 15, 9, 30, 0, 0, time.UTC)
 
-// rfc822 joins the header lines of a fixture, then its body, with CRLF line endings.
 func rfc822(lines ...string) []byte {
 	return []byte(strings.Join(lines, "\r\n") + "\r\n\r\nSynthetic body.\r\n")
 }
 
 func TestAForgedAuthenticationResultsGivesDMARCAbsent(t *testing.T) {
-	// No authserv-id is configured: the header the sender wrote is never read, even with a pass in it.
 	raw := rfc822(
 		"From: Alex Sample <alex@example.test>",
 		"To: Camille Demo <camille.demo@example.test>",
@@ -55,7 +50,6 @@ func TestAPassingDMARCWithoutAServerNamedIsStillAbsent(t *testing.T) {
 	}
 }
 
-// testAuthServID is the authserv-id a test account names, as the owner's provider stamps it.
 const testAuthServID = "mx.example.test"
 
 func TestTheNamedServersVerdictIsReadAndTrustsTheSenderFields(t *testing.T) {
@@ -91,7 +85,6 @@ func TestAVerdictUnderAnotherNameIsIgnoredWhenOneIsNamed(t *testing.T) {
 }
 
 func TestTheTopmostHeaderOfTheNamedServerDecides(t *testing.T) {
-	// The sender may write a pass under the named server, below the header the provider stamps on top.
 	raw := rfc822(
 		"From: Alex Sample <alex@example.test>",
 		"Authentication-Results: owner.example.test; dmarc=pass header.from=example.test",
@@ -181,12 +174,10 @@ func TestABounceIsADeliveryReport(t *testing.T) {
 }
 
 func TestTheFetchesAskForFlagsAndNeverBodyWithoutPeek(t *testing.T) {
-	// Collection: FLAGS and RFC822 under EXAMINE (read-only), so no \Seen is set by the server.
 	mail := fetchMailArgs("7")
 	if got := mail[len(mail)-1].raw; got != "(FLAGS RFC822)" {
 		t.Errorf("collection fetch: %q", got)
 	}
-	// History: BODY.PEEK, so no \Seen is set either.
 	window := windowFetchArgs(7)
 	if got := window[len(window)-1].raw; !strings.Contains(got, "FLAGS") || !strings.Contains(got, "BODY.PEEK[]") {
 		t.Errorf("history fetch: %q", got)

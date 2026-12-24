@@ -12,7 +12,6 @@ import (
 
 const contractChat = "chat-1@unq.gbl.spaces"
 
-// equals is the check of a value that must be exactly this one.
 func equals(want any) func(*testing.T, any) {
 	return func(t *testing.T, got any) {
 		t.Helper()
@@ -22,7 +21,6 @@ func equals(want any) func(*testing.T, any) {
 	}
 }
 
-// done is the receipt of a write that gives no reference.
 func done(status int) core.WriteReceipt { return core.WriteReceipt{Status: status} }
 
 func given[T any](value T) *T { return &value }
@@ -158,7 +156,6 @@ func writeMail(mail core.MailWrite) func(context.Context, core.ConnectorRead, co
 	}
 }
 
-// newMail is a mail with a small file, an image of its body and a file large enough to be sent in parts.
 func newMail() core.MailWrite {
 	return core.MailWrite{Operation: core.MailCreate, Subject: "Plan", HTMLBody: "<p>Plan</p>",
 		Recipients: core.MailRecipients{To: []string{" Alex@example.com", "alex@example.com"}, Bcc: []string{"robin@example.com"}},

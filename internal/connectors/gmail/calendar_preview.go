@@ -1,7 +1,3 @@
-// Pure Google Calendar request preview (ported from `requete_agenda` and `corps_*` of
-// `assistant/connecteurs/gmail/agenda.py`): builds the HTTP method, path, and ordered JSON body for `--dry-run`
-// without touching the network.
-
 package gmail
 
 import (
@@ -12,7 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// PreviewCalendarRequest builds the HTTP call that `WriteCalendar` would make, without network I/O.
 func PreviewCalendarRequest(write core.CalendarWrite, loc *time.Location, tr *core.Translator) (core.CalendarRequestPreview, error) {
 	target := textOf(write.Fields.Calendar)
 	if target == "" {

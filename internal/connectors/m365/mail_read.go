@@ -1,6 +1,3 @@
-// The reads of one mail on demand (ported from `lire_mail`, `lire_corps_mail`, `lister_pieces`, `lire_classe_source`,
-// `lire_conversation` and `retrouver_mail` of `assistant/connecteurs/m365/connecteur.py`).
-
 package m365
 
 import (
@@ -32,7 +29,6 @@ var (
 	_ core.ConnectorMailBodyRefetch = (*Connector)(nil)
 )
 
-// ReadMail reads one mail whole. Nothing is decided from it: its sender tells alone whether it is the owner.
 func (c *Connector) ReadMail(ctx context.Context, messageRef string) (core.SourceMessage, error) {
 	mail, err := c.readMail(ctx, messageRef, mailFields)
 	if err != nil {
@@ -51,7 +47,6 @@ func (c *Connector) ReadMail(ctx context.Context, messageRef string) (core.Sourc
 	return mail.message(owner, true, details), nil
 }
 
-// ReadSourceClass reads again the tab Outlook puts a mail in, and nothing else of it.
 func (c *Connector) ReadSourceClass(ctx context.Context, messageRef string) (string, error) {
 	mail, err := c.readMail(ctx, messageRef, "id,inferenceClassification")
 	if err != nil {
@@ -60,7 +55,6 @@ func (c *Connector) ReadSourceClass(ctx context.Context, messageRef string) (str
 	return sourceClass(mail.Class), nil
 }
 
-// ReadMailBody reads again the body of a mail, and nothing else of it: no attachment is listed or read.
 func (c *Connector) ReadMailBody(ctx context.Context, messageRef string) (core.MailBody, error) {
 	mail, err := c.readMail(ctx, messageRef, "id,body")
 	if err != nil {
@@ -69,7 +63,6 @@ func (c *Connector) ReadMailBody(ctx context.Context, messageRef string) (core.M
 	return core.MailBody{ContentType: mail.Body.ContentType, Content: mail.Body.Content}, nil
 }
 
-// DecideMailBody is `decision_corps_relu`.
 func (c *Connector) DecideMailBody(stored string, body core.MailBody) (string, string) {
 	return decideMailBody(stored, graphBody{ContentType: body.ContentType, Content: body.Content})
 }
@@ -99,7 +92,7 @@ func (c *Connector) mailPath(messageRef string) (string, error) {
 	return "/me/messages/" + escapeID(messageRef), nil
 }
 
-// mailFailure tells a reference that no longer answers: Graph gives a mail another id when it changes folder.
+// Graph gives a mail another id when it changes folder.
 func (c *Connector) mailFailure(err error) error {
 	var failure *core.ConnectorError
 	if errors.As(err, &failure) && (failure.Status == http.StatusNotFound || failure.RemoteCode == "ErrorItemNotFound") {
@@ -113,7 +106,6 @@ func (c *Connector) staleMail(status int, remoteCode string) error {
 		Reason: c.environment.Translator.T("msg.m365_analyse.graph_id_stale")}
 }
 
-// ListAttachments lists the files of a mail, without the images of its body and without their content.
 func (c *Connector) ListAttachments(ctx context.Context, messageRef string) ([]core.SourceFile, error) {
 	attachments, err := c.rawAttachments(ctx, messageRef)
 	if err != nil {
@@ -128,7 +120,6 @@ func (c *Connector) ListAttachments(ctx context.Context, messageRef string) ([]c
 	return files, nil
 }
 
-// rawAttachments lists every attachment of a mail, inline images included.
 func (c *Connector) rawAttachments(ctx context.Context, messageRef string) ([]graphAttachment, error) {
 	path, err := c.mailPath(messageRef)
 	if err != nil {
@@ -146,7 +137,6 @@ func (c *Connector) rawAttachments(ctx context.Context, messageRef string) ([]gr
 	return attachments, nil
 }
 
-// ReadConversation reads the mails of a conversation, the oldest first, without drafts, junk and deleted mails.
 func (c *Connector) ReadConversation(ctx context.Context, query core.ChatQuery) ([]core.SourceMessage, error) {
 	limit := min(max(cmp.Or(query.Limit, defaultConversationLimit), 1), maxConversationLimit)
 	mails, _, err := getPage[graphMail](ctx, c.graph, fmt.Sprintf("/me/messages?$filter=%s&$top=%d&$select=%s",
@@ -175,7 +165,7 @@ func (c *Connector) ReadConversation(ctx context.Context, query core.ChatQuery) 
 
 func byReceivedAt(a, b core.SourceMessage) int { return cmp.Compare(a.ReceivedAt, b.ReceivedAt) }
 
-// FindMail gives the current ids of a mail that moved: its internet message id never changes.
+// Its internet message id never changes.
 func (c *Connector) FindMail(ctx context.Context, internetMessageID string) ([]string, error) {
 	wanted := strings.TrimSpace(internetMessageID)
 	if wanted == "" {
@@ -201,7 +191,6 @@ func (c *Connector) searchInternetID(ctx context.Context, internetMessageID, fie
 	return mails, err
 }
 
-// equalFilter is the encoded filter `field eq 'value'`, the quotes of the value doubled as OData wants them.
 func equalFilter(field, value string) string {
 	return escapeID(field + " eq '" + strings.ReplaceAll(value, "'", "''") + "'")
 }

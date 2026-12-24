@@ -23,12 +23,10 @@ const (
 		`"scope":"https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/Calendars.ReadWrite"}`
 )
 
-// movingClock advances by each pause.
 type movingClock struct{ now time.Time }
 
 func (c *movingClock) Now() time.Time { return c.now }
 
-// signing opens an account whose clock follows its pauses.
 func signing(t *testing.T, token *core.ConnectorToken, answers ...reply) (*account, *microsoft) {
 	t.Helper()
 	provider, clock := &microsoft{answers: answers}, &movingClock{now: contracttest.Now}

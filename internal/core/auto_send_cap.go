@@ -1,7 +1,3 @@
-// Optional hourly and daily automatic-send caps (#674): pure configuration helpers, the approval rule
-// for raising or clearing a cap, rolling-window counting over UTC send timestamps, refusal evaluation
-// (`auto_send_cap_reached`), and JSON status formatting for `state` and `welcome`.
-
 package core
 
 import (
@@ -11,26 +7,21 @@ import (
 	"time"
 )
 
-// Names of the two global automatic-send cap settings (`Settings` in settings.go).
 const (
 	SettingAutoCapHourly = "auto_cap_hourly"
 	SettingAutoCapDaily  = "auto_cap_daily"
 )
 
-// Rolling window durations for automatic-send caps.
 const (
 	AutoCapWindowHourly = time.Hour
 	AutoCapWindowDaily  = 24 * time.Hour
 )
 
-// IsAutoCapSetting reports whether name is one of the two automatic-send cap settings.
 func IsAutoCapSetting(name string) bool {
 	return name == SettingAutoCapHourly || name == SettingAutoCapDaily
 }
 
-// CapChangeRequiresApproval reports whether changing a cap from oldCap to newCap requires the
-// owner's approval: setting a cap when off (0 -> >0) or lowering an active cap is allowed without
-// approval; raising an active cap or clearing it back to off (oldCap > 0 -> 0) requires approval.
+// Raising a cap or clearing it to off needs the owner's approval; setting or lowering one does not.
 func CapChangeRequiresApproval(oldCap, newCap int) bool {
 	if oldCap <= 0 {
 		return false
@@ -41,8 +32,7 @@ func CapChangeRequiresApproval(oldCap, newCap int) bool {
 	return newCap > oldCap
 }
 
-// ParseAutoCapValue reads a stored `reglage` cap value: absent, blank, non-positive, or invalid reads
-// as 0 (off).
+// Absent, blank, non-positive or invalid reads as 0 (off).
 func ParseAutoCapValue(raw string, present bool) int {
 	if !present {
 		return 0
@@ -54,18 +44,16 @@ func ParseAutoCapValue(raw string, present bool) int {
 	return n
 }
 
-// AutoSendCaps holds the configured hourly and daily automatic-send caps (0 means off).
+// 0 means off.
 type AutoSendCaps struct {
 	Hourly int
 	Daily  int
 }
 
-// Active reports whether at least one automatic-send cap is enabled.
 func (c AutoSendCaps) Active() bool {
 	return c.Hourly > 0 || c.Daily > 0
 }
 
-// AutoSendWindowStatus describes the usage of one rolling window (hourly or daily).
 type AutoSendWindowStatus struct {
 	Cap       int
 	Used      int
@@ -73,14 +61,12 @@ type AutoSendWindowStatus struct {
 	NextFree  *time.Time
 }
 
-// AutoSendCapStatus holds the rolling-window status for both hourly and daily windows.
 type AutoSendCapStatus struct {
 	Hourly AutoSendWindowStatus
 	Daily  AutoSendWindowStatus
 }
 
-// ComputeAutoSendCapStatus counts automatic sends in the rolling 1-hour and 24-hour windows ending
-// at now (UTC) and computes remaining capacity and the next instant a slot frees when capped.
+// Rolling 1-hour and 24-hour windows over UTC send times, ending at now.
 func ComputeAutoSendCapStatus(caps AutoSendCaps, sendTimesUTC []string, now time.Time) AutoSendCapStatus {
 	nowUTC := now.UTC()
 	hourlyCutoff := nowUTC.Add(-AutoCapWindowHourly)
@@ -116,26 +102,21 @@ func computeWindowStatus(capLimit int, times []time.Time, window time.Duration) 
 		status.Remaining = capLimit - used
 		return status
 	}
-	// When used >= capLimit, the (used - capLimit)-th oldest send must age out of the window
-	// before used drops strictly below capLimit (opening one slot).
 	freeAt := times[used-capLimit].Add(window)
 	status.NextFree = &freeAt
 	return status
 }
 
-// EvaluateAutoSendCaps returns a refusal for each configured cap that has been reached at now.
-// When both caps are off (the default) or below cap, it returns nil.
+// Nil when both caps are off or below cap.
 func EvaluateAutoSendCaps(caps AutoSendCaps, sendTimesUTC []string, now time.Time, loc *time.Location,
 	tr *Translator) []Refusal {
 	return evaluateCaps(caps, sendTimesUTC, now, loc, tr, globalCapTexts)
 }
 
-// capTexts are the message and rule-label keys of the two refusals of a pair of caps.
 type capTexts struct {
 	hourly, hourlyRule, daily, dailyRule string
 }
 
-// The texts of the global caps, and those of the caps of one client key (#797).
 var (
 	globalCapTexts = capTexts{"regles.auto_send_cap_hourly", "rule_label.setting_auto_cap_hourly",
 		"regles.auto_send_cap_daily", "rule_label.setting_auto_cap_daily"}
@@ -175,7 +156,6 @@ func capRefusal(tr *Translator, msgKey, ruleKey string, status AutoSendWindowSta
 	return Refusal{Code: CodeAutoSendCapReached, Reason: reason, Rule: tr.T(ruleKey)}
 }
 
-// AutoSendCapsValue formats active automatic-send caps and window counts for `state` and `welcome`.
 func AutoSendCapsValue(caps AutoSendCaps, status AutoSendCapStatus, loc *time.Location) Value {
 	if loc == nil {
 		loc = time.UTC

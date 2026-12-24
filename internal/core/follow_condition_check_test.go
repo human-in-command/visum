@@ -1,5 +1,3 @@
-// The parsing and validation refusals of condition rules (visum#805), each worded in English and French,
-// the closed fact list and the canonical form.
 package core
 
 import (
@@ -102,7 +100,6 @@ func TestFollowRuleRefusals(t *testing.T) {
 				t.Errorf("%s: %s accepted", lang, tc.rule)
 				continue
 			}
-			// The wording up to its first field is the catalogue's.
 			template := tr.T("msg.follow_rule." + tc.key)
 			start, _, _ := strings.Cut(template, "{")
 			if !strings.HasPrefix(err.Error(), start) || strings.HasPrefix(template, "msg.") ||
@@ -116,7 +113,6 @@ func TestFollowRuleRefusals(t *testing.T) {
 	}
 }
 
-// The unreadable rule is refused with a readable example, and an unknown conversation implies nothing.
 func TestFollowRuleExampleAndUnknownConversation(t *testing.T) {
 	for _, lang := range []string{"en", "fr"} {
 		tr := mustTranslator(t, lang)
@@ -132,7 +128,6 @@ func TestFollowRuleExampleAndUnknownConversation(t *testing.T) {
 	}
 }
 
-// Channel types are written and shown in public English, stored as they were.
 func TestFollowChannelTypePublicNames(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	for _, name := range []string{"team_channel", "canal_equipe"} {
@@ -173,7 +168,6 @@ func TestFollowRuleAcceptedAndCanonical(t *testing.T) {
 	if keys[0] != keys[1] {
 		t.Fatalf("the same rule: %q %q", keys[0], keys[1])
 	}
-	// Two disjoint group lists can both hold: a person is in several groups.
 	if err := checkFollowRule(`{"when":{"group":1},"unless":[{"group":2}],"level":"mute"}`, FollowRuleContext{}, tr); err != nil {
 		t.Fatal(err)
 	}

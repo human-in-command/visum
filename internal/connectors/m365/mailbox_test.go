@@ -18,7 +18,6 @@ const (
 	ownAddress = "owner@example.com"
 )
 
-// testMail is a mail of the mailbox in memory. The n-th mail is the n-th minute of a day: a higher n is more recent.
 type testMail struct {
 	id, internetID, folder, from, receivedAt string
 	draft                                    bool
@@ -44,10 +43,9 @@ func (m testMail) json() map[string]any {
 		"body": map[string]any{"contentType": "text", "content": "t"}}
 }
 
-// mailbox answers the reads of a pass as Graph does: pages, the newest first, and the filters the adapter writes.
 type mailbox struct {
 	mails    []testMail
-	children map[string][]string // the folders under a folder
+	children map[string][]string
 	// fails gives the status to answer a request with, 0 to answer it.
 	fails    func(path string, query url.Values) int
 	searches int
@@ -129,7 +127,6 @@ func (b *mailbox) list(query url.Values) any {
 	return answer
 }
 
-// open opens a connector on the mailbox, with a valid token.
 func (b *mailbox) open(t *testing.T) *account {
 	t.Helper()
 	token := stored(time.Hour)

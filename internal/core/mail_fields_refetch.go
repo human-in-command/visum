@@ -1,7 +1,4 @@
-// The pure core of `message refetch-mail-fields` (visum#816): which stored mails a backfill visits, and the walk
-// that rereads them at the source, one at a time, paced, within an optional time budget. A mail the source no
-// longer names is counted as gone and marked, so that it is never retried. The walk holds no database and no
-// clock: reading, writing, sleeping and the budget are injected, which is what the tests replace.
+// A mail the source no longer names is counted as gone and marked, so it is never retried (visum#816).
 
 package core
 
@@ -10,24 +7,20 @@ import (
 	"time"
 )
 
-// RefetchStopBudget is the stop token of a pass that ran out of its time budget, printed as the internal token.
 const RefetchStopBudget = "budget"
 
-// RefetchMailLine is one stored mail a mail-fields refetch may visit.
 type RefetchMailLine struct {
 	ID         int64
 	Ref        string
 	ReceivedAt string
 }
 
-// RefetchMailBatch is one mail to write: the typed fields read at the source, or nil when the source no longer
-// has the mail (the row is then marked, its fields left as they are).
+// Facts is nil when the source no longer has the mail: the row is marked, its fields kept.
 type RefetchMailBatch struct {
 	ID    int64
 	Facts *SourceMailFacts
 }
 
-// RefetchMailTally is the counters of a mail-fields pass: rows filled, mails gone at the source, reads refused.
 type RefetchMailTally struct {
 	Filled   int
 	Gone     int
@@ -36,14 +29,11 @@ type RefetchMailTally struct {
 	Stop     string // "", until a pass stops itself
 }
 
-// RefetchMailSeen is the rows a pass finished with, the difference the `remaining` count is made of.
 func RefetchMailSeen(t RefetchMailTally) int {
 	return t.Filled + t.Gone + t.Refused
 }
 
-// SelectRefetchMailFields is the selection of the mail-fields refetch (pure): a known remote id and, when since is
-// set, a receipt on or after it. The most recent first, at most limit (0: no limit). The caller's query reads only
-// the mails with no typed row or with one from an older parser, not yet marked gone.
+// Limit 0 means no limit.
 func SelectRefetchMailFields(lines []RefetchMailLine, since string, limit int) []RefetchMailLine {
 	chosen := make([]RefetchMailLine, 0, len(lines))
 	for _, line := range lines {
@@ -64,8 +54,6 @@ func SelectRefetchMailFields(lines []RefetchMailLine, since string, limit int) [
 	return chosen
 }
 
-// take counts the outcome of one read: the entry to write when the mail was filled or is gone, done false when the
-// read was refused.
 func (t *RefetchMailTally) take(id int64, facts *SourceMailFacts, err error) (entry RefetchMailBatch, done bool) {
 	if err == nil && facts == nil {
 		err = &ConnectorError{Code: CodeExternal, Reason: "no typed mail fields"}
@@ -84,10 +72,6 @@ func (t *RefetchMailTally) take(id int64, facts *SourceMailFacts, err error) (en
 	}
 }
 
-// WalkRefetchMailFields rereads each chosen mail at the source: read returns its typed fields (a stale reference is
-// a gone mail; any other failure is refused, and RefetchMaxFailures in a row stop the pass). Batches of
-// RefetchBatchSize go to write, which the caller makes durable. The pass stops when expired reports the budget
-// spent, checked before each read: the rows not reached stay for the next run. sleep paces the reads.
 func WalkRefetchMailFields(chosen []RefetchMailLine,
 	read func(ref string) (*SourceMailFacts, error),
 	tally *RefetchMailTally,

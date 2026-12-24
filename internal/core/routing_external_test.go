@@ -1,6 +1,3 @@
-// Unit tests of the external routing reads: query choice, the two JSON answers, candidate building
-// with out-of-scope aside, and the per-machine inventory view.
-
 package core
 
 import (

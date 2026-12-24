@@ -2,7 +2,6 @@ package core
 
 import "testing"
 
-// Keys 2 (unrestricted), 3 (reach: conversation 10) and 4 (owner) hold a cursor.
 func cursorHolders() CursorHolders {
 	return CursorHolders{2: nil, 3: {Channels: map[int64]bool{10: true}}, 4: nil}
 }
@@ -15,11 +14,9 @@ func TestCheckpointCursorOfACall(t *testing.T) {
 	}
 }
 
-// Every unreported send is listed by exactly one cursor: the keys that hold one and the shared point add up to the
-// whole, whatever the roles and the reaches.
 func TestEverySendBelongsToOneCheckpoint(t *testing.T) {
 	holders := cursorHolders()
-	readers := []KeyCaller{{ID: 9, Role: RoleOwner}, // the shared point
+	readers := []KeyCaller{{ID: 9, Role: RoleOwner},
 		{ID: 2, Role: RoleDrafter}, {ID: 3, Role: RoleDrafter}, {ID: 4, Role: RoleOwner}}
 	for _, creator := range []int64{0, 1, 2, 3, 4, 9} {
 		for _, channel := range []int64{0, 10, 11} {
@@ -84,7 +81,6 @@ func TestScheduleInReachNamesNoOtherTime(t *testing.T) {
 	for _, tod := range cut.AllCheckpointTimes() {
 		got[tod.Hour] = true
 	}
-	// 11 is what the account in reach inherits from its space; 15 belongs to another account
 	if !got[9] || !got[11] || got[15] {
 		t.Errorf("times in reach: %v", got)
 	}

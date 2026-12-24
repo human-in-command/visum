@@ -274,7 +274,6 @@ func TestGMessagesRegistryAndSettings(t *testing.T) {
 		t.Fatalf("json.Marshal leaked or failed: %v %s", err, rawJSON)
 	}
 
-	// A missing URL or token refuses without exposing the other secret.
 	for _, key := range []string{"GMESSAGES_URL", "GMESSAGES_TOKEN"} {
 		missing := baseSettings()
 		missing[key] = ""
@@ -294,7 +293,6 @@ func TestGMessagesRegistryAndSettings(t *testing.T) {
 		}
 	}
 
-	// Draft mode by default, and a national owner number read with the default country code.
 	draft := baseSettings()
 	delete(draft, "ENVOI")
 	draft["GMESSAGES_PHONE"] = "06 39 98 00 01"

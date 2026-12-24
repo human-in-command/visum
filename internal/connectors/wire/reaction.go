@@ -1,5 +1,4 @@
-// The shared reaction normalizer: the reaction names Microsoft 365 used to know, their emoji, and the guardrails that
-// also accept a literal emoji, a keycap or a joined sequence — one table and one refusal wording for every connector.
+// One table and one refusal wording for every connector.
 
 package wire
 
@@ -19,14 +18,11 @@ const (
 	codeUsage        = "usage"
 )
 
-// ReactionNames are the keys of ReactionEmojis, in the order a refusal gives them.
 const ReactionNames = "like, heart, laugh, surprised, sad, angry"
 
-// ReactionEmojis are the reactions Graph used to name. It takes and gives an emoji today.
 var ReactionEmojis = map[string]string{"like": "\U0001F44D", "heart": "\u2764\uFE0F", "laugh": "\U0001F606",
 	"surprised": "\U0001F62E", "sad": "\U0001F622", "angry": "\U0001F620"}
 
-// NormalizeReaction gives the emoji of a name Graph used to know, or an emoji as it is.
 func NormalizeReaction(tr *core.Translator, text string) (string, error) {
 	text = strings.TrimSpace(text)
 	refuse := func(key string, params ...core.Param) (string, error) {
@@ -49,7 +45,6 @@ func NormalizeReaction(tr *core.Translator, text string) (string, error) {
 		char := core.StringParam("char", core.PythonRepr(string(r)))
 		switch {
 		case r <= unicode.MaxASCII:
-			// The base of a keycap is the one ASCII character an emoji may start with.
 			if i != 0 || !strings.ContainsRune("0123456789#*", r) || !strings.ContainsRune(text, keycapMark) {
 				return refuse("msg.m365_analyse.reaction_ascii_forbidden", shown, char)
 			}

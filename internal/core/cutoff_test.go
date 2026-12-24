@@ -1,5 +1,3 @@
-// Pure unit tests of the self-cutting lists (ported from the cutoff cases of the Python suite): the
-// LIMIT value of a command that names a limit or not, and the truncation summary of a capped listing.
 package core
 
 import (

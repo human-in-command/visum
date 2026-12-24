@@ -93,7 +93,6 @@ func TestRenderMessage(t *testing.T) {
 	}
 }
 
-// TestRefusalShapeInTheEnvelope checks a refusal before the envelope translates it: the rule keeps its internal key.
 func TestRefusalShapeInTheEnvelope(t *testing.T) {
 	excerpt, position := "a \\n b", 2
 	cases := []struct {

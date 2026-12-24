@@ -1,4 +1,3 @@
-// Pure unit tests of the search installer planner, pinned checksum catalog, and smoke-test evaluator.
 package core
 
 import (

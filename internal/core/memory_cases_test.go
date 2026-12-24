@@ -1,6 +1,3 @@
-// Pure unit tests of cases in triage (ported from the `dossiers` cases of the Python suite):
-// the burst, the closure cascade, the coded reason, the waiting-owner deadline, due cases,
-// working days between instants, and the cases section of `to-handle`.
 package core
 
 import (
@@ -17,13 +14,12 @@ func TestBurstCaseMessageIDsAttachesTheOpenBurst(t *testing.T) {
 	messages := []CaseMessage{
 		caseMsg(3, "2026-10-16T10:00:00Z", "a_lire", "autrui", true, false, 0, false),
 		caseMsg(1, "2026-10-16T09:00:00Z", "nouveau", "autrui", true, false, 0, false),
-		caseMsg(2, "2026-10-16T09:30:00Z", "a_repondre", "titulaire", true, true, 0, false), // a reply
-		caseMsg(4, "2026-10-16T11:00:00Z", "clos", "autrui", true, false, 0, false),         // closed
-		caseMsg(5, "2026-10-16T12:00:00Z", "a_lire", "autrui", true, false, 7, true),        // in an active case
-		caseMsg(6, "2026-10-16T12:30:00Z", "a_lire", "", false, true, 0, false),             // owner reply by fallback
-		caseMsg(7, "2026-10-16T13:00:00Z", "a_lire", "", false, false, 9, true),             // in a closed case: free
+		caseMsg(2, "2026-10-16T09:30:00Z", "a_repondre", "titulaire", true, true, 0, false),
+		caseMsg(4, "2026-10-16T11:00:00Z", "clos", "autrui", true, false, 0, false),
+		caseMsg(5, "2026-10-16T12:00:00Z", "a_lire", "autrui", true, false, 7, true),
+		caseMsg(6, "2026-10-16T12:30:00Z", "a_lire", "", false, true, 0, false),
+		caseMsg(7, "2026-10-16T13:00:00Z", "a_lire", "", false, false, 9, true),
 	}
-	// opened from the closed message 4: the anchor itself always joins, oldest first
 	got := BurstCaseMessageIDs(messages, 4, map[int64]bool{7: true})
 	want := []int64{1, 3, 4, 7}
 	if len(got) != len(want) {
@@ -70,7 +66,6 @@ func TestWaitingOwnerDeadlineCountsWorkingDays(t *testing.T) {
 	if err != nil {
 		t.Fatalf("zone: %v", err)
 	}
-	// Friday 2026-10-16, +1 working day is Monday 2026-10-19, same wall time
 	got, err := WaitingOwnerDeadline("2026-10-16T09:00:00Z", 1, loc)
 	if err != nil {
 		t.Fatalf("deadline: %v", err)
@@ -107,7 +102,6 @@ func TestCaseDueAndDueWaitingOwner(t *testing.T) {
 
 func TestWorkingDaysBetween(t *testing.T) {
 	utc := time.UTC
-	// Friday to Monday: one working day passes
 	if n, err := WorkingDaysBetween("2026-10-16T09:00:00Z", "2026-10-19T09:00:00Z", utc); err != nil || n != 1 {
 		t.Fatalf("fri to mon: %d %v", n, err)
 	}
@@ -117,7 +111,6 @@ func TestWorkingDaysBetween(t *testing.T) {
 	if n, _ := WorkingDaysBetween("2026-10-16T09:00:00Z", "2026-10-16T18:00:00Z", utc); n != 0 {
 		t.Fatalf("the same day is zero: %d", n)
 	}
-	// a full week
 	if n, _ := WorkingDaysBetween("2026-10-12T09:00:00Z", "2026-10-19T09:00:00Z", utc); n != 5 {
 		t.Fatalf("mon to mon over a week: %d", n)
 	}
@@ -128,7 +121,7 @@ func TestWorkingDaysBetween(t *testing.T) {
 
 func TestCaseSectionReasonsAndOrder(t *testing.T) {
 	loc := time.UTC
-	now := "2026-10-20T09:00:00Z" // a Tuesday
+	now := "2026-10-20T09:00:00Z"
 	cases := []CaseRow{
 		{ID: 2, Title: "second", State: CaseStateWaitingOwner, Deadline: "2026-10-21T09:00:00Z"},
 		{ID: 1, Title: "first", State: CaseStateWaitingOwner, Deadline: "2026-10-19T09:00:00Z"},
@@ -141,7 +134,6 @@ func TestCaseSectionReasonsAndOrder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("section: %v", err)
 	}
-	// deadline first (earliest first), the one without a deadline last
 	wantIDs := []int64{6, 1, 2, 4}
 	if len(section) != len(wantIDs) {
 		t.Fatalf("got %v", section)

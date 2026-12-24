@@ -1,6 +1,3 @@
-// Pure negative and positive unit tests of the style validation and refusal guardrails (issue
-// #446): state conflicts, correction merging and rejections, and the owner-approval guardrail. No
-// database is opened here.
 package core
 
 import (

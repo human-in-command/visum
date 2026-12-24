@@ -1,7 +1,5 @@
-// The real HTTP transport of the connectors, on the standard library alone: the certificates are those of the operating
-// system, the proxy is the one its environment names, and every step of a connection is bounded. It is built once, by
-// the entry point, and injected: nothing else in the module opens a connection, so a test that injects a double is
-// offline by construction.
+// Standard library only, with the operating system's certificates. Built once by the entry point: nothing else opens a connection.
+// So a test that injects a double is offline by construction.
 
 package connectors
 
@@ -13,7 +11,7 @@ import (
 	"time"
 )
 
-// The bounds of one connection. The time an answer may take belongs to each request: see ClientOptions.Timeout.
+// The time an answer may take belongs to each request: see ClientOptions.Timeout.
 const (
 	connectTimeout      = 10 * time.Second
 	handshakeTimeout    = 10 * time.Second
@@ -24,7 +22,6 @@ const (
 	continueWaitTimeout = time.Second
 )
 
-// NewTransport is the transport every connector of a process shares.
 func NewTransport() http.RoundTripper {
 	dialer := &net.Dialer{Timeout: connectTimeout, KeepAlive: keepAliveInterval}
 	return &http.Transport{
@@ -40,8 +37,7 @@ func NewTransport() http.RoundTripper {
 	}
 }
 
-// proxyFor follows the environment (HTTPS_PROXY, HTTP_PROXY, NO_PROXY) except for a private host, reached directly as
-// the Python client does: a self-hosted gateway may speak clear HTTP, and a proxy would read its password.
+// A private host is reached directly: a self-hosted gateway may speak clear HTTP, and a proxy would read its password.
 func proxyFor(environment func(*http.Request) (*url.URL, error)) func(*http.Request) (*url.URL, error) {
 	return func(request *http.Request) (*url.URL, error) {
 		if privateHost(request.URL.Hostname()) {

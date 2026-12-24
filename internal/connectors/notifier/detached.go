@@ -1,6 +1,4 @@
-// The detached form of the `command` channel (`[notification] detach = 1`, issue #840): the wake command is
-// started and left to work, one run at a time, so a headless agent CLI needs no script of its own to outlive the
-// collection pass. The decision is the core's; the process is the platform's, behind core.WakeHost.
+// Started and left to work: an agent needs no script of its own to outlive the pass.
 
 package notifier
 
@@ -12,23 +10,19 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// errNoWakeHost is a detached notifier built without its platform side.
 var errNoWakeHost = errors.New("detached wake command has no process host")
 
-// DetachedNotifier starts `[notification] commande_reveil` and does not wait for it.
 type DetachedNotifier struct {
 	Conf core.Config
 	Host core.WakeHost
 	Tr   *core.Translator
 }
 
-// Wake implements core.WakeupNotifier. A held wake-up answers false: nothing was delivered.
 func (d *DetachedNotifier) Wake(ctx context.Context, text string) (bool, string, error) {
 	ok, _, detail, err := d.WakeAfterHeld(ctx, text, 0)
 	return ok, detail, err
 }
 
-// WakeAfterHeld implements core.HoldingNotifier.
 func (d *DetachedNotifier) WakeAfterHeld(_ context.Context, text string, held int) (bool, bool, string, error) {
 	line, refused := core.WakeLine(text, d.Tr)
 	if refused != "" {
@@ -64,7 +58,7 @@ func (d *DetachedNotifier) WakeAfterHeld(_ context.Context, text string, held in
 	return started, holding, detail, nil
 }
 
-// start starts the command for line and records the run. A command that does not start is a fact, never "started".
+// A command that does not start is a fact, never "started".
 func (d *DetachedNotifier) start(line string) (bool, string, error) {
 	argv, err := WakeArgv(d.Conf, line, d.Tr)
 	if err != nil {

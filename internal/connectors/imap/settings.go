@@ -1,5 +1,4 @@
-// Configuration, secret loading, TLS options, and registry wiring for the IMAP/SMTP connector.
-// Passwords live solely inside core.SecretMap so no formatted struct or error ever leaks a credential.
+// Passwords live only in core.SecretMap: no formatted struct or error leaks a credential.
 
 package imap
 
@@ -15,14 +14,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// Name and Label identify this connector in the registry and user-facing messages.
 const (
 	Name  = "imap"
 	Label = "IMAP/SMTP"
 )
 
-// AuthServIDSetting is the IMAP setting naming the authserv-id of the owner's provider (visum#870): the server
-// whose Authentication-Results decide DMARC. Read by the connector and by `health`.
+// The server whose Authentication-Results decide DMARC (visum#870).
 const AuthServIDSetting = "IMAP_AUTHSERV_ID"
 
 const (
@@ -43,23 +40,19 @@ const (
 	tlsModePlain
 )
 
-// DialFunc opens a network connection to an IMAP or SMTP endpoint.
 type DialFunc func(ctx context.Context, network, address string) (net.Conn, error)
 
-// TLSConfigFunc returns the TLS configuration for a target host.
 type TLSConfigFunc func(host string) *tls.Config
 
-// Option customizes an Adapter at construction (primarily for offline test doubles).
 type Option func(*adapterOptions)
 
 type adapterOptions struct {
 	dial      DialFunc
 	tlsConfig TLSConfigFunc
 	timeout   time.Duration
-	stats     *callStats // the opening counts of the adapter, shared by its copies of the options
+	stats     *callStats
 }
 
-// WithDialer injects a custom connection dialer (for in-memory servers in tests).
 func WithDialer(dial DialFunc) Option {
 	return func(o *adapterOptions) {
 		if dial != nil {
@@ -68,7 +61,6 @@ func WithDialer(dial DialFunc) Option {
 	}
 }
 
-// WithTLSConfig injects a custom TLS configuration builder (for synthetic CAs in tests).
 func WithTLSConfig(fn TLSConfigFunc) Option {
 	return func(o *adapterOptions) {
 		if fn != nil {
@@ -98,17 +90,14 @@ func defaultDialer(ctx context.Context, network, address string) (net.Conn, erro
 	return dialer.DialContext(ctx, network, address)
 }
 
-// Register adds the IMAP/SMTP adapter to a connector registry.
 func Register(registry *connectors.Registry, tr *core.Translator) error {
 	return registry.RegisterWithCapabilities(Name, Open, (&Adapter{}).Capabilities(), tr)
 }
 
-// Open constructs an IMAP/SMTP connector in the given environment without dialing the network.
 func Open(env connectors.Environment) (core.ConnectorRead, error) {
 	return NewFactory()(env)
 }
 
-// NewFactory returns a connector factory configured with the provided options.
 func NewFactory(opts ...Option) connectors.Factory {
 	cfgOpts := adapterOptions{
 		dial:      defaultDialer,
@@ -277,6 +266,7 @@ func loadConfig(secrets core.SecretStore, tr *core.Translator) (config, error) {
 		sendMode = sendModeDraft
 	}
 	// Not validated: a value no header carries reads DMARC absent, which is the safe answer.
+	// Empty: the first authentication result is read, whatever server wrote it.
 	authServID := strings.ToLower(strings.TrimSpace(get(AuthServIDSetting)))
 
 	return config{

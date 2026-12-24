@@ -1,7 +1,3 @@
-// Owner decisions on meetings (read-only half of `assistant/noyau/agenda.py`): the decision keys, the
-// current decision of an event, who it binds, the attendees that count, and whether a linked block is
-// to be proposed for removal. Pure: stored rows in, verdicts out. No write path lives here.
-
 package core
 
 import (
@@ -9,7 +5,6 @@ import (
 	"strings"
 )
 
-// The stored decision values and their sources (`agenda.DECISIONS`).
 const (
 	AgendaDecisionAttending   = "j_y_vais"                      //nolint:misspell // stored decision value, shared with Python
 	AgendaDecisionSkipNoReply = "je_n_y_vais_pas_sans_repondre" //nolint:misspell // stored decision value, shared with Python
@@ -23,8 +18,7 @@ const (
 	AgendaDecisionOccurrence  = "occurrence"
 )
 
-// AgendaDecisionsWithoutOwner are the decisions that say the owner will not be there;
-// AgendaDecisionsWithoutReply those that also forbid any answer leaving.
+// Decisions saying the owner will not be there; WithoutReply also forbids any answer leaving.
 var (
 	AgendaDecisionsWithoutOwner = []string{ //nolint:misspell // stored decision values, shared with Python
 		AgendaDecisionDeclining, AgendaDecisionDelegating, AgendaDecisionSkipNoReply, AgendaDecisionCalledOff}
@@ -32,7 +26,6 @@ var (
 		AgendaDecisionSkipNoReply, AgendaDecisionCalledOff}
 )
 
-// AgendaDecision is one stored meeting decision (`reunion_decision`).
 type AgendaDecision struct {
 	ID         int64
 	Key        string
@@ -46,8 +39,7 @@ type AgendaDecision struct {
 	ApprovalID *int64
 }
 
-// AgendaDecisionLabel is the English caption of a stored decision (`LIBELLES_DECISION` renderings): the
-// decision value the envelope carries stays the stored one, the label says it in words.
+// The English caption only: the envelope keeps the stored decision value.
 func AgendaDecisionLabel(decision string) string {
 	switch decision {
 	case AgendaDecisionAttending:
@@ -69,8 +61,6 @@ func AgendaDecisionLabel(decision string) string {
 	}
 }
 
-// AgendaDecisionKeys are the keys that may carry a decision for an event, occurrence first
-// (`cles_possibles`).
 func AgendaDecisionKeys(ev AgendaEvent) []string {
 	keys := []string{"evt:" + ev.Ref}
 	if ev.ICalUID != nil && strings.TrimSpace(*ev.ICalUID) != "" {
@@ -79,8 +69,6 @@ func AgendaDecisionKeys(ev AgendaEvent) []string {
 	return keys
 }
 
-// AgendaDecisionKey is the key of a decision to note: the series by default, the occurrence when the
-// event is one occurrence of a series and no series was asked for (`cle_decision`).
 func AgendaDecisionKey(ev AgendaEvent, series bool) (string, error) {
 	uid := ""
 	if ev.ICalUID != nil {
@@ -96,8 +84,7 @@ func AgendaDecisionKey(ev AgendaEvent, series bool) (string, error) {
 	return "evt:" + ev.Ref, nil
 }
 
-// CurrentAgendaDecision is the standing decision applying to an event (`decision_courante`): occurrence
-// first, then series, the newest row of each. Nil when none stands.
+// Nil when no decision stands.
 func CurrentAgendaDecision(ev AgendaEvent, decisions []AgendaDecision) *AgendaDecision {
 	for _, key := range AgendaDecisionKeys(ev) {
 		var best *AgendaDecision
@@ -118,8 +105,6 @@ func CurrentAgendaDecision(ev AgendaEvent, decisions []AgendaDecision) *AgendaDe
 	return nil
 }
 
-// DecisionWithoutOwner reports whether a decision says the owner will not be there
-// (`sans_le_titulaire`).
 func DecisionWithoutOwner(decision *AgendaDecision) bool {
 	if decision == nil {
 		return false
@@ -127,8 +112,7 @@ func DecisionWithoutOwner(decision *AgendaDecision) bool {
 	return containsString(AgendaDecisionsWithoutOwner, decision.Decision)
 }
 
-// OwnerStatedDecision returns the decision only when the owner stated it: an assistant note informs,
-// it never binds (`decision_du_titulaire`).
+// Only the owner's decision counts: an assistant note informs, it never binds.
 func OwnerStatedDecision(decision *AgendaDecision) *AgendaDecision {
 	if decision == nil || decision.Source != AgendaDecisionOwnerSource {
 		return nil
@@ -136,9 +120,6 @@ func OwnerStatedDecision(decision *AgendaDecision) *AgendaDecision {
 	return decision
 }
 
-// AgendaBlockToProposeForRemoval is whether a block linked to its official invitation is to be proposed
-// for removal (`bloc_a_proposer_au_retrait`), with the remark that says why. `linkRemoved` and
-// `linkProposed` are the two link timestamps.
 func AgendaBlockToProposeForRemoval(linkRemoved, linkProposed bool, invitationCancelled bool, invitationAnswer *string, blockCancelled bool) (bool, string) {
 	if linkRemoved || blockCancelled {
 		return false, "block already removed"
@@ -159,7 +140,6 @@ func AgendaBlockToProposeForRemoval(linkRemoved, linkProposed bool, invitationCa
 	return true, "invitation not yet accepted (" + answer + "): propose the removal to the owner, who decides"
 }
 
-// AgendaAttendee is one person at an event, with role, answer and recorded labels.
 type AgendaAttendee struct {
 	Name       string
 	PersonID   *int64
@@ -170,8 +150,7 @@ type AgendaAttendee struct {
 	AttachedBy *string
 }
 
-// AttendeeLabels is the recorded labels of a person (`etiquettes_personne`): management or client, from
-// the stored category or facts only, never deduced from a job title.
+// Only the stored category or facts count, never a job title.
 func AttendeeLabels(category *string, facts map[string]string) []string {
 	labels := []string{}
 	if category != nil && *category == "direction" {
@@ -188,8 +167,6 @@ func AttendeeLabels(category *string, facts map[string]string) []string {
 	return labels
 }
 
-// ImportantAttendees are the attendees who count for a decision: management or client, the owner
-// excepted (`importantes`).
 func ImportantAttendees(attendees []AgendaAttendee) []AgendaAttendee {
 	out := []AgendaAttendee{}
 	for _, a := range attendees {
@@ -203,8 +180,6 @@ func ImportantAttendees(attendees []AgendaAttendee) []AgendaAttendee {
 	return out
 }
 
-// ImportantAttendeeLabels renders the important attendees the way the reads name them:
-// "Name (label, label)".
 func ImportantAttendeeLabels(attendees []AgendaAttendee) []string {
 	out := []string{}
 	for _, a := range ImportantAttendees(attendees) {

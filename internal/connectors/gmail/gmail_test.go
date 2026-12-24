@@ -222,7 +222,6 @@ func TestDraftOnlyAndUnsupportedChats(t *testing.T) {
 
 func TestTokenRenewal401AndFinalRefusal(t *testing.T) {
 	ctx := context.Background()
-	// Expired token refreshes before calling /profile; refresh token preserved when omitted.
 	tok := stored(-time.Minute)
 	google := &fakeGoogle{answers: []reply{
 		answer(http.StatusOK, fmt.Sprintf(`{"access_token":%q,"expires_in":1800}`, secondAccess)),
@@ -244,7 +243,6 @@ func TestTokenRenewal401AndFinalRefusal(t *testing.T) {
 		t.Errorf("saved token mismatch")
 	}
 
-	// 401 on API call triggers one renewal and succeeds, retracting the 401 from stats.
 	validTok := stored(time.Hour)
 	google = &fakeGoogle{answers: []reply{
 		answer(http.StatusUnauthorized, `{"error":{"status":"UNAUTHENTICATED"}}`),
@@ -260,7 +258,6 @@ func TestTokenRenewal401AndFinalRefusal(t *testing.T) {
 		t.Errorf("expected 2 counted calls (profile, sendAs) after 401 retraction, got %+v", calls)
 	}
 
-	// Final OAuth refusal marks token refused and hides secrets.
 	google = &fakeGoogle{answers: []reply{
 		answer(http.StatusBadRequest, `{"error":"invalid_grant","error_description":"Token revoked\nsecond line"}`),
 	}}
@@ -364,7 +361,6 @@ func TestReadMailParsingICalAndStaleRefs(t *testing.T) {
 		t.Errorf("parsed mail mismatch: %+v", msg)
 	}
 
-	// Stale 404 and path-traversal refs.
 	google = &fakeGoogle{answers: []reply{answer(http.StatusNotFound, `{"error":{"status":"NOT_FOUND"}}`)}}
 	acc = openAccount(t, google, &tok, application())
 	if !failureOf(t, func() error { _, err := acc.ReadMail(ctx, "gone"); return err }()).StaleReference {
@@ -382,7 +378,6 @@ func TestCollectPaginationDiscardedAndPartialErrors(t *testing.T) {
 	tok := stored(time.Hour)
 	tok.Scope = "https://www.googleapis.com/auth/gmail.readonly"
 
-	// CollectNotes and CollectChats do nothing and touch no network.
 	google := &fakeGoogle{}
 	acc := openAccount(t, google, &tok, application())
 	for _, scope := range []core.CollectScope{core.CollectNotes, core.CollectChats} {
@@ -392,7 +387,6 @@ func TestCollectPaginationDiscardedAndPartialErrors(t *testing.T) {
 		}
 	}
 
-	// Subsequent pass paginates down to known ID, skips DRAFT/SPAM/404, warns on 500, and updates mails_vus.
 	msgJSON := func(id, ts string, labels ...string) string {
 		b, _ := json.Marshal(gmailMessage{
 			ID:           id,

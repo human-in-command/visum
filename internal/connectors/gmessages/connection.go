@@ -1,6 +1,3 @@
-// The live Google Messages connection check of `visum connection` (`connexion` of
-// `assistant/connecteurs/gmessages/auth.py`): read-only `GET /status`. Pairing is done on the bridge host, never here.
-
 package gmessages
 
 import (
@@ -20,8 +17,6 @@ const (
 	stateUnpaired  = "unpaired"
 )
 
-// ConnectionCheck reads the bridge and session state. Without stateOnly, a session that is not ready is a failure:
-// authentication when it is unpaired or revoked, the connector otherwise.
 func (c *Connector) ConnectionCheck(ctx context.Context, stateOnly bool, rights core.OrderedObject) (core.OrderedObject, error) {
 	status, err := c.status(ctx)
 	if err != nil {
@@ -61,7 +56,6 @@ func (c *Connector) ConnectionCheck(ctx context.Context, stateOnly bool, rights 
 	}
 }
 
-// status is the `results` object of `GET /status`, empty when the answer has none.
 func (c *Connector) status(ctx context.Context) (map[string]any, error) {
 	req, resp, err := c.get(ctx, "/status", nil, 0, "application/json")
 	if err != nil {
@@ -74,7 +68,6 @@ func (c *Connector) status(ctx context.Context) (map[string]any, error) {
 	return status, nil
 }
 
-// simPhones are the numbers of the SIM cards the bridge lists, each once.
 func (c *Connector) simPhones(raw any) []core.Value {
 	list, _ := raw.([]any)
 	var phones []string

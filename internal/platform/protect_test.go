@@ -1,5 +1,3 @@
-// Tests of the platform file protection, ported from the Python `tests/test_plateforme.py`: the POSIX
-// chmod bits, and the no-op behavior kept under Windows by construction.
 package platform
 
 import (

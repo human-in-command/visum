@@ -16,11 +16,9 @@ func TestWindowSetsAsideOnlyAMailOfTheWindow(t *testing.T) {
 	if !within || gap != want {
 		t.Errorf("a mail of the window = %+v, %v", gap, within)
 	}
-	// the day-granular search returns mails around the window: a refused one there is not this gap's
 	if _, within := unreadableInWindow("INBOX", "01-Jan-2026 11:00:00 +0000", from, to); within {
 		t.Error("a mail before the window must be left out")
 	}
-	// no date: it is not proven outside, and the store gives its gap the window of the fill
 	gap, within = unreadableInWindow("INBOX", "", from, to)
 	if !within || gap.From != "" || gap.To != "" {
 		t.Errorf("an undated mail = %+v, %v", gap, within)

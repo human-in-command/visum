@@ -1,9 +1,3 @@
-// The vector rules of the search (ported from the vector part of `assistant/noyau/recherche.py` and the
-// protocol of `assistant/embeddings.py`): little-endian float32 BLOB encoding byte-for-byte compatible with
-// the Python store, L2 normalization, cosine by dot product of normalized vectors, the scale a question
-// gives its cosines, the fusion of scores into one rank, and the injectable embedder port. Pure: no model
-// is loaded here, an Embedder implementation belongs to another layer.
-
 package core
 
 import (
@@ -16,53 +10,37 @@ import (
 	"time"
 )
 
-// SearchHeadRank is the rank of the head vector of an object, against 0 and above for its passages.
+// Rank of an object's head vector; passages hold 0 and above.
 const SearchHeadRank = -1
 
-// WordWeightTogether is what all the words of a question are worth together, against the best scaled
-// cosine of 1 (`POIDS_MOTS`).
 const WordWeightTogether = 1.0
 
-// AutomatedFactor demotes an automated sender in the fusion (`FACTEUR_AUTOMATE`).
 const AutomatedFactor = 0.5
 
-// The failures of the embedder port: an absent engine and a failed one are told apart, so a search can
-// degrade to the lexical answer and say why, never failing for the model alone.
+// Absent and failed engines are told apart: a search degrades to the lexical answer, never failing for the model alone.
 var (
-	// ErrUnknownEmbedKind refuses a kind outside document and query.
-	ErrUnknownEmbedKind = errors.New("unknown embed kind")
-	// ErrInvalidVector refuses a BLOB whose length is not a whole number of float32 values.
-	ErrInvalidVector = errors.New("invalid vector bytes")
-	// ErrEmbedderUnavailable answers an engine that is not installed or not configured.
+	ErrUnknownEmbedKind    = errors.New("unknown embed kind")
+	ErrInvalidVector       = errors.New("invalid vector bytes")
 	ErrEmbedderUnavailable = errors.New("embedder unavailable")
-	// ErrEmbedderFailed answers an engine that did not answer as expected.
-	ErrEmbedderFailed = errors.New("embedder failed")
+	ErrEmbedderFailed      = errors.New("embedder failed")
 )
 
-// SearchKey identifies one searchable object: its internal table name (shared with Python) and its id.
 type SearchKey struct {
 	Table string `json:"table"`
 	ID    int64  `json:"id"`
 }
 
-// EmbedKind is what a text is embedded as: a document to index, or the query of a search.
 type EmbedKind string
 
-// The two kinds an embedder knows, by the names the Python engine takes.
 const (
 	EmbedDocument EmbedKind = "document"
 	EmbedQuery    EmbedKind = "query"
 )
 
-// Embedder embeds texts into normalized float32 vectors. An implementation prefixes each text with the
-// task prefix of its model and answers one vector per text, in order. It is the only way the search
-// reaches a model: the pure rules never load one.
 type Embedder interface {
 	Embed(ctx context.Context, texts []string, kind EmbedKind) ([][]float32, error)
 }
 
-// SearchModel is one known embedding model: its repository, its vector dimension, and the task prefixes
-// e5-style models demand (`MODELES`).
 type SearchModel struct {
 	Name           string `json:"name"`
 	Repository     string `json:"repository"`
@@ -71,10 +49,8 @@ type SearchModel struct {
 	DocumentPrefix string `json:"document_prefix"`
 }
 
-// DefaultSearchModel is the model of a configuration that names none (`MODELE_DEFAUT`).
 const DefaultSearchModel = "multilingual-e5-small"
 
-// knownSearchModels is the catalog of the reference (`MODELES`).
 var knownSearchModels = map[string]SearchModel{
 	"multilingual-e5-small": {
 		Name: "multilingual-e5-small", Repository: "Xenova/multilingual-e5-small", Dimension: 384,
@@ -86,15 +62,12 @@ var knownSearchModels = map[string]SearchModel{
 	},
 }
 
-// SearchModelByName answers a known model by its name, false when the catalog does not hold it: an
-// unknown model prefixes nothing, as the reference does.
 func SearchModelByName(name string) (SearchModel, bool) {
 	model, ok := knownSearchModels[name]
 	return model, ok
 }
 
-// ModelPrefix is the task prefix of a model for a kind (`prefixe`): "" for a model that takes none, and an
-// error for a kind outside document and query.
+// "" for a model that takes no prefix.
 func ModelPrefix(model string, kind EmbedKind) (string, error) {
 	known, _ := SearchModelByName(model)
 	switch kind {
@@ -107,8 +80,7 @@ func ModelPrefix(model string, kind EmbedKind) (string, error) {
 	}
 }
 
-// NormalizeVector is the L2-normalized copy of a vector as float32 values (`normaliser`): the zero vector
-// stays zero.
+// A zero vector stays zero.
 func NormalizeVector(vector []float32) []float32 {
 	values := make([]float64, len(vector))
 	for i, value := range vector {
@@ -117,8 +89,6 @@ func NormalizeVector(vector []float32) []float32 {
 	return NormalizeVector64(values)
 }
 
-// NormalizeVector64 is NormalizeVector for values still in float64, as a JSON answer carries them: the
-// division is done in float64 and cast once, as the Python array of float32 does.
 func NormalizeVector64(vector []float64) []float32 {
 	var sum float64
 	for _, value := range vector {
@@ -138,8 +108,7 @@ func NormalizeVector64(vector []float64) []float32 {
 	return out
 }
 
-// EncodeVector is the little-endian float32 BLOB of a vector (`vers_octets`), byte-for-byte the bytes the
-// Python store holds in SQLite.
+// Little-endian float32 BLOB, byte-for-byte as the Python store holds it.
 func EncodeVector(vector []float32) []byte {
 	out := make([]byte, 4*len(vector))
 	for i, value := range vector {
@@ -148,8 +117,6 @@ func EncodeVector(vector []float32) []byte {
 	return out
 }
 
-// DecodeVector reads a little-endian float32 BLOB back into values (`depuis_octets`), refusing a length
-// that is not a whole number of values.
 func DecodeVector(data []byte) ([]float32, error) {
 	if len(data)%4 != 0 {
 		return nil, fmt.Errorf("%w: %d bytes", ErrInvalidVector, len(data))
@@ -161,9 +128,7 @@ func DecodeVector(data []byte) ([]float32, error) {
 	return out, nil
 }
 
-// DotProduct is the scalar product of two vectors over their shared length (`produit_scalaire`, the cosine
-// of two normalized vectors). The reference refuses mismatched lengths; here the shorter length bounds
-// the sum, so a stray row degrades instead of failing the search.
+// Mismatched lengths: the shorter one bounds the sum, so a stray row degrades instead of failing the search.
 func DotProduct(a, b []float32) float64 {
 	n := len(a)
 	if len(b) < n {
@@ -176,16 +141,12 @@ func DotProduct(a, b []float32) float64 {
 	return sum
 }
 
-// VectorRow is one stored vector: the object it speaks for, its rank (SearchHeadRank for the head), and
-// its BLOB bytes.
 type VectorRow struct {
 	Key    SearchKey
 	Rank   int
 	Vector []byte
 }
 
-// CosineScores is how close each vector row is to the query (`cosinus`): per object, per rank, the dot
-// product of the query with the decoded row. A row whose bytes are not a whole vector refuses the set.
 func CosineScores(query []float32, rows []VectorRow) (map[SearchKey]map[int]float64, error) {
 	out := make(map[SearchKey]map[int]float64, len(rows))
 	for _, row := range rows {
@@ -203,14 +164,12 @@ func CosineScores(query []float32, rows []VectorRow) (map[SearchKey]map[int]floa
 	return out, nil
 }
 
-// CosineScale is the (low, high) a question gives its cosines: its median and its best (`echelle`).
 type CosineScale struct {
 	Low  float64
 	High float64
 }
 
-// ScaleOfCosines answers the scale of a set of cosines: (0, 1) with none, else the median and the best.
-// A model keeps its cosines in a narrow band, so a cosine means something only next to the others.
+// (0, 1) when there are none, else the median and the best.
 func ScaleOfCosines(values []float64) CosineScale {
 	if len(values) == 0 {
 		return CosineScale{Low: 0, High: 1}
@@ -220,7 +179,6 @@ func ScaleOfCosines(values []float64) CosineScale {
 	return CosineScale{Low: sorted[len(sorted)/2], High: sorted[len(sorted)-1]}
 }
 
-// AtCosineScale brings a cosine between 0 (the scale low, or less) and 1 (its high) (`a_l_echelle`).
 func AtCosineScale(cosine float64, scale CosineScale) float64 {
 	if scale.High <= scale.Low {
 		return 0
@@ -232,17 +190,13 @@ func AtCosineScale(cosine float64, scale CosineScale) float64 {
 	return value
 }
 
-// ScoredKey is one key with the effective score the fusion ranked it by.
 type ScoredKey struct {
 	Key   SearchKey
 	Score float64
 }
 
-// searchTypeOrder is the order the reference loads its documents in (`documents`): on an
-// equal score the heap rank keeps that loading order, people first, messages last.
 var searchTypeOrder = []string{"personne", "sujet", "dossier", "rule", "note", "journal", "proposition", "evenement", "message"} //nolint:misspell // stored table names, shared with Python
 
-// searchTypeRank is the loading rank of one table, unknown tables last in name order.
 func searchTypeRank(table string) int {
 	for rank, candidate := range searchTypeOrder {
 		if candidate == table {
@@ -252,10 +206,7 @@ func searchTypeRank(table string) int {
 	return len(searchTypeOrder)
 }
 
-// OrderScores ranks keys by their score, best first, at most limit of them, the factor of each key
-// applied before the rank (`ordonner`). A factor may be nil (every key counts 1). Ties keep the
-// reference loading order of the tables, then the id, so the rank is reproducible; a negative
-// limit keeps every key.
+// A nil factor counts every key as 1; a negative limit keeps every key.
 func OrderScores(scores map[SearchKey]float64, limit int, factor func(SearchKey) float64) []ScoredKey {
 	ranked := make([]ScoredKey, 0, len(scores))
 	for key, score := range scores {
@@ -282,12 +233,7 @@ func OrderScores(scores map[SearchKey]float64, limit int, factor func(SearchKey)
 	return ranked[:limit]
 }
 
-// ScoreObject is the score of one object and the rank of its best passage (`noter`): its best passage by
-// what it means (its cosine brought to the scale of the question) plus the share of the question words the
-// passage holds. cosines maps a rank (SearchHeadRank for the head) to its cosine, texts the same ranks to
-// their text; a passage without a cosine of its own borrows the head one. The words of a head count only
-// when the object has no passage. The returned rank is SearchHeadRank with hasRank false when no passage
-// rank stands.
+// hasRank is false when no passage rank stands.
 func ScoreObject(cosines map[int]float64, texts map[int]string, words *WeightedWords, scale CosineScale) (float64, int, bool) {
 	notes := map[int]float64{}
 	hasPassage := false
@@ -347,18 +293,13 @@ func ScoreObject(cosines map[int]float64, texts map[int]string, words *WeightedW
 	return best, bestRank, hasRank
 }
 
-// CoverageAccount is one account with the instant its oldest stored message dates from (`couvert_depuis` of
-// the reference, as an instant here; a nil one means no message is stored).
+// A nil instant means no message is stored.
 type CoverageAccount struct {
 	Account      string     `json:"account"`
 	Provider     string     `json:"provider,omitempty"`
 	CoveredSince *time.Time `json:"covered_since,omitempty"`
 }
 
-// FlaggedCoverageAccounts is the accounts whose local coverage may be incomplete for a search
-// (`couverture_recherche`), in the given order: with a since bound, every account covered from after it;
-// without one and with a now, every account covered from within the recent window. An account with no
-// stored message is never flagged.
 func FlaggedCoverageAccounts(accounts []CoverageAccount, since, now *time.Time, recentDays int) []CoverageAccount {
 	var threshold time.Time
 	hasThreshold := false

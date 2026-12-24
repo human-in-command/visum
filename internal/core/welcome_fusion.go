@@ -1,7 +1,4 @@
-// Duplicate-person candidates (ported from the read-only half of
-// `assistant/noyau/fusion.py`), pure: pairs of active people who look like duplicates, with
-// the reasons another pass might suggest they are the same person. Nothing is merged here;
-// `welcome` only counts the undecided suggestions.
+// Nothing is merged here: welcome only counts the undecided suggestions.
 //
 //nolint:misspell // the stored vocabulary shared with Python is French, byte for byte
 package core
@@ -11,7 +8,6 @@ import (
 	"strings"
 )
 
-// FusionPerson is one active person as the candidate reading sees it.
 type FusionPerson struct {
 	ID      int64
 	Slug    string
@@ -20,26 +16,22 @@ type FusionPerson struct {
 	IsOwner bool
 }
 
-// FusionAlias is one normalized alias of a person.
 type FusionAlias struct {
 	PersonID   int64
 	Normalized string
 }
 
-// FusionIdentity is one current identity of a person.
 type FusionIdentity struct {
 	PersonID int64
 	Type     string
 	Value    string
 }
 
-// FusionMember is one distinct chat member designation (mail, account reference).
 type FusionMember struct {
 	Mail string
 	Ref  string
 }
 
-// FusionCandidate is one candidate pair with its reasons.
 type FusionCandidate struct {
 	A          FusionPerson
 	B          FusionPerson
@@ -47,11 +39,9 @@ type FusionCandidate struct {
 	SameNature bool
 }
 
-// FusionSuggestionCodes are the reason codes strong enough for a suggestion, in order.
 var FusionSuggestionCodes = []string{"nom_identique", "alias_partage", "identite_partagee", "membre_commun"} //nolint:misspell // stored reason codes, shared with Python
 
-// FusionSuggestionReasons is `raisons_suggestion`: the suggestion codes that hold for a
-// candidate; two different natures never suggest a merge.
+// Two different natures never suggest a merge.
 func FusionSuggestionReasons(candidate FusionCandidate) []string {
 	if !candidate.SameNature {
 		return []string{}
@@ -68,7 +58,6 @@ func FusionSuggestionReasons(candidate FusionCandidate) []string {
 	return out
 }
 
-// FusionFinalPerson follows merges to the person who carries a record today.
 func FusionFinalPerson(id int64, fusions map[int64]int64) int64 {
 	seen := map[int64]bool{}
 	current := id
@@ -82,7 +71,6 @@ func FusionFinalPerson(id int64, fusions map[int64]int64) int64 {
 	}
 }
 
-// FusionFinalPairs is `distinctes_finales`: dismissed pairs followed through the merges.
 func FusionFinalPairs(pairs [][2]int64, fusions map[int64]int64) [][2]int64 {
 	seen := map[[2]int64]bool{}
 	out := [][2]int64{}
@@ -101,8 +89,6 @@ func FusionFinalPairs(pairs [][2]int64, fusions map[int64]int64) [][2]int64 {
 	return out
 }
 
-// FusionCommonMembers is `membres_communs`: pairs a single chat member designates, one by
-// mail, the other by account reference.
 func FusionCommonMembers(members []FusionMember, identities []FusionIdentity) [][2]int64 {
 	bearers := map[[2]string]map[int64]bool{}
 	for _, identity := range identities {
@@ -138,9 +124,6 @@ func FusionCommonMembers(members []FusionMember, identities []FusionIdentity) []
 	return out
 }
 
-// FusionCandidates is `candidats_doublons`: every pair of active non-owner people sharing a
-// normalized name or alias, close slug tokens, a current identity, or a common member,
-// minus the dismissed pairs. Sorted by reason count, then ids.
 func FusionCandidates(people []FusionPerson, aliases []FusionAlias, identities []FusionIdentity,
 	distincts, commons [][2]int64) []FusionCandidate {
 	byID := map[int64]FusionPerson{}
@@ -180,7 +163,6 @@ func FusionCandidates(people []FusionPerson, aliases []FusionAlias, identities [
 			}
 		}
 	}
-	// Names and aliases share one index; a name-name hit reads stronger than an alias hit.
 	index := map[string]map[int64]string{}
 	addIndex := func(key string, id int64, kind string) {
 		if index[key] == nil {
@@ -215,7 +197,6 @@ func FusionCandidates(people []FusionPerson, aliases []FusionAlias, identities [
 			return "alias_partage: " + key
 		})
 	}
-	// Close slugs: same tokens, or every token of one inside the other (at least two).
 	tokensOf := map[int64]map[string]bool{}
 	byToken := map[string][]int64{}
 	for id, person := range byID {
@@ -252,7 +233,6 @@ func FusionCandidates(people []FusionPerson, aliases []FusionAlias, identities [
 			}
 		}
 	}
-	// Shared current identities.
 	byValue := map[[2]string][]int64{}
 	for _, identity := range identities {
 		if _, ok := byID[identity.PersonID]; !ok {

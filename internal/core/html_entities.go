@@ -11,12 +11,9 @@ import (
 	"unicode"
 )
 
-// numericReference is a numeric reference, or a hexadecimal one without a digit, which is not a reference.
 var numericReference = regexp.MustCompile(`&#(?:([0-9]+);?|[xX]([0-9a-fA-F]+);?|[xX];)`)
 
-// UnescapeHTML replaces the references of a text by their characters, once. The standard library does the same but for
-// the numeric references HTML forbids, such as `&#1;`: it gives their character, where Python gives nothing. It also reads
-// `&#x;` as an unknown character, where Python leaves it as it is written.
+// Differs from the standard library on purpose: forbidden numeric references give nothing, as in Python.
 func UnescapeHTML(text string) string {
 	if !strings.Contains(text, "&") {
 		return text
@@ -39,7 +36,7 @@ func UnescapeHTML(text string) string {
 	return out.String()
 }
 
-// numericCharacter is the character of a numeric reference, "" when HTML forbids it.
+// "" when HTML forbids the reference.
 func numericCharacter(digits string, base int) string {
 	code, err := strconv.ParseInt(digits, base, 32)
 	if err != nil || code > unicode.MaxRune {
@@ -51,8 +48,7 @@ func numericCharacter(digits string, base int) string {
 	return html.UnescapeString("&#" + strconv.FormatInt(code, 10) + ";") // the null, the surrogates and Windows-1252
 }
 
-// forbiddenReference says whether a code is a control or a noncharacter that no reference may name
-// (`html._invalid_codepoints`, without the codes 0x80 to 0x9F, that HTML reads as Windows-1252).
+// Controls and noncharacters. 0x80 to 0x9F are not forbidden: HTML reads them as Windows-1252.
 func forbiddenReference(code int64) bool {
 	switch {
 	case code >= 0x1 && code <= 0x8, code == 0xB, code >= 0xE && code <= 0x1F, code == 0x7F:

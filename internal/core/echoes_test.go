@@ -1,5 +1,3 @@
-// Pure unit tests of notification repeats (ported from tests/test_notification_echoes.py): a chat
-// platform notification mail matched to the collected chat message it repeats.
 package core
 
 import "testing"

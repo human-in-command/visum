@@ -1,5 +1,3 @@
-// Pure tests of the live SMS Gateway connection check, over an in-memory transport.
-
 package smsgateway
 
 import (

@@ -1,6 +1,4 @@
-// When the access token of an OAuth connector is renewed (ported from `jeton_acces` of the `auth.py` of the Microsoft
-// 365 and Gmail connectors). The rule is the same for both, and a mistake in it disconnects the owner: it lives here
-// once, and an adapter brings only the request that renews.
+// A mistake in the renewal rule disconnects the owner: it lives here once, so no adapter repeats it.
 
 package connectors
 
@@ -14,12 +12,10 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// TokenRenewal asks the provider for a new token in exchange for the current one. The answer keeps what the provider
-// did not give again (the refresh token, the scopes). A refusal is a *core.ConnectorError whose RemoteCode is the OAuth
-// error: a final one is recorded with the token.
+// The answer keeps what the provider did not give again (refresh token, scopes).
+// A refusal's RemoteCode is the OAuth error; a final one is recorded with the token.
 type TokenRenewal func(ctx context.Context, current core.ConnectorToken) (core.ConnectorToken, error)
 
-// TokenKeeper gives the credential of one connection, renewed when it has to be.
 type TokenKeeper struct {
 	store        core.TokenStore
 	clock        core.Clock
@@ -29,8 +25,6 @@ type TokenKeeper struct {
 	mu           sync.Mutex // one renewal at a time in this process, even where the store has no lock
 }
 
-// NewTokenKeeper keeps the token of a connector in this environment. notConnected is what to tell the owner when no
-// token is stored.
 func (e Environment) NewTokenKeeper(connector, notConnected string, renewal TokenRenewal) (*TokenKeeper, error) {
 	if e.Tokens == nil || e.Clock == nil || renewal == nil {
 		return nil, settingsFailure(core.CodeExternal, connector, "no token store was given")
@@ -39,16 +33,13 @@ func (e Environment) NewTokenKeeper(connector, notConnected string, renewal Toke
 		renewal: renewal}, nil
 }
 
-// Format says which connector the keeper serves: the store behind it can hold tokens.
+// Prints the connector only: the store behind it can hold tokens.
 func (k *TokenKeeper) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, k.String()) }
 
-// String says which connector the keeper serves.
 func (k *TokenKeeper) String() string { return "TokenKeeper(" + k.connector + ")" }
 
-// GoString says which connector the keeper serves.
 func (k *TokenKeeper) GoString() string { return k.String() }
 
-// Token is the stored token, as it is. Its absence is a failure of code CodeAuthRequired.
 func (k *TokenKeeper) Token(ctx context.Context) (core.ConnectorToken, error) {
 	token, found, err := k.store.ReadToken(ctx, k.connector)
 	if err != nil {
@@ -60,8 +51,7 @@ func (k *TokenKeeper) Token(ctx context.Context) (core.ConnectorToken, error) {
 	return token, nil
 }
 
-// Credential is the credential of the next request. A token close to its end is renewed first, so that a write, which
-// is never sent twice, does not leave with a token about to die.
+// A token near its end is renewed first: a write, never sent twice, must not leave with a dying token.
 func (k *TokenKeeper) Credential(ctx context.Context) (Credential, error) {
 	token, err := k.Token(ctx)
 	if err != nil {
@@ -73,13 +63,11 @@ func (k *TokenKeeper) Credential(ctx context.Context) (Credential, error) {
 	return k.renewed(ctx, BearerCredential(token.Access))
 }
 
-// Replace is the credential to use after the provider refused one that looked valid (HTTP 401).
 func (k *TokenKeeper) Replace(ctx context.Context, refused Credential) (Credential, error) {
 	return k.renewed(ctx, refused)
 }
 
-// Store keeps the token of a new sign-in. It takes the renewal lock: a renewal of the old token that ended after it would
-// put the old connection back.
+// Takes the renewal lock: a renewal of the old token that ended later would put the old connection back.
 func (k *TokenKeeper) Store(ctx context.Context, token core.ConnectorToken) error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -95,8 +83,7 @@ func (k *TokenKeeper) Store(ctx context.Context, token core.ConnectorToken) erro
 	return nil
 }
 
-// renewed gives a credential other than the one that no longer serves. Under the lock, the token is read again: another
-// process may have renewed it during the wait, and renewing a second time would throw its token away.
+// Under the lock the token is read again: renewing twice would throw away another process's token.
 func (k *TokenKeeper) renewed(ctx context.Context, worn Credential) (Credential, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()

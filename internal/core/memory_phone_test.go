@@ -1,6 +1,4 @@
-// Pure unit tests of E.164 normalization (ported from the table cases of
-// tests/test_telephone.py): international and national forms, refusals, and the configured
-// country code rules. Synthetic numbers only.
+// Synthetic numbers only: no real person's number belongs in these tests.
 package core
 
 import (
@@ -49,7 +47,6 @@ func TestNormalizePhoneNationalForms(t *testing.T) {
 		{"02 5550 1234", "39", "+390255501234"},
 	}
 	for _, tc := range cases {
-		// an explicit code, and the same number through the configured default
 		got, err := NormalizePhoneNumber(tc.input, strPtr(tc.code), "")
 		if err != nil || got != tc.want {
 			t.Errorf("explicit %q on %q = %q, %v; want %q", tc.code, tc.input, got, err, tc.want)
@@ -68,26 +65,26 @@ func TestNormalizePhoneRefusals(t *testing.T) {
 	}{
 		{"", nil},
 		{"   ", nil},
-		{"06 39 98 01 02", nil},          // national without a country code
-		{"06 39 98 01 02", strPtr("")},   // explicit empty code
-		{"3639", strPtr("33")},           // short code
-		{"112", strPtr("33")},            // emergency short code
-		{"0800", strPtr("33")},           // short 0-prefixed number
-		{"+331234", nil},                 // too short after +
-		{"+1234567890123456", nil},       // 16 digits
-		{"+033639980102", nil},           // leading 0 after +
-		{"00033639980102", nil},          // 000 is +0...
-		{"BANKALERT", strPtr("33")},      // alphanumeric sender
-		{"InfoSMS", nil},                 // alphanumeric sender
-		{"+3363998010A", nil},            // letter inside
-		{"+33 6 39 98 01 02 / 03", nil},  // disallowed punctuation
-		{"*31#0639980102", strPtr("33")}, // service prefix symbols
-		{"06+39980102", strPtr("33")},    // misplaced +
-		{"639980102", strPtr("33")},      // national without the leading 0
-		{"555-0142", strPtr("1")},        // 7-digit local number
-		{"02025550142", strPtr("1")},     // US number with a leading 0
-		{"00 1234", nil},                 // short international
-		{"0 0 639980102", strPtr("33")},  // double 0 national
+		{"06 39 98 01 02", nil},
+		{"06 39 98 01 02", strPtr("")},
+		{"3639", strPtr("33")},
+		{"112", strPtr("33")},
+		{"0800", strPtr("33")},
+		{"+331234", nil},
+		{"+1234567890123456", nil},
+		{"+033639980102", nil},
+		{"00033639980102", nil},
+		{"BANKALERT", strPtr("33")},
+		{"InfoSMS", nil},
+		{"+3363998010A", nil},
+		{"+33 6 39 98 01 02 / 03", nil},
+		{"*31#0639980102", strPtr("33")},
+		{"06+39980102", strPtr("33")},
+		{"639980102", strPtr("33")},
+		{"555-0142", strPtr("1")},
+		{"02025550142", strPtr("1")},
+		{"00 1234", nil},
+		{"0 0 639980102", strPtr("33")},
 	}
 	for _, tc := range cases {
 		if got, err := NormalizePhoneNumber(tc.input, tc.code, ""); err == nil {
@@ -113,7 +110,6 @@ func TestValidateCountryCode(t *testing.T) {
 			t.Errorf("ValidateCountryCode(%q) refused as invalid code: %v", bad, err)
 		}
 	}
-	// a bad explicit code refuses the number as invalid too
 	if _, err := NormalizePhoneNumber("06 39 98 01 02", strPtr("033"), ""); !errors.Is(err, ErrInvalidPhoneNumber) {
 		t.Fatalf("a bad code is an invalid number: %v", err)
 	}

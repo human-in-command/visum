@@ -1,6 +1,3 @@
-// Pure IMAP UID and UIDVALIDITY cursor math (ported from `assistant/connecteurs/imap/analyse.py`).
-// A folder reference is `<folder>;UIDVALIDITY=<version>:<uid>`; when UIDVALIDITY changes, old UIDs are dropped.
-
 package imap
 
 import (
@@ -11,7 +8,6 @@ import (
 
 const uidValidityMarker = ";UIDVALIDITY="
 
-// SplitRef separates `<folder>[;UIDVALIDITY=<v>]:<uid>` into its folder prefix and UID string.
 func SplitRef(messageRef, defaultFolder string) (folder, uid string) {
 	trimmed := strings.TrimSpace(messageRef)
 	if idx := strings.LastIndexByte(trimmed, ':'); idx >= 0 {
@@ -25,7 +21,6 @@ func SplitRef(messageRef, defaultFolder string) (folder, uid string) {
 	return defaultFolder, trimmed
 }
 
-// VersionedFolder attaches `;UIDVALIDITY=<version>` when version is non-empty.
 func VersionedFolder(folder, version string) string {
 	if version == "" {
 		return folder
@@ -33,7 +28,6 @@ func VersionedFolder(folder, version string) string {
 	return folder + uidValidityMarker + version
 }
 
-// SplitFolderVersion splits `INBOX;UIDVALIDITY=7` into ("INBOX", "7"), or (folder, "") when unversioned.
 func SplitFolderVersion(text string) (folder, version string) {
 	if idx := strings.LastIndex(text, uidValidityMarker); idx >= 0 {
 		return text[:idx], text[idx+len(uidValidityMarker):]
@@ -53,7 +47,6 @@ func isDigits(s string) bool {
 	return true
 }
 
-// isSafeFolder reports whether a folder name is non-empty and free of control characters (CR, LF, NUL...).
 func isSafeFolder(folder string) bool {
 	if folder == "" {
 		return false
@@ -66,8 +59,6 @@ func isSafeFolder(folder string) bool {
 	return true
 }
 
-// KnownUIDs extracts the UIDs already seen for folder, reporting renumbered=true when a stored UIDVALIDITY
-// disagrees with currentVersion (so all previous UIDs for that folder are invalidated).
 func KnownUIDs(seen []string, folder, currentVersion string) (known map[int]bool, renumbered bool) {
 	known = map[int]bool{}
 	for _, ref := range seen {
@@ -91,7 +82,6 @@ func KnownUIDs(seen []string, folder, currentVersion string) (known map[int]bool
 	return known, false
 }
 
-// UIDsToRead decides which UIDs to fetch in one pass and the floor below which messages are considered old.
 func UIDsToRead(uids []int, known map[int]bool, initial bool, top int) (toRead []int, floor int) {
 	sorted := slices.Clone(uids)
 	slices.Sort(sorted)
@@ -124,7 +114,6 @@ func UIDsToRead(uids []int, known map[int]bool, initial bool, top int) (toRead [
 	return nil, 0
 }
 
-// NextSeenUIDs merges known UIDs, newly read UIDs, and the floor, keeping at most maxCount sorted newest-first.
 func NextSeenUIDs(known map[int]bool, read []int, floor, maxCount int) []int {
 	merged := make(map[int]bool, len(known)+len(read)+1)
 	for u := range known {

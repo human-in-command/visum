@@ -1,7 +1,4 @@
-// Message formatting and Python value rendering, the part of `assistant/i18n.py` that fills a template
-// (`{key}`, `{key!r}`) and renders a value the Python way (`str` and `repr`). Pure: a template and its
-// named params in, a string out; a value the formatter cannot render as Python does is returned as the
-// template unchanged, exactly where Python's `format` raises and `_formater` gives up.
+// Renders messages as Python does. On a failure Python would raise, the template comes back unchanged.
 
 package core
 
@@ -15,23 +12,15 @@ import (
 	"unicode"
 )
 
-// Param is one named value of a message template, the kwargs of the Python call sites.
 type Param struct {
 	Key   string
 	Value any
 }
 
-// StringParam is a string Param.
 func StringParam(key, value string) Param { return Param{Key: key, Value: value} }
 
-// IntParam is an integer Param.
 func IntParam(key string, value int64) Param { return Param{Key: key, Value: value} }
 
-// Format fills a message template (`i18n._formater`): `{key}` is the plain rendering of the param, `{key!r}`
-// its Python `repr`, `{key!s}` the plain rendering again; `{{` and `}}` are literal braces. When the
-// template holds `{prog}` and no prog param was given, Prog fills it. On any failure Python can raise
-// (missing param, positional or attributed field, format spec, bad conversion, lone brace) the template is
-// returned unchanged: the catalogues use only simple `{key}` and `{key!r}` fields, and those are supported.
 func (tr *Translator) Format(template string, params ...Param) string {
 	return formatMessage(template, tr.progOrDefault(), tr.namedParams(params))
 }
@@ -98,8 +87,6 @@ func formatMessage(template, prog string, params []Param) string {
 	return b.String()
 }
 
-// parseField splits a template field into name and conversion ("", "r" or "s"). A format spec, an empty
-// conversion after `!`, or any other conversion is invalid here.
 func parseField(field string) (name, conversion string, valid bool) {
 	bang := strings.Index(field, "!")
 	colon := strings.Index(field, ":")
@@ -116,8 +103,6 @@ func parseField(field string) (name, conversion string, valid bool) {
 	return field[:bang], conversion, true
 }
 
-// pythonStr is the plain rendering of a value in a template (Python `str`): strings as written, `True` /
-// `False`, `None`, numbers as Python prints them, an error as its message.
 func pythonStr(v any) string {
 	switch x := v.(type) {
 	case nil:
@@ -139,10 +124,6 @@ func pythonStr(v any) string {
 	return reprAny(v, false)
 }
 
-// PythonRepr is the Python `repr` of a value: strings quoted (single quotes, or double when the value holds
-// a single quote and no double), `True` / `False`, `None`, numbers as Python prints them, lists and objects
-// in Python syntax. It is what `{key!r}` renders, and what Python call sites passed as `repr(...)` values
-// need to be rendered by a plain `{key}`. A Go value with no Python counterpart renders in Go syntax.
 func PythonRepr(v any) string {
 	switch x := v.(type) {
 	case nil:
@@ -164,10 +145,6 @@ func PythonRepr(v any) string {
 	return reprAny(v, true)
 }
 
-// reprAny renders the remaining Go values; when quoted is false it is the plain rendering (a list is its
-// repr in Python too, maps have no plain form beyond repr). Map keys are sorted by their plain rendering so
-// the result is deterministic, where Python keeps insertion order. The dispatch is a tagless switch: every
-// other kind (channels, functions, pointers, structs) takes the fallback.
 func reprAny(v any, quoted bool) string {
 	rv := reflect.ValueOf(v)
 	kind := rv.Kind()
@@ -219,7 +196,6 @@ func reprAny(v any, quoted bool) string {
 	}
 }
 
-// valueStr and valueRepr render a core Value as Python renders the matching data.
 func valueStr(v Value) string {
 	if v.Kind == ValueString {
 		return v.Text
@@ -259,8 +235,6 @@ func valueRepr(v Value) string {
 	}
 }
 
-// pythonStringRepr is Python `repr` of a string: the quote is single unless the value holds a single quote
-// and no double; backslash, the quote, and line breaks are escaped, non-printable runes are `\x`/`\u`/`\U`.
 func pythonStringRepr(s string) string {
 	quote := byte('\'')
 	if strings.Contains(s, "'") && !strings.Contains(s, "\"") {
@@ -295,9 +269,6 @@ func pythonStringRepr(s string) string {
 	return b.String()
 }
 
-// pythonFloatString is Python `repr` of a float: the shortest digits that round-trip, fixed notation with a
-// trailing `.0` for integral values, scientific notation (`1e+16`, `1e-05`) outside [1e-4, 1e16). The digits
-// come from Go's shortest scientific form, which names the same digits; the notation choice follows Python.
 func pythonFloatString(f float64) string {
 	if math.IsNaN(f) {
 		return "nan"
@@ -319,11 +290,11 @@ func pythonFloatString(f float64) string {
 		sign = "-"
 		f = -f
 	}
-	sci := strconv.FormatFloat(f, 'e', -1, 64) // d[.ddd]e±XX, shortest digits
+	sci := strconv.FormatFloat(f, 'e', -1, 64)
 	mantissa, expText, _ := strings.Cut(sci, "e")
 	exp, err := strconv.Atoi(expText)
 	if err != nil {
-		return sci // cannot happen: FormatFloat scientific always carries an exponent
+		return sci
 	}
 	digits := strings.ReplaceAll(mantissa, ".", "")
 	if exp < -4 || exp >= 16 {

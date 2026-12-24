@@ -1,6 +1,3 @@
-// Pure RFC-5322 and MIME parsing for the IMAP/SMTP adapter (ported from `assistant/connecteurs/imap/analyse.py`).
-// Zero network, zero filesystem I/O, and zero system clock reads.
-
 package imap
 
 import (
@@ -44,7 +41,6 @@ var (
 	reLineBreak     = regexp.MustCompile(`\r\n|\n|\r`)
 )
 
-// InternalDomain returns the domain of address if it is not a well-known public webmail provider, or "" otherwise.
 func InternalDomain(address string) string {
 	addr := strings.TrimSpace(strings.ToLower(address))
 	at := strings.IndexByte(addr, '@')
@@ -58,7 +54,6 @@ func InternalDomain(address string) string {
 	return domain
 }
 
-// HTMLToText turns an HTML fragment into readable plain text, preserving line breaks and image alt attributes.
 func HTMLToText(source string) string {
 	s := reScriptBlock.ReplaceAllString(source, "")
 	s = reStyleBlock.ReplaceAllString(s, "")
@@ -82,14 +77,11 @@ func HTMLToText(source string) string {
 	return strings.TrimSpace(reBlankRuns.ReplaceAllString(joined, "\n\n"))
 }
 
-// NormalizeSubject strips reply/forward prefixes, lowercases, and collapses whitespace.
 func NormalizeSubject(subject string) string {
 	stripped := reSubjectPrefix.ReplaceAllString(subject, "")
 	return strings.Join(strings.Fields(strings.ToLower(stripped)), " ")
 }
 
-// ThreadRef computes a deterministic conversation identifier (`thread:<16hex>`) from References, In-Reply-To,
-// Message-ID, or normalized subject.
 func ThreadRef(headers mail.Header, subject string) string {
 	var key string
 	if refs := strings.Fields(headers.Get("References")); len(refs) > 0 {
@@ -111,7 +103,6 @@ func ThreadRef(headers mail.Header, subject string) string {
 	return "thread:" + hex.EncodeToString(sum[:])[:16]
 }
 
-// ExtractICal extracts the first VEVENT UID (outside any VALARM) and METHOD (request/cancel) from an iCalendar payload.
 func ExtractICal(ics string) (uid, meetingType string) {
 	if ics == "" {
 		return "", ""
@@ -348,13 +339,11 @@ func parseDateUTC(raw string, fallback time.Time) string {
 	return core.ToUTCISO(fallback)
 }
 
-// ParseMessage normalizes a raw RFC-5322 email into a core.SourceMessage. authServID is the authserv-id of the
-// owner's provider ("" when none is named): only its Authentication-Results decide DMARC.
+// Only the authserv-id's Authentication-Results decide DMARC; "" when none is named.
 func ParseMessage(ref string, raw []byte, flags, ownerAddrs []string, authServID string, fallbackNow time.Time) (core.SourceMessage, error) {
 	return parseMessage(ref, raw, flags, ownerAddrs, authServID, fallbackNow, false)
 }
 
-// parseMessage is ParseMessage, with cut saying raw holds the beginning of the mail only.
 func parseMessage(ref string, raw []byte, flags, ownerAddrs []string, authServID string, fallbackNow time.Time,
 	cut bool) (core.SourceMessage, error) {
 	msg, err := mail.ReadMessage(bytes.NewReader(raw))
@@ -423,7 +412,6 @@ func parseMessage(ref string, raw []byte, flags, ownerAddrs []string, authServID
 	}, nil
 }
 
-// ExtractAttachments extracts attachment metadata and payloads from raw RFC-5322 bytes.
 func ExtractAttachments(raw []byte) ([]core.SourceFile, map[string][]byte, error) {
 	msg, err := mail.ReadMessage(bytes.NewReader(raw))
 	if err != nil {

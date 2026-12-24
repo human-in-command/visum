@@ -1,5 +1,4 @@
-// Test of the alert reference page: the committed docs/reference/ALERTS.md must be the render of locales/alerts.json.
-// It lives beside the generator, which owns the file.
+// The generator owns the page; this test only compares it with the render.
 
 package main
 
@@ -11,11 +10,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// alertPage is the committed alert page, read from the repository.
 const alertPage = "../../docs/reference/ALERTS.md"
 
-// TestAlertPageIsTheRender fails when the committed page differs from the render of locales/alerts.json: the message
-// gives the command that regenerates it.
 func TestAlertPageIsTheRender(t *testing.T) {
 	data, err := os.ReadFile(alertPage)
 	if err != nil {

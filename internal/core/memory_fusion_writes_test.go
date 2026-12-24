@@ -1,6 +1,3 @@
-// Unit tests of the pure merge rules: the check refusals, the keep/absorb order, the plan of every
-// table family, and the regrouped stored form. No database, no clock.
-
 //nolint:misspell // the stored vocabulary shared with Python is French, byte for byte
 package core
 
@@ -29,12 +26,10 @@ func TestFusionCheckRefusesAsTheReferenceDoes(t *testing.T) {
 	if refusals := FusionCheck(human, other, false, tr); len(refusals) != 0 {
 		t.Errorf("two different humans merge freely, got %v", refusals)
 	}
-	// The same person refuses alone, whatever else holds.
 	refusals := FusionCheck(human, human, false, tr)
 	if len(refusals) != 1 || refusals[0].Code != "meme_personne" {
 		t.Errorf("the same person: %v", refusals)
 	}
-	// The owner refuses, on either side, and names the owner.
 	owner := FusionCheckPerson{ID: 1, Slug: "nadia", Nature: "humain", IsOwner: true} //nolint:misspell // stored nature
 	refusals = FusionCheck(owner, other, false, tr)
 	if len(refusals) != 1 || refusals[0].Code != "titulaire" ||
@@ -45,7 +40,6 @@ func TestFusionCheckRefusesAsTheReferenceDoes(t *testing.T) {
 	if len(refusals) != 1 || refusals[0].Code != "titulaire" || !strings.Contains(refusals[0].Reason, "#1") {
 		t.Errorf("the owner absorbed: %v", refusals)
 	}
-	// An already merged person refuses on either side, and says where it went.
 	merged := FusionCheckPerson{ID: 9, Slug: "gone", Nature: "humain", MergedInto: fusionInt64Ptr(2)} //nolint:misspell // stored nature
 	refusals = FusionCheck(merged, other, false, tr)
 	if len(refusals) != 1 || refusals[0].Code != "deja_fusionnee" || !strings.Contains(refusals[0].Reason, "#2") {
@@ -55,7 +49,6 @@ func TestFusionCheckRefusesAsTheReferenceDoes(t *testing.T) {
 	if len(refusals) != 1 || refusals[0].Code != "deja_fusionnee" {
 		t.Errorf("the merged absorbed: %v", refusals)
 	}
-	// An archived kept person refuses; an archived absorbed one does not (it is inert anyway).
 	archived := FusionCheckPerson{ID: 8, Slug: "old", Nature: "humain", Archived: true} //nolint:misspell // stored nature
 	refusals = FusionCheck(archived, other, false, tr)
 	if len(refusals) != 1 || refusals[0].Code != "garde_archivee" {
@@ -64,7 +57,6 @@ func TestFusionCheckRefusesAsTheReferenceDoes(t *testing.T) {
 	if refusals := FusionCheck(other, archived, false, tr); len(refusals) != 0 {
 		t.Errorf("the archived absorbed merges: %v", refusals)
 	}
-	// Different natures refuse, unless forced.
 	machine := FusionCheckPerson{ID: 7, Slug: "bot", Nature: "machine"} //nolint:misspell // stored nature
 	refusals = FusionCheck(human, machine, false, tr)
 	if len(refusals) != 1 || refusals[0].Code != "nature_differente" {
@@ -73,7 +65,6 @@ func TestFusionCheckRefusesAsTheReferenceDoes(t *testing.T) {
 	if refusals := FusionCheck(human, machine, true, tr); len(refusals) != 0 {
 		t.Errorf("--force-nature allows them: %v", refusals)
 	}
-	// The refusals accumulate, in the reference order.
 	refusals = FusionCheck(FusionCheckPerson{ID: 1, Nature: "humain", IsOwner: true}, //nolint:misspell // stored nature
 		FusionCheckPerson{ID: 7, Nature: "machine", MergedInto: fusionInt64Ptr(2)}, false, tr)
 	codes := []string{}
@@ -86,7 +77,6 @@ func TestFusionCheckRefusesAsTheReferenceDoes(t *testing.T) {
 }
 
 func TestFusionOrderPutsTheQualifiedFirst(t *testing.T) {
-	// The qualified one is kept, whoever it is.
 	qualified := FusionOrderPerson{ID: 9, Trust: fusionTextPtr("haute")} //nolint:misspell // stored trust level
 	toQualify := FusionOrderPerson{ID: 2}
 	keep, absorb := FusionOrder(toQualify, qualified)
@@ -97,7 +87,6 @@ func TestFusionOrderPutsTheQualifiedFirst(t *testing.T) {
 	if keep.ID != 9 || absorb.ID != 2 {
 		t.Errorf("the qualified kept, given second: %d %d", keep.ID, absorb.ID)
 	}
-	// Without qualification, the older (lower id) is kept, and ties keep the given order.
 	keep, absorb = FusionOrder(FusionOrderPerson{ID: 5}, FusionOrderPerson{ID: 3})
 	if keep.ID != 3 || absorb.ID != 5 {
 		t.Errorf("the older kept: %d %d", keep.ID, absorb.ID)
@@ -112,7 +101,6 @@ func TestFusionOrderPutsTheQualifiedFirst(t *testing.T) {
 	}
 }
 
-// fusionPlanRow builds one row of the planner input.
 func fusionPlanRow(id int64, fields ...func(*FusionRow)) FusionRow {
 	row := FusionRow{ID: id}
 	for _, field := range fields {
@@ -148,17 +136,13 @@ func TestPlanFusionVersionedTablesReportHistoryAndCloseDuplicates(t *testing.T) 
 	if len(plan.Actions) != 3 {
 		t.Fatalf("three actions: %v", plan.Actions)
 	}
-	// The same identifier in another case closes (the key lowercases and trims the value, the
-	// reason keeps the row as written).
 	if plan.Actions[0].ID != 21 || plan.Actions[0].Action != "fermer" ||
 		plan.Actions[0].Reason == nil || !strings.Contains(*plan.Actions[0].Reason, "mail SHARED@EXAMPLE.TEST") {
 		t.Errorf("the duplicate identifier: %+v", plan.Actions[0])
 	}
-	// The new identifier is reported.
 	if plan.Actions[1].ID != 22 || plan.Actions[1].Action != "reporter" || plan.Actions[1].Reason != nil {
 		t.Errorf("the new identifier: %+v", plan.Actions[1])
 	}
-	// The history is reported with the marker reason.
 	if plan.Actions[2].ID != 23 || plan.Actions[2].Action != "reporter" ||
 		plan.Actions[2].Reason == nil || *plan.Actions[2].Reason != "historique" {
 		t.Errorf("the history: %+v", plan.Actions[2])
@@ -166,7 +150,6 @@ func TestPlanFusionVersionedTablesReportHistoryAndCloseDuplicates(t *testing.T) 
 	if len(plan.Conflicts) != 1 || plan.Conflicts[0].ID != 21 {
 		t.Errorf("the conflict is the closing: %v", plan.Conflicts)
 	}
-	// The counts name the table and column, one number per action.
 	counts, ok := plan.Counts.Get("identite.personne_id")
 	if !ok || counts.Kind != ValueObject {
 		t.Fatalf("the counts name the table and column: %v", plan.Counts.Keys())
@@ -220,23 +203,19 @@ func TestPlanFusionConfianceKeepsOneCurrentTrust(t *testing.T) {
 	level := func(l *string) func(*FusionRow) {
 		return func(r *FusionRow) { r.Level = l }
 	}
-	// The kept one is qualified: the absorbed closes, the kept prevails.
 	actions := plan([]FusionRow{fusionPlanRow(11, level(high))}, []FusionRow{fusionPlanRow(21, level(toQualify))})
 	if len(actions) != 1 || actions[0].ID != 21 || actions[0].Action != "fermer" {
 		t.Errorf("the qualified kept prevails: %v", actions)
 	}
-	// The kept one is not qualified, the absorbed is: the kept closes, the absorbed is reported.
 	actions = plan([]FusionRow{fusionPlanRow(11, level(toQualify))}, []FusionRow{fusionPlanRow(21, level(high))})
 	if len(actions) != 2 || actions[0].ID != 11 || actions[0].Action != "fermer" ||
 		actions[1].ID != 21 || actions[1].Action != "reporter" {
 		t.Errorf("the qualified absorbed replaces: %v", actions)
 	}
-	// Neither has a current trust row: the history is reported, nothing stands.
 	actions = plan(nil, nil)
 	if len(actions) != 0 {
 		t.Errorf("no trust rows: %v", actions)
 	}
-	// The absorbed has only history: it is reported, nothing closes.
 	actions = plan([]FusionRow{fusionPlanRow(11, level(high))},
 		[]FusionRow{fusionPlanRow(21, level(toQualify), func(r *FusionRow) { r.ValidUntil = fusionTextPtr("2026-01-01T00:00:00Z") })})
 	if len(actions) != 1 || actions[0].ID != 21 || actions[0].Action != "reporter" ||
@@ -260,19 +239,16 @@ func TestPlanFusionRelationsNeverLeaveTheAbsorbedAlone(t *testing.T) {
 					}),
 				},
 				Absorbe: []FusionRow{
-					// A self-relation after the move closes and stays.
 					fusionPlanRow(21, func(r *FusionRow) {
 						r.Type = fusionTextPtr("connait")
 						r.FromID = fusionInt64Ptr(2)
 						r.ToID = fusionInt64Ptr(2)
 					}),
-					// The relation the kept one already holds (2→3 becomes 1→3) closes.
 					fusionPlanRow(22, func(r *FusionRow) {
 						r.Type = fusionTextPtr("connait")
 						r.FromID = fusionInt64Ptr(2)
 						r.ToID = fusionInt64Ptr(3)
 					}),
-					// A new one is reported.
 					fusionPlanRow(23, func(r *FusionRow) {
 						r.Type = fusionTextPtr("aime")
 						r.FromID = fusionInt64Ptr(2)
@@ -429,7 +405,6 @@ func TestPlanFusionSimplesAndAliasesAndCategory(t *testing.T) {
 		},
 	}
 	plan := PlanFusion(input, tr)
-	// The note is planned before the simples, which report by id.
 	if len(plan.Actions) != 3 {
 		t.Fatalf("three actions: %v", plan.Actions)
 	}
@@ -442,7 +417,6 @@ func TestPlanFusionSimplesAndAliasesAndCategory(t *testing.T) {
 	if plan.Actions[2].Table != "message" || plan.Actions[2].Column != "auteur_personne_id" || plan.Actions[2].ID != 32 {
 		t.Errorf("the message: %+v", plan.Actions[2])
 	}
-	// The absorbed name and slug become aliases of the kept one.
 	if len(plan.AliasToAdd) != 2 {
 		t.Fatalf("two aliases: %v", plan.AliasToAdd)
 	}
@@ -453,7 +427,6 @@ func TestPlanFusionSimplesAndAliasesAndCategory(t *testing.T) {
 	if plan.AliasToAdd[1].Alias != "gone" || plan.AliasToAdd[1].Normalized != "gone" {
 		t.Errorf("the slug alias: %+v", plan.AliasToAdd[1])
 	}
-	// The category is taken over when the kept one has none.
 	if plan.Category == nil || *plan.Category != "client" {
 		t.Errorf("the category: %v", plan.Category)
 	}
@@ -484,7 +457,6 @@ func TestPlanFusionAliasAlreadyCarriedIsNotAdded(t *testing.T) {
 			},
 		},
 	}
-	// The absorbed name and slug already exist as aliases: neither is added again.
 	if plan := PlanFusion(input, tr); len(plan.AliasToAdd) != 0 {
 		t.Fatalf("no alias to add: %v", plan.AliasToAdd)
 	}

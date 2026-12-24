@@ -1,6 +1,3 @@
-// What the rights Microsoft returned say of the levels chosen for the account (visum#908): which of them go past the
-// setting, and who holds each part back. Never claim more than the rights show. Pure.
-
 package m365
 
 import (
@@ -10,22 +7,18 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// Who holds a part to its level.
 const (
 	LockToken = "token" // the current token does not allow more; the consent given at Microsoft may be wider
-	LockVisum = "visum" // the rights allow more, or nothing tells: Visum alone refuses
+	LockVisum = "visum"
 )
 
-// unusedRights are asked of a connection without levels and read by no code: wider than any level, they open no write.
+// Asked of a connection without levels, read by no code: they open no write.
 var unusedRights = []string{"Contacts.Read", "People.Read", "Tasks.Read", "Notes.Read"}
 
-// topLevels are the levels that hold nothing back.
 var topLevels = map[core.Part]core.PartLevel{core.PartMail: core.LevelSend, core.PartCalendar: core.LevelWrite,
 	core.PartChat: core.LevelSend}
 
-// Locks compares the rights granted with the chosen levels. locks holds each part whose level holds something back;
-// wider are the rights beyond the setting. Without any right to read (never signed in, or Microsoft named none),
-// every lock is Visum's. A right this connector does not know may allow anything: every lock is then Visum's.
+// Without a known right to read, or with a right this connector does not know, every lock is Visum's: never announce more than the rights show.
 func Locks(parts core.AccountParts, granted []string) (locks map[core.Part]string, wider []string) {
 	locks, wider = map[core.Part]string{}, []string{}
 	held := []core.Part{}
@@ -60,7 +53,6 @@ func Locks(parts core.AccountParts, granted []string) (locks map[core.Part]strin
 	return locks, wider
 }
 
-// partOfRight is the part a right of the table belongs to.
 func partOfRight(name string) (core.Part, bool) {
 	for right, wanted := range partRights {
 		if strings.EqualFold(right, name) {

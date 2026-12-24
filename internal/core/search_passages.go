@@ -1,8 +1,4 @@
-// A text cut into passages (ported from `assistant/noyau/passages.py`): one vector each, so a vector of a
-// whole text does not have to speak for what one of its lines says. Pure: the cut falls on an empty line, a
-// list item, the end of a sentence, and in the middle of a long sentence only when nothing else will do; a
-// short piece joins its neighbor. Lengths count code points, as Python counts characters; the cuts the
-// reference makes with look-ahead patterns are spelled by hand here, the patterns refuse look-arounds.
+// Passage lengths count code points, as Python counts characters.
 
 package core
 
@@ -11,21 +7,17 @@ import (
 	"unicode"
 )
 
-// The passage cut constants (`VERSION`, `TAILLE`, `COURT` of the reference): the version rises when the
-// cut changes and the passages are made again.
+// The version rises when the cut changes: passages are then made again.
 const (
 	PassageVersion    = 1
 	PassageMaxChars   = 350
 	PassageShortChars = 60
 )
 
-// passageRunes is a text as code points, the unit every length here counts.
 func passageRunes(text string) []rune { return []rune(text) }
 
-// passageTrim is the strip of the reference: Unicode whitespace at both ends.
 func passageTrim(text string) string { return strings.TrimFunc(text, unicode.IsSpace) }
 
-// isPassageListBullet reports whether r opens a list item in the reference pattern.
 func isPassageListBullet(r rune) bool {
 	switch r {
 	case '-', '–', '•', '*', '·', '‣', '▪', 'o':
@@ -34,8 +26,6 @@ func isPassageListBullet(r rune) bool {
 	return false
 }
 
-// passageListAt reports whether the text after a line break opens a list item: blanks, then a bullet or a
-// one-or-two-digit number marker, then a blank. The marker stays in the next block.
 func passageListAt(runes []rune, at int) bool {
 	i := at
 	for i < len(runes) && (runes[i] == ' ' || runes[i] == '\t') {
@@ -61,9 +51,6 @@ func passageListAt(runes []rune, at int) bool {
 	return i+1 < len(runes) && (runes[i+1] == ' ' || runes[i+1] == '\t' || runes[i+1] == '\u00a0')
 }
 
-// blankLineEnd is the end of the blank-line separator starting at the line break at i, the way the greedy
-// reference pattern eats it: the whitespace run from i holds at least one more line break, and the match
-// ends after the last line break of the run.
 func blankLineEnd(runes []rune, at int) (int, bool) {
 	lastBreak := -1
 	j := at
@@ -79,7 +66,6 @@ func blankLineEnd(runes []rune, at int) (int, bool) {
 	return lastBreak + 1, true
 }
 
-// splitPassageBlocks cuts a text at its blank lines and list items (`_BLOC` of the reference).
 func splitPassageBlocks(text string) []string {
 	runes := passageRunes(text)
 	var blocks []string
@@ -106,7 +92,6 @@ func splitPassageBlocks(text string) []string {
 	return append(blocks, string(runes[start:]))
 }
 
-// isPassageSentenceEnd reports whether r closes a sentence for the cut.
 func isPassageSentenceEnd(r rune) bool {
 	switch r {
 	case '.', '!', '?', '…', ';':
@@ -115,7 +100,6 @@ func isPassageSentenceEnd(r rune) bool {
 	return false
 }
 
-// splitPassageSentences cuts a block at the ends of its sentences and its line breaks (`_FIN`).
 func splitPassageSentences(block string) []string {
 	runes := passageRunes(block)
 	var parts []string
@@ -144,8 +128,6 @@ func splitPassageSentences(block string) []string {
 	return append(parts, string(runes[start:]))
 }
 
-// cutLongBlock cuts one block at the ends of its sentences, each piece as long as it can be under the
-// passage size (`couper`).
 func cutLongBlock(block string) []string {
 	var out []string
 	current := ""
@@ -182,8 +164,6 @@ func cutLongBlock(block string) []string {
 	return out
 }
 
-// SplitPassages cuts a text into passages, in order, without its title (`decouper`). Nothing is lost and
-// no passage exceeds PassageMaxChars.
 func SplitPassages(text string) []string {
 	out := []string{}
 	for _, block := range splitPassageBlocks(text) {

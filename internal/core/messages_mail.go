@@ -1,8 +1,3 @@
-// Read-only mail helpers (ported from the reading half of `assistant/noyau/mail.py` and the search query
-// of `services_etat.requete_fts`), pure: address normalization and domains, the configured blocklist, the
-// attachments-to-list signal, and the safe free-text query. Outbound mail composition and its pre-flight
-// seal belong to the sending units, not here.
-
 package core
 
 import (
@@ -12,14 +7,11 @@ import (
 	"unicode"
 )
 
-// mailAddressPart is one address part's negated class: one @, the Python `\s` set (`guardSpaceSet`: Go's `\s` is
-// ASCII only) and the separators a plausible address excludes.
+// Go's \s is ASCII only, so guardSpaceSet supplies the Python whitespace set.
 var mailAddressPart = "[^@" + guardSpaceSet + "<>,;\"']"
 
-// The address shape of the reference: no spaces or separators around one @ and a dot in the domain.
 var mailAddressPattern = regexp.MustCompile("^" + mailAddressPart + "+@" + mailAddressPart + "+\\." + mailAddressPart + "+$")
 
-// NormalizeMailAddress is a lower-case trimmed address, or false when it is not a plausible address.
 func NormalizeMailAddress(address string) (string, bool) {
 	normalized := lowerText(pythonStrip(address))
 	if mailAddressPattern.MatchString(normalized) {
@@ -28,7 +20,6 @@ func NormalizeMailAddress(address string) (string, bool) {
 	return "", false
 }
 
-// MailDomain is the domain of an address, or false when the address is unreadable.
 func MailDomain(address string) (string, bool) {
 	normalized, ok := NormalizeMailAddress(address)
 	if !ok {
@@ -38,21 +29,18 @@ func MailDomain(address string) (string, bool) {
 	return normalized[at+1:], true
 }
 
-// MailRecipients is the three declared roles of a mail, for the read-side checks.
 type MailRecipients struct {
 	To  []string `json:"to,omitempty"`
 	Cc  []string `json:"cc,omitempty"`
 	Bcc []string `json:"bcc,omitempty"`
 }
 
-// DomainAlert is one recipient outside a domain.
 type DomainAlert struct {
 	Address string `json:"address"`
 	Role    string `json:"role"`
 }
 
-// DomainAlerts is the recipients outside the owner domain (a warning, never a block). An unknown owner
-// domain flags everyone.
+// A warning, never a block. An unknown owner domain flags every recipient.
 func DomainAlerts(recipients MailRecipients, ownerDomain string) []DomainAlert {
 	domain := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(ownerDomain, "@")))
 	out := []DomainAlert{}
@@ -70,7 +58,6 @@ func DomainAlerts(recipients MailRecipients, ownerDomain string) []DomainAlert {
 	return out
 }
 
-// ParseBlocklist reads the configured blocklist value (comma, semicolon or space separated) to patterns.
 func ParseBlocklist(text string) []string {
 	fields := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
 		return r == ',' || r == ';' || unicode.IsSpace(r)
@@ -84,15 +71,13 @@ func ParseBlocklist(text string) []string {
 	return out
 }
 
-// BlocklistHit is one blocked recipient and the pattern that matched it.
 type BlocklistHit struct {
 	Address string `json:"address"`
 	Pattern string `json:"pattern"`
 	Role    string `json:"role"`
 }
 
-// BlocklistHits is the recipients a blocklist pattern matches: an exact address when the pattern holds
-// an @ past any leading one, else the domain and its subdomains.
+// A pattern with an @ matches one address; any other matches the domain and its subdomains.
 func BlocklistHits(recipients MailRecipients, patterns []string) []BlocklistHit {
 	cleaned := []string{}
 	for _, pattern := range patterns {
@@ -127,19 +112,16 @@ func BlocklistHits(recipients MailRecipients, patterns []string) []BlocklistHit 
 	return out
 }
 
-// AttachmentsToList is the signal that a mail has attachments and none is known: the history shows
-// "attachments not listed", never an empty list read as "no attachment".
+// Attachments exist but none is listed: shown as not listed, never read as no attachment.
 func AttachmentsToList(hasAttachments bool, knownCount int) bool {
 	return hasAttachments && knownCount == 0
 }
 
-// HasInlineMark reports whether an attachment is an inline image (it carries a content id).
 func HasInlineMark(contentID *string) bool {
 	return contentID != nil && *contentID != ""
 }
 
-// FTSQuery is a safe free-text query for the message index: each word quoted, joined as an AND. An empty
-// text is refused.
+// Each word is quoted and joined as AND, so the text cannot reach FTS syntax. An empty text is refused.
 func FTSQuery(text string) (string, error) {
 	words := wordRuns(text)
 	if len(words) == 0 {
@@ -152,7 +134,6 @@ func FTSQuery(text string) (string, error) {
 	return strings.Join(quoted, " "), nil
 }
 
-// wordRuns splits a text into its word runs, in order.
 func wordRuns(text string) []string {
 	out := []string{}
 	var current []rune

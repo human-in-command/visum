@@ -322,7 +322,6 @@ func TestWhatsAppRegistryAndSettings(t *testing.T) {
 		t.Fatalf("unexpected capabilities: %+v", caps)
 	}
 
-	// Secret redaction under every formatting verb and JSON encoding.
 	wa := c.(*Connector)
 	for _, rendered := range []string{
 		fmt.Sprint(wa),
@@ -343,7 +342,6 @@ func TestWhatsAppRegistryAndSettings(t *testing.T) {
 		t.Fatalf("json.Marshal leaked or failed: %v %s", err, rawJSON)
 	}
 
-	// Missing WHATSAPP_URL refuses without exposing secrets.
 	missing := baseSettings()
 	missing["WHATSAPP_URL"] = ""
 	if _, err := openWithTransport(t, missing, contracttest.NewTape(), nil); err == nil {
@@ -355,7 +353,6 @@ func TestWhatsAppRegistryAndSettings(t *testing.T) {
 		}
 	}
 
-	// Public HTTP URL and credentials in URL are refused.
 	for _, badURL := range []string{"http://public.example.com", "https://user:pass@gowa.example.test"} {
 		bad := baseSettings()
 		bad["WHATSAPP_URL"] = badURL
@@ -369,7 +366,6 @@ func TestWhatsAppRegistryAndSettings(t *testing.T) {
 		}
 	}
 
-	// Default draft mode + national phone using [general] default_country_code.
 	draft := baseSettings()
 	delete(draft, "ENVOI")
 	draft["WHATSAPP_PHONE"] = "06 39 98 00 01"
@@ -402,7 +398,6 @@ func TestWhatsAppPureParsing(t *testing.T) {
 		t.Fatal("unexpected isIgnoredJID result")
 	}
 
-	// Opaque @lid identities with identical display names never merge and derive no phone.
 	m1, ok1 := parseMessage(map[string]any{
 		"id": "A1", "chat_jid": testGroupJID, "sender_jid": "9988776655@lid",
 		"sender_display_name": "Same Name", "content": "one", "timestamp": "2026-01-15T08:00:00Z",
@@ -426,7 +421,6 @@ func TestWhatsAppPureParsing(t *testing.T) {
 		t.Fatalf("explicit phone or epoch ms failed: %+v", m3)
 	}
 
-	// Reply prefix trims only "wa:", preserving IDs starting with "w"/"a".
 	r1, ok := parseMessage(map[string]any{
 		"id": "R1", "chat_jid": testNadiaJID, "sender_jid": testNadiaJID,
 		"content": "reply", "timestamp": "2026-01-15T09:00:00Z",
@@ -441,7 +435,6 @@ func TestWhatsAppPureParsing(t *testing.T) {
 		t.Fatalf("unexpected ReplyToRef: r1=%q r2=%q", r1.ReplyToRef, r2.ReplyToRef)
 	}
 
-	// Call logs and status/newsletter messages are ignored.
 	if _, ok := parseMessage(map[string]any{
 		"id": "C1", "chat_jid": testNadiaJID, "sender_jid": testNadiaJID,
 		"timestamp": "2026-01-15T09:00:00Z", "media_type": "call",
@@ -449,7 +442,6 @@ func TestWhatsAppPureParsing(t *testing.T) {
 		t.Fatal("expected call log to be ignored")
 	}
 
-	// Body truncation counts runes, not bytes.
 	longBody := strings.Repeat("é", core.SourceBodyMaxRunes+50)
 	longMsg, ok := parseMessage(map[string]any{
 		"id": "L1", "chat_jid": testNadiaJID, "sender_jid": testNadiaJID,
@@ -459,7 +451,6 @@ func TestWhatsAppPureParsing(t *testing.T) {
 		t.Fatalf("expected truncated rune count %d, got %d", core.SourceBodyMaxRunes, len([]rune(longMsg.Body)))
 	}
 
-	// safeServerPath rejects escapes.
 	if got, err := safeServerPath("statics/media/x/note.ogg"); err != nil || got != "statics/media/x/note.ogg" {
 		t.Fatalf("safeServerPath valid failed: %q, %v", got, err)
 	}

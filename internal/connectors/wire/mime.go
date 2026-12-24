@@ -1,6 +1,3 @@
-// The decoding of a mail part (RFC 2045 and 2047), shared by the adapters that read a raw mail: charsets, encoded header
-// words, transfer encodings and file names.
-
 package wire
 
 import (
@@ -12,7 +9,6 @@ import (
 	"strings"
 )
 
-// windows1252Extra maps bytes 0x80..0x9F to Unicode runes; 0xA0..0xFF match Unicode code points directly.
 var windows1252Extra = [32]rune{
 	0x20AC, 0xFFFD, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
 	0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0xFFFD, 0x017D, 0xFFFD,
@@ -20,7 +16,7 @@ var windows1252Extra = [32]rune{
 	0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0xFFFD, 0x017E, 0x0178,
 }
 
-// DecodeCharset is the text of raw in a declared charset. An unknown one is read as UTF-8, what is not valid replaced.
+// An unknown one is read as UTF-8; what is not valid is replaced.
 func DecodeCharset(raw []byte, charset string) string {
 	cs := strings.ToLower(strings.TrimSpace(charset))
 	switch cs {
@@ -75,7 +71,6 @@ func DecodeCharset(raw []byte, charset string) string {
 	}
 }
 
-// HeaderWords decodes the encoded words of a header (RFC 2047), in the charsets DecodeCharset knows.
 var HeaderWords = mime.WordDecoder{
 	CharsetReader: func(charset string, input io.Reader) (io.Reader, error) {
 		raw, err := io.ReadAll(input)
@@ -86,7 +81,7 @@ var HeaderWords = mime.WordDecoder{
 	},
 }
 
-// DecodeHeader is a header with its encoded words decoded, as it is when one cannot be.
+// An encoded word that cannot be decoded is kept as it is.
 func DecodeHeader(raw string) string {
 	if raw == "" {
 		return ""
@@ -98,7 +93,7 @@ func DecodeHeader(raw string) string {
 	return decoded
 }
 
-// DecodeTransfer undoes the Content-Transfer-Encoding of a part; what cannot be decoded is given as it is.
+// What cannot be decoded is given as it is.
 func DecodeTransfer(raw []byte, encoding string) []byte {
 	switch strings.ToLower(strings.TrimSpace(encoding)) {
 	case "base64":
@@ -126,7 +121,6 @@ func DecodeTransfer(raw []byte, encoding string) []byte {
 	}
 }
 
-// PartFileName is the name of a part: the one of its disposition, else the one of its type.
 func PartFileName(dispName, paramName string) string {
 	if name := strings.TrimSpace(DecodeHeader(dispName)); name != "" {
 		return name

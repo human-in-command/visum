@@ -80,9 +80,6 @@ func TestParseWriteJournalAndDecideMessageSender(t *testing.T) {
 	}
 }
 
-// TestParseWriteJournalIgnoresNonTeamsKinds is the #724 guard: a WhatsApp send line
-// (whatsapp-chat) is not a Microsoft 365 write type, so it can never be taken for a Teams write
-// and never attributes a sender through the write journal.
 func TestParseWriteJournalIgnoresNonTeamsKinds(t *testing.T) {
 	journal := "" +
 		"2026-10-16 09:58:00Z\twhatsapp-chat\tProjet Alpha\n" +
@@ -130,9 +127,8 @@ func TestHasAgentMarkCustomAndNotesAuthor(t *testing.T) {
 }
 
 func TestAuthorNature(t *testing.T) {
-	// visum#355 / #669: no auto-classification by address/number heuristics; every new
-	// sender defaults to NatureHuman unless the owner explicitly declared NatureMachine
-	// (or liste) on the person record.
+	// visum#355 / #669: no auto-classification by address or number heuristics: a new sender is
+	// NatureHuman unless the owner declared NatureMachine or liste on the person record.
 	cases := []struct {
 		name, display, mail, acct, phone, msgID, cc, want string
 	}{
@@ -168,13 +164,11 @@ func TestAuthorIdentifiersAndDecideAttachment(t *testing.T) {
 		t.Fatalf("AuthorIdentifiers:\n got %+v\nwant %+v", idents, want)
 	}
 
-	// Negative: empty identifiers -> unknown (display name never attaches).
 	way, pid, free := DecideAuthorAttachment(nil)
 	if way != AttachUnknown || pid != nil || len(free) != 0 {
 		t.Fatalf("empty identifiers: got (%q, %v, %+v)", way, pid, free)
 	}
 
-	// All unclaimed -> create.
 	way, pid, free = DecideAuthorAttachment([]ResolvedIdentifier{
 		{Type: "compte_id", Value: "acct-1"}, //nolint:misspell // stored identity type shared with Python
 		{Type: "mail", Value: "alice@example.com"},
@@ -183,7 +177,6 @@ func TestAuthorIdentifiersAndDecideAttachment(t *testing.T) {
 		t.Fatalf("all free: got (%q, %v, %+v)", way, pid, free)
 	}
 
-	// Conflict: two identifiers belong to two different persons -> first wins, second is NOT stolen.
 	p1, p2 := int64(10), int64(20)
 	way, pid, free = DecideAuthorAttachment([]ResolvedIdentifier{
 		{Type: "compte_id", Value: "acct-1", PersonID: &p1}, //nolint:misspell // stored identity type shared with Python
@@ -224,23 +217,18 @@ func TestMatchChannelMember(t *testing.T) {
 		{ID: 3, Name: "Sam Lee", Mail: "sam@example.com", AccountRef: ""},
 		{ID: 4, Name: "No Mail", Mail: "", AccountRef: ""},
 	}
-	// Exact account ref match.
 	if m := MatchChannelMember(rows, SourcePerson{AccountID: "acct-2", Name: "Other"}); m == nil || m.ID != 2 {
 		t.Fatalf("account match: got %+v, want ID 2", m)
 	}
-	// Negative: different account ref must NOT match row 1 even with same mail.
 	if m := MatchChannelMember(rows, SourcePerson{AccountID: "acct-99", Mail: "alex@example.com"}); m != nil {
 		t.Fatalf("conflicting account ref must not match: got %+v", m)
 	}
-	// New account ref can backfill row 3 (which has no AccountRef yet) via mail.
 	if m := MatchChannelMember(rows, SourcePerson{AccountID: "acct-3", Mail: "SAM@example.com"}); m == nil || m.ID != 3 {
 		t.Fatalf("mail match without ref conflict: got %+v, want ID 3", m)
 	}
-	// Address-less member matches row 4 by normalized name.
 	if m := MatchChannelMember(rows, SourcePerson{Name: "  no   mail "}); m == nil || m.ID != 4 {
 		t.Fatalf("address-less name match: got %+v, want ID 4", m)
 	}
-	// Negative: member with a mail does NOT fall back to name-only row 4.
 	if m := MatchChannelMember(rows, SourcePerson{Name: "No Mail", Mail: "other@example.com"}); m != nil {
 		t.Fatalf("mail-bearing member must not match name-only row: got %+v", m)
 	}

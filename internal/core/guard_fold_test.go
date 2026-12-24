@@ -8,7 +8,6 @@ import (
 	"unicode/utf8"
 )
 
-// TestFolds holds the answers of Python's `str.casefold` and of `normaliser` on the same texts.
 func TestFolds(t *testing.T) {
 	for _, c := range []struct{ text, cased, term string }{
 		{"\u00c9lys\u00e9e", "\u00e9lys\u00e9e", "elysee"},
@@ -46,7 +45,6 @@ func TestFolds(t *testing.T) {
 	}
 }
 
-// TestFoldTables checks that the generated tables are whole: every code point once, none empty but by design.
 func TestFoldTables(t *testing.T) {
 	for _, c := range []struct {
 		name, data string
@@ -74,7 +72,6 @@ func TestFoldTables(t *testing.T) {
 	}
 }
 
-// TestFoldKeyTellsPeopleApart checks that two different addresses never read as one.
 func TestFoldKeyTellsPeopleApart(t *testing.T) {
 	if foldKey(" A@Example.com\t") != foldKey("a@example.COM") {
 		t.Error("case and outer blanks must not count")
@@ -89,7 +86,6 @@ func TestFoldKeyTellsPeopleApart(t *testing.T) {
 	}
 }
 
-// TestForbiddenTermsIn checks every way a forbidden term may hide, and what only looks like one.
 func TestForbiddenTermsIn(t *testing.T) {
 	for _, c := range []struct {
 		term, text string
@@ -112,7 +108,7 @@ func TestForbiddenTermsIn(t *testing.T) {
 		{"finance", "the ﬁnance team", true},
 		{"strasse", "Hauptstraße, Straße 4", true},
 		{"room 10", "see Room 10 here", true},
-		{"room 10", "see Room 100 here", true}, // not one word: found anywhere, as in Python
+		{"room 10", "see Room 100 here", true},
 		{"a+b", "xa+by", true},
 		{"한국", "한국 here", true},
 		{"", "anything", false},
@@ -133,7 +129,6 @@ func TestForbiddenTermsIn(t *testing.T) {
 	}
 }
 
-// TestIgnoreCase checks that a pattern folds its letters as Python's `re.IGNORECASE` does, and no others.
 func TestIgnoreCase(t *testing.T) {
 	pattern := ignoreCase(`^(?:link|INSERT)$`)
 	for text, want := range map[string]bool{
@@ -146,7 +141,6 @@ func TestIgnoreCase(t *testing.T) {
 	}
 }
 
-// TestFindAccepted checks that a refused match does not hide the next one that starts inside it.
 func TestFindAccepted(t *testing.T) {
 	stars := regexp.MustCompile(`\*[^*]+\*`)
 	tight := func(text string) func([]int) bool {

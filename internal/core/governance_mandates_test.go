@@ -1,5 +1,3 @@
-// Pure unit tests of mandates, approvals and phase: acceptance rules, effective expiry,
-// review due dates, and the reporting of each phase.
 package core
 
 import (

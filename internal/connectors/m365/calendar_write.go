@@ -1,6 +1,4 @@
-// The writes of the calendar (ported from `repondre_evenement`, `creer_evenement`, `creer_reunion`, `modifier_evenement`
-// and `supprimer_evenement` of `assistant/connecteurs/m365/connecteur.py`, and from the bodies of `analyse.py`). Each one
-// is a single request: Microsoft itself tells the people it concerns.
+// Each write is one request: Microsoft notifies the attendees itself.
 
 package m365
 
@@ -14,11 +12,9 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// answerVerbs are the answers to an invitation, as Graph names them.
 var answerVerbs = map[string]string{core.CalendarAnswerAccept: "accept", core.CalendarAnswerDecline: "decline",
 	core.CalendarAnswerTentative: "tentativelyAccept"}
 
-// inviteeTypes are the roles of an invitee, as Graph names them.
 var inviteeTypes = map[string]string{core.InviteeRequired: "required", core.InviteeOptional: "optional"}
 
 var shownAsValues = []string{"free", "tentative", "busy", "oof", "workingElsewhere"}
@@ -27,10 +23,8 @@ const defaultShownAs = "busy"
 
 var _ core.ConnectorCalendarWrite = (*Connector)(nil)
 
-// eventBody is what a write sets of an event, under the names of Graph.
 type eventBody map[string]any
 
-// WriteCalendar answers an invitation, or creates, changes or deletes an event.
 func (c *Connector) WriteCalendar(ctx context.Context, authorization core.WriteAuthorization, write core.CalendarWrite) (core.CalendarReceipt, error) {
 	if err := authorization.Permit(core.PreflightActionAgenda, core.WriteCalendarRef(write.EventRef), c.environment.Translator); err != nil {
 		return core.CalendarReceipt{}, err
@@ -69,7 +63,6 @@ func (c *Connector) WriteCalendar(ctx context.Context, authorization core.WriteA
 	return receipt, nil
 }
 
-// calendarRequest is the request of a write. body is nil when it has none.
 func (c *Connector) calendarRequest(write core.CalendarWrite) (method, address string, body any, err error) {
 	event := "/me/events/" + escapeID(write.EventRef)
 	var content eventBody
@@ -102,7 +95,6 @@ func (c *Connector) calendarRequest(write core.CalendarWrite) (method, address s
 	return "", "", nil, c.refusal("msg.mail.unknown_operation", core.StringParam("operation", core.PythonRepr(write.Operation)))
 }
 
-// blockBody is a block of time of the owner: its subject is marked, and it invites nobody.
 func (c *Connector) blockBody(fields core.CalendarFields) (eventBody, error) {
 	allDay := isSet(fields.AllDay)
 	body, err := c.newEventBody(fields, allDay, map[string]bool{"agenda": fields.Calendar != nil, "invites": len(fields.Invitees) > 0,
@@ -123,7 +115,7 @@ func (c *Connector) blockBody(fields core.CalendarFields) (eventBody, error) {
 	return body, nil
 }
 
-// meetingBody is a meeting: others see its subject, so it carries no mark, and Microsoft invites each of them.
+// Others see its subject, so a meeting carries no mark.
 func (c *Connector) meetingBody(fields core.CalendarFields) (eventBody, error) {
 	subject := strings.TrimSpace(textOf(fields.Subject))
 	if subject == "" {
@@ -158,8 +150,7 @@ func (c *Connector) meetingBody(fields core.CalendarFields) (eventBody, error) {
 	return body, nil
 }
 
-// newEventBody is what a block and a meeting share. unfit are the fields that this one cannot carry, and whether they
-// were given: none is dropped in silence.
+// Fields this kind of event cannot carry are refused, never dropped in silence.
 func (c *Connector) newEventBody(fields core.CalendarFields, allDay bool, unfit map[string]bool) (eventBody, error) {
 	if err := c.refuseFields(unfit); err != nil {
 		return nil, err
@@ -182,7 +173,7 @@ func (c *Connector) newEventBody(fields core.CalendarFields, allDay bool, unfit 
 	return body, nil
 }
 
-// changeBody is the fields to change, and no other. The subject is sent as it is given: the mark of a block is in it.
+// The subject goes as given: the mark of a block is in it.
 func (c *Connector) changeBody(fields core.CalendarFields) (eventBody, error) {
 	if err := c.refuseFields(map[string]bool{"agenda": fields.Calendar != nil, "invites": fields.Invitees != nil,
 		"teams": fields.Teams != nil}); err != nil {
@@ -237,7 +228,6 @@ func (c *Connector) refuseFields(given map[string]bool) error {
 	return c.refusal("msg.m365_analyse.fields_not_modifiable", core.StringParam("fields", strings.Join(names, ", ")))
 }
 
-// setTimes sets the bounds that are given, and checks their order when both are.
 func (c *Connector) setTimes(body eventBody, start, end *string, allDay bool) error {
 	var first, last time.Time
 	for _, bound := range []struct {
@@ -263,7 +253,6 @@ func (c *Connector) setTimes(body eventBody, start, end *string, allDay bool) er
 	return nil
 }
 
-// eventTime is an instant as Graph takes it: in UTC, or for a whole day, midnight in the zone of the owner, by its name.
 func (c *Connector) eventTime(at time.Time, allDay bool) (graphTime, error) {
 	const wallTime = "2006-01-02T15:04:05"
 	if !allDay {

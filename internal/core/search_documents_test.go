@@ -1,8 +1,3 @@
-// Unit tests of the indexed documents and the indexing plan (ported from tests/test_lot_n15.py,
-// tests/test_lot_n16.py and tests/test_passages.py): the message, topic, case, rule, note and event
-// documents, the person document, the passages of a document, the sealed banner, and the latest versions
-// of a proposal.
-
 package core
 
 import (
@@ -277,7 +272,6 @@ func TestSearchTextHelpers(t *testing.T) {
 	if got := CleanSearchText("  a \n\n b\tc "); got != "a b c" {
 		t.Errorf("clean: got %q", got)
 	}
-	// the hash of a head rests on it: byte for byte, invalid bytes and Unicode spaces included
 	for text, want := range map[string]string{
 		"": "", " \n ": "", "a b": "a b", "a b ": "a b", " a": "a", "a  b": "a b", "\u00e9\u00a0\u2003b": "\u00e9 b",
 		"a\x1cb": "a b", "a\xff\xfe b": "a\ufffd\ufffd b", "\xff": "\ufffd", "a\u200b b": "a\u200b b",

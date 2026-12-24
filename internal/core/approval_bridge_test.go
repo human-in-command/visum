@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// bridgeObject builds a bridge answer object from key and value pairs.
 func bridgeObject(fields ...Field) Value { return ObjectValue(NewOrderedObject(fields...)) }
 
 func TestBridgeApprovalMessageReadsTheThreadWhenTheChannelIsNull(t *testing.T) {

@@ -1,8 +1,3 @@
-// `to-handle` by conversation (ported from `assistant/noyau/conversations.py`), pure: the shared triage
-// list gives one derived state per open message; here they are grouped by conversation, one entry per
-// conversation in sections, so one busy group no longer floods the list. The state of a conversation is
-// the strongest of its messages; the order inside a section is the most urgent, then the oldest waiting.
-
 package core
 
 import (
@@ -10,7 +5,6 @@ import (
 	"time"
 )
 
-// The conversation sections, in the English keys of the public surface.
 const (
 	ConversationSectionToHandle      = "to_handle"
 	ConversationSectionFirstContacts = "first_contacts"
@@ -20,10 +14,8 @@ const (
 	ConversationSectionHandled       = "handled"
 )
 
-// The first-contact cause of a message to handle.
 const ConversationFirstContactCause = "first_contact"
 
-// ConversationSections are the shown sections; ConversationAllSections adds the hidden ones.
 var ConversationSections = []string{
 	ConversationSectionToHandle, ConversationSectionFirstContacts,
 	ConversationSectionToConfirm, ConversationSectionToRead,
@@ -35,7 +27,6 @@ var ConversationAllSections = []string{
 	ConversationSectionInformational, ConversationSectionHandled,
 }
 
-// ConversationNoWaitTypes are the channel types that never await a reply.
 var ConversationNoWaitTypes = []string{"notes", "agenda"} //nolint:misspell // stored channel types, shared with Python
 
 func urgencyRank(urgency string) int {
@@ -60,8 +51,7 @@ func conversationStateRank(state string) (int, bool) {
 	return 0, false
 }
 
-// ConversationSectionOf is the section of a conversation from its state and the causes of its
-// to-handle messages. "" for a closed or unknown state.
+// "" for a closed or unknown state.
 func ConversationSectionOf(state string, toHandleCauses []string) string {
 	if state == StateToHandle && len(toHandleCauses) > 0 {
 		allFirst := true
@@ -90,7 +80,6 @@ func ConversationSectionOf(state string, toHandleCauses []string) string {
 	}
 }
 
-// ConversationMessage is one message as the grouping reads it.
 type ConversationMessage struct {
 	ID          int64
 	ChannelID   *int64
@@ -99,7 +88,6 @@ type ConversationMessage struct {
 	Urgency     string
 }
 
-// ConversationPair is a message with its derived processing state.
 type ConversationPair struct {
 	Message   ConversationMessage
 	State     string
@@ -107,13 +95,11 @@ type ConversationPair struct {
 	CoveredBy *int64
 }
 
-// ConversationChannel is the channel row a group reads its title and type from.
 type ConversationChannel struct {
 	Title *string
 	Type  string
 }
 
-// ConversationEntry is one conversation of the grouped list.
 type ConversationEntry struct {
 	Conversation   *int64
 	Title          *string
@@ -132,8 +118,6 @@ type ConversationEntry struct {
 	ToConfirmIDs   []int64
 }
 
-// GroupConversations is one entry per conversation from the shared list's pairs. Closed messages are
-// left out. The leading messages are the ones of the entry's own section.
 func GroupConversations(pairs []ConversationPair, channels map[int64]ConversationChannel) []ConversationEntry {
 	type member struct {
 		pair ConversationPair
@@ -165,7 +149,7 @@ func GroupConversations(pairs []ConversationPair, channels map[int64]Conversatio
 				members []member
 			}{key: bucketKey})
 		}
-		// An absent channel id groups with the other absent ones, as the reference groups by None.
+		// A nil channel id groups with the other nil ones.
 		buckets[at].members = append(buckets[at].members, member{pair: pair})
 	}
 	out := []ConversationEntry{}
@@ -279,8 +263,6 @@ func GroupConversations(pairs []ConversationPair, channels map[int64]Conversatio
 	return out
 }
 
-// SortConversations orders a section: the most urgent first, then the oldest waiting message, then the
-// conversation id.
 func SortConversations(entries []ConversationEntry) {
 	sort.SliceStable(entries, func(i, j int) bool {
 		if urgencyRank(entries[i].Urgency) != urgencyRank(entries[j].Urgency) {
@@ -307,8 +289,6 @@ func SortConversations(entries []ConversationEntry) {
 	})
 }
 
-// ConversationsBySection is {section: [conversations sorted]} for every section shown. Without all,
-// the hidden sections are left out.
 func ConversationsBySection(entries []ConversationEntry, all bool) map[string][]ConversationEntry {
 	names := ConversationSections
 	if all {
@@ -329,7 +309,6 @@ func ConversationsBySection(entries []ConversationEntry, all bool) map[string][]
 	return out
 }
 
-// ConversationSectionCounts is the number of conversations per section, every section present.
 func ConversationSectionCounts(entries []ConversationEntry) map[string]int {
 	out := map[string]int{}
 	for _, name := range ConversationAllSections {
@@ -343,7 +322,7 @@ func ConversationSectionCounts(entries []ConversationEntry) map[string]int {
 	return out
 }
 
-// WaitingCase is one case waiting for someone, with its deadline in working days when it has one.
+// Deadline counts are in working days.
 type WaitingCase struct {
 	CaseID      int64   `json:"case_id"`
 	Title       string  `json:"title"`
@@ -352,8 +331,7 @@ type WaitingCase struct {
 	WorkingDays *int    `json:"working_days,omitempty"`
 }
 
-// WaitingCases is the cases in state, the nearest deadline first, then by id. An unparseable deadline
-// keeps its working-days count empty.
+// An unparseable deadline leaves the working-days count empty.
 func WaitingCases(cases []CaseRow, state, nowISO string, loc *time.Location) []WaitingCase {
 	chosen := []CaseRow{}
 	for _, c := range cases {
@@ -387,7 +365,6 @@ func WaitingCases(cases []CaseRow, state, nowISO string, loc *time.Location) []W
 	return out
 }
 
-// LastWordInput is the last message of a conversation.
 type LastWordInput struct {
 	ChannelID       int64
 	Title           *string
@@ -398,13 +375,11 @@ type LastWordInput struct {
 	Mode            *string
 }
 
-// CaseDeadline is the case a conversation is attached to, for the waiting reminder.
 type CaseDeadline struct {
 	CaseID   *int64
 	Deadline *string
 }
 
-// LastWordEntry is one conversation where the last word is the owner's or the assistant's.
 type LastWordEntry struct {
 	Conversation int64   `json:"conversation"`
 	Title        *string `json:"title,omitempty"`
@@ -418,8 +393,6 @@ type LastWordEntry struct {
 	WorkingDays  *int    `json:"case_working_days,omitempty"`
 }
 
-// LastWordEntries is the conversations whose last message is the owner's or the assistant's, received
-// at sinceISO or after, oldest last word first. A meeting answer awaits nothing.
 func LastWordEntries(last []LastWordInput, sinceISO, nowISO string, loc *time.Location, deadlines map[int64]CaseDeadline) []LastWordEntry {
 	out := []LastWordEntry{}
 	for _, d := range last {
@@ -487,7 +460,7 @@ func LastWordEntries(last []LastWordInput, sinceISO, nowISO string, loc *time.Lo
 	return out
 }
 
-// ElapsedParts is how long ago an instant was: ("min", n) under an hour, ("h", n) under a day, else ("d", n).
+// The first result is the unit of n: "min" under an hour, "h" under a day, else "d".
 func ElapsedParts(iso, nowISO string) (string, int, error) {
 	at, err := ParseUTC(iso)
 	if err != nil {

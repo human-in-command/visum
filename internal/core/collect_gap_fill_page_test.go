@@ -10,8 +10,6 @@ func gapFillWindow() GapFill {
 	return GapFill{Gap: RecordedGap{Channel: "chat-a"}, From: "2026-03-01T00:00:00Z", To: "2026-03-05T00:00:00Z"}
 }
 
-// fillPartition is the partition a gap fill's page gets: HistoryPartition over the window with the exclusive end
-// GapFillEnd gives, and no collection bound.
 func fillPartition(messages []SourceMessage, fill GapFill) (kept, outside []SourceMessage) {
 	kept, outside, _ = HistoryPartition(messages, fill.From, GapFillEnd(fill.To), "")
 	return kept, outside
@@ -47,7 +45,6 @@ func TestGapFillEndOfNoBoundIsNoBound(t *testing.T) {
 }
 
 func TestGapFillPartitionIgnoresTheCollectionBound(t *testing.T) {
-	// the collection covers everything from 2026-03-04: the gap's last day is still the fill's to keep
 	messages := []SourceMessage{{Ref: "after-collection", ReceivedAt: "2026-03-04T09:00:00Z"}}
 	kept, _, left := HistoryPartition(messages, gapFillWindow().From, GapFillEnd(gapFillWindow().To), "")
 	if len(kept) != 1 || len(left) != 0 {
@@ -56,7 +53,6 @@ func TestGapFillPartitionIgnoresTheCollectionBound(t *testing.T) {
 }
 
 func TestGapWakeupsAccumulateAcrossRuns(t *testing.T) {
-	// run 1 read messages 3 and 1 before a cut; run 2 re-reads 3 and reads 2: the planner gets each message once
 	run1 := []WakeupMessage{{ID: 3}, {ID: 1}}
 	run2 := []WakeupMessage{{ID: 3}, {ID: 2}}
 	got := GapWakeupsOf(append(append([]WakeupMessage{}, run1...), run2...))
@@ -134,7 +130,7 @@ func TestGapFillDetailNamesTheChannelAndTheLocalWindow(t *testing.T) {
 
 func TestGapWakeupsPendingKeepsOpenMessagesAndMarksAnswered(t *testing.T) {
 	candidates := []WakeupMessage{{ID: 1}, {ID: 2}, {ID: 3}, {ID: 4}}
-	open := map[int64]bool{1: true, 2: true, 3: true} // 4 was closed, or is gone
+	open := map[int64]bool{1: true, 2: true, 3: true}
 	answered := map[int64]bool{2: true}
 	got := GapWakeupsPending(candidates, open, answered)
 	if len(got) != 3 {

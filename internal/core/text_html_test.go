@@ -1,5 +1,3 @@
-// Pure unit tests for MailMarkdownHTML (`assistant/noyau/texte.py:markdown_vers_html`).
-
 package core
 
 import "testing"

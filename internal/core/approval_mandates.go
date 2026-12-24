@@ -1,8 +1,3 @@
-// The matrix lines and state changes of a mandate as pure checks (ported from the write side of
-// `assistant/services_regles.py`): which options describe a line, which scope a line has, what a `--line` text
-// says, which send and mark it carries, and which state a mandate must be in for each owner decision. Pure: the
-// references a line names are resolved by the store afterwards; nothing here reads or writes anything.
-
 package core
 
 import (
@@ -10,33 +5,24 @@ import (
 	"strings"
 )
 
-// Stored values of a mandate and its lines, shared with the Python schema byte for byte.
+// Stored values, byte for byte as the Python schema has them.
 var (
-	// MandateSends are the send modes of a matrix line (`ENVOIS`).
-	MandateSends = []string{SendAuto, "proposition", "jamais"} //nolint:misspell // stored values shared with Python
-	// MandateMarks are the marks of a matrix line (`MARQUES`).
-	MandateMarks = []string{"marquee", "ninja"} //nolint:misspell // stored values shared with Python
-	// MandateSupervisions are the supervision values of a mandate (`SUPERVISIONS`).
-	MandateSupervisions = []string{SupervisionAfterEach, SupervisionAtCheckpoint, SupervisionNone, SupervisionPerPhase}
-	// MandateOrigins are the origins of a mandate.
-	MandateOrigins = []string{"titulaire", "suggere", "assistant", "import"} //nolint:misspell // stored values shared with Python
-	// IncomingWakeupActions are the actions of `wakeup incoming`.
-	IncomingWakeupActions = []string{"activer", "desactiver", "etat"} //nolint:misspell // internal values shared with Python
-	// PhaseNames are the operating phases `phase set` accepts.
-	PhaseNames = []string{PhaseAdoption, PhaseCruise}
+	MandateSends          = []string{SendAuto, "proposition", "jamais"} //nolint:misspell // stored values shared with Python
+	MandateMarks          = []string{"marquee", "ninja"}                //nolint:misspell // stored values shared with Python
+	MandateSupervisions   = []string{SupervisionAfterEach, SupervisionAtCheckpoint, SupervisionNone, SupervisionPerPhase}
+	MandateOrigins        = []string{"titulaire", "suggere", "assistant", "import"} //nolint:misspell // stored values shared with Python
+	IncomingWakeupActions = []string{"activer", "desactiver", "etat"}               //nolint:misspell // internal values shared with Python
+	PhaseNames            = []string{PhaseAdoption, PhaseCruise}
 )
 
-// MandateOriginOwner is the origin of a mandate the owner set.
 const MandateOriginOwner = "titulaire" //nolint:misspell // stored value shared with Python
 
-// mandateLineKeys maps the keys of a `--line` text to the fields of a line (`CLES_LIGNE`).
 var mandateLineKeys = map[string]string{
 	"canal": "canal", "canal-type": "canal_type", "personne": "personne", "groupe": "groupe", //nolint:misspell // internal keys shared with Python
 	"sujet": "sujet", "envoi": "envoi", "marque": "marque", "texte-marque": "texte_marque", //nolint:misspell // internal keys shared with Python
 }
 
-// MandateLineDraft is one matrix line as given, before its references are resolved. A nil field was not given;
-// an empty one was given empty.
+// A nil field was not given; an empty one was given empty.
 type MandateLineDraft struct {
 	Channel     *string
 	ChannelType *string
@@ -48,28 +34,23 @@ type MandateLineDraft struct {
 	MarkedText  *string
 }
 
-// draftScope is one scope field of a line: its internal option name and its value.
 type draftScope struct {
 	name  string
 	value *string
 }
 
-// scopes are the scope fields of a line, in the order the reference checks them (`PORTEES_LIGNE`).
 func (d MandateLineDraft) scopes() []draftScope {
 	return []draftScope{{"canal", d.Channel}, {"canal_type", d.ChannelType}, {"personne", d.Person}, //nolint:misspell // internal names shared with Python
 		{"groupe", d.Group}, {"sujet", d.Topic}} //nolint:misspell // internal names shared with Python
 }
 
-// usageError is an invalid call (`ErreurUsage` without a code).
 func usageError(reason string) error { return &AppError{Code: "usage", Reason: reason} }
 
-// lineOptionName is the English option of an internal field (`nom_option_en("--" + k.replace("_", "-"))`).
 func lineOptionName(field string, tr *Translator) string {
 	return tr.OptionName("--"+strings.ReplaceAll(field, "_", "-"), "")
 }
 
-// CheckMandateOptions refuses a scope or a mark given to `mandate set` without `--send`: it describes no line,
-// so it is refused, never ignored (`controler_options_mandat`).
+// A scope or mark without --send describes no line: refused, never ignored.
 func CheckMandateOptions(d MandateLineDraft, tr *Translator) error {
 	alone := []string{}
 	for _, s := range append(d.scopes(), draftScope{"marque", d.Mark}, draftScope{"texte_marque", d.MarkedText}) { //nolint:misspell // internal names shared with Python
@@ -84,8 +65,6 @@ func CheckMandateOptions(d MandateLineDraft, tr *Translator) error {
 	return nil
 }
 
-// ParseMandateLineText reads one `--line` text (`_ligne_depuis_texte`): `key=value` parts split by `;`, blank
-// parts skipped, keys among the line keys only. A key given twice keeps its last value.
 func ParseMandateLineText(text string, tr *Translator) (MandateLineDraft, error) {
 	raw := map[string]string{}
 	for _, part := range strings.Split(text, ";") {
@@ -120,10 +99,7 @@ func ParseMandateLineText(text string, tr *Translator) (MandateLineDraft, error)
 		MarkedText: pick("texte_marque")}, nil //nolint:misspell // internal name shared with Python
 }
 
-// CheckMandateLine checks a line before any lookup (`controler_portee` then the send and mark of `_ligne`): a
-// scope given empty, an unknown channel type, an automatic line without scope, a send or a mark outside the
-// closed lists are refused. It answers the send and the mark the line will carry; defaultMark is the configured
-// default, used when the line names none.
+// Refuses an empty scope, an unknown channel type, an automatic line without scope, or a send or mark outside its list.
 func CheckMandateLine(d MandateLineDraft, defaultMark string, tr *Translator) (string, string, error) {
 	given := false
 	for _, s := range d.scopes() {
@@ -162,12 +138,10 @@ func CheckMandateLine(d MandateLineDraft, defaultMark string, tr *Translator) (s
 	return *d.Send, mark, nil
 }
 
-// MandatePersonOrGroupError refuses a line that names a person and a group at once.
 func MandatePersonOrGroupError(tr *Translator) error {
 	return usageError(tr.T("msg.services_regles.line_person_or_group"))
 }
 
-// containsText reports whether list holds value.
 func containsText(list []string, value string) bool {
 	for _, item := range list {
 		if item == value {
@@ -177,8 +151,7 @@ func containsText(list []string, value string) bool {
 	return false
 }
 
-// MandateStateError refuses an owner decision on a mandate in another state (`_changer_etat`): a conflict, the
-// states cited by their English names in English.
+// Refuses a decision on a mandate in another state; states are cited by their English names.
 func MandateStateError(id int64, state string, expected []string, tr *Translator) error {
 	names := make([]string, len(expected))
 	for i, s := range expected {
@@ -188,19 +161,16 @@ func MandateStateError(id int64, state string, expected []string, tr *Translator
 		IntParam("id", id), StringParam("etat", tr.Value(state)), StringParam("attendu", strings.Join(names, "|")))}
 }
 
-// MandateReviewStateError refuses the review of a mandate that is not active.
 func MandateReviewStateError(id int64, state string, tr *Translator) error {
 	return &AppError{Code: codeStateConflict, Reason: tr.T("msg.services_regles.review_needs_active",
 		IntParam("id", id), StringParam("etat", tr.Value(state)))}
 }
 
-// MandateNotFoundError refuses an unknown mandate id.
 func MandateNotFoundError(id int64, tr *Translator) error {
 	return &AppError{Code: codeMandateNotFound, Reason: tr.T("msg.services_regles.mandate_not_found",
 		IntParam("id", id))}
 }
 
-// MandateReviewReason is the journal reason of a monthly review: kept, with the owner's remark when there is one.
 func MandateReviewReason(remark string, tr *Translator) string {
 	reason := tr.T("msg.services_regles.review_kept")
 	if remark != "" {
@@ -209,8 +179,7 @@ func MandateReviewReason(remark string, tr *Translator) string {
 	return reason
 }
 
-// MandateExpiry reads the optional end date of a mandate (`--expires-at`), wall time in loc without a zone. An
-// empty text is no end date.
+// Wall time in loc, no zone; an empty text is no end date.
 func MandateExpiry(text string, parse func(string) (string, error), tr *Translator) (*string, error) {
 	if text == "" {
 		return nil, nil
@@ -222,8 +191,7 @@ func MandateExpiry(text string, parse func(string) (string, error), tr *Translat
 	return &at, nil
 }
 
-// MandateOrigin is the origin a new mandate records: the one given, else the owner's when an approval backs it,
-// else the assistant's. An owner origin without an approval is refused.
+// An owner origin without an approval is refused.
 func MandateOrigin(given string, approved bool, tr *Translator) (string, error) {
 	origin := given
 	if origin == "" {
@@ -238,12 +206,10 @@ func MandateOrigin(given string, approved bool, tr *Translator) (string, error) 
 	return origin, nil
 }
 
-// MandateNeedsLineError refuses a mandate without any matrix line.
 func MandateNeedsLineError(tr *Translator) error {
 	return usageError(tr.T("msg.services_regles.mandate_needs_line"))
 }
 
-// MandateNoAutoLineError refuses `mandate topics` on a mandate without an automatic line.
 func MandateNoAutoLineError(id int64, tr *Translator) error {
 	return usageError(tr.T("msg.services_regles.no_auto_line", IntParam("id", id)))
 }

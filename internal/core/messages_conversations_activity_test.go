@@ -1,6 +1,3 @@
-// Pure unit tests of the conversation grouping and the cross-channel freshness: sections and leaders,
-// working days, the last-word list, strict id matching (never a name), the two selection modes, and the
-// collection staleness report.
 package core
 
 import (
@@ -62,7 +59,6 @@ func TestWorkingDaysBetweenAcrossAWeekend(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Friday 2026-10-16 to Monday 2026-10-19: only Monday counts.
 	days, err := WorkingDaysBetween("2026-10-16T10:00:00Z", "2026-10-19T10:00:00Z", loc)
 	if err != nil || days != 1 {
 		t.Fatalf("friday to monday: %d %v", days, err)
@@ -156,8 +152,6 @@ func TestSelectActivityPreviewAndAfterOpen(t *testing.T) {
 		PersonIDs: []int64{7}, ChannelID: &current, SinceISO: &since,
 		Mode: ActivityModeAfterOpen, MaxOpenID: &maxOpen, Seen: []string{"msg:3"},
 	})
-	// After opening, the reference keeps an unseen message received after the bound OR past the
-	// snapshot id: the seen one (past the snapshot) is skipped, the unseen received one stands.
 	if len(after) != 1 || after[0].ID != 2 {
 		t.Fatalf("seen after opening are skipped: %+v", after)
 	}
@@ -226,7 +220,6 @@ func TestFilterRelevantCollectionPassesAndFreshness(t *testing.T) {
 		}
 	}
 
-	// Stale gmail:teams / imap:teams are ignored when supportsChats returns false.
 	filtered := FilterRelevantCollectionPasses([]CollectionPass{
 		{Connector: "gmail:teams", FinishedAt: &staleAt},
 		{Connector: "imap:teams"},
@@ -238,7 +231,6 @@ func TestFilterRelevantCollectionPassesAndFreshness(t *testing.T) {
 		t.Fatalf("non-chat :teams passes must not warn, got %+v", report)
 	}
 
-	// Stale bare gmail still warns even when supportsChats("gmail") == false.
 	gmailFiltered := FilterRelevantCollectionPasses([]CollectionPass{
 		{Connector: "gmail", FinishedAt: &staleAt},
 		{Connector: "gmail:teams", FinishedAt: &staleAt},
@@ -248,7 +240,6 @@ func TestFilterRelevantCollectionPassesAndFreshness(t *testing.T) {
 		t.Fatalf("bare gmail must still warn, got %+v", report)
 	}
 
-	// Stale m365:teams, whatsapp:teams, and unknown custom:teams still warn.
 	chatFiltered := FilterRelevantCollectionPasses([]CollectionPass{
 		{Connector: "m365:teams", FinishedAt: &staleAt},
 		{Connector: "whatsapp:teams", FinishedAt: &staleAt},
@@ -259,7 +250,6 @@ func TestFilterRelevantCollectionPassesAndFreshness(t *testing.T) {
 		t.Fatalf("chat and unknown :teams passes must warn, got %+v", chatReport)
 	}
 
-	// Nil supportsChats keeps all passes unchanged.
 	all := []CollectionPass{{Connector: "gmail:teams", FinishedAt: &staleAt}}
 	if got := FilterRelevantCollectionPasses(all, nil); len(got) != 1 {
 		t.Fatalf("nil supportsChats must keep all passes, got %+v", got)

@@ -1,5 +1,3 @@
-// The keys of the parts of an account. Pure: texts in, levels out.
-
 package core
 
 import (
@@ -60,10 +58,10 @@ func TestLevelsAllow(t *testing.T) {
 		{draft, PartMail, LevelRead, true},
 		{draft, PartMail, LevelDraft, true},
 		{draft, PartMail, LevelSend, false},
-		{draft, PartChat, LevelSend, true}, // no key: nothing is restricted
+		{draft, PartChat, LevelSend, true},
 		{AccountParts{Calendar: LevelRead}, PartCalendar, LevelWrite, false},
 		{AccountParts{Chat: LevelOff}, PartChat, LevelRead, false},
-		{draft, PartMail, LevelWrite, false}, // not a level of mail
+		{draft, PartMail, LevelWrite, false},
 		{AccountParts{Mail: "bogus"}, PartMail, LevelRead, false},
 	} {
 		if got := one.parts.Allows(one.part, one.need); got != one.want {

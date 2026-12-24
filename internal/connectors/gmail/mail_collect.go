@@ -1,7 +1,3 @@
-// Mail and Google Calendar collection pass for Gmail (ported from `collecter` of
-// `assistant/connecteurs/gmail/connecteur.py`): walks mail pages down to already-seen IDs, keeps drafts/spam/trash
-// unseen, collects filtered Google calendars when authorized, and preserves per-section cursors.
-
 package gmail
 
 import (
@@ -33,7 +29,7 @@ const (
 	limitNoCalendar   = "gmail_sans_agenda"
 )
 
-// Collect runs one collection pass. Teams and notes scopes have nothing to read in Gmail.
+// Teams and notes scopes have nothing to read in Gmail.
 func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (core.Collection, error) {
 	c.api.throttle.forget()
 	out := emptyCollection()
@@ -198,7 +194,6 @@ func (c *Connector) collectMails(
 		return err
 	}
 
-	// What this pass did not read is kept for the next one, never forgotten.
 	remaining, dropped := capBacklog(queue[cut:], retry)
 	if len(dropped) > 0 {
 		out.Warnings = append(out.Warnings, c.environment.Translator.T(

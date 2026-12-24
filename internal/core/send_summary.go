@@ -1,12 +1,7 @@
-// The answer of a send checked without sending (ported from the `resume` of `cmd_envoyer` in
-// `assistant/services_envoi.py`): the mode and the mark it would leave under, the text and the body, every refusal with
-// the internal code Python keeps in its data, and the messages that arrived since the pre-flight.
-
 //nolint:misspell // the internal keys and values are French, translated at the boundary
 package core
 
-// SendSummary is what a dry run of a send reports. HTML is nil for a mail or a plain-text connector; Preflight is the
-// reference given, "" when none was.
+// HTML is nil for a mail or a plain-text connector; Preflight is "" when none was given.
 type SendSummary struct {
 	Mode        SendMode
 	DefaultMark string
@@ -18,12 +13,11 @@ type SendSummary struct {
 	Refusals    []Refusal
 	Channel     string
 	Preflight   string
-	Images      []InspectedAttachment // the inline images, numbered for the hosted contents
+	Images      []InspectedAttachment
 	Moved       []Value
 }
 
-// SendRefusalValue is a refusal as Python keeps it in the data of a send: its internal code, its rule and its reason in
-// the order the refusal was written, an empty rule kept as text, and the messages it shows.
+// An empty rule is kept as an empty text.
 func SendRefusalValue(r Refusal) Value {
 	code := r.Code
 	if entry, ok := Lookup(code); ok {
@@ -44,7 +38,6 @@ func SendRefusalValue(r Refusal) Value {
 	return ObjectValue(NewOrderedObject(fields...))
 }
 
-// SendSummaryValue is the data of a dry run, in Python's key order.
 func SendSummaryValue(s SendSummary, tr *Translator) Value {
 	refusals := make([]Value, len(s.Refusals))
 	for i, r := range s.Refusals {

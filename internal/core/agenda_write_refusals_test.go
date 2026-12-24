@@ -1,5 +1,3 @@
-// Pure tests of the refusals of a calendar command.
-
 package core
 
 import "testing"

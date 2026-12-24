@@ -1,8 +1,3 @@
-// Pure tests of the refetch walks (issues #70 and #27): the selections, and the loops themselves —
-// the pace between two reads, the one retry a 429 earns after the delay the provider asked for,
-// the stop after a second 429, the stale id counted as missing, the stop after five failures in a
-// row, and the classes the source gives (primary, other, none). No database, no network, no clock.
-
 package core
 
 import (
@@ -13,22 +8,18 @@ import (
 	"time"
 )
 
-// sleepLog records the delays a walk asked for.
 type sleepLog struct{ delays []time.Duration }
 
 func (s *sleepLog) sleep(d time.Duration) { s.delays = append(s.delays, d) }
 
-// err429 is a connector 429 with the delay the provider asked for.
 func err429(retryAfter float64) error {
 	return &ConnectorError{Reason: "throttled", Status: 429, RetryAfter: &retryAfter}
 }
 
-// errStatus is a connector failure with an HTTP status.
 func errStatus(status int) error {
 	return &ConnectorError{Reason: fmt.Sprintf("status %d", status), Status: status}
 }
 
-// bodyLines builds numbered body lines with one received instant each.
 func bodyLines(n int) []RefetchBodyLine {
 	lines := make([]RefetchBodyLine, n)
 	for i := range lines {
@@ -73,7 +64,6 @@ func TestSelectRefetchClasses(t *testing.T) {
 	}
 }
 
-// bodyLinesAsClasses turns body lines into class lines.
 func bodyLinesAsClasses(n int) []RefetchClassLine {
 	lines := bodyLines(n)
 	out := make([]RefetchClassLine, n)
@@ -222,7 +212,7 @@ func TestWalkRefetchBodiesFailuresStop(t *testing.T) {
 		func(string) (string, error) {
 			calls++
 			if calls == 3 {
-				return "read again", nil // the streak starts over
+				return "read again", nil
 			}
 			return "", errStatus(0)
 		},

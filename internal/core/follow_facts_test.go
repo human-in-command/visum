@@ -1,5 +1,3 @@
-// One pure test per follow fact built from stored values (visum#807).
-
 package core
 
 import (

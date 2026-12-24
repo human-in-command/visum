@@ -1,7 +1,5 @@
-// The merge plan (ported from `planifier_fusion` and its planner rules of
-// `assistant/noyau/fusion.py`): what happens to every row touching the absorbed
-// person, in the order the reference plans them. The types and the check live in
-// memory_fusion_writes.go; the store applies the plan inside one transaction.
+// Merge plan for the absorbed person's rows, in the reference order.
+// The store applies it in one transaction, in that order: closings first, then reports.
 //
 //nolint:misspell // the stored vocabulary shared with Python is French, byte for byte
 package core
@@ -10,9 +8,7 @@ import (
 	"strings"
 )
 
-// PlanFusion is `planifier_fusion`: what happens to every row touching the absorbed person. The
-// order of the actions is the order the reference plans them, and the store applies them in that
-// order (closings first, then reports).
+// Actions keep the reference order, and the store applies them in that order: closings first, then reports.
 func PlanFusion(input FusionPlanInput, tr *Translator) FusionPlan {
 	rows := func(table string) ([]FusionRow, []FusionRow) {
 		t := input.Rows[table]
@@ -32,9 +28,7 @@ func PlanFusion(input FusionPlanInput, tr *Translator) FusionPlan {
 	}
 }
 
-// fusionPlanTables plans the versioned tables and the kept-wins ones, in the order the reference
-// plans them: identities, facts, trust, relations, group memberships, topics, rules to follow, the
-// owner's style and notes.
+// Table order matches the reference planner: keep it.
 func fusionPlanTables(rows func(string) ([]FusionRow, []FusionRow), input FusionPlanInput, tr *Translator) []FusionAction {
 	actions := []FusionAction{}
 	g, a := rows("identite")
@@ -76,8 +70,6 @@ func fusionPlanTables(rows func(string) ([]FusionRow, []FusionRow), input Fusion
 	return actions
 }
 
-// fusionPlanFacts plans the person facts: the kept's current value of an attribute wins, every
-// other fact is reported with the kept value in its reason.
 func fusionPlanFacts(kept, absorbed []FusionRow, tr *Translator) []FusionAction {
 	gardeByAttribute := map[string]*string{}
 	for i := range kept {
@@ -98,8 +90,6 @@ func fusionPlanFacts(kept, absorbed []FusionRow, tr *Translator) []FusionAction 
 		}, tr)
 }
 
-// fusionPlanUniqueTables plans the tables where one row wins: the exact duplicate is left alone,
-// the rest is reported. Rule modes take the kept one's place when the absorbed holds the mode.
 func fusionPlanUniqueTables(rows func(string) ([]FusionRow, []FusionRow), input FusionPlanInput, tr *Translator) []FusionAction {
 	actions := []FusionAction{}
 	g, a := rows("rule_target")
@@ -139,7 +129,6 @@ func fusionPlanUniqueTables(rows func(string) ([]FusionRow, []FusionRow), input 
 	return actions
 }
 
-// fusionPlanIdTables reports every absorbed row of the tables where only the ids count, in id order.
 func fusionPlanIdTables(rows func(string) ([]FusionRow, []FusionRow)) []FusionAction {
 	actions := []FusionAction{}
 	for _, pair := range []struct{ table, column string }{
@@ -157,8 +146,6 @@ func fusionPlanIdTables(rows func(string) ([]FusionRow, []FusionRow)) []FusionAc
 	return actions
 }
 
-// fusionPlanAliases gives the absorbed name and slug to the kept one as aliases (origin import),
-// unless one of the two already carries that normalized value.
 func fusionPlanAliases(rows func(string) ([]FusionRow, []FusionRow), input FusionPlanInput) []FusionNewAlias {
 	g, a := rows("personne_alias")
 	held := map[string]bool{}
@@ -179,7 +166,6 @@ func fusionPlanAliases(rows func(string) ([]FusionRow, []FusionRow), input Fusio
 	return alias
 }
 
-// fusionTakeoverCategory is the category the absorbed brings when the kept one holds none.
 func fusionTakeoverCategory(input FusionPlanInput) *string {
 	keptHasCategory := input.Garde.Category != nil && *input.Garde.Category != ""
 	absorbedHasCategory := input.Absorbe.Category != nil && *input.Absorbe.Category != ""
@@ -189,8 +175,6 @@ func fusionTakeoverCategory(input FusionPlanInput) *string {
 	return nil
 }
 
-// fusionPlanCounts counts the actions per table and column, and keeps the conflicts: every action
-// that is not a report.
 func fusionPlanCounts(actions []FusionAction) (OrderedObject, []FusionAction) {
 	counts := NewOrderedObject()
 	conflicts := []FusionAction{}
@@ -213,9 +197,6 @@ func fusionPlanCounts(actions []FusionAction) (OrderedObject, []FusionAction) {
 	return counts, conflicts
 }
 
-// fusionPlanVersioned is `_planifier_versionnee`: the history of the absorbed is reported; a
-// current version whose key the kept one already holds is closed (reason « merge », or the label
-// of the table), else reported.
 func fusionPlanVersioned[K comparable](table, column string, kept, absorbed []FusionRow,
 	key func(FusionRow) K, label func(FusionRow) string, tr *Translator) []FusionAction {
 	held := map[K]bool{}
@@ -248,8 +229,6 @@ func fusionPlanVersioned[K comparable](table, column string, kept, absorbed []Fu
 	return actions
 }
 
-// fusionPlanConfiance is `_planifier_confiance`: one current trust stands — the kept one when it
-// is qualified, else the absorbed one when it is; both when neither qualifies.
 func fusionPlanConfiance(kept, absorbed []FusionRow, tr *Translator) []FusionAction {
 	var keptRow, absorbedRow *FusionRow
 	for i := range kept {
@@ -294,9 +273,6 @@ func fusionPlanConfiance(kept, absorbed []FusionRow, tr *Translator) []FusionAct
 	return actions
 }
 
-// fusionPlanRelation is `_planifier_relation`: a relation on the absorbed person points again at
-// the kept one; a self-relation after the move is closed and stays (Reste), a relation the kept
-// one already holds is closed.
 func fusionPlanRelation(keptID, absorbedID int64, kept, absorbed []FusionRow, tr *Translator) []FusionAction {
 	type relationKey struct {
 		Kind string
@@ -352,8 +328,6 @@ func fusionPlanRelation(keptID, absorbedID int64, kept, absorbed []FusionRow, tr
 	return actions
 }
 
-// fusionPlanStyle is `_planifier_style`: the scope index of style rows — at most one valid and one
-// proposed current row per scope; the kept one prevails, `refuse` rows are reported.
 func fusionPlanStyle(kept, absorbed []FusionRow, tr *Translator) []FusionAction {
 	type styleKey struct {
 		GroupID   int64
@@ -400,8 +374,7 @@ func fusionPlanStyle(kept, absorbed []FusionRow, tr *Translator) []FusionAction 
 	return actions
 }
 
-// fusionPlanUnique is `_planifier_unique`: a table without a version column but with a uniqueness
-// — the exact duplicate stays on the absorbed person (ignored, inert on the archived one).
+// An exact duplicate stays on the absorbed person, inert on the archived one.
 func fusionPlanUnique[K comparable](table, column string, kept, absorbed []FusionRow,
 	key func(FusionRow) K, reason string) []FusionAction {
 	held := map[K]bool{}
@@ -424,9 +397,7 @@ func fusionPlanUnique[K comparable](table, column string, kept, absorbed []Fusio
 	return actions
 }
 
-// fusionPlanRegleMode is `_planifier_regle_mode`: a mode rule on the scope the kept one already
-// rules is ignored, identical or not (the kept one prevails, the reason says which). No closing is
-// possible (no column) nor a deletion (sending and proposals reference it).
+// No closing (no column) and no deletion: sending and proposals reference the rule.
 func fusionPlanRegleMode(kept, absorbed []FusionRow, tr *Translator) []FusionAction {
 	type ruleScope struct {
 		MandateID int64

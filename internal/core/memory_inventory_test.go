@@ -1,6 +1,3 @@
-// Pure unit tests of the contact inventory (ported from the `inventaire` cases of the Python
-// suite): sender kinds, aggregation in both directions, the one-to-one fallback, volumes,
-// status tags, filtering, sorting and the summary counts.
 package core
 
 import "testing"
@@ -55,18 +52,12 @@ func TestDecideOneToOneFallback(t *testing.T) {
 func TestAggregateInventoryBothDirections(t *testing.T) {
 	const owner = int64(1)
 	messages := []InventoryMessage{
-		// contact 7 writes a mail to the owner
 		invMsg(10, 100, ChannelTypeMail, 7, SenderOther, true, false, "2026-10-01T09:00:00Z"),
-		// the owner mails 7 and 8 (8 twice in the list: deduped)
 		invMsg(11, 101, ChannelTypeMail, 1, SenderOwner, true, true, "2026-10-02T09:00:00Z"),
-		// contact 7 in a group chat writes, and the owner answers the group (7 and 8 and the owner)
 		invMsg(12, 102, ChannelTypeGroupChat, 7, SenderOther, true, false, "2026-10-03T09:00:00Z"),
 		invMsg(13, 102, ChannelTypeGroupChat, 1, SenderOwner, true, true, "2026-10-04T09:00:00Z"),
-		// an agent message never counts
 		invMsg(14, 102, ChannelTypeGroupChat, 7, SenderAgent, true, true, "2026-10-05T09:00:00Z"),
-		// the owner's own mail with no known recipient attributes to nobody
 		invMsg(15, 103, ChannelTypeMail, 1, SenderOwner, true, true, "2026-10-06T09:00:00Z"),
-		// notes are outside the inventory
 		invMsg(16, 104, "notes", 7, SenderOther, true, false, "2026-10-07T09:00:00Z"),
 	}
 	messages[0].TopicID, messages[0].TopicKnown = 5, true
@@ -103,10 +94,8 @@ func TestAggregateInventoryBothDirections(t *testing.T) {
 func TestAggregateInventoryOneToOneFallbackAndUnattached(t *testing.T) {
 	const owner = int64(1)
 	messages := []InventoryMessage{
-		// 7 writes in a one-to-one chat with no attached member: the fallback finds 7
 		invMsg(20, 200, ChannelTypeChat1a1, 7, SenderOther, true, false, "2026-10-01T09:00:00Z"),
 		invMsg(21, 200, ChannelTypeChat1a1, 1, SenderOwner, true, true, "2026-10-02T09:00:00Z"),
-		// a one-to-one chat where only the owner wrote: unattached, reason recorded
 		invMsg(22, 201, ChannelTypeChat1a1, 1, SenderOwner, true, true, "2026-10-03T09:00:00Z"),
 		invMsg(23, 201, ChannelTypeChat1a1, 1, SenderOwner, true, true, "2026-10-04T09:00:00Z"),
 	}
@@ -119,7 +108,6 @@ func TestAggregateInventoryOneToOneFallbackAndUnattached(t *testing.T) {
 	if line == nil || line.Messages != 2 || line.Reason != "aucun_auteur_autrui" {
 		t.Fatalf("unattached channel: %+v", line)
 	}
-	// an attached member wins over the fallback
 	members := map[int64][]int64{200: {1, 8}}
 	agg = AggregateInventory(messages, nil, members, owner, nil, nil)
 	if agg[8] == nil || agg[8].SentChat != 1 {

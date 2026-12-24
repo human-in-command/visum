@@ -1,8 +1,4 @@
-// The pure rules of the person merge (ported from `assistant/noyau/fusion.py`): the refusals of
-// `verifier_fusion`, the merge plan of `planifier_fusion` — what happens to every row touching the
-// absorbed person (reported to the kept one, closed, or left on the archived person), its
-// regrouped stored form (`regrouper`), and the keep/absorb order of the duplicate gesture
-// (`ordre_fusion`). Nothing is written here: the plan is a list, the store applies it.
+// Pure rules of the person merge. Nothing is written here: the plan is a list, the store applies it.
 //
 //nolint:misspell // the stored vocabulary shared with Python is French, byte for byte
 package core
@@ -11,21 +7,16 @@ import (
 	"sort"
 )
 
-// FusionCheckPerson is one person as the merge check sees it: a `personne` row, as the reference
-// reads it.
 type FusionCheckPerson struct {
 	ID         int64
 	Slug       string
 	Nature     string
 	IsOwner    bool
-	MergedInto *int64 // fusionnee_dans_id
-	Archived   bool   // archive_le stands
+	MergedInto *int64
+	Archived   bool
 	Seal       TargetSeal
 }
 
-// FusionCheck is `verifier_fusion`: the refusals that stand against the merge, empty when it is
-// allowed. The same person refuses alone; the owner, an already merged person, an archived kept
-// person and two different natures each add one refusal, as in the reference.
 func FusionCheck(garde, absorbe FusionCheckPerson, forceNature bool, tr *Translator) []Refusal {
 	if garde.ID == absorbe.ID {
 		return []Refusal{{
@@ -82,14 +73,11 @@ func FusionCheck(garde, absorbe FusionCheckPerson, forceNature bool, tr *Transla
 	return refusals
 }
 
-// FusionOrderPerson is one side of the duplicate gesture: the person and its current trust level.
 type FusionOrderPerson struct {
 	ID    int64
 	Trust *string // the current confiance level, nil when the person has none
 }
 
-// FusionOrder is `ordre_fusion`: (kept, absorbed) to unite two people — the qualified one first,
-// then the older one (the lower id), ties keeping the given order.
 func FusionOrder(a, b FusionOrderPerson) (FusionOrderPerson, FusionOrderPerson) {
 	qualified := func(p FusionOrderPerson) bool {
 		trust := "a_qualifier" //nolint:misspell // stored trust level, shared with Python
@@ -115,83 +103,71 @@ func FusionOrder(a, b FusionOrderPerson) (FusionOrderPerson, FusionOrderPerson) 
 	return b, a
 }
 
-// FusionRow is one table row as the merge planner sees it. Every column a planner rule reads has a
-// field; a table that does not need a column leaves it nil. Only the store fills it, from the row
-// it read.
+// A table that does not need a column leaves it nil. Only the store fills these fields.
 type FusionRow struct {
 	ID            int64
 	ValidUntil    *string // valide_au; nil is the current version
-	Type          *string // identite, relation, lien
-	Value         *string // identite, fait_personne, lien
-	Attribute     *string // fait_personne
-	Level         *string // confiance, follow_rule
-	Axis          *string // follow_rule
-	Conditions    *string // follow_rule: what it is about beside the person
-	FromID        *int64  // relation (de_personne_id)
-	ToID          *int64  // relation (vers_personne_id)
-	GroupID       *int64  // groupe_membre, regle_mode, style_titulaire
-	SubjectID     *int64  // personne_sujet, regle_mode, style_titulaire
-	CaseID        *int64  // dossier_personne
-	EventID       *int64  // evenement_participant
-	LogID         *int64  // journal_personne
-	RuleID        *int64  // rule_target
-	MandateID     *int64  // regle_mode
-	CanalID       *int64  // regle_mode, style_titulaire
-	CanalType     *string // regle_mode, style_titulaire
-	Status        *string // style_titulaire
-	Send          *string // regle_mode (envoi)
-	Mark          *string // regle_mode (marque)
-	MarkText      *string // regle_mode (texte_marque)
-	DefaultSystem *int64  // regle_mode (defaut_systeme)
-	Text          *string // note
-	System        *string // lien
-	Normalized    *string // personne_alias
+	Type          *string
+	Value         *string
+	Attribute     *string
+	Level         *string
+	Axis          *string
+	Conditions    *string
+	FromID        *int64
+	ToID          *int64
+	GroupID       *int64
+	SubjectID     *int64
+	CaseID        *int64
+	EventID       *int64
+	LogID         *int64
+	RuleID        *int64
+	MandateID     *int64
+	CanalID       *int64
+	CanalType     *string
+	Status        *string
+	Send          *string
+	Mark          *string
+	MarkText      *string
+	DefaultSystem *int64
+	Text          *string
+	System        *string
+	Normalized    *string
 }
 
-// FusionTableRows are the rows of one table for the two people of a merge.
 type FusionTableRows struct {
 	Garde   []FusionRow
 	Absorbe []FusionRow
 }
 
-// FusionMergePerson is one person of a merge: what the plan reads beyond the check.
 type FusionMergePerson struct {
 	ID       int64
 	Slug     string
-	Name     string // nom
+	Name     string
 	Category *string
 }
 
-// FusionPlanInput carries the two people and every row touching them, per table; a table absent
-// from Rows carries no row.
+// A table absent from Rows has no rows.
 type FusionPlanInput struct {
 	Garde   FusionMergePerson
 	Absorbe FusionMergePerson
 	Rows    map[string]FusionTableRows
 }
 
-// FusionAction is one planned move of one row: reporter (the column moves to the kept person),
-// fermer (the current version is closed and then reported, unless Reste), or ignorer (the row
-// stays on the archived person).
 type FusionAction struct {
 	Table  string
 	Column string
 	ID     int64
 	Action string
 	Reason *string
-	Reste  bool // the closed version stays on the absorbed person (self-relation)
+	Reste  bool
 }
 
-// FusionNewAlias is one alias the absorbed person's name or slug becomes on the kept one.
 type FusionNewAlias struct {
 	Alias      string
 	Normalized string
-	Origin     string // import
+	Origin     string
 }
 
-// FusionPlan is the plan of `planifier_fusion`: the actions in their order, the aliases to add,
-// the category the kept person takes over, the counts per table.column and action, and the
-// conflicts (every action but reporter).
 type FusionPlan struct {
 	GardeID    int64
 	AbsorbeID  int64
@@ -202,21 +178,17 @@ type FusionPlan struct {
 	Conflicts  []FusionAction
 }
 
-// fusionHistoryReason is the marker reason of a postponed historic row: not a message, the shape
-// `regrouper` reads to keep the bare id.
+// Marker reason of a postponed historic row, not a message: FusionRegroup keeps its bare id.
 const fusionHistoryReason = "historique" //nolint:misspell // internal marker reason, shared with Python
 
-// fusionCurrent is `_en_cours`: a row whose version stands (valide_au NULL).
 func fusionCurrent(r FusionRow) bool { return r.ValidUntil == nil }
 
-// fusionSortedByID orders rows by id, as every planner rule does.
 func fusionSortedByID(rows []FusionRow) []FusionRow {
 	out := append([]FusionRow{}, rows...)
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
 }
 
-// fusionText reads a nullable text column of a row.
 func fusionText(value *string) string {
 	if value == nil {
 		return ""
@@ -224,7 +196,6 @@ func fusionText(value *string) string {
 	return *value
 }
 
-// fusionID reads a nullable integer column of a row.
 func fusionID(value *int64) int64 {
 	if value == nil {
 		return 0
@@ -248,9 +219,7 @@ func fusionSameNumber(a, b *int64) bool {
 	return *a == *b
 }
 
-// FusionRegroup is `regrouper`: the stored form of the plan — {table.column: {action: [ids or
-// {id, raison}]}} — the shape `fusion_personne.deplacements` keeps. A postponed historic row keeps
-// its bare id; every other action keeps its reason.
+// Stored shape shared with fusion_personne.deplacements; a postponed historic row keeps its bare id.
 func FusionRegroup(actions []FusionAction) OrderedObject {
 	out := NewOrderedObject()
 	for _, x := range actions {

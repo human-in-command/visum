@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// Pure: no database, no server, no network. The canonical tools come from the descriptors of ConnectorCatalog, so a
-// connector without a declared tool is refused here, by name, before any list derives from it.
-
 var catalogChannelTypes = []string{ChannelMail, ChannelAgenda, ChannelTypeChat1a1}
 
 func TestCatalogAnswersAToolForEveryConnector(t *testing.T) {

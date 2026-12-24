@@ -1,11 +1,6 @@
-// The applicable-mandate filter of the message context (ported from the
-// applicable-mandates helper of `assistant/services_etat.py`), pure: the matrix rules that aim at this channel, this type, these
-// people (or their groups) or this topic — plus the pure system defaults, which aim everywhere. It
-// lists what applies; it resolves nothing and decides no send.
-
 package core
 
-// ApplicableMandateQuery is the axes an applicable-mandate question may name. A nil axis is unnamed.
+// A nil axis is unnamed.
 type ApplicableMandateQuery struct {
 	ChannelID   *int64
 	ChannelType *string
@@ -14,7 +9,6 @@ type ApplicableMandateQuery struct {
 	TopicID     *int64
 }
 
-// ApplicableMandateRules is the rules of the matrix that aim at the query, in matrix order.
 func ApplicableMandateRules(rules []SendRule, query ApplicableMandateQuery) []SendRule {
 	people := idSet(query.PersonIDs)
 	groups := idSet(query.GroupIDs)

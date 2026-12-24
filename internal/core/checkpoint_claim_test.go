@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// Conversation 10 is of the home account, 11 of the work one, 12 of neither.
 func TestWhoCountsAConversationAtACheckpoint(t *testing.T) {
 	home, work := int64(100), int64(200)
 	channels := []ClaimChannel{{ID: 10, AccountID: &home}, {ID: 11, AccountID: &work}, {ID: 12}}

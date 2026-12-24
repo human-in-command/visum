@@ -8,8 +8,6 @@ import (
 	"github.com/human-in-command/visum"
 )
 
-// TestEveryEmittedAlertIsCatalogued fails when an alert code that core or cmd/visum emits is missing from the catalogue,
-// or listed twice in the emitted list.
 func TestEveryEmittedAlertIsCatalogued(t *testing.T) {
 	cat := AlertDocCatalogue()
 	seen := map[string]bool{}
@@ -33,8 +31,6 @@ func TestEveryEmittedAlertIsCatalogued(t *testing.T) {
 	}
 }
 
-// TestAlertCatalogueRefusesBrokenNames checks the rules the loader enforces: lower snake case, no name twice, a known
-// severity, a meaning. Pure.
 func TestAlertCatalogueRefusesBrokenNames(t *testing.T) {
 	cases := map[string]string{
 		"camel case":       `{"schema_version":1,"alerts":[{"internal":"a","code":"Bad","severity":"info","meaning":"x"}]}`,
@@ -54,8 +50,6 @@ func TestAlertCatalogueRefusesBrokenNames(t *testing.T) {
 	}
 }
 
-// TestAlertNamesAgreeWithNamesJSON fails when locales/names.json gives one alert a public name other than the catalogue's.
-// The file is nested by section (commands, keys, options, values...): every section that maps a name to a text is read.
 func TestAlertNamesAgreeWithNamesJSON(t *testing.T) {
 	sections := map[string]json.RawMessage{}
 	if err := json.Unmarshal(visum.NamesJSON, &sections); err != nil {
@@ -64,7 +58,7 @@ func TestAlertNamesAgreeWithNamesJSON(t *testing.T) {
 	for section, raw := range sections {
 		names := map[string]string{}
 		if err := json.Unmarshal(raw, &names); err != nil {
-			continue // a section that is not a flat name map, such as a nested one
+			continue
 		}
 		for _, a := range AlertDocCatalogue().Alerts {
 			if public, ok := names[a.Internal]; ok && public != a.Public {
@@ -74,8 +68,6 @@ func TestAlertNamesAgreeWithNamesJSON(t *testing.T) {
 	}
 }
 
-// TestPreflightContextIsAnsweredPublic checks that the stored context, read back by `preflight show`, carries the public
-// code and severity of its alerts, and keeps the rest. Pure.
 func TestPreflightContextIsAnsweredPublic(t *testing.T) {
 	raw := json.RawMessage(`{"mode":"x","alertes":[{"code":"sujet_ne_pas_traiter","gravite":"bloquant","texte":"t"}]}`)
 	value, ok := PreflightContextValue(raw)
@@ -96,8 +88,6 @@ func TestPreflightContextIsAnsweredPublic(t *testing.T) {
 	}
 }
 
-// TestBlockingRefusalNamesThePublicAlert checks that a blocking alert is refused under its public code, and that the
-// stored internal name still reads as the alert it was. Pure.
 func TestBlockingRefusalNamesThePublicAlert(t *testing.T) {
 	r := Refusal{Code: codeBlockingAlertSubcoded + ":" + alertCodeModeJamais, Reason: "x"}
 	raw, err := json.Marshal(r)
@@ -113,8 +103,6 @@ func TestBlockingRefusalNamesThePublicAlert(t *testing.T) {
 	}
 }
 
-// TestAlertSeveritiesArePublic checks the severities of the JSON output: `bloquant` is `blocking`, the others keep
-// their names, and an unknown severity is left as written. Pure.
 func TestAlertSeveritiesArePublic(t *testing.T) {
 	want := map[string]string{AlertBlocking: "blocking", AlertAttention: "attention", AlertInfo: "info", "zzz": "zzz"}
 	for internal, public := range want {

@@ -1,5 +1,3 @@
-// Pure unit tests for IMAP dry-run planned requests (`MailRequests`).
-
 package imap
 
 import (

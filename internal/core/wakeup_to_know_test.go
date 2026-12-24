@@ -1,5 +1,3 @@
-// Pure unit tests of the person card and the cuts of the `to_know` block (`internal/core/wakeup_to_know.go`).
-
 package core
 
 import (

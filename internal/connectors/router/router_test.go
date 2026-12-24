@@ -1,6 +1,3 @@
-// Offline tests of the external router adapter: an injected runner records every argv and answers
-// canned JSON — no process is launched, no shell is involved, ever.
-
 package router
 
 import (

@@ -1,4 +1,3 @@
-// Pure unit tests of the decision log readings: verdicts, accuracy, and the draft note.
 package core
 
 import (
@@ -8,7 +7,6 @@ import (
 
 func TestRegisterVerdictTable(t *testing.T) {
 	answers := []string{AnswerValidatedAsIs, AnswerCorrected, AnswerRefused, AnswerNoFollowUp, ""}
-	// One row per judgment, one verdict per answer above.
 	rows := []struct {
 		judgment string
 		want     [5]string

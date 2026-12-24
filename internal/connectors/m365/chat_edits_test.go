@@ -1,6 +1,4 @@
-// The tests of edit detection: what marks a message edited, and how an edit of an already-collected message reaches the
-// chats and the team channels again, cursors staying readable as they were. Graph moves `lastModifiedDateTime` on any
-// modification, a reaction included: that moves the cursors but never sets `EditedAt`.
+// A reaction moves lastModifiedDateTime but never sets EditedAt.
 
 package m365
 
@@ -10,7 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// editedAtOf is the edit instant a collected message carries, "" when it was not edited.
 func editedAtOf(messages []core.SourceMessage, ref string) string {
 	for _, message := range messages {
 		if message.Ref == ref {
@@ -56,7 +53,6 @@ func TestTheEditOfTheLastMessageMovesAChat(t *testing.T) {
 	}
 	expectCursor(t, found.Cursors, cursorChats, `{"c":["2026-11-02T11:00:00Z","3"]}`)
 
-	// The chat has settled: nothing is read again, and the cursor does not move.
 	still, _, err := readSection(t, provider, core.CollectRequest{Cursors: found.Cursors}, collectChats)
 	if err != nil {
 		t.Fatal(err)
@@ -77,7 +73,6 @@ func TestAReactionToTheLastMessageMovesAChatWithoutAnEdit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The message is read again, its reactions with it, but it was not edited.
 	expectRefs(t, found.Messages, "3")
 	if got := editedAtOf(found.Messages, "3"); got != "" {
 		t.Errorf("a reaction sets EditedAt: %q", got)
@@ -97,7 +92,6 @@ func TestAnEditOfAnOlderMessageIsGivenWithTheNewOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The edited message, created before the cursor, is given again with the new one, the oldest first.
 	expectRefs(t, found.Messages, "3", "4")
 	if got := editedAtOf(found.Messages, "3"); got != "2026-11-02T10:20:00Z" {
 		t.Errorf("EditedAt = %q, want the edit instant", got)
@@ -123,7 +117,6 @@ func TestAnEditedRootOfAChannelIsGivenAgain(t *testing.T) {
 	}
 	expectCursor(t, read.Cursors, cursorTeams, `{"t1/c1":["`+edit+`","m1"]}`)
 
-	// The channel has settled: the root edit is not given again.
 	settled := `{"chats":{},"canaux_equipe":` + string(read.Cursors[cursorTeams]) + `}` //nolint:misspell // stored name, shared with Python
 	still := sweep(t, provider, settled, nil)
 	expectRefs(t, still.Messages)
@@ -131,7 +124,6 @@ func TestAnEditedRootOfAChannelIsGivenAgain(t *testing.T) {
 }
 
 func TestAMovedRootOfAChannelIsNotGivenAgain(t *testing.T) {
-	// A reply or a reaction moves the root without editing it: the root is not given again.
 	const moved = "2026-12-07T11:30:00Z"
 	provider := &teams{answers: map[string]reply{
 		joinedList:                   list(named("t1", "Core")),
@@ -156,7 +148,6 @@ func TestAnEditedReplyOfAChannelIsGivenAgain(t *testing.T) {
 			post("r1", "2026-12-05T10:30:00Z", `"replyToId":"m1"`))}}
 	stored := `{"chats":{},"canaux_equipe":{"t1/c1":["2026-12-05T11:00:00Z","r1"]}}` //nolint:misspell // stored name, shared with Python
 	read := sweep(t, provider, stored, nil)
-	// The reply edit is given; the root, only moved by its replies, is not.
 	expectRefs(t, read.Messages, "r2")
 	if got := editedAtOf(read.Messages, "r2"); got != edit {
 		t.Errorf("EditedAt = %q, want the edit instant", got)

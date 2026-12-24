@@ -1,13 +1,9 @@
-// The calls the dry run of a first message shows (ported from `appels_prevus` of
-// `assistant/connecteurs/sms_gateway/connecteur.py`): one `POST /messages`.
-
 package smsgateway
 
 import "github.com/human-in-command/visum/internal/core"
 
 var _ core.ConnectorPlannedCalls = (*Connector)(nil)
 
-// PlannedCalls is the one SMS a first message to this target would post, without any call.
 func (c *Connector) PlannedCalls(target core.ChatTarget) (core.Value, bool) {
 	phone, ok := c.targetPhone(target)
 	if !ok {

@@ -1,7 +1,5 @@
 //go:build unix
 
-// Opening the listening socket: check what is on disk, remove a dead socket, bind and narrow the permissions.
-
 package ipc
 
 import (
@@ -14,10 +12,6 @@ import (
 	"syscall"
 )
 
-// Listen opens the server's socket at path with mode SocketMode. It refuses, with a *SocketError, a parent
-// directory or an existing socket that every user can reach or that another user owns, a parent directory its
-// group can write to, and a socket a server still answers on. A dead socket of the current user is removed.
-// Closing the listener removes the socket.
 func Listen(path string) (net.Listener, error) {
 	self := os.Geteuid()
 	if err := checkPath(filepath.Dir(path), self, CheckSocketDir); err != nil {
@@ -26,7 +20,7 @@ func Listen(path string) (net.Listener, error) {
 	if err := removeStale(path, self); err != nil {
 		return nil, err
 	}
-	// The socket takes the umask's mode until the chmod below; the checked parent keeps other users out.
+	// The umask gives the socket its mode until the chmod: the checked parent keeps others out.
 	l, err := net.Listen("unix", path)
 	if err != nil {
 		return nil, fmt.Errorf("ipc: listen on %s: %w", path, err)
@@ -38,7 +32,6 @@ func Listen(path string) (net.Listener, error) {
 	return l, nil
 }
 
-// checkPath applies one of the pure decisions to what Lstat says of path.
 func checkPath(path string, self int, check func(fs.FileMode, int, int) error) error {
 	info, err := os.Lstat(path)
 	if err != nil {
@@ -54,7 +47,6 @@ func checkPath(path string, self int, check func(fs.FileMode, int, int) error) e
 	return nil
 }
 
-// removeStale removes the socket a stopped server left at path, if any.
 func removeStale(path string, self int) error {
 	err := checkPath(path, self, CheckStaleSocket)
 	if errors.Is(err, fs.ErrNotExist) {

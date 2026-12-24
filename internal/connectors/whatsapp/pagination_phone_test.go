@@ -17,7 +17,6 @@ import (
 func TestWhatsAppUnreadablePagination(t *testing.T) {
 	ctx := context.Background()
 
-	// 1. Unreadable /chats response (HTML or truncated JSON) fails Collect with *core.ConnectorError and sends Accept.
 	for _, body := range []string{"<html><body>login</body></html>", `{"results":{"data":[`} {
 		var acceptSeen string
 		conn, err := openWithTransport(t, baseSettings(), withLoggedIn(func(req *http.Request) (*http.Response, error) {
@@ -37,7 +36,6 @@ func TestWhatsAppUnreadablePagination(t *testing.T) {
 		}
 	}
 
-	// 2. Error or unreadable JSON on page 2 of /chats is never swallowed.
 	fullPage := make([]map[string]any, defaultPageSize)
 	for i := range fullPage {
 		fullPage[i] = map[string]any{"jid": "status@broadcast"}
@@ -60,7 +58,6 @@ func TestWhatsAppUnreadablePagination(t *testing.T) {
 		t.Fatal("expected page 2 unreadable error on /chats")
 	}
 
-	// 3. Unreadable /messages for one chat warns, freezes that chat's cursor, and still collects other chats.
 	chatsData := []map[string]any{
 		{"jid": testNadiaJID, "name": "Nadia Essai"},
 		{"jid": testGroupJID, "name": "Family"},
@@ -156,7 +153,6 @@ func TestWhatsAppDefaultCountryCode(t *testing.T) {
 		t.Fatalf("OpenChat national number failed: %v", err)
 	}
 
-	// Full JID keeps its own country code regardless of default_country_code.
 	if _, err := conn.ReadChat(ctx, core.ChatQuery{Ref: "wa:447700900123@s.whatsapp.net"}); err != nil {
 		t.Fatalf("ReadChat international JID failed: %v", err)
 	}
@@ -169,7 +165,6 @@ func TestWhatsAppDefaultCountryCode(t *testing.T) {
 		t.Fatalf("unexpected sent phones: %v", sentPhones)
 	}
 
-	// Without default_country_code, national numbers are refused with 0 HTTP calls.
 	noCodeCalls := 0
 	noCodeConn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(*http.Request) (*http.Response, error) {
 		noCodeCalls++

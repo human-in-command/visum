@@ -1,6 +1,4 @@
-// The plain text of a body of Microsoft 365 (ported from `texte_simple` of `assistant/connecteurs/m365/analyse.py`), and
-// the marks of its pasted images. The lines, the lists and the empty lines of the HTML are kept: a mail is read and
-// quoted from this text. It must stay the one Python gives, or a mail read again would look modified at the source.
+// A re-read must give the same text, or the mail looks modified at the source.
 
 package m365
 
@@ -15,17 +13,16 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// The blanks of Python, which the `\s` of Go does not cover: anySpace, and blank, the same without the line feed.
+// The blanks that Go's \s does not cover: anySpace, and blank, the same without the line feed.
 const (
 	anySpace = `[\t-\r\x1c-\x20\x{85}\p{Z}]`
 	blank    = `[\t\x0b-\r\x1c-\x20\x{85}\p{Z}]`
 )
 
-// The marks of the structure, while the tags are taken away.
 const (
-	softBreak = "\x00" // the edge of a block: a line end, unless there is one already
-	bullet    = "\x01" // the start of a list item
-	bulletEnd = "\x02" // its end: an edge, that also tells whether the item was empty
+	softBreak = "\x00"
+	bullet    = "\x01"
+	bulletEnd = "\x02"
 )
 
 var (
@@ -50,7 +47,6 @@ var (
 	pastedImage     = regexp.MustCompile(`(?is)<img\b[^>]*?\ssrc\s*=\s*["']cid:([^"']+)["'][^>]*>`)
 )
 
-// graphBody is the body of a message.
 type graphBody struct {
 	ContentType string `json:"contentType"`
 	Content     string `json:"content"`
@@ -60,7 +56,6 @@ func (b graphBody) isHTML() bool {
 	return b.ContentType == "" || strings.EqualFold(b.ContentType, "html")
 }
 
-// text is the body as it is stored, cut to what a connector keeps.
 func (b graphBody) text() string {
 	if b.isHTML() {
 		return wire.TruncateRunes(plainText(b.Content), core.SourceBodyMaxRunes)
@@ -68,9 +63,6 @@ func (b graphBody) text() string {
 	return wire.TruncateRunes(cleanLines(b.Content), core.SourceBodyMaxRunes)
 }
 
-// bodyCandidates are the texts a reread body may have been stored as: without
-// image marks, then, for an HTML body that shows attachments, with the "[image N]" the collection wrote
-// when it had listed them.
 func bodyCandidates(body graphBody) []string {
 	candidates := []string{body.text()}
 	if !body.isHTML() {
@@ -90,9 +82,6 @@ func bodyCandidates(body graphBody) []string {
 	return candidates
 }
 
-// decideMailBody says what a body stored flat becomes against its reread (`decision_corps_relu`): unchanged
-// when a candidate is the stored text, rewritten when one differs by the structure alone, else modified at
-// the source and left alone.
 func decideMailBody(stored string, body graphBody) (string, string) {
 	candidates := bodyCandidates(body)
 	if slices.Contains(candidates, stored) {
@@ -106,8 +95,6 @@ func decideMailBody(stored string, body graphBody) (string, string) {
 	return core.RefetchModified, ""
 }
 
-// plainText is the text of an HTML fragment: an edge of a block or a `<br>` ends a line, `<li>` starts it with "- ", and
-// a block that holds a no-break space alone, the empty line of Outlook, is an empty line.
 func plainText(source string) string {
 	t := structureMarks.ReplaceAllString(source, "")
 	t = muteBlocks.ReplaceAllString(t, " ")
@@ -129,7 +116,6 @@ func plainText(source string) string {
 	return cleanLines(strings.ReplaceAll(t, softBreak, "\n"))
 }
 
-// emojiText is the emoji Teams writes in a tag without a text: its `alt`, else its title between brackets.
 func emojiText(tag string) string {
 	attributes := map[string]string{}
 	for _, found := range emojiAttribute.FindAllStringSubmatch(emojiTag.FindStringSubmatch(tag)[1], -1) {
@@ -144,7 +130,6 @@ func emojiText(tag string) string {
 	return ""
 }
 
-// emptyLineBlocks turns a block that holds a no-break space alone into an empty line.
 func emptyLineBlocks(text string) string {
 	parts := strings.Split(text, softBreak)
 	for i := 1; i < len(parts)-1; i++ {
@@ -155,7 +140,6 @@ func emptyLineBlocks(text string) string {
 	return strings.Join(parts, softBreak)
 }
 
-// cleanLines joins the blanks inside each line, and keeps one empty line at most between two others.
 func cleanLines(text string) string {
 	t := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(text)
 	t = blankRun.ReplaceAllString(t, " ")
@@ -163,8 +147,6 @@ func cleanLines(text string) string {
 	return strings.TrimSpace(emptyLines.ReplaceAllString(t, "\n\n"))
 }
 
-// markPastedImages replaces each `<img src="cid:…">` that shows an inline attachment with "[image N]", and gives these
-// images in their order, each once. A `cid:` without its attachment stays an invisible tag.
 func markPastedImages(source string, attachments []graphAttachment) (string, []core.SourceFile) {
 	inline := map[string]graphAttachment{}
 	for _, attachment := range attachments {

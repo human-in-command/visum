@@ -1,8 +1,3 @@
-// Wake-up paces (ported from `assistant/services_rythme.py`, the pure decision in
-// `assistant/noyau/suivi.py` and the rhythm parsing of `assistant/noyau/regles.py`): how often a group
-// wakes the agent, at most. A pace is the agent's own choice — no approval. Pure: the current instant
-// and the zone are parameters.
-
 package core
 
 import (
@@ -12,18 +7,15 @@ import (
 	"time"
 )
 
-// The bounds of a pace (`RYTHME_MIN`, `RYTHME_MAX`, `RYTHME_JOURS`): at least five minutes between
-// wake-ups, at most four hours, and a pace always ends within seven days.
+// Units: at least five minutes between wake-ups, at most four hours; a pace ends within seven days.
 const (
 	PaceMinMinutes = 5
 	PaceMaxMinutes = 240
 	PaceMaxDays    = 7
 )
 
-// PaceAxes are the axes a pace can target (`services_rythme.OPTIONS_AXE`).
 var PaceAxes = []string{"conversation", "team", "topic", "account"}
 
-// WakePace is one stored wake-up pace (`wake_pace`).
 type WakePace struct {
 	ID        int64
 	Axis      string
@@ -34,12 +26,10 @@ type WakePace struct {
 	Minutes   int
 	Reason    string
 	By        string
-	EndsAt    string // fin_le
+	EndsAt    string
 	StoppedAt string // arrete_le, "" while the pace stands
 }
 
-// FollowRule is the pace read as a follow-up rule, for the shared touch test (`rythme_de` reads a pace
-// with `suivi.touche`).
 func (p WakePace) FollowRule() FollowRule {
 	id := p.ID
 	return FollowRule{
@@ -48,14 +38,11 @@ func (p WakePace) FollowRule() FollowRule {
 	}
 }
 
-// PaceIsActive says whether a pace stands at nowISO: not stopped, and not past its end (`actifs`).
 func PaceIsActive(pace WakePace, nowISO string) bool {
 	return pace.StoppedAt == "" && pace.EndsAt > nowISO
 }
 
-// PaceForChannel is the pace in force for a channel (`rythme_de`): the most specific one that targets
-// it, the latest at equal axis; nil when none does. Only active paces count (the caller filters with
-// PaceIsActive, or hands in the active set as the Python store does).
+// Nil when no pace targets it. Only active paces count: the caller filters them first.
 func PaceForChannel(paces []WakePace, m FollowMessageFeatures) *WakePace {
 	var best *WakePace
 	bestRank := len(FollowAxes)
@@ -78,8 +65,6 @@ func PaceForChannel(paces []WakePace, m FollowMessageFeatures) *WakePace {
 
 var paceMinutesPattern = regexp.MustCompile(`^(?:(\d{1,2})h(\d{2})?|(\d{1,3})\s*m(?:in)?)$`)
 
-// ParsePaceMinutes reads a shortest time between wake-ups (`minutes_rythme`): "2h", "90m", "1h30",
-// "45min". An unreadable text, or minutes outside the bounds, is refused.
 func ParsePaceMinutes(text string) (int, error) {
 	cleaned := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(text)), " ", "")
 	match := paceMinutesPattern.FindStringSubmatch(cleaned)
@@ -108,10 +93,7 @@ func atoiSmall(text string) int {
 var paceHourPattern = regexp.MustCompile(`^(\d{1,2})(?::(\d{2})|h(\d{2})?)$`)
 var paceDatePattern = regexp.MustCompile(`^\d{4}-?\d{2}-?\d{2}$`)
 
-// PaceEnd is the end of a pace in UTC ISO (`fin_rythme`): no text ends at the end of the local day; a
-// date alone runs to the end of that day; an hour alone is the next such hour ahead; anything else is
-// the instant given. A date past the seven-day limit is brought back to it. An unreadable, past or
-// too-far end is refused.
+// The end, in UTC ISO.
 func PaceEnd(text, nowISO string, loc *time.Location) (string, error) {
 	now, err := ParseUTC(nowISO)
 	if err != nil {
@@ -161,8 +143,6 @@ func PaceEnd(text, nowISO string, loc *time.Location) (string, error) {
 	return ToUTCISO(end), nil
 }
 
-// SelectPaceAxis checks that exactly one pace target flag was given (`_cible`) and returns its
-// internal axis name and trimmed value.
 func SelectPaceAxis(conversation, team, topic, account string) (string, string, bool) {
 	candidates := []struct {
 		axis  string
@@ -188,26 +168,20 @@ func SelectPaceAxis(conversation, team, topic, account string) (string, string, 
 	return chosenAxis, chosenVal, true
 }
 
-// NormalizePaceReason collapses whitespace in a pace reason and reports whether it is non-empty.
 func NormalizePaceReason(reason string) (string, bool) {
 	cleaned := strings.Join(strings.Fields(reason), " ")
 	return cleaned, cleaned != ""
 }
 
-// ValidatePaceStopChoice checks that `wakeup pace stop` received either an id or --all, never both
-// or neither.
 func ValidatePaceStopChoice(id *int64, all bool) bool {
 	return (id == nil) != !all
 }
 
-// SignalsMentions reports whether a connector flags owner mentions on group messages
-// (`registre.signale_mentions`). The catalog says which (only `m365` today).
 func SignalsMentions(system string) bool {
 	descriptor, _ := ConnectorDescriptorOf(system)
 	return descriptor.Mentions
 }
 
-// CountBlindGroups counts how many touched groups use a connector that cannot signal mentions.
 func CountBlindGroups(systems []string) int {
 	blind := 0
 	for _, sys := range systems {

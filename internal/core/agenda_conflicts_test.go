@@ -1,6 +1,3 @@
-// Unit tests of the agenda conflict rules: what counts, what overlaps, linked pairs, decisions keys and
-// the current decision, attendee labels.
-
 package core
 
 import (

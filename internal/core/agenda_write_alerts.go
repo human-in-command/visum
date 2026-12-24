@@ -1,7 +1,3 @@
-// The alerts of a calendar pre-flight (ported from `alertes` of `assistant/noyau/agenda.py`) and the refusal each
-// blocking one becomes at the write (`REFUS_ALERTE`). Pure: the event, who is there and what overlaps in, the alerts
-// out, the blocking ones first.
-
 package core
 
 import (
@@ -27,17 +23,13 @@ func calendarAlertCode(alert string) string {
 	}
 }
 
-// LinkedEvent is an event a block is linked to: its number, its subject and the answer of the owner.
 type LinkedEvent struct {
 	ID      int64
 	Subject string
 	Answer  string
 }
 
-// CalendarContext is everything the alerts of a calendar write read. Event is nil for a creation. Committed and Lifted
-// are the overlaps the write would create and remove. LinkedBlock is the block linked to the invitation being answered,
-// LinkedInvitations the invitations linked to the block being deleted. Outside are the invitees out of the domains of
-// the owner.
+// Event is nil for a creation.
 type CalendarContext struct {
 	Write             CalendarWrite
 	Event             *AgendaEvent
@@ -51,7 +43,6 @@ type CalendarContext struct {
 	Outside           []CalendarInvitee
 }
 
-// describeOverlaps is some overlaps in words: subject, local time, minutes.
 func describeOverlaps(overlaps []AgendaOverlap, separator string, loc *time.Location, tr *Translator) string {
 	texts := make([]string, len(overlaps))
 	for i, overlap := range overlaps {
@@ -68,7 +59,6 @@ func describeOverlaps(overlaps []AgendaOverlap, separator string, loc *time.Loca
 	return strings.Join(texts, separator)
 }
 
-// CalendarAlerts is the alerts of a calendar write and the questions to put to the owner (`alertes`).
 func CalendarAlerts(c CalendarContext, loc *time.Location, tr *Translator) ([]PreflightAlert, []string) {
 	list := &alertList{alerts: []PreflightAlert{}, questions: []string{}}
 	calendarTargetAlerts(list, c, tr)
@@ -98,7 +88,6 @@ func CalendarAlerts(c CalendarContext, loc *time.Location, tr *Translator) ([]Pr
 	return sortAlerts(list.alerts), list.questions
 }
 
-// calendarTargetAlerts blocks a write the event cannot take, and tells who a change of it would reach.
 func calendarTargetAlerts(list *alertList, c CalendarContext, tr *Translator) {
 	operation, ev := c.Write.Operation, c.Event
 	if ev != nil && ev.Cancelled {
@@ -140,7 +129,7 @@ func calendarTargetAlerts(list *alertList, c CalendarContext, tr *Translator) {
 	}
 }
 
-// calendarDecisionAlerts blocks a reply that contradicts the owner, else recalls the standing decision.
+// A reply contradicting the owner is blocked.
 func calendarDecisionAlerts(list *alertList, c CalendarContext, tr *Translator) {
 	if text := CalendarContradiction(c.Write.Operation, c.Write.Answer, c.Decision, tr); text != "" {
 		list.add(alertCodeDecisionContraire, AlertBlocking, text)
@@ -158,7 +147,6 @@ func calendarDecisionAlerts(list *alertList, c CalendarContext, tr *Translator) 
 		StringParam("note", note)))
 }
 
-// meetingAlerts tells who a meeting invites, the ones out of the domains of the owner, and a missing link.
 func meetingAlerts(list *alertList, c CalendarContext, tr *Translator) {
 	invited := []string{}
 	for _, invitee := range c.Write.Fields.Invitees {
@@ -179,7 +167,6 @@ func meetingAlerts(list *alertList, c CalendarContext, tr *Translator) {
 	}
 }
 
-// linkAlerts recalls the link between a block and an invitation.
 func linkAlerts(list *alertList, c CalendarContext, tr *Translator) {
 	subject := func(link LinkedEvent) Param {
 		if link.Subject == "" {

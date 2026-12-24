@@ -1,5 +1,3 @@
-// Pure tests of the delivery per client key (visum#433).
-
 package core
 
 import (

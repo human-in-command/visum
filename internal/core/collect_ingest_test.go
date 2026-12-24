@@ -19,7 +19,6 @@ func TestStoredValuesSectionsAndTopicToScope(t *testing.T) {
 		SectionForChannelType(ChannelTypeChat1a1) != "chats" {
 		t.Error("SectionForChannelType mismatch")
 	}
-	// Positive and negative cases for IsTopicToScope.
 	if !IsTopicToScope("immediate", NatureHuman, true, false) {
 		t.Error("new human person with urgency should be topic-to-scope")
 	}
@@ -42,7 +41,6 @@ func TestWakeupMandateCoverageVisum432(t *testing.T) {
 	if !covered || !reflect.DeepEqual(topics, []int64{3, 7}) {
 		t.Fatalf("waking message: got (%v, %v)", covered, topics)
 	}
-	// Negative guardrail (visum#432): when follow level does not wake, auto mandate is suppressed.
 	covered, topics = WakeupMandateCoverage(true, []int64{3, 7}, false)
 	if covered || len(topics) != 0 {
 		t.Fatalf("silent follow level must suppress auto mandate wake: got (%v, %v)", covered, topics)
@@ -56,7 +54,6 @@ func TestResolveIncomingFollow(t *testing.T) {
 	rules := []FollowRule{
 		{ID: &rID, Axis: "sender", PersonID: &pID, Level: "urgent"},
 	}
-	// Explicit urgent rule overrides code default (even on an unknown/other mail).
 	res := ResolveIncomingFollow(rules, IncomingFollowInput{
 		AuthorPersonID: &pID,
 		AuthorMail:     "vip@example.com",
@@ -71,7 +68,6 @@ func TestResolveIncomingFollow(t *testing.T) {
 		t.Fatalf("urgent sender rule: got %+v", res)
 	}
 
-	// No rule: unknown sender on 1-to-1 instant messaging -> follow; on social network -> checkpoint.
 	imRes := ResolveIncomingFollow(nil, IncomingFollowInput{
 		AuthorNature: NatureHuman, Known: false, ChannelType: ChannelTypeChat1a1,
 		ReceivedAt: "2026-10-16T10:00:00Z",
@@ -87,7 +83,6 @@ func TestResolveIncomingFollow(t *testing.T) {
 		t.Fatalf("unknown 1a1 social network default: got %+v", snRes)
 	}
 
-	// Mail in CC from known sender -> watch; from unknown -> mute.
 	ccRecipients := []MessageRecipient{{Mail: "owner@example.com", Role: "cc"}}
 	knownCC := ResolveIncomingFollow(nil, IncomingFollowInput{
 		AuthorNature: NatureHuman, Known: true, ChannelType: ChannelMail,
@@ -106,7 +101,6 @@ func TestResolveIncomingFollow(t *testing.T) {
 		t.Fatalf("unknown mail CC: got %+v, want watch", unknownCC)
 	}
 
-	// Group participation: owner wrote recently -> follow for known; silent group -> watch.
 	activeGroup := ResolveIncomingFollow(nil, IncomingFollowInput{
 		AuthorNature: NatureHuman, Known: true, ChannelType: ChannelTypeGroupChat,
 		LastOwnerWriteISO: "2026-10-10T10:00:00Z", ReceivedAt: "2026-10-16T10:00:00Z", GroupActiveDays: 30,
@@ -165,27 +159,22 @@ func TestDecideMovedMail(t *testing.T) {
 		ID: 11, ChannelID: 3, ConversationRef: "conv-1", MessageRef: "old-ref",
 		ReceivedAt: "2026-10-16T10:00:00Z", Status: "nouveau", //nolint:misspell // stored status shared with Python
 	}
-	// Safe move: single non-ignored candidate, same channel, same instant, old ref not in pass.
 	way, id := DecideMovedMail([]MovedMailCandidate{base}, "new-ref", 3, "conv-1", "2026-10-16T10:00:00Z", map[string]bool{"new-ref": true})
 	if way != MovedMailMoved || id != 11 {
 		t.Fatalf("safe move: got (%q, %d), want (%q, 11)", way, id, MovedMailMoved)
 	}
-	// Negative: self-sent mail has BOTH refs in the same pass -> homonym, never collapsed.
 	way, id = DecideMovedMail([]MovedMailCandidate{base}, "new-ref", 3, "conv-1", "2026-10-16T10:00:00Z", map[string]bool{"old-ref": true, "new-ref": true})
 	if way != MovedMailHomonym || id != 0 {
 		t.Fatalf("self-sent copy in same pass: got (%q, %d), want homonym", way, id)
 	}
-	// Negative: two non-ignored candidates -> homonym.
 	way, _ = DecideMovedMail([]MovedMailCandidate{base, {ID: 12, ChannelID: 3, MessageRef: "other", ReceivedAt: base.ReceivedAt, Status: "clos"}}, "new-ref", 3, "conv-1", base.ReceivedAt, nil)
 	if way != MovedMailHomonym {
 		t.Fatalf("multiple candidates: got %q, want homonym", way)
 	}
-	// Negative: different ReceivedAt -> homonym.
 	way, _ = DecideMovedMail([]MovedMailCandidate{base}, "new-ref", 3, "conv-1", "2026-10-16T10:01:00Z", nil)
 	if way != MovedMailHomonym {
 		t.Fatalf("different ReceivedAt: got %q, want homonym", way)
 	}
-	// Ignored row does not block a new message.
 	ignored := base
 	ignored.Status = "ignore"
 	way, _ = DecideMovedMail([]MovedMailCandidate{ignored}, "new-ref", 3, "conv-1", base.ReceivedAt, nil)
@@ -230,7 +219,6 @@ func TestMatchEventDedupVisum320(t *testing.T) {
 	if !ok || got != 51 {
 		t.Fatalf("MatchEventDedup: got (%d, %v), want (51, true)", got, ok)
 	}
-	// Negative: outside window returns false.
 	if _, ok := MatchEventDedup(ids, "2026-10-16T06:00:00Z", existing, 120); ok {
 		t.Fatal("candidate outside window must not match")
 	}

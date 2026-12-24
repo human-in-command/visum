@@ -1,8 +1,3 @@
-// Unit tests of the secret masking (ported from the masking cases of tests/test_lot_n16.py): labeled
-// values, bearer values, recognized tokens, connection strings, long runs, identifiers, and the ordinary
-// words that stay. Token-shaped fixtures are built by concatenation so no line of this file reads as a
-// credential.
-
 package core
 
 import (
@@ -40,8 +35,6 @@ func TestMaskSecretsLabelledValues(t *testing.T) {
 }
 
 func TestMaskSecretsUnicodeSpaces(t *testing.T) {
-	// A no-break space before the colon and a paragraph separator between the label and its value are
-	// whitespace for the patterns, as Python reads them.
 	if got := MaskSecrets("mot de passe\u00a0: abc12345 merci"); got != "mot de passe\u00a0: "+SecretMask+" merci" { //nolint:misspell // case shared with Python
 		t.Errorf("no-break space: got %q", got)
 	}
@@ -90,7 +83,7 @@ func TestMaskSecretsOrdinaryWordsStay(t *testing.T) {
 			t.Errorf("ordinary text changed: %q -> %q", text, got)
 		}
 	}
-	// An assumed false positive: a label followed by an ordinary word without a separator is masked.
+	// An assumed false positive: masking it is preferred to a leak.
 	if got := MaskSecrets("secret professionnel"); !strings.Contains(got, SecretMask) { //nolint:misspell // case shared with Python
 		t.Errorf("labeled value not masked: %q", got)
 	}

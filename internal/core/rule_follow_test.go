@@ -1,6 +1,3 @@
-// Pure unit tests of the follow-up resolution and the wake-up pace (ported from the follow and pace
-// cases of the Python suite): each axis touches, the urgent and most-specific wins, the implicit
-// perimeter, wake rules, participation, and the pace parsing and bounds.
 package core
 
 import "testing"
@@ -115,7 +112,6 @@ func TestImplicitLineageWakeAndParticipation(t *testing.T) {
 	if FollowOwnerParticipates("", "2026-11-25T10:00:00Z", 120) {
 		t.Fatal("never writing is not taking part")
 	}
-	// Urgency from a resolution: a default never sets one.
 	if FollowResolutionUrgency(FollowResolution{Level: "urgent"}) != "aucune" { //nolint:misspell // stored urgency value, shared with Python
 		t.Fatal("no rule, no urgency")
 	}
@@ -139,7 +135,7 @@ func TestPaceParsingResolutionAndEnd(t *testing.T) {
 		}
 	}
 	loc := parisZone(t)
-	now := "2026-11-25T10:00:00Z" // 11:00 in Paris (winter)
+	now := "2026-11-25T10:00:00Z"
 	end, err := PaceEnd("20:00", now, loc)
 	if err != nil || end != "2026-11-25T19:00:00Z" {
 		t.Fatalf("an hour alone is the next such hour: %s err %v", end, err)
@@ -162,7 +158,6 @@ func TestPaceParsingResolutionAndEnd(t *testing.T) {
 	if _, err := PaceEnd("2026-11-20", now, loc); err == nil {
 		t.Fatal("a past end is refused")
 	}
-	// Resolution: most specific axis, latest at equal axis; stopped and ended paces are inactive.
 	features := FollowMessageFeatures{ChannelID: followPtr(5), TopicID: followPtr(7)}
 	byChannel := WakePace{ID: 1, Axis: "conversation", ChannelID: followPtr(5), Minutes: 30, EndsAt: "2027-01-01T00:00:00Z"}
 	byTopic := WakePace{ID: 2, Axis: "topic", TopicID: followPtr(7), Minutes: 60, EndsAt: "2027-01-01T00:00:00Z"}

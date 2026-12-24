@@ -1,5 +1,3 @@
-// What the tests of a pass share: a pass on the mailbox in memory, and what it must leave.
-
 package m365
 
 import (
@@ -22,7 +20,6 @@ func mailNumbers(from, to int) []testMail {
 	return mails
 }
 
-// collect runs one pass with pages of two mails, and gives the numbers of the mails it found.
 func (b *mailbox) collect(t *testing.T, cursors core.ConnectorCursors) (core.Collection, []int) {
 	t.Helper()
 	read, err := b.open(t).Collect(context.Background(), core.CollectRequest{Cursors: cursors, MailLimit: 2,

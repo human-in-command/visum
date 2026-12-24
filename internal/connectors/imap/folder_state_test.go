@@ -1,6 +1,3 @@
-// A folder never read has not made its first pass: an outage on it moves no mark, and the pass says it failed. No
-// network: the folder is given.
-
 package imap
 
 import (

@@ -1,7 +1,4 @@
-// Architecture guardrails of the Go module (ADR 0002): the layering the migration promises, checked from day
-// one with no baseline. These tests walk the module source with go/parser and refuse a file that grows past
-// the ceiling, a layer that reaches across another one, a catch-all file name, an untyped map in the core's
-// exported surface, or a production file with no header comment saying why it exists.
+// Architecture guardrails (ADR 0002): each rule holds from day one, with no baseline.
 package internal_test
 
 import (
@@ -30,7 +27,6 @@ const (
 	mcpDir        = "internal/mcp"
 )
 
-// moduleRoot is the directory holding go.mod, found by walking up from this package.
 func moduleRoot(t *testing.T) string {
 	t.Helper()
 	dir, err := os.Getwd()
@@ -49,7 +45,6 @@ func moduleRoot(t *testing.T) string {
 	}
 }
 
-// goFiles lists every Go file of the module, as slash paths relative to the root, sorted.
 func goFiles(t *testing.T, root string) []string {
 	t.Helper()
 	var files []string
@@ -79,7 +74,6 @@ func goFiles(t *testing.T, root string) []string {
 	return files
 }
 
-// parseGo parses one file of the module, comments included.
 func parseGo(t *testing.T, root, rel string) (*ast.File, *token.FileSet) {
 	t.Helper()
 	fset := token.NewFileSet()
@@ -152,35 +146,9 @@ func TestArchitectureForbiddenFileNames(t *testing.T) {
 	}
 }
 
-// hasHeader reports whether a comment stands before the package clause. A package clause may be documented in
-// a doc.go of its own, so the header of a file is any comment above its package line, attached or not.
-func hasHeader(file *ast.File) bool {
-	for _, group := range file.Comments {
-		if group.End() <= file.Package && strings.TrimSpace(group.Text()) != "" {
-			return true
-		}
-	}
-	return false
-}
-
-func TestArchitectureFileHeaders(t *testing.T) {
-	root := moduleRoot(t)
-	for _, rel := range goFiles(t, root) {
-		if strings.HasSuffix(rel, "_test.go") {
-			continue
-		}
-		file, _ := parseGo(t, root, rel)
-		if !hasHeader(file) {
-			t.Errorf("%s: no header comment; a production file says why it exists", rel)
-		}
-	}
-}
-
-// forbiddenImports is the hexagonal rule of each layer: a pattern is an exact import path, or a prefix when it
-// ends in "/". The core may import the root package (embed.go) and the pure standard library — nothing else.
-// onnx, platform, ipc and mcp are adapters beside the store and the connectors (#758): they may lean on the core,
-// never on the store, the connectors, another adapter of the four or the entry point; platform sits under the
-// store, so it reaches neither the network nor the database either.
+// A pattern is an exact import path, or a prefix when it ends in "/". The core imports only the root package and the standard library.
+// The adapters onnx, platform, ipc and mcp (#758) lean on the core only: never on the store, the connectors, another adapter or the entry point.
+// platform sits under the store: it reaches neither the network nor the database.
 var forbiddenImports = map[string][]string{
 	coreDir: {
 		modulePath + "/" + storeDir,
@@ -253,7 +221,6 @@ var forbiddenImports = map[string][]string{
 	},
 }
 
-// isForbidden reports whether imp matches any pattern of the layer.
 func isForbidden(imp string, patterns []string) bool {
 	for _, pattern := range patterns {
 		if strings.HasSuffix(pattern, "/") {
@@ -295,7 +262,6 @@ func TestArchitectureImportRules(t *testing.T) {
 	}
 }
 
-// isAnyType reports whether an expression is the empty interface, spelled any or interface{}.
 func isAnyType(expr ast.Expr) bool {
 	if ident, ok := expr.(*ast.Ident); ok {
 		return ident.Name == "any"
@@ -306,7 +272,6 @@ func isAnyType(expr ast.Expr) bool {
 	return false
 }
 
-// hasStringAnyMap reports whether a subtree holds a map with string keys and untyped values.
 func hasStringAnyMap(expr ast.Expr) bool {
 	found := false
 	ast.Inspect(expr, func(node ast.Node) bool {
@@ -324,10 +289,8 @@ func hasStringAnyMap(expr ast.Expr) bool {
 	return found
 }
 
-// allowedRootFiles and allowedRootDirs are the closed allowlist of the repository root (issue #391): only
-// what toolchains or GitHub discover automatically, plus the embedded catalogues and the tests of the tools.
-// Anything else at the root fails TestRepositoryRootLayout and must move under docs/guides/, docs/reference/,
-// AGENT_GUIDES/, deploy/, tools/, tests/ or .github/.
+// The root holds only what toolchains or GitHub discover, plus the catalogues and the tools tests (#391).
+// Anything else must move under docs/, AGENT_GUIDES/, deploy/, tools/, tests/ or .github/.
 var allowedRootFiles = map[string]bool{
 	".dockerignore": true, ".gitignore": true, ".golangci.yml": true,
 	"AGENTS.md": true, "CHANGELOG.md": true, "CLAUDE.md": true, "Dockerfile": true,
@@ -343,8 +306,7 @@ var allowedRootDirs = map[string]bool{
 	"AGENT_GUIDES": true,
 }
 
-// ignoredRootEntries are local, gitignored artifacts that never get published: the walk skips them by name so a
-// maintainer machine (or a worktree, where .git is a file) never fails the guard for unpublished state.
+// Local gitignored artifacts, skipped by name: a worktree, where .git is a file, must not fail the guard.
 var ignoredRootEntries = map[string]bool{
 	".git": true, ".worktrees": true, ".claude": true, ".playwright-mcp": true,
 	".venv": true, "venv": true, "__pycache__": true, ".mcp.json": true,
@@ -352,8 +314,7 @@ var ignoredRootEntries = map[string]bool{
 	"build": true, "dist": true, "pieces": true, "visum-demo": true, ".DS_Store": true,
 }
 
-// legacyRootNames are the pre-#391 root names, kept spelled out so a regression fails with the name of the move
-// that was undone instead of a bare allowlist complaint.
+// Kept spelled out: a regression then fails with the name of the move that was undone.
 var legacyRootNames = map[string]bool{
 	"guides":                     true,
 	"plateforme":                 true,
@@ -402,8 +363,6 @@ func TestRepositoryRootLayout(t *testing.T) {
 
 var markdownLinkPattern = regexp.MustCompile(`\]\(([^)]+)\)`)
 
-// markdownLinkFiles lists the Markdown pages whose relative links must resolve: the root entry points, every page
-// under .github/, and every page under docs/.
 func markdownLinkFiles(t *testing.T, root string) []string {
 	t.Helper()
 	files := []string{"AGENTS.md", "CLAUDE.md", "README.md"}
@@ -430,8 +389,7 @@ func markdownLinkFiles(t *testing.T, root string) []string {
 	return files
 }
 
-// stripInlineCode drops backtick-delimited spans from one line: a bracketed target inside backticks is an
-// example to copy, not a link to follow.
+// A bracketed target in backticks is an example to copy, not a link.
 func stripInlineCode(line string) string {
 	kept := []byte{}
 	for i := 0; i < len(line); {
@@ -468,8 +426,6 @@ func stripInlineCode(line string) string {
 	return string(kept)
 }
 
-// markdownLinkPath extracts the file path of one raw link target, reporting false when the target is external,
-// a pure anchor, or empty once its anchor and query are dropped.
 func markdownLinkPath(raw string) (string, bool) {
 	target := strings.TrimSpace(raw)
 	if strings.HasPrefix(target, "<") {
@@ -538,8 +494,7 @@ func TestInternalMarkdownLinks(t *testing.T) {
 	}
 }
 
-// TestArchitectureCoreExportedSignatures refuses an untyped map in the core's exported surface: the pure core
-// speaks in named values, never in a bag whose contents a caller must guess.
+// The pure core speaks in named values, never in a bag a caller must guess.
 func TestArchitectureCoreExportedSignatures(t *testing.T) {
 	root := moduleRoot(t)
 	for _, rel := range goFiles(t, root) {

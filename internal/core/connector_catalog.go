@@ -1,7 +1,4 @@
-// The catalog of the connectors shipped with Visum: one descriptor per connector name, from which the lists that used
-// to be written by hand derive (vault providers, link systems, chat capabilities, send-closed sentences, the dispatch
-// of the connection state and of the rights). Adding a connector starts here; a pure test in cmd/visum fails when a
-// connector the registry knows is missing from this table or from a list that stays hand-written.
+// Adding a connector starts here: a test in cmd/visum fails when the registry knows one this table misses.
 
 package core
 
@@ -10,25 +7,23 @@ import (
 	"strings"
 )
 
-// ConnectorStateKind says how the offline connection state and the rights of a connector are read.
 type ConnectorStateKind string
 
 const (
-	StateDemo   ConnectorStateKind = "demo"   // nothing to read: always valid
-	StateM365   ConnectorStateKind = "m365"   // app settings and token of the Graph connector
-	StateGmail  ConnectorStateKind = "gmail"  // app settings and token of the Gmail connector
-	StateIMAP   ConnectorStateKind = "imap"   // settings alone, IMAP and SMTP
-	StateSMS    ConnectorStateKind = "sms"    // settings alone, SMS gateway
-	StateBridge ConnectorStateKind = "bridge" // settings alone, a chat bridge (WhatsApp, Google Messages)
+	StateDemo   ConnectorStateKind = "demo"
+	StateM365   ConnectorStateKind = "m365"
+	StateGmail  ConnectorStateKind = "gmail"
+	StateIMAP   ConnectorStateKind = "imap"
+	StateSMS    ConnectorStateKind = "sms"
+	StateBridge ConnectorStateKind = "bridge"
 )
 
-// ConnectorTools is the canonical tool a connector answers (`outil_de`), by kind of channel: a mailbox, a calendar,
-// and every other channel (chats, notes). The names are stored values and stay as they are.
+// The names are stored values: never rename them.
 type ConnectorTools struct {
 	Mail, Agenda, Other string
 }
 
-// For is the tool of one channel type; "" when the descriptor declares none for that kind.
+// "" when the descriptor declares none for that kind.
 func (t ConnectorTools) For(channelType string) string {
 	switch channelType {
 	case ChannelMail:
@@ -40,32 +35,30 @@ func (t ConnectorTools) For(channelType string) string {
 	}
 }
 
-// ConnectorDescriptor holds what the hand-written lists used to repeat about one shipped connector.
 type ConnectorDescriptor struct {
-	Name           string             // the name as stored and registered
-	Label          string             // the external system as messages name it
-	Tools          ConnectorTools     // the canonical tool of each kind of channel (`ToolFor`, `ToolsByProvider`)
-	State          ConnectorStateKind // how its connection state and rights are read
-	Chats          bool               // it has chats to read
-	Mails          bool               // its mail and calendar pass reads something: false for a connector that reads only its chats
-	ReadBack       bool               // it reads its recorded gaps back: a chat listing or a mail window port (ConnectorHistoryChats or ConnectorHistoryWindow)
-	ChatPrefix     string             // prefix of its chat references, "" when it has none
-	CanCreateGroup bool               // a group can be created on it
-	Mentions       bool               // its messages say whether they name the owner
-	InVault        bool               // its secrets live in the vault
-	AppKeys        []string           // the `app` settings `connection --settings` accepts
-	DirectSend     bool               // its accounts send directly by default; the others draft first (`envoi_mode`)
-	Routed         bool               // Go reads and writes it through the account of the channel
-	RoutedSend     bool               // its sends route through the channel's account (`ENVOI_PAR_CANAL`)
-	PlainText      bool               // it sends plain text only (`TEXTE_BRUT`): never MIME mail
-	MaxTextRunes   int                // the longest text it sends, for a plain-text connector
-	ReactionNames  bool               // it validates a reaction name
-	Marks          []MarkKind         // the marks it can set on a mail (ConnectorMarks), empty when it cannot mark
-	SendClosedKey  string             // the sentence it gives when its sending is left closed, "" when it says nothing
-	LevelParts     []Part             // the parts its accounts take a level for (`[compte.<slug>] mail = draft`)
+	Name           string
+	Label          string
+	Tools          ConnectorTools
+	State          ConnectorStateKind
+	Chats          bool
+	Mails          bool // false when it reads only its chats
+	ReadBack       bool
+	ChatPrefix     string // prefix of its chat references, "" when it has none
+	CanCreateGroup bool
+	Mentions       bool
+	InVault        bool
+	AppKeys        []string
+	DirectSend     bool // the others draft first (`envoi_mode`)
+	Routed         bool
+	RoutedSend     bool
+	PlainText      bool // never MIME mail (`TEXTE_BRUT`)
+	MaxTextRunes   int
+	ReactionNames  bool
+	Marks          []MarkKind // the marks it can set on a mail (ConnectorMarks), empty when it cannot mark
+	SendClosedKey  string     // the sentence it gives when its sending is left closed, "" when it says nothing
+	LevelParts     []Part
 }
 
-// ConnectorCatalog is the table, in the order the vault lists its providers (the demo, which has no secret, last).
 var ConnectorCatalog = []ConnectorDescriptor{
 	{Name: "m365", Mails: true, Tools: ConnectorTools{Mail: "outlook", Agenda: "outlook_cal", Other: "teams"}, ReadBack: true, DirectSend: true, Routed: true, ReactionNames: true, Label: "Graph", State: StateM365, Chats: true, CanCreateGroup: true, Mentions: true, InVault: true, Marks: []MarkKind{MarkFlag},
 		AppKeys: []string{"TENANT_ID", "CLIENT_ID"}, LevelParts: Parts},
@@ -92,12 +85,10 @@ var ConnectorCatalog = []ConnectorDescriptor{
 	{Name: "demo", Tools: sameTool("demo"), Marks: []MarkKind{MarkFlag}, ReactionNames: true, Label: "demo", State: StateDemo, Chats: true, CanCreateGroup: true},
 }
 
-// sameTool is the tool of a connector that answers one tool whatever the channel.
 func sameTool(name string) ConnectorTools {
 	return ConnectorTools{Mail: name, Agenda: name, Other: name}
 }
 
-// ConnectorDescriptorOf returns the descriptor of a connector name, as the callers wrote it (no case folding).
 func ConnectorDescriptorOf(name string) (ConnectorDescriptor, bool) {
 	for _, d := range ConnectorCatalog {
 		if d.Name == name {
@@ -107,7 +98,6 @@ func ConnectorDescriptorOf(name string) (ConnectorDescriptor, bool) {
 	return ConnectorDescriptor{}, false
 }
 
-// connectorNames lists the names of the descriptors that pass keep, in table order or alphabetically.
 func connectorNames(keep func(ConnectorDescriptor) bool, sorted bool) []string {
 	var names []string
 	for _, d := range ConnectorCatalog {
@@ -121,20 +111,15 @@ func connectorNames(keep func(ConnectorDescriptor) bool, sorted bool) []string {
 	return names
 }
 
-// connectorKey folds a name the way the chat capabilities always did.
 func connectorKey(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
 
-// ChatDescriptorOf is ConnectorDescriptorOf for a name written by a user or a configuration: trimmed and lowercased.
 func ChatDescriptorOf(name string) (ConnectorDescriptor, bool) {
 	return ConnectorDescriptorOf(connectorKey(name))
 }
 
-// RoutedConnectors are the connectors Go reads and writes through the account of the channel, sorted.
 var RoutedConnectors = connectorNames(func(d ConnectorDescriptor) bool { return d.Routed }, true)
 
-// PlainTextConnectors are the connectors that send plain text only, sorted; Gmail composes MIME mail, so it never
-// joins them however routed it is.
+// Gmail composes MIME mail, so it never joins them however routed it is.
 var PlainTextConnectors = connectorNames(func(d ConnectorDescriptor) bool { return d.PlainText }, true)
 
-// RoutedSendConnectors are the connectors whose sends route through the channel's account, sorted.
 var RoutedSendConnectors = connectorNames(func(d ConnectorDescriptor) bool { return d.RoutedSend }, true)

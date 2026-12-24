@@ -1,8 +1,5 @@
-// The wake-up planner (ported from `planifier` of `assistant/noyau/regles.py`): from what a collection pass found,
-// which wake-ups leave now and which conversations wait. One wake-up per reason, whole conversations at once; a
-// conversation still moving, or held by a pace, is listed as postponed and never forgotten. Outside working hours only
-// the owner's own messages leave, and the urgent ones of the spaces that are open. Pure: the caller reads the state
-// and writes the plan.
+// Outside working hours only the owner's messages and the urgent ones of open spaces wake the agent;
+// a conversation still moving or held by a pace is postponed, never forgotten.
 
 package core
 
@@ -13,15 +10,12 @@ import (
 	"time"
 )
 
-// BurstMessage is a message of the current burst of a conversation; Seen marks one already in a wake-up the agent
-// took.
 type BurstMessage struct {
 	ID         int64
 	ReceivedAt string
 	Seen       bool
 }
 
-// CheckpointBacklog counts what waits for the next checkpoint.
 type CheckpointBacklog struct {
 	NotUrgent        int64
 	FollowUpsDue     int64
@@ -29,19 +23,16 @@ type CheckpointBacklog struct {
 	CasesDue         int64
 	ProposedMandates int64
 	Reports          int64
-	// New is what arrived, was sent or came due since the previous checkpoint of the day, nil at the first one: a
-	// later checkpoint wakes for it alone (visum#926).
+	// New is nil at the first checkpoint of the day: a later one wakes for what arrived since (visum#926).
 	New *CheckpointBacklog
 }
 
-// RepeatedWarning is a collection warning seen several passes in a row.
 type RepeatedWarning struct {
 	Passes int64
 	Text   string
 }
 
-// CollectionHealth is the state of the collection. LastAlertAt is when a health wake-up last left: one a day at most,
-// repeated warnings aside.
+// LastAlertAt: a health wake-up leaves one a day at most, repeated warnings aside.
 type CollectionHealth struct {
 	ConsecutiveFailures int64
 	TokenInvalid        bool
@@ -50,18 +41,14 @@ type CollectionHealth struct {
 	LastAlertAt         string
 	RepeatedWarnings    []RepeatedWarning
 	Account             string // slug of the account that fails, "" for a pass over every account
-	Connector           string // the provider that fails
+	Connector           string
 	ErrorCode           string // public code of the last failure, "" when unknown
 
-	// Gaps are the ledger gaps of this account and connector that no wake-up told yet.
 	Gaps []RecordedGap
 }
 
-// WakeupState is everything a pass decides from.
-//
-// OpenWakeupID and OpenOwnerWakeupID are the wake-ups sent and not taken yet: new ones merge into them. OpenChannels
-// is the set of channels whose space is open outside working hours, nil when no space has hours of its own.
-// CalmMinutes 0 is no calm rule; MaxPostponeMinutes 0 is the default.
+// OpenChannels is nil when no space has hours of its own; CalmMinutes 0 is no calm rule,
+// MaxPostponeMinutes 0 the default.
 type WakeupState struct {
 	Now                    string
 	Zone                   *time.Location
@@ -83,7 +70,6 @@ type WakeupState struct {
 	Health                 CollectionHealth
 }
 
-// PlannedWakeup is one wake-up to send, merged into an open one when MergeInto is set.
 type PlannedWakeup struct {
 	Reason     string
 	MessageIDs []int64
@@ -91,7 +77,6 @@ type PlannedWakeup struct {
 	Detail     string
 }
 
-// PostponedConversation is a conversation whose wake-up waits.
 type PostponedConversation struct {
 	ChannelID      int64
 	MessageIDs     []int64
@@ -100,24 +85,20 @@ type PostponedConversation struct {
 	LastReceivedAt string
 }
 
-// WakeupPlan is the decision of a pass.
 type WakeupPlan struct {
 	Wakeups   []PlannedWakeup
 	Postponed []PostponedConversation
-	// GapsTold is the ledger gaps the health wake-up of this plan names: the caller marks them reported.
+	// GapsTold: the caller marks these gaps reported, so they are told once.
 	GapsTold []int64
-	// HealthAlerted says the health wake-up carries a trouble of the day (failures, token, bridge, chats), not only
-	// warnings or gaps: it is then the alert of the day.
+	// HealthAlerted: the wake-up carries a trouble of the day, the one alert of that day.
 	HealthAlerted bool
 }
 
-// conversationGroup is the waiting messages of one conversation.
 type conversationGroup struct {
 	channelID int64
 	messages  []WakeupMessage
 }
 
-// groupByChannel keeps the messages of each conversation together, in the order conversations first appear.
 type groupByChannel struct {
 	groups []*conversationGroup
 	index  map[int64]*conversationGroup
@@ -136,13 +117,12 @@ func (g *groupByChannel) add(m WakeupMessage) {
 	group.messages = append(group.messages, m)
 }
 
-// reasonBucket gathers what one reason will wake the agent for.
 type reasonBucket struct {
 	ids         []int64
 	channels    map[int64]bool
 	topics      map[int64]bool
-	uncalmed    int64 // conversations sent without waiting for quiet
-	alreadySeen int64 // messages still open, in a wake-up already taken
+	uncalmed    int64
+	alreadySeen int64
 }
 
 func (b *reasonBucket) add(channelID int64, ids, topics []int64) {
@@ -156,7 +136,7 @@ func (b *reasonBucket) add(channelID int64, ids, topics []int64) {
 	}
 }
 
-// furthestInstant is the earliest, or the latest, of some instants, as written; "" for none.
+// "" for none; the instant comes back as written.
 func furthestInstant(instants []string, latest bool) (string, error) {
 	best := ""
 	var bestTime time.Time
@@ -172,8 +152,7 @@ func furthestInstant(instants []string, latest bool) (string, error) {
 	return best, nil
 }
 
-// waitingSince is the first postponement of some messages ("" for none) and their last reception, the rest of their
-// burst included.
+// The first postponement is "" for none.
 func waitingSince(messages []WakeupMessage, burst []BurstMessage) (string, string, error) {
 	postponed, received := []string{}, []string{}
 	for _, b := range burst {
@@ -193,7 +172,6 @@ func waitingSince(messages []WakeupMessage, burst []BurstMessage) (string, strin
 	return first, last, err
 }
 
-// postponedConversation lists a conversation as waiting.
 func postponedConversation(group *conversationGroup, first, last, nowISO string) PostponedConversation {
 	if first == "" {
 		first = nowISO
@@ -206,22 +184,19 @@ func postponedConversation(group *conversationGroup, first, last, nowISO string)
 		PostponedAt: first, LastReceivedAt: last}
 }
 
-// wakeupSorting is how a pass splits its messages before any decision on a whole conversation.
 type wakeupSorting struct {
 	buckets  map[string]*reasonBucket
-	waiting  groupByChannel // calm or pace: decided conversation by conversation
-	closed   groupByChannel // urgent, in a space that is closed: waits for its opening
-	exchange groupByChannel // the owner's exchange (visum#416): calm alone holds it
+	waiting  groupByChannel
+	closed   groupByChannel
+	exchange groupByChannel // the owner's exchange (visum#416): only calm holds it
 }
 
-// isOwnerExchange says whether a message belongs to the owner's exchange wake-up (visum#416): a message of the
-// owner in a conversation that may wake, or one the owner already answered.
+// The owner's exchange wake-up (visum#416).
 func isOwnerExchange(m WakeupMessage) bool {
 	return m.Owner || m.Answered
 }
 
-// sortWakeupMessages gives each message its way: the owner's notes always leave at once; outside working hours only
-// the urgent messages of open spaces go on, and the owner's exchange waits for the window.
+// Outside working hours only the urgent messages of open spaces leave; the owner's notes always leave.
 func sortWakeupMessages(state WakeupState) wakeupSorting {
 	sorting := wakeupSorting{buckets: map[string]*reasonBucket{}}
 	for _, reason := range wakeupPriority {
@@ -268,7 +243,6 @@ func sortWakeupMessages(state WakeupState) wakeupSorting {
 	return sorting
 }
 
-// conversationWaits decides whether a conversation is held back, and whether its reactive window let it go.
 func conversationWaits(state WakeupState, group *conversationGroup, first, last string) (waits, freed bool, err error) {
 	maxPostpone := state.MaxPostponeMinutes
 	if maxPostpone == 0 {
@@ -295,7 +269,6 @@ func conversationWaits(state WakeupState, group *conversationGroup, first, last 
 	return !freed, freed, err
 }
 
-// strongestReason is the highest-ranked reason of some messages.
 func strongestReason(messages []WakeupMessage) string {
 	found := map[string]bool{}
 	for _, m := range messages {
@@ -309,8 +282,7 @@ func strongestReason(messages []WakeupMessage) string {
 	return WakeupTopicToScope
 }
 
-// releaseConversation puts a whole conversation in the bucket of its strongest reason: its burst and the waiting
-// messages, less those a taken wake-up already showed, which are only counted.
+// Messages a taken wake-up already showed are counted, not shown again.
 func releaseConversation(bucket *reasonBucket, group *conversationGroup, burst []BurstMessage, freed bool) {
 	candidates := map[int64]bool{}
 	topics := []int64{}
@@ -345,7 +317,6 @@ func releaseConversation(bucket *reasonBucket, group *conversationGroup, burst [
 	bucket.add(group.channelID, ids, topics)
 }
 
-// wakeupLabelKeys names each reason in the detail of a wake-up.
 var wakeupLabelKeys = map[string]string{
 	WakeupOwner:        "msg.regles.wakeup_owner_notes",
 	WakeupAutoChannel:  "msg.regles.wakeup_auto_channel",
@@ -354,7 +325,7 @@ var wakeupLabelKeys = map[string]string{
 	WakeupTopicToScope: "msg.regles.wakeup_topic_to_frame",
 }
 
-// wakeupDetail writes what a wake-up is about, counts only.
+// The detail carries counts only, never message content.
 func wakeupDetail(reason string, bucket *reasonBucket, tr *Translator) string {
 	detail := tr.T("msg.regles.wakeup_detail", IntParam("n", int64(len(bucket.ids))),
 		StringParam("libelle", tr.T(wakeupLabelKeys[reason])), IntParam("canaux", int64(len(bucket.channels)))) //nolint:misspell // catalogue parameters shared with Python
@@ -379,7 +350,6 @@ func wakeupDetail(reason string, bucket *reasonBucket, tr *Translator) string {
 	return detail
 }
 
-// checkpointWakeup is the checkpoint of the hour, when it was not sent and something waits for it.
 func checkpointWakeup(state WakeupState, tr *Translator) *PlannedWakeup {
 	if state.Checkpoint == "" || containsString(state.CheckpointsDone, state.Checkpoint) {
 		return nil
@@ -397,7 +367,6 @@ func checkpointWakeup(state WakeupState, tr *Translator) *PlannedWakeup {
 		Detail: tr.T("msg.regles.wakeup_checkpoint", StringParam("point", state.Checkpoint), StringParam("parts", parts))}
 }
 
-// decideConversations settles every conversation a closed space, the calm rule or a pace may hold.
 func decideConversations(state WakeupState, sorting wakeupSorting) ([]PostponedConversation, error) {
 	postponed := []PostponedConversation{}
 	for _, group := range sorting.closed.groups {
@@ -426,8 +395,7 @@ func decideConversations(state WakeupState, sorting wakeupSorting) ([]PostponedC
 	return postponed, nil
 }
 
-// decideExchanges settles the conversations of the owner's exchange (visum#416): the calm rule alone holds them —
-// no pace does — and the reactive window frees them. It returns the conversations that leave and those that wait.
+// The owner's exchange (visum#416): only calm holds it, no pace does; a reactive window frees it.
 func decideExchanges(state WakeupState, sorting wakeupSorting) ([]*conversationGroup, []PostponedConversation, error) {
 	fired, postponed := []*conversationGroup{}, []PostponedConversation{}
 	for _, group := range sorting.exchange.groups {
@@ -460,10 +428,8 @@ func decideExchanges(state WakeupState, sorting wakeupSorting) ([]*conversationG
 	return fired, postponed, nil
 }
 
-// exchangeWakeup writes the wake-up of the owner's exchange (visum#416): it leaves as `message_entrant` — the stored
-// reason is fixed, no new one — carrying every conversation that left, its messages in reception order, its text
-// telling that only the owner's messages are requests, and counting the messages the owner already answered. PlanWakeups
-// merges it into the pass's `message_entrant` wake-up when one exists, so a pass holds one item per reason.
+// The owner's exchange (visum#416) leaves as message_entrant: the stored reason set is fixed.
+// It joins the pass's message_entrant wake-up, so a pass holds one item per reason.
 func exchangeWakeup(groups []*conversationGroup, mergeInto *int64, tr *Translator) (PlannedWakeup, error) {
 	messages, channels, answered := []WakeupMessage{}, map[int64]bool{}, int64(0)
 	for _, group := range groups {
@@ -501,7 +467,6 @@ func exchangeWakeup(groups []*conversationGroup, mergeInto *int64, tr *Translato
 	return PlannedWakeup{Reason: WakeupIncoming, MessageIDs: ids, MergeInto: cloneInt64Ptr(mergeInto), Detail: detail}, nil
 }
 
-// PlanWakeups decides the wake-ups of a pass and the conversations that wait (`planifier`).
 func PlanWakeups(state WakeupState, tr *Translator) (WakeupPlan, error) {
 	sorting := sortWakeupMessages(state)
 	postponed, err := decideConversations(state, sorting)
@@ -535,7 +500,7 @@ func PlanWakeups(state WakeupState, tr *Translator) (WakeupPlan, error) {
 		if err != nil {
 			return WakeupPlan{}, fmt.Errorf("plan the wake-ups: %w", err)
 		}
-		if incomingIdx >= 0 { // one item per reason: the exchange joins the pass's incoming wake-up
+		if incomingIdx >= 0 {
 			plan.Wakeups[incomingIdx].MessageIDs = append(plan.Wakeups[incomingIdx].MessageIDs, exchange.MessageIDs...)
 			plan.Wakeups[incomingIdx].Detail += " ; " + exchange.Detail
 		} else {

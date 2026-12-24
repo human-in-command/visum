@@ -1,6 +1,3 @@
-// Pure unit tests of the draft state, the meetings and the line of upkeep of the `to_know` block
-// (`internal/core/wakeup_state.go`): the refusals first.
-
 package core
 
 import (
@@ -21,7 +18,7 @@ func stateTestTranslator(t *testing.T) *Translator {
 func TestLatestReplyAfterIgnoresWhatPredatesTheDraft(t *testing.T) {
 	replies := []ProposalReply{
 		{By: "titulaire", At: "2026-10-20T08:00:00Z"},
-		{By: "assistant", At: "2026-10-20T09:00:00Z"}, // the draft instant itself: not after it
+		{By: "assistant", At: "2026-10-20T09:00:00Z"},
 	}
 	if got := LatestReplyAfter(replies, "2026-10-20T09:00:00Z"); got != nil {
 		t.Fatalf("a reply at or before the draft must not overtake it: %+v", got)

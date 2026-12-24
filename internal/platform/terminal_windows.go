@@ -1,6 +1,3 @@
-// Terminal-aware secret input on Windows (ported from `lire_entree` in `assistant/services_connexion.py`):
-// disables console echo when stdin is a console, or reads the full stream otherwise.
-
 //go:build windows
 
 package platform
@@ -15,7 +12,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// ReadSettingsInput reads KEY=VALUE settings from stdin, disabling echo when stdin is a console.
 func ReadSettingsInput(stdin *os.File, prompt string, stderr io.Writer) (string, error) {
 	if stdin == nil {
 		return "", nil

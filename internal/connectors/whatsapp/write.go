@@ -1,6 +1,3 @@
-// The guarded writes of the WhatsApp (GOWA) adapter: one `POST /send/message` per message, authorized first, never
-// replayed, with an idempotency key derived from the confirmed pre-flight.
-
 package whatsapp
 
 import (
@@ -14,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// SendChat posts one plain-text WhatsApp message in an existing chat after checking pre-flight authorization.
 func (c *Connector) SendChat(
 	ctx context.Context, authorization core.WriteAuthorization, message core.ChatMessageWrite,
 ) (core.WriteReceipt, error) {
@@ -31,7 +27,6 @@ func (c *Connector) SendChat(
 	return c.postMessage(ctx, jid, message.Body, authorization, message.ChatRef)
 }
 
-// OpenChat sends the first plain-text message to a single WhatsApp recipient (group creation is unsupported).
 func (c *Connector) OpenChat(
 	ctx context.Context, authorization core.WriteAuthorization, chat core.NewChatWrite,
 ) (core.NewChatReceipt, error) {
@@ -63,7 +58,6 @@ func (c *Connector) OpenChat(
 	}, nil
 }
 
-// SendOwnerMail refuses owner mail writes after verifying pre-flight authorization.
 func (c *Connector) SendOwnerMail(
 	_ context.Context, authorization core.WriteAuthorization, _ core.OwnerMailWrite,
 ) (core.WriteReceipt, error) {

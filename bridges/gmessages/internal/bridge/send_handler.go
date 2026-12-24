@@ -1,4 +1,3 @@
-// Write handlers for the Google Messages bridge: single-attempt idempotent POST /send and explicit POST /chats/{id}/read.
 package bridge
 
 import (
@@ -121,8 +120,7 @@ func (s *Server) handleSend(rt *responseTracker, r *http.Request) {
 	}
 
 	payloadHash := HashSendPayload(req)
-	// Resolve any already-known Idempotency-Key before checking bridge connectivity so a
-	// previous succeeded or uncertain send is never masked as a certain 412 pre-send error.
+	// A known key is resolved before the connectivity check: a sent or uncertain send is never masked as a certain 412.
 	if existingOutcome, existingRec, found := s.idempotency.Lookup(idemKey, payloadHash); found {
 		switch existingOutcome {
 		case BeginConflict:
@@ -159,8 +157,7 @@ func (s *Server) handleSend(rt *responseTracker, r *http.Request) {
 	}
 
 	failCertain := func(status int, code, msg string, retryAfter int) {
-		// Nothing was sent (certain 4xx rejection before delivery): release the in_flight key
-		// so the owner can retry the same Visum pre-flight once the issue is fixed.
+		// Nothing was sent: the key is released, so the owner can retry once the issue is fixed.
 		_ = s.idempotency.Release(idemKey)
 		rt.writeError(status, code, msg, true, retryAfter)
 	}

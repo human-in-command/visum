@@ -14,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// gmessagesWriteCases are the write half of the contract suite, run with the reads by TestGMessagesContract.
 func gmessagesWriteCases(t *testing.T) []contracttest.WriteCase {
 	t.Helper()
 	return []contracttest.WriteCase{
@@ -125,8 +124,6 @@ func TestSendIsOneRequestWithItsIdempotencyKeyAndNeverReplayed(t *testing.T) {
 		t.Fatalf("unexpected payload: %q %v", bridge.body, err)
 	}
 
-	// Anything that leaves the write unknown is uncertain, the conversation the bridge named is kept, and nothing is
-	// sent twice.
 	uncertain := map[string]sendReply{
 		"202 accepted":        sent(202, map[string]any{"conversation_id": testNadiaConv, "message_id": nil, "pending": true}),
 		"pending status":      sent(200, map[string]any{"conversation_id": testNadiaConv, "message_id": "msg-x", "status": "Pending"}),
@@ -155,7 +152,6 @@ func TestSendIsOneRequestWithItsIdempotencyKeyAndNeverReplayed(t *testing.T) {
 		}
 	}
 
-	// A refusal of the bridge is certain: nothing left, and the codes tell why.
 	for status, want := range map[int]string{400: core.CodeExternal, 401: core.CodeAuthRequired, 404: core.CodeExternal, 429: core.CodeRateLimited} {
 		bridge := &sendBridge{reply: jsonReply(status, map[string]any{"ok": false, "error": map[string]any{"code": "x", "certain": true}})}
 		conn, _ := openWithTransport(t, baseSettings(), bridge, nil)
@@ -174,7 +170,6 @@ func TestSendRefusalsMakeNoCall(t *testing.T) {
 	bridge := &sendBridge{reply: sent(200, map[string]any{"message_id": "msg-1"})}
 	conn, _ := openWithTransport(t, baseSettings(), bridge, nil)
 
-	// Draft mode (ENVOI is not direct) is a certain refusal.
 	draft := baseSettings()
 	draft["ENVOI"] = "brouillon"
 	draftBridge := &sendBridge{reply: sent(200, map[string]any{"message_id": "msg-1"})}
@@ -184,7 +179,6 @@ func TestSendRefusalsMakeNoCall(t *testing.T) {
 		t.Fatalf("draft mode: err=%v calls=%d", err, draftBridge.calls)
 	}
 
-	// An authorization for another target never sends.
 	other := authorize(t, "gm:conv-other")
 	if _, err := conn.SendChat(ctx, other, core.ChatMessageWrite{ChatRef: ref, Body: "Hi"}); err == nil || bridge.calls != 0 {
 		t.Fatalf("an authorization of another target: err=%v calls=%d", err, bridge.calls)
@@ -242,7 +236,6 @@ func TestOpenChatSendsOnePhoneMessage(t *testing.T) {
 		t.Fatalf("a national number is sent as E.164 with the default country code: %q %v", bridge.body, err)
 	}
 
-	// Without a conversation id in the answer, the channel is the phone pseudo reference, as the Python adapter did.
 	bridge = &sendBridge{reply: sent(200, map[string]any{"message_id": "msg-open-2"})}
 	conn, _ = openWithTransport(t, baseSettings(), bridge, nil)
 	receipt, err = conn.OpenChat(ctx, auth, core.NewChatWrite{
@@ -252,7 +245,6 @@ func TestOpenChatSendsOnePhoneMessage(t *testing.T) {
 		t.Fatalf("pseudo channel: %+v %v", receipt, err)
 	}
 
-	// A group, a topic, HTML, an image, no number and a conversation reference instead of a number are refused.
 	for name, chat := range map[string]core.NewChatWrite{
 		"group":      {TargetRef: target, Body: "Hi", Recipients: []core.ChatTarget{{Phone: testNadiaTel}, {Phone: testClaireTel}}},
 		"topic":      {TargetRef: target, Body: "Hi", Topic: "Team", Recipients: []core.ChatTarget{{Phone: testNadiaTel}}},

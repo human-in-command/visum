@@ -1,4 +1,3 @@
-// Pure tests of what a key with a reach sees of the owner's rules (#910): each kind of target, then two at once.
 package core
 
 import (

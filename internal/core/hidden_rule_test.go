@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// A topic A on the message and a topic B declared, with "never" on A, on B, on both or on neither: the pre-flight keeps
-// the strictest, and a hidden line is never described.
 func TestNeverOnEitherTopicOfAnAnswer(t *testing.T) {
 	a, b, mandate, title, active := int64(1), int64(2), int64(9), "Secret title", MandateStateActive
 	for _, c := range []struct {

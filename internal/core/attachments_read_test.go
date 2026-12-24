@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// The ways of an attachment read follow the channel type alone (`voie_piece`): a mail by its message, everything
-// else — one-to-one chat, group chat, notes, team channel — by its chat way, a pasted image included.
 func TestAttachmentReadWay(t *testing.T) {
 	for _, test := range []struct {
 		channelType string
@@ -25,8 +23,6 @@ func TestAttachmentReadWay(t *testing.T) {
 	}
 }
 
-// The stale-id retry happens once: a stale reference with no retry behind it, never a second attempt, and any other
-// failure goes up as it is.
 func TestStaleRetry(t *testing.T) {
 	stale := error(&ConnectorError{Code: CodeExternal, StaleReference: true})
 	plain := error(&ConnectorError{Code: CodeExternal})
@@ -44,7 +40,6 @@ func TestStaleRetry(t *testing.T) {
 	}
 }
 
-// The read summary is asked for the file just read unless the agent already said what it holds.
 func TestToSummariseAfterRead(t *testing.T) {
 	if !ToSummariseAfterRead(false) {
 		t.Error("a file without an agent summary is to summarise")
@@ -54,7 +49,6 @@ func TestToSummariseAfterRead(t *testing.T) {
 	}
 }
 
-// A stored file never leaves the pieces directory, whatever the name the source gave.
 func TestAttachmentFilePath(t *testing.T) {
 	for _, test := range []struct {
 		dir, name, want string
@@ -71,7 +65,6 @@ func TestAttachmentFilePath(t *testing.T) {
 	}
 }
 
-// The default pieces directory is the state directory with "pieces", per system.
 func TestPiecesPath(t *testing.T) {
 	if got := PiecesPath(SystemLinux, map[string]string{}, "/home/owner"); got != "/home/owner/.local/state/assistant/pieces" {
 		t.Errorf("PiecesPath(linux) = %q", got)

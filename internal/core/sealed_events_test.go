@@ -1,4 +1,3 @@
-// Pure test of the events the sealed persons close.
 package core
 
 import "testing"

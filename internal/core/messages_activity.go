@@ -1,8 +1,6 @@
 //nolint:misspell // the Python module name, kept as the reference
-// Cross-channel and same-topic freshness (ported from `assistant/noyau/activite.py`), pure: strict
-// certain-fact matching only — the same person by id on another channel, the same topic by id anywhere.
-// Notes and calendar channels are always excluded, a display name or a subject resemblance never matches.
-// Collection freshness warns visibly and never blocks a send.
+// Strict matching by id only: a display name or a subject resemblance never matches;
+// notes and agenda channels are always excluded.
 
 package core
 
@@ -13,7 +11,6 @@ import (
 	"time"
 )
 
-// The freshness sizes of the reference.
 const (
 	RecentActivityDays        = 7
 	CollectionStaleMinutes    = 60
@@ -22,7 +19,6 @@ const (
 	DefaultActivityWindowDays = RecentActivityDays
 )
 
-// The match reasons and selection modes.
 const (
 	ActivityReasonSamePerson = "same_person"
 	ActivityReasonSameTopic  = "same_topic"
@@ -30,10 +26,9 @@ const (
 	ActivityModeAfterOpen    = "after_open"
 )
 
-// ActivityExcludedChannelTypes never match.
 var ActivityExcludedChannelTypes = []string{"notes", "agenda"} //nolint:misspell // stored channel types, shared with Python
 
-// RecentWindowStart is the lookback bound when there is no reference message: now minus days, as UTC ISO.
+// Lookback bound when there is no reference message: now minus days, in UTC ISO.
 func RecentWindowStart(nowISO string, days int) (string, error) {
 	if days <= 0 {
 		days = RecentActivityDays
@@ -45,8 +40,6 @@ func RecentWindowStart(nowISO string, days int) (string, error) {
 	return ToUTCISO(now.AddDate(0, 0, -days)), nil
 }
 
-// TrackingKey is the stable identifier of a message for the seen set: its remote reference when present,
-// else "msg:<id>".
 func TrackingKey(refMessage *string, id int64) string {
 	if refMessage != nil && strings.TrimSpace(*refMessage) != "" {
 		return *refMessage
@@ -54,7 +47,6 @@ func TrackingKey(refMessage *string, id int64) string {
 	return "msg:" + strconv.FormatInt(id, 10)
 }
 
-// ActivityCandidate is one message as the freshness check reads it.
 type ActivityCandidate struct {
 	ID                 int64
 	ChannelID          *int64
@@ -75,7 +67,6 @@ type ActivityCandidate struct {
 	TrackingRef        string
 }
 
-// ActivitySelection is one freshness selection question.
 type ActivitySelection struct {
 	PersonIDs  []int64
 	TopicIDs   []int64
@@ -98,8 +89,6 @@ func idSet(ids []int64) map[int64]bool {
 	return out
 }
 
-// MatchReasons is the deterministic match reasons of a candidate: a subset of same_person and
-// same_topic. The owner ids are taken out of the person ids first, as the reference does.
 func MatchReasons(m ActivityCandidate, personIDs, topicIDs []int64, channelID *int64, ownerIDs []int64) []string {
 	if containsString(ActivityExcludedChannelTypes, m.ChannelType) {
 		return []string{}
@@ -140,9 +129,6 @@ func MatchReasons(m ActivityCandidate, personIDs, topicIDs []int64, channelID *i
 	return reasons
 }
 
-// SelectActivity keeps the matching candidates, deduplicated by id. In preview mode the messages are
-// strictly after the bound, newest first. After opening, unseen messages arrived after the opening
-// (received after the bound, or id past the snapshot, else created after the bound), oldest first.
 func SelectActivity(candidates []ActivityCandidate, opts ActivitySelection) []ActivityCandidate {
 	mode := opts.Mode
 	if mode == "" {
@@ -221,7 +207,6 @@ func SelectActivity(candidates []ActivityCandidate, opts ActivitySelection) []Ac
 	return out
 }
 
-// ActivityPreviewItem is one surfaced message of the preview block.
 type ActivityPreviewItem struct {
 	ID          int64    `json:"id"`
 	Channel     string   `json:"channel"`
@@ -234,15 +219,13 @@ type ActivityPreviewItem struct {
 	Excerpt     string   `json:"excerpt"`
 }
 
-// ActivityPreview is the concise block surfaced before a send.
 type ActivityPreview struct {
 	Messages  []ActivityPreviewItem `json:"messages"`
 	Total     int                   `json:"total"`
 	Remaining int                   `json:"remaining,omitempty"`
 }
 
-// PreviewActivity builds the concise block: at most limit items, the excerpt masked and readable, never
-// a qualification. Empty input answers nil.
+// The excerpt is masked before it is shown; empty input answers nil.
 func PreviewActivity(messages []ActivityCandidate, limit int, whenLocal func(string) string, showCommand func(int64) string) *ActivityPreview {
 	if len(messages) == 0 {
 		return nil
@@ -295,32 +278,26 @@ func PreviewActivity(messages []ActivityCandidate, limit int, whenLocal func(str
 	return preview
 }
 
-// CollectionPass is one source's latest finished collection pass.
 type CollectionPass struct {
 	Connector  string
 	FinishedAt *string
 }
 
-// StaleSource is one source past the freshness threshold, or never finished.
 type StaleSource struct {
 	Connector      string  `json:"connector"`
 	LastFinishedAt *string `json:"last_finished_local,omitempty"`
 	AgeMinutes     *int64  `json:"age_minutes,omitempty"`
 }
 
-// FreshnessReport is the collection freshness warning, structured.
 type FreshnessReport struct {
 	ThresholdMinutes int           `json:"threshold_minutes"`
 	Sources          []StaleSource `json:"sources"`
 	Warning          string        `json:"warning"`
 }
 
-// collectionTeamsSuffix marks a chat/Teams collection pass on a connector (`<provider>:teams`).
 const collectionTeamsSuffix = ":teams"
 
-// FilterRelevantCollectionPasses omits `<provider>:teams` passes for providers that do not support chats
-// (`supportsChats(provider) == false`), while keeping bare `<provider>` passes and `:teams` passes for
-// chat-capable or unknown providers. A nil supportsChats keeps every pass unchanged.
+// A nil supportsChats keeps every pass.
 func FilterRelevantCollectionPasses(passes []CollectionPass, supportsChats func(provider string) bool) []CollectionPass {
 	if supportsChats == nil || len(passes) == 0 {
 		return passes
@@ -337,9 +314,7 @@ func FilterRelevantCollectionPasses(passes []CollectionPass, supportsChats func(
 	return kept
 }
 
-// EvaluateCollectionFreshness warns when the latest finished pass of a source is older than the
-// threshold; a source that never finished is stale too. Fresh sources and no passes answer nil. This
-// never blocks anything: it only reports.
+// Warns only, never blocks a send. No passes and fresh sources answer nil.
 func EvaluateCollectionFreshness(passes []CollectionPass, nowISO string, loc *time.Location, thresholdMinutes int,
 	tr *Translator) *FreshnessReport {
 	if len(passes) == 0 || thresholdMinutes <= 0 {

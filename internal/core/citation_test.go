@@ -1,5 +1,3 @@
-// Pure unit tests of the quoted-mail cut (ported from the citation cases): a sure header plus a
-// word-for-word earlier mail cuts; any added word, sign or link, a forward, keeps the whole text.
 package core
 
 import "testing"

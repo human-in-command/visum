@@ -352,7 +352,6 @@ func TestChatsMessagesSincePaginationAndNoAutoMarkRead(t *testing.T) {
 	srv := newTestServer(t, fb, false, &logs)
 	auth := "Bearer " + testAuthToken
 
-	// List chats.
 	rec := doReq(srv, http.MethodGet, "/chats?folder=inbox&limit=25", auth, nil, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /chats -> %d: %s", rec.Code, rec.Body.String())
@@ -368,7 +367,6 @@ func TestChatsMessagesSincePaginationAndNoAutoMarkRead(t *testing.T) {
 		t.Fatalf("unexpected chats result: %+v", chatsEnv.Results)
 	}
 
-	// List messages with `since` filtering out older message and terminating pagination.
 	rec = doReq(srv, http.MethodGet, "/chats/101/messages?since=2026-12-14T21:05:00Z", auth, nil, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /messages -> %d: %s", rec.Code, rec.Body.String())
@@ -387,12 +385,10 @@ func TestChatsMessagesSincePaginationAndNoAutoMarkRead(t *testing.T) {
 		t.Errorf("expected pagination stopped after crossing since, got %+v", msgsEnv.Results.Pagination)
 	}
 
-	// Verify reads NEVER call MarkRead.
 	if fb.getMarkReadCalls() != 0 {
 		t.Errorf("GET routes called MarkRead %d times, want 0", fb.getMarkReadCalls())
 	}
 
-	// Explicit POST /chats/101/read calls MarkRead once.
 	rec = doReq(srv, http.MethodPost, "/chats/101/read", auth, ReadRequest{MessageID: "5002"}, nil)
 	if rec.Code != http.StatusOK || fb.getMarkReadCalls() != 1 {
 		t.Fatalf("POST /read -> %d (calls=%d): %s", rec.Code, fb.getMarkReadCalls(), rec.Body.String())
@@ -421,13 +417,11 @@ func TestSendIdempotencyEchoPendingAndFailureClassification(t *testing.T) {
 	srv := newTestServer(t, fb, false, &logs)
 	auth := "Bearer " + testAuthToken
 
-	// Missing Idempotency-Key -> 400.
 	rec := doReq(srv, http.MethodPost, "/send", auth, SendRequest{ConversationID: "101", Text: "Hello"}, nil)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("missing Idempotency-Key -> %d, want 400", rec.Code)
 	}
 
-	// First send succeeds via echo -> 200.
 	hdr := map[string]string{"Idempotency-Key": "visum-PF-10-hash"}
 	rec = doReq(srv, http.MethodPost, "/send", auth, SendRequest{ConversationID: "101", Text: "Hello"}, hdr)
 	if rec.Code != http.StatusOK {
@@ -447,7 +441,6 @@ func TestSendIdempotencyEchoPendingAndFailureClassification(t *testing.T) {
 		t.Fatalf("sendCalls = %d, want 1", fb.getSendCalls())
 	}
 
-	// Same key + same body -> cached 200 with idempotent_replay=true, ZERO second call.
 	rec = doReq(srv, http.MethodPost, "/send", auth, SendRequest{ConversationID: "101", Text: "Hello"}, hdr)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("replay POST /send -> %d: %s", rec.Code, rec.Body.String())
@@ -459,13 +452,11 @@ func TestSendIdempotencyEchoPendingAndFailureClassification(t *testing.T) {
 		t.Fatalf("sendCalls after replay = %d, want 1", fb.getSendCalls())
 	}
 
-	// Same key + different body -> 409 idempotency_conflict.
 	rec = doReq(srv, http.MethodPost, "/send", auth, SendRequest{ConversationID: "101", Text: "Changed"}, hdr)
 	if rec.Code != http.StatusConflict || fb.getSendCalls() != 1 {
 		t.Fatalf("conflict POST /send -> %d (calls=%d)", rec.Code, fb.getSendCalls())
 	}
 
-	// No echo + empty read-back -> 202 Accepted with pending=true, message_id=null.
 	fb.mu.Lock()
 	fb.sendMsgFn = func(_ context.Context, _ *gmproto.SendMessageRequest) (*gmproto.SendMessageResponse, error) {
 		return &gmproto.SendMessageResponse{Status: gmproto.SendMessageResponse_SUCCESS}, nil
@@ -479,7 +470,6 @@ func TestSendIdempotencyEchoPendingAndFailureClassification(t *testing.T) {
 		t.Fatalf("expected pending=true & message_id=nil, got %+v", env.Results)
 	}
 
-	// Uncertain phone timeout -> 504 with certain=false, never retried, replay returns 502 uncertain without calling libgm.
 	fb.mu.Lock()
 	fb.sendMsgFn = func(_ context.Context, _ *gmproto.SendMessageRequest) (*gmproto.SendMessageResponse, error) {
 		return nil, libgm.ErrPhoneNotResponding
@@ -503,8 +493,7 @@ func TestSendIdempotencyEchoPendingAndFailureClassification(t *testing.T) {
 		t.Fatalf("replay after uncertain -> %d (calls=%d), want 502 with zero replay", rec.Code, fb.getSendCalls())
 	}
 
-	// Certain rejection: FAILURE_4 (not default SMS app) -> 422 certain=true, and releases the key so a
-	// subsequent retry after fixing the phone can proceed without being permanently stuck.
+	// The key is released, so a retry after the fix is not stuck.
 	fb.mu.Lock()
 	fb.sendMsgFn = func(_ context.Context, _ *gmproto.SendMessageRequest) (*gmproto.SendMessageResponse, error) {
 		return &gmproto.SendMessageResponse{Status: gmproto.SendMessageResponse_FAILURE_4}, nil
@@ -527,8 +516,7 @@ func TestSendIdempotencyEchoPendingAndFailureClassification(t *testing.T) {
 		t.Fatalf("retry after certain 422 -> %d, want 202 (released key)", rec.Code)
 	}
 
-	// Disconnected bridge: NEW key gets 412 certain=true with 0 calls, while ALREADY-KNOWN keys
-	// (previous succeeded or uncertain) MUST return their cached outcome instead of a false 412.
+	// A known key answers its cached outcome, never a false 412.
 	fb.mu.Lock()
 	fb.status.State = "disconnected"
 	fb.status.Connected = false
@@ -596,7 +584,6 @@ func TestAttachmentDownloadSizeCapAndReadOnlyMode(t *testing.T) {
 		t.Fatalf("oversized attachment -> %d, want 413", rec.Code)
 	}
 
-	// Read-only mode blocks writes even when authenticated.
 	rec = doReq(srv, http.MethodPost, "/send", auth, SendRequest{ConversationID: "101", Text: "Blocked"}, map[string]string{"Idempotency-Key": "visum-PF-ro-1"})
 	if rec.Code != http.StatusForbidden || fb.getSendCalls() != 0 {
 		t.Fatalf("read-only POST /send -> %d (calls=%d), want 403", rec.Code, fb.getSendCalls())
@@ -722,7 +709,6 @@ func TestDNSRebindingBrowserOriginPathTraversalAndPanicIsolation(t *testing.T) {
 	srv := newTestServer(t, fb, false, &logs)
 	auth := "Bearer " + testAuthToken
 
-	// DNS rebinding Host header -> 403 forbidden_host even with valid Bearer token.
 	for _, badHost := range []string{"evil.example:8765", "192.0.2.1:8765", ""} {
 		req := httptest.NewRequest(http.MethodGet, "/status", nil)
 		req.Host = badHost
@@ -738,7 +724,6 @@ func TestDNSRebindingBrowserOriginPathTraversalAndPanicIsolation(t *testing.T) {
 		}
 	}
 
-	// Valid loopback Host variants ([::1] and localhost) succeed.
 	for _, okHost := range []string{"[::1]:8765", "localhost:8765"} {
 		req := httptest.NewRequest(http.MethodGet, "/health", nil)
 		req.Host = okHost
@@ -750,7 +735,6 @@ func TestDNSRebindingBrowserOriginPathTraversalAndPanicIsolation(t *testing.T) {
 		}
 	}
 
-	// Browser Origin or Sec-Fetch-Site headers -> 403 forbidden_origin.
 	for _, hdrs := range []map[string]string{
 		{"Origin": "http://evil.example"},
 		{"Origin": "http://127.0.0.1:8765"},
@@ -767,7 +751,6 @@ func TestDNSRebindingBrowserOriginPathTraversalAndPanicIsolation(t *testing.T) {
 		}
 	}
 
-	// Encoded path traversal (%2F / %5C) rejected with 400 before touching backend.
 	for _, badPath := range []string{
 		"/chats/..%2F..%2Fetc%2Fpasswd/messages",
 		"/chats/101/messages/5001/attachments/..%5Csecret",
@@ -781,7 +764,6 @@ func TestDNSRebindingBrowserOriginPathTraversalAndPanicIsolation(t *testing.T) {
 		t.Errorf("encoded path traversal reached backend %d times, want 0", fetchCalls)
 	}
 
-	// Panic inside handler is recovered cleanly as 500 internal_error with zero secret leakage.
 	rec := doReq(srv, http.MethodGet, "/chats/101/messages", auth, nil, nil)
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("panic handler -> %d, want 500", rec.Code)

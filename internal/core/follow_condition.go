@@ -1,7 +1,4 @@
-// The condition model of follow-up rules (visum#805, design of visum#434): a rule combines typed facts
-// with AND (keys of a condition), OR (values of one fact) and "only if not" (`unless` clauses), plus an
-// optional priority. The fact table lives here, closed: no fact is read from the words of a message.
-// Pure: rules and message facts are values handed in by the caller.
+// The fact table is closed: no fact is read from the words of a message (visum#805).
 
 package core
 
@@ -11,10 +8,8 @@ import (
 	"strings"
 )
 
-// FollowFact names one typed fact a condition can test.
 type FollowFact string
 
-// The anchor facts, most specific first, then the qualifier facts.
 const (
 	FactPerson       FollowFact = "person"
 	FactGroup        FollowFact = "group"
@@ -38,17 +33,14 @@ const (
 	FactMentionsOwner     FollowFact = "mentions_owner"
 )
 
-// The limits of a rule.
 const (
 	MaxFollowFacts  = 5
 	MaxFollowValues = 10
 	MaxFollowUnless = 3
 )
 
-// FollowFactType is the type of the values of a fact.
 type FollowFactType int
 
-// The fact types: a row id, a closed enum, a bool, a normalized domain, team or mailing list string.
 const (
 	FollowTypeID FollowFactType = iota
 	FollowTypeEnum
@@ -61,8 +53,6 @@ const (
 // followRankQualifier is the anchor rank of a condition made of qualifiers only: last.
 const followRankQualifier = 11
 
-// followFactSpec describes one fact: its type, its anchor rank (lower is more specific) and, for an
-// enum, the stored values.
 type followFactSpec struct {
 	fact   FollowFact
 	kind   FollowFactType
@@ -70,9 +60,7 @@ type followFactSpec struct {
 	values []string
 }
 
-// followFactSpecs is the closed list of facts, in canonical order. `source_class` is a qualifier that
-// ranks with `channel_type`: a one-axis `source_type` rule on a class ties with a channel type and beats
-// a kind today, and existing rules keep their behaviour (visum#434, Q1).
+// source_class ranks with channel_type, not as a kind: existing one-axis rules keep their behaviour (visum#434, Q1).
 var followFactSpecs = []followFactSpec{
 	{fact: FactPerson, kind: FollowTypeID, rank: 0},
 	{fact: FactGroup, kind: FollowTypeID, rank: 1},
@@ -105,7 +93,6 @@ var followFactSpecs = []followFactSpec{
 	{fact: FactFlagged, kind: FollowTypeBool, rank: followRankQualifier},
 }
 
-// FollowFactList is every fact a rule can test, in canonical order.
 func FollowFactList() []FollowFact {
 	list := make([]FollowFact, len(followFactSpecs))
 	for i, spec := range followFactSpecs {
@@ -114,7 +101,6 @@ func FollowFactList() []FollowFact {
 	return list
 }
 
-// followSpecOf finds a fact in the table, with its canonical position.
 func followSpecOf(fact FollowFact) (followFactSpec, int, bool) {
 	for i, spec := range followFactSpecs {
 		if spec.fact == fact {
@@ -124,30 +110,23 @@ func followSpecOf(fact FollowFact) (followFactSpec, int, bool) {
 	return followFactSpec{}, len(followFactSpecs), false
 }
 
-// FollowValue is one value of a fact: a row id, or a text (enum value, domain, team, "true"/"false").
 type FollowValue struct {
 	ID   int64
 	Text string
 }
 
-// FollowID is the value of a row-id fact.
 func FollowID(id int64) FollowValue { return FollowValue{ID: id} }
 
-// FollowText is the value of an enum, domain or team fact.
 func FollowText(text string) FollowValue { return FollowValue{Text: text} }
 
-// FollowBool is the value of a bool fact.
 func FollowBool(b bool) FollowValue { return FollowValue{Text: strconv.FormatBool(b)} }
 
-// FollowCondition is a conjunction: every fact must hold, and one fact holds when the message carries
-// one of its values.
 type FollowCondition map[FollowFact][]FollowValue
 
-// FollowFacts are the facts a message carries. A fact it does not carry is absent and never satisfies a
-// condition. Only `group` usually has several values.
+// A fact the message does not carry is absent and satisfies no condition.
 type FollowFacts map[FollowFact][]FollowValue
 
-// Holds says whether every fact of the condition holds on the message. An empty condition never holds.
+// An empty condition never holds.
 func (c FollowCondition) Holds(facts FollowFacts) bool {
 	if len(c) == 0 {
 		return false
@@ -160,7 +139,6 @@ func (c FollowCondition) Holds(facts FollowFacts) bool {
 	return true
 }
 
-// facts are the facts of the condition, in canonical order.
 func (c FollowCondition) facts() []FollowFact {
 	list := make([]FollowFact, 0, len(c))
 	for fact := range c {
@@ -177,7 +155,6 @@ func (c FollowCondition) facts() []FollowFact {
 	return list
 }
 
-// canonical is the condition with its values sorted and deduplicated.
 func (c FollowCondition) canonical() FollowCondition {
 	out := FollowCondition{}
 	for fact, values := range c {
@@ -198,7 +175,7 @@ func compareFollowValues(a, b FollowValue) int {
 	return strings.Compare(a.Text, b.Text)
 }
 
-// key is the canonical text of a condition; values are quoted so that no value can forge a separator.
+// Values are quoted so that no value can forge a separator.
 func (c FollowCondition) key() string {
 	canonical := c.canonical()
 	var b strings.Builder
@@ -212,8 +189,6 @@ func (c FollowCondition) key() string {
 	return b.String()
 }
 
-// FollowConditionRule is one rule: when holds and no unless holds, the level applies. A priority, set
-// by the agent, outranks the computed specificity.
 type FollowConditionRule struct {
 	ID       *int64
 	When     FollowCondition
@@ -224,7 +199,6 @@ type FollowConditionRule struct {
 	Default  bool // a converted rule nobody claimed: it ranks after the others
 }
 
-// Canonical is the rule with sorted values and sorted, distinct unless clauses.
 func (r FollowConditionRule) Canonical() FollowConditionRule {
 	out := r
 	out.When = r.When.canonical()
@@ -237,8 +211,7 @@ func (r FollowConditionRule) Canonical() FollowConditionRule {
 	return out
 }
 
-// TargetKey identifies "the same rule", what the store replaces: its `when` and `unless`, whatever the
-// order they were written in. The level and the priority are what a replacement changes.
+// Identifies the rule a store replaces: its when and unless, not its level or priority.
 func (r FollowConditionRule) TargetKey() string {
 	canonical := r.Canonical()
 	parts := []string{canonical.When.key()}
@@ -248,7 +221,6 @@ func (r FollowConditionRule) TargetKey() string {
 	return strings.Join(parts, "|")
 }
 
-// FollowFactsOf reads the facts today's message features carry.
 func FollowFactsOf(m FollowMessageFeatures) FollowFacts {
 	facts := FollowFacts{}
 	setID := func(fact FollowFact, id *int64) {
@@ -298,8 +270,6 @@ func FollowFactsOf(m FollowMessageFeatures) FollowFacts {
 	return facts
 }
 
-// FollowConditionRuleOf reads a one-axis rule as a condition rule; false for a rule that touches nothing
-// (unknown axis or target, missing id).
 func FollowConditionRuleOf(rule FollowRule) (FollowConditionRule, bool) {
 	fact, values := followAxisCondition(rule)
 	if len(values) == 0 {
@@ -311,7 +281,6 @@ func FollowConditionRuleOf(rule FollowRule) (FollowConditionRule, bool) {
 	}, true
 }
 
-// followAxisCondition is the one fact of a one-axis rule, with no value when the rule touches nothing.
 func followAxisCondition(rule FollowRule) (FollowFact, []FollowValue) {
 	ids := func(id *int64) []FollowValue {
 		if id == nil {
@@ -358,7 +327,6 @@ func followEventChangeValues(target string) []FollowValue {
 	}
 }
 
-// followSourceTypeFact is the fact a `source_type` value belongs to.
 func followSourceTypeFact(target string) FollowFact {
 	if containsString(FollowSourceKinds, target) {
 		return FactChannelKind
@@ -376,7 +344,6 @@ func followSourceTypeValues(target string) []FollowValue {
 	return []FollowValue{FollowText(target)}
 }
 
-// normalizeFollowDomain is a domain as a condition holds it: trimmed, lower case, no leading `@`.
 func normalizeFollowDomain(domain string) string {
 	return strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(strings.ToLower(domain)), "@"))
 }

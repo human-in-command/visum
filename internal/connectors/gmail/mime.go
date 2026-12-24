@@ -1,6 +1,3 @@
-// Pure outgoing MIME construction, read-back parsing, thread matching, and forward citation formatting for Gmail
-// (ported from `assistant/connecteurs/gmail/analyse.py`). Zero network, zero filesystem, and zero clock access.
-
 package gmail
 
 import (
@@ -45,7 +42,6 @@ type parsedDraftMIME struct {
 	Images  []core.MailFile
 }
 
-// sameThread reports whether replySubject matches originalSubject once reply/forward prefixes are stripped.
 func sameThread(replySubject, originalSubject string) bool {
 	return strings.EqualFold(bareSubject(replySubject), bareSubject(originalSubject))
 }
@@ -54,7 +50,6 @@ func bareSubject(subject string) string {
 	return strings.TrimSpace(bareSubjectPrefixRe.ReplaceAllString(subject, ""))
 }
 
-// forwardCitation formats the escaped plain-text quote block appended to forwarded messages.
 func forwardCitation(raw gmailMessage, plainText string, tr *core.Translator) string {
 	h := headerMap(raw.Payload)
 	lines := []string{tr.T("msg.gmail_analyse.forwarded")}
@@ -344,7 +339,6 @@ func normalizeCRLF(raw []byte) []byte {
 	return out.Bytes()
 }
 
-// parseDraftMIME parses raw RFC-5322 bytes read back from a Gmail draft for pre-send verification.
 func parseDraftMIME(raw []byte) (parsedDraftMIME, error) {
 	msg, err := mail.ReadMessage(bytes.NewReader(raw))
 	if err != nil {

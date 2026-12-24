@@ -1,7 +1,3 @@
-// Pure unit tests for optional automatic-mode attachment blocking (#675): default off, enabled
-// automatic send with attachments refused, validated proposal / non-automatic / no attachment
-// allowed, boolean parsing, and the approval rule for disabling the setting.
-
 package core
 
 import (
@@ -60,22 +56,18 @@ func TestEvaluateAutoBlockAttachments(t *testing.T) {
 	en := mustTranslator(t, "en")
 	fr := mustTranslator(t, "fr")
 
-	// Default off: automatic send with attachment is allowed.
 	if got := EvaluateAutoBlockAttachments(false, true, true, en); len(got) != 0 {
 		t.Fatalf("default off should allow attachments, got %+v", got)
 	}
 
-	// Enabled + non-automatic (validated proposal or proposal mode) + attachment: allowed.
 	if got := EvaluateAutoBlockAttachments(true, false, true, en); len(got) != 0 {
 		t.Fatalf("non-automatic send with attachment should be allowed, got %+v", got)
 	}
 
-	// Enabled + automatic + no attachment: allowed.
 	if got := EvaluateAutoBlockAttachments(true, true, false, en); len(got) != 0 {
 		t.Fatalf("automatic send without attachment should be allowed, got %+v", got)
 	}
 
-	// Enabled + automatic + attachment: refused with auto_attachment_blocked (exit 3) in EN and FR.
 	for _, tc := range []struct {
 		lang string
 		tr   *Translator

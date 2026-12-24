@@ -1,34 +1,28 @@
-// REST API wire types for the loopback Google Messages bridge (see bridges/gmessages/API.md).
 package bridge
 
-// Version is the bridge binary and REST contract release version.
 const Version = "0.1.0"
 
-// ServiceName identifies this daemon in health responses.
 const ServiceName = "visum-gmessages-bridge"
 
-// MaxAttachmentBytes is the hard ceiling for decrypted attachment downloads (25 MiB, matching Visum's rest.PIECE_MAX).
+// Matches Visum's rest.PIECE_MAX (25 MiB).
 const MaxAttachmentBytes = 25 * 1024 * 1024
 
-// MaxRequestBodyBytes bounds JSON POST request payloads (64 KiB).
 const MaxRequestBodyBytes = 64 * 1024
 
-// MaxTextRunes caps outgoing plain-text message length (matching Visum's messaging connectors).
+// Matches Visum's messaging connectors.
 const MaxTextRunes = 4096
 
-// Envelope wraps every 2xx JSON response.
 type Envelope struct {
 	OK      bool `json:"ok"`
 	Results any  `json:"results"`
 }
 
-// ErrorEnvelope wraps every non-2xx JSON response.
 type ErrorEnvelope struct {
 	OK    bool      `json:"ok"`
 	Error ErrorBody `json:"error"`
 }
 
-// ErrorBody describes a machine-readable bridge error without leaking secrets or user content.
+// Never carries secrets or user content.
 type ErrorBody struct {
 	Code       string `json:"code"`
 	Message    string `json:"message"`
@@ -36,14 +30,12 @@ type ErrorBody struct {
 	RetryAfter int    `json:"retry_after,omitempty"`
 }
 
-// HealthResult is returned by GET /health.
 type HealthResult struct {
 	Service string `json:"service"`
 	Version string `json:"version"`
 	Status  string `json:"status"`
 }
 
-// SIMInfo describes one SIM card reported by Google Messages settings.
 type SIMInfo struct {
 	ParticipantID   string `json:"participant_id"`
 	PhoneNumber     string `json:"phone_number,omitempty"`
@@ -53,7 +45,7 @@ type SIMInfo struct {
 	SIMNumber       int32  `json:"sim_number,omitempty"`
 }
 
-// StatusResult is returned by GET /status (never carries cookies, keys, or tokens).
+// Never carries cookies, keys or tokens.
 type StatusResult struct {
 	Paired          bool      `json:"paired"`
 	LoggedIn        bool      `json:"logged_in"`
@@ -70,7 +62,6 @@ type StatusResult struct {
 	LastEventAt     string    `json:"last_event_at,omitempty"`
 }
 
-// Pagination carries opaque cursor metadata on list endpoints.
 type Pagination struct {
 	Limit      int    `json:"limit"`
 	Count      int    `json:"count"`
@@ -79,26 +70,22 @@ type Pagination struct {
 	NextCursor string `json:"next_cursor"`
 }
 
-// ChatsListResult is the results payload of GET /chats.
 type ChatsListResult struct {
 	Data       []Chat     `json:"data"`
 	Pagination Pagination `json:"pagination"`
 }
 
-// ParticipantsResult is the results payload of GET /chats/{conversation_id}/participants.
 type ParticipantsResult struct {
 	ConversationID string        `json:"conversation_id"`
 	Data           []Participant `json:"data"`
 }
 
-// MessagesListResult is the results payload of GET /chats/{conversation_id}/messages.
 type MessagesListResult struct {
 	ConversationID string     `json:"conversation_id"`
 	Data           []Message  `json:"data"`
 	Pagination     Pagination `json:"pagination"`
 }
 
-// Chat represents one SMS, MMS, or RCS conversation.
 type Chat struct {
 	ID                    string        `json:"id"`
 	Name                  string        `json:"name"`
@@ -116,7 +103,6 @@ type Chat struct {
 	Participants          []Participant `json:"participants"`
 }
 
-// Participant represents one conversation member reported by Google Messages.
 type Participant struct {
 	ID              string `json:"id"`
 	Number          string `json:"number"`
@@ -130,7 +116,6 @@ type Participant struct {
 	SIMNumber       int32  `json:"sim_number,omitempty"`
 }
 
-// Attachment describes one downloadable or pending media part of a message.
 type Attachment struct {
 	ID              string `json:"id"`
 	Filename        string `json:"filename"`
@@ -143,13 +128,11 @@ type Attachment struct {
 	DownloadPath    string `json:"download_path"`
 }
 
-// Reaction records one reaction entry attached to a message.
 type Reaction struct {
 	Emoji          string   `json:"emoji"`
 	ParticipantIDs []string `json:"participant_ids"`
 }
 
-// LinkPreview carries optional URL preview metadata attached to a message.
 type LinkPreview struct {
 	URL         string `json:"url"`
 	Title       string `json:"title"`
@@ -157,7 +140,6 @@ type LinkPreview struct {
 	Domain      string `json:"domain"`
 }
 
-// Message represents one SMS, MMS, RCS, or system tombstone message.
 type Message struct {
 	ID                    string       `json:"id"`
 	ConversationID        string       `json:"conversation_id"`
@@ -183,7 +165,6 @@ type Message struct {
 	LinkPreview           *LinkPreview `json:"link_preview"`
 }
 
-// SendRequest is the JSON request body of POST /send.
 type SendRequest struct {
 	ConversationID string `json:"conversation_id"`
 	Phone          string `json:"phone"`
@@ -191,7 +172,6 @@ type SendRequest struct {
 	ReplyToID      string `json:"reply_to_id"`
 }
 
-// SendResult is the results payload of POST /send (200 or 202).
 type SendResult struct {
 	ConversationID   string  `json:"conversation_id"`
 	MessageID        *string `json:"message_id"`
@@ -203,12 +183,10 @@ type SendResult struct {
 	IdempotentReplay bool    `json:"idempotent_replay"`
 }
 
-// ReadRequest is the JSON request body of POST /chats/{conversation_id}/read.
 type ReadRequest struct {
 	MessageID string `json:"message_id"`
 }
 
-// ReadResult is the results payload of POST /chats/{conversation_id}/read.
 type ReadResult struct {
 	ConversationID string `json:"conversation_id"`
 	MessageID      string `json:"message_id"`

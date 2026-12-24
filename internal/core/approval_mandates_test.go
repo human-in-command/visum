@@ -130,7 +130,6 @@ func TestTwoBackupsOfOneMinuteKeepTwoNames(t *testing.T) {
 	if got := FreeBackupName(at, func(string) bool { return true }); got != "" {
 		t.Fatalf("a full minute: %q", got)
 	}
-	// the first copy of the day stays, the later ones of its minute leave first
 	if got := BackupsToDelete(names, 1, 1); !reflect.DeepEqual(got, want[1:2]) {
 		t.Fatalf("keep 1, days 1: %v", got)
 	}

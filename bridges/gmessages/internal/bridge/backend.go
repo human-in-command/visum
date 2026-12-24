@@ -1,8 +1,4 @@
-// Bridge backend interface and live libgm client manager.
-//
-// LiveBackend isolates all mautrix/gmessages libgm interactions, enforces zerolog.Nop() so upstream library
-// logs can never emit message content, contacts, cookies, or keys, persists refreshed sessions in 0600 mode,
-// and maintains bounded in-memory caches for conversation metadata, SIM settings, attachment keys, and send echoes.
+// zerolog.Nop() keeps libgm from logging content, contacts, cookies or keys; sessions are persisted 0600.
 package bridge
 
 import (
@@ -28,10 +24,8 @@ const (
 	configFetchTimeout     = 20 * time.Second
 )
 
-// ErrNotPaired indicates that no paired Google Messages session is loaded.
 var ErrNotPaired = errors.New("google messages session is not paired")
 
-// ErrSessionRevoked indicates that the Google Messages session was unpaired, logged out, or rejected.
 var ErrSessionRevoked = errors.New("google messages session revoked")
 
 // ErrUpstreamServerError is returned by the no-retry write transport on HTTP 5xx so libgm never retries POST /send.
@@ -67,7 +61,6 @@ func NewLibGMHTTPSettings() exhttp.ClientSettings {
 	return settings
 }
 
-// Backend abstracts libgm operations so the HTTP server can be tested completely offline.
 type Backend interface {
 	Status() StatusResult
 	ListConversations(ctx context.Context, folder gmproto.ListConversationsRequest_Folder, limit int64, cursor *gmproto.Cursor) (*gmproto.ListConversationsResponse, error)
@@ -88,7 +81,6 @@ type Backend interface {
 
 var _ Backend = (*LiveBackend)(nil)
 
-// LoadSession reads a 0600 libgm.AuthData JSON session file.
 func LoadSession(path string) (*libgm.AuthData, error) {
 	if err := CheckPrivateFileMode(path); err != nil {
 		return nil, err
@@ -104,7 +96,7 @@ func LoadSession(path string) (*libgm.AuthData, error) {
 	return &ad, nil
 }
 
-// SaveSession atomically writes a libgm.AuthData JSON file with 0600 permissions inside a 0700 directory.
+// The file is 0600, in a 0700 directory: it holds the session credentials.
 func SaveSession(path string, ad *libgm.AuthData) error {
 	if ad == nil {
 		return errors.New("cannot save nil session")
@@ -116,7 +108,6 @@ func SaveSession(path string, ad *libgm.AuthData) error {
 	return WritePrivateFile(path, raw)
 }
 
-// LiveBackend manages one paired libgm.Client lifecycle and its thread-safe caches.
 type LiveBackend struct {
 	sessionPath string
 	readOnly    bool
@@ -156,8 +147,7 @@ type LiveBackend struct {
 	echoWaiters map[string]chan *gmproto.Message
 }
 
-// NewLiveBackend initializes a LiveBackend. When sessionPath does not exist, the bridge starts in
-// unpaired mode (GET /status reports paired=false; all data routes refuse with 401 session_unpaired).
+// A missing session file starts the bridge unpaired: GET /status says paired=false, data routes answer 401 session_unpaired.
 func NewLiveBackend(sessionPath string, readOnly bool, logger *SafeLogger) (*LiveBackend, error) {
 	b := &LiveBackend{
 		sessionPath:     sessionPath,
@@ -191,7 +181,7 @@ func NewLiveBackend(sessionPath string, readOnly bool, logger *SafeLogger) (*Liv
 		b.lastSavedHash = sha256.Sum256(canon)
 		b.hasSavedHash = true
 	}
-	// zerolog.Nop() guarantees libgm never logs message content, phone numbers, cookies, or keys.
+	// zerolog.Nop(): libgm never logs message content, phone numbers, cookies or keys.
 	cli := libgm.NewClient(ad, nil, zerolog.Nop(), NewLibGMHTTPSettings())
 	cli.SetEventHandler(b.handleEvent)
 	b.cli = cli
@@ -200,8 +190,7 @@ func NewLiveBackend(sessionPath string, readOnly bool, logger *SafeLogger) (*Liv
 	return b, nil
 }
 
-// Start refreshes web config (detecting signed-out Google cookies early and persisting updated
-// cookies/SessionID) and opens the long-poll connection when a paired session is loaded.
+// Refreshes the web config first, to detect signed-out cookies early.
 func (b *LiveBackend) Start(ctx context.Context) error {
 	b.mu.RLock()
 	cli := b.cli
@@ -241,7 +230,6 @@ func (b *LiveBackend) Start(ctx context.Context) error {
 	return nil
 }
 
-// Close disconnects the live client, waits for pending async saves, and persists refreshed tokens/cookies in 0600 mode.
 func (b *LiveBackend) Close() {
 	b.mu.RLock()
 	cli := b.cli
@@ -373,7 +361,6 @@ func (b *LiveBackend) deliverEcho(msg *gmproto.Message) {
 	}
 }
 
-// RegisterEchoWaiter registers a one-shot waiter channel for the remote echo matching tmpID.
 func (b *LiveBackend) RegisterEchoWaiter(tmpID string) (<-chan *gmproto.Message, func()) {
 	ch := make(chan *gmproto.Message, 1)
 	b.echoMu.Lock()
@@ -401,7 +388,7 @@ func (b *LiveBackend) activeClient() (*libgm.Client, error) {
 	return b.cli, nil
 }
 
-// Status returns a snapshot of pairing, connection, and SIM state with no upstream RPC.
+// Makes no upstream RPC.
 func (b *LiveBackend) Status() StatusResult {
 	b.mu.RLock()
 	defer b.mu.RUnlock()

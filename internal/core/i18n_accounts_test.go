@@ -1,4 +1,3 @@
-// Pure test of the account lists a message names to a key with a reach.
 package core
 
 import (

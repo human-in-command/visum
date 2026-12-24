@@ -1,5 +1,4 @@
-// Where the reading of a chat stands (ported from the cursor half of `assistant/connecteurs/m365/analyse.py`): the last
-// message seen, and what is left to read under it when a pass was cut. The shape is the one Python stores. Pure.
+// The stored shape must not change: existing cursors must still read.
 
 package m365
 
@@ -16,19 +15,16 @@ import (
 
 const maxTeamReplyRemainders = 50
 
-// chatGap is what is left to read in a chat: the messages after Since, up to Before included.
 type chatGap struct {
 	Since  string `json:"depuis"`
 	Before string `json:"avant"`
 }
 
-// replyRemainder is a pending @odata.nextLink for truncated replies to one team-channel message.
 type replyRemainder struct {
 	Next  string `json:"next"`
 	After string `json:"after,omitempty"`
 }
 
-// teamRemainder holds pending @odata.nextLink cursors for a team channel whose messages or replies exceeded the pass cap.
 type teamRemainder struct {
 	Next    string                    `json:"next,omitempty"`
 	After   string                    `json:"after,omitempty"`
@@ -93,15 +89,13 @@ func boundReplyRemainders(replies map[string]replyRemainder, limit int) {
 	}
 }
 
-// chatCursor is the last message seen of a chat or of a team channel, as Graph wrote its instant. It is stored as
-// `[instant, id]`, with the gap third when there is one, and an optional team remainder fourth.
+// Stored as `[instant, id]`, then the gap and the team remainder when there are some: keep the shape.
 type chatCursor struct {
 	at, id    string
 	gap       *chatGap
 	remainder *teamRemainder
 }
 
-// MarshalJSON writes the cursor as Python does, keeping optional gap and remainder slots backwards-compatible.
 func (c chatCursor) MarshalJSON() ([]byte, error) {
 	fields := []any{optional(c.at), optional(c.id)}
 	rem := c.remainder.normalized()
@@ -114,7 +108,7 @@ func (c chatCursor) MarshalJSON() ([]byte, error) {
 	return json.Marshal(fields)
 }
 
-// UnmarshalJSON reads the cursor. The id, gap, and remainder may be null or omitted.
+// The id, gap and remainder may be null or missing: older cursors had none.
 func (c *chatCursor) UnmarshalJSON(data []byte) error {
 	var fields []json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
@@ -142,8 +136,6 @@ func (c *chatCursor) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// next is the cursor after a read down to the last message. cut is the instant of the oldest message read when it stopped
-// before the cursor: everything under it is then left, a previous gap included.
 func (c chatCursor) next(at, id, cut string) chatCursor {
 	moved := chatCursor{at: at, id: id, gap: c.gap}
 	if cut != "" {
@@ -155,8 +147,8 @@ func (c chatCursor) next(at, id, cut string) chatCursor {
 	return moved
 }
 
-// after is what is left of a gap once these messages were read, nil when nothing is. Each read goes down by at least a
-// millisecond, the precision of Teams: a gap always ends.
+// after is what is left of a gap once these messages were read, nil when nothing is.
+// Each read goes down by at least a millisecond (Teams' precision): a gap always ends.
 func (g chatGap) after(read []graphChatMessage, complete bool) *chatGap {
 	if complete {
 		return nil
@@ -190,8 +182,7 @@ func olderBound(current, prev string) string {
 	return current
 }
 
-// startOfUnknownChat is from when a chat never seen is read: an hour before the last message seen in any chat. What is
-// older is history, that was there at the previous pass.
+// Older messages are history, already there at the previous pass.
 func startOfUnknownChat(known *orderedMap[chatCursor], lastMessageAt, now string) string {
 	newest := ""
 	for _, one := range known.values {

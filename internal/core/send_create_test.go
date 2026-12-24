@@ -1,6 +1,3 @@
-// Tests of the creation of a conversation by its first message: who each member read again is, and what a failure
-// answers.
-
 //nolint:misspell // the internal keys and values are French, as Python keeps them
 package core
 

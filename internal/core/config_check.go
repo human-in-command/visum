@@ -1,6 +1,4 @@
-// The check of an `assistant.ini` against what Visum reads: a section or a key that nothing reads is ignored
-// silently by the loader, so a wrong guess gets no answer. This file names them, with the known key the owner
-// probably meant when one is close. It only warns, never refuses. Pure: a file in, findings out.
+// Warns only, never refuses: the loader ignores an unknown section or key silently.
 
 package core
 
@@ -9,19 +7,16 @@ import (
 	"strings"
 )
 
-// UnknownSetting is a section (Key empty) or a key of a section that Visum reads nowhere.
 type UnknownSetting struct {
 	Section string
 	Key     string
-	// Suggestion is the known section or key probably meant, spelled as the file spells it ("" when none is close):
-	// `[bridge]`, or `[notification] commande_reveil`.
+	// "" when none is close.
 	Suggestion string
 }
 
-// extraKnownKeys are the keys some code reads that the built-in defaults do not hold.
 var extraKnownKeys = map[string][]string{
 	"general": {SettingAccessMode},
-	// `mode` and `chats_notes` have no built-in default any more: they follow the accounts (notification_mode.go).
+	// No built-in default: they follow the accounts (notification_mode.go).
 	"notification": {"mode", SettingWakeDetach},
 	CollectSection: {"chats_notes"},
 	"base":         {"chemin"},
@@ -29,9 +24,6 @@ var extraKnownKeys = map[string][]string{
 	"welcome":      {"extra_file"},
 }
 
-// dynamicSections are the sections whose name carries a slug (`[espace.perso]`, `[compte.mail-perso]`) and the keys
-// they may hold: those of a space or an account, the per-space values of the settings, and the `checkpoint_*`
-// overrides.
 var dynamicSections = map[string][]string{
 	"espace": {"nom", "categorie", "actif", "heure_debut", "heure_fin", "jours_ouvres_seulement",
 		"qualification_a_chaud", "chats_notes"},
@@ -40,7 +32,6 @@ var dynamicSections = map[string][]string{
 		string(PartMail), string(PartCalendar), string(PartChat)},
 }
 
-// keyAliases are the guesses an English reader makes, by section: the key the file really uses.
 var keyAliases = map[string]map[string]string{
 	"notification": {
 		"command": "commande_reveil", "wake_command": "commande_reveil", "wake_cmd": "commande_reveil",
@@ -56,7 +47,6 @@ var keyAliases = map[string]map[string]string{
 	"general": {"language": "langue", "lang": "langue", "timezone": "fuseau", "tz": "fuseau"},
 }
 
-// sectionAliases are the guesses of a section name: the section the file really uses.
 var sectionAliases = map[string]string{
 	"notifications": "notification", "notify": "notification", "wakeup": "notification",
 	"language": "general", "settings": "general",
@@ -66,7 +56,6 @@ var sectionAliases = map[string]string{
 	"checkpoint": "checkpoints", "routing": "routage", //nolint:misspell // existing assistant.ini section name
 }
 
-// knownSettings is every section with a fixed name and the keys it may hold.
 func knownSettings() map[string]map[string]bool {
 	out := map[string]map[string]bool{}
 	add := func(section string, keys ...string) {
@@ -89,9 +78,6 @@ func knownSettings() map[string]map[string]bool {
 	return out
 }
 
-// UnknownSettings lists what a configuration holds that Visum reads nowhere, sections first as the file orders them.
-// Known are the built-in defaults, the few keys read without a default, and the keys of the dynamic sections
-// (`espace.<slug>`, `compte.<slug>`), whose slug is free.
 func UnknownSettings(f *INIFile) []UnknownSetting {
 	known := knownSettings()
 	out := []UnknownSetting{}
@@ -109,7 +95,6 @@ func UnknownSettings(f *INIFile) []UnknownSetting {
 	return out
 }
 
-// unknownFixedKeys lists the keys of a fixed section that nothing reads.
 func unknownFixedKeys(f *INIFile, section string, keys map[string]bool) []UnknownSetting {
 	out := []UnknownSetting{}
 	for _, key := range sortedOptionKeys(f, section) {
@@ -120,8 +105,7 @@ func unknownFixedKeys(f *INIFile, section string, keys map[string]bool) []Unknow
 	return out
 }
 
-// unknownDynamicKeys lists the keys of a space or an account section that nothing reads; false when the section is
-// not one of them (its nature is not `espace` or `compte`, or it has no slug).
+// false when the section is not a space or an account with a slug.
 func unknownDynamicKeys(f *INIFile, section string) ([]UnknownSetting, bool) {
 	nature, slug, dotted := strings.Cut(section, ".")
 	keys, dynamic := dynamicSections[nature]
@@ -137,7 +121,6 @@ func unknownDynamicKeys(f *INIFile, section string) ([]UnknownSetting, bool) {
 	return out, true
 }
 
-// sortedOptionKeys lists the keys of a section in file order.
 func sortedOptionKeys(f *INIFile, section string) []string {
 	s := f.section(section)
 	if s == nil {
@@ -146,7 +129,6 @@ func sortedOptionKeys(f *INIFile, section string) []string {
 	return append([]string(nil), s.order...)
 }
 
-// suggestKey is the key of a fixed section the owner probably meant: a known guess, else a close spelling.
 func suggestKey(section, key string, keys map[string]bool) string {
 	if alias, ok := keyAliases[section][key]; ok && keys[alias] {
 		return "[" + section + "] " + alias
@@ -162,7 +144,6 @@ func suggestKey(section, key string, keys map[string]bool) string {
 	return ""
 }
 
-// suggestDynamicKey is suggestKey for the keys of a space or an account.
 func suggestDynamicKey(section, key string, keys []string) string {
 	if near := closest(key, keys); near != "" {
 		return "[" + section + "] " + near
@@ -170,8 +151,6 @@ func suggestDynamicKey(section, key string, keys []string) string {
 	return ""
 }
 
-// suggestSection is the section the owner probably meant: a known guess, a close spelling, or a space or an account
-// whose nature is misspelled (`[space.perso]`).
 func suggestSection(section string, known map[string]map[string]bool) string {
 	name, slug, dotted := strings.Cut(section, ".")
 	lowered := strings.ToLower(name)
@@ -198,7 +177,7 @@ func suggestSection(section string, known map[string]map[string]bool) string {
 	return ""
 }
 
-// closest is the candidate within two edits of name (one for a short name), the nearest first; "" when none is close.
+// "" when none is close.
 func closest(name string, candidates []string) string {
 	limit := 2
 	if len([]rune(name)) <= 4 {
@@ -213,7 +192,6 @@ func closest(name string, candidates []string) string {
 	return best
 }
 
-// editDistance is the Levenshtein distance between two texts, in runes.
 func editDistance(a, b string) int {
 	ra, rb := []rune(a), []rune(b)
 	prev := make([]int, len(rb)+1)
@@ -235,7 +213,6 @@ func editDistance(a, b string) int {
 	return prev[len(rb)]
 }
 
-// UnknownSettingWarnings words the findings for the owner, one sentence each, in the language of the translator.
 func UnknownSettingWarnings(found []UnknownSetting, path string, tr *Translator) []string {
 	out := make([]string, 0, len(found))
 	for _, u := range found {

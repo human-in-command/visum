@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// mustTranslator builds a translator or fails the test.
 func mustTranslator(t *testing.T, lang string) *Translator {
 	t.Helper()
 	tr, err := NewTranslator(lang)
@@ -17,7 +16,6 @@ func mustTranslator(t *testing.T, lang string) *Translator {
 	return tr
 }
 
-// customTranslator is a translator on stand-in catalogues, for the branches the embedded files do not reach.
 func customTranslator(english, french map[string]string, names map[string]map[string]string) *Translator {
 	return &Translator{Lang: "en", Prog: "visum", english: english, french: french, names: names}
 }
@@ -45,7 +43,6 @@ func TestNormalizeLanguage(t *testing.T) {
 }
 
 func TestResolveLanguagePrecedence(t *testing.T) {
-	// VISUM_LANG, then ASSISTANT_LANG, then the configured language, then English.
 	for _, c := range []struct {
 		visum, assistant, config, want string
 	}{
@@ -53,15 +50,14 @@ func TestResolveLanguagePrecedence(t *testing.T) {
 		{"", "fr_FR.UTF-8", "en", "fr"},
 		{"", "", "fr", "fr"},
 		{"", "", "", "en"},
-		{"  ", "en", "fr", "en"}, // a blank declaration declares nothing
-		{"fr", "xx", "xx", "fr"}, // what loses is never read
+		{"  ", "en", "fr", "en"},
+		{"fr", "xx", "xx", "fr"},
 	} {
 		got, err := ResolveLanguage(c.visum, c.assistant, c.config)
 		if err != nil || got != c.want {
 			t.Errorf("resolve(%q, %q, %q): got %q, %v; want %q", c.visum, c.assistant, c.config, got, err, c.want)
 		}
 	}
-	// The first declared value wins even when it cannot be honored: refused, not skipped for the next.
 	for _, c := range []struct{ visum, assistant, config string }{
 		{"xx", "fr", "en"},
 		{"", "xx", "en"},
@@ -113,7 +109,6 @@ func TestLoadersRefuseInvalidCatalogues(t *testing.T) {
 	if _, err := loadNames([]byte(`{"commands":{"a":1}}`)); err == nil {
 		t.Error("a non-string names translation is accepted")
 	}
-	// A binary does not start on an invalid catalogue: the loader panics, as LoadCatalogue does.
 	func() {
 		defer func() {
 			if recover() == nil {
@@ -148,7 +143,6 @@ func TestCataloguesAreInParity(t *testing.T) {
 	}
 }
 
-// placeholdersOf is the set of field names a catalogue template uses, conversion stripped.
 func placeholdersOf(text string) map[string]bool {
 	out := map[string]bool{}
 	for {
@@ -195,7 +189,6 @@ func TestTranslateEnglishAndFrench(t *testing.T) {
 	if got := mustTranslator(t, "fr").T("cli.description"); !strings.Contains(strings.ToLower(got), "assistant personnel") {
 		t.Errorf("fr cli.description: got %q", got)
 	}
-	// A missing key renders as itself, and TOr renders its fallback.
 	en := mustTranslator(t, "en")
 	if got := en.T("cle.inexistante"); got != "cle.inexistante" { //nolint:misspell // French internal catalogue key
 		t.Errorf("a missing key: got %q, want the key itself", got)
@@ -203,7 +196,6 @@ func TestTranslateEnglishAndFrench(t *testing.T) {
 	if got := en.TOr("cle.inexistante", "fallback text", StringParam("who", "reader")); got != "fallback text" {
 		t.Errorf("a missing key with fallback: got %q", got)
 	}
-	// Params fill the fallback too.
 	tr := customTranslator(map[string]string{}, map[string]string{}, nil)
 	if got := tr.TOr("absent.key", "hello {who}", StringParam("who", "reader")); got != "hello reader" {
 		t.Errorf("the fallback is formatted: got %q", got)
@@ -228,7 +220,6 @@ func TestTranslateFallsBackToEnglish(t *testing.T) {
 
 func TestFormatPlainReprAndProg(t *testing.T) {
 	en := mustTranslator(t, "en")
-	// A real catalogue template with !r: the value is Python-quoted.
 	got := en.T("erreur.approval.canal_sans_simulation", StringParam("canal", "plain")) //nolint:misspell // French internal catalogue key
 	if !strings.Contains(got, "the approval channel 'plain' cannot") {
 		t.Errorf("!r of a plain string: got %q", got)
@@ -266,7 +257,6 @@ func TestFormatPlainReprAndProg(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
 	}
-	// The translator's program name is the {prog} of its messages.
 	assistant := mustTranslator(t, "en")
 	assistant.Prog = "assistant"
 	if got := assistant.Format("run {prog}"); got != "run assistant" {
@@ -321,14 +311,12 @@ func TestCommandAndArgumentHelp(t *testing.T) {
 	if got := fr.CommandHelp("etat", "repli"); !strings.Contains(strings.ToLower(got), "état") && got == "repli" { //nolint:misspell // French internal catalogue key
 		t.Errorf("fr command help fell back: got %q", got)
 	}
-	// In English the fallback is anglicized too; in French it stands.
 	if got := en.CommandHelp("absente", "use --canal here"); got != "use --channel here" {
 		t.Errorf("en command fallback: got %q", got)
 	}
 	if got := fr.CommandHelp("absente", "utiliser --canal ici"); got != "utiliser --canal ici" { //nolint:misspell // French internal catalogue key
 		t.Errorf("fr command fallback: got %q", got)
 	}
-	// Arguments: the generic catalogue entry, then a command-specific one.
 	if got := en.ArgHelp("", []string{"--message"}, "fallback"); got != "message id" {
 		t.Errorf("en argument help: got %q", got)
 	}
@@ -344,7 +332,6 @@ func TestCommandAndArgumentHelp(t *testing.T) {
 	if got := en.ArgHelp("", []string{"--message"}, ""); got != "" {
 		t.Errorf("an empty fallback: got %q, want empty", got)
 	}
-	// Command-specific wins over generic, on a stand-in catalogue.
 	tr := &Translator{
 		Lang:    "en",
 		Prog:    "visum",
@@ -389,7 +376,6 @@ func TestNamesAndAnglicize(t *testing.T) {
 	if en.ListSeparator() != "; " || fr.ListSeparator() != " ; " {
 		t.Errorf("list separators: en %q, fr %q", en.ListSeparator(), fr.ListSeparator())
 	}
-	// A table is a copy.
 	table, ok := en.NameTable(CategoryOptions)
 	if !ok {
 		t.Fatal("the options table is missing")
@@ -401,7 +387,6 @@ func TestNamesAndAnglicize(t *testing.T) {
 	if _, ok := en.NameTable("absente"); ok { //nolint:misspell // French internal catalogue key
 		t.Error("an unknown category answers a table")
 	}
-	// Anglicize respects the token boundary, case and the trailing hyphen, as the Python regex does.
 	for in, want := range map[string]string{
 		"use --canal and --dossier here": "use --channel and --case here", //nolint:misspell // French internal catalogue key
 		"(--canal)":                      "(--channel)",                   //nolint:misspell // French internal catalogue key

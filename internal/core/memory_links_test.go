@@ -1,5 +1,3 @@
-// Pure unit tests of link systems (ported from tests/test_liens.py): the rename deduction,
-// the migration plan keeper choice and idempotence, and the object scope parsing.
 package core
 
 import (
@@ -48,12 +46,12 @@ func TestLinkRenamesKnownAndTiedUntouched(t *testing.T) {
 func TestLinkMigrationPlanKeepers(t *testing.T) {
 	rows := []LinkRow{
 		linkRow(10, "old-issues", "ticket", "PROJ-1", "old"),
-		linkRow(20, "tracker", "ticket", "PROJ-1", "new"), // keeper: already on the target system
+		linkRow(20, "tracker", "ticket", "PROJ-1", "new"),
 		linkRow(30, "old-issues", "ticket", "PROJ-2", ""),
-		linkRow(31, "old-issues", "ticket", "PROJ-2", "title"), // keeper among legacy rows: labeled
+		linkRow(31, "old-issues", "ticket", "PROJ-2", "title"),
 		linkRow(40, "old-bus", "fil", "100", ""),
-		linkRow(41, "old-bus", "fil", "100", ""), // keeper: lowest id
-		linkRow(50, "old-bus", "fil", "101", ""), // distinct value: untouched
+		linkRow(41, "old-bus", "fil", "100", ""),
+		linkRow(50, "old-bus", "fil", "101", ""),
 	}
 	renames, dupes := LinkMigrationPlan(rows, linkKnown)
 	wantRenames := map[string]string{"old-bus": "bridge", "old-issues": "tracker"}
@@ -64,7 +62,6 @@ func TestLinkMigrationPlanKeepers(t *testing.T) {
 	if !reflect.DeepEqual(dupes, wantDupes) {
 		t.Fatalf("dupes got %v want %v", dupes, wantDupes)
 	}
-	// idempotent: applying the plan leaves nothing to do
 	keeper := map[int64]bool{20: true, 31: true, 40: true, 50: true}
 	applied := []LinkRow{}
 	for _, row := range rows {
@@ -127,7 +124,6 @@ func TestParseScopeRef(t *testing.T) {
 			t.Errorf("ParseScopeRef(%q) must refuse", bad)
 		}
 	}
-	// the separators of the stored form parse too, and the public rendering round-trips
 	if got := ScopeRef("personne", 3); got != "person:3" {
 		t.Fatalf("public scope: %q", got)
 	}

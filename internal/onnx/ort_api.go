@@ -1,7 +1,4 @@
-// Minimal CGO-free ONNX Runtime C API binding (`OrtApi` v1, slots 0..100, ABI-frozen across all
-// ONNX Runtime releases) built on `github.com/ebitengine/purego`. Loads `libonnxruntime` on demand,
-// runs CPU inference with bounded intra/inter-op threads and quiet logging, copies output float32
-// hidden states into Go slices, and releases every native handle cleanly on Close.
+// CGO-free binding of the ONNX Runtime C API on purego (#486). The OrtApi slots are ABI-frozen.
 package onnx
 
 import (
@@ -15,8 +12,7 @@ import (
 	"github.com/ebitengine/purego"
 )
 
-// ABI-frozen OrtApi v1 vtable slot indices (verified against microsoft/onnxruntime onnxruntime_c_api.h
-// and static_assert(offsetof(OrtApi, ReleaseCustomOpDomain) / sizeof(void*) == 101)).
+// Checked against onnxruntime_c_api.h (offsetof ReleaseCustomOpDomain == 101).
 const (
 	ortAPIVersion1 = 1
 	maxOrtThreads  = 1024
@@ -54,7 +50,6 @@ const (
 	ortVtableSize                      = 102
 )
 
-// ONNX Runtime C API enum constants.
 const (
 	ortLoggingLevelError = 3
 	ortArenaAllocator    = 1
@@ -62,7 +57,6 @@ const (
 	onnxTensorTypeInt64  = 7
 )
 
-// ortFuncs holds registered purego wrappers for the subset of OrtApi v1 functions we call.
 type ortFuncs struct {
 	getErrorMessage                func(status uintptr) string
 	createEnv                      func(logLevel int32, logID string, out *uintptr) uintptr
@@ -140,7 +134,6 @@ func (f *ortFuncs) checkStatus(status uintptr, op string) error {
 	return fmt.Errorf("onnxruntime %s: %s", op, msg)
 }
 
-// Session is an open ONNX Runtime inference session backed by a dynamically loaded libonnxruntime.
 type Session struct {
 	lib           uintptr
 	fn            ortFuncs
@@ -155,7 +148,6 @@ type Session struct {
 	closed        bool
 }
 
-// ProbeRuntimeVersion loads libPath, reads ONNX Runtime's version string, and closes the library.
 func ProbeRuntimeVersion(libPath string) (string, error) {
 	lib, err := openLibrary(libPath)
 	if err != nil {
@@ -205,8 +197,6 @@ func clampOrtThreads(threads int) int32 {
 	return int32(threads)
 }
 
-// NewSession dynamically loads libPath, creates a CPU inference session for modelPath with bounded
-// threads (intraOp = threads, interOp = 1), and inspects its input/output metadata.
 func NewSession(libPath, modelPath string, threads int) (*Session, error) {
 	bounded := clampOrtThreads(threads)
 	_ = os.Setenv("OMP_NUM_THREADS", strconv.Itoa(int(bounded)))
@@ -320,11 +310,9 @@ func (s *Session) readOutputDim() int {
 // Dimension reports the hidden dimension announced by the model's first output (e.g. 384), or 0.
 func (s *Session) Dimension() int { return s.dim }
 
-// RuntimeVersion reports the loaded ONNX Runtime version string.
 func (s *Session) RuntimeVersion() string { return s.version }
 
-// Run executes the session on padded [batchSize, seqLen] int64 inputs and returns the flattened
-// float32 output tensor [batchSize * seqLen * hiddenDim] along with hiddenDim.
+// Output is flattened: [batchSize * seqLen * hiddenDim] float32.
 func (s *Session) Run(inputIDs, attentionMask, tokenTypeIDs []int64, batchSize, seqLen int) ([]float32, int, error) {
 	if s.closed {
 		return nil, 0, errors.New("onnxruntime: session is closed")
@@ -443,7 +431,6 @@ func (s *Session) extractFloatOutput(outValue uintptr, batchSize, seqLen int) ([
 	return out, hiddenDim, nil
 }
 
-// Close releases all ONNX Runtime handles and unloads the dynamic library.
 func (s *Session) Close() error {
 	if s.closed {
 		return nil

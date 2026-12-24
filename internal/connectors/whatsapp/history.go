@@ -1,8 +1,4 @@
-// The historical backfill of the WhatsApp (GOWA) adapter (`lister_chats_historique`, `page_messages_chat` and the
-// bound of the collection in `assistant/connecteurs/whatsapp/connecteur.py`): every chat with its members, one page of
-// the messages of a chat, and the bound of a chat that the collection already covers. Read-only at the source. The
-// bridge pages by offset only, so the offset of a page is the resume cursor, and the date bound of a resume is not
-// used, as in the reference.
+// The bridge pages by offset only: the offset is the resume cursor.
 
 package whatsapp
 
@@ -17,11 +13,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// historyChatPages bounds the chat list of the backfill: past it, the list is cut and the cut is told.
 const historyChatPages = 20
 
-// ListHistoryChats lists every chat of the account, archived ones included, each with its members, the owner first
-// (`lister_chats_historique`). The second answer tells that the list was cut at the page bound.
 func (c *Connector) ListHistoryChats(ctx context.Context) ([]core.HistoryChat, bool, error) {
 	owner, hasOwner := c.settings.ownerMember()
 	seen := map[string]bool{}
@@ -49,8 +42,6 @@ func (c *Connector) ListHistoryChats(ctx context.Context) ([]core.HistoryChat, b
 	return out, true, nil
 }
 
-// historyChat turns one listed chat into a history chat, the owner first among its members. A chat ignored, repeated
-// or unreadable is left out.
 func historyChat(raw map[string]any, seen map[string]bool, owner core.SourcePerson, hasOwner bool) (core.HistoryChat, bool) {
 	jid := normalizeJID(wire.String(wire.FirstField(raw, "jid", "chat_jid", "id")))
 	if jid == "" || isIgnoredJID(jid) || seen[jid] {
@@ -68,9 +59,6 @@ func historyChat(raw map[string]any, seen map[string]bool, owner core.SourcePers
 	return core.HistoryChat{Channel: channel, Preview: preview}, true
 }
 
-// PageHistoryChat reads one page of the messages of a chat, newest first (`page_messages_chat`). The page is read by
-// offset: suite is the offset the previous page answered (`off:<N>`), and before is not used. A call log or an
-// unreadable message is left out of the messages; the bridge answers in its own order.
 func (c *Connector) PageHistoryChat(ctx context.Context, chatRef, suite, _ string) (core.HistoryChatPage, error) {
 	jid, ok := parseJIDFromRef(chatRef, c.settings.defaultCountryCode)
 	if !ok {
@@ -97,10 +85,6 @@ func (c *Connector) PageHistoryChat(ctx context.Context, chatRef, suite, _ strin
 	return core.HistoryChatPage{Messages: messages, Next: next, Oldest: oldestReceived(items)}, nil
 }
 
-// HistoryCollectionBound is the bound of a chat that the collection already covers: seeded when the collection ever
-// read the chats, and the UTC ISO date from which the chat is still the collection's. A chat the collection never read takes
-// the bound of the chats it knows, one hour before the latest of them. The bridge has no mail, so a mail source has no
-// bound.
 func (*Connector) HistoryCollectionBound(cursors core.ConnectorCursors, kind, ref string) (bool, string) {
 	if kind != "chat" {
 		return false, ""
@@ -119,7 +103,6 @@ func (*Connector) HistoryCollectionBound(cursors core.ConnectorCursors, kind, re
 	return true, wire.UnknownChatThreshold(times, nil)
 }
 
-// historyPage reads one page of a list of the bridge at offset: its items, and its pagination when it announced one.
 // An answer that cannot be read is an error, never an empty page.
 func (c *Connector) historyPage(
 	ctx context.Context, apiPath string, offset, pageSize int,
@@ -140,8 +123,6 @@ func (c *Connector) historyPage(
 	return items, pag, nil
 }
 
-// pageEnds says whether a list read from offset ends with the page of n items: the announced total is reached, or,
-// with no total, the page came back shorter than its limit (the limit of the bridge when it tells it).
 func pageEnds(pag *listPagination, n, offset, pageSize int) bool {
 	if pag != nil && pag.Total != nil && *pag.Total >= 0 {
 		return offset+n >= *pag.Total
@@ -153,8 +134,7 @@ func pageEnds(pag *listPagination, n, offset, pageSize int) bool {
 	return n < limit
 }
 
-// offsetFromSuite decodes the resume cursor of a page, `off:<N>` or the bare N. An unreadable or negative cursor
-// starts from the first page.
+// An unreadable or negative cursor starts from the first page.
 func offsetFromSuite(suite string) int {
 	s := strings.TrimPrefix(strings.TrimSpace(suite), "off:")
 	n, err := strconv.Atoi(s)
@@ -164,8 +144,7 @@ func offsetFromSuite(suite string) int {
 	return n
 }
 
-// oldestReceived is the raw date of the oldest item of a page, "" when none has a readable date. Its date is read the
-// way the message is, so a page that keeps nothing still moves the resume.
+// Read as a message is, so a page that keeps nothing still moves the resume.
 func oldestReceived(items []map[string]any) string {
 	oldest := ""
 	for _, raw := range items {

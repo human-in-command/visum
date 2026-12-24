@@ -1,9 +1,6 @@
-// The use of a pre-flight (ported from `verifier_consommation` and `controler_engagement` of
-// `assistant/noyau/preflight.py`): a write leaves only on a confirmed pre-flight, still valid, never used, and bound to
-// the very text, channel, recipients and action that leave. Pure: the stored row and the request arrive with the call,
-// the answer is every refusal that applies, and an empty list is the only authorization.
-//
-// The zero value of a request refuses. Where Python lets a missing or unreadable value pass, this file refuses.
+// A write leaves only on a confirmed, valid, unused pre-flight bound to the very text, channel, recipients and action.
+// An empty list of refusals is the only authorization. The zero value of a request refuses: where Python lets a
+// missing or unreadable value pass, this file refuses.
 
 package core
 
@@ -12,24 +9,21 @@ import (
 	"strings"
 )
 
-// The declared commitment of a pre-flight, as stored.
 const (
 	CommitmentYes = "oui"
 	CommitmentNo  = "non"
 )
 
-// preflightRule names the pre-flight in a refusal.
 const preflightRule = "pre-flight"
 
-// PreflightRecipient is one declared recipient of a pre-flight. PersonID is nil for a recipient nobody identified.
+// PersonID is nil for a recipient nobody identified.
 type PreflightRecipient struct {
 	PersonID *int64
 	Name     string
 }
 
-// SealedPreflight is a stored pre-flight as its use is checked. ExpiresAt is UTC ISO. TextSeal is the seal of the
-// confirmed text, "" before the confirmation. Members and MemberSeal are the composition confirmed for a group without
-// an exact-members guard, empty otherwise.
+// ExpiresAt is UTC ISO. TextSeal is "" before the confirmation.
+// Members and MemberSeal are set only for a group without an exact-members guard.
 type SealedPreflight struct {
 	ID         int64
 	State      string
@@ -48,9 +42,8 @@ type SealedPreflight struct {
 	MemberSeal string
 }
 
-// PreflightUse is the write that presents a pre-flight. RecipientIDs are the people who really receive it, empty when
-// the source names none (the channel stands for them); OwnerIDs are left out on both sides. CommitmentMandate says an
-// active mandate that allows commitments covers this context; Agreement is the owner's agreement on this very send.
+// RecipientIDs is empty when the source names none: the channel stands for them.
+// OwnerIDs are left out on both sides.
 type PreflightUse struct {
 	Action            string
 	ChannelID         int64
@@ -68,9 +61,7 @@ type PreflightUse struct {
 	Now               string // UTC ISO
 }
 
-// PreflightStateAt is the state of a pre-flight at nowISO (`etat_effectif`): an open or confirmed one whose end is
-// reached, unreadable, or that no current instant can be compared with, is expired. The instants are compared, then the
-// stored texts as Python does: either way of being over is enough.
+// An unreadable end, or none comparable, counts as expired: either way of being over is enough.
 func PreflightStateAt(state, expiresAt, nowISO string) string {
 	if state != PreflightStateOpen && state != PreflightStateConfirmed {
 		return state
@@ -83,7 +74,7 @@ func PreflightStateAt(state, expiresAt, nowISO string) string {
 	return EffectivePreflightState(state, expiresAt, ToUTCISO(now))
 }
 
-// optionalIDParam is an id as a message parameter, `None` when it is absent, as Python prints it.
+// Absent ids print as None, as Python prints them.
 func optionalIDParam(key string, id *int64) Param {
 	if id == nil {
 		return Param{Key: key}
@@ -91,7 +82,6 @@ func optionalIDParam(key string, id *int64) Param {
 	return IntParam(key, *id)
 }
 
-// sameOptionalID reports whether two ids are both absent, or present and equal.
 func sameOptionalID(a, b *int64) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
@@ -99,7 +89,6 @@ func sameOptionalID(a, b *int64) bool {
 	return *a == *b
 }
 
-// idsWithout is the ids not in the ignored ones, each once, sorted.
 func idsWithout(ids, ignored []int64) []int64 {
 	out := []int64{}
 	for _, id := range ids {
@@ -111,13 +100,11 @@ func idsWithout(ids, ignored []int64) []int64 {
 	return slices.Compact(out)
 }
 
-// preflightRefusal is a refusal of the pre-flight rule.
 func preflightRefusal(code, reason string) Refusal {
 	return Refusal{Code: code, Reason: reason, Rule: preflightRule}
 }
 
-// EvaluatePreflightUse answers every reason why a pre-flight may not be used for a write (`verifier_consommation`); an
-// empty list authorizes it. A nil pre-flight is the only refusal told alone.
+// An empty list authorizes the write. A nil pre-flight is the only refusal told alone.
 func EvaluatePreflightUse(preflight *SealedPreflight, use PreflightUse, tr *Translator) []Refusal {
 	if preflight == nil {
 		return []Refusal{preflightRefusal(CodePreflightMissing, tr.M("preflight.absent"))}
@@ -137,8 +124,7 @@ func EvaluatePreflightUse(preflight *SealedPreflight, use PreflightUse, tr *Tran
 		Agreement: use.Agreement, MailOperation: use.MailOperation}, tr)...)
 }
 
-// preflightStateRefusals checks that the pre-flight is confirmed, still valid, and never used. A state nobody knows is
-// not a confirmation.
+// A state nobody knows is not a confirmation.
 func preflightStateRefusals(preflight *SealedPreflight, state string, tr *Translator) []Refusal {
 	refusals := []Refusal{}
 	if state == PreflightStateExpired {
@@ -162,8 +148,7 @@ func preflightStateRefusals(preflight *SealedPreflight, state string, tr *Transl
 	return refusals
 }
 
-// boundTarget is one id the pre-flight is bound to. A strict one must be equal on both sides; the others only bind a
-// write when the pre-flight names one, and then a write that names none is refused too.
+// A strict target must be equal on both sides; a loose one binds only when the pre-flight names it, and a write naming none is refused.
 type boundTarget struct {
 	declared, actual *int64
 	strict           bool
@@ -171,7 +156,6 @@ type boundTarget struct {
 	reason           func(declared, actual Param) string
 }
 
-// preflightTargetRefusals checks the action, the channel, the space, the account, the event and the message.
 func preflightTargetRefusals(preflight *SealedPreflight, use PreflightUse, tr *Translator) []Refusal {
 	refusals := []Refusal{}
 	if preflight.Action != use.Action || !slices.Contains(PreflightActions, use.Action) {
@@ -185,7 +169,7 @@ func preflightTargetRefusals(preflight *SealedPreflight, use PreflightUse, tr *T
 	translated := func(key string) func(declared, actual Param) string {
 		return func(declared, actual Param) string { return tr.T(key, declared, actual) }
 	}
-	// The two texts below are written in the code in Python too, in English only.
+	// These two texts are in English only, as in Python: a translation would break the parity.
 	english := func(what string) func(declared, actual Param) string {
 		return func(declared, actual Param) string {
 			return "pre-flight opened for " + what + " #" + pythonStr(declared.Value) + ", not #" + pythonStr(actual.Value)
@@ -206,8 +190,7 @@ func preflightTargetRefusals(preflight *SealedPreflight, use PreflightUse, tr *T
 	return refusals
 }
 
-// preflightRecipientRefusals compares the people who really receive the write with the declared ones, the owner left
-// out. When the source names nobody, the channel stands for them.
+// When the source names nobody, the channel stands for them.
 func preflightRecipientRefusals(preflight *SealedPreflight, use PreflightUse, tr *Translator) []Refusal {
 	ids := []int64{}
 	for _, recipient := range preflight.Recipients {
@@ -227,8 +210,7 @@ func preflightRecipientRefusals(preflight *SealedPreflight, use PreflightUse, tr
 		tr.T("preflight.destinataires_differents", label, Param{Key: "reels", Value: actual}))}
 }
 
-// differentSealedText reports whether the text that leaves is not the sealed one. A confirmed pre-flight without a
-// readable seal confirms no text; one that was only opened is refused for its state, not for its text.
+// A confirmed pre-flight without a readable seal confirms no text; an opened one is refused for its state, not its text.
 func differentSealedText(preflight *SealedPreflight, state, seal string) bool {
 	switch state {
 	case PreflightStateConfirmed:
@@ -240,8 +222,7 @@ func differentSealedText(preflight *SealedPreflight, state, seal string) bool {
 	}
 }
 
-// differentSealedMembers reports whether the chat is not composed as confirmed. Once a composition is sealed, a write
-// that does not say who is there is refused, and so is a seal that is not the one of the confirmed members.
+// Once a composition is sealed, a write that does not say who is there is refused, and so is a wrong seal.
 func differentSealedMembers(preflight *SealedPreflight, seal string) bool {
 	if preflight.MemberSeal == "" {
 		return false
@@ -252,8 +233,7 @@ func differentSealedMembers(preflight *SealedPreflight, seal string) bool {
 	return !sameSeal(preflight.MemberSeal, seal)
 }
 
-// CommitmentCheck is a text to send and what may allow it to commit the owner. Send is the send mode, "" when the
-// caller does not say it. MailOperation is one of the mail operations, "" for a message.
+// Send is "" when the caller does not say it; MailOperation is "" for a message.
 type CommitmentCheck struct {
 	Commitment    string
 	Mandate       bool
@@ -262,9 +242,8 @@ type CommitmentCheck struct {
 	MailOperation string
 }
 
-// CommitmentRefusals is the commitment barrier (`controler_engagement`): a text that commits the owner leaves under an
-// active mandate that allows it, or with the owner's agreement on this very send, and never in the mode never. Anything
-// but a declared CommitmentNo commits.
+// A commitment leaves only under an active mandate or the owner's agreement on this very send, never in the mode never.
+// Anything but a declared CommitmentNo commits.
 func CommitmentRefusals(check CommitmentCheck, tr *Translator) []Refusal {
 	if check.Commitment == CommitmentNo {
 		return []Refusal{}

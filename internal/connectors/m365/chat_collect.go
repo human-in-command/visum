@@ -1,7 +1,3 @@
-// The chats of a pass (ported from `_collecter_chats` of `assistant/connecteurs/m365/connecteur.py`). One list gives the
-// last message of every chat: only those that moved are read, then the ones the owner is talking in, then what previous
-// passes left.
-
 package m365
 
 import (
@@ -13,22 +9,20 @@ import (
 
 const (
 	maxChatListPages = 30
-	maxBacklogPages  = 20 // by pass, all chats together
+	maxBacklogPages  = 20
 	cursorChats      = "chats"
 )
 
-// chatPass reads the chats of one pass.
 type chatPass struct {
 	part
 	initial    bool
-	stored     orderedMap[chatCursor] // where the previous pass stopped
-	next       orderedMap[chatCursor] // where this one does
+	stored     orderedMap[chatCursor]
+	next       orderedMap[chatCursor]
 	listed     map[string]graphChat
-	given      map[string]bool // the chats whose channel was given
-	unreadable map[string]bool // refused: told once by pass, and no concern of the health
+	given      map[string]bool
+	unreadable map[string]bool // told once per pass; not counted in the health
 }
 
-// collectChats is the section of the chats.
 func collectChats(ctx context.Context, p *pass, found *core.Collection) (bool, error) {
 	chats, truncated, err := getPages[graphChat](ctx, p.graph, "/me/chats?$expand=lastMessagePreview,members&$top=50", maxChatListPages, nil)
 	if err != nil {
@@ -59,8 +53,6 @@ func collectChats(ctx context.Context, p *pass, found *core.Collection) (bool, e
 	return c.initial, setCursor(found.Cursors, cursorChats, &c.next)
 }
 
-// readMoved reads a chat whose last message is not the one the cursor saw. On a first pass, that message alone is given,
-// unless whole chats are asked for. A chat that is refused gives it too; one that fails keeps its cursor.
 func (c *chatPass) readMoved(ctx context.Context, chat graphChat) error {
 	last := chat.Last
 	if chat.ID == "" || last == nil || last.CreatedAt == "" {
@@ -98,8 +90,7 @@ func (c *chatPass) readMoved(ctx context.Context, chat graphChat) error {
 	c.given[chat.ID] = true
 	switch {
 	case !failed:
-		// The cursor holds the last activity too: an edit of the last message is what moved the chat, and leaving it
-		// behind would read that chat again on every pass.
+		// The cursor keeps the last activity: an edit moved the chat, and leaving it behind would re-read it on every pass.
 		c.next.set(chat.ID, seen.next(lastActivity(*last), last.ID, cut))
 	case known:
 		c.next.set(chat.ID, seen)
@@ -107,7 +98,6 @@ func (c *chatPass) readMoved(ctx context.Context, chat graphChat) error {
 	return nil
 }
 
-// readHot reads the chats the owner is talking in, even when the list shows nothing new.
 func (c *chatPass) readHot(ctx context.Context) error {
 	for _, ref := range c.request.HotChats {
 		if c.given[ref] {
@@ -140,7 +130,6 @@ func (c *chatPass) readHot(ctx context.Context) error {
 	return nil
 }
 
-// readBacklogs reads what previous passes left. A gap opened by this pass waits for the next one.
 func (c *chatPass) readBacklogs(ctx context.Context) error {
 	left := []string{}
 	for _, ref := range c.next.refs {
@@ -170,7 +159,6 @@ func (c *chatPass) readBacklogs(ctx context.Context) error {
 	return nil
 }
 
-// giveChannel gives the chat of a reference, read apart when the list did not hold it.
 func (c *chatPass) giveChannel(ctx context.Context, ref string) error {
 	chat, listed := c.listed[ref]
 	if !listed {
@@ -188,12 +176,10 @@ func (c *chatPass) giveChannel(ctx context.Context, ref string) error {
 	return nil
 }
 
-// give adds the messages somebody wrote in a chat.
 func (p part) give(ref string, messages []graphChatMessage) {
 	p.found.Messages = append(p.found.Messages, normalized(messages, p.owner, ref)...)
 }
 
-// tell adds a warning that is already written, if there is one.
 func (p part) tell(warning string) {
 	if warning != "" {
 		p.found.Warnings = append(p.found.Warnings, warning)

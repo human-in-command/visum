@@ -1,6 +1,3 @@
-// A draft left in the mailbox, and an account without keys that writes as it always did. Pure: the answers of Graph
-// are given, and nothing is sent.
-
 package m365
 
 import (
@@ -10,7 +7,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// draftingAccount is a connected account whose configuration holds the keys given.
 func draftingAccount(t *testing.T, keys string, answers ...reply) (*account, *microsoft) {
 	t.Helper()
 	opened, provider := writing(t, answers...)
@@ -56,7 +52,6 @@ func TestWithoutADraftASendAboveTheLevelAsksNothing(t *testing.T) {
 	expectAsked(t, provider)
 }
 
-// An account whose section has no key sends as before: the same requests, the send included.
 func TestAnAccountWithoutKeysSendsAsBefore(t *testing.T) {
 	const created, path = `{"id":"draft-1"}`, "/me/messages/draft-1"
 	opened, provider := draftingAccount(t, "envoi_mode = brouillon\n", answer(201, created), answer(200, draftToAlex),

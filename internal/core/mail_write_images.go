@@ -1,6 +1,5 @@
-// The images in the body of a mail or of a chat message (ported from `assistant/noyau/mail.py` and
-// `assistant/noyau/chat.py`): a placeholder `[image: NAME]` in the text and one `NAME=PATH` for each, PNG, JPEG or GIF
-// only, known by their first bytes. The seal of each image is part of what is confirmed: it cannot change afterwards.
+// Images in a mail or chat body: PNG, JPEG or GIF only, checked by first bytes.
+// The seal of each image is confirmed and cannot change afterwards.
 // Pure: texts and bytes in, refusals and HTML out.
 
 package core
@@ -12,18 +11,15 @@ import (
 	"strings"
 )
 
-// InlineImageMax is the largest image of a body, in bytes: it is always sent in one request.
+// Largest body image, in bytes: always sent in one request.
 const InlineImageMax = MailDirectFileMax
 
-// imagePlaceholderPattern finds the placeholders of the images (`_RE_REPERE`).
 var imagePlaceholderPattern = ignoreCase(`\[image:[ \t]*([^\]\n]+?)[ \t]*\]`)
 
-// imageRefusal is a refusal of the images in the body.
 func imageRefusal(tr *Translator, key string, params ...Param) Refusal {
 	return Refusal{Code: CodeInlineImageRefused, RuleFirst: true, Rule: tr.T("msg.mail.rule_inline_images"), Reason: tr.T(key, params...)}
 }
 
-// ImagePlaceholders is the names of the placeholders of a text, in order, each once (`reperes`).
 func ImagePlaceholders(text string) []string {
 	names := []string{}
 	for _, match := range imagePlaceholderPattern.FindAllStringSubmatch(text, -1) {
@@ -34,14 +30,11 @@ func ImagePlaceholders(text string) []string {
 	return names
 }
 
-// InlineOption is one image given for a placeholder.
 type InlineOption struct {
 	Name string
 	Path string
 }
 
-// ParseInlineOptions reads the `NAME=PATH` options (`lire_inline`). One that does not read, or a name given twice, is
-// refused.
 func ParseInlineOptions(values []string, tr *Translator) ([]InlineOption, []Refusal) {
 	options, refusals := []InlineOption{}, []Refusal{}
 	for _, value := range values {
@@ -59,8 +52,6 @@ func ParseInlineOptions(values []string, tr *Translator) ([]InlineOption, []Refu
 	return options, refusals
 }
 
-// PlaceholderRefusals refuses a placeholder without its image, and an image without its placeholder
-// (`controler_reperes`).
 func PlaceholderRefusals(text string, names []string, tr *Translator) []Refusal {
 	placeholders, refusals := ImagePlaceholders(text), []Refusal{}
 	for _, name := range placeholders {
@@ -76,8 +67,7 @@ func PlaceholderRefusals(text string, names []string, tr *Translator) []Refusal 
 	return refusals
 }
 
-// ImageType is the media type of a PNG, JPEG or GIF image, read from its first bytes, "" for anything else
-// (`type_image`).
+// Read from the first bytes, not the name; "" for any type other than PNG, JPEG or GIF.
 func ImageType(content []byte) string {
 	for _, kind := range []struct{ media, magic string }{
 		{"image/png", "\x89PNG\r\n\x1a\n"}, {"image/jpeg", "\xff\xd8\xff"}, {"image/gif", "GIF87a"}, {"image/gif", "GIF89a"},
@@ -89,7 +79,6 @@ func ImageType(content []byte) string {
 	return ""
 }
 
-// ImageRefusals refuses an image of the body for its type or its size (`controler_image`).
 func ImageRefusals(name string, content []byte, tr *Translator) []Refusal {
 	param := StringParam("nom", name)
 	if ImageType(content) == "" {
@@ -101,8 +90,7 @@ func ImageRefusals(name string, content []byte, tr *Translator) []Refusal {
 	return []Refusal{}
 }
 
-// ImageContentID is the content id of an image, drawn from its name and its seal: the same at the confirmation and at
-// the send (`cid_image`). It is "" when the image has no seal, and then the image is no image of the body.
+// Same at the confirmation and at the send; "" when the image has no seal.
 func ImageContentID(name, seal string) string {
 	if !isSeal(seal) {
 		return ""
@@ -114,19 +102,16 @@ func ImageContentID(name, seal string) string {
 	return "img-" + digest[:16] + "@inline"
 }
 
-// BodyImage is an image of a body and the address the HTML calls it by.
 type BodyImage struct {
 	Name   string
 	Source string
 }
 
-// MailImageSource is the address of an image in the body of a mail.
 func MailImageSource(contentID string) string { return "cid:" + contentID }
 
-// HostedImageSource is the address of the nth image, from one, hosted with a chat message (`source_hebergee`).
+// n is 1-based.
 func HostedImageSource(n int) string { return "../hostedContents/" + strconv.Itoa(n) + "/$value" }
 
-// HostedImages numbers the images of a chat message in their order (`images_hebergees`).
 func HostedImages(names []string) []BodyImage {
 	out := make([]BodyImage, len(names))
 	for i, name := range names {
@@ -135,11 +120,9 @@ func HostedImages(names []string) []BodyImage {
 	return out
 }
 
-// htmlEscaper escapes a text as Python's `html.escape` does: a placeholder is searched in HTML under that form.
+// Escapes as Python's html.escape does, so placeholders are found in the same form.
 var htmlEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#x27;")
 
-// EmbedImages replaces each placeholder of an escaped HTML body by its image (`html_avec_images`). A placeholder no
-// image answers to stays as it is written.
 func EmbedImages(html string, images []BodyImage) string {
 	byName := make(map[string]BodyImage, len(images))
 	for _, image := range images {
@@ -160,7 +143,6 @@ func EmbedImages(html string, images []BodyImage) string {
 	return out.String()
 }
 
-// inlineFiles is the images of the body among some files.
 func inlineFiles(files []MailFile) []MailFile {
 	out := []MailFile{}
 	for _, f := range files {
@@ -171,8 +153,7 @@ func inlineFiles(files []MailFile) []MailFile {
 	return out
 }
 
-// SealedImageRefusals refuses a message whose images are not the ones sealed at the confirmation
-// (`verifier_images_scellees`): name, size and content. Attachments are left aside on both sides.
+// Only body images are compared; attachments are left aside on both sides.
 func SealedImageRefusals(confirmed, actual []MailFile, tr *Translator) []Refusal {
 	gaps := CompareSealedFiles(inlineFiles(confirmed), inlineFiles(actual), tr)
 	if len(gaps) == 0 {
@@ -182,8 +163,7 @@ func SealedImageRefusals(confirmed, actual []MailFile, tr *Translator) []Refusal
 		tr.T("mail.images_differentes", StringParam("ecarts", strings.Join(gaps, tr.ListSeparator()))))} //nolint:misspell // name shared with Python
 }
 
-// CompareDraftImages is how the images of the draft read back differ from the announced ones (`comparer_images`). The
-// other images of the draft, the ones of a signature for instance, are left aside.
+// Only body images are compared; a signature image on the draft is left aside.
 func CompareDraftImages(announced, draft []MailFile, tr *Translator) []string {
 	gaps := []string{}
 	for _, image := range announced {
@@ -205,8 +185,7 @@ func CompareDraftImages(announced, draft []MailFile, tr *Translator) []string {
 	return gaps
 }
 
-// PostedImagesGap tells that a posted message shows fewer images than it was sent with (`ecart_images_postees`), "" when
-// there is nothing to tell. Seen is nil when the message could not be read again. Nothing is ever sent twice.
+// "" when nothing to tell. Seen is nil when the message cannot be read again: never resend.
 func PostedImagesGap(sent int, seen *int, tr *Translator) string {
 	switch {
 	case sent <= 0:

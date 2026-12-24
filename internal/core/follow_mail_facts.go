@@ -1,6 +1,4 @@
-// The typed fields of a mail as facts of the follow rules (visum#821): their names, their closed values, how
-// a mail carries them and what `--why` says of them. What the sender sets is read through
-// SourceMailFacts.Trusted only, so that a forged header matches no rule. Pure.
+// Sender-set fields are read through SourceMailFacts.Trusted only, so that a forged header matches no rule (visum#821).
 
 package core
 
@@ -10,7 +8,6 @@ import (
 	"strings"
 )
 
-// The mail facts, all qualifiers.
 const (
 	FactMailKind             FollowFact = "mail_kind"
 	FactAutoSubmitted        FollowFact = "auto_submitted"
@@ -24,8 +21,7 @@ const (
 	FactFlagged              FollowFact = "flagged"
 )
 
-// followSenderFacts are the facts the sender sets: without a DMARC pass a mail does not carry them, an
-// invitation aside, which stays one.
+// Facts the sender sets: without a DMARC pass a mail does not carry them (an invitation aside).
 var followSenderFacts = []FollowFact{FactMailKind, FactAutoSubmitted, FactPrecedence, FactListID, FactUnsubscribe,
 	FactImportance, FactReadReceiptRequested, FactNotificationReason}
 
@@ -33,7 +29,6 @@ func isFollowMailFact(fact FollowFact) bool {
 	return fact == FactDMARC || fact == FactFlagged || slices.Contains(followSenderFacts, fact)
 }
 
-// followUntrustedMismatch names a sender-set fact beside a `dmarc` that never passes: no mail carries both.
 func followUntrustedMismatch(c FollowCondition) (FollowFact, bool) {
 	if len(c[FactDMARC]) == 0 || slices.Contains(c[FactDMARC], FollowText(MailDMARCPass)) {
 		return "", false
@@ -47,19 +42,17 @@ func followUntrustedMismatch(c FollowCondition) (FollowFact, bool) {
 	return "", false
 }
 
-// followMailValues is a vocabulary a rule can name: all but "absent", which is a fact the mail does not carry.
+// A vocabulary a rule can name: all but "absent", which a mail does not carry.
 func followMailValues(vocabulary []string) []string {
 	return slices.DeleteFunc(slices.Clone(vocabulary), func(value string) bool { return value == MailAbsent })
 }
 
 var followListIDPattern = regexp.MustCompile("^[a-z0-9.!#$%&'*+=?^_`{|}~-]{1,255}$")
 
-// normalizeFollowListID is a list identifier as a condition holds it: trimmed, lower case, no angle brackets.
 func normalizeFollowListID(id string) string {
 	return strings.ToLower(strings.TrimSpace(strings.Trim(strings.TrimSpace(id), "<>")))
 }
 
-// addFollowMailFacts adds what a mail carries to the facts of its message.
 func addFollowMailFacts(facts FollowFacts, mail *SourceMailFacts) {
 	if mail == nil {
 		return
@@ -84,8 +77,7 @@ func addFollowMailFacts(facts FollowFacts, mail *SourceMailFacts) {
 	facts[FactFlagged] = []FollowValue{FollowBool(trusted.Flagged)}
 }
 
-// IgnoredFields are the sender-set fields a mail carries that are not read, for lack of a DMARC pass. An
-// ordinary kind and no offer to unsubscribe are what a mail without the header holds: they are not carried.
+// Sender-set fields a mail carries but that are not read without a DMARC pass.
 func (f SourceMailFacts) IgnoredFields() []FollowFact {
 	trusted := f.Trusted()
 	out := []FollowFact{}
@@ -109,13 +101,12 @@ func (f SourceMailFacts) IgnoredFields() []FollowFact {
 	return out
 }
 
-// FollowMailWhy is what `--why` says of the mail fields of a message, beside what the rules matched.
 type FollowMailWhy struct {
-	DMARC   string       // the verdict the mail was read with
-	Ignored []FollowFact // fields the mail carries, some rule tests, and are not read for lack of a DMARC pass
+	DMARC   string
+	Ignored []FollowFact
 }
 
-// ExplainFollowMail is nil for a message with no mail fields, or when no rule tests one.
+// nil when the message has no mail fields or no rule tests one.
 func ExplainFollowMail(rules []FollowRule, m FollowMessageFeatures) *FollowMailWhy {
 	if m.Mail == nil {
 		return nil
@@ -133,7 +124,6 @@ func ExplainFollowMail(rules []FollowRule, m FollowMessageFeatures) *FollowMailW
 	return out
 }
 
-// followTestedMailFacts are the mail facts some rule tests, in `when` or in `unless`.
 func followTestedMailFacts(rules []FollowRule) map[FollowFact]bool {
 	tested := map[FollowFact]bool{}
 	for _, rule := range rules {

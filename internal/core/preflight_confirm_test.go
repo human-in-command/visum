@@ -9,7 +9,6 @@ import (
 	"testing"
 )
 
-// calendarConfirmation is a calendar pre-flight that can be confirmed, as the tests change it.
 func calendarConfirmation() AgendaConfirmation {
 	return AgendaConfirmation{
 		PreflightConfirmation: PreflightConfirmation{Reference: "PF-7", State: PreflightStateOpen, ExpiresAt: "2026-10-16T10:20:00Z",
@@ -18,7 +17,6 @@ func calendarConfirmation() AgendaConfirmation {
 	}
 }
 
-// failureCodes is the codes of a failure, the refusals' own, or the error's.
 func failureCodes(t *testing.T, err error) []string {
 	t.Helper()
 	var refusals *RefusalsError

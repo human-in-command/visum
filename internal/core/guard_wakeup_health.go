@@ -1,6 +1,3 @@
-// The health wake-up: what tells the agent that the collection does not work, which account and connector it is about,
-// the stable error code and the exact fix. Pure: the caller reads the state.
-
 package core
 
 import (
@@ -10,23 +7,18 @@ import (
 // healthFailureThreshold is the number of failed passes in a row that makes a collection count as failing.
 const healthFailureThreshold = 3
 
-// teamsLabelSuffix is the suffix of the label of a Teams or notes pass (see PassLabel).
 const teamsLabelSuffix = ":teams"
 
-// CollectionDead says that the collection brings nothing in any more (a token that no longer works, passes failing in
-// a row): that is the one trouble told outside working hours, because nobody else will notice it before morning.
+// Outside working hours only a dead collection is told: nobody else would notice before morning.
 func (h CollectionHealth) CollectionDead() bool {
 	return h.TokenInvalid || h.ConsecutiveFailures >= healthFailureThreshold
 }
 
-// ConnectorOfPassLabel is the connector a stored pass label stands for ("m365:teams" is "m365").
 func ConnectorOfPassLabel(label string) string {
 	return strings.TrimSuffix(label, teamsLabelSuffix)
 }
 
-// PassErrorCode is the public error code of a stored pass error, "" when the error names no known code. A pass stores
-// "ECHEC : <code> (<family>, exit <n>)" (PassFailureText); one stored before names a Python class ("ECHEC : ErreurAuth:
-// ...").
+// "" when the error names no known code.
 func PassErrorCode(status string) string {
 	text, ok := strings.CutPrefix(status, passErrorPrefix)
 	if !ok {
@@ -53,7 +45,6 @@ func PassErrorCode(status string) string {
 	}
 }
 
-// healthWhere names the account and the connector a health wake-up is about.
 func healthWhere(h CollectionHealth, tr *Translator) string {
 	switch {
 	case h.Account != "" && h.Connector != "":
@@ -65,7 +56,6 @@ func healthWhere(h CollectionHealth, tr *Translator) string {
 	}
 }
 
-// healthCommand is the `visum connection` command aimed at the failing account, or connector.
 func healthCommand(h CollectionHealth, state bool) string {
 	command := "visum connection"
 	if state {
@@ -81,7 +71,6 @@ func healthCommand(h CollectionHealth, state bool) string {
 	}
 }
 
-// healthFixes lists the exact fix of each trouble told, without repeating one.
 func healthFixes(h CollectionHealth, code string, bridge bool, tr *Translator) []string {
 	fixes := []string{}
 	switch {
@@ -99,20 +88,18 @@ func healthFixes(h CollectionHealth, code string, bridge bool, tr *Translator) [
 	return fixes
 }
 
-// healthTold is what a health wake-up named besides its text: the gaps, and whether a trouble of the day was in it.
 type healthTold struct {
 	gaps    []int64
 	alerted bool
 }
 
-// healthWakeup tells that the collection does not work: once per local day, a repeated warning and a new gap aside.
-// Outside working hours only a dead collection is told.
+// Told once per local day (a repeated warning and a new gap aside); outside working hours only a dead collection is told.
 func healthWakeup(state WakeupState, tr *Translator) (*PlannedWakeup, error) {
 	wakeup, _, err := healthPlan(state, tr)
 	return wakeup, err
 }
 
-// healthPlan is healthWakeup with what it named. A gap is told once, in working hours, whatever the alert of the day.
+// A gap is told once, in working hours, whatever the alert of the day.
 func healthPlan(state WakeupState, tr *Translator) (*PlannedWakeup, healthTold, error) {
 	h := state.Health
 	if state.OutsideHours && !h.CollectionDead() {
@@ -143,7 +130,7 @@ func healthPlan(state WakeupState, tr *Translator) (*PlannedWakeup, healthTold, 
 		Detail: detail}, told, nil
 }
 
-// dailyTroubles is the troubles told once per local day: none when a health wake-up already left today.
+// Told once per local day: none when a health wake-up already left today.
 func dailyTroubles(state WakeupState, tr *Translator) ([]string, bool, error) {
 	h := state.Health
 	troubles := []string{}
@@ -177,7 +164,6 @@ func dailyTroubles(state WakeupState, tr *Translator) ([]string, bool, error) {
 	return troubles, bridge, nil
 }
 
-// healthDetail writes the wake-up: where, what, the error code and what to do.
 func healthDetail(h CollectionHealth, troubles []string, bridge bool, tr *Translator) string {
 	code := h.ErrorCode
 	if code == "" && h.TokenInvalid {

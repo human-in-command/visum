@@ -1,7 +1,3 @@
-// What a calendar command refuses when it cannot do what it is asked (ported from `capacite` of
-// `assistant/connecteurs/registre.py`, `lire_reference` of `assistant/services_preflight.py` and `texte_operation` of
-// `assistant/noyau/agenda.py`): a connector without the ability, a pre-flight reference, an operation without a text.
-
 //nolint:misspell // the message and label keys shared with Python are French, byte for byte
 package core
 
@@ -15,8 +11,7 @@ import (
 
 var calendarPreflightPattern = regexp.MustCompile(`^(?i)(?:pf-?)?(\p{Nd}+)$`)
 
-// CalendarPreflightReference reads a reference as Python does, any decimal digits included, and answers it in its
-// PF-<id> form. false when it is unreadable: the pre-flight is then simply absent.
+// Any decimal digits read as Python does; false when unreadable: the pre-flight is then simply absent.
 func CalendarPreflightReference(text string) (string, bool) {
 	match := calendarPreflightPattern.FindStringSubmatch(pythonStrip(text))
 	if match == nil {
@@ -30,7 +25,6 @@ func CalendarPreflightReference(text string) (string, bool) {
 	return FormatPreflightReference(id), true
 }
 
-// decimalDigit is the ASCII digit of the same value: each script holds its ten digits in a row, from zero.
 func decimalDigit(r rune) rune {
 	zero := r
 	for unicode.IsDigit(zero - 1) {
@@ -39,13 +33,10 @@ func decimalDigit(r rune) rune {
 	return '0' + (r-zero)%10
 }
 
-// CalendarCapabilityMissing is the failure of a connector that does not have a calendar ability. ability is the last
-// part of the key that names it (`label.capacite.<ability>`).
 func CalendarCapabilityMissing(connector, ability string, tr *Translator) error {
 	return &AppError{Code: CodeUnsupportedCapability, Reason: CapabilityMissingReason(connector, ability, tr)}
 }
 
-// UnsealableCalendarRefusal says why an operation has no canonical text.
 func UnsealableCalendarRefusal(write CalendarWrite, tr *Translator) error {
 	var reason string
 	switch {

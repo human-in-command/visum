@@ -1,6 +1,3 @@
-// Tests of the checkpoint schedules, ported from the Python `tests/test_checkpoint_config.py`: parsing,
-// scope resolution (account > space > defaults), the catch-up of a missed checkpoint, the weekly moments,
-// and the CLI values.
 package core
 
 import (
@@ -65,7 +62,6 @@ func TestCheckpointUnreadableValuesAreRefused(t *testing.T) {
 	}
 }
 
-// persoTable is the PERSO fixture of the Python tests: one space, two accounts.
 func persoTable(t *testing.T) *ScheduleTable {
 	t.Helper()
 	f := mustParseINI(t, `
@@ -151,11 +147,11 @@ func TestAMissedCheckpointIsCaughtUpOnce(t *testing.T) {
 	loc := paris(t)
 	h := DefaultSchedule()
 	must := map[string]string{
-		"2026-12-08T07:05:00Z": "8h",  // it just rang
-		"2026-12-08T09:30:00Z": "8h",  // 10:30 local, never considered
-		"2026-12-08T17:30:00Z": "17h", // 13h and 17h missed: the last one only
-		"2026-12-08T06:30:00Z": "",    // none due yet
-		"2026-12-12T09:30:00Z": "",    // a Saturday
+		"2026-12-08T07:05:00Z": "8h",
+		"2026-12-08T09:30:00Z": "8h",
+		"2026-12-08T17:30:00Z": "17h",
+		"2026-12-08T06:30:00Z": "",
+		"2026-12-12T09:30:00Z": "",
 	}
 	for nowISO, want := range must {
 		now, err := ParseUTC(nowISO)
@@ -197,7 +193,7 @@ func TestAcceptCheckpoint(t *testing.T) {
 func TestWeeklyMoments(t *testing.T) {
 	loc := paris(t)
 	h := DefaultSchedule()
-	now, _ := ParseUTC("2026-12-11T16:00:00Z") // a Friday 17:00 in Paris
+	now, _ := ParseUTC("2026-12-11T16:00:00Z")
 	if !IsWeeklyMoment("weekly_report", "17h", now, loc, h) {
 		t.Error("Friday 17:00 is the weekly report")
 	}
@@ -209,7 +205,7 @@ func TestWeeklyMoments(t *testing.T) {
 		t.Error("17h is not the weekly review time")
 	}
 	table := persoTable(t)
-	nowSun, _ := ParseUTC("2026-12-13T18:00:00Z") // a Sunday 19:00 in Paris
+	nowSun, _ := ParseUTC("2026-12-13T18:00:00Z")
 	if !IsWeeklyMoment("weekly_review", "19h", nowSun, loc, table.ResolveSchedule("nadia-gmail", "")) {
 		t.Error("the personal scope holds a Sunday review")
 	}
@@ -230,7 +226,7 @@ func TestNextCheckpointsAcrossDaysAndZones(t *testing.T) {
 	}
 	nowFri, _ := ParseUTC("2026-12-11T16:30:00Z")
 	got = NextCheckpoints(nowFri, loc, table.ResolveSchedule("", ""), 2)
-	want = []string{"2026-12-14T08:00+01:00", "2026-12-14T13:00+01:00"} // Friday 17:30 -> Monday
+	want = []string{"2026-12-14T08:00+01:00", "2026-12-14T13:00+01:00"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("across the weekend: %v", got)
 	}
@@ -255,7 +251,7 @@ func TestCheckpointOfDayAtAScope(t *testing.T) {
 
 func TestCheckpointKeyUsesLocalDate(t *testing.T) {
 	loc := paris(t)
-	now, _ := ParseUTC("2026-12-14T23:30:00Z") // 00:30 on 2026-12-15 in Europe/Paris
+	now, _ := ParseUTC("2026-12-14T23:30:00Z")
 	if got := CheckpointKey("8h", now, loc); got != "2026-12-15 8h" {
 		t.Errorf("Paris local day key: got %q, want %q", got, "2026-12-15 8h")
 	}
@@ -267,7 +263,7 @@ func TestCheckpointKeyUsesLocalDate(t *testing.T) {
 func TestResolveCheckpointArgAndRefusals(t *testing.T) {
 	loc := paris(t)
 	table := persoTable(t)
-	now, _ := ParseUTC("2026-12-14T13:30:00Z") // 14:30 in Paris
+	now, _ := ParseUTC("2026-12-14T13:30:00Z")
 
 	cases := []struct {
 		input string

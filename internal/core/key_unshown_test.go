@@ -1,5 +1,4 @@
-// A row a key's reach does not show is answered as a missing one (#796): no label, and nothing says it is there.
-// No test opens a database.
+// A row a key's reach does not show is answered as a missing one (#796): nothing says it is there.
 
 package core
 
@@ -15,11 +14,9 @@ func TestARowNotShownAnswersAsAMissingOne(t *testing.T) {
 	other := RowCreator{KeyID: 3, Label: "Alpha"}
 	for _, table := range []string{OwnedPreflight, OwnedProposal} {
 		row := Designation{Table: table, ID: 7}
-		// a target: the verb answers it as not found
 		if err := UseRefusal(row, other, true, false, false, by, ApprovalAskBridge, tr); err != nil {
 			t.Errorf("%s target: got %v", table, err)
 		}
-		// an approval: one refusal, whether the row is there or not
 		there := UseRefusal(row, other, true, false, true, by, ApprovalAskBridge, tr)
 		missing := UseRefusal(row, RowCreator{}, false, false, true, by, ApprovalAskBridge, tr)
 		if there == nil || missing == nil || there.Error() != missing.Error() {

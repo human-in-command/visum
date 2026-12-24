@@ -1,6 +1,3 @@
-// Pure unit tests of the rule readers (ported from the rule cases of the Python suite): activity,
-// context matching, the precision order, the shown set, the ones still to sort, ancestry, and the
-// approval requirement.
 package core
 
 import "testing"
@@ -61,7 +58,6 @@ func TestSortRulesPrecisionOrder(t *testing.T) {
 			t.Fatalf("precision order: got %v want %v", idsOf(sorted), want)
 		}
 	}
-	// A ranked general rule still loses to any targeted one, and ties inside one axis by rank then age.
 	generalUnranked := storedRuleFixture(6, []string{"writing"}, RuleTargetSet{})
 	generalFirst := storedRuleFixture(7, []string{"writing"}, RuleTargetSet{})
 	generalFirst.Rank = ptr(int64(9))
@@ -111,8 +107,6 @@ func TestRulesToShowCapsGeneralPerMomentAndShowsOnce(t *testing.T) {
 	for _, pair := range shown {
 		seen[pair.Rule.ID]++
 	}
-	// The precision order puts the newest general rule first at equal shape, so rule 4 takes the
-	// single writing place; rule 2 is taken at closing; rule 3 is left out at writing.
 	if seen[1] != 1 || seen[4] != 1 || seen[2] != 1 || seen[3] != 0 {
 		t.Fatalf("attached always, one general per moment, each once: %v", seen)
 	}
@@ -148,8 +142,6 @@ func TestRulesToSortForWritingDecisionsAndLessonsCap(t *testing.T) {
 	}
 	rules := append([]StoredRule{decision, toneLesson, otherLesson}, lessons...)
 	got, leftOut := RulesToSortForWriting(rules, context, ruleTestNow)
-	// Python: decisions (in pending order) + lessons[:10]; pending is newest-first overall, so the
-	// twelve touching lessons and the tone lesson make thirteen, three past the cap.
 	if len(got) == 0 || got[0].ID != 1 {
 		t.Fatalf("decisions stand first: %v", idsOf(got))
 	}
@@ -205,7 +197,6 @@ func TestSameTargetRulesApprovalWordsAndAncestry(t *testing.T) {
 	if RuleWords("one  two\nthree") != 3 || RuleWords("") != 0 {
 		t.Fatal("word counting splits on whitespace runs")
 	}
-	// Ancestry: 3 replaced by 2 replaced by 1; a loop link stops the walk.
 	oldest := storedRuleFixture(10, nil, RuleTargetSet{})
 	middle := storedRuleFixture(11, nil, RuleTargetSet{})
 	middle.ReplacedByID = ptr(int64(12))

@@ -1,5 +1,3 @@
-// Pure unit tests of the `required_actions` block of `wakeup show` (`internal/core/wakeup_required.go`).
-
 package core
 
 import (

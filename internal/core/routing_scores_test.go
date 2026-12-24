@@ -1,6 +1,3 @@
-// Unit tests of the routing scores: repository keys, qualification status and gaps, candidate ranking
-// from the local joins.
-
 package core
 
 import (

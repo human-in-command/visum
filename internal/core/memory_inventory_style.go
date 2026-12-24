@@ -1,7 +1,4 @@
-// The presentation, style and member decisions of the contact inventory, pure (ported from
-// `services_inventaire._presentation`, `services_inventaire._meilleur_style` and
-// `services_canal_membres`): which style validation applies to a contact, how the proofs that
-// the owner was approached read, and how many unattached members a one-to-one chat holds.
+// Presentation, style and member decisions of the contact inventory. Pure.
 
 //nolint:misspell // the stored style values of the schema shared with Python are French, byte for byte
 package core
@@ -11,9 +8,7 @@ import (
 	"strings"
 )
 
-// InventoryStyleRow is one current, not refused, owner style row as the inventory reads it: its
-// target (a Has flag false when the column is NULL), its status and the fields that tell whether
-// it carries anything.
+// A Has flag is false when its column is NULL.
 type InventoryStyleRow struct {
 	PersonID       int64
 	HasPerson      bool
@@ -26,13 +21,11 @@ type InventoryStyleRow struct {
 	TopicID        int64
 	HasTopic       bool
 	Status         string
-	Enumerations   []string // tutoiement, registre, longueur, emojis ("" when NULL)
-	Texts          []string // ouverture, cloture, langue, notes ("" when NULL)
-	Examples       string   // exemples ("" when NULL)
+	Enumerations   []string // "" when NULL
+	Texts          []string // "" when NULL
+	Examples       string   // "" when NULL
 }
 
-// Informative says whether a style row carries any field worth taking: an enumeration past
-// « inconnu », a text field, or examples.
 func (r InventoryStyleRow) Informative() bool {
 	for _, value := range r.Enumerations {
 		if value != "" && value != "inconnu" {
@@ -47,13 +40,7 @@ func (r InventoryStyleRow) Informative() bool {
 	return strings.TrimSpace(r.Examples) != "" && r.Examples != "[]"
 }
 
-// inventoryStyleValidation is the best style validation of a contact
-// (`services_inventaire._meilleur_style`): the applicable validation for the person alone,
-// then for each channel type they appear in; own when a contributing validated row targets
-// this person or one of their groups. The Python original resolves the full style through
-// `services_style.resoudre_pour`; the inventory needs only the validation, so the matching
-// rule is applied here without merging fields — a row counts as contributing when it carries
-// an informative field.
+// Only the validation is needed, so no fields are merged: a contributing row carries an informative field.
 func inventoryStyleValidation(rows []InventoryStyleRow, personID int64, groupIDs map[int64]bool, channelTypes []string) (string, bool) {
 	order := map[string]int{"aucun": 0, "non_validee": 1, "valide": 2}
 	best := "aucun"
@@ -81,9 +68,7 @@ func inventoryStyleValidation(rows []InventoryStyleRow, personID int64, groupIDs
 	return best, own
 }
 
-// appliesTo says whether a style row applies to the person in one channel-type context ("" for
-// the person alone): not refused, its person and group targets matching, no channel or topic
-// target, and its channel type, when set, the context's.
+// ctxType "" means the person alone.
 func (r InventoryStyleRow) appliesTo(personID int64, groupIDs map[int64]bool, ctxType string) bool {
 	switch {
 	case r.Status == "refuse":
@@ -101,8 +86,6 @@ func (r InventoryStyleRow) appliesTo(personID int64, groupIDs map[int64]bool, ct
 	}
 }
 
-// NormalizePresentationReasons deduplicates and sorts the reasons of each person, in place
-// (`services_inventaire._presentation`), and answers the same map.
 func NormalizePresentationReasons(reasons map[int64][]string) map[int64][]string {
 	for pid := range reasons {
 		seen := map[string]bool{}
@@ -119,16 +102,13 @@ func NormalizePresentationReasons(reasons map[int64][]string) map[int64][]string
 	return reasons
 }
 
-// UnattachedMember is one current member of a one-to-one chat attached to no person: its channel
-// and its address ("" when unknown).
+// Address is "" when unknown.
 type UnattachedMember struct {
 	ChannelID int64
 	Mail      string
 }
 
-// CountFreeMembers counts, per one-to-one channel, the unattached members besides the owner
-// (`services_canal_membres.membres_libres_par_canal`): a member whose address, case ignored, is
-// one of the owner's is not counted. ownerAddresses holds lower-cased addresses.
+// ownerAddresses holds lower-cased addresses; a member on one of them is the owner, not counted.
 func CountFreeMembers(members []UnattachedMember, ownerAddresses map[string]bool) map[int64]int {
 	out := map[int64]int{}
 	for _, member := range members {

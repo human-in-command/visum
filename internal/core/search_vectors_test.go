@@ -1,7 +1,3 @@
-// Unit tests of the vector rules (ported from the vector and best-passage cases of tests/test_lot_n15.py
-// and tests/test_passages.py): normalization, the little-endian BLOB bytes, cosines, the question scale,
-// the fusion order, and the usage coverage decision of tests/test_couverture_recherche.py.
-
 package core
 
 import (
@@ -36,7 +32,6 @@ func TestNormalizeVector(t *testing.T) {
 }
 
 func TestVectorBlobLittleEndian(t *testing.T) {
-	// The bytes struct.pack("<3f", 1.0, -2.5, 0.1) writes in the Python store.
 	want := "0000803f000020c0cdcccc3d"
 	if got := hex.EncodeToString(EncodeVector([]float32{1, -2.5, 0.1})); got != want {
 		t.Errorf("encode: got %s want %s", got, want)

@@ -1,5 +1,3 @@
-// Pure tests of the write of a reaction: the HTTP classification, the uncertain answer, the journal lines, and the
-// fields a reaction that went out adds to its summary.
 package core
 
 import (
@@ -133,7 +131,6 @@ func TestReactDoneFields(t *testing.T) {
 	}
 }
 
-// fakeReact is a reaction port that answers what it is told, as a connector would.
 type fakeReact struct {
 	receipt WriteReceipt
 	err     error
@@ -151,8 +148,6 @@ func (f *fakeReact) React(_ context.Context, authorization WriteAuthorization,
 
 var _ ConnectorReactions = (*fakeReact)(nil)
 
-// TestReactWriteOutcome walks the write of a reaction as `cmd_reagir` settles it: the receipt's status first, then
-// whether the failure may have left. A certain failure releases the reservation; any other keeps it.
 func TestReactWriteOutcome(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	preflight := &SealedPreflight{ID: 4, State: PreflightStateConfirmed, Action: PreflightActionReaction,

@@ -1,6 +1,4 @@
-// The French detector (ported from `assistant/francais.py`): why a text reads as French, with or without accents. It
-// guards what must be in English (the messages of the program, an export). Pure. What is not prose is left out
-// first: names between backquotes, placeholders, option names, addresses, SQL.
+// Guards what must stay in English: program messages and exports.
 
 package core
 
@@ -10,17 +8,15 @@ import (
 	"strings"
 )
 
-// frenchAccents holds the characters that make a text French by themselves.
 const frenchAccents = "éèêëàâäîïôöùûüçœÉÈÊËÀÂÄÎÏÔÖÙÛÜÇŒ«»"
 
-// frenchFunctionWords are ambiguous alone: it takes two different ones.
 var frenchFunctionWords = wordSet(
 	"le la les un une des du au aux ce cet cette ces est sont sans avec pour dans sur pas ne ni ou et que qui quoi", //nolint:misspell // French words to detect
 	"dont leur leurs nous vous ils elles deja aucun aucune jamais rien seulement depuis selon",                      //nolint:misspell // French words to detect
 	"chaque puis donc mais encore toujours trop tres peut doit faut avoir etre fait faire tous toutes tout toute",   //nolint:misspell // French words to detect
 )
 
-// frenchOnlyWords have no common English homograph: one is enough.
+// Words with no common English homograph: one is enough. Keep ambiguous words out.
 var frenchOnlyWords = wordSet(
 	"introuvable introuvables attendu attendue attendus illisible illisibles inconnu inconnue inconnus refusee", //nolint:misspell // French words to detect
 	"manquant manquante manquants requis requise interdit interdite interdits invalide invalides reessayer",     //nolint:misspell // French words to detect
@@ -35,7 +31,6 @@ var (
 	frenchElisionPattern = regexp.MustCompile(`^(?:l|d|n|qu|j|s|c)'[a-z]`)
 )
 
-// wordSet is the set of the words of some lines.
 func wordSet(lines ...string) map[string]bool {
 	words := map[string]bool{}
 	for _, line := range lines {
@@ -46,7 +41,7 @@ func wordSet(lines ...string) map[string]bool {
 	return words
 }
 
-// FrenchReasons says what makes a text read as French (`raisons`), an empty list when nothing does.
+// The reasons a text reads as French; an empty list when none does.
 func FrenchReasons(text string) []string {
 	reasons := []string{}
 	trimmed := strings.TrimFunc(text, searchSpace)
@@ -54,7 +49,7 @@ func FrenchReasons(text string) []string {
 		return reasons
 	}
 	if strings.IndexFunc(trimmed, searchSpace) < 0 && !strings.ContainsAny(text, frenchAccents) {
-		return reasons // one token without an accent is an identifier
+		return reasons
 	}
 	prose := frenchIgnoredPattern.ReplaceAllLiteralString(text, " ")
 	if strings.ContainsAny(prose, frenchAccents) {
@@ -64,7 +59,7 @@ func FrenchReasons(text string) []string {
 	function, only, elisions := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, raw := range frenchWordPattern.FindAllString(prose, -1) {
 		if strings.Contains(raw, "_") || frenchDigitPattern.MatchString(raw) {
-			continue // a name, not prose
+			continue
 		}
 		word := lowerText(raw)
 		count++
@@ -79,7 +74,7 @@ func FrenchReasons(text string) []string {
 		}
 	}
 	if count < 2 && len(reasons) == 0 {
-		return reasons // a word alone is no sentence
+		return reasons
 	}
 	if len(function) >= 2 {
 		reasons = append(reasons, "function words: "+joinedWords(function))
@@ -93,7 +88,6 @@ func FrenchReasons(text string) []string {
 	return reasons
 }
 
-// joinedWords lists a set of words, sorted.
 func joinedWords(words map[string]bool) string {
 	list := []string{}
 	for word := range words {
@@ -103,5 +97,4 @@ func joinedWords(words map[string]bool) string {
 	return strings.Join(list, ", ")
 }
 
-// IsFrench reports whether a text reads as French (`est_francais`).
 func IsFrench(text string) bool { return len(FrenchReasons(text)) > 0 }

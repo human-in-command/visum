@@ -51,7 +51,6 @@ func TestCanauxEquipeCursorBackwardsCompatibilityAndBounding(t *testing.T) {
 		}
 	}
 
-	// Null slot 2 collapses cleanly when remainder is cleared, and Reply map stays bounded.
 	withRem := `{"t1/c1":["2026-12-07T11:00:00Z","m1",null,{"next":"https://graph.microsoft.com/v1.0/p6","after":"2026-12-07T00:00:00Z","replies":{"r1":{"next":"https://graph.microsoft.com/v1.0/rp6","after":"2026-12-07T00:00:00Z"}}}]}`
 	var m orderedMap[chatCursor]
 	if err := json.Unmarshal([]byte(withRem), &m); err != nil {
@@ -95,8 +94,6 @@ func TestTeamRootRemainderResumesAcrossPasses(t *testing.T) {
 		"/teams/t1/channels": list(named("c1", "General")),
 	}
 	base := channelPosts("t1", "c1")
-	// 520 messages: 10 full pages of 50 + 1 page of 20.
-	// Pass 1 reads pages 1..5 (250). Pass 2 reads fresh page 1 (0 new) + pages 6..9 (200). Pass 3 reads fresh page 1 + pages 10..11 (70).
 	for p := range 11 {
 		url := base
 		if p > 0 {
@@ -137,7 +134,7 @@ func TestTeamRootRemainderResumesAcrossPasses(t *testing.T) {
 	}
 
 	pass2 := sweep(t, provider, string(mustMarshalCursors(t, pass1.Cursors)), nil)
-	if len(pass2.Messages) != 201 { // 200 roots (m-270..m-71) + r-220
+	if len(pass2.Messages) != 201 {
 		t.Fatalf("pass2 got %d messages, want 201", len(pass2.Messages))
 	}
 	expectWarnings(t, pass2, 0)
@@ -192,12 +189,11 @@ func TestTeamReplyRemainderResumesAcrossPasses(t *testing.T) {
 	provider := &teams{answers: answers}
 	stored := `{"chats":{},"canaux_equipe":{"t1/c1":["` + baseAt + `","m0"]}}` //nolint:misspell // stored name, shared with Python
 	pass1 := sweep(t, provider, stored, nil)
-	if len(pass1.Messages) != 251 { // 1 root + 250 replies
+	if len(pass1.Messages) != 251 {
 		t.Fatalf("pass1 got %d messages, want 251", len(pass1.Messages))
 	}
 	expectWarnings(t, pass1, 1)
 
-	// Pass 2: root-busy-1 did not move, yet its pending reply remainder is resumed and cleared.
 	pass2 := sweep(t, provider, string(mustMarshalCursors(t, pass1.Cursors)), nil)
 	if len(pass2.Messages) != 15 {
 		t.Fatalf("pass2 got %d replies, want 15", len(pass2.Messages))
@@ -214,7 +210,6 @@ func TestTeamReplyRemainderResumesAcrossPasses(t *testing.T) {
 
 func TestExpiredTeamRemainderLinksAreDroppedWithWarning(t *testing.T) {
 	for _, status := range []int{http.StatusBadRequest, http.StatusNotFound, http.StatusGone} {
-		// Expired root remainder link.
 		rootNext := channelPosts("t1", "c1") + "&skiptoken=expired"
 		provider := &teams{answers: map[string]reply{
 			joinedList:               list(named("t1", "Core")),
@@ -231,7 +226,6 @@ func TestExpiredTeamRemainderLinksAreDroppedWithWarning(t *testing.T) {
 		}
 		expectCursor(t, read.Cursors, cursorTeams, `{"t1/c1":["2026-12-07T10:00:00Z","m1"]}`)
 
-		// Expired reply remainder link.
 		replyNext := replyPosts("t1", "c1", "root-1") + "&skiptoken=expired"
 		provider.answers[replyNext] = answer(status, ``)
 		storedReply := fmt.Sprintf(`{"chats":{},"canaux_equipe":{"t1/c1":["2026-12-07T10:00:00Z","m1",null,{"replies":{"root-1":{"next":%q,"after":"2026-12-07T00:00:00Z"}}}]}}`,

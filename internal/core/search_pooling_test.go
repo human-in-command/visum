@@ -1,5 +1,3 @@
-// Pure unit tests of masked mean pooling and L2 normalization (384-dim unit vectors, padding mask
-// exclusion, cosine similarity tolerance, and shape validation).
 package core
 
 import (
@@ -9,10 +7,6 @@ import (
 )
 
 func TestMaskedMeanPoolAndNormalizeMatchesReference(t *testing.T) {
-	// Batch 2, SeqLen 3, HiddenDim 2.
-	// Row 0: active tokens [1, 3] and [5, 1], padded token [999, -999] (must be ignored).
-	//   Mean = [3, 2], norm = sqrt(13), normalized = [3/sqrt(13), 2/sqrt(13)].
-	// Row 1: active tokens [0, 4], two padded tokens -> Mean = [0, 4], normalized = [0, 1].
 	hidden := []float32{
 		1, 3, 5, 1, 999, -999,
 		0, 4, -50, 50, 123, 456,
@@ -37,7 +31,6 @@ func TestMaskedMeanPoolAndNormalizeMatchesReference(t *testing.T) {
 	if math.Abs(float64(vectors[1][0])) > 1e-6 || math.Abs(float64(vectors[1][1])-1) > 1e-6 {
 		t.Errorf("row 1: got %v want [0 1]", vectors[1])
 	}
-	// Cosine between row 0 and row 1 is dot(row0, row1) == 2/sqrt(13).
 	gotCos := DotProduct(vectors[0], vectors[1])
 	wantCos := 2 / math.Sqrt(13)
 	if math.Abs(gotCos-wantCos) > 1e-6 {
@@ -66,7 +59,6 @@ func TestMaskedMeanPool384UnitNorm(t *testing.T) {
 }
 
 func TestMaskedMeanPoolValidationAndZeroMask(t *testing.T) {
-	// Zero mask stays finite (no NaN/Inf).
 	vecs, err := MaskedMeanPoolAndNormalize([]float32{1, 2}, []int64{0}, 1, 1, 2)
 	if err != nil {
 		t.Fatalf("zero mask: %v", err)

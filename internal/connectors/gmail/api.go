@@ -1,7 +1,3 @@
-// Google REST transport and error mapping (ported from `assistant/connecteurs/gmail/api.py`): bearer injection,
-// single 401 refresh on reads, single-attempt writes, Google 403 rateLimitExceeded normalization to 429, and safe
-// error classification.
-
 package gmail
 
 import (
@@ -72,15 +68,13 @@ func (t *throttle) wait() *float64 {
 	return &longest
 }
 
-// throttleWatch records response statuses for statistics and maps Google's 403 rateLimitExceeded to HTTP 429 so read
-// retries and backoff apply uniformly. OAuth token calls are excluded from API call statistics.
+// 403 rateLimitExceeded is mapped to 429, so retries and backoff apply uniformly. OAuth calls are not counted.
 type throttleWatch struct {
 	next     http.RoundTripper
 	throttle *throttle
 	stats    *callStats
 }
 
-// RoundTrip implements http.RoundTripper.
 func (w throttleWatch) RoundTrip(request *http.Request) (*http.Response, error) {
 	response, err := w.next.RoundTrip(request)
 	if err != nil {
@@ -173,7 +167,6 @@ func (a *apiClient) writeGmail(ctx context.Context, method, path string, body an
 	return a.writeTo(ctx, gmailRoot, gmailHost, method, path, body)
 }
 
-// writeCalendar sends a single non-retried write request to Google Calendar.
 func (a *apiClient) writeCalendar(ctx context.Context, method, path string, body any) (*connectors.Response, error) {
 	return a.writeTo(ctx, calendarRoot, calendarHost, method, path, body)
 }

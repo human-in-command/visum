@@ -19,7 +19,6 @@ func TestIsPersonSealed(t *testing.T) {
 func TestSealedPersonRefusals(t *testing.T) {
 	tr, _ := NewTranslator("en")
 
-	// sealed person → exactly one refusal
 	refused := sealedPersonRefusals(true, tr)
 	if len(refused) != 1 {
 		t.Fatalf("sealedPersonRefusals(true): got %d refusal(s), want 1", len(refused))
@@ -34,7 +33,6 @@ func TestSealedPersonRefusals(t *testing.T) {
 		t.Errorf("sealedPersonRefusals(true).Rule: got %q, want %q", refused[0].Rule, "person.sealed_at")
 	}
 
-	// unsealed person → no refusal
 	unrefused := sealedPersonRefusals(false, tr)
 	if len(unrefused) != 0 {
 		t.Errorf("sealedPersonRefusals(false): got %d refusal(s), want 0", len(unrefused))
@@ -69,7 +67,6 @@ func TestChatSendSealedPersonWithMandate(t *testing.T) {
 func TestChatSendUnsealedPersonUnaffected(t *testing.T) {
 	tr, _ := NewTranslator("en")
 
-	// without TargetSealed, the same request that previously had zero refusals stays zero
 	req := SendRequest{
 		Mode:              SendMode{Send: SendProposal},
 		TargetKind:        TargetChat,

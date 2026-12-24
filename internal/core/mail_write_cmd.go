@@ -1,7 +1,4 @@
-// Pure command-level guardrails, helpers, and dry-run builders for `mail create`, `mail reply`, and
-// `mail forward` (ported from `assistant/services_mail.py` and `assistant/services_envoi.py`): manual tag
-// refusal, unread attachment count, approval trace labels, expected draft rendering, domain alert rendering,
-// and the full ordered `EvaluateMailWrite` gate. Pure: no DB, no disk, no network.
+// Pure: no DB, no disk, no network.
 
 package core
 
@@ -10,11 +7,10 @@ import (
 	"strings"
 )
 
-// StripSpaces trims leading and trailing whitespace the way Python's `str.strip()` does.
+// Python str.strip() whitespace set, kept so the guards match the Python refusals.
 func StripSpaces(text string) string { return pythonStrip(text) }
 
-// CheckManualMailTag refuses a hand-written assistant signature tag when the resolved mark is not `marquee`
-// (`cmd_mail` manual-tag check).
+// Anti-spoofing: a hand-typed assistant signature tag is refused unless the mark is `marquee`.
 func CheckManualMailTag(text, mark string, tr *Translator) []Refusal {
 	if mark == MarkMarquee {
 		return nil
@@ -30,8 +26,7 @@ func CheckManualMailTag(text, mark string, tr *Translator) []Refusal {
 	return nil
 }
 
-// MailUnreadAttachments counts unread attachments on an original mail (`nb_pieces_non_lues`).
-// A mail flagged as having attachments with no recorded attachment rows counts as 1 (fail closed).
+// Fail closed: a mail flagged with attachments but no attachment rows counts as 1.
 func MailUnreadAttachments(hasAttachments bool, readTimes []*string) int {
 	if !hasAttachments {
 		return 0
@@ -48,7 +43,6 @@ func MailUnreadAttachments(hasAttachments bool, readTimes []*string) int {
 	return unread
 }
 
-// TraceApprovals formats the unique approval labels a mail rests on, or "-" when none (`trace_paroles`).
 func TraceApprovals(rows []*ApprovalRow, tr *Translator) string {
 	var seen []string
 	for _, row := range rows {
@@ -66,7 +60,6 @@ func TraceApprovals(rows []*ApprovalRow, tr *Translator) string {
 	return strings.Join(seen, " + ")
 }
 
-// MailChannelMissingRefusal refuses creating a mail when the `mail-nouveau` pseudo-channel is absent.
 func MailChannelMissingRefusal(tr *Translator) Refusal {
 	return Refusal{
 		Code:      CodeMailChannelMissing,
@@ -76,7 +69,6 @@ func MailChannelMissingRefusal(tr *Translator) Refusal {
 	}
 }
 
-// MailConnectorClosedRefusal refuses a real send when the connector only permits drafts (`mode_brouillon`).
 func MailConnectorClosedRefusal(reason string, tr *Translator) Refusal {
 	return Refusal{
 		Code:      CodeDraftMode,
@@ -86,7 +78,6 @@ func MailConnectorClosedRefusal(reason string, tr *Translator) Refusal {
 	}
 }
 
-// MailUncertainRefusal refuses a send blocked by an existing uncertain mail delivery reservation.
 func MailUncertainRefusal(sendID int64, tr *Translator) Refusal {
 	reason := tr.M("msg.services_mail.uncertain_send_pending", IntParam("id", sendID))
 	if sendID == 0 { // a delivery the reach of the client key does not hold is not named (#794)
@@ -100,13 +91,10 @@ func MailUncertainRefusal(sendID int64, tr *Translator) Refusal {
 	}
 }
 
-// MailAlreadySentWarning warns that an identical mail has already been sent.
 func MailAlreadySentWarning(sendID int64, tr *Translator) string {
 	return tr.T("msg.services_mail.identical_already_sent", IntParam("id", sendID))
 }
 
-// MailChannelTypeForProposal returns the channel type of a proposal: the original mail's channel type when
-// the proposal targets the same message, otherwise the proposal's own channel type (`_type_canal`).
 func MailChannelTypeForProposal(proposalChannelType string, proposalMessageID, originalMessageID *int64,
 	originalChannelType string) string {
 	if originalMessageID != nil && proposalMessageID != nil && *proposalMessageID == *originalMessageID {
@@ -115,7 +103,6 @@ func MailChannelTypeForProposal(proposalChannelType string, proposalMessageID, o
 	return proposalChannelType
 }
 
-// ParseMailFilesJSON decodes stored `preflight.pieces_jointes` JSON into `[]MailFile`.
 func ParseMailFilesJSON(stored string) ([]MailFile, bool) {
 	trimmed := strings.TrimSpace(stored)
 	if trimmed == "" || trimmed == "null" {
@@ -147,7 +134,6 @@ func ParseMailFilesJSON(stored string) ([]MailFile, bool) {
 	return files, true
 }
 
-// MailDomainAlertsValue formats out-of-domain recipient alerts for the dry-run summary.
 func MailDomainAlertsValue(alerts []DomainAlert) Value {
 	items := make([]Value, len(alerts))
 	for i, a := range alerts {
@@ -159,7 +145,6 @@ func MailDomainAlertsValue(alerts []DomainAlert) Value {
 	return ListValue(items)
 }
 
-// MailExpectedDraftValue builds the `brouillon_attendu` object of the dry-run summary (`_brouillon_attendu`).
 func MailExpectedDraftValue(subject string, recipients MailRecipients, files, original []MailFile) Value {
 	toList := func(addrs []string) Value {
 		vals := make([]Value, len(addrs))
@@ -200,8 +185,6 @@ func MailExpectedDraftValue(subject string, recipients MailRecipients, files, or
 	))
 }
 
-// MailWriteGateRequest holds every pure input required to evaluate all guardrails of `mail create`,
-// `mail reply`, and `mail forward` in Python's exact `cmd_mail` refusal order.
 type MailWriteGateRequest struct {
 	Operation              string
 	ChannelMissing         bool
@@ -242,11 +225,10 @@ type MailWriteGateRequest struct {
 	UncertainSendID        *int64
 	DryRun                 bool
 	SourceAttachmentsError string
-	SealedRecipients       []string // recipients who are sealed: refuse person_sealed
+	SealedRecipients       []string
 }
 
-// EvaluateMailWrite evaluates every guardrail of `cmd_mail` in Python's exact accumulation order;
-// an empty slice is the only authorization.
+// Refusal order matches Python's cmd_mail exactly; an empty slice is the only authorization.
 func EvaluateMailWrite(req MailWriteGateRequest, tr *Translator) []Refusal {
 	var refusals []Refusal
 	if req.ChannelMissing {

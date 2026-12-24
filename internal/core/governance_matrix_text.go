@@ -1,7 +1,3 @@
-// The wording of a send-matrix resolution in English (ported from the explanation lines of
-// `assistant/noyau/regles.py`): how a stored send mode, mark or channel type is named, and how
-// one rule is described. Pure strings; the weighing itself lives in the matrix file.
-
 package core
 
 import (
@@ -9,7 +5,6 @@ import (
 	"strings"
 )
 
-// sendEnglish names a stored send mode in English.
 func sendEnglish(send string) string {
 	switch send {
 	case SendNever:
@@ -23,7 +18,6 @@ func sendEnglish(send string) string {
 	}
 }
 
-// markEnglish names a stored mark in English.
 func markEnglish(mark string) string {
 	switch mark {
 	case MarkMarquee:
@@ -35,7 +29,6 @@ func markEnglish(mark string) string {
 	}
 }
 
-// channelTypeEnglish names a stored channel type in English where a naming exists.
 func channelTypeEnglish(channelType string) string {
 	switch channelType {
 	case "chat_1a1":
@@ -49,7 +42,6 @@ func channelTypeEnglish(channelType string) string {
 	}
 }
 
-// describeRule renders one rule in a line, as the explanation of a resolution does.
 func describeRule(r SendRule) string {
 	if r.Hidden {
 		return fmt.Sprintf("a rule of the owner -> %s/%s", sendEnglish(r.Send), markEnglish(r.Mark))

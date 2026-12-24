@@ -1,8 +1,3 @@
-// Pure helpers for opening a calendar pre-flight (`preflight open --action agenda`, ported from
-// `services_agenda.preparer_ouverture`, `analyse_action`, `_virtuel`, `pids_pour_le_mode`, `contexte_rendu`,
-// `_resume_decision`, `rendu_reunion`, `_declare`, and `services_preflight.cmd_ouvrir` calendar hooks).
-// Pure: events, decisions, attendees and fields in; conflicts, alerts and ordered JSON values out.
-
 package core
 
 import (
@@ -13,19 +8,16 @@ import (
 	"time"
 )
 
-// Constants for the calendar pseudo-channel (`canal_agenda`).
 const (
 	AgendaChannelRef   = "agenda"
 	AgendaChannelTitle = "Agenda"
 )
 
-// agendaScheduleFields are the `--fields` tokens that change schedule or availability (`CHAMPS_HORAIRE`).
 var agendaScheduleFields = map[string]bool{
 	"debut": true, "fin": true, "montre_comme": true, "journee": true, //nolint:misspell // stored French field names
 	"start": true, "end": true, "shown_as": true, "shown-as": true, "day": true,
 }
 
-// AgendaOpenPrepared holds the pure analysis output for opening a calendar pre-flight.
 type AgendaOpenPrepared struct {
 	Operation         string
 	Answer            string
@@ -48,7 +40,6 @@ type AgendaOpenPrepared struct {
 	DefaultRecipients []string
 }
 
-// ParseAgendaTimeTranslated parses a user-supplied timestamp to UTC ISO with translated errors (`parse_heure`).
 func ParseAgendaTimeTranslated(text string, loc *time.Location, tr *Translator) (string, error) {
 	t := strings.TrimSpace(text)
 	if i := strings.IndexByte(t, ' '); i >= 0 {
@@ -64,8 +55,6 @@ func ParseAgendaTimeTranslated(text string, loc *time.Location, tr *Translator) 
 	return parsed, nil
 }
 
-// DayWindowTranslated parses `YYYY-MM-DD` or `YYYY-MM-DD..YYYY-MM-DD` to a local midnight UTC ISO window with
-// translated errors (`plage_journee`).
 func DayWindowTranslated(text string, loc *time.Location, maxDays int, tr *Translator) (string, string, error) {
 	if maxDays <= 0 {
 		maxDays = 366
@@ -97,8 +86,6 @@ func DayWindowTranslated(text string, loc *time.Location, maxDays int, tr *Trans
 	return agendaDayMidnight(first, loc), agendaDayMidnight(last.AddDate(0, 0, 1), loc), nil
 }
 
-// AgendaModifyTimeFlags converts `--fields` (defaulting to `debut,fin,montre_comme`) into CalendarFields carrying a
-// schedule marker iff any field touches schedule or availability (`CHAMPS_HORAIRE`).
 func AgendaModifyTimeFlags(rawFields string) CalendarFields {
 	spec := strings.TrimSpace(rawFields)
 	if spec == "" {
@@ -113,7 +100,6 @@ func AgendaModifyTimeFlags(rawFields string) CalendarFields {
 	return CalendarFields{}
 }
 
-// virtualAgendaEvent returns the event shape after applying `fields` (`_virtuel`).
 func virtualAgendaEvent(ev *AgendaEvent, fields CalendarFields) AgendaEvent {
 	var v AgendaEvent
 	if ev != nil {
@@ -141,7 +127,6 @@ func virtualAgendaEvent(ev *AgendaEvent, fields CalendarFields) AgendaEvent {
 	return v
 }
 
-// AgendaActionConflicts computes overlaps committed and lifted by a calendar action (`analyse_action`).
 func AgendaActionConflicts(operation, answer string, ev *AgendaEvent, fields CalendarFields,
 	allEvents []AgendaEvent, linked [][2]int64, loc *time.Location) ([]AgendaOverlap, []AgendaOverlap, error) {
 	if ev == nil && operation != CalendarCreate && operation != CalendarMeeting {
@@ -202,8 +187,7 @@ func excludeOverlapIDs(overlaps, drop []AgendaOverlap) []AgendaOverlap {
 	return kept
 }
 
-// AgendaModePIDs returns the interlocutor IDs kept by the send-mode matrix (`pids_pour_le_mode`): the organizer alone
-// when known and not the owner, otherwise empty.
+// The organizer alone when known and not the owner; otherwise empty.
 func AgendaModePIDs(attendees []AgendaAttendee) []int64 {
 	for _, a := range attendees {
 		if a.Role == "organisateur" { //nolint:misspell // stored role name shared with Python
@@ -216,8 +200,6 @@ func AgendaModePIDs(attendees []AgendaAttendee) []int64 {
 	return nil
 }
 
-// AgendaDefaultRecipients returns the default recipient references for a calendar pre-flight (`destinataires_defaut`):
-// known non-owner attendee IDs, or the first owner person ID when none.
 func AgendaDefaultRecipients(attendees []AgendaAttendee, ownerIDs []int64) []string {
 	out := []string{}
 	for _, a := range attendees {
@@ -234,8 +216,6 @@ func AgendaDefaultRecipients(attendees []AgendaAttendee, ownerIDs []int64) []str
 	return out
 }
 
-// FilterDefaultAgendaTopicAlerts strips the free-topic framing alert and its question when the topic is the synthetic
-// default `agenda : <operation>` (`cmd_ouvrir`).
 func FilterDefaultAgendaTopicAlerts(alerts []PreflightAlert, toAsk []string, topicText string, tr *Translator) ([]PreflightAlert, []string) {
 	keptAlerts := make([]PreflightAlert, 0, len(alerts))
 	for _, a := range alerts {
@@ -253,12 +233,10 @@ func FilterDefaultAgendaTopicAlerts(alerts []PreflightAlert, toAsk []string, top
 	return keptAlerts, keptAsk
 }
 
-// AgendaOpenNextStep renders `etape_suivante` for a calendar pre-flight (`msg.services_preflight.next_step_agenda`).
 func AgendaOpenNextStep(reference string, tr *Translator) string {
 	return tr.M("msg.services_preflight.next_step_agenda", StringParam("ref", reference))
 }
 
-// AgendaDecisionSummaryValue renders one standing meeting decision (`_resume_decision`).
 func AgendaDecisionSummaryValue(d *AgendaDecision, loc *time.Location, tr *Translator) Value {
 	if d == nil {
 		return NullValue()
@@ -278,7 +256,6 @@ func AgendaDecisionSummaryValue(d *AgendaDecision, loc *time.Location, tr *Trans
 	))
 }
 
-// AgendaDeclaredValue renders what the pre-flight declaration announces of the event (`_declare`).
 func AgendaDeclaredValue(fields CalendarFields, loc *time.Location, tr *Translator) Value {
 	obj := NewOrderedObject()
 	if fields.Private != nil && *fields.Private {
@@ -305,7 +282,6 @@ func AgendaDeclaredValue(fields CalendarFields, loc *time.Location, tr *Translat
 	return ObjectValue(obj)
 }
 
-// AgendaMeetingRenderValue renders the meeting preview block (`rendu_reunion`).
 func AgendaMeetingRenderValue(fields CalendarFields, details map[string]MailRecipientDetail,
 	ownerDomains []string, loc *time.Location, tr *Translator) Value {
 	outsideSet := map[string]bool{}
@@ -345,8 +321,6 @@ func AgendaMeetingRenderValue(fields CalendarFields, details map[string]MailReci
 	))
 }
 
-// AgendaContextValue renders the `agenda` block stored in `preflight.contexte` and returned in `data.agenda`
-// (`contexte_rendu` plus operation, answer, declared fields, and meeting fields when `IsMeeting`).
 func AgendaContextValue(prep AgendaOpenPrepared, loc *time.Location, tr *Translator) Value {
 	attendees := make([]Value, 0, len(prep.Attendees))
 	for _, a := range prep.Attendees {

@@ -47,7 +47,6 @@ func TestPassKindLabelAndCursorMerge(t *testing.T) {
 		t.Errorf("PassLabel mails: got %q", got)
 	}
 
-	// Merging a Teams pass never overwrites mails/agenda sections and unions limites_signalees.
 	current := ParseCursorValue(&CursorRow{Value: `{
 		"v": 1,
 		"mails_vus": ["m1"],
@@ -96,7 +95,6 @@ func TestCursorsAfterErrors(t *testing.T) {
 		[]string{"m2"},
 		[]string{"ev1", "ev2"})
 
-	// notes was absent from previous and n1 failed -> whole "notes" section dropped so seeding stays initial.
 	if _, hasNotes := rolled["notes"]; hasNotes {
 		t.Errorf("incomplete initial notes seeding must drop notes section: got %s", rolled["notes"])
 	}
@@ -164,7 +162,6 @@ func TestBackoffWindowRoutesAndHotChats(t *testing.T) {
 	}
 
 	p1, p2 := int64(1), int64(2)
-	// First non-owner message has nil author -> must return nil, never fall through to older message p2.
 	if got := HotChatInterlocutor([]HotChatAuthorRow{
 		{FromOwner: true, AuthorPersonID: &p1},
 		{FromOwner: false, AuthorPersonID: nil},

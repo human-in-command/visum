@@ -1,5 +1,3 @@
-// Pure unit tests of the exchange selection and the brief view helpers: direction by sender, masking
-// before the cut, the since bound, the group reply rule, the merge and filters, and the view cuts.
 package core
 
 import (
@@ -95,7 +93,6 @@ func TestCombineFilterAndLastExchanges(t *testing.T) {
 	author := []ExchangeCandidate{exchangeCand(1, 10, "2026-10-20T08:00:00Z", "", false)}
 	direct := []ExchangeCandidate{exchangeCand(2, 11, "2026-10-20T09:00:00Z", "titulaire", true)} //nolint:misspell // stored sender value, shared with Python
 	direct[0].ChannelType = "chat_1a1"                                                            //nolint:misspell // stored channel type, shared with Python
-	// Excluding an automated author's own messages drops only hers: the direct owner reply stands.
 	combined := CombineExchanges(author, direct, nil, true, 24)
 	if len(combined) != 1 || combined[0].ID != 2 {
 		t.Fatalf("an automated person's own messages are set aside when asked: %+v", combined)

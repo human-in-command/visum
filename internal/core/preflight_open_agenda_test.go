@@ -74,18 +74,15 @@ func TestAgendaActionConflicts(t *testing.T) {
 	if err != nil || len(committed) != 0 || len(lifted) != 1 || lifted[0].Event.ID != 2 {
 		t.Fatalf("decline conflicts = %+v / %+v, err=%v", committed, lifted, err)
 	}
-	// Linked pair (1, 2) must not count as a conflict.
 	committed, _, err = AgendaActionConflicts(CalendarReply, CalendarAnswerAccept, &e1, CalendarFields{}, all, [][2]int64{{1, 2}}, loc)
 	if err != nil || len(committed) != 0 {
 		t.Fatalf("linked pair should be excluded, got %+v, %v", committed, err)
 	}
-	// Move e1 to overlap e3: e2 is lifted, e3 is committed.
 	newStart, newEnd := "2026-10-20T14:15:00Z", "2026-10-20T15:15:00Z"
 	committed, lifted, err = AgendaActionConflicts(CalendarModify, "", &e1, CalendarFields{Start: &newStart, End: &newEnd}, all, nil, loc)
 	if err != nil || len(committed) != 1 || committed[0].Event.ID != 3 || len(lifted) != 1 || lifted[0].Event.ID != 2 {
 		t.Fatalf("modify conflicts = %+v / %+v, err=%v", committed, lifted, err)
 	}
-	// Create overlapping e3 commits conflict on virtual event.
 	committed, lifted, err = AgendaActionConflicts(CalendarCreate, "", nil, CalendarFields{Start: &newStart, End: &newEnd}, all, nil, loc)
 	if err != nil || len(committed) != 1 || committed[0].Event.ID != 3 || len(lifted) != 0 {
 		t.Fatalf("create conflicts = %+v / %+v, err=%v", committed, lifted, err)
@@ -104,7 +101,6 @@ func TestAgendaModePIDsAndDefaultRecipients(t *testing.T) {
 	if recips := AgendaDefaultRecipients(attendees, []int64{5}); len(recips) != 1 || recips[0] != "2" {
 		t.Fatalf("AgendaDefaultRecipients = %v, want [2]", recips)
 	}
-	// When only the owner is present, mode PIDs are empty and default recipient falls back to first owner ID.
 	ownerOnly := []AgendaAttendee{{Name: "Alex", PersonID: &p5, Role: "organisateur", IsOwner: true}} //nolint:misspell // stored role name
 	if pids := AgendaModePIDs(ownerOnly); len(pids) != 0 {
 		t.Fatalf("owner organizer mode PIDs = %v, want empty", pids)
@@ -133,7 +129,6 @@ func TestFilterDefaultAgendaTopicAlerts(t *testing.T) {
 
 func TestAgendaGuardrailsNegativeAndContextValue(t *testing.T) {
 	tr := mustTranslator(t, "en")
-	// Negative guardrail: declaring --commitment no on a committing meeting must be refused.
 	comm := CalendarCommitmentOf(CalendarWrite{
 		Operation: CalendarMeeting,
 		Fields:    CalendarFields{Invitees: []CalendarInvitee{{Address: "daniel@client.example", Role: InviteeRequired}}},
@@ -142,12 +137,10 @@ func TestAgendaGuardrailsNegativeAndContextValue(t *testing.T) {
 	if len(refusals) != 1 || refusals[0].Code != CodeUndeclaredCommitment {
 		t.Fatalf("expected engagement_sous_declare refusal, got %+v", refusals)
 	}
-	// Negative guardrail: committing calendar write with no rule defaults to SendNever.
 	mode := CalendarModeFor(SendMode{Send: SendProposal}, CommitmentYes, CalendarMeeting, nil, tr)
 	if mode.Send != SendNever {
 		t.Fatalf("expected SendNever without rule, got %q", mode.Send)
 	}
-	// Context rendering for a meeting includes invites, reunion, hors_domaine and declare.
 	start, end := "2026-10-20T14:00:00Z", "2026-10-20T15:00:00Z"
 	teams := false
 	inv := CalendarInvitee{Address: "daniel@client.example", Role: InviteeRequired}

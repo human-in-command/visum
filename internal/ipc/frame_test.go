@@ -127,7 +127,7 @@ func TestFilterEnv(t *testing.T) {
 		got["VISUM_CLIENT_KEY"] != "vk_secret" {
 		t.Errorf("got %v", got)
 	}
-	// The served markers are the server's alone: a client must not spoof them over the wire.
+	// A client must not spoof the served markers over the wire.
 	for _, refused := range []string{"VISUM_SERVED_BY_SOCKET", "VISUM_SERVED_PEER_UID", "ASSISTANT_DB"} {
 		if _, ok := got[refused]; ok {
 			t.Errorf("%s crossed the boundary: %v", refused, got)

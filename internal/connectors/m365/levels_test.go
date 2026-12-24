@@ -1,5 +1,3 @@
-// What each request of Graph needs, and the refusals above a level. Pure: no request is made.
-
 package m365
 
 import (
@@ -55,7 +53,6 @@ func TestRequestNeed(t *testing.T) {
 	}
 }
 
-// levelled is a connector that can reach nothing: a test that got to a request would fail on its nil client.
 func levelled(t *testing.T, text string) *Connector {
 	t.Helper()
 	config, err := core.ParseINI([]byte("[compte.work]\nprovider = m365\n" + text))
@@ -92,7 +89,6 @@ func TestRequestsAboveALevelAreRefused(t *testing.T) {
 	}
 }
 
-// Without any key, no request is refused, not even one of no known part.
 func TestNoKeyRefusesNoRequest(t *testing.T) {
 	c := levelled(t, "")
 	for _, one := range [][2]string{{http.MethodPost, "/me/sendMail"}, {http.MethodPost, "/me/events"},
@@ -149,7 +145,6 @@ func TestWritesAboveALevelAreRefusedBeforeAnyRequest(t *testing.T) {
 	}
 }
 
-// writesOf is every write of the connector, each with an authorization that permits it.
 func writesOf(t *testing.T, c *Connector) map[string]func(context.Context) error {
 	t.Helper()
 	allow := func(action, target string) core.WriteAuthorization {
@@ -204,7 +199,6 @@ func writesOf(t *testing.T, c *Connector) map[string]func(context.Context) error
 	}
 }
 
-// The next pages Graph gives take forms of their own: they belong to the read that gave them, under any level.
 func TestNextPagesFollowTheReadThatGaveThem(t *testing.T) {
 	const next = graphRoot + "/me/mailFolders('inbox')/messages?$skiptoken=a"
 	const other = graphRoot + "/users('u-1')/messages?$skiptoken=b"

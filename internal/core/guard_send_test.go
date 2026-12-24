@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// refusalCodes lists the codes of some refusals, in order.
 func refusalCodes(refusals []Refusal) []string {
 	codes := []string{}
 	for _, r := range refusals {
@@ -17,13 +16,11 @@ func refusalCodes(refusals []Refusal) []string {
 
 const guardNow = "2026-10-16T09:00:00Z"
 
-// verified and declared are the two approvals that may count.
 var (
 	verifiedApproval = ApprovalEvidence{Present: true, CheckStatus: ApprovalStatusVerified}
 	declaredApproval = ApprovalEvidence{Present: true, Source: ApprovalSourceDeclared}
 )
 
-// standingMandate is an active mandate backed by a verified approval.
 func standingMandate(change func(*MandateEvidence)) *MandateEvidence {
 	m := &MandateEvidence{State: MandateStateActive, ApprovalID: ptr(int64(4)), ApprovalStatus: ApprovalStatusVerified}
 	if change != nil {
@@ -32,7 +29,6 @@ func standingMandate(change func(*MandateEvidence)) *MandateEvidence {
 	return m
 }
 
-// allowedSend is a send every guardrail lets go: a decided proposal, in a chat whose two members were read again.
 func allowedSend(change func(*SendRequest)) SendRequest {
 	req := SendRequest{Mode: SendMode{Send: SendProposal}, TargetKind: TargetChat, Now: guardNow, Text: "See you soon",
 		Proposal: ProposalDecision{Present: true, State: ProposalStateDecided}, Approval: verifiedApproval,
@@ -43,7 +39,6 @@ func allowedSend(change func(*SendRequest)) SendRequest {
 	return req
 }
 
-// automaticSend is the same on the automatic way.
 func automaticSend(change func(*SendRequest)) SendRequest {
 	return allowedSend(func(req *SendRequest) {
 		req.Mode.Send, req.Proposal, req.Approval, req.Mandate = SendAuto, ProposalDecision{}, ApprovalEvidence{}, standingMandate(nil)
@@ -53,8 +48,6 @@ func automaticSend(change func(*SendRequest)) SendRequest {
 	})
 }
 
-// TestGuardCodesAreGuardrails checks that each code of this package is in the catalogue, under its public name, in the
-// family that exits 3.
 func TestGuardCodesAreGuardrails(t *testing.T) {
 	for _, code := range []string{
 		CodeAutoSuspended, CodeAutoSendCapReached, CodeAutoAttachmentBlocked, CodeModeNever, CodeUnknownMode, CodeProposalMissing, CodeProposalNotValidated, CodeApprovalMissing,
@@ -81,7 +74,6 @@ func TestEvaluateSend(t *testing.T) {
 		req  SendRequest
 		want []string
 	}{
-		// What goes.
 		{"decided proposal", allowedSend(nil), []string{}},
 		{"validated proposal", allowedSend(func(r *SendRequest) { r.Proposal.State = ProposalStateValidated }), []string{}},
 		{"corrected answer", allowedSend(func(r *SendRequest) { r.Proposal.Answer = ptr("corrige") }), []string{}},
@@ -93,14 +85,12 @@ func TestEvaluateSend(t *testing.T) {
 		{"kill switch, validated by the owner", allowedSend(func(r *SendRequest) { r.AutoSuspended, r.Mode.Send = true, SendAuto }), []string{}},
 		{"mail to the owner", allowedSend(func(r *SendRequest) { r.TargetKind, r.MailToOwner = TargetMail, true }), []string{}},
 
-		// The mode.
 		{"never", allowedSend(func(r *SendRequest) { r.Mode.Send = SendNever }), []string{CodeModeNever}},
 		{"never, kill switch and mandate", automaticSend(func(r *SendRequest) { r.AutoSuspended, r.Mode.Send = true, SendNever }), []string{CodeModeNever}},
 		{"unknown mode", allowedSend(func(r *SendRequest) { r.Mode.Send = "whatever" }), []string{CodeUnknownMode}},
 		{"empty mode", allowedSend(func(r *SendRequest) { r.Mode.Send = "" }), []string{CodeUnknownMode}},
 		{"mode in another case", automaticSend(func(r *SendRequest) { r.Mode.Send = "AUTO" }), []string{CodeUnknownMode}},
 
-		// The proposal and its approval.
 		{"no proposal", allowedSend(func(r *SendRequest) { r.Proposal = ProposalDecision{} }), []string{CodeProposalMissing}},
 		{"open proposal", allowedSend(func(r *SendRequest) { r.Proposal.State = ProposalStateOpen }), []string{CodeProposalNotValidated}},
 		{"sent proposal", allowedSend(func(r *SendRequest) { r.Proposal.State = ProposalStateSent }), []string{CodeProposalNotValidated}},
@@ -119,7 +109,6 @@ func TestEvaluateSend(t *testing.T) {
 			r.Approval, r.VerifyMode = ApprovalEvidence{Present: true, CheckStatus: ApprovalStatusWrongAuthor}, "none"
 		}), []string{CodeApprovalUnverified}},
 
-		// The mandate.
 		{"no mandate", automaticSend(func(r *SendRequest) { r.Mandate = nil }), []string{CodeInactiveMandate, CodeMandateWithoutApproval}},
 		{"revoked", automaticSend(func(r *SendRequest) { r.Mandate = revoked("revoque") }), []string{CodeInactiveMandate}},
 		{"proposed", automaticSend(func(r *SendRequest) { r.Mandate = revoked("propose") }), []string{CodeInactiveMandate}},
@@ -141,12 +130,10 @@ func TestEvaluateSend(t *testing.T) {
 			r.Mandate.ApprovalStatus, r.Mandate.ApprovalSource, r.VerifyMode = "", ApprovalSourceDeclared, "none"
 		}), []string{}},
 
-		// The automatic way never jumps over a question put to the owner.
 		{"mandate over an open proposal", automaticSend(func(r *SendRequest) { r.Proposal = ProposalDecision{Present: true, State: ProposalStateOpen} }), []string{CodeProposalNotValidated}},
 		{"mandate over a dropped proposal", automaticSend(func(r *SendRequest) { r.Proposal = ProposalDecision{Present: true, State: ProposalStateDropped} }), []string{CodeProposalNotValidated}},
 		{"never over an open proposal", allowedSend(func(r *SendRequest) { r.Mode.Send, r.Proposal.State = SendNever, ProposalStateOpen }), []string{CodeModeNever, CodeProposalNotValidated}},
 
-		// The kill switch.
 		{"kill switch", automaticSend(func(r *SendRequest) { r.AutoSuspended = true }), []string{CodeAutoSuspended}},
 		{"kill switch, open proposal", automaticSend(func(r *SendRequest) {
 			r.AutoSuspended, r.Proposal, r.Approval = true, ProposalDecision{Present: true, State: ProposalStateOpen}, verifiedApproval
@@ -156,14 +143,12 @@ func TestEvaluateSend(t *testing.T) {
 		}), []string{CodeAutoSuspended}},
 		{"kill switch, no mandate", automaticSend(func(r *SendRequest) { r.AutoSuspended, r.Mandate = true, nil }), []string{CodeAutoSuspended, CodeInactiveMandate, CodeMandateWithoutApproval}},
 
-		// The target, the terms, the attachments.
 		{"mail to someone else", allowedSend(func(r *SendRequest) { r.TargetKind = TargetMail }), []string{CodeMailWithoutOwner}},
 		{"unknown target", allowedSend(func(r *SendRequest) { r.TargetKind = "agenda" }), []string{CodeUnsupportedChannel}},
 		{"no target", allowedSend(func(r *SendRequest) { r.TargetKind = "" }), []string{CodeUnsupportedChannel}},
 		{"forbidden term", allowedSend(func(r *SendRequest) { r.ForbiddenTerms, r.Text = []string{"Bridge"}, "via BRIDGE." }), []string{CodeForbiddenTerm}},
 		{"unread attachment", allowedSend(func(r *SendRequest) { r.UnreadAttachments = 1 }), []string{CodeAttachmentsUnread}},
 
-		// Every refusal is told, in order.
 		{"everything at once", allowedSend(func(r *SendRequest) {
 			r.Proposal.State, r.Approval, r.TargetKind = ProposalStateOpen, ApprovalEvidence{}, TargetMail
 			r.ForbiddenTerms, r.Text, r.UnreadAttachments = []string{"Bridge"}, "via bridge", 2
@@ -182,7 +167,6 @@ func TestEvaluateSend(t *testing.T) {
 	}
 }
 
-// TestMemberRefusals covers who reads a message, on every kind of target.
 func TestMemberRefusals(t *testing.T) {
 	a, b, stranger := "a@example.com", "b@example.com", "stranger@example.com"
 	for _, c := range []struct {
@@ -220,7 +204,6 @@ func TestMemberRefusals(t *testing.T) {
 	}
 }
 
-// TestSendReasons checks what the refusals say: names, counts, the rule that decided.
 func TestSendReasons(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	only := func(name string, req SendRequest) Refusal {
@@ -264,7 +247,6 @@ func TestSendReasons(t *testing.T) {
 	}
 }
 
-// allowedReaction is a reaction every guardrail lets go, decided by the owner.
 func allowedReaction(change func(*ActionRequest)) ActionRequest {
 	req := ActionRequest{Mode: SendMode{Send: SendProposal}, Approval: verifiedApproval, Now: guardNow, TargetKind: TargetChat,
 		Members: MemberEvidence{OneToOne: true, Reread: true, Seen: []string{"a@example.com"}}}
@@ -274,7 +256,6 @@ func allowedReaction(change func(*ActionRequest)) ActionRequest {
 	return req
 }
 
-// automaticReaction is the same on the automatic way.
 func automaticReaction(change func(*ActionRequest)) ActionRequest {
 	return allowedReaction(func(req *ActionRequest) {
 		req.Mode.Send, req.Approval, req.Mandate = SendAuto, ApprovalEvidence{}, standingMandate(nil)
@@ -284,7 +265,6 @@ func automaticReaction(change func(*ActionRequest)) ActionRequest {
 	})
 }
 
-// TestEvaluateActions covers who decided a reaction and a calendar write: the two answer alike.
 func TestEvaluateActions(t *testing.T) {
 	gate := &Refusal{Code: "approval_predates", Reason: "too old", Rule: "parole"}
 	for _, c := range []struct {
@@ -326,7 +306,6 @@ func TestEvaluateActions(t *testing.T) {
 	}
 }
 
-// TestEvaluateReactionTarget covers where a reaction may be set: a chat, its members known.
 func TestEvaluateReactionTarget(t *testing.T) {
 	for _, c := range []struct {
 		name   string

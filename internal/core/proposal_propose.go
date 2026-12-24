@@ -1,7 +1,4 @@
-// The guardrails of `propose` for a received message or a first message to somebody (ported from `cmd_proposer`,
-// `nb_pieces_non_lues` of `assistant/services_envoi.py` and `cmd_proposer`, `mode_personnes` of
-// `assistant/services_chat.py`): which refusals stop a proposal, in Python's order, and the options the owner is
-// offered by default. Pure: the facts come from the caller, nothing is read or written here.
+// Pure: the facts come from the caller, nothing is read or written here. Refusals run in Python's order.
 
 package core
 
@@ -11,16 +8,13 @@ import (
 	"time"
 )
 
-// Internal refusal codes of `propose`, shared with Python and translated at the boundary.
 const (
 	codeUnreadAttachments = "pieces_non_lues"       //nolint:misspell // internal code shared with Python
 	codeModeNeverPropose  = "mode_jamais"           //nolint:misspell // internal code shared with Python
 	codeOwnerReaction     = "reaction_du_titulaire" //nolint:misspell // internal code shared with Python
 )
 
-// UnreadAttachmentCount is the number of attachments of a message nobody read (`nb_pieces_non_lues`). A message that
-// has attachments but none stored counts for one: they were never read, so prudence says so. read holds, for each
-// stored attachment, whether it was read.
+// Attachments of a message with none stored count as one: they were never read.
 func UnreadAttachmentCount(hasAttachments bool, read []bool) int {
 	if !hasAttachments {
 		return 0
@@ -37,19 +31,17 @@ func UnreadAttachmentCount(hasAttachments bool, read []bool) int {
 	return unread
 }
 
-// ProposeChecks are the facts the guardrails of `propose` read.
 type ProposeChecks struct {
-	Unread         int      // the unread attachments over the burst and the message
-	ToList         []string // the notes saying an attachment list is missing
-	Send           string   // the send mode of the message
-	ModeRuleID     *int64   // the matrix rule that decided it
-	HiddenRule     bool     // the deciding line is one the caller is not told about (#929)
+	Unread         int
+	ToList         []string
+	Send           string
+	ModeRuleID     *int64
+	HiddenRule     bool // the deciding line is one the caller is not told about (#929)
 	OwnerReactions []OwnerReaction
-	Despite        bool // `--despite-reaction`
+	Despite        bool
 }
 
-// ProposeRefusals are the refusals that stop a proposal, in the order Python gives them: unread attachments, a matrix
-// that forbids any reply, then an owner reaction nobody asked to override. All of them come back together.
+// In Python's order; all of them come back together.
 func ProposeRefusals(c ProposeChecks, loc *time.Location, tr *Translator) []Refusal {
 	var refusals []Refusal
 	if c.Unread > 0 {
@@ -80,7 +72,7 @@ func ProposeRefusals(c ProposeChecks, loc *time.Location, tr *Translator) []Refu
 	return refusals
 }
 
-// DespiteReactionWarning is the warning of a proposal made over an owner reaction, "" when there is none.
+// "" when there is none.
 func DespiteReactionWarning(reactions []OwnerReaction, loc *time.Location, tr *Translator) string {
 	if len(reactions) == 0 {
 		return ""
@@ -88,7 +80,6 @@ func DespiteReactionWarning(reactions []OwnerReaction, loc *time.Location, tr *T
 	return tr.T("msg.services_envoi.proposed_despite_reaction", StringParam("reactions", OwnerReactionsText(reactions, loc, tr)))
 }
 
-// DefaultProposalOptions are the answers offered to the owner when the call names none (`OPTIONS_DEFAUT`).
 func DefaultProposalOptions(tr *Translator) []string {
 	return []string{
 		tr.T("msg.services_envoi.option_send_as_is"),
@@ -97,15 +88,12 @@ func DefaultProposalOptions(tr *Translator) []string {
 	}
 }
 
-// IgnoredTopic says a topic on the message that does not drive the matrix: only a topic set explicitly does.
 type IgnoredTopic struct {
 	ID        int64
-	Inherited bool // taken from the last message of the conversation, else of an unknown origin
+	Inherited bool
 }
 
-// ProposeMessageMode is the mode of a proposal for a message (`_mode`): an automatic mode only answers somebody still
-// waiting, a mail never carries the mark, the owner's notes chat always does (and says so), and a topic that does not
-// drive the matrix is named in the explanation. The matrix itself is resolved by the caller.
+// An automatic mode only answers somebody still waiting.
 func ProposeMessageMode(mode SendMode, channelType string, msg MessageForAuto, answeredAfter bool,
 	ignored *IgnoredTopic, tr *Translator) SendMode {
 	if obstacle := AutoObstacle(mode, channelType, &msg, answeredAfter, nil); obstacle != "" {
@@ -130,9 +118,7 @@ func ProposeMessageMode(mode SendMode, channelType string, msg MessageForAuto, a
 	return mode
 }
 
-// ProposeFirstMessageMode is the mode of a proposal for a first message to somebody (`mode_personnes` and
-// the reply guard in `assistant/services_chat.py`): no origin message means no explicit topic engages the matrix, and an
-// automatic mode falls back to a proposal because nobody is waiting for a reply.
+// An automatic mode falls back to a proposal: nobody is waiting for a reply.
 func ProposeFirstMessageMode(mode SendMode, channelType, names string, tr *Translator) SendMode {
 	mode.Explanation = append(append([]string{}, mode.Explanation...),
 		tr.T("msg.services_chat.mode_first_message", StringParam("noms", names)))
@@ -142,7 +128,6 @@ func ProposeFirstMessageMode(mode SendMode, channelType, names string, tr *Trans
 	return mode
 }
 
-// ProposePersonModeRefusal refuses a first-message proposal when the matrix forbids writing to these recipients.
 func ProposePersonModeRefusal(mode SendMode, names string, tr *Translator) []Refusal {
 	if mode.Send != SendNever {
 		return nil

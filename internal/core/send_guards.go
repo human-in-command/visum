@@ -1,9 +1,3 @@
-// The checks of a send that come on top of EvaluateSend (ported from `type_cible`, the local checks,
-// `surcharge_marque`, `membres_du_chat` and the proposal checks of `cmd_envoyer` in `assistant/services_envoi.py`, from
-// the reply mode of `assistant/services_regles.py` and from `gardes_par_compte` of `assistant/noyau/membres.py`). Pure:
-// what the caller read arrives in the call, the refusals and the decisions leave it. Each refusal keeps the shape
-// Python gives it, the order of its rule and its reason included.
-
 //nolint:misspell // the Python names cited are French, byte for byte
 package core
 
@@ -13,15 +7,13 @@ import (
 	"strings"
 )
 
-// The refusal codes of a send that the other guardrails of this package do not emit.
 const (
 	CodeForcedMark         = "forced_mark"
 	CodeMailMark           = "mail_mark"
 	CodeMessageAlreadySent = "message_already_sent"
 )
 
-// SendTargetKind is the kind of target a channel sends to (`type_cible`): a one-to-one chat with an exact-members guard
-// is checked as a group. It is "" for a channel nothing is sent to (a calendar, a team channel).
+// "" for a channel nothing is sent to (a calendar, a team channel).
 func SendTargetKind(channelType string, guarded bool) string {
 	switch channelType {
 	case ChannelMail:
@@ -38,15 +30,13 @@ func SendTargetKind(channelType string, guarded bool) string {
 	}
 }
 
-// SendDeclaredTopic is the topic the pre-flight of a send declared. Present says a pre-flight was given; ID is nil when it
-// declares no topic.
+// ID is nil when the pre-flight declares no topic.
 type SendDeclaredTopic struct {
 	Present bool
 	ID      *int64
 }
 
-// sendAutoObstacle is `obstacle_auto` with the topic the pre-flight declared: a declared topic that is not the one of
-// the matrix line, "no topic" included, keeps the send waiting for the owner.
+// A declared topic other than the matrix line's, "no topic" included, keeps the send waiting for the owner.
 func sendAutoObstacle(mode SendMode, channelType string, msg MessageForAuto, answeredAfter bool, declared SendDeclaredTopic) string {
 	var ids []int64
 	if declared.Present && declared.ID != nil {
@@ -60,8 +50,7 @@ func sendAutoObstacle(mode SendMode, channelType string, msg MessageForAuto, ans
 	return obstacle
 }
 
-// SendMessageMode is the mode of a send that answers a message (`_mode` with the declared topic): ProposeMessageMode,
-// where an automatic mode also waits for the owner when the pre-flight declared another topic than the matrix line.
+// An automatic mode also waits for the owner when the pre-flight declares another topic.
 func SendMessageMode(mode SendMode, channelType string, msg MessageForAuto, answeredAfter bool, ignored *IgnoredTopic,
 	declared SendDeclaredTopic, tr *Translator) SendMode {
 	if obstacle := sendAutoObstacle(mode, channelType, msg, answeredAfter, declared); obstacle != "" {
@@ -70,9 +59,7 @@ func SendMessageMode(mode SendMode, channelType string, msg MessageForAuto, answ
 	return ProposeMessageMode(mode, channelType, msg, answeredAfter, ignored, tr)
 }
 
-// LocalSendCheck is what the checks proper to a send read (`controles_locaux`). HTML is the chat body that leaves, nil
-// for a mail or a plain-text connector; MarkedText is the text with its mark, for a plain-text connector. Routed says
-// the connector of the channel answers for its system. Closed is why the connector closes sending, "" when it is open.
+// HTML is nil for a mail or a plain-text connector; Closed is "" when the connector leaves sending open.
 type LocalSendCheck struct {
 	Plain       bool
 	Limit       int
@@ -86,8 +73,6 @@ type LocalSendCheck struct {
 	Closed      string
 }
 
-// LocalSendRefusals are the refusals proper to a send (`controles_locaux`), in Python's order: the size, the connector,
-// the kind of channel, the mark written by hand, then the connector that closes sending.
 func LocalSendRefusals(c LocalSendCheck, tr *Translator) []Refusal {
 	refusals := []Refusal{}
 	switch {
@@ -115,8 +100,7 @@ func LocalSendRefusals(c LocalSendCheck, tr *Translator) []Refusal {
 	return refusals
 }
 
-// SendClosedReason is why a connector the owner left in draft mode refuses a send, "" when its sending is open or when
-// it says nothing of it.
+// "" when sending is open or the connector says nothing of it.
 func SendClosedReason(connector string, draftOnly bool, tr *Translator) string {
 	descriptor, _ := ConnectorDescriptorOf(connector)
 	if !draftOnly || descriptor.SendClosedKey == "" {
@@ -125,7 +109,6 @@ func SendClosedReason(connector string, draftOnly bool, tr *Translator) string {
 	return tr.M(descriptor.SendClosedKey)
 }
 
-// MarkOverride is a mark asked with `--mark`, against the one of the matrix.
 type MarkOverride struct {
 	Chosen      string // "" when none was asked
 	Default     string
@@ -133,16 +116,15 @@ type MarkOverride struct {
 	GuardTypes  []string
 }
 
-// MarkOverrideOutcome is what a mark asked becomes. Mark is the mark asked, "" when there is no override; it stands
-// even when refused, as Python keeps it. NeedsApproval says the switch to ninja waits for the owner's approval.
+// Mark is "" with no override; it stands even when refused.
+// NeedsApproval: the switch to ninja waits for the owner's approval.
 type MarkOverrideOutcome struct {
 	Mark          string
 	Refusals      []Refusal
 	NeedsApproval bool
 }
 
-// DecideMarkOverride is `surcharge_marque` up to the approval: a mail has no mark, marked is free, ninja is imposed
-// by the code in the owner's notes chat and in a guarded channel, and needs the owner's approval elsewhere.
+// Ninja is imposed in the owner's notes chat and in a guarded channel; elsewhere it needs the owner's approval.
 func DecideMarkOverride(o MarkOverride, tr *Translator) MarkOverrideOutcome {
 	if o.Chosen == "" || o.Chosen == o.Default {
 		return MarkOverrideOutcome{Refusals: []Refusal{}}
@@ -165,7 +147,6 @@ func DecideMarkOverride(o MarkOverride, tr *Translator) MarkOverrideOutcome {
 	return out
 }
 
-// OverrideApprovalRefusals are the refusals of the approval gate behind a switch to ninja, their reasons prefixed.
 func OverrideApprovalRefusals(refusals []Refusal, tr *Translator) []Refusal {
 	prefix := tr.T("msg.services_envoi.override_to_ninja_prefix")
 	out := make([]Refusal, len(refusals))
@@ -176,16 +157,13 @@ func OverrideApprovalRefusals(refusals []Refusal, tr *Translator) []Refusal {
 	return out
 }
 
-// SendProposalCheck is the proposal and the message a send is about, as the last checks of `cmd_envoyer` read them.
 type SendProposalCheck struct {
 	Proposal            ProposalDecision
-	AlreadyNotValidated bool // a refusal proposal_not_validated already stands
-	MessageSent         bool // the message is marked sent
-	FirstMessage        bool // a first message, worded as `envoyer` of services_chat words it
+	AlreadyNotValidated bool
+	MessageSent         bool
+	FirstMessage        bool
 }
 
-// SendProposalRefusals refuse, whatever the mode, a proposal already sent or refused by the owner, and a reply without
-// a proposal to a message already answered.
 func SendProposalRefusals(c SendProposalCheck, tr *Translator) []Refusal {
 	refusals := []Refusal{}
 	p := c.Proposal
@@ -209,22 +187,17 @@ func SendProposalRefusals(c SendProposalCheck, tr *Translator) []Refusal {
 	return refusals
 }
 
-// SendMembersRead says whether a send reads the members of its conversation again (`membres_du_chat`): a group, and a
-// one-to-one chat (the owner's notes chat included).
 func SendMembersRead(channelType, target string) bool {
 	return target == TargetGroup || (target == TargetChat && (channelType == ChannelTypeChat1a1 || channelType == ChannelNotes))
 }
 
-// notesSelfRef is the reference of the owner's own notes chat, which holds the owner alone by construction.
 var notesSelfRef = regexp.MustCompile(`^\d+:notes$`)
 
-// OwnNotesChat says whether a channel is the owner's own notes chat, whose exact reference stands for its members.
 func OwnNotesChat(channelType, ref string) bool {
 	return channelType == ChannelNotes && notesSelfRef.MatchString(ref)
 }
 
-// ExpectedSendMembers is who is meant to be in the conversation (`membres_du_chat`): the guard, or for a group without
-// one the members confirmed at the pre-flight. Nil says nobody confirmed them.
+// Nil says nobody confirmed them.
 func ExpectedSendMembers(channelType string, guard, confirmed []string) []string {
 	if channelType == ChannelTypeGroupChat && len(guard) == 0 {
 		if len(confirmed) == 0 {
@@ -235,7 +208,6 @@ func ExpectedSendMembers(channelType string, guard, confirmed []string) []string
 	return append([]string{}, guard...)
 }
 
-// WithOwnerMail adds the owner's address to the members expected, when they are known and it is not among them.
 func WithOwnerMail(expected []string, ownerMail string) []string {
 	if expected == nil || ownerMail == "" || slices.Contains(expected, ownerMail) {
 		return expected
@@ -243,23 +215,18 @@ func WithOwnerMail(expected []string, ownerMail string) []string {
 	return append(expected, ownerMail)
 }
 
-// KnownMemberAccount is a member without an address noted in a conversation, with their account id.
 type KnownMemberAccount struct {
 	Name    string
 	Account string
 }
 
-// guardByName says whether an expected member is written by their name alone (`par_nom`).
 func guardByName(expected string) bool {
 	return strings.HasSuffix(foldKey(expected), foldKey(noAddressMark))
 }
 
-// AnyGuardByName says whether one expected member is written by their name alone.
 func AnyGuardByName(expected []string) bool { return slices.ContainsFunc(expected, guardByName) }
 
-// GuardsByAccount replaces each expected member written by their name alone by the account it designates
-// (`gardes_par_compte`): the only one noted under that name in this conversation, or else the only member read again
-// under it. Several accounts for one name leave the guard as it is, so the send is refused.
+// Several accounts under one name leave the guard as it is, so the send is refused.
 func GuardsByAccount(expected []string, members []SourcePerson, known []KnownMemberAccount) []string {
 	out := make([]string, 0, len(expected))
 	for _, guard := range expected {

@@ -1,5 +1,3 @@
-// Pure unit tests of the applicable-mandate filter: each axis aims, unrelated rules stay out, and a
-// pure system default always applies.
 package core
 
 import "testing"

@@ -1,4 +1,3 @@
-// Event handling, session completeness checks, and credential error classification for LiveBackend.
 package bridge
 
 import (

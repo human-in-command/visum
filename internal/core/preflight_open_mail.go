@@ -1,7 +1,4 @@
-// Pure mail-opening rules and ordered JSON renderers for `preflight open --action mail --mail-operation …` (ported
-// from `refus_copie_cachee`, `_avertissement_domaine`, `pids_et_destinataires`, `rendu_ouverture`, `depasse_proposition`,
-// and `next_step_mail` of `assistant/services_mail.py` and `assistant/services_preflight.py`). Pure: no DB, no disk, no
-// network.
+// Pure: no DB, no disk, no network.
 
 package core
 
@@ -10,17 +7,14 @@ import (
 	"strings"
 )
 
-// NewMailChannelTitle is the default title of the pseudo channel for creating a new mail (`CANAL_NOUVEAU_TITRE`).
 const NewMailChannelTitle = "Nouveaux mails (assistant)" //nolint:misspell // stored channel title shared with Python
 
-// MailRecipientDetail is one resolved mail recipient with its normalized address and optional known person link.
 type MailRecipientDetail struct {
 	Address  string
 	PersonID *int64
 	Name     string
 }
 
-// MailOpenPrepared carries the resolved mail data built at `preflight open` time (`services_mail.preparer_ouverture`).
 type MailOpenPrepared struct {
 	Operation           string
 	Resolved            ResolvedRecipients
@@ -34,14 +28,11 @@ type MailOpenPrepared struct {
 	OwnerDomain         string
 }
 
-// NormalizeMailRecipientAddress normalizes an explicit email address for writing, returning false when unreadable
-// (`mp.normaliser_adresse`).
+// False when the address is unreadable.
 func NormalizeMailRecipientAddress(raw string) (string, bool) {
 	return writeAddress(raw)
 }
 
-// MailBlindCopyRefusal refuses declared BCC recipients when the connector cannot set and verify blind copies
-// (`refus_copie_cachee`).
 func MailBlindCopyRefusal(bcc []string, supported bool, provider string, tr *Translator) []Refusal {
 	if len(bcc) == 0 || supported {
 		return nil
@@ -54,14 +45,11 @@ func MailBlindCopyRefusal(bcc []string, supported bool, provider string, tr *Tra
 	}}
 }
 
-// DomainAlertWarning formats one out-of-domain recipient warning (`_avertissement_domaine`).
 func DomainAlertWarning(alert DomainAlert, tr *Translator) string {
 	return tr.T("msg.services_mail.recipient_outside_domain",
 		StringParam("adresse", alert.Address), StringParam("role", alert.Role)) //nolint:misspell // catalogue param shared with Python
 }
 
-// MailBeyondProposal reports whether a mail reply goes beyond what a proposal shows: any attached/inline file, or
-// recipients differing from the original sender alone (`depasse_proposition`).
 func MailBeyondProposal(operation string, original *OriginalMail, recipients MailRecipients, owner []string,
 	fileCount int, tr *Translator) bool {
 	if operation != MailReply {
@@ -73,8 +61,6 @@ func MailBeyondProposal(operation string, original *OriginalMail, recipients Mai
 	return !replyToSenderOnly(*original, recipients, owner, tr)
 }
 
-// MailOpenRecipients extracts the deduplicated known person ids and ordered recipient lines across To, Cc, and Bcc
-// (`pids_et_destinataires`).
 func MailOpenRecipients(prep MailOpenPrepared) (knownPIDs []int64, lines []MailRecipientDetail) {
 	seen := map[int64]bool{}
 	all := slices.Concat(prep.Resolved.To, prep.Resolved.Cc, prep.Resolved.Bcc)
@@ -94,7 +80,7 @@ func MailOpenRecipients(prep MailOpenPrepared) (knownPIDs []int64, lines []MailR
 	return knownPIDs, lines
 }
 
-// MailOpenRenderValue renders the `mail` block of `preflight open` in Python's exact key order (`rendu_ouverture`).
+// Keys are in Python's exact order.
 func MailOpenRenderValue(prep MailOpenPrepared, tr *Translator) Value {
 	domainSet := make(map[string]bool, len(prep.DomainAlerts))
 	for _, a := range prep.DomainAlerts {
@@ -135,14 +121,13 @@ func MailOpenRenderValue(prep MailOpenPrepared, tr *Translator) Value {
 	))
 }
 
-// MailOpenNextStep is the next-step hint for a mail operation pre-flight (`next_step_mail`).
 func MailOpenNextStep(reference, operation string, tr *Translator) string {
 	return tr.M("msg.services_preflight.next_step_mail",
 		StringParam("ref", reference),
 		StringParam("operation", tr.Name(CategoryCommands, operation)))
 }
 
-// CutExternalReason trims an external error detail to at most 200 runes (`str(e)[:200]`).
+// At most 200 runes of an external error detail.
 func CutExternalReason(text string) string {
 	text = strings.TrimSpace(text)
 	runes := []rune(text)

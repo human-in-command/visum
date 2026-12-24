@@ -7,13 +7,12 @@ import (
 	"testing"
 )
 
-// The drafts and histories below are invented. The expected values are the answers of the Python module on the same texts.
+// The drafts and histories are invented; the expected values are Python's answers to the same texts.
 const (
 	toneModerateDraft = "Good morning,\n\nHere is what you asked for:\n- The new version is planned on Thursday morning on the target server\n- The checks are over and everything is as expected\n- The whole report will be sent as soon as it is online\n\nDo not hesitate if you have the slightest question!"
 	toneStrongDraft   = "## Status\n\nGood morning,\n\nHere is the summary of where we are:\n- **First batch**: over and approved; online tomorrow.\n- **Second batch**: in progress; answer expected on Friday.\n- **Third batch**: waiting for a confirmation.\n\nPlease tell me if that suits you!"
 )
 
-// toneHistories are what the owner wrote before, by name.
 func toneHistories() map[string][]string {
 	mails := []string{
 		"Good morning,\n\nHere are the points to follow:\n- First batch checked.\n- Review of the second one on Thursday.\n\nThanks for your answer.\n\nBest regards",
@@ -106,7 +105,6 @@ func TestExtractToneTraits(t *testing.T) {
 	}
 }
 
-// contributionsText writes contributions as "feature=value", in their order.
 func contributionsText(check ToneCheck) string {
 	parts := []string{}
 	for _, c := range check.Contributions {
@@ -170,7 +168,6 @@ func TestEvaluateTone(t *testing.T) {
 	}
 }
 
-// TestSumContributions holds sums of Python's `sum`, where a plain addition ends one bit away.
 func TestSumContributions(t *testing.T) {
 	for _, c := range []struct {
 		values []float64
@@ -202,7 +199,6 @@ func TestToneWeightsSumToOne(t *testing.T) {
 	}
 }
 
-// TestBuildToneReference covers the mix of a history and its prior, and a message that lost its line breaks.
 func TestBuildToneReference(t *testing.T) {
 	flat := "Good morning, " + strings.Repeat("here is where we are and what comes next this week; ", 5) + "bye!"
 	listed := "Good day,\n\nPoints:\n- one\n- two"
@@ -230,7 +226,6 @@ func TestBuildToneReference(t *testing.T) {
 	}
 }
 
-// TestParseToneCheck covers every way a stored check is not to be trusted.
 func TestParseToneCheck(t *testing.T) {
 	const stored = `{"score": 0.5, "threshold": 0.3, "alert": true, "features": ["bullets", "bold"], "contributions": {"bold": 0.1, "bullets": 0.4}, "sample_size": 12}`
 	check, ok := ParseToneCheck(stored)

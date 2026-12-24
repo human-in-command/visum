@@ -54,7 +54,6 @@ func TestNewChatRefs(t *testing.T) {
 	}
 }
 
-// TestNewConversationMembers checks that a first message goes without members only when the connector reads them again.
 func TestNewConversationMembers(t *testing.T) {
 	for _, ref := range []string{"chat-nouveau:12", "chat-groupe-nouveau:2,9"} {
 		if !NewConversationMembers(ref, true).NewConversation {

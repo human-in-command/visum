@@ -9,7 +9,6 @@ import (
 	"testing"
 )
 
-// contentLines renders findings as `code@position excerpt`, a blocking one with `!`.
 func contentLines(findings []ContentFinding) []string {
 	lines := []string{}
 	for _, f := range findings {
@@ -22,7 +21,6 @@ func contentLines(findings []ContentFinding) []string {
 	return lines
 }
 
-// TestCheckContent holds the answers of `controler_contenu` on the same texts.
 func TestCheckContent(t *testing.T) {
 	for _, c := range []struct {
 		title, text, target, mark string
@@ -147,7 +145,6 @@ func TestCheckContent(t *testing.T) {
 	}
 }
 
-// TestContentExcerptHidesSecrets checks that an excerpt never holds a secret of the text.
 func TestContentExcerptHidesSecrets(t *testing.T) {
 	for _, c := range []struct{ text, want string }{
 		{`The password: hunter2secret99 is for {name} only.`, "…•••• is for {name} only."},
@@ -222,7 +219,6 @@ func TestContentOverrides(t *testing.T) {
 	}
 }
 
-// TestContentBlocks checks that only a blocking code named for itself stops blocking, and what the refusal says.
 func TestContentBlocks(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	findings := CheckContent(`Hi {name}\nSee <b>this</b> and \t`, ContentTargetChat, "")
@@ -263,7 +259,6 @@ func TestContentBlocks(t *testing.T) {
 	}
 }
 
-// TestContentBlockedReasonIsShort checks that the sentence cites five defects at most, and every code.
 func TestContentBlockedReasonIsShort(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	findings := CheckContent(`{a} {b} {c} {d} {e} {f} \n`, ContentTargetChat, "")
@@ -293,8 +288,6 @@ func TestContentWarnings(t *testing.T) {
 	}
 }
 
-// TestContentRefusalsAreSpelledAsPythonSpellsThem checks the refusals of the envelope: the finding as subcode of the
-// internal name, its excerpt and its position after the rule; the error itself under the public code with its subcode.
 func TestContentRefusalsAreSpelledAsPythonSpellsThem(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	remaining, _ := SplitContentBlocks(CheckContent(`a\n {x}`, ContentTargetChat, ""), nil)

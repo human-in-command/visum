@@ -20,7 +20,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// silentReader is a connector that only reads, and finds nothing.
 type silentReader struct {
 	core.ConnectorRead // nil: a test that reads through it fails at once
 	declared           core.ConnectorCapabilities
@@ -32,7 +31,6 @@ func (r silentReader) SearchMail(context.Context, string, int) ([]core.SourceMes
 	return nil, nil
 }
 
-// markingReader is a silentReader that also has the marks its descriptor lists.
 type markingReader struct {
 	silentReader
 	core.ConnectorMarks // nil: a test that marks through it fails at once
@@ -47,7 +45,6 @@ func opens(declared core.ConnectorCapabilities) connectors.Factory {
 	}
 }
 
-// reader declares a connector that reads, with the marks the descriptor of that name lists.
 func reader(name string) core.ConnectorCapabilities {
 	descriptor, _ := core.ConnectorDescriptorOf(name)
 	return core.ConnectorCapabilities{Source: name, Label: name, CanRead: true, Marks: descriptor.Marks}

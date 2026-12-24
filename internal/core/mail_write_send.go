@@ -1,7 +1,4 @@
-// The write of a mail around the external call (ported from the second half of `cmd_mail`, `statut_apres_envoi` and
-// `_deposer_brouillon` of `assistant/services_mail.py`): the journal kinds, the status of the answered mail, the
-// failures, and the answers of a real send and of a draft. Pure: the receipt and the failure of the connector arrive
-// with the call.
+// Write of a mail around the external call. Pure: the connector's receipt or failure arrives with the call.
 
 //nolint:misspell // the internal keys, stored values and journal kinds are French, translated at the boundary
 package core
@@ -12,12 +9,10 @@ import (
 	"unicode/utf8"
 )
 
-// MailJournalDraft is the journal kind of a draft left without a send.
 const MailJournalDraft = "mail-brouillon"
 
 const mailJournalCreation = "creation"
 
-// MailJournalKind is the kind of the journal line of a mail send (`TYPES_JOURNAL`).
 func MailJournalKind(operation string) string {
 	switch operation {
 	case MailForward:
@@ -29,7 +24,7 @@ func MailJournalKind(operation string) string {
 	}
 }
 
-// MailJournalTarget names the mail a journal line is about: the one answered, "creation" for a new mail.
+// "creation" for a new mail.
 func MailJournalTarget(messageID *int64) string {
 	if messageID == nil {
 		return mailJournalCreation
@@ -37,8 +32,6 @@ func MailJournalTarget(messageID *int64) string {
 	return "msg-" + strconv.FormatInt(*messageID, 10)
 }
 
-// MailStatusAfterSend is the status of the answered mail after a send, with its reason (`statut_apres_envoi`): a send
-// refused for some recipients leaves the mail to answer.
 func MailStatusAfterSend(sendID int64, operation string, refused []string, tr *Translator) (status, reason string) {
 	if len(refused) > 0 {
 		return "a_repondre", tr.T("msg.services_mail.status_reason_partial", IntParam("id", sendID))
@@ -47,8 +40,7 @@ func MailStatusAfterSend(sendID int64, operation string, refused []string, tr *T
 		StringParam("operation", operation))
 }
 
-// MailHTTPFailure is the failure of a mail the provider answered with a status of 300 or more, nil below: a 5xx may
-// have left (uncertain), anything else is a refusal of the provider (certain).
+// nil below 300. A 5xx may have left (uncertain); other statuses are certain refusals.
 func MailHTTPFailure(provider string, status int, tr *Translator) error {
 	if status < 300 {
 		return nil
@@ -61,8 +53,7 @@ func MailHTTPFailure(provider string, status int, tr *Translator) error {
 	return failure
 }
 
-// UncertainMailFailure is what a mail answers when it may have left: the reservation is kept and blocks the same mail
-// until somebody checks at the source.
+// The reservation is kept, blocking the same mail until someone checks at the source.
 func UncertainMailFailure(sendID int64, cause error, tr *Translator) error {
 	detail := cause.Error()
 	if utf8.RuneCountInString(detail) > sendUncertainDetailRunes {
@@ -72,14 +63,12 @@ func UncertainMailFailure(sendID int64, cause error, tr *Translator) error {
 		IntParam("id", sendID), StringParam("type", pythonFailureKind(cause)), StringParam("erreur", detail))}
 }
 
-// MailUncertainReservationRefusal is the refusal of a reservation the unique index rejected.
 func MailUncertainReservationRefusal(tr *Translator) error {
 	return NewRefusals(Refusal{Code: CodeMailUncertain, Rule: tr.T("msg.services_mail.rule_single_send"),
 		Reason: tr.T("msg.services_mail.uncertain_reservation")})
 }
 
-// MailVerificationValue is the draft as it was read again before it left (`verification`). Images of the body are not
-// listed with the attachments.
+// Body images are not listed with the attachments.
 func MailVerificationValue(verified MailContent) Value {
 	files := []Value{}
 	for _, f := range verified.Files {
@@ -96,8 +85,7 @@ func MailVerificationValue(verified MailContent) Value {
 		Field{Key: "sujet", Value: StringValue(verified.Subject)}))
 }
 
-// MailDone is what a mail that went out adds to the summary of its checks. Status is 0 when the provider gave no HTTP
-// status, MessageID nil for a new mail.
+// Status 0: no HTTP status given. MessageID nil: a new mail.
 type MailDone struct {
 	SendID        int64
 	Status        int
@@ -113,7 +101,6 @@ type MailDone struct {
 	MemoryPrompts *OrderedObject
 }
 
-// MailSentValue completes the summary with the proof of the send, in Python's key order.
 func MailSentValue(summary Value, done MailDone, tr *Translator) Value {
 	out := summary.Object
 	if len(done.Refused) > 0 {
@@ -160,7 +147,6 @@ func MailSentValue(summary Value, done MailDone, tr *Translator) Value {
 	return ObjectValue(out)
 }
 
-// MailDraftValue completes the summary for a draft left without a send.
 func MailDraftValue(summary Value, draftRef, approval string, verified MailContent, tr *Translator) Value {
 	out := summary.Object
 	out.Set("envoye", BoolValue(false))
@@ -171,7 +157,6 @@ func MailDraftValue(summary Value, draftRef, approval string, verified MailConte
 	return ObjectValue(out)
 }
 
-// PartialRefusalWarning warns that a mail left for some recipients only.
 func PartialRefusalWarning(sendID int64, refused []string, tr *Translator) string {
 	return tr.T("msg.services_mail.partial_refusal", IntParam("id", sendID),
 		StringParam("adresses", strings.Join(refused, ", ")))

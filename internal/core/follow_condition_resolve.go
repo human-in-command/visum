@@ -1,7 +1,3 @@
-// Which condition rule wins on a message, why, and how a rule reads in one line (visum#805). The order
-// is: an explicit priority (higher first), `urgent`, the best anchor rank, more facts in `when`, the
-// most attentive level, the lowest id. Pure: rules and facts are values handed in by the caller.
-
 package core
 
 import (
@@ -11,7 +7,6 @@ import (
 	"strings"
 )
 
-// The criteria that rank one rule before another.
 const (
 	FollowByDefault  = "default"
 	FollowByPriority = "priority"
@@ -22,7 +17,6 @@ const (
 	FollowByID       = "id"
 )
 
-// followAnchorRank is the best anchor rank among the facts of a condition.
 func followAnchorRank(c FollowCondition) int {
 	rank := followRankQualifier
 	for fact := range c {
@@ -33,7 +27,6 @@ func followAnchorRank(c FollowCondition) int {
 	return rank
 }
 
-// compareFollowPriority puts a rule with a priority first, the higher before the lower.
 func compareFollowPriority(a, b *int64) int {
 	switch {
 	case a == nil && b == nil:
@@ -47,8 +40,7 @@ func compareFollowPriority(a, b *int64) int {
 	}
 }
 
-// followCompare orders two rules (negative: a first) and names the criterion that decided, "" when
-// nothing separates them.
+// Orders two rules (negative: a first) and names the criterion that decided; "" when nothing separates them.
 func followCompare(a, b FollowConditionRule) (int, string) {
 	urgent := func(r FollowConditionRule) int {
 		if r.Level == "urgent" {
@@ -88,7 +80,6 @@ func followCompare(a, b FollowConditionRule) (int, string) {
 	return 0, ""
 }
 
-// SortFollowConditionRules puts rules in their effective order, the order a resolution reads them.
 func SortFollowConditionRules(rules []FollowConditionRule) {
 	slices.SortStableFunc(rules, func(a, b FollowConditionRule) int {
 		order, _ := followCompare(a, b)
@@ -96,28 +87,23 @@ func SortFollowConditionRules(rules []FollowConditionRule) {
 	})
 }
 
-// FollowMatchedFact is one fact of a condition that held, with the message's values that held it.
 type FollowMatchedFact struct {
 	Fact   FollowFact
 	Values []FollowValue
 }
 
-// FollowOutranked is a matching rule the winner beat, and the criterion that decided.
 type FollowOutranked struct {
 	Rule FollowConditionRule
 	By   string
 }
 
-// FollowExcluded is a rule whose `when` held but an `unless` held too: the clause (from 1, in the
-// rule's order) and what it matched.
+// The unless that matched, counted from 1 in the rule's order, with what it matched.
 type FollowExcluded struct {
 	Rule    FollowConditionRule
 	Clause  int
 	Matched []FollowMatchedFact
 }
 
-// FollowExplanation is a resolution and why: the level, the winning rule (nil: the default level), what
-// it matched, what it outranked and what an `unless` excluded.
 type FollowExplanation struct {
 	Level     string
 	Winner    *FollowConditionRule
@@ -140,8 +126,6 @@ func followMatched(c FollowCondition, facts FollowFacts) []FollowMatchedFact {
 	return matched
 }
 
-// ResolveFollowConditions answers the level of a message among condition rules. A rule matches when its
-// `when` holds and no `unless` holds; with none, the default level.
 func ResolveFollowConditions(rules []FollowConditionRule, facts FollowFacts, defaultLevel string) FollowExplanation {
 	out := FollowExplanation{Level: defaultLevel}
 	matching := []FollowConditionRule{}
@@ -174,7 +158,7 @@ func ResolveFollowConditions(rules []FollowConditionRule, facts FollowFacts, def
 	return out
 }
 
-// FollowRefName names the row of a row-id fact; an empty answer shows the id.
+// Names the row of a row-id fact; "" shows the id instead.
 type FollowRefName func(fact FollowFact, id int64) string
 
 // FollowRuleText is a rule on one line: `level · when · unless clause · priority N`. name may be nil.

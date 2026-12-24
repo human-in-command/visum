@@ -1,7 +1,5 @@
-// The gate of an outgoing mail (ported from `controler_mail`, `verifier_proposition` and `refus_parole_mail` of
-// `assistant/noyau/mail.py`): a mail leaves on the owner's word only, a decided proposal or an accepted approval, and is
-// the mail they decided. No mandate ever sends one on its own. Pure: the facts in, every refusal that applies out, and
-// an empty list is the only authorization. The zero value of a request refuses.
+// The gate of an outgoing mail: it leaves only on the owner's word, never on a mandate alone.
+// Pure: an empty list is the only authorization; the zero value of a request refuses.
 
 package core
 
@@ -11,9 +9,7 @@ import (
 	"strings"
 )
 
-// MailSendRequest is one mail about to leave. ApprovalRefusals are the refusals met while reading the approval that was
-// given: they are told instead of its absence. Blocklist is the patterns of the setting. BlindCopySupported says the
-// connector sets a blind copy and reads it back.
+// ApprovalRefusals are reported, not dropped: a refused approval must not read as absent.
 type MailSendRequest struct {
 	Operation          string
 	Mode               SendMode
@@ -26,10 +22,9 @@ type MailSendRequest struct {
 	Blocklist          []string
 	UnreadAttachments  int
 	BlindCopySupported bool
-	SealedRecipients   []string // recipients who are sealed: refuse person_sealed regardless of mandates
+	SealedRecipients   []string
 }
 
-// EvaluateMailSend answers every reason why a mail may not leave (`controler_mail`), each once.
 func EvaluateMailSend(req MailSendRequest, tr *Translator) []Refusal {
 	rule := modeRuleName(tr, req.Mode, "regles.matrice_defaut")
 	// A sealed recipient is never contacted, whatever the mode, the mandate, or the owner's approval.
@@ -53,7 +48,6 @@ func EvaluateMailSend(req MailSendRequest, tr *Translator) []Refusal {
 	return DistinctRefusals(refusals)
 }
 
-// mailDecisionRefusals checks that the owner decided this mail: a proposal they agreed to, or their approval alone.
 func mailDecisionRefusals(req MailSendRequest, rule string, tr *Translator) []Refusal {
 	refusals := []Refusal{}
 	approved := ApprovalAccepted(req.Approval, req.VerifyMode)
@@ -95,13 +89,10 @@ func mailDecisionRefusals(req MailSendRequest, rule string, tr *Translator) []Re
 	return append(refusals, req.ApprovalRefusals...)
 }
 
-// invalidRecipients is the refusal of recipients that do not read.
 func invalidRecipients(tr *Translator, reason string) Refusal {
 	return Refusal{Code: CodeInvalidRecipients, Reason: reason, Rule: tr.T("msg.services_mail.rule_explicit_recipients")}
 }
 
-// mailRecipientRefusals checks who the mail is written to: readable addresses, none on the blocklist, one primary
-// recipient at least, and a blind copy only where the connector sets it.
 func mailRecipientRefusals(req MailSendRequest, tr *Translator) []Refusal {
 	refusals := []Refusal{}
 	for _, list := range [][]string{req.Recipients.To, req.Recipients.Cc, req.Recipients.Bcc} {
@@ -120,15 +111,11 @@ func mailRecipientRefusals(req MailSendRequest, tr *Translator) []Refusal {
 	return refusals
 }
 
-// replyToSenderOnly reports whether a reply goes to the sender of the original mail and to nobody else: what a proposal
-// shows (`a_l_expediteur_seul`).
 func replyToSenderOnly(original OriginalMail, recipients MailRecipients, owner []string, tr *Translator) bool {
 	expected := ResolveMailRecipients(MailDraftRecipients{Operation: MailReply, Original: &original, Owner: owner}, tr)
 	return len(expected.Errors) == 0 && len(CompareMailRecipients(expected.MailRecipients, recipients)) == 0
 }
 
-// DecidedProposal is the proposal a mail rests on. MessageID is the mail it answers, ChannelType the type of its
-// channel, Text the words the owner decided.
 type DecidedProposal struct {
 	ID          int64
 	MessageID   *int64
@@ -136,9 +123,7 @@ type DecidedProposal struct {
 	Text        string
 }
 
-// MailAgainstProposal is one mail and the proposal it rests on. Original is the mail it answers, nil for a new one.
-// ExtraApproval says an accepted approval comes with the proposal: on a reply it covers what the proposal does not show,
-// never another text nor another message.
+// ExtraApproval covers only what the proposal does not show, never another text or message.
 type MailAgainstProposal struct {
 	Proposal      DecidedProposal
 	Mail          MailContent
@@ -148,8 +133,7 @@ type MailAgainstProposal struct {
 	ExtraApproval bool
 }
 
-// ProposalMailRefusals refuses a mail that is not the one of the decided proposal (`verifier_proposition`). A proposal
-// holds a reply: an original mail, its sender, a text. Everything else asks for the owner's word on that very mail.
+// Anything but a reply needs the owner's word on that very mail.
 func ProposalMailRefusals(check MailAgainstProposal, tr *Translator) []Refusal {
 	proposal, rule := check.Proposal, tr.T("rule_label.proposal")
 	if proposal.ChannelType != ChannelMail || proposal.MessageID == nil {
@@ -198,11 +182,9 @@ func ProposalMailRefusals(check MailAgainstProposal, tr *Translator) []Refusal {
 		StringParam("ecarts", strings.Join(gaps, tr.ListSeparator())), StringParam("voie", tr.M(way, id, message)))}}
 }
 
-// approvalSourceNotes is the source of an approval said in the notes chat of the owner, as stored.
 const approvalSourceNotes = "notes"
 
-// MailApproval is an approval given for a mail: where it was said, the thread of the owner, and whether another mail
-// already left on it. A thread nobody knows is nil.
+// Thread is nil when nobody knows the thread.
 type MailApproval struct {
 	Source      string
 	Thread      *int64
@@ -210,8 +192,7 @@ type MailApproval struct {
 	AlreadyUsed bool
 }
 
-// MailApprovalRefusals refuses an approval that cannot cover a mail (`refus_parole_mail`): said outside the thread of
-// the owner, or already used. A declared one has no thread, nor has one said in the notes chat.
+// A declared approval, or one said in the notes chat, has no thread: the thread check skips it.
 func MailApprovalRefusals(approval MailApproval, tr *Translator) []Refusal {
 	refusals, rule := []Refusal{}, tr.T("rule_label.approval")
 	inThread := approval.Thread != nil && approval.OwnerThread != nil && *approval.Thread == *approval.OwnerThread
@@ -225,14 +206,12 @@ func MailApprovalRefusals(approval MailApproval, tr *Translator) []Refusal {
 	return refusals
 }
 
-// The prefixes a subject already carries: the one of a reply, the one of a forward.
 var (
 	replySubjectPattern   = regexp.MustCompile(`(?i)^(?:re|r\x{e9}f|r\x{e9}p)[` + guardSpaceSet + `]*:`)
 	forwardSubjectPattern = regexp.MustCompile(`(?i)^(?:tr|fw|fwd)[` + guardSpaceSet + `]*:`)
 )
 
-// FinalMailSubject is the subject of a mail (`objet_final`): the one given, else the one of the original with its
-// prefix. A new mail must give one: "" is no subject.
+// For a new mail, "" means no subject: one must be given.
 func FinalMailSubject(operation, given, original string) string {
 	if subject := strings.TrimFunc(given, searchSpace); subject != "" {
 		return subject

@@ -1,5 +1,3 @@
-// Mail search at the source (core.ConnectorMailSearch) via Microsoft Graph `/me/messages`.
-
 package m365
 
 import (
@@ -18,8 +16,6 @@ const (
 		"hasAttachments,conversationId,internetMessageId,isRead,inferenceClassification,isDraft,parentFolderId"
 )
 
-// SearchMail searches Microsoft 365 messages via Microsoft Graph (`$search` or recent messages when blank),
-// excluding drafts, junk, and deleted items, and returns normalized source messages using bodyPreview.
 func (c *Connector) SearchMail(ctx context.Context, query string, limit int) ([]core.SourceMessage, error) {
 	top := min(max(cmp.Or(limit, defaultSearchLimit), 1), maxSearchLimit)
 	mails, _, err := getPage[graphMail](ctx, c.graph, searchMailAddress(query, top), nil)
@@ -45,8 +41,7 @@ func (c *Connector) SearchMail(ctx context.Context, query string, limit int) ([]
 	return messages, nil
 }
 
-// blindCopiesOnly are the typed fields of a searched mail: its blind copies, which the recipients of a mail never
-// carry and a sealed one must be known by; nil without any.
+// A sealed mail must be known by its blind copies: recipients never carry them; nil without any.
 func blindCopiesOnly(mail graphMail) *core.SourceMailFacts {
 	if len(mail.Bcc) == 0 {
 		return nil
@@ -67,7 +62,6 @@ func searchMailAddress(query string, top int) string {
 	return fmt.Sprintf("/me/messages?$search=%s&$top=%d&$select=%s", searchFilter(trimmed), top, searchMailFields)
 }
 
-// searchFilter encodes a Graph `$search="..."` query parameter value, escaping `\` and `"` inside the outer quotes.
 func searchFilter(query string) string {
 	escaped := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(query)
 	return escapeID(`"` + escaped + `"`)

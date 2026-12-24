@@ -1,5 +1,4 @@
-// The detached start under POSIX (issue #840): a new session, so the end of the collection pass, its terminal or
-// its process group (launchd kills by group) does not take the woken agent with it.
+// A new session: the end of the pass, its terminal or its process group (launchd kills by group) does not take the agent along.
 
 //go:build unix
 
@@ -11,8 +10,7 @@ import (
 	"syscall"
 )
 
-// startSession starts argv as the leader of a new session, with no input and its output in log. The returned
-// channel gives the end of the process, which is reaped as long as this one lives.
+// The channel gives the end of the process; it is reaped as long as this process lives.
 func startSession(argv []string, log *os.File) (int, <-chan error, error) {
 	cmd := exec.Command(argv[0], argv[1:]...) // #nosec G204 -- configured by the owner, no shell
 	cmd.Stdout, cmd.Stderr = log, log

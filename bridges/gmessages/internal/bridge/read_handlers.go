@@ -1,5 +1,4 @@
-// Read-only HTTP handlers for listing conversations, participants, messages, and downloading decrypted attachments.
-// None of these handlers ever mutate remote read state or send messages.
+// None of these handlers mutates remote read state or sends a message.
 package bridge
 
 import (

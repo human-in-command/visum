@@ -1,6 +1,3 @@
-// Pure unit tests for optional hourly/daily automatic-send caps (#674): default off, below cap,
-// at cap, rolling window expiry (61 min ago), clearing, and the approval rule on cap changes.
-
 package core
 
 import (
@@ -54,7 +51,6 @@ func TestAutoSendCapsBelowAtAndRollingWindow(t *testing.T) {
 		paris = time.UTC
 	}
 
-	// Below hourly cap (2/3) and daily cap (2/10): allowed.
 	twoRecent := []string{
 		ToUTCISO(now.Add(-45 * time.Minute)),
 		ToUTCISO(now.Add(-10 * time.Minute)),
@@ -64,9 +60,8 @@ func TestAutoSendCapsBelowAtAndRollingWindow(t *testing.T) {
 		t.Fatalf("below cap should be allowed, got %+v", refusals)
 	}
 
-	// At hourly cap (3/3): refused with auto_send_cap_reached and local next-slot time.
 	atHourly := []string{
-		ToUTCISO(now.Add(-50 * time.Minute)), // oldest in 1h: frees at 14:10+1h = 15:10 UTC = 16:10+01:00
+		ToUTCISO(now.Add(-50 * time.Minute)),
 		ToUTCISO(now.Add(-30 * time.Minute)),
 		ToUTCISO(now.Add(-5 * time.Minute)),
 	}
@@ -94,8 +89,6 @@ func TestAutoSendCapsBelowAtAndRollingWindow(t *testing.T) {
 		t.Errorf("unexpected FR hourly reason: %+v", frRefusals)
 	}
 
-	// Rolling window: a send 61 minutes ago no longer counts in the hourly window,
-	// though it still counts in the 24-hour daily window.
 	withExpiredHourly := []string{
 		ToUTCISO(now.Add(-61 * time.Minute)),
 		ToUTCISO(now.Add(-30 * time.Minute)),
@@ -109,7 +102,6 @@ func TestAutoSendCapsBelowAtAndRollingWindow(t *testing.T) {
 		t.Errorf("unexpected rolling window status: %+v", status)
 	}
 
-	// Daily cap reached while hourly cap is still open.
 	dailyTimes := []string{
 		ToUTCISO(now.Add(-20 * time.Hour)),
 		ToUTCISO(now.Add(-10 * time.Hour)),
@@ -126,7 +118,6 @@ func TestAutoSendCapsBelowAtAndRollingWindow(t *testing.T) {
 		t.Errorf("daily reason %q missing next free slot %q", dailyRefusals[0].Reason, wantDailyFree)
 	}
 
-	// Clearing caps (back to 0/off) lifts the block immediately.
 	if refusals := EvaluateAutoSendCaps(AutoSendCaps{}, atHourly, now, paris, en); len(refusals) != 0 {
 		t.Fatalf("cleared caps should allow sends, got %+v", refusals)
 	}
@@ -135,11 +126,10 @@ func TestAutoSendCapsBelowAtAndRollingWindow(t *testing.T) {
 func TestAutoSendCapLoweredBelowCurrentCount(t *testing.T) {
 	now := time.Date(2026, 12, 21, 15, 0, 0, 0, time.UTC)
 	tr := mustTranslator(t, "en")
-	// 4 sends in the last hour, then cap lowered to 2: slot opens when the 3rd-oldest expires.
 	times := []string{
 		ToUTCISO(now.Add(-50 * time.Minute)),
 		ToUTCISO(now.Add(-40 * time.Minute)),
-		ToUTCISO(now.Add(-20 * time.Minute)), // index 4-2 = 2: once this expires, 1 send remains (<2)
+		ToUTCISO(now.Add(-20 * time.Minute)),
 		ToUTCISO(now.Add(-10 * time.Minute)),
 	}
 	refusals := EvaluateAutoSendCaps(AutoSendCaps{Hourly: 2}, times, now, time.UTC, tr)

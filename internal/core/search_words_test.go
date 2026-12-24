@@ -1,6 +1,3 @@
-// Unit tests of the question words (ported from the word cases of tests/test_passages.py): useful words,
-// the FTS5 query text, rare-word weights, word shares, composite names, and the accentless fold.
-
 package core
 
 import (

@@ -1,6 +1,4 @@
-// JSON as Python's `json.dumps(value, ensure_ascii=False)` writes it: `", "` between items, `": "` after a key, keys in
-// their order, no escape for any character but the ones JSON requires. The rendered context of a pre-flight is stored
-// that way, so a context rewritten here reads the same as one written by Python.
+// The stored contexts are written this way, so a context rewritten here reads as one written by Python.
 
 package core
 
@@ -9,8 +7,6 @@ import (
 	"strings"
 )
 
-// PythonJSON renders a value the way Python's `json.dumps` does with `ensure_ascii=False`. A float that JSON cannot
-// carry (NaN, infinite) is refused.
 func PythonJSON(v Value) (string, error) {
 	var out strings.Builder
 	if err := writePythonJSON(&out, v); err != nil {
@@ -59,7 +55,6 @@ func writePythonJSON(out *strings.Builder, v Value) error {
 	return nil
 }
 
-// writePythonString writes a JSON string: the quote, the backslash and the control characters are escaped, nothing else.
 func writePythonString(out *strings.Builder, text string) {
 	out.WriteByte('"')
 	for _, r := range text {

@@ -1,7 +1,4 @@
-// Name translation and envelopes of the output boundary, ported from `sortie.traduire` and
-// `sortie.enveloppe` and the envelope builders of `assistant/cli.py`. The internal names of a response
-// become the English names of the public surface here; an error block is inserted after translation and
-// is never translated itself, exactly as `ecrire_sortie` places it.
+// An error block is inserted after translation and never translated itself.
 
 package core
 
@@ -11,12 +8,8 @@ import (
 	"time"
 )
 
-// Translate is `sortie.traduire`: a copy of a value with its keys, and the values under enumeration keys,
-// in English. A key without a translation stands; when two keys of one object would take the same English
-// name, the second keeps its internal name (no datum is overwritten, unless that name collides too, in
-// which case assignment replaces in place, as a Python dict assignment does). Enumeration values translate
-// only under a known enumeration key and only when the value is a known name; free text never changes. A
-// nil translator translates nothing.
+// On a clash of English names the second key keeps its internal name, so no datum is overwritten.
+// Free text never changes; a nil translator translates nothing.
 func Translate(v Value, tr *Translator) Value {
 	switch v.Kind {
 	case ValueObject:
@@ -53,8 +46,6 @@ func Translate(v Value, tr *Translator) Value {
 	}
 }
 
-// translateEnumValue is `sortie._valeur`: known enumeration names become English, recursively in lists;
-// every other datum stands.
 func translateEnumValue(v Value, tr *Translator) Value {
 	switch v.Kind {
 	case ValueString:
@@ -72,8 +63,6 @@ func translateEnumValue(v Value, tr *Translator) Value {
 	}
 }
 
-// CommandName is `sortie.nom_commande`: each word of an internal command name in English
-// ("preflight ouvrir" becomes "preflight open"). Whitespace runs collapse, as Python's split does.
 func CommandName(name string, tr *Translator) string {
 	words := strings.Fields(name)
 	for i, word := range words {
@@ -84,8 +73,6 @@ func CommandName(name string, tr *Translator) string {
 	return strings.Join(words, " ")
 }
 
-// TranslateEnvelope is `sortie.enveloppe`: the translated envelope, with the command it names translated
-// too when it holds one (`command`, or `commande` before translation).
 func TranslateEnvelope(v Value, tr *Translator) Value {
 	translated := Translate(v, tr)
 	if translated.Kind != ValueObject {
@@ -100,7 +87,6 @@ func TranslateEnvelope(v Value, tr *Translator) Value {
 	return ObjectValue(obj)
 }
 
-// objectOf returns the object of a value known to hold one (an envelope just translated), empty otherwise.
 func objectOf(v Value) OrderedObject {
 	if v.Kind == ValueObject {
 		return v.Object.Clone()
@@ -108,8 +94,7 @@ func objectOf(v Value) OrderedObject {
 	return NewOrderedObject()
 }
 
-// SuccessEnvelope is the envelope of a successful call (`cli.enveloppe_ok`, translated): ok, command,
-// local_time, data, warnings, in that order. command is the internal command name; it is translated here.
+// Keys in order: ok, command, local_time, data, warnings.
 func SuccessEnvelope(command string, data Value, warnings []string, now time.Time, loc *time.Location, tr *Translator) OrderedObject {
 	warningItems := make([]Value, len(warnings))
 	for i, warning := range warnings {
@@ -125,10 +110,8 @@ func SuccessEnvelope(command string, data Value, warnings []string, now time.Tim
 	return objectOf(TranslateEnvelope(ObjectValue(internal), tr))
 }
 
-// RefusalEnvelope is the envelope of a guardrail refusal (`cli.enveloppe_refus`, translated): ok, command,
-// local_time, refusal (the first), refusals (all), before the error block is inserted. An empty refusal
-// list gives a null refusal and an empty refusals list; Python would crash on the first, and no guardrail
-// should raise none. Refusal codes are public from the catalogue, so translation leaves them standing.
+// An empty list gives a null refusal and an empty refusals list.
+// Refusal codes are public and are never translated.
 func RefusalEnvelope(command string, refusals []Refusal, now time.Time, loc *time.Location, tr *Translator) OrderedObject {
 	items := make([]Value, len(refusals))
 	for i, refusal := range refusals {
@@ -148,9 +131,6 @@ func RefusalEnvelope(command string, refusals []Refusal, now time.Time, loc *tim
 	return objectOf(TranslateEnvelope(ObjectValue(internal), tr))
 }
 
-// refusalValue is one refusal as the envelope keeps it, with the public code (the shape Refusal marshals). The rule
-// keeps its internal key, as in Python's refusal: a rule that names an enumeration (`proposition`, `parole`) becomes
-// English at the boundary.
 func refusalValue(r Refusal) Value {
 	rule := NullValue()
 	if r.Rule != "" {
@@ -186,10 +166,7 @@ func refusalValue(r Refusal) Value {
 	return ObjectValue(NewOrderedObject(fields...))
 }
 
-// FailureEnvelope is the envelope of a failed call (`cli.echec` with `ecrire_sortie`): a refusal failure
-// keeps command, local_time, error, refusal, refusals; any other failure keeps ok, command, error, with no
-// local_time, as Python builds it. The error block stands just after the command (after local_time for a
-// refusal), inserted after translation and never translated itself. A nil failure answers as usage.
+// A nil failure answers as usage.
 func FailureEnvelope(command string, failure Failure, now time.Time, loc *time.Location, tr *Translator) OrderedObject {
 	if failure == nil {
 		failure = &AppError{}
@@ -207,8 +184,6 @@ func FailureEnvelope(command string, failure Failure, now time.Time, loc *time.L
 	return insertError(base, errorBlockValue(failure.Block()))
 }
 
-// insertError places the error block where Python's `_avec_erreur` does: just before the first of
-// refusal, refusals or error, else last; an error already there is replaced by this one.
 func insertError(obj OrderedObject, errValue Value) OrderedObject {
 	out := NewOrderedObject()
 	inserted := false
@@ -227,7 +202,6 @@ func insertError(obj OrderedObject, errValue Value) OrderedObject {
 	return out
 }
 
-// errorBlockValue is an ErrorBlock as an object Value, fields in envelope order.
 func errorBlockValue(block ErrorBlock) Value {
 	fix := NullValue()
 	if block.Fix != nil {

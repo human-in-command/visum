@@ -1,7 +1,3 @@
-// Guarded Google Calendar writes (ported from `assistant/connecteurs/gmail/agenda.py`): answering invitations,
-// creating blocks or meetings, modifying, and deleting events. Every write enforces core.WriteAuthorization first and
-// runs at most once without retries.
-
 package gmail
 
 import (

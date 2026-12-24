@@ -1,6 +1,3 @@
-// MMS attachments of the SMS Gateway adapter: bounded lookup across recent `/inbox` pages and download via
-// `GET /inbox/{id}/attachments/{partId}` (binary body or JSON `MmsDownloadedAttachment` with base64 `data`).
-
 package smsgateway
 
 import (
@@ -17,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ListAttachments searches bounded recent `/inbox` pages for messageRef and returns its MMS descriptors.
 func (c *Connector) ListAttachments(ctx context.Context, messageRef string) ([]core.SourceFile, error) {
 	msgID := withoutPrefix(messageRef)
 	if msgID == "" || wire.HasUnsafeRefChars(msgID) {
@@ -35,7 +31,6 @@ func (c *Connector) ListAttachments(ctx context.Context, messageRef string) ([]c
 	return nil, c.attachmentNotFound()
 }
 
-// ReadAttachment downloads one MMS attachment in memory (`0`-network rejection of invalid IDs and size bounds).
 func (c *Connector) ReadAttachment(ctx context.Context, query core.AttachmentQuery) (core.AttachmentContent, error) {
 	msgID, partID, ok := parseAttachmentID(query.MessageRef, query.FileID)
 	if !ok {

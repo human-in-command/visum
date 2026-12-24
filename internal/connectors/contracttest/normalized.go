@@ -1,5 +1,4 @@
-// What a value an adapter gives must look like: the collection stores it as it is, so a local hour, an unknown type or
-// a message without a reference has to be seen here.
+// The collection stores values as they are: a local hour or a missing reference must be seen here.
 
 package contracttest
 
@@ -12,8 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// NormalizationProblems is how a value given by a read breaks the normalized formats. A value of another type than
-// those of the read port has nothing to check.
 func NormalizationProblems(value any) []string {
 	switch read := value.(type) {
 	case core.Collection:
@@ -42,7 +39,6 @@ func eachProblem[T any](values []T, check func(T) []string) []string {
 	return problems
 }
 
-// instantProblems checks an instant: UTC ISO, to the second, as the store writes it.
 func instantProblems(field, text string, optional bool) []string {
 	if text == "" && optional {
 		return nil

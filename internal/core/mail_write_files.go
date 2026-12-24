@@ -1,6 +1,4 @@
-// The files of an outgoing mail (ported from the attachments of `assistant/noyau/mail.py`): which local file may be
-// attached, how big, how it is cut into parts, and whether the files that leave, or the ones in the draft read back, are
-// the ones that were announced. Pure: the caller looks at the disk and says what it saw.
+// Pure: the caller reads the disk and passes what it saw; this file never touches it.
 
 package core
 
@@ -13,34 +11,30 @@ import (
 	"strings"
 )
 
-// The sizes of the attachments, in bytes.
+// Sizes in bytes.
 const (
-	MailDirectFileMax    int64 = 3 * 1024 * 1024   // posted in one request; above, an upload session
-	MailFileMax          int64 = 150 * 1024 * 1024 // one file
-	MailFilesTotalMax    int64 = 150 * 1024 * 1024 // all the files together
-	mailFilesTotalNotice int64 = 20 * 1024 * 1024  // above, a warning
-	mailPartSize         int64 = 12 * 327680       // one part of an upload session, a multiple of 320 KiB
+	MailDirectFileMax    int64 = 3 * 1024 * 1024 // posted in one request; above, an upload session
+	MailFileMax          int64 = 150 * 1024 * 1024
+	MailFilesTotalMax    int64 = 150 * 1024 * 1024
+	mailFilesTotalNotice int64 = 20 * 1024 * 1024
+	mailPartSize         int64 = 12 * 327680 // one part of an upload session, a multiple of 320 KiB
 	mebibyte             int64 = 1024 * 1024
 )
 
-// DefaultForbiddenExtensions are the extensions never attached when the setting names none.
 var DefaultForbiddenExtensions = []string{"exe", "bat", "cmd", "com", "scr", "msi", "ps1", "vbs", "jar", "dll", "lnk", "apk"}
 
 // The folders of the home directory no file is ever attached from: secrets, tokens, the database and its backups.
 var (
 	forbiddenFolders        = []string{".config", ".ssh", ".gnupg", ".local/state/m365", ".local/state/assistant"}
 	forbiddenFoldersWindows = []string{"AppData/Roaming", "AppData/Local/assistant", "AppData/Local/m365", ".config", ".ssh", ".gnupg"}
-	// forbiddenFolderPrefixes also forbid the folders whose name starts the same.
 	forbiddenFolderPrefixes = []string{".local/state/m365", "AppData/Local/m365"}
 )
 
-// secretNamePattern finds a file name that suggests a secret (`_NOM_SUSPECT`). The word boundary after `.env` is checked
-// by looksLikeSecretName: the one of Go only knows ASCII letters.
+// Go's \b is ASCII-only, so looksLikeSecretName checks the word boundary after `.env`.
 var secretNamePattern = ignoreCase(`token|^\.env|id_rsa|id_ed25519|credential|\.key\n?$|\.pem\n?$|\.p12\n?$|\.pfx\n?$`)
 
 var envNamePattern = ignoreCase(`\.env`)
 
-// looksLikeSecretName reports whether a file name suggests a secret (`nom_suspect`).
 func looksLikeSecretName(name string) bool {
 	if secretNamePattern.MatchString(name) {
 		return true
@@ -53,7 +47,7 @@ func looksLikeSecretName(name string) bool {
 	return false
 }
 
-// foldedPath is an absolute path as it is compared, false when it is not absolute. Windows and macOS fold the case.
+// Windows and macOS fold the case, so the forbidden folders match in any case.
 func foldedPath(text string, system System) (string, bool) {
 	if system == SystemWindows {
 		text = strings.ReplaceAll(text, `\`, "/")
@@ -71,8 +65,7 @@ func foldedPath(text string, system System) (string, bool) {
 	return path.Clean(text), absolute
 }
 
-// ForbiddenFolder is the folder, relative to home, that holds a path and forbids it, "" when none does
-// (`sous_dossier_interdit`). A home that is not an absolute path forbids everything: nothing can be compared.
+// A home that is not an absolute path forbids everything: nothing can be compared.
 func ForbiddenFolder(file, home string, system System) string {
 	base, absolute := foldedPath(home, system)
 	if !absolute {
@@ -97,8 +90,7 @@ func ForbiddenFolder(file, home string, system System) string {
 	return ""
 }
 
-// fileExtension is the extension of a file name, case-folded, without its dot. The blanks and the dots that end a name
-// do not hide it: Windows drops them.
+// Trailing blanks and dots are dropped by Windows, so they must not hide the extension.
 func fileExtension(name string) string {
 	name = strings.TrimRightFunc(name, func(r rune) bool { return r == '.' || searchSpace(r) })
 	dot := strings.LastIndexByte(name, '.')
@@ -108,8 +100,6 @@ func fileExtension(name string) string {
 	return foldCase(name[dot+1:])
 }
 
-// ParseForbiddenExtensions reads the setting of the forbidden extensions (`lire_extensions`), the default list when it
-// names none.
 func ParseForbiddenExtensions(text string) []string {
 	out := []string{}
 	for _, part := range strings.FieldsFunc(lowerText(text), func(r rune) bool { return r == ',' || r == ';' || searchSpace(r) }) {
@@ -123,7 +113,6 @@ func ParseForbiddenExtensions(text string) []string {
 	return out
 }
 
-// LocalFile is a file to attach as the disk shows it. Path is the one given, RealPath the one it resolves to.
 type LocalFile struct {
 	Path      string
 	RealPath  string
@@ -134,8 +123,7 @@ type LocalFile struct {
 	IsLink    bool
 }
 
-// LocalFileRules is what the files are checked against. An empty list of extensions is the default one, unless
-// SkipExtensionCheck is set (`inspecter_piece` with `()` for `--file`).
+// An empty extension list means the default one, unless SkipExtensionCheck is set.
 type LocalFileRules struct {
 	Home                string
 	System              System
@@ -143,14 +131,13 @@ type LocalFileRules struct {
 	SkipExtensionCheck  bool
 }
 
-// EvaluateAttachment answers every reason why a local file may not be attached (`controler_piece`).
 func EvaluateAttachment(file LocalFile, rules LocalFileRules, tr *Translator) []Refusal {
 	refusals := []Refusal{}
 	refuse := func(key string, params ...Param) {
 		refusals = append(refusals, Refusal{Code: CodeAttachmentForbidden, RuleFirst: true, Rule: tr.T("msg.mail.rule_attachments"),
 			Reason: file.Path + " : " + tr.T(key, params...)})
 	}
-	// A path that resolves to nothing known cannot be compared with the forbidden folders.
+	// An unresolved path cannot be compared with the forbidden folders: refuse it.
 	if _, resolved := foldedPath(file.RealPath, rules.System); !file.Exists || !resolved {
 		refuse("msg.mail.file_not_found")
 		return refusals
@@ -167,7 +154,6 @@ func EvaluateAttachment(file LocalFile, rules LocalFileRules, tr *Translator) []
 			break
 		}
 	}
-	// The name the recipient reads, and the ones the disk knows.
 	names := []string{file.Name, baseName(file.Path), baseName(file.RealPath)}
 	if slices.ContainsFunc(names, looksLikeSecretName) {
 		refuse("msg.mail.secret_like_name")
@@ -194,13 +180,11 @@ func EvaluateAttachment(file LocalFile, rules LocalFileRules, tr *Translator) []
 	return refusals
 }
 
-// baseName is the last part of a path, whichever separator it is written with.
 func baseName(file string) string {
 	return file[strings.LastIndexAny(file, `/\`)+1:]
 }
 
-// totalSize adds sizes up. A negative size, or a sum that does not fit, is the largest one: it is refused, never
-// wrapped around.
+// A negative size or an overflowing sum becomes the largest value, so it is refused, never wrapped.
 func totalSize(sizes []int64) int64 {
 	total := int64(0)
 	for _, size := range sizes {
@@ -212,7 +196,6 @@ func totalSize(sizes []int64) int64 {
 	return total
 }
 
-// EvaluateAttachmentsTotal refuses files that are too big together (`controler_total_pieces`).
 func EvaluateAttachmentsTotal(sizes []int64, tr *Translator) []Refusal {
 	total := totalSize(sizes)
 	if total <= MailFilesTotalMax {
@@ -222,7 +205,7 @@ func EvaluateAttachmentsTotal(sizes []int64, tr *Translator) []Refusal {
 		IntParam("taille", total/mebibyte), IntParam("max", MailFilesTotalMax/mebibyte))}}
 }
 
-// AttachmentsTotalWarning is the warning on files that are big together, "" below the notice (`avertissement_total`).
+// Empty string below the notice.
 func AttachmentsTotalWarning(sizes []int64, tr *Translator) string {
 	total := totalSize(sizes)
 	if total <= mailFilesTotalNotice {
@@ -231,16 +214,14 @@ func AttachmentsTotalWarning(sizes []int64, tr *Translator) string {
 	return tr.T("msg.mail.total_warning", IntParam("total", total/mebibyte), IntParam("seuil", mailFilesTotalNotice/mebibyte))
 }
 
-// NeedsUploadSession reports whether a file of this size is sent in parts (`par_session`).
 func NeedsUploadSession(size int64) bool { return size > MailDirectFileMax }
 
-// MailPartSize is the size of one part of an upload session.
 const MailPartSize = mailPartSize
 
-// ByteRange is one part of a file, both ends included.
+// Part of a file; First and Last are both inclusive byte offsets.
 type ByteRange struct{ First, Last int64 }
 
-// UploadParts cuts a file into the parts of an upload session (`morceaux`). A file above the limit has none.
+// A file above the limit has no parts.
 func UploadParts(size int64) []ByteRange {
 	parts := []ByteRange{}
 	if size > MailFileMax {
@@ -252,14 +233,12 @@ func UploadParts(size int64) []ByteRange {
 	return parts
 }
 
-// SealBytes is the seal of the content of a file (`sha256_octets`).
 func SealBytes(content []byte) string {
 	sum := sha256.Sum256(content)
 	return hex.EncodeToString(sum[:])
 }
 
-// MailFile is a file of a mail: an attachment, or an image in the body when it has a content id. Seal is the SHA-256 of
-// its content, "" for a file of a draft read back, which the source does not give.
+// Seal is "" for a file read back from a draft: the source does not give it.
 type MailFile struct {
 	Name      string
 	Size      int64
@@ -267,10 +246,8 @@ type MailFile struct {
 	ContentID string
 }
 
-// IsInline reports whether a file is an image in the body (`est_en_ligne`).
 func (f MailFile) IsInline() bool { return f.ContentID != "" }
 
-// compareMailFiles orders files by name, size, seal and content id, as Python orders their signature.
 func compareMailFiles(a, b MailFile) int {
 	if order := strings.Compare(a.Name, b.Name); order != 0 {
 		return order
@@ -287,8 +264,7 @@ func compareMailFiles(a, b MailFile) int {
 	return strings.Compare(a.ContentID, b.ContentID)
 }
 
-// CompareSealedFiles is how the files that leave differ from the confirmed ones (`comparer_pieces_fichiers`); empty when
-// they are the same. The same name and size with another content is a difference, and so is a file without a seal.
+// A file without a seal always differs: a same name and size is not enough.
 func CompareSealedFiles(confirmed, actual []MailFile, tr *Translator) []string {
 	signatures := func(files []MailFile) []MailFile {
 		out := make([]MailFile, len(files))
@@ -337,8 +313,7 @@ func CompareSealedFiles(confirmed, actual []MailFile, tr *Translator) []string {
 	return gaps
 }
 
-// compatibleSizes reports whether the size of a file in a draft fits the announced one (`tailles_compatibles`): the
-// source counts some encoding on top, 10 % and 2 KiB at most.
+// The draft may add encoding overhead: at most 10 % and 2 KiB over the announced size.
 func compatibleSizes(announced, actual int64) bool {
 	if announced < 0 || actual < 0 {
 		return false
@@ -347,8 +322,7 @@ func compatibleSizes(announced, actual int64) bool {
 	return math.Abs(float64(actual-announced)) <= 2048+margin
 }
 
-// CompareDraftAttachments is how the attachments of the draft read back differ from the announced ones
-// (`comparer_pieces`). The same name twice counts twice.
+// Duplicates count: the same name twice must match twice.
 func CompareDraftAttachments(announced, draft []MailFile, tr *Translator) []string {
 	remaining := slices.Clone(draft)
 	gaps := []string{}

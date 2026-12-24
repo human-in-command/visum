@@ -1,8 +1,3 @@
-// A first message, a send with no original message (ported from `envoyer` of `assistant/services_chat.py`): to a
-// person with `--person`, or the send of a proposal that answers no message. Pure: the refusals proper to a first
-// message, the calls a conversation not created yet would take, the answer of the dry run and the answer of a send
-// that went out, in Python's key order.
-
 //nolint:misspell // the internal keys and values are French, translated at the boundary
 package core
 
@@ -11,12 +6,9 @@ import (
 	"unicode/utf8"
 )
 
-// CodeUncertainSendInChat refuses a first message while a send of its conversation has an uncertain outcome (exit 3).
 const CodeUncertainSendInChat = "send_uncertain"
 
-// FirstSendSummary is what the dry run of a first message reports. People are the names of the recipients; NewChat
-// says the conversation is not created yet. Plain is a connector that sends plain text, Limit its own length limit
-// (zero without), HTML the body otherwise. Creation is the conversation to create, nil for an existing one.
+// Limit is 0 without a length limit; Creation is nil for an existing conversation.
 type FirstSendSummary struct {
 	Mode        SendMode
 	DefaultMark string
@@ -37,7 +29,6 @@ type FirstSendSummary struct {
 	Moved       []Value
 }
 
-// FirstSendSummaryValue is the data of the dry run of a first message, in Python's key order.
 func FirstSendSummaryValue(s FirstSendSummary, tr *Translator) Value {
 	refusals := make([]Value, len(s.Refusals))
 	for i, r := range s.Refusals {
@@ -94,8 +85,7 @@ func FirstSendSummaryValue(s FirstSendSummary, tr *Translator) Value {
 	return ObjectValue(obj)
 }
 
-// FirstSendDone is the proof of a first message that went out: the send and its proposal, the conversation it ended
-// in, what the provider answered, and what follows it. ChatRef is the conversation a creation opened, "" otherwise.
+// ChatRef is "" when no creation opened the conversation.
 type FirstSendDone struct {
 	SendID        int64
 	ProposalID    int64
@@ -113,7 +103,6 @@ type FirstSendDone struct {
 	MemoryPrompts *OrderedObject
 }
 
-// FirstSendDoneValue is the answer of a first message that went out: the dry run, then the proof of the write.
 func FirstSendDoneValue(summary FirstSendSummary, done FirstSendDone, tr *Translator) Value {
 	out := FirstSendSummaryValue(summary, tr).Object
 	ref, status, chat, html := NullValue(), NullValue(), NullValue(), NullValue()
@@ -151,9 +140,7 @@ func FirstSendDoneValue(summary FirstSendSummary, done FirstSendDone, tr *Transl
 	return ObjectValue(out)
 }
 
-// FirstSendChecks are the facts the refusals proper to a first message read: the target a conversation of two not
-// created yet would be opened with (nil otherwise), the refusals of a group not created yet, and the send of the
-// conversation whose outcome is still uncertain (nil without).
+// PairTarget is nil unless a conversation of two is to be created; UncertainSend is nil without one.
 type FirstSendChecks struct {
 	PairTarget    *ChatTarget
 	GroupRefusals []string
@@ -161,8 +148,6 @@ type FirstSendChecks struct {
 	TargetSealed  bool // the person the first message is addressed to is sealed: refuse person_sealed
 }
 
-// FirstSendRefusals are the refusals proper to a first message: a conversation that cannot be created, and a send of
-// the conversation whose outcome nobody resolved yet.
 func FirstSendRefusals(c FirstSendChecks, tr *Translator) []Refusal {
 	refusals := sealedPersonRefusals(c.TargetSealed, tr)
 	if c.PairTarget != nil && c.PairTarget.Refusal != "" {
@@ -181,8 +166,7 @@ func FirstSendRefusals(c FirstSendChecks, tr *Translator) []Refusal {
 	return refusals
 }
 
-// PlannedPairCalls are the calls that open a conversation of two and post in it (`appels_prevus`), as the dry run
-// shows them; none when the person has no account to invite.
+// Empty when the person has no account to invite.
 func PlannedPairCalls(target ChatTarget, pseudoRef string, tr *Translator) Value {
 	if target.User == "" {
 		return ListValue([]Value{})
@@ -197,8 +181,7 @@ func PlannedPairCalls(target ChatTarget, pseudoRef string, tr *Translator) Value
 	})
 }
 
-// PlannedGroupCalls are the calls that open a group and post in it (`appels_prevus_groupe`): no creation when a
-// previous attempt already created it, and none at all when the group cannot be created.
+// No creation when a previous attempt already made the group, which would duplicate it.
 func PlannedGroupCalls(targets GroupTargets, pseudoRef, title, createdRef string, tr *Translator) Value {
 	if len(targets.Refusals) > 0 {
 		return ListValue([]Value{})
@@ -229,20 +212,17 @@ func PlannedGroupCalls(targets GroupTargets, pseudoRef, title, createdRef string
 		plannedBase(pseudoRef, tr)))
 }
 
-// plannedCall is one call the dry run shows.
 func plannedCall(method, path, role string, extra ...Field) Value {
 	fields := append([]Field{{Key: "methode", Value: StringValue(method)}, {Key: "chemin", Value: StringValue(path)},
 		{Key: "role", Value: StringValue(role)}}, extra...)
 	return ObjectValue(NewOrderedObject(fields...))
 }
 
-// plannedBase is the last step the dry run shows: the conversation of the store takes the identifier of the chat.
 func plannedBase(pseudoRef string, tr *Translator) Value {
 	return ObjectValue(NewOrderedObject(Field{Key: "base",
 		Value: StringValue(tr.T("msg.services_chat.call_channel_takes_id", StringParam("ref", pseudoRef)))}))
 }
 
-// WithCalls is a conversation to create, as the dry run shows it, with the calls it would take.
 func WithCalls(render, calls Value) Value {
 	if render.Kind != ValueObject {
 		return render
@@ -252,8 +232,8 @@ func WithCalls(render, calls Value) Value {
 	return ObjectValue(obj)
 }
 
-// FirstSendHTTPFailure is the failure of a first message the external system answered with a status of 300 or more,
-// nil below, in the words of `envoyer` (`msg.services_chat.http_error`): a 5xx may have left, anything else is certain.
+// nil below 300. A 5xx may have left the message, so its outcome is uncertain.
+// Anything else is certain.
 func FirstSendHTTPFailure(label string, status int, tr *Translator) error {
 	if status < 300 {
 		return nil
@@ -266,8 +246,7 @@ func FirstSendHTTPFailure(label string, status int, tr *Translator) error {
 	return failure
 }
 
-// UncertainFirstSendFailure is what a first message answers when its write may have left: the reservation is kept and
-// blocks any second send until somebody checks the conversation with these people.
+// The reservation is kept: it blocks any second send until someone checks the conversation.
 func UncertainFirstSendFailure(sendID int64, names string, cause error, tr *Translator) error {
 	detail := cause.Error()
 	if utf8.RuneCountInString(detail) > sendUncertainDetailRunes {
@@ -278,7 +257,6 @@ func UncertainFirstSendFailure(sendID int64, names string, cause error, tr *Tran
 		StringParam("detail", detail))}
 }
 
-// FirstSendReportSummary is the one-line summary of the report of an automatic first message (`auto_send_summary`).
 func FirstSendReportSummary(sendID int64, tr *Translator) string {
 	return tr.T("msg.services_chat.auto_send_summary", IntParam("envoi", sendID))
 }

@@ -6,10 +6,8 @@ import (
 	"testing"
 )
 
-// companyContext is the context of an owner whose organization owns the domain company.test.
 var companyContext = QualificationContext{InternalDomain: "company.test", OwnerName: "Ida Holm"}
 
-// unknownReader is a reader the base only knows by name and address.
 func unknownReader(change func(*PersonCard)) PersonCard {
 	card := PersonCard{ID: ptr(int64(10)), Slug: "noor-essai", Name: "Noor Essai", Addresses: []string{"noor@partner.test"}, Nature: "humain"}
 	if change != nil {
@@ -18,7 +16,6 @@ func unknownReader(change func(*PersonCard)) PersonCard {
 	return card
 }
 
-// knownReader is a reader whose trust and role are both known.
 func knownReader(change func(*PersonCard)) PersonCard {
 	return unknownReader(func(card *PersonCard) {
 		card.Trust, card.Facts = trustMedium, []QualificationFact{{Attribute: "role", Value: "lawyer"}}
@@ -28,7 +25,6 @@ func knownReader(change func(*PersonCard)) PersonCard {
 	})
 }
 
-// TestIsPersonQualified covers the two things a reader needs, and every way one of them does not count.
 func TestIsPersonQualified(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -67,7 +63,6 @@ func TestIsPersonQualified(t *testing.T) {
 	}
 }
 
-// TestQualifyPerson compares what is asked with the Python module, clue by clue.
 func TestQualifyPerson(t *testing.T) {
 	allFields := []string{QualificationFieldRole, QualificationFieldTrust, QualificationFieldTone}
 	const trust = `visum person trust noor-essai --level medium --reason "…"`
@@ -128,7 +123,6 @@ func TestQualifyPerson(t *testing.T) {
 	}
 }
 
-// TestQualifyPersonNames checks how a reader is named when the base knows little.
 func TestQualifyPersonNames(t *testing.T) {
 	for _, c := range []struct {
 		card                   PersonCard
@@ -148,7 +142,6 @@ func TestQualifyPersonNames(t *testing.T) {
 	}
 }
 
-// TestEvaluateQualification covers the gate: closed for one unknown reader or one topic to frame, open otherwise.
 func TestEvaluateQualification(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	ctx := companyContext

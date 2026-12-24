@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// allowedReactionChannel is a channel and a message every local check of a reaction lets go.
 func allowedReactionChannel(change func(*ReactionChannel)) ReactionChannel {
 	rc := ReactionChannel{ChannelSystem: "demo", ActiveSystem: "demo", ChannelType: ChannelTypeChat1a1,
 		MessageRef: "123"}
@@ -15,8 +14,6 @@ func allowedReactionChannel(change func(*ReactionChannel)) ReactionChannel {
 	return rc
 }
 
-// TestLocalReactionRefusals checks each local refusal of a reaction, in every language: a channel of another system, a
-// kind no reaction lives in, a message without a source identifier.
 func TestLocalReactionRefusals(t *testing.T) {
 	cases := []struct {
 		name string
@@ -51,7 +48,6 @@ func TestLocalReactionRefusals(t *testing.T) {
 	}
 }
 
-// TestUncertainReactionRefusal checks the refusal of a reaction on a message whose earlier reaction is uncertain.
 func TestUncertainReactionRefusal(t *testing.T) {
 	for _, lang := range []string{"en", "fr"} {
 		tr := mustTranslator(t, lang)
@@ -65,7 +61,6 @@ func TestUncertainReactionRefusal(t *testing.T) {
 	}
 }
 
-// TestReactionTargetKind checks the target kind of a reaction (`type_cible`).
 func TestReactionTargetKind(t *testing.T) {
 	cases := []struct {
 		channelType, want string

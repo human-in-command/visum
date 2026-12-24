@@ -1,5 +1,4 @@
-// The claim on a message is weighed again when a pre-flight is used (#796), whatever command uses it. Pure: the ids
-// and the claim arrive with the call.
+// The claim on a message is weighed again when a pre-flight is used, whatever command uses it (#796).
 
 package core
 
@@ -8,8 +7,6 @@ import (
 	"time"
 )
 
-// ConsumedMessageIDs are the messages named by what a use of a pre-flight writes, each once: the message of the
-// pre-flight, of the send and of its proposal.
 func ConsumedMessageIDs(ids ...*int64) []int64 {
 	var out []int64
 	for _, id := range ids {
@@ -20,8 +17,7 @@ func ConsumedMessageIDs(ids ...*int64) []int64 {
 	return out
 }
 
-// ClaimKeyID is the key a call is for a claim: the authenticated one, else the one presented (found: its id, 0 when
-// it names no active key, then nobody's claim is this call's), else 0, a call without a key.
+// found 0: the presented key names no active key, so the call holds nobody's claim.
 func ClaimKeyID(authenticated int64, presented bool, found int64) int64 {
 	switch {
 	case authenticated != 0:
@@ -35,7 +31,6 @@ func ClaimKeyID(authenticated int64, presented bool, found int64) int64 {
 	}
 }
 
-// ClaimHeldRefusal is the `message_claimed` refusal: its reason and its fix name the holder and the expiry, in loc.
 func ClaimHeldRefusal(messageID int64, claim MessageClaim, loc *time.Location, tr *Translator) *RefusalsError {
 	holder := claim.Label
 	if holder == "" {

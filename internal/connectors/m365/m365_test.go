@@ -32,24 +32,20 @@ const (
 	tokenURL      = "https://login.microsoftonline.com/" + testTenant + "/oauth2/v2.0/token"
 )
 
-// stored is the token of the tests, whose access ends after life.
 func stored(life time.Duration) core.ConnectorToken {
 	return core.ConnectorToken{Access: firstAccess, Refresh: firstRefresh, Scope: "Mail.Read User.Read",
 		ExpiresAt: contracttest.Now.Add(life)}
 }
 
-// sent is a request as the double of Microsoft received it.
 type sent struct {
 	method, address, query, credential, prefer, body string
 }
 
-// microsoft answers each request in turn, and keeps what it received.
 type microsoft struct {
 	answers []reply
 	asked   []sent
 }
 
-// reply is one answer of Microsoft, or the error of a call that got none.
 type reply struct {
 	status int
 	body   string
@@ -87,14 +83,12 @@ func answer(status int, body string, header ...string) reply {
 	return reply{status: status, body: body, header: given}
 }
 
-// account is a connector under test, with what it was given.
 type account struct {
 	*Connector
 	tokens *contracttest.Tokens
 	pauses []time.Duration
 }
 
-// openAccount opens a connector on a transport; a nil token is a connection that was never made.
 func openAccount(t *testing.T, transport http.RoundTripper, token *core.ConnectorToken, settings map[string]string) *account {
 	t.Helper()
 	encoded, err := json.Marshal(settings)
@@ -256,7 +250,7 @@ func TestOwnerIsReadOnce(t *testing.T) {
 			!slices.Equal(owner.Addresses, []string{"camille.demo@example.com", "camille@tenant.example.com"}) {
 			t.Errorf("got %+v", owner)
 		}
-		owner.Addresses[0] = "changed@example.com" // a caller changes its own copy
+		owner.Addresses[0] = "changed@example.com"
 	}
 	if problems := tape.Problems(); len(problems) != 0 {
 		t.Error(problems)
@@ -304,7 +298,6 @@ func TestRenewalAsksMicrosoftAndStoresItsAnswer(t *testing.T) {
 	if provider.asked[1].credential != "Bearer "+secondAccess {
 		t.Error("the read does not leave with the new token")
 	}
-	// What Microsoft does not give again is kept.
 	next := opened.token(t)
 	if next.Access != secondAccess || next.Refresh != firstRefresh || next.Scope != worn.Scope ||
 		!next.ExpiresAt.Equal(contracttest.Now.Add(3599*time.Second)) {

@@ -1,5 +1,4 @@
-// The client keys an agent presents to call Visum: the generation of a fresh key, the SHA-256 the store keeps, and the
-// constant-time verification of a presented key against that hash. A key itself never reaches the store.
+// A key itself never reaches the store: only its SHA-256 hash is kept.
 
 package core
 
@@ -16,18 +15,15 @@ import (
 	"unicode/utf8"
 )
 
-// Refusals of a client-key label, told apart for the tests and the message the CLI shows.
 var (
 	ErrClientKeyLabelEmpty   = errors.New("the label is empty")
 	ErrClientKeyLabelTooLong = errors.New("the label is longer than 80 characters")
 	ErrClientKeyLabelControl = errors.New("the label holds a control character")
 )
 
-// clientKeyLabelMax is the longest label an owner may give a key, in runes.
+// Longest label, in runes.
 const clientKeyLabelMax = 80
 
-// ValidateClientKeyLabel reads the label an owner gives a new client key: trimmed, never empty,
-// never longer than 80 runes, never holding a control character.
 func ValidateClientKeyLabel(raw string) (string, error) {
 	label := strings.TrimSpace(raw)
 	switch {
@@ -45,20 +41,17 @@ func ValidateClientKeyLabel(raw string) (string, error) {
 }
 
 const (
-	// codeClientKeyRequired answers a call that carries no client key.
 	codeClientKeyRequired = "client_key_required"
-	// codeClientKeyInvalid answers a key that matches no active one: wrong or revoked are the same answer.
+	// Wrong and revoked keys give the same answer, so a caller never learns which.
 	codeClientKeyInvalid = "client_key_invalid"
-	// clientKeyPrefix starts every generated key; the owner recognises a key by the short prefix after it.
-	clientKeyPrefix = "vk_"
-	// clientKeyPrefixLen is the length of the public prefix of a key, the first characters after clientKeyPrefix.
+	clientKeyPrefix      = "vk_"
+	// Characters of the public prefix, after clientKeyPrefix.
 	clientKeyPrefixLen = 8
-	// clientKeyBytes is the entropy of a generated key, read from crypto/rand.
+	// Bytes of entropy, read from crypto/rand.
 	clientKeyBytes = 32
 )
 
-// GenerateClientKey makes a fresh client key: 32 random bytes, base64url without padding, prefixed `vk_`. It returns
-// the plain key (shown once to the owner), its short public prefix, and the SHA-256 hash the store keeps.
+// The plain key is shown once to the owner and never stored; only its hash is.
 func GenerateClientKey() (plain, prefix, hash string, err error) {
 	raw := make([]byte, clientKeyBytes)
 	if _, err := rand.Read(raw); err != nil {
@@ -68,7 +61,6 @@ func GenerateClientKey() (plain, prefix, hash string, err error) {
 	return plain, KeyPrefix(plain), HashClientKey(plain), nil
 }
 
-// KeyPrefix is the short public prefix of a key, the characters the owner reads to recognise it.
 func KeyPrefix(plain string) string {
 	if len(plain) <= len(clientKeyPrefix) {
 		return ""
@@ -80,15 +72,13 @@ func KeyPrefix(plain string) string {
 	return rest
 }
 
-// HashClientKey is the lowercase hex SHA-256 of a key, the only form the store keeps.
+// Lowercase hex; the only form the store keeps.
 func HashClientKey(plain string) string {
 	sum := sha256.Sum256([]byte(plain))
 	return hex.EncodeToString(sum[:])
 }
 
-// VerifyClientKey checks a presented key against the hash the store keeps and its revocation time. An empty key is
-// `client_key_required`; a wrong key and a revoked one are both `client_key_invalid`, never telling which. The
-// comparison of the hashes runs in constant time.
+// Wrong and revoked keys answer alike, and the hashes are compared in constant time.
 func VerifyClientKey(plain, storedHash, revokedAt string) error {
 	if plain == "" {
 		return &AppError{Code: codeClientKeyRequired, Reason: "no client key presented"}
@@ -99,11 +89,8 @@ func VerifyClientKey(plain, storedHash, revokedAt string) error {
 	return nil
 }
 
-// AuditCaller is the caller tag the write audit records in `historique.appelant` (#673), beside the
-// strict actor of `historique.par`: the label and public prefix of the client key that authenticated
-// the call, and the uid of the calling process through the Visum socket. With neither — the default
-// local open mode — it returns the empty string, stored NULL. It never holds the key itself or its
-// hash.
+// Empty (stored NULL) with neither a key nor a socket uid, the default open mode.
+// Never holds the key itself or its hash.
 func AuditCaller(keyLabel, keyPrefix, peerUID string) string {
 	switch {
 	case keyLabel == "" && peerUID == "":

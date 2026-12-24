@@ -7,10 +7,6 @@ import (
 
 func reachID(v int64) *int64 { return &v }
 
-// reachFixture: space 1 holds accounts 10 and 11, space 2 holds account 20. Conversations: 100 on account 10,
-// 101 on account 11, 200 on account 20, 300 with no account in space 1, 301 with no account in space 2, 302 with
-// neither. Events: 1 on conversation 100, 2 on account 20 without a conversation, 3 in space 1 with neither, 4 with
-// nothing at all.
 func reachFixture() ([]ReachAccount, []ReachChannel, []ReachEvent) {
 	accounts := []ReachAccount{
 		{ID: 10, SpaceID: 1, Slug: "work-mail", Identifier: "me@work.example"},
@@ -78,11 +74,9 @@ func TestResolveReachOfAnAccount(t *testing.T) {
 	if got := SortedIDs(r.Spaces); !reflect.DeepEqual(got, []int64{2}) {
 		t.Errorf("an account makes its space visible: %v", got)
 	}
-	// 301 has no account and sits in space 2: the space is visible, not named, so the conversation stays out
 	if got := SortedIDs(r.Channels); !reflect.DeepEqual(got, []int64{200}) {
 		t.Errorf("conversations of account 20: %v", got)
 	}
-	// event 1 names account 20 but hangs from conversation 100, which is out of reach: the conversation decides
 	if got := SortedIDs(r.Events); !reflect.DeepEqual(got, []int64{2}) {
 		t.Errorf("events of account 20: %v", got)
 	}

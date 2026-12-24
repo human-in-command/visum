@@ -1,8 +1,4 @@
-// The `required_actions` block of `wakeup show` (ported from `_actions_requises` in
-// `assistant/services_etat.py` and `assistant/noyau/actions_requises.py`): what still has to be
-// done about the messages a command has just shown. Pure: the order, the omission, the line shapes
-// and the choice of the messages that lack a topic. The reading is done by the store, in the
-// database only, never through an external router.
+// Reads come from the database only, never through an external router.
 //
 //nolint:misspell // the internal keys of the answer are French, byte for byte with Python
 package core
@@ -12,12 +8,10 @@ import (
 	"strings"
 )
 
-// RequiredActionKeys is the order of the keys of the block (`CLES`).
 var RequiredActionKeys = []string{
 	"to_qualify", "groups_to_decide", "unread_attachments", "topic_to_frame", "routing_to_qualify",
 }
 
-// RequiredPerson is an author still to qualify.
 type RequiredPerson struct {
 	PersonID   int64
 	Slug       string
@@ -25,20 +19,17 @@ type RequiredPerson struct {
 	Identifier string
 }
 
-// RequiredPieces is a message with attachments not read yet, or not listed yet.
 type RequiredPieces struct {
 	MessageID int64
 	Unread    []int64
 	ToList    string // the note saying the list is missing, "" when it is not
 }
 
-// RequiredTopic is a message of someone else with no topic yet, with the topics it may be about.
 type RequiredTopic struct {
 	MessageID int64
 	Topics    []string
 }
 
-// RequiredRouting is a topic whose repository is not qualified yet.
 type RequiredRouting struct {
 	TopicID int64
 	Slug    string
@@ -47,7 +38,7 @@ type RequiredRouting struct {
 	Gaps    []string
 }
 
-// RequiredActionsInput carries what the store read; an empty list leaves its key out.
+// An empty list leaves its key out.
 type RequiredActionsInput struct {
 	People  []RequiredPerson
 	Groups  []string
@@ -56,7 +47,6 @@ type RequiredActionsInput struct {
 	Routing []RequiredRouting
 }
 
-// TopicCandidate is what decides whether a message needs a topic.
 type TopicCandidate struct {
 	TopicID     *int64
 	Sender      *string
@@ -64,8 +54,6 @@ type TopicCandidate struct {
 	ChannelType string
 }
 
-// MessageNeedsTopic says whether a message of someone else, still open, is to be given a topic: not one
-// the owner wrote, not an ignored or closed one, not a note to oneself.
 func MessageNeedsTopic(m TopicCandidate) bool {
 	if m.TopicID != nil {
 		return false
@@ -79,13 +67,11 @@ func MessageNeedsTopic(m TopicCandidate) bool {
 	return true
 }
 
-// DebtCommands are the two commands that qualify a person: a trust level, then who they are.
 func DebtCommands(slug string, tr *Translator) []string {
 	return []string{trustCommand(slug, trustMedium, tr), factCommand(slug, "", tr)}
 }
 
-// RepoGaps is what a repository lacks to be routable (`lacunes`), in the language of the messages. A
-// pseudo-repository lacks nothing.
+// A pseudo-repository lacks nothing.
 func RepoGaps(repoName string, machines []RoutingMachine, agents []RoutingAgent, tr *Translator) []string {
 	gaps := []string{}
 	if IsPseudoRepo(repoName) {
@@ -111,8 +97,6 @@ func anyMachinePath(machines []RoutingMachine) bool {
 	return false
 }
 
-// BuildRequiredActions assembles the block: the non-empty keys, in order. The second result is false
-// when there is nothing to do.
 func BuildRequiredActions(in RequiredActionsInput, tr *Translator) (OrderedObject, bool) {
 	values := map[string][]Value{
 		"to_qualify":         requiredPeopleValues(in.People, tr),

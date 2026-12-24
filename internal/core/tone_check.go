@@ -1,7 +1,4 @@
-// The tone check of a draft (ported from `assistant/noyau/tone.py`, visum#20): how far the form of a draft is from
-// what the owner usually writes in the same kind of conversation. It reads the form alone (lists, bold, headings,
-// semicolons, exclamation marks, emoji, length), so it holds in any language; a prior per channel type stands in for a
-// thin history, and the style rules the owner validated adjust it. Pure, and never a refusal: an alert is a warning.
+// Never a refusal: an alert is only a warning. (visum#20)
 
 package core
 
@@ -15,7 +12,6 @@ import (
 )
 
 const (
-	// ToneAlertThreshold is the score from which a draft alerts, calibrated on real history (see the Python module).
 	ToneAlertThreshold = 0.30
 
 	tonePriorStrength    = 5.0  // messages the prior weighs as
@@ -47,10 +43,8 @@ const (
 	toneRareEmojiCap     = 0.05
 )
 
-// toneFeatures are the features a text has or has not, in the order their contributions are summed.
 var toneFeatures = []string{toneBullets, toneColonList, toneBold, toneHeadings, toneSemicolons, toneExclamation, toneEmoji}
 
-// toneStructural are the features that need line breaks to be seen.
 var toneStructural = []string{toneBullets, toneColonList, toneHeadings}
 
 // toneWeights sum to one, so a score lies between 0 and 1.
@@ -59,13 +53,12 @@ var toneWeights = map[string]float64{
 	toneSemicolons: 0.07, toneExclamation: 0.05, toneEmoji: 0.06,
 }
 
-// tonePrior is the usual rate of each feature, in the order of toneFeatures, and the usual length in characters.
+// The usual length is in characters; the rates follow the order of toneFeatures.
 type tonePrior struct {
 	rates  [7]float64
 	length float64
 }
 
-// tonePriors are the priors by channel type; any other type reads toneDefaultPrior.
 var tonePriors = map[string]tonePrior{
 	ChannelTypeChat1a1:   {[7]float64{0.03, 0.02, 0.02, 0.01, 0.03, 0.15, 0.15}, 80},
 	ChannelTypeGroupChat: {[7]float64{0.05, 0.03, 0.03, 0.01, 0.03, 0.15, 0.15}, 100},
@@ -76,7 +69,7 @@ var tonePriors = map[string]tonePrior{
 
 var toneDefaultPrior = tonePrior{[7]float64{0.05, 0.04, 0.04, 0.02, 0.04, 0.15, 0.12}, 120}
 
-// The form patterns. Where Python looks around a mark, the pattern takes the neighbour in: only the presence counts.
+// Python's look-around is replaced by the neighbour: only the presence of a mark counts.
 var (
 	toneURLPattern         = regexp.MustCompile(`(?i)https?://` + guardNotSpace + `+|mailto:` + guardNotSpace + `+`)
 	toneEntityPattern      = regexp.MustCompile(`&[A-Za-z0-9#]+;`)
@@ -90,35 +83,29 @@ var (
 	toneExclamationPattern = regexp.MustCompile(`!(?:[^=]|$)`)
 )
 
-// toneEmojiPoints are the emoji outside the ranges of isToneEmoji.
 var toneEmojiPoints = map[rune]bool{
 	0x203C: true, 0x2049: true, 0x231A: true, 0x231B: true, 0x2328: true, 0x23CF: true,
 	0x2B50: true, 0x2B55: true, 0x3030: true, 0x303D: true, 0x3297: true, 0x3299: true,
 }
 
-// isToneEmoji reports whether a character is an emoji, ordinary punctuation aside.
 func isToneEmoji(r rune) bool {
 	return (r >= 0x1F300 && r <= 0x1FAFF) || (r >= 0x2600 && r <= 0x27BF) || (r >= 0x1F1E6 && r <= 0x1F1FF) ||
 		(r >= 0x23E9 && r <= 0x23FA) || toneEmojiPoints[r]
 }
 
-// ContainsEmoji reports whether a text holds an emoji.
 func ContainsEmoji(text string) bool { return strings.IndexFunc(text, isToneEmoji) >= 0 }
 
-// normalizeLineEnds gives a text one kind of line break and no outer blank.
 func normalizeLineEnds(text string) string {
 	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
 	return strings.TrimFunc(text, searchSpace)
 }
 
-// ToneTraits is the form of a text: the features it has, by name, and its length in characters.
+// Length is in characters.
 type ToneTraits struct {
 	Present map[string]bool
 	Length  int
 }
 
-// ExtractToneTraits reads the form of a text (`extraire_traits`). One bullet makes a list; a numbered line alone does
-// not, unless a colon introduces it.
 func ExtractToneTraits(text string) ToneTraits {
 	norm := normalizeLineEnds(text)
 	traits := ToneTraits{Present: map[string]bool{}, Length: countSearchRunes(norm)}
@@ -138,7 +125,7 @@ func ExtractToneTraits(text string) ToneTraits {
 	return traits
 }
 
-// ToneStyle is a style rule of the owner as the tone check reads it. Only a validated one counts.
+// Only a validated style rule counts.
 type ToneStyle struct {
 	Validation string
 	Register   string
@@ -146,14 +133,12 @@ type ToneStyle struct {
 	Emojis     string
 }
 
-// ToneReference is the usual form of the owner in a channel type.
 type ToneReference struct {
 	Rates      map[string]float64
 	Length     float64
 	SampleSize int
 }
 
-// medianLength is the median length of some texts.
 func medianLength(traits []ToneTraits) float64 {
 	lengths := []int{}
 	for _, t := range traits {
@@ -167,14 +152,11 @@ func medianLength(traits []ToneTraits) float64 {
 	return float64(lengths[middle-1]+lengths[middle]) / 2
 }
 
-// shrink mixes an observed total over n messages with a prior worth tonePriorStrength messages. The conversions keep
-// each product rounded on its own, so every processor gives the same score.
+// Each product is rounded on its own, so every processor gives the same score.
 func shrink(total, prior float64, n int) float64 {
 	return (total + float64(tonePriorStrength*prior)) / (float64(n) + tonePriorStrength)
 }
 
-// BuildToneReference computes the owner's usual form from past messages (`construire_reference`): a blank message
-// does not count, and one whose structure was lost does not count for the features that need lines.
 func BuildToneReference(history []string, channelType string, styles []ToneStyle) ToneReference {
 	prior, known := tonePriors[channelType]
 	if !known {
@@ -214,8 +196,6 @@ func BuildToneReference(history []string, channelType string, styles []ToneStyle
 	return ref
 }
 
-// applyToneStyles adjusts a reference with the validated style rules. Between two rules that contradict each other,
-// the stricter one wins.
 func applyToneStyles(ref *ToneReference, styles []ToneStyle) {
 	emojis, lengths, registers := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, style := range styles {
@@ -250,14 +230,11 @@ func applyToneStyles(ref *ToneReference, styles []ToneStyle) {
 	}
 }
 
-// ToneContribution is what one feature adds to a score.
 type ToneContribution struct {
 	Feature string
 	Value   float64
 }
 
-// ToneCheck is the verdict on a draft: its score, the threshold, whether it alerts, the features that weigh (the
-// heaviest first) and how many messages of the owner it was compared with.
 type ToneCheck struct {
 	Score         float64
 	Threshold     float64
@@ -265,8 +242,8 @@ type ToneCheck struct {
 	Features      []string
 	Contributions []ToneContribution
 	SampleSize    int
-	// NoText says the draft had nothing to measure. Python then writes a score of 0.0; with a text and no feature that
-	// weighs, it writes the whole number 0 (`ToneCheckValue`).
+	// NoText: the draft had nothing to measure, and Python writes a score of 0.0 then.
+	// With a text and no weighing feature, it writes the whole number 0 instead.
 	NoText bool
 }
 
@@ -274,13 +251,12 @@ type ToneCheck struct {
 func roundDecimals(value float64, decimals int) float64 {
 	rounded, err := strconv.ParseFloat(strconv.FormatFloat(value, 'f', decimals, 64), 64)
 	if err != nil {
-		rounded = value // an infinite or undefined value, which no score is
+		rounded = value
 	}
 	return rounded
 }
 
-// sumContributions adds the values of some contributions the way Python's `sum` does since 3.12 (Neumaier): what each
-// addition loses is kept apart and added at the end. A plain sum may fall on the other side of a rounding limit.
+// Neumaier summation as Python's sum does since 3.12: a plain sum may round across a limit.
 func sumContributions(contributions []ToneContribution) float64 {
 	total, lost := 0.0, 0.0
 	for _, c := range contributions {
@@ -295,7 +271,6 @@ func sumContributions(contributions []ToneContribution) float64 {
 	return total + lost
 }
 
-// EvaluateTone scores a draft against the owner's usual form (`evaluer_ton`). It never blocks anything.
 func EvaluateTone(text, channelType string, history []string, styles []ToneStyle, threshold float64) ToneCheck {
 	ref := BuildToneReference(history, channelType, styles)
 	traits := ExtractToneTraits(text)
@@ -336,7 +311,7 @@ func EvaluateTone(text, channelType string, history []string, styles []ToneStyle
 	return check
 }
 
-// storedToneCheck is a tone check as stored in JSON: pointers tell a missing or null value from a zero.
+// Pointers tell a missing or null value from a zero.
 type storedToneCheck struct {
 	Score         *float64            `json:"score"`
 	Threshold     *float64            `json:"threshold"`
@@ -346,8 +321,7 @@ type storedToneCheck struct {
 	SampleSize    *int                `json:"sample_size"`
 }
 
-// ParseToneCheck reads a stored tone check, false when it is missing, incomplete or corrupt: it is then computed
-// again.
+// false when it is missing, incomplete or corrupt; the check is then computed again.
 func ParseToneCheck(stored string) (ToneCheck, bool) {
 	var s storedToneCheck
 	if err := json.Unmarshal([]byte(stored), &s); err != nil {
@@ -387,8 +361,7 @@ func ParseToneCheck(stored string) (ToneCheck, bool) {
 	return check, true
 }
 
-// ReusableToneCheck gives back a stored tone check that still holds (`peut_reutiliser_cache`): complete, dated, and
-// with neither a style rule nor a message of the owner after it ("" when there is none).
+// Empty lastStyleChange or lastOwnerMessage means there is none.
 func ReusableToneCheck(stored, storedAt, lastStyleChange, lastOwnerMessage string) (ToneCheck, bool) {
 	check, ok := ParseToneCheck(stored)
 	at := strings.TrimFunc(storedAt, searchSpace)
@@ -398,7 +371,7 @@ func ReusableToneCheck(stored, storedAt, lastStyleChange, lastOwnerMessage strin
 	return check, true
 }
 
-// ToneWarning is the one-line warning of a draft that alerts (`avertissement`), "" otherwise.
+// ToneWarning is "" unless the draft alerts.
 func ToneWarning(check ToneCheck, tr *Translator) string {
 	if !check.Alert {
 		return ""

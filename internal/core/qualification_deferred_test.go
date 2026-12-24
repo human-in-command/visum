@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// owedRows are two sends to the same person, one to an address without a record, and a topic told twice.
 func owedRows() []DeferredQualification {
 	return []DeferredQualification{
 		{Kind: DeferredPerson, PersonID: ptr(int64(5)), Identifier: "noor@example.com", Label: "Noor", Slug: "noor", SendID: ptr(int64(40))},
@@ -29,7 +28,6 @@ func TestDeferredContactKey(t *testing.T) {
 	}
 }
 
-// TestDeferredFromRequest checks that everything put off is kept, once.
 func TestDeferredFromRequest(t *testing.T) {
 	if rows := DeferredFromRequest(nil, nil); len(rows) != 0 {
 		t.Errorf("no request owes %+v", rows)
@@ -58,7 +56,6 @@ func TestDeferredFromRequest(t *testing.T) {
 	}
 }
 
-// owedCommands settle what owedRows owe; the Python module gives the same.
 var owedCommands = []string{
 	`visum person trust noor --level medium --reason "…"`, `visum person fact noor --attribute owner_link --value "<role or link>" --source observed`,
 	`visum person trust New@example.com --level medium --reason "…"`, `visum person fact New@example.com --attribute owner_link --value "<role or link>" --source observed`,

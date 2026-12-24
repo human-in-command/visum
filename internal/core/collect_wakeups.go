@@ -1,8 +1,3 @@
-// Pure wake-up orchestration rules (ported from `assistant/collecte.py`): re-signaling backoff,
-// unacknowledged wake-up reminder selection, primary reason ordering, checkpoint pair filtering
-// and pending counts, initial-section detection, postponed-message JSON serialization, and the
-// WakeupNotifier port. No database, no clock, no I/O.
-
 package core
 
 import (
@@ -14,38 +9,31 @@ import (
 	"time"
 )
 
-// Wake-up signaling and re-signaling constants shared with Python (`assistant/collecte.py`).
 const (
-	FusionResignMinutes      = 10      // minimum gap before re-signaling an open wake-up
-	FusionResignOwnerMinutes = 2       // minimum gap before re-signaling an open owner wake-up
-	OpenWakeupMaxMinutes     = 60      // maximum age for an open wake-up to absorb new messages
-	ResignMaxMinutes         = 60      // cap for exponential retry backoff on failed signals
-	ReminderMinMinutes       = 60      // first reminder for a delivered unacknowledged wake-up
-	ReminderMaxMinutes       = 24 * 60 // cap for delivered wake-up reminders (24 h)
-	ResignWindowDays         = 7       // unacknowledged wake-ups older than 7 days stop re-signaling
-	ResignsPerPass           = 3       // maximum re-signals per pass so a down channel does not stall
-	NotifyDetailMaxRunes     = 300     // cap stored in `reveil.notify_detail`
+	FusionResignMinutes      = 10
+	FusionResignOwnerMinutes = 2
+	OpenWakeupMaxMinutes     = 60
+	ResignMaxMinutes         = 60
+	ReminderMinMinutes       = 60
+	ReminderMaxMinutes       = 24 * 60
+	ResignWindowDays         = 7
+	ResignsPerPass           = 3 // so a down channel does not stall
+	NotifyDetailMaxRunes     = 300
 )
 
-// Wake-up ordering and active-burst status constants shared with Python.
 var (
-	// ActiveBurstStatuses are the active message statuses included in a conversation burst.
 	ActiveBurstStatuses = []string{"nouveau", "a_lire", "a_repondre"} //nolint:misspell // stored statuses shared with Python
 
-	// WakeupReasonPriority orders every stored wake-up reason, strongest first (`PRIORITE_MOTIFS`).
 	WakeupReasonPriority = []string{
 		WakeupOwner, WakeupAutoChannel, WakeupUrgent, WakeupIncoming,
 		WakeupTopicToScope, WakeupCheckpoint, WakeupHealth,
 	}
 )
 
-// WakeupNotifier delivers one wake-up signal line after a collection pass commits.
 type WakeupNotifier interface {
 	Wake(ctx context.Context, line string) (ok bool, detail string, err error)
 }
 
-// ResignDelayMinutes returns the base wait in minutes before re-signaling an open wake-up of
-// reason (`delai_resigne_min`): 2 for owner notes, 10 for every other reason.
 func ResignDelayMinutes(reason string) int {
 	if reason == WakeupOwner {
 		return FusionResignOwnerMinutes
@@ -53,7 +41,7 @@ func ResignDelayMinutes(reason string) int {
 	return FusionResignMinutes
 }
 
-// WakeupReasonRank returns the priority index of reason in WakeupReasonPriority, or -1 if unknown.
+// -1 when the reason is unknown.
 func WakeupReasonRank(reason string) int {
 	for i, r := range WakeupReasonPriority {
 		if r == reason {
@@ -63,8 +51,7 @@ func WakeupReasonRank(reason string) int {
 	return -1
 }
 
-// PrimaryWakeupReason returns the highest-priority reason among reasons (`motif_principal`), or ""
-// when none is recognized.
+// "" when none is recognized.
 func PrimaryWakeupReason(reasons []string) string {
 	best := ""
 	bestRank := len(WakeupReasonPriority)
@@ -78,9 +65,7 @@ func PrimaryWakeupReason(reasons []string) string {
 	return best
 }
 
-// ShouldSignalWakeup reports whether a wake-up should be signaled (or re-signaled) at nowISO
-// (`doit_signer`): always true when never tried (`lastSignISO == ""`), otherwise after delayMin
-// minutes with exponential backoff on consecutive failures capped at ResignMaxMinutes.
+// An empty lastSignISO means never tried: always signaled.
 func ShouldSignalWakeup(lastSignISO, nowISO string, consecutiveFailures, delayMin int) (bool, error) {
 	if lastSignISO == "" {
 		return true, nil
@@ -107,7 +92,6 @@ func ShouldSignalWakeup(lastSignISO, nowISO string, consecutiveFailures, delayMi
 	return now.Sub(last).Seconds() >= float64(delayMin)*60, nil
 }
 
-// ResignCandidate is one unacknowledged wake-up considered for re-signaling (`reveils_a_resigner`).
 type ResignCandidate struct {
 	ID                  int64
 	Reason              string
@@ -121,9 +105,7 @@ type ResignCandidate struct {
 	Current             bool
 }
 
-// WakeupsToResign selects unacknowledged wake-ups due for retry or reminder at nowISO
-// (`reveils_a_resigner`, visum#127), ordered strongest reason first then newest id first, capped
-// at max (defaults to ResignsPerPass).
+// Strongest reason first, then newest id first (visum#127).
 func WakeupsToResign(candidates []ResignCandidate, nowISO string,
 	inWindow, checkpointOpen bool, max int) ([]ResignCandidate, error) {
 	if max <= 0 {
@@ -199,14 +181,12 @@ func resignCandidateDue(c ResignCandidate, now time.Time, nowISO string,
 	return ShouldSignalWakeup(refTime, nowISO, c.ConsecutiveFailures, ResignDelayMinutes(c.Reason))
 }
 
-// TriageStateEntry pairs a message id with its derived triage state for checkpoint backlog counts.
 type TriageStateEntry struct {
 	MessageID int64
 	State     string
 }
 
-// PendingCheckpointCount counts waiting triage items (`to_handle`, `to_confirm`, `to_read`) that no
-// successful non-checkpoint wake-up has signaled yet (`en_attente_point`, visum#24).
+// Counts items no successful non-checkpoint wake-up has signaled yet (visum#24).
 func PendingCheckpointCount(entries []TriageStateEntry, signaledIDs map[int64]bool) int64 {
 	var n int64
 	for _, e := range entries {
@@ -217,15 +197,13 @@ func PendingCheckpointCount(entries []TriageStateEntry, signaledIDs map[int64]bo
 	return n
 }
 
-// CheckpointPairMeta carries the account metadata of one triage pair for per-scope checkpoint
-// filtering (`du_point`, visum#30).
+// Account metadata per pair, for per-scope checkpoint filtering (visum#30).
 type CheckpointPairMeta struct {
 	AccountID        *int64
 	ChannelAccountID *int64
 }
 
-// FilterIndicesForCheckpoint returns the indices of pairs whose account schedule rings at point on
-// now's local weekday (`du_point`, visum#30). Pairs without a known account follow defaultSchedule.
+// Pairs without a known account follow the default schedule (visum#30).
 func FilterIndicesForCheckpoint(pairs []CheckpointPairMeta, point string, now time.Time, loc *time.Location,
 	schedulesByAccount map[int64]Schedule, defaultSchedule Schedule) []int {
 	day := pythonWeekday(ToLocal(now, loc).Weekday())
@@ -254,7 +232,7 @@ func firstNonZeroInt64(a, b *int64) int64 {
 	return 0
 }
 
-// RingsAtLabel says whether a schedule rings at the checkpoint named label (`8h`, `12h30`) on a weekday, Monday 0.
+// Weekday 0 is Monday.
 func RingsAtLabel(s Schedule, weekday int, label string) bool {
 	return containsInt(s.Days, weekday) && ringsAtTime(s.Times, label)
 }
@@ -268,8 +246,6 @@ func ringsAtTime(times []TimeOfDay, label string) bool {
 	return false
 }
 
-// InitialSectionsForPass computes which collection sections are initial (seeded as closed with no
-// wake-up) for one pass (`une_passe`).
 func InitialSectionsForPass(col Collection, seed bool) map[string]bool {
 	if seed {
 		return map[string]bool{
@@ -291,7 +267,7 @@ func InitialSectionsForPass(col Collection, seed bool) map[string]bool {
 	}
 }
 
-// postponedPayload matches the exact JSON shape stored in `message.reveil_reporte_info` by Python.
+// Must match the JSON that Python stores in `message.reveil_reporte_info`.
 type postponedPayload struct {
 	ChannelID       int64   `json:"canal_id"`
 	ChannelType     string  `json:"canal_type"`
@@ -307,7 +283,7 @@ type postponedPayload struct {
 	Answered        anyBool `json:"deja_repondu"`
 }
 
-// anyBool unmarshals JSON booleans, SQLite-style 0/1 numbers, or null (false) and marshals as bool.
+// null decodes as false; SQLite-style 0/1 numbers decode too.
 type anyBool bool
 
 func (b *anyBool) UnmarshalJSON(data []byte) error {
@@ -329,8 +305,6 @@ func (b *anyBool) UnmarshalJSON(data []byte) error {
 	}
 }
 
-// EncodePostponedMessage serializes a postponed WakeupMessage into the JSON format stored in
-// `message.reveil_reporte_info`.
 func EncodePostponedMessage(m WakeupMessage) (string, error) {
 	topics := m.TopicsToQualify
 	if topics == nil {
@@ -358,7 +332,6 @@ func EncodePostponedMessage(m WakeupMessage) (string, error) {
 	return string(bytes.TrimSuffix(buf.Bytes(), []byte("\n"))), nil
 }
 
-// DecodePostponedMessage decodes a `message.reveil_reporte_info` JSON blob written by Go or Python.
 func DecodePostponedMessage(raw string, id int64, postponedAt string) (WakeupMessage, error) {
 	var p postponedPayload
 	if err := json.Unmarshal([]byte(raw), &p); err != nil {
@@ -381,7 +354,6 @@ func DecodePostponedMessage(raw string, id int64, postponedAt string) (WakeupMes
 	}, nil
 }
 
-// TruncateRunesPrefix returns at most max runes from s.
 func TruncateRunesPrefix(s string, max int) string {
 	return truncateRunes(s, max)
 }

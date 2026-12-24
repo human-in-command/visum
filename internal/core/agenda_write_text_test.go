@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// TestCanonicalCalendarText holds the texts, the seals and the keys `assistant/noyau/agenda.py` gives to the same
-// writes, and reads each text back.
 func TestCanonicalCalendarText(t *testing.T) {
 	ida, bob := CalendarInvitee{"ida@example.com", InviteeRequired}, CalendarInvitee{"bob@example.com", InviteeRequired}
 	zoe := CalendarInvitee{"zoe@example.org", InviteeOptional}

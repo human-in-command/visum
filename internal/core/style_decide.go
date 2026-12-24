@@ -1,21 +1,13 @@
-// Pure decision rules for validating and refusing style lines (ported from `style_valider` and
-// `style_refuser` of `assistant/services_style.py`): state-conflict checks, merging `--correct`
-// overrides onto a proposal (dropping stale examples unless explicitly corrected), and the explicit
-// approval guardrail. Pure: no database, no clock, no I/O.
-
 package core
 
 import "strings"
 
-// StyleSourceOwner and StyleTrustHigh are the stored source and default validated trust of an
-// owner-decided style row, shared with Python byte for byte.
+// Stored values, shared with Python byte for byte: they must not change.
 const (
 	StyleSourceOwner = "dit_titulaire" //nolint:misspell // stored source value, shared with Python
 	StyleTrustHigh   = "haute"         //nolint:misspell // stored trust value, shared with Python
 )
 
-// CheckStyleValidatable refuses validating a style row that is already closed or not proposed
-// (`style_valider` state conflict).
 func CheckStyleValidatable(line StyleLine, tr *Translator) error {
 	tr = translatorOrEnglish(tr)
 	if line.ValidTo == "" && line.Status == StyleStatusProposed {
@@ -34,8 +26,6 @@ func CheckStyleValidatable(line StyleLine, tr *Translator) error {
 	}
 }
 
-// CheckStyleRefusable refuses declining a style row that is already closed or already refused
-// (`style_refuser` state conflict).
 func CheckStyleRefusable(line StyleLine, tr *Translator) error {
 	tr = translatorOrEnglish(tr)
 	if line.ValidTo == "" && line.Status != StyleStatusRefused {
@@ -47,10 +37,6 @@ func CheckStyleRefusable(line StyleLine, tr *Translator) error {
 	}
 }
 
-// StyleApplyCorrections parses `--correct` items, merges them onto an existing proposal (dropping
-// existing examples unless `--correct` explicitly replaces them), validates the merged proposal,
-// and returns the normalized values ready for storage. When no correction items are given, it
-// returns hasCorrections=false without error.
 func StyleApplyCorrections(line StyleLine, rawItems []string, tr *Translator) (bool, StyleProposalValues, error) {
 	if len(rawItems) == 0 {
 		return false, StyleProposalValues{}, nil
@@ -77,8 +63,7 @@ func StyleApplyCorrections(line StyleLine, rawItems []string, tr *Translator) (b
 	return true, NormalizeStyleProposal(prop), nil
 }
 
-// RequireStyleApprovalID enforces the explicit owner-approval guardrail before any style validation
-// write (`if not parole_id: raise Refus("parole_absente", ...)`).
+// Guardrail: no style validation is written without the owner's approval.
 func RequireStyleApprovalID(approvalID int64, tr *Translator) error {
 	if approvalID > 0 {
 		return nil

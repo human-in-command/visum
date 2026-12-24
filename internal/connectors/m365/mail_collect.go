@@ -1,6 +1,4 @@
-// The new mails of a pass (ported from `_collecter_mails` of `assistant/connecteurs/m365/connecteur.py`): from the most
-// recent down to a known mail, or to the instant everything is known up to. A pass that is cut before that says so, and
-// the next ones read what is left under the oldest mail it saw: no mail is ever skipped in silence.
+// A cut pass says so, and the next one reads on under the oldest mail seen: no mail is skipped in silence.
 
 package m365
 
@@ -17,39 +15,33 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// The bounds of a pass.
 const (
 	defaultMailLimit = 25
-	maxMailLimit     = 1000 // the largest page Graph gives
-	maxMailPages     = 10   // for each of the two readings: the top of the list, then what was left
-	maxSeenMails     = 500  // at least what one pass can read
-	maxSkippedPages  = 400  // without the filter: the pages read again to find where to resume
-	backlogDays      = 30   // without a known instant: how far under the oldest mail read
+	maxMailLimit     = 1000
+	maxMailPages     = 10
+	maxSeenMails     = 500
+	maxSkippedPages  = 400
+	backlogDays      = 30
 )
 
-// The cursors of the mails, shared with Python.
+// The cursors of the mails are stored under these names.
 const (
 	cursorSeen   = "mails_vus"
 	cursorResume = "mails_reprise"
 	cursorJunk   = "mails_indesirables" //nolint:misspell // stored name, shared with Python
 )
 
-// mailResume says where the reading stands: everything received up to Covered is known, and what is between it and
-// Before, when that one is set, is still to read.
 type mailResume struct {
 	Covered string `json:"jusqu_a,omitempty"`
 	Before  string `json:"avant,omitempty"`
 }
 
-// mailRun is what a reading of the list gave. It is not complete when it stopped before what is known, at the bound or
-// on the failure of a page.
 type mailRun struct {
 	mails       []graphMail
 	complete    bool
 	interrupted error
 }
 
-// mailPass reads the mails of one pass.
 type mailPass struct {
 	part
 	initial bool
@@ -58,7 +50,6 @@ type mailPass struct {
 	resume  mailResume
 }
 
-// collectMails is the section of the mails.
 func collectMails(ctx context.Context, p *pass, found *core.Collection) (bool, error) {
 	seen, stored := cursor[[]string](p.request.Cursors, cursorSeen)
 	resume, _ := cursor[mailResume](p.request.Cursors, cursorResume)
@@ -90,7 +81,6 @@ func collectMails(ctx context.Context, p *pass, found *core.Collection) (bool, e
 	return m.initial, m.saveResume(run, len(given))
 }
 
-// readNew reads the top of the list, then what the previous passes left. resume.Before moves with it.
 func (m *mailPass) readNew(ctx context.Context) (mailRun, error) {
 	limit := min(max(cmp.Or(m.request.MailLimit, defaultMailLimit), 1), maxMailLimit)
 	base := fmt.Sprintf("/me/messages?$top=%d&$orderby=receivedDateTime%%20desc&$select=%s", limit, mailFields)
@@ -103,7 +93,7 @@ func (m *mailPass) readNew(ctx context.Context) (mailRun, error) {
 	_, newest := receivedBounds(run.mails)
 	left := m.resume.Before
 	switch {
-	case !run.complete: // this gap holds the one of a previous pass, which is older
+	case !run.complete:
 		oldest, _ := receivedBounds(run.mails)
 		m.resume.Before = cmp.Or(oldest, left)
 	case left != "" && !m.initial:
@@ -126,8 +116,6 @@ func (m *mailPass) readNew(ctx context.Context) (mailRun, error) {
 	return run, nil
 }
 
-// readPages follows the list from its first page, whose failure goes up, down to a mail of known or to the instant
-// everything is known up to. The failure of a later page ends the reading on what was read.
 func (m *mailPass) readPages(ctx context.Context, firstPage func() ([]graphMail, string, error), known map[string]bool,
 	onePage bool) (mailRun, error) {
 	page, next, err := firstPage()
@@ -152,7 +140,6 @@ func (m *mailPass) readPages(ctx context.Context, firstPage func() ([]graphMail,
 	return run, nil
 }
 
-// reaches says whether a page joins what is known.
 func (m *mailPass) reaches(page []graphMail, known map[string]bool) bool {
 	for _, mail := range page {
 		if known[mail.ID] {
@@ -163,8 +150,6 @@ func (m *mailPass) reaches(page []graphMail, known map[string]bool) bool {
 	return m.resume.Covered != "" && oldest != "" && !instant(oldest).After(instant(m.resume.Covered))
 }
 
-// pageBefore is the first page of the mails received at before or earlier. Where Graph refuses the filter, the list is
-// read again from its top, down to the page that reaches this instant.
 func (m *mailPass) pageBefore(ctx context.Context, base, before string) ([]graphMail, string, error) {
 	page, next, err := getPage[graphMail](ctx, m.graph, base+"&$filter=receivedDateTime%20le%20"+escapeID(before), nil)
 	if !hasStatus(err, http.StatusBadRequest) {
@@ -180,7 +165,6 @@ func (m *mailPass) pageBefore(ctx context.Context, base, before string) ([]graph
 	return page, next, err
 }
 
-// give puts the mails to keep in what the pass found, and says which.
 func (m *mailPass) give(ctx context.Context, mails []graphMail) (map[string]bool, error) {
 	known := m.seen
 	if m.initial {
@@ -203,7 +187,6 @@ func (m *mailPass) give(ctx context.Context, mails []graphMail) (map[string]bool
 	return given, nil
 }
 
-// channel is the conversation of the mail, with the people of this mail.
 func (m graphMail) channel() core.SourceChannel {
 	people := slices.Concat(m.To, m.Cc)
 	if m.From != nil {
@@ -221,7 +204,6 @@ func (m graphMail) channel() core.SourceChannel {
 	return core.SourceChannel{Ref: m.channelRef(), Type: core.ChannelMail, Title: m.Subject, Members: members}
 }
 
-// details reads the event of an invitation and the attachments. A mail is given without what could not be read.
 func (m *mailPass) details(ctx context.Context, mail graphMail) (mailDetails, error) {
 	var details mailDetails
 	parts, err := m.parts()
@@ -256,7 +238,6 @@ func (m *mailPass) details(ctx context.Context, mail graphMail) (mailDetails, er
 	return details, nil
 }
 
-// nextSeen are the known mails, those of this pass first.
 func (m *mailPass) nextSeen(mails []graphMail, given map[string]bool) []string {
 	next, added := []string{}, map[string]bool{}
 	add := func(id string) {
@@ -276,7 +257,6 @@ func (m *mailPass) nextSeen(mails []graphMail, given map[string]bool) []string {
 	return next
 }
 
-// saveResume stores where the reading stands, and warns when something is left.
 func (m *mailPass) saveResume(run mailRun, given int) error {
 	if run.complete {
 		if m.resume.Covered == "" {
@@ -295,7 +275,6 @@ func (m *mailPass) saveResume(run mailRun, given int) error {
 	return setCursor(m.found.Cursors, cursorResume, m.resume)
 }
 
-// daysBefore is so many days before the first of these instants that can be read.
 func daysBefore(days int, instants ...string) string {
 	for _, text := range instants {
 		if at, err := core.ParseUTC(text); err == nil {
@@ -305,7 +284,6 @@ func daysBefore(days int, instants ...string) string {
 	return ""
 }
 
-// appendNew adds the mails that are not there yet.
 func appendNew(mails, more []graphMail) []graphMail {
 	present := map[string]bool{}
 	for _, mail := range mails {
@@ -328,7 +306,6 @@ func set(values []string) map[string]bool {
 	return out
 }
 
-// latest is the latest of these instants, as it was written. An absent one does not count.
 func latest(instants ...string) string {
 	best := ""
 	for _, at := range instants {
@@ -339,7 +316,6 @@ func latest(instants ...string) string {
 	return best
 }
 
-// receivedBounds are the instants of the oldest and of the newest of these mails, drafts left out, as Graph wrote them.
 func receivedBounds(mails []graphMail) (oldest, newest string) {
 	for _, mail := range mails {
 		if mail.ReceivedAt == "" || mail.Draft {

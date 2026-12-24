@@ -11,10 +11,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// statusPath is the session status of the synthetic device slot.
 var statusPath = "/devices/" + wire.QuotePath(testDeviceID) + "/status"
 
-// withLoggedIn answers the session status as logged in and hands every other request to next.
 func withLoggedIn(next stubRoundTripper) stubRoundTripper {
 	return func(req *http.Request) (*http.Response, error) {
 		if req.URL.EscapedPath() == statusPath {
@@ -35,7 +33,6 @@ func TestChatUnchanged(t *testing.T) {
 		{"last message at the cursor", map[string]any{"last_message_time": "2026-01-15T09:05:00Z"}, cursor, true},
 		{"last message before the cursor", map[string]any{"last_message_time": "2026-01-15T08:00:00Z"}, cursor, true},
 		{"same instant in another zone", map[string]any{"last_message_time": "2026-01-15T11:05:00+02:00"}, cursor, true},
-		// Times are kept to the second (core.ToUTCISO), the cursor too: a fraction inside the cursor's second is that second.
 		{"fraction inside the cursor's second", map[string]any{"last_message_time": "2026-01-15T09:05:00.5Z"}, cursor, true},
 		{"next second", map[string]any{"last_message_time": "2026-01-15T09:05:01Z"}, cursor, false},
 		{"last message after the cursor", map[string]any{"last_message_time": "2026-01-15T09:06:00Z"}, cursor, false},

@@ -1,7 +1,4 @@
-// The decision log as pure readings (ported from the register part of
-// `assistant/noyau/regles.py` and the draft note of `assistant/services_brouillon.py`): the
-// verdict of a judgment, the accuracy figure of a summary, and the note that says a draft was
-// overtaken by a later answer. Rows in, values out; nothing is stored here.
+// Rows in, values out: nothing is stored here.
 
 package core
 
@@ -23,11 +20,7 @@ const (
 	VerdictToObserve    = "a_constater"      //nolint:misspell // stored verdict shared with Python
 )
 
-// RegisterVerdict judges an automatic-send judgment ("yes" or "no", stored as its French
-// twin words) by the owner's answer. A draft validated unchanged is right whatever the
-// judgment: asking was not an error, what the owner corrects carries the lesson (#833).
-// Corrected or refused, it is wrong for being too bold when the agent judged it could send
-// alone, right when it had asked. No follow-up or no judgment is only to observe.
+// A draft validated unchanged is right whatever the judgment: asking was not an error (#833).
 func RegisterVerdict(autoJudgment, answer string) string {
 	bold := strings.EqualFold(autoJudgment, "oui")
 	if !bold && !strings.EqualFold(autoJudgment, "non") {
@@ -45,8 +38,7 @@ func RegisterVerdict(autoJudgment, answer string) string {
 	return VerdictToObserve
 }
 
-// RegisterAccuracy is the accuracy of a summary line: right over judged, rounded to two
-// decimals the way Python rounds, or nil when nothing was judged.
+// nil when nothing was judged. Rounded to two decimals as Python rounds.
 func RegisterAccuracy(right, tooBold int64) *float64 {
 	total := right + tooBold
 	if total <= 0 {
@@ -56,13 +48,11 @@ func RegisterAccuracy(right, tooBold int64) *float64 {
 	return &v
 }
 
-// DraftReply is one later answer in a conversation: who wrote it, and when (UTC ISO).
 type DraftReply struct {
 	By string
 	At string
 }
 
-// LatestDraftReply answers the latest reply written after a draft, or false when none was.
 func LatestDraftReply(replies []DraftReply, draftCreatedAt string) (DraftReply, bool) {
 	var best DraftReply
 	found := false
@@ -77,8 +67,6 @@ func LatestDraftReply(replies []DraftReply, draftCreatedAt string) (DraftReply, 
 	return best, found
 }
 
-// DraftAnnotationNote is the line that says a draft was overtaken by a later answer, in a
-// group without concluding, elsewhere as a draft to put away. The instant renders locally.
 func DraftAnnotationNote(proposalID int64, channelType string, reply DraftReply, loc *time.Location) string {
 	by := reply.By
 	if by == "titulaire" { //nolint:misspell // stored sender shared with Python

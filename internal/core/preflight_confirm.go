@@ -1,9 +1,4 @@
-// The confirmation of a pre-flight (ported from `cmd_confirmer` of `assistant/services_preflight.py`, the calendar
-// action) and the facts it reads from the stored row. Pure: the row and the call in, the refusal or the bound text out.
-//
-// The native confirmation covers the calendar action only. Everything that needs another check (a source to read
-// again, a file to read, a mail to seal) is answered by Python, decided from the stored facts before anything is
-// written or printed: a check that is not ported is never skipped, never turned into a warning.
+// A check not ported to Go is answered by Python, never skipped and never turned into a warning.
 
 package core
 
@@ -13,16 +8,11 @@ import (
 	"unicode/utf8"
 )
 
-// agendaTextPrefix starts the text a calendar pre-flight binds: the canonical text of the operation.
 const agendaTextPrefix = "agenda:"
 
-// Channel types a confirmation reads again at the source.
 var rereadChannelTypes = []string{"chat_1a1", "chat_groupe", ChannelMail}
 
-// ConfirmFacts is what is known of a confirmation before anyone answers it. ChannelType is "" when the channel is not
-// in the database. Readable says the stored mode and context could be read. SourceNative says the connector of the
-// channel is one Go answers for on chats, MailSourceNative on mail conversations. ReactionNative says the active
-// connector for reaction validation is ported to Go.
+// ChannelType is "" when the channel is not in the database.
 type ConfirmFacts struct {
 	Action           string
 	MailOperation    string
@@ -37,10 +27,7 @@ type ConfirmFacts struct {
 	ReactionNative   bool
 }
 
-// ConfirmsNatively says whether the confirmation is answered natively (`true`) or by Python. It is decided from the
-// stored facts, before anything is written or printed: a check that is not ported is never skipped. Native: calendar,
-// one-to-one or group chat messages on native sources, reactions on native chat/notes sources, and mail confirmations
-// when no unported source needs to be read again (`m365` / `gmail` stay with Python for source rereads).
+// Decided from the stored facts before anything is written: a check that is not ported is never skipped.
 func ConfirmsNatively(f ConfirmFacts) bool {
 	if !f.Readable || !storable(f.Text) || !storable(f.Seen) || !storable(f.FilePath) {
 		return false
@@ -62,11 +49,9 @@ func ConfirmsNatively(f ConfirmFacts) bool {
 	}
 }
 
-// storable says whether a text goes to the database as it is: valid UTF-8, no NUL.
 func storable(text string) bool { return utf8.ValidString(text) && !strings.ContainsRune(text, 0) }
 
-// PreflightModeFacts is the part of the stored mode a confirmation reads: the send mode, and the mandate that may
-// allow a commitment (`engagement_du_mandat`). The mode never has none.
+// The mode never has a mandate.
 type PreflightModeFacts struct {
 	Send                string
 	CommitmentMandateID *int64
@@ -74,8 +59,7 @@ type PreflightModeFacts struct {
 	MarkText            string // the text of the mark; "" when the mode says none
 }
 
-// ParsePreflightMode reads the stored mode. An empty or null mode is no mode. It is false when the mode is not what
-// Python reads.
+// An empty or null mode is no mode; false when the mode is not what Python reads.
 func ParsePreflightMode(stored string) (PreflightModeFacts, bool) {
 	var facts PreflightModeFacts
 	if strings.TrimSpace(stored) == "" {
@@ -123,8 +107,7 @@ func ParsePreflightMode(stored string) (PreflightModeFacts, bool) {
 	return facts, true
 }
 
-// ParseConfirmContext reads the stored context of a pre-flight and its alerts. An empty or null context is an empty
-// one. It is false when the context is not what Python reads.
+// An empty or null context is an empty one; false when it is not what Python reads.
 func ParseConfirmContext(stored string) (OrderedObject, []PreflightAlert, bool) {
 	empty := NewOrderedObject()
 	if strings.TrimSpace(stored) == "" {
@@ -158,7 +141,6 @@ func ParseConfirmContext(stored string) (OrderedObject, []PreflightAlert, bool) 
 	return value.Object, alerts, true
 }
 
-// storedAlert reads one alert of a stored context.
 func storedAlert(item Value) (PreflightAlert, bool) {
 	if item.Kind != ValueObject {
 		return PreflightAlert{}, false
@@ -174,8 +156,7 @@ func storedAlert(item Value) (PreflightAlert, bool) {
 	return PreflightAlert{Code: texts[0], Severity: texts[1], Text: texts[2]}, true
 }
 
-// WithSeenByAgent is the context with the summary of what the agent reviewed (`vu_par_l_agent`), kept for the audit.
-// Nothing is added when the agent said nothing.
+// Kept for the audit: nothing is added when the agent said nothing.
 func WithSeenByAgent(context OrderedObject, seen string) OrderedObject {
 	if seen == "" {
 		return context
@@ -185,23 +166,19 @@ func WithSeenByAgent(context OrderedObject, seen string) OrderedObject {
 	return out
 }
 
-// AgendaConfirmation is a calendar pre-flight about to be confirmed, with the text and the overrides of the call.
 type AgendaConfirmation struct {
 	PreflightConfirmation
 	Text      string
 	Overrides []string
 }
 
-// BoundText is the text a confirmation binds: as sealed, its SHA-256, its length in characters.
+// Size is the length in characters; Seal is the SHA-256 of the text as sealed.
 type BoundText struct {
 	Text string
 	Seal string
 	Size int
 }
 
-// ConfirmAgenda decides the confirmation of a calendar pre-flight (`cmd_confirmer`), in Python's order: a pre-flight
-// that is over, a blocking alert, a commitment nothing allows, then the text (the canonical text of the operation),
-// then the overrides of the content check (an unknown code). The answer is the refusal or the error, or the text to bind.
 func ConfirmAgenda(c AgendaConfirmation, tr *Translator) (BoundText, error) {
 	if refusals := EvaluatePreflightConfirmation(c.PreflightConfirmation, tr); len(refusals) > 0 {
 		return BoundText{}, NewRefusals(refusals...)
@@ -220,20 +197,16 @@ func ConfirmAgenda(c AgendaConfirmation, tr *Translator) (BoundText, error) {
 	return BoundText{Text: text, Seal: seal, Size: utf8.RuneCountInString(text)}, nil
 }
 
-// CancelConflict is the error of a pre-flight that cannot be cancelled (`cmd_annuler`): it is used, over, or already
-// cancelled. State is the state it has now.
 func CancelConflict(reference, state string, tr *Translator) error {
 	return &AppError{Code: "etat_conflit", //nolint:misspell // internal error code shared with Python
 		Reason: tr.T("msg.services_preflight.nothing_to_cancel",
 			StringParam("ref", reference), StringParam("etat", state))}
 }
 
-// ConfirmedNext is what the agent does next with a confirmed calendar or message pre-flight.
 func ConfirmedNext(reference string, tr *Translator) string {
 	return tr.M("msg.services_preflight.next_send", StringParam("ref", reference))
 }
 
-// ConfirmedReactionNext is what the agent does next with a confirmed reaction pre-flight.
 func ConfirmedReactionNext(messageID *int64, reference string, tr *Translator) string {
 	msgParam := StringParam("message", "None")
 	if messageID != nil {
@@ -242,7 +215,6 @@ func ConfirmedReactionNext(messageID *int64, reference string, tr *Translator) s
 	return tr.M("msg.services_preflight.next_react", msgParam, StringParam("ref", reference))
 }
 
-// PreflightAlreadyConsumed is the refusal of a pre-flight that another call used between the reading and the write.
 func PreflightAlreadyConsumed(tr *Translator) error {
 	return NewRefusals(Refusal{Code: CodePreflightAlreadyUsed, Rule: tr.T("regle.preflight"),
 		Reason: tr.T("refus.preflight.deja_consomme")})

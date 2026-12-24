@@ -1,7 +1,5 @@
-// Persistent 0600 idempotency store preventing any replay of POST /send requests across retries or restarts.
-//
-// Only the key, the SHA-256 hash of the normalized request, the generated tmp_id, and safe response metadata
-// are stored on disk: message text, recipient phone numbers, and contact details are never written.
+// Stored 0600, so no POST /send is replayed across retries or restarts.
+// Only the key, a hash, the tmp_id and safe metadata are kept: never text, numbers or contacts.
 package bridge
 
 import (
@@ -20,7 +18,6 @@ const (
 	idempotencyTTL        = 7 * 24 * time.Hour
 )
 
-// IdempotencyState tracks the lifecycle of one send key.
 type IdempotencyState string
 
 const (
@@ -30,7 +27,7 @@ const (
 	IdempotencyUncertain     IdempotencyState = "uncertain"
 )
 
-// IdempotencyRecord holds the persisted outcome of one POST /send key without storing content or phone numbers.
+// Holds the outcome of one POST /send key, never message content or phone numbers.
 type IdempotencyRecord struct {
 	Key         string           `json:"key"`
 	PayloadHash string           `json:"payload_hash"`
@@ -43,7 +40,6 @@ type IdempotencyRecord struct {
 	UpdatedAt   time.Time        `json:"updated_at"`
 }
 
-// BeginOutcome classifies the result of reserving an idempotency key before calling libgm.SendMessage.
 type BeginOutcome int
 
 const (
@@ -53,7 +49,6 @@ const (
 	BeginReplay
 )
 
-// IdempotencyStore guards POST /send so every Idempotency-Key triggers at most one upstream SendMessage call.
 type IdempotencyStore struct {
 	mu      sync.Mutex
 	path    string
@@ -66,7 +61,6 @@ type persistedIdempotencyFile struct {
 	Records []IdempotencyRecord `json:"records"`
 }
 
-// HashSendPayload computes a deterministic SHA-256 fingerprint of a normalized POST /send payload.
 func HashSendPayload(req SendRequest) string {
 	canon, _ := json.Marshal(struct {
 		ConversationID string `json:"c"`
@@ -83,9 +77,7 @@ func HashSendPayload(req SendRequest) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// NewIdempotencyStore loads an existing 0600 store from path (when non-empty and present).
-// Any record found in state in_flight after a restart is immediately promoted to uncertain so an
-// interrupted send is never replayed.
+// A record in_flight after a restart is promoted to uncertain, so an interrupted send is never replayed.
 func NewIdempotencyStore(path string, nowFn func() time.Time) (*IdempotencyStore, error) {
 	if nowFn == nil {
 		nowFn = func() time.Time { return time.Now().UTC() }
@@ -145,8 +137,7 @@ func NewIdempotencyStore(path string, nowFn func() time.Time) (*IdempotencyStore
 	return s, nil
 }
 
-// Lookup checks whether key is already known without mutating the store.
-// Returns (outcome, record, found) so callers can resolve replays/conflicts before connection checks.
+// Resolves replays and conflicts before the connection check.
 func (s *IdempotencyStore) Lookup(key, payloadHash string) (BeginOutcome, *IdempotencyRecord, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -166,7 +157,7 @@ func (s *IdempotencyStore) Lookup(key, payloadHash string) (BeginOutcome, *Idemp
 	return BeginReplay, &cp, true
 }
 
-// Begin atomically reserves key in in_flight state and persists to disk before any upstream write.
+// Persisted before any upstream write.
 func (s *IdempotencyStore) Begin(key, payloadHash, tmpID string) (BeginOutcome, *IdempotencyRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -201,7 +192,6 @@ func (s *IdempotencyStore) Begin(key, payloadHash, tmpID string) (BeginOutcome, 
 	return BeginAcquired, &cp, nil
 }
 
-// CompleteSuccess records a succeeded send (200 or 202) and persists it to disk.
 func (s *IdempotencyStore) CompleteSuccess(key string, httpStatus int, res SendResult) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -221,7 +211,7 @@ func (s *IdempotencyStore) CompleteSuccess(key string, httpStatus int, res SendR
 	return s.saveLocked()
 }
 
-// CompleteError records a terminal certain (4xx) or uncertain (5xx) failure and persists it to disk.
+// 4xx is certain, 5xx uncertain.
 func (s *IdempotencyStore) CompleteError(key string, state IdempotencyState, httpStatus int, body ErrorBody) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -240,8 +230,7 @@ func (s *IdempotencyStore) CompleteError(key string, state IdempotencyState, htt
 	return s.saveLocked()
 }
 
-// Release removes an in_flight reservation after a certain pre-send/4xx failure where nothing was sent,
-// allowing the owner to retry the same Visum pre-flight once the underlying issue is resolved.
+// Only after a certain failure: nothing was sent, so the owner may retry.
 func (s *IdempotencyStore) Release(key string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

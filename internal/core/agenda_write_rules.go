@@ -1,7 +1,3 @@
-// The rules of a calendar write (ported from `contradiction`, `engagement_requis`, `est_modifiable` and `mode_agenda` of
-// `assistant/noyau/agenda.py`): whether it contradicts what the owner decided, whether it commits them, which events may
-// be touched, and the mode it leaves under. Pure: the event, the decision and the fields in, the answer out.
-
 package core
 
 import (
@@ -9,8 +5,7 @@ import (
 	"strings"
 )
 
-// allowedCalendarAnswers is the answers a decision of the owner lets go, in the order they are cited. A decision that is
-// not listed lets none go.
+// A decision not listed lets no answer go.
 func allowedCalendarAnswers(decision string) []string {
 	switch decision {
 	case AgendaDecisionAttending:
@@ -24,7 +19,6 @@ func allowedCalendarAnswers(decision string) []string {
 	}
 }
 
-// decisionLabel is a stored decision in the words of the active language.
 func decisionLabel(decision string, tr *Translator) string {
 	if decision == "" {
 		return "?"
@@ -32,9 +26,7 @@ func decisionLabel(decision string, tr *Translator) string {
 	return tr.T("msg.agenda.decision_" + decision)
 }
 
-// CalendarContradiction is the sentence of a refusal when a reply contradicts what the owner said of the meeting, ""
-// otherwise (`contradiction`). No answer leaves either to a meeting noted as called off, even by the agent: the word of
-// the owner about it lifts that.
+// No answer leaves for a meeting noted as called off, even by the agent; only the owner's word lifts that.
 func CalendarContradiction(operation, answer string, decision *AgendaDecision, tr *Translator) string {
 	if operation != CalendarReply || decision == nil {
 		return ""
@@ -66,19 +58,14 @@ func CalendarContradiction(operation, answer string, decision *AgendaDecision, t
 	return tr.T("msg.agenda.contradiction", append(params, StringParam("answer", tr.Value(answer)), StringParam("expected", expected))...)
 }
 
-// EventModifiable reports whether an event may be modified or deleted (`est_modifiable`): a block of the assistant, or
-// an event the owner organizes. A meeting of somebody else is declined.
 func EventModifiable(ev *AgendaEvent) bool { return ev != nil && (ev.Block || ev.IsOrganizer) }
 
-// CalendarCommitment is whether a calendar write commits the owner, and why. Required is CommitmentYes or CommitmentNo.
 type CalendarCommitment struct {
 	Required string
 	Reason   string
 }
 
-// CalendarCommitmentOf says whether a write commits the owner (`engagement_requis`): accepting, answering maybe,
-// placing a block or a meeting, moving one. Declining does not, unless the owner said they are attending. An operation
-// or an answer nobody knows commits.
+// Declining does not commit, unless the owner said they attend; an unknown operation or answer commits.
 func CalendarCommitmentOf(write CalendarWrite, decision *AgendaDecision, ev *AgendaEvent, tr *Translator) CalendarCommitment {
 	yes := func(key string, params ...Param) CalendarCommitment {
 		return CalendarCommitment{Required: CommitmentYes, Reason: tr.T(key, params...)}
@@ -128,9 +115,8 @@ func CalendarCommitmentOf(write CalendarWrite, decision *AgendaDecision, ev *Age
 	}
 }
 
-// CalendarModeFor is the mode a calendar write leaves under (`mode_agenda`). Without a rule of the matrix: never for
-// what commits the owner, a proposal for the rest. A rule set by a mandate prevails, but for modifying or deleting an
-// event that is not known to be a block of the assistant: that is never automatic.
+// Without a matrix rule: never automatic for what commits the owner, a proposal for the rest.
+// A mandate rule prevails, except to modify or delete an event not known to be a block of the assistant: never automatic.
 func CalendarModeFor(mode SendMode, commitment, operation string, ev *AgendaEvent, tr *Translator) SendMode {
 	mode.Explanation = slices.Clone(mode.Explanation)
 	if mode.RuleID == nil {
@@ -148,8 +134,6 @@ func CalendarModeFor(mode SendMode, commitment, operation string, ev *AgendaEven
 	return mode
 }
 
-// CalendarOpeningRefusals refuses the opening of a pre-flight that declares no commitment for a write that commits the
-// owner.
 func CalendarOpeningRefusals(declared string, commitment CalendarCommitment, tr *Translator) []Refusal {
 	if declared == CommitmentYes || commitment.Required == CommitmentNo {
 		return []Refusal{}
@@ -158,8 +142,6 @@ func CalendarOpeningRefusals(declared string, commitment CalendarCommitment, tr 
 		Reason: tr.T("msg.services_preflight.agenda_commitment_undeclared", StringParam("raison", commitment.Reason))}}
 }
 
-// CalendarAlertRefusals refuses a calendar write for each blocking alert it meets, and for a commitment its pre-flight
-// did not declare. They add to the refusals of EvaluateCalendarWrite and of EvaluatePreflightUse.
 func CalendarAlertRefusals(alerts []PreflightAlert, declared string, commitment CalendarCommitment, tr *Translator) []Refusal {
 	refusals := []Refusal{}
 	for _, alert := range alerts {

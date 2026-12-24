@@ -1,5 +1,4 @@
-// The two header readings that decide what can be trusted or which forge wrote (visum#811): the DMARC
-// verdict of the owner's provider, and the notification reason of a forge, each forge a reviewed entry.
+// Header readings that decide what can be trusted (visum#811).
 
 package wire
 
@@ -10,8 +9,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// stripComments removes the comments and the quoted strings of a header: a sender can put `;` and
-// `dmarc=pass` inside either.
+// A sender can put `;` and `dmarc=pass` inside either.
 func stripComments(value string) string {
 	var out strings.Builder
 	depth, quoted := 0, false
@@ -35,9 +33,7 @@ func stripComments(value string) string {
 	return out.String()
 }
 
-// dmarcVerdict reads the verdict in the `Authentication-Results` of the owner's provider: the topmost
-// header, or the first one of the named authserv-id. A provider that names no server (Microsoft 365)
-// starts with its first result.
+// A provider with no authserv-id (Microsoft 365) starts with its first result.
 func dmarcVerdict(results []string, authServID string) string {
 	for _, result := range results {
 		segments := strings.Split(strings.ToLower(stripComments(result)), ";")
@@ -52,7 +48,7 @@ func dmarcVerdict(results []string, authServID string) string {
 	return core.MailAbsent
 }
 
-// segmentsVerdict is the `dmarc=` result of one header; verdicts that disagree count for nothing.
+// Verdicts that disagree count for nothing.
 func segmentsVerdict(segments []string) string {
 	verdict := ""
 	for _, segment := range segments {
@@ -78,8 +74,6 @@ func segmentsVerdict(segments []string) string {
 	return verdict
 }
 
-// githubReasons are the reasons GitHub documents, each sent as the cc address
-// `<reason>@noreply.github.com`.
 var githubReasons = map[string]string{
 	"assign": core.MailReasonAssigned, "author": core.MailReasonAuthor, "ci_activity": core.MailReasonCIActivity,
 	"comment": core.MailReasonComment, "manual": core.MailReasonManual, "mention": core.MailReasonMentioned,
@@ -89,7 +83,6 @@ var githubReasons = map[string]string{
 	"your_activity": core.MailReasonOwnActivity,
 }
 
-// gitlabReasons are the values GitLab documents for `X-GitLab-NotificationReason`.
 var gitlabReasons = map[string]string{
 	"own_activity": core.MailReasonOwnActivity, "assigned": core.MailReasonAssigned,
 	"review_requested": core.MailReasonReviewRequested, "mentioned": core.MailReasonMentioned,
@@ -110,9 +103,7 @@ func notificationReason(h mailHeaders) string {
 	return githubReason(h)
 }
 
-// githubReason reads the reason address of a mail sent from github.com: without that condition any
-// authenticated sender could forge one by copying the address. The other cc on the same domain is the
-// repository's, so a known reason wins over it.
+// Without that condition any authenticated sender could forge a reason by copying the address.
 func githubReason(h mailHeaders) string {
 	from := h.addresses("from")
 	if len(from) != 1 || !strings.HasSuffix(from[0].Mail, "@github.com") {

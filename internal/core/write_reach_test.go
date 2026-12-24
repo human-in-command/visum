@@ -1,7 +1,3 @@
-// Pure tests of what a client key with a reach may never write (#794), one for each: a conversation out of reach, an
-// account out of reach or none, a target out of reach told apart from a missing one, a cap or an approval got round,
-// and a write not opened by name. No database is opened.
-
 package core
 
 import (
@@ -12,7 +8,6 @@ import (
 	"time"
 )
 
-// scopedReach reaches account 1 (`alpha`) of space 10, and space 10 itself.
 func scopedReach() *Reach {
 	return ResolveReach([]ReachEntry{{SpaceID: 10}},
 		[]ReachAccount{{ID: 1, SpaceID: 10, Slug: "alpha"}, {ID: 2, SpaceID: 20, Slug: "beta"}}, nil, nil)
@@ -55,7 +50,6 @@ func TestScopedKeyNeverSendsThroughAnAccountOutOfReach(t *testing.T) {
 		{"unscoped key", nil, nil, true},
 	}
 	for _, c := range cases {
-		// a new mail has no conversation: the account alone decides; a conversation in reach changes nothing
 		for _, conv := range []*ReachChannel{nil, &inReach} {
 			err := WriteReach(c.reach, WriteTarget{Conversation: conv, Sends: true, Account: c.account})
 			if (err == nil) != c.ok {

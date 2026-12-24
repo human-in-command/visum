@@ -5,17 +5,14 @@ import (
 	"testing"
 )
 
-// burstDay is the day of the fixtures: burstAt completes it with an hour.
 const burstDay = "2026-12-08T"
 
 func burstAt(hour string) string { return burstDay + hour + "Z" }
 
-// otherMessage is a message of someone else in a conversation.
 func otherMessage(id int64, hour, status string, author int64) TriageMessage {
 	return TriageMessage{ID: id, ReceivedAt: burstAt(hour), Status: status, Sender: senderOther, HasSender: true, AuthorPersonID: &author}
 }
 
-// replyMessage is a reply of the owner or of the agent.
 func replyMessage(id int64, hour, sender string) TriageMessage {
 	return TriageMessage{ID: id, ReceivedAt: burstAt(hour), Status: "clos", Sender: sender, HasSender: true, FromOwner: sender == notesAuthorOwner}
 }
@@ -119,11 +116,11 @@ func TestProposalMessageIDs(t *testing.T) {
 		proposal, target int64
 		want             []int64
 	}{
-		{7, 11, []int64{11, 12}}, // the target has no proposal of its own named
-		{7, 13, []int64{12}},     // the target was put under another one since
+		{7, 11, []int64{11, 12}},
+		{7, 13, []int64{12}},
 		{8, 13, []int64{13}},
-		{9, 14, []int64{14}}, // same instant: the latest row wins
-		{7, 99, []int64{12}}, // the target is not proposed any more
+		{9, 14, []int64{14}},
+		{7, 99, []int64{12}},
 		{50, 99, []int64{}},
 	} {
 		if got := ProposalMessageIDs(c.proposal, c.target, rows); !reflect.DeepEqual(got, c.want) {
@@ -132,7 +129,6 @@ func TestProposalMessageIDs(t *testing.T) {
 	}
 }
 
-// TestMessagesClosedBySend covers what a send closes, and above all what it never does.
 func TestMessagesClosedBySend(t *testing.T) {
 	const proposed = messageStatusProposed
 	burst := func(id, message int64, hour, reason string) ProposedStatus {
@@ -175,12 +171,11 @@ func TestMessagesClosedBySend(t *testing.T) {
 	}
 }
 
-// TestReproposedMessagesStayOpen checks that a send never closes a message put to the owner again after it.
 func TestReproposedMessagesStayOpen(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		state string
-		at    string // creation of the second proposal
+		at    string
 		want  []int64
 	}{
 		{"open, created after", ProposalStateOpen, "11:30:00", []int64{11}},
@@ -206,7 +201,6 @@ func TestReproposedMessagesStayOpen(t *testing.T) {
 			t.Errorf("%s: an unreadable creation must be an error", c.name)
 		}
 	}
-	// Without the instant of the send nothing tells what came after it: the message closes, as in Python.
 	undated := SentBurst{TargetID: 13, ProposalIDs: []int64{7, 9},
 		Messages:     []TriageMessage{otherMessage(12, "10:01:00", messageStatusProposed, 5), otherMessage(13, "10:02:00", "envoye", 5)},
 		ProposedRows: []ProposedStatus{{ID: 3, MessageID: 12, At: burstAt("11:30:00"), Reason: "proposal #9"}},
@@ -218,7 +212,6 @@ func TestReproposedMessagesStayOpen(t *testing.T) {
 	if got, err := MessagesClosedBySend(undated); err != nil || len(got) != 0 {
 		t.Errorf("the same send, dated: %v, %v, want nothing", got, err)
 	}
-	// A number Go cannot hold is still another proposal: the burst does not take the message.
 	for _, reason := range []string{"proposal #99999999999999999999", "proposal #8\u0663", "proposal #8"} {
 		other := SentBurst{TargetID: 13, ProposalIDs: []int64{7}, SentAt: burstAt("10:05:00"), IncludeTarget: true,
 			Messages:     []TriageMessage{otherMessage(12, "10:01:00", messageStatusProposed, 5), otherMessage(13, "10:02:00", messageStatusProposed, 5)},
@@ -253,7 +246,6 @@ func TestSendCompleted(t *testing.T) {
 	}
 }
 
-// TestPlanBurstClosures mirrors the backfill cases of the Python tests.
 func TestPlanBurstClosures(t *testing.T) {
 	const proposed = messageStatusProposed
 	at := burstAt("10:10:00")
@@ -264,7 +256,7 @@ func TestPlanBurstClosures(t *testing.T) {
 		{ID: 43, ProposalID: 11, MessageID: 34, ChannelID: 30, SentAt: at},
 		{ID: 44, ProposalID: 12, MessageID: 36, ChannelID: 30, Kind: "reaction", HTTPStatus: ptr(200), SentAt: at},
 		{ID: 45, ProposalID: 13, MessageID: 38, ChannelID: 30, HTTPStatus: ptr(400), SentAt: at},
-		{ID: 46, HTTPStatus: ptr(200), SentAt: at}, // neither a message nor a channel
+		{ID: 46, HTTPStatus: ptr(200), SentAt: at},
 	}
 	proposals := []ProposalRecord{
 		{ID: 7, MessageID: 13, ChannelID: 10, State: ProposalStateSent}, {ID: 8, MessageID: 15, ChannelID: 10, State: ProposalStateDecided},
@@ -292,12 +284,10 @@ func TestPlanBurstClosures(t *testing.T) {
 	}
 }
 
-// TestPlanBurstClosuresOnce checks that a message closes once, with the latest send, and that one put to the owner
-// again after the send stays open.
 func TestPlanBurstClosuresOnce(t *testing.T) {
 	const proposed = messageStatusProposed
 	sends := []SendRecord{
-		{ID: 50, ProposalID: 7, HTTPStatus: ptr(201), SentAt: burstAt("10:05:00")}, // the proposal gives its message and channel
+		{ID: 50, ProposalID: 7, HTTPStatus: ptr(201), SentAt: burstAt("10:05:00")},
 		{ID: 51, ProposalID: 8, MessageID: 13, ChannelID: 10, HTTPStatus: ptr(201), SentAt: burstAt("10:10:00")},
 	}
 	proposals := []ProposalRecord{{ID: 7, MessageID: 12, ChannelID: 10, State: ProposalStateSent}, {ID: 8, MessageID: 13, ChannelID: 10, State: ProposalStateSent}}

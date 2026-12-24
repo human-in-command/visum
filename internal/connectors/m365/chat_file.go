@@ -1,6 +1,4 @@
-// The content of a file of a chat or of a team channel, in memory (ported from `telecharger_piece_chat` and
-// `telecharger_image_chat` of `assistant/connecteurs/m365/connecteur.py`). A shared file is a link of the message: Graph
-// gives for it an address that opens by itself, read without the token of the owner. A pasted image is read from Graph.
+// A shared file is a link: Graph's address opens by itself, so it is read without the owner's token.
 
 package m365
 
@@ -19,7 +17,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// imageExtensions are the extensions of the images Teams keeps.
 var imageExtensions = map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif",
 	"image/webp": ".webp", "image/bmp": ".bmp", "image/x-ms-bmp": ".bmp", "image/tiff": ".tif", "image/svg+xml": ".svg",
 	"image/heic": ".heic", "image/avif": ".avif"}
@@ -34,7 +31,6 @@ func teamChannelPath(team, channel string) string {
 	return "/teams/" + escapeID(team) + "/channels/" + escapeID(channel) + "/messages"
 }
 
-// chatMessagePath is the address of a message of a chat, of a team channel, or of a reply there.
 func (c *Connector) chatMessagePath(query core.AttachmentQuery) (string, error) {
 	if isBlankID(query.ChannelRef) || isBlankID(query.MessageRef) {
 		return "", c.fileFailure("msg.m365_connecteur.chat_attachment_not_found") //nolint:misspell // catalogue key shared with Python
@@ -50,7 +46,7 @@ func (c *Connector) chatMessagePath(query core.AttachmentQuery) (string, error) 
 	return path + escapeID(query.MessageRef), nil
 }
 
-// readChatFile reads a file of a message. The message is read first: it says where its files are.
+// The message is read first: it says where its files are.
 func (c *Connector) readChatFile(ctx context.Context, query core.AttachmentQuery, limit int64) (core.AttachmentContent, error) {
 	path, err := c.chatMessagePath(query)
 	if err != nil {
@@ -79,8 +75,7 @@ func (c *Connector) readChatFile(ctx context.Context, query core.AttachmentQuery
 	return core.AttachmentContent{}, c.fileFailure("msg.m365_connecteur.chat_attachment_not_found") //nolint:misspell // catalogue key shared with Python
 }
 
-// isHostedID says whether the id of an image can be put in a path as it is, already encoded. It comes from the HTML of
-// the message, that anybody in the chat writes: it must not lead elsewhere.
+// The id comes from the HTML that anybody in the chat writes: it must not lead elsewhere.
 func isHostedID(id string) bool {
 	decoded, err := url.PathUnescape(id)
 	return err == nil && !isBlankID(decoded) && !strings.ContainsAny(decoded, `/\?#`)
@@ -151,7 +146,6 @@ func (c *Connector) fileFailure(key string, params ...core.Param) error {
 	return &core.ConnectorError{Code: core.CodeExternal, Reason: c.environment.Translator.T(key, params...)}
 }
 
-// refusedFile tells a refusal in the words of the file, with its status.
 func (c *Connector) refusedFile(key string, err error) error {
 	status := asFailure(err).Status
 	return &core.ConnectorError{Code: core.CodeExternal, Status: status,

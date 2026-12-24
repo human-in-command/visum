@@ -1,12 +1,9 @@
-// The filter of the sealed persons on mails read at the source. Pure.
-
 package core
 
 import "strings"
 
 func sealedSourceKey(address string) string { return strings.ToLower(strings.TrimSpace(address)) }
 
-// sourceMailPeople are the addresses of one mail: its author, its recipients and every typed address.
 func sourceMailPeople(m SourceMessage) []string {
 	out := []string{}
 	add := func(address string) {
@@ -26,7 +23,6 @@ func sourceMailPeople(m SourceMessage) []string {
 	return out
 }
 
-// SourceMailAddresses are the addresses of these mails, for the lookup of the sealed persons among them.
 func SourceMailAddresses(mails []SourceMessage) []string {
 	out := []string{}
 	for _, m := range mails {
@@ -35,11 +31,9 @@ func SourceMailAddresses(mails []SourceMessage) []string {
 	return out
 }
 
-// addressedMail says a typed address is one a mail is sent to, the roles the stored reads count.
 func addressedMail(role string) bool { return role == "to" || role == "cc" || role == MailRoleBcc }
 
-// sealedSourceMail is the rule of the stored reads on one mail: its author is sealed, or everyone else than the
-// owner who writes or receives it is, at least one.
+// A mail is closed when its author is sealed, or when every other person on it than the owner is, at least one.
 func sealedSourceMail(m SourceMessage, closed, owner map[string]bool) bool {
 	others := []string{}
 	if !m.FromOwner {
@@ -70,8 +64,6 @@ func sealedSourceMail(m SourceMessage, closed, owner map[string]bool) bool {
 	return sealed
 }
 
-// LeaveOutSealedMails keeps the mails the sealed persons do not close (sealedSourceMail) and no sealed stored message
-// stands for (by its reference).
 func LeaveOutSealedMails(mails []SourceMessage, sealed, owner []string, sealedRefs map[string]bool) []SourceMessage {
 	closed, own := map[string]bool{}, map[string]bool{}
 	for _, address := range sealed {

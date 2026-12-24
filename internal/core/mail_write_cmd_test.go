@@ -1,5 +1,3 @@
-// Pure negative and positive unit tests for `EvaluateMailWrite` and supporting mail-write helpers.
-
 package core
 
 import (
@@ -206,7 +204,6 @@ func TestEvaluateMailWriteGuards(t *testing.T) {
 		},
 	} {
 		req := mailWriteValidReq()
-		// clone pointer fields mutated by tests
 		pf := *req.Preflight
 		req.Preflight = &pf
 		cm := *req.ConfirmedMail

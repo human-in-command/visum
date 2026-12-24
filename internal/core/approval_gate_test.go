@@ -15,7 +15,6 @@ func approvalTestTranslator(t *testing.T) *Translator {
 	return tr
 }
 
-// firstRefusal answers the code and reason of a refusal error, failing on any other error.
 func firstRefusal(t *testing.T, err error) (string, string) {
 	t.Helper()
 	var refusals *RefusalsError

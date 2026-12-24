@@ -1,6 +1,4 @@
-// Who is in a conversation that was just created (ported from `ecart_membres` and `ecart_membres_groupe` of
-// `assistant/noyau/chat.py`): the members read again must be exactly the owner and the people it was opened for, each
-// once, before anything is posted. Pure: the members in, the gaps out, and no gap is the only way through.
+// The members read again must be exactly the owner and the expected people, each once, before anything is posted.
 
 package core
 
@@ -9,8 +7,7 @@ import (
 	"strings"
 )
 
-// ChatMember is a member as the source gives it again. MailCertain says the source guarantees the address: one it does
-// not guarantee recognizes nobody.
+// MailCertain: the source guarantees the address; an unguaranteed one recognizes nobody.
 type ChatMember struct {
 	Name        string
 	AccountID   string
@@ -19,8 +16,7 @@ type ChatMember struct {
 	MailCertain bool
 }
 
-// label is how a member is written in a refusal (`membres.etiquette`): their address when it is safe, else the address,
-// its mark and the account.
+// The address when it is safe; else the address, its mark and the account.
 func (m ChatMember) label() string {
 	if m.Mail == "" {
 		for _, text := range []string{m.Name, m.AccountID} {
@@ -42,14 +38,12 @@ func (m ChatMember) label() string {
 	return text
 }
 
-// ChatPerson is somebody expected in a conversation: the owner, or a recipient.
 type ChatPerson struct {
 	Name      string
 	AccountID string
 	Mails     []string
 }
 
-// ExpectedPerson is the person a target was opened for, as they are looked for among the members.
 func (t ChatTarget) ExpectedPerson() ChatPerson {
 	person := ChatPerson{Name: t.Name, AccountID: t.AccountID, Mails: []string{t.Mail}}
 	if t.By == identityMail && t.Mail == "" {
@@ -63,7 +57,6 @@ func (t ChatTarget) ExpectedPerson() ChatPerson {
 	return person
 }
 
-// is reports whether a member is an expected person: by account id, else by an address the source guarantees.
 func (m ChatMember) is(person ChatPerson) bool {
 	if account := foldKey(person.AccountID); account != "" && account == foldKey(m.AccountID) {
 		return true
@@ -72,7 +65,7 @@ func (m ChatMember) is(person ChatPerson) bool {
 	return m.MailCertain && mail != "" && slices.ContainsFunc(person.Mails, func(p string) bool { return foldKey(p) == mail })
 }
 
-// strangers is the gap of the members nobody expected, none when there is none.
+// Empty when every member was expected.
 func strangers(members []ChatMember, expected []ChatPerson, tr *Translator) []string {
 	labels := []string{}
 	for _, member := range members {
@@ -86,7 +79,6 @@ func strangers(members []ChatMember, expected []ChatPerson, tr *Translator) []st
 	return []string{tr.T("msg.chat.unexpected_members", StringParam("membres", strings.Join(labels, ", ")))}
 }
 
-// PairMemberGaps is how the members read again differ from the owner and one person (`ecart_membres`).
 func PairMemberGaps(members []ChatMember, owner, person ChatPerson, tr *Translator) []string {
 	gaps := []string{}
 	if len(members) != 2 {
@@ -102,8 +94,7 @@ func PairMemberGaps(members []ChatMember, owner, person ChatPerson, tr *Translat
 	return append(gaps, strangers(members, []ChatPerson{owner, person}, tr)...)
 }
 
-// GroupMemberGaps is how the members read again differ from the owner and each recipient (`ecart_membres_groupe`):
-// nobody else, each one once. A group for fewer than two recipients is not the one that was asked for.
+// A group for fewer than two recipients is not the one asked for.
 func GroupMemberGaps(members []ChatMember, owner ChatPerson, recipients []ChatPerson, tr *Translator) []string {
 	gaps := []string{}
 	if len(recipients) < 2 {

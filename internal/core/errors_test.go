@@ -12,8 +12,7 @@ import (
 	"github.com/human-in-command/visum"
 )
 
-// jsonOf is a value as the envelope prints it: by an encoder that leaves `<`, `>` and `&` as written, as the Python
-// implementation does. The newline the encoder adds is dropped.
+// Encodes as the envelope prints: `<`, `>` and `&` unescaped, as the Python implementation does.
 func jsonOf(t *testing.T, v any) string {
 	t.Helper()
 	var b bytes.Buffer
@@ -25,7 +24,6 @@ func jsonOf(t *testing.T, v any) string {
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
-// ptr is a pointer to v: the optional facts of a block are read through pointers.
 func ptr[T any](v T) *T { return &v }
 
 func TestSplitCode(t *testing.T) {
@@ -36,7 +34,7 @@ func TestSplitCode(t *testing.T) {
 		{"usage", "usage", ""},
 		{"preflight_alerte_bloquante:mode_jamais", "preflight_alerte_bloquante", "mode_jamais"},
 		{"contenu_bloque:literal_escape", "contenu_bloque", "literal_escape"},
-		{"a:b:c", "a", "b:c"}, // only the first colon separates
+		{"a:b:c", "a", "b:c"},
 		{"a:", "a", ""},
 		{":x", "", "x"},
 	} {
@@ -72,7 +70,6 @@ func TestCatalogueHoldsTheSevenFamiliesAndEveryCode(t *testing.T) {
 		}
 	}
 
-	// The file is read whole: the loader keeps every code it declares.
 	var raw struct {
 		Codes []json.RawMessage `json:"codes"`
 	}
@@ -82,7 +79,6 @@ func TestCatalogueHoldsTheSevenFamiliesAndEveryCode(t *testing.T) {
 	if len(loaded.Codes) == 0 || len(loaded.Codes) != len(raw.Codes) {
 		t.Fatalf("%d codes loaded, %d in the file", len(loaded.Codes), len(raw.Codes))
 	}
-	// Every family has its codes, so the loops of these tests run on each of them.
 	perFamily := map[string]int{}
 	for _, e := range loaded.Codes {
 		perFamily[e.Family]++
@@ -92,7 +88,6 @@ func TestCatalogueHoldsTheSevenFamiliesAndEveryCode(t *testing.T) {
 			t.Errorf("family %s has no code", f.Name)
 		}
 	}
-	// And the package answers from this very catalogue.
 	if !reflect.DeepEqual(loaded, catalogue) {
 		t.Error("the package does not answer from the embedded catalogue")
 	}
@@ -129,7 +124,6 @@ func TestEveryCodeAnswersUnderBothNames(t *testing.T) {
 	}
 }
 
-// One code of each family, with the exit decided for it (the one the Python implementation gives).
 func TestDecidedCodes(t *testing.T) {
 	for _, c := range []struct {
 		internal, public, family string
@@ -286,7 +280,7 @@ func TestTheFirstRefusalDecides(t *testing.T) {
 			if err.Error() != c.refusals[0].Reason || block.Reason != c.refusals[0].Reason {
 				t.Errorf("reason %q, %q; want %q", err.Error(), block.Reason, c.refusals[0].Reason)
 			}
-			if len(err.Refusals) != len(c.refusals) { // every refusal is kept
+			if len(err.Refusals) != len(c.refusals) {
 				t.Errorf("%d refusals kept, want %d", len(err.Refusals), len(c.refusals))
 			}
 		})
@@ -296,7 +290,7 @@ func TestTheFirstRefusalDecides(t *testing.T) {
 func TestRefusalsAreKeptWithThePublicCode(t *testing.T) {
 	refusals := []Refusal{
 		{Code: "preflight_expire", Reason: "expired", Rule: "pre-flight"},
-		{Code: "mode_jamais", Reason: "never", Rule: "matrix", Fix: ptr("do this")}, // never printed here
+		{Code: "mode_jamais", Reason: "never", Rule: "matrix", Fix: ptr("do this")},
 		{Code: "mode_never", Reason: "already public", Rule: ""},
 		{Code: "not_in_catalogue", Reason: "unknown", Rule: ""},
 	}
@@ -374,14 +368,12 @@ func TestAFailureIsFoundThroughTheChain(t *testing.T) {
 	}
 }
 
-// The least the loader accepts, in pieces: a family, and two codes among them `usage`.
 const (
 	familyUsage = `{"name":"usage","internal":"usage","exit":2,"meaning":"meaning"}`
 	codeUsage   = `{"internal":"usage","code":"usage","family":"usage","message":"message","fix":""}`
 	codeB       = `{"internal":"a","code":"b","family":"usage","message":"message","fix":"fix"}`
 )
 
-// document is the catalogue file of the given families and codes.
 func document(families, codes string) string {
 	return `{"schema_version":1,"families":[` + families + `],"codes":[` + codes + `]}`
 }
@@ -392,7 +384,6 @@ func TestCatalogueIsRefusedWhenInvalid(t *testing.T) {
 	if loaded, err := LoadCatalogue([]byte(valid)); err != nil || len(loaded.Codes) != 2 {
 		t.Fatalf("the least catalogue is refused: %v", err)
 	}
-	// The order of the file is free.
 	if _, err := LoadCatalogue([]byte(document(familyUsage, codeB+","+codeUsage))); err != nil {
 		t.Errorf("the codes in another order are refused: %v", err)
 	}

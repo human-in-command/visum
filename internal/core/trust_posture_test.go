@@ -1,5 +1,3 @@
-// Pure tests of the trust posture (#743): which mandates are automatic and what flags they carry, and when the
-// declared-approval warning is raised. Synthetic mandates only; nothing here reads a file, a clock or a database.
 package core
 
 import (

@@ -1,7 +1,3 @@
-// Pure unit tests of the historical backfill decisions (ported from the pure cases of the Python suite of
-// `assistant/historique.py`): the window, the partition of a page, the resume decision of a source, the chat
-// filters, the budget, the conduct on a connector error and the order of the sources.
-//
 //nolint:misspell // the JSON keys and the stored values are shared with Python, byte for byte
 package core
 
@@ -67,11 +63,11 @@ func TestHistoryInWindowAndBefore(t *testing.T) {
 func TestHistoryPartition(t *testing.T) {
 	start, until, collection := "2026-07-01T00:00:00Z", "2026-10-01T00:00:00Z", "2026-09-20T00:00:00Z"
 	messages := []SourceMessage{
-		historyMsg("a", "2026-09-25T00:00:00Z"), // arrived since the collection bound: left to it
-		historyMsg("b", "2026-08-01T00:00:00Z"), // kept
-		historyMsg("c", "2026-10-05T00:00:00Z"), // past --until: outside
-		historyMsg("d", "2026-06-01T00:00:00Z"), // before the window: outside
-		historyMsg("e", "2026-09-20T00:00:00Z"), // at the bound: left to the collection
+		historyMsg("a", "2026-09-25T00:00:00Z"),
+		historyMsg("b", "2026-08-01T00:00:00Z"),
+		historyMsg("c", "2026-10-05T00:00:00Z"),
+		historyMsg("d", "2026-06-01T00:00:00Z"),
+		historyMsg("e", "2026-09-20T00:00:00Z"),
 	}
 	kept, outside, left := HistoryPartition(messages, start, until, collection)
 	if len(kept) != 1 || kept[0].Ref != "b" {
@@ -83,7 +79,6 @@ func TestHistoryPartition(t *testing.T) {
 	if len(left) != 2 || left[0].Ref != "a" || left[1].Ref != "e" {
 		t.Errorf("left to the collection: %v", left)
 	}
-	// no collection bound: only the window cuts
 	_, _, left = HistoryPartition(messages, start, until, "")
 	if len(left) != 0 {
 		t.Errorf("without a bound nothing is left to the collection: %v", left)
@@ -157,7 +152,6 @@ func TestHistoryResumeDecision(t *testing.T) {
 			t.Errorf("%s: the decision carries its reason key", c.name)
 		}
 	}
-	// an opaque saved suite is followed on a resume
 	cursor := historyCursorPtr("en_cours", "2026-08-01T00:00:00Z", start)
 	cursor.Suite = "opaque-2"
 	if got := HistoryResumeDecision(cursor, true, start); got.Suite != "opaque-2" {

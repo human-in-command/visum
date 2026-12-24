@@ -2,8 +2,6 @@ package core
 
 import "testing"
 
-// Pure: the pre-flight of a chat message exposes the HTML under the neutral key and under the former one, the same value.
-
 func TestPreflightRendersHTMLUnderBothKeys(t *testing.T) {
 	tr, err := NewTranslator("en")
 	if err != nil {

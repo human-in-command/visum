@@ -1,6 +1,3 @@
-// One pure test per mail fact of the follow rules (visum#821): how a mail carries it, how a rule reads it
-// and what is refused.
-
 package core
 
 import (
@@ -8,7 +5,6 @@ import (
 	"testing"
 )
 
-// passingMail is a fictional mail whose sender's domain passed DMARC, every field set.
 func passingMail() SourceMailFacts {
 	return SourceMailFacts{Kind: MailKindAutoReply, AutoSubmitted: MailAutoReplied, Precedence: MailPrecedenceBulk,
 		ListID: "news.example.com", Unsubscribe: MailUnsubscribeOneClick, Importance: MailImportanceHigh,
@@ -96,7 +92,6 @@ func TestExplainFollowMail(t *testing.T) {
 	if why == nil || !slices.Equal(why.Ignored, []FollowFact{FactListID, FactImportance}) {
 		t.Errorf("carried and tested: %+v", why)
 	}
-	// A personal mail with no such header: nothing of it is ignored.
 	personal := SourceMailFacts{Kind: MailKindOrdinary, AutoSubmitted: MailAbsent, Precedence: MailAbsent,
 		Unsubscribe: MailUnsubscribeNone, Importance: MailAbsent, DMARC: MailDMARCFail, NotificationReason: MailAbsent}
 	why = ExplainFollowMail(rules, mailFeatures(&personal))

@@ -1,9 +1,3 @@
-// The plan of a pass, path by path (visum#433): the main path and each subscribed client key keep their own rhythm. A
-// path has its own open wake-ups, its own last wake-up in each conversation (so its own pace) and its own idea of what
-// was already seen. The rules are the ones of PlanWakeups, run once for each path, and RouteWakeups says what of the
-// result is for that path. With no subscription there is one path and one plan, the same as before. Pure: the caller
-// reads the state and writes the plan.
-
 package core
 
 import (
@@ -11,26 +5,22 @@ import (
 	"slices"
 )
 
-// WakeupPathState is what one path holds of its own. Delivered are the postponed messages already in a wake-up of
-// this path: a message may wait for one key and have woken another, and it is not told twice to the same one.
+// Delivered: postponed messages already woken for this path, so none is told twice.
 type WakeupPathState struct {
 	OpenWakeupID      *int64
 	OpenOwnerWakeupID *int64
 	Paces             map[int64]ConversationPace
 	Bursts            map[int64][]BurstMessage
 	Delivered         map[int64]bool
-	Reports           int64          // the sends its checkpoint wake-up counts (InWakeupReports)
-	NewReports        int64          // those sent since the previous checkpoint
-	Checkpoint        *OwnCheckpoint // a key with a reach has its own; nil takes the pass's
-	Counts            *PointCounts   // a key with no reach counts its own share of the pass's checkpoint
-	// Follows is what the rules of this key decided for the messages of the pass they apply to (visum#961).
-	Follows map[int64]KeyFollow
+	Reports           int64
+	NewReports        int64
+	Checkpoint        *OwnCheckpoint // nil takes the pass's own (a key with a reach has its own)
+	Counts            *PointCounts
+	Follows           map[int64]KeyFollow
 }
 
-// KeyFollow takes the place, on the path of a key, of what the common rules decided for a message.
 type KeyFollow struct {
-	Urgency string
-	// Silent is a level that calls for nothing, mute or watch: the key does not count the message.
+	Urgency  string
 	Silent   bool
 	Incoming bool
 	ToScope  bool
@@ -44,8 +34,7 @@ func (f KeyFollow) applied(m WakeupMessage) WakeupMessage {
 	return m
 }
 
-// markOwnReasons says, on each message a key has a rule for, why that rule wakes the key, "" when it does not: a key
-// takes from the main path only what wakes it.
+// "" when the key's rule does not wake it.
 func markOwnReasons(facts map[int64]WakeupRouteMessage, own map[int64]WakeupPathState, keys []subscribedKey) {
 	for _, key := range keys {
 		for id, follows := range own[key.ID].Follows {
@@ -64,8 +53,6 @@ func markOwnReasons(facts map[int64]WakeupRouteMessage, own map[int64]WakeupPath
 	}
 }
 
-// SilentForEveryClaimant says whether all the keys that count a conversation at their checkpoint are silent on a
-// message of it, by their own rules: the main path then counts it.
 func SilentForEveryClaimant(channel int64, silent map[int64]bool, claims map[int64]map[int64]bool) bool {
 	claimants := 0
 	for key, claimed := range claims {
@@ -80,7 +67,6 @@ func SilentForEveryClaimant(channel int64, silent map[int64]bool, claims map[int
 	return claimants > 0
 }
 
-// pathFacts are the routing facts as one path reads them.
 func pathFacts(facts map[int64]WakeupRouteMessage, follows map[int64]KeyFollow) map[int64]WakeupRouteMessage {
 	if len(follows) == 0 {
 		return facts
@@ -95,23 +81,19 @@ func pathFacts(facts map[int64]WakeupRouteMessage, follows map[int64]KeyFollow) 
 	return out
 }
 
-// PointCounts is what waits at the checkpoint for one key, and the groups to read it is shown (visum#928).
 type PointCounts struct {
 	Backlog    CheckpointBacklog
 	ReadingIDs []int64
 }
 
-// WakeupPathPlan is the wake-ups one path gets, MainWakeupKey for the main one.
 type WakeupPathPlan struct {
 	KeyID   int64
 	Wakeups []PlannedWakeup
-	Point   string // the checkpoint its wake-up names
-	OwnDay  bool   // its checkpoints are sent and looked at on their own (OwnCheckpoint)
+	Point   string
+	OwnDay  bool
 	Counts  *PointCounts
 }
 
-// RoutedWakeupPlan is the decision of a pass for every path. Postponed holds what waits for at least one path. Done
-// are the messages no path waits for any more: they left, or every path they are for already had them.
 type RoutedWakeupPlan struct {
 	Paths         []WakeupPathPlan
 	Postponed     []PostponedConversation
@@ -120,9 +102,7 @@ type RoutedWakeupPlan struct {
 	HealthAlerted bool
 }
 
-// PlanWakeupsByKey plans a pass for the main path, then for each subscribed key by id. state holds what the paths
-// share and the main path's own part; own holds the part of each key, and under MainWakeupKey the Delivered of the
-// main path. A key absent from own has no open wake-up and no pace of its own.
+// A key absent from own has no open wake-up and no pace of its own.
 func PlanWakeupsByKey(state WakeupState, own map[int64]WakeupPathState, routing WakeupRouting,
 	tr *Translator) (RoutedWakeupPlan, error) {
 	keys := subscribedKeys(routing)
@@ -167,14 +147,14 @@ func PlanWakeupsByKey(state WakeupState, own map[int64]WakeupPathState, routing 
 		planned = append(planned, plannedMessageIDs(kept.Wakeups)...)
 		out.Paths = append(out.Paths, kept)
 		out.Postponed = mergePostponed(out.Postponed, pathPostponed(plan.Postponed, path, keys, routing.Messages))
-		out.GapsTold, out.HealthAlerted = plan.GapsTold, plan.HealthAlerted // the health of the collection is shared
+		out.GapsTold, out.HealthAlerted = plan.GapsTold, plan.HealthAlerted
 	}
 	out.Done = doneMessages(state.PostponedMessages, planned, out.Postponed, own, keys, routing.Messages)
 	return out, nil
 }
 
-// keepSharedCheckpoint keeps a checkpoint to the main path while sends wait on the shared cursor (visum#912): a key
-// without a reach takes the whole checkpoint but lists its own sends only, so the others are announced here, alone.
+// Kept for visum#912: while sends wait on the shared cursor, a key with no reach lists only its own,
+// so the others are announced here.
 func keepSharedCheckpoint(kept, planned []PlannedWakeup, state WakeupState, own WakeupPathState,
 	tr *Translator) []PlannedWakeup {
 	isCheckpoint := func(w PlannedWakeup) bool { return w.Reason == WakeupCheckpoint }
@@ -192,7 +172,6 @@ func keepSharedCheckpoint(kept, planned []PlannedWakeup, state WakeupState, own 
 	return append(kept, shared)
 }
 
-// wakeupPaths is the main path, then the subscribed keys.
 func wakeupPaths(keys []subscribedKey) []int64 {
 	paths := []int64{MainWakeupKey}
 	for _, key := range keys {
@@ -201,7 +180,6 @@ func wakeupPaths(keys []subscribedKey) []int64 {
 	return paths
 }
 
-// withReports is backlog with the sends of one path, those of the news included.
 func withReports(backlog CheckpointBacklog, own WakeupPathState) CheckpointBacklog {
 	backlog.Reports = own.Reports
 	if backlog.New != nil {
@@ -212,13 +190,12 @@ func withReports(backlog CheckpointBacklog, own WakeupPathState) CheckpointBackl
 	return backlog
 }
 
-// pathState is the state of a pass as one path sees it.
 func pathState(state WakeupState, path int64, own WakeupPathState) WakeupState {
 	if own.Counts != nil {
 		state.Backlog = own.Counts.Backlog
 	}
 	state.Backlog = withReports(state.Backlog, own)
-	if c := own.Checkpoint; c != nil { // the point is already open at the hours of its accounts
+	if c := own.Checkpoint; c != nil {
 		state.Checkpoint, state.CheckpointsDone, state.Backlog = c.Point, c.Done, c.Backlog
 		state.CheckpointOutsideHours = true
 	}
@@ -247,8 +224,6 @@ func pathState(state WakeupState, path int64, own WakeupPathState) WakeupState {
 	return state
 }
 
-// takingPaths are the paths a message goes to for a reason: the keys subscribed to it that may see it, or the main
-// path when there is none.
 func takingPaths(id int64, reason string, keys []subscribedKey, facts map[int64]WakeupRouteMessage) []int64 {
 	paths := []int64{}
 	if message, known := facts[id]; known {
@@ -264,7 +239,6 @@ func takingPaths(id int64, reason string, keys []subscribedKey, facts map[int64]
 	return paths
 }
 
-// postponedReason is the reason a waiting conversation would leave for.
 func postponedReason(messages []WakeupMessage) string {
 	for _, m := range messages {
 		if isOwnerExchange(m) {
@@ -274,7 +248,6 @@ func postponedReason(messages []WakeupMessage) string {
 	return strongestReason(messages)
 }
 
-// pathPostponed keeps, of the conversations a path's plan holds back, the messages that are for this path.
 func pathPostponed(postponed []PostponedConversation, path int64, keys []subscribedKey,
 	facts map[int64]WakeupRouteMessage) []PostponedConversation {
 	out := []PostponedConversation{}
@@ -294,8 +267,6 @@ func pathPostponed(postponed []PostponedConversation, path int64, keys []subscri
 	return out
 }
 
-// mergePostponed adds what waits for one path to what waits for the others: a message waits once, whatever the number
-// of paths it waits for. The owner's exchange of a conversation stays apart from its other messages, as in the plan.
 func mergePostponed(all, more []PostponedConversation) []PostponedConversation {
 	for _, p := range more {
 		at := slices.IndexFunc(all, func(have PostponedConversation) bool {
@@ -315,7 +286,6 @@ func mergePostponed(all, more []PostponedConversation) []PostponedConversation {
 	return all
 }
 
-// plannedMessageIDs are the messages of some wake-ups.
 func plannedMessageIDs(wakeups []PlannedWakeup) []int64 {
 	ids := []int64{}
 	for _, w := range wakeups {
@@ -324,8 +294,6 @@ func plannedMessageIDs(wakeups []PlannedWakeup) []int64 {
 	return ids
 }
 
-// doneMessages are the messages that stop waiting: planned now, or waiting before and already delivered to every path
-// they are for, and in both cases held back for none.
 func doneMessages(waiting []WakeupMessage, planned []int64, postponed []PostponedConversation,
 	own map[int64]WakeupPathState, keys []subscribedKey, facts map[int64]WakeupRouteMessage) []int64 {
 	held := map[int64]bool{}

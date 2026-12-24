@@ -1,5 +1,3 @@
-// The stored form of condition rules (visum#806): the mapping of one-axis rows, the round trip through
-// rows and columns, and a kept `keyword` row that never matches.
 package core
 
 import (
@@ -7,7 +5,6 @@ import (
 	"testing"
 )
 
-// The migration mapping: sender becomes person, each source_type value its fact.
 func TestFollowAxisMigrationMapping(t *testing.T) {
 	facts := map[string]FollowFact{
 		"conversation_mail": FactChannelType, "chat_1a1": FactChannelType, "chat_groupe": FactChannelType,
@@ -33,7 +30,6 @@ func TestFollowAxisMigrationMapping(t *testing.T) {
 	}
 }
 
-// assertRoundTrip maps a one-axis rule to rows, reads them back, and expects the same columns.
 func assertRoundTrip(t *testing.T, fact FollowFact, rule FollowRule) {
 	t.Helper()
 	converted, ok := FollowConditionRuleOf(rule)
@@ -79,7 +75,7 @@ func TestFollowStoredCompoundRule(t *testing.T) {
 	}
 }
 
-// A `keyword` row is kept and never matches, not even when urgent.
+// A keyword row never matches, not even when urgent.
 func TestFollowKeywordRowNeverMatches(t *testing.T) {
 	keyword := FollowRule{ID: followPtr(1), Axis: "keyword", Target: "fixture", Level: "urgent",
 		Conditions: FollowConditionsOfRows([]FollowConditionRow{{Fact: "keyword", Text: "fixture"}})}

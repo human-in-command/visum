@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// The state of the seal × each write × the owner's approval, a mandate, or neither (#914).
 func TestSealedWrites(t *testing.T) {
 	tr, err := NewTranslator("en")
 	if err != nil {

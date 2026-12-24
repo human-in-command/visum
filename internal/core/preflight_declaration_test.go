@@ -130,7 +130,6 @@ func TestEvaluatePreflightConfirmation(t *testing.T) {
 	}
 }
 
-// alertNames is the codes and severities of some alerts, in order.
 func alertNames(alerts []PreflightAlert) []string {
 	names := []string{}
 	for _, a := range alerts {

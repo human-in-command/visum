@@ -1,7 +1,4 @@
-// The owner's word as evidence (ported from the approval part of `assistant/noyau/regles.py`): how an approval
-// reference is read, and whether the message it names really comes from the owner, in the right place. Pure: the
-// message was read by the caller, on the control channel or in the owner's notes chat. Nothing here grants an
-// approval: the answer is a check status, and only ApprovalStatusVerified counts as one.
+// Nothing here grants an approval: the answer is a check status, and only ApprovalStatusVerified counts.
 
 package core
 
@@ -13,12 +10,10 @@ import (
 	"unicode/utf8"
 )
 
-// approvalQuoteChars bounds the quote of an approval that is kept with it.
+// In characters: the quote of an approval kept with it.
 const approvalQuoteChars = 300
 
-// BridgeMessage is a message as the bridge of the control channel gives it back. The channel is in Channel or, when
-// that is nil, in ThreadID; the text is the first of Text, Content and Body that is not empty. Author is the handle
-// of who wrote it, "" when unknown.
+// Author is "" when unknown; the channel is in Channel or, when nil, in ThreadID.
 type BridgeMessage struct {
 	Channel   *string
 	ThreadID  *string
@@ -27,10 +22,9 @@ type BridgeMessage struct {
 	Content   string
 	Body      string
 	CreatedAt string
-	ReplyTo   int64 // the message of the thread this one answers, 0 when the bridge names none
+	ReplyTo   int64 // 0 when the bridge names none
 }
 
-// Words is the text of the message: `text`, else `content`, else `body`.
 func (m *BridgeMessage) Words() string {
 	if m.Text != "" {
 		return m.Text
@@ -41,8 +35,6 @@ func (m *BridgeMessage) Words() string {
 	return m.Body
 }
 
-// ApprovalCheck is what the reading of an approval established: its check status (one of ApprovalCheckStatuses), who
-// wrote it, when, the beginning of the text, and why it does not count when it does not.
 type ApprovalCheck struct {
 	Status string
 	Author string
@@ -51,9 +43,8 @@ type ApprovalCheck struct {
 	Reason string
 }
 
-// VerifyBridgeApproval checks a message of the control channel (`verifier_parole`): it exists, in the expected
-// channel, written by the expected author. A message of another channel is not found; a bridge that answers for one
-// channel only may leave the channel out, as in Python. An expected author that is not configured verifies nobody.
+// A message of another channel is not found; a bridge answering for one channel may leave the channel out (as in Python).
+// An expected author that is not configured verifies nobody.
 func VerifyBridgeApproval(msg *BridgeMessage, expectedChannel, expectedAuthor string) ApprovalCheck {
 	if msg == nil {
 		return ApprovalCheck{Status: ApprovalStatusNotFound}
@@ -74,8 +65,6 @@ func VerifyBridgeApproval(msg *BridgeMessage, expectedChannel, expectedAuthor st
 		Quote: searchRunesPrefix(text, approvalQuoteChars)}
 }
 
-// ApprovalReference is where an approval was given: a message of a thread of the control channel, or a message of the
-// owner's notes chat (its external id, or its row id).
 type ApprovalReference struct {
 	Notes   bool
 	NotesID string
@@ -83,7 +72,6 @@ type ApprovalReference struct {
 	Message int64
 }
 
-// The spellings of a reference. The words of the pattern are French and English: both are typed.
 var (
 	approvalThreadPattern = ignoreCase(`(?:fil|thread|channel)[` + guardSpaceSet + `]*#?[` + guardSpaceSet + `]*(\d+)[` + guardSpaceSet +
 		`]*[,;:]?[` + guardSpaceSet + `]*(?:msgs?|message)[` + guardSpaceSet + `]*#?[` + guardSpaceSet + `]*(\d+)`)
@@ -91,10 +79,7 @@ var (
 	approvalNotesPattern = ignoreCase(`notes[` + guardSpaceSet + `]*#?[` + guardSpaceSet + `]*(\d+)`)
 )
 
-// ParseApprovalReference reads a reference (`analyser_reference_parole`): a thread and a message anywhere in the text,
-// the short form of the two numbers alone, or a message of the notes chat. False when the text names none: a free
-// text is no reference. Neither is a text with a digit of another script: Python reads it as part of the number, and a
-// number cut short would name another message.
+// A digit of another script is no reference: cut short, its number would name another message.
 func ParseApprovalReference(text string) (ApprovalReference, bool) {
 	if strings.IndexFunc(text, func(r rune) bool { return r >= utf8.RuneSelf && unicode.IsDigit(r) }) >= 0 {
 		return ApprovalReference{}, false
@@ -124,17 +109,14 @@ func ParseApprovalReference(text string) (ApprovalReference, bool) {
 	return ApprovalReference{Notes: true, NotesID: text[notes[0][2]:notes[0][3]]}, true
 }
 
-// The two voices of the notes chat, as stored senders.
 const (
 	notesAuthorOwner     = "titulaire" //nolint:misspell // stored sender shared with Python
 	notesAuthorAssistant = "assistant"
 )
 
-// plainLetterI writes the capital i with a dot and the small one without as a plain i.
 var plainLetterI = strings.NewReplacer("\u0130", "i", "\u0131", "i")
 
-// startsWithAssistantMark reports whether a text starts with the default signature mark, its blanks and its case
-// aside. Every letter i counts as one, as in Python: a mark that is nearly right is still no word of the owner.
+// Every letter i counts as one, as in Python: a nearly right mark is still no word of the owner.
 func startsWithAssistantMark(text string) bool {
 	icon, word, _ := strings.Cut(DefaultMarkText, " ")
 	rest, found := strings.CutPrefix(strings.TrimLeftFunc(text, searchSpace), icon)
@@ -145,9 +127,7 @@ func startsWithAssistantMark(text string) bool {
 	return strings.HasPrefix(foldCase(searchRunesPrefix(rest, utf8.RuneCountInString(word))), foldCase(word))
 }
 
-// NotesAuthor says who speaks in the owner's notes chat (`auteur_message_notes`), where the provider signs everything
-// with the owner's name: the assistant when the text starts with the default mark, or when the application sent it
-// itself, the owner otherwise.
+// The provider signs every notes message with the owner's name: only the mark or the application's own send makes it the assistant.
 func NotesAuthor(text string, sentByApplication bool) string {
 	if sentByApplication || startsWithAssistantMark(text) {
 		return notesAuthorAssistant
@@ -155,7 +135,6 @@ func NotesAuthor(text string, sentByApplication bool) string {
 	return notesAuthorOwner
 }
 
-// NotesMessage is a stored message as the notes check reads it.
 type NotesMessage struct {
 	ChannelType       string
 	FromOwner         bool
@@ -164,9 +143,6 @@ type NotesMessage struct {
 	SentByApplication bool
 }
 
-// VerifyNotesApproval checks an approval given in the owner's notes chat (`verifier_parole_notes`): the message
-// exists, in a channel of the notes type, from the owner, without the mark of the assistant, and the application did
-// not send it.
 func VerifyNotesApproval(msg *NotesMessage, tr *Translator) ApprovalCheck {
 	if msg == nil {
 		return ApprovalCheck{Status: ApprovalStatusNotFound, Reason: tr.T("msg.regles.notes_no_such_message")}

@@ -1,8 +1,3 @@
-// External routing (ported from the external half of `assistant/noyau/routage.py`): what is asked of an
-// outer project directory, how its JSON answers are read, and how they become candidates. Pure: texts
-// and parsed values in, candidates out. The port that runs a command lives in the connector adapter and
-// reaches this code through ExternalRouter; nothing here starts a process.
-
 package core
 
 import (
@@ -14,7 +9,6 @@ import (
 	"strings"
 )
 
-// The external routing limits and match kinds of the reference.
 const (
 	RoutingMaxQueries      = 3
 	RoutingQueryMaxLength  = 200
@@ -23,31 +17,26 @@ const (
 	RoutingMatchOutOfScope = "out_of_scope"
 )
 
-// RoutingMatchKinds is the match strength order, strongest first (`CORRESPONDANCES`).
 var RoutingMatchKinds = []string{RoutingMatchHandles, RoutingMatchReferred, RoutingMatchOutOfScope}
 
-// RoutingPersonRef is the person of a routing request, with the topics known of them.
 type RoutingPersonRef struct {
 	ID     *int64
 	Slug   string
 	Topics []PersonTopic
 }
 
-// RoutingTopicRef is the topic of a routing request.
 type RoutingTopicRef struct {
 	ID    *int64
 	Slug  string
 	Label string
 }
 
-// RoutingMessageRef is the message of a routing request.
 type RoutingMessageRef struct {
 	ID          *int64
 	Subject     *string
 	ChannelType *string
 }
 
-// RoutingRequest is what is to be routed (`demande`): a person, a topic, a message, a free text.
 type RoutingRequest struct {
 	Person   *RoutingPersonRef
 	Topic    *RoutingTopicRef
@@ -56,27 +45,22 @@ type RoutingRequest struct {
 	FreeText *string
 }
 
-// ExternalRouter is the port of an outer project directory: who handles a request, and its project
-// list when it has one. The connector adapter implements it without a shell; nil keeps the local base
-// alone. An error answers as an external failure, never as a guess.
+// nil keeps the local base alone.
+// An error is an external failure, never a guess.
 type ExternalRouter interface {
 	WhoHandles(ctx context.Context, request RoutingRequest) (ExternalOutcome, error)
 	Projects(ctx context.Context) ([]ExternalProject, bool, error)
 }
 
-// CommandRunner is the port of one no-shell command run for the external router adapter: an explicit
-// argv, a bound, and the captured streams back. Tests inject a stand-in: no process is launched.
 type CommandRunner interface {
 	Run(ctx context.Context, argv []string) (code int, stdout string, stderr string, err error)
 }
 
-// ExternalMachine is one machine named by an outer directory for a repository.
 type ExternalMachine struct {
 	Machine string
 	Online  *bool
 }
 
-// ExternalMatch is one parsed "who handles" result (`analyser_qui_gere`).
 type ExternalMatch struct {
 	Name       string
 	ID         any
@@ -88,14 +72,12 @@ type ExternalMatch struct {
 	ReferredBy []string
 }
 
-// ExternalPresence is one machine presence of an outer project.
 type ExternalPresence struct {
 	Machine string
 	Path    *string
 	Online  *bool
 }
 
-// ExternalProjectAgent is one agent of an outer project.
 type ExternalProjectAgent struct {
 	Address string
 	Name    *string
@@ -103,7 +85,6 @@ type ExternalProjectAgent struct {
 	Machine *string
 }
 
-// ExternalProject is one parsed outer project (`analyser_projets`).
 type ExternalProject struct {
 	Name      string
 	ID        any
@@ -113,7 +94,6 @@ type ExternalProject struct {
 	Agents    []ExternalProjectAgent
 }
 
-// ExternalOutcome is the answer of an external router: its candidates and out-of-scope repositories.
 type ExternalOutcome struct {
 	Candidates []RoutingCandidate
 	OutOfScope []RoutingOutOfScope
@@ -121,7 +101,6 @@ type ExternalOutcome struct {
 	RouterName string
 }
 
-// RoutingOutOfScope is a repository an outer directory puts out of scope for the request.
 type RoutingOutOfScope struct {
 	Repo    string  `json:"repo"`
 	Mission *string `json:"mission"`
@@ -129,7 +108,6 @@ type RoutingOutOfScope struct {
 
 var routingSpacePattern = regexp.MustCompile(`\s+`)
 
-// RoutingShortText is one query text cut to its bound (`_court`).
 func RoutingShortText(text string) string {
 	cut := routingSpacePattern.ReplaceAllString(strings.TrimSpace(text), " ")
 	runes := []rune(cut)
@@ -139,9 +117,7 @@ func RoutingShortText(text string) string {
 	return strings.TrimSpace(string(runes))
 }
 
-// RoutingQueries is what is asked of an outer router, most precise first (`requetes`): the free text
-// given, else the topic label, else the message subject, else the joined text, else the person's topics
-// (at most three). Empty means nothing to ask.
+// Empty means nothing to ask.
 func RoutingQueries(request RoutingRequest) []string {
 	if request.FreeText != nil && strings.TrimSpace(*request.FreeText) != "" {
 		return []string{RoutingShortText(*request.FreeText)}
@@ -236,8 +212,6 @@ func routingBoolOf(value any) *bool {
 	return &b
 }
 
-// ParseWhoHandles reads one "who handles" JSON answer (`analyser_qui_gere`): a bare list, or an object
-// with `results` / `items`. A result without a name is dropped.
 func ParseWhoHandles(output string) ([]ExternalMatch, error) {
 	items, err := routingJSONList(output)
 	if err != nil {
@@ -312,8 +286,6 @@ func ParseWhoHandles(output string) ([]ExternalMatch, error) {
 	return out, nil
 }
 
-// ParseProjects reads one outer project list (`analyser_projets`): a bare list, or an object with
-// `items` / `projects`. Archived presences are ignored; a project without a name is dropped.
 func ParseProjects(output string) ([]ExternalProject, error) {
 	items, err := routingJSONList(output)
 	if err != nil {
@@ -399,9 +371,6 @@ func externalProjectOf(match ExternalMatch, projects []ExternalProject) *Externa
 	return nil
 }
 
-// ExternalCandidates turns outer answers into candidates: a repository returned
-// by several queries keeps its best result; `out_of_scope` goes aside. Ranking follows the match kind,
-// then the outer score.
 func ExternalCandidates(responses []RoutingQueryAnswer, projects []ExternalProject, routerName string) (ExternalOutcome, []RoutingOutOfScope) {
 	type best struct {
 		rank  int
@@ -548,7 +517,6 @@ func ExternalCandidates(responses []RoutingQueryAnswer, projects []ExternalProje
 	return ExternalOutcome{Candidates: candidates, OutOfScope: outOfScope, RouterName: routerName}, outOfScope
 }
 
-// RoutingQueryAnswer is one query and what an outer directory answered to it.
 type RoutingQueryAnswer struct {
 	Query   string
 	Matches []ExternalMatch

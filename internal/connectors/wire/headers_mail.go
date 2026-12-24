@@ -1,6 +1,4 @@
-// The one parser of the typed mail fields (visum#811), shared by the three mail connectors: from the
-// list of headers, in the order the mail carries them, to core.SourceMailFacts. It reads the named
-// headers only, never the subject nor a body part, and keeps typed values only: no URL, no raw header.
+// Reads the named headers only, never the subject nor a body part; keeps typed values only (visum#811).
 
 package wire
 
@@ -14,19 +12,17 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// Header is one mail header as received: its name and its value, folded or not.
 type Header struct {
 	Name  string
 	Value string
 }
 
-// MailFactsOptions is what a connector knows beside the headers.
 type MailFactsOptions struct {
-	AuthServID string // the authserv-id of the owner's provider; "" reads the topmost Authentication-Results
-	Invitation bool   // the connector saw a meeting invitation
+	// Empty: the first result is read, whatever server wrote it.
+	AuthServID string
+	Invitation bool
 }
 
-// mailHeaders are the headers by lower-case name, unfolded, each name in the order received.
 type mailHeaders map[string][]string
 
 var foldPattern = regexp.MustCompile(`\r?\n[ \t]*`)
@@ -40,7 +36,6 @@ func readMailHeaders(list []Header) mailHeaders {
 	return out
 }
 
-// first is the topmost value of a header, "" without it.
 func (h mailHeaders) first(name string) string {
 	if values := h[name]; len(values) > 0 {
 		return values[0]
@@ -48,7 +43,6 @@ func (h mailHeaders) first(name string) string {
 	return ""
 }
 
-// token is the first word of a header before its parameters and comments, lower-cased.
 func (h mailHeaders) token(name string) string {
 	value, _, _ := strings.Cut(stripComments(h.first(name)), ";")
 	words := strings.Fields(strings.ToLower(value))
@@ -58,8 +52,7 @@ func (h mailHeaders) token(name string) string {
 	return words[0]
 }
 
-// ParseMailFacts reads the typed fields of a mail. The result still holds what the sender set: every
-// use goes through core.SourceMailFacts.Trusted.
+// What the sender set is never trusted: every use goes through core.SourceMailFacts.Trusted.
 func ParseMailFacts(list []Header, opts MailFactsOptions) core.SourceMailFacts {
 	h := readMailHeaders(list)
 	facts := core.SourceMailFacts{
@@ -130,8 +123,6 @@ func precedence(h mailHeaders) string {
 
 var listIDPattern = regexp.MustCompile("^[a-z0-9.!#$%&'*+=?^_`{|}~-]{1,255}$")
 
-// listID is the identifier of `List-Id` (RFC 2919), between the last angle brackets or alone; never its
-// phrase.
 func listID(value string) string {
 	if open := strings.LastIndex(value, "<"); open >= 0 {
 		rest, _, closed := strings.Cut(value[open+1:], ">")
@@ -160,8 +151,6 @@ func unsubscribe(h mailHeaders) string {
 	return core.MailUnsubscribeLink
 }
 
-// importanceSpellings are the values of the three headers that say how urgent a mail is, in the order
-// they are read.
 var importanceSpellings = []struct {
 	header string
 	values map[string]string
@@ -191,7 +180,6 @@ func importance(h mailHeaders) string {
 
 var messageIDPattern = regexp.MustCompile(`<[^<>\s]+>`)
 
-// inReplyTo is the first message id of `In-Reply-To`, with its brackets, as `Message-ID` is stored.
 func inReplyTo(value string) string {
 	for _, id := range messageIDPattern.FindAllString(value, -1) {
 		if !strings.Contains(id, "://") {
@@ -204,7 +192,6 @@ func inReplyTo(value string) string {
 	return ""
 }
 
-// parseHeaderAddresses reads an address list, keeping what can be read of a malformed one.
 func parseHeaderAddresses(value string) []*mail.Address {
 	if value == "" {
 		return nil
@@ -230,8 +217,6 @@ func parseHeaderAddresses(value string) []*mail.Address {
 	return out
 }
 
-// splitAddressList cuts a list the parser refused at the commas outside quoted names. With a quote
-// left open, every comma cuts.
 func splitAddressList(value string) []string {
 	var out []string
 	quoted, escaped, start := false, false, 0
@@ -254,8 +239,7 @@ func splitAddressList(value string) []string {
 	return append(out, value[start:])
 }
 
-// bracketedAddress is the address between the last angle brackets, its name left aside: an unquoted
-// name, a URL for one, makes the whole entry unreadable.
+// An unquoted name (a URL, say) makes the whole entry unreadable.
 func bracketedAddress(parser *mail.AddressParser, chunk string) (*mail.Address, error) {
 	open := strings.LastIndex(chunk, "<")
 	end := strings.LastIndex(chunk, ">")
@@ -267,7 +251,6 @@ func bracketedAddress(parser *mail.AddressParser, chunk string) (*mail.Address, 
 
 var errNoAddress = errors.New("no address between angle brackets")
 
-// headerAddresses are the addresses of every occurrence of a header, lower-cased.
 func (h mailHeaders) addresses(name string) []core.SourcePerson {
 	out := []core.SourcePerson{}
 	for _, value := range h[name] {

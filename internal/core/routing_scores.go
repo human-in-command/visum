@@ -1,7 +1,4 @@
-// Routing scores (ported from `assistant/noyau/routage.py`, read side): who handles a topic, a person or
-// a message — repository, machines, agent. Pure: stored rows in, ranked candidates out. A gap is never
-// filled by a guess: an unqualified repository is returned with its gaps named. Nothing here returns a
-// launch command; it returns data.
+// Nothing here returns a launch command: it returns data only.
 
 package core
 
@@ -11,7 +8,6 @@ import (
 	"strings"
 )
 
-// The routing scores and statuses of the reference.
 const (
 	RoutingExactTopicScore   = 100
 	RoutingPersonTopicScore  = 20
@@ -23,13 +19,10 @@ const (
 	RoutingSourceAssumed     = "suppose"       //nolint:misspell // stored source value, shared with Python
 )
 
-// RoutingReliableSources are the sources that may qualify a repository (`SOURCES_FIABLES`): an assumed
-// row never qualifies one.
+// An assumed row never qualifies a repository.
 var RoutingReliableSources = []string{ //nolint:misspell // stored source values, shared with Python
 	RoutingSourceObserved, RoutingSourceReference, RoutingSourceOwnerStated}
 
-// MayOverwrite reports whether a stored source may be replaced by a new one
-// (`_poser_poste` / `_poser_agent`): an owner-stated line is kept against any weaker source.
 func MayOverwrite(source, newSource string) bool {
 	if source == RoutingSourceOwnerStated && newSource != RoutingSourceOwnerStated {
 		return false
@@ -37,13 +30,10 @@ func MayOverwrite(source, newSource string) bool {
 	return true
 }
 
-// RepoKey is the comparison form of a repository name (`cle_depot`): "project_sample" and
-// "Project-Sample" both read "project sample".
 func RepoKey(name string) string {
 	return NormalizeName(name)
 }
 
-// RepoShortName is the last segment of a directory name (`nom_court`).
 func RepoShortName(name string) string {
 	trimmed := strings.TrimRight(name, "/")
 	if i := strings.LastIndexByte(trimmed, '/'); i >= 0 {
@@ -52,8 +42,6 @@ func RepoShortName(name string) string {
 	return trimmed
 }
 
-// SameRepo reports whether two names designate the same repository, full name or last segment, case and
-// separators aside (`meme_depot`).
 func SameRepo(a, b string) bool {
 	if a == "" || b == "" {
 		return false
@@ -61,13 +49,10 @@ func SameRepo(a, b string) bool {
 	return RepoKey(a) == RepoKey(b) || RepoKey(RepoShortName(a)) == RepoKey(RepoShortName(b))
 }
 
-// IsPseudoRepo reports whether a name is a "no repository" grouping rather than a code repository
-// (`est_pseudo`).
 func IsPseudoRepo(name string) bool {
 	return strings.HasPrefix(RepoKey(name), "sans repo") //nolint:misspell // the stored pseudo-repo prefix, shared with Python
 }
 
-// RoutingMachine is one stored machine of a repository (`depot_poste`).
 type RoutingMachine struct {
 	RepoID          int64
 	Machine         string
@@ -80,7 +65,6 @@ type RoutingMachine struct {
 	Source          string
 }
 
-// RoutingAgent is one stored agent of a repository (`depot_agent`).
 type RoutingAgent struct {
 	RepoID  int64
 	Role    *string
@@ -90,8 +74,6 @@ type RoutingAgent struct {
 	Source  string
 }
 
-// RoutingStatusOf is the qualification status computed from the standing machines and agents
-// (`statut_calcule`): qualified only with a reliable machine path and a reliable agent address.
 func RoutingStatusOf(machines []RoutingMachine, agents []RoutingAgent) string {
 	machineOK := false
 	for _, m := range machines {
@@ -111,8 +93,6 @@ func RoutingStatusOf(machines []RoutingMachine, agents []RoutingAgent) string {
 	return RoutingStatusToQualify
 }
 
-// RoutingGaps is what a repository lacks to be routable (`lacunes`), in short English sentences. A
-// pseudo-repository lacks nothing by construction.
 func RoutingGaps(repoName string, machines []RoutingMachine, agents []RoutingAgent) []string {
 	out := []string{}
 	if IsPseudoRepo(repoName) {
@@ -137,7 +117,6 @@ func RoutingGaps(repoName string, machines []RoutingMachine, agents []RoutingAge
 	return out
 }
 
-// RoutingQualifyNote is the "to qualify" mention carrying its gaps (`mention_a_qualifier`).
 func RoutingQualifyNote(gaps []string) string {
 	what := strings.Join(gaps, ", ")
 	if what == "" {
@@ -146,7 +125,6 @@ func RoutingQualifyNote(gaps []string) string {
 	return "to qualify (" + what + ")"
 }
 
-// RoutingMachineOut is one machine as a candidate shows it (`postes_sortie`).
 type RoutingMachineOut struct {
 	Machine         string  `json:"machine"`
 	Order           *int64  `json:"order,omitempty"`
@@ -159,7 +137,6 @@ type RoutingMachineOut struct {
 	Source          *string `json:"source"`
 }
 
-// RoutingAgentOut is one agent as a candidate shows it (`agent_sortie`).
 type RoutingAgentOut struct {
 	Role    *string `json:"role"`
 	Address *string `json:"address"`
@@ -168,7 +145,6 @@ type RoutingAgentOut struct {
 	Source  *string `json:"source"`
 }
 
-// RoutingCandidate is one repository that may handle the request, ranked.
 type RoutingCandidate struct {
 	RepoID      int64               `json:"repo_id,omitempty"`
 	Repo        string              `json:"repo"`
@@ -188,15 +164,12 @@ type RoutingCandidate struct {
 	ReferredBy  []string            `json:"referred_by,omitempty"`
 }
 
-// PersonTopic is one topic of a person (`personne_sujet` joined to `sujet`).
 type PersonTopic struct {
 	TopicID int64
 	Slug    string
 	Label   string
 }
 
-// TopicRepoLink is one standing topic-to-repository link with its topic and repository
-// (`sujet_depot` joined).
 type TopicRepoLink struct {
 	TopicID       int64
 	Slug          string
@@ -229,7 +202,6 @@ func agentOutOf(a RoutingAgent) RoutingAgentOut {
 	return RoutingAgentOut{Role: a.Role, Address: a.Address, Thread: a.Thread, Note: a.Note, Source: source}
 }
 
-// PrincipalAgent is the first agent with the others beside it (`agent_principal`).
 func PrincipalAgent(agents []RoutingAgentOut) (*RoutingAgentOut, []RoutingAgentOut) {
 	if len(agents) == 0 {
 		return nil, nil
@@ -252,9 +224,6 @@ type routingReason struct {
 	reason string
 }
 
-// CrossCandidates ranks the repositories from the local joins (`croiser`): an exact topic scores 100
-// (minus 10 per rank step), a topic of the person 20 (minus 2 per step); a repository scored for
-// several reasons keeps the best as its reason and gains one point per extra reason.
 func CrossCandidates(personTopics []PersonTopic, links []TopicRepoLink, machines []RoutingMachine, agents []RoutingAgent, exactTopicID *int64) []RoutingCandidate {
 	personTopicIDs := map[int64]bool{}
 	for _, t := range personTopics {

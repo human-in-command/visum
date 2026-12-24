@@ -1,5 +1,3 @@
-// Pure offline unit tests for reactions_write.go: the authorization gate comes first, ENVOI=direct is required, and
-// one POST /message/{id}/reaction leaves with its idempotency key — or nothing leaves at all.
 package whatsapp
 
 import (
@@ -16,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// reactionAuth issues an authorization confirmed for one reaction on Nadia's chat.
 func reactionAuth(t *testing.T) core.WriteAuthorization {
 	t.Helper()
 	authorization, err := contracttest.Authorize(core.PreflightActionReaction, "wa:"+testNadiaJID)
@@ -26,7 +23,6 @@ func reactionAuth(t *testing.T) core.WriteAuthorization {
 	return authorization
 }
 
-// countingTransport counts the calls that left, and keeps the last request seen.
 type countingTransport struct {
 	calls int
 	last  *http.Request
@@ -44,7 +40,6 @@ func (c *countingTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	return jsonHTTPResponse(http.StatusOK, map[string]any{"success": true}), nil
 }
 
-// TestReactUnauthorizedPreflight: an authorization the core never issued refuses before any HTTP call.
 func TestReactUnauthorizedPreflight(t *testing.T) {
 	transport := &countingTransport{}
 	connector, err := openWithTransport(t, baseSettings(), transport, nil)
@@ -68,7 +63,6 @@ func TestReactUnauthorizedPreflight(t *testing.T) {
 	}
 }
 
-// TestReactENVOINotDirect: without ENVOI=direct nothing leaves, authorization or not.
 func TestReactENVOINotDirect(t *testing.T) {
 	transport := &countingTransport{}
 	settings := baseSettings()
@@ -91,7 +85,6 @@ func TestReactENVOINotDirect(t *testing.T) {
 	}
 }
 
-// TestReactSuccess: one POST per reaction, with the JID, the emoji, and the idempotency key.
 func TestReactSuccess(t *testing.T) {
 	for _, test := range []struct {
 		name      string
@@ -146,7 +139,6 @@ func TestReactSuccess(t *testing.T) {
 	}
 }
 
-// TestReactFailures: a 5xx or a lost connection leaves the write uncertain, a 4xx proves it never left.
 func TestReactFailures(t *testing.T) {
 	for _, test := range []struct {
 		name     string
@@ -194,35 +186,30 @@ func TestReactNormalizeReaction(t *testing.T) {
 	}
 	var appErr *core.AppError
 
-	// An empty reaction is a usage error.
 	if _, err := connector.NormalizeReaction(""); err == nil {
 		t.Fatal("empty should fail")
 	} else if !errors.As(err, &appErr) || appErr.Code != codeUsage {
 		t.Fatalf("empty: got %T %v", err, err)
 	}
 
-	// Unknown ASCII names are refused with the known ones.
 	if _, err := connector.NormalizeReaction("foo"); err == nil {
 		t.Fatal("unknown should fail")
 	} else if !errors.As(err, &appErr) || appErr.Code != codeUsage || !strings.Contains(err.Error(), reactionNames) {
 		t.Fatalf("unknown: got %T %v", err, err)
 	}
 
-	// An emoji sequence longer than eight runes is refused.
 	if _, err := connector.NormalizeReaction(strings.Repeat("\U0001F44D", 9)); err == nil {
 		t.Fatal("overlong emoji should fail")
 	} else if !errors.As(err, &appErr) || appErr.Code != codeUsage {
 		t.Fatalf("overlong emoji: got %T %v", err, err)
 	}
 
-	// A lone ASCII letter is not an emoji.
 	if _, err := connector.NormalizeReaction("a"); err == nil {
 		t.Fatal("lone ASCII should fail")
 	} else if !errors.As(err, &appErr) || appErr.Code != codeUsage {
 		t.Fatalf("lone ASCII: got %T %v", err, err)
 	}
 
-	// A name becomes its emoji, and an emoji passes as it is.
 	if got, err := connector.NormalizeReaction("laugh"); err != nil || got != "\U0001F606" {
 		t.Fatalf("normalize laugh: got %q %v", got, err)
 	}
@@ -235,7 +222,6 @@ func TestReactNormalizeReaction(t *testing.T) {
 	if got, err := connector.NormalizeReaction(" \U0001F44D "); err != nil || got != "\U0001F44D" {
 		t.Fatalf("emoji as it is: got %q %v", got, err)
 	}
-	// A keycap is the one emoji that starts with ASCII.
 	if got, err := connector.NormalizeReaction("1\u20e3"); err != nil || got != "1\u20e3" {
 		t.Fatalf("keycap: got %q %v", got, err)
 	}

@@ -1,6 +1,3 @@
-// The checks of the suite. Each one runs an adapter and answers what it does against the contract, nothing when it
-// keeps it.
-
 package contracttest
 
 import (
@@ -16,7 +13,6 @@ import (
 // minSecretLength is the shortest secret that can be looked for in a text without finding it by chance.
 const minSecretLength = 8
 
-// probe is one failure of the provider. uncertain says that a write it ends may have left.
 type probe struct {
 	name      string
 	answer    Exchange
@@ -24,7 +20,6 @@ type probe struct {
 	code      string // the code a read must fail with, "" for any
 }
 
-// probes is every failure the contract settles.
 func probes() []probe {
 	return []probe{
 		{name: "HTTP 400", answer: Exchange{Status: http.StatusBadRequest}},
@@ -38,7 +33,6 @@ func probes() []probe {
 	}
 }
 
-// declarationProblems checks what the adapter says of itself, and that the suite covers its writes.
 func (s Suite) declarationProblems() []string {
 	problems := []string{}
 	for _, name := range s.SecretSettings {
@@ -53,7 +47,7 @@ func (s Suite) declarationProblems() []string {
 	if out.err != nil {
 		return append(problems, out.err.Error())
 	}
-	problems = append(problems, out.tape.Problems()...) // opening a connector makes no call
+	problems = append(problems, out.tape.Problems()...)
 	if declared, ok := out.value.(core.ConnectorCapabilities); ok && declared.CanWrite && len(s.Writes) == 0 {
 		problems = append(problems, "the connector writes, and the suite has no write case")
 	}
@@ -63,7 +57,6 @@ func (s Suite) declarationProblems() []string {
 	return problems
 }
 
-// recordedRead plays a read as it was recorded.
 func (s Suite) recordedRead(read ReadCase) (any, []string) {
 	out := s.play(NewTape(read.Tape...), read.on)
 	problems := append(out.tape.Problems(), s.leaks(out)...)
@@ -77,7 +70,6 @@ func (r ReadCase) on(connector core.ConnectorRead) (any, error) {
 	return r.Call(context.Background(), connector)
 }
 
-// failedReadProblems plays a read against a provider that fails from its first request on.
 func (s Suite) failedReadProblems(read ReadCase) []string {
 	problems := []string{}
 	if len(read.Tape) == 0 {
@@ -97,7 +89,7 @@ func (s Suite) failedReadProblems(read ReadCase) []string {
 func failedReadFindings(failure probe, out outcome) []string {
 	if out.err == nil {
 		if collection, ok := out.value.(core.Collection); ok && len(collection.Warnings) > 0 {
-			return nil // a pass tells the sections that failed and keeps the others
+			return nil
 		}
 		return []string{"the failure is swallowed: no error, no warning"}
 	}
@@ -118,19 +110,16 @@ func failedReadFindings(failure probe, out outcome) []string {
 	return nil
 }
 
-// with plays a write under an authorization.
 func (w WriteCase) with(authorization core.WriteAuthorization) func(core.ConnectorRead) (any, error) {
 	return func(connector core.ConnectorRead) (any, error) {
 		return w.Call(context.Background(), connector, authorization)
 	}
 }
 
-// commit is the position of the exchange after which the write has left, -1 when no exchange is marked.
 func (w WriteCase) commit() int {
 	return slices.IndexFunc(w.Tape, func(e Exchange) bool { return e.Commits })
 }
 
-// recordedWrite plays a write as it was recorded.
 func (s Suite) recordedWrite(write WriteCase) (any, []string) {
 	committing := 0
 	for _, exchange := range write.Tape {
@@ -156,7 +145,6 @@ func (s Suite) recordedWrite(write WriteCase) (any, []string) {
 	return out.value, problems
 }
 
-// otherAction is an action a write was not authorized for.
 func otherAction(action string) string {
 	if action == core.PreflightActionMail {
 		return core.PreflightActionMessage
@@ -164,8 +152,6 @@ func otherAction(action string) string {
 	return core.PreflightActionMail
 }
 
-// unauthorizedProblems plays a write without the authorization it needs: it must be refused by the guardrail, exit 3,
-// and nothing at all may have left.
 func (s Suite) unauthorizedProblems(write WriteCase) []string {
 	wrongAction, actionErr := Authorize(otherAction(write.Action), write.TargetRef)
 	wrongTarget, targetErr := Authorize(write.Action, write.TargetRef+"-other")
@@ -201,13 +187,11 @@ func (s Suite) effects() int {
 	return s.Effects()
 }
 
-// failedWriteProblems plays a write against a provider that fails, first on the request that commits it, then on each
-// one before.
 func (s Suite) failedWriteProblems(write WriteCase) []string {
 	commit := write.commit()
 	authorization, err := Authorize(write.Action, write.TargetRef)
 	if commit < 0 || err != nil {
-		return nil // recordedWrite already says what is wrong with the case
+		return nil
 	}
 	problems := []string{}
 	for _, failure := range probes() {
@@ -222,8 +206,7 @@ func (s Suite) failedWriteProblems(write WriteCase) []string {
 	return problems
 }
 
-// failingAt is the tape of a write whose request at position fails. The requests after it, such as the removal of a
-// draft, are answered 404.
+// Requests after it, such as the removal of a draft, are answered 404.
 func failingAt(recorded []Exchange, position int, failure probe) *Tape {
 	exchanges := slices.Clone(recorded[:position+1])
 	failed := &exchanges[position]
@@ -234,7 +217,6 @@ func failingAt(recorded []Exchange, position int, failure probe) *Tape {
 	return tape
 }
 
-// failedWriteFindings checks a write whose request at position failed.
 func failedWriteFindings(write WriteCase, position int, failure probe, out outcome) []string {
 	if out.err == nil {
 		return []string{"the failure is swallowed: the write is told as done"}

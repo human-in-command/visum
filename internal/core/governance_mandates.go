@@ -1,9 +1,3 @@
-// Mandates, approvals and phase as pure readings (ported from the read side of
-// `assistant/noyau/regles.py` and `assistant/services_regles.py`): whether an approval is
-// accepted, whether a proposal stands validated, the effective state of a mandate at an
-// instant, when a review falls due, and what a phase asks in reports. No storage, no clock:
-// every instant arrives with the call.
-
 package core
 
 import "time"
@@ -17,10 +11,9 @@ const (
 	MandateStateExpired  = "expire"
 )
 
-// MandateStates are the five stored mandate states.
 var MandateStates = []string{MandateStateProposed, MandateStateActive, MandateStateRefused, MandateStateRevoked, MandateStateExpired}
 
-// ReviewDays is the monthly review delay of a mandate (the Python `REVUE_JOURS`).
+// In days: the monthly review delay of a mandate.
 const ReviewDays = 30
 
 // Approval check statuses and sources, stored byte for byte.
@@ -32,21 +25,15 @@ const (
 	ApprovalSourceDeclared    = "declaree"     //nolint:misspell // stored source shared with Python
 )
 
-// ApprovalCheckStatuses are the four stored check statuses of an approval.
 var ApprovalCheckStatuses = []string{ApprovalStatusVerified, ApprovalStatusNotFound, ApprovalStatusWrongAuthor, ApprovalStatusUnverified}
 
-// ApprovalEvidence is what a stored approval answers when asked whether it counts: present,
-// its check status, and its source.
 type ApprovalEvidence struct {
 	Present     bool
 	CheckStatus string
 	Source      string
 }
 
-// ApprovalAccepted says whether an approval allows a write: a verified one always does; a
-// declared one (free text, unchecked) does only when the verify mode is "none". With no mode
-// given, only a verified approval counts, so a declared approval given earlier stops counting
-// as soon as verification is on.
+// A declared approval (free text, unchecked) counts only when the verify mode is "none"; with no mode, only a verified one does.
 func ApprovalAccepted(ev ApprovalEvidence, verifyMode string) bool {
 	if !ev.Present {
 		return false
@@ -57,22 +44,16 @@ func ApprovalAccepted(ev ApprovalEvidence, verifyMode string) bool {
 	return verifyMode == "none" && ev.Source == ApprovalSourceDeclared
 }
 
-// MandateApprovalAccepted is ApprovalAccepted for the approval that backs a mandate, read from
-// the joined check status and source columns.
 func MandateApprovalAccepted(checkStatus, source, verifyMode string) bool {
 	return ApprovalAccepted(ApprovalEvidence{Present: true, CheckStatus: checkStatus, Source: source}, verifyMode)
 }
 
-// ProposalDecision is a proposal as the validation check reads it: present, its state, and
-// the owner's answer when one stands.
 type ProposalDecision struct {
 	Present bool
 	State   string
 	Answer  *string
 }
 
-// ProposalValidated says whether a proposal is decided by the owner (not refused, not already
-// sent) on an accepted approval.
 func ProposalValidated(dec ProposalDecision, ev ApprovalEvidence, verifyMode string) bool {
 	if !dec.Present {
 		return false
@@ -86,8 +67,7 @@ func ProposalValidated(dec ProposalDecision, ev ApprovalEvidence, verifyMode str
 	return ApprovalAccepted(ev, verifyMode)
 }
 
-// MandateBasis is a mandate as the effective-state and review readings take it, with ""
-// for an absent instant, as stored.
+// "" is an absent instant, as stored.
 type MandateBasis struct {
 	State      string
 	ExpiresAt  string
@@ -95,9 +75,7 @@ type MandateBasis struct {
 	CreatedAt  string
 }
 
-// EffectiveMandateState is the state a reader sees at nowISO: an active mandate whose end
-// date is reached already reads as expired, without anything being written. The comparison
-// is lexical, on the stored UTC shape, as in Python.
+// Compares instants as text: the stored UTC shape makes that order correct, as in Python.
 func EffectiveMandateState(b MandateBasis, nowISO string) (string, bool) {
 	if b.State == MandateStateActive && b.ExpiresAt != "" && b.ExpiresAt <= nowISO {
 		return MandateStateExpired, true
@@ -105,8 +83,6 @@ func EffectiveMandateState(b MandateBasis, nowISO string) (string, bool) {
 	return b.State, false
 }
 
-// LastReviewAt answers the last review instant of a mandate: the latest active entry of its
-// state journal, else its activation instant, else its creation instant.
 func LastReviewAt(stateTimes []string, b MandateBasis) string {
 	latest := ""
 	for _, at := range stateTimes {
@@ -123,7 +99,6 @@ func LastReviewAt(stateTimes []string, b MandateBasis) string {
 	return b.CreatedAt
 }
 
-// MandateReviewDue says whether the last review is due: at or past ReviewDays before now.
 // An unreadable stored instant is never due, so a bad row cannot nag forever.
 func MandateReviewDue(lastReviewISO string, now time.Time) bool {
 	parsed, err := ParseUTC(lastReviewISO)
@@ -133,7 +108,6 @@ func MandateReviewDue(lastReviewISO string, now time.Time) bool {
 	return !parsed.After(now.AddDate(0, 0, -ReviewDays))
 }
 
-// PhaseReports says what automatic sends must be reported: after each, daily, or weekly.
 type PhaseReports struct {
 	AfterEach bool `json:"after_each"`
 	Daily     bool `json:"daily"`
@@ -150,8 +124,7 @@ const (
 	PhaseCruise             = "croisiere" //nolint:misspell // stored value shared with Python
 )
 
-// PhaseReportsFor is the reporting rule of a phase, with a mandate setting winning over the
-// phase: each send, at the checkpoint, or none; an unknown phase is the adoption phase.
+// An unknown phase is the adoption phase.
 func PhaseReportsFor(phase, supervision string) PhaseReports {
 	switch supervision {
 	case SupervisionAfterEach:
@@ -168,8 +141,6 @@ func PhaseReportsFor(phase, supervision string) PhaseReports {
 	}
 }
 
-// ApprovalAuthorLabel renders a stored approval author in English, as the approval listing
-// does; an unknown label stands as written.
 func ApprovalAuthorLabel(stored string) string {
 	switch stored {
 	case "titulaire": //nolint:misspell // stored author label shared with Python

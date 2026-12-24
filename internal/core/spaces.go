@@ -1,9 +1,3 @@
-// The relational ontology as the pure core sees it (ported from `assistant/noyau/espaces.py`): spaces and
-// accounts read from `[espace.<slug>]` and `[compte.<slug>]` of the configuration, fully backward
-// compatible with the single-connector shapes (`[connecteur] module`, `[connecteurs] actifs`), the
-// collection window, the canonical tool of a channel, the account an item came through, and the CLI
-// filters. Pure: a parsed configuration in, named values out.
-
 package core
 
 import (
@@ -12,19 +6,13 @@ import (
 	"strings"
 )
 
-// SpaceCategories is the closed list of space categories (`CATEGORIES_ESPACE`).
 var SpaceCategories = []string{"perso", "pro", "autre"}
 
-// LegacyConnector is the connector a configuration that names none is read as: Microsoft 365, the first connector
-// Visum shipped. Only the legacy readings use it (a section without `provider`, a configuration without `module`), and
-// they say so in a warning.
+// The default for a section that names no provider; the legacy readings warn about it.
 const LegacyConnector = "m365"
 
-// SendModes is the closed list of send modes (`MODES_ENVOI`).
 var SendModes = []string{"brouillon", "direct"}
 
-// ToolsByProvider is the canonical tool names a connector answers (`OUTILS_PAR_PROVIDER`), derived from the
-// declarations of core.ConnectorCatalog: each connector's tools, mailbox first, without repeats.
 var ToolsByProvider = toolsByProvider()
 
 func toolsByProvider() map[string][]string {
@@ -41,8 +29,7 @@ func toolsByProvider() map[string][]string {
 	return out
 }
 
-// Espace is one space of the configuration. HourStart, HourEnd and WeekdaysOnly are the space's own
-// window overrides: nil when the space says nothing and the general window holds.
+// HourStart, HourEnd and WeekdaysOnly are nil when the space says nothing: the general window holds.
 type Espace struct {
 	Slug         string
 	Name         string
@@ -53,8 +40,7 @@ type Espace struct {
 	WeekdaysOnly *bool
 }
 
-// Compte is one account of the configuration. Identity, CredFolder, Agendas and ChatsNotes are "" when
-// the account says nothing (the Python None).
+// Identity, CredFolder, Agendas and ChatsNotes are "" when the account says nothing.
 type Compte struct {
 	Slug       string
 	Space      string
@@ -65,19 +51,16 @@ type Compte struct {
 	CredFolder string
 	Agendas    string
 	ChatsNotes string
-	Parts      AccountParts // the levels chosen for its parts, empty when the section says nothing
+	Parts      AccountParts // empty when the section says nothing
 	PartsError error        // a level key that cannot be read: it stops the writes of this connector alone
 }
 
-// SpaceAccounts is the answer of ReadSpaces: the spaces (in file order, then any implicit one) and the
-// accounts (in file order).
 type SpaceAccounts struct {
 	Spaces   []Espace
 	Accounts []Compte
 }
 
-// intINIOpt reads an optional whole number: nil when the value is absent or blank, an error when it is
-// present but unreadable (`_int_ini_opt`).
+// nil when the value is absent or blank; a present but unreadable value is an error.
 func intINIOpt(f *INIFile, section, key string) (*int, error) {
 	v := strings.TrimSpace(f.Opt(section, key))
 	if v == "" {
@@ -90,7 +73,6 @@ func intINIOpt(f *INIFile, section, key string) (*int, error) {
 	return &n, nil
 }
 
-// parseINIInt reads a whole number as the Python `int()` does on a trimmed string.
 func parseINIInt(v string) (int, error) {
 	n, err := strconv.Atoi(v)
 	if err != nil {
@@ -99,8 +81,6 @@ func parseINIInt(v string) (int, error) {
 	return n, nil
 }
 
-// CollectionWindow is the general collection window (`fenetre`): the collection section's start and end
-// hours and working-days key, the defaults when the file says nothing.
 func CollectionWindow(f *INIFile) (start, end int, weekdaysOnly bool, err error) {
 	startOpt, err := intINIOpt(f, CollectSection, "heure_debut")
 	if err != nil {
@@ -121,8 +101,6 @@ func CollectionWindow(f *INIFile) (start, end int, weekdaysOnly bool, err error)
 	return start, end, weekdaysOnly, nil
 }
 
-// ToolFor derives the canonical tool name from a connector and a channel type (`outil_de`): the tool the
-// connector's descriptor declares for that kind of channel. A name the catalog does not know is its own tool.
 func ToolFor(provider, channelType string) string {
 	p := strings.ToLower(strings.TrimSpace(provider))
 	t := strings.ToLower(strings.TrimSpace(channelType))
@@ -135,8 +113,6 @@ func ToolFor(provider, channelType string) string {
 	return "autre"
 }
 
-// capitalize answers the slug with its first rune upper-cased (`str.capitalize`), the shape of an
-// implicit space's name.
 func capitalize(s string) string {
 	if s == "" {
 		return s
@@ -144,17 +120,14 @@ func capitalize(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// defaultSpace is the implicit space of an account whose space is not declared.
 func defaultSpace(slug string) Espace {
 	return Espace{Slug: slug, Name: capitalize(slug), Category: "pro", Active: true}
 }
 
-// ReadSpaces extracts the spaces and accounts of a configuration (`lire_config`), fully backward
-// compatible: `[espace.*]`/`[compte.*]` sections win when any exists; otherwise a `defaut` space (pro)
-// holds one account per active provider of `[connecteurs] actifs` (or `[connecteur] module`).
+// The [espace.*] and [compte.*] sections win over the legacy keys whenever any exists.
 func ReadSpaces(f *INIFile) (SpaceAccounts, error) {
 	out := SpaceAccounts{}
-	espaces := map[string]int{} // slug -> index in out.Spaces
+	espaces := map[string]int{}
 	addSpace := func(e Espace) {
 		if _, seen := espaces[e.Slug]; !seen {
 			espaces[e.Slug] = len(out.Spaces)
@@ -269,14 +242,10 @@ func ReadSpaces(f *INIFile) (SpaceAccounts, error) {
 	return out, nil
 }
 
-// accountProvider is the connector of an account section. A section that names no provider is read as
-// LegacyConnector, the legacy reading that LegacyProviderWarnings reports.
 func accountProvider(f *INIFile, section string) string {
 	return orDefault(strings.TrimSpace(f.Opt(section, "provider")), LegacyConnector)
 }
 
-// LegacyProviderWarnings words, one per account section, a section that names no provider: it is read as
-// LegacyConnector, and the owner is told so once. Pure: a parsed configuration in, sentences out.
 func LegacyProviderWarnings(f *INIFile, path string, tr *Translator) []string {
 	var out []string
 	for _, section := range f.Sections() {
@@ -290,9 +259,7 @@ func LegacyProviderWarnings(f *INIFile, path string, tr *Translator) []string {
 	return out
 }
 
-// CalendarsOf is the calendar filter of an account's pass: the account's own agendas; else, for a Gmail account
-// only, the legacy `[gmail] agendas` setting (legacyGmail); else every calendar ("*"). A Microsoft 365 account never
-// inherits the Gmail setting. Pure.
+// "*" means every calendar; a Microsoft 365 account never inherits the Gmail setting.
 func CalendarsOf(account Compte, legacyGmail string) string {
 	if account.Agendas != "" {
 		return account.Agendas
@@ -303,7 +270,6 @@ func CalendarsOf(account Compte, legacyGmail string) string {
 	return "*"
 }
 
-// orDefault answers v when it is not blank, def otherwise.
 func orDefault(v, def string) string {
 	if strings.TrimSpace(v) != "" {
 		return v
@@ -311,7 +277,6 @@ func orDefault(v, def string) string {
 	return def
 }
 
-// containsString reports whether the list holds the value.
 func containsString(list []string, v string) bool {
 	for _, s := range list {
 		if s == v {
@@ -321,9 +286,7 @@ func containsString(list []string, v string) bool {
 	return false
 }
 
-// AccountFor is the configured account an item of this provider came through (`compte_vise`, visum#159):
-// the one of this slug, else the only one of the provider; nil when nothing says (no account, or several
-// of the provider and no slug).
+// nil when nothing says: no account, or several of the provider and no slug. (visum#159)
 func AccountFor(accounts []Compte, provider, slug string) *Compte {
 	var ofProvider []*Compte
 	for i := range accounts {
@@ -342,8 +305,7 @@ func AccountFor(accounts []Compte, provider, slug string) *Compte {
 	return nil
 }
 
-// AccountFilter is the CLI filters of the account selection (`filtrer_comptes`): each empty filter holds
-// for every account.
+// An empty filter holds for every account.
 type AccountFilter struct {
 	Space     string
 	Category  string
@@ -352,8 +314,6 @@ type AccountFilter struct {
 	Connector string
 }
 
-// FilterAccounts filters accounts by the CLI options (`filtrer_comptes`): only the active ones by default,
-// each non-empty filter must hold. SpacesBySlug is the spaces as ReadSpaces returned them.
 func FilterAccounts(accounts []Compte, spacesBySlug map[string]Espace, filter AccountFilter, activeOnly bool) []Compte {
 	fSpace := strings.ToLower(strings.TrimSpace(filter.Space))
 	fCat := strings.ToLower(strings.TrimSpace(filter.Category))
@@ -395,7 +355,6 @@ func FilterAccounts(accounts []Compte, spacesBySlug map[string]Espace, filter Ac
 	return out
 }
 
-// SpaceRecord is one stored space row for pure reference resolution.
 type SpaceRecord struct {
 	ID       int64
 	Slug     string
@@ -404,7 +363,6 @@ type SpaceRecord struct {
 	Active   bool
 }
 
-// IsAllDigits reports whether text is a non-empty run of ASCII digits.
 func IsAllDigits(text string) bool {
 	if text == "" {
 		return false
@@ -417,8 +375,6 @@ func IsAllDigits(text string) bool {
 	return true
 }
 
-// ResolveSpaceRef resolves a space reference (numeric id, slug, or name) against stored space records.
-// Numeric ids match first; otherwise exact slug, case-insensitive slug, then case-insensitive name.
 func ResolveSpaceRef(spaces []SpaceRecord, ref string) []SpaceRecord {
 	trimmed := strings.TrimSpace(ref)
 	if trimmed == "" {
@@ -457,7 +413,6 @@ func ResolveSpaceRef(spaces []SpaceRecord, ref string) []SpaceRecord {
 	}
 }
 
-// HasActiveSpace reports whether any active configured space matches ref by slug or name (case-insensitive).
 func HasActiveSpace(spaces []Espace, ref string) bool {
 	trimmed := strings.TrimSpace(ref)
 	if trimmed == "" {

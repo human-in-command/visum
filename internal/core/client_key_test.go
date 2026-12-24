@@ -1,5 +1,3 @@
-// Pure tests of the client keys: generation, hashing, and verification against the stored hash.
-
 package core
 
 import (
@@ -18,7 +16,6 @@ func TestGenerateClientKeyMakesDistinctKeys(t *testing.T) {
 		if !strings.HasPrefix(plain, "vk_") {
 			t.Errorf("key %q does not start with vk_", plain)
 		}
-		// 32 bytes base64url without padding are 43 characters, after the prefix
 		if got := len(plain) - len("vk_"); got != 43 {
 			t.Errorf("key body: %d characters, want 43", got)
 		}
@@ -101,7 +98,6 @@ func TestAuditCaller(t *testing.T) {
 			t.Errorf("%s: AuditCaller(%q, %q, %q) = %q, want %q", c.name, c.label, c.prefix, c.uid, got, c.want)
 		}
 	}
-	// The tag never carries the key itself nor its hash.
 	plain, _, hash, err := GenerateClientKey()
 	if err != nil {
 		t.Fatalf("generate: %v", err)

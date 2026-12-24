@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// routeFacts places message id in a conversation, its account and its space, with its topics.
 func routeFacts(id, channel, account, space int64, topics ...int64) WakeupRouteMessage {
 	return WakeupRouteMessage{
 		WakeupMessage: WakeupMessage{ID: id, ChannelID: channel, ReceivedAt: wakeAt(int(id))},
@@ -36,7 +35,6 @@ func onReason(key int64, reason string) WakeupSubscription {
 	return WakeupSubscription{KeyID: key, Axis: SubscriptionReason, Reason: reason}
 }
 
-// routedIDs reads a routing as the message ids of each key, per reason.
 func routedIDs(routed []RoutedWakeup) map[int64]map[string][]int64 {
 	out := map[int64]map[string][]int64{}
 	for _, r := range routed {
@@ -219,8 +217,6 @@ func TestRouteWakeupsFallBackToMain(t *testing.T) {
 	}
 }
 
-// A key with a reach takes nothing of a checkpoint from the main path (visum#912). Its share still carries the main
-// path's text here: PlanWakeupsByKey keeps it only for a plan made of the key's own counts.
 func TestACheckpointOfAKeyWithAReachLeavesTheMainPathIts(t *testing.T) {
 	routing := WakeupRouting{Keys: []WakeupKey{{ID: 1, Reach: &Reach{}}},
 		Subscriptions: []WakeupSubscription{onReason(1, WakeupCheckpoint)}}

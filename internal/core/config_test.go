@@ -1,5 +1,3 @@
-// Tests of the INI parsing, the retired-setting refusals, and the isolated demo configuration, ported
-// from the Python tests of `assistant/config.py`.
 package core
 
 import (
@@ -7,8 +5,6 @@ import (
 	"testing"
 )
 
-// withDefaults parses a fixture the way the Python tests' `_conf` does: the built-in defaults under
-// the file (the settings' INI places read the general values as defaults).
 func withDefaults(t *testing.T, text string) *INIFile {
 	t.Helper()
 	f := DefaultINI(SystemLinux)
@@ -26,7 +22,6 @@ func mustParseINI(t *testing.T, text string) *INIFile {
 }
 
 func TestParseINIBasics(t *testing.T) {
-	// Section names keep their case (the Python parser matches them exactly); option keys are lower-cased.
 	f := mustParseINI(t, "[General]\nFuseau = Europe/Paris\nlangue: fr\n# comment\n; also a comment\n")
 	if v, ok := f.Value("General", "fuseau"); !ok || v != "Europe/Paris" {
 		t.Errorf("keys are lower-cased and `=`/`:` delimit: got %q, %v", v, ok)
@@ -55,10 +50,10 @@ func TestParseINIContinuationAndRefusals(t *testing.T) {
 		t.Errorf("indented lines continue the value: %q", v)
 	}
 	for _, bad := range []string{
-		"key = 1\n",            // an option before any section
-		"[a]\nk = 1\nk = 2\n",  // a repeated option
-		"[a]\n[x\n",            // an unterminated header
-		"[a]\nnot an option\n", // neither option nor header
+		"key = 1\n",
+		"[a]\nk = 1\nk = 2\n",
+		"[a]\n[x\n",
+		"[a]\nnot an option\n",
 	} {
 		if _, err := ParseINI([]byte(bad)); err == nil {
 			t.Errorf("%q was accepted", bad)
@@ -102,7 +97,6 @@ func TestRetiredSettingsAreRefusedNeverRead(t *testing.T) {
 	if retired := FindRetiredSettings(ok); len(retired) != 0 {
 		t.Errorf("a kept value is not a retired one: %v", retired)
 	}
-	// the English `command` is the replacement, not the retired value: a file that holds it is kept
 	kept := mustParseINI(t, "[notification]\nmode = command\n")
 	if retired := FindRetiredSettings(kept); len(retired) != 0 {
 		t.Errorf("the replacement value is not refused: %v", retired)

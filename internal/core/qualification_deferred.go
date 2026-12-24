@@ -1,6 +1,4 @@
-// The qualifications put off (ported from the second half of `assistant/noyau/qualification.py`): what a send made
-// with the way out still owes, the commands that settle it, and the reminder that follows the send, louder from the
-// second one to the same contact. Pure: the rows are kept by the caller.
+// Pure: the rows are kept by the caller.
 
 package core
 
@@ -10,14 +8,12 @@ import (
 	"strings"
 )
 
-// The two kinds of owed qualification, as stored.
 const (
 	DeferredPerson = "personne" //nolint:misspell // stored kind shared with Python
 	DeferredTopic  = "sujet"    //nolint:misspell // stored kind shared with Python
 )
 
-// DeferredQualification is one qualification still owed. Slug is the person's, when the base knows it; SendID the
-// send that went without it.
+// Slug is empty when the base does not know the person.
 type DeferredQualification struct {
 	Kind       string
 	PersonID   *int64
@@ -28,8 +24,6 @@ type DeferredQualification struct {
 	SendID     *int64
 }
 
-// DeferredContactKey is what makes two rows the same contact (`cle_contact`): the person, or the address whatever
-// its case.
 func DeferredContactKey(d DeferredQualification) string {
 	if d.PersonID != nil {
 		return "#" + strconv.FormatInt(*d.PersonID, 10)
@@ -37,8 +31,6 @@ func DeferredContactKey(d DeferredQualification) string {
 	return "=" + foldCase(d.Identifier)
 }
 
-// DeferredFromRequest is what to keep of a request put off (`extraire_dettes_bloc`): one row per contact, one for the
-// topic.
 func DeferredFromRequest(request *QualificationRequest, spaceID *int64) []DeferredQualification {
 	rows := []DeferredQualification{}
 	if request == nil {
@@ -64,7 +56,6 @@ func DeferredFromRequest(request *QualificationRequest, spaceID *int64) []Deferr
 	return rows
 }
 
-// DeferredCommands are the commands that settle a row.
 func DeferredCommands(d DeferredQualification, tr *Translator) []string {
 	if d.Kind == DeferredTopic {
 		return []string{topicCommand(d.Identifier, firstText(d.Label, d.Identifier), tr)}
@@ -73,8 +64,6 @@ func DeferredCommands(d DeferredQualification, tr *Translator) []string {
 	return []string{trustCommand(slug, trustMedium, tr), factCommand(slug, "", tr)}
 }
 
-// OwedContact is a contact still to qualify. Sends counts the sends that went without it; Repeated says it was more
-// than one.
 type OwedContact struct {
 	Name       string
 	Identifier string
@@ -83,13 +72,12 @@ type OwedContact struct {
 	Repeated   bool
 }
 
-// OwedTopic is a topic still to frame.
 type OwedTopic struct {
 	Name       string
 	Identifier string
 }
 
-// OwedQualifications is what is still owed, each contact and each topic once. Reminder is empty in a view.
+// Reminder is empty in a view.
 type OwedQualifications struct {
 	Reminder     string
 	Contacts     []OwedContact
@@ -97,7 +85,7 @@ type OwedQualifications struct {
 	NextCommands []string
 }
 
-// summarizeOwed gathers the rows still owed, nil when nothing is. A contact without a count was owed once.
+// nil when nothing is owed. A contact without a count was owed once.
 func summarizeOwed(rows []DeferredQualification, sends map[string]int, tr *Translator) *OwedQualifications {
 	if len(rows) == 0 {
 		return nil
@@ -133,8 +121,7 @@ func summarizeOwed(rows []DeferredQualification, sends map[string]int, tr *Trans
 	return owed
 }
 
-// QualificationReminder is the reminder that ends a send (`construire_rappel_envoi`), nil when everything was
-// qualified in the meantime. sends counts the sends per DeferredContactKey.
+// nil when everything was qualified in the meantime.
 func QualificationReminder(rows []DeferredQualification, sends map[string]int, tr *Translator) *OwedQualifications {
 	owed := summarizeOwed(rows, sends, tr)
 	if owed == nil {
@@ -163,8 +150,7 @@ func QualificationReminder(rows []DeferredQualification, sends map[string]int, t
 	return owed
 }
 
-// SummarizeDeferred is what the views show of the rows still owed (`resumer_dettes_actives`), nil when nothing is:
-// the count of a contact is its number of sends.
+// nil when nothing is owed; the count of a contact is its number of sends.
 func SummarizeDeferred(rows []DeferredQualification, tr *Translator) *OwedQualifications {
 	sendsOf := map[string]map[int64]bool{}
 	for _, row := range rows {

@@ -1,6 +1,3 @@
-// Unit tests of the passage cut (ported from tests/test_passages.py): paragraphs, lists and sentences,
-// nothing lost and nothing too long, and short pieces joining their neighbor.
-
 package core
 
 import (

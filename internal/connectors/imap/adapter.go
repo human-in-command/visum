@@ -1,6 +1,3 @@
-// IMAP/SMTP connector adapter core type, capability declaration, rights, owner identity,
-// and read-only collection pass.
-
 package imap
 
 import (
@@ -20,7 +17,6 @@ const (
 	maxMIMEMsgBytes  = 20 * 1024 * 1024
 )
 
-// Adapter executes read and guarded mail-write operations against an IMAP/SMTP account.
 type Adapter struct {
 	secrets core.SecretStore
 	clock   core.Clock
@@ -39,7 +35,6 @@ var (
 	_ core.ConnectorMailFinder    = (*Adapter)(nil)
 )
 
-// Format renders the adapter without any of its configuration or secret store, for every fmt verb.
 func (a *Adapter) Format(f fmt.State, _ rune) {
 	_, _ = fmt.Fprint(f, "imap.Adapter{redacted}")
 }
@@ -47,10 +42,8 @@ func (a *Adapter) Format(f fmt.State, _ rune) {
 // String and GoString keep logging helpers that bypass fmt.Formatter masked too.
 func (a *Adapter) String() string { return "imap.Adapter{redacted}" }
 
-// GoString implements fmt.GoStringer.
 func (a *Adapter) GoString() string { return a.String() }
 
-// Capabilities declares what this IMAP/SMTP adapter supports.
 func (a *Adapter) Capabilities() core.ConnectorCapabilities {
 	return core.ConnectorCapabilities{
 		Source:              Name,
@@ -66,12 +59,10 @@ func (a *Adapter) Capabilities() core.ConnectorCapabilities {
 	}
 }
 
-// InternalDomain returns the owner's mail domain when it is not a public webmail domain.
 func (a *Adapter) InternalDomain() string {
 	return InternalDomain(a.cfg.fromEmail)
 }
 
-// Rights reports the connection state and scopes from stored settings without making any network call.
 func (a *Adapter) Rights(_ context.Context) (core.ConnectorRights, error) {
 	cfg, err := loadConfig(a.secrets, a.tr)
 	if err != nil {
@@ -95,7 +86,6 @@ func (a *Adapter) Rights(_ context.Context) (core.ConnectorRights, error) {
 	}, nil
 }
 
-// Owner returns the configured owner mailbox identity without making any network call.
 func (a *Adapter) Owner(_ context.Context) (core.SourceAccount, error) {
 	return core.SourceAccount{
 		Mail:      a.cfg.fromEmail,
@@ -103,12 +93,11 @@ func (a *Adapter) Owner(_ context.Context) (core.SourceAccount, error) {
 	}, nil
 }
 
-// DraftOnly reports whether outbound mail is restricted to drafts (ENVOI != direct).
 func (a *Adapter) DraftOnly(_ context.Context) (bool, error) {
 	return a.cfg.sendMode != sendModeDirect, nil
 }
 
-// Collect fetches new UIDs from the configured IMAP folders in read-only mode without altering \Seen flags.
+// Read-only: no \Seen flag is altered.
 func (a *Adapter) Collect(ctx context.Context, request core.CollectRequest) (core.Collection, error) {
 	cursors := cloneCursors(request.Cursors)
 	if _, ok := cursors["v"]; !ok {
@@ -200,13 +189,11 @@ func writeSeenCursor(cursors core.ConnectorCursors, seen []string) error {
 	return nil
 }
 
-// neverRead says no pass ever read the folder: a read one keeps at least its floor in the mark.
 func neverRead(seenRefs []string, folder string) bool {
 	return len(refsForFolder(seenRefs, folder)) == 0
 }
 
-// folderRefused answers a folder the server does not open. The one mail arrives in fails the pass, which moves no mark
-// and counts for the health of the account; another one is warned about and keeps its mark.
+// Only the main folder fails the pass; another one is warned about and keeps its mark.
 func (a *Adapter) folderRefused(folder string, seenRefs []string, out *core.Collection) ([]string, error) {
 	param := core.StringParam("folder", folder)
 	if folder == a.cfg.imapFolder {
@@ -291,8 +278,7 @@ func sortCollectionResults(out *core.Collection, messages []core.SourceMessage, 
 	out.Messages = messages
 }
 
-// renumberedGap is the window a renumbered folder skipped: since its cursor last moved, up to this pass. The connector
-// knows neither bound: the store completes both.
+// The store completes both bounds: this connector knows neither.
 func renumberedGap(folder string) core.CollectionGap {
 	return core.CollectionGap{Channel: folder, Reason: core.GapUIDValidityReset}
 }

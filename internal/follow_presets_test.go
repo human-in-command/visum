@@ -1,6 +1,5 @@
-// The three ready-made follow-up rules the guides propose (visum#810). They are documented JSON, never
-// installed: the test reads them from both guides, so the English and French texts cannot drift, and
-// checks each one against the core validation, parsing and checking alike, with no database.
+// The guides' presets (#810) are read from both languages, so the English and French texts cannot drift.
+// Each one is checked against the core validation, with no database.
 package internal_test
 
 import (
@@ -15,10 +14,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// followPresetGuides are the two guides that carry the presets.
 var followPresetGuides = []string{"docs/guides/ASSISTANT.md", "docs/fr/ASSISTANT.fr.md"}
 
-// followPresetPattern matches a rule written in inline code, as the presets are.
 var followPresetPattern = regexp.MustCompile("`(\\{\"when\":[^`]*\\})`")
 
 func followPresetsIn(t *testing.T, path string) []string {

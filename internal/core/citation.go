@@ -1,8 +1,5 @@
-// The quoted end of a mail, left out of a reading when it is certain (ported from
-// `assistant/noyau/citation.py`), pure: a sure header mark, and a proof — all that follows, down to
-// the last word, is word for word an earlier mail of the same conversation. An answer written inside
-// the quote, an added word, sign, link or image, a cut quote: the texts differ, and nothing is left
-// out. A forward is never cut.
+// A quote is cut only when it is word for word an earlier mail of the conversation: any answer, added word, sign,
+// link or image keeps the whole text. A forward is never cut.
 
 package core
 
@@ -12,10 +9,9 @@ import (
 	"unicode"
 )
 
-// CitationMaxHeaderTries is how many "From:" headers are tried before giving up (`MAX_DE`).
 const CitationMaxHeaderTries = 20
 
-// citationMinCutWords is the words a quote cut short at collection must hold to prove anything.
+// Words, not characters: a cut quote must hold this many to prove anything.
 const citationMinCutWords = 20
 
 var (
@@ -26,7 +22,7 @@ var (
 	citationPrefixPattern  = regexp.MustCompile(`(?i)^\s*(?:(?:re|ré|réf|aw)\s*:\s*)+`) //nolint:misspell // subject prefixes, shared with Python
 )
 
-// The header fields that must follow, in order, each within so many characters (`_SUITE`).
+// Header fields that must follow, in order, each within this many characters.
 var citationHeaderSuite = []struct {
 	pattern *regexp.Regexp
 	span    int
@@ -36,8 +32,7 @@ var citationHeaderSuite = []struct {
 	{regexp.MustCompile(`(?i)\b(?:objet|subject|sujet)[ \t ]*:`), 4000},
 }
 
-// CitationWords is what is compared: the words, and every sign that could be an answer ("?", "!",
-// an emoji); a link or an image counts as one token, whatever its address.
+// Signs that could be an answer ("?", "!", emoji) count as words, so an answer is never cut.
 func CitationWords(text string) []string {
 	t := citationImagePattern.ReplaceAllString(text, " \ue000 ")
 	t = citationLinkPattern.ReplaceAllString(t, " \ue001 ")
@@ -65,12 +60,10 @@ func CitationWords(text string) []string {
 	return out
 }
 
-// IsForwardSubject reports whether a subject is a forward (never cut).
 func IsForwardSubject(subject string) bool {
 	return citationForwardPattern.MatchString(subject)
 }
 
-// byteLimitAt is the byte offset of the rune at start+maxRunes (or the end of text).
 func byteLimitAt(text string, start, maxRunes int) int {
 	n := 0
 	for i := range text {
@@ -85,7 +78,6 @@ func byteLimitAt(text string, start, maxRunes int) int {
 	return len(text)
 }
 
-// QuotedHeader is (start, end) of the first complete header, the end just after "Subject:", or false.
 func QuotedHeader(text string) (int, int, bool) {
 	candidates := citationFromPattern.FindAllStringIndex(text, -1)
 	for n, loc := range candidates {
@@ -110,7 +102,6 @@ func QuotedHeader(text string) (int, int, bool) {
 	return 0, 0, false
 }
 
-// sameWords reports whether two word lists are equal.
 func sameWords(a, b []string) bool {
 	if len(a) != len(b) {
 		return false
@@ -123,8 +114,6 @@ func sameWords(a, b []string) bool {
 	return true
 }
 
-// afterHeaderWords are the words after the header: the subject line taken off, or the subject itself
-// when the text has no lines (the candidates a quote may repeat).
 func afterHeaderWords(text string, fin int, quotedSubject string) [][]string {
 	rest := ""
 	if cut := strings.IndexByte(text[fin:], '\n'); cut >= 0 {
@@ -143,23 +132,19 @@ func afterHeaderWords(text string, fin int, quotedSubject string) [][]string {
 	return out
 }
 
-// cutStartOf reports whether short is the beginning of whole, its last word perhaps cut.
 func cutStartOf(short, whole []string) bool {
 	n := len(short) - 1
 	return citationMinCutWords <= n && n < len(whole) && sameWords(short[:n], whole[:n]) &&
 		strings.HasPrefix(whole[n], short[n])
 }
 
-// QuotedPrecedent is an earlier mail of the same conversation a quote may repeat.
 type QuotedPrecedent struct {
 	ID      int64
 	Subject string
 	Body    string
 }
 
-// FindQuoted is (where the quote starts in text, the id of the mail it repeats), or false: show
-// everything. cut says the text was cut short at collection, so the beginning of the earlier mail
-// is the proof.
+// False shows everything. cut says the text was cut short at collection, so the earlier mail's beginning is the proof.
 func FindQuoted(text, subject string, precedents []QuotedPrecedent, cut bool) (int, int64, bool) {
 	if text == "" || len(precedents) == 0 || IsForwardSubject(subject) {
 		return 0, 0, false

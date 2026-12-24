@@ -1,5 +1,3 @@
-// The detail of a wake-up a checkpoint joins (visum#924): it names the checkpoint with its numbers of now, in the place
-// of an earlier one, beside what the wake-up already said.
 package core
 
 import (
@@ -8,18 +6,14 @@ import (
 	"strings"
 )
 
-// checkpointSegment tells a checkpoint from the rest of a detail in every language: an hour, then counts.
 var checkpointSegment = regexp.MustCompile(`\d{1,2}h(\d{2})?\b.*\b\w+=\d+`)
 
-// WithoutCheckpointDetail is a detail without its checkpoint: what a limited key reads of a wake-up that is not its own,
-// the numbers of a checkpoint being those of conversations it may not reach.
+// For a limited key reading a wake-up that is not its own: the checkpoint numbers count conversations it may not reach.
 func WithoutCheckpointDetail(detail string) string {
 	return strings.Join(slices.DeleteFunc(strings.Split(detail, " ; "), checkpointSegment.MatchString), " ; ")
 }
 
-// JoinCheckpointDetail is previous with the checkpoint detail written after what is not a checkpoint.
 func JoinCheckpointDetail(previous, checkpoint string, tr *Translator) string {
-	// the sentence of a checkpoint, its two parts left blank, so that an earlier one is told from the rest
 	around := strings.Split(tr.T("msg.regles.wakeup_checkpoint", StringParam("point", "\x00"),
 		StringParam("parts", "\x00")), "\x00")
 	if len(around) != 3 {

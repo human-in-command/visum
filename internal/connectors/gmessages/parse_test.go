@@ -83,14 +83,13 @@ func TestMessageParsing(t *testing.T) {
 		t.Fatalf("references: %+v", msg)
 	}
 
-	// The owner is told by the identity of the participant, never by a name.
 	raw := base()
 	raw["sender_participant_id"], raw["sender_name"] = "p-me", "Nadia Essai"
 	if owned, _ := p.message(raw, chat, "c1"); !owned.FromOwner {
 		t.Fatalf("a sender that is an is_me participant writes as the owner: %+v", owned)
 	}
 	raw = base()
-	raw["sender_name"] = testOwnerTel // a name that looks like the owner number is only a label
+	raw["sender_name"] = testOwnerTel
 	if other, _ := p.message(raw, chat, "c1"); other.FromOwner || other.Author.Phone != "" {
 		t.Fatalf("a display name is no identity: %+v", other)
 	}
@@ -124,9 +123,6 @@ func TestMessageParsing(t *testing.T) {
 	}
 }
 
-// visum#355 / #669: no sender is dropped by its number shape or identifier type. A short code, an
-// alphanumeric sender and a toll-free number all keep a contact identity: an E.164 phone when the
-// number is one, else the cleaned identifier itself as the messaging id.
 func TestEverySenderKeepsAnIdentity(t *testing.T) {
 	p := phoneReader{defaultCountryCode: "33"}
 	cases := []struct {
@@ -229,7 +225,6 @@ func TestMessageReadStateAndChannelUnread(t *testing.T) {
 		}
 	}
 
-	// Outgoing messages and read conversations are always marked read.
 	unreadChat := map[string]any{
 		"id": "c1", "unread": true, "marked_unread_timestamp": "2026-01-15T09:05:00Z", "last_message_id": "m3",
 	}
@@ -245,7 +240,6 @@ func TestMessageReadStateAndChannelUnread(t *testing.T) {
 		assertRead("read chat", m.Read, boolPtr(true))
 	}
 
-	// Unread chat: marked_unread_timestamp and last_message_id force unread; older ones follow INCOMING_DISPLAYED.
 	for _, tc := range []struct {
 		name, id, at, status string
 		want                 bool
@@ -262,7 +256,6 @@ func TestMessageReadStateAndChannelUnread(t *testing.T) {
 		assertRead(tc.name, m.Read, boolPtr(tc.want))
 	}
 
-	// Without chat unread context, INCOMING_DISPLAYED is read, other INCOMING_* unread, and unknown status is nil.
 	for _, tc := range []struct {
 		name, status string
 		want         *bool
@@ -278,7 +271,6 @@ func TestMessageReadStateAndChannelUnread(t *testing.T) {
 		assertRead("no unread "+tc.name, m.Read, tc.want)
 	}
 
-	// Channel Unread mirrors the bridge boolean and stays nil when omitted or null.
 	chTrue, _ := p.channel(map[string]any{"id": "c1", "unread": true}, nil)
 	chFalse, _ := p.channel(map[string]any{"id": "c1", "unread": false}, nil)
 	chAbsent, _ := p.channel(map[string]any{"id": "c1"}, nil)

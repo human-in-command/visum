@@ -1,8 +1,3 @@
-// Pure collection pass rules (ported from `assistant/collecte.py` and `assistant/services_collecte.py`):
-// rate-limit backoff (429), off-hours routing, conversation loop budget, hot/reactive chat
-// selection, pass health/error/warning streaks, answered/new-to-handle counting and lock file
-// naming. No database, no clock, no filesystem I/O.
-
 package core
 
 import (
@@ -13,16 +8,15 @@ import (
 	"strings"
 )
 
-// Collection pass constants shared with Python (`assistant/collecte.py`, `services_collecte.py`).
 const (
-	DefaultLoopMaxSeconds    = 285 // 4m45s: yields before the next 5-minute pass
-	TeamsLoopMaxSeconds      = 50  // 50s: yields before the next 1-minute Teams pass
-	BackoffMinSeconds        = 120 // first backoff after HTTP 429
-	BackoffMaxSeconds        = 900 // cap (15 minutes)
-	PassHealthChatsThreshold = 5   // consecutive failures before health alert on 1-min Teams passes
-	UnreadableChatThreshold  = 5   // consecutive passes with same unreadable chat
-	RepeatedWarningThreshold = 5   // consecutive passes with same warning (visum#127)
-	PassHistoryDays          = 7   // pass purge retention window (visum#136)
+	DefaultLoopMaxSeconds    = 285
+	TeamsLoopMaxSeconds      = 50
+	BackoffMinSeconds        = 120
+	BackoffMaxSeconds        = 900
+	PassHealthChatsThreshold = 5 // consecutive failures before health alert on 1-min Teams passes
+	UnreadableChatThreshold  = 5 // consecutive passes with same unreadable chat
+	RepeatedWarningThreshold = 5 // consecutive passes with same warning (visum#127)
+	PassHistoryDays          = 7
 	PassHistoryKeptPerReader = 10  // minimum passes kept per (connector, account)
 	PassPurgeBatchLimit      = 500 // rows deleted per purge batch
 
@@ -30,8 +24,6 @@ const (
 	passErrorPrefix    = "ECHEC : "          //nolint:misspell // stored pass error format shared with Python
 	passErrorLead      = "ECHEC"             //nolint:misspell // stored pass error marker shared with Python
 
-	// UnreadableChatMark is what a connector writes in a warning before a chat it could not read: the health of the
-	// collection counts the passes that say so (`MARQUE_ILLISIBLE`).
 	UnreadableChatMark = "chat illisible"
 )
 
@@ -41,9 +33,7 @@ var (
 	chatWindowTypes       = []string{ChannelTypeChat1a1, ChannelTypeGroupChat}
 )
 
-// BackoffAfter429 computes (nextBackoffSeconds, pauseSeconds) after a 429 throttle (`recul_apres_429`):
-// doubles the current backoff within [BackoffMinSeconds, BackoffMaxSeconds] and never pauses less
-// than ceil(retryAfterSeconds).
+// Never pauses less than ceil(retryAfterSec): the server's own wait is respected.
 func BackoffAfter429(currentBackoffSec int, retryAfterSec float64) (int, int) {
 	next := 2 * currentBackoffSec
 	if next < BackoffMinSeconds {
@@ -63,8 +53,7 @@ func BackoffAfter429(currentBackoffSec int, retryAfterSec float64) (int, int) {
 	return next, pause
 }
 
-// PauseRemainingSeconds returns how many whole seconds remain until pauseUntilISO at nowISO
-// (`pause_en_cours`), or 0 when no pause is active.
+// 0 when no pause is active.
 func PauseRemainingSeconds(pauseUntilISO, nowISO string) int {
 	if strings.TrimSpace(pauseUntilISO) == "" {
 		return 0
@@ -81,7 +70,6 @@ func PauseRemainingSeconds(pauseUntilISO, nowISO string) int {
 	return int(rem) + 1
 }
 
-// ConfiguredNoteRefs parses a comma-separated `collecte.chats_notes` setting (`refs_notes_configurees`).
 func ConfiguredNoteRefs(raw string) []string {
 	out := []string{}
 	for _, part := range strings.Split(raw, ",") {
@@ -92,13 +80,10 @@ func ConfiguredNoteRefs(raw string) []string {
 	return out
 }
 
-// LoopRefs returns hot chat refs followed by note chat refs without duplicates (`refs_boucle`).
 func LoopRefs(hotRefs, noteRefs []string) []string {
 	return mergeUniqueStrings(hotRefs, noteRefs)
 }
 
-// ShouldContinueLoop reports whether the hot-chat conversation loop should sleep and run another
-// turn (`continuer_boucle`).
 func ShouldContinueLoop(elapsedSec float64, refs []string, pauseSec, limitSec int, inWindow bool) bool {
 	if limitSec <= 0 {
 		limitSec = DefaultLoopMaxSeconds
@@ -106,16 +91,12 @@ func ShouldContinueLoop(elapsedSec float64, refs []string, pauseSec, limitSec in
 	return len(refs) > 0 && inWindow && elapsedSec+float64(pauseSec) < float64(limitSec)
 }
 
-// HotChatAuthorRow is the minimal author metadata of one recent chat message (ordered most-recent
-// first) needed to find the interlocutor for conversation-mode mandate coverage.
 type HotChatAuthorRow struct {
 	FromOwner      bool
 	AuthorPersonID *int64
 }
 
-// HotChatInterlocutor returns the author person id of the FIRST non-owner message in recent
-// (most-recent first), even when that author is nil — never falling through to an older message's
-// author (matches Python's `next((m["auteur_personne_id"] for m in derniers if not m["de_titulaire"]), None)`).
+// nil when the first non-owner message's author is unknown: never falls through to an older message.
 func HotChatInterlocutor(recent []HotChatAuthorRow) *int64 {
 	for _, m := range recent {
 		if !m.FromOwner {
@@ -125,7 +106,6 @@ func HotChatInterlocutor(recent []HotChatAuthorRow) *int64 {
 	return nil
 }
 
-// ChannelWindowRow is the channel metadata needed to select hot/reactive chats for one account.
 type ChannelWindowRow struct {
 	ID            int64
 	System        string
@@ -136,8 +116,7 @@ type ChannelWindowRow struct {
 	ReactiveUntil string
 }
 
-// ChannelsOfAccount keeps only channels belonging to system and (when accountID is non-nil and >0)
-// to that account or unattached legacy channels (`canaux_du_compte`, visum#135).
+// nil or 0 keeps every channel of the system; otherwise only that account's or unattached ones.
 func ChannelsOfAccount(channels []ChannelWindowRow, system string, accountID *int64) []ChannelWindowRow {
 	out := []ChannelWindowRow{}
 	for _, ch := range channels {
@@ -152,12 +131,10 @@ func ChannelsOfAccount(channels []ChannelWindowRow, system string, accountID *in
 	return out
 }
 
-// HotChatRefs returns external refs of chats whose HotUntil is strictly after nowISO (`chats_chauds`).
 func HotChatRefs(channels []ChannelWindowRow, nowISO string) []string {
 	return activeWindowChatRefs(channels, nowISO, func(c ChannelWindowRow) string { return c.HotUntil })
 }
 
-// ReactiveChatRefs returns external refs of chats whose ReactiveUntil is strictly after nowISO (`chats_reactifs`).
 func ReactiveChatRefs(channels []ChannelWindowRow, nowISO string) []string {
 	return activeWindowChatRefs(channels, nowISO, func(c ChannelWindowRow) string { return c.ReactiveUntil })
 }
@@ -184,7 +161,6 @@ func activeWindowChatRefs(channels []ChannelWindowRow, nowISO string,
 	return out
 }
 
-// LeadingFailures counts consecutive leading "ECHEC..." statuses, most recent first (`echecs_en_tete`).
 func LeadingFailures(statuses []string) int {
 	n := 0
 	for _, s := range statuses {
@@ -197,8 +173,6 @@ func LeadingFailures(statuses []string) int {
 	return n
 }
 
-// HealthFailureCount returns consecutive failures counted for health (`echecs_sante`): 1-minute
-// Teams/notes passes require at least PassHealthChatsThreshold failures in a row.
 func HealthFailureCount(kind string, statuses []string) int {
 	n := LeadingFailures(statuses)
 	if (kind == PassKindChats || kind == PassKindNotes) && n < PassHealthChatsThreshold {
@@ -207,8 +181,6 @@ func HealthFailureCount(kind string, statuses []string) int {
 	return n
 }
 
-// UnreadableChatsIn extracts the sorted unique chat refs named in "chat illisible <ref>" warnings
-// inside a pass error string (`chats_illisibles_dans`).
 func UnreadableChatsIn(errorText string) []string {
 	matches := unreadableChatPattern.FindAllStringSubmatch(errorText, -1)
 	seen := map[string]bool{}
@@ -223,8 +195,7 @@ func UnreadableChatsIn(errorText string) []string {
 	return out
 }
 
-// PersistentUnreadableChats returns sorted chat refs unreadable in EVERY one of the last threshold
-// passes (`chats_illisibles_persistants`). Empty when fewer than threshold passes exist.
+// Empty when fewer than threshold passes exist.
 func PersistentUnreadableChats(statuses []string, threshold int) []string {
 	if threshold <= 0 {
 		threshold = UnreadableChatThreshold
@@ -252,16 +223,11 @@ func PersistentUnreadableChats(statuses []string, threshold int) []string {
 	return out
 }
 
-// PassWarning is one normalized warning extracted from a pass error string, preserving appearance
-// order from the most recent pass.
 type PassWarning struct {
 	Key  string
 	Text string
 }
 
-// WarningsIn parses ordered normalized warnings from a pass error string (`avertissements_dans`):
-// digit runs become "#" so count/time variations share one key; unreadable chats have their own
-// alert. Duplicate normalized keys keep their first occurrence (order and text).
 func WarningsIn(errorText string) []PassWarning {
 	out := []PassWarning{}
 	seen := map[string]bool{}
@@ -281,9 +247,7 @@ func WarningsIn(errorText string) []PassWarning {
 	return out
 }
 
-// RepeatedWarnings returns warnings present in EVERY one of the last threshold passes
-// (`avertissements_repetes`, visum#127), preserving the exact appearance order from the most
-// recent pass. Empty when fewer than threshold passes exist.
+// Empty when fewer than threshold passes exist.
 func RepeatedWarnings(statuses []string, threshold int) []PassWarning {
 	if threshold <= 0 {
 		threshold = RepeatedWarningThreshold
@@ -308,8 +272,6 @@ func RepeatedWarnings(statuses []string, threshold int) []PassWarning {
 	return common
 }
 
-// WarningStreakBroken reports whether warning key was absent from at least one pass in statuses
-// (`serie_interrompue`).
 func WarningStreakBroken(key string, statuses []string) bool {
 	for _, s := range statuses {
 		if !warningKeySet(WarningsIn(s))[key] {
@@ -327,8 +289,7 @@ func warningKeySet(warnings []PassWarning) map[string]bool {
 	return set
 }
 
-// FormatPassWarnings formats pass warnings (`texte_avertissements`): unreadable-chat warnings first,
-// each capped at 120 runes, joined by " | ", prefixed by "avertissements : ", capped at 600 runes.
+// Each warning capped at 120 runes, the whole text at 600.
 func FormatPassWarnings(warnings []string) string {
 	ordered := make([]string, len(warnings))
 	copy(ordered, warnings)
@@ -344,14 +305,12 @@ func FormatPassWarnings(warnings []string) string {
 	return truncateRunes(passWarningsPrefix+strings.Join(parts, " | "), 600)
 }
 
-// FormatPassError formats a fatal pass error for `passe.erreurs` ("ECHEC : " + first 400 runes).
+// Keeps the first 400 runes of the error after the ECHEC prefix.
 func FormatPassError(errText string) string {
 	return passErrorPrefix + truncateRunes(errText, 400)
 }
 
-// PassFailureText is what a pass that failed on its source stores (after FormatPassError) and reports: the public
-// code of the failure, its family and its exit code, and the HTTP status when there was one. Never the reason: it can
-// quote the address of a local bridge. A code the catalogue does not know stands as `external`.
+// Never the reason: it can quote the address of a local bridge. Unknown codes stand as external.
 func PassFailureText(code string, status int) string {
 	base, _ := SplitCode(code)
 	entry, known := Lookup(base)
@@ -366,9 +325,6 @@ func PassFailureText(code string, status int) string {
 	return text + ")"
 }
 
-// PassErrorClassLabel is a stored pass error class (`ErreurAuth`, `ErreurConnecteur`,
-// `ErreurEnvoiIncertain` — Python exception names kept in `passe.erreurs` and in report values for
-// parity) as a sentence in the language in force shows it. Any other class stands as written.
 func PassErrorClassLabel(class string, tr *Translator) string {
 	switch class {
 	case "ErreurAuth": //nolint:misspell // stored class name shared with Python
@@ -382,8 +338,6 @@ func PassErrorClassLabel(class string, tr *Translator) string {
 	}
 }
 
-// MarkAnsweredWakeups marks wake-up candidates already answered by the owner in place
-// (`marquer_repondus`, visum#416).
 func MarkAnsweredWakeups(messages []WakeupMessage, answeredIDs map[int64]bool) {
 	for i := range messages {
 		if answeredIDs[messages[i].ID] {
@@ -392,8 +346,6 @@ func MarkAnsweredWakeups(messages []WakeupMessage, answeredIDs map[int64]bool) {
 	}
 }
 
-// CountNewToHandle counts genuine new items to handle in a pass (`compter_nouveaux`, visum#416):
-// excludes already-answered items and closed owner-exchange candidates (keeping owner notes).
 func CountNewToHandle(messages []WakeupMessage) int {
 	n := 0
 	for _, m := range messages {
@@ -405,9 +357,7 @@ func CountNewToHandle(messages []WakeupMessage) int {
 	return n
 }
 
-// CollectionLockPath returns the lock file path next to dbPath (`<dbPath>.<lockName>.lock`), or ""
-// when dbPath is empty or an in-memory SQLite path. Defaults an empty lockName to the standard
-// collection lock suffix.
+// "" when dbPath is empty or an in-memory SQLite path.
 func CollectionLockPath(dbPath, lockName string) string {
 	trimmed := strings.TrimSpace(dbPath)
 	if trimmed == "" || trimmed == ":memory:" || strings.HasPrefix(trimmed, "file::memory:") {

@@ -1,7 +1,4 @@
-// The qualification gate (ported from `assistant/noyau/qualification.py`): before a message is prepared, who among
-// its readers is not known well enough, and whether its topic is framed. What the base already says (domain, last
-// name, space) becomes a suggestion the owner confirms; nothing is settled here. Pure. Doubt asks: an empty trust, an
-// empty fact, a trust still to qualify all count as unknown.
+// Pure; nothing is settled here. Doubt asks: an empty trust, an empty fact, or a trust still to qualify counts as unknown.
 
 package core
 
@@ -11,13 +8,11 @@ import (
 	"strings"
 )
 
-// The fields a person may lack, and the trust level still to set, as stored.
 const (
 	QualificationFieldRole  = "lien_role" //nolint:misspell // field name shared with Python
 	QualificationFieldTrust = "confiance" //nolint:misspell // field name shared with Python
 	QualificationFieldTone  = "ton"       //nolint:misspell // field name shared with Python
 
-	// QualifyLaterOption is the way out of the gate: the send goes on and the qualification stays owed.
 	QualifyLaterOption = "--qualify-later"
 
 	trustToQualify        = "a_qualifier" //nolint:misspell // stored trust value shared with Python
@@ -33,16 +28,13 @@ const (
 	topicSlugChars        = 40
 )
 
-// publicMailDomains say nothing about who writes from them.
 var publicMailDomains = wordSet(
 	"gmail.com googlemail.com outlook.com outlook.fr hotmail.com hotmail.fr live.com live.fr yahoo.com yahoo.fr",
 	"icloud.com me.com proton.me protonmail.com orange.fr wanadoo.fr free.fr sfr.fr laposte.net gmx.com",
 )
 
-// roleAttributes are the facts that say who a person is to the owner.
 var roleAttributes = []string{"lien_titulaire", "role", "fonction", "relation", "organisation"} //nolint:misspell // stored attributes shared with Python
 
-// ignoredNatures are the contacts nobody qualifies: a machine, a mailing list.
 var ignoredNatures = []string{natureMachine, "liste"} //nolint:misspell // stored natures shared with Python
 
 var (
@@ -50,13 +42,12 @@ var (
 	topicSlugPattern = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
-// QualificationFact is a known fact about a person. An empty value is no fact.
+// An empty value is no fact.
 type QualificationFact struct {
 	Attribute string
 	Value     string
 }
 
-// PersonCard is what the base knows of a reader.
 type PersonCard struct {
 	ID              *int64
 	Slug            string
@@ -72,17 +63,16 @@ type PersonCard struct {
 	StyleValidation string
 }
 
-// QualificationContext is what the suggestions are drawn from.
 type QualificationContext struct {
 	OwnerAddresses []string
 	InternalDomain string // "" to read it from the owner's addresses
 	OwnerName      string
 	SpaceCategory  string
 	SpaceSlug      string
-	DefaultTopic   bool // the topic was not chosen: it is not asked for
+	DefaultTopic   bool
 }
 
-// QualificationSuggestion is what the context suggests for the missing fields; "" suggests nothing.
+// "" suggests nothing.
 type QualificationSuggestion struct {
 	Role  string
 	Trust string
@@ -90,7 +80,6 @@ type QualificationSuggestion struct {
 	Clue  string
 }
 
-// PersonToQualify is a reader to qualify, with what to ask and what to run.
 type PersonToQualify struct {
 	Slug          string
 	PersonID      *int64
@@ -102,7 +91,6 @@ type PersonToQualify struct {
 	NextCommands  []string
 }
 
-// TopicToFrame is a topic named in free text, not framed yet.
 type TopicToFrame struct {
 	Name     string
 	Space    string
@@ -111,7 +99,6 @@ type TopicToFrame struct {
 	Question string
 }
 
-// QualificationRequest is everything the gate asks for before the message goes on.
 type QualificationRequest struct {
 	People       []PersonToQualify
 	Topic        *TopicToFrame
@@ -119,13 +106,12 @@ type QualificationRequest struct {
 	Valve        string
 }
 
-// DeclaredTopic is the topic given for a message: ToFrame when it is still free text.
 type DeclaredTopic struct {
 	ToFrame  bool
 	FreeText string
 }
 
-// familyName is the last word of a full name, folded; "" for a single word.
+// "" for a single word.
 func familyName(name string) string {
 	words := nameWordPattern.FindAllString(name, -1)
 	if len(words) < 2 {
@@ -134,7 +120,7 @@ func familyName(name string) string {
 	return foldCase(words[len(words)-1])
 }
 
-// mailDomain is the domain of an address, "" when it has none.
+// "" when it has none.
 func mailDomain(address string) string {
 	lower := lowerText(strings.TrimFunc(address, searchSpace))
 	at := strings.LastIndex(lower, "@")
@@ -144,7 +130,6 @@ func mailDomain(address string) string {
 	return lower[at+1:]
 }
 
-// roleKnown says whether the base says who a person is to the owner.
 func roleKnown(card PersonCard) bool {
 	if card.Function != "" || card.Organization != "" {
 		return true
@@ -157,14 +142,13 @@ func roleKnown(card PersonCard) bool {
 	return false
 }
 
-// trustKnown says whether a trust level was set, the one still to qualify aside.
+// The trust still to qualify does not count as set.
 func trustKnown(card PersonCard) bool {
 	trust := lowerText(strings.TrimFunc(card.Trust, searchSpace))
 	return trust != "" && trust != trustToQualify
 }
 
-// IsPersonQualified says whether a reader needs no question (`est_personne_qualifiee`): a trust level and a role or
-// link, both known. The owner, a machine and a mailing list never need one.
+// The owner, a machine and a mailing list never need one.
 func IsPersonQualified(card PersonCard) bool {
 	if card.IsOwner || containsString(ignoredNatures, card.Nature) {
 		return true
@@ -172,8 +156,6 @@ func IsPersonQualified(card PersonCard) bool {
 	return trustKnown(card) && roleKnown(card)
 }
 
-// internalDomain is the domain of the owner's organization: the configured one, or the first of the owner's
-// addresses that is no public mail service.
 func internalDomain(ctx QualificationContext) string {
 	if domain := lowerText(strings.TrimFunc(ctx.InternalDomain, searchSpace)); domain != "" {
 		return domain
@@ -186,7 +168,6 @@ func internalDomain(ctx QualificationContext) string {
 	return ""
 }
 
-// suggestQualification draws a suggestion from the name, the domain or the space, the surest clue first.
 func suggestQualification(name, identifier string, ctx QualificationContext, tr *Translator) QualificationSuggestion {
 	family, domain := familyName(name), mailDomain(identifier)
 	switch {
@@ -206,7 +187,6 @@ func suggestQualification(name, identifier string, ctx QualificationContext, tr 
 	return QualificationSuggestion{Trust: trustMedium}
 }
 
-// firstText is the first text that is not empty.
 func firstText(texts ...string) string {
 	for _, text := range texts {
 		if text != "" {
@@ -216,7 +196,7 @@ func firstText(texts ...string) string {
 	return ""
 }
 
-// QualifyPerson is what to ask about a reader (`deduire_personne`), nil when they are qualified.
+// nil when the reader is qualified.
 func QualifyPerson(card PersonCard, ctx QualificationContext, tr *Translator) *PersonToQualify {
 	if IsPersonQualified(card) {
 		return nil
@@ -269,12 +249,11 @@ func QualifyPerson(card PersonCard, ctx QualificationContext, tr *Translator) *P
 		MissingFields: missing, Suggestion: kept, Questions: []string{question}, NextCommands: commands}
 }
 
-// trustCommand is the command that sets a trust level.
 func trustCommand(slug, level string, tr *Translator) string {
 	return tr.M("msg.qualification.cmd_trust", StringParam("slug", slug), StringParam("niveau", tr.Name(CategoryValues, level))) //nolint:misspell // catalogue parameter shared with Python
 }
 
-// factCommand is the command that says who a person is, with a placeholder when nothing is suggested.
+// A placeholder stands in when no role is suggested.
 func factCommand(slug, role string, tr *Translator) string {
 	if role == "" {
 		role = tr.T("msg.qualification.role_placeholder")
@@ -282,12 +261,11 @@ func factCommand(slug, role string, tr *Translator) string {
 	return tr.M("msg.qualification.cmd_fact", StringParam("slug", slug), StringParam("valeur", role)) //nolint:misspell // catalogue parameter shared with Python
 }
 
-// topicCommand is the command that frames a topic.
 func topicCommand(slug, caption string, tr *Translator) string {
 	return tr.M("msg.qualification.cmd_topic_add", StringParam("slug", slug), StringParam("libelle", caption)) //nolint:misspell // catalogue parameter shared with Python
 }
 
-// frameTopic is what to ask about a topic given in free text, nil when there is nothing to frame.
+// nil when there is nothing to frame.
 func frameTopic(topic DeclaredTopic, ctx QualificationContext, tr *Translator) *TopicToFrame {
 	caption := strings.TrimFunc(topic.FreeText, searchSpace)
 	if ctx.DefaultTopic || !topic.ToFrame || caption == "" {
@@ -299,8 +277,7 @@ func frameTopic(topic DeclaredTopic, ctx QualificationContext, tr *Translator) *
 		Question: tr.T("msg.qualification.frame_topic_question", StringParam("libelle", caption), StringParam("espace", space))} //nolint:misspell // catalogue parameters shared with Python
 }
 
-// EvaluateQualification lists what to qualify before a message goes on (`evaluer_qualification`), nil when every
-// reader is qualified and the topic is framed.
+// nil when every reader is qualified and the topic is framed.
 func EvaluateQualification(readers []PersonCard, topic DeclaredTopic, ctx QualificationContext, tr *Translator) *QualificationRequest {
 	request := &QualificationRequest{People: []PersonToQualify{}, NextCommands: []string{}, Valve: QualifyLaterOption}
 	for _, card := range readers {
@@ -318,8 +295,7 @@ func EvaluateQualification(readers []PersonCard, topic DeclaredTopic, ctx Qualif
 	return request
 }
 
-// QualificationRefusal is the refusal that stops a message until its request is answered; nil for no request, the
-// only way through.
+// nil for no request, the only way through.
 func QualificationRefusal(request *QualificationRequest, tr *Translator) *Refusal {
 	if request == nil {
 		return nil

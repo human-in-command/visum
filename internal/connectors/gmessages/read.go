@@ -1,5 +1,4 @@
-// The unit reads of the Google Messages adapter: one conversation, its members, and the refusal of mail reads. Every
-// reference is checked before it enters a path.
+// Every reference is checked before it enters a path.
 
 package gmessages
 
@@ -12,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ReadChat returns the messages of one conversation, oldest first, strictly after query.After when it is set.
 func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.SourceMessage, error) {
 	convID, ok := conversationID(query.Ref)
 	if !ok {
@@ -56,7 +54,6 @@ func (c *Connector) ReadMail(context.Context, string) (core.SourceMessage, error
 	return core.SourceMessage{}, c.unsupported()
 }
 
-// ChatMembers returns the participants of a conversation, the owner first.
 func (c *Connector) ChatMembers(ctx context.Context, chatRef string) ([]core.SourcePerson, error) {
 	convID, ok := conversationID(chatRef)
 	if !ok {
@@ -90,7 +87,6 @@ func (c *Connector) ChatMembers(ctx context.Context, chatRef string) ([]core.Sou
 	return reader.mergeMembers(ownerGroup, members), nil
 }
 
-// bareMessageRef is the message reference as the adapter writes it.
 func bareMessageRef(ref string) string {
 	return messageRef(strings.TrimSpace(ref))
 }

@@ -1,7 +1,3 @@
-// The live SMS Gateway connection check of `visum connection` (`connexion` of
-// `assistant/connecteurs/sms_gateway/auth.py`): read-only `GET /health`, `GET /inbox?limit=1` when the gateway has no
-// health route.
-
 package smsgateway
 
 import (
@@ -18,7 +14,6 @@ import (
 
 var _ core.ConnectorConnectionProbe = (*Connector)(nil)
 
-// ConnectionCheck asks the gateway whether it answers, and refuses one that says it is failing.
 func (c *Connector) ConnectionCheck(ctx context.Context, stateOnly bool, rights core.OrderedObject) (core.OrderedObject, error) {
 	out := core.NewOrderedObject(
 		core.Field{Key: "connecte", Value: core.BoolValue(true)},
@@ -40,7 +35,6 @@ func (c *Connector) ConnectionCheck(ctx context.Context, stateOnly bool, rights 
 	return out, nil
 }
 
-// health reads the health object, empty when the answer is not an object.
 func (c *Connector) health(ctx context.Context) (core.OrderedObject, error) {
 	body, err := c.healthBody(ctx, "/health", nil)
 	var failure *core.ConnectorError
@@ -75,7 +69,6 @@ func (c *Connector) healthBody(ctx context.Context, path string, params url.Valu
 	return resp.Body, nil
 }
 
-// healthFailure tells a failed health read, keeping the code, status and wait of the failure.
 func (c *Connector) healthFailure(err error) error {
 	var cause *core.ConnectorError
 	if !errors.As(err, &cause) {

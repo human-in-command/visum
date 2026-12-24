@@ -1,12 +1,9 @@
-// Which real account an old account row named after a chat pass ("m365:teams") folds into (#846). The first
-// multi-account migration could create such a row next to the real account; nothing collects it. Pure: the migration
-// reads the rows and applies the folds.
+// An old "X:teams" account row (#846) can sit next to the real account, and nothing collects it: it is folded.
 
 package core
 
 import "strings"
 
-// AccountRow is one account row, as the fold of the pass-label rows reads it.
 type AccountRow struct {
 	ID       int64
 	SpaceID  int64
@@ -14,15 +11,12 @@ type AccountRow struct {
 	Active   bool
 }
 
-// AccountFold is one active pass-label row to deactivate. Into is the account that takes what points to it, 0 when
-// none or several could: the row is then only deactivated.
+// Into is 0 when none or several accounts could take it: the row is then only deactivated.
 type AccountFold struct {
 	From int64
 	Into int64
 }
 
-// PassLabelAccountFolds pairs every active row named "X:teams" with the one active account of connector X in the same
-// space, in the order of the rows.
 func PassLabelAccountFolds(accounts []AccountRow) []AccountFold {
 	folds := []AccountFold{}
 	for _, row := range accounts {

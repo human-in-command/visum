@@ -1,6 +1,3 @@
-// Tests of a first message: the answer of its dry run and of its send, its own refusals, and the calls a conversation
-// not created yet would take.
-
 //nolint:misspell // the internal keys and values are French, as Python keeps them
 package core
 

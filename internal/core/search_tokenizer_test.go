@@ -1,5 +1,3 @@
-// Pure unit tests of the HuggingFace tokenizer.json pipeline (Unigram SentencePiece, Precompiled
-// double-array trie normalizer, Metaspace, TemplateProcessing, truncation, padding, and WordPiece).
 package core
 
 import (
@@ -10,8 +8,6 @@ import (
 	"testing"
 )
 
-// e5FixtureTokenizerJSON is a compact synthetic SentencePiece Unigram tokenizer matching the
-// structure of Xenova/multilingual-e5-small (XLM-RoBERTa).
 const e5FixtureTokenizerJSON = `{
   "added_tokens": [
     {"id": 0, "content": "<s>", "special": true},
@@ -76,7 +72,6 @@ func TestUnigramTokenizerPrefixesAndBatchPadding(t *testing.T) {
 	if err != nil || docPrefix != "passage: " {
 		t.Fatalf("doc prefix: %q err %v", docPrefix, err)
 	}
-	// Viterbi prefers ▁hello (-1.5) over ▁hel (-4.5) + lo (-4.5).
 	gotQuery := tok.Encode(queryPrefix+"hello   world", DefaultMaxTokens)
 	wantQuery := []int64{0, 5, 7, 8, 11, 2}
 	if !reflect.DeepEqual(gotQuery, wantQuery) {
@@ -104,14 +99,11 @@ func TestUnigramUnknownFusionAndTruncation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse tokenizer: %v", err)
 	}
-	// Multiple consecutive unknown runes collapse into a single <unk> token (id 3).
 	ids := tok.Encode("xyz", DefaultMaxTokens)
-	// Metaspace adds "▁" (id 4), then "x","y","z" each miss and fuse into one <unk> (id 3).
 	want := []int64{0, 4, 3, 2}
 	if !reflect.DeepEqual(ids, want) {
 		t.Errorf("unk fusion: got %v, want %v", ids, want)
 	}
-	// Truncation preserves opening <s> and closing </s> within maxLength.
 	truncated := tok.Encode("query: hello world bonjour", 4)
 	if len(truncated) != 4 || truncated[0] != 0 || truncated[3] != 2 {
 		t.Errorf("truncated ids: got %v, want len 4 bounded by 0..2", truncated)
@@ -119,13 +111,10 @@ func TestUnigramUnknownFusionAndTruncation(t *testing.T) {
 }
 
 func TestPrecompiledCharsMapNormalizer(t *testing.T) {
-	// Build a minimal valid Darts-clone double-array trie mapping single ASCII byte 'A' (0x41) to "a".
-	// Root unit at index 0 has offset 1 (1 << 10); node for byte 'A' is at 0 ^ 1 ^ 0x41 = 0x40 = 64,
-	// with label 0x41, has_leaf bit (1<<8), and offset 1 -> leaf at 64 ^ 1 = 65 holding value 0.
 	trie := make([]uint32, 66)
 	trie[0] = 1 << 10
 	trie[64] = uint32('A') | (1 << 8) | (1 << 10)
-	trie[65] = 0 // offset 0 in normalized table -> "a\x00"
+	trie[65] = 0
 	buf := make([]byte, 4+len(trie)*4+2)
 	binary.LittleEndian.PutUint32(buf[:4], uint32(len(trie)*4))
 	for i, u := range trie {

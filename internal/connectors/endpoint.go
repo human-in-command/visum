@@ -1,6 +1,3 @@
-// Which addresses a connector may call, and how an address is written in an error (ported from `verifier_url` and
-// `_url_sans_secrets` of `assistant/connecteurs/rest.py`). Pure.
-
 package connectors
 
 import (
@@ -12,14 +9,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// tailnetSuffix is the domain of the machines of a Tailscale network.
 const tailnetSuffix = ".ts.net"
 
-// sharedAddressSpace is the carrier-grade range (RFC 6598) that Tailscale gives its machines.
+// Carrier-grade NAT range (RFC 6598), which Tailscale gives its machines.
 var sharedAddressSpace = netip.PrefixFrom(netip.AddrFrom4([4]byte{100, 64, 0, 0}), 10)
 
-// privateHost reports whether a host is on this machine or on a private network: loopback, RFC 1918, 100.64.0.0/10 or
-// *.ts.net. Clear HTTP is allowed there only, and no proxy is used to reach it.
+// Clear HTTP is allowed to these hosts only, and no proxy is used to reach them.
 func privateHost(host string) bool {
 	name := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
 	if name == "localhost" {
@@ -39,8 +34,7 @@ func privateHost(host string) bool {
 	return address.IsLoopback() || address.IsPrivate() || sharedAddressSpace.Contains(address)
 }
 
-// CheckURL reads the address of a connector: HTTPS everywhere, clear HTTP on a private host only, and no credential in
-// the address. The refusal never quotes the address, which may hold one.
+// The refusal never quotes the address, which may hold a credential.
 func CheckURL(raw string, tr *core.Translator) (*url.URL, error) {
 	refuse := func(reason string) (*url.URL, error) {
 		return nil, &core.ConnectorError{Code: core.CodeConfigInvalid, Reason: reason}

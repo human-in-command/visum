@@ -1,5 +1,3 @@
-// Pure tests of the shared reaction normalizer: names, literal emoji, keycaps, joined sequences and every refusal.
-
 package wire
 
 import (
@@ -29,10 +27,10 @@ func TestNormalizeReactionAccepts(t *testing.T) {
 		"SAD":           "\U0001F622",
 		"angry":         "\U0001F620",
 		"🎉":             "🎉",
-		" \U0001F44D ":  "\U0001F44D",    // trimmed
-		"1\u20e3":       "1\u20e3",       // keycap
-		"1\ufe0f\u20e3": "1\ufe0f\u20e3", // keycap with variation selector
-		"\U0001F468\u200d\U0001F469\u200d\U0001F467\u200d\U0001F466": "\U0001F468\u200d\U0001F469\u200d\U0001F467\u200d\U0001F466", // joiner sequence
+		" \U0001F44D ":  "\U0001F44D",
+		"1\u20e3":       "1\u20e3",
+		"1\ufe0f\u20e3": "1\ufe0f\u20e3",
+		"\U0001F468\u200d\U0001F469\u200d\U0001F467\u200d\U0001F466": "\U0001F468\u200d\U0001F469\u200d\U0001F467\u200d\U0001F466",
 	} {
 		got, err := NormalizeReaction(tr, text)
 		if err != nil || got != want {

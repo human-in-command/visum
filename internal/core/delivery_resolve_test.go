@@ -55,8 +55,8 @@ func TestSendProposalIDsKeepsTheOwnFirstAndSkipsLaterOnes(t *testing.T) {
 	proposals := []ProposalRecord{
 		{ID: 3, MessageID: 9, CreatedAt: "2026-10-20T08:00:00Z"},
 		{ID: 4, MessageID: 9, CreatedAt: "2026-10-20T08:30:00Z"},
-		{ID: 5, MessageID: 9, CreatedAt: "2026-10-20T10:30:00Z"}, // created after the send: it does not belong to it
-		{ID: 6, MessageID: 8, CreatedAt: "2026-10-20T08:00:00Z"}, // another message
+		{ID: 5, MessageID: 9, CreatedAt: "2026-10-20T10:30:00Z"},
+		{ID: 6, MessageID: 8, CreatedAt: "2026-10-20T08:00:00Z"},
 	}
 	got, err := SendProposalIDs(4, 9, proposals, "2026-10-20T09:00:00Z")
 	if err != nil {

@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// dedupeLine is the shorthand of one grouped row in the tests.
 func dedupeLine(id int64, receivedAt, status, iid, ref string, channel int64, conversation string) DuplicateLine {
 	return DuplicateLine{ID: id, ReceivedAt: receivedAt, Status: status, InternetMessageID: iid,
 		MessageRef: ref, ChannelID: channel, ConversationRef: conversation}
@@ -15,10 +14,10 @@ func TestShortGraphID(t *testing.T) {
 	if got := ShortGraphID(""); got != "" {
 		t.Errorf("ShortGraphID('') = %q", got)
 	}
-	if got := ShortGraphID("AAMkADk3ZGUwY2Q"); got != "AAMkADk3ZGUwY2Q" { // 15 characters
+	if got := ShortGraphID("AAMkADk3ZGUwY2Q"); got != "AAMkADk3ZGUwY2Q" {
 		t.Errorf("a short id must stay as is, got %q", got)
 	}
-	if got := ShortGraphID("AAMkADk3ZGUwY2QxAA"); got != "AAMkADk3ZGUwY2QxAA" { // exactly 18: no ellipsis
+	if got := ShortGraphID("AAMkADk3ZGUwY2QxAA"); got != "AAMkADk3ZGUwY2QxAA" {
 		t.Errorf("18 characters must stay as is, got %q", got)
 	}
 	long := "AAMkADk3ZGUwY2QxAAYAAA="
@@ -29,10 +28,10 @@ func TestShortGraphID(t *testing.T) {
 
 func TestDuplicatePairsGroupsAndSkips(t *testing.T) {
 	lines := []DuplicateLine{
-		dedupeLine(1, "2026-01-02T10:00:00Z", "nouveau", "", "r1", 7, ""),      // no internet_message_id: never grouped
-		dedupeLine(2, "2026-01-02T10:00:00Z", "ignore", "iid-a", "r2", 7, ""),  // ignore status: never grouped
-		dedupeLine(3, "2026-01-02T10:00:00Z", "nouveau", "iid-b", "", 7, ""),   // no remote id: never grouped
-		dedupeLine(4, "2026-01-02T10:00:00Z", "nouveau", "iid-c", "r4", 7, ""), // alone in its group: skipped
+		dedupeLine(1, "2026-01-02T10:00:00Z", "nouveau", "", "r1", 7, ""),
+		dedupeLine(2, "2026-01-02T10:00:00Z", "ignore", "iid-a", "r2", 7, ""),
+		dedupeLine(3, "2026-01-02T10:00:00Z", "nouveau", "iid-b", "", 7, ""),
+		dedupeLine(4, "2026-01-02T10:00:00Z", "nouveau", "iid-c", "r4", 7, ""),
 	}
 	if pairs := DuplicatePairs(lines); len(pairs) != 0 {
 		t.Errorf("unqualified rows must give no pair, got %v", pairs)
@@ -47,14 +46,14 @@ func TestDuplicatePairsKeepsOldest(t *testing.T) {
 	}
 	pairs := DuplicatePairs(lines)
 	want := []DuplicatePair{{InternetMessageID: "iid-a", KeepID: 5, DuplicateIDs: []int64{12, 9},
-		NewRef: "r9", Movable: false}} // another instant than the kept row: never movable
+		NewRef: "r9", Movable: false}}
 	if !reflect.DeepEqual(pairs, want) {
 		t.Errorf("DuplicatePairs must keep the oldest row and take the newest remote id, got %+v", pairs)
 	}
 }
 
 func TestDuplicatePairsTieBreaksOnID(t *testing.T) {
-	lines := []DuplicateLine{ // same received instant: the lower id is kept
+	lines := []DuplicateLine{
 		dedupeLine(21, "2026-01-02T10:00:00Z", "nouveau", "iid-a", "r21", 7, ""),
 		dedupeLine(20, "2026-01-02T10:00:00Z", "nouveau", "iid-a", "r20", 7, ""),
 	}
@@ -106,7 +105,7 @@ func TestDuplicatePairsMovables(t *testing.T) {
 			dedupeLine(1, base, "nouveau", "iid", "r1", 7, ""),
 			dedupeLine(2, "2026-01-02T10:00:01Z", "nouveau", "iid", "r2", 7, ""),
 		}, []bool{false}},
-		{"self-sent mail is not movable", []DuplicateLine{ // one copy in Sent, one in the Inbox
+		{"self-sent mail is not movable", []DuplicateLine{
 			dedupeLine(1, base, "nouveau", "iid", "r1", 7, ""),
 			dedupeLine(2, base, "nouveau", "iid", "r2", 8, ""),
 		}, []bool{false}},

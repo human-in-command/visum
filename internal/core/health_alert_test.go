@@ -69,7 +69,6 @@ func TestPlanHealthAlertsTellsANewIncidentAtOnceAfterRecovery(t *testing.T) {
 	if plan := PlanHealthAlerts(recovered, marks, healthAlertNow); !reflect.DeepEqual(plan.Clear, []string{"alpha"}) {
 		t.Fatalf("Clear = %+v, want the mark of alpha dropped on recovery", plan.Clear)
 	}
-	// once the mark is gone, a new incident is told at once, although the last alert was an hour ago
 	if plan := PlanHealthAlerts(degraded, map[string]string{}, healthAlertNow); len(plan.Send) != 1 {
 		t.Fatalf("a new incident after the account was ok again must be told at once, got %+v", plan.Send)
 	}

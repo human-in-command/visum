@@ -1,10 +1,7 @@
-// What a write port is given and what it gives back (ported from the write functions of the adapters under
-// `assistant/connecteurs/`). These values are executed as they are: every choice in them, recipients and text first, was
-// made and sealed before the port is called.
+// Values are executed as they are: every choice in them was made and sealed before the port is called.
 
 package core
 
-// OutgoingFile is a file with its content. A content id makes it an image of the body.
 type OutgoingFile struct {
 	Name      string
 	Type      string
@@ -12,24 +9,21 @@ type OutgoingFile struct {
 	Content   []byte
 }
 
-// ChatMessageWrite is one message in a conversation that exists.
 type ChatMessageWrite struct {
 	ChatRef string
 	Body    string
-	HTML    bool // Body is ready HTML; plain text otherwise
+	HTML    bool
 	Images  []OutgoingFile
 }
 
-// OwnerMailWrite is a plain text mail to the owner alone.
 type OwnerMailWrite struct {
 	Subject string
 	Text    string
 }
 
-// NewChatWrite is the first message of a conversation: one recipient for a chat of two, several for a group. ChatRef is
-// the conversation a previous attempt left without a message, "" to open one.
+// ChatRef: a conversation a previous attempt left without a message; "" to open one.
 type NewChatWrite struct {
-	TargetRef  string // the reference the pre-flight was opened for, as the conversation has none yet
+	TargetRef  string // as the conversation has none yet
 	Recipients []ChatTarget
 	Topic      string
 	ChatRef    string
@@ -38,7 +32,6 @@ type NewChatWrite struct {
 	Images     []OutgoingFile
 }
 
-// ReactionWrite sets a reaction on a message, or takes it away.
 type ReactionWrite struct {
 	ChatRef    string
 	MessageRef string
@@ -46,8 +39,7 @@ type ReactionWrite struct {
 	Remove     bool
 }
 
-// MailWrite is one outgoing mail. Operation is one of MailOperations, OriginalRef the mail it answers or forwards.
-// Recipients are the exact ones: nothing is taken from the original. OriginalFiles are the files a forward must carry.
+// Recipients are the exact ones: nothing is taken from the original.
 type MailWrite struct {
 	Operation     string
 	OriginalRef   string
@@ -56,18 +48,17 @@ type MailWrite struct {
 	HTMLBody      string
 	Files         []OutgoingFile
 	OriginalFiles []SourceFile
-	DraftOnly     bool     // leave the checked draft, send nothing
+	DraftOnly     bool
 	Forbidden     []string // the owner's blocklist, checked again by the port
 }
 
-// WriteReceipt is the proof of a write. MessageRef is "" when the provider gives none.
+// MessageRef is "" when the provider gives none.
 type WriteReceipt struct {
 	Status       int // the HTTP status, 0 for another protocol
 	MessageRef   string
 	HostedImages *int // the images read again in the posted message, nil when they were not
 }
 
-// NewChatReceipt is the proof of a first message, and the conversation it opened.
 type NewChatReceipt struct {
 	WriteReceipt
 	ChatRef string
@@ -75,7 +66,6 @@ type NewChatReceipt struct {
 	Members []SourcePerson
 }
 
-// MailReceipt is the proof of a mail, and the draft as it was read again before it left.
 type MailReceipt struct {
 	WriteReceipt
 	DraftRef          string
@@ -83,7 +73,6 @@ type MailReceipt struct {
 	RefusedRecipients []string
 }
 
-// CalendarReceipt is the proof of a calendar write. Event is the one created, when the provider gives it back.
 type CalendarReceipt struct {
 	WriteReceipt
 	EventRef    string

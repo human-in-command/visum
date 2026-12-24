@@ -1,5 +1,3 @@
-// Who holds each level, from the rights Microsoft returned. Pure.
-
 package m365
 
 import (

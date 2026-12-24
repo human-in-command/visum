@@ -1,12 +1,7 @@
-// Outer-inventory projection (ported from `postes_depuis_projets`, `ordonner_postes` and
-// `outil_principal` of `assistant/noyau/routage.py`): an outer directory seen by machine, the order
-// of a repository's machines, and its preferred tool. Pure: parsed projects in, views out.
-
 package core
 
 import "sort"
 
-// MachinesFromProjects is the per-machine view of an outer directory (`postes_depuis_projets`).
 type ProjectMachineView struct {
 	Machine  string
 	Live     bool
@@ -14,7 +9,6 @@ type ProjectMachineView struct {
 	Sessions []ProjectSessionView
 }
 
-// ProjectRepoView is one repository seen on one machine from an outer directory.
 type ProjectRepoView struct {
 	Repo            string
 	DirectoryName   string
@@ -23,14 +17,12 @@ type ProjectRepoView struct {
 	Missing         bool
 }
 
-// ProjectSessionView is one agent session seen on one machine.
 type ProjectSessionView struct {
 	Address string
 	Repo    string
 	Type    *string
 }
 
-// MachinesFromProjects projects an outer directory by machine (`postes_depuis_projets`).
 func MachinesFromProjects(projects []ExternalProject) []ProjectMachineView {
 	byMachine := map[string]*ProjectMachineView{}
 	for _, project := range projects {
@@ -80,14 +72,11 @@ func MachinesFromProjects(projects []ExternalProject) []ProjectMachineView {
 	return out
 }
 
-// MachineOrder is one machine with its order (`ordonner_postes` answer).
 type MachineOrder struct {
 	Machine string
 	Order   int
 }
 
-// OrderMachines orders the machines of a repository: the main one first, then the live ones, then the
-// rest, alphabetic on ties (`ordonner_postes`).
 func OrderMachines(names []string, live map[string]bool, main string) []MachineOrder {
 	seen := map[string]bool{}
 	unique := []string{}
@@ -119,8 +108,7 @@ func OrderMachines(names []string, live map[string]bool, main string) []MachineO
 	return out
 }
 
-// MainTool is the preferred tool of a repository: `claude-code` when present, else the first declared,
-// else nothing (`outil_principal`).
+// nil when the repository declares no tool.
 func MainTool(tools []string) *string {
 	declared := []string{}
 	for _, tool := range tools {

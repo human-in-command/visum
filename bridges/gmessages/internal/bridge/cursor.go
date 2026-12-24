@@ -1,4 +1,3 @@
-// Opaque pagination cursor encoding and decoding for Google Messages lists.
 package bridge
 
 import (
@@ -17,10 +16,8 @@ type wireCursor struct {
 	TS int64  `json:"ts"`
 }
 
-// ErrInvalidCursor reports a malformed or empty pagination cursor parameter.
 var ErrInvalidCursor = errors.New("invalid cursor")
 
-// EncodeCursor serializes a Google Messages cursor verbatim into an opaque URL-safe base64 string.
 // Returns "" when the cursor is nil or has no item ID.
 func EncodeCursor(c *gmproto.Cursor) string {
 	if c == nil || strings.TrimSpace(c.GetLastItemID()) == "" {
@@ -36,7 +33,6 @@ func EncodeCursor(c *gmproto.Cursor) string {
 	return base64.RawURLEncoding.EncodeToString(raw)
 }
 
-// DecodeCursor validates and decodes an opaque cursor string back into a *gmproto.Cursor.
 // An empty string decodes to (nil, nil).
 func DecodeCursor(encoded string) (*gmproto.Cursor, error) {
 	s := strings.TrimSpace(encoded)

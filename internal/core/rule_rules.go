@@ -1,7 +1,4 @@
-// Rules as the agent reads them (ported from `assistant/noyau/rule.py`): a sentence, the moments when
-// it matters, and targets on zero or more axes. Pure: rules are values handed in by the caller, the
-// current instant is a parameter, and a context is a set of ids per axis. A rule never allows or blocks
-// anything; it is read, and the most precise one comes first.
+// A rule never allows or blocks anything: it is only read.
 
 package core
 
@@ -10,44 +7,35 @@ import (
 	"strings"
 )
 
-// RuleMoments are the moments a rule can matter at (`MOMENTS`), in their declared order.
 var RuleMoments = []string{
 	"message_received", "writing", "owner_card", "closing", "meeting", "resuming", "delegating", "owner_word",
 }
 
-// RuleTargetAxes are the target axes of a rule, the most precise first (`COLONNES`); that order settles
-// ties when rules are ranked. The last two are the inherited scopes of the decisions of before: kept on
-// the rules that came with them, never offered for a new one (`COLONNES_HERITEES`).
+// The last two are inherited scopes: kept on rules that came with them, never offered for a new one.
 var RuleTargetAxes = []string{
 	"discussion", "personne", "groupe", "sujet", "type_discussion", "compte", "espace", "dossier", "message", //nolint:misspell // stored axis names, shared with Python
 }
 
-// RuleTargetColumns is the column of `rule_target` each axis fills (`COLONNES` plus `COLONNES_HERITEES`),
-// in the same most-precise-first order.
 var RuleTargetColumns = []string{
 	"canal_id", "personne_id", "groupe_id", "sujet_id", "canal_type", "compte_id", "espace_id", "dossier_id", "message_id", //nolint:misspell // stored column names, shared with Python
 }
 
-// RuleTargetTables is the table each axis names (`TABLES`).
 var RuleTargetTables = map[string]string{
 	"discussion": "canal", "personne": "personne", "groupe": "groupe", "sujet": "sujet", //nolint:misspell // stored table names, shared with Python
 	"compte": "compte", "espace": "espace", "dossier": "dossier", "message": "message", //nolint:misspell // stored table names, shared with Python
 }
 
-// RuleAdvisedWords is the word count a rule is advised to stay under (`MOTS_CONSEILLES`).
+// In words: the length a rule is advised to stay under.
 const RuleAdvisedWords = 25
 
-// RuleLessonsMax is how many former lessons still to sort one pre-flight can carry (`MAX_LECONS`).
+// Former lessons one pre-flight can carry, at most.
 const RuleLessonsMax = 10
 
-// The stored sources of a rule (`DITE` and `DEDUITE`): stated by the owner, or inferred by the agent.
 const (
 	RuleSourceOwnerStated = "dit_titulaire" //nolint:misspell // stored source value, shared with Python
 	RuleSourceInferred    = "deduit"        //nolint:misspell // stored source value, shared with Python
 )
 
-// RuleTargetSet is the targets of a rule, or the ids of a context, axis by axis. The conversation-type
-// axis holds stored channel types, the others hold row ids.
 type RuleTargetSet struct {
 	Discussion       []int64
 	Person           []int64
@@ -60,15 +48,14 @@ type RuleTargetSet struct {
 	Message          []int64
 }
 
-// StoredRule is one rule as the readers see it (`noyau/rule.py` reads a dict with these keys).
 type StoredRule struct {
 	ID           int64
 	Text         string
 	Moments      []string
 	Targets      RuleTargetSet
-	Names        map[string][]string // display names per axis, the `noms` of the loader
+	Names        map[string][]string
 	Source       string
-	ToSort       bool   // a rule still to sort: it has no moment yet
+	ToSort       bool
 	WithdrawnAt  string // "" when the rule stands
 	EndsAt       string // "" when the rule has no end date
 	Rank         *int64
@@ -77,11 +64,9 @@ type StoredRule struct {
 	OriginID     *int64
 	Category     string
 	CreatedAt    string
-	CreatedBy    string // kept for callers that carry the whole row; unused by the readers here
+	CreatedBy    string
 }
 
-// RuleIsActive says whether a rule stands at nowISO: not withdrawn, and not past its end date
-// (`active`). Instants compare as stored UTC ISO strings, the way the Python module compares them.
 func RuleIsActive(rule StoredRule, nowISO string) bool {
 	if rule.WithdrawnAt != "" {
 		return false
@@ -89,7 +74,6 @@ func RuleIsActive(rule StoredRule, nowISO string) bool {
 	return rule.EndsAt == "" || rule.EndsAt > nowISO
 }
 
-// ruleTargetAxesOf lists the axes a target set fills, in most-precise-first order.
 func ruleTargetAxesOf(targets RuleTargetSet) []string {
 	axes := []string{}
 	if len(targets.Discussion) > 0 {
@@ -122,8 +106,7 @@ func ruleTargetAxesOf(targets RuleTargetSet) []string {
 	return axes
 }
 
-// ruleTargetsConcern says whether every filled axis of targets holds at least one id of context
-// (`concerne` on a target set; an empty set always concerns).
+// An empty target set always concerns.
 func ruleTargetsConcern(targets, context RuleTargetSet) bool {
 	for _, axis := range ruleTargetAxesOf(targets) {
 		if !ruleAxisIntersects(targets, context, axis) {
@@ -133,7 +116,6 @@ func ruleTargetsConcern(targets, context RuleTargetSet) bool {
 	return true
 }
 
-// ruleAxisIntersects says whether targets and context share an id on axis.
 func ruleAxisIntersects(targets, context RuleTargetSet, axis string) bool {
 	switch axis {
 	case "discussion":
@@ -185,24 +167,19 @@ func stringSlicesIntersect(a, b []string) bool {
 	return false
 }
 
-// RuleTargetAxisIntersects says whether two target sets share an id on one axis (a stored axis
-// name); an unknown axis never intersects.
 func RuleTargetAxisIntersects(targets, context RuleTargetSet, axis string) bool {
 	return ruleAxisIntersects(targets, context, axis)
 }
 
-// RuleFilledAxes lists the filled axes of a target set, most precise first.
 func RuleFilledAxes(targets RuleTargetSet) []string {
 	return ruleTargetAxesOf(targets)
 }
 
-// RuleConcerns says whether a rule belongs to a context: every axis the rule fills holds at least one
-// target of the context. A rule with no target concerns every context (`concerne`).
+// A rule with no target concerns every context.
 func RuleConcerns(rule StoredRule, context RuleTargetSet) bool {
 	return ruleTargetsConcern(rule.Targets, context)
 }
 
-// RuleTouches says whether at least one target of the rule, on any axis, is in the context (`touche`).
 func RuleTouches(rule StoredRule, context RuleTargetSet) bool {
 	for _, axis := range ruleTargetAxesOf(rule.Targets) {
 		if ruleAxisIntersects(rule.Targets, context, axis) {
@@ -212,14 +189,10 @@ func RuleTouches(rule StoredRule, context RuleTargetSet) bool {
 	return false
 }
 
-// RuleIsGeneral says whether a rule has no target on any axis, so it applies wherever its moment does
-// (`est_generale`).
 func RuleIsGeneral(rule StoredRule) bool {
 	return len(ruleTargetAxesOf(rule.Targets)) == 0
 }
 
-// ruleRankLess is the precision order (`_ordre`): more axes first, then the most precise axis filled,
-// then the rank (a ranked rule before an unranked one, the smaller rank first), then the newest.
 func ruleRankLess(a, b StoredRule) bool {
 	axesA := ruleTargetAxesOf(a.Targets)
 	axesB := ruleTargetAxesOf(b.Targets)
@@ -268,15 +241,12 @@ func indexOfString(list []string, value string) int {
 	return -1
 }
 
-// SortRulesPrecision answers the rules most precise first (`ranger`), without touching the input order.
 func SortRulesPrecision(rules []StoredRule) []StoredRule {
 	sorted := append([]StoredRule{}, rules...)
 	sort.SliceStable(sorted, func(i, j int) bool { return ruleRankLess(sorted[i], sorted[j]) })
 	return sorted
 }
 
-// FilterRulesForMoment is the sorted rules to show at a moment in a context (`filtrer`): active, not
-// still to sort, at the moment, and concerning the context.
 func FilterRulesForMoment(rules []StoredRule, moment string, context RuleTargetSet, nowISO string) []StoredRule {
 	kept := []StoredRule{}
 	for _, rule := range rules {
@@ -287,14 +257,11 @@ func FilterRulesForMoment(rules []StoredRule, moment string, context RuleTargetS
 	return SortRulesPrecision(kept)
 }
 
-// RuleMoment is one rule with the moment it is shown for.
 type RuleMoment struct {
 	Rule   StoredRule
 	Moment string
 }
 
-// SplitGeneralRules separates the contextual rules from the general ones behind the compact rendering,
-// keeping the order of each side (`separer_generales`).
 func SplitGeneralRules(pairs []RuleMoment) (contextual []RuleMoment, generalIDs []int64) {
 	contextual = []RuleMoment{}
 	generalIDs = []int64{}
@@ -308,9 +275,6 @@ func SplitGeneralRules(pairs []RuleMoment) (contextual []RuleMoment, generalIDs 
 	return contextual, generalIDs
 }
 
-// RulesToShow is what a reader shows (`a_montrer`): every rule attached to the context, then the
-// general ones, at most maxGeneral for each moment; a rule of several moments shows once, for the
-// first moment that chose it. The second answer counts, per moment, the general rules left out.
 func RulesToShow(rules []StoredRule, moments []string, context RuleTargetSet, nowISO string, maxGeneral int) ([]RuleMoment, map[string]int) {
 	if maxGeneral < 0 {
 		maxGeneral = 0
@@ -366,9 +330,6 @@ func RulesToShow(rules []StoredRule, moments []string, context RuleTargetSet, no
 	return pairs, leftOut
 }
 
-// RulesToSortForWriting is the pre-flight answer (`a_trier_pour_ecrire`): the rules still to sort,
-// newest first — the former decisions touching the context, and at most RuleLessonsMax former lessons,
-// touching it or on tone. The second answer is how many lessons are left out.
 func RulesToSortForWriting(rules []StoredRule, context RuleTargetSet, nowISO string) ([]StoredRule, int) {
 	pending := []StoredRule{}
 	for i := len(rules) - 1; i >= 0; i-- {
@@ -398,9 +359,6 @@ func RulesToSortForWriting(rules []StoredRule, context RuleTargetSet, nowISO str
 	return out, leftOut
 }
 
-// WelcomeRules is the rule part of `welcome` (`pour_accueil`): the active rules of the resuming moment,
-// whatever their targets, most precise first, then the ones still to sort in input order — but not the
-// former decisions about one relationship, which welcome never listed.
 func WelcomeRules(rules []StoredRule, nowISO string) []StoredRule {
 	active := []StoredRule{}
 	for _, rule := range rules {
@@ -423,8 +381,6 @@ func WelcomeRules(rules []StoredRule, nowISO string) []StoredRule {
 	return out
 }
 
-// RulesForContext is the `context` answer (`du_contexte`): the rules, whatever their moment, general or
-// touching the context; the lessons still to sort are left out, as before.
 func RulesForContext(rules []StoredRule, context RuleTargetSet, nowISO string) []StoredRule {
 	kept := []StoredRule{}
 	for _, rule := range rules {
@@ -441,13 +397,11 @@ func RulesForContext(rules []StoredRule, context RuleTargetSet, nowISO string) [
 	return SortRulesPrecision(kept)
 }
 
-// RuleRequiresApproval says whether rewording, ending or removing a rule takes the owner's approval:
-// a rule the owner stated does; attaching it does not (`exige_parole`).
+// Rewording, ending or removing a rule the owner stated takes the owner's approval; attaching does not.
 func RuleRequiresApproval(rule StoredRule) bool {
 	return rule.Source == RuleSourceOwnerStated
 }
 
-// ruleTargetKeys is the set of (axis, id) pairs of a target set (`_cles_cibles`).
 func ruleTargetKeys(targets RuleTargetSet) map[string]bool {
 	keys := map[string]bool{}
 	addInt := func(axis string, ids []int64) {
@@ -500,8 +454,6 @@ func sameTargetKeys(a, b map[string]bool) bool {
 	return true
 }
 
-// SameTargetRules is the active rules with exactly the same targets as targets and at least one common
-// moment, most precise first (`memes_cibles`).
 func SameTargetRules(rules []StoredRule, targets RuleTargetSet, moments []string, nowISO string) []StoredRule {
 	wanted := ruleTargetKeys(targets)
 	kept := []StoredRule{}
@@ -525,19 +477,15 @@ func SameTargetRules(rules []StoredRule, targets RuleTargetSet, moments []string
 	return SortRulesPrecision(kept)
 }
 
-// RuleWords counts the words of a text the way the advice on rule length does (`nombre_mots`).
 func RuleWords(text string) int {
 	return len(strings.Fields(text))
 }
 
-// RuleAncestryNode is one rule with the rules it replaced, each with theirs in turn.
 type RuleAncestryNode struct {
 	Rule     StoredRule
 	Replaced []RuleAncestryNode
 }
 
-// RuleAncestry is the rules id replaced, back to the original words (`ascendance`): each node carries
-// the ones it replaced in turn. A loop in the links, which no command can create, stops the walk.
 func RuleAncestry(id int64, rules []StoredRule) []RuleAncestryNode {
 	return ruleAncestryBelow(id, rules, map[int64]bool{id: true})
 }
@@ -565,9 +513,7 @@ func ruleAncestryBelow(id int64, rules []StoredRule, seen map[int64]bool) []Rule
 	return nodes
 }
 
-// translatorOrEnglish is the translator a pure reader formats with: the caller's, or English when none
-// was given (the store layer always passes the configured one; the fallback keeps a nil translator from
-// becoming a crash).
+// English when none is given: a nil translator must not crash the reader.
 func translatorOrEnglish(tr *Translator) *Translator {
 	if tr != nil {
 		return tr

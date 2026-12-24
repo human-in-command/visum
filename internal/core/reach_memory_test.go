@@ -1,4 +1,3 @@
-// Pure test of the checkpoint schedules a key with a reach sees (#799).
 package core
 
 import (

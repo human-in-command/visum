@@ -1,9 +1,5 @@
-// Reproducible, SHA-256 verified installer for native Go ONNX semantic search (issue #486):
-// downloads the pinned official Microsoft ONNX Runtime archive (`.tgz` / `.zip`) and extracts its
-// shared library into the user's local data directory, downloads the quantized ONNX model and
-// `tokenizer.json` with Range resume and SHA-256 verification, writes `manifeste.json`, and runs
-// the FR/EN smoke test. Zero Python runtime or virtualenv. HTTP client and smoke embedder factory
-// are injectable for pure offline unit tests.
+// Downloads are pinned and SHA-256 verified (#486): a file that does not match is refused.
+// No Python runtime or virtualenv. The HTTP client and the smoke embedder are injectable for offline tests.
 package onnx
 
 import (
@@ -29,10 +25,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ErrChecksumMismatch refuses a downloaded file whose SHA-256 does not match the pinned digest.
 var ErrChecksumMismatch = errors.New("sha256 checksum mismatch")
 
-// InstallResult is the structured outcome of `visum search install`.
 type InstallResult struct {
 	DryRun           bool
 	AlreadyInstalled bool
@@ -44,17 +38,14 @@ type InstallResult struct {
 	State            InstallStatus
 }
 
-// SmokeEmbedderFactory builds an embedder for the post-install smoke test (injectable in tests).
 type SmokeEmbedderFactory func(Settings) (core.Embedder, func() error, error)
 
-// Installer coordinates downloads, checksum verification, extraction, and the smoke test.
 type Installer struct {
 	HTTPClient   *http.Client
 	SmokeFactory SmokeEmbedderFactory
 	Now          func() time.Time
 }
 
-// DefaultInstaller returns the production installer using net/http and the native ONNX embedder.
 func DefaultInstaller() *Installer {
 	return &Installer{
 		HTTPClient: &http.Client{Timeout: 5 * time.Minute},
@@ -69,7 +60,6 @@ func DefaultInstaller() *Installer {
 	}
 }
 
-// Install plans or executes the native ONNX Runtime + model installation.
 func (inst *Installer) Install(ctx context.Context, s Settings, dryRun, force bool) (InstallResult, error) {
 	goos := s.GOOS
 	if goos == "" {
@@ -208,8 +198,7 @@ func (inst *Installer) runSmokeTest(ctx context.Context, s Settings) (core.Searc
 	return core.EvaluateSmokeTest(vectors), nil
 }
 
-// downloadVerified fetches url into dest with Range resume and verifies its SHA-256 digest before
-// atomically renaming `.part` to dest. Returns true when a download occurred.
+// It verifies before renaming .part to dest: an unverified file never takes the name.
 func (inst *Installer) downloadVerified(ctx context.Context, url, dest, expectedSHA string, logs *[]string) (bool, error) {
 	if existing, err := fileSHA256(dest); err == nil && existing == expectedSHA {
 		return false, nil
@@ -293,9 +282,7 @@ func fetchIntoPart(ctx context.Context, client *http.Client, url, partPath strin
 	return resp.StatusCode, closeErr
 }
 
-// isRuntimeLibraryEntry reports whether a tar/zip entry name matches the target shared library
-// (either exact filename or versioned shared object such as `libonnxruntime.so.1.32.0` or
-// `libonnxruntime.1.32.0.dylib`).
+// Also accepts a versioned name, such as libonnxruntime.so.1.32.0 or libonnxruntime.1.32.0.dylib.
 func isRuntimeLibraryEntry(entryName, libName string) bool {
 	base := path.Base(strings.ReplaceAll(entryName, "\\", "/"))
 	if base == libName {

@@ -1,9 +1,3 @@
-// The opening of a pre-flight (ported from `cmd_ouvrir`, `_evaluer_qualification`, `_style`, `implication_mode`,
-// `action_par_defaut`, `rendu_chat`, `rendu_groupe`, activity alerts and `phrase_reactions` of
-// `assistant/services_preflight.py`, `assistant/services_chat.py` and the activity core module): which calls Go
-// answers natively before any write, channel-type checks, hot-qualification gating, and the ordered JSON blocks stored
-// in the pre-flight context and returned to the caller. Pure: values in, decisions and ordered values out.
-
 package core
 
 import (
@@ -15,9 +9,7 @@ import (
 	"time"
 )
 
-// OpenFacts is what is known of a `preflight open` call before anything is written or queried at a remote connector.
-// Action is the effective action (explicit or deduced from the channel). SourceNative says the connector needed for
-// remote member reading, inline image capability checks, or on-demand calendar rereads is in Go's registry.
+// Decided from these facts before anything is written or queried at a remote connector.
 type OpenFacts struct {
 	Action               string
 	MailOperation        string
@@ -31,10 +23,7 @@ type OpenFacts struct {
 	Texts                []string
 }
 
-// OpensNatively reports whether `preflight open` is answered natively by Go (`true`) or handed to Python before any
-// write (`false`). Every action (message, reaction, mail, calendar) opens natively; only calls that must query a
-// connector absent from Go's registry (such as reading group members on an unguarded Microsoft 365 group chat, mail
-// operations on an m365/gmail account, or on-demand calendar rereads on an m365/gmail account) hand over to Python.
+// A call that must query a connector Go lacks is handed to Python before any write.
 func OpensNatively(f OpenFacts) bool {
 	for _, text := range f.Texts {
 		if !storable(text) {
@@ -59,7 +48,6 @@ func OpensNatively(f OpenFacts) bool {
 	return true
 }
 
-// DefaultPreflightAction is the default action deduced from a channel type (`action_par_defaut`).
 func DefaultPreflightAction(channelType string) string {
 	switch channelType {
 	case ChannelMail:
@@ -71,7 +59,6 @@ func DefaultPreflightAction(channelType string) string {
 	}
 }
 
-// AllowedChannelTypesForAction returns the channel types accepted by an action (`TYPE_CANAL_DE`).
 func AllowedChannelTypesForAction(action string) []string {
 	switch action {
 	case PreflightActionMessage, PreflightActionReaction:
@@ -85,13 +72,10 @@ func AllowedChannelTypesForAction(action string) []string {
 	}
 }
 
-// IsChannelTypeAllowedForAction reports whether `channelType` is valid for `action`.
 func IsChannelTypeAllowedForAction(action, channelType string) bool {
 	return slices.Contains(AllowedChannelTypesForAction(action), channelType)
 }
 
-// HotQualificationEnabled reports whether just-in-time qualification blocks opening a pre-flight for this space
-// (`_qualification_a_chaud_active`).
 func HotQualificationEnabled(conf *INIFile, spaceSlug string) bool {
 	if conf == nil {
 		return false
@@ -105,7 +89,6 @@ func HotQualificationEnabled(conf *INIFile, spaceSlug string) bool {
 	return BoolINI(conf.Opt("preflight", "qualification_a_chaud"), false)
 }
 
-// PreflightModeImplication is the one-line meaning of a send mode (`implication_mode`).
 func PreflightModeImplication(mode SendMode, tr *Translator) string {
 	if mode.OnOwnerAgreement != "" {
 		return mode.OnOwnerAgreement
@@ -120,7 +103,7 @@ func PreflightModeImplication(mode SendMode, tr *Translator) string {
 	}
 }
 
-// PreflightModeValue encodes the raw SendMode with Python's stored keys for the `preflight.mode` column.
+// Keys are Python's stored names: the rows already written depend on them.
 func PreflightModeValue(mode SendMode) Value {
 	fields := []Field{
 		{Key: "envoi", Value: StringValue(mode.Send)},                             //nolint:misspell // stored key shared with Python
@@ -140,7 +123,6 @@ func PreflightModeValue(mode SendMode) Value {
 	return ObjectValue(NewOrderedObject(fields...))
 }
 
-// PreflightOutputModeValue renders the `mode` block for the pre-flight output and stored context (`sortie_mode`).
 func PreflightOutputModeValue(mode SendMode, mandate Value, tr *Translator) Value {
 	markText := NullValue()
 	markRule := tr.T("msg.services_preflight.tag_rule_ninja")
@@ -164,7 +146,6 @@ func PreflightOutputModeValue(mode SendMode, mandate Value, tr *Translator) Valu
 	))
 }
 
-// PreflightStyleValue renders one recipient's resolved writing style block (`_style`).
 func PreflightStyleValue(personName string, res StyleResolution, history string, tr *Translator) Value {
 	reach := res.Reach
 	if reach == "" {
@@ -214,7 +195,7 @@ func PreflightStyleValue(personName string, res StyleResolution, history string,
 	return ObjectValue(NewOrderedObject(fields...))
 }
 
-// PreflightAlertsValue encodes pre-flight alerts in Python's internal field order (`code`, `gravite`, `texte`).
+// Python's internal field order, kept for the stored context.
 func PreflightAlertsValue(alerts []PreflightAlert) Value {
 	items := make([]Value, len(alerts))
 	for i, a := range alerts {
@@ -227,8 +208,7 @@ func PreflightAlertsValue(alerts []PreflightAlert) Value {
 	return ListValue(items)
 }
 
-// PreflightAlertsOutputValue encodes pre-flight alerts for the output: the public code and the public severity. The
-// stored context keeps the internal names (PreflightAlertsValue), so a pre-flight opened before an update still confirms.
+// The stored context keeps the internal names, so a pre-flight opened before an update still confirms.
 func PreflightAlertsOutputValue(alerts []PreflightAlert) Value {
 	items := make([]Value, len(alerts))
 	for i, a := range alerts {
@@ -241,9 +221,7 @@ func PreflightAlertsOutputValue(alerts []PreflightAlert) Value {
 	return ListValue(items)
 }
 
-// PreflightContextValue is the stored context of a pre-flight for the output: its alerts carry the public code and the
-// public severity. The store keeps the internal names, so nothing stored is rewritten. A context that does not decode is
-// answered as false: the caller keeps it as it is stored.
+// The store keeps the internal names; a context that does not decode is false, and is kept as stored.
 func PreflightContextValue(raw json.RawMessage) (Value, bool) {
 	value, err := decodeValue(raw)
 	if err != nil || value.Kind != ValueObject {
@@ -268,12 +246,10 @@ func PreflightContextValue(raw json.RawMessage) (Value, bool) {
 	return value, true
 }
 
-// SortPreflightAlerts stably orders alerts by severity (blocking, attention, info).
 func SortPreflightAlerts(alerts []PreflightAlert) []PreflightAlert {
 	return sortAlerts(slices.Clone(alerts))
 }
 
-// InsertAgreementAlert places the owner-agreement alert right after all blocking alerts (`cmd_ouvrir`).
 func InsertAgreementAlert(alerts []PreflightAlert, alert PreflightAlert) []PreflightAlert {
 	out := make([]PreflightAlert, 0, len(alerts)+1)
 	for _, a := range alerts {
@@ -290,7 +266,6 @@ func InsertAgreementAlert(alerts []PreflightAlert, alert PreflightAlert) []Prefl
 	return out
 }
 
-// ActivityPreviewValue renders an ActivityPreview with Python's internal keys (`presenter_apercu`).
 func ActivityPreviewValue(preview *ActivityPreview) Value {
 	if preview == nil {
 		return NullValue()
@@ -319,7 +294,6 @@ func ActivityPreviewValue(preview *ActivityPreview) Value {
 	return ObjectValue(NewOrderedObject(fields...))
 }
 
-// ActivityAlertText formats the concise alert summarizing cross-channel activity.
 func ActivityAlertText(preview *ActivityPreview, tr *Translator) string {
 	if preview == nil || len(preview.Messages) == 0 {
 		return ""
@@ -334,7 +308,6 @@ func ActivityAlertText(preview *ActivityPreview, tr *Translator) string {
 		StringParam("exemples", strings.Join(examples, "; "))) //nolint:misspell // catalogue param shared with Python
 }
 
-// FreshnessReportValue renders a FreshnessReport with Python's internal collection-freshness keys.
 func FreshnessReportValue(report *FreshnessReport) Value {
 	if report == nil {
 		return NullValue()
@@ -354,7 +327,6 @@ func FreshnessReportValue(report *FreshnessReport) Value {
 	))
 }
 
-// QualificationRequestValue renders a QualificationRequest with Python's internal keys (`evaluer_qualification`).
 func QualificationRequestValue(req *QualificationRequest) Value {
 	if req == nil {
 		return NullValue()
@@ -407,7 +379,6 @@ func QualificationRequestValue(req *QualificationRequest) Value {
 	))
 }
 
-// QualificationRefusalError turns a hot-qualification requirement into a RefusalsError carrying the structured block.
 func QualificationRefusalError(req *QualificationRequest, tr *Translator) *RefusalsError {
 	refusal := QualificationRefusal(req, tr)
 	if refusal == nil {
@@ -418,14 +389,12 @@ func QualificationRefusalError(req *QualificationRequest, tr *Translator) *Refus
 	return NewRefusals(*refusal)
 }
 
-// OwnerReaction is one active reaction placed by the owner on a message (`reactions_titulaire`).
 type OwnerReaction struct {
 	MessageID int64
 	Reaction  string
 	At        string
 }
 
-// OwnerReactionsText formats the owner's reactions on a message (`phrase_reactions`).
 func OwnerReactionsText(reactions []OwnerReaction, loc *time.Location, tr *Translator) string {
 	parts := make([]string, len(reactions))
 	for i, r := range reactions {
@@ -444,7 +413,6 @@ func OwnerReactionsText(reactions []OwnerReaction, loc *time.Location, tr *Trans
 	return strings.Join(parts, ", ")
 }
 
-// MessageImagesLine formats the pasted images alert detail for a message (`ligne_images`).
 func MessageImagesLine(imageIDs []int64, tr *Translator) string {
 	if len(imageIDs) == 0 {
 		return ""
@@ -461,13 +429,11 @@ func MessageImagesLine(imageIDs []int64, tr *Translator) string {
 		StringParam("commandes", strings.Join(cmds, ", "))) //nolint:misspell // catalogue param shared with Python
 }
 
-// KnownGroupRef is an existing group chat with the same members, reported in `groupes_connus_memes_membres`.
 type KnownGroupRef struct {
 	ChannelID int64
 	Title     string
 }
 
-// NewChatPairRender formats the `nouveau_chat` block for a one-to-one chat (`rendu_chat`).
 func NewChatPairRender(personName string, existing bool, channelID *int64, discarded []int64,
 	target *ChatTarget, tr *Translator) Value {
 	if existing {
@@ -513,7 +479,6 @@ func NewChatPairRender(personName string, existing bool, channelID *int64, disca
 	))
 }
 
-// NewChatGroupRender formats the `nouveau_chat` block for a new group chat (`rendu_groupe`).
 func NewChatGroupRender(channelID *int64, title string, targets GroupTargets, existing []KnownGroupRef,
 	createdChatRef string, tr *Translator) Value {
 	members := make([]Value, 0, len(targets.Targets)+1)
@@ -555,7 +520,6 @@ func NewChatGroupRender(channelID *int64, title string, targets GroupTargets, ex
 	))
 }
 
-// NextStepMessage is the next-step hint for a chat message or reaction pre-flight (`next_step_message`).
 func NextStepMessage(reference string, tr *Translator) string {
 	return tr.M("msg.services_preflight.next_step_message", StringParam("ref", reference))
 }

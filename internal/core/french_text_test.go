@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// TestFrenchReasons holds the answers of `francais.raisons` on the same texts.
 func TestFrenchReasons(t *testing.T) {
 	for _, c := range []struct {
 		text string

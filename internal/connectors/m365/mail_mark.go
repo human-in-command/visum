@@ -1,5 +1,4 @@
-// The flag of an Outlook mail (visum#843). The flag is read first and written only when it differs, so that a mail the
-// owner flagged, or whose flag they completed, is left as they set it. `Mail.ReadWrite`, asked at sign-in, covers it.
+// A flag the owner set or completed is left as it is: the flag is read first. Mail.ReadWrite covers it (visum#843).
 
 package m365
 
@@ -10,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// flagUnset is the flag status of a mail with no flag.
 const flagUnset = "notFlagged"
 
 var _ core.ConnectorMarks = (*Connector)(nil)
@@ -21,7 +19,6 @@ type outgoingFlag struct {
 	} `json:"flag"`
 }
 
-// SetMark flags a mail, or removes its flag.
 func (c *Connector) SetMark(ctx context.Context, authorization core.WriteAuthorization,
 	mark core.MarkWrite) (core.MarkReceipt, error) {
 	if err := authorization.Permit(core.PreflightActionMark, mark.MessageRef, c.environment.Translator); err != nil {

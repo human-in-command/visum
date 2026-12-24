@@ -1,7 +1,4 @@
-// The no-shell process runner of the external router (ported from `lanceur_reel` of
-// `assistant/routeurs/commande.py`): the configured executable runs directly with an explicit argv —
-// never through a shell — its stdin closed, both streams captured, a bound on its duration. The
-// runner is injectable, so unit tests launch no process at all.
+// Never through a shell: stdin closed, both streams captured, bounded in time.
 
 package router
 
@@ -17,18 +14,14 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// RunResult is one finished router command: its code and both captured streams.
 type RunResult struct {
 	Code   int
 	Stdout string
 	Stderr string
 }
 
-// Runner runs one router command with an explicit argv under a bound. The real runner is
-// exec.CommandContext directly; tests inject a stand-in so no process is launched.
 type Runner func(ctx context.Context, argv []string, timeout time.Duration) (RunResult, error)
 
-// runReal runs argv without any shell, stdin from the null device, bounded by timeout.
 func runReal(ctx context.Context, argv []string, timeout time.Duration) (RunResult, error) {
 	if len(argv) == 0 {
 		return RunResult{}, &core.AppError{Code: codeConfigInvalid, Reason: "missing router command setting"}

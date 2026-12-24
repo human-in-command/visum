@@ -1,5 +1,3 @@
-// Pure tests of what a real calendar write journals, answers, and keeps after a failure.
-
 //nolint:misspell // the stored values are French, byte for byte
 package core
 

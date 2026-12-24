@@ -1,4 +1,4 @@
-// What a key reads of the mandates of another (#797). Pure: sees says whether the caller sees a mandate, by its number.
+// A key reads only the mandates it sees (#797).
 
 package core
 
@@ -9,10 +9,8 @@ import (
 	"strconv"
 )
 
-// The two ways a line written by the code cites a mandate, in English and in French.
 var citedMandate = regexp.MustCompile(`(?i)\b(mandate?|mandat) #(\d+)`)
 
-// CitedMandates are the numbers of the mandates the texts cite, each once.
 func CitedMandates(texts ...string) []int64 {
 	var out []int64
 	for _, text := range texts {
@@ -25,7 +23,6 @@ func CitedMandates(texts ...string) []int64 {
 	return out
 }
 
-// WithoutUnseenMandateNumbers takes out of a stored line the number of each mandate the caller does not see.
 func WithoutUnseenMandateNumbers(text string, sees func(int64) bool) string {
 	return citedMandate.ReplaceAllStringFunc(text, func(cited string) string {
 		match := citedMandate.FindStringSubmatch(cited)
@@ -36,10 +33,7 @@ func WithoutUnseenMandateNumbers(text string, sees func(int64) bool) string {
 	})
 }
 
-// SeenPreflightContext is the stored context of a pre-flight as the caller reads it. storedMode is the `mode` column,
-// which names the mandate of the mode and the one that covers a commitment. A mandate of the mode the caller does not
-// see goes with its rule; the explanation lines go as soon as they, or the stored mode, name an unseen one. A context
-// with nothing to hide is returned as stored, and one that cannot be cut is not returned.
+// A context that cannot be cut of the unseen mandates is never returned.
 func SeenPreflightContext(raw json.RawMessage, storedMode string, sees func(int64) bool) json.RawMessage {
 	var named struct {
 		Mandate    *int64 `json:"mandat_id"`            //nolint:misspell // stored key shared with Python

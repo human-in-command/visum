@@ -49,7 +49,6 @@ func buildTestMail(from, to, subject, body, mid, irt, refs string, attachName st
 		ExtraHeaders: map[string]string{"In-Reply-To": irt, "References": refs},
 		Date:         contracttest.Now,
 	})
-	// Preserve caller's synthetic Message-ID so FindMail tests match reliably.
 	idx := bytes.Index(raw, []byte("Message-ID: "))
 	if idx >= 0 {
 		end := bytes.Index(raw[idx:], []byte("\r\n"))
@@ -298,13 +297,11 @@ func TestTLSModesSTARTTLSAndUntrustedCertRefused(t *testing.T) {
 		t.Fatalf("send over starttls: %v", err)
 	}
 
-	// Refuse STARTTLS fallback when server does not advertise STARTTLS.
 	srv.advertiseStartTLS = false
 	if _, err := conn.ReadMail(context.Background(), "INBOX:10"); err == nil {
 		t.Error("expected error when server omits STARTTLS")
 	}
 
-	// Refuse untrusted certificate without leaking credentials.
 	srv.imapImplicitTLS = true
 	srv.advertiseStartTLS = true
 	settings["IMAP_SSL"] = "1"
@@ -357,7 +354,6 @@ func TestCollectPaginationUIDValidityAndStaleRef(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	// Initial pass reads the top 3 newest UIDs (4, 5, 6).
 	col1, err := conn.Collect(ctx, core.CollectRequest{MailLimit: 3})
 	if err != nil {
 		t.Fatalf("collect 1: %v", err)
@@ -366,13 +362,11 @@ func TestCollectPaginationUIDValidityAndStaleRef(t *testing.T) {
 		t.Fatalf("unexpected first pass: %+v", col1.Messages)
 	}
 
-	// Idempotent second pass reads 0 messages.
 	col2, err := conn.Collect(ctx, core.CollectRequest{Cursors: col1.Cursors, MailLimit: 3})
 	if err != nil || len(col2.Messages) != 0 {
 		t.Fatalf("expected 0 messages on replay, got %d (%v)", len(col2.Messages), err)
 	}
 
-	// Server renumbers UIDVALIDITY -> ReadMail on old ref fails 404/stale, Collect warns.
 	srv.uidValidity["INBOX"] = "8"
 	_, staleErr := conn.ReadMail(ctx, "INBOX;UIDVALIDITY=7:4")
 	var ce *core.ConnectorError
@@ -384,7 +378,6 @@ func TestCollectPaginationUIDValidityAndStaleRef(t *testing.T) {
 		t.Fatalf("expected renumber warning, got err=%v warnings=%v", err, col3.Warnings)
 	}
 
-	// FindMail locates by internet Message-ID; malformed ref is blocked before dialing.
 	finder := conn.(core.ConnectorMailFinder)
 	refs, err := finder.FindMail(ctx, "<u6@partner.example>")
 	if err != nil || len(refs) != 1 || refs[0] != "INBOX;UIDVALIDITY=8:6" {
@@ -409,7 +402,6 @@ func TestWriteFailuresBccIsolationAndGuardrails(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	// SendChat checks Permit first, then returns external error.
 	chatWriter := conn.(core.ConnectorWrite)
 	var failure core.Failure
 	if _, err := chatWriter.SendChat(ctx, core.WriteAuthorization{}, core.ChatMessageWrite{ChatRef: "c-1"}); !errors.As(err, &failure) || failure.Exit() != core.ExitGuardrail {
@@ -420,7 +412,6 @@ func TestWriteFailuresBccIsolationAndGuardrails(t *testing.T) {
 		t.Fatalf("expected exit 4 on SendChat, got %v", err)
 	}
 
-	// Bcc in envelope & Sent APPEND, stripped from SMTP payload.
 	writer := conn.(core.ConnectorMailWrite)
 	createAuth, _ := contracttest.Authorize(core.PreflightActionMail, core.WriteMailRef(core.MailCreate))
 	if _, err := writer.WriteMail(ctx, createAuth, core.MailWrite{
@@ -445,7 +436,6 @@ func TestWriteFailuresBccIsolationAndGuardrails(t *testing.T) {
 		t.Error("Bcc missing from Sent folder APPEND")
 	}
 
-	// Partial SMTP recipient refusal succeeds and surfaces refused addresses on MailReceipt.
 	srv.mu.Lock()
 	srv.rejectRcpts["bob@partner.example"] = true
 	srv.mu.Unlock()
@@ -465,7 +455,6 @@ func TestWriteFailuresBccIsolationAndGuardrails(t *testing.T) {
 		t.Fatalf("RefusedRecipients = %v, want [bob@partner.example]", partialReceipt.RefusedRecipients)
 	}
 
-	// Total SMTP recipient refusal is certain (WriteMayHaveLeft == false).
 	srv.mu.Lock()
 	srv.rejectRcpts["claire@partner.example"] = true
 	srv.mu.Unlock()
@@ -479,7 +468,6 @@ func TestWriteFailuresBccIsolationAndGuardrails(t *testing.T) {
 		t.Fatalf("expected certain failure on total refusal, got %v", refuseErr)
 	}
 
-	// SMTP server without AUTH fails before MAIL FROM as a certain failure.
 	srv.mu.Lock()
 	delete(srv.rejectRcpts, "claire@partner.example")
 	delete(srv.rejectRcpts, "bob@partner.example")
@@ -503,7 +491,6 @@ func TestWriteFailuresBccIsolationAndGuardrails(t *testing.T) {
 		t.Fatal("mail was sent without SMTP AUTH")
 	}
 
-	// Disconnect after DATA is uncertain (WriteMayHaveLeft == true).
 	srv.mu.Lock()
 	delete(srv.rejectRcpts, "claire@partner.example")
 	srv.failAfterData = true
@@ -518,7 +505,6 @@ func TestWriteFailuresBccIsolationAndGuardrails(t *testing.T) {
 		t.Fatalf("expected uncertain failure after DATA disconnect, got %v", uncertainErr)
 	}
 
-	// Forward checks original attachments strictly before sending.
 	srv.mu.Lock()
 	srv.failAfterData = false
 	srv.mu.Unlock()
@@ -540,7 +526,6 @@ func TestWriteFailuresBccIsolationAndGuardrails(t *testing.T) {
 		t.Fatalf("forward with matching original files: %v", err)
 	}
 
-	// Dial failure never leaks credentials.
 	srv.mu.Lock()
 	srv.dialErr = errSimulatedDial
 	srv.mu.Unlock()
@@ -549,7 +534,6 @@ func TestWriteFailuresBccIsolationAndGuardrails(t *testing.T) {
 		t.Fatalf("unexpected dial error: %v", dialFail)
 	}
 
-	// Timeout on stalled server returns CodeExternal without leaking credentials.
 	srv.mu.Lock()
 	srv.dialErr = nil
 	srv.hangConn = true
@@ -568,7 +552,6 @@ func TestWriteFailuresBccIsolationAndGuardrails(t *testing.T) {
 		t.Fatalf("expected timeout ConnectorError without secret, got %v", timeoutErr)
 	}
 
-	// Wrong IMAP password returns CodeAuthRequired (exit 7) without leaking the password.
 	srv.mu.Lock()
 	srv.hangConn = false
 	srv.mu.Unlock()

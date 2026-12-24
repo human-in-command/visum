@@ -1,7 +1,4 @@
-// The alerts of a pre-flight and their public names. The alert list gathers an alert under its internal name (as stored:
-// a pre-flight opened before an update still confirms), and the JSON output shows the public name and severity from
-// `locales/alerts.json`, the single source of the public names, as `locales/errors.json` is for the errors. Every code the
-// code emits is a constant of this file, so a test can check it against the catalogue. Pure.
+// Alerts are stored under their internal name: a pre-flight opened before an update still confirms.
 
 package core
 
@@ -15,11 +12,7 @@ import (
 	"github.com/human-in-command/visum"
 )
 
-// The internal names of the alerts, as stored and as the emitters list them. The public name is in the catalogue. The
-// two exported ones are emitted by cmd/visum (the images of a message, the owner's reaction).
 const (
-	// AlertCodeCrossChannelActivity and AlertCodeStaleCollection are emitted by cmd/visum (the activity of the same
-	// people in other channels, a stale local collection), exported for it.
 	AlertCodeCrossChannelActivity      = "activite_externe"  //nolint:misspell // internal name, as stored
 	AlertCodeStaleCollection           = "collecte_obsolete" //nolint:misspell // internal name, as stored
 	alertCodeMailHorsTitulaire         = "mail_hors_titulaire"
@@ -62,7 +55,6 @@ const (
 	alertCodeUpdatesForAttendees       = "updates_for_attendees"
 )
 
-// emittedAlertCodes lists every alert code core and cmd/visum emit: the test checks each one is in the catalogue.
 var emittedAlertCodes = []string{
 	AlertCodeCrossChannelActivity,
 	AlertCodeStaleCollection,
@@ -106,35 +98,29 @@ var emittedAlertCodes = []string{
 	alertCodeUpdatesForAttendees,
 }
 
-// The severities of an alert as the pre-flight stores them, and their public names in the JSON output.
 var alertSeverities = map[string]string{
 	AlertBlocking:  "blocking",
 	AlertAttention: "attention",
 	AlertInfo:      "info",
 }
 
-// AlertCatalogue is `locales/alerts.json`: every alert of a pre-flight, with its public name, its severity and its meaning.
 type AlertCatalogue struct {
 	SchemaVersion int     `json:"schema_version"`
 	Alerts        []Alert `json:"alerts"`
 }
 
-// Alert is one entry of the alert catalogue.
 type Alert struct {
-	Internal string `json:"internal"` // the name the alert is stored and emitted under
-	Public   string `json:"code"`     // the public English code of the JSON output: stable, a published code is never renamed
-	Severity string `json:"severity"` // the public severity: blocking, attention or info
-	Meaning  string `json:"meaning"`  // one line: what the alert says
+	Internal string `json:"internal"`
+	Public   string `json:"code"` // stable: a published code is never renamed
+	Severity string `json:"severity"`
+	Meaning  string `json:"meaning"`
 }
 
-// alertSchemaVersion is the one schema of `alerts.json` this code reads.
 const alertSchemaVersion = 1
 
-// publicSeverities are the severities the catalogue may declare.
 var publicSeverities = map[string]bool{"blocking": true, "attention": true, "info": true}
 
-// LoadAlertCatalogue reads the alert catalogue and validates it: names in lower snake case, no name twice, a known
-// severity. A binary built with a file that breaks one of these rules must not start. Pure.
+// Rejects non-snake-case or duplicate names and unknown severities: a binary must not start on such a file.
 func LoadAlertCatalogue(data []byte) (*AlertCatalogue, error) {
 	c := new(AlertCatalogue)
 	dec := json.NewDecoder(bytes.NewReader(data))
@@ -165,10 +151,9 @@ func LoadAlertCatalogue(data []byte) (*AlertCatalogue, error) {
 	return c, nil
 }
 
-// alertCatalogue is the shared catalogue, read once from the file the root package embeds.
 var alertCatalogue = mustLoadAlertCatalogue(visum.AlertsJSON)
 
-// mustLoadAlertCatalogue gives the catalogue or panics: the file is part of the build.
+// Panics: the file is part of the build.
 func mustLoadAlertCatalogue(data []byte) *AlertCatalogue {
 	c, err := LoadAlertCatalogue(data)
 	if err != nil {
@@ -177,13 +162,11 @@ func mustLoadAlertCatalogue(data []byte) *AlertCatalogue {
 	return c
 }
 
-// AlertDocCatalogue is a copy of the shared alert catalogue, in the order of the file, for the reference page.
 func AlertDocCatalogue() AlertCatalogue {
 	return AlertCatalogue{SchemaVersion: alertCatalogue.SchemaVersion, Alerts: append([]Alert(nil), alertCatalogue.Alerts...)}
 }
 
-// PublicAlertCode is the public code of an alert, by its internal name. A name the catalogue does not know is left as
-// written: the test that lists the emitted codes is the one that refuses it.
+// An unknown name is left as written; the emitted-codes test refuses it.
 func PublicAlertCode(internal string) string {
 	for _, a := range alertCatalogue.Alerts {
 		if a.Internal == internal {
@@ -193,8 +176,7 @@ func PublicAlertCode(internal string) string {
 	return internal
 }
 
-// PublicAlertSeverity is the public severity of an internal one (`bloquant` is `blocking`); an unknown one is left as
-// written.
+// An unknown severity is left as written.
 func PublicAlertSeverity(internal string) string {
 	if public, ok := alertSeverities[internal]; ok {
 		return public
