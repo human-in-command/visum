@@ -127,6 +127,13 @@ visum propose 201 --text "Yes." --judgment no --reason "a try" --client-key "$RE
 
 `health`, `mandate list` et les autres commandes qui ne savent pas se limiter à une portée répondent `outside_reach` à une clé limitée.
 
+Plutôt que d'essayer les commandes une à une, demandez ce qu'une clé peut lancer. La réponse groupe les commandes refusées par cause et dit ce qui débloquerait chaque groupe ; `--full` détaille chaque commande. Une clé demande pour elle-même ; pour une autre clé, c'est le terminal du titulaire, sans clé :
+
+```bash
+visum client-key can --client-key "$HOME_KEY"   # ce que cette clé peut lancer
+visum client-key can 3                          # la clé 3, sur le terminal du titulaire
+```
+
 ## 6. Donner à chaque agent ses réveils
 
 De retour sur le terminal du titulaire :

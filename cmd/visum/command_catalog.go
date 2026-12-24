@@ -78,6 +78,8 @@ type commandDescriptor struct {
 	// forms: the sub-commands and options of the leaf that need a higher class than it, by the word typed. They are
 	// read after the command line, so the leaf checks them itself (requireFormRole).
 	forms map[string]core.CommandClass
+	// ownPath: a key with a reach runs the leaf on its own wake-ups only, so it needs a subscription (visum#433).
+	ownPath bool
 	// reach: a client key with a reach runs this leaf (#721), because every read it makes is cut to the reach and
 	// every write it makes stays inside it. Deny by default.
 	reach bool
@@ -164,6 +166,7 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "checkpoint close", verb: checkpointCloseLeaf, class: core.ClassDraft, effect: effectLocal},
 		{path: "checkpoint list", verb: checkpointListLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
 
+		{path: "client-key can", verb: clientKeyCanDecl, class: core.ClassRead, effect: effectRead, reach: true},
 		{path: "client-key caps", verb: clientKeyCapsDecl, class: core.ClassKeyAdmin, effect: effectGovernance, mcp: mcpNever},
 		{path: "client-key create", verb: clientKeyCreateDecl, class: core.ClassKeyAdmin, effect: effectGovernance, mcp: mcpNever},
 		{path: "client-key list", verb: clientKeyListLeaf, class: core.ClassKeyAdmin, effect: effectRead, mcp: mcpNever},
@@ -336,7 +339,7 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "topic repo", verb: topicRepoLeaf, class: core.ClassDraft, effect: effectLocal},
 		{path: "topic set", verb: topicSetLeaf, class: core.ClassDraft, effect: effectLocal},
 
-		{path: "wakeup close", verb: wakeupCloseDecl, class: core.ClassDraft, effect: effectLocal, reach: true},
+		{path: "wakeup close", verb: wakeupCloseDecl, class: core.ClassDraft, effect: effectLocal, reach: true, ownPath: true},
 		{path: "wakeup incoming", verb: wakeupIncomingDecl, class: core.ClassGovernance, effect: effectGovernance},
 		{path: "wakeup list", name: "reveil lister", run: runWakeup, args: wakeupListDecl, class: core.ClassRead, effect: effectRead, reach: true},
 		{path: "wakeup pace list", verb: paceListDecl, class: core.ClassRead, effect: effectRead},

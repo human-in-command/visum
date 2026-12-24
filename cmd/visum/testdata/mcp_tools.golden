@@ -1334,6 +1334,24 @@ the effective checkpoint schedule per scope (default, spaces, accounts) and the 
  "properties": {},
  "additionalProperties": false
 }
+client_key_can: visum client-key can [client-key can]
+what a client key may run, and what would unlock the rest
+ full flag="--full" kind=0 variadic=false optional=false required=false
+ id flag="" kind=1 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "full": {
+   "type": "boolean",
+   "description": "one entry per command instead of the grouped summary"
+  },
+  "id": {
+   "type": "integer",
+   "description": "id of the key; without it, the key that asks. Another key: owner's terminal only"
+  }
+ },
+ "additionalProperties": false
+}
 collect: visum collect [collect]
 run one collection pass over every active account, whatever its connector: mails + calendar + indexing (5-min timer); with --teams, the chats pass: chats of every chat connector + notes chat + hot chats (1-min timer); day and night
  teams flag="--teams" kind=0 variadic=false optional=false required=false

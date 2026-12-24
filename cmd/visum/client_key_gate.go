@@ -104,7 +104,7 @@ func authorizeClientKey(ctx context.Context, db *store.DB, rt runtimeConfig, rec
 // included. Pure but for the translation.
 func checkClientKeyRole(rt runtimeConfig, rec *store.ClientKeyRecord, leaf string) error {
 	d, _ := commandOf(leaf) // an unknown leaf has no class: refused
-	return requireClass(rt, rec, leaf, d.class)
+	return requireClass(rt, rec, leaf, d.gateClass())
 }
 
 // checkClientKeyForm refuses a sub-command or an option whose class is above its leaf's and that the role of the key

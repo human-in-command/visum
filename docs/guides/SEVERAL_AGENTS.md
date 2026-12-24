@@ -127,6 +127,13 @@ visum propose 201 --text "Yes." --judgment no --reason "a try" --client-key "$RE
 
 `health`, `mandate list` and the other commands that cannot be cut to a reach answer `outside_reach` to a limited key.
 
+Instead of trying commands one by one, ask what a key may run. The answer groups the refused commands by cause and says what would unlock each group; `--full` lists every command. A key asks for itself; for another key, use the owner's terminal without a key:
+
+```bash
+visum client-key can --client-key "$HOME_KEY"   # what this key may run
+visum client-key can 3                          # key 3, on the owner's terminal
+```
+
 ## 6. Give Each Agent Its Wake-Ups
 
 Back on the owner's terminal:

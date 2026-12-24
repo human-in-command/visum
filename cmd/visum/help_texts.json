@@ -1930,6 +1930,9 @@
    },
    "kind": "group",
    "verbs": {
+    "can": {
+     "key": "cmd.cle-client pouvoir"
+    },
     "caps": {
      "key": "cmd.cle-client plafonds"
     },
@@ -1958,6 +1961,30 @@
      "key": "cmd.cle-client reveil"
     }
    }
+  },
+  "client-key can": {
+   "description": {
+    "key": "cmd.cle-client pouvoir"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--full"
+     ],
+     "help": {
+      "key": "arg.cle-client pouvoir.full"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.cle-client pouvoir.id"
+     },
+     "name": "id"
+    }
+   ]
   },
   "client-key caps": {
    "description": {

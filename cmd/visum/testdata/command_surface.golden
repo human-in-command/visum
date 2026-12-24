@@ -1095,6 +1095,7 @@ keys that other programs present to Visum, and what each may do
 
 positional arguments:
   <verb>
+  can                   what a client key may run, and what would unlock the rest
   caps                  set the automatic-send caps of one client key
   create                issue a new client key and show it once
   list                  list the client keys, their label, prefix and state
@@ -1113,6 +1114,7 @@ $ visum client-key
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
 Verbs of `client-key`:
+  can                   what a client key may run, and what would unlock the rest
   caps                  set the automatic-send caps of one client key
   create                issue a new client key and show it once
   list                  list the client keys, their label, prefix and state
@@ -1124,7 +1126,7 @@ Verbs of `client-key`:
   wake                  set or remove the program that wakes a client key (owner's terminal only)
 $ visum client-key nope
 [exit 2]
-visum: error: argument <verb>: invalid choice: 'nope' (choose from caps, create, list, revoke, role, scope, subscribe, unsubscribe, wake)
+visum: error: argument <verb>: invalid choice: 'nope' (choose from can, caps, create, list, revoke, role, scope, subscribe, unsubscribe, wake)
   fix: `visum --help`, `visum <object> <verb> --help`
 $ visum --json client-key nope
 [exit 2]
@@ -1136,10 +1138,23 @@ $ visum --json client-key nope
   "exit": 2,
   "family": "usage",
   "message": "Invalid arguments or command.",
-  "reason": "argument <verb>: invalid choice: 'nope' (choose from caps, create, list, revoke, role, scope, subscribe, unsubscribe, wake)",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from can, caps, create, list, revoke, role, scope, subscribe, unsubscribe, wake)",
   "fix": "`visum --help`, `visum <object> <verb> --help`"
  }
 }
+$ visum client-key can --help
+[exit 0]
+usage: visum client-key can [-h] [--full] [id]
+
+what a client key may run, and what would unlock the rest
+
+positional arguments:
+  id                    id of the key; without it, the key that asks. Another key: owner's terminal
+                        only
+
+options:
+  -h, --help            show this help message and exit
+  --full                one entry per command instead of the grouped summary
 $ visum client-key caps --help
 [exit 0]
 usage: visum client-key caps [-h] [--hourly HOURLY] [--daily DAILY] [--approval APPROVAL] id
