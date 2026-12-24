@@ -125,6 +125,10 @@ func agendaPendingLeaf() verbDecl {
 
 // anchorWarning is the calendar-anchor warning line, "" when the anchor is fresh.
 func anchorWarning(native nativeRead) string {
+	// a trial database collects no calendar: saying it was never read would contradict what it shows (#938)
+	if trial, _, err := native.db.Setting(context.Background(), demoMarkerKey); err == nil && trial == "1" {
+		return ""
+	}
 	warning, err := native.db.AgendaAnchorWarning(context.Background(), nowISO(native), native.rt.loc, native.rt.tr)
 	if err != nil {
 		return ""

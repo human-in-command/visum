@@ -584,6 +584,7 @@ func succeed(native nativeRead, internal string, data core.Value, warnings []str
 	if native.gateWarnings != nil && len(native.gateWarnings.lines) > 0 {
 		warnings = append(append([]string{}, native.gateWarnings.lines...), warnings...)
 	}
+	data = withSimulationNote(data, native.rt.tr)
 	return writeSuccess(internal, core.Translate(data, native.rt.tr), warnings, native.now,
 		native.rt.loc, native.rt.tr, native.rt.lang, wantJSON, stdout, stderr)
 }

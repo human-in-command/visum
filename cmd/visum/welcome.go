@@ -100,6 +100,7 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	data := withHealthBlock(welcomeData(result, native, mode, complement, parsed.short, safety), native, &warnings)
 	data = withMarkingBlock(data, native, &warnings)
 	data = withTrustPosture(data, native, safety, &warnings)
+	data = withOtherRules(data, native, result.Rules, &warnings)
 	data = withCollectionGaps(data, core.GapsOfReadParts(native.conf, result.Gaps), native.rt.loc, nowISO(native))
 	if warn := recordWelcomedVersion(native, result.SeenVersion, parsed.globals.actor, parsed.short); warn != "" {
 		warnings = append(warnings, warn)
