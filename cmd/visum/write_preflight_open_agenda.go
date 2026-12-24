@@ -276,7 +276,7 @@ func routeAgendaAccount(ctx context.Context, native nativeRead, v *leafValues, p
 	}
 	var spaces core.SpaceAccounts
 	if native.conf != nil {
-		sp, serr := core.ReadSpaces(native.conf)
+		sp, serr := readHeldSpaces(native, native.conf)
 		if serr != nil {
 			return &core.AppError{Code: core.CodeConfigInvalid, Reason: serr.Error()}
 		}

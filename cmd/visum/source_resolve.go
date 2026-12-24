@@ -31,6 +31,11 @@ func openTrialConnector(ctx context.Context, native nativeRead, provider string,
 	if err != nil {
 		return nil, err
 	}
+	// `--account work` of a trial database names a connector: for an account the key holds, the trial lock refuses it
+	// as it does for the owner, not the reach (#913)
+	if reach := native.db.Reach(); trial == "1" && account == nil && reach != nil && reach.AccountSlugs[provider] {
+		account = &core.Compte{Slug: provider}
+	}
 	return openConnector(native.db, registry, provider, account, connectors.Environment{
 		Config: native.conf, Clock: nativeClock{native.now}, Translator: native.rt.tr,
 	})
@@ -62,7 +67,9 @@ func resolveChannelSource(ctx context.Context, native nativeRead, system string,
 		defaultSystem = demo.Name
 	}
 	choice, err := core.ChooseSource(spaces.Accounts, system, slug, provider, defaultSystem, native.rt.tr)
-	if err == nil && !native.db.Reach().HoldsSource(choice.Account) {
+	// a trial database names no account: the one the conversation is stored under decides (#913)
+	asTrial := trial == "1" && slug != "" && native.db.Reach().HoldsTrialSource(slug, demo.Name)
+	if err == nil && !asTrial && !native.db.Reach().HoldsSource(choice.Account) {
 		// a key with a reach reads at the source only through an account it holds (#721)
 		return core.SourceChoice{}, core.OutsideReachError(
 			"the account this conversation is read through is not in the client key's reach")

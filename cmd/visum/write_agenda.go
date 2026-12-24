@@ -144,6 +144,9 @@ func (c *agendaWriteCall) resolveProviderAndChannel() (int, bool) {
 		return c.fail(err), true
 	}
 	if err := unusableConnector(c.native, prov, c.trial); err != nil {
+		if c.trial {
+			err = trialNoCalendar(c.native.rt.tr)
+		}
 		return c.fail(err), true
 	}
 	ch, err := c.lookupChannel(ctx)
@@ -158,7 +161,7 @@ func (c *agendaWriteCall) routeProvider(ctx context.Context) (string, *core.Comp
 	tr := c.native.rt.tr
 	var spaces core.SpaceAccounts
 	if c.native.conf != nil {
-		if sp, err := core.ReadSpaces(c.native.conf); err == nil {
+		if sp, err := readHeldSpaces(c.native, c.native.conf); err == nil {
 			spaces = sp
 		}
 	}
@@ -493,4 +496,10 @@ func (c *agendaWriteCall) loadSealedPreflight(ctx context.Context, preflightRef 
 		Recipients: core.ParsePreflightRecipients(facts.Recipients),
 		Commitment: facts.Commitment, TextSeal: facts.TextSeal,
 	}, 0, false
+}
+
+// trialNoCalendar is the refusal of a calendar write on a trial database: it has no calendar to write in, whatever
+// the account asked for (#931).
+func trialNoCalendar(tr *core.Translator) error {
+	return &core.AppError{Code: core.CodeUnsupportedCapability, Reason: tr.T("msg.demo.no_calendar")}
 }

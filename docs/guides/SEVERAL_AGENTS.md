@@ -37,7 +37,7 @@ On the real install, list the spaces and accounts first: `visum space list`. Bac
 |---|---|---|---|
 | work agent | `sender` | space `larkspur` | its space, its checkpoints, and what the owner writes in the notes chat |
 | home agent | `sender` | space `home` | its space |
-| reader | `reader` | everything | nothing: it reads when asked |
+| reader | `reader` | everything | its checkpoints |
 
 Give the lowest role that does the job. A reader with no reach reads everything: give it a reach if it should not.
 
@@ -141,9 +141,12 @@ Back on the owner's terminal:
 ```bash
 visum client-key subscribe 2 --space larkspur --reason owner --reason checkpoint
 visum client-key subscribe 3 --space home
+visum client-key subscribe 4 --reason checkpoint       # the reader, so it can close what wakes it
 visum client-key wake 3 --command "echo woken" --detach            # here, your agent's own command
 visum client-key list
 ```
+
+`--space`, `--account` and `--topic` wake a key for what concerns them. `--reason` wakes it for one cause, whatever the account: `owner` (the owner writes in the notes chat), `auto_channel` (a message one of its mandates covers), `urgent`, `incoming_message`, `topic_to_scope` (a new topic to frame), `checkpoint` (the scheduled digest) and `health` (collection trouble). Repeat it for several. Subscribe every agent that must close a wake-up, the reader included.
 
 - A subscribed key sees **only its own** wake-ups, from then on. Those already open stay on the main path, so on the trial database the two demo wake-ups no longer show to the two agents.
 - A limited key, or a reader, closes a wake-up only once it has a subscription, and a checkpoint (`checkpoint close`) only once it is subscribed to `checkpoint`. It closes its own only.
@@ -155,7 +158,7 @@ On the trial database, make a message arrive (`work` or `home`; `--text` sets it
 ```bash
 visum demo --receive home                                    # message 203, for the home agent
 visum wakeup list --client-key "$HOME_KEY"                   # read the number of the wake-up there
-WAKEUP=4   # here 4; 3 when no checkpoint was due for the work agent
+WAKEUP=4   # here 4; 3 when no checkpoint was due
 visum wakeup show "$WAKEUP" --client-key "$HOME_KEY"
 visum wakeup close "$WAKEUP" --follow-up nothing --client-key "$HOME_KEY"
 visum wakeup list --client-key "$WORK_KEY"                   # no message of the home agent: at most its own checkpoint
@@ -244,7 +247,7 @@ visum client-key scope 3 --space home        # change what a key reaches (owner'
 visum client-key revoke 3                    # this agent is out, at its next call
 ```
 
-Revoking a key drops its subscriptions and its wake command, and gives its open wake-ups back to the main path.
+**To replace an agent, keep its key** and give it to the new one. Revoking a key drops its subscriptions and its wake command, and gives its open wake-ups back to the main path, where a new key does not find them (the answer counts them: `wakeups_returned`). Revoke a key that leaked or that nobody replaces.
 
 ## 10. The Way Back to One Agent
 

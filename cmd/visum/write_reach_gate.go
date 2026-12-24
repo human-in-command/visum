@@ -254,3 +254,10 @@ func trialReachAccount(ctx context.Context, native nativeRead, asked string) (*c
 	}
 	return &account, nil
 }
+
+// readHeldSpaces is core.ReadSpaces for choosing the account of a write: a key with a reach chooses among its own.
+func readHeldSpaces(native nativeRead, conf *core.INIFile) (core.SpaceAccounts, error) {
+	spaces, err := core.ReadSpaces(conf)
+	spaces.Accounts = native.db.Reach().AccountsInReach(spaces.Accounts)
+	return spaces, err
+}

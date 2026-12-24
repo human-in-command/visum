@@ -89,7 +89,7 @@ func planMailOpen(ctx context.Context, native nativeRead, v *leafValues, mailOp 
 
 func planMailOpenForChannel(ctx context.Context, native nativeRead, mailOp string, isTrial bool,
 	msg *store.PreflightMessageRow, channel *store.PreflightChannelFull) (mailOpenPlan, error) {
-	spaces, err := core.ReadSpaces(native.conf)
+	spaces, err := readHeldSpaces(native, native.conf)
 	if err != nil {
 		return mailOpenPlan{}, &core.AppError{Code: core.CodeConfigInvalid, Reason: err.Error()}
 	}
@@ -122,7 +122,7 @@ func planMailOpenForChannel(ctx context.Context, native nativeRead, mailOp strin
 
 func planMailOpenForCreate(native nativeRead, v *leafValues, mailOp string, isTrial bool) (mailOpenPlan, error) {
 	tr := native.rt.tr
-	spaces, err := core.ReadSpaces(native.conf)
+	spaces, err := readHeldSpaces(native, native.conf)
 	if err != nil {
 		return mailOpenPlan{}, &core.AppError{Code: core.CodeConfigInvalid, Reason: err.Error()}
 	}

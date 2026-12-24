@@ -306,6 +306,10 @@ func searchVerb(native nativeRead, v *leafValues, internal string, wantJSON bool
 			warnings = append(warnings, coverage.Warning)
 		}
 	}
+	if len(answer.Results) == 0 {
+		warnings = append(warnings, native.rt.tr.T("msg.services_recherche.nothing_found", //nolint:misspell // internal message key
+			core.StringParam("prog", native.rt.prog)))
+	}
 	return succeed(native, internal, searchValue(answer, startupSeconds, rankingSeconds, echoes, partialReading, coverage),
 		warnings, wantJSON, stdout, stderr)
 }

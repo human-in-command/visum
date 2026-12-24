@@ -47,30 +47,16 @@ func TestCalendarTargets(t *testing.T) {
 	}
 }
 
-func TestSealedGateRefusals(t *testing.T) {
+func TestSealedRefusal(t *testing.T) {
 	tr, err := core.NewTranslator("en")
 	if err != nil {
 		t.Fatal(err)
 	}
-	recipients := core.MailRecipients{To: []string{"Sealed@example.com"}}
-	refused := map[string]error{
-		"send":  sendSealedRefusal(false, true, tr),
-		"first": sendSealedRefusal(true, true, tr),
-		"mail":  mailSealedRefusal(recipients, []string{"sealed@example.com"}, tr),
+	var refusal *core.RefusalsError
+	if got := sealedRefusal(true, tr); !errors.As(got, &refusal) {
+		t.Errorf("a sealed target: got %v, want a refusal", got)
 	}
-	for name, err := range refused {
-		var refusal *core.RefusalsError
-		if !errors.As(err, &refusal) {
-			t.Errorf("%s: got %v, want a refusal", name, err)
-		}
-	}
-	for name, err := range map[string]error{
-		"send":  sendSealedRefusal(false, false, tr),
-		"first": sendSealedRefusal(true, false, tr),
-		"mail":  mailSealedRefusal(recipients, nil, tr),
-	} {
-		if err != nil {
-			t.Errorf("%s: an unsealed target is refused: %v", name, err)
-		}
+	if got := sealedRefusal(false, tr); got != nil {
+		t.Errorf("an unsealed target is refused: %v", got)
 	}
 }

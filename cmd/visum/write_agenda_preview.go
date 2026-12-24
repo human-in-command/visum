@@ -122,11 +122,13 @@ func (c *agendaWriteCall) buildPreview() (core.CalendarRequestPreview, int, bool
 	var preview core.CalendarRequestPreview
 	var err error
 	switch {
-	case !c.trial && c.provider == m365.Name:
+	case c.trial:
+		err = trialNoCalendar(tr)
+	case c.provider == m365.Name:
 		preview, err = m365.PreviewCalendarRequest(c.write, c.native.rt.loc, tr)
-	case !c.trial && c.provider == gmail.Name:
+	case c.provider == gmail.Name:
 		preview, err = gmail.PreviewCalendarRequest(c.write, c.native.rt.loc, tr)
-	default: // no other connector, the demo one of a trial database included, previews a calendar request
+	default: // no other connector previews a calendar request
 		err = core.CalendarCapabilityMissing(c.provider, "requete_agenda", tr) //nolint:misspell // catalogue key
 	}
 	if err != nil {
