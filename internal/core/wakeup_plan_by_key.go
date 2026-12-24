@@ -17,7 +17,15 @@ type WakeupPathState struct {
 	Bursts            map[int64][]BurstMessage
 	Delivered         map[int64]bool
 	Reports           int64          // the sends its checkpoint wake-up counts (InWakeupReports)
+	NewReports        int64          // those sent since the previous checkpoint
 	Checkpoint        *OwnCheckpoint // a key with a reach has its own; nil takes the pass's
+	Counts            *PointCounts   // a key with no reach counts its own share of the pass's checkpoint
+}
+
+// PointCounts is what waits at the checkpoint for one key, and the groups to read it is shown (visum#928).
+type PointCounts struct {
+	Backlog    CheckpointBacklog
+	ReadingIDs []int64
 }
 
 // WakeupPathPlan is the wake-ups one path gets, MainWakeupKey for the main one.
@@ -26,6 +34,7 @@ type WakeupPathPlan struct {
 	Wakeups []PlannedWakeup
 	Point   string // the checkpoint its wake-up names
 	OwnDay  bool   // its checkpoints are sent and looked at on their own (OwnCheckpoint)
+	Counts  *PointCounts
 }
 
 // RoutedWakeupPlan is the decision of a pass for every path. Postponed holds what waits for at least one path. Done
@@ -63,7 +72,7 @@ func PlanWakeupsByKey(state WakeupState, own map[int64]WakeupPathState, routing 
 		if err != nil {
 			return RoutedWakeupPlan{}, err
 		}
-		kept := WakeupPathPlan{KeyID: path, Wakeups: []PlannedWakeup{}, Point: state.Checkpoint}
+		kept := WakeupPathPlan{KeyID: path, Wakeups: []PlannedWakeup{}, Point: state.Checkpoint, Counts: own[path].Counts}
 		if c := own[path].Checkpoint; c != nil {
 			kept.Point, kept.OwnDay = c.Point, true
 		}
@@ -77,7 +86,7 @@ func PlanWakeupsByKey(state WakeupState, own map[int64]WakeupPathState, routing 
 			}
 		}
 		if path == MainWakeupKey {
-			kept.Wakeups = keepSharedCheckpoint(kept.Wakeups, plan.Wakeups, state, own[path].Reports, tr)
+			kept.Wakeups = keepSharedCheckpoint(kept.Wakeups, plan.Wakeups, state, own[path], tr)
 		}
 		planned = append(planned, plannedMessageIDs(kept.Wakeups)...)
 		out.Paths = append(out.Paths, kept)
@@ -90,16 +99,20 @@ func PlanWakeupsByKey(state WakeupState, own map[int64]WakeupPathState, routing 
 
 // keepSharedCheckpoint keeps a checkpoint to the main path while sends wait on the shared cursor (visum#912): a key
 // without a reach takes the whole checkpoint but lists its own sends only, so the others are announced here, alone.
-func keepSharedCheckpoint(kept, planned []PlannedWakeup, state WakeupState, reports int64,
+func keepSharedCheckpoint(kept, planned []PlannedWakeup, state WakeupState, own WakeupPathState,
 	tr *Translator) []PlannedWakeup {
 	isCheckpoint := func(w PlannedWakeup) bool { return w.Reason == WakeupCheckpoint }
 	at := slices.IndexFunc(planned, isCheckpoint)
-	if reports == 0 || at < 0 || slices.ContainsFunc(kept, isCheckpoint) {
+	if own.Reports == 0 || at < 0 || slices.ContainsFunc(kept, isCheckpoint) {
 		return kept
 	}
-	state.Backlog = CheckpointBacklog{Reports: reports}
+	state.Backlog = withReports(CheckpointBacklog{New: state.Backlog.New}, own)
+	wakeup := checkpointWakeup(state, tr)
+	if wakeup == nil { // none of them is new since the previous checkpoint
+		return kept
+	}
 	shared := planned[at]
-	shared.Detail = checkpointWakeup(state, tr).Detail
+	shared.Detail = wakeup.Detail
 	return append(kept, shared)
 }
 
@@ -112,9 +125,23 @@ func wakeupPaths(keys []subscribedKey) []int64 {
 	return paths
 }
 
+// withReports is backlog with the sends of one path, those of the news included.
+func withReports(backlog CheckpointBacklog, own WakeupPathState) CheckpointBacklog {
+	backlog.Reports = own.Reports
+	if backlog.New != nil {
+		news := *backlog.New
+		news.Reports = own.NewReports
+		backlog.New = &news
+	}
+	return backlog
+}
+
 // pathState is the state of a pass as one path sees it.
 func pathState(state WakeupState, path int64, own WakeupPathState) WakeupState {
-	state.Backlog.Reports = own.Reports
+	if own.Counts != nil {
+		state.Backlog = own.Counts.Backlog
+	}
+	state.Backlog = withReports(state.Backlog, own)
 	if c := own.Checkpoint; c != nil { // the point is already open at the hours of its accounts
 		state.Checkpoint, state.CheckpointsDone, state.Backlog = c.Point, c.Done, c.Backlog
 		state.CheckpointOutsideHours = true

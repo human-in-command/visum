@@ -564,6 +564,7 @@
   "dossier_modele": "model_dir",
   "dossier_personne": "case_person",
   "dossiers": "cases",
+  "dossiers_dus": "due_cases",
   "dossiers_en_attente": "cases_waiting",
   "dossiers_git": "git_folders",
   "dossiers_ouverts": "open_cases",

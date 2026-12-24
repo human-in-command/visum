@@ -102,19 +102,33 @@ func readingSummaryOnConn(ctx context.Context, c *sql.Conn, pairs []TriagePair) 
 		}
 	}
 	groups := core.GroupReading(readingPairs, channels, known)
-	histRows, err := rowMap(ctx, c,
-		"SELECT id, ligne_id, apres, le FROM historique WHERE table_nom='reveil' AND champ='lecture' AND avant='reel'")
+	history, err := seenReadingsOnConn(ctx, c)
 	if err != nil {
 		return core.ReadingSummary{}, err
 	}
-	history := make([]core.ReadingHistoryRow, len(histRows))
-	for i, row := range histRows {
-		history[i] = core.ReadingHistoryRow{
-			ID: intPtr(row, "id"), LineID: intPtr(row, "ligne_id"),
-			At: rowString(row, "le"), After: rowString(row, "apres"),
+	return core.SummarizeReading(groups, core.ReadingShownCounts(history, groups), core.ReadingGroupsMax), nil
+}
+
+// seenReadingsOnConn are the showings of the checkpoints the agent saw (core.ReadingSeen, visum#926).
+func seenReadingsOnConn(ctx context.Context, c *sql.Conn) ([]core.ReadingHistoryRow, error) {
+	rows, err := rowMap(ctx, c,
+		"SELECT h.id, h.ligne_id, h.apres, h.le, r.pris_en_compte_le, r.suite, COALESCE("+
+			"(SELECT k.previous_at FROM main.client_key_checkpoint k WHERE k.client_key_id=r.client_key_id), "+
+			"(SELECT valeur FROM main.curseur WHERE systeme='assistant' AND compte_id=0 AND cle='point_precedent')) AS clos "+
+			"FROM historique h LEFT JOIN reveil r ON r.id=h.ligne_id "+
+			"WHERE h.table_nom='reveil' AND h.champ='lecture' AND h.avant='reel'")
+	if err != nil {
+		return nil, err
+	}
+	history := []core.ReadingHistoryRow{}
+	for _, row := range rows {
+		at := rowString(row, "le")
+		if core.ReadingSeen(at, rowString(row, "pris_en_compte_le"), rowString(row, "suite"), rowString(row, "clos")) {
+			history = append(history, core.ReadingHistoryRow{
+				ID: intPtr(row, "id"), LineID: intPtr(row, "ligne_id"), At: at, After: rowString(row, "apres")})
 		}
 	}
-	return core.SummarizeReading(groups, core.ReadingShownCounts(history, groups), core.ReadingGroupsMax), nil
+	return history, nil
 }
 
 // readingGroupPublic is `_groupe_public`.

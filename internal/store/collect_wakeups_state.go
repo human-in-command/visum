@@ -162,7 +162,7 @@ func (d *DB) planAndEmitPassWakeupsOnConn(ctx context.Context, c *sql.Conn,
 	}
 	sign := family == "reel" && !opts.DryRun
 	emitted, err := d.emitWakeupPathsOnConn(ctx, c, plan.Paths, open, wakeupEmission{
-		Now: opts.Now, Family: family, Point: built.State.Checkpoint, Sign: sign, ReadingIDs: built.ReadingIDs}, tr)
+		Now: opts.Now, Family: family, PassID: opts.PassID, Point: built.State.Checkpoint, Sign: sign, ReadingIDs: built.ReadingIDs}, tr)
 	if err != nil {
 		return PassWakeupOutcome{}, err
 	}

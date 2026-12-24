@@ -112,7 +112,11 @@ func checkpointCloseVerb(native nativeRead, v *leafValues, internal string, want
 			core.StringParam("valeur", rawPoint), core.StringParam("heures", strings.Join(times, ", "))),
 			wantJSON, stdout, stderr)
 	}
-	res, err := native.db.CloseCheckpoint(context.Background(), point, native.now, native.now, native.rt.loc)
+	at := native.now
+	if table.AcceptCheckpoint(rawPoint) != "courant" {
+		at = core.NamedCheckpointMoment(point, native.now, native.rt.loc)
+	}
+	res, err := native.db.CloseCheckpoint(context.Background(), point, at, native.now, native.rt.loc)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}

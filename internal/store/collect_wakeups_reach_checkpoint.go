@@ -1,6 +1,6 @@
 // The checkpoint of a client key with a reach (visum#912): inside the transaction of a pass, the point due at the
 // hours of its accounts and what waits in its reach, counted from that reach alone. What it takes leaves the counts of
-// the main path, unless a key without a reach takes the whole checkpoint.
+// the other paths (collect_wakeups_claims.go).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -18,24 +18,6 @@ func subscribesCheckpoint(subscriptions []core.WakeupSubscription, keyID int64) 
 	return slices.ContainsFunc(subscriptions, func(s core.WakeupSubscription) bool {
 		return s.KeyID == keyID && s.Axis == core.SubscriptionReason && s.Reason == core.WakeupCheckpoint
 	})
-}
-
-// takenChannelsOnConn are the conversations whose checkpoint the keys with a reach take from the main path: none when a
-// key without a reach takes the checkpoint, whose counts it shares with the main path.
-func (p wakeupPathSet) takenChannelsOnConn(ctx context.Context, c *sql.Conn) (map[int64]bool, error) {
-	taken := map[int64]bool{}
-	for _, key := range p.keys {
-		if !subscribesCheckpoint(p.subscriptions, key.ID) {
-			continue
-		}
-		if key.Reach == nil {
-			return nil, nil
-		}
-		for channel := range key.Reach.Channels {
-			taken[channel] = true
-		}
-	}
-	return taken, nil
 }
 
 // keyPointFamily is what the checkpoints of a key with a reach are recorded under: its own "already sent".
@@ -154,15 +136,27 @@ func (d *DB) reachBacklogOnConn(ctx context.Context, c *sql.Conn, in wakeupConte
 		return none, err
 	}
 	backlog.ProposedMandates = 0
+	window, err := checkpointWindowOnConn(ctx, c, in, keyPointFamily(in.Family, key.ID), point)
+	if err != nil {
+		return none, err
+	}
+	if backlog.New, err = window.newsOnConn(ctx, c, ofPoint, pairs, keep, backlog); err != nil {
+		return none, err
+	}
 	if backlog.Reports > 0 {
-		backlog.Reports, err = reachReportsOnConn(ctx, c, key, keep)
+		if backlog.Reports, err = reachReportsOnConn(ctx, c, key, keep, nil); err != nil {
+			return none, err
+		}
+		if backlog.New != nil {
+			backlog.New.Reports, err = reachReportsOnConn(ctx, c, key, keep, window)
+		}
 	}
 	return backlog, err
 }
 
 // reachReportsOnConn counts the unreported sends of a key with a reach, in the conversations kept.
 func reachReportsOnConn(ctx context.Context, c *sql.Conn, key core.WakeupKey,
-	keep func(*int64) bool) (int64, error) {
+	keep func(*int64) bool, window *checkpointWindow) (int64, error) {
 	holders, err := cursorHoldersOnConn(ctx, c)
 	if err != nil {
 		return 0, err
@@ -174,7 +168,7 @@ func reachReportsOnConn(ctx context.Context, c *sql.Conn, key core.WakeupKey,
 	var n int64
 	for _, row := range keptRows(rows, keep) {
 		creator, channel := sendOwnerAndChannel(row)
-		if core.InWakeupReports(core.KeyCaller{ID: key.ID, Role: core.RoleDrafter}, creator, channel, holders) {
+		if core.InWakeupReports(core.KeyCaller{ID: key.ID, Role: core.RoleDrafter}, creator, channel, holders) && window.holds(rowString(row, "le")) {
 			n++
 		}
 	}
