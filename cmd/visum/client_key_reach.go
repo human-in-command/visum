@@ -1,7 +1,5 @@
-// The reach of a client key on the command line (#721): `client-key create --space S --account A` and
-// `client-key scope ID` name the spaces and accounts a key may read, `client-key list` shows them. A key with no
-// space and no account stays unrestricted. Like the rest of `client-key`, these run on the owner's terminal, or
-// through the Visum socket with an `admin` key (#795).
+// #721: a key with no space and no account is unrestricted. Like the rest of `client-key`, these run on
+// the owner's terminal, or through the Visum socket with an `admin` key (#795).
 
 package main
 
@@ -14,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// clientKeyReachOptions are the options that name a key's reach: repeatable, each a space or an account.
 func clientKeyReachOptions() []optDecl {
 	return []optDecl{
 		{flag: "--space", dest: "espace", kind: optAppendText, help: "arg.cle-client.espace"},   //nolint:misspell // internal dest name
@@ -22,7 +19,6 @@ func clientKeyReachOptions() []optDecl {
 	}
 }
 
-// clientKeyScopeDecl is the native `client-key scope <id> [--space S]… [--account A]… | --clear`.
 func clientKeyScopeDecl() verbDecl {
 	return verbDecl{
 		internal: "cle-client perimetre", //nolint:misspell // internal command name, translated at the boundary
@@ -35,8 +31,6 @@ func clientKeyScopeDecl() verbDecl {
 	}
 }
 
-// clientKeyReachIDs resolves the --space and --account of a call to ids. The refusal, when one is not found or is
-// ambiguous, is already written: done is true and code is the exit.
 func clientKeyReachIDs(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) (spaces, accounts []int64, code int, done bool) {
 	for _, ref := range v.all("espace") { //nolint:misspell // internal dest name
@@ -73,7 +67,6 @@ func clientKeyReachIDs(native nativeRead, v *leafValues, internal string, wantJS
 	return spaces, accounts, 0, false
 }
 
-// appendUnique appends id once.
 func appendUnique(ids []int64, id int64) []int64 {
 	for _, have := range ids {
 		if have == id {
@@ -83,7 +76,7 @@ func appendUnique(ids []int64, id int64) []int64 {
 	return append(ids, id)
 }
 
-// clientKeyScopeVerb answers `client-key scope`: the key's reach replaced whole, or cleared with --clear.
+// The key's reach is replaced whole, or cleared with --clear.
 func clientKeyScopeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	tr := native.rt.tr
@@ -113,8 +106,7 @@ func clientKeyScopeVerb(native nativeRead, v *leafValues, internal string, wantJ
 	), nil, wantJSON, stdout, stderr)
 }
 
-// clientKeyReachValue is the reach of one key as the answers show it: its spaces and accounts by slug, and whether
-// it is unrestricted (no row at all).
+// A key is unrestricted when it has no reach row at all.
 func clientKeyReachValue(rows []store.ClientKeyReachRow) core.Value {
 	var spaces, accounts []string
 	for _, row := range rows {
@@ -128,7 +120,6 @@ func clientKeyReachValue(rows []store.ClientKeyReachRow) core.Value {
 	return reachValue(spaces, accounts)
 }
 
-// reachValue is a reach given by its slugs, the one shape `client-key` and the trust posture answer.
 func reachValue(spaces, accounts []string) core.Value {
 	return objectOf(
 		fld("unrestricted", core.BoolValue(len(spaces)+len(accounts) == 0)),

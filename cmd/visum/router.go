@@ -1,7 +1,3 @@
-// The shared reading of one command line for the native commands: the global options --json, --db and
-// --as before or after the command (before any --).
-// The leaf parsers live in flags.go and dispatch_read.go. The environment and the configuration
-// file are read here, once, for every native command alike; pure decisions stay in the core.
 package main
 
 import (
@@ -18,12 +14,11 @@ import (
 	"github.com/human-in-command/visum/internal/platform"
 )
 
-// globalOpts are the global options of one call, before and after the command.
 type globalOpts struct {
 	json      bool
 	db        string
 	actor     string // internal actor name ("assistant", "titulaire" or "code")
-	clientKey string // the client key of protected mode, from --client-key; the environment backs it up
+	clientKey string
 }
 
 var actorByEnglish = map[string]string{
@@ -32,14 +27,11 @@ var actorByEnglish = map[string]string{
 	"code":      "code",
 }
 
-// invalidActorReason is the parser refusal of an --as value outside the closed list.
 func invalidActorReason(value string) string {
 	return fmt.Sprintf("argument --as: invalid value %s (choose from: assistant, owner, code)",
 		core.PythonRepr(value))
 }
 
-// parseBeforeGlobals reads the global options standing before the command word at index. The second
-// result is the refusal of an --as value outside the closed list.
 func parseBeforeGlobals(argv []string, index int) (globalOpts, string) {
 	opts := globalOpts{actor: "assistant"}
 	invalid := ""
@@ -83,7 +75,6 @@ func parseBeforeGlobals(argv []string, index int) (globalOpts, string) {
 	return opts, invalid
 }
 
-// expandUser is os.path.expanduser: a leading ~ or ~name is that account's home directory.
 func expandUser(path string) string {
 	if path == "" || path[0] != '~' {
 		return path
@@ -105,7 +96,6 @@ func expandUser(path string) string {
 	return path
 }
 
-// environMap is the environment as a map, for the pure path rules of the core.
 func environMap() map[string]string {
 	out := map[string]string{}
 	for _, entry := range os.Environ() {
@@ -117,7 +107,6 @@ func environMap() map[string]string {
 	return out
 }
 
-// resolveDBPath is the database of a call: --db, else ASSISTANT_DB, else [base] chemin expanded.
 func resolveDBPath(conf *core.INIFile, opts globalOpts) string {
 	if opts.db != "" {
 		return opts.db
@@ -128,20 +117,17 @@ func resolveDBPath(conf *core.INIFile, opts globalOpts) string {
 	return expandUser(conf.Opt("base", "chemin"))
 }
 
-// runtimeConfig carries what the native commands read from the machine: the configuration file laid
-// over the built-in defaults, the translator of the resolved language, and the configured zone.
 type runtimeConfig struct {
-	conf *core.INIFile
-	tr   *core.Translator
-	loc  *time.Location
-	lang string
-	prog string
-	// confWarnings are the sections and keys of the file that nothing reads, worded in the language of the call.
+	conf         *core.INIFile
+	tr           *core.Translator
+	loc          *time.Location
+	lang         string
+	prog         string
 	confWarnings []string
 }
 
-// loadRuntime loads that configuration. The caller says its warnings (sayConfWarnings) once the client-key gate passed. On failure it has written the answer and answers ok=false with
-// the exit code to return.
+// The caller says the configuration warnings only once the client-key gate passed (sayConfWarnings).
+// On failure the answer is already written: ok is false, with the exit code to return.
 func loadRuntime(prog0 string, commandInternal string, argv []string, wantJSON bool,
 	stdout, stderr io.Writer) (runtimeConfig, int, bool) {
 	conf, err := platform.LoadConfig()
@@ -184,7 +170,6 @@ func loadRuntime(prog0 string, commandInternal string, argv []string, wantJSON b
 	return runtimeConfig{conf: conf, tr: tr, loc: loc, lang: lang, prog: tr.Prog, confWarnings: warnings}, 0, true
 }
 
-// writeFailure writes one failed native call: the envelope with --json, the error lines without.
 func writeFailure(commandInternal string, failure core.Failure, now time.Time, loc *time.Location,
 	tr *core.Translator, wantJSON bool, stdout, stderr io.Writer) int {
 	if wantJSON {
@@ -230,7 +215,6 @@ func writeFailure(commandInternal string, failure core.Failure, now time.Time, l
 	return failure.Exit()
 }
 
-// writeSuccess writes one successful native call: the envelope with --json, the plain rendering without.
 func writeSuccess(commandInternal string, data core.Value, warnings []string, now time.Time,
 	loc *time.Location, tr *core.Translator, lang string, wantJSON bool, stdout, stderr io.Writer) int {
 	if wantJSON {
@@ -252,13 +236,11 @@ func writeSuccess(commandInternal string, data core.Value, warnings []string, no
 	return exitOK
 }
 
-// writeText writes text and answers its error.
 func writeText(w io.Writer, text string) error {
 	_, err := io.WriteString(w, text)
 	return err
 }
 
-// writeTextErr is writeText, named for the success path.
 func writeTextErr(w io.Writer, text string) error { return writeText(w, text) }
 
 // absolutePath is filepath.Abs, keeping the path as written when the working directory is unreadable.

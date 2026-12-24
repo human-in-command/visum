@@ -1,6 +1,3 @@
-// Native Go handlers for `search index`, `search state`, and `search install` (issue #486):
-// zero Python runtime, zero virtualenv, native ONNX Runtime + quantized model management and
-// budgeted local vector indexing.
 package main
 
 import (
@@ -15,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// searchIndexVerb answers `visum search index [--budget-seconds S] [--all] [--dry-run]`.
 func searchIndexVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	settings := searchONNXSettings(native.conf)
 	var budget *float64
@@ -101,7 +97,6 @@ func searchIndexValue(native nativeRead, report store.SearchIndexReport) core.Va
 	return core.ObjectValue(obj)
 }
 
-// searchStateVerb answers `visum search state`.
 func searchStateVerb(native nativeRead, _ *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	settings := searchONNXSettings(native.conf)
 	instStatus := onnx.InspectInstallation(settings)
@@ -191,7 +186,6 @@ func installStatusValue(status onnx.InstallStatus) core.Value {
 	)
 }
 
-// searchInstallVerb answers `visum search install [--dry-run] [--force]`.
 func searchInstallVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	settings := searchONNXSettings(native.conf)
 	inst := searchInstaller()

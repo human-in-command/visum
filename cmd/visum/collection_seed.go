@@ -1,6 +1,4 @@
-// The native `collection seed` command (from `cmd_amorcer` of `assistant/services_collecte.py`): the initial
-// pass that stores what the sources already hold as closed items, over every account the filters keep — real
-// mode, no conversation loop, no wake-up. All connectors and refusals are handled natively.
+// `collection seed` stores what the sources already hold as closed items: no wake-up, no conversation loop.
 package main
 
 import (
@@ -13,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// seedCall is everything one `collection seed` call reads and decides, in the order it needs it.
 type seedCall struct {
 	native   nativeRead
 	v        *leafValues
@@ -29,7 +26,6 @@ type seedCall struct {
 	dryRun   bool
 }
 
-// collectionSeedVerb answers `collection seed` (`cmd_amorcer`).
 func collectionSeedVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	call := &seedCall{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
@@ -37,7 +33,6 @@ func collectionSeedVerb(native nativeRead, v *leafValues, internal string, wantJ
 	return call.run(context.Background())
 }
 
-// run is one call: the hand-over, the accounts, the lock, then the seed pass of every account.
 func (c *seedCall) run(ctx context.Context) int {
 	if code, done := c.prepare(ctx); done {
 		return code
@@ -48,7 +43,7 @@ func (c *seedCall) run(ctx context.Context) int {
 	return c.execute(ctx)
 }
 
-// prepare reads the configuration and builds the trial-aware connector registry, before any write.
+// Runs before any write.
 func (c *seedCall) prepare(ctx context.Context) (int, bool) {
 	spaces, err := readSpacesOrConfigError(c.native.conf)
 	if err != nil {
@@ -70,7 +65,6 @@ func (c *seedCall) prepare(ctx context.Context) (int, bool) {
 	return 0, false
 }
 
-// plan syncs the spaces and accounts, then answers a call that has no account to seed.
 func (c *seedCall) plan(ctx context.Context) (int, bool) {
 	synced, err := c.native.db.SyncSpaceAccounts(ctx, c.spaces)
 	if err != nil {
@@ -85,7 +79,6 @@ func (c *seedCall) plan(ctx context.Context) (int, bool) {
 	return 0, false
 }
 
-// execute takes the collection lock, then runs the seed pass of every account.
 func (c *seedCall) execute(ctx context.Context) int {
 	lock, err := c.native.db.NewCollectionLock(ctx, core.CollectLockMails)
 	if err != nil {
@@ -110,7 +103,7 @@ func (c *seedCall) execute(ctx context.Context) int {
 	return c.succeed(c.runMany(ctx, accounts))
 }
 
-// runMany seeds every account; an error of one account is its own answer and never stops the others.
+// An error of one account is its own answer and never stops the others.
 func (c *seedCall) runMany(ctx context.Context, accounts []core.Compte) core.Value {
 	perAccount := core.NewOrderedObject()
 	for _, account := range accounts {
@@ -128,7 +121,6 @@ func (c *seedCall) runMany(ctx context.Context, accounts []core.Compte) core.Val
 	)
 }
 
-// runAccount seeds one account and answers its report.
 func (c *seedCall) runAccount(ctx context.Context, account core.Compte) (core.OrderedObject, error) {
 	conn, err := openConnector(c.native.db, c.registry, account.Provider, &account, c.environment())
 	if err != nil {
@@ -141,7 +133,6 @@ func (c *seedCall) runAccount(ctx context.Context, account core.Compte) (core.Or
 	return collectReport(result), nil
 }
 
-// seedPassConfig is the pass configuration of one account: real mode, a seed pass, no conversation loop.
 func (c *seedCall) seedPassConfig(account core.Compte) store.PassConfig {
 	conf := c.native.conf
 	section := core.CollectSection
@@ -176,30 +167,26 @@ func (c *seedCall) seedPassConfig(account core.Compte) store.PassConfig {
 	}
 }
 
-// filteredAccounts are the active accounts the CLI filters keep, in file order.
 func (c *seedCall) filteredAccounts() []core.Compte {
 	filter := core.AccountFilter{Space: c.v.text("espace"), Category: c.v.text("categorie"), //nolint:misspell // internal dest names
 		Account: c.v.text("compte"), Tool: c.v.text("outil"), Connector: c.v.text("connecteur")} //nolint:misspell // internal dest names
 	return core.FilterAccounts(c.spaces.Accounts, c.bySlug, filter, true)
 }
 
-// environment is what an adapter is opened with; openConnector gives it the vault of its account.
+// No vault here: openConnector adds the one of each account.
 func (c *seedCall) environment() connectors.Environment {
 	return connectors.Environment{Config: c.native.conf, Clock: collectClock{},
 		Translator: c.native.rt.tr, Transport: processTransport()}
 }
 
-// succeed answers the call.
 func (c *seedCall) succeed(data core.Value) int {
 	return succeed(c.native, c.internal, data, c.warnings, c.wantJSON, c.stdout, c.stderr)
 }
 
-// fail refuses the call with a usage reason.
 func (c *seedCall) fail(reason string) int {
 	return failUsage(c.native, c.internal, reason, c.wantJSON, c.stdout, c.stderr)
 }
 
-// failure answers the call with the failure of the application.
 func (c *seedCall) failure(err error) int {
 	return writeAppFailure(c.native, c.internal, err, c.wantJSON, c.stdout, c.stderr)
 }

@@ -1,8 +1,4 @@
-// The native `visum wakeup list` command (from `reveil_lister` in `services_etat.py`): open
-// wake-ups newest first, with their message counts and the true total, strictly read-only.
-// `wakeup show` is native since #450 (wakeup_show.go): it writes on its first call. `wakeup close`
-// is native since #449 (write_wakeup.go); leaf `--help` lines stay with Python. `wakeup incoming`
-// is native since #408 (write_settings.go).
+// `wakeup list` is strictly read-only; `wakeup show` writes on its first call
 package main
 
 import (
@@ -15,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// runWakeup answers every verb of the wake-up object natively; only `--help` lines stay with Python.
 func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
@@ -25,7 +20,6 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 	if group.help {
 		return writeHelp(argv, "wakeup", stdout, stderr)
 	}
-	// show, close and test are read before the missing values of the group.
 	if slices.Contains([]string{"show", "close", "test"}, group.verb) {
 		return runLeafVerb(argv, prog0, "wakeup "+group.verb, argv[req.index+1:][group.at+1:], group.globals,
 			group.unknown, verbOf("wakeup "+group.verb), stdout, stderr)
@@ -100,7 +94,6 @@ func runWakeup(argv []string, req request, prog0 string, stdout, stderr io.Write
 	return wakeupList(native, context.Background(), internal, parsed.all, limit, wantJSON, stdout, stderr)
 }
 
-// runWakeupPace answers `wakeup pace list|set|stop` natively.
 func runWakeupPace(argv []string, req request, prog0 string, group groupVerb,
 	stdout, stderr io.Writer) int {
 	tokens := argv[req.index+1:]
@@ -135,7 +128,6 @@ func runWakeupPace(argv []string, req request, prog0 string, group groupVerb,
 		stdout, stderr)
 }
 
-// wakeupList answers `wakeup list` natively.
 func wakeupList(native nativeRead, ctx context.Context, internal string, all bool, limit int64,
 	wantJSON bool, stdout, stderr io.Writer) int {
 	items, total, err := native.db.WakeupList(ctx, all, limit)
@@ -173,7 +165,6 @@ func wakeupList(native nativeRead, ctx context.Context, internal string, all boo
 		native.rt.loc, native.rt.tr, native.rt.lang, wantJSON, stdout, stderr)
 }
 
-// wakeupListDecl declares the options `wakeup list` reads through parseLeaf.
 func wakeupListDecl() commandDecl {
 	return commandDecl{options: []optDecl{
 		{flag: "--all", dest: "all", kind: optFlag, help: "arg.toutes"},

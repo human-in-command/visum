@@ -76,8 +76,7 @@ func TestOpenConnectorRefusesMissingParts(t *testing.T) {
 	}
 }
 
-// An HTTP connector builds its client from the environment, and a client refuses to open without a transport: the
-// environment of a collection pass must carry one.
+// A client refuses to open without a transport, so the environment of a collection pass must carry one.
 func TestCollectEnvironmentCarriesATransport(t *testing.T) {
 	env := (&collectCall{}).environment()
 	if env.Transport == nil || env.Clock == nil {

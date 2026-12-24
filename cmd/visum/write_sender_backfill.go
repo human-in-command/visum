@@ -1,8 +1,4 @@
-// The native `message sender-backfill` verb (ported from `assistant/services_emetteur.py`,
-// issue #479): the sender values the collection left unset, set in one transaction from the send
-// references, the agent mark and the `ecritures.log` write journal; the counts after the plan and
-// the `assistant_presume` items left for the agent to confirm. Write by default; `--dry-run`
-// computes the same plan and rolls everything back. Idempotent, never destructive.
+// Writes by default; `--dry-run` computes the same plan and rolls everything back. Idempotent, never destructive.
 
 package main
 
@@ -14,14 +10,12 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// senderBackfillDecl is the native `message sender-backfill [--dry-run]`.
 func senderBackfillDecl() commandDecl {
 	return commandDecl{options: []optDecl{
 		{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"}, //nolint:misspell // internal dest name
 	}}
 }
 
-// senderBackfillVerb answers `message sender-backfill`.
 func senderBackfillVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.MessageSenderBackfill(context.Background(), store.SenderBackfillInput{
@@ -46,7 +40,6 @@ func senderBackfillVerb(native nativeRead, v *leafValues, internal string, wantJ
 	return succeed(native, internal, core.ObjectValue(data), nil, wantJSON, stdout, stderr)
 }
 
-// presumedItemsValue is the `assistant_presume` list the agent confirms or corrects.
 func presumedItemsValue(presumed []store.SenderBackfillPresumed) core.Value {
 	items := make([]core.Value, len(presumed))
 	for i, line := range presumed {

@@ -6,8 +6,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// TestEveryObjectHasASummaryInBothLanguages: every object of the command table has a one-line description, and each
-// language really translates it (a missing key renders the key itself).
 func TestEveryObjectHasASummaryInBothLanguages(t *testing.T) {
 	for _, lang := range []string{core.LangEnglish, core.LangFrench} {
 		tr, err := core.NewTranslator(lang)
@@ -27,8 +25,6 @@ func TestEveryObjectHasASummaryInBothLanguages(t *testing.T) {
 	}
 }
 
-// TestOneSentenceKeepsOneLine: a verb's line is its first sentence, cut at a clause when it is too long, at a word
-// otherwise, and an abbreviation does not end it.
 func TestOneSentenceKeepsOneLine(t *testing.T) {
 	cases := []struct {
 		name, text, want string
@@ -48,8 +44,6 @@ func TestOneSentenceKeepsOneLine(t *testing.T) {
 	}
 }
 
-// TestEveryObjectIsInExactlyOneGroup: the overview places each object of the command table in one group and no other
-// name, so a new object cannot be left out of `visum --help` nor listed twice.
 func TestEveryObjectIsInExactlyOneGroup(t *testing.T) {
 	known := map[string]bool{}
 	for _, use := range objectUses {

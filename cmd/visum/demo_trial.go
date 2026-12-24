@@ -1,7 +1,5 @@
-// What the commands answer on a trial database. Its writes: the demo write port records each one locally and sends
-// nothing, so the answer says `simulated: true`, with a sentence that nothing left (#938), and the write journal line names the write as simulated. Its
-// collection: a trial database never collects, so `state` answers no collection mode. Any other database is left
-// exactly as it is.
+// A trial database records writes and sends nothing (#938), and never collects.
+// Any other database is left exactly as it is.
 
 package main
 
@@ -13,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// simulatedKey is the internal key of the flag, translated to `simulated` at the boundary.
 const simulatedKey = "simule" //nolint:misspell // internal key, translated at the boundary
 
 // The sentence of a recorded trial write: marked here without its words, which succeed has the language for.
@@ -22,7 +19,6 @@ const (
 	simulationNoteShown = "note"
 )
 
-// withSimulationNote says in words what the mark of a recorded trial write stands for. Pure.
 func withSimulationNote(data core.Value, tr *core.Translator) core.Value {
 	if data.Kind != core.ValueObject {
 		return data
@@ -44,13 +40,11 @@ func withSimulationNote(data core.Value, tr *core.Translator) core.Value {
 	return core.ObjectValue(out)
 }
 
-// trialDatabase says the database is a trial one.
 func trialDatabase(ctx context.Context, native nativeRead) (bool, error) {
 	mark, _, err := native.db.Setting(ctx, demoMarkerKey)
 	return mark == "1", err
 }
 
-// demoJournalKind is the kind of the journal line of a write: marked simulated on a trial database.
 func demoJournalKind(system, kind string) string {
 	if system != demo.Name {
 		return kind
@@ -58,7 +52,6 @@ func demoJournalKind(system, kind string) string {
 	return kind + demo.JournalSuffix
 }
 
-// demoSimulatedAnswer adds `simulated: true` to the answer of a write a trial database recorded without sending it.
 func demoSimulatedAnswer(system string, answer core.Value) core.Value {
 	if system != demo.Name || answer.Kind != core.ValueObject {
 		return answer
@@ -69,7 +62,6 @@ func demoSimulatedAnswer(system string, answer core.Value) core.Value {
 	return answer
 }
 
-// demoSimulatedFields adds `simulated: true` to the fields of an answer of a trial database.
 func demoSimulatedFields(system string, fields []core.Field) []core.Field {
 	if system != demo.Name {
 		return fields
@@ -78,8 +70,7 @@ func demoSimulatedFields(system string, fields []core.Field) []core.Field {
 		core.Field{Key: simulationNoteMark, Value: core.NullValue()})
 }
 
-// demoCollectMode is the collection mode `state` shows: none on a trial database, whose seeded default would claim a
-// real collection that never runs; the stored one otherwise.
+// None on a trial database: its seeded default would claim a collection that never runs.
 func demoCollectMode(ctx context.Context, db *store.DB, stored *string) (*string, error) {
 	trial, _, err := db.Setting(ctx, demoMarkerKey)
 	if err != nil {

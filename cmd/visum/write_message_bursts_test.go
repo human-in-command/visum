@@ -1,6 +1,3 @@
-// Pure unit tests of the `message backfill-bursts` CLI declaration, output formatting, and
-// `--dry-run --apply` mutual-exclusion refusal (issue #606). No database, no network, no server.
-
 package main
 
 import (

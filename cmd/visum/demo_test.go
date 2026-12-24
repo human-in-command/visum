@@ -1,5 +1,3 @@
-// Tests of the native demo command on temporary folders: the trial database it creates, its refusals,
-// and the guarantee that the real database is never touched.
 package main
 
 import (
@@ -13,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// demoEnv isolates one demo test and plants a marker real database.
 func demoEnv(t *testing.T) (dir, realDB string) {
 	t.Helper()
 	dir = t.TempDir()
@@ -64,7 +61,6 @@ func TestDemoCreatesAnIsolatedTrialDatabase(t *testing.T) {
 	if data["db"] != wantDB {
 		t.Errorf("db path %v, want %s", data["db"], wantDB)
 	}
-	// The real database was never opened.
 	content, err := os.ReadFile(realDB)
 	if err != nil || string(content) != "marker" {
 		t.Errorf("the real database changed: %q %v", content, err)
@@ -93,7 +89,6 @@ func TestDemoCreatesAnIsolatedTrialDatabase(t *testing.T) {
 	if err != nil || status != "propose" {
 		t.Errorf("request message status: %q %v", status, err)
 	}
-	// No vault row was created anywhere in the trial database.
 	if n := countRows(t, db, "SELECT COUNT(*) FROM secret"); n != 0 {
 		t.Errorf("secrets in the trial database: %d", n)
 	}
@@ -137,7 +132,6 @@ func TestDemoRefusesANonTrialFile(t *testing.T) {
 		t.Errorf("reason: %q", reason)
 	}
 
-	// A real Visum database without the trial mark is refused the same way, and left untouched.
 	visumFolder := filepath.Join(dir, "visumdb")
 	existing, err := store.OpenDepot(context.Background(), filepath.Join(visumFolder, "demo.db"))
 	if err != nil {

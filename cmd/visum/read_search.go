@@ -1,8 +1,4 @@
-// Native Go `search` CLI entry point (issues #402 and #486): hybrid local semantic + FTS5 lexical
-// search, scoped reads (`--space`, `--category`, `--account`, `--tool`), and the `index`, `state`,
-// and `install` subcommands — zero Python runtime, zero virtualenv, and zero Python hand-over.
-// When the native ONNX runtime or model is not installed (or the index is empty), `search` degrades
-// cleanly to FTS5 lexical results with the reference reason and warning.
+// Without the ONNX runtime, the model or an index, `search` degrades to FTS5 lexical results, with a warning.
 package main
 
 import (
@@ -23,14 +19,11 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// searchSubcommands are the native subcommands of `search`.
 var searchSubcommands = map[string]bool{"index": true, "state": true, "install": true}
 
-// searchInstaller is the installer used by `search install` (replaced by tests for offline runs).
+// A variable so that tests run offline.
 var searchInstaller = onnx.DefaultInstaller
 
-// runSearch answers the `search` command and its `index`, `state`, and `install` subcommands
-// entirely in Go without delegating to Python.
 func runSearch(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
@@ -106,7 +99,6 @@ func searchCommandDecl() commandDecl {
 	}
 }
 
-// writeSearchHelp prints native Go help for `visum search --help`.
 func writeSearchHelp(prog0 string, stdout io.Writer) int {
 	tr, err := core.NewTranslator(os.Getenv("VISUM_LANG"))
 	if err != nil {
@@ -151,7 +143,6 @@ options:
 	return outcome(exitOK, err)
 }
 
-// searchONNXSettings reads the `[recherche]` section of assistant.ini for the native Go ONNX engine.
 func searchONNXSettings(conf *core.INIFile) onnx.Settings {
 	runtimeDir := expandUser(orDefault(conf.Opt("recherche", "runtime"), "~/.local/share/assistant/onnxruntime"))
 	modelsDir := expandUser(orDefault(conf.Opt("recherche", "modeles"), "~/.local/share/assistant/modeles"))
@@ -250,9 +241,6 @@ func resolveSearchQuery(ctx context.Context, native nativeRead, v *leafValues, i
 	return res, 0, true
 }
 
-// searchVerb answers `search "<query>"` natively: hybrid semantic (via native Go ONNX when
-// installed and indexed) + FTS5 lexical search, with full channel scoping, echo annotations,
-// partial-reading hint, and collection coverage.
 func searchVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	q, code, ok := resolveSearchQuery(ctx, native, v, internal, wantJSON, stdout, stderr)
@@ -325,8 +313,7 @@ func searchPartialReadingOf(ctx context.Context, native nativeRead, q resolvedSe
 	return partialReadingSentence(partial, q.personProfile.Name, q.personProfile.Slug, native), nil
 }
 
-// openSearchEmbedderForQuery opens the native ONNX embedder only when the index has stored vectors
-// and all runtime/model files are present on disk.
+// A nil embedder without error (no stored vector, or a missing file) leaves the search lexical.
 func openSearchEmbedderForQuery(ctx context.Context, native nativeRead, settings onnx.Settings) (core.Embedder, func() error, float64, error) {
 	count, err := native.db.SearchEmbeddingCount(ctx, settings.Model)
 	if err != nil {
@@ -354,7 +341,6 @@ func searchEchoesForResults(ctx context.Context, db *store.DB, results []store.S
 	return db.SearchMessageEchoes(ctx, msgIDs)
 }
 
-// containsSearchType reports whether an internal search type stands in the list.
 func containsSearchType(types []string, table string) bool {
 	for _, candidate := range types {
 		if candidate == table {
@@ -364,7 +350,6 @@ func containsSearchType(types []string, table string) bool {
 	return false
 }
 
-// searchTypesOf is the --types reading: English names to internal tables, the invalid ones named.
 func searchTypesOf(v *leafValues) ([]string, []string) {
 	raw := v.text("types")
 	if strings.TrimSpace(raw) == "" {
@@ -389,7 +374,6 @@ func searchTypesOf(v *leafValues) ([]string, []string) {
 	return types, bad
 }
 
-// searchSinceBound is `_parse_depuis`: DD/MM[/YYYY] in local time, else the human date reading.
 func searchSinceBound(text string, native nativeRead) (string, error) {
 	trimmed := strings.TrimSpace(text)
 	if day, month, year, ok := parseSlashDate(trimmed); ok {
@@ -407,7 +391,6 @@ func searchSinceBound(text string, native nativeRead) (string, error) {
 	return core.ToUTCISO(at), nil
 }
 
-// parseSlashDate reads DD/MM or DD/MM/YYYY, answering ok=false for anything else.
 func parseSlashDate(text string) (int, int, int, bool) {
 	parts := strings.Split(text, "/")
 	if len(parts) != 2 && len(parts) != 3 {
@@ -431,8 +414,6 @@ func parseSlashDate(text string) (int, int, int, bool) {
 	return values[0], values[1], year, true
 }
 
-// searchSemanticReason is the lexical-only degradation reason: empty index first, then missing
-// native ONNX runtime / model files, then any runtime failure.
 func searchSemanticReason(native nativeRead, settings onnx.Settings, answer store.SearchAnswer, initErr error) string {
 	tr := native.rt.tr
 	count, err := native.db.SearchEmbeddingCount(context.Background(), settings.Model)
@@ -451,7 +432,6 @@ func searchSemanticReason(native nativeRead, settings onnx.Settings, answer stor
 	return tr.T("msg.embeddings.not_installed") //nolint:misspell // internal message key
 }
 
-// searchFailure maps a search refusal of the store to its catalogue refusal.
 func searchFailure(native nativeRead, internal string, err error, wantJSON bool, stdout, stderr io.Writer) int {
 	switch {
 	case errors.Is(err, store.ErrEmptySearchQuery):
@@ -466,7 +446,6 @@ func searchFailure(native nativeRead, internal string, err error, wantJSON bool,
 	}
 }
 
-// searchValue is the answer of `search` (`chercher`).
 func searchValue(answer store.SearchAnswer, startupSeconds, rankingSeconds float64,
 	echoes map[int64]int64, partialReading string, coverage *store.CollectionCoverageBlock) core.Value {
 	obj := core.NewOrderedObject(
@@ -522,7 +501,6 @@ func searchValue(answer store.SearchAnswer, startupSeconds, rankingSeconds float
 	return core.ObjectValue(obj)
 }
 
-// searchItemsValue is one ranked list of a search answer.
 func searchItemsValue(items []store.SearchResultItem, echoes map[int64]int64) core.Value {
 	values := make([]core.Value, len(items))
 	for i, item := range items {
@@ -531,7 +509,6 @@ func searchItemsValue(items []store.SearchResultItem, echoes map[int64]int64) co
 	return core.ListValue(values)
 }
 
-// searchItemValue is one search result (`sortie` of `chercher`).
 func searchItemValue(item store.SearchResultItem, echoes map[int64]int64) core.Value {
 	score := core.NullValue()
 	if item.Score != nil {

@@ -1,5 +1,3 @@
-// The approval check, request preview dispatch, and summary rendering of the native
-// calendar write commands (`cmd/visum/write_agenda.go`).
 package main
 
 import (
@@ -13,8 +11,7 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// checkApproval runs the gate on the approval given. A dry run records nothing; a real write records the approval,
-// even when another guardrail then refuses, as `exiger_ligne` does.
+// A dry run records nothing; a real write records the approval even when another guardrail refuses.
 func (c *agendaWriteCall) checkApproval(ctx context.Context) (core.ApprovalEvidence, []core.Refusal, error) {
 	if !c.v.has("parole") { //nolint:misspell // internal dest name
 		return core.ApprovalEvidence{}, nil, nil
@@ -69,7 +66,6 @@ func (c *agendaWriteCall) checkNotesApproval(ctx context.Context, notesID string
 	return rec, err
 }
 
-// refusedApproval is a gate failure: its refusals join those of the write, anything else stops it.
 func refusedApproval(err error) (core.ApprovalEvidence, []core.Refusal, error) {
 	var refErr *core.RefusalsError
 	if errors.As(err, &refErr) {
@@ -128,7 +124,7 @@ func (c *agendaWriteCall) buildPreview() (core.CalendarRequestPreview, int, bool
 		preview, err = m365.PreviewCalendarRequest(c.write, c.native.rt.loc, tr)
 	case c.provider == gmail.Name:
 		preview, err = gmail.PreviewCalendarRequest(c.write, c.native.rt.loc, tr)
-	default: // no other connector previews a calendar request
+	default:
 		err = core.CalendarCapabilityMissing(c.provider, "requete_agenda", tr) //nolint:misspell // catalogue key
 	}
 	if err != nil {
@@ -137,7 +133,6 @@ func (c *agendaWriteCall) buildPreview() (core.CalendarRequestPreview, int, bool
 	return preview, 0, true
 }
 
-// summary is the answer of a dry run, which a write that goes out extends with its proof.
 func (c *agendaWriteCall) summary(mode core.SendMode, action core.ActionRequest,
 	commitment core.CalendarCommitment, preview core.CalendarRequestPreview, alerts []core.PreflightAlert,
 	refusals []core.Refusal, committed, lifted []core.AgendaOverlap) core.OrderedObject {

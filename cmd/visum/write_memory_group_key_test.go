@@ -1,5 +1,3 @@
-// The refusal of `group member` when the key sees no use of the group (#797). No database is opened.
-
 package main
 
 import (

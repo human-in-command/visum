@@ -1,7 +1,3 @@
-// Pure declaration tests of the owner-decided sender classification (#671): `person nature`
-// cannot stand without the owner's approval reference, and `person inventory` exposes the nature
-// filter that lets an agent list the candidates to review. No database, no server.
-
 //nolint:misspell // the internal dest names shared with Python are French, byte for byte
 package main
 
@@ -11,7 +7,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// findOption answers the declared option behind a flag, if any.
 func findOption(options []optDecl, flag string) (optDecl, bool) {
 	for _, opt := range options {
 		if opt.flag == flag {
@@ -21,9 +16,7 @@ func findOption(options []optDecl, flag string) (optDecl, bool) {
 	return optDecl{}, false
 }
 
-// TestPersonNatureDeclRequiresTheOwnerApproval proves the locked contract: reclassifying a sender
-// is the owner's decision, so `person nature` declares a required `--approval` (the parser refuses
-// the command without it) next to its required `--nature`.
+// Reclassifying a sender is the owner's decision.
 func TestPersonNatureDeclRequiresTheOwnerApproval(t *testing.T) {
 	decl := personNatureDecl()
 	nature, ok := findOption(decl.options, "--nature")
@@ -42,8 +35,6 @@ func TestPersonNatureDeclRequiresTheOwnerApproval(t *testing.T) {
 	}
 }
 
-// TestPersonInventoryDeclFiltersByNature proves `person inventory` declares the `--nature` filter
-// over the stored person natures, so an agent can list the human contacts to review.
 func TestPersonInventoryDeclFiltersByNature(t *testing.T) {
 	nature, ok := findOption(personInventoryDecl().options, "--nature")
 	if !ok {
@@ -62,7 +53,6 @@ func TestPersonInventoryDeclFiltersByNature(t *testing.T) {
 	}
 }
 
-// findString answers whether the slice holds the text.
 func findString(haystack []string, needle string) bool {
 	for _, straw := range haystack {
 		if straw == needle {

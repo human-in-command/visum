@@ -1,7 +1,3 @@
-// The native `brief` views (issue #402): `--today` and `--meeting REF` over the local store
-// (the triage-backed sections included), and the drafting forms (issue #485): --message,
-// --person, --conversation, --topic, --space and --moment give the `a_savoir` block read-only.
-// `--about` (issue #583) answers over the local search of the history.
 package main
 
 import (
@@ -12,7 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// runBrief answers the bare `brief` command.
 func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
@@ -90,7 +85,6 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	return failUsage(native, internal, reason, wantJSON, stdout, stderr)
 }
 
-// briefDayValue is the answer of `brief --today` (`vue_jour`), sections in the reference order.
 func briefDayValue(result store.BriefDayResult, native nativeRead) core.Value {
 	obj := core.NewOrderedObject(
 		fld("vue", core.StringValue(result.View)),             //nolint:misspell // internal key, translated at the boundary
@@ -218,7 +212,6 @@ func briefDayValue(result store.BriefDayResult, native nativeRead) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// briefAgendaLineValue is one meeting of the day (`_agenda`).
 func briefAgendaLineValue(line store.BriefAgendaLine) core.Value {
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(line.ID)),
@@ -249,7 +242,6 @@ func briefAgendaLineValue(line store.BriefAgendaLine) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// briefPointValue is one open point of the day (`_point`).
 func briefPointValue(point store.BriefPointLine) core.Value {
 	obj := core.NewOrderedObject(
 		fld("conversation", ptrIntValue(point.Conversation)),
@@ -275,7 +267,6 @@ func briefPointValue(point store.BriefPointLine) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// briefMessageValue is one message of a brief (`_message`).
 func briefMessageValue(line store.BriefMessageLine) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(line.ID)),
@@ -285,7 +276,6 @@ func briefMessageValue(line store.BriefMessageLine) core.Value {
 	)
 }
 
-// briefRulesValue is the rules shown in a brief view.
 func briefRulesValue(lines []store.BriefRuleLine) core.Value {
 	values := make([]core.Value, len(lines))
 	for i, line := range lines {
@@ -304,9 +294,6 @@ func briefRulesValue(lines []store.BriefRuleLine) core.Value {
 	return core.ListValue(values)
 }
 
-// --- meeting ---
-
-// briefMeetingValue is the answer of `brief --meeting REF` (`vue_reunion`).
 func briefMeetingValue(result store.BriefMeetingResult) core.Value {
 	obj := core.NewOrderedObject(fld("vue", core.StringValue(result.View))) //nolint:misspell // internal key, translated at the boundary
 	var decision = core.NullValue()
@@ -368,7 +355,6 @@ func briefMeetingValue(result store.BriefMeetingResult) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// briefPersonValue is one person of the meeting view (`_personnes`).
 func briefPersonValue(person store.BriefPersonLine) core.Value {
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(person.ID)),
@@ -398,7 +384,6 @@ func briefPersonValue(person store.BriefPersonLine) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// briefCommandDecl declares the options of `brief`.
 func briefCommandDecl() commandDecl {
 	return commandDecl{options: []optDecl{
 		{flag: "--today", dest: "aujourdhui", kind: optFlag, help: "arg.brief.aujourdhui"}, //nolint:misspell // internal dest name

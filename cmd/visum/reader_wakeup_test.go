@@ -1,4 +1,3 @@
-// Pure test of what a reader key may run (#911): its own wake-up, and no other write.
 package main
 
 import (

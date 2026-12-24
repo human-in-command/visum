@@ -1,7 +1,4 @@
-// The native person writes (ported from `assistant/services_memoire.py`): `person add`, `person
-// alias`, `person nature`, `person trust`, `person fact` and `person topic`. Every write resolves
-// its person reference exactly first (an approximate match is refused before anything is written),
-// runs its approval gate before the transaction, and answers the same keys as the reference.
+// Every person write runs its approval gate before the transaction.
 package main
 
 import (
@@ -14,11 +11,7 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// resolveWritePerson resolves a person reference the way the memory writes do
-// (`services_memoire.resoudre_personne`, exact): an exact reference resolves, a unique fuzzy one at
-// a perfect score resolves, an approximate match is refused (`reference_ambigue`), nobody answers
-// with `personne_introuvable` and several with `reference_ambigue`. The exit code of a refusal is
-// already written when ok is false.
+// Exact, or a unique fuzzy match at a perfect score: an approximate match is refused, never written to.
 func resolveWritePerson(native nativeRead, ref, internal string, wantJSON bool,
 	stdout, stderr io.Writer) (store.PersonWriteRef, int, bool) {
 	trimmed := strings.TrimSpace(ref)
@@ -47,10 +40,8 @@ func resolveWritePerson(native nativeRead, ref, internal string, wantJSON bool,
 	return person, 0, true
 }
 
-// memoryApproval runs the approval gate of a memory write (`services_memoire._parole`): required
-// runs the gate whatever the flag says (an absent approval is refused by the gate itself), optional
-// runs it only when the flag stood. It answers the approval id (0 for none); the exit code of a
-// refusal is already written when ok is false.
+// required runs the gate even without the flag, so an absent approval is refused; optional runs it only
+// when the flag stands. Approval id 0 means none.
 func memoryApproval(native nativeRead, v *leafValues, internal string, required bool, wantJSON bool,
 	stdout, stderr io.Writer) (int64, int, bool) {
 	reference := textOptPtr(v, "parole") //nolint:misspell // internal dest name
@@ -64,7 +55,6 @@ func memoryApproval(native nativeRead, v *leafValues, internal string, required 
 	return approval.ID, 0, true
 }
 
-// personAddDecl is the native `person add`.
 func personAddDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "name", required: true, help: "arg.person add.name"}},
@@ -76,7 +66,6 @@ func personAddDecl() commandDecl {
 	}
 }
 
-// personAddVerb answers `person add` (`personne_ajouter`).
 func personAddVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	name := pythonStrip(v.pos(0))
 	if core.NormalizeName(name) == "" {
@@ -114,7 +103,6 @@ func personAddVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
-// personAliasDecl is the native `person alias`.
 func personAliasDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "ref", required: true, help: "arg.person alias.ref"}, {name: "alias", required: true, help: "arg.person alias.alias"}},
@@ -126,7 +114,6 @@ func personAliasDecl() commandDecl {
 	}
 }
 
-// personAliasVerb answers `person alias` (`personne_alias`).
 func personAliasVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	person, code, ok := resolveWritePerson(native, v.pos(0), internal, wantJSON, stdout, stderr)
 	if !ok {
@@ -180,8 +167,8 @@ func personAliasVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	return succeed(native, internal, data, append(warnings, originWarnings...), wantJSON, stdout, stderr)
 }
 
-// personNatureDecl is the native `person nature`. Reclassifying a sender is the owner's decision
-// (#355): the approval reference is required, never the agent's own words.
+// Reclassifying a sender is the owner's decision (#355): the approval reference is required, never the
+// agent's own words.
 func personNatureDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "ref", required: true, help: "arg.person nature.ref"}},
@@ -193,7 +180,6 @@ func personNatureDecl() commandDecl {
 	}
 }
 
-// personNatureVerb answers `person nature` (`personne_nature`).
 func personNatureVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	person, code, ok := resolveWritePerson(native, v.pos(0), internal, wantJSON, stdout, stderr)
 	if !ok {
@@ -225,7 +211,6 @@ func personNatureVerb(native nativeRead, v *leafValues, internal string, wantJSO
 	return succeed(native, internal, data, withCommonWarning(native, originWarnings), wantJSON, stdout, stderr)
 }
 
-// personTrustDecl is the native `person trust`.
 func personTrustDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "ref", required: true, help: "arg.person trust.ref"}},
@@ -238,11 +223,9 @@ func personTrustDecl() commandDecl {
 	}
 }
 
-// trustNeedsApproval says a trust level needs the owner's approval: always from a key with a reach (#799), since the
-// level it sets on a person is read from every space.
+// A key with a reach needs the owner's approval (#799): the level set on a person is read from every space.
 func trustNeedsApproval(reach *core.Reach) bool { return reach != nil }
 
-// personTrustVerb answers `person trust` (`personne_confiance`).
 func personTrustVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	person, code, ok := resolveWritePerson(native, v.pos(0), internal, wantJSON, stdout, stderr)
 	if !ok {
@@ -271,7 +254,6 @@ func personTrustVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	return succeed(native, internal, data, withCommonWarning(native, originWarnings), wantJSON, stdout, stderr)
 }
 
-// personFactDecl is the native `person fact`.
 func personFactDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "ref", required: true, help: "arg.person fact.ref"}},
@@ -286,7 +268,6 @@ func personFactDecl() commandDecl {
 	}
 }
 
-// personFactVerb answers `person fact` (`personne_fait`).
 func personFactVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	person, code, ok := resolveWritePerson(native, v.pos(0), internal, wantJSON, stdout, stderr)
 	if !ok {
@@ -317,7 +298,6 @@ func personFactVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, data, withCommonWarning(native, originWarnings), wantJSON, stdout, stderr)
 }
 
-// personTopicDecl is the native `person topic`.
 func personTopicDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "ref", required: true, help: "arg.person topic.ref"}, {name: "topic", required: true, help: "arg.personne sujet.sujet"}},
@@ -331,7 +311,6 @@ func personTopicDecl() commandDecl {
 	}
 }
 
-// personTopicVerb answers `person topic` (`personne_sujet_lier`).
 func personTopicVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	person, code, ok := resolveWritePerson(native, v.pos(0), internal, wantJSON, stdout, stderr)
 	if !ok {

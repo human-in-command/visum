@@ -1,5 +1,3 @@
-// Pure tests of the `message_claimed` refusal (#798): its exit code, and a fix naming the holder and the expiry.
-
 package main
 
 import (

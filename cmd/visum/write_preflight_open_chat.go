@@ -1,8 +1,5 @@
-// New-chat and new-group preparation for `preflight open --action message --recipient …` without `--channel` or
-// `--message` (ported from `preparer_ouverture`, `preparer_groupe`, `resoudre_compte_personne`,
-// `resoudre_compte_groupe`, `chat_de_personne` and `_comptes_chat` of `assistant/services_chat.py`).
-// Makes zero network calls and plans completely before creating any pseudo channel, so a call that must hand over
-// to Python leaves SQLite untouched.
+// Zero network calls, and a complete plan before any pseudo channel is created:
+// a call that hands over to Python leaves SQLite untouched.
 package main
 
 import (
@@ -16,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// chatConnectorMeta describes the static chat capabilities of a provider without instantiating or touching the network.
 type chatConnectorMeta struct {
 	chats          bool
 	prefix         string
@@ -53,7 +49,6 @@ type newChatPlan struct {
 	title       string
 }
 
-// defaultChatSystem mirrors `registre.systeme()` from the active configuration.
 func defaultChatSystem(conf *core.INIFile) string {
 	if conf == nil {
 		return ""
@@ -132,9 +127,6 @@ func targetForConnector(idents []core.PersonIdentity, meta chatConnectorMeta, co
 	return core.ResolveChatTarget(idents, tr)
 }
 
-// loadChatAccountsStrict resolves active chat accounts as `_comptes_chat` does, skipping active accounts whose
-// provider is unknown or locked and failing with `config_invalide` when configuration is unreadable or the default
-// system is unknown.
 func loadChatAccountsStrict(ctx context.Context, native nativeRead) ([]chatAccountEntry, []core.Compte, string, error) {
 	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
 	if err != nil {
@@ -393,7 +385,7 @@ func resolveGroupChatTargets(ctx context.Context, db *store.DB, people []store.P
 	return targets, pids, nil
 }
 
-// groupTargetsOf is who a new group would be opened with (`cibles_groupe`), its refusals kept, not raised.
+// Refusals are kept in the result, not raised.
 func groupTargetsOf(ctx context.Context, db *store.DB, people []store.PreflightPersonRow,
 	tr *core.Translator) (core.GroupTargets, error) {
 	inputs := make([]core.PersonIdentities, len(people))
@@ -428,8 +420,7 @@ func planNewGroupChat(ctx context.Context, native nativeRead, entries []chatAcco
 	}, nil
 }
 
-// materializeNewChat creates the pseudo channel (if needed) and returns the channel, rendered `nouveau_chat` block,
-// and warnings. Called only after Go has committed to answering natively (never before a potential Python hand-over).
+// Called only once Go is committed to answering: never before a potential Python hand-over.
 func materializeNewChat(ctx context.Context, native nativeRead, plan newChatPlan) (*store.PreflightChannelFull, core.Value, []string, error) {
 	tr := native.rt.tr
 	var warnings []string

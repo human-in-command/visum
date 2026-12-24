@@ -1,8 +1,4 @@
-// The native `collection history` command (from `cmd_historique` of `assistant/services_collecte.py`): the
-// read-only backfill of the past of an account. `--status` answers a pure read of the saved cursors; the run
-// itself validates its options the way the reference does, resolves the target account and connector natively,
-// and refuses a connector that reads no history by name. The report holds counts only, and `--progress` emits
-// one JSON line of counts on stderr.
+// The report and the --progress lines of `collection history` hold counts only.
 package main
 
 import (
@@ -21,7 +17,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// collectionHistoryVerb answers `collection history` (`cmd_historique`).
 func collectionHistoryVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
@@ -29,7 +24,6 @@ func collectionHistoryVerb(native nativeRead, v *leafValues, internal string, wa
 		return collectionHistoryStatus(native, internal, wantJSON, stdout, stderr)
 	}
 	tr := native.rt.tr
-	// the three ways to choose what to backfill are exclusive
 	chosen := 0
 	if len(v.all("chat")) > 0 {
 		chosen++
@@ -67,14 +61,12 @@ func collectionHistoryVerb(native nativeRead, v *leafValues, internal string, wa
 	})
 }
 
-// historyOptions is the run as the command line asked it, after validation.
 type historyOptions struct {
 	days     int
 	until    string
 	personID *int64
 }
 
-// collectionHistoryStatus answers `--status`: the cursors of the backfill by state, a pure read.
 func collectionHistoryStatus(native nativeRead, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	status, err := native.db.HistoryStatusOf(context.Background())
 	if err != nil {
@@ -103,7 +95,6 @@ func collectionHistoryStatus(native nativeRead, internal string, wantJSON bool, 
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// historyKept is one account the backfill runs on: its connector and what it reads of the past.
 type historyKept struct {
 	name      string
 	account   core.Compte
@@ -111,8 +102,7 @@ type historyKept struct {
 	abilities core.HistoryAbilities
 }
 
-// collectionHistoryRun resolves the accounts and their connectors natively: every account the filters keep that
-// reads the history asked (#646). When none does, the command is refused.
+// #646: runs on every kept account that reads the history asked; refused when none does.
 func collectionHistoryRun(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer, ctx context.Context, o historyOptions) int {
 	tr := native.rt.tr
@@ -178,7 +168,7 @@ func collectionHistoryRun(native nativeRead, v *leafValues, internal string, wan
 	return collectionHistoryExecute(native, v, internal, wantJSON, stdout, stderr, ctx, o, kept, reads, spaces)
 }
 
-// boundAbilityOf is the collection bound of a connector, nil when it reads none.
+// nil when the connector reads none.
 func boundAbilityOf(conn core.ConnectorRead) core.ConnectorHistoryBound {
 	bound, ok := conn.(core.ConnectorHistoryBound)
 	if !ok {
@@ -187,8 +177,7 @@ func boundAbilityOf(conn core.ConnectorRead) core.ConnectorHistoryBound {
 	return bound
 }
 
-// collectionHistoryExecute syncs the spaces, then runs the backfill account after account and answers: the report
-// of the single account, or the report per account. --budget holds for the whole command.
+// --budget holds for the whole command.
 func collectionHistoryExecute(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer, ctx context.Context, o historyOptions, kept []historyKept,
 	reads core.AccountReads, spaces core.SpaceAccounts) int {
@@ -208,9 +197,8 @@ func collectionHistoryExecute(native nativeRead, v *leafValues, internal string,
 	for _, entry := range kept {
 		var accountID, spaceID int64
 		if dryRun {
-			// a dry run writes nothing, so the upsert of the spaces is skipped: the ids of the existing rows are
-			// resolved by a pure read instead (the reference reads its account row there too), and stay zero
-			// when the account has no row yet.
+			// A dry run writes nothing: no upsert of the spaces, the ids are read instead and stay zero for an
+			// account that has no row yet.
 			var err error
 			if accountID, spaceID, _, err = native.db.HistoryAccountIDs(ctx, entry.account.Slug); err != nil {
 				return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
@@ -255,7 +243,6 @@ func collectionHistoryExecute(native nativeRead, v *leafValues, internal string,
 	return historyAccountsAnswer(native, internal, done, reports, reads, warnings, wantJSON, stdout, stderr)
 }
 
-// historyConfigOf is the run of one account as the command line asked it.
 func historyConfigOf(native nativeRead, v *leafValues, ctx context.Context, o historyOptions, entry historyKept,
 	spaces core.SpaceAccounts, accountID, spaceID int64, stderr io.Writer) store.HistoryConfig {
 	var accountIDPtr, spaceIDPtr *int64
@@ -292,7 +279,6 @@ func historyConfigOf(native nativeRead, v *leafValues, ctx context.Context, o hi
 	return cfg
 }
 
-// historyAccountsAnswer is the report of a backfill over several accounts, keyed as `collect` keys its own.
 func historyAccountsAnswer(native nativeRead, internal string, done []historyKept, reports []store.HistoryReport,
 	reads core.AccountReads, warnings []string, wantJSON bool, stdout, stderr io.Writer) int {
 	names := make([]core.Value, 0, len(done))
@@ -324,15 +310,12 @@ func historyAccountsAnswer(native nativeRead, internal string, done []historyKep
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
-// historyBusyValue says another backfill holds the lock.
 func historyBusyValue(native nativeRead) core.Value {
 	return objectOf(fld("fait", core.BoolValue(false)), //nolint:misspell // internal key, translated at the boundary
 		fld("raison", core.StringValue(native.rt.tr.T("msg.historique.already_running")))) //nolint:misspell // internal key, translated at the boundary
 }
 
-// historyOwnerOrEmpty reads the owner's addresses and phones for attribution, returning an empty account
-// when the read fails so `collection history` continues and reports per-source failures like Python's
-// `collecte.adresses_titulaire` / `telephones_titulaire`.
+// A failed read gives an empty account, so that the run goes on and reports the failures per source.
 func historyOwnerOrEmpty(ctx context.Context, conn core.ConnectorRead) core.SourceAccount {
 	owner, err := conn.Owner(ctx)
 	if err != nil {
@@ -341,7 +324,6 @@ func historyOwnerOrEmpty(ctx context.Context, conn core.ConnectorRead) core.Sour
 	return owner
 }
 
-// historySourcesBlock is the `sources` block of a report.
 func historySourcesBlock(report store.HistoryReport) core.Value {
 	return objectOf(
 		fld("total", core.IntValue(int64(report.Sources.Total))),
@@ -355,7 +337,6 @@ func historySourcesBlock(report store.HistoryReport) core.Value {
 	)
 }
 
-// historyMessagesBlock is the `messages` block of a report, its insert key named by the mode.
 func historyMessagesBlock(report store.HistoryReport, dryRun bool) core.Value {
 	inserted := "inseres" //nolint:misspell // internal key, translated at the boundary
 	if dryRun {
@@ -371,8 +352,7 @@ func historyMessagesBlock(report store.HistoryReport, dryRun bool) core.Value {
 	)
 }
 
-// historyReportObject assembles the internal report object in the exact insertion order of
-// `assistant/historique.py:executer`.
+// The key order is part of the output, as in the Python report.
 func historyReportObject(native nativeRead, report store.HistoryReport) core.OrderedObject {
 	tr := native.rt.tr
 	dryRun := report.Mode == "a_sec" //nolint:misspell // report value shared with Python
@@ -423,7 +403,6 @@ func historyReportObject(native nativeRead, report store.HistoryReport) core.Ord
 	return data
 }
 
-// historyAnswer builds the report of one run, the internal keys translated at the boundary.
 func historyAnswer(native nativeRead, internal, account string, report store.HistoryReport, warnings []string,
 	wantJSON bool, stdout, stderr io.Writer) int {
 	if report.Busy {
@@ -434,7 +413,7 @@ func historyAnswer(native nativeRead, internal, account string, report store.His
 	return succeed(native, internal, core.ObjectValue(data), warnings, wantJSON, stdout, stderr)
 }
 
-// writeHistoryProgress writes one progress line on stderr: counts only, English keys, as the reference prints it.
+// The progress line holds counts only.
 func writeHistoryProgress(report store.HistoryReport, native nativeRead, stderr io.Writer) {
 	dryRun := report.Mode == "a_sec"              //nolint:misspell // report value shared with Python
 	line := objectOf(fld("progression", objectOf( //nolint:misspell // internal key, translated at the boundary
@@ -449,8 +428,7 @@ func writeHistoryProgress(report store.HistoryReport, native nativeRead, stderr 
 	_, _ = fmt.Fprintln(stderr, string(encoded))
 }
 
-// historyUntil reads `--until`: a date or a timestamp, read in the local zone, UTC ISO. A value that does not
-// parse is the usage refusal of the reference, its message included.
+// Read in the local zone, returned as UTC ISO.
 func historyUntil(native nativeRead, v *leafValues) (string, error) {
 	raw := strings.TrimSpace(v.text("jusqu_a")) //nolint:misspell // internal dest name
 	if raw == "" {
@@ -464,7 +442,6 @@ func historyUntil(native nativeRead, v *leafValues) (string, error) {
 	return until, nil
 }
 
-// historyWindowMoves says whether the bound of a run leaves a window at all.
 func historyWindowMoves(nowISO string, days int, untilISO string) bool {
 	start := core.HistoryWindowStart(nowISO, days)
 	until, err := core.ParseUTC(untilISO)
@@ -475,7 +452,7 @@ func historyWindowMoves(nowISO string, days int, untilISO string) bool {
 	return berr != nil || until.After(begin)
 }
 
-// historyPersonID resolves `--person`, nil when it never stood.
+// nil when --person is absent.
 func historyPersonID(native nativeRead, v *leafValues, ctx context.Context) (*int64, error) {
 	raw := strings.TrimSpace(v.text("personne")) //nolint:misspell // internal dest name
 	if raw == "" {
@@ -488,7 +465,7 @@ func historyPersonID(native nativeRead, v *leafValues, ctx context.Context) (*in
 	return &id, nil
 }
 
-// floatOpt parses a float option, nil when it never stood.
+// nil when the option is absent.
 func floatOpt(raw string) *float64 {
 	value, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
 	if err != nil {
@@ -497,7 +474,6 @@ func floatOpt(raw string) *float64 {
 	return &value
 }
 
-// floatOr parses a float option, the fallback when it never stood.
 func floatOr(raw string, fallback float64) float64 {
 	if value, err := strconv.ParseFloat(strings.TrimSpace(raw), 64); err == nil {
 		return value

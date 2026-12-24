@@ -1,7 +1,4 @@
-// The native `visum welcome` command (from `cmd_accueil` in `services_accueil.py`):
-// everything a fresh session must read from the database — role, mandates, wake-ups,
-// to-handle counts, rules, people, pre-flight — in one answer. A full `welcome` records the
-// welcomed version once it is shown (welcome_news.go); `--short` is a pure read.
+// A full `welcome` records the welcomed version once it is shown (welcome_news.go); `--short` is a pure read.
 package main
 
 import (
@@ -17,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// runWelcome answers `welcome [--short]` natively.
 func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
@@ -109,7 +105,6 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		native.rt.loc, tr, native.rt.lang, wantJSON, stdout, stderr)
 }
 
-// welcomeData builds the internal data object of `welcome`, in the reference order.
 func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode string, complement []string,
 	short bool, safety autoSendSafetyState) core.Value {
 	tr := native.rt.tr
@@ -253,7 +248,6 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 	return core.ObjectValue(obj)
 }
 
-// withMarkingBlock lays on the answer whether marking is on and how many marks are pending or failed.
 func withMarkingBlock(data core.Value, native nativeRead, warnings *[]string) core.Value {
 	status, err := native.db.MarkingStatus(context.Background())
 	if err != nil {
@@ -273,7 +267,6 @@ func minInt(a, b int) int {
 	return b
 }
 
-// welcomeToHandleValue is the `a_traiter` resume object.
 func welcomeToHandleValue(resume store.WelcomeToHandle, tr *core.Translator) core.Value {
 	return core.ObjectValue(core.NewOrderedObject(
 		core.Field{Key: "immediate", Value: core.IntValue(int64(resume.Immediate))},
@@ -288,7 +281,6 @@ func welcomeToHandleValue(resume store.WelcomeToHandle, tr *core.Translator) cor
 	))
 }
 
-// ruleLineValue is one rule of `welcome` (`affichage`).
 func ruleLineValue(rule store.RuleLine) core.Value {
 	obj := core.NewOrderedObject(
 		core.Field{Key: "id", Value: core.IntValue(rule.ID)},
@@ -305,8 +297,7 @@ func ruleLineValue(rule store.RuleLine) core.Value {
 		targets := core.NewOrderedObject()
 		axes := orderedRuleAxes(rule)
 		for _, axis := range axes {
-			// The store keys the axes in English; the shown value carries the internal names so the
-			// boundary translation renames the keys and the enumerated conversation types alike.
+			// The internal names, not the store's English axes, so the boundary translates keys and conversation types alike.
 			targets.Set(ruleTargetAxisInternal(axis), strListValue(rule.Targets[axis])) //nolint:misspell // internal axis name, translated at the boundary
 		}
 		obj.Set("cibles", core.ObjectValue(targets)) //nolint:misspell // internal key, translated at the boundary
@@ -344,7 +335,6 @@ func ruleLineValue(rule store.RuleLine) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// keyPersonValue is one key person (`_personnes_cles`).
 func keyPersonValue(person store.WelcomeKeyPerson) core.Value {
 	obj := core.NewOrderedObject(
 		core.Field{Key: "nom", Value: nullableTextValue(person.Name)}, //nolint:misspell // internal key, translated at the boundary
@@ -371,7 +361,6 @@ func keyPersonValue(person store.WelcomeKeyPerson) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// welcomeLearningValue is the `apprentissage` block.
 func welcomeLearningValue(block core.LearningProactiveBlock, short bool) core.Value {
 	obj := core.NewOrderedObject()
 	obj.Set("echu", core.BoolValue(block.Due))                                           //nolint:misspell // internal key, translated at the boundary
@@ -401,8 +390,6 @@ func welcomeLearningValue(block core.LearningProactiveBlock, short bool) core.Va
 	return core.ObjectValue(obj)
 }
 
-// learningSignalValue is one learning signal (`cle`, `famille`, `cible`, `metriques`,
-// `statut_suivi`): internal keys, stored values, translated at the boundary.
 func learningSignalValue(signal core.LearningSignal) core.Value {
 	obj := core.NewOrderedObject(
 		core.Field{Key: "cle", Value: core.StringValue(signal.Key)},        //nolint:misspell // internal key, translated at the boundary
@@ -427,7 +414,6 @@ func learningSignalValue(signal core.LearningSignal) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// learningTargetValue is the `cible` of a signal: only the fields the signal carries.
 func learningTargetValue(target core.LearningSignalTarget) core.Value {
 	obj := core.NewOrderedObject()
 	setInt := func(key string, value *int64) {
@@ -458,7 +444,6 @@ func learningTargetValue(target core.LearningSignalTarget) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// learningMetricsValue is the `metriques` of a signal: only the counted fields it carries.
 func learningMetricsValue(metrics core.LearningSignalMetrics) core.Value {
 	obj := core.NewOrderedObject()
 	setInt := func(key string, value *int) {
@@ -492,8 +477,8 @@ func learningMetricsValue(metrics core.LearningSignalMetrics) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// welcomeRoleLines is `role`: the eleven fixed lines in the owner's name. The manual they point to is the one the
-// binary carries (`visum help <topic>`), never a document or a link an offline installation may lack.
+// The manual the role points to is the binary's (`visum help <topic>`): an offline installation may lack
+// any document or link.
 func welcomeRoleLines(owner string, tr *core.Translator) []string {
 	lines := make([]string, 0, 11)
 	for i := 1; i <= 11; i++ {
@@ -502,14 +487,11 @@ func welcomeRoleLines(owner string, tr *core.Translator) []string {
 	return lines
 }
 
-// welcomeInstallRoot is the installation root (the source checkout the binary stands in), found the
-// way the update lock finds it: the executable, then the working directory.
 func welcomeInstallRoot() (string, bool) {
 	_, root, ok := discoveredInstallDirs()
 	return root, ok
 }
 
-// welcomeComplement is `complement_local`: the installation's own lines of the role.
 func welcomeComplement(native nativeRead, tr *core.Translator) ([]string, string) {
 	path := strings.TrimSpace(native.conf.Opt("welcome", "extra_file"))
 	if path == "" {
@@ -534,8 +516,7 @@ func welcomeComplement(native nativeRead, tr *core.Translator) ([]string, string
 	return append([]string{tr.T("accueil.complement")}, lines...), ""
 }
 
-// searchLineOf is `ligne_etat`: the semantic-search status line, without a network call or
-// a model load. Uses the native Go ONNX installation files (zero Python venv).
+// No network call and no model load.
 func searchLineOf(native nativeRead, tr *core.Translator) string {
 	settings := searchONNXSettings(native.conf)
 	if len(onnx.MissingFiles(settings)) > 0 {
@@ -562,12 +543,11 @@ func orDefault(value, fallback string) string {
 	return value
 }
 
-// welcomeCommandDecl declares the option `runWelcome` reads through parseLeaf.
 func welcomeCommandDecl() commandDecl {
 	return commandDecl{options: []optDecl{{flag: "--short", dest: "short", kind: optFlag, help: "arg.court"}}}
 }
 
-// shownTrustValue is a trust level, null when the key is not shown the one that is set.
+// null when the key is not shown the level that is set.
 func shownTrustValue(level string) core.Value {
 	if level == "" {
 		return core.NullValue()

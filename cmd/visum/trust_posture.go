@@ -1,9 +1,3 @@
-// The trust posture block of `welcome` and `state` (#743): the facts of what the setup guarantees — the approval mode
-// as configured, the access mode, whether the call came through the socket, whether the caller can read the database
-// file, the automatic-send caps and the attachment block, each automatic mandate with the flags that apply to it, and the
-// reach of the client key the call presented (#721).
-// The mandates are read here, from the database, read-only; the decision and the warning are pure (core). Both commands
-// lay the same block on their data, so this file is the one place that renders it.
 package main
 
 import (
@@ -15,12 +9,9 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// trustPostureKey is the key of the trust posture block in `welcome` and `state`.
 const trustPostureKey = "trust_posture"
 
-// withTrustPosture lays the trust posture block on the data of `welcome` or `state` and adds its warning when an
-// automatic mandate rests on declared approvals. A block that cannot be read is a warning, never a failure of the
-// command it heads: the block is then left out.
+// a block that cannot be read is a warning and is left out, never a failure of the command it heads
 func withTrustPosture(data core.Value, native nativeRead, safety autoSendSafetyState, warnings *[]string) core.Value {
 	tr := native.rt.tr
 	verify, verifyErr := core.ApprovalVerifyMode(native.conf.Opt("approval", "verify"), tr)
@@ -56,8 +47,7 @@ func withTrustPosture(data core.Value, native nativeRead, safety autoSendSafetyS
 	return data
 }
 
-// verifyOrEmpty is the approval mode as configured, empty when the configured value is refused (then the block says
-// nothing about it and the refusal is the warning).
+// empty when the configured value is refused: the refusal is then the warning
 func verifyOrEmpty(verify string, err error) string {
 	if err != nil {
 		return ""
@@ -65,8 +55,6 @@ func verifyOrEmpty(verify string, err error) string {
 	return verify
 }
 
-// trustAutoMandates reads the active mandates (`mandate list`, a pure reading) and keeps the automatic ones, with the
-// flags that apply. Mandates that only propose or never send are not in the block.
 func trustAutoMandates(ctx context.Context, native nativeRead) ([]core.TrustMandate, error) {
 	result, err := native.db.MandateList(ctx, store.MandateListOptions{Now: core.ToUTCISO(native.now), Location: native.rt.loc})
 	if err != nil {
@@ -92,7 +80,7 @@ func trustAutoMandates(ctx context.Context, native nativeRead) ([]core.TrustMand
 	return out, nil
 }
 
-// trustKeyReach is the reach of the client key the call presented, nil when it presented none (open mode).
+// nil when the call presented no key (open mode)
 func trustKeyReach(ctx context.Context, native nativeRead) (*core.TrustKeyReach, error) {
 	if native.clientKey == nil {
 		return nil, nil
@@ -113,9 +101,8 @@ func trustKeyReach(ctx context.Context, native nativeRead) (*core.TrustKeyReach,
 	return reach, nil
 }
 
-// databaseReadableBy answers whether the caller can read the database file. A call served through the socket runs as
-// the Visum user, not as the caller, so nothing is said (nil); a direct call is the caller itself, and the file is
-// opened read-only to check it. An in-memory database has no file to read (nil).
+// nil through the socket (the call runs as the Visum user, not the caller) and for an in-memory database;
+// a direct call is the caller itself, so the file is opened read-only to check
 func databaseReadableBy(native nativeRead, servedBySocket bool) *bool {
 	path := native.db.Path()
 	if servedBySocket || path == "" || path == ":memory:" {
@@ -129,7 +116,6 @@ func databaseReadableBy(native nativeRead, servedBySocket bool) *bool {
 	return &readable
 }
 
-// trustPostureValue is the block as the answer carries it: English keys, facts only, the caps as `state` shows them.
 func trustPostureValue(posture core.TrustPosture, safety autoSendSafetyState, loc *time.Location) core.Value {
 	readable := core.NullValue()
 	if posture.DatabaseReadable != nil {
@@ -155,7 +141,7 @@ func trustPostureValue(posture core.TrustPosture, safety autoSendSafetyState, lo
 	)
 }
 
-// trustMandatesValue lists the automatic mandates with their flags, null when they are withheld from the caller.
+// null when the mandates are withheld from the caller
 func trustMandatesValue(posture core.TrustPosture) core.Value {
 	if posture.MandatesWithheld {
 		return core.NullValue()

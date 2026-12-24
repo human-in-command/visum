@@ -8,7 +8,6 @@ import (
 	"github.com/human-in-command/visum"
 )
 
-// regenerateHelp is the command that rewrites help_texts.json from the command table.
 const regenerateHelp = "VISUM_UPDATE_HELP=1 go test ./cmd/visum -run HelpTextsAreTheRender"
 
 func TestHelpTextsAreTheRender(t *testing.T) {
@@ -31,8 +30,6 @@ func TestHelpTextsAreTheRender(t *testing.T) {
 	}
 }
 
-// TestEveryDescriptorArgumentHasHelpKey reads the declarations, not the file: an option or positional without a help
-// key, or with a key a locale lacks, fails here before the file is even regenerated.
 func TestEveryDescriptorArgumentHasHelpKey(t *testing.T) {
 	locales := map[string]map[string]string{"en": localeKeys(t, visum.EnJSON), "fr": localeKeys(t, visum.FrJSON)}
 	for _, d := range commandTable() {

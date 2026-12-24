@@ -1,6 +1,3 @@
-// The native read-only style and learning commands: `style list`, `style show`, `style to-validate`,
-// `style resolve` and `learning signals` (issues #401, #446); `style import` and `style seed` live
-// in write_style.go, `style validate` and `style refuse` in write_style_decide.go.
 package main
 
 import (
@@ -15,8 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// learningEmbeddingModel is the configured embedding model of a read, with the built-in default
-// (`learningOptionsOf`, as the welcome and to-handle reads receive it).
 func learningEmbeddingModel(native nativeRead) string {
 	model := strings.TrimSpace(native.conf.Opt("recherche", "modele")) //nolint:misspell // section, key and value names, shared with Python
 	if model == "" {
@@ -25,47 +20,38 @@ func learningEmbeddingModel(native nativeRead) string {
 	return model
 }
 
-// styleImportLeaf is `style import`.
 func styleImportLeaf() verbDecl {
 	return verbDecl{internal: "style importer", decl: styleImportDecl(), native: styleImportVerb}
 }
 
-// styleListLeaf is `style list`.
 func styleListLeaf() verbDecl {
 	return verbDecl{internal: "style lister", decl: commandDecl{options: styleListOptions()}, native: styleListVerb}
 }
 
-// styleRefuseLeaf is `style refuse`.
 func styleRefuseLeaf() verbDecl {
 	return verbDecl{internal: "style refuser", decl: styleRefuseDecl(), native: styleRefuseVerb}
 }
 
-// styleResolveLeaf is `style resolve`.
 func styleResolveLeaf() verbDecl {
 	return verbDecl{internal: "style resoudre", decl: styleResolveDecl(), native: styleResolveVerb}
 }
 
-// styleSeedLeaf is `style seed`.
 func styleSeedLeaf() verbDecl {
 	return verbDecl{internal: "style amorcer", decl: styleSeedDecl(), native: styleSeedVerb}
 }
 
-// styleShowLeaf is `style show`.
 func styleShowLeaf() verbDecl {
 	return verbDecl{internal: "style voir", decl: commandDecl{positionals: []posDecl{{name: "id", required: true, help: "arg.style show.id"}}}, native: styleShowVerb}
 }
 
-// styleToValidateLeaf is `style to-validate`.
 func styleToValidateLeaf() verbDecl {
 	return verbDecl{internal: "style a-valider", decl: commandDecl{options: []optDecl{{flag: "--limit", dest: "limite", kind: optInt, help: "arg.limite"}}}, native: styleToValidateVerb}
 }
 
-// styleValidateLeaf is `style validate`.
 func styleValidateLeaf() verbDecl {
 	return verbDecl{internal: "style valider", decl: styleValidateDecl(), native: styleValidateVerb}
 }
 
-// styleListOptions is the option declaration of `style list`.
 func styleListOptions() []optDecl {
 	return []optDecl{
 		{flag: "--person", dest: "personne", kind: optText, help: "arg.personne"},                                                                                                //nolint:misspell // internal dest name
@@ -76,7 +62,6 @@ func styleListOptions() []optDecl {
 	}
 }
 
-// styleListVerb answers `style list` natively.
 func styleListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	sink := &warnSink{}
@@ -118,7 +103,6 @@ func styleListVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	return succeed(native, internal, data, sink.lines, wantJSON, stdout, stderr)
 }
 
-// styleShowVerb answers `style show` natively.
 func styleShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	raw := v.pos(0)
@@ -168,7 +152,6 @@ func styleShowVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	return succeed(native, internal, core.ObjectValue(obj), nil, wantJSON, stdout, stderr)
 }
 
-// styleToValidateVerb answers `style to-validate` natively.
 func styleToValidateVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.StyleToValidate(context.Background(), v.limitPtr("limite"), native.rt.tr) //nolint:misspell // internal dest name
@@ -195,7 +178,6 @@ func styleToValidateVerb(native nativeRead, v *leafValues, internal string, want
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// styleResolveDecl is the native `style resolve --person REF [--channel REF] [--channel-type TYPE] [--topic SLUG]`.
 func styleResolveDecl() commandDecl {
 	return commandDecl{
 		options: []optDecl{
@@ -207,7 +189,7 @@ func styleResolveDecl() commandDecl {
 	}
 }
 
-// styleResolveVerb answers `style resolve` natively (`style_resoudre`, strictly read-only).
+// Strictly read-only.
 func styleResolveVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, note, err := native.db.StyleResolve(context.Background(), store.StyleResolveOptions{
@@ -231,7 +213,6 @@ func styleResolveVerb(native nativeRead, v *leafValues, internal string, wantJSO
 	return succeed(native, internal, styleResolveValue(result), warnings, wantJSON, stdout, stderr)
 }
 
-// styleResolveFailure maps a style-resolution refusal of the store to its catalogue refusal.
 func styleResolveFailure(native nativeRead, internal string, v *leafValues, err error, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	switch {
@@ -259,7 +240,6 @@ func styleResolveFailure(native nativeRead, internal string, v *leafValues, err 
 	}
 }
 
-// styleResolveValue encodes `StyleResolveResult` using Python's internal keys and order.
 func styleResolveValue(result store.StyleResolveResult) core.Value {
 	used := make([]core.Value, len(result.UsedLines))
 	for i, id := range result.UsedLines {
@@ -343,7 +323,6 @@ func styleResolveContextValue(ctx store.StyleResolveContext) core.Value {
 	)
 }
 
-// styleLineValue is one style line as shown (`resume`).
 func styleLineValue(line store.StyleLineView) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(line.ID)),
@@ -368,7 +347,6 @@ func styleLineValue(line store.StyleLineView) core.Value {
 	)
 }
 
-// styleApprovalValue is the owner's word behind a style line, as stored.
 func styleApprovalValue(line *store.StyleApprovalLine) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(line.ID)),
@@ -382,27 +360,22 @@ func styleApprovalValue(line *store.StyleApprovalLine) core.Value {
 	)
 }
 
-// learningIgnoreLeaf is `learning ignore`.
 func learningIgnoreLeaf() verbDecl {
 	return verbDecl{internal: "apprentissage ignorer", decl: learningIgnoreDecl(), native: learningIgnoreVerb}
 }
 
-// learningMarkDoneLeaf is `learning mark-done`.
 func learningMarkDoneLeaf() verbDecl {
 	return verbDecl{internal: "apprentissage marquer-fait", decl: learningMarkDoneDecl(), native: learningMarkDoneVerb}
 }
 
-// learningPostponeLeaf is `learning postpone`.
 func learningPostponeLeaf() verbDecl {
 	return verbDecl{internal: "apprentissage reporter", decl: learningPostponeDecl(), native: learningPostponeVerb}
 }
 
-// learningResetLeaf is `learning reset`.
 func learningResetLeaf() verbDecl {
 	return verbDecl{internal: "apprentissage reinitialiser", decl: learningResetDecl(), native: learningResetVerb}
 }
 
-// learningSignalsLeaf is `learning signals`.
 func learningSignalsLeaf() verbDecl {
 	return verbDecl{
 		internal: "apprentissage signaux", //nolint:misspell // internal command name, translated at the boundary
@@ -416,10 +389,8 @@ func learningSignalsLeaf() verbDecl {
 	}
 }
 
-// learningFamilyValues are the internal learning signal families (`FAMILLES`).
 var learningFamilyValues = []string{"confiance", "fiche", "style", "sujet", "dossier", "mandat", "rule"} //nolint:misspell // stored family values, shared with Python
 
-// learningSignalsVerb answers `learning signals` natively.
 func learningSignalsVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	opts := store.LearningSignalOptions{

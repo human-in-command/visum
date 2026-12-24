@@ -6,7 +6,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// The route of a reaction is a pure choice: no database, no connector.
 func TestChooseReactionRoute(t *testing.T) {
 	tr, err := core.NewTranslator("en")
 	if err != nil {

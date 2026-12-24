@@ -21,17 +21,14 @@ func followIDsDecl() commandDecl {
 	}
 }
 
-// followRemoveDecl is the native `follow remove <id>... --approval <reference>`.
 func followRemoveDecl() verbDecl {
 	return verbDecl{internal: "suivi retirer", decl: followIDsDecl(), native: followRemoveVerb} //nolint:misspell // internal command name, translated at the boundary
 }
 
-// followConfirmDecl is the native `follow confirm <id>... --approval <reference>`.
 func followConfirmDecl() verbDecl {
 	return verbDecl{internal: "suivi confirmer", decl: followIDsDecl(), native: followConfirmVerb} //nolint:misspell // internal command name, translated at the boundary
 }
 
-// followIDs are the rules named, each once, in the order given.
 func followIDs(v *leafValues) []int64 {
 	out := []int64{}
 	for i := range v.positionals {
@@ -64,8 +61,7 @@ func followConfirmVerb(native nativeRead, v *leafValues, internal string, wantJS
 		}, "confirmee", "confirmees") //nolint:misspell // internal keys, translated at the boundary
 }
 
-// followChange checks every rule before asking for the approval, then writes them together. One rule answers under
-// one, several under many.
+// every rule is checked before the approval is asked, then all are written together
 func followChange(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer,
 	check func(store.FollowRuleState, int64) error,
 	write func([]int64, int64) ([]store.FollowLine, error), one, many string) int {
@@ -103,7 +99,6 @@ func followChange(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// followCommandOfIDs is a command line over several rules, ready to copy.
 func followCommandOfIDs(prog, verb string, ids []int64) string {
 	words := make([]string, len(ids))
 	for i, id := range ids {

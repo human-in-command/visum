@@ -1,7 +1,3 @@
-// Disk inspection and mail/inline confirmation preparation for `preflight confirm` (ported from `services_mail.py`
-// `lire_texte_fichier`, `inspecter_piece`, `inspecter_tout`, `preparer_confirmation`, and `services_envoi.py`
-// `images_pour_preflight`).
-
 package main
 
 import (
@@ -27,10 +23,8 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// routedConnectors are the connectors that read and write through the account of the channel and that Go answers for.
 var routedConnectors = core.RoutedConnectors
 
-// messageSource is the channel of a message pre-flight and the connector it is read through.
 type messageSource struct {
 	Native     bool
 	MailNative bool
@@ -41,8 +35,6 @@ type messageSource struct {
 	ChooseErr  error
 }
 
-// resolveMessageSource says which connector reads the channel of a pre-flight, as `connecteur_du_canal` and `source`
-// choose it.
 func resolveMessageSource(ctx context.Context, native nativeRead, facts store.PreflightFacts) (messageSource, error) {
 	if facts.ChannelID == nil {
 		return messageSource{}, nil
@@ -101,7 +93,7 @@ func openMessageConnector(native nativeRead, source messageSource) (core.Connect
 	return openNamedConnector(native, source.Provider, source.Account)
 }
 
-// openNamedConnector opens a connector in the Go registry by name, locking to demo on a trial database.
+// A trial database locks the connector to demo.
 func openNamedConnector(native nativeRead, provider string, account *core.Compte) (core.ConnectorRead, error) {
 	trial := provider == demo.Name
 	if !trial && native.db != nil {
@@ -119,8 +111,7 @@ func openNamedConnector(native nativeRead, provider string, account *core.Compte
 		Config: native.conf, Clock: nativeClock{native.now}, Translator: native.rt.tr})
 }
 
-// resolveReactionSource returns the active connector name (`registre.systeme`) and whether it is in Go's registry. It is
-// not the route of a reaction, which follows the conversation of the message (resolveReactionRoute).
+// Not the route of a reaction, which follows the conversation of the message (resolveReactionRoute).
 func resolveReactionSource(ctx context.Context, native nativeRead) (string, bool, error) {
 	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
 	if err != nil {
@@ -137,7 +128,6 @@ func resolveReactionSource(ctx context.Context, native nativeRead) (string, bool
 	return system, slices.Contains(registry.Names(), system), nil
 }
 
-// readConfirmText reads the confirmation draft from `--text` or `--file` (`_texte`).
 func readConfirmText(v *leafValues, tr *core.Translator) (string, error) {
 	filePath := v.text("fichier")
 	if err := core.CheckTextFileArgs(v.has("texte"), filePath, tr); err != nil {
@@ -149,7 +139,7 @@ func readConfirmText(v *leafValues, tr *core.Translator) (string, error) {
 	return v.text("texte"), nil
 }
 
-// expandUserAbs resolves `~` and returns an absolute path without resolving symlinks (`os.path.abspath(os.path.expanduser(p))`).
+// Symlinks are not resolved (`os.path.abspath(os.path.expanduser(p))`).
 func expandUserAbs(path, home string) (string, error) {
 	if path == "~" {
 		path = home
@@ -159,7 +149,6 @@ func expandUserAbs(path, home string) (string, error) {
 	return filepath.Abs(path)
 }
 
-// readLocalTextFile inspects and reads `--file` (`lire_texte_fichier`).
 func readLocalTextFile(path string, tr *core.Translator) (string, error) {
 	home, _ := os.UserHomeDir()
 	absPath, err := expandUserAbs(path, home)
@@ -301,7 +290,6 @@ func mailForbiddenExtensions(conf *core.INIFile) []string {
 	return core.ParseForbiddenExtensions(conf.Opt("mail", "extensions_interdites"))
 }
 
-// prepareChatInlineImages validates inline image markers and inspects image files for chat messages (`images_pour_preflight`).
 func (r *messageRun) prepareChatInlineImages(text string, caps core.ConnectorCapabilities) ([]core.InspectedAttachment, *string, int, bool) {
 	tr := r.native.rt.tr
 	inlineValues := r.v.all("inline")
@@ -342,7 +330,6 @@ type mailConfirmOutcome struct {
 	render          core.OrderedObject
 }
 
-// prepareMailConfirmation checks blocklist, subject, markers, attachments and inline images (`services_mail.preparer_confirmation`).
 func (r *messageRun) prepareMailConfirmation(text string) (*mailConfirmOutcome, int, bool) {
 	if r.facts.MailOperation == "" {
 		return nil, 0, false

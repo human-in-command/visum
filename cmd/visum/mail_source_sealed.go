@@ -1,6 +1,3 @@
-// The sealed persons on the mail reads that go to the provider (`mail search`, `mail thread`): the same filter as the
-// stored reads.
-
 package main
 
 import (
@@ -9,8 +6,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// unsealedSourceMails leaves out the mails of the sealed persons, and says whether anyone is sealed: the answer says
-// so whether or not a mail was left out, or a search would tell what a sealed person wrote.
+// The answer says that someone is sealed whether or not a mail was left out, or a search would tell what a
+// sealed person wrote.
 func unsealedSourceMails(ctx context.Context, native nativeRead, mails []core.SourceMessage) (
 	[]core.SourceMessage, bool, error) {
 	anyone, err := native.db.AnyoneSealed(ctx)

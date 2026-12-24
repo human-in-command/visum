@@ -1,8 +1,3 @@
-// The native `visum wakeup close` command (ported from `reveil_clore` in `assistant/services_etat.py`):
-// closes a wake-up with `--follow-up acted|nothing`, optionally qualifies its open messages with
-// `--messages` (reason `wakeup_closed`), supports `--dry-run`, closes the checkpoint when the wake-up
-// reason is `point` (reusing `store.CloseCheckpoint`), and renders closing rules, missing-ticket
-// notice, and `memory_prompts`.
 package main
 
 import (
@@ -15,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// wakeupCloseDecl declares `wakeup close <number> --follow-up acted|nothing [--messages ...] [--dry-run]`.
 func wakeupCloseDecl() verbDecl {
 	return verbDecl{
 		internal: "reveil clore", //nolint:misspell // internal command name, translated at the boundary
@@ -31,7 +25,6 @@ func wakeupCloseDecl() verbDecl {
 	}
 }
 
-// wakeupCloseVerb answers `wakeup close` (`reveil_clore`).
 func wakeupCloseVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	rawID := strings.TrimSpace(v.pos(0))
 	id, err := parseStrictInt(rawID)
@@ -101,20 +94,17 @@ func wakeupCloseVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	return succeed(native, internal, wakeupCloseObject(res, native), warnings, wantJSON, stdout, stderr)
 }
 
-// wakeupReadCommand is the command that shows the messages of a wake-up.
 func wakeupReadCommand(native nativeRead, id int64) string {
 	return native.rt.tr.M("msg.services_etat.wakeup_show_cmd", core.IntParam("id", id))
 }
 
-// readerKey says the call is made under a key whose role only reads. The gate lets it start the leaves run on its own
-// wake-ups (commandDescriptor.ownPath); each verb then holds it to them.
+// the gate lets a reading key start the ownPath leaves; each verb then holds it to its own wake-ups
 func readerKey(native nativeRead) bool {
 	return native.clientKey != nil && !core.RoleAllows(native.clientKey.Role, core.ClassDraft)
 }
 
-// ownReadingOnly says the call closes under a key whose role only reads (#911): its own wake-up, and nothing more.
-// It refuses, writing the answer and saying done, a wake-up of the main path, which is the owner's, and `--messages`,
-// which classifies.
+// a reading key closes only its own wake-up (#911): a main-path one is the owner's, and `--messages`
+// classifies; both are refused, and done says the answer was written
 func ownReadingOnly(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) (ownOnly bool, code int, done bool) {
 	if !readerKey(native) {
@@ -133,8 +123,8 @@ func ownReadingOnly(native nativeRead, v *leafValues, internal string, wantJSON 
 	return true, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 }
 
-// refuseCloseOutOfReach keeps a key with a reach to the wake-ups of its own path (visum#433): one of the main path may
-// hold messages out of the reach, so without a subscription the command stays closed to it, as it was.
+// a main-path wake-up may hold messages out of the reach:
+// a reach key stays refused without a subscription (visum#433)
 func refuseCloseOutOfReach(native nativeRead) error {
 	if native.db.Reach() == nil || native.db.WakeupView().KeyID != core.MainWakeupKey {
 		return nil

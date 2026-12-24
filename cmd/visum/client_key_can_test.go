@@ -1,6 +1,3 @@
-// Pure tests of `client-key can` (#913): the verdicts read the command table, on a table of their own and on the real
-// one.
-
 package main
 
 import (

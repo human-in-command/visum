@@ -1,7 +1,5 @@
-// The update lock of a collection pass, read before anything else runs (visum#177): when "collect"
-// stands anywhere in argv, the pass waits for a running update (tools/update_runtime.py) and then
-// holds the installation, first its tools directory as a gate, then its root until the process ends.
-// The installation is found from the executable or the working directory.
+// The update lock of a collection pass (visum#177), taken before anything else runs: it waits for a
+// running update (tools/update_runtime.py), passes the tools directory as a gate, then holds the root.
 package main
 
 import (
@@ -9,8 +7,7 @@ import (
 	"path/filepath"
 )
 
-// isCollect reports whether this command line is a collection pass: the word collect stands in argv,
-// even when another command merely contains it.
+// True as soon as the word collect stands in argv, even inside another command.
 func isCollect(argv []string) bool {
 	for _, arg := range argv {
 		if arg == "collect" {
@@ -20,8 +17,6 @@ func isCollect(argv []string) bool {
 	return false
 }
 
-// discoveredInstallDirs finds the gate directory of the installation (its tools folder) and its
-// root, from the executable first, then the working directory and their ancestors.
 func discoveredInstallDirs() (string, string, bool) {
 	var starts []string
 	if exe, err := os.Executable(); err == nil {
@@ -38,7 +33,6 @@ func discoveredInstallDirs() (string, string, bool) {
 	return "", "", false
 }
 
-// installRoot is start, or its nearest ancestor holding tools/update_runtime.py.
 func installRoot(start string) (string, bool) {
 	dir := start
 	if abs, err := filepath.Abs(dir); err == nil {

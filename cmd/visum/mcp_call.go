@@ -1,7 +1,5 @@
-// Argument-vector construction, child execution, and result shaping for `visum mcp` (#677): every MCP
-// `tools/call` becomes the exact Visum CLI invocation (`--json [--db ...] [--as ...] <object> [verb...]
-// [options] [positionals]`) run as a child of this binary with empty stdin, so every write passes through
-// the CLI's native guardrails without any alternate write path.
+// Every MCP call runs this binary as a child with empty stdin, so every write passes the CLI's
+// native guardrails: there is no alternate write path.
 
 package main
 
@@ -22,16 +20,14 @@ import (
 	"github.com/human-in-command/visum/internal/mcp"
 )
 
-// execRunnerFunc runs the binary with argv and returns (stdout, stderr, exitCode, err).
 type execRunnerFunc func(ctx context.Context, argv []string) (stdout []byte, stderr []byte, exitCode int, err error)
 
-// mcpToolRunner builds CLI calls for compiled MCP tools and executes them as child processes.
 type mcpToolRunner struct {
 	exe     string
 	env     []string
 	db      string
 	actor   string
-	listing mcpListing // what tools/list shows, read once when the server starts
+	listing mcpListing
 	execFn  execRunnerFunc
 }
 
@@ -46,8 +42,7 @@ func newMCPToolRunner(exe string, environ []string, db, actor string) *mcpToolRu
 	return r
 }
 
-// mcpChildEnv is the environment of the children: the server's, with the key given by --client-key over the variable.
-// The key never goes into the arguments of a child.
+// --client-key goes to the children through the environment, never through their arguments.
 func mcpChildEnv(environ []string, flagKey string) []string {
 	if flagKey == "" {
 		return childEnv(environ, nil)
@@ -55,8 +50,8 @@ func mcpChildEnv(environ []string, flagKey string) []string {
 	return childEnv(environ, map[string]string{envClientKey: flagKey})
 }
 
-// buildMCPRegistry compiles the MCP tools from the catalogue and registers their handlers. A tool the role of the
-// key does not allow is registered hidden: calling it runs the command, whose gate refuses it (#800).
+// A tool the role of the key does not allow is registered hidden:
+// calling it runs the command, whose gate refuses it (#800).
 func buildMCPRegistry(runner *mcpToolRunner) (*mcp.Registry, error) {
 	cat, err := loadHelpCatalogue()
 	if err != nil {
@@ -122,8 +117,6 @@ func (r *mcpToolRunner) runChild(ctx context.Context, argv []string) ([]byte, []
 	return stdout.Bytes(), stderr.Bytes(), exitCrash, nil
 }
 
-// buildToolArgv validates rawArgs against tool's schema and builds the exact CLI argument vector.
-// Unknown properties, missing required properties, and type mismatches fail with *mcp.JSONRPCError (-32602).
 func buildToolArgv(tool mcpCompiledTool, globalDB, globalActor string, rawArgs json.RawMessage) ([]string, error) {
 	argsMap, err := decodeArgumentsObject(rawArgs)
 	if err != nil {
@@ -347,8 +340,6 @@ func positionalItemTokens(pos mcpCompiledProp, raw json.RawMessage) ([]string, e
 	}
 }
 
-// shapeToolResult turns a child invocation's (stdout, stderr, exitCode) into an MCP CallToolResult.
-// On non-zero exit, IsError is true and ToolResult.Error carries the exit code and error code.
 func shapeToolResult(stdout, stderr []byte, exitCode int) mcp.ToolResult {
 	text := strings.TrimSpace(string(stdout))
 	if exitCode == exitOK {

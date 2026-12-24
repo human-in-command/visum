@@ -1,6 +1,5 @@
-// `visum client-key can [ID] [--full]` (#913): what a client key may run, command by command, and what would unlock a
-// refused one. Every verdict comes from the command table, so a new command shows up by itself. A key asks for itself;
-// another key is asked on the owner's terminal. The answer never names a space or an account out of the key's reach.
+// #913: every verdict of `client-key can` comes from the command table. A key asks for itself, another
+// is asked on the owner's terminal; the answer never names a space or account out of the key's reach.
 
 package main
 
@@ -16,7 +15,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// Why a command is refused to a key.
 const (
 	whyRole         = "role"
 	whyReach        = "reach"
@@ -24,12 +22,11 @@ const (
 	whyConsole      = "console"
 )
 
-// keyProfile is what of a key the verdicts read.
 type keyProfile struct {
 	id          int64
 	role        string
 	limited     bool // the key has a reach
-	subscribed  bool // it holds at least one wake-up subscription
+	subscribed  bool
 	checkpoints bool // one of them is to checkpoint wake-ups
 }
 
@@ -40,7 +37,6 @@ type keyVerdict struct {
 	needs   string // the role that would do, with whyRole
 }
 
-// gateClass is the class the gate compares with the role of a key.
 func (d commandDescriptor) gateClass() core.CommandClass {
 	// a leaf run on one's own wake-ups starts at reading; the verb then holds a reader to them (#911)
 	if d.ownPath {
@@ -49,8 +45,8 @@ func (d commandDescriptor) gateClass() core.CommandClass {
 	return d.class
 }
 
-// keyVerdicts reads the table for one key, a form that asks more than its command on a line of its own. The leaves
-// that open no database for a key (help, demo, mcp, serve) are left out: the gate never judges them.
+// A form that asks more than its command has its own line. Leaves that open no database for a key
+// (help, demo, mcp, serve) are left out: the gate never judges them.
 func keyVerdicts(table []commandDescriptor, key keyProfile) []keyVerdict {
 	var out []keyVerdict
 	for _, d := range table {
@@ -98,7 +94,6 @@ func keyVerdictOf(command string, class core.CommandClass, key keyProfile, cut b
 	return verdict
 }
 
-// byObject folds commands into one line per object word ("message: claim, show"), in their order.
 func byObject(commands []string) []string {
 	var order []string
 	verbs := map[string][]string{}
@@ -122,7 +117,6 @@ func byObject(commands []string) []string {
 	return out
 }
 
-// refusalTexts are the sentences of one verdict refused: why, and what would unlock it.
 func refusalTexts(tr *core.Translator, prog string, key keyProfile, v keyVerdict) (reason, unlock string) {
 	params := []core.Param{core.StringParam("prog", prog), core.StringParam("id", strconv.FormatInt(key.id, 10)),
 		core.StringParam("needed", v.needs)}
@@ -134,7 +128,6 @@ func refusalTexts(tr *core.Translator, prog string, key keyProfile, v keyVerdict
 	return strings.Join(reasons, "; "), strings.Join(unlocks, "; ")
 }
 
-// keyCanSummary groups the verdicts for one screen: the commands allowed, then the refused ones by cause.
 func keyCanSummary(tr *core.Translator, prog string, key keyProfile, verdicts []keyVerdict) (allowed, refused core.Value) {
 	var open, causes []string
 	first := map[string]keyVerdict{}
@@ -165,7 +158,6 @@ func keyCanSummary(tr *core.Translator, prog string, key keyProfile, verdicts []
 	return stringListValue(byObject(open)), core.ListValue(groups)
 }
 
-// keyCanFull is every command on its own.
 func keyCanFull(tr *core.Translator, prog string, key keyProfile, verdicts []keyVerdict) core.Value {
 	items := make([]core.Value, len(verdicts))
 	for i, v := range verdicts {
@@ -180,7 +172,6 @@ func keyCanFull(tr *core.Translator, prog string, key keyProfile, verdicts []key
 	return core.ListValue(items)
 }
 
-// clientKeyCanDecl is the native `client-key can [ID] [--full]`.
 func clientKeyCanDecl() verbDecl {
 	return verbDecl{
 		internal: "cle-client pouvoir", //nolint:misspell // internal command name, translated at the boundary
@@ -192,7 +183,6 @@ func clientKeyCanDecl() verbDecl {
 	}
 }
 
-// clientKeyCanVerb answers `client-key can`.
 func clientKeyCanVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx, tr := context.Background(), native.rt.tr

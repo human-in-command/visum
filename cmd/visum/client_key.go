@@ -1,8 +1,5 @@
-// The native `visum client-key create|list|revoke|role|scope` command (#672, reach #721, roles #795; the wake-up
-// subscriptions of visum#433 are in client_key_subscribe.go): the owner, or an `admin` key, issues, lists and
-// revokes the client keys an agent presents when `access_mode` is `protected`. Creation shows the
-// plain key once, in its answer and nowhere else — never on stderr, never in the journal; listing
-// and revocation expose the id, label, prefix and instants only, never the key nor its hash.
+// The owner or an `admin` key issues, lists and revokes client keys. The plain key shows once, in the create
+// answer: never on stderr or in the journal; listing and revocation never show the key or its hash.
 
 package main
 
@@ -18,7 +15,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// clientKeyListLeaf is `client-key list`.
 func clientKeyListLeaf() verbDecl {
 	return verbDecl{
 		internal: "cle-client lister", //nolint:misspell // internal command name, translated at the boundary
@@ -26,7 +22,6 @@ func clientKeyListLeaf() verbDecl {
 	}
 }
 
-// clientKeyCreateDecl is the native `client-key create --label NAME --role ROLE [--space S]… [--account A]…`.
 func clientKeyCreateDecl() verbDecl {
 	return verbDecl{
 		internal: "cle-client creer", //nolint:misspell // internal command name, translated at the boundary
@@ -38,8 +33,6 @@ func clientKeyCreateDecl() verbDecl {
 	}
 }
 
-// clientKeyCreateVerb answers `client-key create`: one fresh key, shown once in the answer, with its reach when
-// --space or --account name one (#721).
 func clientKeyCreateVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	tr := native.rt.tr
@@ -77,7 +70,7 @@ func clientKeyCreateVerb(native nativeRead, v *leafValues, internal string, want
 		nil, wantJSON, stdout, stderr)
 }
 
-// clientKeyListVerb answers `client-key list`: every key, without the key or its hash.
+// never the key nor its hash
 func clientKeyListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	keys, err := native.db.ListClientKeys(context.Background())
@@ -100,7 +93,6 @@ func clientKeyListVerb(native nativeRead, v *leafValues, internal string, wantJS
 		wantJSON, stdout, stderr)
 }
 
-// clientKeyRevokeDecl is the native `client-key revoke <id>`.
 func clientKeyRevokeDecl() verbDecl {
 	return verbDecl{
 		internal: "cle-client revoquer", //nolint:misspell // internal command name, translated at the boundary
@@ -127,7 +119,6 @@ func clientKeyRevokeVerb(native nativeRead, v *leafValues, internal string, want
 		revocationWarnings(native, rec), wantJSON, stdout, stderr)
 }
 
-// clientKeyRoleDecl is the native `client-key role <id> <role>` (#795).
 func clientKeyRoleDecl() verbDecl {
 	return verbDecl{
 		internal: "cle-client role", //nolint:misspell // internal command name, translated at the boundary
@@ -139,7 +130,6 @@ func clientKeyRoleDecl() verbDecl {
 	}
 }
 
-// clientKeyRoleVerb answers `client-key role`: the role of one active key changed, journaled with the caller.
 func clientKeyRoleVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	tr := native.rt.tr
@@ -165,7 +155,6 @@ func clientKeyRoleVerb(native nativeRead, v *leafValues, internal string, wantJS
 	), nil, wantJSON, stdout, stderr)
 }
 
-// clientKeyRuleFailure writes the refusal of an `admin` rule (#795), or the usage failure of any other error.
 func clientKeyRuleFailure(native nativeRead, internal string, err error, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	var code, key string
@@ -181,13 +170,11 @@ func clientKeyRuleFailure(native nativeRead, internal string, err error, wantJSO
 		native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
 }
 
-// clientKeyLabelReason is the refusal sentence of a label the validation refuses.
 func clientKeyLabelReason(tr *core.Translator, err error) string {
 	return tr.T("msg.client_key.bad_label", core.StringParam("raison", err.Error())) //nolint:misspell // locale parameter name
 }
 
-// clientKeyCreateData is the answer of `client-key create`: the only place the plain key appears.
-// The keys are English by construction, like `sealed_at` or `auto_send_caps`.
+// the only answer that carries the plain key; its keys are English by construction
 func clientKeyCreateData(rec store.ClientKeyRecord, plain string, reach []store.ClientKeyReachRow, loc *time.Location,
 	tr *core.Translator) core.Value {
 	return objectOf(
@@ -202,8 +189,7 @@ func clientKeyCreateData(rec store.ClientKeyRecord, plain string, reach []store.
 	)
 }
 
-// clientKeyListData is the answer of `client-key list`: every key with its reach, its wake-up subscriptions and its
-// wake command; the key and its hash never appear.
+// the key and its hash never appear
 func clientKeyListData(keys []store.ClientKeyRecord, reaches map[int64][]store.ClientKeyReachRow,
 	subscriptions map[int64][]store.WakeSubscriptionRow, commands []core.KeyWakeCommand, loc *time.Location) core.Value {
 	items := make([]core.Value, len(keys))
@@ -226,7 +212,6 @@ func clientKeyListData(keys []store.ClientKeyRecord, reaches map[int64][]store.C
 	return objectOf(fld("keys", core.ListValue(items)))
 }
 
-// clientKeyRevokeData is the answer of `client-key revoke`.
 func clientKeyRevokeData(rec store.ClientKeyRecord, changed bool, loc *time.Location) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(rec.ID)),
@@ -238,7 +223,6 @@ func clientKeyRevokeData(rec store.ClientKeyRecord, changed bool, loc *time.Loca
 	)
 }
 
-// revocationWarnings says what a revocation moved: the checkpoint cursor, and the open wake-ups with where to read them.
 func revocationWarnings(native nativeRead, rec store.ClientKeyRecord) []string {
 	warnings := checkpointReturnWarnings(native, rec.Shared)
 	if rec.Returned > 0 {

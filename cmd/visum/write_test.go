@@ -1,6 +1,4 @@
-// Tests of the native write commands of #408 end to end on a temporary database: the approval gate in its three
-// modes, the kill switch, the phase, the incoming wake-up, the mandate writes with their journal, and the backup.
-// Every refusal is checked by its exact public code and exit; nothing here reads a real account.
+// Nothing in these tests reads a real account.
 package main
 
 import (
@@ -14,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// writeConf points the test at a configuration file holding text.
 func writeConf(t *testing.T, dir, text string) {
 	t.Helper()
 	path := filepath.Join(dir, "visum.ini")
@@ -24,7 +21,6 @@ func writeConf(t *testing.T, dir, text string) {
 	t.Setenv("ASSISTANT_CONF", path)
 }
 
-// mustCall runs a command line and checks its exit code.
 func mustCall(t *testing.T, want int, argv ...string) map[string]any {
 	t.Helper()
 	stdout, stderr, code := call(t, argv...)
@@ -34,7 +30,6 @@ func mustCall(t *testing.T, want int, argv ...string) map[string]any {
 	return decodeEnvelope(t, stdout)
 }
 
-// writeCount counts the rows a query answers on the test database.
 func writeCount(t *testing.T, dbPath, query string, args ...any) int64 {
 	t.Helper()
 	db, err := store.Open(dbPath)
@@ -102,9 +97,8 @@ func TestNotesModeRefusesDeclaredAndThreadApprovals(t *testing.T) {
 	if n := writeCount(t, dbPath, "SELECT COUNT(*) FROM parole"); n != 0 {
 		t.Fatalf("a refused approval writes nothing: %d", n)
 	}
-	// The migration seeds the four default settings (`depot.REGLAGES_DEFAUT`), `phase` included, in both
-	// implementations: a refused phase change must leave the seeded row as it is, never write the new phase
-	// on it nor attach an approval to it.
+	// The migration already seeds `phase`: a refused change must leave that row as it is, with no new
+	// value and no approval attached.
 	if n := writeCount(t, dbPath,
 		"SELECT COUNT(*) FROM reglage WHERE cle='phase' AND (valeur<>'adoption' OR parole_id IS NOT NULL)"); n != 0 {
 		t.Fatalf("a refused phase change writes nothing: %d", n)
@@ -132,7 +126,6 @@ func TestBridgeReferencesAreRefusedWithoutBridgeAndNeedTheOwnerChannelWithOne(t 
 		t.Fatalf("verify code %q", code)
 	}
 	writeConf(t, dir, "[approval]\nverify = bridge\n[notification]\nmode = bridge\n")
-	// the bridge check is native: without `[bridge] owner_channel` both commands answer a configuration error
 	doc = mustCall(t, 2, "--json", "auto", "resume", "--approval", "thread 3 msg 4")
 	if code, _ := errorReason(t, doc); code != "config_invalid" {
 		t.Fatalf("code %q", code)

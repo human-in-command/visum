@@ -1,5 +1,4 @@
-// The `visum help mcp` page: how to plug Visum into an MCP client, and which tools it serves. The tool list is the
-// one `visum mcp` registers (mcpToolSpecs), so the page cannot name a tool the server does not have.
+// The tool list is the one `visum mcp` registers (mcpToolSpecs), so the page cannot name a tool the server lacks.
 package main
 
 import (
@@ -9,7 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// mcpClientConfigExample is a client configuration for a stdio MCP client; the paths are samples.
 const mcpClientConfigExample = `{
   "mcpServers": {
     "visum": {
@@ -24,10 +22,8 @@ const mcpClientConfigExample = `{
   }
 }`
 
-// mcpHelpItems are the items after the configuration block (`help.mcp.item.<n>`).
 const mcpHelpItems = 3
 
-// renderMCPHelp is the page of the MCP server.
 func renderMCPHelp(tr *core.Translator) string {
 	var b strings.Builder
 	b.WriteString(helpFill(tr, helpRaw(tr, "help.mcp.title")) + "\n\n")

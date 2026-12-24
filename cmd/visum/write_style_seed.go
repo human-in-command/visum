@@ -1,6 +1,4 @@
-// The native `style seed` command (issue #445): the profile style facts of every non-owner human
-// become weak low-trust proposals, the weakest fact source naming the row. Idempotent, and never
-// touching a validated line.
+// Seeded styles are weak, low-trust proposals. The seed is idempotent and never touches a validated line.
 package main
 
 import (
@@ -14,13 +12,10 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// styleSeedDecl is the native `style seed` (no options).
 func styleSeedDecl() commandDecl {
 	return commandDecl{}
 }
 
-// styleSeedVerb answers `style seed` (`style amorcer`): reads the profile style facts of every
-// non-owner human, turns each into a weak style proposal, and proposes it. Answers a summary.
 func styleSeedVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
@@ -63,7 +58,6 @@ func styleSeedVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// styleSeedOne proposes the weak style of one person's facts, or files why nothing was usable.
 func styleSeedOne(ctx context.Context, c *sql.Conn, native nativeRead, actor string, pid int64,
 	fs map[string]any, rapport *styleSeedRapport) (bool, error) {
 	prop := styleSeedProposal(fs)
@@ -102,8 +96,6 @@ func styleSeedOne(ctx context.Context, c *sql.Conn, native nativeRead, actor str
 	return false, nil
 }
 
-// styleSeedProposal builds the weak proposal of one person's style facts: the address form from the
-// informal/formal fact, the tone and moment facts as notes, low trust.
 func styleSeedProposal(fs map[string]any) core.StyleProposal {
 	// The person is the seeded one, out of the file's scope: the check only needs a present person.
 	prop := core.StyleProposal{HasPerson: true, Person: "x"}
@@ -126,8 +118,6 @@ func styleSeedProposal(fs map[string]any) core.StyleProposal {
 	return prop
 }
 
-// styleSeedSource is the weakest source of a person's style facts: an assumed fact wins over a
-// deduced one, and anything else leaves the proposal observed.
 func styleSeedSource(fs map[string]any) string {
 	source := "observe"
 	for key, fAny := range fs {
@@ -148,7 +138,6 @@ func styleSeedSource(fs map[string]any) string {
 	return source
 }
 
-// styleSeedRapport is the collected result of `style seed`.
 type styleSeedRapport struct {
 	Crees       []styleSeedEntry
 	NewVersions []styleSeedEntry
@@ -156,13 +145,11 @@ type styleSeedRapport struct {
 	Ignores     []styleSeedIgnore
 }
 
-// styleSeedEntry is one accepted seed proposal.
 type styleSeedEntry struct {
 	ID     int64
 	Person string
 }
 
-// styleSeedEntriesValue is the list of accepted seed proposals.
 func styleSeedEntriesValue(entries []styleSeedEntry) core.Value {
 	values := make([]core.Value, len(entries))
 	for i, entry := range entries {
@@ -174,13 +161,11 @@ func styleSeedEntriesValue(entries []styleSeedEntry) core.Value {
 	return core.ListValue(values)
 }
 
-// styleSeedIgnore is one ignored seed person.
 type styleSeedIgnore struct {
 	Person string
 	Reason string
 }
 
-// styleSeedIgnoresValue is the list of ignored seed persons.
 func styleSeedIgnoresValue(ignores []styleSeedIgnore) core.Value {
 	values := make([]core.Value, len(ignores))
 	for i, ignore := range ignores {

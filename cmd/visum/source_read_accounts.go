@@ -1,5 +1,3 @@
-// The account loop shared by the on-demand source reads (#646): the accounts a read visits, and the warning of one
-// account that could not be read while the others were.
 package main
 
 import (
@@ -10,8 +8,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// sourceReadTargets lists the accounts a source read visits (core.SelectSourceTargets). A trial database read
-// without any filter goes to the demo connector only, through its demo account when the configuration has one.
+// A trial database read without any filter goes to the demo connector only.
 func sourceReadTargets(ctx context.Context, native nativeRead, filter core.AccountFilter,
 ) ([]core.ConnectionTarget, error) {
 	if trimmed := strings.TrimSpace(filter.Space); trimmed != "" && core.IsAllDigits(trimmed) {
@@ -51,7 +48,7 @@ func sourceReadTargets(ctx context.Context, native nativeRead, filter core.Accou
 	return []core.ConnectionTarget{only}, nil
 }
 
-// targetSlug is the account of a target, its provider when the configuration names none.
+// The provider when the configuration names no account.
 func targetSlug(target core.ConnectionTarget) string {
 	if target.Account != nil {
 		return target.Account.Slug
@@ -59,7 +56,6 @@ func targetSlug(target core.ConnectionTarget) string {
 	return target.Provider
 }
 
-// accountReadWarnings names each account that could not be read.
 func accountReadWarnings(native nativeRead, reads core.AccountReads) []string {
 	warnings := make([]string, 0, len(reads.Failures))
 	for _, failure := range reads.Failures {

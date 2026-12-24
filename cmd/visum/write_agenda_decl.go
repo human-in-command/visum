@@ -1,5 +1,3 @@
-// Option and verb declarations for the native calendar write commands (`agenda reply`, `agenda create`,
-// `agenda meeting`, `agenda modify`, `agenda delete`, `agenda block remove`) matching `assistant/services_agenda.py`.
 package main
 
 import "github.com/human-in-command/visum/internal/core"

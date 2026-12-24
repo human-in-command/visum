@@ -1,6 +1,3 @@
-// The checkpoint blocks of the native `visum to-handle --checkpoint` data object (from the
-// checkpoint branch of `a_traiter` in `services_etat.py`): internal keys in the reference
-// order, translated at the output boundary like every native command.
 package main
 
 import (
@@ -8,7 +5,7 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// appendCheckpointBlocks appends the checkpoint blocks in the reference order.
+// The append order is the reference order.
 func appendCheckpointBlocks(obj *core.OrderedObject, extras *store.CheckpointExtras, native nativeRead) {
 	obj.Set("point", core.StringValue(extras.Label))
 	if len(extras.Paces) > 0 {
@@ -65,7 +62,6 @@ func appendCheckpointBlocks(obj *core.OrderedObject, extras *store.CheckpointExt
 	obj.Set("lecture_pure", core.StringValue(native.rt.tr.M("msg.services_etat.read_only_checkpoint"))) //nolint:misspell // internal key, translated at the boundary
 }
 
-// paceValue is one wake pace as shown (`_affichage` of the pace service).
 func paceValue(pace store.PaceLine) core.Value {
 	return core.ObjectValue(core.NewOrderedObject(
 		core.Field{Key: "id", Value: core.IntValue(pace.ID)},
@@ -77,7 +73,6 @@ func paceValue(pace store.PaceLine) core.Value {
 	))
 }
 
-// sinceValue is `depuis_le_point_precedent`.
 func sinceValue(since store.SinceCheckpoint) core.Value {
 	messages := make([]core.Value, len(since.Messages))
 	for i, entry := range since.Messages {
@@ -103,7 +98,6 @@ func sinceValue(since store.SinceCheckpoint) core.Value {
 	))
 }
 
-// readingValue is `synthese_lecture`.
 func readingValue(block store.ReadingBlock) core.Value {
 	obj := core.NewOrderedObject()
 	groups := make([]core.Value, len(block.Groups))
@@ -141,7 +135,6 @@ func readingValue(block store.ReadingBlock) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// readingGroupValue is `_groupe_public`.
 func readingGroupValue(group store.ReadingGroupPublic) core.Value {
 	var source core.Value
 	if group.IsTeam {
@@ -172,7 +165,6 @@ func readingGroupValue(group store.ReadingGroupPublic) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// weeklyReviewValue is the weekly learning review block.
 func weeklyReviewValue(block store.WeeklyReviewBlock) core.Value {
 	signals := make([]core.Value, len(block.Signals))
 	for i, signal := range block.Signals {
@@ -190,7 +182,6 @@ func weeklyReviewValue(block store.WeeklyReviewBlock) core.Value {
 	))
 }
 
-// autoReportValue is one unreported automatic send.
 func autoReportValue(report store.AutoReportEntry) core.Value {
 	return core.ObjectValue(core.NewOrderedObject(
 		core.Field{Key: "envoi", Value: core.IntValue(report.SendID)},        //nolint:misspell // internal key, translated at the boundary

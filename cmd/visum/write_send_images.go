@@ -1,9 +1,5 @@
-// The inline images of the native `send` (ported from `inspecter_images_message`, `html_avec_images`,
-// `images_pour_connecteur` and `relecture_images` of `assistant/services_envoi.py`): `--inline NAME=PATH` answers an
-// `[image: NAME]` placeholder of the text, each file checked as an image of a mail is, then numbered for the hosted
-// contents of the chat message. A connector without chat images, and a mail, refuse any image. The images must be the
-// ones sealed at the confirmation of the pre-flight; after the send, the posted message is read back for them, a gap
-// being a warning and never a second send.
+// The images must be those sealed at the pre-flight confirmation. After the send the posted message
+// is read back: a gap is a warning, never a second send.
 
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
@@ -15,8 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// inspectImages reads the inline images of the send and answers their refusals (`inspecter_images_message`, then the
-// refusal of an image in a mail). The images that passed are kept with their contents.
 func (r *sendRun) inspectImages(c *sendCheck) []core.Refusal {
 	values := r.v.all("inline")
 	if len(values) == 0 {
@@ -54,14 +48,11 @@ func (r *sendRun) inspectImages(c *sendCheck) []core.Refusal {
 	return refusals
 }
 
-// sealedImageRefusals refuses images other than the ones sealed at the confirmation of the pre-flight
-// (`verifier_images_scellees`). The stored files were read when the pre-flight was chosen.
 func (r *sendRun) sealedImageRefusals(c *sendCheck) []core.Refusal {
 	sealed, _ := core.ParseMailFilesJSON(r.declared.Attachments)
 	return core.SealedImageRefusals(sealed, core.ToMailFiles(c.images), r.native.rt.tr)
 }
 
-// outgoingImages are the images the connector hosts with the message (`images_pour_connecteur`), in their order.
 func outgoingImages(c *sendCheck) []core.OutgoingFile {
 	if len(c.images) == 0 {
 		return nil
@@ -74,8 +65,7 @@ func outgoingImages(c *sendCheck) []core.OutgoingFile {
 	return out
 }
 
-// imagesCheck is what the posted message shows of the images (`relecture_images`), nil for a send without image. A
-// gap is a warning.
+// nil for a send without image.
 func (r *sendRun) imagesCheck(c *sendCheck, receipt core.WriteReceipt) *core.Value {
 	if len(c.images) == 0 {
 		return nil

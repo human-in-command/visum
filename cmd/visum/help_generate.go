@@ -1,6 +1,4 @@
-// The help catalogue, cmd/visum/help_texts.json, is rendered from the command table (#836): paths, verbs, options,
-// positionals and help keys all come from the descriptors, the texts stay in locales/. A pure test renders it again
-// and fails when the committed file differs; the same test rewrites it when VISUM_UPDATE_HELP=1.
+// help_texts.json is generated (#836): a pure test fails when it differs, and rewrites it with VISUM_UPDATE_HELP=1
 
 package main
 
@@ -12,10 +10,8 @@ import (
 	"strings"
 )
 
-// helpCatalogueVersion is the version of the catalogue's shape.
 const helpCatalogueVersion = 2
 
-// commandGroups is the description of every object and sub-object that only holds verbs. A new group is one entry.
 func commandGroups() map[string]catalogueText {
 	keys := map[string]string{
 		"agenda": "grp.agenda", "agenda block": "grp.agenda bloc", "approval": "grp.parole", "attachment": "grp.piece",
@@ -36,17 +32,14 @@ func commandGroups() map[string]catalogueText {
 	return groups
 }
 
-// leafDescription is the help text of a leaf: its key follows its internal name.
 func leafDescription(d commandDescriptor) catalogueText {
 	return catalogueText{Key: "cmd." + d.internalName()}
 }
 
-// renderedCatalogue builds the catalogue of a command table. A path that only holds verbs and has no group entry is
-// an error.
 func renderedCatalogue(table []commandDescriptor, groups map[string]catalogueText) (catalogue, error) {
 	out := catalogue{Version: helpCatalogueVersion, Commands: map[string]catalogueEntry{}}
 	descriptions := map[string]catalogueText{}
-	verbs := map[string][]string{} // group path -> its verbs
+	verbs := map[string][]string{}
 	for _, d := range table {
 		descriptions[d.path] = leafDescription(d)
 		out.Commands[d.path] = leafEntry(d)
@@ -75,7 +68,6 @@ func renderedCatalogue(table []commandDescriptor, groups map[string]catalogueTex
 	return out, nil
 }
 
-// leafEntry is the catalogue entry of one leaf.
 func leafEntry(d commandDescriptor) catalogueEntry {
 	entry := catalogueEntry{Kind: "leaf", Description: leafDescription(d)}
 	decl := d.declaration()
@@ -101,8 +93,6 @@ func leafEntry(d commandDescriptor) catalogueEntry {
 	return entry
 }
 
-// metavarOf is the value the help shows for an option: its own when it declares one, else the closed list of its
-// choices, else the flag name in capitals. A boolean option has none.
 func metavarOf(o optDecl) string {
 	switch {
 	case o.metavar != "":
@@ -115,7 +105,6 @@ func metavarOf(o optDecl) string {
 	return strings.ToUpper(strings.ReplaceAll(strings.TrimPrefix(o.flag, "--"), "-", "_"))
 }
 
-// renderHelpTexts is the content of help_texts.json: keys sorted, one space of indent, one final line feed.
 func renderHelpTexts() ([]byte, error) {
 	c, err := renderedCatalogue(commandTable(), commandGroups())
 	if err != nil {

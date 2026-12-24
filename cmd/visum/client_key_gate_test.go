@@ -1,7 +1,3 @@
-// Tests of the client-key gate's pure halves (#673): which key a call presents, whether it was
-// served over the socket, and how the audit actor is tagged. The gate itself needs the database and
-// lives behind openNativeRead and runSetting; its decisions are core.ClientKeyGateRequired and
-// core.VerifyClientKey, tested in the core package.
 package main
 
 import (

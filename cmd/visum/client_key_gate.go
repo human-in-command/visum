@@ -1,9 +1,5 @@
-// The enforcement of protected mode at CLI entry (#673): which key a call presents (--client-key
-// over VISUM_CLIENT_KEY), whether it runs under the Visum socket (VISUM_SERVED_BY_SOCKET, set by the
-// server alone), and the shared gate every database-backed command passes — open mode skips it
-// entirely, protected mode refuses the call unless an active client key verifies, then checks the key's role against
-// the class of the leaf called (#795). The presented key
-// never reaches an error message, a log line or the journal.
+// The protected-mode gate (#673, #795): every database-backed command passes it.
+// The presented key never reaches an error message, a log line or the journal.
 package main
 
 import (
@@ -15,16 +11,15 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// The environment variables of the client-key gate: the key an agent presents, and the two the
-// `visum serve` child runner alone sets — never a client, `ipc.FilterEnv` refuses them.
+// The served mark and the peer uid are set by the `visum serve` child runner alone:
+// `ipc.FilterEnv` refuses them from a client.
 const (
 	envClientKey      = "VISUM_CLIENT_KEY"
 	envServedBySocket = "VISUM_SERVED_BY_SOCKET"
 	envServedPeerUID  = "VISUM_SERVED_PEER_UID"
 )
 
-// resolvePresentedClientKey is the key a call presents: the --client-key flag (flagKey) over the
-// VISUM_CLIENT_KEY variable, an empty flag falling back to it. Pure.
+// An empty --client-key falls back to VISUM_CLIENT_KEY.
 func resolvePresentedClientKey(flagKey string, getenv func(string) string) string {
 	if flagKey != "" {
 		return flagKey
@@ -32,9 +27,7 @@ func resolvePresentedClientKey(flagKey string, getenv func(string) string) strin
 	return getenv(envClientKey)
 }
 
-// servedIdentity reads the mark the socket server left on its child: whether the call was served,
-// and the uid of the calling process when the server's kernel told it. A peer uid read without the
-// served mark is worth nothing and is dropped. Pure.
+// A peer uid read without the served mark is worth nothing and is dropped.
 func servedIdentity(getenv func(string) string) (servedBySocket bool, peerUID string) {
 	if getenv(envServedBySocket) != "1" {
 		return false, ""
@@ -42,12 +35,8 @@ func servedIdentity(getenv func(string) string) (servedBySocket bool, peerUID st
 	return true, getenv(envServedPeerUID)
 }
 
-// enforceClientKeyGate is the gate every database-backed command passes, before any user data is
-// read or written: in open mode it answers (nil, nil) and nothing else happens, but for `client-key` through the
-// socket, which asks for a key in both modes (#795); in protected mode
-// the call must present a key that verifies against an active one. On success it answers the record
-// of the authenticated key, whose label and prefix tag the audit actor. confFile is the
-// configuration as the file gives it, the effective mode reading the database row over it.
+// Runs before any user data is read or written. (nil, nil) means no key was asked: open mode, except
+// `client-key` through the socket (#795). confFile is as the file gives it: the database row overrides it.
 func enforceClientKeyGate(ctx context.Context, db *store.DB, confFile *core.INIFile, command,
 	presentedKey string, servedBySocket bool) (*store.ClientKeyRecord, error) {
 	raw, found, err := db.Setting(ctx, core.SettingKey(core.SettingAccessMode, ""))
@@ -78,8 +67,7 @@ func enforceClientKeyGate(ctx context.Context, db *store.DB, confFile *core.INIF
 	return &rec, nil
 }
 
-// unappliedReachWarning says, when the gate asked no key, that the reach of the key presented cuts nothing: outside
-// protected mode the call reads everything. Empty for no key, a key that does not verify, or one without a reach.
+// Outside protected mode the reach of a key cuts nothing: the call reads everything, so it is said.
 func unappliedReachWarning(ctx context.Context, db *store.DB, rt runtimeConfig, presented string) string {
 	if presented == "" || rt.tr == nil {
 		return ""
@@ -95,8 +83,8 @@ func unappliedReachWarning(ctx context.Context, db *store.DB, rt runtimeConfig, 
 	return rt.tr.T("msg.client_keys.reach_not_applied", core.StringParam("label", rec.Label))
 }
 
-// refuseOutsideConsole refuses a console leaf (core.ClassConsole) that opens the owner's database to a call through the
-// socket or with a client key, before the gate: asking for a key, or naming a role, would promise what no key gets.
+// A console leaf is refused before the gate: asking for a key, or naming a role, would promise what
+// no key gets.
 func refuseOutsideConsole(rt runtimeConfig, leaf, presentedKey string, servedBySocket bool) error {
 	if d, _ := commandOf(leaf); d.class != core.ClassConsole {
 		return nil
@@ -104,8 +92,7 @@ func refuseOutsideConsole(rt runtimeConfig, leaf, presentedKey string, servedByS
 	return core.ConsoleOnly(presentedKey, servedBySocket, rt.tr)
 }
 
-// authorizeClientKey is what the authenticated key may do with the leaf called: its role first (#795), then its
-// reach (#721). Nothing for a call the gate asked no key of (rec nil). leaf is the catalogue name of the command.
+// The role is checked first (#795), then the reach (#721). rec is nil when the gate asked no key.
 func authorizeClientKey(ctx context.Context, db *store.DB, rt runtimeConfig, rec *store.ClientKeyRecord,
 	leaf string) error {
 	if rec == nil {
@@ -124,16 +111,12 @@ func authorizeClientKey(ctx context.Context, db *store.DB, rt runtimeConfig, rec
 	return nil
 }
 
-// checkClientKeyRole refuses a leaf whose class the role of the key does not reach (`role_refused`), an unknown leaf
-// included. Pure but for the translation.
 func checkClientKeyRole(rt runtimeConfig, rec *store.ClientKeyRecord, leaf string) error {
 	d, _ := commandOf(leaf) // an unknown leaf has no class: refused
 	return requireClass(rt, rec, leaf, d.gateClass())
 }
 
-// checkClientKeyForm refuses a sub-command or an option whose class is above its leaf's and that the role of the key
-// does not reach (commandDescriptor.forms). Nothing for another word, or when the gate asked no key. Pure but for the
-// translation.
+// A sub-command or option can be of a class above its leaf's (commandDescriptor.forms): checked too.
 func checkClientKeyForm(rt runtimeConfig, rec *store.ClientKeyRecord, leaf, form string) error {
 	d, _ := commandOf(leaf)
 	class, stronger := d.forms[form]
@@ -143,8 +126,6 @@ func checkClientKeyForm(rt runtimeConfig, rec *store.ClientKeyRecord, leaf, form
 	return requireClass(rt, rec, leaf+" "+form, class)
 }
 
-// requireFormRole is checkClientKeyForm for a command under way: when refused, the answer is written, done is true
-// and code is the exit.
 func requireFormRole(native nativeRead, internal, leaf, form string, wantJSON bool,
 	stdout, stderr io.Writer) (code int, done bool) {
 	err := checkClientKeyForm(native.rt, native.clientKey, leaf, form)
@@ -155,8 +136,6 @@ func requireFormRole(native nativeRead, internal, leaf, form string, wantJSON bo
 		stdout, stderr), true
 }
 
-// requireClass is the `role_refused` refusal of a key whose role does not reach class, nil when it does. shown is the
-// command as the refusal names it.
 func requireClass(rt runtimeConfig, rec *store.ClientKeyRecord, shown string, class core.CommandClass) error {
 	if core.RoleAllows(rec.Role, class) {
 		return nil
@@ -174,9 +153,7 @@ func requireClass(rt runtimeConfig, rec *store.ClientKeyRecord, shown string, cl
 	})
 }
 
-// auditCallerOf is what authenticated the call, for historique.appelant: the label and public
-// prefix of the verified client key, and the socket peer uid the server vouched for. The key and
-// its hash never appear. Pure.
+// For historique.appelant: the key and its hash never appear.
 func auditCallerOf(rec *store.ClientKeyRecord, peerUID string) string {
 	label, prefix := "", ""
 	if rec != nil {
@@ -185,9 +162,8 @@ func auditCallerOf(rec *store.ClientKeyRecord, peerUID string) string {
 	return core.AuditCaller(label, prefix, peerUID)
 }
 
-// enforceClientKeyReach cuts the call to the reach of the authenticated key (#721): nothing in open mode or for a key
-// without a reach; for a key with one, a leaf that is not reach-aware is refused (`outside_reach`, deny by default),
-// and every later read of the depot is cut to the reach. leaf is the catalogue name of the command.
+// A key with a reach is denied any leaf that is not reach-aware (`outside_reach`, #721), and every later
+// read of the depot is cut to the reach. Open mode and a key without a reach: nothing.
 func enforceClientKeyReach(ctx context.Context, db *store.DB, rec *store.ClientKeyRecord, leaf string) error {
 	if rec == nil {
 		return nil
@@ -207,7 +183,7 @@ func enforceClientKeyReach(ctx context.Context, db *store.DB, rec *store.ClientK
 	return db.SetReach(ctx, reach, reachCutsMemory(leaf))
 }
 
-// catalogueLeafOf is the leaf of an internal command name ("reveil voir" → "wakeup show"), "" when the table has none.
+// "" when the command table has no such leaf.
 func catalogueLeafOf(internal string) string {
 	for _, d := range commandTable() {
 		if d.internalName() == internal {

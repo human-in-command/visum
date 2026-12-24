@@ -1,7 +1,5 @@
-// The native writes of the operating switches (ported from `assistant/services_regles.py`): the kill switch
-// `auto suspend|resume`, `phase set`, and `wakeup incoming enable|disable|state`. Suspending never needs the
-// owner's approval (an empty one is ignored with a warning, the kill switch must not fail on it); resuming,
-// changing the phase and switching the incoming wake-up all go through the approval gate first.
+// Suspending never needs the owner's approval (an empty one only warns: the kill switch must not fail on it).
+// Resuming, changing the phase and switching the incoming wake-up go through the approval gate first.
 package main
 
 import (
@@ -12,17 +10,14 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// approvalOption is the `--approval` option, required or not.
 func approvalOption(required bool) optDecl {
 	return approvalOptionAs(required, "arg.parole")
 }
 
-// approvalOptionAs is the `--approval` option of a command that documents it in its own words.
 func approvalOptionAs(required bool, help string) optDecl {
 	return optDecl{flag: "--approval", dest: "parole", kind: optText, required: required, help: help} //nolint:misspell // internal dest name
 }
 
-// autoStateAnswer writes the switch state after a write (`_etat_auto`), with the extra fields of the command.
 func autoStateAnswer(native nativeRead, internal string, warnings []string, wantJSON bool, stdout, stderr io.Writer,
 	extra ...core.Field) int {
 	data, err := autoStateValue(native, extra...)
@@ -32,8 +27,6 @@ func autoStateAnswer(native nativeRead, internal string, warnings []string, want
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
-// autoStateValue is what `auto state|suspend|resume` answer: whether the automatic sends of the caller are suspended,
-// and for a call with a key whether the global switch is what suspends them, with the limits of that key (#797).
 func autoStateValue(native nativeRead, extra ...core.Field) (core.Value, error) {
 	ctx := context.Background()
 	result, err := native.db.AutoState(ctx, store.AutoStateOptions{Now: nowISO(native)})
@@ -57,7 +50,7 @@ func autoStateValue(native nativeRead, extra ...core.Field) (core.Value, error) 
 	return objectOf(append(fields, extra...)...), nil
 }
 
-// autoSuspendDecl is the native `auto suspend`, the kill switch: every key, or the one --key names (#797).
+// The kill switch: every key, or only the one --key names (#797).
 func autoSuspendDecl() verbDecl {
 	return verbDecl{
 		internal: "auto suspendre", //nolint:misspell // internal command name, translated at the boundary
@@ -66,7 +59,6 @@ func autoSuspendDecl() verbDecl {
 	}
 }
 
-// autoSuspendVerb answers `auto suspend` (`cmd_auto_suspendre`).
 func autoSuspendVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	reference := textOptPtr(v, "parole") //nolint:misspell // internal dest name
 	var warnings []string
@@ -90,7 +82,6 @@ func autoSuspendVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	return autoStateAnswer(native, internal, warnings, wantJSON, stdout, stderr)
 }
 
-// autoResumeDecl is the native `auto resume`.
 func autoResumeDecl() verbDecl {
 	return verbDecl{
 		internal: "auto reprendre", //nolint:misspell // internal command name, translated at the boundary
@@ -99,7 +90,6 @@ func autoResumeDecl() verbDecl {
 	}
 }
 
-// autoResumeVerb answers `auto resume` (`cmd_auto_reprendre`): the owner's approval is required.
 func autoResumeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	approval, outcome := requireApproval(native, v, internal, textOptPtr(v, "parole"), wantJSON, stdout, stderr) //nolint:misspell // internal dest name
 	if outcome != nil {
@@ -114,7 +104,6 @@ func autoResumeVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return autoStateAnswer(native, internal, nil, wantJSON, stdout, stderr)
 }
 
-// incomingWakeupValue is the incoming-message wake-up state (`_etat_entrants`).
 func incomingWakeupValue(native nativeRead) (core.Value, error) {
 	result, err := native.db.PhaseShow(context.Background())
 	if err != nil {
@@ -128,7 +117,6 @@ func incomingWakeupValue(native nativeRead) (core.Value, error) {
 	), nil
 }
 
-// phaseSetDecl is the native `phase set adoption|cruise --approval A`.
 func phaseSetDecl() verbDecl {
 	return verbDecl{
 		internal: "phase poser", //nolint:misspell // internal command name, translated at the boundary
@@ -140,7 +128,6 @@ func phaseSetDecl() verbDecl {
 	}
 }
 
-// phaseSetVerb answers `phase set` (`cmd_phase_poser`).
 func phaseSetVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	approval, outcome := requireApproval(native, v, internal, textOptPtr(v, "parole"), wantJSON, stdout, stderr) //nolint:misspell // internal dest name
 	if outcome != nil {
@@ -176,7 +163,6 @@ func phaseSetVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// wakeupIncomingDecl is the native `wakeup incoming enable|disable|state [--approval A]`.
 func wakeupIncomingDecl() verbDecl {
 	return verbDecl{
 		internal: "reveil entrants", //nolint:misspell // internal command name, translated at the boundary
@@ -189,8 +175,6 @@ func wakeupIncomingDecl() verbDecl {
 	}
 }
 
-// wakeupIncomingVerb answers `wakeup incoming` (`cmd_reveil_entrants`): enabling and disabling need the owner's
-// approval, reading the state does not.
 func wakeupIncomingVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	action := v.pos(0)
 	if action != "etat" { //nolint:misspell // internal value shared with Python
@@ -214,8 +198,6 @@ func wakeupIncomingVerb(native nativeRead, v *leafValues, internal string, wantJ
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// runLeafVerb answers one native verb of a group read by hand (wakeup): the leaf reading, its parser failures,
-// then the native answer, exactly as runGroup does for the declarative groups.
 func runLeafVerb(argv []string, prog0, public string, tokens []string, globals globalOpts, before []string,
 	decl verbDecl, stdout, stderr io.Writer) int {
 	parsed := parseCommandArgs(tokens, globals, decl.decl)

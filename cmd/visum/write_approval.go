@@ -1,9 +1,5 @@
-// The owner's approval gate of the native write commands (ported from `paroles.exiger` of `assistant/paroles.py`)
-// and the native `approval verify`. The core plans the step (`core.PlanApproval`): a declared approval is recorded
-// as given, an approval of the notes chat is checked in the database, and a thread reference is verified through
-// the control bridge (approval_bridge.go). A verified approval must be fresh and unused, and is claimed for the
-// write as it is verified; the claim is dropped when the command fails (#742). Every refusal carries the exact
-// catalogue code.
+// A declared approval is recorded as given; a notes-chat or thread approval is verified, must be fresh and unused,
+// and is claimed for the write as it is verified; the claim is dropped when the command fails (#742).
 package main
 
 import (
@@ -14,13 +10,11 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// gateOutcome is how the gate ended when it did not grant an approval: the exit code already written.
 type gateOutcome struct {
 	code int
 }
 
-// writeAppFailure writes one failure of a native write: a refusal, an application error, or a storage failure
-// answered as `usage` with its message, as the native reads do.
+// A storage failure is answered as `usage` with its message, as the native reads do.
 func writeAppFailure(native nativeRead, internal string, err error, wantJSON bool, stdout, stderr io.Writer) int {
 	if failure, ok := err.(core.Failure); ok { //nolint:errorlint // the core answers its failures unwrapped
 		return writeFailure(internal, failure, native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
@@ -28,8 +22,8 @@ func writeAppFailure(native nativeRead, internal string, err error, wantJSON boo
 	return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 }
 
-// releaseApprovalClaims drops the claims of a call whose command failed, so the owner's approval is not spent on a
-// write that did not happen. A failure to release leaves it spent: the owner is asked again, never the other way round.
+// A failed write must not spend the owner's approval. A failed release leaves it spent:
+// the owner is asked again, never the other way round.
 func releaseApprovalClaims(native nativeRead) {
 	if native.db == nil {
 		return
@@ -39,7 +33,7 @@ func releaseApprovalClaims(native nativeRead) {
 	}
 }
 
-// runNativeVerb runs one native verb and drops the approvals it claimed when it fails.
+// A failed verb drops the approvals it claimed (#742).
 func runNativeVerb(native nativeRead, decl verbDecl, parsed *leafValues, wantJSON bool, stdout, stderr io.Writer) int {
 	if err := requireWriteTargets(context.Background(), native, decl.internal, parsed); err != nil {
 		return writeAppFailure(native, decl.internal, err, wantJSON, stdout, stderr)
@@ -54,9 +48,8 @@ func runNativeVerb(native nativeRead, decl verbDecl, parsed *leafValues, wantJSO
 	return code
 }
 
-// requireApproval runs the gate on a given `--approval` (nil when it never stood): it answers the approval to
-// record with the write, or the outcome already written (a refusal or a failure). A verified approval must be recent
-// and unused, and is claimed for this write as it is verified (#742).
+// nil reference: `--approval` never stood. A verified approval must be recent and unused,
+// and is claimed for this write as it is verified (#742).
 func requireApproval(native nativeRead, v *leafValues, internal string, reference *string, wantJSON bool,
 	stdout, stderr io.Writer) (store.MandateApproval, *gateOutcome) {
 	tr := native.rt.tr
@@ -68,7 +61,6 @@ func requireApproval(native nativeRead, v *leafValues, internal string, referenc
 	return runApprovalPlan(native, v, internal, plan, wantJSON, stdout, stderr)
 }
 
-// runApprovalPlan performs the step of a plan.
 func runApprovalPlan(native nativeRead, v *leafValues, internal string, plan core.ApprovalPlan, wantJSON bool,
 	stdout, stderr io.Writer) (store.MandateApproval, *gateOutcome) {
 	ctx := context.Background()
@@ -102,7 +94,6 @@ func runApprovalPlan(native nativeRead, v *leafValues, internal string, plan cor
 	return approval, nil
 }
 
-// approvalVerifyDecl is the native `approval verify THREAD MSG`.
 func approvalVerifyDecl() verbDecl {
 	return verbDecl{
 		internal: "parole verifier", //nolint:misspell // internal command name, translated at the boundary

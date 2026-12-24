@@ -1,8 +1,5 @@
-// The report of an automatic send to the owner (ported from the end of `cmd_envoyer` in
-// `assistant/services_envoi.py` and `compte_rendu` of `assistant/notification.py`): after the send is recorded, the
-// report goes to the owner's bridge thread, or to the self-notes chat outside bridge mode, and the `compte_rendu` link
-// takes the send out of the sends still to report. A report that does not go is a warning, never a failure of the
-// send: it stays in `report deliveries`. A broken configuration fails the command, as in Python.
+// A report of an automatic send that does not go to the owner is a warning, never a failure of the send: it stays
+// in `report deliveries`. A broken configuration fails the command, as in Python.
 
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
@@ -16,15 +13,13 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// reportUndelivered is a report the channel did not take (`ErreurExterne`): a warning, not a failure.
+// A warning, not a failure.
 type reportUndelivered struct{ reason string }
 
 func (e reportUndelivered) Error() string { return e.reason }
 
-// bridgeFailedCode is the catalogue code of a bridge that failed to answer.
 const bridgeFailedCode = "pont_echec"
 
-// postReport sends the report of the send and records where it went, or why it did not.
 func (r *sendRun) postReport(ctx context.Context, c *sendCheck, sendID int64, report *core.SendReport) error {
 	tr := r.native.rt.tr
 	var mandateID int64
@@ -68,10 +63,8 @@ func (r *sendRun) postReport(ctx context.Context, c *sendCheck, sendID int64, re
 	return err
 }
 
-// ownerCardPrefix names the agent on a card of the owner's thread when the call presents a key with a wake-up
-// subscription (visum#433), in open mode too: several agents then write in the same thread. Empty otherwise, and when
-// the key or its label cannot be read: the send has left, and a report without its label is better than a send that
-// reads as failed.
+// Names the agent on the owner's card when its key has a wake-up subscription (visum#433). An unreadable key
+// or label gives "": the send has left, an unlabelled report is better than a send that reads as failed.
 func (r *sendRun) ownerCardPrefix(ctx context.Context) string {
 	caller, err := claimCallerOf(ctx, r.native, r.v.globals)
 	if err != nil || caller.KeyID == core.MainWakeupKey {
@@ -84,9 +77,9 @@ func (r *sendRun) ownerCardPrefix(ctx context.Context) string {
 	return core.KeyCardPrefix(label)
 }
 
-// deliverOwnerReport is deliverReport. The report is the code's own notice to the owner, not a write of the key: for
-// a key with a reach it runs on the whole database, or the notes chat, out of its reach, would never get it. The send
-// has left: whatever fails here leaves it sent, and tells the key nothing of what is out of its reach (#794).
+// The report is the code's own notice: for a key with a reach it runs on the whole database, or the notes chat
+// would never get it. The send has left: a failure here leaves it sent and tells the key nothing out of its
+// reach (#794).
 func (r *sendRun) deliverOwnerReport(ctx context.Context, text, summary string) (core.SentReport, error) {
 	if r.native.db.Reach() == nil {
 		return r.deliverReport(ctx, text, summary)
@@ -104,14 +97,13 @@ func (r *sendRun) deliverOwnerReport(ctx context.Context, text, summary string) 
 	return sent, nil
 }
 
-// reportRelayed says the report goes to the agent, which is the case in command and none modes: no chat is tried, so
-// nothing fails. A mode that does not resolve is not relayed: its refusal keeps the report as undelivered.
+// In command and none modes the agent carries the report, so nothing fails. A mode that does not resolve is
+// not relayed: its refusal keeps the report as undelivered.
 func (r *sendRun) reportRelayed() bool {
 	mode, err := core.ConfiguredNotificationMode(r.native.conf, r.native.rt.tr)
 	return err == nil && core.ReportDestinationOf(mode) == core.ReportToAgent
 }
 
-// deliverReport posts the report over the bridge, in the owner's thread, or writes it in the notes chat.
 func (r *sendRun) deliverReport(ctx context.Context, text, summary string) (core.SentReport, error) {
 	mode, err := core.ConfiguredNotificationMode(r.native.conf, r.native.rt.tr)
 	if err != nil {

@@ -1,5 +1,3 @@
-// One message of `wakeup show` (`reveil_voir`): the short summary, then the whole text, the images, the
-// attachment signals, the three messages before it and the source links.
 package main
 
 import (
@@ -9,7 +7,7 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// wakeupShownMessageValue is one message, its keys in the reference's order. The text is whole, never a preview.
+// The text is whole, never a preview; the keys are in the reference's order.
 func wakeupShownMessageValue(m store.WakeupShownMessage, native nativeRead) core.Value {
 	obj := messageSummaryObject(m.Summary, false)
 	if m.Summary.FollowRule != nil {
@@ -39,7 +37,6 @@ func wakeupShownMessageValue(m store.WakeupShownMessage, native nativeRead) core
 	return core.ObjectValue(obj)
 }
 
-// setReadableBody sets the text of a message and, when its quoted end was cut away, where it is.
 func setReadableBody(obj *core.OrderedObject, body *string, quote *store.MessageQuoteCut, id int64, native nativeRead) {
 	obj.Set("corps_texte", nullableTextValue(body)) //nolint:misspell // internal key, translated at the boundary
 	if quote != nil {
@@ -49,7 +46,6 @@ func setReadableBody(obj *core.OrderedObject, body *string, quote *store.Message
 	}
 }
 
-// previousMessageValue is one of the messages before a message of the wake-up.
 func previousMessageValue(prev store.WakeupShownPrevious, native nativeRead) core.Value {
 	author := core.NullValue()
 	if prev.Label != "" {
@@ -64,7 +60,6 @@ func previousMessageValue(prev store.WakeupShownPrevious, native nativeRead) cor
 	return core.ObjectValue(obj)
 }
 
-// imagesLineValue is `ligne_images`: one command per image, null when there is none.
 func imagesLineValue(images []int64, native nativeRead) core.Value {
 	if len(images) == 0 {
 		return core.NullValue()

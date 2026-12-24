@@ -1,8 +1,5 @@
-// The wake command of a client key on the command line (visum#433): `client-key wake ID --command CMD [--detach]`
-// gives a key a program of its own, which the collection runs for the wake-ups of that key, and `--clear` takes it
-// away: its wake-ups then go through the main channel, with its label in front. Because it is a program Visum will
-// run, only the owner's terminal writes it (core.ClassConsole): a call through the socket or with any client key,
-// `admin` included, is refused.
+// visum#433: a wake command is a program Visum will run, so only the owner's terminal writes it
+// (core.ClassConsole): the socket and every client key, `admin` included, are refused.
 
 package main
 
@@ -15,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// clientKeyWakeDecl is the native `client-key wake <id> --command CMD [--detach] | --clear`.
 func clientKeyWakeDecl() verbDecl {
 	return verbDecl{
 		internal: "cle-client reveil", //nolint:misspell // internal command name, translated at the boundary
@@ -31,7 +27,7 @@ func clientKeyWakeDecl() verbDecl {
 	}
 }
 
-// keyWakeAsked reads the options of a call: the command to write, empty to remove it, or the reason of the refusal.
+// An empty command removes it; a non-empty string result is the reason of a refusal.
 func keyWakeAsked(v *leafValues, tr *core.Translator) (core.KeyWakeCommand, string) {
 	wake := core.KeyWakeCommand{KeyID: v.posInt(0), Command: strings.TrimSpace(v.text("command")), Detach: v.flag("detach")}
 	if v.flag("clear") == (wake.Command != "") || (v.flag("clear") && (wake.Detach || v.has("command"))) {
@@ -45,7 +41,7 @@ func keyWakeAsked(v *leafValues, tr *core.Translator) (core.KeyWakeCommand, stri
 	return wake, ""
 }
 
-// clientKeyWakeVerb answers `client-key wake`. The gate has refused every call but the console's (refuseOutsideConsole).
+// The gate has refused every call but the console's (refuseOutsideConsole).
 func clientKeyWakeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	tr := native.rt.tr
 	wake, refusal := keyWakeAsked(v, tr)
@@ -65,7 +61,7 @@ func clientKeyWakeVerb(native nativeRead, v *leafValues, internal string, wantJS
 	), nil, wantJSON, stdout, stderr)
 }
 
-// keyWakeValue is the wake command of a key as the answers show it, null when it has none.
+// null when the key has no wake command.
 func keyWakeValue(keyID int64, commands []core.KeyWakeCommand) core.Value {
 	for _, c := range commands {
 		if c.KeyID == keyID && c.Command != "" {

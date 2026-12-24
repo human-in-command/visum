@@ -1,6 +1,5 @@
-// Client mode of the CLI (#679): with --socket PATH before the command word, or VISUM_SOCKET, a call is not run
-// here but forwarded to a `visum serve` on a local Unix socket, which answers with the output and the exit code
-// of its own run. The client reads neither the database, nor the configuration, nor any token.
+// Client mode (#679): the call is forwarded to `visum serve`. The client reads neither the database, nor
+// the configuration, nor any token.
 package main
 
 import (
@@ -20,7 +19,6 @@ import (
 	"github.com/human-in-command/visum/internal/ipc"
 )
 
-// envSocket is the environment variable that selects client mode, as --socket does.
 const envSocket = "VISUM_SOCKET"
 
 // The codes of the socket mode, declared in locales/errors.json.
@@ -29,8 +27,7 @@ const (
 	codeSocketPathOption  = "socket_path_option"
 )
 
-// socketSelection reads the client socket of a call: the global --socket before the command word wins over
-// VISUM_SOCKET (fromEnv). rest is argv without the --socket pair, which the server must never see. Pure.
+// rest drops the --socket pair, which the server must never see.
 func socketSelection(argv []string, r request, fromEnv string) (string, []string) {
 	path := fromEnv
 	rest := make([]string, 0, len(argv))
@@ -56,26 +53,21 @@ func socketSelection(argv []string, r request, fromEnv string) (string, []string
 	return path, rest
 }
 
-// stdinShouldRead decides from the mode of standard input whether the client sends it: a pipe, a file or a
-// socket carry data; a terminal or /dev/null (character devices) do not. Pure.
 func stdinShouldRead(mode fs.FileMode) bool {
 	return mode.IsRegular() || mode&(fs.ModeNamedPipe|fs.ModeSocket) != 0
 }
 
-// stdinCommands are the commands that read standard input: `connection` takes the connector settings and the
-// pasted sign-in address from it. No other command reads os.Stdin, and none takes `-` as "standard input".
+// Only these read standard input (connector settings, pasted sign-in address): a new reader of
+// os.Stdin must be listed here.
 var stdinCommands = []string{"connection"}
 
-// clientReadsStdin decides whether a call sends its standard input: only the commands that consume it do. An
-// agent harness often leaves a pipe open that never closes, and reading it would block the client. Pure.
+// An agent harness often leaves a pipe open that never closes: reading it would block the client.
 func clientReadsStdin(args []string) bool {
 	return slices.Contains(stdinCommands, scan(args).command)
 }
 
-// errStdinTooLarge is a standard input above what a request may carry.
 var errStdinTooLarge = errors.New("standard input too large")
 
-// readClientStdin reads standard input unless it is a terminal, up to ipc.MaxStdin bytes.
 func readClientStdin(stdin *os.File) ([]byte, error) {
 	if stdin == nil {
 		return nil, nil
@@ -97,8 +89,6 @@ func readClientStdin(stdin *os.File) ([]byte, error) {
 	return data, nil
 }
 
-// bootstrapTranslator is the translator of a failure that happens before any configuration is read: the
-// language of VISUM_LANG or ASSISTANT_LANG (through getenv), English otherwise.
 func bootstrapTranslator(getenv func(string) string, prog0 string) *core.Translator {
 	tr, _ := core.NewTranslator(core.DefaultLanguage)
 	if lang, err := core.ResolveLanguage(getenv(core.EnvVisumLang), getenv(core.EnvAssistantLang), ""); err == nil {
@@ -110,8 +100,6 @@ func bootstrapTranslator(getenv func(string) string, prog0 string) *core.Transla
 	return tr
 }
 
-// writeBlockFailure writes a failure that ran no command, under any code of the catalogue: the JSON envelope
-// on stdout with --json, the two-line form on stderr without. It answers the exit code of the code.
 func writeBlockFailure(argv []string, code, reason string, stdout, stderr io.Writer) int {
 	block := core.NewErrorBlock(code, reason, nil, nil)
 	if wantsJSON(argv) {
@@ -128,7 +116,6 @@ func writeBlockFailure(argv []string, code, reason string, stdout, stderr io.Wri
 	return outcome(block.Exit, err)
 }
 
-// clientFailureReason words a failure of the transport, or a refusal by the server.
 func clientFailureReason(tr *core.Translator, path string, err error) string {
 	if errors.Is(err, ipc.ErrServer) {
 		return tr.T("msg.socket.refused", core.StringParam("detail", err.Error()))
@@ -136,8 +123,6 @@ func clientFailureReason(tr *core.Translator, path string, err error) string {
 	return tr.T("msg.socket.unavailable", core.StringParam("socket", path), core.StringParam("detail", err.Error()))
 }
 
-// runClient forwards one call to the server at path and answers the exit code it answers. args are the
-// command line without the program name and without --socket.
 func runClient(path string, args []string, prog0 string, stdin *os.File, stdout, stderr io.Writer) int {
 	tr := bootstrapTranslator(os.Getenv, prog0)
 	if scan(args).command == "serve" {

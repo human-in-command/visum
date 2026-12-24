@@ -1,6 +1,3 @@
-// The origins of a person card (#930): the `--space` a person write names, what the answer of a write of no known
-// origin says, the origins on the owner's card, and `person place`, which places the ones of no known origin.
-
 package main
 
 import (
@@ -13,13 +10,12 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// originSpaceOption is the `--space` of a write on a person: the space what it writes comes from.
 func originSpaceOption() optDecl {
 	return optDecl{flag: "--space", dest: "espace_origine", kind: optText, help: "arg.origin_space"} //nolint:misspell // internal dest name
 }
 
-// declareOrigin places what this write will write in the space it names. It answers the warning of a write that
-// leaves it of no known origin, said only when some key has a reach. A key with a reach is its own origin.
+// A key with a reach is its own origin. The warning of an unknown origin is said only when some key
+// has a reach.
 func declareOrigin(native nativeRead, v *leafValues, proof, internal string, wantJSON bool,
 	stdout, stderr io.Writer) ([]string, int, bool) {
 	ctx := context.Background()
@@ -47,12 +43,11 @@ func declareOrigin(native nativeRead, v *leafValues, proof, internal string, wan
 	return []string{native.rt.tr.T("msg.origin.unknown")}, 0, true
 }
 
-// originElementWords names, in an answer, the kind of element a table holds.
 var originElementWords = map[string]string{"fait_personne": "fact", "confiance": "trust", "note": "note",
 	"personne_alias": "surname", "personne_sujet": "topic", "relation": "link", "identite": "address", //nolint:misspell // the stored table name
 	"personne": "category"}
 
-// personOrigins adds to the card of the owner where each element comes from, when some key has a reach.
+// Origins are added to the owner's card only, and only when some key has a reach.
 func personOrigins(native nativeRead, card core.Value, personID int64) (core.Value, error) {
 	ctx := context.Background()
 	limited, err := native.db.LimitedKeysExist(ctx)
@@ -75,7 +70,6 @@ func personOrigins(native nativeRead, card core.Value, personID int64) (core.Val
 	return card, nil
 }
 
-// personPlaceDecl is `person place [REF] | --all, with --common | --space`.
 func personPlaceDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "ref", help: "arg.person place.ref"}},
@@ -153,8 +147,7 @@ func personPlaceVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	), warnings, wantJSON, stdout, stderr)
 }
 
-// failElementWrite answers the failure of a write on a card: the refusal to replace what the key does not read has
-// its own code, and names nothing of what is held.
+// The refusal to replace what the key does not read names nothing of what is held.
 func failElementWrite(native nativeRead, internal string, err error, wantJSON bool, stdout, stderr io.Writer) int {
 	if errors.Is(err, store.ErrElementHidden) {
 		return failCode(native, internal, "valeur_non_montree", native.rt.tr.T("msg.origin.value_hidden"), //nolint:misspell // internal error code
@@ -163,7 +156,7 @@ func failElementWrite(native nativeRead, internal string, err error, wantJSON bo
 	return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 }
 
-// withCommonWarning adds, to the answer of a write over a value declared common, that every agent reads the new one.
+// A write over a value declared common warns that every agent reads the new one.
 func withCommonWarning(native nativeRead, warnings []string) []string {
 	if native.db.WroteCommon() {
 		return append(warnings, native.rt.tr.T("msg.origin.wrote_common"))

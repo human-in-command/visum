@@ -1,7 +1,5 @@
-// `brief --about` (`cmd_brief` and `vue` of assistant/services_brief.py and services_propos.py, issue
-// #583): where things stand with a client, a topic or a person, in one read, over the local store. The
-// subject is the words after the flag; the local search runs hybrid when the embeddings stand and falls
-// back to the exact words, with a warning, when they do not.
+// The search of `brief --about` falls back to the exact words, with a warning, when the embeddings do not
+// stand.
 package main
 
 import (
@@ -14,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// briefAboutVerb answers `brief --about WORDS… [--space S]`.
 func briefAboutVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
@@ -62,7 +59,6 @@ func briefAboutVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return writeScreenLines(native, lines, warning, stdout, stderr)
 }
 
-// briefAboutInstruction is the consigne of the answer: what was found, or that nothing says the subject.
 func briefAboutInstruction(result store.AboutResult, wholeStore bool, native nativeRead) string {
 	tr := native.rt.tr
 	switch {

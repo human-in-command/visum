@@ -1,8 +1,5 @@
-// Calendar opening for `preflight open --action agenda` (ported from `services_agenda.preparer_ouverture`,
-// `trouver_evenement`, `resoudre_invites`, and `analyse_action` of `assistant/services_agenda.py`).
-// Event lookup, option validation, and connector routing run strictly read-only first so any call requiring an
-// on-demand remote calendar read from a connector without a native reread here (m365, gmail) delegates cleanly to
-// Python before anything is written to SQLite.
+// lookup, validation and routing stay read-only: a call needing a remote read with no native reread here
+// (m365, gmail) goes to Python before anything is written
 package main
 
 import (

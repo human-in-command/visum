@@ -1,7 +1,3 @@
-// The native topic writes (ported from `sujet_poser` of `assistant/services_memoire.py` and
-// `sujet_depot` of `assistant/services_routage.py`): `topic set` creates or updates a topic, `topic
-// repo` links a topic to a repository. The SQL is the store's; this file reads the options, gates
-// the owner's approval and words the refusals.
 package main
 
 import (
@@ -14,8 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// topicSetDecl is the native
-// `topic set <slug> [--caption ...] [--scope ...] [--repo ...] [--project ...] [--keywords ...]`.
 func topicSetDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "slug", required: true, help: "arg.topic set.slug"}},
@@ -29,7 +23,6 @@ func topicSetDecl() commandDecl {
 	}
 }
 
-// topicRepoDecl is the native `topic repo <topic> <repo> [--rank N] [--reason ...] [--source ...] [--approval ...]`.
 func topicRepoDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "topic", required: true, help: "arg.sujet"}, {name: "repo", required: true, help: "arg.topic repo.repo"}},
@@ -42,7 +35,6 @@ func topicRepoDecl() commandDecl {
 	}
 }
 
-// topicSetVerb answers `topic set`.
 func topicSetVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	slug := core.SlugName(pythonStrip(v.pos(0)))
 	if slug == "" {
@@ -77,7 +69,6 @@ func topicSetVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return succeed(native, internal, objectOf(fields...), nil, wantJSON, stdout, stderr)
 }
 
-// topicRepoVerb answers `topic repo`.
 func topicRepoVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	source := v.choice("source") //nolint:misspell // internal dest name
 	if source == "" {

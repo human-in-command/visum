@@ -1,7 +1,5 @@
-// The native `visum demo` command (from `assistant/services_demo.py` and `assistant/demo.py`): it
-// creates the fictional trial database in its own folder and never opens the real one. The trial
-// database is marked and isolated: no vault is linked, no workstation configuration is read into it,
-// and an existing database is recreated only with --force, a non-trial file never at all.
+// The trial database is fictional, marked and isolated: the real one is never opened, no vault or workstation
+// configuration is read into it, and only a trial file is ever recreated, with --force.
 package main
 
 import (
@@ -19,7 +17,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// runDemo answers `demo [--dir FOLDER] [--force] [--two-spaces]` and `demo --receive ACCOUNT` natively.
 func runDemo(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
@@ -62,7 +59,6 @@ func runDemo(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 	return writeSuccess("demo", data, nil, now, rt.loc, rt.tr, rt.lang, wantJSON, stdout, stderr)
 }
 
-// createDemo creates (or, with force, recreates) the trial database and answers its envelope data.
 func createDemo(rt runtimeConfig, folder string, force, twoSpaces bool) (core.Value, core.Failure) {
 	ctx := context.Background()
 	target := demoDBPath(folder)
@@ -142,7 +138,6 @@ func createDemo(rt runtimeConfig, folder string, force, twoSpaces bool) (core.Va
 	return data, nil
 }
 
-// demoDBPath is the trial database of a folder (the default folder visum-demo, beside the caller).
 func demoDBPath(folder string) string {
 	if folder == "" {
 		folder = demoFolderDefault
@@ -150,7 +145,6 @@ func demoDBPath(folder string) string {
 	return absolutePath(filepath.Join(folder, demoFileName))
 }
 
-// refusedRealDatabase reports whether target is the configured real database or the system default one.
 func refusedRealDatabase(rt runtimeConfig, target string) bool {
 	candidates := []string{absolutePath(core.DatabasePath(core.GoSystem(runtime.GOOS), environMap(), platform.HomeDir()))}
 	if configured := rt.conf.Opt("base", "chemin"); strings.TrimSpace(configured) != "" {
@@ -164,9 +158,7 @@ func refusedRealDatabase(rt runtimeConfig, target string) bool {
 	return false
 }
 
-// isTrialDatabase opens an existing file the way the reference does (migrations applied), reads its
-// trial mark, and closes it again. An error answers false with the error: the caller refuses the file
-// as not a trial database, whatever kept it from opening as one.
+// Opening applies the migrations. Any error answers false, so the file is refused as not a trial one.
 func isTrialDatabase(ctx context.Context, path string) (bool, error) {
 	db, err := store.OpenDepot(ctx, path)
 	if err != nil {
@@ -180,7 +172,6 @@ func isTrialDatabase(ctx context.Context, path string) (bool, error) {
 	return found && value == "1", nil
 }
 
-// demoCommandDecl declares the options `runDemo` reads through parseLeaf.
 func demoCommandDecl() commandDecl {
 	return commandDecl{options: []optDecl{
 		{flag: "--dir", dest: "dir", kind: optText, help: "arg.demo.dir"},

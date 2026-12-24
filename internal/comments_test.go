@@ -17,7 +17,7 @@ var commentCeilings = map[string]int{
 	"bridges/gmessages/cmd/visum-gmessages-bridge": 0,
 	"bridges/gmessages/internal/bridge":            45,
 	"bridges/gmessages/internal/pair":              5,
-	"cmd/visum":                                    3859,
+	"cmd/visum":                                    993,
 	"internal":                                     18,
 	"internal/connectors":                          79,
 	"internal/connectors/bridge":                   9,

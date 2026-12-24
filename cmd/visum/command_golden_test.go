@@ -1,6 +1,4 @@
-// The command surface pinned by golden files (#835): every help page, the refusals of an unknown command or verb
-// and the MCP tool schemas. The files were produced before the command table replaced the hand-kept
-// lists, so a difference is a change of behaviour. To record an intended change:
+// The goldens predate the command table (#835): a difference is a change of behaviour. To record an intended one:
 // VISUM_UPDATE_GOLDEN=1 go test ./cmd/visum -run Golden
 package main
 
@@ -18,8 +16,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// goldenCalls is every command line the help golden renders, derived from the help catalogue: every help page, then
-// an unknown command, and for every group an unknown verb and a missing one.
 func goldenCalls(t *testing.T) [][]string {
 	t.Helper()
 	cat, err := loadHelpCatalogue()
@@ -38,7 +34,6 @@ func goldenCalls(t *testing.T) [][]string {
 	return calls
 }
 
-// TestGoldenCommandSurface renders every help page and refusal and compares them with the golden.
 func TestGoldenCommandSurface(t *testing.T) {
 	dir := t.TempDir()
 	database := filepath.Join(dir, "visum.db")
@@ -60,7 +55,6 @@ func TestGoldenCommandSurface(t *testing.T) {
 	requireGolden(t, "command_surface.golden", got.String())
 }
 
-// TestGoldenMCPTools compares the tools `visum mcp` lists, names, order and schemas, with the golden.
 func TestGoldenMCPTools(t *testing.T) {
 	cat, err := loadHelpCatalogue()
 	if err != nil {
@@ -91,7 +85,6 @@ func TestGoldenMCPTools(t *testing.T) {
 	requireGolden(t, "mcp_tools.golden", got.String())
 }
 
-// requireGolden compares got with one file of testdata, naming the first line that differs.
 func requireGolden(t *testing.T, name, got string) {
 	t.Helper()
 	path := filepath.Join("testdata", name)

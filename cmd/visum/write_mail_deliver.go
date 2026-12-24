@@ -1,8 +1,5 @@
-// The real write of a native `mail create`, `mail reply` or `mail forward`, once every guardrail let it through
-// (ported from the second half of `cmd_mail` and from `_deposer_brouillon` in `assistant/services_mail.py`): the
-// authorization of the pre-flight, then either a draft (pre-flight consumed, no send
-// row) or a send: the reservation, the one external write, the release after a failure that proves nothing left or
-// the uncertain journal line after any other, and the completion.
+// A send is reserved and written once; it is released only if nothing left, else journaled as uncertain.
+// A draft consumes the pre-flight and leaves no send row.
 
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
@@ -19,7 +16,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// mailDelivery is what one write needs besides its summary.
 type mailDelivery struct {
 	conn       core.ConnectorRead
 	plan       mailWritePlan
@@ -30,7 +26,7 @@ type mailDelivery struct {
 	auth       core.WriteAuthorization
 	writer     core.ConnectorMailWrite
 	approvalID *int64
-	approval   string // `ref_parole`
+	approval   string
 }
 
 func (d *mailDelivery) messageID() *int64 {
@@ -40,7 +36,6 @@ func (d *mailDelivery) messageID() *int64 {
 	return &d.plan.msg.ID
 }
 
-// deliver writes the mail: as a draft when asked for one, else as a reserved send.
 func (r *mailWriteRun) deliver(ctx context.Context, d *mailDelivery) int {
 	if err := r.traceApprovals(ctx, d); err != nil {
 		return r.fail(err)
@@ -61,7 +56,6 @@ func (r *mailWriteRun) deliver(ctx context.Context, d *mailDelivery) int {
 	return r.deliverSend(ctx, d)
 }
 
-// traceApprovals names the approvals the mail rests on: the one of the answered proposal, then the given one.
 func (r *mailWriteRun) traceApprovals(ctx context.Context, d *mailDelivery) error {
 	var rows []*core.ApprovalRow
 	if d.prop != nil && d.prop.Approval != nil {
@@ -84,7 +78,6 @@ func (r *mailWriteRun) traceApprovals(ctx context.Context, d *mailDelivery) erro
 	return nil
 }
 
-// authorizeMail issues the authorization of the one write from the confirmed pre-flight.
 func (r *mailWriteRun) authorizeMail(d *mailDelivery) (core.WriteAuthorization, error) {
 	write := core.AuthorizedWrite{Subject: d.plan.provider, Action: core.PreflightActionMail,
 		TargetRef: core.WriteMailRef(r.operation)}
@@ -95,7 +88,7 @@ func (r *mailWriteRun) authorizeMail(d *mailDelivery) (core.WriteAuthorization, 
 	return core.AuthorizeWrite(&sealed, write, nowISO(r.native), r.native.rt.tr)
 }
 
-// mailWriter is the write port of the connector. A trial database records the mail as simulated: nothing leaves it.
+// A trial database records the mail as simulated: nothing leaves it.
 func (r *mailWriteRun) mailWriter(d *mailDelivery) (core.ConnectorMailWrite, error) {
 	tr := r.native.rt.tr
 	if d.plan.provider == demo.Name {
@@ -104,7 +97,6 @@ func (r *mailWriteRun) mailWriter(d *mailDelivery) (core.ConnectorMailWrite, err
 	return connectors.Ability[core.ConnectorMailWrite](d.conn, "repondre_mail", tr)
 }
 
-// outgoingMail is the mail as the connector receives it, its files read.
 func (r *mailWriteRun) outgoingMail(d *mailDelivery) (core.MailWrite, error) {
 	s := d.summary
 	mail := core.MailWrite{Operation: r.operation, Recipients: s.recipients.MailRecipients, Subject: s.subject,
@@ -132,7 +124,7 @@ func (r *mailWriteRun) outgoingMail(d *mailDelivery) (core.MailWrite, error) {
 	return mail, nil
 }
 
-// deliverDraft leaves a checked draft and sends nothing: any failure confirms the pre-flight again.
+// A draft sends nothing: a failed write confirms the pre-flight again.
 func (r *mailWriteRun) deliverDraft(ctx context.Context, d *mailDelivery) int {
 	preflightID := d.summary.pf.Sealed.ID
 	if err := r.native.db.ConsumeDraftPreflight(ctx, preflightID, d.messageID(), proposalIDOf(d.prop), d.text,
@@ -157,7 +149,6 @@ func (r *mailWriteRun) deliverDraft(ctx context.Context, d *mailDelivery) int {
 		r.stdout, r.stderr)
 }
 
-// deliverSend reserves the send, writes it once, and settles the reservation by the outcome of the write.
 func (r *mailWriteRun) deliverSend(ctx context.Context, d *mailDelivery) int {
 	sendID, err := r.native.db.ReserveMailSend(ctx, r.mailReservation(d))
 	if err != nil {
@@ -190,7 +181,7 @@ func proposalIDOf(prop *store.MailProposalRow) *int64 {
 	return &prop.ID
 }
 
-// mailWriteFailed settles a failed send: released when nothing left, kept with an uncertain journal line otherwise.
+// Released when nothing left, else kept with an uncertain journal line.
 func (r *mailWriteRun) mailWriteFailed(ctx context.Context, d *mailDelivery, sendID int64, cause error) int {
 	if !core.WriteMayHaveLeft(cause) {
 		if err := r.native.db.ReleaseSend(ctx, sendID, nil); err != nil {
@@ -206,8 +197,7 @@ func (r *mailWriteRun) mailWriteFailed(ctx context.Context, d *mailDelivery, sen
 	return r.fail(core.UncertainMailFailure(sendID, cause, r.native.rt.tr))
 }
 
-// journalMail appends one line to the write journal and answers its path. A journal that cannot be written is a
-// warning: the database records the send.
+// A journal that cannot be written is only a warning: the database records the send.
 func (r *mailWriteRun) journalMail(d *mailDelivery, kind string) string {
 	path := journalPathFor(r.native)
 	line, err := core.SendJournalLine(nowISO(r.native), demoJournalKind(d.plan.provider, kind), core.MailJournalTarget(d.messageID()), d.approval, d.text)
@@ -221,7 +211,6 @@ func (r *mailWriteRun) journalMail(d *mailDelivery, kind string) string {
 	return path
 }
 
-// completeMail records a mail that went out and answers it.
 func (r *mailWriteRun) completeMail(ctx context.Context, d *mailDelivery, sendID int64,
 	receipt core.MailReceipt) int {
 	tr := r.native.rt.tr
@@ -256,8 +245,7 @@ func (r *mailWriteRun) completeMail(ctx context.Context, d *mailDelivery, sendID
 		r.stdout, r.stderr)
 }
 
-// mailMemoryPrompts is the trailing block of the send, nil when nothing is prompted. A failure is a warning: it never
-// fails a send that went out.
+// A failure is a warning: it never fails a send that went out.
 func (r *mailWriteRun) mailMemoryPrompts(ctx context.Context, d *mailDelivery,
 	deferred *core.OwedQualifications) *core.OrderedObject {
 	if r.seal != core.SealNone { // nothing is asked to be remembered about a sealed person

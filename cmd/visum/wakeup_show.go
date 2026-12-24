@@ -1,8 +1,5 @@
-// The native `visum wakeup show` command (ported from `reveil_voir` in `services_etat.py`): the first
-// call after a wake-up. It gives the reason, every message with its whole text, the groups still to decide,
-// the messages already seen again, the `to_know` block of each conversation and the required actions. It
-// WRITES on the first call: the wake-up is taken into account (before the blocks are read) and the rules
-// shown are recorded (after); a second call writes nothing. Nothing is cut to a preview.
+// WRITES on the first call: the wake-up is taken into account (before the blocks are read) and the rules shown
+// are recorded (after); a second call writes nothing. Nothing is cut to a preview.
 package main
 
 import (
@@ -15,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// wakeupShowDecl declares `wakeup show <number> [--full-rules]`.
 func wakeupShowDecl() verbDecl {
 	return verbDecl{
 		internal: "reveil voir", //nolint:misspell // internal command name, translated at the boundary
@@ -27,7 +23,6 @@ func wakeupShowDecl() verbDecl {
 	}
 }
 
-// wakeupShowVerb answers `wakeup show` (`reveil_voir`).
 func wakeupShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	id, err := parseStrictInt(strings.TrimSpace(v.pos(0)))
 	if err != nil {
@@ -56,7 +51,6 @@ func wakeupShowVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, wakeupShowObject(res, native), res.Warnings, wantJSON, stdout, stderr)
 }
 
-// wakeupShowObject is the answer, its keys in the reference's order.
 func wakeupShowObject(res store.WakeupShowResult, native nativeRead) core.Value {
 	loc, w := native.rt.loc, res.Wakeup
 	obj := core.NewOrderedObject(

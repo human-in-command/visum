@@ -1,6 +1,4 @@
-// The `levels` block of `state` (visum#908): the levels chosen for the parts of the accounts, the rights the stored
-// connection holds beyond them, and who holds each part back. Read from the configuration and the vault, without a
-// call. Absent when no account chose a level.
+// Read from the configuration and the vault without a call; absent when no account chose a level.
 
 package main
 
@@ -12,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// withLevelsBlock lays the levels block on the data of `state`, and warns when the rights are wider than the levels.
 func withLevelsBlock(data core.Value, native nativeRead, warnings *[]string) core.Value {
 	tr := native.rt.tr
 	*warnings = append(*warnings, levelWarnings(native)...)

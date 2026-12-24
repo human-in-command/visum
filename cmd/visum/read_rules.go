@@ -1,6 +1,3 @@
-// The native rules family (issues #401, #439, #440, #441, #485): `rule add`, `rule list` (the seven
-// target filters included), `rule show`, `rule attach`, `rule confirm`, `rule remove`, `follow list`,
-// and the wake-up pace listing under the `wakeup` group.
 package main
 
 import (
@@ -16,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// ruleTargetRefusal is a target-filter refusal of `rule list`, carrying its catalogue code.
 type ruleTargetRefusal struct {
 	code   string
 	reason string
@@ -24,7 +20,6 @@ type ruleTargetRefusal struct {
 
 func (e *ruleTargetRefusal) Error() string { return e.reason }
 
-// ruleListLeaf is `rule list`.
 func ruleListLeaf() verbDecl {
 	listOpts := append([]optDecl{{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments, help: "arg.rule lister.moment"}},
 		ruleTargetOptions("arg.rule lister")...)
@@ -40,7 +35,6 @@ func ruleListLeaf() verbDecl {
 	}
 }
 
-// ruleShowLeaf is `rule show`.
 func ruleShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "rule voir", //nolint:misspell // internal command name, translated at the boundary
@@ -49,7 +43,6 @@ func ruleShowLeaf() verbDecl {
 	}
 }
 
-// ruleListVerb answers `rule list` natively.
 func ruleListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
@@ -91,7 +84,6 @@ func ruleListVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return succeed(native, internal, data, sink.lines, wantJSON, stdout, stderr)
 }
 
-// ruleShowVerb answers `rule show` natively.
 func ruleShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	id := v.posInt(0)
@@ -131,7 +123,6 @@ func ruleShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return succeed(native, internal, core.ObjectValue(obj), nil, wantJSON, stdout, stderr)
 }
 
-// ruleOriginValue is one `origine` of `rule show`.
 func ruleOriginValue(origin *store.RuleOrigin) core.Value {
 	return objectOf(
 		fld("table", core.StringValue(origin.Table)),
@@ -140,7 +131,6 @@ func ruleOriginValue(origin *store.RuleOrigin) core.Value {
 	)
 }
 
-// ruleAncestryValue is one replaced rule of `rule show` (`_ascendance`).
 func ruleAncestryValue(line store.RuleAncestryLine) core.Value {
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(line.ID)),
@@ -165,8 +155,6 @@ func ruleAncestryValue(line store.RuleAncestryLine) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// resolveRuleTargets resolves the target filters of `rule list` in the OPTIONS_AXE order of the
-// reference, deduping each axis the way `_cibles` does.
 func resolveRuleTargets(native nativeRead, v *leafValues) (core.RuleTargetSet, *ruleTargetRefusal, error) {
 	var targets core.RuleTargetSet
 	axes := []struct {
@@ -210,7 +198,6 @@ func resolveRuleTargets(native nativeRead, v *leafValues) (core.RuleTargetSet, *
 	return targets, nil, nil
 }
 
-// entityRefusal builds the `_unique` refusal of one axis.
 func entityRefusal(native nativeRead, genreKey, ref string, candidates []string) *ruleTargetRefusal {
 	tr := native.rt.tr
 	genre := tr.T(genreKey)
@@ -223,13 +210,11 @@ func entityRefusal(native nativeRead, genreKey, ref string, candidates []string)
 			core.StringParam("candidats", strings.Join(candidates, "; ")))} //nolint:misspell // locale parameter name shared with Python
 }
 
-// personNotFoundRefusal is the `personne_introuvable` refusal naming a reference.
 func personNotFoundRefusal(native nativeRead, ref string) *ruleTargetRefusal {
 	return &ruleTargetRefusal{code: "personne_introuvable", //nolint:misspell // internal error code
 		reason: native.rt.tr.T("msg.services_memoire.person_not_found", core.StringParam("ref", ref))}
 }
 
-// ambiguousPersonRefusal rebuilds the candidate list of an ambiguous person reference.
 func ambiguousPersonRefusal(native nativeRead, ref string) *ruleTargetRefusal {
 	tr := native.rt.tr
 	candidateList := ""
@@ -248,7 +233,6 @@ func ambiguousPersonRefusal(native nativeRead, ref string) *ruleTargetRefusal {
 		reason: tr.T("msg.services_memoire.ambiguous_person", core.StringParam("ref", ref), core.StringParam("candidats", candidateList))} //nolint:misspell // locale parameter name shared with Python
 }
 
-// resolveRulePerson is the exact person resolution of `services_rule.cible`.
 func resolveRulePerson(native nativeRead, ref string) (int64, *ruleTargetRefusal, error) {
 	result, err := native.db.PersonShow(context.Background(), ref, native.rt.loc)
 	if err != nil {
@@ -274,8 +258,7 @@ func resolveRulePerson(native nativeRead, ref string) (int64, *ruleTargetRefusal
 	return result.Profile.ID, nil, nil
 }
 
-// rulePersonScore is the search score of one person for a reference, 0 when the search misses it:
-// the exact write resolution refuses an approximate match below a perfect score.
+// 0 when the search misses or fails: a write then refuses the match as approximate.
 func rulePersonScore(native nativeRead, ref string, id int64) float64 {
 	hits, err := native.db.PersonSearch(context.Background(), ref, nil, native.rt.loc)
 	if err != nil {
@@ -289,7 +272,6 @@ func rulePersonScore(native nativeRead, ref string, id int64) float64 {
 	return 0
 }
 
-// resolveRuleGroup is the group resolution of `services_rule.cible`.
 func resolveRuleGroup(native nativeRead, ref string) (int64, *ruleTargetRefusal, error) {
 	profile, err := native.db.GroupShow(context.Background(), ref, nowISO(native), native.rt.loc)
 	if err != nil {
@@ -308,7 +290,6 @@ func resolveRuleGroup(native nativeRead, ref string) (int64, *ruleTargetRefusal,
 	return profile.ID, nil, nil
 }
 
-// resolveRuleTopic is the topic resolution of `services_regles.trouver_sujet`.
 func resolveRuleTopic(native nativeRead, ref string) (int64, *ruleTargetRefusal, error) {
 	result, err := native.db.TopicList(context.Background(), "")
 	if err != nil {
@@ -356,7 +337,6 @@ func resolveRuleTopic(native nativeRead, ref string) (int64, *ruleTargetRefusal,
 	return matches[0].ID, nil, nil
 }
 
-// resolveRuleChannel is the conversation resolution of `services_regles.trouver_canal`.
 func resolveRuleChannel(native nativeRead, ref string) (int64, *ruleTargetRefusal, error) {
 	big := 1000000
 	result, err := native.db.ChannelList(context.Background(), store.ChannelListOptions{
@@ -411,7 +391,6 @@ func resolveRuleChannel(native nativeRead, ref string) (int64, *ruleTargetRefusa
 	return matches[0].ID, nil, nil
 }
 
-// isAllDigits reports whether text is a non-empty run of digits.
 func isAllDigits(text string) bool {
 	if text == "" {
 		return false
@@ -424,7 +403,6 @@ func isAllDigits(text string) bool {
 	return true
 }
 
-// followListLeaf is `follow list`.
 func followListLeaf() verbDecl {
 	return verbDecl{
 		internal: "suivi lister", //nolint:misspell // internal command name, translated at the boundary
@@ -435,7 +413,6 @@ func followListLeaf() verbDecl {
 	}
 }
 
-// followListVerb answers `follow list` natively.
 func followListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.FollowList(context.Background(), v.flag("toutes")) //nolint:misspell // internal dest name
@@ -457,7 +434,6 @@ func followListVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// paceLineValue formats one wake-up pace for JSON output.
 func paceLineValue(line store.PaceLine) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(line.ID)),
@@ -469,7 +445,6 @@ func paceLineValue(line store.PaceLine) core.Value {
 	)
 }
 
-// paceListVerb answers `wakeup pace list` natively.
 func paceListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.PaceList(context.Background(), nowISO(native), native.rt.loc)
@@ -487,7 +462,6 @@ func paceListVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// ruleTargetAxisInternal is the internal name of one English target axis of a shown rule.
 func ruleTargetAxisInternal(axis string) string {
 	switch axis {
 	case "conversation":
@@ -511,8 +485,7 @@ func ruleTargetAxisInternal(axis string) string {
 	}
 }
 
-// orderedRuleAxes lists the target axes of a shown rule in the order of its stored target rows (the order
-// Python's dict keeps); axes the order does not name follow, sorted.
+// Axes follow the order of the stored target rows, which the output keeps; unnamed ones follow, sorted.
 func orderedRuleAxes(rule store.RuleLine) []string {
 	axes := make([]string, 0, len(rule.Targets))
 	seen := map[string]bool{}

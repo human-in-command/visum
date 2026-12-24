@@ -46,8 +46,6 @@ func TestCalendarTargets(t *testing.T) {
 	}
 }
 
-// A declined invitation goes to its organizer alone: a sealed guest does not stop the pre-flight, a sealed organizer
-// does (#931).
 func TestCalendarPreflightTarget(t *testing.T) {
 	organizer, guest := int64(1), int64(2)
 	event := &core.AgendaEvent{OrganizerID: &organizer}

@@ -1,9 +1,4 @@
-// The native `visum connection` command (ported from `cmd_connexion` of `assistant/services_connexion.py`
-// and `assistant/coffre.py`): manages `--settings` (reading KEY=VALUE lines on stdin without echo),
-// `--import-files` (migrating legacy `token.json` / `app.env` files into the SQLite vault), and
-// `--state` (offline token scopes, validity, expiry, and stored setting key names). Gmail (loopback
-// PKCE, issue #576) and Microsoft 365 (device code, issue #557) sign in natively; IMAP, the SMS
-// gateway, WhatsApp and Google Messages are checked live by their adapter (issue #611).
+// `connection --settings` reads its KEY=VALUE lines on stdin without echo: they hold secrets.
 package main
 
 import (
@@ -22,14 +17,12 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// readSettingsInput reads settings lines from stdin (overridden in unit tests).
 var readSettingsInput = func(prompt string, stderr io.Writer) (string, error) {
 	return platform.ReadSettingsInput(os.Stdin, prompt, stderr)
 }
 
-// readSignInPaste watches stdin for the callback address the owner may paste when the browser sits on another
-// machine (overridden in unit tests). The channel closes when stdin ends; only a line carrying a code or an error
-// is forwarded, and the address is never logged.
+// The owner may paste the callback address when the browser sits on another machine. Only a line carrying
+// a code or an error is forwarded, and the address is never logged.
 var readSignInPaste = func() <-chan string {
 	pasted := make(chan string, 1)
 	go func() {
@@ -50,7 +43,6 @@ var readSignInPaste = func() <-chan string {
 	return pasted
 }
 
-// connectionDecl declares the flags accepted by `visum connection`.
 func connectionDecl() verbDecl {
 	return verbDecl{
 		internal: "connexion", //nolint:misspell // internal command name, translated at the boundary
@@ -68,7 +60,6 @@ func connectionDecl() verbDecl {
 	}
 }
 
-// nonEmptyPtr returns a pointer to s when s is non-empty, nil otherwise.
 func nonEmptyPtr(s string) *string {
 	if s == "" {
 		return nil
@@ -76,7 +67,6 @@ func nonEmptyPtr(s string) *string {
 	return &s
 }
 
-// legacyImportWarnings formats import facts as CLI warnings (`coffre.texte_reprise`).
 func legacyImportWarnings(facts []store.ImportFact, tr *core.Translator) []string {
 	warnings := make([]string, 0, len(facts))
 	for _, fact := range facts {
@@ -92,8 +82,7 @@ func legacyImportWarnings(facts []store.ImportFact, tr *core.Translator) []strin
 	return warnings
 }
 
-// autoImportDefaultDB imports legacy credential files when the opened database is the user's
-// default database (`cli.py` startup takeover).
+// Legacy credential files are imported only into the user's default database.
 func autoImportDefaultDB(ctx context.Context, native nativeRead) ([]string, error) {
 	dbPath, err := native.db.DatabaseListPath(ctx)
 	if err != nil || dbPath == "" {
@@ -112,7 +101,6 @@ func autoImportDefaultDB(ctx context.Context, native nativeRead) ([]string, erro
 	return legacyImportWarnings(facts, native.rt.tr), nil
 }
 
-// connectionVerb runs `visum connection` after argument parsing and DB opening.
 func connectionVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	tr := native.rt.tr
@@ -139,7 +127,6 @@ func connectionVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return connectionInspectOrDelegate(ctx, native, v, internal, target, isTrial, wantJSON, stdout, stderr)
 }
 
-// connectionVaultWrite handles `--import-files` and `--settings`.
 func connectionVaultWrite(ctx context.Context, native nativeRead, v *leafValues, internal string,
 	target core.ConnectionTarget, isTrial, wantJSON bool, stdout, stderr io.Writer) int {
 	tr := native.rt.tr
@@ -199,8 +186,6 @@ func connectionVaultWrite(ctx context.Context, native nativeRead, v *leafValues,
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
-// connectionInspectOrDelegate answers `connection` natively for every built-in connector and refuses any
-// unknown or external connector as `config_invalid`.
 func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leafValues, internal string,
 	target core.ConnectionTarget, isTrial, wantJSON bool, stdout, stderr io.Writer) int {
 	tr := native.rt.tr
@@ -229,7 +214,7 @@ func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leaf
 			return connectionM365SignIn(ctx, native, internal, target, wantJSON, stdout, stderr)
 		}
 	}
-	// The takeover of the legacy credential files runs before the settings are read, as at the reference's startup.
+	// The takeover of the legacy credential files runs before the settings are read.
 	var warnings []string
 	if !isTrial {
 		imported, ierr := autoImportDefaultDB(ctx, native)
@@ -259,15 +244,11 @@ func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leaf
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
-// gmailSignInConnector is the loopback PKCE sign-in the Gmail adapter answers with.
 type gmailSignInConnector interface {
 	SignInWithPaste(ctx context.Context, show func(line string), pasted <-chan string) (core.ConnectorRights, error)
 }
 
-// connectionGmailSignIn answers `connection --connector gmail` (and `--account`) natively: the OAuth 2.0
-// loopback PKCE flow of the adapter, the URL and the wait said on stderr, the pasted callback address accepted,
-// and the answer of the reference (`connecter` of `assistant/connecteurs/gmail/connexion.py`): connected, where the
-// token is stored, the rights it grants, and the send mode. No secret is ever printed or logged.
+// No secret is ever printed or logged.
 func connectionGmailSignIn(ctx context.Context, native nativeRead, internal string,
 	target core.ConnectionTarget, wantJSON bool, stdout, stderr io.Writer) int {
 	conn, err := openNamedConnector(native, gmail.Name, target.Account)
@@ -298,16 +279,11 @@ func connectionGmailSignIn(ctx context.Context, native nativeRead, internal stri
 	return finishNativeSignIn(ctx, native, internal, gmail.Name, target, gmailConnectionRights, true, wantJSON, stdout, stderr)
 }
 
-// m365SignInEnvironment builds the connector environment for `connection --connector m365` (overridden
-// in unit tests to inject an in-memory HTTP transport and advancing clock without touching the network).
 var m365SignInEnvironment = func(native nativeRead) connectors.Environment {
 	return connectors.Environment{Config: native.conf, Clock: collectClock{}, Translator: native.rt.tr}
 }
 
-// connectionM365SignIn answers `connection --connector m365` (and `--account`) natively: the OAuth 2.0
-// device-code flow of the adapter (`core.ConnectorSignIn`), the URL and code written on stderr, and the
-// answer of the reference (`cmd_connexion` of `assistant/connecteurs/m365/connexion.py`): connected, where
-// the token is stored, and the rights it grants. No secret or device code is ever printed or logged.
+// No secret or device code is ever printed or logged.
 func connectionM365SignIn(ctx context.Context, native nativeRead, internal string,
 	target core.ConnectionTarget, wantJSON bool, stdout, stderr io.Writer) int {
 	registry, err := newConnectorRegistry(native.rt.tr, false)
@@ -332,8 +308,6 @@ func connectionM365SignIn(ctx context.Context, native nativeRead, internal strin
 	return finishNativeSignIn(ctx, native, internal, m365.Name, target, m365ConnectionRights, false, wantJSON, stdout, stderr)
 }
 
-// finishNativeSignIn reads the stored token state and vault path after a native sign-in and renders the
-// reference answer (`connecte`, `stockage`, `droits`, plus `envoi` when the connector carries one).
 func finishNativeSignIn(ctx context.Context, native nativeRead, internal, provider string,
 	target core.ConnectionTarget, rightsFn func(*store.ConnectionStateResult) core.OrderedObject,
 	includeSend, wantJSON bool, stdout, stderr io.Writer) int {
@@ -362,8 +336,7 @@ func finishNativeSignIn(ctx context.Context, native nativeRead, internal, provid
 	return succeed(native, internal, core.ObjectValue(data), levelWarnings(native), wantJSON, stdout, stderr)
 }
 
-// m365ConnectionRights is the `droits` object of the Microsoft 365 connection answers: validity, expiry,
-// scopes, and problem of the stored token — never the token itself.
+// Never the token itself.
 func m365ConnectionRights(res *store.ConnectionStateResult) core.OrderedObject {
 	return core.NewOrderedObject(
 		fld("valide", core.BoolValue(res.Valid)),
@@ -373,8 +346,7 @@ func m365ConnectionRights(res *store.ConnectionStateResult) core.OrderedObject {
 	)
 }
 
-// gmailConnectionRights is the `droits` object of the Gmail connection answers: validity, expiry, scopes,
-// calendar scope, and problem of the stored token — never the token itself.
+// Never the token itself.
 func gmailConnectionRights(res *store.ConnectionStateResult) core.OrderedObject {
 	obj := core.NewOrderedObject(
 		fld("valide", core.BoolValue(res.Valid)),
@@ -389,7 +361,6 @@ func gmailConnectionRights(res *store.ConnectionStateResult) core.OrderedObject 
 	return obj
 }
 
-// renderConnectionState turns a ConnectionStateResult into the internal JSON value for Translate.
 func renderConnectionState(res *store.ConnectionStateResult) core.Value {
 	switch res.Kind {
 	case "demo":
@@ -432,8 +403,6 @@ func renderConnectionState(res *store.ConnectionStateResult) core.Value {
 	}
 }
 
-// settingsConnectionRights is the `droits` object of the connectors configured by settings alone (IMAP, SMS gateway,
-// WhatsApp, Google Messages): no expiry, and the account, send mode or number once the settings are valid.
 func settingsConnectionRights(res *store.ConnectionStateResult) core.OrderedObject {
 	rights := core.NewOrderedObject(
 		fld("valide", core.BoolValue(res.Valid)),

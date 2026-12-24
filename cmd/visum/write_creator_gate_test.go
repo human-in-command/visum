@@ -1,6 +1,3 @@
-// The rows whose creating key a write is checked against (#796), read from the real declarations of the commands. No
-// database is opened.
-
 //nolint:misspell // the internal command names are French, byte for byte
 package main
 

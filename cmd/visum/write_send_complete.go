@@ -1,9 +1,3 @@
-// The completion of a native `send` whose write went out (ported from the end of `cmd_envoyer` in
-// `assistant/services_envoi.py`, and of `envoyer` in `assistant/services_chat.py` for a first message): the line of the write journal, then one transaction that records the send, then the
-// answer: the report owed to the owner, the follow-up a commitment asks, the reminder of the qualifications still owed
-// and the memory prompts, which never fail the send. The report of an automatic send is planned before the
-// reservation, and posted after the send is recorded (write_send_report.go).
-
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
 
@@ -15,15 +9,13 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// sendReportPlan is the report owed after the send (`compte_rendu`), nil for a send the owner validated, and whether
-// it goes right after the send.
+// nil report for a send the owner validated
 type sendReportPlan struct {
 	report *core.SendReport
 	post   bool
 }
 
-// planReport plans the report of the send and validates `[notification] mode` before reservation when a report
-// will post.
+// planned, and `[notification] mode` validated, before the reservation
 func (r *sendRun) planReport(ctx context.Context, c *sendCheck) (sendReportPlan, error) {
 	if !c.autoWay {
 		return sendReportPlan{}, nil
@@ -54,8 +46,7 @@ func (r *sendRun) planReport(ctx context.Context, c *sendCheck) (sendReportPlan,
 	return plan, nil
 }
 
-// complete records a send that went out and answers it. The journal line comes first: a journal that cannot be
-// written is a warning, the database records the send.
+// the journal line comes first; a journal that cannot be written is a warning, the database records the send
 func (r *sendRun) complete(ctx context.Context, c *sendCheck, d *sendDelivery, receipt core.WriteReceipt,
 	plan sendReportPlan) int {
 	tr := r.native.rt.tr
@@ -108,8 +99,7 @@ func (r *sendRun) complete(ctx context.Context, c *sendCheck, d *sendDelivery, r
 		core.SendDoneValue(r.summaryOf(c), answer, tr)), r.warnings, r.wantJSON, r.stdout, r.stderr)
 }
 
-// memoryPrompts is the trailing block of the send (`pour_envoi`), nil when nothing is prompted. A failure is a
-// warning: it never fails a send that went out (`_essayer`).
+// nil when nothing is prompted; a failure is a warning, it never fails a send that went out
 func (r *sendRun) memoryPrompts(ctx context.Context, c *sendCheck, messageID *int64,
 	deferred *core.OwedQualifications) *core.OrderedObject {
 	if r.seal != core.SealNone { // nothing is asked to be remembered about a sealed person

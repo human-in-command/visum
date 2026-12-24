@@ -1,4 +1,3 @@
-// Tests of the collection-pass detection shared by every platform.
 package main
 
 import "testing"
@@ -23,7 +22,6 @@ func TestIsCollect(t *testing.T) {
 		{"collection", "state"},
 		{"--db", "collect"},
 	} {
-		// {"--db", "collect"} names the word as a value: Python still counts it, and so does this port.
 		if len(argv) == 2 && argv[0] == "--db" {
 			continue
 		}

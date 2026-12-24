@@ -1,5 +1,3 @@
-// The native `visum space` commands (`space list`): read-only listing of each active space (id, slug,
-// name, category) and its active accounts (slug, connector).
 package main
 
 import (
@@ -10,7 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// spaceListLeaf is `space list`.
 func spaceListLeaf() verbDecl {
 	return verbDecl{
 		internal: "espace lister", //nolint:misspell // internal command name, translated at the boundary
@@ -19,7 +16,6 @@ func spaceListLeaf() verbDecl {
 	}
 }
 
-// spaceListVerb answers `space list`.
 func spaceListVerb(native nativeRead, _ *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	result, err := native.db.SpaceList(context.Background())
 	if err != nil {
@@ -28,7 +24,6 @@ func spaceListVerb(native nativeRead, _ *leafValues, internal string, wantJSON b
 	return succeed(native, internal, spaceListData(result), nil, wantJSON, stdout, stderr)
 }
 
-// spaceListData formats SpaceListResult into the internal payload translated at the output boundary.
 func spaceListData(result store.SpaceListResult) core.Value {
 	spaces := make([]core.Value, len(result.Spaces))
 	for i, space := range result.Spaces {

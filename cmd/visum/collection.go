@@ -1,7 +1,3 @@
-// The native `visum collection` commands: `collection state` (from `cmd_etat` of
-// `services_collecte.py`), `collection backfill-accounts` (from `comptes_reprendre` of
-// `services_comptes.py`), `collection seed` (from `cmd_amorcer`, collection_seed.go) and
-// `collection history` (from `cmd_historique`, collection_history.go).
 package main
 
 import (
@@ -15,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// collectionStateLeaf is `collection state`.
 func collectionStateLeaf() verbDecl {
 	return verbDecl{
 		internal: "collecte etat", //nolint:misspell // internal command name, translated at the boundary
@@ -28,7 +23,6 @@ func collectionStateLeaf() verbDecl {
 	}
 }
 
-// collectionFillGapsLeaf is `collection fill-gaps`.
 func collectionFillGapsLeaf() verbDecl {
 	return verbDecl{
 		internal: "collecte remplir-trous", //nolint:misspell // internal command name, translated at the boundary
@@ -41,7 +35,6 @@ func collectionFillGapsLeaf() verbDecl {
 	}
 }
 
-// collectionBackfillAccountsLeaf is `collection backfill-accounts`.
 func collectionBackfillAccountsLeaf() verbDecl {
 	return verbDecl{
 		internal: "collecte comptes-reprendre", //nolint:misspell // internal command name, translated at the boundary
@@ -55,7 +48,6 @@ func collectionBackfillAccountsLeaf() verbDecl {
 	}
 }
 
-// collectionSeedLeaf is `collection seed`.
 func collectionSeedLeaf() verbDecl {
 	return verbDecl{
 		internal: "collecte amorcer", //nolint:misspell // internal command name, translated at the boundary
@@ -71,7 +63,6 @@ func collectionSeedLeaf() verbDecl {
 	}
 }
 
-// collectionHistoryLeaf is `collection history`.
 func collectionHistoryLeaf() verbDecl {
 	return verbDecl{
 		internal: "collecte historique", //nolint:misspell // internal command name, translated at the boundary
@@ -98,7 +89,6 @@ func collectionHistoryLeaf() verbDecl {
 	}
 }
 
-// collectionStateVerb answers `collection state`: a read-only status of the collection.
 func collectionStateVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
@@ -158,7 +148,7 @@ func collectionStateVerb(native nativeRead, v *leafValues, internal string, want
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// collectionPassesLimit reads --passes the way the reference does: absent or 0 means the default 10.
+// --passes absent or 0 means the default of 10.
 func collectionPassesLimit(v *leafValues) int64 {
 	n, ok := v.intValue("passes")
 	if !ok || n == 0 {
@@ -167,7 +157,6 @@ func collectionPassesLimit(v *leafValues) int64 {
 	return n
 }
 
-// collectionInSlot reports whether the call stands in the general collection window (`_creneau`).
 func collectionInSlot(native nativeRead) bool {
 	start, end, weekdaysOnly, err := core.CollectionWindow(native.conf)
 	if err != nil {
@@ -176,7 +165,6 @@ func collectionInSlot(native nativeRead) bool {
 	return core.InWindow(native.now, native.rt.loc, start, end, weekdaysOnly)
 }
 
-// collectionCursors reads the `etat` cursor row of the active account and builds the cursors block.
 func collectionCursors(native nativeRead) (core.Value, error) {
 	ctx := context.Background()
 	system := activeSystemOf(native.conf)
@@ -215,8 +203,6 @@ func collectionCursors(native nativeRead) (core.Value, error) {
 	), nil
 }
 
-// collectionPassesValue builds the passes block: newest first, with the pass kind from the stored
-// connector label and the error text truncated to 200 characters.
 func collectionPassesValue(native nativeRead, passes []store.CollectionPass) core.Value {
 	items := make([]core.Value, len(passes))
 	for i, pass := range passes {
@@ -251,7 +237,6 @@ func collectionPassesValue(native nativeRead, passes []store.CollectionPass) cor
 	return core.ListValue(items)
 }
 
-// hotChannelsValue builds the hot chats block.
 func hotChannelsValue(native nativeRead, channels []store.StateHotChannel) core.Value {
 	items := make([]core.Value, len(channels))
 	for i, channel := range channels {
@@ -264,7 +249,6 @@ func hotChannelsValue(native nativeRead, channels []store.StateHotChannel) core.
 	return core.ListValue(items)
 }
 
-// reactiveChannelsValue builds the reactive channels block.
 func reactiveChannelsValue(native nativeRead, channels []store.StateReactiveChannel) core.Value {
 	items := make([]core.Value, len(channels))
 	for i, channel := range channels {
@@ -277,7 +261,6 @@ func reactiveChannelsValue(native nativeRead, channels []store.StateReactiveChan
 	return core.ListValue(items)
 }
 
-// accountCoverageValue builds the accounts coverage block.
 func accountCoverageValue(native nativeRead, accounts []store.CoverageAccount) core.Value {
 	items := make([]core.Value, len(accounts))
 	for i, account := range accounts {
@@ -291,7 +274,7 @@ func accountCoverageValue(native nativeRead, accounts []store.CoverageAccount) c
 	return core.ListValue(items)
 }
 
-// collectionBackfillVerb answers `collection backfill-accounts`: dry run by default, --apply writes.
+// A dry run by default: only --apply writes.
 func collectionBackfillVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	dryRun, apply := v.flag("a_sec"), v.flag("appliquer")
@@ -339,7 +322,7 @@ func collectionBackfillVerb(native nativeRead, v *leafValues, internal string, w
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// stringList decodes a JSON string array cursor section, nil when absent.
+// nil when the section is absent or unreadable.
 func stringList(raw json.RawMessage) []string {
 	if raw == nil {
 		return nil
@@ -351,7 +334,6 @@ func stringList(raw json.RawMessage) []string {
 	return out
 }
 
-// objectKeys lists the keys of a JSON object cursor section.
 func objectKeys(raw json.RawMessage) []string {
 	var out map[string]json.RawMessage
 	if raw == nil || json.Unmarshal(raw, &out) != nil {
@@ -364,12 +346,10 @@ func objectKeys(raw json.RawMessage) []string {
 	return keys
 }
 
-// conversationCount counts the conversations of the chats cursor section.
 func conversationCount(raw json.RawMessage) int {
 	return len(slices.DeleteFunc(objectKeys(raw), func(key string) bool { return key == core.CursorFloorKey }))
 }
 
-// cursorNotesLists is the decoded notes cursor section: one list per chat ref.
 func cursorNotesLists(raw json.RawMessage) map[string][]json.RawMessage {
 	out := map[string][]json.RawMessage{}
 	if raw == nil || json.Unmarshal(raw, &out) != nil {
@@ -378,14 +358,13 @@ func cursorNotesLists(raw json.RawMessage) map[string][]json.RawMessage {
 	return out
 }
 
-// sortedCursorKeys lists the keys of a JSON object cursor section, sorted.
 func sortedCursorKeys(raw json.RawMessage) []string {
 	keys := objectKeys(raw)
 	slices.Sort(keys)
 	return keys
 }
 
-// truncateText cuts a text at max characters (Python string slicing).
+// max counts characters, not bytes.
 func truncateText(s string, max int) string {
 	if max <= 0 {
 		return ""

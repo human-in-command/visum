@@ -1,6 +1,3 @@
-// Pure tests of the trust posture block (#743): its shape and English keys, the facts it carries for open and
-// protected modes, declared and verified approvals, and the caps and attachment block it shares with `state`. No
-// database, no server, no file: the block is built from values.
 package main
 
 import (
@@ -12,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// postureObject reads one block value as its object, failing the test when it is not one.
 func postureObject(t *testing.T, v core.Value) core.OrderedObject {
 	t.Helper()
 	if v.Kind != core.ValueObject {

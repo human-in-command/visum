@@ -1,7 +1,5 @@
-// The native note and log writes (ported from `note_ajouter`, `note_retirer` and `journal_ajouter`
-// of `assistant/services_memoire.py`, issue #442): `note add`, `note remove` and `log add`. The
-// reference order is kept exactly: the scope is read, its object must be there, the text must be
-// there, then the approval gate runs before anything is written.
+// The reference order is kept exactly: scope read, its object there, text there, then the approval gate,
+// which runs before anything is written.
 
 //nolint:misspell // the internal command and dest names of the registry are French, byte for byte
 package main
@@ -18,7 +16,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// noteAddDecl is the native `note add <on> <text> [--author ...] [--source ...] [--approval ...]`.
 func noteAddDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{
@@ -34,9 +31,8 @@ func noteAddDecl() commandDecl {
 	}
 }
 
-// noteAddVerb answers `note add` (`note_ajouter`): the owner's approval is required of the owner's
-// own note, never of the assistant's; an assistant note on an attachment takes the place of the
-// previous one.
+// The owner's approval is required of the owner's own note, never of the assistant's; an assistant note on an
+// attachment takes the place of the previous one.
 func noteAddVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	on := v.pos(0)
 	table, id, err := core.ParseScopeRef(on)
@@ -96,7 +92,6 @@ func noteAddVerb(native nativeRead, v *leafValues, internal string, wantJSON boo
 	return succeed(native, internal, objectOf(fields...), originWarnings, wantJSON, stdout, stderr)
 }
 
-// noteRemoveDecl is the native `note remove <id> [--reason ...] [--approval ...]`.
 func noteRemoveDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.note remove.id"}},
@@ -107,9 +102,8 @@ func noteRemoveDecl() commandDecl {
 	}
 }
 
-// noteRemoveVerb answers `note remove` (`note_retirer`): a note is knowledge of the base, removing
-// one is a correction, so the owner's verified word is always required — except when the note is
-// already retired, which changes nothing and is answered as such.
+// Removing a note corrects the base's knowledge, so the owner's verified word is always required,
+// except on an already retired note, which changes nothing.
 func noteRemoveVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	id := v.posInt(0)
 	note, err := native.db.NoteFind(context.Background(), id)
@@ -145,8 +139,6 @@ func noteRemoveVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// logAddDecl is the native
-// `log add <title> [--type ...] [--text ...] [--person ...] [--case ...] [--topic ...] [--message ...] [--ticket ...] [--date ...] [--approval ...]`.
 func logAddDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "title", required: true, help: "arg.log add.title"}},
@@ -164,9 +156,7 @@ func logAddDecl() commandDecl {
 	}
 }
 
-// logAddVerb answers `log add` (`journal_ajouter`): the title must be there, every reference is
-// resolved exactly (a person may resolve fuzzily, with a warning), and the owner's approval stays
-// optional — but a given one must be verifiable and is traced with the entry.
+// The owner's approval stays optional, but a given one must be verifiable and is traced with the entry.
 func logAddVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	title := pythonStrip(v.pos(0))
 	if title == "" {
@@ -221,8 +211,6 @@ func logAddVerb(native nativeRead, v *leafValues, internal string, wantJSON bool
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
-// logAddCaseID reads `log add --case` (`trouver` on the dossier table): a numeric reference of a case
-// that is there.
 func logAddCaseID(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) (int64, int, bool) {
 	raw := v.text("dossier") //nolint:misspell // internal dest name
@@ -232,7 +220,6 @@ func logAddCaseID(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return caseIDOfRef(native, raw, internal, wantJSON, stdout, stderr)
 }
 
-// caseIDOfRef resolves a case reference (`trouver` on the dossier table): numeric, and there.
 func caseIDOfRef(native nativeRead, raw, internal string, wantJSON bool,
 	stdout, stderr io.Writer) (int64, int, bool) {
 	id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
@@ -251,7 +238,6 @@ func caseIDOfRef(native nativeRead, raw, internal string, wantJSON bool,
 	return id, 0, true
 }
 
-// logAddTopicID reads `log add --topic` (`trouver_sujet`): a slug or an id of a topic that is there.
 func logAddTopicID(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) (int64, int, bool) {
 	ref := v.text("sujet") //nolint:misspell // internal dest name
@@ -261,7 +247,6 @@ func logAddTopicID(native nativeRead, v *leafValues, internal string, wantJSON b
 	return topicIDOfRef(native, ref, internal, wantJSON, stdout, stderr)
 }
 
-// topicIDOfRef resolves a topic reference (`trouver_sujet`): a slug or an id of a topic that is there.
 func topicIDOfRef(native nativeRead, ref, internal string, wantJSON bool,
 	stdout, stderr io.Writer) (int64, int, bool) {
 	topic, err := native.db.TopicFindExact(context.Background(), ref)
@@ -276,8 +261,6 @@ func topicIDOfRef(native nativeRead, ref, internal string, wantJSON bool,
 	return topic.ID, 0, true
 }
 
-// logAddMessageID reads `log add --message` (`trouver` on the message table): a numeric reference of
-// a message that is there.
 func logAddMessageID(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) (int64, int, bool) {
 	raw := v.text("message")
@@ -299,8 +282,6 @@ func logAddMessageID(native nativeRead, v *leafValues, internal string, wantJSON
 	return id, 0, true
 }
 
-// noteTargetRefusal is the not-found refusal of the object a note scope names: the label of the
-// table, and its catalogue code (a person and a message have their own).
 func noteTargetRefusal(native nativeRead, table string, id int64) (string, string) {
 	reason := native.rt.tr.T("msg.services_memoire.not_found", //nolint:misspell // internal message key
 		core.StringParam("nom", native.rt.tr.TOr("label.table."+table, table)), core.IntParam("id", id)) //nolint:misspell // internal param name
@@ -314,14 +295,12 @@ func noteTargetRefusal(native nativeRead, table string, id int64) (string, strin
 	}
 }
 
-// numericIDReason is the refusal of a reference that must be a number and is not one.
 func numericIDReason(native nativeRead, label, raw string) string {
 	return native.rt.tr.T("msg.services_memoire.numeric_id_expected", //nolint:misspell // internal message key
 		core.StringParam("nom", label), core.StringParam("valeur", raw)) //nolint:misspell // internal param names
 }
 
-// localISOValue renders a stored UTC instant in the owner's zone (temps.heure_locale); a value that
-// reads as none is answered as written, a write never crashes on a bad row.
+// A value that reads as no instant is answered as written: a write never crashes on a bad row.
 func localISOValue(raw string, loc *time.Location) core.Value {
 	parsed, err := core.ParseUTC(raw)
 	if err != nil {

@@ -1,9 +1,5 @@
-// The native `visum collect` command (from `cmd_collecter` in `services_collecte.py`): one collection pass over the
-// accounts the filters name. This file decides: which accounts, which route, whether Python answers instead, and the
-// order of the refusals. Running one account is collect_account.go, the report is collect_report.go.
-//
-// The hand-over to Python is decided before anything is written, locked or printed: a call is never half native,
-// half Python.
+// The hand-over to Python is decided before anything is written, locked or printed: a call is never half
+// native, half Python.
 package main
 
 import (
@@ -17,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// collectDecl declares `collect [--teams | --chats] [--shadow] [--dry-run] [--force] [--no-conversation] [--quiet]` and its account filters.
 func collectDecl() verbDecl {
 	return verbDecl{
 		internal: "collecter", //nolint:misspell // internal command name, translated at the boundary
@@ -38,7 +33,6 @@ func collectDecl() verbDecl {
 	}
 }
 
-// collectCall is everything one call reads and decides, in the order it needs it.
 type collectCall struct {
 	native   nativeRead
 	v        *leafValues
@@ -59,7 +53,6 @@ type collectCall struct {
 	quiet    bool
 }
 
-// collectVerb answers `collect` (`cmd_collecter`).
 func collectVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	call := &collectCall{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr,
 		teams: v.flag("teams"), force: v.flag("force"), dryRun: v.flag("a_sec"), //nolint:misspell // internal dest name
@@ -67,7 +60,6 @@ func collectVerb(native nativeRead, v *leafValues, internal string, wantJSON boo
 	return call.runPass(context.Background())
 }
 
-// runPass is one pass: the hand-over, the plan, then the targets.
 func (c *collectCall) runPass(ctx context.Context) int {
 	if code, done := c.prepare(ctx); done {
 		return code
@@ -79,7 +71,6 @@ func (c *collectCall) runPass(ctx context.Context) int {
 	return c.execute(ctx, plan)
 }
 
-// prepare reads the configuration and decides the hand-over, before any write.
 func (c *collectCall) prepare(ctx context.Context) (int, bool) {
 	spaces, err := core.ReadSpaces(c.native.conf)
 	if err != nil {
@@ -109,7 +100,6 @@ func (c *collectCall) prepare(ctx context.Context) (int, bool) {
 	return 0, false
 }
 
-// handoverInput is what the hand-over decision reads: the configuration only.
 func (c *collectCall) handoverInput() core.CollectHandoverInput {
 	ported := map[string]bool{}
 	for _, name := range c.registry.Names() {
@@ -126,25 +116,22 @@ func (c *collectCall) handoverInput() core.CollectHandoverInput {
 	}
 }
 
-// notificationMode is `[notification] mode`, "" when it is unknown (the error comes later, when a notifier is needed).
+// "" when the mode is unknown: the error comes later, when a notifier is needed.
 func (c *collectCall) notificationMode() (string, error) {
 	return core.ConfiguredNotificationMode(c.native.conf, c.native.rt.tr)
 }
 
-// passMode is the mode of the call; the stored setting is read by the caller of the plan when it matters.
 func (c *collectCall) passMode() string {
 	stored, _, _ := c.native.db.Setting(context.Background(), "mode_collecte") //nolint:misspell // stored setting name shared with Python
 	return core.CollectMode(c.v.flag("ombre"), stored)                         //nolint:misspell // internal dest name
 }
 
-// filteredAccounts are the active accounts the CLI filters keep, in file order.
 func (c *collectCall) filteredAccounts() []core.Compte {
 	filter := core.AccountFilter{Space: c.v.text("espace"), Category: c.v.text("categorie"),
 		Account: c.v.text("compte"), Tool: c.v.text("outil"), Connector: c.v.text("connecteur")}
 	return core.FilterAccounts(c.spaces.Accounts, c.bySlug, filter, true)
 }
 
-// plan syncs the spaces and accounts, then decides which accounts to visit; a call with nothing to do answers here.
 func (c *collectCall) plan(ctx context.Context) (core.CollectPlan, int, bool) {
 	synced, err := c.native.db.SyncSpaceAccounts(ctx, c.spaces)
 	if err != nil {
@@ -176,8 +163,7 @@ func (c *collectCall) plan(ctx context.Context) (core.CollectPlan, int, bool) {
 	return plan, 0, false
 }
 
-// readsChats says whether the connector of an account reads chats: only a connector that says no is left out; one that
-// does not open stays in the pass, which says its error (`_sait_lire_chats`).
+// Only a connector that says no is left out: one that does not open stays in the pass, which says its error.
 func (c *collectCall) readsChats(account core.Compte) bool {
 	if core.PartOff(c.native.conf, account.Provider, core.PartChat) {
 		return false
@@ -189,26 +175,21 @@ func (c *collectCall) readsChats(account core.Compte) bool {
 	return conn.Capabilities().Chats
 }
 
-// environment is what an adapter is opened with; openConnector gives it the vault of its account.
 func (c *collectCall) environment() connectors.Environment {
 	return connectors.Environment{Config: c.native.conf, Clock: collectClock{},
 		Translator: c.native.rt.tr, Transport: processTransport()}
 }
 
-// collectClock is the real clock of the adapters.
 type collectClock struct{}
 
-// Now is the current instant.
 func (collectClock) Now() time.Time { return time.Now().UTC() }
 
-// answerNothing is the `fait: false` answer of a call that has nothing to do.
 func (c *collectCall) answerNothing(plan core.CollectPlan, remaining int) int {
 	reason := plan.Reason(remaining, c.native.rt.tr)
 	data := objectOf(fld("fait", core.BoolValue(false)), fld("raison", core.StringValue(reason))) //nolint:misspell // internal keys, translated at the boundary
 	return c.succeed(data)
 }
 
-// execute takes the lock, purges the old passes, runs every target and writes the report.
 func (c *collectCall) execute(ctx context.Context, plan core.CollectPlan) int {
 	mode := c.passMode()
 	var wake core.WakeupNotifier

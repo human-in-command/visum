@@ -1,7 +1,3 @@
-// Catalogue-driven MCP tool schema generation for `visum mcp` (#677, #837): every leaf of the command table that is a
-// tool gets one, from its `help_texts.json` entry and its `commandDecl` argument declaration, as a deterministic JSON
-// Schema with English help descriptions and `additionalProperties: false`.
-
 package main
 
 import (
@@ -13,19 +9,16 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// mcpToolSpec binds one MCP tool name to its Visum CLI command words and `help_texts.json` key.
 type mcpToolSpec struct {
 	name         string
 	command      []string
 	catalogueKey string
 }
 
-// mcpToolSpecs is the tools of one listing, in the order of the command table.
 func mcpToolSpecs(listing mcpListing) []mcpToolSpec {
 	return mcpToolsFrom(commandTable(), listing)
 }
 
-// mcpToolsFrom is the tools of one command table.
 func mcpToolsFrom(table []commandDescriptor, listing mcpListing) []mcpToolSpec {
 	specs := []mcpToolSpec{}
 	for _, leaf := range table {
@@ -36,7 +29,6 @@ func mcpToolsFrom(table []commandDescriptor, listing mcpListing) []mcpToolSpec {
 	return specs
 }
 
-// mcpPropKind classifies one compiled MCP input property.
 type mcpPropKind int
 
 const (
@@ -47,12 +39,11 @@ const (
 	propIntArray
 )
 
-// mcpCompiledProp describes one schema property and how it maps back to CLI tokens.
 type mcpCompiledProp struct {
 	name          string
 	flag          string // "--limit" for options, "" for positionals
 	kind          mcpPropKind
-	choices       []string // English choices for enums
+	choices       []string
 	required      bool
 	optionalValue bool
 	variadic      bool
@@ -60,7 +51,6 @@ type mcpCompiledProp struct {
 	description   string
 }
 
-// mcpCompiledTool holds a tool's compiled schema and parameter metadata ready for dispatch.
 type mcpCompiledTool struct {
 	spec        mcpToolSpec
 	description string
@@ -89,7 +79,6 @@ type jsonSchemaObject struct {
 	AdditionalProperties bool                          `json:"additionalProperties"`
 }
 
-// leafCommandDecl returns the argument declaration of one leaf exposed over MCP.
 func leafCommandDecl(catalogueKey string) (commandDecl, bool) {
 	leaf, known := commandOf(catalogueKey)
 	if !known || leaf.mcp == mcpNever {
@@ -98,8 +87,6 @@ func leafCommandDecl(catalogueKey string) (commandDecl, bool) {
 	return leaf.declaration(), true
 }
 
-// compileMCPTools builds schemas and parameter tables for all exposed MCP tools from the embedded
-// catalogue and English help texts.
 func compileMCPTools(cat *catalogue, tr *core.Translator, listing mcpListing) ([]mcpCompiledTool, error) {
 	specs := mcpToolSpecs(listing)
 	compiled := make([]mcpCompiledTool, 0, len(specs))
@@ -113,7 +100,6 @@ func compileMCPTools(cat *catalogue, tr *core.Translator, listing mcpListing) ([
 	return compiled, nil
 }
 
-// compileMCPTool generates one tool's JSON Schema and compiled property map from its catalogue entry.
 func compileMCPTool(spec mcpToolSpec, cat *catalogue, tr *core.Translator) (mcpCompiledTool, error) {
 	entry, ok := cat.Commands[spec.catalogueKey]
 	if !ok {

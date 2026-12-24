@@ -1,6 +1,3 @@
-// The live half of `visum connection` for the connectors configured by settings (IMAP, SMS gateway, WhatsApp, Google
-// Messages): the adapter checks its system through `core.ConnectorConnectionProbe` (`connexion` of each reference).
-
 package main
 
 import (
@@ -11,7 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// connectionProbe opens the connector of target, whose stored settings res found valid, and renders its answer.
 // `--state` adds the names of the stored settings, never a value.
 func connectionProbe(ctx context.Context, native nativeRead, internal string, target core.ConnectionTarget,
 	res *store.ConnectionStateResult, stateOnly bool, warnings []string, wantJSON bool, stdout, stderr io.Writer) int {

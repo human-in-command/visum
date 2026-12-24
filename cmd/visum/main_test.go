@@ -13,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// call runs one command line on two buffers and returns what it printed, and its exit code.
 func call(t *testing.T, argv ...string) (stdout, stderr string, code int) {
 	t.Helper()
 	t.Setenv("VISUM_LANG", "en")
@@ -22,7 +21,6 @@ func call(t *testing.T, argv ...string) (stdout, stderr string, code int) {
 	return out.String(), errs.String(), code
 }
 
-// closedWriter fails on every write, like a closed pipe.
 type closedWriter struct{}
 
 func (closedWriter) Write([]byte) (int, error) { return 0, errors.New("closed") }
@@ -94,7 +92,6 @@ func TestHelp(t *testing.T) {
 	}
 }
 
-// An unknown word and a missing command are usage failures, answered here.
 func TestUnknownAndMissingCommand(t *testing.T) {
 	const missing = "the following arguments are required: <object> [verb]"
 	unknown := "argument <object> [verb]: invalid choice: 'nope' (choose from " + commandList() + ")"
@@ -122,7 +119,6 @@ func TestUnknownAndMissingCommand(t *testing.T) {
 	}
 }
 
-// An external router module is a configuration error (the database is not involved).
 func TestExternalRouterModuleIsRefused(t *testing.T) {
 	conf := core.NewINI()
 	if err := conf.Set("routage", "routeur", "my.module"); err != nil {
@@ -146,7 +142,6 @@ func TestExternalRouterModuleIsRefused(t *testing.T) {
 	}
 }
 
-// The failures the Go pre-router answers itself keep the envelope of the Python parser.
 func TestUsageErrors(t *testing.T) {
 	const fix = "`visum --help`, `visum <object> <verb> --help`"
 	for _, c := range []struct {
@@ -200,8 +195,7 @@ func TestUsageErrors(t *testing.T) {
 	}
 }
 
-// The envelope is printed as the Python implementation prints it: one space of indentation per level, the
-// angle brackets of the fix left as written. The two answers can be compared byte for byte.
+// The envelope must stay byte for byte what the Python implementation prints.
 func TestEnvelopeIsPrintedAsPythonPrintsIt(t *testing.T) {
 	stdout, stderr, code := call(t, "--json", "--bogus")
 	want := "{\n" +

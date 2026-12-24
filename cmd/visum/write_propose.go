@@ -1,10 +1,4 @@
-// The native `propose` (ported from `cmd_proposer` of `assistant/services_envoi.py` and `assistant/services_chat.py`):
-// the draft reply to a received message, or a first message to `--person` (with `--account`), recorded for the owner
-// without posting anything. For a received message, the burst is looked for, the mode is locked, and the guardrails
-// (unread attachments, a matrix that forbids any reply, an owner reaction) refuse before anything is written; for a
-// first message, the existing one-to-one chat or prepared pseudo channel is resolved, the mode is checked against the
-// matrix, then the content and tone are checked and the proposal is written. `--file` is read under the attachment
-// path rules. An unreadable chat config hands over to Python before anything is read or written.
+// propose records a draft for the owner and posts nothing; the guardrails refuse before anything is written
 
 //nolint:misspell // the internal command and dest names of the registry are French, byte for byte
 package main
@@ -21,7 +15,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// proposeDecl is the native `propose [MESSAGE] [--person P ...] --judgment yes|no --reason ... [--text ...] [--exact]`.
 func proposeDecl() verbDecl {
 	return verbDecl{
 		internal: "proposer",
@@ -43,7 +36,6 @@ func proposeDecl() verbDecl {
 	}
 }
 
-// proposeRun is one native `propose`.
 type proposeRun struct {
 	native   nativeRead
 	v        *leafValues
@@ -59,10 +51,9 @@ func (r *proposeRun) fail(err error) int {
 }
 
 func (r *proposeRun) failStore(err error) int {
-	return writeAppFailure(r.native, r.internal, err, r.wantJSON, r.stdout, r.stderr) // a refusal of the store keeps its code
+	return writeAppFailure(r.native, r.internal, err, r.wantJSON, r.stdout, r.stderr)
 }
 
-// proposeVerb answers `propose`.
 func proposeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	run := &proposeRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr}
 	msgID := v.posInt(0)
@@ -147,8 +138,6 @@ func (r *proposeRun) executePerson(ctx context.Context) int {
 	return r.checkAndWrite(ctx, target, facts, *text, personIDs, names, &newChatRender)
 }
 
-// personChat is the conversation a first message to people goes to (`cible_proposer`): its channel, the people, their
-// ids and names, and the `nouveau_chat` block that shows it.
 type personChat struct {
 	target store.ProposeTarget
 	people []store.PreflightPersonRow
@@ -157,8 +146,6 @@ type personChat struct {
 	render core.Value
 }
 
-// resolvePersonChat resolves `--person` (repeatable): one person is the known chat of two, or else its conversation not
-// created yet; several are the group not created yet. Shared by `propose` and `send`.
 func resolvePersonChat(ctx context.Context, native nativeRead, v *leafValues, entries []chatAccountEntry,
 	allAccounts []core.Compte, defSys string) (personChat, error) {
 	tr := native.rt.tr
@@ -275,7 +262,6 @@ func resolvePersonPair(ctx context.Context, native nativeRead, entries []chatAcc
 	return out, nil
 }
 
-// checkAndWrite checks the content and the tone of the text, writes the proposal, and answers.
 func (r *proposeRun) checkAndWrite(ctx context.Context, target store.ProposeTarget, facts store.ProposeFacts, text string,
 	personIDs []int64, recipients string, newChatRender *core.Value) int {
 	tr := r.native.rt.tr
@@ -318,7 +304,6 @@ func (r *proposeRun) checkAndWrite(ctx context.Context, target store.ProposeTarg
 	return r.answer(ctx, target, facts, personIDs, text, id, findings, toneFound, tone, newChatRender)
 }
 
-// markOf is the mark the content is checked against: the marked text of a marked mode, none otherwise.
 func (r *proposeRun) markOf(mode core.SendMode) string {
 	if mode.Mark == core.MarkMarquee && mode.MarkedText != nil {
 		return *mode.MarkedText
@@ -330,8 +315,6 @@ func (r *proposeRun) markOf(mode core.SendMode) string {
 // mail, so it never joins them however routed it is.
 var plainTextConnectors = core.PlainTextConnectors
 
-// contentTarget is what the text is checked for: plain text when the connector of the conversation sends plain text,
-// else the rendering of the conversation type.
 func (r *proposeRun) contentTarget(ctx context.Context, target store.ProposeTarget) string {
 	system := target.ChannelSystem()
 	if system == "" {
@@ -345,7 +328,6 @@ func (r *proposeRun) contentTarget(ctx context.Context, target store.ProposeTarg
 	return core.ContentTargetFor(target.ChannelType(), target.ChannelType() == core.ChannelMail)
 }
 
-// answer shows the proposal written, with the card, the block to know and what the other conversations did.
 func (r *proposeRun) answer(ctx context.Context, target store.ProposeTarget, facts store.ProposeFacts, personIDs []int64,
 	text string, proposalID int64, findings []core.ContentFinding, toneFound bool, tone store.ToneResult,
 	newChatRender *core.Value) int {
@@ -396,7 +378,7 @@ func (r *proposeRun) answer(ctx context.Context, target store.ProposeTarget, fac
 	return succeed(r.native, r.internal, objectOf(fields...), r.warnings, r.wantJSON, r.stdout, r.stderr)
 }
 
-// burstNote tells the burst moved the proposal to a later message than the one asked, nil when it did not.
+// nil when the burst did not move the proposal to a later message
 func (r *proposeRun) burstNote(target store.ProposeTarget) *string {
 	if !target.Retargeted() {
 		return nil

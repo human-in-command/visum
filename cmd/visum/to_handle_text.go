@@ -1,7 +1,3 @@
-// The text screens of the native `visum to-handle` command (ported from `texte_a_traiter`
-// and `_texte_attente` of `assistant/services_etat.py`): the grouped-conversations screen and
-// the awaiting-reply screen. The other views keep the generic rendering, as the reference
-// does. Written in the active language; local times, relative ages and working-day deadlines.
 package main
 
 import (
@@ -12,7 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// screenSectionNames are the sections of the screen in order: internal name, store key.
 var screenSectionNames = [][2]string{
 	{"a_traiter", core.ConversationSectionToHandle},              //nolint:misspell // internal section name, shared with Python
 	{"premiers_contacts", core.ConversationSectionFirstContacts}, //nolint:misspell // internal section name, shared with Python
@@ -22,7 +17,6 @@ var screenSectionNames = [][2]string{
 	{"traites", core.ConversationSectionHandled},                 //nolint:misspell // internal section name, shared with Python
 }
 
-// toHandleScreen is `texte_a_traiter` for the conversations view.
 func toHandleScreen(result store.ToHandleResult, native nativeRead) []string {
 	tr := native.rt.tr
 	nowISO := core.ToUTCISO(native.now)
@@ -107,7 +101,6 @@ func toHandleScreen(result store.ToHandleResult, native nativeRead) []string {
 	return lines
 }
 
-// toHandleScreenLine is one conversation line of the screen.
 func toHandleScreenLine(entry store.ToHandleConversation, section string, native nativeRead, nowISO string) string {
 	tr := native.rt.tr
 	note := ""
@@ -170,14 +163,12 @@ func toHandleScreenLine(entry store.ToHandleConversation, section string, native
 		note)
 }
 
-// screenedMessageLine is the `th_message` line of the suites and closed sections.
 func screenedMessageLine(id int64, title, rest string, tr *core.Translator) string {
 	titleLine := tr.T("msg.services_etat.th_message",
 		core.IntParam("id", id), core.StringParam("titre", strings.TrimSpace(screenCell(title, 28)))) //nolint:misspell // message key and parameters, shared with Python
 	return fmt.Sprintf("   %s · %s", titleLine, rest)
 }
 
-// awaitingScreen is `_texte_attente`.
 func awaitingScreen(result store.ToHandleAwaitingResult, native nativeRead) []string {
 	tr := native.rt.tr
 	nowISO := core.ToUTCISO(native.now)
@@ -214,7 +205,6 @@ func awaitingScreen(result store.ToHandleAwaitingResult, native nativeRead) []st
 	return lines
 }
 
-// textValue is a nullable text, "" when absent.
 func textValue(text *string) string {
 	if text == nil {
 		return ""
@@ -222,7 +212,6 @@ func textValue(text *string) string {
 	return *text
 }
 
-// screenCell is `_cellule`: a text cut to width with an ellipsis, left-aligned, "-" when empty.
 func screenCell(text string, width int) string {
 	if text == "" {
 		text = "-"
@@ -234,7 +223,6 @@ func screenCell(text string, width int) string {
 	return text + strings.Repeat(" ", width-len(runes))
 }
 
-// typeCourtText is `_type_court`: the short channel type label.
 func typeCourtText(channelType string, tr *core.Translator) string {
 	switch channelType {
 	case "conversation_mail", "chat_1a1", "chat_groupe", "canal_equipe", "notes", "agenda": //nolint:misspell // stored channel types, shared with Python
@@ -246,7 +234,6 @@ func typeCourtText(channelType string, tr *core.Translator) string {
 	return channelType
 }
 
-// agoText is `_quand`: how long ago a local time was.
 func agoText(localISO, nowISO string, tr *core.Translator) string {
 	if localISO == "" {
 		return "-"
@@ -258,7 +245,6 @@ func agoText(localISO, nowISO string, tr *core.Translator) string {
 	return tr.T("msg.services_etat.th_ago_"+unit, core.IntParam("n", int64(n))) //nolint:misspell // message key, shared with Python
 }
 
-// deadlineText is `_echeance_texte`.
 func deadlineText(days *int, tr *core.Translator) string {
 	if days == nil {
 		return "—"
@@ -269,7 +255,6 @@ func deadlineText(days *int, tr *core.Translator) string {
 	return tr.T("msg.services_etat.th_due", core.IntParam("n", int64(*days))) //nolint:misspell // message key, shared with Python
 }
 
-// screenJoin joins the non-empty parts with " · "..
 func screenJoin(parts []string) string {
 	kept := []string{}
 	for _, part := range parts {

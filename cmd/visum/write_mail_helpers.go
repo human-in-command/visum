@@ -1,6 +1,3 @@
-// Helper functions for `mail create`, `mail reply`, and `mail forward`:
-// read-only approval checks, moved-conversation checks, original attachment reading, and dry-run rendering.
-
 package main
 
 import (
@@ -225,7 +222,6 @@ func connectorDraftOnlyMessage(ctx context.Context, conn core.ConnectorRead, pro
 	return tr.M("msg.imap_connecteur.draft_mode"), nil
 }
 
-// mailBlocklist is the owner's `[mail]` list of addresses never to write to.
 func mailBlocklist(conf *core.INIFile) []string {
 	if conf == nil {
 		return nil
@@ -236,8 +232,8 @@ func mailBlocklist(conf *core.INIFile) []string {
 	return nil
 }
 
-// checkMailApproval runs the gate on `--approval` (`exiger_ligne`): a real write records the approval as it is
-// checked, whatever the other guardrails answer; a dry run records nothing.
+// A real write records the approval as it is checked, whatever the other guardrails answer; a dry run
+// records nothing.
 func (r *mailWriteRun) checkMailApproval(ctx context.Context, reference string, propID, ownerThread *int64,
 	dryRun bool) (core.ApprovalEvidence, *core.MailApproval, []core.Refusal, error) {
 	if !dryRun {
@@ -254,7 +250,6 @@ func (r *mailWriteRun) checkMailApproval(ctx context.Context, reference string, 
 	return checkMailApprovalReadOnly(ctx, r.native, reference, propID, ownerThread)
 }
 
-// recordMailApproval verifies and stores the approval a reference names, and answers its id.
 func recordMailApproval(ctx context.Context, native nativeRead, reference string) (int64, error) {
 	plan, err := core.PlanApproval(native.conf.Opt("approval", "verify"), native.conf.Opt("notification", "mode"),
 		&reference, native.rt.tr)
@@ -315,8 +310,6 @@ func checkMailApprovalReadOnly(ctx context.Context, native nativeRead, reference
 	}
 }
 
-// mailApprovalRefused is a failure of the read-only approval of a mail: its refusals join those of the write, anything
-// else stops it.
 func mailApprovalRefused(err error) (core.ApprovalEvidence, *core.MailApproval, []core.Refusal, error) {
 	var refused *core.RefusalsError
 	if errors.As(err, &refused) {

@@ -1,5 +1,3 @@
-// Tests of the POSIX update locks on a temporary installation layout.
-
 //go:build unix
 
 package main
@@ -25,7 +23,6 @@ func TestHoldUpdateLockAtLocksTheRoot(t *testing.T) {
 	if held.Name() != root {
 		t.Errorf("the held descriptor is %s, want the root %s", held.Name(), root)
 	}
-	// An exclusive non-blocking lock on the root must now fail, and a shared one succeed.
 	probe, err := os.Open(root)
 	if err != nil {
 		t.Fatal(err)

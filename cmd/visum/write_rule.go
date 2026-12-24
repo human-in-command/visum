@@ -1,6 +1,4 @@
-// The native rule writes (ported from `assistant/services_rule.py`): `rule add` (`cmd_ajouter`), `rule remove`
-// (`cmd_retirer`) and `rule confirm` (`cmd_confirmer`). The guardrails are the core's, the SQL the store's;
-// this file reads the options, gates the owner's approval exactly where Python does, and formats the response.
+// The owner's approval is gated exactly where Python gates it.
 
 package main
 
@@ -15,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// ruleAddDecl is the native `rule add <text> --moment ... [targets] [--until ...] [--rank N] [--quote ...] [--replaces ...] [--ticket ...] [--approval ...]`.
 func ruleAddDecl() verbDecl {
 	options := []optDecl{{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments, required: true, help: "arg.rule ajouter.moment"}}
 	options = append(options, ruleTargetOptions("arg.rule ajouter")...)
@@ -37,7 +34,6 @@ func ruleAddDecl() verbDecl {
 	}
 }
 
-// ruleRemoveDecl is the native `rule remove <id> [--reason ...] [--approval ...]`.
 func ruleRemoveDecl() verbDecl {
 	return verbDecl{
 		internal: "rule retirer", //nolint:misspell // internal command name, translated at the boundary
@@ -52,7 +48,6 @@ func ruleRemoveDecl() verbDecl {
 	}
 }
 
-// ruleConfirmDecl is the native `rule confirm <id> --approval <reference>`.
 func ruleConfirmDecl() verbDecl {
 	return verbDecl{
 		internal: "rule confirmer", //nolint:misspell // internal command name, translated at the boundary
@@ -64,7 +59,6 @@ func ruleConfirmDecl() verbDecl {
 	}
 }
 
-// ruleForWrite reads the rule a write targets: the refusal is already written when it is not there.
 func ruleForWrite(native nativeRead, internal string, id int64, wantJSON bool, stdout, stderr io.Writer) (core.StoredRule, int, bool) {
 	rule, err := native.db.RuleForWrite(context.Background(), id)
 	if err != nil {
@@ -76,7 +70,7 @@ func ruleForWrite(native nativeRead, internal string, id int64, wantJSON bool, s
 	return rule, 0, true
 }
 
-// ruleRemoveVerb answers `rule remove`: the owner's approval is required when the owner stated the rule.
+// The owner's approval is required when the owner stated the rule.
 func ruleRemoveVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	id := v.posInt(0)
@@ -99,8 +93,7 @@ func ruleRemoveVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// ruleConfirmVerb answers `rule confirm`: the owner's approval is always required, and a rule the owner already
-// stated is refused before the approval is looked at.
+// The owner's approval is always required; a rule the owner already stated is refused before it is looked at.
 func ruleConfirmVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	id := v.posInt(0)
@@ -124,9 +117,8 @@ func ruleConfirmVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// ruleAddVerb answers `rule add`: validates text and targets, checks all replacements before asking
-// approval, runs the similar-rule search, writes rule + targets + replacements in one transaction, and
-// formats the answer.
+// All replacements are checked before the approval is asked; rule, targets and replacements are written in one
+// transaction.
 func ruleAddVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	if _, err := core.RuleAddText(v.pos(0), native.rt.tr); err != nil {
@@ -177,7 +169,6 @@ func ruleAddVerb(native nativeRead, v *leafValues, internal string, wantJSON boo
 	return succeed(native, internal, ruleAddResponse(native, plan, result, similar), nil, wantJSON, stdout, stderr)
 }
 
-// similarRulesForAdd looks up the up-to-3 active rules closest to text (`_ressemblantes`).
 func similarRulesForAdd(ctx context.Context, native nativeRead, text string, existing []core.StoredRule,
 	excluded map[int64]bool) ([]core.StoredRule, error) {
 	settings := searchONNXSettings(native.conf)

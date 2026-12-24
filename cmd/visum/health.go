@@ -1,9 +1,5 @@
-// The native `visum health` command (#764): one read-only collection verdict per active account — the age of its last
-// good pass against the freshness limit, its failed passes in a row, the state of its token or session — plus the state
-// of the wake-up signal. Nothing is written and nothing leaves the machine, except with `--notify` (#765): then the
-// check is the dead-man's switch and writes only the marks of its alerts (health_notify.go). The exit code is 4 when
-// something is degraded, so a scheduler or a script can act on it without reading the answer. The same block heads
-// `welcome` and `state`.
+// `health` writes nothing and sends nothing off the machine, except with `--notify` (#765): the
+// dead-man's switch, which writes only the marks of its alerts (health_notify.go).
 package main
 
 import (
@@ -15,14 +11,11 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// exitHealthDegraded is the exit code of `health` when an account or the wake-up signal is degraded: the answer is
-// still written in full, on stdout.
+// Degraded exit code, for a scheduler or a script; the answer is still written in full on stdout.
 const exitHealthDegraded = 4
 
-// healthBlockKey is the key of the collection health block in `welcome` and `state`.
 const healthBlockKey = "collection_health"
 
-// runHealth answers `health` natively.
 func runHealth(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
@@ -63,8 +56,7 @@ func runHealth(argv []string, req request, prog0 string, stdout, stderr io.Write
 	return code
 }
 
-// healthWarnings says what a verdict cannot judge: on a trial database (`visum demo`) there is no account to collect,
-// and its demo account is not judged, so the answer says so rather than reading as a working collection.
+// On a trial database no account is judged: say so rather than read as a working collection.
 func healthWarnings(native nativeRead) []string {
 	trial, _, err := native.db.Setting(context.Background(), demoMarkerKey)
 	if err != nil || trial != "1" {
@@ -73,7 +65,6 @@ func healthWarnings(native nativeRead) []string {
 	return []string{native.rt.tr.T("msg.health.trial_no_account")}
 }
 
-// collectHealthReport reads the passes, the vault (offline) and the clock, and decides the verdict of every active account.
 func collectHealthReport(ctx context.Context, native nativeRead) (core.HealthReport, error) {
 	rows, err := native.db.HealthAccountRows(ctx)
 	if err != nil {
@@ -87,7 +78,7 @@ func collectHealthReport(ctx context.Context, native nativeRead) (core.HealthRep
 	threshold := freshnessThreshold(native.conf)
 	accounts := make([]core.AccountHealth, len(rows))
 	for i, row := range rows {
-		// A configuration that cannot be read judges the account as one without levels: the alert of a collection
+		// An unreadable configuration judges the account as one without levels: the alert of a collection
 		// that stopped on it must still be told.
 		parts, perr := core.ProviderParts(native.conf, row.Provider)
 		if perr != nil {
@@ -108,7 +99,6 @@ func collectHealthReport(ctx context.Context, native nativeRead) (core.HealthRep
 	return core.BuildHealthReport(accounts, refused), nil
 }
 
-// vaultAccountsBySlug maps each configured account to the key of its credentials in the vault.
 func vaultAccountsBySlug(conf *core.INIFile) map[string]string {
 	out := map[string]string{}
 	spaces, err := core.ReadSpaces(conf)
@@ -121,7 +111,6 @@ func vaultAccountsBySlug(conf *core.INIFile) map[string]string {
 	return out
 }
 
-// healthReportValue is the verdict of every account, newest facts first in each.
 func healthReportValue(report core.HealthReport, native nativeRead) core.Value {
 	accounts := make([]core.Value, len(report.Accounts))
 	for i, a := range report.Accounts {
@@ -159,8 +148,7 @@ func healthReportValue(report core.HealthReport, native nativeRead) core.Value {
 	)
 }
 
-// healthWithGaps is the answer of `health`: the verdict of every account, and the gaps that wait. A gap does not
-// degrade the collection, which works, but `ok` alone would hide it. `welcome` lists them on its own.
+// A gap does not degrade the collection, but `ok` alone would hide it.
 func healthWithGaps(report core.HealthReport, native nativeRead) (core.Value, error) {
 	out := healthReportValue(report, native)
 	gaps, err := native.db.RecentCollectionGaps(context.Background(), native.now)
@@ -170,8 +158,7 @@ func healthWithGaps(report core.HealthReport, native nativeRead) (core.Value, er
 	return withCollectionGaps(out, core.GapsOfReadParts(native.conf, gaps), native.rt.loc, nowISO(native)), nil
 }
 
-// withHealthBlock lays the collection health block on the data of `welcome` or `state`. A block that cannot be read
-// is a warning, never a failure of the command it heads.
+// A block that cannot be read is a warning, never a failure of the command it heads.
 func withHealthBlock(data core.Value, native nativeRead, warnings *[]string) core.Value {
 	report, err := collectHealthReport(context.Background(), native)
 	if err != nil {
@@ -184,7 +171,6 @@ func withHealthBlock(data core.Value, native nativeRead, warnings *[]string) cor
 	return data
 }
 
-// healthCommandDecl declares the option `runHealth` reads through parseLeaf.
 func healthCommandDecl() commandDecl {
 	return commandDecl{options: []optDecl{{flag: "--notify", dest: "notify", kind: optFlag, help: "arg.notify"}}}
 }

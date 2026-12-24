@@ -1,7 +1,5 @@
-// The native local agenda writes (ported from `cmd_decision`, `cmd_bloc_lier` and `cmd_bloc_proposer_retrait` of
-// `assistant/services_agenda.py`): `agenda decision`, `agenda block link` and `agenda block propose-removal`. An event
-// that must be read again at its account (absent, or outside the collection window and stale) is read by the
-// connector, before anything is written.
+// An event that must be read again (absent, or outside the collection window and stale) is read at its account
+// before anything is written.
 package main
 
 import (
@@ -15,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// agendaDecisionDecl is the native `agenda decision`.
 func agendaDecisionDecl() verbDecl {
 	return verbDecl{
 		internal: "agenda decision", //nolint:misspell // internal command name, translated at the boundary
@@ -33,7 +30,6 @@ func agendaDecisionDecl() verbDecl {
 	}
 }
 
-// agendaBlockLinkDecl is the native `agenda block link`.
 func agendaBlockLinkDecl() verbDecl {
 	return verbDecl{
 		internal: "agenda bloc lier", //nolint:misspell // internal command name, translated at the boundary
@@ -49,7 +45,6 @@ func agendaBlockLinkDecl() verbDecl {
 	}
 }
 
-// agendaBlockProposeRemovalDecl is the native `agenda block propose-removal`.
 func agendaBlockProposeRemovalDecl() verbDecl {
 	return verbDecl{
 		internal: "agenda bloc proposer-retrait",                                                                         //nolint:misspell // internal command name, translated at the boundary
@@ -58,7 +53,6 @@ func agendaBlockProposeRemovalDecl() verbDecl {
 	}
 }
 
-// agendaCall carries one native agenda write: what the helpers need to answer a failure or hand over to Python.
 type agendaCall struct {
 	native   nativeRead
 	v        *leafValues
@@ -69,8 +63,6 @@ type agendaCall struct {
 	warnings []string
 }
 
-// findEvent is `trouver_evenement`: the event of a reference, read again at its account when it must be. It answers
-// the exit code already written, and false when the command is over.
 func (a *agendaCall) findEvent(ref string) (core.AgendaEvent, int, bool) {
 	ctx := context.Background()
 	ev, err := a.native.db.AgendaEventByRef(ctx, ref)
@@ -88,8 +80,6 @@ func (a *agendaCall) findEvent(ref string) (core.AgendaEvent, int, bool) {
 	return a.rereadEvent(ctx, ref, row, ev)
 }
 
-// rereadEvent is the on-demand read of an event that must be read again: at its account, or, on a trial database, with
-// what the demo connector cannot do.
 func (a *agendaCall) rereadEvent(ctx context.Context, ref string, row *core.AgendaEvent,
 	ev core.AgendaEvent) (core.AgendaEvent, int, bool) {
 	trial, _, err := a.native.db.Setting(ctx, demoMarkerKey)
@@ -120,8 +110,7 @@ func (a *agendaCall) rereadEvent(ctx context.Context, ref string, row *core.Agen
 	return *found, 0, true
 }
 
-// readWithoutCapability is the on-demand read of a connector that cannot read one event (the demo one): a row in the
-// database is used with a warning, an absent event is refused with what the connector cannot do.
+// The demo connector cannot read one event: a stored row is used with a warning, an absent event is refused.
 func (a *agendaCall) readWithoutCapability(row *core.AgendaEvent, ev core.AgendaEvent) (core.AgendaEvent, int, bool) {
 	tr := a.native.rt.tr
 	detail := core.CapabilityMissingReason(demo.Name, "lire_evenement", tr) //nolint:misspell // capability key
@@ -132,12 +121,10 @@ func (a *agendaCall) readWithoutCapability(row *core.AgendaEvent, ev core.Agenda
 	return ev, 0, true
 }
 
-// fail writes one failure of the command.
 func (a *agendaCall) fail(err error) int {
 	return writeAppFailure(a.native, a.internal, err, a.wantJSON, a.stdout, a.stderr)
 }
 
-// approval runs the gate on the approval given with the command, when one was.
 func (a *agendaCall) approval(reference *string) (store.MandateApproval, *gateOutcome) {
 	if reference == nil {
 		return store.MandateApproval{}, nil
@@ -145,7 +132,6 @@ func (a *agendaCall) approval(reference *string) (store.MandateApproval, *gateOu
 	return requireApproval(a.native, a.v, a.internal, reference, a.wantJSON, a.stdout, a.stderr)
 }
 
-// eventBrief is the event as the answers of the commands name it.
 func eventBrief(native nativeRead, ev core.AgendaEvent, withAnswer bool) core.Value {
 	fields := []core.Field{
 		fld("id", core.IntValue(ev.ID)),
@@ -158,7 +144,6 @@ func eventBrief(native nativeRead, ev core.AgendaEvent, withAnswer bool) core.Va
 	return objectOf(fields...)
 }
 
-// agendaDecisionVerb answers `agenda decision` (`cmd_decision`).
 func agendaDecisionVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	a := &agendaCall{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr}
 	ev, code, ok := a.findEvent(v.pos(0))
@@ -199,7 +184,6 @@ func agendaDecisionVerb(native nativeRead, v *leafValues, internal string, wantJ
 	return a.answerDecision(ev, key, decision, source, result)
 }
 
-// answerDecision writes the answer of a decision note.
 func (a *agendaCall) answerDecision(ev core.AgendaEvent, key, decision, source string,
 	result store.AgendaDecisionWriteResult) int {
 	tr := a.native.rt.tr
@@ -231,7 +215,7 @@ func (a *agendaCall) answerDecision(ev core.AgendaEvent, key, decision, source s
 	return succeed(a.native, a.internal, data, a.warnings, a.wantJSON, a.stdout, a.stderr)
 }
 
-// findBlock is `_bloc_ou_refus`: the event of a reference, which must be a block or organized by the owner.
+// Only a block, or an event the owner organizes, is accepted.
 func (a *agendaCall) findBlock(ref string) (core.AgendaEvent, int, bool) {
 	ev, code, ok := a.findEvent(ref)
 	if !ok {
@@ -243,7 +227,6 @@ func (a *agendaCall) findBlock(ref string) (core.AgendaEvent, int, bool) {
 	return ev, 0, true
 }
 
-// agendaBlockLinkVerb answers `agenda block link` (`cmd_bloc_lier`).
 func agendaBlockLinkVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	a := &agendaCall{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr}
 	block, code, ok := a.findBlock(v.pos(0))
@@ -289,7 +272,6 @@ func agendaBlockLinkVerb(native nativeRead, v *leafValues, internal string, want
 	return succeed(native, internal, data, a.warnings, wantJSON, stdout, stderr)
 }
 
-// agendaBlockProposeRemovalVerb answers `agenda block propose-removal` (`cmd_bloc_proposer_retrait`).
 func agendaBlockProposeRemovalVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	a := &agendaCall{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr}

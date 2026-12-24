@@ -1,8 +1,6 @@
-// `message claim ID [--minutes M | --release]` (#798): an agent takes a message before acting on it, and gives it
-// back; `preflight open`, `preflight confirm` and `propose` refuse a message another holds. The holder is the
-// client key of the call. In open mode, where the gate asks for no key, a key presented
-// still names its holder, so that agents sharing one Visum hold distinct claims; a call without a key from the
-// owner's terminal is the console. The console and an `admin` key release any claim (#795).
+// #798: a claimed message is refused to any other caller. The holder is the client key, in open mode too;
+// a call without a key from the owner's terminal is the console. The console and an `admin` key
+// release any claim (#795).
 
 package main
 
@@ -17,7 +15,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// messageClaimDecl is the native `message claim`.
 func messageClaimDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "id", required: true, isInt: true, help: "arg.message reserver.id"}},
@@ -28,13 +25,12 @@ func messageClaimDecl() commandDecl {
 	}
 }
 
-// claimCaller is who the call is for a claim. A key presented in open mode is verified like in protected mode: a
-// wrong or revoked one is refused rather than read as no key, which would give it the console's release.
+// A key presented in open mode is verified too: a wrong or revoked one is refused, never read as no key,
+// which would give it the console's release.
 func claimCaller(ctx context.Context, native nativeRead, v *leafValues) (core.ClaimCaller, error) {
 	return claimCallerOf(ctx, native, v.globals)
 }
 
-// claimCallerOf is claimCaller from the global options of the call.
 func claimCallerOf(ctx context.Context, native nativeRead, globals globalOpts) (core.ClaimCaller, error) {
 	if native.clientKey != nil {
 		return core.ClaimCaller{KeyID: native.clientKey.ID, Admin: native.clientKey.Role == core.RoleAdmin}, nil
@@ -61,13 +57,12 @@ func claimCallerOf(ctx context.Context, native nativeRead, globals globalOpts) (
 	return core.ClaimCaller{KeyID: rec.ID, Admin: rec.Role == core.RoleAdmin}, nil
 }
 
-// claimHeldError is the `message_claimed` refusal, in the owner's zone and language.
 func claimHeldError(native nativeRead, messageID int64, claim core.MessageClaim) *core.RefusalsError {
 	return core.ClaimHeldRefusal(messageID, claim, native.rt.loc, native.rt.tr)
 }
 
-// requireUnclaimed refuses a write answering a message another caller holds. The caller is only identified when a
-// claim stands, so that without one nothing changes, a key presented in open mode included.
+// The caller is identified only when a claim stands: without one nothing changes, a key presented in
+// open mode included.
 func requireUnclaimed(ctx context.Context, native nativeRead, v *leafValues, messageIDs ...int64) error {
 	claims, err := native.db.ClaimsOn(ctx, messageIDs)
 	if err != nil {
@@ -87,8 +82,7 @@ func requireUnclaimed(ctx context.Context, native nativeRead, v *leafValues, mes
 	return nil
 }
 
-// claimValue is a claim as the answers show it: its holder's label (null when taken without a key) and its expiry in
-// local time.
+// The holder's label is null when the claim was taken without a key.
 func claimValue(native nativeRead, claim core.MessageClaim) core.Value {
 	holder := core.NullValue()
 	if claim.Label != "" {
@@ -101,7 +95,6 @@ func claimValue(native nativeRead, claim core.MessageClaim) core.Value {
 	)
 }
 
-// messageClaimVerb answers `message claim`.
 func messageClaimVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	id := v.posInt(0)

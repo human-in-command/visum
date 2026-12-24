@@ -1,11 +1,9 @@
-// The typed mail fields as `message show` answers them (visum#817), and so the MCP read, which runs it:
-// read through SourceMailFacts.Trusted, with what the mail carries and is ignored named as such. Pure.
+// The mail fields (visum#817) are read through SourceMailFacts.Trusted; what is ignored is named as such.
 
 package main
 
 import "github.com/human-in-command/visum/internal/core"
 
-// mailFieldsValue is the `mail_fields` object of a stored mail.
 func mailFieldsValue(stored core.SourceMailFacts, tr *core.Translator) core.Value {
 	facts := stored.Trusted()
 	listID := core.NullValue()

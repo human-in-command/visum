@@ -1,8 +1,5 @@
-// The wake-up subscriptions of a client key on the command line (visum#433): `client-key subscribe ID` and
-// `client-key unsubscribe ID` name the accounts, spaces, topics and wake-up reasons a key is woken for, and
-// `client-key list` shows them. What no key takes keeps waking the main path, and a key with no subscription changes
-// nothing. Like the rest of `client-key`, these run on the owner's terminal, or through the Visum socket with an
-// `admin` key (#795).
+// what no key takes keeps waking the main path. Like the rest of `client-key`, these run on the owner's
+// terminal, or through the Visum socket with an `admin` key (#795)
 
 package main
 
@@ -17,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// clientKeySubscriptionOptions are the options that name the targets of a subscription, each repeatable.
 func clientKeySubscriptionOptions() []optDecl {
 	return append(withHelp(clientKeyReachOptions(), map[string]string{
 		"--space":   "arg.cle-client abonner.espace", //nolint:misspell // message key
@@ -29,7 +25,6 @@ func clientKeySubscriptionOptions() []optDecl {
 	)
 }
 
-// clientKeySubscribeDecl is the native `client-key subscribe <id> [--space S]… [--account A]… [--topic T]… [--reason R]…`.
 func clientKeySubscribeDecl() verbDecl {
 	return verbDecl{
 		internal: "cle-client abonner",
@@ -41,7 +36,6 @@ func clientKeySubscribeDecl() verbDecl {
 	}
 }
 
-// clientKeyUnsubscribeDecl is the native `client-key unsubscribe <id> [the same options] | --all`.
 func clientKeyUnsubscribeDecl() verbDecl {
 	return verbDecl{
 		internal: "cle-client desabonner",
@@ -54,8 +48,7 @@ func clientKeyUnsubscribeDecl() verbDecl {
 	}
 }
 
-// subscriptionsAsked resolves the targets of a call. The refusal, when one is not found or is ambiguous, is already
-// written: done is true and code is the exit.
+// done: a target not found or ambiguous was already refused, and code is the exit
 func subscriptionsAsked(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) (asked []core.WakeupSubscription, code int, done bool) {
 	keyID := v.posInt(0)
@@ -86,8 +79,7 @@ func subscriptionsAsked(native nativeRead, v *leafValues, internal string, wantJ
 	return asked, 0, false
 }
 
-// clientKeySubscribeVerb answers `client-key subscribe`. A target the key's reach keeps from ever waking it is
-// recorded all the same, since the owner may widen the reach later, and told in a warning.
+// a target outside the key's reach is recorded all the same (the owner may widen it later), with a warning
 func clientKeySubscribeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	tr := native.rt.tr
@@ -116,7 +108,6 @@ func clientKeySubscribeVerb(native nativeRead, v *leafValues, internal string, w
 	return subscriptionAnswer(native, internal, change, "added", warnings, wantJSON, stdout, stderr)
 }
 
-// clientKeyUnsubscribeVerb answers `client-key unsubscribe`.
 func clientKeyUnsubscribeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	asked, code, done := subscriptionsAsked(native, v, internal, wantJSON, stdout, stderr)
@@ -135,7 +126,6 @@ func clientKeyUnsubscribeVerb(native nativeRead, v *leafValues, internal string,
 		wantJSON, stdout, stderr)
 }
 
-// checkpointReturnWarnings tells the owner that the shared checkpoint moved back, to when and why (visum#912).
 func checkpointReturnWarnings(native nativeRead, moved *store.CheckpointReturn) []string {
 	switch {
 	case moved == nil:
@@ -150,8 +140,7 @@ func checkpointReturnWarnings(native nativeRead, moved *store.CheckpointReturn) 
 	return []string{native.rt.tr.T("msg.client_key.checkpoint_returned", core.StringParam("date", at))}
 }
 
-// clientKeyChangeFailure words the failure of a change on one key: not found, revoked (revokedKey is its message), or
-// anything else.
+// revokedKey is the message of a revoked key
 func clientKeyChangeFailure(native nativeRead, internal string, id int64, revokedKey string, err error, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	tr := native.rt.tr
@@ -166,8 +155,6 @@ func clientKeyChangeFailure(native nativeRead, internal string, id int64, revoke
 	return clientKeyRuleFailure(native, internal, err, wantJSON, stdout, stderr)
 }
 
-// subscriptionAnswer is the answer of both verbs: the key, how many rows changed (under count) and what it is
-// subscribed to now.
 func subscriptionAnswer(native nativeRead, internal string, change store.SubscriptionChange, count string,
 	warnings []string, wantJSON bool, stdout, stderr io.Writer) int {
 	all, err := native.db.WakeSubscriptions(context.Background())
@@ -188,8 +175,6 @@ func subscriptionData(change store.SubscriptionChange, count string, rows []stor
 	)
 }
 
-// subscriptionsValue is what a key is subscribed to: its accounts, spaces and topics by slug, its reasons by their
-// public name.
 func subscriptionsValue(rows []store.WakeSubscriptionRow) core.Value {
 	names := map[string][]string{}
 	for _, row := range rows {

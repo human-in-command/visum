@@ -1,9 +1,3 @@
-// The native read-only agenda commands (issue #402): `agenda list|conflicts|pending|
-// decisions|blocks` over the local store, with the on-demand source reads of issue #485
-// (`agenda list --read-source`, `agenda decisions --event`): the events are reread read-only
-// at their account and stored silently, the line handed to Python for a system the Go registry
-// does not open. Every write verb stays with Python. The calendar-anchor warning of the
-// reference is added here.
 package main
 
 import (
@@ -16,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// runAgenda answers the `agenda` group.
 func runAgenda(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	if before, invalid := parseBeforeGlobals(argv, req.index); invalid == "" {
 		group := readGroupVerb(argv[req.index+1:], before)
@@ -27,7 +20,6 @@ func runAgenda(argv []string, req request, prog0 string, stdout, stderr io.Write
 	return runGroup(argv, req, prog0, stdout, stderr, groupDeclOf("agenda"))
 }
 
-// runAgendaBlock answers the `agenda block` sub-group natively (`link`, `propose-removal`, `remove`).
 func runAgendaBlock(argv []string, prog0 string, req request, group groupVerb, stdout, stderr io.Writer) int {
 	tokens := argv[req.index+1:]
 	sub := readGroupVerb(tokens[group.at+1:], group.globals)
@@ -58,7 +50,6 @@ func runAgendaBlock(argv []string, prog0 string, req request, group groupVerb, s
 		stdout, stderr)
 }
 
-// agendaBlocksLeaf is `agenda blocks`.
 func agendaBlocksLeaf() verbDecl {
 	return verbDecl{
 		internal: "agenda blocs", //nolint:misspell // internal command name, translated at the boundary
@@ -69,7 +60,6 @@ func agendaBlocksLeaf() verbDecl {
 	}
 }
 
-// agendaConflictsLeaf is `agenda conflicts`.
 func agendaConflictsLeaf() verbDecl {
 	return verbDecl{
 		internal: "agenda conflits", //nolint:misspell // internal command name, translated at the boundary
@@ -80,7 +70,6 @@ func agendaConflictsLeaf() verbDecl {
 	}
 }
 
-// agendaDecisionsLeaf is `agenda decisions`.
 func agendaDecisionsLeaf() verbDecl {
 	return verbDecl{
 		internal: "agenda decisions", //nolint:misspell // internal command name, translated at the boundary
@@ -93,7 +82,6 @@ func agendaDecisionsLeaf() verbDecl {
 	}
 }
 
-// agendaListLeaf is `agenda list`.
 func agendaListLeaf() verbDecl {
 	return verbDecl{
 		internal: "agenda lister", //nolint:misspell // internal command name, translated at the boundary
@@ -115,7 +103,6 @@ func agendaListLeaf() verbDecl {
 	}
 }
 
-// agendaPendingLeaf is `agenda pending`.
 func agendaPendingLeaf() verbDecl {
 	return verbDecl{
 		internal: "agenda en-attente", //nolint:misspell // internal command name, translated at the boundary
@@ -123,7 +110,7 @@ func agendaPendingLeaf() verbDecl {
 	}
 }
 
-// anchorWarning is the calendar-anchor warning line, "" when the anchor is fresh.
+// "" when the anchor is fresh
 func anchorWarning(native nativeRead) string {
 	// a trial database collects no calendar: saying it was never read would contradict what it shows (#938)
 	if trial, _, err := native.db.Setting(context.Background(), demoMarkerKey); err == nil && trial == "1" {
@@ -136,8 +123,6 @@ func anchorWarning(native nativeRead) string {
 	return warning
 }
 
-// agendaListVerb answers `agenda list` natively (local store, with the on-demand source read
-// of `--read-source` before the listing).
 func agendaListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	days := v.limitPtr("jours") //nolint:misspell // internal dest name
 	if days != nil && *days == 0 {
@@ -191,7 +176,6 @@ func agendaListVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
-// agendaConflictsVerb answers `agenda conflicts` natively.
 func agendaConflictsVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	days := 0
 	if value := v.limitPtr("jours"); value != nil { //nolint:misspell // internal dest name
@@ -204,7 +188,6 @@ func agendaConflictsVerb(native nativeRead, v *leafValues, internal string, want
 	return succeed(native, internal, agendaConflictsValue(result), anchorWarnings(native), wantJSON, stdout, stderr)
 }
 
-// agendaPendingVerb answers `agenda pending` natively.
 func agendaPendingVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	result, err := native.db.AgendaPending(context.Background(), nowISO(native), native.rt.loc)
 	if err != nil {
@@ -213,7 +196,6 @@ func agendaPendingVerb(native nativeRead, v *leafValues, internal string, wantJS
 	return succeed(native, internal, agendaPendingValue(result), anchorWarnings(native), wantJSON, stdout, stderr)
 }
 
-// anchorWarnings is the anchor warning as a list, empty when fresh.
 func anchorWarnings(native nativeRead) []string {
 	if warning := anchorWarning(native); warning != "" {
 		return []string{warning}
@@ -221,8 +203,6 @@ func anchorWarnings(native nativeRead) []string {
 	return nil
 }
 
-// agendaDecisionsVerb answers `agenda decisions` natively: an event reference may reread the
-// event at its source on demand (`trouver_evenement` with its ctx), read-only, before the listing.
 func agendaDecisionsVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	var warnings []string
@@ -260,7 +240,6 @@ func agendaDecisionsVerb(native nativeRead, v *leafValues, internal string, want
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
-// agendaBlocksVerb answers `agenda blocks` natively.
 func agendaBlocksVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	result, err := native.db.AgendaBlocks(context.Background(), nowISO(native), v.flag("tous"), native.rt.loc) //nolint:misspell // internal dest name
 	if err != nil {
@@ -269,7 +248,6 @@ func agendaBlocksVerb(native nativeRead, v *leafValues, internal string, wantJSO
 	return succeed(native, internal, agendaBlocksValue(result), nil, wantJSON, stdout, stderr)
 }
 
-// connectorLabel is the readable name of the configured connector (`registre.libelle`).
 func connectorLabel(native nativeRead) string {
 	if value, found, err := native.db.Setting(context.Background(), demoMarkerKey); err == nil && found && value == "1" {
 		return "demo"
@@ -284,8 +262,7 @@ func connectorLabel(native nativeRead) string {
 	return connectorLabelFor(name)
 }
 
-// connectorLabelFor is the readable name of a configured connector name: the label its catalog entry gives, and the
-// name as given when the catalog does not know it (never a guessed name).
+// a name the catalog does not know is shown as given, never as a guessed label
 func connectorLabelFor(name string) string {
 	if d, ok := core.ConnectorDescriptorOf(strings.ToLower(strings.TrimSpace(name))); ok {
 		return d.Label
@@ -293,7 +270,6 @@ func connectorLabelFor(name string) string {
 	return name
 }
 
-// firstCSV is the first item of a comma-separated setting.
 func firstCSV(text string) string {
 	if at := strings.IndexByte(text, ','); at >= 0 {
 		return text[:at]
@@ -301,7 +277,6 @@ func firstCSV(text string) string {
 	return text
 }
 
-// eventNotFoundReason rebuilds the reference sentence for an absent event.
 func eventNotFoundReason(native nativeRead, err error) string {
 	ref := quotedRefOf(err.Error())
 	if runes := []rune(ref); len(runes) > 30 {
@@ -311,7 +286,6 @@ func eventNotFoundReason(native nativeRead, err error) string {
 		core.StringParam("ref", ref), core.StringParam("systeme", connectorLabel(native))) //nolint:misspell // internal param names
 }
 
-// quotedRefOf is the first quoted segment of a store error text.
 func quotedRefOf(text string) string {
 	start := strings.IndexByte(text, '"')
 	if start < 0 {
@@ -324,7 +298,6 @@ func quotedRefOf(text string) string {
 	return rest
 }
 
-// agendaFailure maps an agenda refusal of the store to its catalogue refusal.
 func agendaFailure(native nativeRead, internal string, err error, wantJSON bool, stdout, stderr io.Writer) int {
 	switch {
 	case errors.Is(err, store.ErrEventNotFound):
@@ -344,9 +317,6 @@ func agendaFailure(native nativeRead, internal string, err error, wantJSON bool,
 	}
 }
 
-// --- agenda renderings ---
-
-// agendaDecisionValue is one standing decision (`_resume_decision`).
 func agendaDecisionValue(decision *store.AgendaDecisionLine) core.Value {
 	if decision == nil {
 		return core.NullValue()
@@ -362,7 +332,6 @@ func agendaDecisionValue(decision *store.AgendaDecisionLine) core.Value {
 	)
 }
 
-// agendaEventBase is the shared object of one event (`resume_evenement`), conflicts aside.
 func agendaEventBase(line store.AgendaEventLine) core.OrderedObject {
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(line.ID)),
@@ -386,7 +355,6 @@ func agendaEventBase(line store.AgendaEventLine) core.OrderedObject {
 	return obj
 }
 
-// agendaListEventValue is one event of `agenda list`, enriched with its cuts and conflicts.
 func agendaListEventValue(line store.AgendaEventLine) core.Value {
 	obj := agendaEventBase(line)
 	if line.Space != nil {
@@ -408,7 +376,6 @@ func agendaListEventValue(line store.AgendaEventLine) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// agendaConflictValue is one rendered conflict (Python conflict renderer).
 func agendaConflictValue(line store.AgendaConflictLine) core.Value {
 	events := make([]core.Value, 0, 2)
 	for _, event := range line.Events {
@@ -425,7 +392,6 @@ func agendaConflictValue(line store.AgendaConflictLine) core.Value {
 	)
 }
 
-// agendaConflictsValue is the answer of `agenda conflicts`.
 func agendaConflictsValue(result store.AgendaConflictsResult) core.Value {
 	values := make([]core.Value, len(result.Conflicts))
 	for i, line := range result.Conflicts {
@@ -441,7 +407,6 @@ func agendaConflictsValue(result store.AgendaConflictsResult) core.Value {
 	)
 }
 
-// agendaPendingValue is the answer of `agenda pending` (and the invitations half of the morning point).
 func agendaPendingValue(result store.AgendaPendingResult) core.Value {
 	values := make([]core.Value, len(result.Invitations))
 	for i, line := range result.Invitations {
@@ -453,7 +418,6 @@ func agendaPendingValue(result store.AgendaPendingResult) core.Value {
 	)
 }
 
-// agendaPendingLineValue is one unanswered invitation (`rendre_invitations`).
 func agendaPendingLineValue(line store.PendingInvitationLine) core.Value {
 	obj := agendaEventBase(line.AgendaEventLine)
 	obj.Set("organisateur_etiquettes", strListValue(line.OrganizerLabels)) //nolint:misspell // internal key, translated at the boundary
@@ -481,7 +445,6 @@ func agendaPendingLineValue(line store.PendingInvitationLine) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// agendaMorningValue is the morning point of the first checkpoint (`agenda_8h`, `point_8h`).
 func agendaMorningValue(point store.AgendaMorningPointResult) core.Value {
 	values := make([]core.Value, len(point.Conflicts.List))
 	for i, line := range point.Conflicts.List {
@@ -507,7 +470,6 @@ func agendaMorningValue(point store.AgendaMorningPointResult) core.Value {
 	)
 }
 
-// agendaDecisionFullValue is one row of `agenda decisions` (`cmd_decisions`).
 func agendaDecisionFullValue(line store.AgendaDecisionFullLine) core.Value {
 	var event = core.NullValue()
 	if line.Event != nil {
@@ -534,7 +496,6 @@ func agendaDecisionFullValue(line store.AgendaDecisionFullLine) core.Value {
 	)
 }
 
-// agendaBlocksValue is the answer of `agenda blocks`.
 func agendaBlocksValue(result store.AgendaBlocksResult) core.Value {
 	values := make([]core.Value, len(result.Blocks))
 	for i, line := range result.Blocks {
@@ -549,7 +510,6 @@ func agendaBlocksValue(result store.AgendaBlocksResult) core.Value {
 	)
 }
 
-// agendaBlockValue is one block (`_rendre_bloc`).
 func agendaBlockValue(line store.AgendaBlockLine) core.Value {
 	links := make([]core.Value, len(line.Links))
 	for i, link := range line.Links {

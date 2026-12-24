@@ -1,7 +1,3 @@
-// The declarative dispatch of the read-only command families wired in epic 2 (issue #401): one
-// declaration per group (object word, verbs, leaf options, positionals) drives the parsing, and the
-// failures reproduce the ones of the Python parser — invalid values and missing arguments name the
-// command, unrecognized tokens do not.
 package main
 
 import (
@@ -13,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// optKind classifies one declared leaf option.
 type optKind int
 
 const (
@@ -24,43 +19,34 @@ const (
 	optAppendText
 	optAppendChoice
 	optAppendInt
-	optVariadic // one value or more, up to the next option (argparse `nargs="+"`)
+	optVariadic
 )
 
-// optDecl declares one option of a leaf command, by its English flag name.
 type optDecl struct {
-	flag     string   // English flag, e.g. "--limit"
-	alias    string   // a second spelling of the same option, "" when it has none (e.g. "--chats" for "--teams")
-	dest     string   // internal name, e.g. "limite"
-	kind     optKind  // what the option takes
-	choices  []string // internal values, for the choice kinds
-	required bool     // the option must stand
-	help     string   // locale key of its help text
-	// metavar is the value shown by the help when it is not the default one (the flag name, or the choices).
+	flag          string
+	alias         string
+	dest          string
+	kind          optKind
+	choices       []string
+	required      bool
+	help          string
 	metavar       string
-	optionalValue bool // the value may be left out
-	// convert, when set, turns a text value into its internal form at the token, as an argparse `type`
-	// does; its error is the refusal of the parser, cited after the option name.
-	convert func(string) (string, error)
+	optionalValue bool
+	convert       func(string) (string, error)
 }
 
-// posDecl declares one positional of a leaf command.
 type posDecl struct {
-	name     string // internal name, cited by parser errors
-	public   string // name shown by the help, when it is not the internal one
+	name     string
+	public   string
 	property string // MCP property name, when the shown name cannot be one (a list of choices in braces)
-	help     string // locale key of its help text
+	help     string
 	required bool
 	isInt    bool
-	variadic bool     // the last declared slot collects every further token (nargs="*")
-	choices  []string // internal values of a positional with a closed list, cited by name
-	// convert, when set, turns a text positional into its internal form at the token, as an argparse
-	// `type` does; its error is the refusal of the parser, cited after the positional name.
-	convert func(string) (string, error)
+	variadic bool
+	choices  []string
+	convert  func(string) (string, error)
 }
 
-// withHelp is a shared option list with the help keys of the command that takes it, for the options that command
-// documents in its own words.
 func withHelp(options []optDecl, keys map[string]string) []optDecl {
 	out := slices.Clone(options)
 	for i := range out {
@@ -71,30 +57,26 @@ func withHelp(options []optDecl, keys map[string]string) []optDecl {
 	return out
 }
 
-// commandDecl declares the options and positionals one leaf command accepts.
 type commandDecl struct {
 	options     []optDecl
 	positionals []posDecl
 }
 
-// leafValues is the reading of the tokens after a verb, against a commandDecl.
 type leafValues struct {
 	globals     globalOpts
 	flags       map[string]bool
-	texts       map[string][]string // dest -> values in order (choices already internal)
+	texts       map[string][]string
 	positionals []string
 	help        bool
-	missingOpt  string // a value option left without its value
-	invalidAs   string // an --as value outside the closed list
-	errReason   string // an argparse-style refusal naming the command
+	missingOpt  string
+	invalidAs   string
+	errReason   string
 	unknown     []string
-	argv        []string // the whole command line, as it was called
+	argv        []string
 }
 
-// flag reports whether a boolean option stood.
 func (v *leafValues) flag(dest string) bool { return v.flags[dest] }
 
-// text is the last value of an option, "" when it never stood.
 func (v *leafValues) text(dest string) string {
 	if values := v.texts[dest]; len(values) > 0 {
 		return values[len(values)-1]
@@ -102,16 +84,12 @@ func (v *leafValues) text(dest string) string {
 	return ""
 }
 
-// has reports whether an option stood at least once.
 func (v *leafValues) has(dest string) bool { return len(v.texts[dest]) > 0 }
 
-// all is every value of a repeatable option, in order.
 func (v *leafValues) all(dest string) []string { return v.texts[dest] }
 
-// choice is the internal value of a choice option, "" when it never stood.
 func (v *leafValues) choice(dest string) string { return v.text(dest) }
 
-// intValue is the integer value of an option, already validated by the parser.
 func (v *leafValues) intValue(dest string) (int64, bool) {
 	text := v.text(dest)
 	if text == "" {
@@ -124,7 +102,6 @@ func (v *leafValues) intValue(dest string) (int64, bool) {
 	return n, true
 }
 
-// limitPtr is an int option as the store options take it: nil when absent.
 func (v *leafValues) limitPtr(dest string) *int {
 	text := v.text(dest)
 	if text == "" {
@@ -137,7 +114,6 @@ func (v *leafValues) limitPtr(dest string) *int {
 	return &value
 }
 
-// pos is the i-th positional, "" when there is none.
 func (v *leafValues) pos(i int) string {
 	if i < len(v.positionals) {
 		return v.positionals[i]
@@ -145,13 +121,11 @@ func (v *leafValues) pos(i int) string {
 	return ""
 }
 
-// posInt is the i-th positional as an integer, already validated by the parser.
 func (v *leafValues) posInt(i int) int64 {
 	n, _ := strconv.ParseInt(strings.TrimSpace(v.pos(i)), 10, 64)
 	return n
 }
 
-// namesTranslator is the translator of the fixed English name tables, for the parser's choice lists.
 var namesTranslator *core.Translator
 
 func englishNames() *core.Translator {
@@ -161,14 +135,10 @@ func englishNames() *core.Translator {
 	return namesTranslator
 }
 
-// choiceEnglish is the English name of one internal choice value.
 func choiceEnglish(internal string) string {
 	return englishNames().Name(core.CategoryValues, internal)
 }
 
-// parseCommandArgs reads tokens (after the verb) against decl, reproducing the Python parser:
-// English choices only, int conversion at the token, required arguments checked after the scan,
-// unrecognized tokens collected for the caller.
 func parseCommandArgs(tokens []string, before globalOpts, decl commandDecl) leafValues {
 	parsed := leafValues{globals: before, flags: map[string]bool{}, texts: map[string][]string{}}
 	byFlag := map[string]optDecl{}
@@ -230,7 +200,6 @@ func parseCommandArgs(tokens []string, before globalOpts, decl commandDecl) leaf
 	return parsed
 }
 
-// splitOption cuts a token at its first '=', the inline value of "--opt=value".
 func splitOption(token string) (string, string, bool) {
 	if at := strings.IndexByte(token, '='); at >= 0 {
 		return token[:at], token[at+1:], true
@@ -238,7 +207,6 @@ func splitOption(token string) (string, string, bool) {
 	return token, "", false
 }
 
-// applyGlobal records --db, --as or --client-key read after the verb.
 func (v *leafValues) applyGlobal(option, value string) {
 	if option == "--db" {
 		v.globals.db = value
@@ -255,9 +223,6 @@ func (v *leafValues) applyGlobal(option, value string) {
 	}
 }
 
-// addPositional assigns one positional token to its declared slot, validating an int slot on the
-// spot. It answers false when the reading must stop (an invalid int). Tokens past the declaration
-// are unrecognized extras.
 func (v *leafValues) addPositional(token string, decl commandDecl) bool {
 	slot := len(v.positionals)
 	if slot >= len(decl.positionals) {
@@ -296,7 +261,6 @@ func (v *leafValues) addPositional(token string, decl commandDecl) bool {
 	return true
 }
 
-// applyOption stores one declared option token. It answers false when the reading must stop.
 func (v *leafValues) applyOption(opt optDecl, tokens []string, i *int, inline string, hasInline bool) bool {
 	if opt.kind == optFlag {
 		if hasInline {
@@ -351,8 +315,6 @@ func (v *leafValues) applyOption(opt optDecl, tokens []string, i *int, inline st
 	return true
 }
 
-// applyVariadic stores the values of an option that takes one or more: the inline one, or every token up to
-// the next option.
 func (v *leafValues) applyVariadic(opt optDecl, tokens []string, i *int, inline string, hasInline bool) bool {
 	if hasInline {
 		v.texts[opt.dest] = append(v.texts[opt.dest], inline)
@@ -375,7 +337,6 @@ func (v *leafValues) applyVariadic(opt optDecl, tokens []string, i *int, inline 
 	return true
 }
 
-// choiceInternal is the internal value of an accepted English choice.
 func choiceInternal(choices []string, english string) (string, bool) {
 	for _, internal := range choices {
 		if choiceEnglish(internal) == english {
@@ -385,7 +346,6 @@ func choiceInternal(choices []string, english string) (string, bool) {
 	return "", false
 }
 
-// choiceList is the English choices of one option, as the parser cites them.
 func choiceList(choices []string) string {
 	names := make([]string, len(choices))
 	for i, internal := range choices {
@@ -394,7 +354,6 @@ func choiceList(choices []string) string {
 	return strings.Join(names, ", ")
 }
 
-// checkRequired records the argparse refusal of required arguments that never stood.
 func (v *leafValues) checkRequired(decl commandDecl) {
 	if v.errReason != "" || v.help || v.missingOpt != "" {
 		return
@@ -420,27 +379,21 @@ func (v *leafValues) checkRequired(decl commandDecl) {
 	}
 }
 
-// verbFunc answers one native verb from its parsed arguments.
 type verbFunc func(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int
 
-// verbDecl declares one verb of a group: its internal name, its leaf reading, and its native answer
-// (native answers the verb from the parsed line).
 type verbDecl struct {
 	internal string
 	decl     commandDecl
 	native   verbFunc
 }
 
-// groupDecl declares one object group of the dispatch.
 type groupDecl struct {
-	object string // English object word, e.g. "person"
+	object string
 	verbs  map[string]verbDecl
 	order  []string // every verb, alphabetical: the invalid-choice listing
 }
 
-// runGroup answers a whole <object> group: the verb chooses the reader, with the parser failures of
-// the reference.
 func runGroup(argv []string, req request, prog0 string, stdout, stderr io.Writer, g groupDecl) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
@@ -499,7 +452,6 @@ func runGroup(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	return runNativeVerb(native, decl, &parsed, wantJSON, stdout, stderr)
 }
 
-// runBare answers a command with no verb (candidates): the leaf reading starts at the command word.
 func runBare(argv []string, req request, prog0 string, stdout, stderr io.Writer, decl verbDecl) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
@@ -532,7 +484,6 @@ func runBare(argv []string, req request, prog0 string, stdout, stderr io.Writer,
 	return runNativeVerb(native, decl, &parsed, wantJSON, stdout, stderr)
 }
 
-// failCode writes one failure of a native read under an explicit catalogue code.
 func failCode(native nativeRead, internal, code, reason string, wantJSON bool, stdout, stderr io.Writer) int {
 	fix := ""
 	if code == "sujet_introuvable" { //nolint:misspell // internal error code
@@ -542,8 +493,8 @@ func failCode(native nativeRead, internal, code, reason string, wantJSON bool, s
 		native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
 }
 
-// reachTopicFix is the remedy of a topic not found under a reach: it may be carried only out of it (#911), and only the
-// owner can tell. Empty without a reach, which keeps the catalogue's.
+// Under a reach the topic may be carried only out of it (#911), and only the owner can tell.
+// "" without a reach keeps the catalogue's fix.
 func reachTopicFix(native nativeRead) string {
 	if native.db == nil || native.db.Reach() == nil {
 		return ""
@@ -551,14 +502,12 @@ func reachTopicFix(native nativeRead) string {
 	return native.rt.tr.T("msg.client_key.topic_fix")
 }
 
-// warnSink collects the truncation warnings a store read reports.
 type warnSink struct {
 	lines []string
 }
 
 func (w *warnSink) add(text string) { w.lines = append(w.lines, text) }
 
-// stringListValue is a list of string values, empty when there are none.
 func stringListValue(items []string) core.Value {
 	values := make([]core.Value, len(items))
 	for i, item := range items {
@@ -567,7 +516,6 @@ func stringListValue(items []string) core.Value {
 	return core.ListValue(values)
 }
 
-// int64PtrValue is an optional integer value, null when absent.
 func int64PtrValue(raw *int64) core.Value {
 	if raw == nil {
 		return core.NullValue()
@@ -575,10 +523,8 @@ func int64PtrValue(raw *int64) core.Value {
 	return core.IntValue(*raw)
 }
 
-// nowISO is the call instant in the stored UTC format.
 func nowISO(native nativeRead) string { return core.ToUTCISO(native.now) }
 
-// succeed writes one successful read: data translated at the boundary, as every native command does.
 func succeed(native nativeRead, internal string, data core.Value, warnings []string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	if native.gateWarnings != nil && len(native.gateWarnings.lines) > 0 {
@@ -589,10 +535,8 @@ func succeed(native nativeRead, internal string, data core.Value, warnings []str
 		native.rt.loc, native.rt.tr, native.rt.lang, wantJSON, stdout, stderr)
 }
 
-// fld builds one object field.
 func fld(key string, value core.Value) core.Field { return core.Field{Key: key, Value: value} }
 
-// objectOf builds one object value from fields, in order.
 func objectOf(fields ...core.Field) core.Value {
 	return core.ObjectValue(core.NewOrderedObject(fields...))
 }

@@ -1,8 +1,4 @@
-// The conversation a send reads again before it leaves (ported from `relire_discussion`, `reponses_du_titulaire` and
-// `controle_bouge` of `assistant/services_preflight.py`, as `cmd_envoyer` calls them). The source is read from the
-// earlier of the proposal and of the pre-flight, or of the message an automatic send without the owner's agreement
-// answers; the local database is read for the other conversations. A source that cannot be read is a warning, and the
-// refusal of an automatic send.
+// A source that cannot be read is a warning, and refuses an automatic send.
 
 //nolint:misspell // the internal keys are French, byte for byte
 package main
@@ -15,13 +11,11 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// sendMoved is what the second reading of a send found: the refusals it adds and the messages a dry run reports.
 type sendMoved struct {
 	refusals []core.Refusal
 	report   []core.Value
 }
 
-// sendReread is the conversation read again at its source.
 type sendReread struct {
 	state   string
 	detail  string
@@ -29,7 +23,6 @@ type sendReread struct {
 	replies []core.RereadMessage
 }
 
-// shownRefs are the references of the messages already read in this send.
 func (s sendReread) shownRefs() []string {
 	refs := []string{}
 	for _, list := range [][]core.RereadMessage{s.split.New, s.split.Owner, s.replies} {
@@ -42,8 +35,7 @@ func (s sendReread) shownRefs() []string {
 	return refs
 }
 
-// rereadSend reads the conversation of the pre-flight again (`relire_discussion`). AnswerTo is the instant of the
-// message an automatic send answers, "" for a send the owner agreed to.
+// answerTo is "" for a send the owner agreed to.
 func (r *sendRun) rereadSend(ctx context.Context, since, answerTo string) (sendReread, error) {
 	channel := r.source.Channel
 	if channel.Ref == core.NewMailChannelRef || core.IsNewChatRef(channel.Ref) ||
@@ -103,7 +95,6 @@ func (r *sendRun) rereadSend(ctx context.Context, since, answerTo string) (sendR
 	return out, err
 }
 
-// messageRefs are the references of messages, the empty ones left out.
 func messageRefs(messages []core.RereadMessage) []string {
 	refs := make([]string, 0, len(messages))
 	for _, m := range messages {
@@ -114,8 +105,6 @@ func messageRefs(messages []core.RereadMessage) []string {
 	return refs
 }
 
-// ownerReplies are the messages the owner wrote after the message an automatic send answers, read at the source and
-// in the database, each once (`reponses_du_titulaire`). None when the send is not automatic.
 func (r *sendRun) ownerReplies(ctx context.Context, read []core.RereadMessage, answerTo string) ([]core.RereadMessage, error) {
 	if answerTo == "" {
 		return nil, nil
@@ -138,8 +127,6 @@ func (r *sendRun) ownerReplies(ctx context.Context, read []core.RereadMessage, a
 	return core.OwnerMessagesSince(all, answerTo, agent), nil
 }
 
-// localSendActivity reads the other conversations in the local database (`relire_activite_locale`), with the
-// freshness of the collection. Active is false for a calendar pre-flight and the conversations it never covers.
 func (r *sendRun) localSendActivity(ctx context.Context, shown []string) ([]core.ActivityCandidate, bool, error) {
 	if r.declared.Action == core.PreflightActionAgenda ||
 		slices.Contains(core.ActivityExcludedChannelTypes, r.source.Channel.Type) {
@@ -168,8 +155,7 @@ func (r *sendRun) localSendActivity(ctx context.Context, shown []string) ([]core
 	return found, true, err
 }
 
-// checkMoved is `controle_bouge` for a send whose pre-flight is confirmed. The messages shown are noted on a real send
-// only, before its refusal: the next confirmation passes.
+// The messages shown are noted on a real send only, before its refusal: the next confirmation passes.
 func (r *sendRun) checkMoved(ctx context.Context, c *sendCheck) (*sendMoved, error) {
 	var proposalCreated *string
 	if r.target.Proposal != nil {

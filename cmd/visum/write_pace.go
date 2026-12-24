@@ -1,6 +1,3 @@
-// Native `wakeup pace set` and `wakeup pace stop` commands (ported from `cmd_poser` and
-// `cmd_arreter` in `assistant/services_rythme.py`).
-
 package main
 
 import (

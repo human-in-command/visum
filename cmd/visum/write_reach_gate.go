@@ -1,8 +1,6 @@
-// The gate of the writes of a key with a reach (#794), before any verb runs: every target the command line names must
-// be shown by the cut reads, so a conversation, message, pre-flight, proposal or event out of reach answers exactly as
-// a missing one (`outside_reach`). What a key with a reach cannot open yet is refused here too: a first message to
-// named people, which creates a conversation no reach holds. The account a write leaves through is decided where it
-// is resolved (requireSendingAccount) and where its connector opens (openConnector). Nothing runs without a reach.
+// The write gate of a key with a reach (#794): every named target must show in the cut reads (out of reach answers
+// as missing), and a first message to named people is refused, as no reach holds the new conversation. The sending
+// account is checked where it is resolved (requireSendingAccount) and where its connector opens (openConnector).
 
 //nolint:misspell // the internal command and dest names are French, byte for byte
 package main
@@ -17,7 +15,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// The kinds of target a write names.
 const (
 	targetChannel   = "canal"
 	targetMessage   = "message"
@@ -27,11 +24,9 @@ const (
 	targetClientKey = "client_key"
 )
 
-// writeTargetRef is one target the command line names.
 type writeTargetRef struct{ kind, ref string }
 
-// writeTargetsOf lists the targets the command line of a write names, and says the call is one no key with a reach
-// makes. A command that is not an opened write names none. Pure.
+// refused says the call is one no key with a reach makes.
 func writeTargetsOf(internal string, v *leafValues) (targets []writeTargetRef, refused bool) {
 	add := func(kind string, refs ...string) {
 		for _, ref := range refs {
@@ -95,7 +90,6 @@ func writeTargetsOf(internal string, v *leafValues) (targets []writeTargetRef, r
 	return targets, refused
 }
 
-// requireWriteTargets refuses a write of a key with a reach whose targets the cut reads do not all show.
 func requireWriteTargets(ctx context.Context, native nativeRead, internal string, v *leafValues) error {
 	if native.db == nil || native.db.Reach() == nil {
 		return nil
@@ -116,8 +110,7 @@ func requireWriteTargets(ctx context.Context, native nativeRead, internal string
 	return nil
 }
 
-// routesByOptions says a write picks the account it leaves through from its space and account options. The reads
-// are cut by their own queries. Pure.
+// Such a write picks its account from the space and account options; the reads are cut by their own queries.
 func routesByOptions(internal string) bool {
 	switch internal {
 	case "preflight ouvrir", "mail creer", "mail repondre", "mail transferer",
@@ -127,9 +120,8 @@ func routesByOptions(internal string) bool {
 	return false
 }
 
-// requireAccountOptions refuses the space and account options that designate no account of the reach, in the words of
-// any target out of reach (core.ReachFilterMatches). The configuration of a trial database names no account: there
-// trialReachAccount decides.
+// Refused in the words of any target out of reach. A trial database's configuration names no account:
+// there trialReachAccount decides.
 func requireAccountOptions(ctx context.Context, native nativeRead, v *leafValues) error {
 	filter := core.AccountFilter{
 		Space: v.text("espace"), Category: v.text("categorie"), Account: v.text("compte"), //nolint:misspell // dest names
@@ -155,7 +147,6 @@ func requireAccountOptions(ctx context.Context, native nativeRead, v *leafValues
 		core.ReachFilterMatches(spaces.Accounts, bySlug, filter, reach.AccountSlugs))
 }
 
-// requireWriteTarget refuses one named target the cut reads do not show.
 func requireWriteTarget(ctx context.Context, native nativeRead, target writeTargetRef) error {
 	reach := native.db.Reach()
 	shown := func(table string, id int64) error {
@@ -212,15 +203,14 @@ func requireWriteTarget(ctx context.Context, native nativeRead, target writeTarg
 	}
 }
 
-// requireSendingAccount refuses, for a key with a reach, a write that would leave through an account out of its
-// reach, the default one included, or through a connector no account names.
+// A key with a reach never writes through an account out of it, the default one included, nor through a
+// connector no account names.
 func requireSendingAccount(native nativeRead, account *core.Compte) error {
 	return core.WriteReach(native.db.Reach(), core.WriteTarget{Sends: true, Account: account})
 }
 
-// requireRoutedAccount is requireSendingAccount for an account routed from the configuration, before any connector
-// opens. A trial database sends nothing and its configuration names no account of its own: there the conversation
-// decides.
+// For an account routed from the configuration, before any connector opens. A trial database sends nothing
+// and names no account of its own: there the conversation decides.
 func requireRoutedAccount(ctx context.Context, native nativeRead, account *core.Compte) error {
 	if native.db.Reach() == nil {
 		return nil
@@ -232,9 +222,8 @@ func requireRoutedAccount(ctx context.Context, native nativeRead, account *core.
 	return requireSendingAccount(native, account)
 }
 
-// trialReachAccount is the database account a new conversation is opened under by a key with a reach in a trial
-// database, whose configuration names none of them. nil for every other call; asked, the account the call names, is
-// refused like any target when the reach does not hold it.
+// nil except for a key with a reach in a trial database, whose configuration names no account. An asked
+// account out of reach is refused like any target.
 func trialReachAccount(ctx context.Context, native nativeRead, asked string) (*core.ReachAccount, error) {
 	reach := native.db.Reach()
 	if reach == nil {
@@ -255,7 +244,7 @@ func trialReachAccount(ctx context.Context, native nativeRead, asked string) (*c
 	return &account, nil
 }
 
-// readHeldSpaces is core.ReadSpaces for choosing the account of a write: a key with a reach chooses among its own.
+// A key with a reach chooses the account of a write among its own only.
 func readHeldSpaces(native nativeRead, conf *core.INIFile) (core.SpaceAccounts, error) {
 	spaces, err := core.ReadSpaces(conf)
 	spaces.Accounts = native.db.Reach().AccountsInReach(spaces.Accounts)

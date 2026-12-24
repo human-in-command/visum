@@ -1,7 +1,3 @@
-// The native identifier writes (ported from `assistant/services_identites.py`): `person
-// identity-add` attaches a phone number (E.164) to a person, `person identity-confirm` and
-// `person identity-unlink` decide the attachments collection made by name alone. The choices are
-// checked before anything is written, exactly as the reference does.
 package main
 
 import (
@@ -13,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// identityAddDecl is the native `person identity-add`.
 func identityAddDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "personne", required: true, help: "arg.personne identite-ajouter.personne"}}, //nolint:misspell // internal positional name
@@ -24,7 +19,6 @@ func identityAddDecl() commandDecl {
 	}
 }
 
-// identityAddVerb answers `person identity-add`.
 func identityAddVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	person, code, ok := resolveWritePerson(native, v.pos(0), internal, wantJSON, stdout, stderr)
 	if !ok {
@@ -74,20 +68,18 @@ func identityAddVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	return succeed(native, internal, data, originWarnings, wantJSON, stdout, stderr)
 }
 
-// identityDecisionDecl is the native `person identity-confirm` and `person identity-unlink`.
 func identityDecisionDecl(help string) commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "identity", required: true, variadic: true, help: help}},
 	}
 }
 
-// identityRefs reads the identity references of a decision command: every positional token.
 func identityRefs(v *leafValues) []string {
 	return v.positionals
 }
 
-// identityChoices picks the identifiers a decision names, writing the refusal when one of them is
-// not a current identifier linked by name alone.
+// Checked before any write: one choice that is not a current identifier linked by name alone refuses
+// the whole decision.
 func identityChoices(native nativeRead, internal string, refs []string, wantJSON bool,
 	stdout, stderr io.Writer) ([]store.IdentityChoice, int, bool) {
 	choices, err := native.db.IdentityChoices(context.Background(), refs)
@@ -102,7 +94,6 @@ func identityChoices(native nativeRead, internal string, refs []string, wantJSON
 	return choices, 0, true
 }
 
-// identityConfirmVerb answers `person identity-confirm`.
 func identityConfirmVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	refs := identityRefs(v)
 	choices, code, ok := identityChoices(native, internal, refs, wantJSON, stdout, stderr)
@@ -127,7 +118,6 @@ func identityConfirmVerb(native nativeRead, v *leafValues, internal string, want
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// identityUnlinkVerb answers `person identity-unlink`.
 func identityUnlinkVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	refs := identityRefs(v)
 	choices, code, ok := identityChoices(native, internal, refs, wantJSON, stdout, stderr)

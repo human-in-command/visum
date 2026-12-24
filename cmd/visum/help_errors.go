@@ -1,5 +1,4 @@
-// The `visum help errors` page: every error code of the catalogue the binary embeds, by family, with its exit code,
-// its meaning and its fix. The page reads the catalogue itself, so it lists exactly what a failed call can answer.
+// The page reads the embedded catalogue, so it lists exactly what a failed call can answer.
 package main
 
 import (
@@ -9,8 +8,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// renderErrorsHelp is the page of the error codes. The meanings and fixes are the catalogue's, in English, as the
-// envelope gives them; the prose around them follows the language.
+// Meanings and fixes stay in English, as the envelope gives them; the prose follows the language.
 func renderErrorsHelp(tr *core.Translator) string {
 	codes := core.ErrorCatalogue()
 	var b strings.Builder

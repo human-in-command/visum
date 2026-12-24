@@ -1,8 +1,3 @@
-// The native follow-up rule writes (ported from `assistant/services_suivi.py`): `follow set`
-// (`cmd_suivi_poser`) and `follow remove` (`cmd_suivi_retirer`). Pure validation and guardrails
-// live in `internal/core`, SQL in `internal/store`; this file reads the options, resolves entity
-// references, gates the owner's approval, and formats the response.
-
 package main
 
 import (
@@ -14,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// followSetDecl is the native `follow set`.
 func followSetDecl() verbDecl {
 	return verbDecl{
 		internal: "suivi poser", //nolint:misspell // internal command name, translated at the boundary
@@ -37,7 +31,6 @@ func followSetDecl() verbDecl {
 	}
 }
 
-// followPriorityDecl is the native `follow priority <id> <N|none> --approval <reference>`.
 func followPriorityDecl() verbDecl {
 	return verbDecl{
 		internal: "suivi prioriser", //nolint:misspell // internal command name, translated at the boundary
@@ -49,7 +42,6 @@ func followPriorityDecl() verbDecl {
 	}
 }
 
-// followAxisOptions are the single-axis flags, by axis.
 func followAxisOptions(v *leafValues) map[string]string {
 	return map[string]string{
 		"sender":       v.text("personne"),    //nolint:misspell // internal dest name
@@ -63,10 +55,9 @@ func followAxisOptions(v *leafValues) map[string]string {
 	}
 }
 
-// followWrite is a checked `follow set`, waiting for the owner's approval.
+// A checked `follow set`, run only once the owner approved it.
 type followWrite func(ctx context.Context, keyID, approval int64, by, now string) (store.FollowSetResult, error)
 
-// followSetVerb answers `follow set` (`cmd_suivi_poser`): a JSON rule, or one axis and a level.
 func followSetVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
@@ -115,7 +106,7 @@ func followSetVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	return succeed(native, internal, objectOf(fields...), warnings, wantJSON, stdout, stderr)
 }
 
-// followPriorityFlag is the value of --priority, nil when it is not given.
+// nil when --priority is not given.
 func followPriorityFlag(v *leafValues) *int64 {
 	if priority, ok := v.intValue("priority"); ok {
 		return &priority
@@ -123,7 +114,6 @@ func followPriorityFlag(v *leafValues) *int64 {
 	return nil
 }
 
-// followRuleWrite reads `--rule`, which says by itself what the axis flags and --level say.
 func followRuleWrite(ctx context.Context, native nativeRead, v *leafValues) (followWrite, error) {
 	tr := native.rt.tr
 	alone := !v.has("niveau") //nolint:misspell // internal dest name
@@ -142,7 +132,6 @@ func followRuleWrite(ctx context.Context, native nativeRead, v *leafValues) (fol
 	}, nil
 }
 
-// followRuleOfOptions reads --rule with --priority, checked: the refusals of `follow set` and `follow test`.
 func followRuleOfOptions(ctx context.Context, native nativeRead, v *leafValues) (core.FollowConditionRule, error) {
 	tr := native.rt.tr
 	rule, err := native.db.ResolveFollowRuleText(ctx, v.text("rule"), tr)
@@ -158,7 +147,6 @@ func followRuleOfOptions(ctx context.Context, native nativeRead, v *leafValues) 
 	return rule, nil
 }
 
-// followAxisWrite reads the shorthand: one axis at one level.
 func followAxisWrite(ctx context.Context, native nativeRead, v *leafValues) (followWrite, error) {
 	axis, raw, err := core.SelectFollowAxis(followAxisOptions(v), native.rt.tr)
 	if err != nil {
@@ -182,7 +170,6 @@ func followAxisWrite(ctx context.Context, native nativeRead, v *leafValues) (fol
 	}, nil
 }
 
-// followPriorityVerb answers `follow priority`.
 func followPriorityVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	id := v.posInt(0)
@@ -214,7 +201,6 @@ func followPriorityVerb(native nativeRead, v *leafValues, internal string, wantJ
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// followEntityFailure maps a refused entity reference (`_unique`) to its catalogue refusal.
 func followEntityFailure(native nativeRead, internal string, err error, wantJSON bool, stdout, stderr io.Writer) int {
 	var refusal *store.GovernanceEntityError
 	if errors.As(err, &refusal) {

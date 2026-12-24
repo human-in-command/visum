@@ -1,6 +1,4 @@
-// The JSON data objects of the native `visum to-handle` views (from `vue_conversations`,
-// `vue_a_traiter` and their side blocks in `services_etat.py`): internal keys in the
-// reference order, translated at the output boundary like every native command.
+// The keys and their order are the public answer's: internal names, translated at the output boundary.
 package main
 
 import (
@@ -10,7 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// toHandleData builds the internal data object of the conversations view.
 func toHandleData(result store.ToHandleResult, native nativeRead) core.Value {
 	obj := core.NewOrderedObject()
 	obj.Set("total", core.IntValue(int64(result.Total)))
@@ -44,13 +41,11 @@ func toHandleData(result store.ToHandleResult, native nativeRead) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// resultHasAllSections reports whether the hidden sections were read.
 func resultHasAllSections(result store.ToHandleResult) bool {
 	_, ok := result.Sections[core.ConversationSectionInformational]
 	return ok
 }
 
-// sectionInternalKey is the stored section name of an English section key.
 func sectionInternalKey(section string) string {
 	switch section {
 	case core.ConversationSectionToHandle:
@@ -64,7 +59,6 @@ func sectionInternalKey(section string) string {
 	}
 }
 
-// sectionCountsValue is the conversations count object, in section order.
 func sectionCountsValue(counts map[string]int) core.Value {
 	obj := core.NewOrderedObject()
 	for _, name := range core.ConversationAllSections {
@@ -73,7 +67,6 @@ func sectionCountsValue(counts map[string]int) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// stateCountsValue is the states count object, in canonical order.
 func stateCountsValue(counts map[string]int) core.Value {
 	obj := core.NewOrderedObject()
 	for _, state := range core.TriageStates {
@@ -82,7 +75,6 @@ func stateCountsValue(counts map[string]int) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// conversationValue is one grouped conversation (`_conversation_publique` plus its flags).
 func conversationValue(entry store.ToHandleConversation, native nativeRead) core.Value {
 	obj := core.NewOrderedObject(
 		core.Field{Key: "conversation", Value: ptrIntValue(entry.Conversation)},
@@ -124,7 +116,6 @@ func conversationValue(entry store.ToHandleConversation, native nativeRead) core
 	return core.ObjectValue(obj)
 }
 
-// caseSectionValue is one case of the cases section (`_dossier_public` with its reasons).
 func caseSectionValue(entry core.CaseSectionEntry, native nativeRead) core.Value {
 	return core.ObjectValue(core.NewOrderedObject(
 		core.Field{Key: "dossier", Value: core.IntValue(entry.CaseID)},                          //nolint:misspell // internal key, translated at the boundary
@@ -137,8 +128,6 @@ func caseSectionValue(entry core.CaseSectionEntry, native nativeRead) core.Value
 	))
 }
 
-// appendToHandleBlocks appends the suites, deferred qualifications, onboarding and
-// closed-without-reply blocks shared by both views, in the reference order.
 func appendToHandleBlocks(obj *core.OrderedObject, suites []store.SuiteEntry, deferred *store.DeferredQualification,
 	block *core.OnboardingBlock, closed []store.NoReplyEntry, native nativeRead) {
 	if len(suites) > 0 {
@@ -163,7 +152,6 @@ func appendToHandleBlocks(obj *core.OrderedObject, suites []store.SuiteEntry, de
 	}
 }
 
-// suiteValue is one follow-up line.
 func suiteValue(suite store.SuiteEntry) core.Value {
 	obj := core.NewOrderedObject(
 		core.Field{Key: "message_id", Value: core.IntValue(suite.MessageID)},
@@ -179,7 +167,6 @@ func suiteValue(suite store.SuiteEntry) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// noReplyValue is one closed-without-reply line.
 func noReplyValue(entry store.NoReplyEntry) core.Value {
 	return core.ObjectValue(core.NewOrderedObject(
 		core.Field{Key: "message_id", Value: core.IntValue(entry.MessageID)},
@@ -192,7 +179,6 @@ func noReplyValue(entry store.NoReplyEntry) core.Value {
 	))
 }
 
-// deferredValue is the deferred-qualification block.
 func deferredValue(deferred store.DeferredQualification) core.Value {
 	obj := core.NewOrderedObject()
 	if len(deferred.Contacts) > 0 {
@@ -225,7 +211,6 @@ func deferredValue(deferred store.DeferredQualification) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// onboardingValue is the onboarding block (`mise_en_service`).
 func onboardingValue(block core.OnboardingBlock, native nativeRead) core.Value {
 	sources := make([]core.Value, len(block.Sources))
 	for i, source := range block.Sources {
@@ -254,7 +239,6 @@ func onboardingValue(block core.OnboardingBlock, native nativeRead) core.Value {
 	))
 }
 
-// toHandleMessagesData builds the internal data object of the per-message view.
 func toHandleMessagesData(result store.ToHandleMessagesResult, native nativeRead) core.Value {
 	obj := core.NewOrderedObject()
 	obj.Set("total", core.IntValue(int64(result.Total)))
@@ -284,7 +268,6 @@ func summariesWithStateValue(items []store.TriageSummaryWithState) core.Value {
 	return core.ListValue(values)
 }
 
-// summaryWithStateValue is one summary with its state fields appended.
 func summaryWithStateValue(item store.TriageSummaryWithState) core.Value {
 	obj := summaryValue(item.Summary).Object
 	obj.Set("etat", core.StringValue(item.State)) //nolint:misspell // internal key, translated at the boundary
@@ -293,7 +276,6 @@ func summaryWithStateValue(item store.TriageSummaryWithState) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// summaryValue is one short message line (`resume_message` plus rule and source flag).
 func summaryValue(summary store.TriageSummary) core.Value {
 	obj := core.NewOrderedObject(
 		core.Field{Key: "id", Value: core.IntValue(summary.ID)},
@@ -323,7 +305,6 @@ func summaryValue(summary store.TriageSummary) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// summaryModeValue is the `mode` resume of one summary.
 func summaryModeValue(mode *store.TriageSummaryMode) core.Value {
 	if mode == nil {
 		return core.NullValue()
@@ -356,7 +337,6 @@ func summaryModeValue(mode *store.TriageSummaryMode) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// followLineValue is one follow rule as shown (`_affichage`).
 func followLineValue(line store.FollowLine) core.Value {
 	obj := core.NewOrderedObject(
 		core.Field{Key: "id", Value: core.IntValue(line.ID)},
@@ -378,7 +358,6 @@ func followLineValue(line store.FollowLine) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// followListedValue is a line as the `follow` verbs answer it: with its priority and one-line text.
 func followListedValue(line store.FollowLine, name core.FollowRefName, tr *core.Translator) core.Value {
 	value := followLineValue(line)
 	value.Object.Set("priority", ptrIntValue(line.Priority))

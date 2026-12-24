@@ -1,8 +1,3 @@
-// The native `delivery resolve` (ported from `envoi_resoudre` of `assistant/services_envoi_reprise.py`): the agent
-// verified in the conversation whether an uncertain send went out. A send that did not go out frees the pre-flight it
-// consumed; a send that did is completed, closes the burst it covers, and takes on what its pre-flight put off, whose
-// reminder the answer gives.
-
 //nolint:misspell // the internal command and dest names of the registry are French, byte for byte
 package main
 
@@ -15,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// deliveryResolveDecl is the native `delivery resolve ID --outcome sent|not_sent [--message-ref REF]`.
 func deliveryResolveDecl() verbDecl {
 	return verbDecl{
 		internal: "envoi resoudre",
@@ -30,7 +24,6 @@ func deliveryResolveDecl() verbDecl {
 	}
 }
 
-// deliveryResolveVerb answers `delivery resolve`.
 func deliveryResolveVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	id := v.posInt(0)
@@ -59,7 +52,6 @@ func deliveryResolveVerb(native nativeRead, v *leafValues, internal string, want
 	return succeed(native, internal, objectOf(fields...), warnings, wantJSON, stdout, stderr)
 }
 
-// deliveryResolveFailure maps a storage failure of the resolution to its catalogue refusal.
 func deliveryResolveFailure(native nativeRead, internal string, id int64, err error, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	if errors.Is(err, store.ErrDeliveryNotUncertain) {

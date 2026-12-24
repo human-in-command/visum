@@ -1,7 +1,5 @@
-// The native `proposal decide` (ported from `cmd_proposition_decider` of `assistant/services_envoi.py`): the owner's
-// answer to a proposal, backed by their approval. The proposal must still be open and asked to them; the approval must
-// follow the question, come from the owner's thread and serve once. The checks run in the order of the reference and
-// nothing is written before they pass. With `[approval] verify = bridge` the gate hands the whole command line to Python.
+// `proposal decide` writes nothing until every check passes: the proposal is open and asked to the owner;
+// their approval follows the question, comes from their thread and serves once.
 
 //nolint:misspell // the internal command and dest names of the registry are French, byte for byte
 package main
@@ -17,13 +15,10 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// proposalAnswerValues are the stored answers of the owner to a proposal.
 var proposalAnswerValues = []string{core.AnswerValidatedAsIs, core.AnswerCorrected, core.AnswerRefused, core.AnswerNoFollowUp}
 
-// proposalDropMessageValues are the stored target message statuses for `proposal drop --messages`.
 var proposalDropMessageValues = []string{core.MessageStatusClosed, core.MessageStatusToReply}
 
-// proposalDropDecl is the native `proposal drop ID [ID ...] [--messages {closed,to_reply}] [--reason ...]`.
 func proposalDropDecl() verbDecl {
 	return verbDecl{
 		internal: "proposition abandonner",
@@ -38,7 +33,6 @@ func proposalDropDecl() verbDecl {
 	}
 }
 
-// proposalDropVerb answers `proposal drop`.
 func proposalDropVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ids := core.DedupeProposalIDs(parseProposalIDs(v.positionals))
 	status := core.ResolveDropMessageStatus(v.choice("messages"))
@@ -55,7 +49,6 @@ func proposalDropVerb(native nativeRead, v *leafValues, internal string, wantJSO
 	return succeed(native, internal, proposalDropResultValue(items), nil, wantJSON, stdout, stderr)
 }
 
-// parseProposalIDs converts validated integer positional tokens into int64 proposal IDs.
 func parseProposalIDs(raws []string) []int64 {
 	ids := make([]int64, 0, len(raws))
 	for _, raw := range raws {
@@ -67,7 +60,6 @@ func parseProposalIDs(raws []string) []int64 {
 	return ids
 }
 
-// proposalDropFailure maps a storage failure of `proposal drop` to its catalogue refusal.
 func proposalDropFailure(native nativeRead, internal string, err error, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	var notFound *store.ProposalNotFoundError
@@ -84,7 +76,6 @@ func proposalDropFailure(native nativeRead, internal string, err error, wantJSON
 	return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 }
 
-// proposalDropResultValue formats a single dropped proposal directly, or wraps multiple under `propositions`.
 func proposalDropResultValue(items []store.ProposalDropItem) core.Value {
 	if len(items) == 1 {
 		return proposalDropItemValue(items[0])
@@ -96,7 +87,6 @@ func proposalDropResultValue(items []store.ProposalDropItem) core.Value {
 	return objectOf(fld("propositions", core.ListValue(values)))
 }
 
-// proposalDropItemValue renders one dropped proposal with optional settled message status and IDs.
 func proposalDropItemValue(item store.ProposalDropItem) core.Value {
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(item.ID)),
@@ -109,7 +99,6 @@ func proposalDropItemValue(item store.ProposalDropItem) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// proposalDecideDecl is the native `proposal decide ID --answer ... --approval ... [--final-text ...] [--remark ...]`.
 func proposalDecideDecl() verbDecl {
 	return verbDecl{
 		internal: "proposition decider",
@@ -126,7 +115,6 @@ func proposalDecideDecl() verbDecl {
 	}
 }
 
-// proposalDecideVerb answers `proposal decide`.
 func proposalDecideVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	id := v.posInt(0)
@@ -160,7 +148,6 @@ func proposalDecideVerb(native nativeRead, v *leafValues, internal string, wantJ
 	return answerDecision(native, internal, id, answer, done, wantJSON, stdout, stderr)
 }
 
-// textValueOf is the text of an optional value, empty when absent.
 func textValueOf(text *string) string {
 	if text == nil {
 		return ""
@@ -168,7 +155,6 @@ func textValueOf(text *string) string {
 	return *text
 }
 
-// proposalDecideFailure maps a storage failure of the decision to its catalogue refusal.
 func proposalDecideFailure(native nativeRead, internal string, id int64, err error, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	switch {
@@ -186,8 +172,7 @@ func proposalDecideFailure(native nativeRead, internal string, id int64, err err
 	return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 }
 
-// refuseDecisionApproval checks the approval against the question (`refus_liaison_decision`): it answers false with
-// the exit code already written when the approval is refused.
+// false: the approval is refused and the exit code is already written.
 func refuseDecisionApproval(native nativeRead, internal string, approvalID int64, facts store.ProposalDecisionFacts,
 	wantJSON bool, stdout, stderr io.Writer) (int, bool) {
 	ctx := context.Background()
@@ -214,7 +199,6 @@ func refuseDecisionApproval(native nativeRead, internal string, approvalID int64
 	return 0, true
 }
 
-// scopedStep is the check a verified approval went through: the notes chat, or the control bridge.
 func scopedStep(row core.ApprovalRow) core.ApprovalStep {
 	if row.IsNotes() {
 		return core.ApprovalCheckNotes
@@ -222,8 +206,8 @@ func scopedStep(row core.ApprovalRow) core.ApprovalStep {
 	return core.ApprovalAskBridge
 }
 
-// ownerThreadText is the owner's control thread as Python spells it: the configured channel in bridge mode (a configuration error when it is
-// absent), "None" otherwise (`str(notification.fil_titulaire(conf))`).
+// As Python spells it: "None" outside bridge mode; in bridge mode an absent channel is a
+// configuration error.
 func ownerThreadText(native nativeRead) (string, error) {
 	mode, err := core.ConfiguredNotificationMode(native.conf, native.rt.tr)
 	if err != nil {
@@ -235,8 +219,6 @@ func ownerThreadText(native nativeRead) (string, error) {
 	return bridgeSetting(native, "owner_channel")
 }
 
-// answerDecision writes the answer of a decided proposal: the answer row, the proposal, the verdict, and what the
-// decision settled or asks next.
 func answerDecision(native nativeRead, internal string, id int64, answer string, done store.ProposalDecisionResult,
 	wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
@@ -275,7 +257,6 @@ func answerDecision(native nativeRead, internal string, id int64, answer string,
 	return succeed(native, internal, objectOf(fields...), warnings, wantJSON, stdout, stderr)
 }
 
-// verdictOf is the verdict stored with an answer.
 func verdictOf(card store.ProposalShowResult, answerID int64) string {
 	for _, a := range card.Answers {
 		if a.ID == answerID {
@@ -285,7 +266,6 @@ func verdictOf(card store.ProposalShowResult, answerID int64) string {
 	return ""
 }
 
-// settledIDsText is "#3, #5": the settled messages in a sentence.
 func settledIDsText(ids []int64) string {
 	text := ""
 	for i, id := range ids {
@@ -297,7 +277,6 @@ func settledIDsText(ids []int64) string {
 	return text
 }
 
-// shownRulesFields are the rules shown for the proposal and the question that follows a correction or a refusal.
 func shownRulesFields(native nativeRead, shown []store.ShownRule) []core.Field {
 	items := make([]core.Value, len(shown))
 	for i, rule := range shown {

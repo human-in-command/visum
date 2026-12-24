@@ -1,7 +1,4 @@
-// The first message of the native `send` (ported from `envoyer` of `assistant/services_chat.py`): `--person`, or a
-// proposal without an original message. It goes through the same guardrails as a reply, with the people it goes to in
-// place of a message. Go sends it to a conversation that exists, and creates the one not created yet at the send
-// (write_send_create.go).
+// A first message goes through the same guardrails as a reply, with the people it goes to in place of a message.
 
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
@@ -16,8 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// firstSend is a first message: the people it goes to, and the conversation not created yet when it is one, with
-// what its creation would take (the person's account, the group's, the group a previous attempt already created).
 type firstSend struct {
 	people       []store.PreflightPersonRow
 	ids          []int64
@@ -25,12 +20,11 @@ type firstSend struct {
 	pseudo       bool
 	group        bool
 	pairTarget   *core.ChatTarget
-	pairCalls    core.Value // the calls a conversation of two not created yet would take
+	pairCalls    core.Value
 	groupTargets *core.GroupTargets
 	createdRef   string
 }
 
-// newFirstSend is the first message to these people in this conversation.
 func newFirstSend(channel map[string]any, people []store.PreflightPersonRow) *firstSend {
 	f := &firstSend{people: people, ids: make([]int64, len(people))}
 	names := make([]string, len(people))
@@ -44,7 +38,6 @@ func newFirstSend(channel map[string]any, people []store.PreflightPersonRow) *fi
 	return f
 }
 
-// readPersonTarget reads `send --person`: the conversation `propose --person` would choose, and the text given.
 func (r *sendRun) readPersonTarget(ctx context.Context) (int, bool) {
 	tr := r.native.rt.tr
 	if _, err := readSpacesOrConfigError(r.native.conf); err != nil {
@@ -85,8 +78,6 @@ func (r *sendRun) readPersonTarget(ctx context.Context) (int, bool) {
 	return r.firstText(raw)
 }
 
-// readProposalFirst reads a proposal without an original message: its conversation, the people of it, and the text
-// the owner validated.
 func (r *sendRun) readProposalFirst(ctx context.Context, proposal map[string]any) (int, bool) {
 	tr := r.native.rt.tr
 	if r.v.text("texte") != "" {
@@ -136,7 +127,6 @@ func (r *sendRun) readProposalFirst(ctx context.Context, proposal map[string]any
 	return r.firstText(raw)
 }
 
-// samePeople says whether the people given are the people of the conversation, in any order.
 func samePeople(given []store.PreflightPersonRow, ids []int64) bool {
 	set := map[int64]bool{}
 	for _, p := range given {
@@ -153,7 +143,6 @@ func samePeople(given []store.PreflightPersonRow, ids []int64) bool {
 	return true
 }
 
-// firstText keeps the text of a first message, refused when empty, and checks its inline markers.
 func (r *sendRun) firstText(raw string) (int, bool) {
 	tr := r.native.rt.tr
 	text := core.RegisterNoteText(raw)
@@ -167,8 +156,6 @@ func (r *sendRun) firstText(raw string) (int, bool) {
 	return 0, false
 }
 
-// readCreation reads what the creation of a conversation not created yet would take (`_cible_pour_connecteur`,
-// `cibles_groupe`, `chat_cree_sans_message`).
 func (r *sendRun) readCreation(ctx context.Context) error {
 	f := r.first
 	if !f.pseudo {
@@ -205,8 +192,6 @@ func (r *sendRun) readCreation(ctx context.Context) error {
 	return nil
 }
 
-// firstRefusals are the refusals proper to a first message: a conversation that cannot be created, and a send of the
-// conversation whose outcome is still uncertain.
 func (r *sendRun) firstRefusals(c *sendCheck) []core.Refusal {
 	checks := core.FirstSendChecks{PairTarget: r.first.pairTarget, UncertainSend: c.facts.UncertainSend}
 	if r.first.groupTargets != nil {
@@ -215,7 +200,6 @@ func (r *sendRun) firstRefusals(c *sendCheck) []core.Refusal {
 	return core.FirstSendRefusals(checks, r.native.rt.tr)
 }
 
-// firstOwnersIgnored are the owners the pre-flight of a first message leaves out: those who are not among its people.
 func (r *sendRun) firstOwnersIgnored(owners []int64) []int64 {
 	out := []int64{}
 	for _, id := range owners {
@@ -226,7 +210,6 @@ func (r *sendRun) firstOwnersIgnored(owners []int64) []int64 {
 	return out
 }
 
-// sealedTitle is the title of the group the pre-flight declared (`contexte.nouveau_chat.titre_discussion`), "" without.
 func (r *sendRun) sealedTitle() string {
 	if r.declared == nil || !r.first.group {
 		return ""
@@ -243,7 +226,6 @@ func (r *sendRun) sealedTitle() string {
 	return title.Text
 }
 
-// creation is the conversation the dry run would create (`creation_du_chat`), nil for one that exists.
 func (r *sendRun) creation() *core.Value {
 	f := r.first
 	if !f.pseudo {
@@ -267,7 +249,6 @@ func (r *sendRun) creation() *core.Value {
 	return &block
 }
 
-// firstSummaryOf is what the dry run of a first message reports, which a real send completes.
 func (r *sendRun) firstSummaryOf(c *sendCheck) core.FirstSendSummary {
 	caps := r.connector.Capabilities()
 	s := core.FirstSendSummary{Mode: c.mode, DefaultMark: c.defaultMark, AutoWay: c.autoWay, Simulated: r.simulated,

@@ -1,6 +1,5 @@
-// What the levels chosen for an account (visum#908) let a command do. A write is checked as soon as the command knows
-// which connector writes, before it opens the source, reads it or reserves anything; the adapter checks again. A part
-// that is off gives no history.
+// A write above the level chosen for the account (visum#908) is refused before the source is opened or
+// anything reserved; the adapter checks again.
 
 package main
 
@@ -14,14 +13,12 @@ import (
 	"github.com/human-in-command/visum/internal/platform"
 )
 
-// requireLevel refuses a write above the level chosen for the accounts of a connector, or for the account it goes
-// through.
 func requireLevel(native nativeRead, account *core.Compte, provider string, part core.Part, need core.PartLevel) error {
 	return core.RequireLevel(native.conf, provider, accountSlug(account), part, need, native.rt.tr,
 		native.db.Reach() != nil)
 }
 
-// accountSlug is the slug of the account a call goes through, "" without one.
+// "" without an account.
 func accountSlug(account *core.Compte) string {
 	if account == nil {
 		return ""
@@ -38,7 +35,6 @@ func requireMailLevel(native nativeRead, account *core.Compte, provider string, 
 	return requireLevel(native, account, provider, core.PartMail, need)
 }
 
-// requireSendLevel is requireLevel for `send`, which writes a mail to the owner or a message in a chat.
 func requireSendLevel(native nativeRead, account *core.Compte, provider, channelType string) error {
 	if core.SendTargetKind(channelType, false) == core.TargetMail {
 		return requireMailLevel(native, account, provider, false)
@@ -46,7 +42,7 @@ func requireSendLevel(native nativeRead, account *core.Compte, provider, channel
 	return requireLevel(native, account, provider, core.PartChat, core.LevelSend)
 }
 
-// historyWithin leaves out the history of a part that is off: its backfill and its gap fills read nothing.
+// A part that is off gives no history: no backfill and no gap fill reads it.
 func historyWithin(conf *core.INIFile, provider string, abilities core.HistoryAbilities) core.HistoryAbilities {
 	if core.PartOff(conf, provider, core.PartChat) {
 		abilities.Chats = nil
@@ -57,8 +53,7 @@ func historyWithin(conf *core.INIFile, provider string, abilities core.HistoryAb
 	return abilities
 }
 
-// requireCalendarBeforeReread refuses a calendar write above the level before its event is read again at the source.
-// Without any level in the configuration it routes nothing early: the call goes as it always did.
+// Refuses before the event is read again at the source. With no level configured, nothing is routed early.
 func (c *agendaWriteCall) requireCalendarBeforeReread(ctx context.Context, event *core.AgendaEvent) error {
 	spaces, err := readSpacesOrConfigError(c.native.conf)
 	if err != nil {
@@ -79,8 +74,7 @@ func (c *agendaWriteCall) requireCalendarBeforeReread(ctx context.Context, event
 	return requireLevel(c.native, account, system, core.PartCalendar, core.LevelWrite)
 }
 
-// levelWarnings are what the owner is told of the levels, by `state`, `health` and `connection` alone. They name
-// accounts: a key with a reach is told none.
+// Told by `state`, `health` and `connection` only; they name accounts: a key with a reach is told none.
 func levelWarnings(native nativeRead) []string {
 	if native.conf == nil || native.db.Reach() != nil {
 		return nil

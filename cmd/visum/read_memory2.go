@@ -1,7 +1,3 @@
-// The native memory commands over topics, cases and groups, and the contact inventory (issue
-// #401): `person inventory`, `topic list`, `case list|show` and `group list|show`. The topic
-// writes are native since #419 (write_memory_topic.go) and the case writes since #419
-// (write_memory_case.go); the group writes stay with Python.
 package main
 
 import (
@@ -16,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// personInventoryDecl is the leaf reading of `person inventory`.
 func personInventoryDecl() commandDecl {
 	return commandDecl{options: []optDecl{
 		{flag: "--sort", dest: "tri", kind: optChoice, choices: core.InventorySorts, help: "arg.person inventory.sort"},                //nolint:misspell // internal dest name
@@ -28,7 +23,6 @@ func personInventoryDecl() commandDecl {
 	}}
 }
 
-// personInventoryVerb answers `person inventory` natively.
 func personInventoryVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.PersonInventory(context.Background(), store.InventoryOptions{
@@ -92,7 +86,6 @@ func personInventoryVerb(native nativeRead, v *leafValues, internal string, want
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// inventorySummaryValue is the counts-by-status block of `person inventory --brief`.
 func inventorySummaryValue(summary *core.InventorySummary) core.Value {
 	statusAt := func(i int) int64 {
 		if i < len(summary.ByStatus) {
@@ -112,7 +105,6 @@ func inventorySummaryValue(summary *core.InventorySummary) core.Value {
 	)
 }
 
-// inventoryUnattachedValue is the unattached one-to-one chats block of the inventory.
 func inventoryUnattachedValue(info core.UnattachedInfo) core.Value {
 	detail := make([]core.Value, len(info.Detail))
 	for i, line := range info.Detail {
@@ -130,7 +122,6 @@ func inventoryUnattachedValue(info core.UnattachedInfo) core.Value {
 	)
 }
 
-// inventoryLineValue is one contact of the inventory, as the reference shows it.
 func inventoryLineValue(line core.InventoryLine) core.Value {
 	mandates := make([]core.Value, len(line.Mandate))
 	for i, mandate := range line.Mandate {
@@ -183,8 +174,7 @@ func inventoryLineValue(line core.InventoryLine) core.Value {
 	)
 }
 
-// inventoryChannelsValue is the per-family channel counts of one inventory line, in the
-// reference order (mail, one-to-one chats, groups), not alphabetical.
+// The reference's order (mail, one-to-one chats, groups), not alphabetical.
 func inventoryChannelsValue(channels map[string]int) core.Value {
 	order := []string{core.FamilyMail, core.FamilyChat1a1, core.FamilyGroup} //nolint:misspell // stored family names, shared with Python
 	seen := make(map[string]bool, len(order))
@@ -208,10 +198,8 @@ func inventoryChannelsValue(channels map[string]int) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// topicScopeValues are the stored topic scopes for `topic list --scope`.
 var topicScopeValues = []string{"assistant", "agent_de_projet", "titulaire_seul", "ne_pas_traiter"} //nolint:misspell // stored values, shared with Python
 
-// topicListLeaf is `topic list`.
 func topicListLeaf() verbDecl {
 	return verbDecl{
 		internal: "sujet lister", //nolint:misspell // internal command name, translated at the boundary
@@ -222,17 +210,14 @@ func topicListLeaf() verbDecl {
 	}
 }
 
-// topicRepoLeaf is `topic repo`.
 func topicRepoLeaf() verbDecl {
 	return verbDecl{internal: "sujet depot", decl: topicRepoDecl(), native: topicRepoVerb}
 }
 
-// topicSetLeaf is `topic set`.
 func topicSetLeaf() verbDecl {
 	return verbDecl{internal: "sujet poser", decl: topicSetDecl(), native: topicSetVerb}
 }
 
-// topicListVerb answers `topic list` natively.
 func topicListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.ListedTopics(context.Background(), v.choice("perimetre")) //nolint:misspell // internal dest name
@@ -258,15 +243,12 @@ func topicListVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// caseStateValues are the stored case states (`dossier_lister --etat`).
 var caseStateValues = []string{"ouvert", "attente_titulaire", "attente_tiers", "clos", "abandonne"} //nolint:misspell // stored values, shared with Python
 
-// caseLinkLeaf is `case link`.
 func caseLinkLeaf() verbDecl {
 	return verbDecl{internal: "dossier lier", decl: caseLinkDecl(), native: caseLinkVerb}
 }
 
-// caseListLeaf is `case list`.
 func caseListLeaf() verbDecl {
 	return verbDecl{
 		internal: "dossier lister", //nolint:misspell // internal command name, translated at the boundary
@@ -279,12 +261,10 @@ func caseListLeaf() verbDecl {
 	}
 }
 
-// caseOpenLeaf is `case open`.
 func caseOpenLeaf() verbDecl {
 	return verbDecl{internal: "dossier ouvrir", decl: caseOpenDecl(), native: caseOpenVerb}
 }
 
-// caseShowLeaf is `case show`.
 func caseShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "dossier voir", //nolint:misspell // internal command name, translated at the boundary
@@ -293,22 +273,18 @@ func caseShowLeaf() verbDecl {
 	}
 }
 
-// caseStateLeaf is `case state`.
 func caseStateLeaf() verbDecl {
 	return verbDecl{internal: "dossier etat", decl: caseStateDecl(), native: caseStateVerb}
 }
 
-// caseUnlinkLeaf is `case unlink`.
 func caseUnlinkLeaf() verbDecl {
 	return verbDecl{internal: "dossier delier", decl: caseUnlinkDecl(), native: caseUnlinkVerb}
 }
 
-// caseLabel is the public name of the case table in refusal texts.
 func caseLabel(native nativeRead) string {
 	return native.rt.tr.TOr("label.table.dossier", "dossier") //nolint:misspell // internal message key
 }
 
-// caseListVerb answers `case list` natively.
 func caseListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	sink := &warnSink{}
@@ -334,7 +310,6 @@ func caseListVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return succeed(native, internal, data, sink.lines, wantJSON, stdout, stderr)
 }
 
-// caseSummaryValue is one case as listed (`resume_dossier`).
 func caseSummaryValue(line store.CaseSummaryLine) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(line.ID)),
@@ -347,7 +322,6 @@ func caseSummaryValue(line store.CaseSummaryLine) core.Value {
 	)
 }
 
-// caseShowVerb answers `case show` natively.
 func caseShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	raw := v.pos(0)
@@ -369,7 +343,6 @@ func caseShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	return succeed(native, internal, caseProfileValue(profile), nil, wantJSON, stdout, stderr)
 }
 
-// caseProfileValue is the full card of a case, as the reference builds it.
 func caseProfileValue(profile store.CaseProfile) core.Value {
 	obj := caseSummaryValue(store.CaseSummaryLine{
 		ID: profile.ID, Title: profile.Title, State: profile.State, Deadline: profile.Deadline,
@@ -438,12 +411,10 @@ func caseProfileValue(profile store.CaseProfile) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// groupAddLeaf is `group add`.
 func groupAddLeaf() verbDecl {
 	return verbDecl{internal: "groupe ajouter", decl: groupAddDecl(), native: groupAddVerb}
 }
 
-// groupListLeaf is `group list`.
 func groupListLeaf() verbDecl {
 	return verbDecl{
 		internal: "groupe lister", //nolint:misspell // internal command name, translated at the boundary
@@ -451,12 +422,10 @@ func groupListLeaf() verbDecl {
 	}
 }
 
-// groupMemberLeaf is `group member`.
 func groupMemberLeaf() verbDecl {
 	return verbDecl{internal: "groupe membre", decl: groupMemberDecl(), native: groupMemberVerb}
 }
 
-// groupShowLeaf is `group show`.
 func groupShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "groupe voir", //nolint:misspell // internal command name, translated at the boundary
@@ -465,7 +434,6 @@ func groupShowLeaf() verbDecl {
 	}
 }
 
-// groupListVerb answers `group list` natively.
 func groupListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.GroupList(context.Background(), native.rt.loc)
@@ -487,7 +455,6 @@ func groupListVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// groupShowVerb answers `group show` natively.
 func groupShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ref := v.pos(0)

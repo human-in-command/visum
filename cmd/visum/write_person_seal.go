@@ -1,6 +1,3 @@
-// The native `person seal` and `person unseal` (#352, #668): the owner's decision to close a person, with the
-// purge of their sealed messages as an option of the seal (a dry run until `--apply`, after a backup).
-
 //nolint:misspell // the internal command names of the registry are French, byte for byte
 package main
 
@@ -16,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// personSealDecl is the native `person seal <ref> [--allow-writing] [--purge] [--apply] --approval <reference>`.
 func personSealDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "ref", required: true, help: "arg.person seal.ref"}},
@@ -29,7 +25,6 @@ func personSealDecl() commandDecl {
 	}
 }
 
-// personUnsealDecl is the native `person unseal <ref> --approval <reference>`.
 func personUnsealDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "ref", required: true, help: "arg.person unseal.ref"}},
@@ -37,8 +32,7 @@ func personUnsealDecl() commandDecl {
 	}
 }
 
-// personSealVerb answers `person seal`. The seal is written first; `--purge` then counts, and `--apply` removes
-// only once a backup exists.
+// The seal is written first; `--purge` then only counts, and `--apply` removes only once a backup exists.
 func personSealVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	purge, apply := v.flag("purge"), v.flag("appliquer") //nolint:misspell // internal dest name
 	if !core.SealOptionsValid(purge, apply) {
@@ -93,7 +87,6 @@ func personSealVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// personUnsealVerb answers `person unseal`.
 func personUnsealVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	person, code, ok := resolveWritePerson(native, v.pos(0), internal, wantJSON, stdout, stderr)
 	if !ok {
@@ -112,7 +105,6 @@ func personUnsealVerb(native nativeRead, v *leafValues, internal string, wantJSO
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// sealFields are the fields both verbs answer first.
 func sealFields(person store.PersonWriteRef, state store.SealState) []core.Field {
 	return []core.Field{
 		fld("personne", core.IntValue(person.ID)), //nolint:misspell // internal key, translated at the boundary
@@ -121,8 +113,7 @@ func sealFields(person store.PersonWriteRef, state store.SealState) []core.Field
 	}
 }
 
-// removePurgedAttachmentFiles deletes each recorded file path after the purge commit, checking Lstat first so a
-// symlink or directory is never followed or removed.
+// Lstat first, so that a symlink or a directory is never followed or removed.
 func removePurgedAttachmentFiles(paths []string) core.AttachmentFileOutcome {
 	var outcome core.AttachmentFileOutcome
 	for _, path := range paths {

@@ -1,7 +1,4 @@
-// The native `rule attach` (ported from `cmd_rattacher` of `assistant/services_rule.py`): when a rule matters and
-// what it concerns. The merge and the guardrails are the core's, the SQL the store's; this file reads the options,
-// resolves the targets, asks the owner's approval only where Python does (changing the end of a rule the owner
-// stated), and formats the response.
+// the owner's approval is asked only to change the end of a rule the owner stated, as Python does
 
 package main
 
@@ -14,8 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// ruleTargetOptions are the seven target filter options shared by `rule add`, `rule list` and `rule attach`.
-// keys is the help key prefix of the command that takes them.
 func ruleTargetOptions(keys string) []optDecl {
 	return []optDecl{
 		{flag: "--person", dest: "personne", kind: optAppendText, help: keys + ".personne"},                                                             //nolint:misspell // internal dest name
@@ -28,7 +23,6 @@ func ruleTargetOptions(keys string) []optDecl {
 	}
 }
 
-// ruleAttachDecl is the native `rule attach <id> [--moment ...] [targets] [--until ...] [--rank N] [--clear ...]`.
 func ruleAttachDecl() verbDecl {
 	options := []optDecl{{flag: "--moment", dest: "moment", kind: optAppendChoice, choices: core.RuleMoments, help: "arg.rule rattacher.moment"}}
 	options = append(options, ruleTargetOptions("arg.rule rattacher")...)
@@ -48,8 +42,7 @@ func ruleAttachDecl() verbDecl {
 	}
 }
 
-// ruleAttachPlan reads the options into the settled plan and merged axes: the refusal is already written when
-// the second answer is false.
+// false: the refusal is already written
 func ruleAttachPlan(native nativeRead, v *leafValues, internal string, view store.RuleAttachView, wantJSON bool,
 	stdout, stderr io.Writer) (core.RuleAttachPlan, []core.RuleAxis, int, bool) {
 	cleared := map[string]bool{}
@@ -82,7 +75,6 @@ func ruleAttachPlan(native nativeRead, v *leafValues, internal string, view stor
 	return plan, axes, 0, true
 }
 
-// ruleAttachVerb answers `rule attach`.
 func ruleAttachVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	id := v.posInt(0)
@@ -120,7 +112,6 @@ func ruleAttachVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// resolveRuleAccount is the account resolution of `services_rule.cible` (`_trouver_compte`).
 func resolveRuleAccount(native nativeRead, ref string) (int64, *ruleTargetRefusal, error) {
 	target, err := native.db.ResolveFollowTarget(context.Background(), "account", ref)
 	if err != nil {
@@ -132,7 +123,6 @@ func resolveRuleAccount(native nativeRead, ref string) (int64, *ruleTargetRefusa
 	return *target.AccountID, nil, nil
 }
 
-// resolveRuleSpace is the space resolution of `services_rule.cible`, `brief`, and `to-handle`.
 func resolveRuleSpace(native nativeRead, ref string) (int64, *ruleTargetRefusal, error) {
 	id, err := native.db.ResolveRuleSpace(context.Background(), ref)
 	if err != nil {
@@ -149,7 +139,6 @@ func resolveRuleSpace(native nativeRead, ref string) (int64, *ruleTargetRefusal,
 	return id, nil, nil
 }
 
-// entityLookupRefusal maps a refused entity reference (`_unique`) to a target refusal.
 func entityLookupRefusal(native nativeRead, err error, genreKey string) (int64, *ruleTargetRefusal, error) {
 	var refusal *store.GovernanceEntityError
 	if errors.As(err, &refusal) {

@@ -1,5 +1,3 @@
-// Pure tests of `client-key wake` (visum#433): which options go together. No SQLite database is opened.
-
 package main
 
 import (

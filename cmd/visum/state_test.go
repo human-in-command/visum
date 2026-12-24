@@ -1,5 +1,3 @@
-// Tests of the native `state` command on a fresh temporary database: the translated envelope,
-// the seeded settings, the vault rights without a token, and native leaf help and extras.
 package main
 
 import (

@@ -1,8 +1,5 @@
-// The native `channel attach-members` verb (ported from `assistant/services_canal_membres.py`,
-// issue #479): links the free chat members to their people — by exact identity (noted account, owner
-// address, known mail, never a display name), then the sole other author of a one-to-one chat, else
-// a to-qualify person created with the member's mail. Write by default; `--dry-run` computes the
-// same links and rolls everything back. Before/after counts and the unresolved cases; idempotent.
+// Members are linked by exact identity only, never by a display name.
+// --dry-run computes the same links and rolls everything back; the command is idempotent.
 
 package main
 
@@ -14,14 +11,12 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// channelAttachMembersDecl is the native `channel attach-members [--dry-run]`.
 func channelAttachMembersDecl() commandDecl {
 	return commandDecl{options: []optDecl{
 		{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"}, //nolint:misspell // internal dest name
 	}}
 }
 
-// channelAttachMembersVerb answers `channel attach-members`.
 func channelAttachMembersVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.ChannelAttachMembers(context.Background(), store.ChannelAttachInput{
@@ -41,7 +36,6 @@ func channelAttachMembersVerb(native nativeRead, v *leafValues, internal string,
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// attachUnresolvedValue is the list of the free members no rule could link.
 func attachUnresolvedValue(unresolved []store.ChannelAttachUnresolved) core.Value {
 	items := make([]core.Value, len(unresolved))
 	for i, line := range unresolved {

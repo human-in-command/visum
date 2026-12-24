@@ -1,6 +1,3 @@
-// Native Go CLI unit tests for `search` (`search "<query>"`, scoped filters, `search state`,
-// `search index --dry-run`, `search install --dry-run`, `search --help`): verifies
-// graceful FTS5 fallback, and offline dry-run planning.
 package main
 
 import (
@@ -29,7 +26,6 @@ func TestSearchInstallDryRunAndStateAndIndexDryRunAreNative(t *testing.T) {
 	t.Setenv("VISUM_LANG", "en")
 	dbPath := filepath.Join(tmp, "search.db")
 
-	// 1. search install --dry-run
 	var out, errBuf bytes.Buffer
 	code := runArgs([]string{"--db", dbPath, "--json", "search", "install", "--dry-run"}, "visum", &out, &errBuf)
 	if code != exitOK {
@@ -58,7 +54,6 @@ func TestSearchInstallDryRunAndStateAndIndexDryRunAreNative(t *testing.T) {
 		t.Errorf("expected runtime_dir and model_dir in state: %+v", envInstall.Data.State)
 	}
 
-	// 2. search state
 	out.Reset()
 	errBuf.Reset()
 	code = runArgs([]string{"--db", dbPath, "--json", "search", "state"}, "visum", &out, &errBuf)
@@ -69,7 +64,6 @@ func TestSearchInstallDryRunAndStateAndIndexDryRunAreNative(t *testing.T) {
 		t.Errorf("search state must not expose Python venv: %s", out.String())
 	}
 
-	// 3. search index --dry-run
 	out.Reset()
 	errBuf.Reset()
 	code = runArgs([]string{"--db", dbPath, "--json", "search", "index", "--dry-run"}, "visum", &out, &errBuf)
@@ -80,7 +74,6 @@ func TestSearchInstallDryRunAndStateAndIndexDryRunAreNative(t *testing.T) {
 		t.Errorf("search index --dry-run missing dry_run flag: %s", out.String())
 	}
 
-	// 4. Scoped search degrades cleanly to lexical FTS5 without calling Python.
 	out.Reset()
 	errBuf.Reset()
 	code = runArgs([]string{"--db", dbPath, "--json", "search", "dashboard", "--space", "pro", "--tool", "teams"}, "visum", &out, &errBuf)

@@ -55,7 +55,7 @@ func TestAGatedServerWithoutARoleListsNothing(t *testing.T) {
 	}
 }
 
-// A hidden tool stays callable, so that the gate of the CLI is what refuses it: the list is not the guard.
+// A hidden tool stays callable: the list is not the guard, the gate of the CLI refuses it.
 func TestAReaderListsNoWriteToolAndAHiddenCallReachesTheGate(t *testing.T) {
 	var captured [][]string
 	runner := newMCPToolRunner("/usr/local/bin/visum", nil, "", "")
@@ -107,7 +107,7 @@ func TestAReaderListsNoWriteToolAndAHiddenCallReachesTheGate(t *testing.T) {
 	}
 }
 
-// The key given on the command line reaches the children through their environment, never through their arguments.
+// The key reaches the children through their environment, never through their arguments.
 func TestTheKeyOfTheServerReachesItsChildren(t *testing.T) {
 	environ := []string{envClientKey + "=from-env", "HOME=/h"}
 	got := mcpChildEnv(environ, "from-flag")

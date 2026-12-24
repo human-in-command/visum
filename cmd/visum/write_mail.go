@@ -1,7 +1,3 @@
-// Native mail writes (`mail create`, `mail reply`, `mail forward`): declarations, target routing, guardrail assembly,
-// `--dry-run` simulation and refusals (ported from `cmd_mail` of `assistant/services_mail.py`). The write itself is in
-// write_mail_deliver.go.
-
 package main
 
 import (
@@ -15,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// textHelp is the help key of --text, which each of the three commands words its own way.
 func mailCommonOptions(textHelp string) []optDecl {
 	return []optDecl{
 		{flag: "--to", dest: "to", kind: optAppendText, help: "arg.to"},
@@ -78,7 +73,7 @@ type mailWriteRun struct {
 	stdout    io.Writer
 	stderr    io.Writer
 	warnings  []string
-	// approvalID is the `--approval` recorded by a real write, nil before the gate and in a dry run.
+	// Nil before the gate and in a dry run.
 	approvalID *int64
 	seal       core.TargetSeal // of a mail the seal lets pass
 }
@@ -285,7 +280,6 @@ func (r *mailWriteRun) buildSummary(ctx context.Context, conn core.ConnectorRead
 	return summary, nil
 }
 
-// rawMailRecipients are the addresses that belong to no known person.
 func rawMailRecipients(calc core.ResolvedRecipients, details map[string]core.MailRecipientDetail) []string {
 	var out []string
 	for _, addr := range slices.Concat(calc.To, calc.Cc, calc.Bcc) {

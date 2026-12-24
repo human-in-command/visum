@@ -1,5 +1,3 @@
-// Pure unit tests for missing connector capability refusals in cmd/visum. No SQLite database is opened.
-
 package main
 
 import (

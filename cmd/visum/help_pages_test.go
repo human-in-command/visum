@@ -10,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// helpPageTranslators are the translators of the two languages every page is written in.
 func helpPageTranslators(t *testing.T) map[string]*core.Translator {
 	t.Helper()
 	out := map[string]*core.Translator{}
@@ -24,7 +23,6 @@ func helpPageTranslators(t *testing.T) map[string]*core.Translator {
 	return out
 }
 
-// numberedKeys are prefix.1 … prefix.n.
 func numberedKeys(prefix string, n int) []string {
 	keys := make([]string, n)
 	for i := range keys {
@@ -33,7 +31,6 @@ func numberedKeys(prefix string, n int) []string {
 	return keys
 }
 
-// helpPageKeys are the locale keys each page of the binary reads, by topic.
 func helpPageKeys() map[string][]string {
 	return map[string][]string{
 		"role":  prosePageKeys("role", roleSections),
@@ -49,8 +46,6 @@ func helpPageKeys() map[string][]string {
 	}
 }
 
-// TestHelpPagesAreWrittenInBothLanguages: every key a page reads, and every topic summary, is written in English and
-// in French, so no page falls back to another language or to a key name.
 func TestHelpPagesAreWrittenInBothLanguages(t *testing.T) {
 	for lang, tr := range helpPageTranslators(t) {
 		texts, ok := tr.Catalog(lang)
@@ -72,7 +67,6 @@ func TestHelpPagesAreWrittenInBothLanguages(t *testing.T) {
 	}
 }
 
-// isSampleLine says whether a line belongs to a JSON or configuration sample, which is never wrapped.
 func isSampleLine(line string) bool {
 	trimmed := strings.TrimSpace(line)
 	return strings.HasPrefix(trimmed, `"`) || strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "}") ||
@@ -80,8 +74,6 @@ func isSampleLine(line string) bool {
 		strings.HasPrefix(trimmed, "stdout:")
 }
 
-// TestHelpPagesRenderWithinTheWidth renders every topic in both languages: no text key is shown as is, the program
-// name is filled in, and no line but a sample runs past the help width.
 func TestHelpPagesRenderWithinTheWidth(t *testing.T) {
 	for lang, tr := range helpPageTranslators(t) {
 		tr.Prog = "visum"
@@ -105,7 +97,6 @@ func TestHelpPagesRenderWithinTheWidth(t *testing.T) {
 	}
 }
 
-// TestErrorsHelpListsTheWholeCatalogue: every family and every public code of the catalogue is on the page.
 func TestErrorsHelpListsTheWholeCatalogue(t *testing.T) {
 	tr, err := core.NewTranslator("en")
 	if err != nil {
@@ -125,7 +116,6 @@ func TestErrorsHelpListsTheWholeCatalogue(t *testing.T) {
 	}
 }
 
-// TestJSONHelpSamplesAreTheEnvelopes: the three samples are JSON, with the keys and codes the page describes.
 func TestJSONHelpSamplesAreTheEnvelopes(t *testing.T) {
 	tr, err := core.NewTranslator("en")
 	if err != nil {
@@ -164,8 +154,6 @@ func TestJSONHelpSamplesAreTheEnvelopes(t *testing.T) {
 	}
 }
 
-// TestMCPHelpIsTheServedCatalogue: the configuration block runs `visum mcp`, and every tool the server registers is
-// on the page with its command.
 func TestMCPHelpIsTheServedCatalogue(t *testing.T) {
 	var conf struct {
 		MCPServers map[string]struct {
@@ -192,7 +180,6 @@ func TestMCPHelpIsTheServedCatalogue(t *testing.T) {
 	}
 }
 
-// TestWelcomeRolePointsToTheBinaryManual: the role lines send the agent to the help pages, never to a link.
 func TestWelcomeRolePointsToTheBinaryManual(t *testing.T) {
 	for lang, tr := range helpPageTranslators(t) {
 		tr.Prog = "visum"

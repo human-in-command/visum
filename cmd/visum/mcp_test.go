@@ -106,7 +106,6 @@ func TestMCPToolSchemaGenerationFromCatalogue(t *testing.T) {
 		t.Fatalf("expected %d tools, got %d", want, len(tools))
 	}
 
-	// Every tool has English description, additionalProperties=false, and never exposes --db or --socket.
 	for name, tool := range tools {
 		if strings.TrimSpace(tool.description) == "" {
 			t.Errorf("%s: empty description", name)
@@ -127,7 +126,6 @@ func TestMCPToolSchemaGenerationFromCatalogue(t *testing.T) {
 		}
 	}
 
-	// Check flag -> boolean, repeatable -> array, int -> integer, choice -> enum, positional -> named property.
 	propose := decodeSchemaMap(t, tools["propose"].inputSchema)
 	proposeProps := propose["properties"].(map[string]any)
 	if proposeProps["exact"].(map[string]any)["type"] != "boolean" {
@@ -148,7 +146,6 @@ func TestMCPToolSchemaGenerationFromCatalogue(t *testing.T) {
 		t.Errorf("propose required: %v", reqList)
 	}
 
-	// Path options are allowed as tool properties.
 	mailCreate := decodeSchemaMap(t, tools["mail_create"].inputSchema)
 	mcProps := mailCreate["properties"].(map[string]any)
 	for _, allowed := range []string{"file", "attach", "inline"} {
@@ -160,7 +157,6 @@ func TestMCPToolSchemaGenerationFromCatalogue(t *testing.T) {
 		t.Errorf("mail_create.attach must be array: %v", mcProps["attach"])
 	}
 
-	// Variadic positional on search (`text`) and variadic option on to_handle (`why`).
 	searchProps := decodeSchemaMap(t, tools["search"].inputSchema)["properties"].(map[string]any)
 	if searchProps["text"].(map[string]any)["type"] != "array" {
 		t.Errorf("search.text must be array: %v", searchProps["text"])
@@ -327,10 +323,6 @@ func TestShapeToolResult(t *testing.T) {
 }
 
 func TestMCPUnsealedSendNegativeCaseAndNoAlternateWritePath(t *testing.T) {
-	// Negative guardrail case (#677): calling `send` over MCP without `--preflight` builds the plain
-	// CLI `send` vector (zero bypass), never invokes any write outside the child runner, and surfaces
-	// exit 3 / `preflight_missing` when the child refuses it. Unknown properties fail with -32602 before
-	// the child runner is invoked.
 	var captured [][]string
 	guardrailEnv := `{"ok":false,"command":"send","error":{"code":"preflight_missing","exit":3,"family":"guardrail","message":"No pre-flight was given","reason":"no pre-flight","fix":"open a new pre-flight"}}`
 
@@ -367,7 +359,6 @@ func TestMCPUnsealedSendNegativeCaseAndNoAlternateWritePath(t *testing.T) {
 		t.Fatalf("expected 4 responses, got %d in %q", len(lines), out.String())
 	}
 
-	// 1. initialize reports visum + binary version
 	var initResp map[string]any
 	if err := json.Unmarshal([]byte(lines[0]), &initResp); err != nil {
 		t.Fatal(err)
@@ -377,7 +368,6 @@ func TestMCPUnsealedSendNegativeCaseAndNoAlternateWritePath(t *testing.T) {
 		t.Fatalf("serverInfo: %v", serverInfo)
 	}
 
-	// 2. tools/list has every tool of the default listing
 	var listResp map[string]any
 	if err := json.Unmarshal([]byte(lines[1]), &listResp); err != nil {
 		t.Fatal(err)
@@ -387,7 +377,6 @@ func TestMCPUnsealedSendNegativeCaseAndNoAlternateWritePath(t *testing.T) {
 		t.Fatalf("tools/list count: got %d, want %d", len(listed), want)
 	}
 
-	// 3. Unsealed send ran plain CLI `send` through the child runner and surfaced exit 3 / preflight_missing
 	if len(captured) != 1 {
 		t.Fatalf("expected exactly 1 child call (unknown-property call must not run child), got %d", len(captured))
 	}
@@ -408,7 +397,6 @@ func TestMCPUnsealedSendNegativeCaseAndNoAlternateWritePath(t *testing.T) {
 		t.Fatalf("send error block: %v", sendErr)
 	}
 
-	// 4. Unknown property returned -32602 Invalid params without calling child runner
 	var badResp map[string]any
 	if err := json.Unmarshal([]byte(lines[3]), &badResp); err != nil {
 		t.Fatal(err)
@@ -418,8 +406,7 @@ func TestMCPUnsealedSendNegativeCaseAndNoAlternateWritePath(t *testing.T) {
 	}
 }
 
-// The follow writes change what reaches the owner: without their words the call stops before the child
-// runner, and with them it is the plain CLI verb, whose gate judges the approval.
+// The follow writes change what reaches the owner, so they need the owner's words.
 func TestMCPFollowWritesNeedTheOwnersApproval(t *testing.T) {
 	var captured [][]string
 	runner := &mcpToolRunner{

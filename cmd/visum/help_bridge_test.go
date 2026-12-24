@@ -12,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// sampleOf decodes a JSON sample, failing the test when it is not JSON.
 func sampleOf(t *testing.T, text string) any {
 	t.Helper()
 	var out any
@@ -22,8 +21,6 @@ func sampleOf(t *testing.T, text string) any {
 	return out
 }
 
-// TestBridgeHelpSamplesAreWhatTheClientDoes runs every sample of the page through the bridge client with a stand-in
-// runner: the request the client writes is the sample, and the sample reply is accepted.
 func TestBridgeHelpSamplesAreWhatTheClientDoes(t *testing.T) {
 	conf, err := core.ParseINI([]byte(bridgeConfigExample))
 	if err != nil {
@@ -77,7 +74,6 @@ func TestBridgeHelpSamplesAreWhatTheClientDoes(t *testing.T) {
 	sampleOf(t, bridgeFailureReply)
 }
 
-// TestBridgeHelpConfigurationIsComplete: the block of the page parses, holds nothing unknown and misses nothing.
 func TestBridgeHelpConfigurationIsComplete(t *testing.T) {
 	conf, err := core.ParseINI([]byte(bridgeConfigExample))
 	if err != nil {
@@ -91,8 +87,6 @@ func TestBridgeHelpConfigurationIsComplete(t *testing.T) {
 	}
 }
 
-// TestBridgeHelpPageIsInBothLanguages renders the page in English and in French: every key of the block is explained,
-// no key falls back to its name, and no line runs past the help width but the JSON samples.
 func TestBridgeHelpPageIsInBothLanguages(t *testing.T) {
 	for _, lang := range []string{"en", "fr"} {
 		tr, err := core.NewTranslator(lang)

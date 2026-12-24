@@ -1,8 +1,4 @@
-// The native `repo qualify` write (ported from `depot_qualifier`, `_poser_poste`, `_poser_agent`
-// and `_recalculer_statut` of `assistant/services_routage.py`): a machine and/or an agent of a
-// repository are set, versioned and protected once the owner stated them, then the routing status
-// is recomputed. The SQL is the store's; this file reads the options, gates the owner's approval
-// and words the refusals.
+// `repo qualify` versions what it sets, and protects it once the owner stated it.
 package main
 
 import (
@@ -16,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// repoQualifyDecl is the native `repo qualify <depot> [--poste ...] [--adresse ...] [--source ...] [--approval ...]`.
 func repoQualifyDecl() verbDecl {
 	return verbDecl{
 		internal: "depot qualifier", //nolint:misspell // internal command name, translated at the boundary
@@ -42,7 +37,6 @@ func repoQualifyDecl() verbDecl {
 	}
 }
 
-// repoQualifyVerb answers `repo qualify`.
 func repoQualifyVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	source := v.choice("source")

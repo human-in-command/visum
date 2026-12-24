@@ -2,7 +2,6 @@ package main
 
 import "testing"
 
-// TestEditDistance checks the Levenshtein distance on known pairs. Pure.
 func TestEditDistance(t *testing.T) {
 	cases := map[[2]string]int{
 		{"kitten", "sitting"}: 3, {"anwser", "answer"}: 2, {"refusd", "refused"}: 1, {"", "abc"}: 3, {"same", "same"}: 0,
@@ -14,7 +13,6 @@ func TestEditDistance(t *testing.T) {
 	}
 }
 
-// TestDidYouMean checks the suggestion: the closest name within two edits, none beyond, the first on a tie. Pure.
 func TestDidYouMean(t *testing.T) {
 	choices := []string{"validated_as_is", "corrected", "refused", "no_follow_up"}
 	if got := didYouMean("refusd", choices); got != ", did you mean refused?" {
@@ -28,7 +26,6 @@ func TestDidYouMean(t *testing.T) {
 	}
 }
 
-// TestUnknownFlagHint checks that a mistyped option is named after the declared flag it is close to. Pure.
 func TestUnknownFlagHint(t *testing.T) {
 	decl := commandDecl{options: []optDecl{{flag: "--answer"}, {flag: "--approval"}}}
 	if got := unknownFlagHint([]string{"--anwser"}, decl); got != ", did you mean --answer?" {

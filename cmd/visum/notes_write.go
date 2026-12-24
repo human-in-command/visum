@@ -1,8 +1,5 @@
-// The line the code writes on its own in the owner's self-notes chat (ported from `ecrire_notes` of
-// `assistant/notification.py`): the native core.NotesSender of the report of an automatic send and of the wake-up of
-// the collection. The gate holds the line when the automatic sends are suspended or the hourly cap is reached; a line
-// that passes gets a pre-flight the code confirms itself, is reserved, then written through the active connector,
-// marked, once. A certain failure releases it; an uncertain one keeps it with an uncertain journal line.
+// The self-notes line passes the gate and is reserved before it is written, once. A certain failure releases it;
+// an uncertain one keeps it, with an uncertain journal line.
 
 //nolint:misspell // the internal keys and stored values are French, byte for byte
 package main
@@ -19,18 +16,15 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// The journal kind of a line in the notes chat is computed by the core from the connector of the
-// channel's account: Microsoft 365 keeps teams-chat, any other connector writes <connector>-chat.
+// Journal kind: Microsoft 365 keeps teams-chat, any other connector writes <connector>-chat.
 
-// notesWriter is the native self-notes channel. warn receives the warnings of the write journal. clock is the current
-// instant, read at each line (`ctx.maintenant()`): a long collection writes several; nil reads the system clock.
+// clock is read at each line (a long collection writes several); nil reads the system clock.
 type notesWriter struct {
 	native nativeRead
 	warn   func(string)
 	clock  func() time.Time
 }
 
-// now is the instant of the line being written.
 func (n notesWriter) now() time.Time {
 	if n.clock != nil {
 		return n.clock()
@@ -40,14 +34,11 @@ func (n notesWriter) now() time.Time {
 
 var _ core.NotesSender = notesWriter{}
 
-// notesHTTPFailure is an answer of the connector that refused the line: nothing left (`echec_certain` of an
-// ErreurExterne).
+// A refusal by the connector: nothing left.
 type notesHTTPFailure struct{ reason string }
 
 func (e notesHTTPFailure) Error() string { return e.reason }
 
-// SendNotes writes one marked line in the notes chat (`ecrire_notes`). A line held or refused answers why; a broken
-// configuration is an error.
 func (n notesWriter) SendNotes(ctx context.Context, text, nature string) (core.NotesResult, error) {
 	tr := n.native.rt.tr
 	mode, modeErr := core.ConfiguredNotificationMode(n.native.conf, tr)
@@ -102,8 +93,7 @@ func (n notesWriter) SendNotes(ctx context.Context, text, nature string) (core.N
 		nature: nature, text: core.NotificationTextWithHeld(text, held, tr), kind: kind})
 }
 
-// gate is the decision of the notes chat (`decider`): why the line is held, "" when it may go, and the wake-ups
-// still held back, which the line announces.
+// Why the line is held ("" when it may go), and the wake-ups still held back, which the line announces.
 func (n notesWriter) gate(ctx context.Context, channelID int64) (string, int, error) {
 	tr := n.native.rt.tr
 	suspended, err := n.native.db.AutoSuspended(ctx)
@@ -126,18 +116,16 @@ func (n notesWriter) gate(ctx context.Context, channelID int64) (string, int, er
 	return "", held, nil
 }
 
-// notesLine is one line to write in the notes chat.
 type notesLine struct {
 	channel store.NotesChannel
-	account *core.Compte // the account of the channel, nil when it has none
+	account *core.Compte // nil when the channel has none
 	ref     string
 	mode    string
 	nature  string
 	text    string
-	kind    string // the journal kind of the connector the line goes through
+	kind    string
 }
 
-// write reserves the line, writes it through the active connector, then settles the reservation by the outcome.
 func (n notesWriter) write(ctx context.Context, line notesLine) (core.NotesResult, error) {
 	tr := n.native.rt.tr
 	wire, err := n.connector(line.channel.System, line.account)
@@ -194,13 +182,11 @@ func (n notesWriter) write(ctx context.Context, line notesLine) (core.NotesResul
 	return core.NotesResult{OK: true, SendID: reserved.SendID, MessageID: receipt.MessageRef}, nil
 }
 
-// notesTrace is what the write journal says of a line: its instant, its conversation, its origin and its text.
 type notesTrace struct {
 	at, target, approval, marked, kind string
 }
 
-// failed settles a line that did not go through: released and cancelled when nothing left, kept with an uncertain
-// journal line otherwise.
+// Released only when nothing left; otherwise kept, with an uncertain journal line.
 func (n notesWriter) failed(ctx context.Context, reserved store.NotesReserved, cause error,
 	trace notesTrace) (core.NotesResult, error) {
 	tr := n.native.rt.tr
@@ -217,8 +203,6 @@ func (n notesWriter) failed(ctx context.Context, reserved store.NotesReserved, c
 		core.IntParam("envoi", reserved.SendID), core.StringParam("erreur", cause.Error()))}, nil
 }
 
-// notesWire is what a notes line needs from the connector that carries it: the write port, its label, and whether it
-// takes plain text only, with its length limit.
 type notesWire struct {
 	writer core.ConnectorWrite
 	label  string
@@ -226,8 +210,6 @@ type notesWire struct {
 	limit  int
 }
 
-// connector is the write port of a notes channel's connector, read from the account of the channel: the simulated writes
-// of a trial database, or the connector's own.
 func (n notesWriter) connector(system string, account *core.Compte) (notesWire, error) {
 	tr := n.native.rt.tr
 	if system == demo.Name {
@@ -246,8 +228,7 @@ func (n notesWriter) connector(system string, account *core.Compte) (notesWire, 
 		limit: caps.MaxTextRunes}, nil
 }
 
-// journal appends one line to the write journal, dated at the instant given; a journal that cannot be written is a
-// warning.
+// A journal that cannot be written is only a warning.
 func (n notesWriter) journal(at, kind, target, approval, text string) {
 	if _, warning := appendWriteJournal(n.native, at, kind, target, approval, text); warning != "" && n.warn != nil {
 		n.warn(warning)

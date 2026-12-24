@@ -1,6 +1,3 @@
-// The native read-only governance commands, second part (issue #401): proposals, the decision
-// register, candidates, uncertain deliveries and the deliveries report. Write verbs stay with
-// Python; `report deliveries` answers natively only in its read-only --reading form.
 package main
 
 import (
@@ -12,12 +9,8 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// --- proposal ---
-
-// proposalStateValues are the stored proposal states (`proposal list --state`).
 var proposalStateValues = []string{"ouverte", "decidee", "envoyee", "abandonnee"} //nolint:misspell // stored values, shared with Python
 
-// proposalListLeaf is `proposal list`.
 func proposalListLeaf() verbDecl {
 	return verbDecl{
 		internal: "proposition lister", //nolint:misspell // internal command name, translated at the boundary
@@ -31,7 +24,6 @@ func proposalListLeaf() verbDecl {
 	}
 }
 
-// proposalShowLeaf is `proposal show`.
 func proposalShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "proposition voir", //nolint:misspell // internal command name, translated at the boundary
@@ -40,7 +32,6 @@ func proposalShowLeaf() verbDecl {
 	}
 }
 
-// proposalListVerb answers `proposal list` natively.
 func proposalListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	sink := &warnSink{}
@@ -67,7 +58,6 @@ func proposalListVerb(native nativeRead, v *leafValues, internal string, wantJSO
 	return succeed(native, internal, data, sink.lines, wantJSON, stdout, stderr)
 }
 
-// proposalLineValue is one proposal of `proposal list`, its overtaken-draft note last when present.
 func proposalLineValue(line store.ProposalLine) core.Value {
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(line.ID)),
@@ -88,7 +78,6 @@ func proposalLineValue(line store.ProposalLine) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// proposalShowVerb answers `proposal show` natively.
 func proposalShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	id := v.posInt(0)
@@ -130,7 +119,6 @@ func proposalShowVerb(native nativeRead, v *leafValues, internal string, wantJSO
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// proposalProfileValue is the full card of a proposal (`proposition voir`), tone check included.
 func proposalProfileValue(profile store.ProposalProfile) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(profile.ID)),
@@ -153,7 +141,6 @@ func proposalProfileValue(profile store.ProposalProfile) core.Value {
 	)
 }
 
-// ownerAnswerValue is one answer of the owner to a proposal.
 func ownerAnswerValue(answer store.OwnerAnswer) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(answer.ID)),
@@ -167,7 +154,6 @@ func ownerAnswerValue(answer store.OwnerAnswer) core.Value {
 	)
 }
 
-// proposalSendValue is one send tied to a proposal, as stored.
 func proposalSendValue(send store.ProposalSend) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(send.ID)),
@@ -195,7 +181,6 @@ func proposalSendValue(send store.ProposalSend) core.Value {
 	)
 }
 
-// proposalMessageValue is the message a proposal answers, as shown.
 func proposalMessageValue(message store.ProposalMessageBrief) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(message.ID)),
@@ -207,18 +192,12 @@ func proposalMessageValue(message store.ProposalMessageBrief) core.Value {
 	)
 }
 
-// --- register, candidates, delivery, report ---
-
-// registerJudgmentValues are the stored automatic-send judgments (`register show --judgment`).
 var registerJudgmentValues = []string{"oui", "non"} //nolint:misspell // stored values, shared with Python
 
-// registerVerdictValues are the stored register verdicts (`register show --verdict`).
 var registerVerdictValues = []string{"juste", "a_tort_audacieux", "a_constater"} //nolint:misspell // stored values, shared with Python
 
-// registerActionValues are the stored register actions (`register show --action`).
 var registerActionValues = []string{"rien", "propose", "envoye"} //nolint:misspell // stored values, shared with Python
 
-// registerShowLeaf is `register show`.
 func registerShowLeaf() verbDecl {
 	return verbDecl{
 		internal: "registre voir", //nolint:misspell // internal command name, translated at the boundary
@@ -233,7 +212,6 @@ func registerShowLeaf() verbDecl {
 	}
 }
 
-// registerSummaryLeaf is `register summary`.
 func registerSummaryLeaf() verbDecl {
 	return verbDecl{
 		internal: "registre bilan", //nolint:misspell // internal command name, translated at the boundary
@@ -244,7 +222,6 @@ func registerSummaryLeaf() verbDecl {
 	}
 }
 
-// registerShowVerb answers `register show` natively.
 func registerShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	sink := &warnSink{}
@@ -271,7 +248,6 @@ func registerShowVerb(native nativeRead, v *leafValues, internal string, wantJSO
 	return succeed(native, internal, data, sink.lines, wantJSON, stdout, stderr)
 }
 
-// registerLineValue is one line of the decision log (`register show`).
 func registerLineValue(line store.RegisterLine) core.Value {
 	return objectOf(
 		fld("proposition_id", core.IntValue(line.ProposalID)),          //nolint:misspell // internal key, translated at the boundary
@@ -296,7 +272,6 @@ func registerLineValue(line store.RegisterLine) core.Value {
 	)
 }
 
-// registerSummaryVerb answers `register summary` natively.
 func registerSummaryVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.RegisterSummary(context.Background(), store.RegisterSummaryOptions{
@@ -320,7 +295,6 @@ func registerSummaryVerb(native nativeRead, v *leafValues, internal string, want
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// registerSummaryLineValue is one person-by-topic line of the register summary.
 func registerSummaryLineValue(line store.RegisterSummaryLine) core.Value {
 	accuracy := core.NullValue()
 	if line.Accuracy != nil {
@@ -343,7 +317,6 @@ func registerSummaryLineValue(line store.RegisterSummaryLine) core.Value {
 	)
 }
 
-// candidatesLeaf is the bare `candidates`.
 func candidatesLeaf() verbDecl {
 	return verbDecl{
 		internal: "candidats", //nolint:misspell // internal command name, translated at the boundary
@@ -351,7 +324,6 @@ func candidatesLeaf() verbDecl {
 	}
 }
 
-// candidatesVerb answers `candidates` natively.
 func candidatesVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.Candidates(context.Background())
@@ -366,7 +338,6 @@ func candidatesVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// deliveryUncertainLeaf is `delivery uncertain`.
 func deliveryUncertainLeaf() verbDecl {
 	return verbDecl{
 		internal: "envoi incertains", //nolint:misspell // internal command name, translated at the boundary
@@ -374,7 +345,6 @@ func deliveryUncertainLeaf() verbDecl {
 	}
 }
 
-// deliveryUncertainVerb answers `delivery uncertain` natively.
 func deliveryUncertainVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.UncertainDeliveries(context.Background(), native.rt.loc)
@@ -392,7 +362,6 @@ func deliveryUncertainVerb(native nativeRead, v *leafValues, internal string, wa
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// uncertainSendValue is one send reservation with an unknown outcome.
 func uncertainSendValue(line store.UncertainSend) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(line.ID)),
@@ -411,7 +380,6 @@ func uncertainSendValue(line store.UncertainSend) core.Value {
 	)
 }
 
-// reportDeliveriesLeaf is `report deliveries`.
 func reportDeliveriesLeaf() verbDecl {
 	return verbDecl{
 		internal: "compte-rendu envois", //nolint:misspell // internal command name, translated at the boundary
@@ -422,8 +390,7 @@ func reportDeliveriesLeaf() verbDecl {
 	}
 }
 
-// reportDeliveriesVerb answers `report deliveries` natively: the unreported automatic sends, marked as reported
-// unless `--reading` asks for the list alone.
+// marks the unreported automatic sends as reported, unless --reading asks for the list alone
 func reportDeliveriesVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	result, err := native.db.UnreportedAutoDeliveries(context.Background(), native.rt.loc)
@@ -452,7 +419,6 @@ func reportDeliveriesVerb(native nativeRead, v *leafValues, internal string, wan
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 
-// unreportedSendValue is one automatic send not yet reported to the owner.
 func unreportedSendValue(line store.UnreportedSend) core.Value {
 	return objectOf(
 		fld("id", core.IntValue(line.ID)),

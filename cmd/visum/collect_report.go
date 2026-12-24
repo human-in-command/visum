@@ -1,5 +1,4 @@
-// The report of one collection pass, as `collecte.executer` returns it (counts and identifiers only, never the text of
-// a message). The keys are the internal ones, translated at the boundary like every native answer.
+// The pass report carries counts and identifiers only, never the text of a message.
 package main
 
 import (
@@ -10,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// collectReport is the report of one pass of one account.
 func collectReport(result store.PassReport) core.OrderedObject {
 	report := core.NewOrderedObject(
 		fld("passe_id", core.IntValue(result.PassID)), //nolint:misspell // internal key, translated at the boundary
@@ -39,7 +37,6 @@ func collectReport(result store.PassReport) core.OrderedObject {
 	return report
 }
 
-// collectMessages is the `messages` block: what the pass inserted, found again, moved, and its events and reactions.
 // A pass that read nothing (its collection failed) has no reactions block.
 func collectMessages(result store.PassReport) core.Value {
 	counts := result.Messages
@@ -64,7 +61,6 @@ func collectMessages(result store.PassReport) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// collectWakeupLines is the `reveils` list: one line per wake-up the pass created, merged or re-signaled.
 func collectWakeupLines(lines []store.WakeupReportLine) core.Value {
 	items := make([]core.Value, len(lines))
 	for i, line := range lines {
@@ -83,7 +79,7 @@ func collectWakeupLines(lines []store.WakeupReportLine) core.Value {
 	return core.ListValue(items)
 }
 
-// collectPostponed is the postponed-conversations list: the conversations postponed, counts and dates only.
+// Counts and dates only.
 func collectPostponed(postponed []store.PostponedSummary) core.Value {
 	items := make([]core.Value, len(postponed))
 	for i, p := range postponed {
@@ -96,7 +92,6 @@ func collectPostponed(postponed []store.PostponedSummary) core.Value {
 	return core.ListValue(items)
 }
 
-// collectSignals is the `signes` list: the delivery of each wake-up signal.
 func collectSignals(signals []store.SignalOutcome) core.Value {
 	items := make([]core.Value, len(signals))
 	for i, s := range signals {
@@ -105,8 +100,7 @@ func collectSignals(signals []store.SignalOutcome) core.Value {
 	return core.ListValue(items)
 }
 
-// quietSummary is what a quiet pass says: one line per pass, the full report staying in the database
-// (`collection state`, `collection history --passes`).
+// The full report stays in the database (`collection state`, `collection history --passes`).
 type quietSummary struct {
 	done     bool
 	accounts []string
@@ -116,8 +110,6 @@ type quietSummary struct {
 	reason   string
 }
 
-// collectQuietSummary reads the one-line summary of a pass out of the report it answers: the accounts visited,
-// the messages inserted, the wake-ups emitted, and the errors, of a single-account pass or a multi-account one.
 func collectQuietSummary(data core.Value) quietSummary {
 	var s quietSummary
 	if data.Kind != core.ValueObject {
@@ -150,8 +142,6 @@ func collectQuietSummary(data core.Value) quietSummary {
 	return s
 }
 
-// readAccounts adds to the summary what a multi-account pass carries, one block per account: its counts and,
-// as `runMany` reports it, its error behind the account slug.
 func (s *quietSummary) readAccounts(per core.OrderedObject) {
 	for _, slug := range per.Keys() {
 		report, _ := per.Get(slug)
@@ -165,8 +155,6 @@ func (s *quietSummary) readAccounts(per core.OrderedObject) {
 	}
 }
 
-// readReport adds to the summary what the report of one account carries: its inserted messages, its wake-ups and
-// its error. A single-account pass carries the report itself, a multi-account pass one block per account.
 func (s *quietSummary) readReport(report core.OrderedObject) {
 	if messages, ok := report.Get("messages"); ok && messages.Kind == core.ValueObject {
 		if v, ok := messages.Object.Get("inseres"); ok && v.Kind == core.ValueInt { //nolint:misspell // internal key, translated at the boundary
@@ -181,7 +169,7 @@ func (s *quietSummary) readReport(report core.OrderedObject) {
 	}
 }
 
-// writeQuietSuccess writes the one summary line of a quiet pass, its warnings on stderr as every pass does.
+// A quiet pass still writes its warnings on stderr, as every pass does.
 func writeQuietSuccess(c *collectCall, data core.Value) int {
 	tr := c.native.rt.tr
 	s := collectQuietSummary(data)

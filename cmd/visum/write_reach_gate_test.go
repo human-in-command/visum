@@ -1,6 +1,3 @@
-// Pure tests of the gate of the writes of a key with a reach (#794): every opened write is a leaf of the catalogue,
-// and the targets the gate checks are read from the real declarations of the commands. No database is opened.
-
 //nolint:misspell // the internal command names are French, byte for byte
 package main
 
@@ -41,7 +38,7 @@ func TestScopedKeyRunsOnlyTheOpenedWrites(t *testing.T) {
 	if got := slices.DeleteFunc(reachWriteLeaves(), reachCutsMemory); !reflect.DeepEqual(got, want) {
 		t.Errorf("opened writes:\n got %q\nwant %q", got, want)
 	}
-	memory := []string{ // the writes over the owner's memory (#799)
+	memory := []string{
 		"case link", "case open", "case state", "case unlink", "message qualify", "note add", "note remove", "person alias", "person fact",
 		"person identity-add", "person identity-confirm", "person identity-unlink", "person nature", "person topic",
 		"person trust", "register note",

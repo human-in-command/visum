@@ -1,9 +1,4 @@
-// The native `visum to-handle` command (from `a_traiter` in `services_etat.py`): the
-// conversations that need the owner, one line each, in sections — or one line per message
-// with `--messages`, the explained state with `--why`, the awaiting-reply view, and the
-// checkpoint summary with `--checkpoint`. Strictly read-only in every form: nothing is
-// marked or advanced by reading. Every checkpoint runs natively, the first of the day
-// included: its agenda block (`agenda_8h`) is wired from the agenda morning point.
+// Strictly read-only in every form: nothing is marked or advanced by reading.
 package main
 
 import (
@@ -16,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// ptrIntValue is an integer value, or null when the pointer is nil.
 func ptrIntValue(id *int64) core.Value {
 	if id == nil {
 		return core.NullValue()
@@ -24,7 +18,6 @@ func ptrIntValue(id *int64) core.Value {
 	return core.IntValue(*id)
 }
 
-// strListValue is a list of string values.
 func strListValue(items []string) core.Value {
 	values := make([]core.Value, len(items))
 	for i, item := range items {
@@ -33,7 +26,6 @@ func strListValue(items []string) core.Value {
 	return core.ListValue(values)
 }
 
-// confIntValue reads an integer setting of a configuration section, with its default.
 func confIntValue(conf *core.INIFile, section, key string, fallback int) int {
 	text := strings.TrimSpace(conf.Opt(section, key))
 	if text == "" {
@@ -46,7 +38,6 @@ func confIntValue(conf *core.INIFile, section, key string, fallback int) int {
 	return int(value)
 }
 
-// learningOptionsOf carries the learning configuration of one call into the store options.
 func learningOptionsOf(native nativeRead, opts *store.ToHandleOptions) {
 	opts.LearningWindowDays = confIntValue(native.conf, "apprentissage", "fenetre_jours", core.LearningWindowDays)
 	opts.LearningCap = confIntValue(native.conf, "apprentissage", "plafond", core.LearningDefaultCap)
@@ -57,7 +48,6 @@ func learningOptionsOf(native nativeRead, opts *store.ToHandleOptions) {
 	}
 }
 
-// runToHandle answers `to-handle` natively in its four views.
 func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
@@ -207,7 +197,6 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 	return writeScreenLines(native, lines, result.OnboardingWarn, stdout, stderr)
 }
 
-// writeScreenLines writes a custom text screen, then the warnings on stderr.
 func writeScreenLines(native nativeRead, lines []string, warning string, stdout, stderr io.Writer) int {
 	if err := writeTextErr(stdout, strings.Join(lines, "\n")+"\n"); err != nil {
 		return exitCrash
@@ -220,8 +209,6 @@ func writeScreenLines(native nativeRead, lines []string, warning string, stdout,
 	return exitOK
 }
 
-// writeToHandle writes one to-handle answer: the envelope with --json, the generic rendering
-// without (the conversations screen is rendered by the caller).
 func writeToHandle(native nativeRead, data core.Value, _ []string, warning string, wantJSON bool, stdout, stderr io.Writer) int {
 	warnings := []string{}
 	if warning != "" {
@@ -231,7 +218,6 @@ func writeToHandle(native nativeRead, data core.Value, _ []string, warning strin
 		native.rt.loc, native.rt.tr, native.rt.lang, wantJSON, stdout, stderr)
 }
 
-// toHandleWhy answers `to-handle --why ID…`.
 func toHandleWhy(native nativeRead, ctx context.Context, ids []int64, opts store.ToHandleOptions, wantJSON bool, stdout, stderr io.Writer) int {
 	entries, err := native.db.TriageWhy(ctx, ids, store.TriageOptions{})
 	if err != nil {
@@ -254,8 +240,7 @@ func toHandleWhy(native nativeRead, ctx context.Context, ids []int64, opts store
 	return writeToHandle(native, data, nil, "", wantJSON, stdout, stderr)
 }
 
-// whyValue is one explained state (`pourquoi`): the state fields, then id and status; a
-// missing message keeps the reference order of its literal.
+// A missing message keeps the key order of the reference.
 func whyValue(entry store.TriageWhyEntry, tr *core.Translator) core.Value {
 	obj := core.NewOrderedObject()
 	if !entry.Found {
@@ -282,8 +267,7 @@ func whyValue(entry store.TriageWhyEntry, tr *core.Translator) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// mailWhyValue says how the rules read the mail fields: the DMARC verdict, and the fields ignored for lack of
-// a pass. What a rule matched is in `matched`.
+// The mail fields the rules ignored for lack of a DMARC pass are said; what matched is in `matched`.
 func mailWhyValue(why core.FollowMailWhy, tr *core.Translator) core.Value {
 	obj := core.NewOrderedObject(core.Field{Key: "dmarc", Value: core.StringValue(why.DMARC)})
 	if len(why.Ignored) > 0 {
@@ -297,7 +281,6 @@ func mailWhyValue(why core.FollowMailWhy, tr *core.Translator) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// ruleLabelValue is one follow-rule label (`libelle_regle`).
 func ruleLabelValue(label core.TriageRuleLabel) core.Value {
 	obj := core.NewOrderedObject(
 		core.Field{Key: "id", Value: ptrIntValue(label.ID)},
@@ -310,7 +293,6 @@ func ruleLabelValue(label core.TriageRuleLabel) core.Value {
 	return core.ObjectValue(obj)
 }
 
-// toHandleAwaiting answers `to-handle --awaiting-reply [--since DATE]`.
 func toHandleAwaiting(native nativeRead, ctx context.Context, parsed leafParse, opts store.ToHandleOptions, wantJSON bool, stdout, stderr io.Writer) int {
 	tr := native.rt.tr
 	sinceISO := core.ToUTCISO(native.now.AddDate(0, 0, -30))
@@ -346,7 +328,6 @@ func toHandleAwaiting(native nativeRead, ctx context.Context, parsed leafParse, 
 	return writeScreenLines(native, awaitingScreen(result, native), "", stdout, stderr)
 }
 
-// awaitingEntryValue is one awaiting-reply entry (`awaited_reply`).
 func awaitingEntryValue(entry core.LastWordEntry, native nativeRead) core.Value {
 	obj := core.NewOrderedObject(
 		core.Field{Key: "conversation", Value: core.IntValue(entry.Conversation)},
@@ -363,7 +344,6 @@ func awaitingEntryValue(entry core.LastWordEntry, native nativeRead) core.Value 
 	return core.ObjectValue(obj)
 }
 
-// waitingCaseValue is one waiting case without reasons (`_dossier_public`).
 func waitingCaseValue(entry core.WaitingCase, native nativeRead) core.Value {
 	return core.ObjectValue(core.NewOrderedObject(
 		core.Field{Key: "dossier", Value: core.IntValue(entry.CaseID)},                          //nolint:misspell // internal key, translated at the boundary
@@ -374,7 +354,6 @@ func waitingCaseValue(entry core.WaitingCase, native nativeRead) core.Value {
 	))
 }
 
-// intPtrValue is an integer value, or null when the pointer is nil.
 func intPtrValue(value *int) core.Value {
 	if value == nil {
 		return core.NullValue()
@@ -382,7 +361,6 @@ func intPtrValue(value *int) core.Value {
 	return core.IntValue(int64(*value))
 }
 
-// toHandleCommandDecl declares the options `runToHandle` reads through parseLeaf.
 func toHandleCommandDecl() commandDecl {
 	return commandDecl{options: []optDecl{
 		{flag: "--checkpoint", dest: "checkpoint", kind: optText, help: "arg.a-traiter.point", metavar: "HH:MM|current", optionalValue: true},

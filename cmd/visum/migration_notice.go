@@ -10,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// sayMigrationProgress writes on stderr where a long upgrade stands, in the language of the call.
 func sayMigrationProgress(tr *core.Translator, stderr io.Writer) {
 	store.SetMigrationProgress(func(step, total int) {
 		line := tr.T("msg.migration.step", core.IntParam("step", int64(step)), core.IntParam("total", int64(total)))

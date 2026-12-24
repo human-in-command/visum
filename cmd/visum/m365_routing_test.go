@@ -1,6 +1,3 @@
-// Pure unit tests of the Microsoft 365 routing, connection rights rendering, and parity helpers of
-// issue #557. No database, no server, no network.
-
 package main
 
 import (
@@ -18,8 +15,7 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// Microsoft 365 is routed to Go, yet it sends HTML/MIME rather than plain text only: it must never
-// sit in plainTextConnectors, and plainTextConnectors must stay the chat-only plain-text adapters.
+// Microsoft 365 sends HTML/MIME: it must never sit in plainTextConnectors.
 func TestM365IsRoutedButNeverPlainText(t *testing.T) {
 	if !slices.Contains(routedConnectors, m365.Name) {
 		t.Fatalf("m365 must be routed to Go, routed = %v", routedConnectors)
@@ -33,8 +29,7 @@ func TestM365IsRoutedButNeverPlainText(t *testing.T) {
 	}
 }
 
-// The `droits` object of a Microsoft 365 connection answer carries validity, expiry, scopes, and
-// error only (never the token, and never Gmail-only keys like `agenda_actif` or `avertissement`).
+// The token must never appear in the answer.
 func TestM365ConnectionRightsRendering(t *testing.T) {
 	expires := "2027-01-01T00:00:00Z"
 	problem := "the token expired"
@@ -67,7 +62,6 @@ func TestM365ConnectionRightsRendering(t *testing.T) {
 	}
 }
 
-// A moved Microsoft 365 mail uses the Graph stale-id explanation (`MESSAGE_ID_PERIME`), translated.
 func TestStaleIDDetailForM365(t *testing.T) {
 	tr, err := core.NewTranslator("en")
 	if err != nil {
@@ -79,7 +73,6 @@ func TestStaleIDDetailForM365(t *testing.T) {
 	}
 }
 
-// Microsoft 365 confirms chats, notes, and mails natively, while team channels do not.
 func TestM365ConfirmsNativelyExceptTeamChannels(t *testing.T) {
 	for _, chType := range []string{core.ChannelTypeChat1a1, core.ChannelTypeGroupChat, core.ChannelNotes} {
 		if !core.ConfirmsNatively(core.ConfirmFacts{
@@ -115,8 +108,6 @@ func (okOwnerConnector) Owner(context.Context) (core.SourceAccount, error) {
 	return core.SourceAccount{Mail: "owner@example.com", Addresses: []string{"owner@example.com"}}, nil
 }
 
-// historyOwnerOrEmpty must swallow Owner errors (like Python's `adresses_titulaire`) so
-// `collection history` still reports `ChatListError` and per-source counts instead of aborting.
 func TestHistoryOwnerOrEmptySwallowsErrors(t *testing.T) {
 	if got := historyOwnerOrEmpty(context.Background(), failingOwnerConnector{}); got.Mail != "" || len(got.Addresses) != 0 {
 		t.Fatalf("failing owner must return empty SourceAccount, got %+v", got)
@@ -126,7 +117,6 @@ func TestHistoryOwnerOrEmptySwallowsErrors(t *testing.T) {
 	}
 }
 
-// historyReportObject must emit keys in the exact insertion order of `assistant/historique.py:executer`.
 func TestHistoryReportObjectKeyOrder(t *testing.T) {
 	tr, err := core.NewTranslator("en")
 	if err != nil {

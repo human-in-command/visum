@@ -1,6 +1,3 @@
-// Pure unit tests of the client-key command declarations and answers (#672): argument parsing
-// against the declared leaves, and the JSON shapes of create, list and revoke — the plain key
-// appears only in create, the hash never appears anywhere. No SQLite database is opened.
 package main
 
 import (
@@ -12,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// parseClientKeyLeaf reads the tokens of one client-key leaf against its declaration.
 func parseClientKeyLeaf(t *testing.T, verb string, tokens ...string) leafValues {
 	t.Helper()
 	g := groupDeclOf("client-key")

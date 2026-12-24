@@ -1,9 +1,5 @@
-// The native `repo complete` write (ported from `depot_completer`, `motifs_dossiers`,
-// `poste_principal`, `trouver_dossiers_git` and `_inventaire` of `assistant/services_routage.py`):
-// repositories are filled from the real world — the router's outer directory, the git folders of
-// `[routage] dossiers` — without guessing and without ever deleting a machine the real world no
-// longer lists. This file reads the configuration and the machine, asks the planner and words the
-// answer; the writes live in the store.
+// `repo complete` fills repositories without guessing, and never deletes a machine the real world no
+// longer lists.
 package main
 
 import (
@@ -19,7 +15,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// repoCompleteDecl is the native `repo complete [--dry-run]`.
 func repoCompleteDecl() verbDecl {
 	return verbDecl{
 		internal: "depot completer", //nolint:misspell // internal command name, translated at the boundary
@@ -32,7 +27,6 @@ func repoCompleteDecl() verbDecl {
 	}
 }
 
-// repoCompleteVerb answers `repo complete`.
 func repoCompleteVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	ctx := context.Background()
@@ -58,7 +52,7 @@ func repoCompleteVerb(native nativeRead, v *leafValues, internal string, wantJSO
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
-// folderPatterns is `[routage] dossiers`: comma-separated glob patterns, empty means no folder read.
+// Empty means no folder is read.
 func folderPatterns(native nativeRead) []string {
 	raw := native.conf.Opt("routage", "dossiers") //nolint:misspell // configuration name, shared with Python
 	out := []string{}
@@ -70,7 +64,6 @@ func folderPatterns(native nativeRead) []string {
 	return out
 }
 
-// mainMachine is `[routage] poste_principal`, or the machine's host name.
 func mainMachine(native nativeRead) string {
 	if named := native.conf.Opt("routage", "poste_principal"); named != "" { //nolint:misspell // configuration name, shared with Python
 		return named
@@ -82,8 +75,7 @@ func mainMachine(native nativeRead) string {
 	return host
 }
 
-// externalInventory is `_inventaire`: the outer directory of the active router, seen by machine;
-// nothing when the router has none, a warning and nothing when it fails.
+// A failing router gives a warning and no inventory, not a failed command.
 func externalInventory(ctx context.Context, native nativeRead, warnings *[]string) []core.ProjectMachineView {
 	name := strings.TrimSpace(native.conf.Opt("routage", "routeur"))
 	if name == "" || name == "base" {
@@ -110,8 +102,6 @@ func repoInventoryWarning(native nativeRead, warnings *[]string, name string, er
 		core.StringParam("routeur", name), core.StringParam("detail", err.Error()))) //nolint:misspell // locale parameter name
 }
 
-// findGitFolders is `trouver_dossiers_git`: the folders matching the patterns that carry a `.git`,
-// read-only, each seen once.
 func findGitFolders(patterns []string) []core.GitFolder {
 	seen := map[string]bool{}
 	out := []core.GitFolder{}
@@ -147,7 +137,6 @@ func userHome() string {
 	return home
 }
 
-// repoCompleteResume is the `resume` half of the answer: what was read of the real world.
 func repoCompleteResume(native nativeRead, machines []core.ProjectMachineView, folders []core.GitFolder,
 	principal string, dryRun bool) core.Value {
 	names := make([]string, 0, len(machines))
@@ -166,7 +155,6 @@ func repoCompleteResume(native nativeRead, machines []core.ProjectMachineView, f
 	)
 }
 
-// repoCompleteData words the dry-run answer: the plan as it stands, nothing written.
 func repoCompleteData(native nativeRead, plan core.RepoFillPlan, machines []core.ProjectMachineView,
 	folders []core.GitFolder, principal string, dryRun bool) core.Value {
 	detail := make([]core.Value, 0, len(plan.Entries))
@@ -200,7 +188,6 @@ func repoCompleteData(native nativeRead, plan core.RepoFillPlan, machines []core
 		), detail, core.NullValue())
 }
 
-// repoCompleteAppliedData words the answer once the plan was applied.
 func repoCompleteAppliedData(native nativeRead, plan core.RepoFillPlan, machines []core.ProjectMachineView,
 	folders []core.GitFolder, principal string, result store.DepotCompleteResult) core.Value {
 	detail := make([]core.Value, 0, len(result.Detail))
@@ -222,7 +209,6 @@ func repoCompleteAppliedData(native nativeRead, plan core.RepoFillPlan, machines
 		repoCompleteBalance(native))
 }
 
-// repoCompleteBalance is the `bilan` half: how the repositories now stand (`depot_lister`).
 func repoCompleteBalance(native nativeRead) core.Value {
 	listed, err := native.db.RepoList(context.Background(), "")
 	if err != nil {

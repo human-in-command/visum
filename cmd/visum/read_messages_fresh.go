@@ -1,9 +1,4 @@
-// The `message show --fresh` reading (ported from `_relire` and `_message_source` of
-// `assistant/services_etat.py`, issue #485): the message is reread at its account, read-only, in
-// the way the reference does it (a mail that moved is found again by its internet message id and
-// read ONE more time, the moved ids taking place first). The team-channel single-message read and
-// the channels of the connectors Go does not open hand the whole line to Python
-// before anything else, as `attachment` does.
+// The `--fresh` reread is read-only; a moved mail is found again by its internet message id and read ONE more time.
 
 package main
 
@@ -16,9 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// messageFreshRead is `_relire`: the message reread at its account, as the `frais` object of the
-// answer. The second answer is the exit code already written (a refusal, or the hand-over to
-// Python) when the third one says the call was answered.
 func messageFreshRead(ctx context.Context, native nativeRead, v *leafValues, internal string,
 	message store.MessageSourceRow, storedBody string, wantJSON bool, stdout, stderr io.Writer) (core.Value, int, bool) {
 	channel, conn, code, done := attachmentSource(ctx, native, v, internal, message.ChannelID, wantJSON, stdout, stderr)
@@ -36,8 +28,6 @@ func messageFreshRead(ctx context.Context, native nativeRead, v *leafValues, int
 	return messageFreshValue(*brut, storedBody, native), 0, false
 }
 
-// messageFreshValue is the `frais` object of `_relire`: what the source says now, and whether the
-// body reread is the one stored.
 func messageFreshValue(brut core.SourceMessage, storedBody string, native nativeRead) core.Value {
 	pieces := make([]core.Value, len(brut.Attachments))
 	for i, file := range brut.Attachments {

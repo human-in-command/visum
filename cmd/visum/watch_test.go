@@ -1,4 +1,3 @@
-// Pure tests of the `watch` pieces that need no database: the options, the clock arithmetic and the stop.
 package main
 
 import (

@@ -1,6 +1,3 @@
-// Tests of the native `visum connection` command end to end on temporary databases: `--settings`
-// (without leaking values), `--import-files` (migrating app.env / token.json), `--state` (token
-// scopes and settings keys), and the Microsoft 365 sign-in.
 package main
 
 import (

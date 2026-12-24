@@ -1,6 +1,3 @@
-// The text screens of the two brief views (ported from `texte`, `_texte_jour` and
-// `_texte_reunion` of `assistant/services_vues.py`): the day as a letter, the meeting as a
-// briefing card. Written in the active language; the JSON answers carry the same data.
 package main
 
 import (
@@ -12,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// briefCourt is `_court`: "2026-12-11T09:30+01:00" -> "11/12 09:30".
 func briefCourt(local string) string {
 	if len(local) < 16 {
 		return "-"
@@ -20,7 +16,6 @@ func briefCourt(local string) string {
 	return local[8:10] + "/" + local[5:7] + " " + local[11:16]
 }
 
-// briefCourtPtr is _court of an optional local time.
 func briefCourtPtr(local *string) string {
 	if local == nil {
 		return "-"
@@ -28,7 +23,6 @@ func briefCourtPtr(local *string) string {
 	return briefCourt(*local)
 }
 
-// briefDateLine is `_date`: "Wednesday 16/12 02:42".
 func briefDateLine(local string, tr *core.Translator) string {
 	dayName := ""
 	if at, err := time.Parse("2006-01-02", local[:min(10, len(local))]); err == nil {
@@ -42,7 +36,6 @@ func briefDateLine(local string, tr *core.Translator) string {
 		core.StringParam("jour", dayName), core.StringParam("le", briefCourt(local)))
 }
 
-// briefScreenSection is `_section`: a titled block when it holds anything.
 func briefScreenSection(lines []string, name string, content []string, more *string, tr *core.Translator) []string {
 	if len(content) == 0 && more == nil {
 		return lines
@@ -55,7 +48,6 @@ func briefScreenSection(lines []string, name string, content []string, more *str
 	return lines
 }
 
-// briefDecisionText is `_dit`: the decision said, with its reason and its agent-note mark.
 func briefDecisionText(label string, reason *string, source string, tr *core.Translator) string {
 	parts := []string{label}
 	if reason != nil && *reason != "" {
@@ -68,12 +60,10 @@ func briefDecisionText(label string, reason *string, source string, tr *core.Tra
 	return text
 }
 
-// briefMessageLineText is `_ligne_message`.
 func briefMessageLineText(line store.BriefMessageLine) string {
 	return fmt.Sprintf("     #%d %s, %s : %s", line.ID, line.Author, briefCourt(line.AtLocal), line.Excerpt)
 }
 
-// briefRulesLines is `_lignes_regles`.
 func briefRulesLines(lines []store.BriefRuleLine) []string {
 	out := make([]string, len(lines))
 	for i, line := range lines {
@@ -82,7 +72,6 @@ func briefRulesLines(lines []store.BriefRuleLine) []string {
 	return out
 }
 
-// briefDayScreen is `_texte_jour`.
 func briefDayScreen(result store.BriefDayResult, native nativeRead) []string {
 	tr := native.rt.tr
 	sources := []string{}
@@ -178,7 +167,7 @@ func briefDayScreen(result store.BriefDayResult, native nativeRead) []string {
 	return append(lines, result.InFull)
 }
 
-// derefInt is an optional id as its number, 0 when absent.
+// 0 when the id is absent.
 func derefInt(value *int64) int64 {
 	if value == nil {
 		return 0
@@ -186,7 +175,6 @@ func derefInt(value *int64) int64 {
 	return *value
 }
 
-// briefFollowUpLine is one suites or closed-without-reply line of the day screen.
 func briefFollowUpLine(id int64, title, author, toDo, ticket, whenLocal string) string {
 	name := title
 	if name == "" {
@@ -204,7 +192,6 @@ func briefFollowUpLine(id int64, title, author, toDo, ticket, whenLocal string) 
 	return fmt.Sprintf("   #%d %s · %s", id, name, strings.Join(notes, " · "))
 }
 
-// briefAgendaScreenLine is one meeting line of the day screen.
 func briefAgendaScreenLine(event store.BriefAgendaLine, tr *core.Translator) string {
 	notes := []string{}
 	isBlock := event.Block != nil && *event.Block
@@ -238,7 +225,6 @@ func briefAgendaScreenLine(event store.BriefAgendaLine, tr *core.Translator) str
 	return fmt.Sprintf("   %s %s", when, strings.Join(parts, " · "))
 }
 
-// briefClock is the HH:MM of a local ISO time.
 func briefClock(local string) string {
 	if len(local) < 16 {
 		return "-"
@@ -246,7 +232,6 @@ func briefClock(local string) string {
 	return local[11:16]
 }
 
-// orDash is a shown text or "-".
 func orDash(text string) string {
 	if text == "" {
 		return "-"
@@ -254,12 +239,10 @@ func orDash(text string) string {
 	return text
 }
 
-// formatScreenInt is a decimal id as written in a screen line.
 func formatScreenInt(id int64) string {
 	return int64Text(id)
 }
 
-// briefPointScreenLines is `_point` as screen lines.
 func briefPointScreenLines(point store.BriefPointLine, tr *core.Translator) []string {
 	title := textValue(point.Title)
 	if title == "" {
@@ -294,7 +277,6 @@ func briefPointScreenLines(point store.BriefPointLine, tr *core.Translator) []st
 	return lines
 }
 
-// briefMeetingScreen is `_texte_reunion`.
 func briefMeetingScreen(result store.BriefMeetingResult, native nativeRead) []string {
 	tr := native.rt.tr
 	event := result.Event

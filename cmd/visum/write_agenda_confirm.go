@@ -1,7 +1,3 @@
-// The native `agenda confirm` (ported from `cmd_confirmer` of `assistant/services_agenda.py`): it confirms a calendar
-// pre-flight by binding the canonical text of the operation it declared, with the parameters given again here. What
-// the pre-flight declared is read from its stored context; a pre-flight that cannot be read, or an operation nobody
-// can seal, is refused before anything is written.
 package main
 
 import (
@@ -16,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// agendaConfirmDecl is the native `agenda confirm`.
 func agendaConfirmDecl() verbDecl {
 	return verbDecl{
 		internal: "agenda confirmer", //nolint:misspell // internal command name, translated at the boundary
@@ -45,7 +40,6 @@ func agendaConfirmDecl() verbDecl {
 	}
 }
 
-// calendarFieldArgs are the options that set the fields of the event.
 func calendarFieldArgs(v *leafValues) core.CalendarFieldArgs {
 	return core.CalendarFieldArgs{
 		Subject: textOptPtr(v, "sujet"), Start: textOptPtr(v, "debut"), End: textOptPtr(v, "fin"), //nolint:misspell // internal dest names
@@ -55,7 +49,6 @@ func calendarFieldArgs(v *leafValues) core.CalendarFieldArgs {
 	}
 }
 
-// confirmCall carries one native `agenda confirm`.
 type confirmCall struct {
 	agendaCall
 	facts    store.PreflightFacts
@@ -64,14 +57,12 @@ type confirmCall struct {
 	meeting  *meetingInvitees
 }
 
-// meetingInvitees are the invitees given again for a meeting, with what the rendering of the meeting needs.
 type meetingInvitees struct {
 	invitees []core.CalendarInvitee
 	names    map[string]core.MailRecipientDetail
 	domains  []string
 }
 
-// agendaConfirmVerb answers `agenda confirm` (`cmd_confirmer`).
 func agendaConfirmVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	facts, code, ok := agendaPreflight(ctx, native, internal, v.pos(0), wantJSON, stdout, stderr)
@@ -118,7 +109,6 @@ func agendaConfirmVerb(native nativeRead, v *leafValues, internal string, wantJS
 	return succeed(native, internal, core.ObjectValue(answer), call.warnings, wantJSON, stdout, stderr)
 }
 
-// agendaPreflight reads the pre-flight of a reference. ok is false when the command is over.
 func agendaPreflight(ctx context.Context, native nativeRead, internal, ref string, wantJSON bool,
 	stdout, stderr io.Writer) (store.PreflightFacts, int, bool) {
 	reference, readable := core.CalendarPreflightReference(ref)
@@ -137,15 +127,14 @@ func agendaPreflight(ctx context.Context, native nativeRead, internal, ref strin
 	return facts, 0, true
 }
 
-// unconfirmable refuses a stored pre-flight no command wrote: an unreadable mode or context, or facts a calendar
-// confirmation does not have. Python stops on it with an internal error.
+// A stored pre-flight no command wrote is refused (Python stops on it with an internal error).
 func (c *confirmCall) unconfirmable() int {
 	return failUsage(c.native, c.internal, "the stored pre-flight "+core.FormatPreflightReference(c.facts.ID)+
 		" cannot be confirmed as it is: nothing was written", c.wantJSON, c.stdout, c.stderr)
 }
 
-// canonicalText checks what is given again against the declaration and answers the canonical text of the operation, and
-// the rendering of the meeting to read (empty for any other operation). ok is false when the command is over.
+// What is given again is checked against the declaration before its canonical text is bound.
+// The rendering is empty for any operation but a meeting; ok is false when the command is over.
 func (c *confirmCall) canonicalText() (string, core.OrderedObject, int, bool) {
 	tr := c.native.rt.tr
 	loc := c.native.rt.loc
@@ -184,7 +173,7 @@ func (c *confirmCall) canonicalText() (string, core.OrderedObject, int, bool) {
 	return text, rendering, 0, true
 }
 
-// loadEvent reads the event the pre-flight is about, nil when it is not in the database.
+// The event stays nil when it is not in the database.
 func (c *confirmCall) loadEvent() error {
 	if c.facts.EventID == nil {
 		return nil
@@ -200,8 +189,7 @@ func (c *confirmCall) loadEvent() error {
 	return nil
 }
 
-// readMeeting resolves the invitees given again for a meeting and checks they are exactly the declared ones; for any
-// other operation the invitee options are refused.
+// The invitees given again must be exactly the declared ones; other operations refuse the invitee options.
 func (c *confirmCall) readMeeting(operation string) error {
 	tr := c.native.rt.tr
 	if operation != core.CalendarMeeting {
@@ -218,7 +206,6 @@ func (c *confirmCall) readMeeting(operation string) error {
 	return core.CheckConfirmInvitees(c.declared.Invitees, meeting.invitees, tr)
 }
 
-// fields are the fields of the operation, from the options given again.
 func (c *confirmCall) fields(operation string, loc *time.Location) (core.CalendarFields, error) {
 	tr := c.native.rt.tr
 	args := calendarFieldArgs(c.v)
@@ -231,8 +218,7 @@ func (c *confirmCall) fields(operation string, loc *time.Location) (core.Calenda
 	return core.CalendarFields{}, nil
 }
 
-// resolveInvitees reads `--invitee` and `--optional` (an address, or a person of the database by id, slug or exact
-// name: the address known for them, never guessed) into the invitees of a meeting (`resoudre_invites`).
+// A person's address is the one known for them, never guessed.
 func (c *confirmCall) resolveInvitees() (*meetingInvitees, error) {
 	ctx := context.Background()
 	tr := c.native.rt.tr
@@ -265,7 +251,6 @@ func (c *confirmCall) resolveInvitees() (*meetingInvitees, error) {
 	return &meetingInvitees{invitees: resolved.Invitees, names: names, domains: core.DomainsOf(owner)}, nil
 }
 
-// meetingValue is what the meeting will send, to be read again (`rendu_reunion`).
 func (c *confirmCall) meetingValue(fields core.CalendarFields) core.Value {
 	return core.AgendaMeetingRenderValue(fields, c.meeting.names, c.meeting.domains, c.native.rt.loc, c.native.rt.tr)
 }

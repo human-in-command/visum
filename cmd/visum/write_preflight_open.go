@@ -1,7 +1,3 @@
-// The native `preflight open` command (ported from `cmd_ouvrir` of `assistant/services_preflight.py`: core opening
-// plus chat, notes, reaction, new-chat/group, mail, and calendar openers). Only calls that must query an unported
-// connector ability (such as on-demand calendar rereads on an m365/gmail account) hand over cleanly to Python
-// before anything is written.
 package main
 
 import (
@@ -18,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// preflightOpenDecl is the native `preflight open` verb declaration with all its CLI options.
 func preflightOpenDecl() verbDecl {
 	return verbDecl{
 		internal: "preflight ouvrir", //nolint:misspell // internal command name, shared with Python
@@ -66,7 +61,6 @@ var (
 	agendaAnswers    = []string{"accepter", "decliner", "provisoire"}                    //nolint:misspell // internal values shared with Python
 )
 
-// preflightOpenRun carries the state of one native `preflight open` invocation.
 type preflightOpenRun struct {
 	native   nativeRead
 	v        *leafValues
@@ -94,7 +88,7 @@ type preflightOpenRun struct {
 	inlineImages       []core.InspectedAttachment
 	attachmentsJSON    *string
 
-	bound             *core.BoundProposal // the decided proposal of `--proposal`, with the text it binds
+	bound             *core.BoundProposal
 	proposalMessageID *int64
 	proposalChannelID *int64
 	inferredTopic     string
@@ -110,7 +104,6 @@ func (r *preflightOpenRun) failStore(err error) int {
 	return failUsage(r.native, r.internal, err.Error(), r.wantJSON, r.stdout, r.stderr)
 }
 
-// preflightOpenVerb answers `preflight open` (`cmd_ouvrir`).
 func preflightOpenVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
 	run := &preflightOpenRun{native: native, v: v, internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr}

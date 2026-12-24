@@ -1,7 +1,3 @@
-// Pure tests of the reading of a scope typed on the CLI (`convertScopeToken`, `convertir_libre`'s
-// target form of `assistant/cli.py`): the public table word becomes the internal one, and the
-// internal vocabulary is refused. No database, no server.
-
 //nolint:misspell // the internal scope vocabulary shared with Python is French, byte for byte
 package main
 
@@ -9,9 +5,6 @@ import (
 	"testing"
 )
 
-// TestConvertScopeToken proves the conversion of a typed scope: the word before the ':' becomes
-// the stored one, an unknown word stands as written, and a text without a ':' is returned as it
-// is (the id part is never touched).
 func TestConvertScopeToken(t *testing.T) {
 	cases := []struct {
 		input string
@@ -40,8 +33,6 @@ func TestConvertScopeToken(t *testing.T) {
 	}
 }
 
-// TestConvertScopeTokenInternalWord proves the internal vocabulary is refused on the CLI: a
-// stored word whose public name differs names nothing the reference parser takes.
 func TestConvertScopeTokenInternalWord(t *testing.T) {
 	cases := []struct {
 		input  string
@@ -66,8 +57,6 @@ func TestConvertScopeTokenInternalWord(t *testing.T) {
 	}
 }
 
-// TestConvertPairsStyleFields proves per-field style enum resolution in convertPairs and the
-// refusal of legacy French keys.
 func TestConvertPairsStyleFields(t *testing.T) {
 	cases := []struct {
 		input string
@@ -93,8 +82,6 @@ func TestConvertPairsStyleFields(t *testing.T) {
 	}
 }
 
-// TestConvertPairsMandateLineKeys proves that convertPairs resolves all 8 public English mandate
-// line keys (including send= from options) and English values, while refusing legacy French keys.
 func TestConvertPairsMandateLineKeys(t *testing.T) {
 	cases := []struct {
 		input string
