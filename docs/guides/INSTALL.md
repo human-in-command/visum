@@ -15,6 +15,11 @@ Visum is a single binary: there is no language runtime or package to install fir
 On your own, check first what is already installed (`visum --version`).
 **Stop here before you download anything: → ask the account holder**, and wait for their answer. Tell them what you will download, from where, and where it goes on their machine. "Install Visum" is a request, not this answer: they do not know yet what it puts there.
 
+Tell them in the same message what Visum will do for them:
+- their messages are collected and kept on this machine;
+- you prepare, they decide;
+- nothing leaves without their yes, or a mandate: a permission they give for one kind of message, and can take back.
+
 Download the file for your system from the [latest GitHub Release](https://github.com/human-in-command/visum/releases/latest), with `SHA256SUMS.txt`:
 
 | System | File |
