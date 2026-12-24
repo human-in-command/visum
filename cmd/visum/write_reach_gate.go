@@ -65,6 +65,12 @@ func writeTargetsOf(internal string, v *leafValues) (targets []writeTargetRef, r
 			add(targetMessage, strconv.FormatInt(n, 10))
 		}
 		refused = len(v.all("personne")) > 0
+	case "message qualifier":
+		add(targetMessage, v.pos(0))
+	case "message confirmer":
+		if n := v.posInt(0); n != 0 {
+			add(targetChannel, strconv.FormatInt(n, 10))
+		}
 	case "proposition decider":
 		if n := v.posInt(0); n != 0 {
 			add(targetProposal, strconv.FormatInt(n, 10))

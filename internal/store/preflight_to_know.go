@@ -78,7 +78,7 @@ func (d *DB) PreflightToKnow(ctx context.Context, opts PreflightToKnowOptions, t
 			warn("etat", rerr)
 			state = core.NewOrderedObject()
 		}
-		if forgotten, rerr = preflightToKnowForgottenOnConn(ctx, c, sit, opts.Message, effTopicID, effCaseIDs, tr); rerr != nil {
+		if forgotten, rerr = d.preflightToKnowForgottenOnConn(ctx, c, sit, opts.Message, effTopicID, effCaseIDs, tr); rerr != nil {
 			warn("oublis", rerr)
 			forgotten = []string{}
 		}
@@ -258,7 +258,7 @@ func preflightToKnowStateOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSitu
 	return state, nil
 }
 
-func preflightToKnowForgottenOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, msg *PreflightMessageRow,
+func (d *DB) preflightToKnowForgottenOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, msg *PreflightMessageRow,
 	topicID *int64, caseIDs []int64, tr *core.Translator) ([]string, error) {
 	opts := core.ForgottenOptions{}
 	if msg != nil {
@@ -279,7 +279,7 @@ func preflightToKnowForgottenOnConn(ctx context.Context, c *sql.Conn, sit ToKnow
 	opts.TopicAbsent = fromOthers && topicID == nil
 	if opts.TopicAbsent {
 		var err error
-		if opts.KnownTopics, err = toKnowTopicSlugs(ctx, c, sit); err != nil {
+		if opts.KnownTopics, err = d.toKnowTopicSlugs(ctx, c, sit); err != nil {
 			return nil, err
 		}
 	}

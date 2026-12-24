@@ -154,6 +154,10 @@ func modeEntityFailure(native nativeRead, internal string, err error, wantJSON b
 			candidates = nil
 		}
 		failure := entityRefusal(native, genreKey, refusal.Ref, candidates)
+		if refusal.Kind == "topic" {
+			return writeFailure(internal, &core.AppError{Code: failure.code, Reason: failure.reason, Fix: reachTopicFix(native)},
+				native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
+		}
 		return failCode(native, internal, failure.code, failure.reason, wantJSON, stdout, stderr)
 	}
 	return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
@@ -162,6 +166,11 @@ func modeEntityFailure(native nativeRead, internal string, err error, wantJSON b
 // modeShowVerb answers `mode show` natively.
 func modeShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
+	// a key with a reach reads the mode of a conversation it holds, never the matrix through a person or a topic (#911)
+	if native.db.Reach() != nil && !v.has("canal") { //nolint:misspell // internal dest name
+		err := core.OutsideReachError(native.rt.tr.T("msg.client_key.mode_show_conversation"))
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
 	sink := &warnSink{}
 	result, err := native.db.ModeShow(context.Background(), store.ModeShowOptions{
 		Channel:     textOptPtr(v, "canal"),      //nolint:misspell // internal dest name

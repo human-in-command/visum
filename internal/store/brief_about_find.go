@@ -42,7 +42,7 @@ func (r *aboutRun) peopleNamed(text string) ([]AboutPersonRef, error) {
 	rows, err := rowMap(r.ctx, r.c,
 		"SELECT p.id, p.nom, p.slug, p.est_titulaire, a.alias FROM personne p LEFT JOIN personne_alias a "+
 			"ON a.personne_id=p.id WHERE p.archive_le IS NULL AND p.fusionnee_dans_id IS NULL "+
-			"AND p.nature='humain' AND p.est_titulaire=0 ORDER BY p.id")
+			"AND p.nature='humain' AND p.est_titulaire=0 AND "+r.db.reachPersonCondition("p")+" ORDER BY p.id")
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func (r *aboutRun) peopleNamed(text string) ([]AboutPersonRef, error) {
 
 // topicIDs is the topics whose slug or label is the subject (`_sujets`).
 func (r *aboutRun) topicIDs() ([]int64, error) {
-	rows, err := rowMap(r.ctx, r.c, "SELECT id, slug, libelle FROM sujet")
+	rows, err := rowMap(r.ctx, r.c, "SELECT id, slug, libelle FROM sujet WHERE "+r.db.reachTopicCondition("sujet"))
 	if err != nil {
 		return nil, err
 	}
@@ -314,7 +314,7 @@ func (r *aboutRun) visibleChannels(rows []map[string]any) []int64 {
 // conversations.
 func (r *aboutRun) knownNames() ([]string, error) {
 	rows, err := rowMap(r.ctx, r.c, "SELECT nom FROM personne WHERE archive_le IS NULL AND "+
-		"fusionnee_dans_id IS NULL AND est_titulaire=0")
+		"fusionnee_dans_id IS NULL AND est_titulaire=0 AND "+r.db.reachPersonCondition("personne"))
 	if err != nil {
 		return nil, err
 	}
@@ -322,7 +322,7 @@ func (r *aboutRun) knownNames() ([]string, error) {
 	for _, row := range rows {
 		names = append(names, rowString(row, "nom"))
 	}
-	topics, err := rowMap(r.ctx, r.c, "SELECT libelle FROM sujet")
+	topics, err := rowMap(r.ctx, r.c, "SELECT libelle FROM sujet WHERE "+r.db.reachTopicCondition("sujet"))
 	if err != nil {
 		return nil, err
 	}
@@ -344,9 +344,13 @@ func (r *aboutRun) similarPeople(closeNames []string) ([]AboutPersonRef, error) 
 	if err != nil {
 		return nil, err
 	}
+	sealed, err := r.hiddenPeople()
+	if err != nil {
+		return nil, err
+	}
 	scored := []int64{}
 	for id, score := range best {
-		if score >= SearchScoreThreshold {
+		if score >= SearchScoreThreshold && !sealed[id] {
 			scored = append(scored, id)
 		}
 	}
@@ -374,6 +378,23 @@ func (r *aboutRun) similarPeople(closeNames []string) ([]AboutPersonRef, error) 
 	out := []AboutPersonRef{}
 	for _, id := range core.AboutSimilarIDs(list) {
 		out = append(out, AboutPersonRef{ID: id, Name: names[id]})
+	}
+	return out, nil
+}
+
+// hiddenPeople is the sealed persons a key with a reach is not told of, none without a reach. On the connection of the
+// reading: a second one would never be free.
+func (r *aboutRun) hiddenPeople() (map[int64]bool, error) {
+	out := map[int64]bool{}
+	if r.db.reach == nil {
+		return out, nil
+	}
+	rows, err := rowMap(r.ctx, r.c, sealedPersonIDsSQL)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[mustInt(row, "id")] = true
 	}
 	return out, nil
 }

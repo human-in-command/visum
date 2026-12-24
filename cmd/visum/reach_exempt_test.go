@@ -8,7 +8,7 @@ import "testing"
 // `reach` or `reachWrite` in the command table.
 var reachExempt = map[string][]string{
 	"settles a decision or a delivery of the owner's, and is not cut to a reach": {
-		"message confirm", "delivery resolve", "delivery uncertain",
+		"delivery resolve", "delivery uncertain",
 	},
 	"agenda command whose reads are not cut to a reach": {
 		"agenda block link", "agenda block propose-removal", "agenda blocks", "agenda conflicts", "agenda decision",
@@ -16,7 +16,7 @@ var reachExempt = map[string][]string{
 	},
 	"read or write of messages and conversations that is not cut to a reach": {
 		"candidates", "channel attach-members", "channel list", "channel make-reactive", "channel reactive", "channel set",
-		"context case", "context person", "exchanges", "link search", "message qualify", "message sender", "reading seen",
+		"context case", "context person", "link search", "message sender", "reading seen",
 		"report deliveries", "route", "routing coverage",
 	},
 	"acts on a person across every space: the effect of the command has no reach": {
@@ -34,7 +34,7 @@ var reachExempt = map[string][]string{
 		"approval list", "approval verify", "auto resume", "follow list", "follow priority",
 		"follow remove", "follow set", "follow test", "learning ignore", "learning mark-done", "learning postpone",
 		"learning reset", "learning signals", "mandate confirm", "mandate list", "mandate refuse", "mandate review",
-		"mandate revoke", "mandate set", "mandate suggestions", "mandate topics", "mode matrix", "mode show", "phase set",
+		"mandate revoke", "mandate set", "mandate suggestions", "mandate topics", "mode matrix", "phase set",
 		"phase show", "wakeup incoming", "wakeup pace list", "wakeup pace set", "wakeup pace stop",
 	},
 	"collection and upkeep cover every account": {

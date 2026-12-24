@@ -50,6 +50,11 @@ func messageQualifyVerb(native nativeRead, v *leafValues, internal string, wantJ
 	if err != nil {
 		return messageFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
+	if hidden, err := native.db.ReachHidesMessage(ctx, id); err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	} else if hidden {
+		return writeAppFailure(native, internal, core.WriteTargetFound(native.db.Reach(), false), wantJSON, stdout, stderr)
+	}
 	in, chosen, code, ok := qualifyInput(native, v, internal, row, wantJSON, stdout, stderr)
 	if !ok {
 		return code

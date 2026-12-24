@@ -127,7 +127,7 @@ func (d *DB) buildRouteRequest(ctx context.Context, c *sql.Conn, opts RouteOptio
 		data.note = note
 	}
 	if strings.TrimSpace(opts.TopicRef) != "" {
-		row, err := ResolveStyleTopicOnConn(ctx, c, opts.TopicRef)
+		row, err := d.ResolveStyleTopicOnConn(ctx, c, opts.TopicRef)
 		if err != nil {
 			return data, err
 		}

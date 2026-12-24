@@ -32,7 +32,13 @@ type WakeupCloseInput struct {
 	Location      *time.Location
 	Schedule      *core.ScheduleTable
 	Translator    *core.Translator
+	// NoCheckpoint refuses the wake-up of a checkpoint, for a reader with no checkpoint cursor of its own: closing it
+	// would move the cursor of the whole installation (#911).
+	NoCheckpoint bool
 }
+
+// ErrWakeupMovesCheckpoint refuses, under NoCheckpoint, the close of a checkpoint wake-up.
+var ErrWakeupMovesCheckpoint = errors.New("the wake-up of a checkpoint moves the checkpoint cursor")
 
 // WakeupCloseResult carries the outcome of `wakeup close`.
 type WakeupCloseResult struct {
@@ -63,6 +69,9 @@ func (d *DB) WakeupClose(ctx context.Context, in WakeupCloseInput) (WakeupCloseR
 	wakeup, msgs, shown, err := d.readWakeupForClose(ctx, in.WakeupID, d.shownAgent(in.By))
 	if err != nil {
 		return WakeupCloseResult{}, err
+	}
+	if in.NoCheckpoint && wakeup.Reason == core.WakeupCheckpoint {
+		return WakeupCloseResult{}, ErrWakeupMovesCheckpoint
 	}
 	wakeupIDs := make([]int64, len(msgs))
 	for i, m := range msgs {

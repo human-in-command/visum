@@ -42,14 +42,14 @@ func (d *DB) MemoryPromptsForSend(ctx context.Context, in MemoryPromptsSend, tr 
 	var hasBlock bool
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		var err error
-		out, hasBlock, err = sendPromptsOnConn(ctx, c, in, ruleTranslator(tr))
+		out, hasBlock, err = d.sendPromptsOnConn(ctx, c, in, ruleTranslator(tr))
 		return err
 	})
 	return out, hasBlock, err
 }
 
 // sendPromptsOnConn reads the message the send answers again, then gathers the four kinds of lines.
-func sendPromptsOnConn(ctx context.Context, c *sql.Conn, in MemoryPromptsSend, tr *core.Translator) (core.OrderedObject,
+func (d *DB) sendPromptsOnConn(ctx context.Context, c *sql.Conn, in MemoryPromptsSend, tr *core.Translator) (core.OrderedObject,
 	bool, error) {
 	var fresh map[string]any
 	if in.MessageID != nil {
@@ -81,7 +81,7 @@ func sendPromptsOnConn(ctx context.Context, c *sql.Conn, in MemoryPromptsSend, t
 	if !in.ExcludeUnqualified {
 		unqualified = append(unqualified, rawAddressLines(in.RawRecipients, tr)...)
 	}
-	unlinked, err := memoryPromptUnlinkedTopicLines(ctx, c, rows, tr)
+	unlinked, err := d.memoryPromptUnlinkedTopicLines(ctx, c, rows, tr)
 	if err != nil {
 		return core.OrderedObject{}, false, err
 	}

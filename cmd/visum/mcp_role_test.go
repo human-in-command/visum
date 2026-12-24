@@ -17,7 +17,7 @@ func TestEachRoleListsExactlyTheToolsItsClassAllows(t *testing.T) {
 		for _, all := range []bool{false, true} {
 			var want []string
 			for _, d := range commandTable() {
-				if d.mcp != mcpNever && (all || d.mcp == mcpShort) && core.RoleAllows(role, d.class) {
+				if d.mcp != mcpNever && (all || d.mcp == mcpShort) && core.RoleAllows(role, d.gateClass()) {
 					want = append(want, d.toolName())
 				}
 			}
@@ -92,7 +92,7 @@ func TestAReaderListsNoWriteToolAndAHiddenCallReachesTheGate(t *testing.T) {
 	}
 	for _, tool := range list.Result.Tools {
 		for _, d := range commandTable() {
-			if d.toolName() == tool.Name && d.class != core.ClassRead {
+			if d.toolName() == tool.Name && d.gateClass() != core.ClassRead {
 				t.Errorf("a reader lists %s", tool.Name)
 			}
 		}

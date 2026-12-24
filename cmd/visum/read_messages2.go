@@ -470,12 +470,7 @@ func exchangesValue(result store.ExchangesResult, native nativeRead, coverage *s
 		entries[i] = exchangeEntryValue(entry)
 	}
 	obj := core.NewOrderedObject(
-		fld("personne", objectOf( //nolint:misspell // internal key, translated at the boundary
-			fld("id", core.IntValue(result.Person.ID)),
-			fld("slug", core.StringValue(result.Person.Slug)),
-			fld("nom", core.StringValue(result.Person.Name)), //nolint:misspell // internal key, translated at the boundary
-			fld("nature", core.StringValue(result.Person.Nature)),
-		)),
+		exchangesSubject(result),
 		fld("periode", objectOf( //nolint:misspell // internal key, translated at the boundary
 			fld("depuis_paris", nullableTextValue(result.Period.SinceLocal)), //nolint:misspell // internal key, translated at the boundary
 			fld("n", core.IntValue(int64(result.Period.N))),
@@ -489,10 +484,30 @@ func exchangesValue(result store.ExchangesResult, native nativeRead, coverage *s
 	if result.PartialReading != nil {
 		obj.Set("lecture_partielle", core.StringValue(partialReadingSentence(result.PartialReading, result.Person.Name, result.Person.Slug, native)))
 	}
+	if result.TotalFound > result.Returned {
+		obj.Set("coupe", core.BoolValue(true)) //nolint:misspell // internal key, translated at the boundary
+	}
 	if coverage != nil {
 		obj.Set("couverture", coverageValue(coverage)) //nolint:misspell // internal key, translated at the boundary
 	}
 	return core.ObjectValue(obj)
+}
+
+// exchangesSubject is who or what the exchanges are read from: the person, or the conversation.
+func exchangesSubject(result store.ExchangesResult) core.Field {
+	if c := result.Conversation; c != nil {
+		return fld("conversation", objectOf(
+			fld("id", core.IntValue(c.ID)),
+			fld("titre", nullableTextValue(c.Title)), //nolint:misspell // internal key, translated at the boundary
+			fld("canal_type", core.StringValue(c.Type)),
+		))
+	}
+	return fld("personne", objectOf( //nolint:misspell // internal key, translated at the boundary
+		fld("id", core.IntValue(result.Person.ID)),
+		fld("slug", core.StringValue(result.Person.Slug)),
+		fld("nom", core.StringValue(result.Person.Name)), //nolint:misspell // internal key, translated at the boundary
+		fld("nature", core.StringValue(result.Person.Nature)),
+	))
 }
 
 // exchangeEntryValue is one exchange (`presenter`).

@@ -1709,8 +1709,9 @@ send reservations with unknown outcome (message may have been sent)
  "additionalProperties": false
 }
 exchanges: visum exchanges [exchanges]
-recent exchanges with a person across all channels, full text (read-only)
- person flag="--person" kind=2 variadic=false optional=false required=true
+recent exchanges with a person across all channels, or one whole conversation, full text (read-only)
+ person flag="--person" kind=2 variadic=false optional=false required=false
+ conversation flag="--conversation" kind=2 variadic=false optional=false required=false
  n flag="--n" kind=1 variadic=false optional=false required=false
  since flag="--since" kind=2 variadic=false optional=false required=false
  channel flag="--channel" kind=2 variadic=false optional=false required=false
@@ -1738,9 +1739,13 @@ recent exchanges with a person across all channels, full text (read-only)
    "type": "string",
    "description": "id, exact title, or type (one_on_one_chat, group_chat, conversation_mail…)"
   },
+  "conversation": {
+   "type": "string",
+   "description": "one whole conversation instead of a person: id, external reference or title"
+  },
   "n": {
    "type": "integer",
-   "description": "number of exchanges (default 10; 50 with --since)"
+   "description": "number of exchanges (default 10; 50 with --since; 200 with --conversation)"
   },
   "person": {
    "type": "string",
@@ -1759,9 +1764,6 @@ recent exchanges with a person across all channels, full text (read-only)
    "description": "target or filter tool (e.g. outlook, teams, gmail, gcal)"
   }
  },
- "required": [
-  "person"
- ],
  "additionalProperties": false
 }
 follow_list: visum follow list [follow list]

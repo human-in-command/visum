@@ -298,6 +298,13 @@ func resolveRuleGroup(native nativeRead, ref string) (int64, *ruleTargetRefusal,
 		}
 		return 0, nil, err
 	}
+	named, err := native.db.ReachNamesGroup(context.Background(), profile.ID)
+	if err != nil {
+		return 0, nil, err
+	}
+	if !named {
+		return 0, entityRefusal(native, "msg.services_regles.kind_group", ref, nil), nil
+	}
 	return profile.ID, nil, nil
 }
 
@@ -305,6 +312,9 @@ func resolveRuleGroup(native nativeRead, ref string) (int64, *ruleTargetRefusal,
 func resolveRuleTopic(native nativeRead, ref string) (int64, *ruleTargetRefusal, error) {
 	result, err := native.db.TopicList(context.Background(), "")
 	if err != nil {
+		return 0, nil, err
+	}
+	if result.Topics, err = native.db.NamedRuleTopics(context.Background(), result.Topics); err != nil {
 		return 0, nil, err
 	}
 	trimmed := strings.TrimSpace(ref)

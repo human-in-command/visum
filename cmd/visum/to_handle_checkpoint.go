@@ -198,6 +198,7 @@ func autoReportValue(report store.AutoReportEntry) core.Value {
 		core.Field{Key: "message", Value: ptrIntValue(report.MessageID)},     //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "simule", Value: core.BoolValue(report.Simulated)},   //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "http", Value: ptrIntValue(report.Http)},
+		core.Field{Key: "texte", Value: nullableTextValue(report.Text)}, //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "rapport", Value: core.ObjectValue(core.NewOrderedObject( //nolint:misspell // internal key, translated at the boundary
 			core.Field{Key: "apres_chaque", Value: core.BoolValue(report.Reports.AfterEach)}, //nolint:misspell // internal key, translated at the boundary
 			core.Field{Key: "quotidien", Value: core.BoolValue(report.Reports.Daily)},        //nolint:misspell // internal key, translated at the boundary

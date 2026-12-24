@@ -94,7 +94,7 @@ func checkpointCloseVerb(native nativeRead, v *leafValues, internal string, want
 		return writeFailure(internal, &core.AppError{Code: "config_invalide", Reason: err.Error()},
 			native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
 	}
-	if err := refuseSharedCursorUnderReach(native); err != nil {
+	if err := refuseSharedCursor(native); err != nil {
 		return writeFailure(internal, nativeFailure(err), native.now, native.rt.loc, native.rt.tr, wantJSON,
 			stdout, stderr)
 	}
@@ -119,15 +119,18 @@ func checkpointCloseVerb(native nativeRead, v *leafValues, internal string, want
 	return succeed(native, internal, closeCheckpointObject(res, native.rt.loc, native.rt.tr), nil, wantJSON, stdout, stderr)
 }
 
-// refuseSharedCursorUnderReach keeps a key with a reach to a cursor of its own (visum#912): the shared one is the
-// installation's, so without a subscription the command stays closed to it.
-func refuseSharedCursorUnderReach(native nativeRead) error {
-	if native.db.Reach() == nil {
+// refuseSharedCursor keeps a key with a reach (visum#912), or a reader (#911), to a cursor of its own: the shared one
+// is the installation's, so without a subscription the command stays closed to it.
+func refuseSharedCursor(native nativeRead) error {
+	if native.db.Reach() == nil && !readerKey(native) {
 		return nil
 	}
 	holds, err := native.db.HoldsCheckpointCursor(context.Background())
 	if err != nil || holds {
 		return err
+	}
+	if native.db.Reach() == nil {
+		return requireClass(native.rt, native.clientKey, "checkpoint close (shared)", core.ClassDraft)
 	}
 	return core.OutsideReachError(native.rt.tr.T("msg.client_key.checkpoint_own_only"))
 }

@@ -214,7 +214,12 @@ func (d *DB) aboutScope(ctx context.Context, words []string, opts AboutOptions) 
 		scope.counts[word] = n
 	}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		rows, qerr := rowMap(ctx, c, "SELECT id, titre, type, espace_id FROM canal")
+		// a key with a reach is not told the title of a sealed conversation
+		query := "SELECT id, titre, type, espace_id FROM canal"
+		if d.reach != nil {
+			query += " WHERE " + unsealedChannelCondition("canal")
+		}
+		rows, qerr := rowMap(ctx, c, query)
 		if qerr != nil {
 			return qerr
 		}

@@ -159,3 +159,33 @@ func reachShownTargets(rows []map[string]any, seen core.RuleTargetSet) ([]int64,
 	}
 	return shown, true
 }
+
+// NamedRuleTopics are the topics a rule list may be asked about by name or number: under a reach, those the call may
+// name (namedTopic), so that one carried only out of reach answers as one that does not exist.
+func (d *DB) NamedRuleTopics(ctx context.Context, topics []TopicLine) ([]TopicLine, error) {
+	if d.reach == nil {
+		return topics, nil
+	}
+	named := []TopicLine{}
+	for _, topic := range topics {
+		found, err := d.countsSome(ctx, "SELECT COUNT(*) FROM sujet WHERE id=?"+d.namedTopic(), topic.ID)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			named = append(named, topic)
+		}
+	}
+	return named, nil
+}
+
+// ReachNamesGroup says a key may name this group: under a reach, one the reach shows a current member of other than
+// the owner, the groups whose rules it sees.
+func (d *DB) ReachNamesGroup(ctx context.Context, groupID int64) (bool, error) {
+	if d.reach == nil {
+		return true, nil
+	}
+	return d.countsSome(ctx, "SELECT COUNT(*) FROM groupe_membre WHERE groupe_id=? AND valide_au IS NULL AND "+
+		"personne_id IN "+reachPeople+" AND personne_id NOT IN "+
+		"(SELECT id FROM main.personne WHERE est_titulaire=1)", groupID)
+}

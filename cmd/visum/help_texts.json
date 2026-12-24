@@ -2994,8 +2994,16 @@
      "help": {
       "key": "arg.personne"
      },
-     "metavar": "PERSON",
-     "required": true
+     "metavar": "PERSON"
+    },
+    {
+     "flags": [
+      "--conversation"
+     ],
+     "help": {
+      "key": "arg.echanges.conversation"
+     },
+     "metavar": "CONVERSATION"
     },
     {
      "flags": [

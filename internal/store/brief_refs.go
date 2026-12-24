@@ -22,10 +22,10 @@ func (d *DB) BriefTopicRow(ctx context.Context, ref string) (map[string]any, boo
 			if perr != nil {
 				return nil //nolint:nilerr // a number too large for an id names no topic
 			}
-			row, err = oneRow(ctx, c, "SELECT * FROM sujet WHERE id=?", id)
+			row, err = oneRow(ctx, c, "SELECT * FROM sujet WHERE id=? AND "+d.reachTopicCondition("sujet"), id)
 			return err
 		}
-		row, err = oneRow(ctx, c, "SELECT * FROM sujet WHERE slug=?", ref)
+		row, err = oneRow(ctx, c, "SELECT * FROM sujet WHERE slug=? AND "+d.reachTopicCondition("sujet"), ref)
 		return err
 	})
 	return row, row != nil, err
