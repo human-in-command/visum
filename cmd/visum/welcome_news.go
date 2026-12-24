@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/human-in-command/visum/internal/connectors/bridge"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -45,7 +46,56 @@ func welcomeNews(result store.WelcomeResult, native nativeRead, short bool) (cor
 		}
 		return core.StringValue(line), true
 	}
-	return core.NewsSection(tr, seen, installed, titles, hasTitles, "", core.NewsLineLimit)
+	section, present := core.NewsSection(tr, seen, installed, titles, hasTitles, "", core.NewsLineLimit)
+	if present {
+		attachWelcomeReview(&section, result, native)
+	}
+	return section, present
+}
+
+type reviewCommandSetting struct {
+	setting string
+	argv    func(core.Config) ([]string, error)
+}
+
+var welcomeReviewCommandSettings = []reviewCommandSetting{
+	{"[routage] commande", configuredArgv("routage", "commande")},
+	{"[bridge] cmd", bridge.BridgeCommand},
+	{"[notification] commande_reveil", configuredArgv("notification", "commande_reveil")},
+}
+
+func configuredArgv(section, key string) func(core.Config) ([]string, error) {
+	return func(conf core.Config) ([]string, error) {
+		raw, _ := conf.Value(section, key)
+		return bridge.SplitCommand(strings.TrimSpace(raw))
+	}
+}
+
+func welcomeMissingCommands(conf core.Config) []core.ReviewCommand {
+	var missing []core.ReviewCommand
+	for _, source := range welcomeReviewCommandSettings {
+		argv, err := source.argv(conf)
+		if err != nil || len(argv) == 0 {
+			continue
+		}
+		if _, err := exec.LookPath(argv[0]); err != nil {
+			missing = append(missing, core.ReviewCommand{Setting: source.setting, Program: filepath.Base(argv[0])})
+		}
+	}
+	return missing
+}
+
+func attachWelcomeReview(section *core.Value, result store.WelcomeResult, native nativeRead) {
+	if native.db.Reach() != nil || section.Kind != core.ValueObject {
+		return
+	}
+	facts := result.Review
+	facts.MissingCommands = welcomeMissingCommands(native.conf)
+	items := core.WelcomeReviewList(native.rt.tr, facts)
+	if len(items) == 0 {
+		return
+	}
+	section.Object.Set("a_revoir", core.ListValue(items)) //nolint:misspell // internal key, translated at the boundary
 }
 
 func welcomeGitTitles(seen, installed string) ([]string, bool) {

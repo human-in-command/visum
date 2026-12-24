@@ -107,6 +107,7 @@ type WelcomeResult struct {
 	Learning        core.LearningProactiveBlock
 	LearningLastISO string
 	Gaps            []core.RecordedGap
+	Review          core.ReviewFacts
 }
 
 func (d *DB) Welcome(ctx context.Context, opts WelcomeOptions) (WelcomeResult, error) {
@@ -132,6 +133,9 @@ func (d *DB) Welcome(ctx context.Context, opts WelcomeOptions) (WelcomeResult, e
 		if result.Gaps, err = d.RecentCollectionGaps(ctx, now); err != nil {
 			return WelcomeResult{}, err
 		}
+	}
+	if err = d.welcomeReview(ctx, opts, &result); err != nil {
+		return WelcomeResult{}, err
 	}
 	return d.reachWelcome(result), nil
 }
