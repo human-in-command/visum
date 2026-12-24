@@ -35,7 +35,7 @@ const (
 
 const (
 	MaxFollowFacts  = 5
-	MaxFollowValues = 10
+	MaxFollowValues = 100
 	MaxFollowUnless = 3
 )
 

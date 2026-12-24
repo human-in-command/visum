@@ -19,6 +19,7 @@ func TestTheTextOfACheckpointShowsEverySectionOfTheJSON(t *testing.T) {
 	said, weekly := "See you Tuesday", &store.WeeklyReviewBlock{SignalCount: 1, See: "rule suggest"}
 	extras := &store.CheckpointExtras{
 		Label:            "8h",
+		ReadAt:           "2026-01-05T07:00:00Z",
 		Paces:            []store.PaceLine{{ID: 1, Axis: "person"}},
 		TodayAgenda:      []store.TodayAgendaEntry{{ID: 2}},
 		MorningPoint:     &store.AgendaMorningPointResult{},
