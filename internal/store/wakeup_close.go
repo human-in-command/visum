@@ -53,6 +53,7 @@ type WakeupCloseResult struct {
 	Rules             []BriefRuleLine
 	WhatIsLeft        string
 	ClosedCheckpoint  *CloseCheckpointResult
+	OpenCheckpoint    string // a checkpoint that joined this wake-up and stays to close
 	MemoryPrompts     *core.OrderedObject
 	Warnings          []string
 }
@@ -113,6 +114,9 @@ func (d *DB) WakeupClose(ctx context.Context, in WakeupCloseInput) (WakeupCloseR
 			return WakeupCloseResult{}, err
 		}
 		res.ClosedCheckpoint = &cp
+	}
+	if res.OpenCheckpoint, err = d.joinedCheckpointStillOpen(ctx, wakeup); err != nil {
+		return WakeupCloseResult{}, err
 	}
 	mp, hasMP, err := d.MemoryPromptsForWakeup(ctx, wakeup.ID, in.FollowUp, in.MessageStatus, in.DryRun, tr)
 	if err != nil {
@@ -472,21 +476,18 @@ func (d *DB) closeWakeupCheckpoint(ctx context.Context, wakeup WakeupRow, in Wak
 	if err != nil {
 		return CloseCheckpointResult{}, fmt.Errorf("parse wake-up time %q: %w", wakeupAtStr, err)
 	}
-	var point string
+	var point, joinedAt string
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		row, rerr := oneRow(ctx, c,
-			"SELECT apres FROM historique WHERE table_nom='reveil' AND ligne_id=? AND champ='point' "+
-				"ORDER BY id DESC LIMIT 1", wakeup.ID)
-		if rerr != nil {
-			return rerr
-		}
-		if row != nil {
-			point = rowString(row, "apres")
-		}
-		return nil
+		var rerr error
+		point, joinedAt, rerr = wakeupCheckpointOnConn(ctx, c, wakeup.ID)
+		return rerr
 	})
 	if err != nil {
 		return CloseCheckpointResult{}, err
+	}
+	// a later checkpoint may have joined the wake-up: it is that one, of its own day
+	if latest, err := core.ParseUTC(joinedAt); err == nil {
+		wakeupAt = latest
 	}
 	if point == "" {
 		sched := in.Schedule

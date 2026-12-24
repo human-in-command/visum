@@ -36,26 +36,6 @@ type ToHandleOptions struct {
 	Space                *core.SpaceScope // --space: nil reads every space
 }
 
-// ToHandleConversation is one conversation of the grouped view (`_conversation_publique`),
-// before its public rendering.
-type ToHandleConversation struct {
-	Conversation *int64
-	Title        *string
-	ChannelType  string
-	State        string
-	Cause        string
-	Messages     int
-	IDs          []int64
-	LastReceived *string
-	Urgency      string
-	FirstContact bool
-	ToValidate   []int64
-	CoveredBy    *int64
-	ToConfirm    []int64
-	SourceUnread *bool
-	Notes        []string
-}
-
 // ToHandleResult is the conversations view of `to-handle` with its side blocks.
 type ToHandleResult struct {
 	Total          int
@@ -117,6 +97,9 @@ func (d *DB) toHandle(ctx context.Context, opts ToHandleOptions, label string) (
 			return ToHandleResult{}, err
 		}
 		result.Checkpoint = extras
+		if err := d.markTakenBy(ctx, result.Sections); err != nil {
+			return ToHandleResult{}, err
+		}
 	}
 	return result, nil
 }

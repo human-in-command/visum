@@ -115,6 +115,9 @@ func conversationValue(entry store.ToHandleConversation, native nativeRead) core
 	if entry.SourceUnread != nil {
 		obj.Set("source_unread", core.BoolValue(*entry.SourceUnread))
 	}
+	if len(entry.TakenBy) > 0 {
+		obj.Set("taken_by", strListValue(entry.TakenBy))
+	}
 	if len(entry.Notes) > 0 {
 		obj.Set("a_noter", strListValue(entry.Notes)) //nolint:misspell // internal key, translated at the boundary
 	}

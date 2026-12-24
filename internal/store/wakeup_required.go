@@ -202,14 +202,14 @@ func (d *DB) requiredTopicsOnConn(ctx context.Context, c *sql.Conn, messages []R
 // knownTopicSlugs is `_sujets_connus_message`: the topics already seen in the conversation, then those of the
 // author, each once, cut at the display limit.
 func (d *DB) knownTopicSlugs(ctx context.Context, c *sql.Conn, channelID int64, authorID *int64) ([]string, error) {
-	rows, err := rowMap(ctx, c, "SELECT s.slug FROM message mm JOIN sujet s ON s.id=mm.sujet_id WHERE mm.canal_id=? AND "+d.reachTopicCondition("s")+" "+
+	rows, err := rowMap(ctx, c, "SELECT s.slug FROM message mm JOIN sujet s ON s.id=mm.sujet_id WHERE mm.canal_id=? AND "+d.reachTopicListed("s")+" "+
 		"GROUP BY s.id ORDER BY MAX(mm.recu_le) DESC", channelID)
 	if err != nil {
 		return nil, err
 	}
 	if authorID != nil {
 		more, err := rowMap(ctx, c, "SELECT s.slug FROM personne_sujet ps JOIN sujet s ON s.id=ps.sujet_id "+
-			"WHERE ps.personne_id=? AND ps.valide_au IS NULL AND "+d.reachTopicCondition("s")+" ORDER BY ps.id", *authorID)
+			"WHERE ps.personne_id=? AND ps.valide_au IS NULL AND "+d.reachTopicListed("s")+" ORDER BY ps.id", *authorID)
 		if err != nil {
 			return nil, err
 		}

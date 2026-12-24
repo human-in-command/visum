@@ -234,6 +234,16 @@ visum rule list --client-key "$WORK_KEY"     # does not; both answers warn that 
 visum note list --client-key "$WORK_KEY"     # only notes about what the work agent reaches
 ```
 
+Topics are shared: every agent may file under any of them, by its exact name. `topic list` shows an agent the topics of its spaces, those its messages carry and those nobody used yet. To keep one topic to some agents, the owner attaches it to their spaces; to the others it then does not exist:
+
+```bash
+visum topic scope flat-lease --space home --approval "said in the kitchen, 24/12" --client-key "$OWNER_KEY"
+visum topic list --client-key "$HOME_KEY"    # flat-lease, with its space
+visum topic list --client-key "$WORK_KEY"    # flat-lease is not there
+```
+
+`--clear` in place of `--space` makes it shared again.
+
 ## 9. Stop One Agent, or Everything
 
 Try these on the trial database. On the real install, run one only when the owner needs it: the last line takes the home agent out.

@@ -136,7 +136,7 @@ func (d *DB) toKnowTopicSlugs(ctx context.Context, c *sql.Conn, sit ToKnowSituat
 		}
 	}
 	if sit.Channel != nil {
-		rows, err := rowMap(ctx, c, "SELECT s.slug FROM message m JOIN sujet s ON s.id=m.sujet_id WHERE m.canal_id=? AND "+d.reachTopicCondition("s")+" "+
+		rows, err := rowMap(ctx, c, "SELECT s.slug FROM message m JOIN sujet s ON s.id=m.sujet_id WHERE m.canal_id=? AND "+d.reachTopicListed("s")+" "+
 			"GROUP BY s.id ORDER BY MAX(m.recu_le) DESC", mustInt(sit.Channel, "id"))
 		if err != nil {
 			return nil, err
@@ -146,7 +146,7 @@ func (d *DB) toKnowTopicSlugs(ctx context.Context, c *sql.Conn, sit ToKnowSituat
 	first, _ := core.CutList(sit.People, core.ToKnowMaxPeople)
 	for _, pid := range first {
 		rows, err := rowMap(ctx, c, "SELECT s.slug FROM personne_sujet ps JOIN sujet s ON s.id=ps.sujet_id "+
-			"WHERE ps.personne_id=? AND ps.valide_au IS NULL AND "+d.reachTopicCondition("s")+" ORDER BY ps.id", pid)
+			"WHERE ps.personne_id=? AND ps.valide_au IS NULL AND "+d.reachTopicListed("s")+" ORDER BY ps.id", pid)
 		if err != nil {
 			return nil, err
 		}

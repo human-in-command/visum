@@ -5927,6 +5927,41 @@ link a topic to a repository (rank 1 = primary; several repositories possible)
  ],
  "additionalProperties": false
 }
+topic_scope: visum topic scope [topic scope]
+attach a topic to spaces, or make it shared again (owner's approval required)
+ space flag="--space" kind=3 variadic=false optional=false required=false
+ clear flag="--clear" kind=0 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ slug flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "clear": {
+   "type": "boolean",
+   "description": "attach it to no space: every key may name it again"
+  },
+  "slug": {
+   "type": "string",
+   "description": "topic (id, slug or label)"
+  },
+  "space": {
+   "type": "array",
+   "description": "attach the topic to this space (repeat for several)",
+   "items": {
+    "type": "string"
+   }
+  }
+ },
+ "required": [
+  "approval",
+  "slug"
+ ],
+ "additionalProperties": false
+}
 topic_set: visum topic set [topic set]
 create or update a topic
  caption flag="--caption" kind=2 variadic=false optional=false required=false

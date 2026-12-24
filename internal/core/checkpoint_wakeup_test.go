@@ -37,7 +37,7 @@ func TestAKeyWithAReachGetsItsOwnCheckpoint(t *testing.T) {
 		if got := len(key.Wakeups) == 1; got != c.woke {
 			t.Errorf("%s: woken %v, want %v", name, got, c.woke)
 		}
-		if c.woke && (key.Point != "8h" || key.Wakeups[0].Detail != "8h checkpoint: non_urgents=2") {
+		if c.woke && (key.Point != "8h" || key.Wakeups[0].Detail != "8h checkpoint: non_urgent=2") {
 			t.Errorf("%s: got %q %q", name, key.Point, key.Wakeups[0].Detail)
 		}
 	}

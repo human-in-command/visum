@@ -314,9 +314,6 @@ func resolveRuleTopic(native nativeRead, ref string) (int64, *ruleTargetRefusal,
 	if err != nil {
 		return 0, nil, err
 	}
-	if result.Topics, err = native.db.NamedRuleTopics(context.Background(), result.Topics); err != nil {
-		return 0, nil, err
-	}
 	trimmed := strings.TrimSpace(ref)
 	if isAllDigits(trimmed) {
 		if id, err := strconv.ParseInt(trimmed, 10, 64); err == nil {
