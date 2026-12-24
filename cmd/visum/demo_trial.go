@@ -44,6 +44,12 @@ func withSimulationNote(data core.Value, tr *core.Translator) core.Value {
 	return core.ObjectValue(out)
 }
 
+// trialDatabase says the database is a trial one.
+func trialDatabase(ctx context.Context, native nativeRead) (bool, error) {
+	mark, _, err := native.db.Setting(ctx, demoMarkerKey)
+	return mark == "1", err
+}
+
 // demoJournalKind is the kind of the journal line of a write: marked simulated on a trial database.
 func demoJournalKind(system, kind string) string {
 	if system != demo.Name {

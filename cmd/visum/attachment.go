@@ -58,6 +58,18 @@ func attachmentListVerb(native nativeRead, v *leafValues, internal string, wantJ
 	if err != nil {
 		return attachmentLookupFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
+	trial, err := trialDatabase(ctx, native)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	if trial { // whoever reads the message gets the same answer: there is no source to ask (#943)
+		return succeed(native, internal, objectOf(
+			fld("message", core.IntValue(id)),                //nolint:misspell // internal key, translated at the boundary
+			fld("objet", nullableTextValue(message.Subject)), //nolint:misspell // internal key, translated at the boundary
+			fld("pieces", core.ListValue(nil)),               //nolint:misspell // internal key, translated at the boundary
+			fld("note", core.StringValue(native.rt.tr.T("msg.demo.no_attachment"))),
+		), nil, wantJSON, stdout, stderr)
+	}
 	if message.MessageRef == "" {
 		return failUsage(native, internal, native.rt.tr.T("msg.services_etat.no_graph_id"), wantJSON, stdout, stderr) //nolint:misspell // internal message key
 	}
@@ -97,6 +109,12 @@ func attachmentReadVerb(native nativeRead, v *leafValues, internal string, wantJ
 	pieceID, code := attachmentIDOfArg(native, v, internal, "label.table.piece", wantJSON, stdout, stderr)
 	if code >= 0 {
 		return code
+	}
+	if trial, err := trialDatabase(ctx, native); err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	} else if trial { // the same for every id, so it tells nothing of what exists (#943)
+		return writeAppFailure(native, internal, &core.AppError{Code: core.CodeUnsupportedCapability,
+			Reason: native.rt.tr.T("msg.demo.no_attachment")}, wantJSON, stdout, stderr)
 	}
 	line, err := native.db.AttachmentOf(ctx, pieceID)
 	if err != nil {
