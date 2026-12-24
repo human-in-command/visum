@@ -18,13 +18,20 @@ import (
 // then what it names (#796), and records and claims it in one transaction. A dry run writes nothing.
 func (d *DB) CheckScopedBridgeApproval(ctx context.Context, req BridgeApprovalRequest, dryRun bool,
 	tr *core.Translator) (ApprovalRecord, error) {
-	refused := core.ScopedApprovalRefusal(tr)
-	read := req.Read
+	refused := core.ScopedApprovalRefusal(core.ApprovalAskBridge, tr)
+	read, readReply := req.Read, req.ReadMessage
+	// the message the approval answers is read for what it names: its failure answers the same refusal
+	req.ReadMessage = func(ctx context.Context, id int64) (*core.BridgeMessage, error) {
+		message, err := readReply(ctx, id)
+		if scopedReadFailed(err) {
+			return nil, refused
+		}
+		return message, err
+	}
 	// a bridge that denies the reading, fails on it or holds no such message answers like any other refusal
 	req.Read = func(ctx context.Context) (*core.BridgeMessage, error) {
 		message, err := read(ctx)
-		var refusal *core.RefusalsError
-		if errors.As(err, &refusal) || core.IsBridgeFailure(err) || (err == nil && message == nil) {
+		if scopedReadFailed(err) || (err == nil && message == nil) {
 			return nil, refused
 		}
 		return message, err
@@ -75,6 +82,12 @@ func (d *DB) CheckScopedBridgeApproval(ctx context.Context, req BridgeApprovalRe
 		return ApprovalRecord{}, err
 	}
 	return record, nil
+}
+
+// scopedReadFailed says a reading of the bridge ended in a refusal or a failure of the bridge.
+func scopedReadFailed(err error) bool {
+	var refusal *core.RefusalsError
+	return errors.As(err, &refusal) || core.IsBridgeFailure(err)
 }
 
 // scopedBridgeMessage is the message a key with a reach cites: its stored row when it was already verified, the bridge

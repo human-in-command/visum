@@ -90,14 +90,17 @@ func bridgeApproval(native nativeRead, thread, message int64) (store.ApprovalRec
 	return record, nil
 }
 
-// scopedBridgeApproval verifies, for a key with a reach, the approval of one bridge message (#909): the owner's,
-// recent and never used, claimed for this call; a dry run writes nothing. The warning of another thread than the
-// owner's, which names threads only, is told once the approval stands.
+// scopedBridgeApproval verifies, for a key with a reach, the approval of one bridge message (#909): the owner's, in
+// their thread, recent and never used, claimed for this call; a dry run writes nothing.
 func scopedBridgeApproval(ctx context.Context, native nativeRead, thread, message int64,
 	dryRun bool) (store.ApprovalRecord, error) {
 	owner, err := bridgeSetting(native, "owner_channel", "owner_author")
 	if err != nil {
 		return store.ApprovalRecord{}, err
+	}
+	// outside the owner's thread: the one refusal, the bridge left unread, and no thread named
+	if _, outside := core.OutsideOwnerThreadWarning(thread, owner, native.rt.tr); outside {
+		return store.ApprovalRecord{}, core.ScopedApprovalRefusal(core.ApprovalAskBridge, native.rt.tr)
 	}
 	record, err := native.db.CheckScopedBridgeApproval(ctx, store.BridgeApprovalRequest{
 		ReadMessage: readBridgeReply(native, thread),
@@ -107,9 +110,6 @@ func scopedBridgeApproval(ctx context.Context, native nativeRead, thread, messag
 	}, dryRun, native.rt.tr)
 	if err != nil {
 		return store.ApprovalRecord{}, err
-	}
-	if warning, outside := core.OutsideOwnerThreadWarning(thread, owner, native.rt.tr); outside {
-		native.gateWarnings.add(warning)
 	}
 	return record, nil
 }

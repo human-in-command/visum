@@ -206,12 +206,20 @@ func refuseDecisionApproval(native nativeRead, internal string, approvalID int64
 	refusals := core.ApprovalDecisionRefusals(record.Row(), thread, used, facts.QuestionAt, native.rt.tr)
 	// a key with a reach learns nothing of a verified approval it cites
 	if len(refusals) > 0 && native.db.Reach() != nil && !record.Row().IsDeclared() {
-		return writeAppFailure(native, internal, core.ScopedApprovalRefusal(native.rt.tr), wantJSON, stdout, stderr), false
+		return writeAppFailure(native, internal, core.ScopedApprovalRefusal(scopedStep(record.Row()), native.rt.tr), wantJSON, stdout, stderr), false
 	}
 	if len(refusals) > 0 {
 		return writeAppFailure(native, internal, core.NewRefusals(refusals...), wantJSON, stdout, stderr), false
 	}
 	return 0, true
+}
+
+// scopedStep is the check a verified approval went through: the notes chat, or the control bridge.
+func scopedStep(row core.ApprovalRow) core.ApprovalStep {
+	if row.IsNotes() {
+		return core.ApprovalCheckNotes
+	}
+	return core.ApprovalAskBridge
 }
 
 // ownerThreadText is the owner's control thread as Python spells it: the configured channel in bridge mode (a configuration error when it is

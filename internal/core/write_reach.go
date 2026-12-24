@@ -116,15 +116,24 @@ func ScopedCapRefusals(refusals []Refusal, tr *Translator) []Refusal {
 func VerifyScopedApproval(msg *NotesMessage, used bool, now string, tr *Translator) (ApprovalCheck, error) {
 	check := VerifyNotesApproval(msg, tr)
 	if check.Status != ApprovalStatusVerified || used || !approvalFresh(ApprovalRow{SaidAt: &msg.ReceivedAt}, now) {
-		return ApprovalCheck{}, ScopedApprovalRefusal(tr)
+		return ApprovalCheck{}, ScopedApprovalRefusal(ApprovalCheckNotes, tr)
 	}
 	return check, nil
 }
 
-// ScopedApprovalRefusal is the one refusal of an approval cited by a key with a reach.
-func ScopedApprovalRefusal(tr *Translator) error {
-	// one fix for every cause, a silent bridge included, so that the agent does not ask the owner again for nothing
-	fix := tr.T("refus.parole.portee_refusee_fix")
+// ScopedApprovalRefusal is the one refusal of an approval cited by a key with a reach. Its fix follows the check the
+// setting `[approval] verify` asks for (step), never the cause of the refusal.
+func ScopedApprovalRefusal(step ApprovalStep, tr *Translator) error {
+	var fix string
+	switch step {
+	case ApprovalDeclare:
+		fix = tr.T("refus.parole.portee_refusee_fix_declaree")
+	case ApprovalCheckNotes:
+		fix = tr.T("refus.parole.portee_refusee_fix_notes")
+	case ApprovalAskBridge:
+		// the bridge fix names a silent bridge, so that the agent does not ask the owner again for nothing
+		fix = tr.T("refus.parole.portee_refusee_fix")
+	}
 	return NewRefusals(Refusal{Code: CodeApprovalUnverified, Reason: tr.T("refus.parole.portee_refusee"),
 		Rule: tr.T("regle.parole_titulaire"), Fix: &fix})
 }

@@ -11,6 +11,7 @@ Summary of the subject guides for anyone developing or maintaining Visum. Each g
 | [workflow.md](workflow.md) | Issues, worktrees, branches, pull requests, CI, leak gate, change discipline. |
 | [deployment.md](deployment.md) | Install, schedule, run, back up, or upgrade Visum on Linux, macOS, Windows, or Docker. |
 | [release.md](release.md) | Versions, release notes, `changelog.json`, tags, binaries, and the GHCR container image. |
+| [agent-trials.md](agent-trials.md) | Trials played by agents on a new setup before each stable version, with their acceptance criteria. |
 | [security.md](security.md) | Guardrails, pre-flight, approvals, secrets, attachments, vulnerability disclosure. |
 | [connectors.md](connectors.md) | Connectors, multi-account routing, built-in providers, adding a new connector. |
 | [AGENT.local.example.md](AGENT.local.example.md) | Template for the machine-local `AGENT.local.md` (gitignored, never versioned). |

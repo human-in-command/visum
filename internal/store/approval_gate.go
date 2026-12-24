@@ -57,7 +57,7 @@ func approvalFromRow(row map[string]any) ApprovalRecord {
 func (d *DB) DeclareApproval(ctx context.Context, text string) (int64, error) {
 	var id int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		if err := d.requireDesignatedOnConn(ctx, c, text); err != nil {
+		if err := d.requireDesignatedOnConn(ctx, c, core.ApprovalDeclare, text); err != nil {
 			return err
 		}
 		if _, err := c.ExecContext(ctx, sqlDeclareApproval, core.ApprovalThreadDeclared, text,

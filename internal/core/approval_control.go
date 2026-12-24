@@ -38,7 +38,7 @@ func ApprovalControlFor(limited bool, step ApprovalStep) ApprovalControl {
 // within ApprovalFreshness, never used before. Every other case answers the one refusal (ScopedApprovalRefusal).
 func VerifyScopedBridgeApproval(check ApprovalCheck, used bool, now string, tr *Translator) error {
 	if check.Status != ApprovalStatusVerified || used || !approvalFresh(ApprovalRow{SaidAt: &check.SaidAt}, now) {
-		return ScopedApprovalRefusal(tr)
+		return ScopedApprovalRefusal(ApprovalAskBridge, tr)
 	}
 	return nil
 }

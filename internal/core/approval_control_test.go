@@ -2,6 +2,7 @@ package core
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -49,9 +50,9 @@ func TestScopedBridgeApprovalAnswersOneRefusal(t *testing.T) {
 	if err := VerifyScopedBridgeApproval(verified("2026-03-02T11:00:00Z"), false, now, tr); err != nil {
 		t.Fatalf("a recent, unused approval of the owner: %v", err)
 	}
-	want := ScopedApprovalRefusal(tr).Error()
+	want := ScopedApprovalRefusal(ApprovalAskBridge, tr).Error()
 	var one *RefusalsError
-	if !errors.As(ScopedApprovalRefusal(tr), &one) || one.Refusals[0].Fix == nil || *one.Refusals[0].Fix == "" {
+	if !errors.As(ScopedApprovalRefusal(ApprovalAskBridge, tr), &one) || one.Refusals[0].Fix == nil || *one.Refusals[0].Fix == "" {
 		t.Error("the one refusal carries its fix")
 	}
 	for name, err := range map[string]error{
@@ -100,5 +101,45 @@ func TestAFailureOfTheBridgeIsNotToldFromARefusalUnderAReach(t *testing.T) {
 	}
 	if IsBridgeFailure(&AppError{Code: codeConfigInvalid}) || IsBridgeFailure(nil) {
 		t.Error("a configuration error is told as it stands")
+	}
+}
+
+func TestTheFixOfTheOneRefusalFollowsTheSetting(t *testing.T) {
+	tr := testTranslator(t)
+	fix := func(step ApprovalStep) string {
+		var one *RefusalsError
+		if !errors.As(ScopedApprovalRefusal(step, tr), &one) || one.Refusals[0].Fix == nil {
+			t.Fatalf("no fix for step %v", step)
+		}
+		return *one.Refusals[0].Fix
+	}
+	declared, notes, bridge := fix(ApprovalDeclare), fix(ApprovalCheckNotes), fix(ApprovalAskBridge)
+	for name, text := range map[string]string{"declared": declared, "notes": notes, "bridge": bridge} {
+		if !strings.Contains(text, "--proposal") {
+			t.Errorf("%s: a decided proposal is sent with --proposal: %q", name, text)
+		}
+	}
+	for _, word := range []string{"bridge", "recent"} {
+		if strings.Contains(declared, word) {
+			t.Errorf("with verify = none the fix names no %s: %q", word, declared)
+		}
+	}
+	if strings.Contains(notes, "bridge") || !strings.Contains(bridge, "approval verify") {
+		t.Errorf("notes %q, bridge %q", notes, bridge)
+	}
+}
+
+func TestADecisionRefusedUnderAReachSendsToAKeyWithoutOne(t *testing.T) {
+	tr := testTranslator(t)
+	row := Designation{Table: OwnedProposal, ID: 4}
+	for _, creator := range []RowCreator{{KeyID: 3, Label: "Alpha"}, {}} {
+		limited := DecisionRefusal(row, creator, true, tr)
+		if limited.Code != CodeCreatedByAnotherKey || !strings.Contains(*limited.Fix, "without a reach") {
+			t.Errorf("creator %d, limited: %q", creator.KeyID, *limited.Fix)
+		}
+		open := DecisionRefusal(row, creator, false, tr)
+		if strings.Contains(*open.Fix, "without a reach") {
+			t.Errorf("creator %d, no reach: %q", creator.KeyID, *open.Fix)
+		}
 	}
 }
