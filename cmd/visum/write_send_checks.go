@@ -58,6 +58,7 @@ func (r *sendRun) check(ctx context.Context) int {
 		mode:                 facts.Mode,
 		autoBlockAttachments: core.ParseAutoBlockAttachmentsValue(rawBlock, blockFound),
 	}
+	c.mode = core.SealedSendMode(c.mode, r.seal)
 	c.autoWay = c.mode.Send == core.SendAuto && !facts.AutoSuspended
 	override, err := r.markOverride(ctx, c)
 	if err != nil {

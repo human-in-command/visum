@@ -407,3 +407,23 @@ func (d *DB) ReactiveChannels(ctx context.Context, nowISO string) ([]StateReacti
 	}
 	return out, nil
 }
+
+// SendsOfReachSince are the real sends since sinceISO, whatever the reach, each saying whether the reach of this depot
+// holds it: the write audit of a key with a reach pairs the journal with all of them and counts its own.
+func (d *DB) SendsOfReachSince(ctx context.Context, sinceISO string) ([]core.AuditSend, error) {
+	out := []core.AuditSend{}
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		rows, err := rowMap(ctx, c, auditSendsSQL, sinceISO)
+		for _, row := range rows {
+			out = append(out, core.AuditSend{At: rowString(row, "le"), InReach: mustInt(row, "in_reach") != 0})
+		}
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read the sends since %s: %w", sinceISO, err)
+	}
+	return out, nil
+}
+
+// auditSendsSQL reads `main.envoi` around the view of the reach, and asks the view which rows it keeps.
+const auditSendsSQL = "SELECT le, id IN (SELECT id FROM temp.envoi) AS in_reach FROM main.envoi WHERE simule=0 AND le>=?"

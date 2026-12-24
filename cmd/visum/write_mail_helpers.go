@@ -22,7 +22,15 @@ func (r *mailWriteRun) checkMailMoved(ctx context.Context, conn core.ConnectorRe
 	tr := r.native.rt.tr
 	var split core.RereadSplit
 	state := core.RereadNotNeeded
-	if channel != nil && channel.Ref != core.NewMailChannelRef && channel.Type == core.ChannelMail {
+	sealed := false
+	if channel != nil {
+		var err error
+		// what is sealed is never read again, at the source either (#914)
+		if sealed, err = r.native.db.ChannelTargetSealed(ctx, channel.ID); err != nil {
+			return nil, nil, err
+		}
+	}
+	if channel != nil && !sealed && channel.Ref != core.NewMailChannelRef && channel.Type == core.ChannelMail {
 		since, err := core.RereadSince(pfRec.CreatedAt)
 		if err != nil {
 			return nil, nil, err

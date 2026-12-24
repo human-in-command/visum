@@ -135,8 +135,16 @@ func (d *DB) PersonIdentities(ctx context.Context, personRef string, byNameOnly 
 		if err != nil {
 			return err
 		}
+		sealed, err := sealedAmong(ctx, c)
+		if err != nil {
+			return err
+		}
 		for _, row := range rows {
 			id := mustInt(row, "id")
+			since := rowString(row, "cree_le")
+			if sealed[mustInt(row, "pid")] {
+				since = "" // it dates their first message
+			}
 			isConfirmed := confirmed[id]
 			_, isByName := linked[id]
 			if byNameOnly && (!isByName || isConfirmed) {
@@ -149,7 +157,7 @@ func (d *DB) PersonIdentities(ctx context.Context, personRef string, byNameOnly 
 				},
 				System: rowString(row, "systeme"), Account: textPtr(row, "compte"),
 				Type: rowString(row, "type"), Value: rowString(row, "valeur"),
-				Since: localPtr(rowString(row, "cree_le"), loc), ByName: isByName, Confirmed: isConfirmed,
+				Since: localPtr(since, loc), ByName: isByName, Confirmed: isConfirmed,
 			})
 		}
 		result.ToConfirm = waiting

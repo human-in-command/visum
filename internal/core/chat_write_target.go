@@ -18,6 +18,12 @@ const (
 	newGroupPrefix = "chat-groupe-nouveau:"
 )
 
+// The same two prefixes, for a read that finds the people of a conversation not created yet in the database.
+const (
+	NewChatRefPrefix  = newChatPrefix
+	NewGroupRefPrefix = newGroupPrefix
+)
+
 var (
 	newChatPattern  = regexp.MustCompile(`^chat-nouveau:([0-9]+)$`)
 	newGroupPattern = regexp.MustCompile(`^chat-groupe-nouveau:([0-9]+(?:,[0-9]+)+)$`)

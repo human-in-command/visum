@@ -58,6 +58,12 @@ const reachMergedFill = "INSERT OR IGNORE INTO temp." + reachPersonTable + " (id
 	"SELECT p.id FROM main.personne p WHERE p.fusionnee_dans_id IN " + reachPeople +
 	" UNION SELECT p.id FROM main.personne p JOIN merged ON merged.id=p.fusionnee_dans_id) SELECT id FROM merged"
 
+// reachSealedDrop takes the sealed persons out of the people in reach, with the cards merged into them: a key with a
+// reach is answered for them as for a person that does not exist, by every command.
+const reachSealedDrop = "DELETE FROM temp." + reachPersonTable + " WHERE id IN (" +
+	"WITH RECURSIVE merged(id) AS (" + sealedPersonIDsSQL +
+	" UNION SELECT p.id FROM main.personne p JOIN merged ON merged.id=p.fusionnee_dans_id) SELECT id FROM merged)"
+
 // reachCaseFill fills the table of the cases in reach: the ones that hold a message of a conversation in reach. A case
 // with no such message is not shown, even when it names a person in reach.
 const reachCaseFill = "INSERT INTO temp." + reachCaseTable + " (id) " +
@@ -66,7 +72,7 @@ const reachCaseFill = "INSERT INTO temp." + reachCaseTable + " (id) " +
 // reachPeopleStatements cut the people on a connection whose conversation cut is in place. Pure.
 func reachPeopleStatements() []string {
 	stmts := []string{"CREATE TEMP TABLE " + reachPersonTable + " (id INTEGER PRIMARY KEY)", reachPersonFill,
-		reachMergedFill}
+		reachMergedFill, reachSealedDrop}
 	for _, v := range reachPeopleViews {
 		stmts = append(stmts, v.create())
 	}

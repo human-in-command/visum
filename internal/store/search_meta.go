@@ -249,7 +249,7 @@ const searchMetaPersonSQL = "SELECT p.nom," +
 	" (SELECT valeur FROM fait_personne f WHERE f.personne_id=p.id AND f.attribut='organisation' AND f.valide_au IS NULL) AS organisation," +
 	" (SELECT MAX(le) FROM (SELECT le FROM journal WHERE personne_id=p.id AND type='interaction'" +
 	" UNION ALL SELECT j.le FROM journal_personne jp JOIN journal j ON j.id=jp.journal_id WHERE jp.personne_id=p.id" +
-	" UNION ALL SELECT recu_le FROM message WHERE auteur_personne_id=p.id" +
+	" UNION ALL SELECT recu_le FROM message WHERE auteur_personne_id=p.id AND p.scelle_le IS NULL" +
 	" AND COALESCE(emetteur,'') NOT IN ('assistant','assistant_presume'))) AS derniere_interaction" +
 	" FROM personne p WHERE p.id=? AND p.archive_le IS NULL"
 

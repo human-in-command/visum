@@ -477,7 +477,7 @@ func (d *DB) keyPeople(ctx context.Context, opts WelcomeOptions, tr *core.Transl
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		var err error
 		rows, err = rowMap(ctx, c, `SELECT * FROM v_index WHERE nom IS NOT NULL AND (dossiers_ouverts>0 OR a_repondre>0
-        OR derniere_interaction>=?) AND personne_id NOT IN (SELECT id FROM personne WHERE est_titulaire=1) ORDER BY dossiers_ouverts DESC, a_repondre DESC,
+        OR derniere_interaction>=?) AND personne_id NOT IN (SELECT id FROM personne WHERE est_titulaire=1 OR scelle_le IS NOT NULL) ORDER BY dossiers_ouverts DESC, a_repondre DESC,
         derniere_interaction DESC LIMIT ?`, since, 15)
 		return err
 	})

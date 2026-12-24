@@ -265,6 +265,9 @@ func personProfileValueHist(profile store.PersonProfile, withHistory bool) core.
 	}
 	obj.Set("notes", core.ListValue(notes))
 	obj.Set("derniere_interaction", nullableTextValue(profile.LastInteraction)) //nolint:misspell // internal key, translated at the boundary
+	if profile.Seal != "" {
+		obj.Set("seal", core.StringValue(profile.Seal))
+	}
 	if withHistory {
 		obj.Set("faits_historique", personFactsValue(profile.FactHistory)) //nolint:misspell // internal key, translated at the boundary
 		trustHistory := make([]core.Value, len(profile.TrustHistory))

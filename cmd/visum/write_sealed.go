@@ -1,6 +1,7 @@
 // The sealed-person gate of every outbound write of the command line (#694): send, first message, mail, reaction and
 // calendar write, and the pre-flight that prepares them (#931). Each path says who it reaches, refuseSealedTarget
-// alone decides, and it stops on `person_sealed` before any call to a connector, in a dry run too.
+// alone decides, and it stops on `person_sealed` before any call to a connector, in a dry run too. A seal of the
+// reading only (#914) lets a new message or mail pass, with a warning that a reply will not be shown.
 package main
 
 import (
@@ -11,17 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// sealedOnly is the sealed-person refusal of a guardrail's answer as an error, nil when it holds none. The other
-// refusals are left to the full evaluation, made once the facts are read.
-func sealedOnly(refusals []core.Refusal) error {
-	for _, refusal := range refusals {
-		if refusal.Code == core.CodePersonSealed {
-			return core.NewRefusals(refusal)
-		}
-	}
-	return nil
-}
-
 // firstAddressees are the people a first message is addressed to by name: all of them for a conversation to create,
 // a one-to-one or a mail; none for a group that exists, which the definition of a sealed conversation judges.
 func firstAddressees(first *firstSend, channelType string) []int64 {
@@ -31,44 +21,63 @@ func firstAddressees(first *firstSend, channelType string) []int64 {
 	return first.ids
 }
 
-// sealedTarget is who a write reaches, as far as the path knows: the conversation, the people, the addresses.
+// sealedTarget is who a write reaches, as far as the path knows: the conversation, the people, the addresses. newText
+// says it is a new message or mail: neither a reply, a forward, a reaction nor a calendar write.
 type sealedTarget struct {
 	channel   int64
 	people    []int64
 	addresses []string
+	newText   bool
 }
 
-// refuseSealedTarget is the one refusal of a sealed target, for the pre-flight and for every write.
-func refuseSealedTarget(ctx context.Context, db *store.DB, target sealedTarget, tr *core.Translator) error {
-	sealed, err := db.ChannelTargetSealed(ctx, target.channel)
-	if err == nil && !sealed {
-		sealed, err = db.AnyPersonSealed(ctx, target.people)
-	}
-	if err == nil && !sealed {
-		var found []string
-		found, err = db.SealedRecipients(ctx, target.addresses)
-		sealed = len(found) > 0
-	}
+// refuseSealedTarget is the one refusal of a sealed target, for the pre-flight and for every write. It answers the
+// seal of a write it lets pass. A key with a limited reach writes to no sealed person, in a group either: it is
+// answered `outside_reach`, which names nobody and no reason.
+func refuseSealedTarget(ctx context.Context, db *store.DB, target sealedTarget,
+	tr *core.Translator) (core.TargetSeal, error) {
+	seal, err := db.TargetSeal(ctx, target.channel, target.people, target.addresses)
 	if err != nil {
-		return err
+		return seal, err
 	}
-	return sealedRefusal(sealed, tr)
+	if db.Reach() != nil {
+		sealed := seal != core.SealNone
+		if !sealed {
+			// the real members, whom the cut of the key does not show
+			sealed, err = db.SealedMemberOfChat(ctx, target.channel)
+		}
+		if err != nil || !sealed {
+			return core.SealNone, err
+		}
+		return core.SealFull, core.OutsideReachError(tr.T("msg.sealed.left_to_owner"))
+	}
+	if refusals := core.SealedWriteRefusals(seal, target.newText, tr); len(refusals) > 0 {
+		return seal, core.NewRefusals(refusals...)
+	}
+	return seal, nil
 }
 
-// sealedRefusal is the `person_sealed` refusal when sealed, nil otherwise. Pure.
-func sealedRefusal(sealed bool, tr *core.Translator) error {
-	return sealedOnly(core.EvaluateSend(core.SendRequest{TargetSealed: sealed}, tr))
+// sealedWarnings is what a write let pass under a seal says: the reply will not be shown.
+func sealedWarnings(seal core.TargetSeal, tr *core.Translator) []string {
+	if seal != core.SealReading {
+		return nil
+	}
+	return []string{tr.T("msg.sealed.reply_not_shown")}
 }
 
-// sealedGate refuses a send to a sealed conversation or person.
+// sealedGate refuses a send to a sealed conversation or person, and keeps the seal of one that may leave.
 func (r *sendRun) sealedGate(ctx context.Context) error {
-	return refuseSealedTarget(ctx, r.native.db, sealedTarget{channel: cmdMustInt(r.target.Channel, "id"),
-		people: firstAddressees(r.first, cmdRowString(r.target.Channel, "type"))}, r.native.rt.tr)
+	seal, err := refuseSealedTarget(ctx, r.native.db, sealedTarget{channel: cmdMustInt(r.target.Channel, "id"),
+		people:  firstAddressees(r.first, cmdRowString(r.target.Channel, "type")),
+		newText: r.first != nil}, r.native.rt.tr)
+	r.seal = seal
+	r.warnings = append(r.warnings, sealedWarnings(seal, r.native.rt.tr)...)
+	return err
 }
 
 // sealedGate refuses a reaction in a sealed conversation.
 func (r *reactRun) sealedGate(ctx context.Context, channelID int64) error {
-	return refuseSealedTarget(ctx, r.native.db, sealedTarget{channel: channelID}, r.native.rt.tr)
+	_, err := refuseSealedTarget(ctx, r.native.db, sealedTarget{channel: channelID}, r.native.rt.tr)
+	return err
 }
 
 // sealedGate refuses a mail or a mail draft with a sealed recipient. The recipients are resolved without the owner's
@@ -82,8 +91,11 @@ func (r *mailWriteRun) sealedGate(ctx context.Context, plan mailWritePlan) error
 	original, _ := originalMailInfo(plan.msg)
 	calc := core.ResolveMailRecipients(core.MailDraftRecipients{Operation: r.operation, Original: original,
 		Declared: core.MailRecipients{To: to, Cc: cc, Bcc: bcc}}, tr)
-	return refuseSealedTarget(ctx, r.native.db,
-		sealedTarget{addresses: slices.Concat(calc.To, calc.Cc, calc.Bcc)}, tr)
+	seal, err := refuseSealedTarget(ctx, r.native.db, sealedTarget{addresses: slices.Concat(calc.To, calc.Cc, calc.Bcc),
+		newText: r.operation == core.MailCreate}, tr)
+	r.seal = seal
+	r.warnings = append(r.warnings, sealedWarnings(seal, tr)...)
+	return err
 }
 
 // calendarPreflightTarget is who a calendar pre-flight reaches: whom its write would (calendarTargets), and the people
@@ -111,7 +123,9 @@ func (r *preflightOpenRun) sealedTargetOfPreflight(ctx context.Context, pids []i
 		}
 		return calendarPreflightTarget(prep.Operation, prep.Event, participants, prep.Invitees, pids), nil
 	}
-	target := sealedTarget{people: pids}
+	// no message answered: a new message or mail, the only one a seal of the reading lets pass
+	target := sealedTarget{people: pids, newText: r.msg == nil &&
+		(r.action == core.PreflightActionMessage || r.action == core.PreflightActionMail)}
 	if r.channel != nil {
 		target.channel = r.channel.ID
 		if r.newChatRender == nil &&
@@ -164,5 +178,6 @@ func (c *agendaWriteCall) sealedGate(ctx context.Context, event *core.AgendaEven
 		invitees = c.meeting.invitees
 	}
 	ids, addresses := calendarTargets(c.op, event, participants, invitees)
-	return refuseSealedTarget(ctx, c.native.db, sealedTarget{people: ids, addresses: addresses}, c.native.rt.tr)
+	_, err = refuseSealedTarget(ctx, c.native.db, sealedTarget{people: ids, addresses: addresses}, c.native.rt.tr)
+	return err
 }

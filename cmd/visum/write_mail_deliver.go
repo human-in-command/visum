@@ -260,6 +260,9 @@ func (r *mailWriteRun) completeMail(ctx context.Context, d *mailDelivery, sendID
 // fails a send that went out.
 func (r *mailWriteRun) mailMemoryPrompts(ctx context.Context, d *mailDelivery,
 	deferred *core.OwedQualifications) *core.OrderedObject {
+	if r.seal != core.SealNone { // nothing is asked to be remembered about a sealed person
+		return nil
+	}
 	tr := r.native.rt.tr
 	warn := func(err error) *core.OrderedObject {
 		r.warnings = append(r.warnings, store.BriefPartMissingWarning(tr, "memory_prompts", err))

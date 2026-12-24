@@ -80,6 +80,7 @@ type mailWriteRun struct {
 	warnings  []string
 	// approvalID is the `--approval` recorded by a real write, nil before the gate and in a dry run.
 	approvalID *int64
+	seal       core.TargetSeal // of a mail the seal lets pass
 }
 
 type mailWriteSummary struct {

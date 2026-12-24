@@ -122,7 +122,7 @@ func readInventoryMessages(ctx context.Context, c *sql.Conn) ([]core.InventoryMe
 	rows, err := rowMap(ctx, c, `SELECT m.id, m.canal_id, c.type AS canal_type, m.auteur_personne_id,
 		m.emetteur, m.de_titulaire, m.recu_le, m.sujet_id, m.dossier_id
 		FROM message m JOIN canal c ON c.id=m.canal_id
-		WHERE c.type IN ('conversation_mail','chat_1a1','chat_groupe','canal_equipe')`)
+		WHERE c.type IN ('conversation_mail','chat_1a1','chat_groupe','canal_equipe') AND `+unsealedMessageCondition("m"))
 	if err != nil {
 		return nil, err
 	}

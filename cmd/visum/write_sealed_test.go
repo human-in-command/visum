@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"slices"
 	"testing"
 
@@ -44,20 +43,6 @@ func TestCalendarTargets(t *testing.T) {
 	if !slices.Equal(ids, []int64{1, 2}) ||
 		!slices.Equal(addresses, []string{"guest@example.com", "invitee@example.com"}) {
 		t.Errorf("modify reaches everyone, got %v %v", ids, addresses)
-	}
-}
-
-func TestSealedRefusal(t *testing.T) {
-	tr, err := core.NewTranslator("en")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var refusal *core.RefusalsError
-	if got := sealedRefusal(true, tr); !errors.As(got, &refusal) {
-		t.Errorf("a sealed target: got %v, want a refusal", got)
-	}
-	if got := sealedRefusal(false, tr); got != nil {
-		t.Errorf("an unsealed target is refused: %v", got)
 	}
 }
 
