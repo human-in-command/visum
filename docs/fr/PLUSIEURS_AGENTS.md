@@ -146,18 +146,19 @@ visum client-key list
 ```
 
 - Une clé abonnée ne voit plus **que ses propres** réveils, à partir de là. Ceux déjà ouverts restent sur le chemin principal : sur la base d'essai, les deux réveils de la démo ne se montrent donc plus aux deux agents.
-- Une clé limitée ne ferme un réveil qu'une fois abonnée. Chaque agent, lecteur compris, ferme le sien.
+- Une clé limitée, ou un lecteur, ne ferme un réveil qu'une fois abonné, et un point (`checkpoint close`) qu'une fois abonné à `checkpoint`. Chacun ne ferme que les siens.
 - Une clé abonnée à `checkpoint` reçoit son propre point, limité à sa portée. Les réveils de santé vont au chemin principal, jamais à une clé limitée.
 - Sans `wake --command`, une clé abonnée est réveillée par le canal principal, son libellé en tête. Voir [DECLENCHEMENT.md](DECLENCHEMENT.md).
 
 Sur la base d'essai, fais arriver un message (`work` ou `home` ; `--text` en fixe les mots) et suis-le jusqu'à la fermeture :
 
 ```bash
-visum demo --receive home                                    # message 203, réveil 3, pour l'agent perso
-visum wakeup list --client-key "$HOME_KEY"
-visum wakeup show 3 --client-key "$HOME_KEY"
-visum wakeup close 3 --follow-up nothing --client-key "$HOME_KEY"
-visum wakeup list --client-key "$WORK_KEY"                   # rien : ce n'était pas pour cet agent
+visum demo --receive home                                    # message 203, pour l'agent perso
+visum wakeup list --client-key "$HOME_KEY"                   # lis-y le numéro du réveil
+WAKEUP=4   # ici 4 ; 3 quand aucun point n'était dû pour l'agent pro
+visum wakeup show "$WAKEUP" --client-key "$HOME_KEY"
+visum wakeup close "$WAKEUP" --follow-up nothing --client-key "$HOME_KEY"
+visum wakeup list --client-key "$WORK_KEY"                   # aucun message de l'agent perso : au plus son propre point
 ```
 
 `demo` ne demande pas de clé : il n'écrit jamais que dans une base d'essai. `--dir` nomme son dossier quand tu n'es pas là où tu l'as créée.
@@ -226,7 +227,7 @@ Une règle attachée à un espace est lue par les agents de cet espace ; une rè
 visum rule add "Never give the flat address by message." --space home --moment writing \
   --approval "said in the kitchen, 24/12" --client-key "$OWNER_KEY"
 visum rule list --client-key "$HOME_KEY"     # la montre
-visum rule list --client-key "$WORK_KEY"     # non, et dit que certaines sont laissées de côté
+visum rule list --client-key "$WORK_KEY"     # non ; les deux réponses préviennent que les règles visant hors de la portée sont laissées de côté
 visum note list --client-key "$WORK_KEY"     # seulement les notes sur ce que l'agent pro atteint
 ```
 

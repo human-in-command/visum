@@ -146,18 +146,19 @@ visum client-key list
 ```
 
 - A subscribed key sees **only its own** wake-ups, from then on. Those already open stay on the main path, so on the trial database the two demo wake-ups no longer show to the two agents.
-- A limited key closes a wake-up only once it has a subscription. Every agent, a reader included, closes its own.
+- A limited key, or a reader, closes a wake-up only once it has a subscription, and a checkpoint (`checkpoint close`) only once it is subscribed to `checkpoint`. It closes its own only.
 - A key subscribed to `checkpoint` gets its own checkpoint, cut to its reach. Health wake-ups go to the main path, never to a limited key.
 - Without `wake --command`, a subscribed key is woken through the main channel, its label in front. See [TRIGGERS.md](TRIGGERS.md#several-agents-one-wake-up-path-per-client-key).
 
 On the trial database, make a message arrive (`work` or `home`; `--text` sets its words) and follow it to the close:
 
 ```bash
-visum demo --receive home                                    # message 203, wake-up 3, the home agent's
-visum wakeup list --client-key "$HOME_KEY"
-visum wakeup show 3 --client-key "$HOME_KEY"
-visum wakeup close 3 --follow-up nothing --client-key "$HOME_KEY"
-visum wakeup list --client-key "$WORK_KEY"                   # nothing: it was not for this agent
+visum demo --receive home                                    # message 203, for the home agent
+visum wakeup list --client-key "$HOME_KEY"                   # read the number of the wake-up there
+WAKEUP=4   # here 4; 3 when no checkpoint was due for the work agent
+visum wakeup show "$WAKEUP" --client-key "$HOME_KEY"
+visum wakeup close "$WAKEUP" --follow-up nothing --client-key "$HOME_KEY"
+visum wakeup list --client-key "$WORK_KEY"                   # no message of the home agent: at most its own checkpoint
 ```
 
 `demo` needs no key: it only ever writes a trial database. `--dir` names its folder when you are elsewhere than where you created it.
@@ -226,7 +227,7 @@ A rule tied to a space is read by the agents of that space; a rule tied to nothi
 visum rule add "Never give the flat address by message." --space home --moment writing \
   --approval "said in the kitchen, 24/12" --client-key "$OWNER_KEY"
 visum rule list --client-key "$HOME_KEY"     # shows it
-visum rule list --client-key "$WORK_KEY"     # does not, and says some were left out
+visum rule list --client-key "$WORK_KEY"     # does not; both answers warn that rules aimed outside the reach are left out
 visum note list --client-key "$WORK_KEY"     # only notes about what the work agent reaches
 ```
 
