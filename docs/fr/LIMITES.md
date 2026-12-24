@@ -55,7 +55,7 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
 
 ## Points de reprise
 
-- **Un message arrivé pendant que votre agent lit un point manque aux nouveautés du suivant.** `since_previous_checkpoint` part du moment où l'agent clôt le point précédent, pas de celui où il l'a lu. Le message reste dans `visum to-handle`, et dans la liste qui termine la réponse du point.
+- **Un message arrivé pendant que votre agent lit un point manque aux nouveautés du suivant.** `since_previous_checkpoint` et `muted_since_previous_checkpoint` partent du moment où l'agent clôt le point précédent, pas de celui où il l'a lu. Un message qui attend quelqu'un reste dans `visum to-handle`, et dans la liste d'attente donnée avec le point.
 
 ## Connecteurs
 

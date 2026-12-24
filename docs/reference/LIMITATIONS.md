@@ -55,7 +55,7 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
 
 ## Checkpoints
 
-- **A message that arrives while your agent reads a checkpoint is missing from the news of the next one.** `since_previous_checkpoint` starts when the agent closes the previous checkpoint, not when it read it. The message stays in `visum to-handle`, and in the list that ends the answer of the checkpoint.
+- **A message that arrives while your agent reads a checkpoint is missing from the news of the next one.** `since_previous_checkpoint` and `muted_since_previous_checkpoint` start when the agent closes the previous checkpoint, not when it read it. A message that waits for someone stays in `visum to-handle`, and in the waiting list given with the checkpoint.
 
 ## Connectors
 
