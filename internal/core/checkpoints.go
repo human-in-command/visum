@@ -3,10 +3,12 @@
 package core
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 )
 
 var WeekdayNames = []string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
@@ -301,4 +303,37 @@ func (t *ScheduleTable) ResolveSchedule(account, space string) Schedule {
 		}
 	}
 	return horaire
+}
+
+var (
+	ErrReadAtInvalid        = errors.New("read-at: not a UTC timestamp")
+	ErrReadAtFuture         = errors.New("read-at: later than now")
+	ErrReadAtBeforePrevious = errors.New("read-at: earlier than the previous checkpoint cursor")
+)
+
+func ParseReadAt(text string, now time.Time, previous *string) (time.Time, error) {
+	at, err := ParseUTC(strings.TrimSpace(text))
+	if err != nil {
+		return time.Time{}, ErrReadAtInvalid
+	}
+	if at.After(now) {
+		return time.Time{}, ErrReadAtFuture
+	}
+	if previous != nil {
+		before, err := ParseUTC(*previous)
+		if err != nil {
+			return time.Time{}, fmt.Errorf("the previous checkpoint cursor is unreadable: %w", err)
+		}
+		if at.Before(before) {
+			return time.Time{}, ErrReadAtBeforePrevious
+		}
+	}
+	return at, nil
+}
+
+func ArrivedSince(created, bound time.Time, first bool) bool {
+	if first {
+		return !created.Before(bound)
+	}
+	return created.After(bound)
 }

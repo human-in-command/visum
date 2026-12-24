@@ -42,13 +42,23 @@ func (d *DB) reportedAtClose(rows []map[string]any, holders core.CursorHolders) 
 // No-op when the caller's cursor already closed this checkpoint key. Marks only the sends of its own path and,
 // under a reach, only those in reach and unsealed.
 func (d *DB) CloseCheckpoint(ctx context.Context, point string, at, now time.Time, loc *time.Location) (CloseCheckpointResult, error) {
+	return d.CloseCheckpointRead(ctx, point, at, now, loc, "")
+}
+
+func (d *DB) CloseCheckpointRead(ctx context.Context, point string, at, now time.Time, loc *time.Location, readAt string) (CloseCheckpointResult, error) {
 	res := CloseCheckpointResult{Point: point, Key: core.CheckpointKey(point, at, loc), ReportedSends: []int64{}}
-	nowISO := core.ToUTCISO(now)
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		cursor, err := d.callerCursorOnConn(ctx, c)
 		if err != nil {
 			return err
 		}
+		read := now
+		if readAt != "" {
+			if read, err = core.ParseReadAt(readAt, now, cursor.previous); err != nil {
+				return err
+			}
+		}
+		readISO := core.ToUTCISO(read)
 		if cursor.closed != nil && *cursor.closed == res.Key {
 			res.AlreadyClosed = true
 			return nil
@@ -67,12 +77,12 @@ func (d *DB) CloseCheckpoint(ctx context.Context, point string, at, now time.Tim
 				return err
 			}
 		}
-		res.CursorBefore, res.CursorAfter = cursor.previous, nowISO
+		res.CursorBefore, res.CursorAfter = cursor.previous, readISO
 		mark := res.Key
 		if cursor.closed != nil {
 			mark = core.LaterCheckpointKey(*cursor.closed, res.Key)
 		}
-		return moveCheckpointCursorOnConn(ctx, c, cursor.keyID, mark, nowISO)
+		return moveCheckpointCursorOnConn(ctx, c, cursor.keyID, mark, readISO)
 	})
 	if err != nil {
 		return CloseCheckpointResult{}, err
