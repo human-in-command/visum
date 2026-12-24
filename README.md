@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/human-in-command/visum/actions/workflows/go.yml"><img src="https://img.shields.io/github/actions/workflow/status/human-in-command/visum/go.yml?branch=main&label=CI&style=flat-square&color=8f6f33" alt="CI status"></a>
-  <a href="docs/reference/LIMITATIONS.md"><img src="https://img.shields.io/badge/release-1.3-141618?style=flat-square" alt="Visum 1.3"></a>
+  <a href="docs/reference/LIMITATIONS.md"><img src="https://img.shields.io/badge/release-1.4-141618?style=flat-square" alt="Visum 1.4"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8f6f33?style=flat-square" alt="AGPL-3.0 License"></a>
   <img src="https://img.shields.io/badge/Go-single%20binary-141618?style=flat-square" alt="Single Go binary">
   <img src="https://img.shields.io/badge/runtime-none%20to%20install-141618?style=flat-square" alt="No runtime to install">
@@ -94,7 +94,7 @@ Key fields on `exit 3` (full JSON, `brief --today` output, `--about`, `--meeting
   <img src="docs/assets/visum-preflight-flow.png" alt="Your agent asks, the words are sealed with SHA-256, you approve, Visum checks again before sending." width="100%">
 </p>
 
-- **SHA-256 sealing & live re-check**: every outbound write seals exact text, recipients, and attachments in a single-use 20-minute pre-flight (`PF-N`) and re-reads the live thread and group members before sending (`discussion_a_bouge`, `exit 6`).
+- **SHA-256 sealing & live re-check**: every outbound write goes through a single-use 20-minute pre-flight (`PF-N`) that seals what leaves; a reply reads the live thread again before sending (`discussion_a_bouge`, `exit 6`), and a group chat its members, where the connector gives them.
 - **Hard `exit 3` safety net**: blocks unfilled placeholders or raw `\n` escapes (`content_blocked`) and rejects forbidden attachments (`attachment_forbidden` on `~/.ssh`, `.env`, symlinks, secret-like paths); `visum auto suspend` halts all automated sends immediately.
 - **100% local zero-LLM voice/style-consistency check**: [`tone_check`](internal/core/tone_check.go) uses a local Bayesian model calibrated on your sent messages to flag a draft whose shape does not match your usual voice (not to hide the tool: the marked signature stays the default) — zero cloud call, zero LLM.
 - **Explicit two-tier threat model**: `[approval] verify = none` (default, declarative) guards against mistakes; enable `[approval] verify = notes | bridge` to verify owner consent in code against a compromised agent — see [.github/SECURITY.md](.github/SECURITY.md).
@@ -105,11 +105,11 @@ Architecture, SQLite memory, hybrid FTS5 + local ONNX search, and earned autonom
 
 ## Connect & Tell your agent
 
-- **Accounts**: **Microsoft 365** (Teams, Outlook, Calendar), **Google / Gmail & Calendar** (draft-first by default), and **IMAP / SMTP** (Fastmail, Proton Bridge, iCloud, self-hosted — draft-first by default, not tested on a real mailbox yet) run side by side in isolated spaces. Setup: [docs/guides/INSTALL.md](docs/guides/INSTALL.md), [docs/guides/GMAIL_CONNECTOR.md](docs/guides/GMAIL_CONNECTOR.md), [docs/guides/IMAP_CONNECTOR.md](docs/guides/IMAP_CONNECTOR.md).
+- **Accounts**: **Microsoft 365** (Teams, Outlook, Calendar), **Google / Gmail & Calendar** (draft-first by default), and **IMAP / SMTP** (Fastmail, Proton Bridge, iCloud, self-hosted — draft-first by default, not tested on a real mailbox yet) run side by side, each in its own space. Setup: [docs/guides/INSTALL.md](docs/guides/INSTALL.md), [docs/guides/GMAIL_CONNECTOR.md](docs/guides/GMAIL_CONNECTOR.md), [docs/guides/IMAP_CONNECTOR.md](docs/guides/IMAP_CONNECTOR.md).
 - **Phone messaging (optional, self-hosted bridges)**: **SMS** through [android-sms-gateway](https://github.com/capcom6/android-sms-gateway) by capcom6, **WhatsApp** through [GOWA](https://github.com/aldinokemal/go-whatsapp-web-multidevice), and **Google Messages** (SMS, MMS, RCS) through a loopback bridge built on [mautrix/gmessages](https://github.com/mautrix/gmessages) — thanks to these projects. WhatsApp and Google Messages use unofficial clients. Guides: [SMS](docs/guides/SMS_CONNECTOR.md), [WhatsApp](docs/guides/WHATSAPP_CONNECTOR.md), [Google Messages](docs/guides/GMESSAGES_CONNECTOR.md); limits: [docs/reference/LIMITATIONS.md](docs/reference/LIMITATIONS.md).
-- **Tell your agent**: hand it [skills/visum/SKILL.md](skills/visum/SKILL.md) — one file teaches any CLI-capable agent the contract while Visum enforces mandates, rules, and spaces in code.
+- **Tell your agent**: hand it [skills/visum/SKILL.md](skills/visum/SKILL.md) — one file teaches any CLI-capable agent the contract while Visum enforces mandates and rules in code, and in protected mode the spaces each agent may reach.
 - **MCP clients**: `visum mcp` exposes the guarded CLI to any MCP client over stdio — see [docs/guides/INSTALL.md](docs/guides/INSTALL.md#connect-an-mcp-client-optional).
-- **Upgrading**: database, config, and tokens live outside the binary and migrate automatically (`visum backup` first if desired) — see [docs/guides/INSTALL.md](docs/guides/INSTALL.md#updating).
+- **Upgrading**: database, config, and tokens live outside the binary and migrate automatically; run `visum backup` first, an older binary cannot open a migrated database — see [docs/guides/INSTALL.md](docs/guides/INSTALL.md#updating).
 - **One binary**: Linux (x86_64, arm64), macOS (Apple Silicon, Intel) and Windows (x86_64), or the Docker image — you do not need Go to use Visum.
 
 ---
@@ -123,6 +123,7 @@ Architecture, SQLite memory, hybrid FTS5 + local ONNX search, and earned autonom
 | [Showcase (EN / FR)](https://human-in-command.github.io/visum/) | A morning with Visum, in three questions |
 | [docs/guides/GETTING_STARTED.md](docs/guides/GETTING_STARTED.md) | Demo walkthrough, Day-1 onboarding, adoption phase, and earned autonomy |
 | [docs/guides/INSTALL.md](docs/guides/INSTALL.md) | Binary, Docker, source build, M365 / Gmail / IMAP setup, schedulers, and upgrading |
+| [docs/guides/SEVERAL_AGENTS.md](docs/guides/SEVERAL_AGENTS.md) | Several agents on one install, each on its own part, with a demo to try it |
 | [docs/guides/WRITE_A_CONNECTOR.md](docs/guides/WRITE_A_CONNECTOR.md) | Write your own connector: contract, registration checklist, cursors, offline tests |
 | [docs/reference/HOW_IT_WORKS.md](docs/reference/HOW_IT_WORKS.md) | Pre-flight sequence, SQLite relational memory, hybrid search, and local architecture |
 | [docs/reference/REFERENCE.md](docs/reference/REFERENCE.md) | Complete technical reference, CLI catalog, and policy matrix |
