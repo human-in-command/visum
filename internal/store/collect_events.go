@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"time"
 
@@ -352,7 +353,12 @@ func (b *ingestBatch) maybeEmitEventMessage(ctx context.Context, c *sql.Conn, ev
 	movement := core.MeetingChange(before, ev)
 	soon := movement != "" && core.MeetingChangeSoon(before, ev, b.now, b.meetingChangeDays)
 	outcome := core.MeetingChangeOutcome(movement, soon, followRes.Level, followRes.Rule != nil)
-	if outcome == "" {
+	keyRows, keyCalls, err := b.eventKeyFollows(ctx, c, features, movement, soon)
+	if err != nil {
+		return err
+	}
+	// A change the common rules mute is still stored for a key whose rules follow it; the others do not read it.
+	if outcome == "" && (!keyCalls || followRes.Level != "mute") {
 		return nil
 	}
 	seriesKey := firstNonEmpty(ev.SeriesRef, ev.ICalUID)
@@ -373,11 +379,51 @@ func (b *ingestBatch) maybeEmitEventMessage(ctx context.Context, c *sql.Conn, ev
 	body := b.formatEventBody(ev, before, typ, movement)
 	urgency := "aucune"
 	var followRuleID *int64
-	if outcome == core.EventOutcomeRule {
+	if outcome == core.EventOutcomeRule || outcome == "" {
 		urgency = core.FollowResolutionUrgency(followRes)
 		followRuleID = core.FollowRuleIDOfResolution(followRes)
 	}
-	return b.insertEventMessage(ctx, c, ev, pid, body, urgency, followRuleID, idsAgenda, eventAt, outcome, wakeups)
+	return b.insertEventMessage(ctx, c, ev, pid, body, urgency, followRuleID, idsAgenda, eventAt, outcome,
+		keyRows, wakeups)
+}
+
+// eventKeyFollows is what the rules of each key decide for a change of an event, and whether one of them calls for it.
+func (b *ingestBatch) eventKeyFollows(ctx context.Context, c *sql.Conn, features core.FollowMessageFeatures,
+	movement string, soon bool) ([]keyFollowRow, bool, error) {
+	applying := map[int64]core.FollowResolution{}
+	for _, set := range b.keyFollows {
+		if res := core.ResolveFollowRule(set.rules, features, ""); res.Rule != nil && res.Rule.ID != nil {
+			applying[set.keyID] = res
+		}
+	}
+	if len(applying) == 0 { // the calendar conversation is not created for nothing
+		return nil, false, nil
+	}
+	agSrc := &core.SourceChannel{Ref: "agenda", Type: core.ChannelAgenda, Title: "Agenda"}
+	channelID, _, err := b.ensureChannel(ctx, c, "agenda", agSrc)
+	if err != nil {
+		return nil, false, err
+	}
+	sets, err := b.keysReaching(ctx, c, channelID)
+	if err != nil {
+		return nil, false, err
+	}
+	rows, calls := []keyFollowRow{}, false
+	for _, set := range sets {
+		res, applies := applying[set.keyID]
+		if !applies {
+			continue
+		}
+		outcome := core.MeetingChangeOutcome(movement, soon, res.Level, true)
+		follows := core.KeyFollow{Urgency: "aucune", Silent: slices.Contains(core.SilentFollowLevels, res.Level),
+			Incoming: outcome == core.EventOutcomeWake && b.incomingActive}
+		if outcome == core.EventOutcomeRule {
+			follows.Urgency = core.FollowResolutionUrgency(res)
+		}
+		calls = calls || outcome != ""
+		rows = append(rows, keyFollowRow{keyID: set.keyID, ruleID: *res.Rule.ID, follows: follows})
+	}
+	return rows, calls, nil
 }
 
 // eventFollowFeatures adds to an event the facts of the calendar conversation its message goes to, when
@@ -463,7 +509,7 @@ func (b *ingestBatch) formatEventBody(ev core.SourceEvent, before *core.EventSna
 
 func (b *ingestBatch) insertEventMessage(ctx context.Context, c *sql.Conn, ev core.SourceEvent,
 	pid *int64, body, urgency string, followRuleID *int64, idsAgenda []core.EventIdentifier,
-	eventAt, outcome string, wakeups *[]core.WakeupMessage) error {
+	eventAt, outcome string, keyRows []keyFollowRow, wakeups *[]core.WakeupMessage) error {
 	if pid != nil && b.sealed[*pid] {
 		return nil
 	}
@@ -507,6 +553,9 @@ func (b *ingestBatch) insertEventMessage(ctx context.Context, c *sql.Conn, ev co
 		if _, err := linkOnConn(ctx, c, "message", mid, b.system, ident.Type, ident.Value, ""); err != nil {
 			return err
 		}
+	}
+	if err := saveKeyFollows(ctx, c, mid, keyRows); err != nil {
+		return err
 	}
 	b.meetingAgenda = append(b.meetingAgenda, core.EventDedupCandidate{
 		MessageID: mid, Identifiers: idsAgenda, ReceivedAt: eventAt,

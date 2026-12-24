@@ -13,7 +13,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-const followRulesQuery = `SELECT f.*, p.nom AS personne, c.titre AS canal, s.slug AS sujet, k.slug AS compte FROM follow_rule f
+const followRulesQuery = `SELECT f.*, p.nom AS personne, c.titre AS canal, s.slug AS sujet, k.slug AS compte,
+	ck.label AS cle, ck.revoked_at AS cle_revoquee FROM follow_rule f LEFT JOIN client_key ck ON ck.id=f.client_key_id
 	LEFT JOIN personne p ON p.id=f.personne_id LEFT JOIN canal c ON c.id=f.canal_id
 	LEFT JOIN sujet s ON s.id=f.sujet_id LEFT JOIN compte k ON k.id=f.compte_id`
 
@@ -30,6 +31,8 @@ type FollowLine struct {
 	Priority      *int64  `json:"priority"`
 	// ToConfirm marks a converted rule nobody has confirmed or claimed yet (visum#960).
 	ToConfirm bool `json:"to_confirm,omitempty"`
+	// Key is the label of the client key the rule belongs to, nil for a rule common to every agent (visum#961).
+	Key *string `json:"key,omitempty"`
 	// Rule is the line with its conditions, what its one-line text is written from.
 	Rule core.FollowConditionRule `json:"-"`
 }
@@ -63,7 +66,7 @@ func followLineOf(row map[string]any) FollowLine {
 		ID: mustInt(row, "id"), Axis: rowString(row, "axe"), Target: followTargetOf(row),
 		Level: rowString(row, "niveau"), ValidFrom: rowString(row, "valide_du"),
 		ApprovalID: intPtr(row, "parole_id"), ValidTo: textPtr(row, "valide_au"),
-		UrgencyRuleID: intPtr(row, "regle_urgence_id"), Priority: intPtr(row, "priorite"),
+		UrgencyRuleID: intPtr(row, "regle_urgence_id"), Priority: intPtr(row, "priorite"), Key: textPtr(row, "cle"),
 		ToConfirm: rowString(row, "origine") == core.FollowOriginDefault && intPtr(row, "priorite") == nil,
 	}
 }
@@ -72,11 +75,15 @@ func followLineOf(row map[string]any) FollowLine {
 func (d *DB) FollowList(ctx context.Context, all bool) (FollowListResult, error) {
 	result := FollowListResult{Rules: []FollowLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		query := followRulesQuery + " ORDER BY f.id"
-		if !all {
-			query = followRulesQuery + " WHERE f.valide_au IS NULL ORDER BY f.id"
+		where, args := " WHERE 1=1", []any{}
+		if !all { // the rules of a revoked key no longer apply
+			where = " WHERE f.valide_au IS NULL AND ck.revoked_at IS NULL"
 		}
-		rows, err := rowMap(ctx, c, query)
+		if !d.keyCaller.Unrestricted() { // an agent key reads the common rules and its own
+			where += " AND (f.client_key_id IS NULL OR f.client_key_id=?)"
+			args = append(args, d.keyCaller.ID)
+		}
+		rows, err := rowMap(ctx, c, followRulesQuery+where+" ORDER BY f.id", args...)
 		if err != nil {
 			return err
 		}

@@ -1870,6 +1870,7 @@ set a follow-up rule, at one of five levels: one axis and --level, or a JSON rul
  level flag="--level" kind=2 variadic=false optional=false required=false
  rule flag="--rule" kind=2 variadic=false optional=false required=false
  priority flag="--priority" kind=1 variadic=false optional=false required=false
+ key flag="--key" kind=1 variadic=false optional=false required=false
  approval flag="--approval" kind=2 variadic=false optional=false required=true
 {
  "type": "object",
@@ -1893,6 +1894,10 @@ set a follow-up rule, at one of five levels: one axis and --level, or a JSON rul
   "event-change": {
    "type": "string",
    "description": "axis event_change: cancelled, modified or any"
+  },
+  "key": {
+   "type": "integer",
+   "description": "a rule of this client key alone (its id in `client-key list`), read before the common ones for its lists and wake-ups; without it, a rule common to every agent"
   },
   "level": {
    "type": "string",

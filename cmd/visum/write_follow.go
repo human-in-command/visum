@@ -30,6 +30,7 @@ func followSetDecl() verbDecl {
 			{flag: "--level", dest: "niveau", kind: optChoice, choices: core.FollowLevels, help: "arg.suivi poser.niveau"}, //nolint:misspell // internal dest name
 			{flag: "--rule", dest: "rule", kind: optText, help: "arg.suivi poser.rule"},
 			{flag: "--priority", dest: "priority", kind: optInt, help: "arg.suivi poser.priority"},
+			keyOption("arg.suivi poser.key"),
 			approvalOption(true),
 		}},
 		native: followSetVerb,
@@ -63,7 +64,7 @@ func followAxisOptions(v *leafValues) map[string]string {
 }
 
 // followWrite is a checked `follow set`, waiting for the owner's approval.
-type followWrite func(ctx context.Context, approval int64, by, now string) (store.FollowSetResult, error)
+type followWrite func(ctx context.Context, keyID, approval int64, by, now string) (store.FollowSetResult, error)
 
 // followSetVerb answers `follow set` (`cmd_suivi_poser`): a JSON rule, or one axis and a level.
 func followSetVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
@@ -82,11 +83,17 @@ func followSetVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	if err != nil {
 		return followEntityFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
+	keyID, named := v.intValue("cle_client") //nolint:misspell // internal dest name
+	if named {
+		if _, err := native.db.ActiveClientKey(ctx, keyID); err != nil {
+			return clientKeyFailure(native, internal, keyID, err, wantJSON, stdout, stderr)
+		}
+	}
 	approval, outcome := requireApproval(native, v, internal, textOptPtr(v, "parole"), wantJSON, stdout, stderr) //nolint:misspell // internal dest name
 	if outcome != nil {
 		return outcome.code
 	}
-	result, err := write(ctx, approval.ID, v.globals.actor, nowISO(native))
+	result, err := write(ctx, keyID, approval.ID, v.globals.actor, nowISO(native))
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
@@ -100,7 +107,12 @@ func followSetVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	if len(result.Replaced) > 0 {
 		fields = append(fields, fld("remplace", int64ListValue(result.Replaced))) //nolint:misspell // internal key, translated at the boundary
 	}
-	return succeed(native, internal, objectOf(fields...), nil, wantJSON, stdout, stderr)
+	var warnings []string
+	if _, onMeeting := result.Rule.Rule.When[core.FactEventChange]; onMeeting && named {
+		// a key's rule alone creates no calendar notice: a rule accepted and without effect would be a trap
+		warnings = []string{native.rt.tr.T("msg.follow_rule.key_event_change")}
+	}
+	return succeed(native, internal, objectOf(fields...), warnings, wantJSON, stdout, stderr)
 }
 
 // followPriorityFlag is the value of --priority, nil when it is not given.
@@ -125,8 +137,8 @@ func followRuleWrite(ctx context.Context, native nativeRead, v *leafValues) (fol
 	if err != nil {
 		return nil, err
 	}
-	return func(ctx context.Context, approval int64, by, now string) (store.FollowSetResult, error) {
-		return native.db.FollowSetRule(ctx, rule, approval, by, now)
+	return func(ctx context.Context, keyID, approval int64, by, now string) (store.FollowSetResult, error) {
+		return native.db.FollowSetRule(ctx, rule, keyID, approval, by, now)
 	}, nil
 }
 
@@ -165,8 +177,8 @@ func followAxisWrite(ctx context.Context, native nativeRead, v *leafValues) (fol
 		return nil, err
 	}
 	priority := followPriorityFlag(v)
-	return func(ctx context.Context, approval int64, by, now string) (store.FollowSetResult, error) {
-		return native.db.FollowSet(ctx, target, level, priority, approval, by, now)
+	return func(ctx context.Context, keyID, approval int64, by, now string) (store.FollowSetResult, error) {
+		return native.db.FollowSet(ctx, target, level, priority, keyID, approval, by, now)
 	}, nil
 }
 

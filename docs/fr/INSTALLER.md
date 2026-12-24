@@ -77,6 +77,7 @@ La langue par défaut est l'anglais (posez `VISUM_LANG=fr` ou `[general] langue 
   cd visum
   CGO_ENABLED=0 go build -o ~/.local/bin/visum ./cmd/visum
   ```
+  Un programme compilé sans version refuse une base déjà utilisée par une version publiée, pour qu'un programme en cours de développement ne puisse pas la migrer. Pour passer une telle installation aux sources, place-toi sur le tag d'une version et compile avec son numéro : `go build -ldflags "-X main.version=$(git describe --tags --exact-match)"`.
 
 ## 2. Récupérer les guides et les scripts de planification
 

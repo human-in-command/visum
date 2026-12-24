@@ -1749,7 +1749,7 @@ usage: visum follow set [-h] [--person PERSON] [--event-change EVENT_CHANGE]
        [--conversation CONVERSATION] [--domain DOMAIN] [--team TEAM] [--topic TOPIC]
        [--account ACCOUNT] [--source-type SOURCE_TYPE]
        [--level {urgent,follow,checkpoint,watch,mute}] [--rule RULE] [--priority PRIORITY]
-       --approval APPROVAL
+       [--key KEY] --approval APPROVAL
 
 set a follow-up rule, at one of five levels: one axis and --level, or a JSON rule with --rule
 (owner's approval required: confirm the rule with them before setting it)
@@ -1774,6 +1774,9 @@ options:
                                               names or ids; replaces the axis options and --level
   --priority PRIORITY                         an integer: a rule with a priority wins over those
                                               without, the higher first
+  --key KEY                                   a rule of this client key alone (its id in `client-key
+                                              list`), read before the common ones for its lists and
+                                              wake-ups; without it, a rule common to every agent
   --approval APPROVAL                         the owner's approval: where and when they said yes
                                               (e.g. "notes <id>", "phone call, 12/07"); verified
                                               only with [approval] verify

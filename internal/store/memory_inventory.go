@@ -252,7 +252,7 @@ func (d *DB) readInventoryRules(ctx context.Context, c *sql.Conn, facts *core.In
 			})
 		}
 	}
-	followRows, err := rowMap(ctx, c, "SELECT id, personne_id, niveau FROM follow_rule WHERE valide_au IS NULL AND axe='sender' AND personne_id IS NOT NULL "+
+	followRows, err := rowMap(ctx, c, "SELECT id, personne_id, niveau FROM follow_rule WHERE valide_au IS NULL AND client_key_id IS NULL AND axe='sender' AND personne_id IS NOT NULL "+
 		"AND NOT EXISTS (SELECT 1 FROM follow_condition fc WHERE fc.rule_id=follow_rule.id AND (fc.clause>0 OR fc.fact<>'person'))")
 	if err != nil {
 		return err

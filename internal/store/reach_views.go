@@ -115,6 +115,8 @@ func unnamed(column, table string) string {
 //     caller; dates and checkpoint names only.
 //   - wake_subscription, client_key_wake: who is woken for what (visum#433), read only to tell the wake-ups of the
 //     caller from the others; `client-key list`, which shows them, is not reach-aware.
+//   - message_key_follow: what the follow rules of a key decided for a message it reaches (visum#961), read by the
+//     passes and written by them, never listed.
 //
 // The rules, their targets and the notes are cut besides these (reach_rules.go, #910). The other rule tables
 // (follow_rule, follow_condition, regle_mode, rule_shown, style_titulaire) stay unshadowed: no command in reach lists

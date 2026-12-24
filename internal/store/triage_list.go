@@ -221,7 +221,7 @@ func (d *DB) triageRead(ctx context.Context, opts TriageOptions, filterRows, fil
 	var pairs []TriagePair
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		var rerr error
-		pairs, rerr = triageReadOnConn(ctx, c, days, filterRows, filterConv, rowArgs, convArgs)
+		pairs, rerr = triageReadOnConn(ctx, c, d.keyCaller.ID, days, filterRows, filterConv, rowArgs, convArgs)
 		return rerr
 	})
 	if err != nil {
@@ -230,7 +230,7 @@ func (d *DB) triageRead(ctx context.Context, opts TriageOptions, filterRows, fil
 	return pairs, nil
 }
 
-func triageReadOnConn(ctx context.Context, c *sql.Conn, days int, filterRows, filterConv string,
+func triageReadOnConn(ctx context.Context, c *sql.Conn, keyID int64, days int, filterRows, filterConv string,
 	rowArgs, convArgs []any) ([]TriagePair, error) {
 	rows, err := rowMap(ctx, c, fmt.Sprintf(triageMessagesSQL, "("+filterRows+") AND "+unsealedMessageCondition("m")), rowArgs...)
 	if err != nil {
@@ -239,7 +239,7 @@ func triageReadOnConn(ctx context.Context, c *sql.Conn, days int, filterRows, fi
 	if len(rows) == 0 {
 		return []TriagePair{}, nil
 	}
-	common, err := triageCommon(ctx, c)
+	common, err := triageCommon(ctx, c, keyID)
 	if err != nil {
 		return nil, err
 	}
@@ -288,9 +288,11 @@ func triageReadOnConn(ctx context.Context, c *sql.Conn, days int, filterRows, fi
 // triageCommon is `_contexte_commun`: known people, active follow rules, last owner writings and
 // the owner's addresses.
 type triageCommonContext struct {
-	known        map[int64]bool
-	rules        []core.FollowRule
-	rulesByID    map[int64]core.FollowRule
+	known     map[int64]bool
+	rules     []core.FollowRule
+	rulesByID map[int64]core.FollowRule
+	// keyRules are the rules of the client key that reads (visum#961): they come before the common ones.
+	keyRules     []core.FollowRule
 	lastWritten  map[int64]string
 	ownerMail    []string
 	ownerMailSet map[string]bool
@@ -298,7 +300,7 @@ type triageCommonContext struct {
 	defaultsSince string
 }
 
-func triageCommon(ctx context.Context, c *sql.Conn) (triageCommonContext, error) {
+func triageCommon(ctx context.Context, c *sql.Conn, keyID int64) (triageCommonContext, error) {
 	knownRows, err := rowMap(ctx, c, triageKnownSQL)
 	if err != nil {
 		return triageCommonContext{}, err
@@ -312,6 +314,12 @@ func triageCommon(ctx context.Context, c *sql.Conn) (triageCommonContext, error)
 	rules, rulesByID, err := triageFollowRules(ctx, c)
 	if err != nil {
 		return triageCommonContext{}, err
+	}
+	var keyRules []core.FollowRule
+	if keyID != 0 {
+		if keyRules, err = loadKeyFollowRules(ctx, c, keyID); err != nil {
+			return triageCommonContext{}, err
+		}
 	}
 	lastRows, err := rowMap(ctx, c, triageLastWrittenSQL)
 	if err != nil {
@@ -336,7 +344,7 @@ func triageCommon(ctx context.Context, c *sql.Conn) (triageCommonContext, error)
 		return triageCommonContext{}, err
 	}
 	return triageCommonContext{
-		known: known, rules: rules, rulesByID: rulesByID,
+		known: known, rules: rules, rulesByID: rulesByID, keyRules: keyRules,
 		lastWritten: lastWritten, ownerMail: mails, ownerMailSet: addresses, defaultsSince: since,
 	}, nil
 }
@@ -513,6 +521,19 @@ func triageEchoes(ctx context.Context, c *sql.Conn, rows []map[string]any) (map[
 // network, so the channel type alone decides, as the reference answers for them.
 func socialNetworkOf(system string) bool { return false }
 
+// resolveForReader resolves the rules of the key that reads first, the common ones when none of its own applies:
+// it answers the rules that decided, and whether they are the key's own.
+func resolveForReader(common triageCommonContext, features core.FollowMessageFeatures, participates bool) (
+	core.FollowResolution, core.FollowMessageFeatures, []core.FollowRule, bool) {
+	if len(common.keyRules) > 0 {
+		if res, read := core.ResolveFollowOfStored(common.keyRules, features, participates); res.Rule != nil {
+			return res, read, common.keyRules, true
+		}
+	}
+	res, read := core.ResolveFollowOfStored(common.rules, features, participates)
+	return res, read, common.rules, false
+}
+
 // triagePairs applies the derived state to every row, as `_lire` does in id order.
 func triagePairs(rows []map[string]any, common triageCommonContext,
 	conversations map[int64][]core.TriageMessage, recipients map[int64][]core.MessageRecipient,
@@ -542,7 +563,7 @@ func triagePairs(rows []map[string]any, common triageCommonContext,
 			channelID = *triageRow.ChannelID
 		}
 		participates := core.FollowOwnerParticipates(common.lastWritten[channelID], msg.ReceivedAt, days)
-		resolution, features := core.ResolveFollowOfStored(common.rules, features, participates)
+		resolution, features, rules, own := resolveForReader(common, features, participates)
 		var ruleLabel, urgencyRule *core.TriageRuleLabel
 		if resolution.Rule != nil {
 			label := resolution.Rule.Label()
@@ -554,7 +575,11 @@ func triagePairs(rows []map[string]any, common triageCommonContext,
 				urgencyRule = &label
 			}
 		}
-		msg.Urgency = core.UrgencyActive(msg, resolution.Level, common.rules)
+		if own && !msg.FromOwner {
+			msg.Urgency, urgencyRule = core.FollowResolutionUrgency(resolution), ruleLabel
+		} else {
+			msg.Urgency = core.UrgencyActive(msg, resolution.Level, common.rules)
+		}
 		triageRow.Urgency = msg.Urgency
 		var echoOf *int64
 		if original, ok := echoes[triageRow.ID]; ok {
@@ -573,8 +598,8 @@ func triagePairs(rows []map[string]any, common triageCommonContext,
 			OwnerReacted: reactions[triageRow.ID], EchoOf: echoOf,
 		}
 		state := core.ProcessingStateOf(msg, conversations[channelID], ctx)
-		out = append(out, TriagePair{Message: triageRow, State: state, Mail: core.ExplainFollowMail(common.rules, features),
-			Follow: core.ExplainFollowRules(core.RulesThatExplain(common.rules, msg, ctx.ChannelType), features, "")})
+		out = append(out, TriagePair{Message: triageRow, State: state, Mail: core.ExplainFollowMail(rules, features),
+			Follow: core.ExplainFollowRules(core.RulesThatExplain(rules, msg, ctx.ChannelType), features, "")})
 	}
 	*pairs = out
 	return nil

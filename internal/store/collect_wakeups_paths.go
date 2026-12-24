@@ -206,7 +206,10 @@ func keyStateOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, key
 	if own.Bursts, err = burstsOnConn(ctx, c, combined, owns); err != nil {
 		return core.WakeupPathState{}, err
 	}
-	own.Paces, err = pacesOnConn(ctx, c, in.Now, in.Family, combined, in.AccountID, owns)
+	if own.Paces, err = pacesOnConn(ctx, c, in.Now, in.Family, combined, in.AccountID, owns); err != nil {
+		return core.WakeupPathState{}, err
+	}
+	own.Follows, err = keyFollowsOnConn(ctx, c, keyID, combined)
 	return own, err
 }
 

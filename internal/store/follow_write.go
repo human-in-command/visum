@@ -103,20 +103,20 @@ func findFollowAccount(ctx context.Context, c *sql.Conn, ref string) (map[string
 
 // FollowSet writes a one-axis rule: its line as given, its one fact as condition.
 func (d *DB) FollowSet(ctx context.Context, target core.FollowTarget, level string, priority *int64,
-	paroleID int64, by, now string) (FollowSetResult, error) {
+	keyID, paroleID int64, by, now string) (FollowSetResult, error) {
 	rule, ok := core.FollowConditionRuleOf(followRuleOfTarget(target, level))
 	if !ok {
 		return FollowSetResult{}, fmt.Errorf("follow rule: the %s target says nothing", target.Axis)
 	}
 	rule.Priority = priority
-	return d.writeFollowRule(ctx, target, rule, paroleID, by, now)
+	return d.writeFollowRule(ctx, target, rule, keyID, paroleID, by, now)
 }
 
 // FollowSetRule writes a condition rule, already validated: same replacement and journal as FollowSet.
 func (d *DB) FollowSetRule(ctx context.Context, rule core.FollowConditionRule,
-	paroleID int64, by, now string) (FollowSetResult, error) {
+	keyID, paroleID int64, by, now string) (FollowSetResult, error) {
 	canonical := rule.Canonical()
-	return d.writeFollowRule(ctx, core.FollowRuleColumns(canonical), canonical, paroleID, by, now)
+	return d.writeFollowRule(ctx, core.FollowRuleColumns(canonical), canonical, keyID, paroleID, by, now)
 }
 
 func followRuleOfTarget(target core.FollowTarget, level string) core.FollowRule {
@@ -130,13 +130,14 @@ func followRuleOfTarget(target core.FollowTarget, level string) core.FollowRule 
 	return rule
 }
 
-// writeFollowRule closes any active rule saying the same thing, writes the rule and its conditions,
+// writeFollowRule closes any active rule of the same owner saying the same thing (keyID 0: the common ones),
+// writes the rule and its conditions,
 // traces every column of the line in `historique`, and returns the shown rule with the replaced ids.
 func (d *DB) writeFollowRule(ctx context.Context, columns core.FollowTarget, rule core.FollowConditionRule,
-	paroleID int64, by, now string) (FollowSetResult, error) {
+	keyID, paroleID int64, by, now string) (FollowSetResult, error) {
 	var out FollowSetResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		replaced, err := d.closeSameFollowRules(ctx, c, rule.TargetKey(), paroleID, by, now)
+		replaced, err := d.closeSameFollowRules(ctx, c, rule.TargetKey(), keyID, paroleID, by, now)
 		if err != nil {
 			return err
 		}
@@ -159,6 +160,9 @@ func (d *DB) writeFollowRule(ctx context.Context, columns core.FollowTarget, rul
 		if rule.Priority != nil {
 			values = append(values, Field{Name: "priorite", Value: *rule.Priority})
 		}
+		if keyID != 0 {
+			values = append(values, Field{Name: "client_key_id", Value: keyID})
+		}
 		newID, err := d.insertTracedFollowRule(ctx, c, values, paroleID, by)
 		if err != nil {
 			return err
@@ -176,8 +180,8 @@ func (d *DB) writeFollowRule(ctx context.Context, columns core.FollowTarget, rul
 // closeSameFollowRules closes the active rules with the same `when` and `unless`, whatever their level
 // or priority.
 func (d *DB) closeSameFollowRules(ctx context.Context, c *sql.Conn, key string,
-	paroleID int64, by, now string) ([]int64, error) {
-	active, err := loadActiveFollowRules(ctx, c)
+	keyID, paroleID int64, by, now string) ([]int64, error) {
+	active, err := loadKeyFollowRules(ctx, c, keyID)
 	if err != nil {
 		return nil, err
 	}

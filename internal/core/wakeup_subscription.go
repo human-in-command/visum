@@ -52,6 +52,8 @@ type WakeupRouteMessage struct {
 	TopicIDs  []int64
 	// AutoForOthers are the keys to which the automatic channel of this message is another caller's (visum#797).
 	AutoForOthers []int64
+	// For each key with a rule of its own on this message, why it wakes that key, "" when it does not (visum#961).
+	OwnReasons map[int64]string
 }
 
 // reasonFor is the reason of a wake-up as a key reads it for this message (ShownWakeupReason).
@@ -137,7 +139,7 @@ func splitWakeup(wakeup PlannedWakeup, keys []subscribedKey, facts map[int64]Wak
 func (s *wakeupSplit) give(id int64, message WakeupRouteMessage) bool {
 	taken := false
 	for i, key := range s.keys {
-		if key.Reach.HoldsChannel(message.ChannelID) && key.subscribes(s.wakeup.Reason, &message) {
+		if key.takes(s.wakeup.Reason, &message) {
 			s.shares[i] = append(s.shares[i], id)
 			s.takes[i], taken = true, true
 		}
@@ -211,6 +213,18 @@ func subscribedKeys(routing WakeupRouting) []subscribedKey {
 	}
 	slices.SortFunc(keys, func(a, b subscribedKey) int { return int(a.ID - b.ID) })
 	return keys
+}
+
+// takes says whether a key takes a message of a wake-up from the main path: in its reach, and subscribed to what
+// wakes it, which its own rules decide when one applies.
+func (k subscribedKey) takes(reason string, message *WakeupRouteMessage) bool {
+	if own, ruled := message.OwnReasons[k.ID]; ruled {
+		if own == "" {
+			return false
+		}
+		reason = own
+	}
+	return k.Reach.HoldsChannel(message.ChannelID) && k.subscribes(reason, message)
 }
 
 // subscribes says whether a key subscribed to a wake-up of this reason, or to this message of it (nil for a wake-up

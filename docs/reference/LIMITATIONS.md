@@ -47,6 +47,10 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
 
 - **Rules never read words**: a rule tests facts (who wrote, the channel, the typed mail fields), never the text of a subject or a body ([Follow-up rules](REFERENCE.md); how to write one: [ASSISTANT.md](../guides/ASSISTANT.md#writing-a-follow-up-rule)).
 - **Some facts depend on the connector**: a fact a connector does not fill satisfies no clause, so a rule on it decides nothing for that source. The mail fields are true of mails only ([Typed mail fields](REFERENCE.md#typed-mail-fields)).
+- **On a Microsoft 365 mailbox, a rule on a field the sender sets decides nothing** (unsubscribe link, list identifier, automatic sending, importance): Visum reads no verdict there that proves the sender. To silence newsletters, set the rule on the person or the domain.
+- **A rule of one agent creates no calendar alert.** A cancelled or moved meeting is stored unless a common rule sets it to `watch`. Any other change is stored only when a common rule keeps or mutes it: set a common rule then ([#961](https://github.com/human-in-command/visum/issues/961)).
+- **A rule of one agent set after a message arrived does not give it back to the common checkpoint.** A message already waiting that this agent then mutes is counted at no checkpoint; it stays in `visum to-handle` of the main agent.
+- **A conversation the common rules mute wakes no agent when you write in it**, not even an agent whose own rule follows it: remove the common rule, or set it for the other agents.
 
 ## Connectors
 

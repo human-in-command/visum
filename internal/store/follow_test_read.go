@@ -51,7 +51,7 @@ func (d *DB) FollowTest(ctx context.Context, proposed core.FollowConditionRule,
 
 func followTestMessages(ctx context.Context, c *sql.Conn,
 	sinceISO string) ([]core.FollowRule, []core.FollowTestMessage, error) {
-	common, err := triageCommon(ctx, c)
+	common, err := triageCommon(ctx, c, 0) // the common rules: a rule being tried is one of them
 	if err != nil {
 		return nil, nil, err
 	}

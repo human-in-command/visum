@@ -6,7 +6,10 @@
 
 package core
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // WakeupPathState is what one path holds of its own. Delivered are the postponed messages already in a wake-up of
 // this path: a message may wait for one key and have woken another, and it is not told twice to the same one.
@@ -20,6 +23,76 @@ type WakeupPathState struct {
 	NewReports        int64          // those sent since the previous checkpoint
 	Checkpoint        *OwnCheckpoint // a key with a reach has its own; nil takes the pass's
 	Counts            *PointCounts   // a key with no reach counts its own share of the pass's checkpoint
+	// Follows is what the rules of this key decided for the messages of the pass they apply to (visum#961).
+	Follows map[int64]KeyFollow
+}
+
+// KeyFollow takes the place, on the path of a key, of what the common rules decided for a message.
+type KeyFollow struct {
+	Urgency string
+	// Silent is a level that calls for nothing, mute or watch: the key does not count the message.
+	Silent   bool
+	Incoming bool
+	ToScope  bool
+}
+
+func (f KeyFollow) applied(m WakeupMessage) WakeupMessage {
+	m.Urgency, m.Incoming, m.ToScope = f.Urgency, f.Incoming, f.ToScope
+	if f.Silent { // no mandate wakes it either
+		m.AutoMandate, m.TopicsToQualify = false, nil
+	}
+	return m
+}
+
+// markOwnReasons says, on each message a key has a rule for, why that rule wakes the key, "" when it does not: a key
+// takes from the main path only what wakes it.
+func markOwnReasons(facts map[int64]WakeupRouteMessage, own map[int64]WakeupPathState, keys []subscribedKey) {
+	for _, key := range keys {
+		for id, follows := range own[key.ID].Follows {
+			message, known := facts[id]
+			if !known {
+				continue
+			}
+			reasons := maps.Clone(message.OwnReasons)
+			if reasons == nil {
+				reasons = map[int64]string{}
+			}
+			reasons[key.ID] = WakeupReasonOf(follows.applied(message.WakeupMessage))
+			message.OwnReasons = reasons
+			facts[id] = message
+		}
+	}
+}
+
+// SilentForEveryClaimant says whether all the keys that count a conversation at their checkpoint are silent on a
+// message of it, by their own rules: the main path then counts it.
+func SilentForEveryClaimant(channel int64, silent map[int64]bool, claims map[int64]map[int64]bool) bool {
+	claimants := 0
+	for key, claimed := range claims {
+		if key == MainWakeupKey || !claimed[channel] {
+			continue
+		}
+		if !silent[key] {
+			return false
+		}
+		claimants++
+	}
+	return claimants > 0
+}
+
+// pathFacts are the routing facts as one path reads them.
+func pathFacts(facts map[int64]WakeupRouteMessage, follows map[int64]KeyFollow) map[int64]WakeupRouteMessage {
+	if len(follows) == 0 {
+		return facts
+	}
+	out := maps.Clone(facts)
+	for id, f := range follows {
+		if message, known := out[id]; known {
+			message.WakeupMessage = f.applied(message.WakeupMessage)
+			out[id] = message
+		}
+	}
+	return out
 }
 
 // PointCounts is what waits at the checkpoint for one key, and the groups to read it is shown (visum#928).
@@ -63,12 +136,15 @@ func PlanWakeupsByKey(state WakeupState, own map[int64]WakeupPathState, routing 
 	}
 	out := RoutedWakeupPlan{Postponed: []PostponedConversation{}}
 	planned := []int64{}
+	markOwnReasons(routing.Messages, own, keys)
 	for _, path := range wakeupPaths(keys) {
 		plan, err := PlanWakeups(pathState(state, path, own[path]), tr)
 		if err != nil {
 			return RoutedWakeupPlan{}, err
 		}
-		routed, err := RouteWakeups(plan.Wakeups, routing, tr)
+		ofPath := routing
+		ofPath.Messages = pathFacts(routing.Messages, own[path].Follows)
+		routed, err := RouteWakeups(plan.Wakeups, ofPath, tr)
 		if err != nil {
 			return RoutedWakeupPlan{}, err
 		}
@@ -156,6 +232,17 @@ func pathState(state WakeupState, path int64, own WakeupPathState) WakeupState {
 			waiting = append(waiting, m)
 		}
 	}
+	if len(own.Follows) > 0 {
+		news := slices.Clone(state.NewMessages)
+		for _, messages := range [][]WakeupMessage{news, waiting} {
+			for i, m := range messages {
+				if f, ok := own.Follows[m.ID]; ok {
+					messages[i] = f.applied(m)
+				}
+			}
+		}
+		state.NewMessages = news
+	}
 	state.PostponedMessages = waiting
 	return state
 }
@@ -166,7 +253,7 @@ func takingPaths(id int64, reason string, keys []subscribedKey, facts map[int64]
 	paths := []int64{}
 	if message, known := facts[id]; known {
 		for _, key := range keys {
-			if key.Reach.HoldsChannel(message.ChannelID) && key.subscribes(reason, &message) {
+			if key.takes(reason, &message) {
 				paths = append(paths, key.ID)
 			}
 		}

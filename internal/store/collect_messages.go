@@ -10,6 +10,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -295,7 +296,7 @@ func (b *ingestBatch) resolveIncomingFollow(ctx context.Context, c *sql.Conn, m 
 	if err != nil {
 		return core.FollowResolution{}, err
 	}
-	return core.ResolveIncomingFollow(b.followRules, core.IncomingFollowInput{
+	b.incomingFacts = core.IncomingFollowInput{
 		Stored:             facts,
 		AuthorPersonID:     pid,
 		AuthorName:         m.Author.Name,
@@ -315,7 +316,8 @@ func (b *ingestBatch) resolveIncomingFollow(ctx context.Context, c *sql.Conn, m 
 		ReceivedAt:         m.ReceivedAt,
 		GroupActiveDays:    b.groupActiveDays,
 		MeetingAnswer:      isBareMeetingAnswer(m, channelType),
-	}), nil
+	}
+	return core.ResolveIncomingFollow(b.followRules, b.incomingFacts), nil
 }
 
 func (b *ingestBatch) insertMessageRecords(ctx context.Context, c *sql.Conn, m core.SourceMessage,
@@ -475,11 +477,14 @@ func (b *ingestBatch) handleClosedMessage(ctx context.Context, c *sql.Conn, m co
 		counts.Seeded++
 	}
 	if fromOwner && !notes && !seeding && b.seedReason == "" && !bare && !containsString(core.AgentSenders, sender) {
-		canWake, err := b.canWakeOwnerExchange(ctx, c, channelID, channelType, topicID)
+		canWake, silent, err := b.canWakeOwnerExchange(ctx, c, channelID, channelType, topicID)
 		if err != nil {
 			return err
 		}
 		if canWake {
+			if err := saveKeyFollows(ctx, c, mid, silent); err != nil {
+				return err
+			}
 			*wakeups = append(*wakeups, core.WakeupMessage{
 				ID: mid, ChannelID: channelID, ChannelType: channelType,
 				ReceivedAt: m.ReceivedAt, Owner: true, Urgency: "aucune",
@@ -496,22 +501,11 @@ func (b *ingestBatch) appendIncomingWakeup(ctx context.Context, c *sql.Conn, m c
 	if _, cached := b.unattached[channelID]; !cached {
 		b.unattached[channelID] = att.topicID == nil && att.caseID == nil
 	}
-	wakes := !hasLevel || core.FollowWakeAllowed(followRes, "", false)
-	mentioned := m.MentionsOwner != nil && *m.MentionsOwner
-	candidate := wakes || (hasLevel && core.FollowWakeAllowed(followRes, channelType, mentioned))
-	incoming := false
-	if b.incomingActive && candidate {
-		incoming = core.IncomingMessageWakes(core.IncomingMessage{
-			Sender:         sender,
-			AuthorName:     m.Author.Name,
-			AuthorMail:     m.Author.Mail,
-			AuthorNature:   nature,
-			Recipients:     toMessageRecipients(m.Recipients),
-			Classification: core.StoredSourceClass(m.SourceClass),
-			ChannelType:    channelType,
-			OwnerAddresses: b.ownerAddresses,
-			GroupFollowed:  candidate,
-		})
+	wakes, candidate, incoming := b.incomingWake(m, channelType, nature, sender, followRes, hasLevel)
+	if hasLevel {
+		if err := b.keepKeyFollows(ctx, c, m, mid, channelID, channelType, created, nature, sender); err != nil {
+			return err
+		}
 	}
 	covered, topicsToQualify, err := b.autoMandateCoverage(ctx, c, channelID, channelType, pid, att.topicID)
 	if err != nil {
@@ -536,6 +530,51 @@ func (b *ingestBatch) appendIncomingWakeup(ctx context.Context, c *sql.Conn, m c
 		MentionsOwner:   mentionsCopy,
 	})
 	return nil
+}
+
+// incomingWake says whether a level wakes, whether the message may be an incoming one, and whether it is.
+func (b *ingestBatch) incomingWake(m core.SourceMessage, channelType, nature, sender string,
+	res core.FollowResolution, hasLevel bool) (wakes, candidate, incoming bool) {
+	wakes = !hasLevel || core.FollowWakeAllowed(res, "", false)
+	mentioned := m.MentionsOwner != nil && *m.MentionsOwner
+	candidate = wakes || (hasLevel && core.FollowWakeAllowed(res, channelType, mentioned))
+	if b.incomingActive && candidate {
+		incoming = core.IncomingMessageWakes(core.IncomingMessage{
+			Sender:         sender,
+			AuthorName:     m.Author.Name,
+			AuthorMail:     m.Author.Mail,
+			AuthorNature:   nature,
+			Recipients:     toMessageRecipients(m.Recipients),
+			Classification: core.StoredSourceClass(m.SourceClass),
+			ChannelType:    channelType,
+			OwnerAddresses: b.ownerAddresses,
+			GroupFollowed:  candidate,
+		})
+	}
+	return wakes, candidate, incoming
+}
+
+// keepKeyFollows keeps what the rules of each key decided for a stored message, when one of them applies to it.
+func (b *ingestBatch) keepKeyFollows(ctx context.Context, c *sql.Conn, m core.SourceMessage, mid, channelID int64,
+	channelType string, created bool, nature, sender string) error {
+	sets, err := b.keysReaching(ctx, c, channelID)
+	if err != nil {
+		return err
+	}
+	rows := []keyFollowRow{}
+	for _, set := range sets {
+		res := core.ResolveIncomingFollow(set.rules, b.incomingFacts)
+		if res.Rule == nil || res.Rule.ID == nil {
+			continue
+		}
+		urgency := core.FollowResolutionUrgency(res)
+		wakes, _, incoming := b.incomingWake(m, channelType, nature, sender, res, true)
+		rows = append(rows, keyFollowRow{keyID: set.keyID, ruleID: *res.Rule.ID, follows: core.KeyFollow{
+			Urgency: urgency, Silent: slices.Contains(core.SilentFollowLevels, res.Level), Incoming: incoming,
+			ToScope: wakes && core.IsTopicToScope(urgency, nature, created, b.unattached[channelID]),
+		}})
+	}
+	return saveKeyFollows(ctx, c, mid, rows)
 }
 
 // followFactsOfIncoming reads the follow facts of a message about to be stored. A person this very
