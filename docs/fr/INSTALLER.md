@@ -16,6 +16,11 @@ Visum est un seul binaire : aucun langage ni paquet à installer d'abord. Compte
 Seul, vérifie d'abord ce qui est déjà là (`visum --version`).
 **Arrête-toi ici avant de télécharger quoi que ce soit : → demander au titulaire** son accord, et attends sa réponse. Dis-lui ce que tu vas télécharger, d'où, et où cela ira sur sa machine. « Installe Visum » est une demande, pas cette réponse : il ne sait pas encore ce que cela y dépose.
 
+Dis-lui dans le même message ce que Visum fera pour lui :
+- ses messages sont collectés et gardés sur cette machine ;
+- tu prépares, il décide ;
+- rien ne part sans son oui, ou sans un mandat : une permission qu'il donne pour un type de message, et qu'il peut reprendre.
+
 Télécharge le fichier de ton système depuis la [dernière release GitHub](https://github.com/human-in-command/visum/releases/latest), avec `SHA256SUMS.txt` :
 
 | Système | Fichier |
