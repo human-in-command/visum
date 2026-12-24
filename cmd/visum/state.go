@@ -36,8 +36,6 @@ type nativeRead struct {
 	// gateWarnings gathers the warnings of the approval gate (an approval cited outside the owner's thread): they
 	// open the warnings of the answer, as `ctx.avertir` does in Python.
 	gateWarnings *warnSink
-	// claims are the approvals the call claimed for its write, dropped when it fails (#742).
-	claims *approvalClaims
 	// clientKey is the client key the call authenticated with, nil when the gate asked for none.
 	clientKey *store.ClientKeyRecord
 }

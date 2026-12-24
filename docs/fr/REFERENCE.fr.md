@@ -83,7 +83,8 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
    Un nouveau mail ou un transfert n'a pas de proposition (il ne répond à rien) : `mail create` ou `mail forward` avec
    `--approval "…" --preflight PF-N`, le pre-flight confirmé liant le texte et les destinataires exacts. L'envoi garde la parole qui le fonde.
    Ce que vaut cette parole suit `[approval] verify` : avec `none`, l'agent la déclare et Visum ne la vérifie pas, donc
-   **un agent qui déclarerait un accord jamais donné pourrait engager le titulaire** ; `notes` ou `bridge` ferme ce chemin.
+   **un agent qui déclarerait un accord jamais donné pourrait engager le titulaire** ; `notes` ou `bridge` exige un message du titulaire,
+   dit dans les 24 dernières heures et qui ne sert qu'une fois ; Visum ne sait pas de quel texte ce message parle.
    Visum ne voit pas non plus un engagement déclaré `--commitment no` : sous un mandat automatique, ce message part ;
    répondre, préciser, aider reste libre. Pas de détection automatique d'engagement (aucune n'est fiable) :
    la déclaration est celle de l'agent, revérifiée à l'envoi contre le mandat ou l'accord.
@@ -340,8 +341,8 @@ En mode vérifié, seule une parole vérifiée autorise une écriture : un accor
 accordé sur un tel accord n'ouvre plus `auto` (`mandate_approval_unverified`) tant qu'il n'est pas accordé de nouveau.
 Une parole vérifiée sert aussi **une seule fois, et fraîche**, sur toute commande qui la demande (#742) : une fois
 qu'elle a autorisé une écriture (décision de proposition, mail, surcharge de marque, mandat, réglage, `auto resume`,
-`phase set`…), la citer de nouveau est refusé (`approval_already_used`) ; une décision de proposition la veut postérieure
-à la question, toute autre écriture la veut dite dans les 24 dernières heures (`approval_predates`). Le lien est gardé
+`phase set`…), la citer de nouveau est refusé (`approval_already_used`) ; elle doit
+avoir été dite dans les 24 dernières heures (`approval_predates`), et après la question pour une décision de proposition. Le lien est gardé
 dans la table `parole_usage` (migration 48) ; une commande qui échoue après la porte ne la consomme pas. Redemander au
 titulaire et citer son nouveau message. Avec `verify = none`, rien ne change.
 `visum approval verify FIL MSG` vérifie un message du pont quel que soit le réglage.

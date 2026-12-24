@@ -205,7 +205,7 @@ func (d *DB) SendCommitment(ctx context.Context, sendID int64) (bool, error) {
 // MarkOverrideApprovalUsed says whether an approval already authorized a switch of mark (`deja` of
 // `surcharge_marque`): a switch is journaled on its send with the approval behind it.
 func (d *DB) MarkOverrideApprovalUsed(ctx context.Context, approvalID int64) (bool, error) {
-	if d.scopedClaims[approvalID] {
+	if d.callClaims[approvalID] {
 		return false, nil
 	}
 	used := false

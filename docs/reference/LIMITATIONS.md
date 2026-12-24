@@ -25,6 +25,7 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
   - Your drafts for this person, written before the seal, are no longer shown.
   - A pre-flight opened before the seal can no longer be confirmed or sent, even for someone else: open it again. You still read its summary, without its context.
   - `person merge` refuses to absorb a card into a less closed one, and `person identity-unlink` refuses to detach one of their addresses.
+- **Visum cannot tell which text your approval is about.** With `[approval] verify = notes` or `bridge`, it checks that the message is yours, less than 24 hours old and used once, not what it answers. A text confirmed again after your yes leaves with that yes: read the text your agent shows you last.
 
 ## Automatic mode
 

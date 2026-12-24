@@ -164,7 +164,8 @@ func recordNotesApprovalOnConn(ctx context.Context, c *sql.Conn, message map[str
 }
 
 // notesCheckOnConn reads the cited notes message and checks it: the refusal of the core without a reach; under a
-// reach, the narrow check that answers one refusal for every cause and requires an unused, fresh approval (#794).
+// reach, the narrow check that answers one refusal for every cause (#794). Either way the message must be recent and
+// back no other write (core.ApprovalUseRefusals).
 func (d *DB) notesCheckOnConn(ctx context.Context, c *sql.Conn, notesID, now string,
 	tr *core.Translator) (map[string]any, core.ApprovalCheck, error) {
 	if core.ApprovalControlFor(d.reach != nil, core.ApprovalCheckNotes) == core.ControlScopedNotes {
@@ -186,13 +187,24 @@ func (d *DB) notesCheckOnConn(ctx context.Context, c *sql.Conn, notesID, now str
 	if check.Status != core.ApprovalStatusVerified {
 		return nil, core.ApprovalCheck{}, core.NotesApprovalRefusal(check, notesID, tr)
 	}
-	return message, check, d.requireNotesDesignationsOnConn(ctx, c, message)
+	if err := d.requireNotesDesignationsOnConn(ctx, c, message); err != nil {
+		return nil, core.ApprovalCheck{}, err
+	}
+	used, err := d.messageApprovalSpentOnConn(ctx, c, mustInt(message, "id"))
+	if err != nil {
+		return nil, core.ApprovalCheck{}, err
+	}
+	row := core.ApprovalRow{Source: core.ApprovalSourceNotes, SaidAt: textPtr(message, "recu_le")}
+	if refusals := core.ApprovalUseRefusals(row, used, now, tr); len(refusals) > 0 {
+		return nil, core.ApprovalCheck{}, core.NewRefusals(refusals...)
+	}
+	return message, check, nil
 }
 
 // CheckNotesApproval verifies an approval of the owner's notes chat locally (`controler_notes`): the message
-// exists, in a notes chat, from the owner, unmarked, not sent by the application. A refused check answers the
-// refusal of the core; a verified one answers the id of the stored approval, the one already verified for that
-// message when there is one, else a new row dated now.
+// exists, in a notes chat, from the owner, unmarked, not sent by the application, recent and unused. A refused check
+// answers the refusal of the core; a verified one answers the id of the stored approval, the one already verified for
+// that message when there is one, else a new row dated now, claimed for this call in the same transaction.
 func (d *DB) CheckNotesApproval(ctx context.Context, notesID, now string, tr *core.Translator) (int64, error) {
 	var id int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -205,10 +217,7 @@ func (d *DB) CheckNotesApproval(ctx context.Context, notesID, now string, tr *co
 			return err
 		}
 		id = recorded
-		if d.reach == nil {
-			return nil
-		}
-		return d.claimScopedApprovalOnConn(ctx, c, recorded, now)
+		return d.claimApprovalOnConn(ctx, c, recorded, now)
 	})
 	if err != nil {
 		return 0, err

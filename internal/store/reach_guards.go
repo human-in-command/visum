@@ -38,7 +38,7 @@ const (
 	guardSendMembersSQL = "SELECT mail FROM main.canal_membre WHERE canal_id=? AND attendu=1 AND mail IS NOT NULL"
 	guardKnownNoMailSQL = "SELECT nom, ref_compte FROM main.canal_membre WHERE canal_id=? AND mail IS NULL "
 	guardApprovalSQL    = "SELECT id FROM main.envoi WHERE parole_id=? AND type='mail' AND simule=0"
-	// a key with a reach counts every send an approval backs, whatever its type
+	// a cited approval counts every send it backs, whatever its type
 	guardScopedApprovalSQL = "SELECT id FROM main.envoi WHERE parole_id=? AND simule=0"
 	guardOfTheAgentSQL     = "SELECT 1 AS x FROM main.envoi WHERE ref_message=?"
 	guardNotesByRefSQL     = "SELECT * FROM main.message WHERE ref_message=?"
@@ -150,7 +150,7 @@ func (d *DB) scopedApprovalOnConn(ctx context.Context, c *sql.Conn, notesID, now
 	}
 	used := false
 	if message != nil {
-		if used, err = d.scopedApprovalUsedOnConn(ctx, c, mustInt(message, "id")); err != nil {
+		if used, err = d.messageApprovalSpentOnConn(ctx, c, mustInt(message, "id")); err != nil {
 			return nil, core.ApprovalCheck{}, err
 		}
 	}
@@ -158,16 +158,16 @@ func (d *DB) scopedApprovalOnConn(ctx context.Context, c *sql.Conn, notesID, now
 	return message, check, err
 }
 
-// scopedApprovalUsedOnConn says whether any approval recorded on a message already backs a write of the whole
+// messageApprovalSpentOnConn says whether any approval recorded on a message already backs a write of the whole
 // database, this call's own claims apart.
-func (d *DB) scopedApprovalUsedOnConn(ctx context.Context, c *sql.Conn, messageID int64) (bool, error) {
+func (d *DB) messageApprovalSpentOnConn(ctx context.Context, c *sql.Conn, messageID int64) (bool, error) {
 	rows, err := rowMap(ctx, c, "SELECT id FROM parole WHERE canal_fil=0 AND canal_msg=?", messageID)
 	if err != nil {
 		return false, err
 	}
 	for _, row := range rows {
 		id := mustInt(row, "id")
-		used, err := d.scopedApprovalRowUsedOnConn(ctx, c, id)
+		used, err := d.approvalSpentOnConn(ctx, c, id)
 		if err != nil || used {
 			return used, err
 		}
@@ -175,9 +175,10 @@ func (d *DB) scopedApprovalUsedOnConn(ctx context.Context, c *sql.Conn, messageI
 	return false, nil
 }
 
-// scopedApprovalRowUsedOnConn is scopedApprovalUsedOnConn for one stored approval.
-func (d *DB) scopedApprovalRowUsedOnConn(ctx context.Context, c *sql.Conn, approvalID int64) (bool, error) {
-	if d.scopedClaims[approvalID] {
+// approvalSpentOnConn is messageApprovalSpentOnConn for one stored approval. A send of uncertain outcome counts: its
+// line stays, where a send that proved nothing left is removed with its reservation.
+func (d *DB) approvalSpentOnConn(ctx context.Context, c *sql.Conn, approvalID int64) (bool, error) {
+	if d.callClaims[approvalID] {
 		return false, nil
 	}
 	used, err := approvalUsedOnConn(ctx, c, approvalID)
@@ -188,25 +189,25 @@ func (d *DB) scopedApprovalRowUsedOnConn(ctx context.Context, c *sql.Conn, appro
 	return send != nil, err
 }
 
-// claimScopedApprovalOnConn spends an approval at the instant it is accepted, in the same transaction: a key with a
-// reach uses it once, whatever the write. The claim is this call's own, dropped when the command fails.
-func (d *DB) claimScopedApprovalOnConn(ctx context.Context, c *sql.Conn, approvalID int64, now string) error {
-	if d.scopedClaims[approvalID] {
+// claimApprovalOnConn spends a verified approval at the instant it is accepted, in the same transaction: it is used
+// once, whatever the write. The claim is this call's own, dropped when the command fails.
+func (d *DB) claimApprovalOnConn(ctx context.Context, c *sql.Conn, approvalID int64, now string) error {
+	if d.callClaims[approvalID] {
 		return nil
 	}
 	if _, err := c.ExecContext(ctx, "INSERT INTO parole_usage (parole_id, commande, le) VALUES (?,?,?)",
-		approvalID, "client key with a reach", now); err != nil {
+		approvalID, "cited approval", now); err != nil {
 		return err
 	}
-	if d.scopedClaims == nil {
-		d.scopedClaims = map[int64]bool{}
+	if d.callClaims == nil {
+		d.callClaims = map[int64]bool{}
 	}
-	d.scopedClaims[approvalID] = true
+	d.callClaims[approvalID] = true
 	return nil
 }
 
-// ScopedClaims lists the approvals this call claimed for a key with a reach.
-func (d *DB) ScopedClaims() []int64 { return core.SortedIDs(d.scopedClaims) }
+// CallClaims lists the approvals this call claimed.
+func (d *DB) CallClaims() []int64 { return core.SortedIDs(d.callClaims) }
 
 // ReachShows says whether the reach shows a row of a shadowed table: always without a reach.
 func (d *DB) ReachShows(ctx context.Context, table string, id int64) (bool, error) {
