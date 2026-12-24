@@ -248,7 +248,7 @@ func (r *mailWriteRun) checkMailApproval(ctx context.Context, reference string, 
 
 // recordMailApproval verifies and stores the approval a reference names, and answers its id.
 func recordMailApproval(ctx context.Context, native nativeRead, reference string) (int64, error) {
-	plan, err := core.PlanApproval(givenApprovalVerify(native), native.conf.Opt("notification", "mode"),
+	plan, err := core.PlanApproval(native.conf.Opt("approval", "verify"), native.conf.Opt("notification", "mode"),
 		&reference, native.rt.tr)
 	if err != nil {
 		return 0, err
@@ -269,7 +269,7 @@ func recordMailApproval(ctx context.Context, native nativeRead, reference string
 func checkMailApprovalReadOnly(ctx context.Context, native nativeRead, reference string, propID *int64,
 	ownerThread *int64) (core.ApprovalEvidence, *core.MailApproval, []core.Refusal, error) {
 	tr := native.rt.tr
-	plan, err := core.PlanApproval(givenApprovalVerify(native), native.conf.Opt("notification", "mode"),
+	plan, err := core.PlanApproval(native.conf.Opt("approval", "verify"), native.conf.Opt("notification", "mode"),
 		&reference, tr)
 	if err != nil {
 		var refErr *core.RefusalsError
@@ -320,11 +320,15 @@ func mailApprovalRefused(err error) (core.ApprovalEvidence, *core.MailApproval, 
 func checkBridgeApprovalReadOnly(ctx context.Context, native nativeRead, thread, message int64,
 	propID, ownerThread *int64) (core.ApprovalEvidence, *core.MailApproval, []core.Refusal, error) {
 	tr := native.rt.tr
-	if native.db.Reach() != nil { // a key with a reach cites the notes chat only (#794)
-		var refused *core.RefusalsError
-		if errors.As(core.ScopedApprovalRefusal(tr), &refused) {
-			return core.ApprovalEvidence{}, nil, refused.Refusals, nil
+	if core.ApprovalControlFor(native.db.Reach() != nil, core.ApprovalAskBridge) == core.ControlScopedBridge {
+		// the claim of this call is its own, and a used approval is refused by the check itself
+		record, err := scopedBridgeApproval(ctx, native, thread, message, true)
+		if err != nil {
+			return mailApprovalRefused(err)
 		}
+		th := record.Thread
+		return core.ApprovalEvidence{Present: true, CheckStatus: record.CheckStatus, Source: record.Source},
+			&core.MailApproval{Source: record.Source, Thread: &th, OwnerThread: ownerThread}, nil, nil
 	}
 	cached, err := native.db.ApprovalByThreadMsg(ctx, thread, message)
 	if err != nil {

@@ -74,7 +74,8 @@ func proposalInReach(column string) string {
 //   - rule_target: selects the rules that apply to a target set built from objects in reach (`brief`, `context
 //     message`, `wakeup show`), so a rule aimed at a conversation, message, account or space out of reach never
 //     shows; rules with no target are the owner's memory and show (Q1a).
-//   - rule_shown: read only by `proposal decide` (not reach-aware) and the learning review, dropped under a reach.
+//   - rule_shown: read by `proposal decide` for the rules already shown for a proposal of the calling key, in a
+//     conversation in reach, and by the learning review, dropped under a reach.
 //   - style_titulaire: read by `preflight open` and `proposal propose` (not reach-aware); `welcome` counts the
 //     styles to validate, dropped under a reach.
 //   - message_fts: external-content FTS5 over `main.message`, so it reads around the view. Its `snippet()` is read
@@ -315,15 +316,17 @@ var reachConversationLinks = []reachLink{{"canal_id", "canal", false}, {"message
 // case hangs from no row, its message being checked by requireCaseSource and CaseOpen. An insert into any other shadowed
 // table under a reach meets the view and fails.
 var reachInsertParents = map[string][]reachLink{
-	"piece":          {{"message_id", "message", false}},
-	"piece_fichier":  {{"piece_id", "piece", false}},
-	"envoi":          reachConversationLinks,
-	"preflight":      reachConversationLinks,
-	"proposition":    reachConversationLinks[:2],
-	"canal":          {{"compte_id", "compte", false}},
-	"personne_alias": {{"personne_id", "personne", false}},
-	"identite":       {{"personne_id", "personne", false}},
-	"dossier":        {},
+	"piece":         {{"message_id", "message", false}},
+	"piece_fichier": {{"piece_id", "piece", false}},
+	"envoi":         reachConversationLinks,
+	"preflight":     reachConversationLinks,
+	"proposition":   reachConversationLinks[:2],
+	// the owner's answer a key records on its own proposal (#909)
+	"reponse_titulaire": {{"proposition_id", "proposition", false}},
+	"canal":             {{"compte_id", "compte", false}},
+	"personne_alias":    {{"personne_id", "personne", false}},
+	"identite":          {{"personne_id", "personne", false}},
+	"dossier":           {},
 }
 
 // reachParent is one row a new row hangs from.

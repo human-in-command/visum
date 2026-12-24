@@ -81,6 +81,24 @@ func (d *DB) RequireCreator(ctx context.Context, table string, id int64) error {
 	})
 }
 
+// RequireDecidable refuses the caller the answer to a proposal it may not decide (core.MayDecideProposal). One that is
+// not there or that the reach does not show is left to the gate of the targets and to the verb, which answer both as
+// missing.
+func (d *DB) RequireDecidable(ctx context.Context, id int64) error {
+	row := core.Designation{Table: core.OwnedProposal, ID: id}
+	return d.readConn(ctx, func(c *sql.Conn) error {
+		creator, found, err := creatorOnConn(ctx, c, row)
+		if err != nil || !found || core.MayDecideProposal(creator.KeyID, d.keyCaller, d.reach != nil) {
+			return err
+		}
+		shown, err := d.rowShownOnConn(ctx, c, row)
+		if err != nil || !shown {
+			return err
+		}
+		return core.NewRefusals(core.OwnershipRefusal(row, creator, false, d.keyTr))
+	})
+}
+
 // requireDesignatedOnConn refuses an approval whose texts name a pre-flight or a proposal the caller may not use.
 func (d *DB) requireDesignatedOnConn(ctx context.Context, c *sql.Conn, texts ...string) error {
 	if d.keyCaller.Unrestricted() {

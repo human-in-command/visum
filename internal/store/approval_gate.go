@@ -167,7 +167,7 @@ func recordNotesApprovalOnConn(ctx context.Context, c *sql.Conn, message map[str
 // reach, the narrow check that answers one refusal for every cause and requires an unused, fresh approval (#794).
 func (d *DB) notesCheckOnConn(ctx context.Context, c *sql.Conn, notesID, now string,
 	tr *core.Translator) (map[string]any, core.ApprovalCheck, error) {
-	if d.reach != nil {
+	if core.ApprovalControlFor(d.reach != nil, core.ApprovalCheckNotes) == core.ControlScopedNotes {
 		message, check, err := d.scopedApprovalOnConn(ctx, c, notesID, now, tr)
 		if err != nil {
 			return nil, core.ApprovalCheck{}, err

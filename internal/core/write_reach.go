@@ -123,5 +123,8 @@ func VerifyScopedApproval(msg *NotesMessage, used bool, now string, tr *Translat
 
 // ScopedApprovalRefusal is the one refusal of an approval cited by a key with a reach.
 func ScopedApprovalRefusal(tr *Translator) error {
-	return approvalRefusal(CodeApprovalUnverified, tr.T("refus.parole.portee_refusee"), tr)
+	// one fix for every cause, a silent bridge included, so that the agent does not ask the owner again for nothing
+	fix := tr.T("refus.parole.portee_refusee_fix")
+	return NewRefusals(Refusal{Code: CodeApprovalUnverified, Reason: tr.T("refus.parole.portee_refusee"),
+		Rule: tr.T("regle.parole_titulaire"), Fix: &fix})
 }
