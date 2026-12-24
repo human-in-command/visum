@@ -201,13 +201,13 @@ The installer can also be run before step 3: it creates and secures the folders;
 
 ## 7. Where files live
 
-| What | macOS | Windows |
+| What | Linux and macOS | Windows |
 |---|---|---|
 | Configuration | `~/.config/assistant/` | `%APPDATA%\assistant\` |
 | Microsoft app, token | `~/.config/m365/` | `%APPDATA%\m365\` |
 | Database, attachments, backups, logs | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` |
 | Write log (`ecritures.log`) | beside the database (in its folder), or `~/.local/state/m365/` when the database is the default one | beside the database (in its folder), or `%LOCALAPPDATA%\m365\` when the database is the default one |
-| Scheduler logs | `~/.local/state/assistant/journaux/` | none (`visum state`, `visum collection state`) |
+| Scheduler logs | macOS: `~/.local/state/assistant/journaux/`; Linux: `journalctl --user -u assistant-collecte` (same for the other units) | none (`visum state`, `visum collection state`) |
 | Semantic search (ONNX Runtime, model) | `~/.local/share/assistant/` | `.local\share\assistant\` under the user profile |
 
 - Environment variables override these defaults: `ASSISTANT_CONF`, `ASSISTANT_DB`, `ASSISTANT_ECRITURES_LOG`, `ASSISTANT_PIECES`. On Windows, `assistant.ini` does not expand `%LOCALAPPDATA%`: write an absolute path or leave it unset.

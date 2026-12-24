@@ -67,19 +67,19 @@ visum --db visum-demo/demo.db send --proposal 1 --preflight PF-1            # en
   "code": "proposal_missing",
   "exit": 3,
   "family": "guardrail",
-  "message": "Proposal mode needs an approved proposal.",
-  "reason": "proposal mode requires an approved proposal",
+  "message": "Proposal mode needs a proposal the owner decided; the owner's approval alone does not replace it for a chat send.",
+  "reason": "proposal mode: a chat send requires a proposal the owner decided (the owner's approval alone is not enough)",
   "fix": "`visum propose`, then the owner decides: `visum proposal decide`, then `visum send --proposal ID`; if the pre-flight declared a topic the message does not carry: `visum message qualify ID --topic SLUG`"
  },
  "refusal": {
   "code": "proposal_missing",
-  "reason": "proposal mode requires an approved proposal",
+  "reason": "proposal mode: a chat send requires a proposal the owner decided (the owner's approval alone is not enough)",
   "rule": "matrix (default)"
  },
  "refusals": [
   {
    "code": "proposal_missing",
-   "reason": "proposal mode requires an approved proposal",
+   "reason": "proposal mode: a chat send requires a proposal the owner decided (the owner's approval alone is not enough)",
    "rule": "matrix (default)"
   },
   {
