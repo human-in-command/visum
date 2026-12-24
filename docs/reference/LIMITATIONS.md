@@ -53,6 +53,10 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
 - **A conversation the common rules mute wakes no agent when you write in it**, not even an agent whose own rule follows it: remove the common rule, or set it for the other agents.
 - **When you write in a conversation yourself, only a rule on that conversation, or on its topic, account or team, keeps it from waking an agent.** In a one-to-one chat, a rule on the person does too. A rule on a domain, or on a person in a mail, silences what they send, not your own reply.
 
+## Checkpoints
+
+- **A message that arrives while your agent reads a checkpoint is missing from the news of the next one.** `since_previous_checkpoint` and `muted_since_previous_checkpoint` start when the agent closes the previous checkpoint, not when it read it. A message that waits for someone stays in `visum to-handle`, and in the waiting list given with the checkpoint.
+
 ## Connectors
 
 - **Microsoft 365 reads no DMARC verdict, and IMAP reads one only once `IMAP_AUTHSERV_ID` names its provider's server**: without it, the mail fields the sender sets (list identifier, automatic sending, importance…) are ignored there too, in `message show` and in follow rules ([Typed mail fields](REFERENCE.md#typed-mail-fields); [IMAP setting](../guides/IMAP_CONNECTOR.md#naming-the-server-that-checks-dmarc)). For Microsoft 365, this holds until it is verified on a test tenant.

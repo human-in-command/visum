@@ -53,6 +53,10 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
 - **Une conversation que les règles communes rendent muette ne réveille aucun agent quand vous y écrivez**, même un agent dont la règle la suit : retirez la règle commune, ou posez-la pour les autres agents.
 - **Quand vous écrivez vous-même dans une conversation, seule une règle sur cette conversation, ou sur son sujet, son compte ou son équipe, évite de réveiller un agent.** Dans une discussion à deux, une règle sur la personne suffit aussi. Une règle sur un domaine, ou sur une personne dans un mail, tait ce qu'ils envoient, pas votre propre réponse.
 
+## Points de reprise
+
+- **Un message arrivé pendant que votre agent lit un point manque aux nouveautés du suivant.** `since_previous_checkpoint` et `muted_since_previous_checkpoint` partent du moment où l'agent clôt le point précédent, pas de celui où il l'a lu. Un message qui attend quelqu'un reste dans `visum to-handle`, et dans la liste d'attente donnée avec le point.
+
 ## Connecteurs
 
 - **Microsoft 365 ne lit aucun verdict DMARC, et IMAP n'en lit un qu'une fois `IMAP_AUTHSERV_ID` nommant le serveur de son fournisseur** : sans lui, les champs du courriel posés par l'expéditeur (identifiant de liste, envoi automatique, importance…) y sont aussi ignorés, dans `message show` comme dans les règles de suivi ([Champs typés d'un courriel](REFERENCE.fr.md#champs-typés-dun-courriel) ; [réglage IMAP](CONNECTEUR_IMAP.md#nommer-le-serveur-qui-contrôle-dmarc)). Pour Microsoft 365, jusqu'à vérification sur un tenant de test.
