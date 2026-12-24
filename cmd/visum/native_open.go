@@ -60,7 +60,7 @@ func openNativeOn(rt runtimeConfig, internal string, argv []string, globals glob
 		}
 	}
 	return nativeRead{rt: rt, db: db, conf: conf, now: now, gateWarnings: warnings,
-		claims: &approvalClaims{}, clientKey: keyRec}, nil
+		clientKey: keyRec}, nil
 }
 
 // nativeFailure is the failure a read answers when its database cannot be opened: the error's own refusal when it

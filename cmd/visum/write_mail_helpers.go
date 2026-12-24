@@ -349,6 +349,9 @@ func checkBridgeApprovalReadOnly(ctx context.Context, native nativeRead, thread,
 		if err := native.db.RequireBridgeDesignations(ctx, designations, nil); err != nil {
 			return mailApprovalRefused(err)
 		}
+		if err := native.db.CheckCitedApproval(ctx, *cached, nowISO(native), tr); err != nil {
+			return mailApprovalRefused(err)
+		}
 		used, err := native.db.ApprovalUsedForMail(ctx, cached.ID, propID)
 		if err != nil {
 			return core.ApprovalEvidence{}, nil, nil, err
@@ -378,6 +381,10 @@ func checkBridgeApprovalReadOnly(ctx context.Context, native nativeRead, thread,
 		return core.ApprovalEvidence{}, nil, nil, refusal
 	}
 	if err := native.db.RequireBridgeDesignations(ctx, designations, msg); err != nil {
+		return mailApprovalRefused(err)
+	}
+	said := store.ApprovalRecord{Source: core.ApprovalSourceBridge, SaidAt: &check.SaidAt}
+	if err := native.db.CheckCitedApproval(ctx, said, nowISO(native), tr); err != nil {
 		return mailApprovalRefused(err)
 	}
 	th := thread

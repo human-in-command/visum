@@ -80,8 +80,8 @@ type DB struct {
 	reach *core.Reach
 	// reachMemory cuts the styles to the reach too, for the commands over that memory (reach_memory.go).
 	reachMemory bool
-	// scopedClaims are the approvals this call claimed for a client key with a reach (#794).
-	scopedClaims map[int64]bool
+	// callClaims are the approvals this call claimed for its write (#742, #794).
+	callClaims   map[int64]bool
 	reachWriting bool
 	// wakeupView is whose wake-ups the call reads (wakeup_view.go), the main path by default.
 	wakeupView WakeupView

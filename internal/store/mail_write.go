@@ -275,7 +275,7 @@ func (d *DB) ApprovalByThreadMsg(ctx context.Context, thread, message int64) (*A
 // ApprovalUsedForMail reports whether a `parole.id` already authorized another proposal, mail or gated write
 // (`parole_deja_utilisee`, #742).
 func (d *DB) ApprovalUsedForMail(ctx context.Context, paroleID int64, proposalID *int64) (bool, error) {
-	if paroleID == 0 || d.scopedClaims[paroleID] {
+	if paroleID == 0 || d.callClaims[paroleID] {
 		return false, nil
 	}
 	used := false

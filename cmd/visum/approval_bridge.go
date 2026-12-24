@@ -49,9 +49,18 @@ func readBridgeReply(native nativeRead, thread int64) func(context.Context, int6
 	}
 }
 
-// bridgeApproval verifies the approval of one bridge message: the stored row, or the failure to answer (a refusal
-// included, after the bridge answer was recorded).
+// bridgeApproval verifies the bridge message a write cites, and claims it for the write: recent and used once.
 func bridgeApproval(native nativeRead, thread, message int64) (store.ApprovalRecord, error) {
+	record, err := verifiedBridgeApproval(native, thread, message)
+	if err != nil || native.db.Reach() != nil { // a key with a reach claimed it as it verified
+		return record, err
+	}
+	return record, native.db.ClaimCitedApproval(context.Background(), record, nowISO(native), native.rt.tr)
+}
+
+// verifiedBridgeApproval verifies the approval of one bridge message: the stored row, or the failure to answer (a
+// refusal included, after the bridge answer was recorded).
+func verifiedBridgeApproval(native nativeRead, thread, message int64) (store.ApprovalRecord, error) {
 	if core.ApprovalControlFor(native.db.Reach() != nil, core.ApprovalAskBridge) == core.ControlScopedBridge {
 		return scopedBridgeApproval(context.Background(), native, thread, message, false)
 	}
@@ -124,7 +133,7 @@ func approvalVerifyVerb(native nativeRead, v *leafValues, internal string, wantJ
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	record, err := bridgeApproval(native, plan.Thread, plan.Message)
+	record, err := verifiedBridgeApproval(native, plan.Thread, plan.Message)
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}

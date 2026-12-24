@@ -43,7 +43,7 @@ func (d *DB) CheckScopedBridgeApproval(ctx context.Context, req BridgeApprovalRe
 	used := false
 	if record.ID != 0 {
 		if err := d.readConn(ctx, func(c *sql.Conn) error {
-			used, err = d.scopedApprovalRowUsedOnConn(ctx, c, record.ID)
+			used, err = d.approvalSpentOnConn(ctx, c, record.ID)
 			return err
 		}); err != nil {
 			return ApprovalRecord{}, err
@@ -69,14 +69,14 @@ func (d *DB) CheckScopedBridgeApproval(ctx context.Context, req BridgeApprovalRe
 			record.ID = id
 		}
 		// again inside the transaction: two concurrent commands never both use it
-		used, err := d.scopedApprovalRowUsedOnConn(ctx, c, record.ID)
+		used, err := d.approvalSpentOnConn(ctx, c, record.ID)
 		if err != nil {
 			return err
 		}
 		if used {
 			return refused
 		}
-		return d.claimScopedApprovalOnConn(ctx, c, record.ID, req.Now)
+		return d.claimApprovalOnConn(ctx, c, record.ID, req.Now)
 	})
 	if err != nil {
 		return ApprovalRecord{}, err

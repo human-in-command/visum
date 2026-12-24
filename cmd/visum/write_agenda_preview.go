@@ -100,7 +100,7 @@ func checkBridgeApprovalDryRun(ctx context.Context, native nativeRead, thread, m
 		return store.ApprovalRecord{}, err
 	}
 	if record.CheckStatus == core.ApprovalStatusVerified {
-		return record, nil
+		return record, native.db.CheckCitedApproval(ctx, record, nowISO(native), tr)
 	}
 	expected, err := bridgeSetting(native, "owner_author")
 	if err != nil {

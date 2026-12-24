@@ -1,5 +1,5 @@
 // The single use of the owner's approval (#742): an approval verified for a gated write is claimed in `parole_usage`
-// before the write runs, and the claim is dropped when the command then fails. Whether an approval was already used
+// as it is verified, and the claim is dropped when the command then fails. Whether an approval was already used
 // reads every write it can back: a claim, a proposal decision, a mail send, a switch of signature mark. The rules are
 // the pure core's (`core.ApprovalUseRefusals`); this file runs the SQL around them.
 
@@ -10,6 +10,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+
+	"github.com/human-in-command/visum/internal/core"
 )
 
 // approvalUsedQueries each find one write an approval already backs: a claim of a gated write, an answer to a
@@ -42,24 +44,10 @@ func approvalClaimedOnConn(ctx context.Context, c *sql.Conn, approvalID int64) (
 	return row != nil, err
 }
 
-// ApprovalUsedAnywhere reports whether the approval already backs a write of any kind: it then authorizes no other.
-func (d *DB) ApprovalUsedAnywhere(ctx context.Context, approvalID int64) (bool, error) {
-	if d.scopedClaims[approvalID] {
-		return false, nil
-	}
-	used := false
-	err := d.readConn(ctx, func(c *sql.Conn) error {
-		var err error
-		used, err = approvalUsedOnConn(ctx, c, approvalID)
-		return err
-	})
-	return used, err
-}
-
 // ApprovalClaimed reports whether a gated write (`parole_usage`) already used the approval: the proposal, mail and
 // mark paths, which keep their own links, refuse it too.
 func (d *DB) ApprovalClaimed(ctx context.Context, approvalID int64) (bool, error) {
-	if d.scopedClaims[approvalID] {
+	if d.callClaims[approvalID] {
 		return false, nil
 	}
 	claimed := false
@@ -67,28 +55,6 @@ func (d *DB) ApprovalClaimed(ctx context.Context, approvalID int64) (bool, error
 		var err error
 		claimed, err = approvalClaimedOnConn(ctx, c, approvalID)
 		return err
-	})
-	return claimed, err
-}
-
-// ClaimApproval claims the approval for one gated write, in one BEGIN IMMEDIATE transaction: false, nothing written,
-// when it already backs a write, so two concurrent commands never both use it.
-func (d *DB) ClaimApproval(ctx context.Context, approvalID int64, command, now string) (bool, error) {
-	if d.scopedClaims[approvalID] {
-		return true, nil // claimed when the key with a reach cited it
-	}
-	claimed := false
-	err := d.tx(ctx, func(c *sql.Conn) error {
-		used, err := approvalUsedOnConn(ctx, c, approvalID)
-		if err != nil || used {
-			return err
-		}
-		if _, err := c.ExecContext(ctx, "INSERT INTO parole_usage (parole_id, commande, le) VALUES (?,?,?)",
-			approvalID, command, now); err != nil {
-			return fmt.Errorf("claim the approval #%d: %w", approvalID, err)
-		}
-		claimed = true
-		return nil
 	})
 	return claimed, err
 }
@@ -102,4 +68,35 @@ func (d *DB) ReleaseApproval(ctx context.Context, approvalID int64) error {
 		}
 		return nil
 	})
+}
+
+// CheckCitedApproval refuses a verified approval too old to be cited, or already spent. Nothing is written.
+func (d *DB) CheckCitedApproval(ctx context.Context, record ApprovalRecord, now string, tr *core.Translator) error {
+	return d.readConn(ctx, func(c *sql.Conn) error { return d.citedApprovalOnConn(ctx, c, record, now, tr) })
+}
+
+// ClaimCitedApproval is CheckCitedApproval then the claim for this call, in one BEGIN IMMEDIATE transaction, so two
+// concurrent commands never both use the approval.
+func (d *DB) ClaimCitedApproval(ctx context.Context, record ApprovalRecord, now string, tr *core.Translator) error {
+	return d.tx(ctx, func(c *sql.Conn) error {
+		if err := d.citedApprovalOnConn(ctx, c, record, now, tr); err != nil {
+			return err
+		}
+		return d.claimApprovalOnConn(ctx, c, record.ID, now)
+	})
+}
+
+func (d *DB) citedApprovalOnConn(ctx context.Context, c *sql.Conn, record ApprovalRecord, now string,
+	tr *core.Translator) error {
+	used := false
+	if record.ID != 0 {
+		var err error
+		if used, err = d.approvalSpentOnConn(ctx, c, record.ID); err != nil {
+			return err
+		}
+	}
+	if refusals := core.ApprovalUseRefusals(record.Row(), used, now, tr); len(refusals) > 0 {
+		return core.NewRefusals(refusals...)
+	}
+	return nil
 }
