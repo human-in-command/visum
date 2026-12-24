@@ -28,14 +28,14 @@ var reachExempt = map[string][]string{
 	},
 	"memory shared by every space, whose lists are not cut to a reach": {
 		"group add", "group list", "group member", "group show", "log add", "log list", "repo complete", "repo list",
-		"repo qualify", "repo show", "topic list", "topic repo", "topic set",
+		"repo qualify", "repo show", "topic repo", "topic set",
 	},
 	"decides what the agent may do or how it learns, for the whole installation": {
 		"approval list", "approval verify", "auto resume", "follow list", "follow priority",
 		"follow remove", "follow set", "follow test", "learning ignore", "learning mark-done", "learning postpone",
 		"learning reset", "learning signals", "mandate confirm", "mandate list", "mandate refuse", "mandate review",
 		"mandate revoke", "mandate set", "mandate suggestions", "mandate topics", "mode matrix", "phase set",
-		"phase show", "wakeup incoming", "wakeup pace list", "wakeup pace set", "wakeup pace stop",
+		"phase show", "topic scope", "wakeup incoming", "wakeup pace list", "wakeup pace set", "wakeup pace stop",
 	},
 	"collection and upkeep cover every account": {
 		"collect", "collection backfill-accounts", "collection fill-gaps", "collection history", "collection seed",

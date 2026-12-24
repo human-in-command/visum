@@ -49,7 +49,7 @@ var (
 		"personne_distincte", "rule", "rule_shown", "embedding_objet", "embedding_passage", "rule_target", "wake_pace",
 		"qualification_differee", "client_key", "piece_fichier", "parole_usage",
 		"client_key_reach", "mail_mark", "message_claim", "wake_subscription", "client_key_wake",
-		"client_key_checkpoint"}
+		"client_key_checkpoint", "sujet_espace"}
 )
 
 // fixedNow is the clock of the migrations under test.

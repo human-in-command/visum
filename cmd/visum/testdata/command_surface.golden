@@ -4554,6 +4554,8 @@ positional arguments:
   list                  known topics and their scope
   repo                  link a topic to a repository (rank 1 = primary; several repositories
                         possible)
+  scope                 attach a topic to spaces, or make it shared again (owner's approval
+                        required)
   set                   create or update a topic
 
 options:
@@ -4565,10 +4567,11 @@ visum: error: the following arguments are required: <verb>
 Verbs of `topic`:
   list                  known topics and their scope
   repo                  link a topic to a repository
+  scope                 attach a topic to spaces, or make it shared again
   set                   create or update a topic
 $ visum topic nope
 [exit 2]
-visum: error: argument <verb>: invalid choice: 'nope' (choose from list, repo, set)
+visum: error: argument <verb>: invalid choice: 'nope' (choose from list, repo, scope, set)
   fix: `visum --help`, `visum <object> <verb> --help`
 $ visum --json topic nope
 [exit 2]
@@ -4580,7 +4583,7 @@ $ visum --json topic nope
   "exit": 2,
   "family": "usage",
   "message": "Invalid arguments or command.",
-  "reason": "argument <verb>: invalid choice: 'nope' (choose from list, repo, set)",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from list, repo, scope, set)",
   "fix": "`visum --help`, `visum <object> <verb> --help`"
  }
 }
@@ -4615,6 +4618,21 @@ options:
   --approval APPROVAL                         the owner's approval: where and when they said yes
                                               (e.g. "notes <id>", "phone call, 12/07"); verified
                                               only with [approval] verify
+$ visum topic scope --help
+[exit 0]
+usage: visum topic scope [-h] [--space SPACE] [--clear] --approval APPROVAL slug
+
+attach a topic to spaces, or make it shared again (owner's approval required)
+
+positional arguments:
+  slug                  topic (id, slug or label)
+
+options:
+  -h, --help            show this help message and exit
+  --space SPACE         attach the topic to this space (repeat for several)
+  --clear               attach it to no space: every key may name it again
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
 $ visum topic set --help
 [exit 0]
 usage: visum topic set [-h] [--caption CAPTION]
