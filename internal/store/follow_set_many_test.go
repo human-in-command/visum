@@ -25,7 +25,7 @@ func TestFollowSetManyWritesOneRulePerPersonUnderOneApproval(t *testing.T) {
 	seedPerson(t, db, 2, "acc-2", "Blair Sample")
 	seedFollowApproval(t, db, 4)
 	got, err := db.FollowSetMany(context.Background(), []core.FollowTarget{senderTargetOf(1), senderTargetOf(2)},
-		"mute", nil, 0, 4, "owner", "2026-12-20T08:00:00Z")
+		"mute", nil, 0, 4, "titulaire", "2026-12-20T08:00:00Z")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestFollowSetManyWritesNothingWhenOneTargetIsRefused(t *testing.T) {
 	seedPerson(t, db, 1, "acc-1", "Alex Example")
 	seedFollowApproval(t, db, 4)
 	_, err := db.FollowSetMany(context.Background(), []core.FollowTarget{senderTargetOf(1), {Axis: "sender"}},
-		"mute", nil, 0, 4, "owner", "2026-12-20T08:00:00Z")
+		"mute", nil, 0, 4, "titulaire", "2026-12-20T08:00:00Z")
 	if err == nil {
 		t.Fatal("a target that says nothing is accepted")
 	}
@@ -59,7 +59,7 @@ func TestFollowConfirmRecordsTheApprovalOnTheRule(t *testing.T) {
 		Field{Name: "id", Value: int64(1)}, Field{Name: "axe", Value: "sender"},
 		Field{Name: "personne_id", Value: int64(1)}, Field{Name: "niveau", Value: "mute"},
 		Field{Name: "valide_du", Value: "2026-11-01T08:00:00Z"}, Field{Name: "origine", Value: core.FollowOriginDefault})
-	lines, err := db.FollowConfirm(context.Background(), []int64{1}, 4, "owner")
+	lines, err := db.FollowConfirm(context.Background(), []int64{1}, 4, "titulaire")
 	if err != nil || len(lines) != 1 {
 		t.Fatalf("confirm: %+v err %v", lines, err)
 	}
@@ -75,6 +75,7 @@ func TestFollowConfirmRecordsTheApprovalOnTheRule(t *testing.T) {
 func TestFollowListShowsApprovalOfRulesConfirmedBeforeTheColumn(t *testing.T) {
 	db := openTestDB(t)
 	seedPerson(t, db, 1, "acc-1", "Alex Example")
+	seedFollowApproval(t, db, 6)
 	insertRow(t, db, "follow_rule",
 		Field{Name: "id", Value: int64(2)}, Field{Name: "axe", Value: "sender"},
 		Field{Name: "personne_id", Value: int64(1)}, Field{Name: "niveau", Value: "mute"},

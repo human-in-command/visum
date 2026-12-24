@@ -25,6 +25,13 @@ type mailFieldsAccountReport struct {
 	remaining int
 }
 
+type mailFieldsCountReport struct {
+	selected   int
+	sealed     int
+	perAccount []mailFieldsPlan
+	message    string
+}
+
 type mailFieldsReport struct {
 	dryRun     bool
 	backup     *string
@@ -54,9 +61,20 @@ func messageRefetchMailFieldsVerb(native nativeRead, v *leafValues, internal str
 	if !ok {
 		return code
 	}
+	if v.flag("compter") && v.flag("appliquer") { //nolint:misspell // internal dest names
+		reason := native.rt.tr.T("msg.services_mail.mail_fields_count_apply")
+		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
+	}
 	accounts, code, done := refetchClassAccounts(native, v, internal, wantJSON, stdout, stderr)
 	if done {
 		return code
+	}
+	if v.flag("compter") { //nolint:misspell // internal dest name
+		count, err := runRefetchMailFieldsCount(ctx, native, accounts, since, limit)
+		if err != nil {
+			return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+		}
+		return succeed(native, internal, mailFieldsCountValue(count), nil, wantJSON, stdout, stderr)
 	}
 	report, err := runRefetchMailFields(ctx, native, accounts, since, limit, budget, v.flag("appliquer")) //nolint:misspell // internal dest name
 	if err != nil {
@@ -81,17 +99,17 @@ func mailFieldsBudget(native nativeRead, v *leafValues, internal string, wantJSO
 
 // only an account holding a chosen mail is opened (a messaging account without e-mail is never touched)
 // one backup under --apply, before any write; the budget is shared by the whole run
-func runRefetchMailFields(ctx context.Context, native nativeRead, accounts []core.Compte,
-	since string, limit int, budget time.Duration, apply bool) (mailFieldsReport, error) {
-	report := mailFieldsReport{dryRun: !apply}
+func selectRefetchMailFields(ctx context.Context, native nativeRead, accounts []core.Compte,
+	since string, limit int) ([]mailFieldsPlan, int, error) {
 	seen := map[int64]bool{}
 	var plans []mailFieldsPlan
+	sealed := 0
 	for _, account := range accounts {
-		lines, sealed, err := native.db.MailFieldLines(ctx, account.Provider, accountIDOf(native, account))
+		lines, accountSealed, err := native.db.MailFieldLines(ctx, account.Provider, accountIDOf(native, account))
 		if err != nil {
-			return mailFieldsReport{}, err
+			return nil, 0, err
 		}
-		report.sealed += sealed
+		sealed += accountSealed
 		fresh := make([]core.RefetchMailLine, 0, len(lines))
 		for _, line := range lines {
 			if !seen[line.ID] {
@@ -105,8 +123,53 @@ func runRefetchMailFields(ctx context.Context, native nativeRead, accounts []cor
 		for _, line := range chosen {
 			seen[line.ID] = true
 		}
-		report.selected += len(chosen)
 		plans = append(plans, mailFieldsPlan{account: account, chosen: chosen})
+	}
+	return plans, sealed, nil
+}
+
+func runRefetchMailFieldsCount(ctx context.Context, native nativeRead, accounts []core.Compte,
+	since string, limit int) (mailFieldsCountReport, error) {
+	plans, sealed, err := selectRefetchMailFields(ctx, native, accounts, since, limit)
+	if err != nil {
+		return mailFieldsCountReport{}, err
+	}
+	report := mailFieldsCountReport{sealed: sealed, perAccount: plans}
+	for _, plan := range plans {
+		report.selected += len(plan.chosen)
+	}
+	report.message = native.rt.tr.T("msg.services_mail.mail_fields_count", core.IntParam("n", int64(report.selected))) //nolint:misspell // param name
+	return report, nil
+}
+
+func mailFieldsCountValue(report mailFieldsCountReport) core.Value {
+	perAccount := make([]core.Value, len(report.perAccount))
+	for i, plan := range report.perAccount {
+		perAccount[i] = objectOf(
+			fld("compte", core.StringValue(plan.account.Slug)), //nolint:misspell // internal key, translated at the boundary
+			fld("connecteur", core.StringValue(plan.account.Provider)),
+			fld("selectionnes", core.IntValue(int64(len(plan.chosen)))), //nolint:misspell // internal key
+		)
+	}
+	return objectOf(
+		fld("count_only", core.BoolValue(true)),
+		fld("selectionnes", core.IntValue(int64(report.selected))), //nolint:misspell // internal key
+		fld("scellees", core.IntValue(int64(report.sealed))),
+		fld("par_compte", core.ListValue(perAccount)),    //nolint:misspell // internal key
+		fld("message", core.StringValue(report.message)), //nolint:misspell // internal key
+	)
+}
+
+func runRefetchMailFields(ctx context.Context, native nativeRead, accounts []core.Compte,
+	since string, limit int, budget time.Duration, apply bool) (mailFieldsReport, error) {
+	report := mailFieldsReport{dryRun: !apply}
+	plans, sealed, err := selectRefetchMailFields(ctx, native, accounts, since, limit)
+	if err != nil {
+		return mailFieldsReport{}, err
+	}
+	report.sealed = sealed
+	for _, plan := range plans {
+		report.selected += len(plan.chosen)
 	}
 	for i := range plans {
 		conn, err := openTrialConnector(ctx, native, plans[i].account.Provider, &plans[i].account)
@@ -208,6 +271,7 @@ func mailFieldsReportValue(report mailFieldsReport) core.Value {
 func mailFieldsOptions() []optDecl {
 	options := refetchOptions("arg.message relire-champs-mail", true)
 	budget := optDecl{flag: "--budget-seconds", dest: "budget", kind: optInt, help: "arg.message relire-champs-mail.budget", metavar: "SECONDS"} //nolint:misspell // internal dest name
+	count := optDecl{flag: "--count", dest: "compter", kind: optFlag, help: "arg.message relire-champs-mail.compter"}                            //nolint:misspell // internal dest name
 	// The budget stands before --apply, which closes the list.
-	return slices.Insert(options, len(options)-1, budget)
+	return slices.Insert(options, len(options)-1, budget, count)
 }
