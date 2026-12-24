@@ -15,6 +15,7 @@ import (
 
 type CheckpointExtras struct {
 	Label            string
+	ReadAt           string
 	Since            SinceCheckpoint
 	TodayAgenda      []TodayAgendaEntry
 	MorningPoint     *AgendaMorningPointResult
@@ -106,7 +107,7 @@ type WeeklyReviewBlock struct {
 }
 
 func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHandleOptions, label string, channels map[int64]ChannelRow) (*CheckpointExtras, error) {
-	extras := &CheckpointExtras{Label: label}
+	extras := &CheckpointExtras{Label: label, ReadAt: opts.NowISO}
 	now, err := core.ParseUTC(opts.NowISO)
 	if err != nil {
 		return nil, err
@@ -118,17 +119,17 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 	var signaled map[int64]*SignaledWakeup
 	var dueRows []TriageRow
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		borne, err := d.checkpointBound(ctx, c, now, opts.Location)
+		borne, first, err := d.checkpointBound(ctx, c, now, opts.Location)
 		if err != nil {
 			return err
 		}
 		extras.Since.SinceLocal = textValue(localPtr(borne, opts.Location))
-		chosen, signals, err := d.sinceChosenPairs(ctx, c, pairs, opts.Limit, borne)
+		chosen, signals, err := d.sinceChosenPairs(ctx, c, pairs, opts.Limit, borne, first)
 		if err != nil {
 			return err
 		}
 		sinceChosen, signaled = chosen, signals
-		if extras.Muted, err = d.mutedSince(ctx, c, pairs, borne); err != nil {
+		if extras.Muted, err = d.mutedSince(ctx, c, pairs, borne, first); err != nil {
 			return err
 		}
 		agenda, err := shownTodayAgenda(ctx, c, now, opts.Location, opts.Space)
@@ -219,10 +220,10 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 	return d.reachCheckpointExtras(extras), nil
 }
 
-func (d *DB) checkpointBound(ctx context.Context, c *sql.Conn, now time.Time, loc *time.Location) (string, error) {
+func (d *DB) checkpointBound(ctx context.Context, c *sql.Conn, now time.Time, loc *time.Location) (string, bool, error) {
 	cursor, err := d.callerCursorOnConn(ctx, c)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	previous := ""
 	if cursor.previous != nil {
@@ -231,16 +232,17 @@ func (d *DB) checkpointBound(ctx context.Context, c *sql.Conn, now time.Time, lo
 	creationRow, err := oneRow(ctx, c,
 		"SELECT MIN(cree_le) AS d FROM (SELECT cree_le FROM reglage UNION ALL SELECT cree_le FROM curseur UNION ALL SELECT cree_le FROM passe)")
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	creation := ""
 	if creationRow != nil {
 		creation = rowString(creationRow, "d")
 	}
-	return core.BoundSinceCheckpoint(previous, now, loc, creation)
+	bound, err := core.BoundSinceCheckpoint(previous, now, loc, creation)
+	return bound, previous == "", err
 }
 
-func (d *DB) sinceChosenPairs(ctx context.Context, c *sql.Conn, pairs []TriagePair, limit int, borne string) ([]TriagePair, map[int64]*SignaledWakeup, error) {
+func (d *DB) sinceChosenPairs(ctx context.Context, c *sql.Conn, pairs []TriagePair, limit int, borne string, first bool) ([]TriagePair, map[int64]*SignaledWakeup, error) {
 	signaled := map[int64]*SignaledWakeup{}
 	bound, err := core.ParseUTC(borne)
 	if err != nil {
@@ -255,7 +257,7 @@ func (d *DB) sinceChosenPairs(ctx context.Context, c *sql.Conn, pairs []TriagePa
 			continue
 		}
 		created, err := core.ParseUTC(*pair.Message.CreatedAt)
-		if err != nil || !created.After(bound) {
+		if err != nil || !core.ArrivedSince(created, bound, first) {
 			continue
 		}
 		chosen = append(chosen, pair)

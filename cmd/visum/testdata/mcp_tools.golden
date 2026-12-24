@@ -1317,12 +1317,17 @@ register a known conversation (e.g. the owner's notes chat, by its external id)
 checkpoint_close: visum checkpoint close [checkpoint close]
 close a checkpoint (a configured time such as 13:00, or current, the default): advances `point_precedent` and marks automatic sends as reported; no-op if already closed
  checkpoint flag="--checkpoint" kind=2 variadic=false optional=false required=false
+ read-at flag="--read-at" kind=2 variadic=false optional=false required=false
 {
  "type": "object",
  "properties": {
   "checkpoint": {
    "type": "string",
    "description": "checkpoint to close (its id)"
+  },
+  "read-at": {
+   "type": "string",
+   "description": "UTC instant the checkpoint was read (`read_at`); default: now"
   }
  },
  "additionalProperties": false

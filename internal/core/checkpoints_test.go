@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -292,5 +293,50 @@ func TestResolveCheckpointArgAndRefusals(t *testing.T) {
 	}
 	if _, ok := ResolveCheckpointArg(nil, "19h", now, loc); ok {
 		t.Error("nil table must refuse non-default time 19h")
+	}
+}
+
+func TestParseReadAtRefusesWhatIsNotAPastInstant(t *testing.T) {
+	now := mustParseUTC(t, "2026-12-24T10:00:05Z")
+	previous := "2026-12-24T09:00:00Z"
+	at, err := ParseReadAt("2026-12-24T10:00:00Z", now, &previous)
+	if err != nil || ToUTCISO(at) != "2026-12-24T10:00:00Z" {
+		t.Fatalf("a read between the cursor and now: %v %v", at, err)
+	}
+	if _, err := ParseReadAt("2026-12-24T10:00:05Z", now, nil); err != nil {
+		t.Errorf("the read at now is allowed: %v", err)
+	}
+	if _, err := ParseReadAt("2026-12-24T09:00:00Z", now, &previous); err != nil {
+		t.Errorf("the read at the cursor is allowed: %v", err)
+	}
+	if _, err := ParseReadAt("2026-12-24T10:00:06Z", now, nil); !errors.Is(err, ErrReadAtFuture) {
+		t.Errorf("a read after now: %v", err)
+	}
+	if _, err := ParseReadAt("2026-12-24T08:59:59Z", now, &previous); !errors.Is(err, ErrReadAtBeforePrevious) {
+		t.Errorf("a read before the cursor: %v", err)
+	}
+	for _, text := range []string{"", "junk"} {
+		if _, err := ParseReadAt(text, now, nil); !errors.Is(err, ErrReadAtInvalid) {
+			t.Errorf("%q: %v", text, err)
+		}
+	}
+}
+
+func TestArrivedSinceKeepsTheSecondOfTheBaseOnlyOnTheFirstPoint(t *testing.T) {
+	bound := mustParseUTC(t, "2026-12-24T10:00:00Z")
+	same := bound
+	earlier := bound.Add(-time.Second)
+	later := bound.Add(time.Second)
+	if !ArrivedSince(same, bound, true) {
+		t.Error("the first point counts a message stored in the second of the base")
+	}
+	if ArrivedSince(earlier, bound, true) {
+		t.Error("the first point counts a message stored before the base")
+	}
+	if ArrivedSince(same, bound, false) {
+		t.Error("a later point counts a message at its own cursor twice")
+	}
+	if !ArrivedSince(later, bound, false) || !ArrivedSince(later, bound, true) {
+		t.Error("a message after the bound is news of every point")
 	}
 }

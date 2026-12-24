@@ -8,6 +8,7 @@ import (
 // The append order is the reference order.
 func appendCheckpointBlocks(obj *core.OrderedObject, extras *store.CheckpointExtras, native nativeRead) {
 	obj.Set("point", core.StringValue(extras.Label))
+	obj.Set("read_at", core.StringValue(extras.ReadAt))
 	if len(extras.Paces) > 0 {
 		values := make([]core.Value, len(extras.Paces))
 		for i, pace := range extras.Paces {

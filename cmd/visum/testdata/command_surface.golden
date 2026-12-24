@@ -1071,7 +1071,7 @@ $ visum --json checkpoint nope
 }
 $ visum checkpoint close --help
 [exit 0]
-usage: visum checkpoint close [-h] [--checkpoint HH:MM|current]
+usage: visum checkpoint close [-h] [--checkpoint HH:MM|current] [--read-at ISO]
 
 close a checkpoint (a configured time such as 13:00, or current, the default): advances
 `point_precedent` and marks automatic sends as reported; no-op if already closed
@@ -1079,6 +1079,7 @@ close a checkpoint (a configured time such as 13:00, or current, the default): a
 options:
   -h, --help                  show this help message and exit
   --checkpoint HH:MM|current  checkpoint to close (its id)
+  --read-at ISO               UTC instant the checkpoint was read (`read_at`); default: now
 $ visum checkpoint list --help
 [exit 0]
 usage: visum checkpoint list [-h]

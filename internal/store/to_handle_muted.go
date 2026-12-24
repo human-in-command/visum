@@ -20,6 +20,10 @@ type MutedByRule struct {
 }
 
 func mutedCounts(pairs []TriagePair, bound string) []MutedByRule {
+	return mutedCountsSince(pairs, bound, false)
+}
+
+func mutedCountsSince(pairs []TriagePair, bound string, first bool) []MutedByRule {
 	after, err := core.ParseUTC(bound)
 	if err != nil {
 		return nil
@@ -32,7 +36,7 @@ func mutedCounts(pairs []TriagePair, bound string) []MutedByRule {
 			continue
 		}
 		created, err := core.ParseUTC(*pair.Message.CreatedAt)
-		if err == nil && created.After(after) {
+		if err == nil && core.ArrivedSince(created, after, first) {
 			counts[*state.Rule.ID]++
 		}
 	}
@@ -44,8 +48,8 @@ func mutedCounts(pairs []TriagePair, bound string) []MutedByRule {
 	return out
 }
 
-func (d *DB) mutedSince(ctx context.Context, c *sql.Conn, pairs []TriagePair, bound string) ([]MutedByRule, error) {
-	out := mutedCounts(pairs, bound)
+func (d *DB) mutedSince(ctx context.Context, c *sql.Conn, pairs []TriagePair, bound string, first bool) ([]MutedByRule, error) {
+	out := mutedCountsSince(pairs, bound, first)
 	if d.reach != nil {
 		return out, nil
 	}
