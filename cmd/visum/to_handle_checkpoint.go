@@ -4,6 +4,8 @@
 package main
 
 import (
+	"context"
+
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -55,7 +57,10 @@ func appendCheckpointBlocks(obj *core.OrderedObject, extras *store.CheckpointExt
 	}
 	obj.Set("mandats_proposes", core.ListValue(proposed)) //nolint:misspell // internal key, translated at the boundary
 	reports := make([]core.Value, len(extras.AutoReports))
+	// a trial database stores its sends as real ones; nothing left, as `send` answered (#956)
+	trial, err := trialDatabase(context.Background(), native)
 	for i, report := range extras.AutoReports {
+		report.Simulated = report.Simulated || (err == nil && trial)
 		reports[i] = autoReportValue(report)
 	}
 	obj.Set("comptes_rendus_envois_auto", core.ListValue(reports))                                      //nolint:misspell // internal key, translated at the boundary
