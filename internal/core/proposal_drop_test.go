@@ -42,28 +42,15 @@ func TestProposalDroppedSettlementReason(t *testing.T) {
 	}
 }
 
-func TestDroppedDraftReasonKeepsItsWordsOutOfEveryCode(t *testing.T) {
-	words := "settled by phone: covered_by_reply #9, burst_of_send #3\ncase_closed #2, proposal #7, seen_per_owner"
-	reason := Settlement{Code: ReasonProposalDropped, Words: words}.Reason(5)
-	if reason != "proposal_dropped #5: "+words {
-		t.Fatalf("composed reason = %q", reason)
+func TestDroppedProposalIDReadsTheExactCodeOnly(t *testing.T) {
+	if id, ok := DroppedProposalID("proposal_dropped #42"); !ok || id != 42 {
+		t.Errorf("exact code = %d, %v", id, ok)
 	}
-	id, coded, ok := DroppedReasonWords(reason)
-	if !ok || id != 5 || coded != "proposal_dropped #5" {
-		t.Errorf("read back = %d, %q, %v", id, coded, ok)
-	}
-	for name, read := range map[string]func(string) (int64, bool){"covered": CoveringIDFromReason,
-		"case": CaseIDFromReason, "burst": BurstSendIDFromReason, "proposal": ProposalIDFromReason} {
-		if got, found := read(reason); found {
-			t.Errorf("%s: the words are read as a code (#%d)", name, got)
-		}
-	}
-	if bare := (Settlement{Code: ReasonProposalDropped}).Reason(5); bare != "proposal_dropped #5" {
-		t.Errorf("without words = %q", bare)
-	}
-	for _, other := range []string{"proposal_dropped #5", "proposal_refused #5", "my note: proposal_dropped #5: x"} {
-		if _, _, ok := DroppedReasonWords(other); ok {
-			t.Errorf("%q holds no dropped draft words", other)
+	for _, other := range []string{"", "proposal_dropped", "proposal_dropped #", "proposal_dropped #5: words",
+		"proposal_dropped #5\n", " proposal_dropped #5", "proposal_refused #5", "proposal #5",
+		"my note: proposal_dropped #5", "proposal_dropped #99999999999999999999"} {
+		if id, ok := DroppedProposalID(other); ok {
+			t.Errorf("%q is read as the drop of #%d", other, id)
 		}
 	}
 }

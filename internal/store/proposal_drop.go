@@ -69,24 +69,27 @@ func dropReasonOnConn(ctx context.Context, c *sql.Conn, proposalID int64) (*stri
 	return textPtr(row, "apres"), nil
 }
 
-// statusReasonOnConn is a status reason as this caller may read it: the words of a dropped draft stay where the
-// draft itself is read, so a sealed or out of reach proposal keeps only the code and its number.
+// statusReasonOnConn is a status reason as `message show` gives it: after `proposal_dropped #N` come the words of
+// the drop, read from the journal and never stored with the status, so that a purge of the proposal takes them with
+// it. A caller who may not read the proposal (sealed, out of reach) gets the code alone.
 func statusReasonOnConn(ctx context.Context, c *sql.Conn, reason *string) (*string, error) {
 	if reason == nil {
 		return nil, nil
 	}
-	proposalID, coded, ok := core.DroppedReasonWords(*reason)
+	proposalID, ok := core.DroppedProposalID(*reason)
 	if !ok {
 		return reason, nil
 	}
 	row, err := oneRow(ctx, c, proposalShowRowSQL(), proposalID)
-	if err != nil {
-		return nil, err
+	if err != nil || row == nil {
+		return reason, err
 	}
-	if row == nil {
-		return &coded, nil
+	words, err := dropReasonOnConn(ctx, c, proposalID)
+	if err != nil || words == nil {
+		return reason, err
 	}
-	return reason, nil
+	full := *reason + ": " + *words
+	return &full, nil
 }
 
 // loadDroppableProposals loads every requested proposal in order and verifies all of them are
@@ -130,7 +133,7 @@ func (d *DB) DropProposals(ctx context.Context, in ProposalDropInput) ([]Proposa
 		if err != nil {
 			return err
 		}
-		settlement := core.Settlement{Status: in.MessageStatus, Code: core.ReasonProposalDropped, Words: in.Reason}
+		settlement := core.Settlement{Status: in.MessageStatus, Code: core.ReasonProposalDropped}
 		for _, row := range rows {
 			id := mustInt(row, "id")
 			if _, err := d.updateTracedOnConn(ctx, c, "proposition", id, in.By, 0,
