@@ -23,15 +23,22 @@ type agendaPersonInfo struct {
 
 // agendaPeopleInfo caches person records and the owner's addresses for one command read.
 type agendaPeopleInfo struct {
+	seal       *agendaSeal // for shownAgendaAttendees
+	sealRead   bool
 	cache      map[int64]agendaPersonInfo
 	ownerAddrs map[string]bool
 	nameIndex  map[string][]int64
 	loaded     bool
+	category   string // the category as the call is shown it (#930)
 }
 
 func newAgendaPeopleInfo(ctx context.Context, c *sql.Conn) (*agendaPeopleInfo, error) {
 	infos := &agendaPeopleInfo{
 		cache: map[int64]agendaPersonInfo{}, ownerAddrs: map[string]bool{},
+	}
+	var err error
+	if infos.category, err = shownCategoryOnConn(ctx, c); err != nil {
+		return nil, err
 	}
 	raw := ""
 	if setting, ok, err := agendaSettingOnConn(ctx, c, "adresses_titulaire"); err == nil && ok {
@@ -71,7 +78,7 @@ func (infos *agendaPeopleInfo) person(ctx context.Context, c *sql.Conn, personID
 		return cached, nil
 	}
 	info := agendaPersonInfo{facts: map[string]string{}}
-	row, err := oneRow(ctx, c, "SELECT categorie, est_titulaire FROM personne WHERE id=?", personID)
+	row, err := oneRow(ctx, c, "SELECT "+infos.category+" AS categorie, est_titulaire FROM personne WHERE id=?", personID)
 	if err != nil {
 		return info, err
 	}

@@ -92,7 +92,21 @@ func (d *DB) loadSearchFicheDocuments(ctx context.Context, c *sql.Conn, types []
 			if err != nil {
 				return nil, err
 			}
+			seal, err := agendaSealOnConn(ctx, c)
+			if err != nil {
+				return nil, err
+			}
+			if err := seal.loadOnConn(ctx, c); err != nil {
+				return nil, err
+			}
 			for _, row := range rows {
+				closed, err := seal.closesOnConn(ctx, c, rowIntValue(row, "id"))
+				if err != nil {
+					return nil, err
+				}
+				if closed {
+					continue // a closed event is found by nothing it says
+				}
 				add(core.EventDocument(rowIntValue(row, "id"), rowTextValue(row, "sujet"), rowTextValue(row, "organisateur_nom")))
 			}
 		}
@@ -239,7 +253,8 @@ func (d *DB) loadSearchPersonDocuments(ctx context.Context, c *sql.Conn, admitte
 		}
 	}
 	aliases := map[int64][]string{}
-	aliasRows, err := rowMap(ctx, c, "SELECT personne_id, alias FROM personne_alias ORDER BY personne_id, id")
+	aliasRows, err := rowMap(ctx, c, "SELECT personne_id, alias FROM personne_alias WHERE "+
+		d.shownElement(elementAlias, "id")+" ORDER BY personne_id, id")
 	if err != nil {
 		return err
 	}
@@ -271,7 +286,8 @@ func (d *DB) loadSearchPersonDocuments(ctx context.Context, c *sql.Conn, admitte
 		}
 	}
 	people, err := rowMap(ctx, c,
-		"SELECT id, nom, nature FROM personne WHERE archive_le IS NULL AND fusionnee_dans_id IS NULL ORDER BY id")
+		"SELECT id, nom, "+d.shownColumn("nature", "id", "'humain'")+" AS nature FROM personne "+
+			"WHERE archive_le IS NULL AND fusionnee_dans_id IS NULL ORDER BY id")
 	if err != nil {
 		return err
 	}

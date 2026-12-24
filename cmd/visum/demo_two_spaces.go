@@ -114,7 +114,9 @@ func fillDemoHome(ctx context.Context, db *store.DB, instant time.Time) error {
 	}
 	// Every conversation and meeting of the plain trial database belongs to the work account.
 	if err := db.Tx(ctx, func(ops core.StoreOps) error {
-		for _, query := range []string{"UPDATE canal SET compte_id=?", "UPDATE evenement SET compte_id=?"} {
+		// the addresses too, as a collection notes the account it read them from
+		for _, query := range []string{"UPDATE canal SET compte_id=?", "UPDATE evenement SET compte_id=?",
+			"UPDATE identite SET compte_id=?"} {
 			if _, err := ops.Exec(ctx, query, workID); err != nil {
 				return err
 			}
@@ -141,7 +143,8 @@ func demoHomeRows(ctx context.Context, db *store.DB, instant time.Time, ownerID,
 	identity := func(personID int64, mail string) error {
 		_, err := insertDemoRow(ctx, db, "identite",
 			field("personne_id", personID), field("systeme", demoSystem), field("type", "mail"),
-			field("valeur", mail), field("valide_du", isoAt(instant, -90*day)), field("espace_id", spaceID))
+			field("valeur", mail), field("valide_du", isoAt(instant, -90*day)), field("espace_id", spaceID),
+			field("compte_id", accountID))
 		return err
 	}
 	if err := identity(ownerID, demoHomeAddress); err != nil {

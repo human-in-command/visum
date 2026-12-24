@@ -125,7 +125,7 @@ func (d *DB) PersonIdentities(ctx context.Context, personRef string, byNameOnly 
 			}
 		}
 		query := "SELECT i.id, i.systeme, i.type, i.valeur, i.cree_le, c.slug AS compte, p.id AS pid, p.slug, p.nom " +
-			"FROM identite i JOIN personne p ON p.id=i.personne_id LEFT JOIN compte c ON c.id=i.compte_id WHERE i.valide_au IS NULL"
+			"FROM identite i JOIN personne p ON p.id=i.personne_id LEFT JOIN compte c ON c.id=i.compte_id WHERE i.valide_au IS NULL AND " + d.shownElement(elementIdentity, "i.id")
 		args := []any{}
 		if hasPerson {
 			query += " AND i.personne_id=?"

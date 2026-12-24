@@ -156,6 +156,10 @@ var reachViews = []reachView{
 	{"passe", "+t.compte_id IN " + reachAccounts},
 	{"collection_gap", "+t.account_id IN " + reachAccounts},
 	{"collection_gap_wakeup", messageInReach("t.message_id")},
+	// a log entry is read with its message or its case; one about neither is the owner's own
+	{"journal", messageInReach("t.message_id") +
+		" OR +t.dossier_id IN (SELECT dossier_id FROM temp.message WHERE dossier_id IS NOT NULL)"},
+	{"journal_personne", "+t.journal_id IN (SELECT id FROM temp.journal)"},
 }
 
 // ReachShadowedTables lists the tables a reach shadows, in order, for the tests and the reference.
@@ -221,9 +225,9 @@ func reachDropStatements() []string {
 		stmts = append(stmts, "DROP VIEW IF EXISTS temp."+v.table)
 	}
 	for _, t := range []string{reachSpaceTable, reachAccountTable, reachChannelTable, reachEventTable, reachPersonTable,
-		reachCaseTable, reachRuleTable, reachTargetTable, reachKeyTable, reachSubjectTable, reachSealedTable,
-		reachSealedAddressTable, reachSealedChannelTable, reachNamedProposalTable, reachNamedPreflightTable,
-		reachSealedMemberTable} {
+		reachCaseTable, reachRuleTable, reachTargetTable, reachElementTable, reachKeyTable, reachSubjectTable,
+		reachSealedTable, reachSealedAddressTable, reachSealedChannelTable, reachNamedProposalTable,
+		reachNamedPreflightTable, reachSealedMemberTable} {
 		stmts = append(stmts, "DROP TABLE IF EXISTS temp."+t)
 	}
 	return stmts
@@ -303,6 +307,9 @@ func (d *DB) installReachOnConn(ctx context.Context, c *sql.Conn) error {
 		return err
 	}
 	if err := d.cutRulesOnConn(ctx, c); err != nil {
+		return err
+	}
+	if err := d.cutElementsOnConn(ctx, c); err != nil {
 		return err
 	}
 	if _, err := c.ExecContext(ctx, "CREATE TEMP TABLE "+reachMarkerTable+" (id INTEGER PRIMARY KEY)"); err != nil {
@@ -386,6 +393,9 @@ var reachInsertParents = map[string][]reachLink{
 	// the owner's answer a key records on its own proposal (#909)
 	"reponse_titulaire": {{"proposition_id", "proposition", false}},
 	"canal":             {{"compte_id", "compte", false}},
+	"fait_personne":     {{"personne_id", "personne", false}},
+	"confiance":         {{"personne_id", "personne", false}},
+	"personne_sujet":    {{"personne_id", "personne", false}},
 	"personne_alias":    {{"personne_id", "personne", false}},
 	"identite":          {{"personne_id", "personne", false}},
 	"dossier":           {},

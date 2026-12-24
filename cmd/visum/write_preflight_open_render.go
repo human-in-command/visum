@@ -253,11 +253,13 @@ func (r *preflightOpenRun) checkQualification(topic *store.PreflightTopicRow, to
 	if topic != nil {
 		declTopic = core.DeclaredTopic{}
 	}
-	qualReq := core.EvaluateQualification(bundle.QualCards, declTopic, core.QualificationContext{
+	about := core.QualificationContext{
 		OwnerAddresses: bundle.OwnerAddresses, OwnerName: bundle.OwnerName,
 		SpaceCategory: bundle.SpaceCategory, SpaceSlug: bundle.SpaceSlug,
 		DefaultTopic: r.defaultTopic,
-	}, tr)
+	}
+	qualReq := core.NarrowQualification(core.EvaluateQualification(bundle.QualCards, declTopic, about, tr),
+		core.EvaluateQualification(bundle.ShownCards, declTopic, about, tr))
 	if qualReq == nil || !core.HotQualificationEnabled(r.native.conf, bundle.SpaceSlug) {
 		return qualReq, false, 0, false
 	}

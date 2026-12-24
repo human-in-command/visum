@@ -272,6 +272,7 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "person merge-preview", verb: personMergePreviewLeaf, class: core.ClassRead, effect: effectRead},
 		{path: "person nature", verb: personNatureLeaf, class: core.ClassGovernance, effect: effectGovernance, reachWrite: true, memory: true},
 		{path: "person seal", verb: personSealLeaf, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "person place", verb: personPlaceLeaf, class: core.ClassGovernance, effect: effectGovernance},
 		{path: "person search", verb: personSearchLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
 		{path: "person show", verb: personShowLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
 		{path: "person topic", verb: personTopicLeaf, class: core.ClassDraft, effect: effectLocal, reachWrite: true, memory: true},

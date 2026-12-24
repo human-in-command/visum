@@ -143,7 +143,14 @@ func rowString(row map[string]any, key string) string {
 // scoredPersons answers every indexed person with their best score for text, unsorted
 // (`scorer_personnes`): the v_index rows joined to their aliases.
 func scoredPersons(ctx context.Context, c *sql.Conn, text string) ([]core.ScoredEntity, map[int64]map[string]any, map[int64]float64, map[int64]string, error) {
-	aliasRows, err := rowMap(ctx, c, "SELECT personne_id, alias FROM personne_alias")
+	return scoredPersonsBy(ctx, c, text, "1=1")
+}
+
+// scoredPersonsBy is scoredPersons matching the surnames that hold aliases: a search shows what matched, so under a
+// reach it matches the ones the card shows.
+func scoredPersonsBy(ctx context.Context, c *sql.Conn, text, aliasCondition string) ([]core.ScoredEntity,
+	map[int64]map[string]any, map[int64]float64, map[int64]string, error) {
+	aliasRows, err := rowMap(ctx, c, "SELECT personne_id, alias FROM personne_alias WHERE "+aliasCondition)
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}

@@ -386,7 +386,7 @@ func (c *agendaWriteCall) buildAlertsAndMode(ctx context.Context, data store.Age
 		outside = core.InviteesOutside(c.meeting.invitees, c.ownerDomains)
 	}
 	alerts, _ := core.CalendarAlerts(core.CalendarContext{
-		Write: alertWrite, Event: c.event, Attendees: data.Attendees,
+		Write: alertWrite, Event: c.event, Attendees: data.Shown,
 		Committed: committed, Lifted: lifted, Decision: decision, Commitment: commitment,
 		LinkedBlock: data.LinkedBlock, LinkedInvitations: data.LinkedInvitations, Outside: outside,
 	}, c.native.rt.loc, tr)

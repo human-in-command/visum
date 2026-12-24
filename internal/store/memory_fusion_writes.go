@@ -392,6 +392,12 @@ func (d *DB) MergePerson(ctx context.Context, in MergePersonInput, tr *core.Tran
 		if err := d.fusionArchiveOnConn(ctx, c, plan, in); err != nil {
 			return err
 		}
+		if date, later := core.MergedSealDate(rowString(gardeRow, "scelle_le"), rowString(absorbeRow, "scelle_le")); later {
+			if _, err := d.updateTracedOnConn(ctx, c, "personne", in.GardeID, in.By, 0,
+				Field{Name: "scelle_le", Value: date}); err != nil {
+				return err
+			}
+		}
 		after, err := d.fusionCountsOnConn(ctx, c, in.GardeID, in.AbsorbeID)
 		if err != nil {
 			return err

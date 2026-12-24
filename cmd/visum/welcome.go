@@ -350,7 +350,7 @@ func keyPersonValue(person store.WelcomeKeyPerson) core.Value {
 		core.Field{Key: "slug", Value: nullableTextValue(person.Slug)},
 		core.Field{Key: "fonction", Value: nullableTextValue(person.Function)},                    //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "organisation", Value: nullableTextValue(person.Organization)},            //nolint:misspell // internal key, translated at the boundary
-		core.Field{Key: "confiance", Value: core.StringValue(person.Trust)},                       //nolint:misspell // internal key, translated at the boundary
+		core.Field{Key: "confiance", Value: shownTrustValue(person.Trust)},                        //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "dossiers_ouverts", Value: core.IntValue(person.OpenCases)},               //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "a_repondre", Value: core.IntValue(person.ToReply)},                       //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "derniere_interaction", Value: nullableTextValue(person.LastInteraction)}, //nolint:misspell // internal key, translated at the boundary
@@ -564,4 +564,12 @@ func orDefault(value, fallback string) string {
 // welcomeCommandDecl declares the option `runWelcome` reads through parseLeaf.
 func welcomeCommandDecl() commandDecl {
 	return commandDecl{options: []optDecl{{flag: "--short", dest: "short", kind: optFlag, help: "arg.court"}}}
+}
+
+// shownTrustValue is a trust level, null when the key is not shown the one that is set.
+func shownTrustValue(level string) core.Value {
+	if level == "" {
+		return core.NullValue()
+	}
+	return core.StringValue(level)
 }

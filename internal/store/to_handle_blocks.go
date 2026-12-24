@@ -347,7 +347,7 @@ func deferredQualified(ctx context.Context, c *sql.Conn, personID int64) (bool, 
 		return true, nil
 	}
 	confRow, err := oneRow(ctx, c,
-		"SELECT niveau FROM confiance WHERE personne_id=? AND valide_au IS NULL ORDER BY id DESC LIMIT 1", personID)
+		"SELECT niveau FROM main.confiance WHERE personne_id=? AND valide_au IS NULL ORDER BY id DESC LIMIT 1", personID)
 	if err != nil {
 		return false, err
 	}
@@ -359,7 +359,7 @@ func deferredQualified(ctx context.Context, c *sql.Conn, personID int64) (bool, 
 		return false, nil
 	}
 	viewRow, err := oneRow(ctx, c,
-		"SELECT fonction, organisation FROM v_index WHERE personne_id=?", personID)
+		"SELECT fonction, organisation FROM main.v_index WHERE personne_id=?", personID)
 	if err != nil {
 		return false, err
 	}
@@ -367,7 +367,7 @@ func deferredQualified(ctx context.Context, c *sql.Conn, personID int64) (bool, 
 		return true, nil
 	}
 	factRows, err := rowMap(ctx, c,
-		"SELECT attribut FROM fait_personne WHERE personne_id=? AND valide_au IS NULL", personID)
+		"SELECT attribut FROM main.fait_personne WHERE personne_id=? AND valide_au IS NULL", personID)
 	if err != nil {
 		return false, err
 	}

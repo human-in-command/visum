@@ -38,9 +38,10 @@ func TestReachCutsThePeopleForEveryCommandAndTheRestOfTheMemoryWhenAsked(t *test
 				t.Errorf("memory=%v: %s names a person, a case or a conversation and must be cut", memory, table)
 			}
 		}
-		for _, table := range []string{"fait_personne", "confiance"} {
-			if views[table] {
-				t.Errorf("%s is not filtered by reach (owner decision, #771 Q1)", table)
+		// a card is cut element by element (#930)
+		for _, table := range []string{"fait_personne", "confiance", "personne_sujet", "relation"} {
+			if !views[table] {
+				t.Errorf("memory=%v: %s is an element of a card and must be cut", memory, table)
 			}
 		}
 	}

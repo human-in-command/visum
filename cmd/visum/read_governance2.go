@@ -141,6 +141,10 @@ func preflightShowVerb(native nativeRead, v *leafValues, internal string, wantJS
 	if !ok {
 		contexte = rawJSONValue(result.RenderedContext)
 	}
+	var warnings []string
+	if result.ContextWithheld {
+		contexte, warnings = core.NullValue(), []string{native.rt.tr.T("preflight.context_withheld")}
+	}
 	obj.Set("contexte_rendu", contexte) //nolint:misspell // internal key, translated at the boundary
 	id, err := core.ParsePreflightReference(ref)
 	if err != nil {
@@ -151,7 +155,7 @@ func preflightShowVerb(native nativeRead, v *leafValues, internal string, wantJS
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
 	obj.Set("created_by_key", creator)
-	return succeed(native, internal, core.ObjectValue(obj), nil, wantJSON, stdout, stderr)
+	return succeed(native, internal, core.ObjectValue(obj), warnings, wantJSON, stdout, stderr)
 }
 
 // preflightSummaryValue is one pre-flight as listed and shown (`_resume`).

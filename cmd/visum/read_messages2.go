@@ -506,7 +506,7 @@ func exchangesSubject(result store.ExchangesResult) core.Field {
 		fld("id", core.IntValue(result.Person.ID)),
 		fld("slug", core.StringValue(result.Person.Slug)),
 		fld("nom", core.StringValue(result.Person.Name)), //nolint:misspell // internal key, translated at the boundary
-		fld("nature", core.StringValue(result.Person.Nature)),
+		fld("nature", shownNatureValue(result.Person.Nature)),
 	))
 }
 
@@ -557,4 +557,12 @@ func coverageValue(block *store.CollectionCoverageBlock) core.Value {
 		fld("comptes", core.ListValue(accounts)),              //nolint:misspell // internal key, translated at the boundary
 		fld("avertissement", core.StringValue(block.Warning)), //nolint:misspell // internal key, translated at the boundary
 	)
+}
+
+// shownNatureValue is the nature of a person, null when the key is not shown it, as on their card.
+func shownNatureValue(nature string) core.Value {
+	if nature == "" {
+		return core.NullValue()
+	}
+	return core.StringValue(nature)
 }

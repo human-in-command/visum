@@ -204,7 +204,7 @@ func (d *DB) PersonAliasAdd(ctx context.Context, in PersonAliasAddInput) (Person
 			return err
 		}
 		if existing != nil {
-			return nil
+			return d.markFoundOnConn(ctx, c, elementAlias, mustInt(existing, "id"))
 		}
 		id, err := d.insertTracedOnConn(ctx, c, "personne_alias", in.By, in.ParoleID, true,
 			Field{Name: "personne_id", Value: in.PersonID}, Field{Name: "alias", Value: in.Alias},
@@ -242,7 +242,34 @@ func (d *DB) PersonAliasesShared(ctx context.Context, normalized string, personI
 // (paroleID, 0 for none), and answers the columns that really changed. The owner decides the
 // nature of a sender themselves (#355): the tool never sorts senders automatically.
 func (d *DB) PersonNatureSet(ctx context.Context, personID int64, nature string, paroleID int64, by string) ([]string, error) {
-	return d.Update(ctx, "personne", personID, by, paroleID, Field{Name: "nature", Value: nature})
+	// The category and the nature are one element: a key that is not shown it replaces neither.
+	err := d.tx(ctx, func(c *sql.Conn) error {
+		held, err := oneRow(ctx, c, "SELECT id FROM main.personne WHERE id=? AND (categorie IS NOT NULL OR "+
+			"nature<>'humain')", personID)
+		if err != nil || held == nil {
+			return err
+		}
+		return d.refuseHiddenOnConn(ctx, c, elementCardTypes, personID)
+	})
+	if err != nil {
+		return nil, err
+	}
+	changed, err := d.Update(ctx, "personne", personID, by, paroleID, Field{Name: "nature", Value: nature})
+	if err != nil {
+		return nil, err
+	}
+	return changed, d.tx(ctx, func(c *sql.Conn) error {
+		if len(changed) > 0 { // what the owner placed stays; a key or an account gave the value replaced
+			if _, err := c.ExecContext(ctx, "DELETE FROM main.element_origine WHERE table_nom=? AND ligne_id=? AND "+
+				"(client_key_id IS NOT NULL OR compte_id IS NOT NULL)", elementCardTypes, personID); err != nil {
+				return err
+			}
+			if err := d.noteCommonOnConn(ctx, c, elementCardTypes, personID); err != nil {
+				return err
+			}
+		}
+		return d.markOriginOnConn(ctx, c, elementCardTypes, personID)
+	})
 }
 
 // PersonTrustSet writes a new trust level of a person (personne_confiance): the source is the

@@ -318,11 +318,11 @@ func onboardingCountsOf(ctx context.Context, c *sql.Conn) (map[onboardingSourceK
         JOIN personne pe ON pe.id=m.auteur_personne_id
         WHERE pe.est_titulaire=0 AND pe.archive_le IS NULL AND pe.nature NOT IN ('machine','liste')
           AND NOT (
-            (SELECT niveau FROM confiance cf WHERE cf.personne_id=pe.id AND cf.valide_au IS NULL
+            (SELECT niveau FROM main.confiance cf WHERE cf.personne_id=pe.id AND cf.valide_au IS NULL
                ORDER BY cf.id DESC LIMIT 1) IS NOT NULL
-            AND (SELECT niveau FROM confiance cf WHERE cf.personne_id=pe.id AND cf.valide_au IS NULL
+            AND (SELECT niveau FROM main.confiance cf WHERE cf.personne_id=pe.id AND cf.valide_au IS NULL
                ORDER BY cf.id DESC LIMIT 1) <> 'a_qualifier'
-            AND EXISTS (SELECT 1 FROM fait_personne f WHERE f.personne_id=pe.id
+            AND EXISTS (SELECT 1 FROM main.fait_personne f WHERE f.personne_id=pe.id
                           AND f.valide_au IS NULL AND f.attribut IN (`+placeHolders(len(attributes))+`)))
         GROUP BY c.compte_id, c.systeme`, args...)
 	if err != nil {

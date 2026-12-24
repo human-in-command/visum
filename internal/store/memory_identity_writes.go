@@ -74,7 +74,7 @@ func (d *DB) IdentityAdd(ctx context.Context, in IdentityAddInput) (IdentityAddR
 				return &PhoneTakenError{IdentityID: mustInt(existing, "id"), PersonID: holder, System: system}
 			}
 			out = IdentityAddResult{ID: mustInt(existing, "id"), PersonID: holder, System: system, Existed: true}
-			return nil
+			return d.markFoundOnConn(ctx, c, elementIdentity, out.ID)
 		}
 		if err := d.requireFreePhoneOnConn(ctx, c, in.Number); err != nil {
 			return err

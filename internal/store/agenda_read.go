@@ -161,9 +161,19 @@ func agendaEventsQuery(ctx context.Context, c *sql.Conn, startISO, endISO, nowIS
 	if err != nil {
 		return nil, err
 	}
+	seal, err := agendaSealOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	if err := seal.loadOnConn(ctx, c); err != nil {
+		return nil, err
+	}
 	out := []core.AgendaEvent{}
 	for _, ev := range living {
 		if includeCancelled || !ev.Cancelled {
+			if err := seal.maskOnConn(ctx, c, &ev); err != nil {
+				return nil, err
+			}
 			out = append(out, ev)
 		}
 	}
@@ -176,19 +186,6 @@ func agendaCollectionEnd(nowISO string, loc *time.Location) string {
 		return ""
 	}
 	return end
-}
-
-// agendaDecisionsOnConn is every standing meeting decision (`decisions_en_cours`).
-func agendaDecisionsOnConn(ctx context.Context, c *sql.Conn) ([]core.AgendaDecision, error) {
-	rows, err := rowMap(ctx, c, "SELECT * FROM reunion_decision WHERE valide_au IS NULL ORDER BY id")
-	if err != nil {
-		return nil, err
-	}
-	out := make([]core.AgendaDecision, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, agendaDecisionOfRow(row))
-	}
-	return out, nil
 }
 
 // agendaLinkedPairsOnConn is the standing (block, invitation) pairs (`paires_liees`).
@@ -500,7 +497,7 @@ func agendaNameMatches(ev core.AgendaEvent, canalRow map[string]any, folded stri
 // conflictLineOf renders one conflict with attendees (`_conflit_rendu`).
 func conflictLineOf(ctx context.Context, c *sql.Conn, pair core.AgendaConflict, decisions []core.AgendaDecision, infos *agendaPeopleInfo, loc *time.Location) (AgendaConflictLine, error) {
 	render := func(ev core.AgendaEvent) (AgendaEventAttendeesLine, error) {
-		attendees, err := agendaAttendees(ctx, c, ev, infos)
+		attendees, err := shownAgendaAttendees(ctx, c, ev, infos)
 		if err != nil {
 			return AgendaEventAttendeesLine{}, err
 		}

@@ -86,7 +86,7 @@ func (r *aboutRun) attends(event core.AgendaEvent, infos *agendaPeopleInfo) (boo
 	if r.personID == 0 {
 		return false, nil
 	}
-	attendees, err := agendaAttendees(r.ctx, r.c, event, infos)
+	attendees, err := shownAgendaAttendees(r.ctx, r.c, event, infos)
 	if err != nil {
 		return false, err
 	}

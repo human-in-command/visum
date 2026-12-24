@@ -3368,6 +3368,7 @@ add a note on a person, case, topic, message, channel, or attachment (what it ho
  author flag="--author" kind=2 variadic=false optional=false required=false
  source flag="--source" kind=2 variadic=false optional=false required=false
  approval flag="--approval" kind=2 variadic=false optional=false required=false
+ space flag="--space" kind=2 variadic=false optional=false required=false
  on flag="" kind=2 variadic=false optional=false required=true
  text flag="" kind=2 variadic=false optional=false required=true
 {
@@ -3392,6 +3393,10 @@ add a note on a person, case, topic, message, channel, or attachment (what it ho
   "source": {
    "type": "string",
    "description": "decision source (default: stated_by_owner with --approval, else assistant)"
+  },
+  "space": {
+   "type": "string",
+   "description": "the space what is written comes from"
   },
   "text": {
    "type": "string",
@@ -3493,6 +3498,7 @@ person_alias: visum person alias [person alias]
 add an alias (dictation, owner correction...)
  origin flag="--origin" kind=2 variadic=false optional=false required=false
  approval flag="--approval" kind=2 variadic=false optional=false required=false
+ space flag="--space" kind=2 variadic=false optional=false required=false
  ref flag="" kind=2 variadic=false optional=false required=true
  alias flag="" kind=2 variadic=false optional=false required=true
 {
@@ -3520,6 +3526,10 @@ add an alias (dictation, owner correction...)
   "ref": {
    "type": "string",
    "description": "person id or slug"
+  },
+  "space": {
+   "type": "string",
+   "description": "the space what is written comes from"
   }
  },
  "required": [
@@ -3570,6 +3580,7 @@ new version of a fact (stated_by_owner requires the owner's approval)
  source flag="--source" kind=2 variadic=false optional=false required=true
  proof flag="--proof" kind=2 variadic=false optional=false required=false
  approval flag="--approval" kind=2 variadic=false optional=false required=false
+ space flag="--space" kind=2 variadic=false optional=false required=false
  ref flag="" kind=2 variadic=false optional=false required=true
 {
  "type": "object",
@@ -3600,6 +3611,10 @@ new version of a fact (stated_by_owner requires the owner's approval)
     "inferred",
     "assumed"
    ]
+  },
+  "space": {
+   "type": "string",
+   "description": "the space what is written comes from"
   },
   "value": {
    "type": "string",
@@ -3635,6 +3650,7 @@ identifiers of the people (address, account id), each with its system and accoun
 person_identity_add: visum person identity-add [person identity-add]
 attach a phone number (E.164) to a known person; idempotent on the same person
  phone flag="--phone" kind=2 variadic=false optional=false required=true
+ space flag="--space" kind=2 variadic=false optional=false required=false
  personne flag="" kind=2 variadic=false optional=false required=true
 {
  "type": "object",
@@ -3646,6 +3662,10 @@ attach a phone number (E.164) to a known person; idempotent on the same person
   "phone": {
    "type": "string",
    "description": "phone number (normalized to E.164)"
+  },
+  "space": {
+   "type": "string",
+   "description": "the space what is written comes from"
   }
  },
  "required": [
@@ -3804,6 +3824,7 @@ person_nature: visum person nature [person nature]
 person nature (human|machine|list): read by the wake-up filter; an automated sender = machine
  nature flag="--nature" kind=2 variadic=false optional=false required=true
  approval flag="--approval" kind=2 variadic=false optional=false required=true
+ space flag="--space" kind=2 variadic=false optional=false required=false
  ref flag="" kind=2 variadic=false optional=false required=true
 {
  "type": "object",
@@ -3824,6 +3845,10 @@ person nature (human|machine|list): read by the wake-up filter; an automated sen
   "ref": {
    "type": "string",
    "description": "person id or slug"
+  },
+  "space": {
+   "type": "string",
+   "description": "the space what is written comes from"
   }
  },
  "required": [
@@ -3870,6 +3895,47 @@ seal a person (owner's decision): their messages are no longer read or stored; -
  ],
  "additionalProperties": false
 }
+person_place: visum person place [person place]
+person place REF|--all --common|--space X: give an origin to what has none, for keys with a reach; a new value keeps the placement
+ all flag="--all" kind=0 variadic=false optional=false required=false
+ common flag="--common" kind=0 variadic=false optional=false required=false
+ space flag="--space" kind=2 variadic=false optional=false required=false
+ clear flag="--clear" kind=0 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ ref flag="" kind=2 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "all": {
+   "type": "boolean",
+   "description": "every person"
+  },
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
+  "clear": {
+   "type": "boolean",
+   "description": "take back what the owner placed"
+  },
+  "common": {
+   "type": "boolean",
+   "description": "common to every agent"
+  },
+  "ref": {
+   "type": "string",
+   "description": "the person, or --all"
+  },
+  "space": {
+   "type": "string",
+   "description": "the space what is written comes from"
+  }
+ },
+ "required": [
+  "approval"
+ ],
+ "additionalProperties": false
+}
 person_search: visum person search [person search]
 fuzzy search (names, aliases, phonetics)
  limit flag="--limit" kind=1 variadic=false optional=false required=false
@@ -3913,6 +3979,7 @@ link a person to a topic (or --remove); versioned
  source flag="--source" kind=2 variadic=false optional=false required=false
  remove flag="--remove" kind=0 variadic=false optional=false required=false
  approval flag="--approval" kind=2 variadic=false optional=false required=false
+ space flag="--space" kind=2 variadic=false optional=false required=false
  ref flag="" kind=2 variadic=false optional=false required=true
  topic flag="" kind=2 variadic=false optional=false required=true
 {
@@ -3945,6 +4012,10 @@ link a person to a topic (or --remove); versioned
     "assumed"
    ]
   },
+  "space": {
+   "type": "string",
+   "description": "the space what is written comes from"
+  },
   "topic": {
    "type": "string",
    "description": "topic slug or id"
@@ -3961,6 +4032,7 @@ set trust level (new version)
  level flag="--level" kind=2 variadic=false optional=false required=true
  reason flag="--reason" kind=2 variadic=false optional=false required=true
  approval flag="--approval" kind=2 variadic=false optional=false required=false
+ space flag="--space" kind=2 variadic=false optional=false required=false
  ref flag="" kind=2 variadic=false optional=false required=true
 {
  "type": "object",
@@ -3985,6 +4057,10 @@ set trust level (new version)
   "ref": {
    "type": "string",
    "description": "person id or slug"
+  },
+  "space": {
+   "type": "string",
+   "description": "the space what is written comes from"
   }
  },
  "required": [
