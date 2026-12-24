@@ -24,7 +24,7 @@ func wakeupCheckpointOnConn(ctx context.Context, c *sql.Conn, wakeupID int64) (p
 // joinedCheckpointStillOpen is the checkpoint that joined a wake-up of another reason and that the caller has not
 // closed since, "" for none: closing such a wake-up does not close it.
 func (d *DB) joinedCheckpointStillOpen(ctx context.Context, wakeup WakeupRow) (string, error) {
-	if wakeup.Reason == core.WakeupCheckpoint {
+	if wakeup.Reason == core.WakeupCheckpoint || d.reach != nil && !showsCheckpoint(wakeup) {
 		return "", nil
 	}
 	var open string
@@ -40,4 +40,10 @@ func (d *DB) joinedCheckpointStillOpen(ctx context.Context, wakeup WakeupRow) (s
 		return err
 	})
 	return open, err
+}
+
+// showsCheckpoint says whether the detail the caller reads names a checkpoint: a limited key is shown its own only.
+func showsCheckpoint(wakeup WakeupRow) bool {
+	detail := textValue(wakeup.Detail)
+	return core.WithoutCheckpointDetail(detail) != detail
 }

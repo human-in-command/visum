@@ -8,6 +8,15 @@ import (
 	"strings"
 )
 
+// checkpointSegment tells a checkpoint from the rest of a detail in every language: an hour, then counts.
+var checkpointSegment = regexp.MustCompile(`\d{1,2}h(\d{2})?\b.*\b\w+=\d+`)
+
+// WithoutCheckpointDetail is a detail without its checkpoint: what a limited key reads of a wake-up that is not its own,
+// the numbers of a checkpoint being those of conversations it may not reach.
+func WithoutCheckpointDetail(detail string) string {
+	return strings.Join(slices.DeleteFunc(strings.Split(detail, " ; "), checkpointSegment.MatchString), " ; ")
+}
+
 // JoinCheckpointDetail is previous with the checkpoint detail written after what is not a checkpoint.
 func JoinCheckpointDetail(previous, checkpoint string, tr *Translator) string {
 	// the sentence of a checkpoint, its two parts left blank, so that an earlier one is told from the rest

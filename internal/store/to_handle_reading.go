@@ -112,10 +112,12 @@ func readingSummaryOnConn(ctx context.Context, c *sql.Conn, pairs []TriagePair) 
 // seenReadingsOnConn are the showings of the checkpoints the agent saw (core.ReadingSeen, visum#926).
 func seenReadingsOnConn(ctx context.Context, c *sql.Conn) ([]core.ReadingHistoryRow, error) {
 	rows, err := rowMap(ctx, c,
-		"SELECT h.id, h.ligne_id, h.apres, h.le, r.pris_en_compte_le, r.suite, COALESCE("+
-			"(SELECT k.previous_at FROM main.client_key_checkpoint k WHERE k.client_key_id=r.client_key_id), "+
-			"(SELECT valeur FROM main.curseur WHERE systeme='assistant' AND compte_id=0 AND cle='point_precedent')) AS clos "+
+		"SELECT h.id, h.ligne_id, h.apres, h.le, r.pris_en_compte_le, r.suite, "+
+			// a key with its own cursor, even one it never moved, is not aged by the closes of another
+			"CASE WHEN k.client_key_id IS NULL THEN (SELECT valeur FROM main.curseur WHERE systeme='assistant' "+
+			"AND compte_id=0 AND cle='point_precedent') ELSE k.previous_at END AS clos "+
 			"FROM historique h LEFT JOIN reveil r ON r.id=h.ligne_id "+
+			"LEFT JOIN main.client_key_checkpoint k ON k.client_key_id=r.client_key_id "+
 			"WHERE h.table_nom='reveil' AND h.champ='lecture' AND h.avant='reel'")
 	if err != nil {
 		return nil, err

@@ -14,3 +14,16 @@ func TestNamedCheckpointMoment(t *testing.T) {
 		}
 	}
 }
+
+func TestLaterCheckpointKey(t *testing.T) {
+	for _, c := range [][3]string{
+		{"2026-01-06 13h", "2026-01-05 17h", "2026-01-06 13h"},
+		{"2026-01-06 8h", "2026-01-06 13h", "2026-01-06 13h"},
+		{"2026-01-06 13h", "2026-01-06 8h", "2026-01-06 13h"},
+		{"", "2026-01-06 8h", "2026-01-06 8h"},
+	} {
+		if got := LaterCheckpointKey(c[0], c[1]); got != c[2] {
+			t.Errorf("%q then %q: got %q, want %q", c[0], c[1], got, c[2])
+		}
+	}
+}

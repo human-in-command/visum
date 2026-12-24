@@ -218,6 +218,22 @@ func NamedCheckpointMoment(point string, now time.Time, loc *time.Location) time
 	return local.AddDate(0, 0, -1)
 }
 
+// LaterCheckpointKey is the later of two marks `YYYY-MM-DD 8h`: closing an earlier checkpoint never takes the mark
+// back. next wins over one that cannot be read.
+func LaterCheckpointKey(previous, next string) string {
+	moment := func(key string) (string, bool) {
+		day, label, _ := strings.Cut(key, " ")
+		tod, ok := ParseCheckpointLabel(label)
+		return fmt.Sprintf("%s %04d", day, tod.Minutes()), ok
+	}
+	before, okBefore := moment(previous)
+	after, okAfter := moment(next)
+	if okBefore && okAfter && before > after {
+		return previous
+	}
+	return next
+}
+
 // DueCheckpoint is the latest checkpoint of the schedule already due today, local time, however long ago,
 // on a day of the schedule ("" when none) (`point_echu`).
 func DueCheckpoint(now time.Time, loc *time.Location, schedule Schedule) string {

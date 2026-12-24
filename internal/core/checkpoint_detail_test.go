@@ -25,3 +25,17 @@ func TestJoinCheckpointDetail(t *testing.T) {
 		}
 	}
 }
+
+func TestWithoutCheckpointDetail(t *testing.T) {
+	for in, want := range map[string]string{
+		"1 new message ; 13h checkpoint: non_urgent=3":                                    "1 new message",
+		"1 nouveau message ; point de 8h30 : non_urgents=1":                               "1 nouveau message",
+		"1 new message ; 13h checkpoint: new non_urgent=1 (waiting in all: non_urgent=3)": "1 new message",
+		"2 urgent messages in 1 channel":                                                  "2 urgent messages in 1 channel",
+		"8h checkpoint: non_urgent=2":                                                     "",
+	} {
+		if got := WithoutCheckpointDetail(in); got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
+	}
+}
