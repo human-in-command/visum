@@ -20,7 +20,8 @@ var reachExempt = map[string][]string{
 		"report deliveries", "route", "routing coverage",
 	},
 	"acts on a person across every space: the effect of the command has no reach": {
-		"person add", "person distinct", "person merge", "person merge-preview", "person seal", "person unseal",
+		"person add", "person distinct", "person merge", "person merge-preview", "person place", "person seal",
+		"person unseal",
 	},
 	"a rule or a style applies in every space: only a key without a reach changes one": {
 		"rule add", "rule attach", "rule confirm", "rule remove", "style import", "style refuse", "style seed",

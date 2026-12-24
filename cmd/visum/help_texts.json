@@ -5460,6 +5460,15 @@
       "key": "arg.parole"
      },
      "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.origin_space"
+     },
+     "metavar": "SPACE"
     }
    ],
    "positionals": [
@@ -5593,6 +5602,9 @@
     "nature": {
      "key": "cmd.personne nature"
     },
+    "place": {
+     "key": "cmd.personne ranger"
+    },
     "seal": {
      "key": "cmd.personne sceller"
     },
@@ -5680,6 +5692,15 @@
       "key": "arg.parole"
      },
      "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.origin_space"
+     },
+     "metavar": "SPACE"
     }
    ],
    "positionals": [
@@ -5791,6 +5812,15 @@
       "key": "arg.parole"
      },
      "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.origin_space"
+     },
+     "metavar": "SPACE"
     }
    ],
    "positionals": [
@@ -5842,6 +5872,15 @@
      },
      "metavar": "PHONE",
      "required": true
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.origin_space"
+     },
+     "metavar": "SPACE"
     }
    ],
    "positionals": [
@@ -6037,6 +6076,15 @@
      },
      "metavar": "APPROVAL",
      "required": true
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.origin_space"
+     },
+     "metavar": "SPACE"
     }
    ],
    "positionals": [
@@ -6046,6 +6094,65 @@
      },
      "name": "ref",
      "required": true
+    }
+   ]
+  },
+  "person place": {
+   "description": {
+    "key": "cmd.personne ranger"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.person place.all"
+     }
+    },
+    {
+     "flags": [
+      "--common"
+     ],
+     "help": {
+      "key": "arg.person place.common"
+     }
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.origin_space"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--clear"
+     ],
+     "help": {
+      "key": "arg.person place.clear"
+     }
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.person place.ref"
+     },
+     "name": "ref"
     }
    ]
   },
@@ -6181,6 +6288,15 @@
       "key": "arg.parole"
      },
      "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.origin_space"
+     },
+     "metavar": "SPACE"
     }
    ],
    "positionals": [
@@ -6234,6 +6350,15 @@
       "key": "arg.parole"
      },
      "metavar": "APPROVAL"
+    },
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.origin_space"
+     },
+     "metavar": "SPACE"
     }
    ],
    "positionals": [

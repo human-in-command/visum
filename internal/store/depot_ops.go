@@ -210,8 +210,12 @@ func (d *DB) versionOnConn(ctx context.Context, c *sql.Conn, table string, key [
 	}
 	current, err := oneRow(ctx, c, fmt.Sprintf(
 		"SELECT * FROM %s WHERE %s AND valide_au IS NULL ORDER BY id DESC LIMIT 1",
-		table, strings.Join(where, " AND ")), args...)
+		d.elementSource(table), strings.Join(where, " AND ")), args...)
 	if err != nil {
+		return 0, false, err
+	}
+	// Refused before the values are compared: "already written" would say what is written.
+	if err := d.refuseHiddenVersionOnConn(ctx, c, table, current); err != nil {
 		return 0, false, err
 	}
 	if current != nil && versionUnchanged(current, values) {
@@ -219,37 +223,20 @@ func (d *DB) versionOnConn(ctx context.Context, c *sql.Conn, table string, key [
 		if err != nil {
 			return 0, false, err
 		}
-		return currentID, false, nil
+		return currentID, false, d.markOriginOnConn(ctx, c, table, currentID)
 	}
 	replaces, err := d.closeCurrentVersionOnConn(ctx, c, table, current, at)
 	if err != nil {
 		return 0, false, err
 	}
-	return d.insertVersionOnConn(ctx, c, table, key, values, at, by, paroleID, current, replaces)
-}
-
-// versionKeyWhere builds the key condition of the current-version read.
-func versionKeyWhere(key []Field) ([]string, []any, error) {
-	where := make([]string, 0, len(key))
-	args := make([]any, 0, len(key))
-	for _, f := range key {
-		if err := checkIdentifier(f.Name); err != nil {
-			return nil, nil, err
-		}
-		where = append(where, f.Name+"=?")
-		args = append(args, f.Value)
+	id, created, err := d.insertVersionOnConn(ctx, c, table, key, values, at, by, paroleID, current, replaces)
+	if err != nil {
+		return 0, false, err
 	}
-	return where, args, nil
-}
-
-// versionUnchanged reports whether the current version already holds every given value.
-func versionUnchanged(current map[string]any, values []Field) bool {
-	for _, f := range values {
-		if !sameValue(current[f.Name], f.Value) {
-			return false
-		}
+	if err := d.keepPlacementOnConn(ctx, c, table, replaces, id); err != nil {
+		return 0, false, err
 	}
-	return true
+	return id, created, d.markOriginOnConn(ctx, c, table, id)
 }
 
 // closeCurrentVersionOnConn closes the current version when there is one; it answers its id, or nil.

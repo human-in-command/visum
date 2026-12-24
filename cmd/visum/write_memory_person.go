@@ -121,6 +121,7 @@ func personAliasDecl() commandDecl {
 		options: []optDecl{
 			{flag: "--origin", dest: "origine", kind: optChoice, choices: core.AliasOrigins, help: "arg.person alias.origin"}, //nolint:misspell // internal dest name
 			approvalOption(false),
+			originSpaceOption(),
 		},
 	}
 }
@@ -144,6 +145,10 @@ func personAliasVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	if !ok {
 		return code
 	}
+	originWarnings, originCode, originOK := declareOrigin(native, v, "", internal, wantJSON, stdout, stderr)
+	if !originOK {
+		return originCode
+	}
 	added, err := native.db.PersonAliasAdd(context.Background(), store.PersonAliasAddInput{
 		PersonID: person.ID, Alias: alias, Origin: origin, By: v.globals.actor, ParoleID: paroleID})
 	if err != nil {
@@ -155,7 +160,7 @@ func personAliasVerb(native nativeRead, v *leafValues, internal string, wantJSON
 			fld("alias", core.StringValue(alias)),
 			fld("cree", core.BoolValue(false)), //nolint:misspell // internal key, translated at the boundary
 		)
-		return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+		return succeed(native, internal, data, originWarnings, wantJSON, stdout, stderr)
 	}
 	shared, err := native.db.PersonAliasesShared(context.Background(), core.NormalizeName(alias), person.ID)
 	if err != nil {
@@ -172,7 +177,7 @@ func personAliasVerb(native nativeRead, v *leafValues, internal string, wantJSON
 		fld("id", core.IntValue(added.ID)),
 		fld("cree", core.BoolValue(true)), //nolint:misspell // internal key, translated at the boundary
 	)
-	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
+	return succeed(native, internal, data, append(warnings, originWarnings...), wantJSON, stdout, stderr)
 }
 
 // personNatureDecl is the native `person nature`. Reclassifying a sender is the owner's decision
@@ -183,6 +188,7 @@ func personNatureDecl() commandDecl {
 		options: []optDecl{
 			{flag: "--nature", dest: "nature", kind: optChoice, choices: core.PersonNatures, required: true, help: "arg.person nature.nature"}, //nolint:misspell // internal dest name
 			approvalOption(true),
+			originSpaceOption(),
 		},
 	}
 }
@@ -202,9 +208,13 @@ func personNatureVerb(native nativeRead, v *leafValues, internal string, wantJSO
 		return code
 	}
 	nature := v.choice("nature")
+	originWarnings, originCode, originOK := declareOrigin(native, v, "", internal, wantJSON, stdout, stderr)
+	if !originOK {
+		return originCode
+	}
 	changed, err := native.db.PersonNatureSet(context.Background(), person.ID, nature, paroleID, v.globals.actor)
 	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		return failElementWrite(native, internal, err, wantJSON, stdout, stderr)
 	}
 	data := objectOf(
 		fld("personne", core.IntValue(person.ID)), //nolint:misspell // internal key, translated at the boundary
@@ -212,7 +222,7 @@ func personNatureVerb(native nativeRead, v *leafValues, internal string, wantJSO
 		fld("nature", core.StringValue(nature)),
 		fld("change", core.BoolValue(len(changed) > 0)), //nolint:misspell // internal key, translated at the boundary
 	)
-	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+	return succeed(native, internal, data, withCommonWarning(native, originWarnings), wantJSON, stdout, stderr)
 }
 
 // personTrustDecl is the native `person trust`.
@@ -223,6 +233,7 @@ func personTrustDecl() commandDecl {
 			{flag: "--level", dest: "niveau", kind: optChoice, choices: core.TrustLevels, required: true, help: "arg.person trust.level"}, //nolint:misspell // internal dest name
 			{flag: "--reason", dest: "raison", kind: optText, required: true, help: "arg.raison"},                                         //nolint:misspell // internal dest name
 			approvalOption(false),
+			originSpaceOption(),
 		},
 	}
 }
@@ -242,10 +253,14 @@ func personTrustVerb(native nativeRead, v *leafValues, internal string, wantJSON
 		return code
 	}
 	level := v.choice("niveau")
+	originWarnings, originCode, originOK := declareOrigin(native, v, "", internal, wantJSON, stdout, stderr)
+	if !originOK {
+		return originCode
+	}
 	id, created, err := native.db.PersonTrustSet(context.Background(), person.ID, level,
 		textOptPtr(v, "raison"), paroleID, v.globals.actor, nowISO(native)) //nolint:misspell // internal dest name
 	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		return failElementWrite(native, internal, err, wantJSON, stdout, stderr)
 	}
 	data := objectOf(
 		fld("personne", core.StringValue(person.Slug)), //nolint:misspell // internal key, translated at the boundary
@@ -253,7 +268,7 @@ func personTrustVerb(native nativeRead, v *leafValues, internal string, wantJSON
 		fld("id", core.IntValue(id)),
 		fld("nouvelle_version", core.BoolValue(created)), //nolint:misspell // internal key, translated at the boundary
 	)
-	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+	return succeed(native, internal, data, withCommonWarning(native, originWarnings), wantJSON, stdout, stderr)
 }
 
 // personFactDecl is the native `person fact`.
@@ -266,6 +281,7 @@ func personFactDecl() commandDecl {
 			{flag: "--source", dest: "source", kind: optChoice, choices: core.FactSources, required: true, help: "arg.source"}, //nolint:misspell // internal dest name
 			{flag: "--proof", dest: "preuve", kind: optText, help: "arg.person fact.proof"},                                    //nolint:misspell // internal dest name
 			approvalOption(false),
+			originSpaceOption(),
 		},
 	}
 }
@@ -282,10 +298,14 @@ func personFactVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	if !ok {
 		return code
 	}
+	originWarnings, originCode, originOK := declareOrigin(native, v, v.text("preuve"), internal, wantJSON, stdout, stderr)
+	if !originOK {
+		return originCode
+	}
 	id, created, err := native.db.PersonFactSet(context.Background(), person.ID, attribute, v.text("valeur"), //nolint:misspell // internal dest names
 		source, textOptPtr(v, "preuve"), paroleID, v.globals.actor, nowISO(native))
 	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		return failElementWrite(native, internal, err, wantJSON, stdout, stderr)
 	}
 	data := objectOf(
 		fld("personne", core.StringValue(person.Slug)), //nolint:misspell // internal key, translated at the boundary
@@ -294,7 +314,7 @@ func personFactVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		fld("valeur", core.StringValue(v.text("valeur"))), //nolint:misspell // internal key, translated at the boundary
 		fld("nouvelle_version", core.BoolValue(created)),  //nolint:misspell // internal key, translated at the boundary
 	)
-	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+	return succeed(native, internal, data, withCommonWarning(native, originWarnings), wantJSON, stdout, stderr)
 }
 
 // personTopicDecl is the native `person topic`.
@@ -306,6 +326,7 @@ func personTopicDecl() commandDecl {
 			{flag: "--source", dest: "source", kind: optChoice, choices: core.FactSources, help: "arg.source"}, //nolint:misspell // internal dest name
 			{flag: "--remove", dest: "retirer", kind: optFlag, help: "arg.retirer"},                            //nolint:misspell // internal dest name
 			approvalOption(false),
+			originSpaceOption(),
 		},
 	}
 }
@@ -333,11 +354,15 @@ func personTopicVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	if !ok {
 		return code
 	}
+	originWarnings, originCode, originOK := declareOrigin(native, v, "", internal, wantJSON, stdout, stderr)
+	if !originOK {
+		return originCode
+	}
 	result, err := native.db.PersonTopicLink(context.Background(), store.PersonTopicLinkInput{
 		PersonID: person.ID, TopicID: topic.ID, Role: textOptPtr(v, "role"), Source: source, //nolint:misspell // internal dest names
 		Remove: v.flag("retirer"), By: v.globals.actor, ParoleID: paroleID, Now: nowISO(native)})
 	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		return failElementWrite(native, internal, err, wantJSON, stdout, stderr)
 	}
 	if v.flag("retirer") {
 		if !result.HadLink {
@@ -347,14 +372,14 @@ func personTopicVerb(native nativeRead, v *leafValues, internal string, wantJSON
 				fld("retire", core.BoolValue(false)),                                                    //nolint:misspell // internal key, translated at the boundary
 				fld("raison", core.StringValue(native.rt.tr.T("msg.services_memoire.no_current_link"))), //nolint:misspell // internal message key
 			)
-			return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+			return succeed(native, internal, data, withCommonWarning(native, originWarnings), wantJSON, stdout, stderr)
 		}
 		data := objectOf(
 			fld("personne", core.StringValue(person.Slug)), //nolint:misspell // internal key, translated at the boundary
 			fld("sujet", core.StringValue(topic.Slug)),
 			fld("retire", core.BoolValue(true)), //nolint:misspell // internal key, translated at the boundary
 		)
-		return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+		return succeed(native, internal, data, withCommonWarning(native, originWarnings), wantJSON, stdout, stderr)
 	}
 	data := objectOf(
 		fld("personne", core.StringValue(person.Slug)), //nolint:misspell // internal key, translated at the boundary
@@ -364,5 +389,5 @@ func personTopicVerb(native nativeRead, v *leafValues, internal string, wantJSON
 		fld("id", core.IntValue(result.ID)),
 		fld("cree", core.BoolValue(result.Created)), //nolint:misspell // internal key, translated at the boundary
 	)
-	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+	return succeed(native, internal, data, withCommonWarning(native, originWarnings), wantJSON, stdout, stderr)
 }

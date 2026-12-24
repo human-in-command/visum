@@ -26,7 +26,7 @@ var (
 	wantIndexes = []string{
 		"agenda_lien_inv", "agenda_lien_u", "alias_norm", "canal_compte", "canal_espace", "canal_membre_c",
 		"compte_espace", "confiance_pers", "depot_agent_depot", "depot_poste_depot", "embedding_modele",
-		"embedding_passage_u", "embedding_u", "envoi_agenda_en_cours", "envoi_agenda_evt", "envoi_mail_cle",
+		"element_origine_u", "embedding_passage_u", "embedding_u", "envoi_agenda_en_cours", "envoi_agenda_evt", "envoi_mail_cle",
 		"envoi_mail_en_cours", "envoi_reel_unique", "envoi_ref", "evenement_canal", "evenement_espace", "fait_pers",
 		"follow_rule_actives", "fusion_personne_absorbe", "historique_l", "identite_val", "lien_objet", "lien_valeur",
 		"message_auteur", "message_canal", "message_conv", "message_destinataire_m", "message_destinataire_p", "message_destinataire_u",
@@ -41,16 +41,19 @@ var (
 	wantViews    = []string{"v_a_reevaluer", "v_candidats", "v_derniere_interaction", "v_index", "v_matrice", "v_registre"}
 	wantTriggers = []string{
 		"decision_lecture_seule_delete", "decision_lecture_seule_insert", "decision_lecture_seule_update",
-		"lecon_lecture_seule_delete", "lecon_lecture_seule_insert", "lecon_lecture_seule_update",
-		"message_ai", "message_au", "regle_urgence_lecture_seule_delete", "regle_urgence_lecture_seule_insert",
-		"regle_urgence_lecture_seule_update",
-	}
+		"element_origine_confiance_ad", "element_origine_fait_personne_ad", "element_origine_identite_ad",
+		"element_origine_note_ad", "element_origine_personne_ad", "element_origine_personne_alias_ad",
+		"element_origine_personne_sujet_ad", "element_origine_relation_ad", "lecon_lecture_seule_delete",
+		"lecon_lecture_seule_insert", "lecon_lecture_seule_update", "message_ai", "message_au",
+		"regle_urgence_lecture_seule_delete", "regle_urgence_lecture_seule_insert",
+		"regle_urgence_lecture_seule_update"}
 	// tablesAddedAfter032 are tests/test_schema.py's TABLES_AJOUTEES_APRES_0_3_2.
 	tablesAddedAfter032 = []string{"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule",
 		"personne_distincte", "rule", "rule_shown", "embedding_objet", "embedding_passage", "rule_target", "wake_pace",
 		"qualification_differee", "client_key", "piece_fichier", "parole_usage",
 		"client_key_reach", "mail_mark", "message_claim", "wake_subscription", "client_key_wake",
-		"client_key_checkpoint", "sujet_espace"}
+		"client_key_checkpoint", "sujet_espace",
+		"element_origine"}
 )
 
 // fixedNow is the clock of the migrations under test.
@@ -236,8 +239,8 @@ func assertShape(t *testing.T, db *sql.DB) {
 	assertNames(t, "views", names(t, db, "SELECT name FROM sqlite_master WHERE type='view' ORDER BY name"), wantViews)
 	assertNames(t, "triggers", names(t, db, "SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY name"),
 		wantTriggers)
-	if len(wantIndexes) != 59 || len(wantViews) != 6 || len(wantTriggers) != 11 {
-		t.Errorf("expected shape: %d indexes, %d views, %d triggers; want 59, 6, 11", len(wantIndexes),
+	if len(wantIndexes) != 60 || len(wantViews) != 6 || len(wantTriggers) != 19 {
+		t.Errorf("expected shape: %d indexes, %d views, %d triggers; want 60, 6, 19", len(wantIndexes),
 			len(wantViews), len(wantTriggers))
 	}
 	if got := queryInt(t, db, "PRAGMA foreign_keys"); got != 1 {

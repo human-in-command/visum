@@ -37,7 +37,7 @@ func (d *DB) RequiredActions(ctx context.Context, messages []RequiredMessage, gr
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		in := core.RequiredActionsInput{Groups: groups}
 		var rerr error
-		if in.People, rerr = requiredPeopleOnConn(ctx, c, messages); rerr != nil {
+		if in.People, rerr = requiredPeopleOnConn(ctx, c, messages, d.shownElement(elementIdentity, "id")); rerr != nil {
 			return rerr
 		}
 		if in.Pieces, rerr = requiredPiecesOnConn(ctx, c, messages, tr); rerr != nil {
@@ -59,7 +59,9 @@ func (d *DB) RequiredActions(ctx context.Context, messages []RequiredMessage, gr
 }
 
 // requiredPeopleOnConn lists the authors still to qualify, each once, in the order of the messages.
-func requiredPeopleOnConn(ctx context.Context, c *sql.Conn, messages []RequiredMessage) ([]core.RequiredPerson, error) {
+// shown keeps the address a person is named by to the ones the call is shown.
+func requiredPeopleOnConn(ctx context.Context, c *sql.Conn, messages []RequiredMessage,
+	shown string) ([]core.RequiredPerson, error) {
 	out := []core.RequiredPerson{}
 	seen := map[int64]bool{}
 	for _, m := range messages {
@@ -82,7 +84,7 @@ func requiredPeopleOnConn(ctx context.Context, c *sql.Conn, messages []RequiredM
 		if core.IsPersonQualified(card) {
 			continue
 		}
-		identifier, err := requiredIdentifier(ctx, c, pid, card.Slug)
+		identifier, err := requiredIdentifier(ctx, c, pid, card.Slug, shown)
 		if err != nil {
 			return nil, err
 		}
@@ -95,7 +97,7 @@ func requiredPeopleOnConn(ctx context.Context, c *sql.Conn, messages []RequiredM
 func requiredPersonCard(ctx context.Context, c *sql.Conn, pid int64, person map[string]any) (core.PersonCard, error) {
 	card := core.PersonCard{ID: &pid, Slug: rowString(person, "slug"), Name: personNameOf(person),
 		Nature: rowString(person, "nature")}
-	view, err := rowMap(ctx, c, "SELECT fonction, organisation FROM v_index WHERE personne_id=?", pid)
+	view, err := rowMap(ctx, c, "SELECT fonction, organisation FROM main.v_index WHERE personne_id=?", pid)
 	if err != nil {
 		return card, err
 	}
@@ -103,7 +105,7 @@ func requiredPersonCard(ctx context.Context, c *sql.Conn, pid int64, person map[
 		card.Function, card.Organization = rowString(view[0], "fonction"), rowString(view[0], "organisation")
 	}
 	trust, err := rowMap(ctx, c,
-		"SELECT niveau FROM confiance WHERE personne_id=? AND valide_au IS NULL ORDER BY id DESC LIMIT 1", pid)
+		"SELECT niveau FROM main.confiance WHERE personne_id=? AND valide_au IS NULL ORDER BY id DESC LIMIT 1", pid)
 	if err != nil {
 		return card, err
 	}
@@ -111,7 +113,7 @@ func requiredPersonCard(ctx context.Context, c *sql.Conn, pid int64, person map[
 		card.Trust = rowString(trust[0], "niveau")
 	}
 	facts, err := rowMap(ctx, c,
-		"SELECT attribut, valeur FROM fait_personne WHERE personne_id=? AND valide_au IS NULL", pid)
+		"SELECT attribut, valeur FROM main.fait_personne WHERE personne_id=? AND valide_au IS NULL", pid)
 	if err != nil {
 		return card, err
 	}
@@ -123,9 +125,10 @@ func requiredPersonCard(ctx context.Context, c *sql.Conn, pid int64, person map[
 }
 
 // requiredIdentifier is the person's latest current mail, or their slug.
-func requiredIdentifier(ctx context.Context, c *sql.Conn, pid int64, slug string) (string, error) {
+func requiredIdentifier(ctx context.Context, c *sql.Conn, pid int64, slug, shown string) (string, error) {
 	rows, err := rowMap(ctx, c,
-		"SELECT valeur FROM identite WHERE type='mail' AND personne_id=? AND valide_au IS NULL ORDER BY id DESC LIMIT 1", pid)
+		"SELECT valeur FROM identite WHERE type='mail' AND personne_id=? AND valide_au IS NULL AND "+shown+
+			" ORDER BY id DESC LIMIT 1", pid)
 	if err != nil {
 		return "", err
 	}

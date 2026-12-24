@@ -29,6 +29,7 @@ func noteAddDecl() commandDecl {
 			{flag: "--author", dest: "auteur", kind: optChoice, choices: core.NoteAuthorValues, help: "arg.note add.author"}, //nolint:misspell // internal dest name
 			{flag: "--source", dest: "source", kind: optText, help: "arg.source"},
 			approvalOption(false),
+			originSpaceOption(),
 		},
 	}
 }
@@ -70,6 +71,15 @@ func noteAddVerb(native nativeRead, v *leafValues, internal string, wantJSON boo
 	if !gateOK {
 		return gateCode
 	}
+	var originWarnings []string
+	if table, _, err := core.ParseScopeRef(on); err == nil && table == "personne" {
+		var originCode int
+		var originOK bool
+		originWarnings, originCode, originOK = declareOrigin(native, v, v.text("source"), internal, wantJSON, stdout, stderr)
+		if !originOK {
+			return originCode
+		}
+	}
 	result, err := native.db.NoteAdd(context.Background(), store.NoteAddInput{
 		On: on, Text: text, Author: author, Source: textOptPtr(v, "source"), //nolint:misspell // internal dest name
 		ParoleID: paroleID, By: v.globals.actor, Now: nowISO(native)})
@@ -83,7 +93,7 @@ func noteAddVerb(native nativeRead, v *leafValues, internal string, wantJSON boo
 	if result.ReplacesID != nil {
 		fields = append(fields, fld("remplace_id", core.IntValue(*result.ReplacesID))) //nolint:misspell // internal key, translated at the boundary
 	}
-	return succeed(native, internal, objectOf(fields...), nil, wantJSON, stdout, stderr)
+	return succeed(native, internal, objectOf(fields...), originWarnings, wantJSON, stdout, stderr)
 }
 
 // noteRemoveDecl is the native `note remove <id> [--reason ...] [--approval ...]`.

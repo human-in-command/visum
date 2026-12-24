@@ -2865,8 +2865,8 @@ $ visum --json note nope
 }
 $ visum note add --help
 [exit 0]
-usage: visum note add [-h] [--author {assistant,owner}] [--source SOURCE] [--approval APPROVAL] on
-       text
+usage: visum note add [-h] [--author {assistant,owner}] [--source SOURCE] [--approval APPROVAL]
+       [--space SPACE] on text
 
 add a note on a person, case, topic, message, channel, or attachment (what it holds; a new one
 replaces it)
@@ -2882,6 +2882,7 @@ options:
                               assistant)
   --approval APPROVAL         the owner's approval: where and when they said yes (e.g. "notes <id>",
                               "phone call, 12/07"); verified only with [approval] verify
+  --space SPACE               the space what is written comes from
 $ visum note list --help
 [exit 0]
 usage: visum note list [-h] [--on ON] [--all] [--limit LIMIT]
@@ -2935,6 +2936,8 @@ positional arguments:
   merge-preview         inspect a merge (rows moved, closed, kept) to understand or manually undo it
   nature                person nature (human|machine|list): read by the wake-up filter; an automated
                         sender = machine
+  place                 person place REF|--all --common|--space X: give an origin to what has none,
+                        for keys with a reach; a new value keeps the placement
   seal                  seal a person (owner's decision): their messages are no longer read or
                         stored; --allow-writing seals the reading only; --purge counts or removes
                         the stored ones
@@ -2964,6 +2967,7 @@ Verbs of `person`:
   merge                 transfer everything from the absorbed person to the kept one
   merge-preview         inspect a merge (rows moved, closed, kept) to understand or manually undo it
   nature                person nature (human|machine|list): read by the wake-up filter
+  place                 person place REF|--all --common|--space X: give an origin to what has none
   seal                  seal a person (owner's decision)
   search                fuzzy search (names, aliases, phonetics)
   show                  full profile: facts (current and history), trust, relations, notes
@@ -2972,7 +2976,7 @@ Verbs of `person`:
   unseal                lift a person's seal (owner's decision); purged messages are never restored
 $ visum person nope
 [exit 2]
-visum: error: argument <verb>: invalid choice: 'nope' (choose from add, alias, distinct, duplicates, fact, identities, identity-add, identity-confirm, identity-unlink, inventory, merge, merge-preview, nature, seal, search, show, topic, trust, unseal)
+visum: error: argument <verb>: invalid choice: 'nope' (choose from add, alias, distinct, duplicates, fact, identities, identity-add, identity-confirm, identity-unlink, inventory, merge, merge-preview, nature, place, seal, search, show, topic, trust, unseal)
   fix: `visum --help`, `visum <object> <verb> --help`
 $ visum --json person nope
 [exit 2]
@@ -2984,7 +2988,7 @@ $ visum --json person nope
   "exit": 2,
   "family": "usage",
   "message": "Invalid arguments or command.",
-  "reason": "argument <verb>: invalid choice: 'nope' (choose from add, alias, distinct, duplicates, fact, identities, identity-add, identity-confirm, identity-unlink, inventory, merge, merge-preview, nature, seal, search, show, topic, trust, unseal)",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from add, alias, distinct, duplicates, fact, identities, identity-add, identity-confirm, identity-unlink, inventory, merge, merge-preview, nature, place, seal, search, show, topic, trust, unseal)",
   "fix": "`visum --help`, `visum <object> <verb> --help`"
  }
 }
@@ -3006,7 +3010,7 @@ options:
 $ visum person alias --help
 [exit 0]
 usage: visum person alias [-h] [--origin {dictated,directory,signature,owner_correction,import}]
-       [--approval APPROVAL] ref alias
+       [--approval APPROVAL] [--space SPACE] ref alias
 
 add an alias (dictation, owner correction...)
 
@@ -3022,6 +3026,7 @@ options:
   --approval APPROVAL                         the owner's approval: where and when they said yes
                                               (e.g. "notes <id>", "phone call, 12/07"); verified
                                               only with [approval] verify
+  --space SPACE                               the space what is written comes from
 $ visum person distinct --help
 [exit 0]
 usage: visum person distinct [-h] personne autre
@@ -3047,7 +3052,7 @@ $ visum person fact --help
 [exit 0]
 usage: visum person fact [-h] --attribute ATTRIBUTE --value VALUE
        --source {stated_by_owner,reference_data,observed,inferred,assumed} [--proof PROOF]
-       [--approval APPROVAL] ref
+       [--approval APPROVAL] [--space SPACE] ref
 
 new version of a fact (stated_by_owner requires the owner's approval)
 
@@ -3065,6 +3070,7 @@ options:
   --approval APPROVAL                         the owner's approval: where and when they said yes
                                               (e.g. "notes <id>", "phone call, 12/07"); verified
                                               only with [approval] verify
+  --space SPACE                               the space what is written comes from
 $ visum person identities --help
 [exit 0]
 usage: visum person identities [-h] [--by-name] [personne]
@@ -3079,7 +3085,7 @@ options:
   --by-name             only those linked by name alone and not confirmed yet
 $ visum person identity-add --help
 [exit 0]
-usage: visum person identity-add [-h] --phone PHONE personne
+usage: visum person identity-add [-h] --phone PHONE [--space SPACE] personne
 
 attach a phone number (E.164) to a known person; idempotent on the same person
 
@@ -3089,6 +3095,7 @@ positional arguments:
 options:
   -h, --help            show this help message and exit
   --phone PHONE         phone number (normalized to E.164)
+  --space SPACE         the space what is written comes from
 $ visum person identity-confirm --help
 [exit 0]
 usage: visum person identity-confirm [-h] identity ...
@@ -3160,7 +3167,8 @@ options:
   --ids                 complete list of the postponed ids
 $ visum person nature --help
 [exit 0]
-usage: visum person nature [-h] --nature {human,machine,list} --approval APPROVAL ref
+usage: visum person nature [-h] --nature {human,machine,list} --approval APPROVAL [--space SPACE]
+       ref
 
 person nature (human|machine|list): read by the wake-up filter; an automated sender = machine
 
@@ -3172,6 +3180,26 @@ options:
   --nature {human,machine,list}  nature: human, machine or list
   --approval APPROVAL            the owner's approval: where and when they said yes (e.g. "notes
                                  <id>", "phone call, 12/07"); verified only with [approval] verify
+  --space SPACE                  the space what is written comes from
+$ visum person place --help
+[exit 0]
+usage: visum person place [-h] [--all] [--common] [--space SPACE] [--clear] --approval APPROVAL
+       [ref]
+
+person place REF|--all --common|--space X: give an origin to what has none, for keys with a reach; a
+new value keeps the placement
+
+positional arguments:
+  ref                   the person, or --all
+
+options:
+  -h, --help            show this help message and exit
+  --all                 every person
+  --common              common to every agent
+  --space SPACE         the space what is written comes from
+  --clear               take back what the owner placed
+  --approval APPROVAL   the owner's approval: where and when they said yes (e.g. "notes <id>",
+                        "phone call, 12/07"); verified only with [approval] verify
 $ visum person seal --help
 [exit 0]
 usage: visum person seal [-h] [--allow-writing] [--purge] [--apply] --approval APPROVAL ref
@@ -3218,7 +3246,7 @@ $ visum person topic --help
 [exit 0]
 usage: visum person topic [-h] [--role ROLE]
        [--source {stated_by_owner,reference_data,observed,inferred,assumed}] [--remove]
-       [--approval APPROVAL] ref topic
+       [--approval APPROVAL] [--space SPACE] ref topic
 
 link a person to a topic (or --remove); versioned
 
@@ -3236,10 +3264,11 @@ options:
   --approval APPROVAL                         the owner's approval: where and when they said yes
                                               (e.g. "notes <id>", "phone call, 12/07"); verified
                                               only with [approval] verify
+  --space SPACE                               the space what is written comes from
 $ visum person trust --help
 [exit 0]
 usage: visum person trust [-h] --level {to_qualify,medium,high} --reason REASON
-       [--approval APPROVAL] ref
+       [--approval APPROVAL] [--space SPACE] ref
 
 set trust level (new version)
 
@@ -3253,6 +3282,7 @@ options:
   --approval APPROVAL               the owner's approval: where and when they said yes (e.g. "notes
                                     <id>", "phone call, 12/07"); verified only with [approval]
                                     verify
+  --space SPACE                     the space what is written comes from
 $ visum person unseal --help
 [exit 0]
 usage: visum person unseal [-h] --approval APPROVAL ref

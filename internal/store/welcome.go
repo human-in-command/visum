@@ -496,9 +496,18 @@ func (d *DB) keyPeople(ctx context.Context, opts WelcomeOptions, tr *core.Transl
 			return nil, 0, err
 		}
 	}
+	hidden := map[int64]bool{}
+	err = d.readConn(ctx, func(c *sql.Conn) error {
+		var err error
+		hidden, err = d.hiddenTrustOnConn(ctx, c)
+		return err
+	})
+	if err != nil {
+		return nil, 0, err
+	}
 	for _, row := range rows {
 		trust := rowString(row, "confiance")
-		if trust == "" {
+		if trust == "" && !hidden[mustInt(row, "personne_id")] {
 			trust = "a_qualifier" //nolint:misspell // stored trust level, shared with Python
 		}
 		person := WelcomeKeyPerson{

@@ -122,15 +122,15 @@ func memoryPromptPeopleLines(ctx context.Context, c *sql.Conn, personIDs []int64
 
 func isMemoryPromptPersonQualified(ctx context.Context, c *sql.Conn, pe map[string]any) (bool, error) {
 	pid := mustInt(pe, "id")
-	idx, err := oneRow(ctx, c, "SELECT fonction, organisation FROM v_index WHERE personne_id=?", pid)
+	idx, err := oneRow(ctx, c, "SELECT fonction, organisation FROM main.v_index WHERE personne_id=?", pid)
 	if err != nil {
 		return false, err
 	}
-	conf, err := oneRow(ctx, c, "SELECT niveau FROM confiance WHERE personne_id=? AND valide_au IS NULL ORDER BY id DESC LIMIT 1", pid)
+	conf, err := oneRow(ctx, c, "SELECT niveau FROM main.confiance WHERE personne_id=? AND valide_au IS NULL ORDER BY id DESC LIMIT 1", pid)
 	if err != nil {
 		return false, err
 	}
-	factRows, err := rowMap(ctx, c, "SELECT attribut, valeur FROM fait_personne WHERE personne_id=? AND valide_au IS NULL", pid)
+	factRows, err := rowMap(ctx, c, "SELECT attribut, valeur FROM main.fait_personne WHERE personne_id=? AND valide_au IS NULL", pid)
 	if err != nil {
 		return false, err
 	}

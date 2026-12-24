@@ -320,9 +320,13 @@ func (d *DB) Exchanges(ctx context.Context, opts ExchangeOptions) (ExchangesResu
 		return ExchangesResult{}, ErrPersonNotFound
 	}
 	nature := rowString(personRow, "nature")
+	shownNature, err := d.shownNatureOf(ctx, personID, nature)
+	if err != nil {
+		return ExchangesResult{}, err
+	}
 	result := ExchangesResult{
 		Person: ExchangePerson{
-			ID: personID, Slug: rowString(personRow, "slug"), Name: rowString(personRow, "nom"), Nature: nature,
+			ID: personID, Slug: rowString(personRow, "slug"), Name: rowString(personRow, "nom"), Nature: shownNature,
 		},
 		Period:         ExchangePeriod{N: count, Channel: opts.ChannelRef},
 		Order:          "chronological, oldest first",
