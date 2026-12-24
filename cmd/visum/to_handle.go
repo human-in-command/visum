@@ -191,6 +191,9 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 		return writeToHandle(native, data, nil, result.OnboardingWarn, wantJSON, stdout, stderr)
 	}
 	lines := toHandleScreen(result, native)
+	if result.Checkpoint != nil { // what the checkpoint asks comes first: closing it marks the sends as reported
+		lines = append(checkpointScreen(result.Checkpoint, native), lines...)
+	}
 	return writeScreenLines(native, lines, result.OnboardingWarn, stdout, stderr)
 }
 
