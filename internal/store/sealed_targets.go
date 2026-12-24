@@ -91,6 +91,56 @@ func (d *DB) SealedRecipients(ctx context.Context, addresses []string) ([]string
 	return addressesAmong(addresses, found), nil
 }
 
+// AnyoneSealed reports whether a person is sealed at all.
+func (d *DB) AnyoneSealed(ctx context.Context) (bool, error) {
+	return d.countsSome(ctx, "SELECT COUNT(*) FROM ("+sealedPersonIDsSQL+")")
+}
+
+// OwnerAddresses are the addresses known to be the owner's.
+func (d *DB) OwnerAddresses(ctx context.Context) ([]string, error) {
+	out := []string{}
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		return eachRow(ctx, c, ownerMailsSQL, func(scan scanFunc) error {
+			var address string
+			if err := scan(&address); err != nil {
+				return err
+			}
+			out = append(out, address)
+			return nil
+		})
+	})
+	return out, err
+}
+
+// sealedMessageRefsSQL selects, among n source references, those of a sealed stored message.
+func sealedMessageRefsSQL(n int) string {
+	return "SELECT m.ref_message AS ref FROM main.message m WHERE m.ref_message IN (" + placeHolders(n) + ") AND " +
+		sealedMessageCondition("m")
+}
+
+// SealedMessageRefs answers the source references that stand for a sealed stored message.
+func (d *DB) SealedMessageRefs(ctx context.Context, refs []string) (map[string]bool, error) {
+	found := map[string]bool{}
+	if len(refs) == 0 {
+		return found, nil
+	}
+	args := make([]any, len(refs))
+	for i, ref := range refs {
+		args[i] = ref
+	}
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		rows, err := rowMap(ctx, c, sealedMessageRefsSQL(len(args)), args...)
+		for _, row := range rows {
+			found[rowString(row, "ref")] = true
+		}
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return found, nil
+}
+
 // EventParticipant is one participant of a stored event: the person when resolved, the address when known.
 type EventParticipant struct {
 	PersonID *int64

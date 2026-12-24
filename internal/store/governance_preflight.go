@@ -170,6 +170,17 @@ func (d *DB) PreflightShow(ctx context.Context, reference string, opts Preflight
 			return err
 		}
 		rendered = core.SeenPreflightContext(rendered, rowString(row, "mode"), sees)
+		if d.reach != nil {
+			seenRules := map[int64]bool{}
+			rules, err := rowMap(ctx, c, "SELECT id FROM rule")
+			if err != nil {
+				return err
+			}
+			for _, rule := range rules {
+				seenRules[mustInt(rule, "id")] = true
+			}
+			rendered = core.SeenContextRules(rendered, func(id int64) bool { return seenRules[id] })
+		}
 		result = PreflightShowResult{
 			PreflightSummary: core.SummarizePreflight(rec, now, opts.Location),
 			TextSHA256:       textPtr(row, "texte_sha256"),

@@ -69,7 +69,7 @@ func mailSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	var hits []core.SearchHit
 	accounts := []core.Value{}
 	providers := []string{}
-	lacking := ""
+	lacking, leftOut := "", false
 	for _, target := range targets {
 		conn, err := openTrialConnector(ctx, native, target.Provider, target.Account)
 		if err != nil {
@@ -88,6 +88,11 @@ func mailSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 			reads.Fail(targetSlug(target), err)
 			continue
 		}
+		found, sealed, err := unsealedSourceMails(ctx, native, found)
+		if err != nil {
+			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		}
+		leftOut = leftOut || sealed
 		reads.Succeed()
 		accounts = append(accounts, core.StringValue(targetSlug(target)))
 		if !slices.Contains(providers, target.Provider) {
@@ -123,7 +128,11 @@ func mailSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		fld("comptes", core.ListValue(accounts)),  //nolint:misspell // internal key, translated at the boundary
 		fld("resultats", core.ListValue(results)), //nolint:misspell // internal key, translated at the boundary
 	)
-	return succeed(native, internal, data, accountReadWarnings(native, reads), wantJSON, stdout, stderr)
+	warnings := accountReadWarnings(native, reads)
+	if leftOut {
+		warnings = append(warnings, native.rt.tr.T("msg.services_mail.sealed_left_out")) //nolint:misspell // message key
+	}
+	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
 // mailCapabilityFailure is the refusal of a connector without the asked ability
@@ -185,6 +194,14 @@ func mailThreadVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
+	read, sealed, err := unsealedSourceMails(ctx, native, read)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	var warnings []string
+	if sealed {
+		warnings = []string{native.rt.tr.T("msg.services_mail.sealed_left_out")} //nolint:misspell // message key
+	}
 	messages := make([]core.Value, len(read))
 	for i := range read {
 		messages[i] = sourcePreviewValue(ctx, native, &read[i], true)
@@ -194,7 +211,7 @@ func mailThreadVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		fld("connecteur", core.StringValue(channel.System)),
 		fld("messages", core.ListValue(messages)),
 	)
-	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
 // mailThreadLookupFailure answers a missing message row with the reference's refusal.

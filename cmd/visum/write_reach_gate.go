@@ -110,7 +110,49 @@ func requireWriteTargets(ctx context.Context, native nativeRead, internal string
 			return err
 		}
 	}
+	if routesByOptions(internal) {
+		return requireAccountOptions(ctx, native, v)
+	}
 	return nil
+}
+
+// routesByOptions says a write picks the account it leaves through from its space and account options. The reads
+// are cut by their own queries. Pure.
+func routesByOptions(internal string) bool {
+	switch internal {
+	case "preflight ouvrir", "mail creer", "mail repondre", "mail transferer",
+		"agenda creer", "agenda reunion", "agenda modifier", "agenda supprimer", "agenda repondre":
+		return true
+	}
+	return false
+}
+
+// requireAccountOptions refuses the space and account options that designate no account of the reach, in the words of
+// any target out of reach (core.ReachFilterMatches). The configuration of a trial database names no account: there
+// trialReachAccount decides.
+func requireAccountOptions(ctx context.Context, native nativeRead, v *leafValues) error {
+	filter := core.AccountFilter{
+		Space: v.text("espace"), Category: v.text("categorie"), Account: v.text("compte"), //nolint:misspell // dest names
+		Tool: v.text("outil"), Connector: v.text("connecteur"), //nolint:misspell // internal dest names
+	}
+	if filter == (core.AccountFilter{}) || native.conf == nil {
+		return nil
+	}
+	trial, _, err := native.db.Setting(ctx, demoMarkerKey)
+	if err != nil || trial == "1" {
+		return err
+	}
+	spaces, err := readSpacesOrConfigError(native.conf)
+	if err != nil {
+		return err
+	}
+	bySlug := map[string]core.Espace{}
+	for _, space := range spaces.Spaces {
+		bySlug[space.Slug] = space
+	}
+	reach := native.db.Reach()
+	return core.WriteTargetFound(reach,
+		core.ReachFilterMatches(spaces.Accounts, bySlug, filter, reach.AccountSlugs))
 }
 
 // requireWriteTarget refuses one named target the cut reads do not show.

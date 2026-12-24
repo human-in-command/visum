@@ -48,8 +48,8 @@ func proposalInReach(column string) string {
 }
 
 // reachViews are the tables a reach shadows, each with the condition that keeps a row of `t`: every table that carries
-// a conversation, a message, an event, an account or a space. The memory of the owner (people, topics, cases, notes,
-// rules, mandates) is not partitioned by space and is not cut (#771, Q1), but for the people, whom every command meets
+// a conversation, a message, an event, an account or a space. The memory of the owner (people, topics, cases,
+// mandates) is not partitioned by space and is not cut here (#771, Q1), but for the people, whom every command meets
 // only inside the reach, and for the cases and styles of the commands over that memory (reach_memory.go, #799).
 //
 // The other tables that point at a conversation, a message, an account or a space stay unshadowed, each for a reason
@@ -72,9 +72,6 @@ func proposalInReach(column string) string {
 //   - mail_list: the identifiers of mailing lists, read only from the typed fields of a mail in reach.
 //   - regle_mode: applied to resolve the mode of a message or conversation in reach (`message show`, `context
 //     message`, `wakeup show`); the mandates and their mode lines in `welcome` and `state` are dropped under a reach.
-//   - rule_target: selects the rules that apply to a target set built from objects in reach (`brief`, `context
-//     message`, `wakeup show`), so a rule aimed at a conversation, message, account or space out of reach never
-//     shows; rules with no target are the owner's memory and show (Q1a).
 //   - rule_shown: read by `proposal decide` for the rules already shown for a proposal of the calling key, in a
 //     conversation in reach, and by the learning review, dropped under a reach.
 //   - style_titulaire: read by `preflight open` and `proposal propose` (not reach-aware); `welcome` counts the
@@ -88,8 +85,9 @@ func proposalInReach(column string) string {
 //   - wake_subscription, client_key_wake: who is woken for what (visum#433), read only to tell the wake-ups of the
 //     caller from the others; `client-key list`, which shows them, is not reach-aware.
 //
-// Rules (follow_rule, follow_condition, regle_mode, rule, rule_target, rule_shown, style_titulaire) stay unshadowed by decision (Q1a,
-// lot L7 #799): no command in reach lists them, and only a rule that applies to an object in reach shows with it.
+// The rules, their targets and the notes are cut besides these (reach_rules.go, #910). The other rule tables
+// (follow_rule, follow_condition, regle_mode, rule_shown, style_titulaire) stay unshadowed: no command in reach lists
+// them whole.
 var reachViews = []reachView{
 	{"espace", "+t.id IN (SELECT id FROM temp." + reachSpaceTable + ")"},
 	{"compte", "+t.id IN " + reachAccounts},
@@ -178,7 +176,7 @@ func reachDropStatements() []string {
 		stmts = append(stmts, "DROP VIEW IF EXISTS temp."+v.table)
 	}
 	for _, t := range []string{reachSpaceTable, reachAccountTable, reachChannelTable, reachEventTable, reachPersonTable,
-		reachCaseTable, reachKeyTable} {
+		reachCaseTable, reachRuleTable, reachTargetTable, reachKeyTable} {
 		stmts = append(stmts, "DROP TABLE IF EXISTS temp."+t)
 	}
 	return stmts
@@ -249,11 +247,16 @@ func (d *DB) installReachOnConn(ctx context.Context, c *sql.Conn) error {
 		}
 		stmts = append(stmts, copied)
 	}
-	stmts = append(stmts, "CREATE TEMP TABLE "+reachMarkerTable+" (id INTEGER PRIMARY KEY)")
 	for _, stmt := range stmts {
 		if _, err := c.ExecContext(ctx, stmt); err != nil {
 			return fmt.Errorf("cut the call to its reach: %s: %w", firstLine(stmt), err)
 		}
+	}
+	if err := d.cutRulesOnConn(ctx, c); err != nil {
+		return err
+	}
+	if _, err := c.ExecContext(ctx, "CREATE TEMP TABLE "+reachMarkerTable+" (id INTEGER PRIMARY KEY)"); err != nil {
+		return fmt.Errorf("mark the reach of the call: %w", err)
 	}
 	return nil
 }
@@ -336,6 +339,8 @@ var reachInsertParents = map[string][]reachLink{
 	"personne_alias":    {{"personne_id", "personne", false}},
 	"identite":          {{"personne_id", "personne", false}},
 	"dossier":           {},
+	// a note hangs from no one column: NoteAdd finds its object through the cut before it writes
+	"note": {},
 }
 
 // reachParent is one row a new row hangs from.

@@ -95,6 +95,14 @@ func loadRulesOnConn(ctx context.Context, c *sql.Conn) ([]loadedRule, error) {
 		}
 		appendRuleTarget(&loaded[idx], target)
 	}
+	// a successor the call does not see (a key with a reach) is not named; without a reach every successor is loaded
+	for i := range loaded {
+		if next := loaded[i].rule.ReplacedByID; next != nil {
+			if _, ok := byID[*next]; !ok {
+				loaded[i].rule.ReplacedByID = nil
+			}
+		}
+	}
 	return loaded, nil
 }
 

@@ -38,7 +38,7 @@ func TestReachCutsThePeopleForEveryCommandAndTheRestOfTheMemoryWhenAsked(t *test
 				t.Errorf("memory=%v: %s names a person, a case or a conversation and must be cut", memory, table)
 			}
 		}
-		for _, table := range []string{"note", "fait_personne", "confiance", "rule"} {
+		for _, table := range []string{"fait_personne", "confiance"} {
 			if views[table] {
 				t.Errorf("%s is not filtered by reach (owner decision, #771 Q1)", table)
 			}
@@ -56,7 +56,7 @@ func TestPeopleInReachIncludeTheOrganisersOfItsMeetings(t *testing.T) {
 }
 
 func TestReachMemoryStatementsNameTheSchemaOfEveryTable(t *testing.T) {
-	for _, stmt := range append(reachPeopleStatements(), reachMemoryStatements()...) {
+	for _, stmt := range append(append(reachPeopleStatements(), reachMemoryStatements()...), reachRuleStatements()...) {
 		for _, m := range readTable.FindAllStringSubmatch(stmt, -1) {
 			if m[1] == "merged" { // the recursive table of the statement itself
 				continue
@@ -75,7 +75,7 @@ func TestReachDropStatementsCoverTheMemoryCut(t *testing.T) {
 			t.Errorf("the view %s is not dropped before a new cut", v.table)
 		}
 	}
-	for _, table := range []string{reachPersonTable, reachCaseTable} {
+	for _, table := range []string{reachPersonTable, reachCaseTable, reachRuleTable, reachTargetTable} {
 		if !strings.Contains(joined, "DROP TABLE IF EXISTS temp."+table+"\n") {
 			t.Errorf("the table %s is not dropped before a new cut", table)
 		}

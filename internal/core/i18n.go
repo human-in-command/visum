@@ -169,6 +169,7 @@ type Translator struct {
 	english map[string]string
 	french  map[string]string
 	names   map[string]map[string]string
+	named   map[string]bool // the accounts a list may name, nil for every one (i18n_accounts.go)
 }
 
 // NewTranslator builds the translator of a language code (normalized; empty is English). An unknown code is

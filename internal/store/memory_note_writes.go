@@ -46,7 +46,12 @@ func (d *DB) NoteTarget(ctx context.Context, table string, id int64) (bool, erro
 			return err
 		}
 		found = row != nil
-		return nil
+		// the topics are not cut to a reach: a note on an unseen one would be written where the key cannot read it
+		if found && table == "sujet" && d.reach != nil { //nolint:misspell // the stored table name is French
+			row, err = oneRow(ctx, c, "SELECT 1 AS filed FROM temp.message WHERE sujet_id=?", id)
+			found = row != nil
+		}
+		return err
 	})
 	if err != nil {
 		return false, err

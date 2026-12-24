@@ -24,7 +24,8 @@ func TestReachInsertsHangFromAShadowedParent(t *testing.T) {
 				t.Errorf("%s hangs from %s, which no reach cuts: any parent would pass", table, link.parent)
 			}
 		}
-		if len(links) == 0 && table != "dossier" { // requireCaseSource stands for the parent of a case
+		// requireCaseSource stands for the parent of a case, NoteTarget for the object of a note
+		if len(links) == 0 && table != "dossier" && table != "note" {
 			t.Errorf("%s hangs from nothing", table)
 		}
 		if !slices.Contains(shadowed, table) {

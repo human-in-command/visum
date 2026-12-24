@@ -97,7 +97,14 @@ func authorizeClientKey(ctx context.Context, db *store.DB, rt runtimeConfig, rec
 	if err := checkClientKeyRole(rt, rec, leaf); err != nil {
 		return err
 	}
-	return enforceClientKeyReach(ctx, db, rec, leaf)
+	if err := enforceClientKeyReach(ctx, db, rec, leaf); err != nil {
+		return err
+	}
+	// the refusals that list the accounts of the configuration name those of the reach only
+	if reach := db.Reach(); reach != nil && rt.tr != nil {
+		rt.tr.NameOnlyAccounts(reach.AccountSlugs)
+	}
+	return nil
 }
 
 // checkClientKeyRole refuses a leaf whose class the role of the key does not reach (`role_refused`), an unknown leaf

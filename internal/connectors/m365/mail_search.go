@@ -14,7 +14,7 @@ import (
 const (
 	defaultSearchLimit = 20
 	maxSearchLimit     = 100
-	searchMailFields   = "id,receivedDateTime,sentDateTime,subject,from,toRecipients,ccRecipients,bodyPreview," +
+	searchMailFields   = "id,receivedDateTime,sentDateTime,subject,from,toRecipients,ccRecipients,bccRecipients,bodyPreview," +
 		"hasAttachments,conversationId,internetMessageId,isRead,inferenceClassification,isDraft,parentFolderId"
 )
 
@@ -40,9 +40,23 @@ func (c *Connector) SearchMail(ctx context.Context, query string, limit int) ([]
 	messages := make([]core.SourceMessage, len(kept))
 	for i, mail := range kept {
 		messages[i] = mail.message(owner, mail.sent, mailDetails{})
-		messages[i].MailFacts = nil // the search asks for neither the headers nor the flag
+		messages[i].MailFacts = blindCopiesOnly(mail.graphMail) // the search asks for neither the headers nor the flag
 	}
 	return messages, nil
+}
+
+// blindCopiesOnly are the typed fields of a searched mail: its blind copies, which the recipients of a mail never
+// carry and a sealed one must be known by; nil without any.
+func blindCopiesOnly(mail graphMail) *core.SourceMailFacts {
+	if len(mail.Bcc) == 0 {
+		return nil
+	}
+	facts := &core.SourceMailFacts{}
+	for _, person := range mail.Bcc {
+		facts.Addresses = append(facts.Addresses, core.SourceRecipient{Name: person.Address.Name,
+			Mail: strings.ToLower(person.Address.Address), Role: core.MailRoleBcc})
+	}
+	return facts
 }
 
 func searchMailAddress(query string, top int) string {
