@@ -24,6 +24,17 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
 - **Plafonds et blocage des pièces jointes désactivés par défaut** : réglez `auto_cap_hourly`, `auto_cap_daily` (`0` = pas de plafond) et `auto_block_attachments` avec `visum setting set` ([#339](https://github.com/human-in-command/visum/issues/339)). Sans eux, seuls les contrôles de fichiers interdits de tout envoi s’appliquent (`attachment_forbidden`).
 - **Pas de délai de veto** : une réponse automatique part dès qu’elle est permise, sans fenêtre pour l’annuler (non prévu, [#340](https://github.com/human-in-command/visum/issues/340)). `visum auto suspend` coupe tous les envois automatiques d’un coup.
 
+## Plusieurs agents
+
+- **Une clé ne retient un agent qu'en mode protégé.** Avec `access_mode = open`, le réglage par défaut, une clé ne limite rien : chaque agent lit et écrit tout ([PLUSIEURS_AGENTS.md](PLUSIEURS_AGENTS.md)).
+- **Une clé limitée enregistre elle-même votre accord**, comme toute autre clé, avec `[approval] verify = none` : Visum ne vérifie pas que vous l'avez donné. Choisissez `notes` ou `bridge` pour qu'il soit contrôlé, jamais vieux de plus de 24 heures ni utilisé deux fois.
+- **Une personne est montrée en entier.** Quelqu'un qui écrit dans un compte lu par la clé est montré avec toute sa fiche, y compris les faits, les adresses et les liens connus par un autre compte ([#930](https://github.com/human-in-command/visum/issues/930)).
+- **Un sujet va à la première clé limitée qui s'en sert** : dès que l'une classe un message sous un sujet neuf, une clé d'un autre espace ne peut plus le nommer ([#929](https://github.com/human-in-command/visum/issues/929)). Classez avec la clé principale un message de chaque espace sous un sujet partagé.
+- **Le point d'un agent principal qui a des abonnements compte aussi ce qu'une autre clé prend** ([#928](https://github.com/human-in-command/visum/issues/928)).
+- **Ce qu'une clé limitée prend à son point quitte celui de l'agent principal.** Si cet agent ne tourne plus, retirez son abonnement ou sa clé : tout revient. Gardez une clé sans abonnement au point pour lire le point commun.
+- **Les comptes qui partagent une connexion Microsoft 365 partagent le niveau le plus bas** choisi pour les mails, l'agenda et les discussions. C'est Visum qui tient ce niveau ; l'accord donné chez Microsoft peut rester plus large tant que vous ne le révoquez pas.
+- **Sceller quelqu'un ferme la lecture et l'écriture ensemble** : on ne peut pas encore garder l'une sans l'autre ([#914](https://github.com/human-in-command/visum/issues/914)).
+
 ## Règles de suivi
 
 - **Les règles ne lisent jamais les mots** : elles testent des faits (qui écrit, le canal, les champs typés d'un courriel), jamais le texte d'un sujet ou d'un corps ([ASSISTANT.fr.md](ASSISTANT.fr.md), section « Écrire une règle de suivi »).

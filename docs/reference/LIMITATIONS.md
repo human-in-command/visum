@@ -24,6 +24,17 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
 - **Caps and the attachment block are off by default**: set `auto_cap_hourly`, `auto_cap_daily` (`0` means no cap) and `auto_block_attachments` with `visum setting set` ([#339](https://github.com/human-in-command/visum/issues/339)). Without them, only the forbidden-file checks of every send apply (`attachment_forbidden`).
 - **No veto delay**: an automatic reply leaves as soon as it is allowed; there is no window to cancel it (not planned, [#340](https://github.com/human-in-command/visum/issues/340)). `visum auto suspend` stops all automatic sending at once.
 
+## Several agents
+
+- **A key holds an agent only in protected mode.** With `access_mode = open`, the default, a key limits nothing: every agent reads and writes everything ([SEVERAL_AGENTS.md](../guides/SEVERAL_AGENTS.md)).
+- **A limited key records your approval itself**, like any other key, when `[approval] verify = none`: Visum does not check that you gave it. Choose `notes` or `bridge` to have it checked, never older than 24 hours nor used twice.
+- **A person is shown whole.** Someone who writes in an account the key reads is shown with their whole card, including the facts, addresses and links known from another account ([#930](https://github.com/human-in-command/visum/issues/930)).
+- **A topic goes to the first limited key that uses it**: once one of them classifies a message under a new topic, a key of another space can no longer name it ([#929](https://github.com/human-in-command/visum/issues/929)). Classify one message of each space under a shared topic with the main key.
+- **The checkpoint of a main agent that has subscriptions also counts what another key takes** ([#928](https://github.com/human-in-command/visum/issues/928)).
+- **What a limited key takes at its checkpoint leaves the main agent's.** If that agent no longer runs, remove its subscription or its key: everything comes back. Keep one key without a checkpoint subscription to read the shared checkpoint.
+- **Accounts that share one Microsoft 365 connection share the narrowest level** chosen for mail, calendar and chat. Visum holds that level; the consent given at Microsoft may be wider until you revoke it.
+- **Sealing someone closes reading and writing together**: one cannot yet be kept without the other ([#914](https://github.com/human-in-command/visum/issues/914)).
+
 ## Follow-up rules
 
 - **Rules never read words**: a rule tests facts (who wrote, the channel, the typed mail fields), never the text of a subject or a body ([Follow-up rules](REFERENCE.md); how to write one: [ASSISTANT.md](../guides/ASSISTANT.md#writing-a-follow-up-rule)).
