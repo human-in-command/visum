@@ -424,7 +424,7 @@ func TestMCPFollowWritesNeedTheOwnersApproval(t *testing.T) {
 	}
 
 	input := strings.Join([]string{
-		`{"jsonrpc":"2.0","method":"tools/call","params":{"name":"follow_set","arguments":{"person":"x","level":"mute"}},"id":1}`,
+		`{"jsonrpc":"2.0","method":"tools/call","params":{"name":"follow_set","arguments":{"person":["x"],"level":"mute"}},"id":1}`,
 		`{"jsonrpc":"2.0","method":"tools/call","params":{"name":"follow_priority","arguments":{"id":3,"priority":"1"}},"id":2}`,
 		`{"jsonrpc":"2.0","method":"tools/call","params":{"name":"follow_priority","arguments":{"id":3,"priority":"1","approval":"t"}},"id":3}`,
 	}, "\n") + "\n"

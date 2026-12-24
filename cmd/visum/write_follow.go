@@ -13,7 +13,7 @@ func followSetDecl() verbDecl {
 	return verbDecl{
 		internal: "suivi poser", //nolint:misspell // internal command name, translated at the boundary
 		decl: commandDecl{options: []optDecl{
-			{flag: "--person", dest: "personne", kind: optText, help: "arg.suivi poser.personne"},                          //nolint:misspell // internal dest name
+			{flag: "--person", dest: "personne", kind: optAppendText, help: "arg.suivi poser.personne"},                    //nolint:misspell // internal dest name
 			{flag: "--event-change", dest: "changement", kind: optText, help: "arg.suivi poser.changement"},                //nolint:misspell // internal dest name
 			{flag: "--conversation", dest: "discussion", kind: optText, help: "arg.suivi poser.discussion"},                //nolint:misspell // internal dest name
 			{flag: "--domain", dest: "domaine", kind: optText, help: "arg.suivi poser.domaine"},                            //nolint:misspell // internal dest name
@@ -92,18 +92,27 @@ func followSetVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	fields := []core.Field{
-		fld("regle", followListedValue(result.Rule, name, native.rt.tr)), //nolint:misspell // internal key, translated at the boundary
-	}
+	fields := []core.Field{followRulesField(result, name, native.rt.tr, len(v.all("personne")) > 1)}
 	if len(result.Replaced) > 0 {
 		fields = append(fields, fld("remplace", int64ListValue(result.Replaced))) //nolint:misspell // internal key, translated at the boundary
 	}
 	var warnings []string
-	if _, onMeeting := result.Rule.Rule.When[core.FactEventChange]; onMeeting && named {
+	if _, onMeeting := result.Rules[0].Rule.When[core.FactEventChange]; onMeeting && named {
 		// a key's rule alone creates no calendar notice: a rule accepted and without effect would be a trap
 		warnings = []string{native.rt.tr.T("msg.follow_rule.key_event_change")}
 	}
 	return succeed(native, internal, objectOf(fields...), warnings, wantJSON, stdout, stderr)
+}
+
+func followRulesField(result store.FollowSetResult, name core.FollowRefName, tr *core.Translator, many bool) core.Field {
+	if !many {
+		return fld("regle", followListedValue(result.Rules[0], name, tr)) //nolint:misspell // internal key, translated at the boundary
+	}
+	values := make([]core.Value, len(result.Rules))
+	for i, line := range result.Rules {
+		values[i] = followListedValue(line, name, tr)
+	}
+	return fld("regles", core.ListValue(values)) //nolint:misspell // internal key, translated at the boundary
 }
 
 // nil when --priority is not given.
@@ -148,6 +157,9 @@ func followRuleOfOptions(ctx context.Context, native nativeRead, v *leafValues) 
 }
 
 func followAxisWrite(ctx context.Context, native nativeRead, v *leafValues) (followWrite, error) {
+	if persons := v.all("personne"); len(persons) > 1 { //nolint:misspell // internal dest name
+		return followPeopleWrite(ctx, native, v, persons)
+	}
 	axis, raw, err := core.SelectFollowAxis(followAxisOptions(v), native.rt.tr)
 	if err != nil {
 		return nil, err
@@ -167,6 +179,43 @@ func followAxisWrite(ctx context.Context, native nativeRead, v *leafValues) (fol
 	priority := followPriorityFlag(v)
 	return func(ctx context.Context, keyID, approval int64, by, now string) (store.FollowSetResult, error) {
 		return native.db.FollowSet(ctx, target, level, priority, keyID, approval, by, now)
+	}, nil
+}
+
+func followPeopleWrite(ctx context.Context, native nativeRead, v *leafValues, persons []string) (followWrite, error) {
+	tr := native.rt.tr
+	axes := followAxisOptions(v)
+	axes["sender"] = persons[0]
+	if _, _, err := core.SelectFollowAxis(axes, tr); err != nil {
+		return nil, err
+	}
+	targets := []core.FollowTarget{}
+	seen := map[int64]bool{}
+	for _, person := range persons {
+		value, err := core.ValidateFollowTargetValue("sender", person, tr)
+		if err != nil {
+			return nil, err
+		}
+		if value == "" {
+			return nil, &core.AppError{Reason: tr.T("msg.services_suivi.one_axis")}
+		}
+		target, err := native.db.ResolveFollowTarget(ctx, "sender", value)
+		if err != nil {
+			return nil, err
+		}
+		if target.PersonID == nil || seen[*target.PersonID] {
+			continue
+		}
+		seen[*target.PersonID] = true
+		targets = append(targets, target)
+	}
+	level := v.choice("niveau") //nolint:misspell // internal dest name
+	if err := core.ValidateFollowLevel(level, tr); err != nil {
+		return nil, err
+	}
+	priority := followPriorityFlag(v)
+	return func(ctx context.Context, keyID, approval int64, by, now string) (store.FollowSetResult, error) {
+		return native.db.FollowSetMany(ctx, targets, level, priority, keyID, approval, by, now)
 	}, nil
 }
 

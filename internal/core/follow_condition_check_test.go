@@ -2,6 +2,7 @@ package core
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -42,7 +43,7 @@ func TestFollowRuleRefusals(t *testing.T) {
 	unless := func(body, clause string) string {
 		return `{"when":{` + body + `},"unless":[{` + clause + `}],"level":"mute"}`
 	}
-	eleven := strings.TrimSuffix(strings.Repeat(`"a.example",`, 11), ",")
+	eleven := strings.TrimSuffix(strings.Repeat(`"a.example",`, MaxFollowValues+1), ",")
 	cases := []struct {
 		rule string
 		key  string
@@ -170,5 +171,26 @@ func TestFollowRuleAcceptedAndCanonical(t *testing.T) {
 	}
 	if err := checkFollowRule(`{"when":{"group":1},"unless":[{"group":2}],"level":"mute"}`, FollowRuleContext{}, tr); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func followDomains(n int) string {
+	values := make([]string, n)
+	for i := range values {
+		values[i] = `"d` + strconv.Itoa(i) + `.example"`
+	}
+	return strings.Join(values, ",")
+}
+
+func TestFollowValuesCapAcceptsOneHundredAndRefusesMore(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	ctx := FollowRuleContext{}
+	at := `{"when":{"domain":[` + followDomains(MaxFollowValues) + `]},"level":"mute"}`
+	if err := checkFollowRule(at, ctx, tr); err != nil {
+		t.Fatalf("%d distinct values refused: %v", MaxFollowValues, err)
+	}
+	over := `{"when":{"domain":[` + followDomains(MaxFollowValues+1) + `]},"level":"mute"}`
+	if err := checkFollowRule(over, ctx, tr); err == nil {
+		t.Fatalf("%d values accepted", MaxFollowValues+1)
 	}
 }
