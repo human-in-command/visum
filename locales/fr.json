@@ -1936,7 +1936,7 @@
   "msg.services_fusion.dry_run_nothing_written": "à sec : rien n'a été écrit",
   "msg.services_fusion.duplicates_note": "lecture seule : aucune fusion automatique. `{prog} person merge <garde> <absorbe> --dry-run` pour voir le plan.",
   "msg.services_fusion.merge_not_found": "fusion #{id} introuvable",
-  "msg.services_fusion.name_crosses_spaces": "les deux fiches viennent d'espaces différents : les clés des deux espaces liront le nom gardé",
+  "msg.services_fusion.name_crosses_spaces": "les deux fiches viennent d'espaces différents : les clés des deux espaces liront le nom gardé ; les règles et le style des deux fiches seront lus des deux côtés ; pour garder une règle d'un seul côté : `{prog} rule attach <id> --space <espace>`",
   "msg.services_fusion.numeric_id_expected": "identifiant de fusion numérique attendu (voir `{prog} person show <absorbée>` : merged_in)",
   "msg.services_fusion.replay_refused": "refusé : l'absorbée est désormais fusionnée (`{prog} person merge-preview {id}`)",
   "msg.services_fusion.rule_label": "fusion de personnes",

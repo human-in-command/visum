@@ -1936,7 +1936,7 @@
   "msg.services_fusion.dry_run_nothing_written": "dry run: nothing was written",
   "msg.services_fusion.duplicates_note": "read-only: no automatic merge. `{prog} person merge <kept> <absorbed> --dry-run` to see the plan.",
   "msg.services_fusion.merge_not_found": "merge #{id} not found",
-  "msg.services_fusion.name_crosses_spaces": "the two cards come from different spaces: keys of both spaces will read the kept name",
+  "msg.services_fusion.name_crosses_spaces": "the two cards come from different spaces: keys of both spaces will read the kept name; the rules and the style of both cards will be read on both sides; to keep a rule on one side: `{prog} rule attach <id> --space <space>`",
   "msg.services_fusion.numeric_id_expected": "numeric merge id expected (see `{prog} person show <absorbed>`: merged_in)",
   "msg.services_fusion.replay_refused": "refused: the absorbed person is now merged (`{prog} person merge-preview {id}`)",
   "msg.services_fusion.rule_label": "person merge",

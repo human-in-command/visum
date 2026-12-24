@@ -135,13 +135,9 @@ func (d *DB) PlaceElements(ctx context.Context, personID, spaceID int64) (Placin
 		if err != nil {
 			return err
 		}
-		spaces := map[int64]string{}
-		slugs, err := rowMap(ctx, c, "SELECT id, slug FROM espace")
+		spaces, err := spaceSlugsOnConn(ctx, c)
 		if err != nil {
 			return err
-		}
-		for _, row := range slugs {
-			spaces[mustInt(row, "id")] = rowString(row, "slug")
 		}
 		rows, err := rowMap(ctx, c, personElementsSQL(personID))
 		if err != nil {
@@ -170,6 +166,19 @@ func (d *DB) PlaceElements(ctx context.Context, personID, spaceID int64) (Placin
 	})
 	if err != nil {
 		return Placing{}, fmt.Errorf("place the elements: %w", err)
+	}
+	return out, nil
+}
+
+// spaceSlugsOnConn is the slug of every space, by id.
+func spaceSlugsOnConn(ctx context.Context, c *sql.Conn) (map[int64]string, error) {
+	rows, err := rowMap(ctx, c, "SELECT id, slug FROM espace")
+	if err != nil {
+		return nil, err
+	}
+	out := map[int64]string{}
+	for _, row := range rows {
+		out[mustInt(row, "id")] = rowString(row, "slug")
 	}
 	return out, nil
 }
