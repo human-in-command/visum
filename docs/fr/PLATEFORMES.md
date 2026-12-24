@@ -57,6 +57,14 @@ Le signal d'absence de collecte (`assistant-sante.timer`, toutes les 15 min, `Pe
 Les unités de collecte et de Teams le désignent par `OnFailure=` : après une passe en échec, la vérification part tout de
 suite, et n'alerte que si un verdict est dégradé.
 
+Regarder et arrêter :
+
+```sh
+systemctl --user list-timers 'assistant-*'
+journalctl --user -u assistant-collecte.service -n 50
+systemctl --user disable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer assistant-sante.timer
+```
+
 ### macOS (launchd)
 
 Prérequis : le binaire `visum` (`~/.local/bin/visum`, `/usr/local/bin/visum`, `/opt/homebrew/bin/visum`, ou dans le `PATH`).
@@ -81,7 +89,7 @@ est jetée ; la sortie d'erreur va dans `~/.local/state/assistant/journaux/<agen
 Activer, puis arrêter :
 
 ```sh
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.assistant.collecte.plist   # idem teams, sauvegarde
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.assistant.collecte.plist   # idem teams, sauvegarde, sante
 launchctl bootout gui/$(id -u)/local.assistant.collecte
 ```
 
@@ -160,7 +168,7 @@ Mode facultatif : Visum tourne sous un utilisateur système dédié et l'agent n
 
 Le développement et la CI tournent sous Linux (tests purs avec systèmes simulés). Le workflow de release compile aussi les binaires macOS et Windows. Restent à vérifier sur un vrai poste :
 
-- **macOS** : `installer.sh` (`plutil -lint`, `launchctl bootstrap`), les trois agents (périodes, `Nice`, journal
+- **macOS** : `installer.sh` (`plutil -lint`, `launchctl bootstrap`), les quatre agents (périodes, `Nice`, journal
   d'erreur), `collect` sous launchd ;
 - **Windows** :
   - `installer.ps1` sous Windows PowerShell 5.1 ; le déclencheur répété sans `-RepetitionDuration` doit durer indéfiniment ;

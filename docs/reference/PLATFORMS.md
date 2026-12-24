@@ -33,7 +33,7 @@ On Windows, in `assistant.ini`, a literal `%` must be doubled (`%%`), and enviro
 
 ## Installing the scheduler
 
-Schedulers run `collect` every 5 minutes, `collect --teams` every minute, and `backup` once a day. The active time window (weekdays, 8:00–20:00 local time) is enforced in code, and each pass acquires a lock so two passes never overlap. No installer **activates** anything: activation is decided with the account holder.
+Schedulers run `collect` every 5 minutes, `collect --teams` every minute, `backup` once a day, and `health --notify` every 15 minutes (it alerts when collection stopped). The active time window (weekdays, 8:00–20:00 local time) is enforced in code, and each pass acquires a lock so two passes never overlap. No installer **activates** anything: activation is decided with the account holder.
 
 ### Linux (systemd user units)
 
@@ -44,6 +44,14 @@ systemctl --user enable --now assistant-collecte.timer assistant-teams.timer ass
 ```
 
 The health check (`assistant-sante.timer`, every 15 min, `Persistent=true`) runs `visum health --notify`. The collection and Teams services name it in `OnFailure=`, so the check runs at once after a failed pass; it alerts only if a verdict is degraded. The installer copies the units and enables nothing, as for the others.
+
+Inspect and stop:
+
+```sh
+systemctl --user list-timers 'assistant-*'
+journalctl --user -u assistant-collecte.service -n 50
+systemctl --user disable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer assistant-sante.timer
+```
 
 ### macOS (`launchd`)
 
@@ -67,7 +75,7 @@ Low priority (`Nice` 15, `LowPriorityIO`, `ProcessType` Background), matching th
 Enable and stop:
 
 ```sh
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.assistant.collecte.plist   # same for teams, sauvegarde
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.assistant.collecte.plist   # same for teams, sauvegarde, sante
 launchctl bootout gui/$(id -u)/local.assistant.collecte
 ```
 
@@ -133,7 +141,7 @@ Opt-in mode where Visum runs under a dedicated OS user and the agent talks to it
 
 Development and CI run on Linux (pure unit tests with simulated systems). The release workflow also builds the macOS and Windows binaries. Items to verify on a real macOS / Windows machine:
 
-- **macOS**: `installer.sh` (`plutil -lint`, `launchctl bootstrap`), the three LaunchAgents (intervals, `Nice`, error logs), `collect` under `launchd`.
+- **macOS**: `installer.sh` (`plutil -lint`, `launchctl bootstrap`), the four LaunchAgents (intervals, `Nice`, error logs), `collect` under `launchd`.
 - **Windows**:
   - `installer.ps1` under Windows PowerShell 5.1 (unbounded repetition without `-RepetitionDuration`);
   - SID-based ACL creation and read-back in `visum state` (`icacls` output under OEM code page, `AzureAD\name` accounts);

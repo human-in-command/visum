@@ -1,16 +1,12 @@
-# Deployment: Generic Installation, Schedulers, and Upgrades
+# Deployment: Updating a Running Installation
 
-Generic ways to install, schedule, run, back up, and upgrade Visum on any host (Linux, macOS, Windows, or Docker). Host-specific paths, active timers, and operator preferences belong in `AGENT.local.md`, never here.
+How the maintainer updates a running installation, and the rules an agent follows on a host. Host-specific paths, active timers, and operator preferences belong in `AGENT.local.md`, never here.
 
-Owner onboarding walkthrough: [docs/guides/INSTALL.md](../docs/guides/INSTALL.md) and [docs/guides/GETTING_STARTED.md](../docs/guides/GETTING_STARTED.md). Per-OS internals (paths, ACLs, locks, limitations): [docs/reference/PLATFORMS.md](../docs/reference/PLATFORMS.md). Wake-up modes (`notes`, `command`, `bridge`): [docs/guides/TRIGGERS.md](../docs/guides/TRIGGERS.md).
-
-## Ways to Install the `visum` CLI
-
-| Method | Prerequisites | How |
-|---|---|---|
-| **Release binary** | None | Download `visum-linux-x86_64`, `visum-linux-arm64`, `visum-macos-arm64`, `visum-macos-x86_64`, or `visum-windows-x86_64.exe` from [GitHub Releases](https://github.com/human-in-command/visum/releases), verify `SHA256SUMS.txt`, and put it in `PATH` as `visum` (`visum.exe`). Use `visum watch --interval 300` for OS-independent polling. |
-| **Docker (GHCR)** | Docker | Multi-arch (`linux/amd64`, `linux/arm64`), static binary, non-root `visum` user (uid `1000`), volumes `/config` (`XDG_CONFIG_HOME`) and `/data` (`XDG_STATE_HOME`). Pre-create host directories before mounting so they belong to your user, not `root`: `mkdir -p ~/.config/visum ~/.local/state/visum`. |
-| **From source** | Go 1.24+, `git` | `CGO_ENABLED=0 go build -o ~/.local/bin/visum ./cmd/visum` |
+| To know | Read |
+|---|---|
+| Install (binary, Docker, source), set up the accounts, schedule, upgrade | [Install guide](../docs/guides/INSTALL.md), then [Getting started](../docs/guides/GETTING_STARTED.md) |
+| Paths, file protection, schedulers and limits of each system | [Platforms](../docs/reference/PLATFORMS.md) |
+| How the agent is woken up | [Triggers](../docs/guides/TRIGGERS.md) |
 
 ## Runtime Checkout: Run the Published State Only
 
@@ -32,80 +28,6 @@ python3 tools/update_runtime.py --binary --main      # build ./cmd/visum from a 
 ```
 
 CI must be green on the exact commit (`gh api`); the platform's artifact (`visum-linux-x86_64`, `visum-linux-arm64`, `visum-macos-arm64`, `visum-macos-x86_64`, `visum-windows-x86_64.exe`) is downloaded with `SHA256SUMS.txt` and its SHA-256 is checked strictly (a missing entry, a malformed line or a mismatch refuses the update before anything is replaced). Then `visum backup` (installed binary), collection passes kept out when a runtime checkout holds the lock files, the new binary staged next to the old one (mode `0755`), the old one kept as `<name>.previous`, one atomic replace, and `visum state`. A failure after the backup or the swap says how to go back. Exit status: `0` updated or nothing to do, `1` refused, `2` a step failed. As with any scheduler, a scheduled update job is enabled only after the owner confirms.
-
-## Paths and Environment Overrides
-
-Everything stateful lives outside the repository, under user-profile directories (`0700` dirs, `0600` files on Linux/macOS; user-SID NTFS ACLs on Windows):
-
-| Data | Linux and macOS | Windows | Env override |
-|---|---|---|---|
-| Config (`assistant.ini`, no secrets) | `~/.config/assistant/` | `%APPDATA%\assistant\` | `ASSISTANT_CONF` |
-| SQLite DB (`assistant.db`, includes `secret` table), locks, `sauvegardes/`, `pieces/` | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` | `ASSISTANT_DB`, `ASSISTANT_PIECES` |
-| Write audit log (`ecritures.log`) | beside the database (in its folder), or `~/.local/state/m365/` when the database is the default one | beside the database (in its folder), or `%LOCALAPPDATA%\m365\` when the database is the default one | `ASSISTANT_ECRITURES_LOG` |
-| Optional semantic search (ONNX Runtime, model) | `~/.local/share/assistant/` | `.local\share\assistant\` under the user profile | — |
-
-Environment variables always take precedence over `[base] chemin` in `assistant.ini` and over platform defaults.
-
-The write journal (`ecritures.log`) follows the database in use: `ASSISTANT_ECRITURES_LOG` when set; otherwise, when the database actually used is the default one of the system, the historical default journal (Linux/macOS: `~/.local/state/m365/ecritures.log`; Windows: `%LOCALAPPDATA%\m365\ecritures.log`) is kept; otherwise the journal sits beside the database (in its folder).
-
-## Background Schedulers
-
-Native schedulers run four jobs: `visum collect` every 5 minutes (mail, calendar, indexing), `visum collect --teams` every minute (Teams chats and notes chat), `visum backup` once a day, and `visum health --notify` every 15 minutes (the dead-man's switch: it alerts the owner when collection stopped or degraded, even if no pass ran). Working hours (weekdays 08:00–20:00 local time) and overlap locks are enforced in code. **No installer activates anything**: always confirm with the owner before enabling timers.
-
-### Linux (systemd user units in `deploy/linux-systemd/`)
-
-The unit files under `deploy/linux-systemd/` invoke `%h/.local/bin/visum` (place the release binary or a symlink to it there first):
-
-```sh
-sh deploy/linux-systemd/installer.sh
-```
-
-`deploy/linux-systemd/installer.sh` copies `assistant-collecte.{service,timer}`, `assistant-teams.{service,timer}`, `assistant-sauvegarde.{service,timer}`, and `assistant-sante.{service,timer}` into `~/.config/systemd/user/` and runs `systemctl --user daemon-reload` without enabling them.
-
-Enable, inspect, and stop (only after owner confirmation):
-
-```sh
-systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer assistant-sante.timer
-systemctl --user list-timers 'assistant-*'
-journalctl --user -u assistant-collecte.service -n 50
-systemctl --user disable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer assistant-sante.timer
-```
-
-### macOS (`launchd` in `deploy/macos/`)
-
-The installer takes the first executable one among `~/.local/bin/visum`, `/usr/local/bin/visum`, `/opt/homebrew/bin/visum` and `PATH`:
-
-```sh
-sh deploy/macos/installer.sh   # or VISUM_BIN=/path/to/visum sh deploy/macos/installer.sh
-```
-
-Creates secured folders (`0700`) and installs four LaunchAgents in `~/Library/LaunchAgents/` (`local.assistant.collecte`, `local.assistant.teams`, `local.assistant.sauvegarde`, `local.assistant.sante`, the last one every 15 min), logging stderr to `~/.local/state/assistant/journaux/`. Enable and stop with:
-
-```sh
-launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/local.assistant.collecte.plist
-launchctl bootout "gui/$(id -u)/local.assistant.collecte"
-```
-
-### Windows (Task Scheduler in `deploy/windows/`)
-
-Runs `visum.exe` (`-Visum PATH`, `VISUM_BIN`, or `%LOCALAPPDATA%\visum\visum.exe` by default):
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\installer.ps1
-```
-
-Finds `visum.exe`, creates secured folders with user-SID NTFS ACLs, and registers disabled tasks under `\Assistant\` (`collecte`, `teams`, `sauvegarde`, `sante`: `health --notify` every 15 min). Enable with `Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte` (same for `teams`, `sauvegarde`, `sante`).
-
-## Initial Account Setup Sequence
-
-Recommended order on a fresh machine (see [docs/guides/INSTALL.md](../docs/guides/INSTALL.md) for owner-prompt markers):
-
-1. Run the platform installer (creates secured folders without enabling timers).
-2. Create `assistant.ini` (spaces, accounts, `[notification] mode = command | bridge | notes | none` (`notes` for Microsoft 365 only); never put secrets in `assistant.ini`).
-3. Store connector app settings in SQLite via `visum connection --settings` (hidden stdin → `secret` table).
-4. Authenticate via `visum connection` (owner completes sign-in in their browser), then verify with `visum connection --state` and `visum state`.
-5. Seed existing messages without waking on history: `visum collection seed`, then `visum collect`.
-6. Enable schedulers only once the owner confirms.
 
 ## Backups and Upgrades
 

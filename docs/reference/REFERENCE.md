@@ -567,7 +567,7 @@ The family `rule` of `learning signals` says which rules need care. A signal cha
 ## Connectors
 
 The default connector is the provider of the first `[compte.*]`, else `[connecteur] module`, else Microsoft 365 (`m365`). Connectors are isolated behind `internal/core/connector_ports.go` (contract), `internal/connectors/registry.go` (known connectors) and `cmd/visum/source_resolve.go` (spaces, accounts, the connector of an account):
-- **Microsoft 365** (`m365`): Teams 1-on-1/group chats, notes chat, Outlook mail (read, search, reply, forward, create, drafts, attachments), Calendar (read, conflicts, respond, blocks, meetings).
+- **Microsoft 365** (`m365`): Teams 1-on-1/group chats, team channels (read only), notes chat, Outlook mail (read, search, reply, forward, create, drafts, attachments), Calendar (read, conflicts, respond, blocks, meetings).
 - **Gmail** (`gmail`): Gmail mail and Google Calendar (the calendars chosen by `agendas`, `*` for every visible one; reads, and writes through the same pre-flight), draft-only by default (`envoi_mode = brouillon`). See [`docs/guides/GMAIL_CONNECTOR.md`](../guides/GMAIL_CONNECTOR.md).
 - **IMAP / SMTP** (`imap`): standard mailboxes, draft-only by default. **Not tested on a real mailbox yet.** See [`docs/guides/IMAP_CONNECTOR.md`](../guides/IMAP_CONNECTOR.md).
 - **SMS Gateway** (`sms_gateway`): SMS and MMS through a self-hosted Android SMS gateway (`CHATS`, `ENVOI_PAR_CANAL`, plain text). See [`docs/guides/SMS_CONNECTOR.md`](../guides/SMS_CONNECTOR.md).
