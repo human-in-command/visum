@@ -110,6 +110,7 @@ func signalHistoryOnConn(ctx context.Context, c *sql.Conn, wakeupID int64) (stri
 // wakeupEmission is what the emission of a pass shares between its paths.
 type wakeupEmission struct {
 	Now, Family, Point string
+	PointFamily        string // what its point is recorded under, "" for Family
 	Sign               bool
 	ReadingIDs         []int64
 }
@@ -120,7 +121,14 @@ func (d *DB) emitWakeupPathsOnConn(ctx context.Context, c *sql.Conn, paths []cor
 	open map[int64]pathOpenWakeups, em wakeupEmission, tr *core.Translator) (emitPlanOutcome, error) {
 	out := emitPlanOutcome{Lines: []WakeupReportLine{}}
 	for _, path := range paths {
-		emitted, err := d.emitWakeupPlanOnConn(ctx, c, path, open[path.KeyID], em, tr)
+		of := em
+		if path.Point != "" {
+			of.Point = path.Point
+		}
+		if path.OwnDay { // its point is told apart from the installation's, and records no group shown
+			of.PointFamily, of.ReadingIDs = keyPointFamily(em.Family, path.KeyID), nil
+		}
+		emitted, err := d.emitWakeupPlanOnConn(ctx, c, path, open[path.KeyID], of, tr)
 		if err != nil {
 			return emitPlanOutcome{}, err
 		}
@@ -159,7 +167,7 @@ func (d *DB) emitWakeupPlanOnConn(ctx context.Context, c *sql.Conn, path core.Wa
 		if created {
 			creations = append(creations, WakeupSignal{ID: rid, Reason: item.Reason})
 		}
-		if err := d.linkWakeupMessagesAndPointOnConn(ctx, c, rid, item, em.Now, em.Family, em.Point, em.ReadingIDs); err != nil {
+		if err := d.linkWakeupMessagesAndPointOnConn(ctx, c, rid, item, em.Now, orFamily(em.PointFamily, em.Family), em.Point, em.ReadingIDs); err != nil {
 			return emitPlanOutcome{}, err
 		}
 		lines = append(lines, WakeupReportLine{

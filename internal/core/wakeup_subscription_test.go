@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 // routeFacts places message id in a conversation, its account and its space, with its topics.
@@ -205,7 +206,6 @@ func TestRouteWakeupsFallBackToMain(t *testing.T) {
 		"revoked key":                   {WakeupKey{ID: 1, Revoked: true}, incomingWakeup(1), MainWakeupKey},
 		"message without facts":         {WakeupKey{ID: 1}, incomingWakeup(2), MainWakeupKey},
 		"checkpoint":                    {WakeupKey{ID: 1}, checkpoint, 1},
-		"checkpoint, key with a reach":  {WakeupKey{ID: 1, Reach: reached}, checkpoint, MainWakeupKey},
 		"checkpoint, revoked key":       {WakeupKey{ID: 1, Revoked: true}, checkpoint, MainWakeupKey},
 		"message in the reach of a key": {WakeupKey{ID: 1, Reach: reached}, incomingWakeup(1), 1},
 	} {
@@ -216,6 +216,31 @@ func TestRouteWakeupsFallBackToMain(t *testing.T) {
 				t.Errorf("got %+v, want key %d alone", routed, c.want)
 			}
 		})
+	}
+}
+
+// A key with a reach takes nothing of a checkpoint from the main path (visum#912). Its share still carries the main
+// path's text here: PlanWakeupsByKey keeps it only for a plan made of the key's own counts.
+func TestACheckpointOfAKeyWithAReachLeavesTheMainPathIts(t *testing.T) {
+	routing := WakeupRouting{Keys: []WakeupKey{{ID: 1, Reach: &Reach{}}},
+		Subscriptions: []WakeupSubscription{onReason(1, WakeupCheckpoint)}}
+	checkpoint := []PlannedWakeup{{Reason: WakeupCheckpoint, MessageIDs: []int64{}, Detail: "checkpoint"}}
+	routed := route(t, checkpoint, routing)
+	if len(routed) != 2 || routed[0].KeyID != MainWakeupKey || routed[1].KeyID != 1 {
+		t.Errorf("got %+v, want the main path and the key", routed)
+	}
+	tr, err := NewTranslator(DefaultLanguage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// with no checkpoint of its own the key is told nothing, never the installation's numbers
+	plan, err := PlanWakeupsByKey(WakeupState{Now: "2026-01-05T08:00:00Z", Zone: time.UTC, Checkpoint: "8h",
+		Backlog: CheckpointBacklog{NotUrgent: 7}}, nil, routing, tr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Paths) != 2 || len(plan.Paths[1].Wakeups) != 0 {
+		t.Errorf("got %+v, want no wake-up for the key", plan.Paths)
 	}
 }
 

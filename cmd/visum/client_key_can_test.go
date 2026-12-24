@@ -62,6 +62,17 @@ func TestEveryCommandJudgedHasAVerdict(t *testing.T) {
 	}
 }
 
+func TestCheckpointCloseNeedsItsOwnSubscription(t *testing.T) {
+	for _, checkpoints := range []bool{false, true} {
+		key := keyProfile{role: core.RoleDrafter, limited: true, subscribed: true, checkpoints: checkpoints}
+		for _, v := range keyVerdicts(commandTable(), key) {
+			if v.command == "checkpoint close" && (len(v.why) == 0) != checkpoints {
+				t.Errorf("checkpoints %v: refused for %v", checkpoints, v.why)
+			}
+		}
+	}
+}
+
 func TestByObject(t *testing.T) {
 	got := strings.Join(byObject([]string{"agenda block link", "agenda list", "brief", "case show"}), " / ")
 	if want := "agenda: block link, list / brief / case: show"; got != want {

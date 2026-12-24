@@ -59,6 +59,7 @@ type Reach struct {
 	Events       map[int64]bool
 	AccountSlugs map[string]bool
 	namedSpaces  map[int64]bool
+	KeyID        int64 // the key it restricts, 0 when resolved from entries alone
 }
 
 // ResolveReach resolves a key's reach entries against the accounts, conversations and events of the database. No

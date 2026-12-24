@@ -27,6 +27,7 @@ type ClientKeyRecord struct {
 	RevokedAt *string
 	Caps      core.AutoSendCaps // its own automatic-send caps, 0 for none (#797)
 	Suspended bool              // its automatic sends are suspended (#797)
+	Shared    *CheckpointReturn // on a revocation, the shared checkpoint moved back (visum#912)
 }
 
 // clientKeyColumns is what a read of a key takes, never its hash.
@@ -143,7 +144,7 @@ func (d *DB) RevokeClientKey(ctx context.Context, id int64, served bool, actor,
 			fmt.Sprintf("label=%q prefix=%s", out.Label, out.Prefix), actor, 0); err != nil {
 			return err
 		}
-		if err := d.dropWakeSubscriptionsOnConn(ctx, c, out, actor); err != nil {
+		if out.Shared, err = d.dropWakeSubscriptionsOnConn(ctx, c, out, actor); err != nil {
 			return err
 		}
 		out.RevokedAt = &revokedAtUTC

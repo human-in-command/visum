@@ -26,7 +26,6 @@ var reachExempt = map[string][]string{
 		"rule add", "rule attach", "rule confirm", "rule remove", "style import", "style refuse", "style seed",
 		"style validate",
 	},
-	"moves the one checkpoint cursor of the installation": {"checkpoint close"},
 	"memory shared by every space, whose lists are not cut to a reach": {
 		"group add", "group list", "group member", "group show", "log add", "log list", "repo complete", "repo list",
 		"repo qualify", "repo show", "topic list", "topic repo", "topic set",

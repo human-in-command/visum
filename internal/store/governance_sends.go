@@ -54,7 +54,7 @@ func unreportedAutoDeliveriesSQL() string {
 }
 
 // UnreportedAutoDeliveries is the read-only half of `report deliveries`: the list of the
-// Python depot, cut to the sends of the calling key, with nothing marked as reported.
+// Python depot, cut to the sends of the call's checkpoint path, with nothing marked as reported.
 func (d *DB) UnreportedAutoDeliveries(ctx context.Context, loc *time.Location) (UnreportedAutoResult, error) {
 	result := UnreportedAutoResult{Unreported: []UnreportedSend{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -62,7 +62,11 @@ func (d *DB) UnreportedAutoDeliveries(ctx context.Context, loc *time.Location) (
 		if err != nil {
 			return err
 		}
-		for _, row := range d.ownDeliveries(rows) {
+		holders, err := cursorHoldersOnConn(ctx, c)
+		if err != nil {
+			return err
+		}
+		for _, row := range d.pathDeliveries(rows, holders) {
 			result.Unreported = append(result.Unreported, UnreportedSend{
 				ID: mustInt(row, "id"), At: rowString(row, "le"), AtLocal: localPtr(rowString(row, "le"), loc),
 				MandateID: intPtr(row, "mandat_id"), ChannelID: intPtr(row, "canal_id"), MessageID: intPtr(row, "message_id"),

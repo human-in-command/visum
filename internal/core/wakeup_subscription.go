@@ -80,8 +80,9 @@ type RoutedWakeup struct {
 
 // RouteWakeups splits each planned wake-up by key, the main path first and then the keys by id. A message two keys
 // subscribe to counts once in the share of each; the main path gets the messages no key takes. A wake-up with no
-// message (checkpoint, collection health) goes by its reason alone, and never to a key with a reach: its text counts
-// over the whole database.
+// message (checkpoint, collection health) goes by its reason alone. A key with a reach gets no health one, whose text
+// counts over the whole database; its checkpoint is planned from its reach (OwnCheckpoint) and takes nothing from the
+// main path.
 //
 // A share holding all the messages of its wake-up keeps its text; a smaller one has its text rewritten from its own
 // messages, so it counts and names nothing of the others.
@@ -115,7 +116,8 @@ func splitWakeup(wakeup PlannedWakeup, keys []subscribedKey, facts map[int64]Wak
 	split := wakeupSplit{wakeup: wakeup, keys: keys, takes: make([]bool, len(keys)), shares: make([][]int64, len(keys)),
 		rest: []int64{}}
 	for i, key := range keys {
-		split.takes[i] = len(wakeup.MessageIDs) == 0 && key.Reach == nil && key.subscribes(wakeup.Reason, nil)
+		split.takes[i] = len(wakeup.MessageIDs) == 0 && (key.Reach == nil || wakeup.Reason == WakeupCheckpoint) &&
+			key.subscribes(wakeup.Reason, nil)
 	}
 	seen := map[int64]bool{}
 	for _, id := range wakeup.MessageIDs {
@@ -146,7 +148,7 @@ func (s *wakeupSplit) give(id int64, message WakeupRouteMessage) bool {
 // routed writes the shares, the main path first and then the keys.
 func (s wakeupSplit) routed(facts map[int64]WakeupRouteMessage, tr *Translator) ([]RoutedWakeup, error) {
 	out := []RoutedWakeup{}
-	nobody := len(s.wakeup.MessageIDs) == 0 && !slices.Contains(s.takes, true)
+	nobody := len(s.wakeup.MessageIDs) == 0 && !s.takenWhole()
 	if len(s.rest) > 0 || nobody {
 		share, err := wakeupShare(s.wakeup, s.rest, s.total, facts, tr)
 		if err != nil {
@@ -172,6 +174,16 @@ func (s wakeupSplit) routed(facts map[int64]WakeupRouteMessage, tr *Translator) 
 		out = append(out, entry)
 	}
 	return out, nil
+}
+
+// takenWhole says whether a key without a reach takes a wake-up with no message: the main path then has none.
+func (s wakeupSplit) takenWhole() bool {
+	for i, key := range s.keys {
+		if s.takes[i] && key.Reach == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // subscribedKey is a key that may receive, with its subscriptions.

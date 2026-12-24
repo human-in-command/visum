@@ -94,6 +94,13 @@ func checkpointCloseVerb(native nativeRead, v *leafValues, internal string, want
 		return writeFailure(internal, &core.AppError{Code: "config_invalide", Reason: err.Error()},
 			native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
 	}
+	if err := refuseSharedCursorUnderReach(native); err != nil {
+		return writeFailure(internal, nativeFailure(err), native.now, native.rt.loc, native.rt.tr, wantJSON,
+			stdout, stderr)
+	}
+	if table, err = scheduleInReach(native, table); err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
 	rawPoint := v.text("point")
 	point, ok := core.ResolveCheckpointArg(table, rawPoint, native.now, native.rt.loc)
 	if !ok {
@@ -110,6 +117,32 @@ func checkpointCloseVerb(native nativeRead, v *leafValues, internal string, want
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
 	return succeed(native, internal, closeCheckpointObject(res, native.rt.loc, native.rt.tr), nil, wantJSON, stdout, stderr)
+}
+
+// refuseSharedCursorUnderReach keeps a key with a reach to a cursor of its own (visum#912): the shared one is the
+// installation's, so without a subscription the command stays closed to it.
+func refuseSharedCursorUnderReach(native nativeRead) error {
+	if native.db.Reach() == nil {
+		return nil
+	}
+	holds, err := native.db.HoldsCheckpointCursor(context.Background())
+	if err != nil || holds {
+		return err
+	}
+	return core.OutsideReachError(native.rt.tr.T("msg.client_key.checkpoint_own_only"))
+}
+
+// scheduleInReach is the schedules a call may see: all of them, or those of its reach.
+func scheduleInReach(native nativeRead, table *core.ScheduleTable) (*core.ScheduleTable, error) {
+	reach := native.db.Reach()
+	if reach == nil {
+		return table, nil
+	}
+	spaces, err := native.db.ReachSpaceSlugs(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	return table.InReach(spaces, reach.AccountSlugs), nil
 }
 
 // closeCheckpointObject builds the internal payload of `clore_point` for `checkpoint close` and `wakeup close`.

@@ -80,6 +80,8 @@ type commandDescriptor struct {
 	forms map[string]core.CommandClass
 	// ownPath: a key with a reach runs the leaf on its own wake-ups only, so it needs a subscription (visum#433).
 	ownPath bool
+	// ownCheckpoint: with ownPath, the subscription needed is the one to checkpoint wake-ups (visum#912).
+	ownCheckpoint bool
 	// reach: a client key with a reach runs this leaf (#721), because every read it makes is cut to the reach and
 	// every write it makes stays inside it. Deny by default.
 	reach bool
@@ -163,7 +165,7 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "channel reactive", verb: channelReactiveLeaf, class: core.ClassRead, effect: effectRead},
 		{path: "channel set", verb: channelSetDecl, class: core.ClassGovernance, effect: effectLocal},
 
-		{path: "checkpoint close", verb: checkpointCloseLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "checkpoint close", verb: checkpointCloseLeaf, class: core.ClassDraft, effect: effectLocal, reachWrite: true, ownPath: true, ownCheckpoint: true},
 		{path: "checkpoint list", verb: checkpointListLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
 
 		{path: "client-key can", verb: clientKeyCanDecl, class: core.ClassRead, effect: effectRead, reach: true},

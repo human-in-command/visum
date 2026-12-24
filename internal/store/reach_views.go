@@ -29,6 +29,7 @@ const (
 	reachAccountTable = "visum_reach_compte"
 	reachChannelTable = "visum_reach_canal"
 	reachEventTable   = "visum_reach_evenement"
+	reachKeyTable     = "visum_reach_key"
 
 	reachChannels = "(SELECT id FROM temp." + reachChannelTable + ")"
 	reachEvents   = "(SELECT id FROM temp." + reachEventTable + ")"
@@ -82,6 +83,8 @@ func proposalInReach(column string) string {
 //     only joined to `message` (`message search`, `mail search`); under a reach the candidates, bm25 order and word
 //     counts of `search` join it to `message` too (messageFTS). The stored vectors (`embedding`,
 //     `embedding_passage`) are cut the same way (reachEmbeddingExclusionSQL).
+//   - client_key_checkpoint: the checkpoint cursor of each subscribed key (visum#912), read and moved by id for the
+//     caller; dates and checkpoint names only.
 //   - wake_subscription, client_key_wake: who is woken for what (visum#433), read only to tell the wake-ups of the
 //     caller from the others; `client-key list`, which shows them, is not reach-aware.
 //
@@ -106,8 +109,10 @@ var reachViews = []reachView{
 	{"agenda_lien", "+t.bloc_evenement_id IN " + reachEvents + " AND +t.invitation_evenement_id IN " + reachEvents},
 	{"reunion_decision", "+t.evenement_id IN " + reachEvents},
 	{"reveil_message", messageInReach("t.message_id")},
+	// a key also reads its own checkpoint wake-ups, which hold no message (visum#912)
 	{"reveil", "EXISTS (SELECT 1 FROM main.reveil_message rm WHERE rm.reveil_id=t.id AND " +
-		messageInReach("rm.message_id") + ")"},
+		messageInReach("rm.message_id") + ") OR (+t.motif='point' AND +t.client_key_id IN (SELECT id FROM temp." +
+		reachKeyTable + ") AND NOT EXISTS (SELECT 1 FROM main.reveil_message rm WHERE rm.reveil_id=t.id))"},
 	{"proposition", "+t.canal_id IN " + reachChannels + " OR (t.canal_id IS NULL AND " + messageInReach("t.message_id") + ")"},
 	{"reponse_titulaire", proposalInReach("t.proposition_id")},
 	{"preflight", "+t.canal_id IN " + reachChannels},
@@ -141,6 +146,10 @@ func reachInstallStatements(r *core.Reach) []string {
 		stmts = append(stmts, "CREATE TEMP TABLE "+set.table+" (id INTEGER PRIMARY KEY)")
 		stmts = append(stmts, idInserts(set.table, core.SortedIDs(set.ids))...)
 	}
+	stmts = append(stmts, "CREATE TEMP TABLE "+reachKeyTable+" (id INTEGER PRIMARY KEY)")
+	if r.KeyID != 0 {
+		stmts = append(stmts, idInserts(reachKeyTable, []int64{r.KeyID})...)
+	}
 	for _, v := range reachViews {
 		stmts = append(stmts, v.create())
 	}
@@ -169,7 +178,7 @@ func reachDropStatements() []string {
 		stmts = append(stmts, "DROP VIEW IF EXISTS temp."+v.table)
 	}
 	for _, t := range []string{reachSpaceTable, reachAccountTable, reachChannelTable, reachEventTable, reachPersonTable,
-		reachCaseTable} {
+		reachCaseTable, reachKeyTable} {
 		stmts = append(stmts, "DROP TABLE IF EXISTS temp."+t)
 	}
 	return stmts
