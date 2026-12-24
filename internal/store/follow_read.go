@@ -9,7 +9,9 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-const followRulesQuery = `SELECT f.*, p.nom AS personne, c.titre AS canal, s.slug AS sujet, k.slug AS compte,
+const followRulesQuery = `SELECT f.*, COALESCE(f.parole_id, (SELECT h.parole_id FROM historique h WHERE h.table_nom='follow_rule'
+	AND h.ligne_id=f.id AND h.champ='origine' AND h.parole_id IS NOT NULL ORDER BY h.id DESC LIMIT 1)) AS approval_id,
+	p.nom AS personne, c.titre AS canal, s.slug AS sujet, k.slug AS compte,
 	ck.label AS cle, ck.revoked_at AS cle_revoquee FROM follow_rule f LEFT JOIN client_key ck ON ck.id=f.client_key_id
 	LEFT JOIN personne p ON p.id=f.personne_id LEFT JOIN canal c ON c.id=f.canal_id
 	LEFT JOIN sujet s ON s.id=f.sujet_id LEFT JOIN compte k ON k.id=f.compte_id`
@@ -57,7 +59,7 @@ func followLineOf(row map[string]any) FollowLine {
 	return FollowLine{
 		ID: mustInt(row, "id"), Axis: rowString(row, "axe"), Target: followTargetOf(row),
 		Level: rowString(row, "niveau"), ValidFrom: rowString(row, "valide_du"),
-		ApprovalID: intPtr(row, "parole_id"), ValidTo: textPtr(row, "valide_au"),
+		ApprovalID: intPtr(row, "approval_id"), ValidTo: textPtr(row, "valide_au"),
 		UrgencyRuleID: intPtr(row, "regle_urgence_id"), Priority: intPtr(row, "priorite"), Key: textPtr(row, "cle"),
 		ToConfirm: rowString(row, "origine") == core.FollowOriginDefault && intPtr(row, "priorite") == nil,
 	}

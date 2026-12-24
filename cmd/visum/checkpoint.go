@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"strings"
 	"time"
@@ -30,6 +31,7 @@ func checkpointCloseDecl() commandDecl {
 	return commandDecl{
 		options: []optDecl{
 			{flag: "--checkpoint", dest: "point", kind: optText, help: "arg.checkpoint close.checkpoint", metavar: "HH:MM|current"},
+			{flag: "--read-at", dest: "read_at", kind: optText, help: "arg.checkpoint close.read-at", metavar: "ISO"},
 		},
 	}
 }
@@ -109,11 +111,33 @@ func checkpointCloseVerb(native nativeRead, v *leafValues, internal string, want
 	if table.AcceptCheckpoint(rawPoint) != "courant" {
 		at = core.NamedCheckpointMoment(point, native.now, native.rt.loc)
 	}
-	res, err := native.db.CloseCheckpoint(context.Background(), point, at, native.now, native.rt.loc)
+	if emptyReadAt(v) {
+		return failUsage(native, internal, readAtReason(native, v.text("read_at"), core.ErrReadAtInvalid), wantJSON, stdout, stderr)
+	}
+	res, err := native.db.CloseCheckpointRead(context.Background(), point, at, native.now, native.rt.loc, v.text("read_at"))
 	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		return failUsage(native, internal, readAtReason(native, v.text("read_at"), err), wantJSON, stdout, stderr)
 	}
 	return succeed(native, internal, closeCheckpointObject(res, native.rt.loc, native.rt.tr), nil, wantJSON, stdout, stderr)
+}
+
+func emptyReadAt(v *leafValues) bool {
+	return v.has("read_at") && strings.TrimSpace(v.text("read_at")) == ""
+}
+
+func readAtReason(native nativeRead, raw string, err error) string {
+	key := ""
+	switch {
+	case errors.Is(err, core.ErrReadAtInvalid):
+		key = "msg.points.read_at_invalid"
+	case errors.Is(err, core.ErrReadAtFuture):
+		key = "msg.points.read_at_future"
+	case errors.Is(err, core.ErrReadAtBeforePrevious):
+		key = "msg.points.read_at_before_previous"
+	default:
+		return err.Error()
+	}
+	return native.rt.tr.T(key, core.StringParam("valeur", raw))
 }
 
 // refuseSharedCursor keeps a key with a reach (visum#912), or a reader (#911), to a cursor of its own: the shared one

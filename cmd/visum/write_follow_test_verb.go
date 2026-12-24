@@ -54,6 +54,13 @@ func followTestVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 			fld("count", core.IntValue(int64(change.Count))), fld("message_ids", int64ListValue(change.IDs)),
 		)
 	}
+	senders := make([]core.Value, len(result.Senders))
+	for i, sender := range result.Senders {
+		senders[i] = objectOf(
+			fld("person_id", int64PtrValue(sender.PersonID)), fld("name", core.StringValue(sender.Name)),
+			fld("address", core.StringValue(sender.Address)), fld("messages", core.IntValue(int64(sender.Messages))),
+		)
+	}
 	data := objectOf(
 		fld("text", core.StringValue(core.FollowRuleText(rule, name, native.rt.tr))),
 		fld("since", core.StringValue(bound)),
@@ -62,6 +69,8 @@ func followTestVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		fld("decided_human", core.IntValue(int64(result.DecidedHuman))),
 		fld("changes", core.ListValue(changes)),
 		fld("replaces", int64ListValue(result.Replaces)),
+		fld("senders", core.ListValue(senders)),
+		fld("senders_total", core.IntValue(int64(result.SendersTotal))),
 	)
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }

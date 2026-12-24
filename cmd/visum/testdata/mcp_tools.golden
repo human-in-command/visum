@@ -1317,12 +1317,17 @@ register a known conversation (e.g. the owner's notes chat, by its external id)
 checkpoint_close: visum checkpoint close [checkpoint close]
 close a checkpoint (a configured time such as 13:00, or current, the default): advances `point_precedent` and marks automatic sends as reported; no-op if already closed
  checkpoint flag="--checkpoint" kind=2 variadic=false optional=false required=false
+ read-at flag="--read-at" kind=2 variadic=false optional=false required=false
 {
  "type": "object",
  "properties": {
   "checkpoint": {
    "type": "string",
    "description": "checkpoint to close (its id)"
+  },
+  "read-at": {
+   "type": "string",
+   "description": "UTC instant the checkpoint was read (`read_at`); default: now"
   }
  },
  "additionalProperties": false
@@ -1859,7 +1864,7 @@ remove a follow-up rule (owner's approval required)
 }
 follow_set: visum follow set [follow set]
 set a follow-up rule, at one of five levels: one axis and --level, or a JSON rule with --rule (owner's approval required: confirm the rule with them before setting it)
- person flag="--person" kind=2 variadic=false optional=false required=false
+ person flag="--person" kind=3 variadic=false optional=false required=false
  event-change flag="--event-change" kind=2 variadic=false optional=false required=false
  conversation flag="--conversation" kind=2 variadic=false optional=false required=false
  domain flag="--domain" kind=2 variadic=false optional=false required=false
@@ -1911,8 +1916,11 @@ set a follow-up rule, at one of five levels: one axis and --level, or a JSON rul
    ]
   },
   "person": {
-   "type": "string",
-   "description": "axis sender: a person (id, slug, name or email)"
+   "type": "array",
+   "description": "axis sender: a person (id, slug, name or email)",
+   "items": {
+    "type": "string"
+   }
   },
   "priority": {
    "type": "integer",

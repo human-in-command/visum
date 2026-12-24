@@ -1,8 +1,13 @@
 package main
 
 import (
+	"errors"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
 )
 
 func TestCheckpointListDefaultScope(t *testing.T) {
@@ -62,5 +67,71 @@ func TestCheckpointCloseAndHelpNative(t *testing.T) {
 		if !strings.Contains(stdout, "usage: visum checkpoint") || !strings.Contains(stdout, "-h, --help") {
 			t.Fatalf("%v: unexpected help: %s", argv, stdout)
 		}
+	}
+}
+
+func TestCheckpointCloseDeclaresReadAt(t *testing.T) {
+	for _, opt := range checkpointCloseDecl().options {
+		if opt.flag != "--read-at" {
+			continue
+		}
+		if opt.dest != "read_at" || opt.kind != optText || opt.metavar != "ISO" || opt.help != "arg.checkpoint close.read-at" {
+			t.Errorf("--read-at declaration: %+v", opt)
+		}
+		return
+	}
+	t.Fatal("checkpoint close does not declare --read-at")
+}
+
+func TestReadAtReasonsNameTheValueAndTheRule(t *testing.T) {
+	tr, err := core.NewTranslator("en")
+	if err != nil {
+		t.Fatalf("translator: %v", err)
+	}
+	native := nativeRead{rt: runtimeConfig{tr: tr}}
+	for err, want := range map[error]string{
+		core.ErrReadAtInvalid:        "not a UTC timestamp",
+		core.ErrReadAtFuture:         "later than now",
+		core.ErrReadAtBeforePrevious: "earlier than the previous checkpoint",
+	} {
+		if reason := readAtReason(native, "junk", err); !strings.Contains(reason, want) || !strings.Contains(reason, "junk") {
+			t.Errorf("%v: reason %q", err, reason)
+		}
+	}
+	if reason := readAtReason(native, "x", errSentinelOther); reason != errSentinelOther.Error() {
+		t.Errorf("another failure keeps its own words: %q", reason)
+	}
+}
+
+var errSentinelOther = errors.New("some other failure")
+
+func TestEmptyReadAtIsRefused(t *testing.T) {
+	cases := map[string]struct {
+		texts map[string][]string
+		want  bool
+	}{
+		"explicit empty":  {map[string][]string{"read_at": {""}}, true},
+		"explicit blanks": {map[string][]string{"read_at": {"   "}}, true},
+		"absent":          {map[string][]string{}, false},
+		"a timestamp":     {map[string][]string{"read_at": {"2026-12-24T10:00:00Z"}}, false},
+	}
+	for name, c := range cases {
+		if got := emptyReadAt(&leafValues{texts: c.texts}); got != c.want {
+			t.Errorf("%s: got %v", name, got)
+		}
+	}
+}
+
+func TestToHandleCheckpointBlockCarriesReadAt(t *testing.T) {
+	tr, err := core.NewTranslator("en")
+	if err != nil {
+		t.Fatalf("translator: %v", err)
+	}
+	obj := core.NewOrderedObject()
+	appendCheckpointBlocks(&obj, &store.CheckpointExtras{Label: "8h", ReadAt: "2026-12-24T10:00:00Z"},
+		nativeRead{rt: runtimeConfig{tr: tr, loc: time.UTC}})
+	readAt, ok := obj.Get("read_at")
+	if !ok || readAt.Text != "2026-12-24T10:00:00Z" {
+		t.Errorf("read_at in the checkpoint block: %+v (present %v)", readAt, ok)
 	}
 }

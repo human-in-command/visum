@@ -55,7 +55,7 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
 
 ## Checkpoints
 
-- **A message that arrives while your agent reads a checkpoint is missing from the news of the next one.** `since_previous_checkpoint` and `muted_since_previous_checkpoint` start when the agent closes the previous checkpoint, not when it read it. A message that waits for someone stays in `visum to-handle`, and in the waiting list given with the checkpoint.
+- **A message stored in the same second as the read of a checkpoint is not news of the next one.** `to-handle --checkpoint` returns `read_at`, and `checkpoint close --read-at` moves the cursor to that instant, so what arrives after the read is news of the next checkpoint. Cursors and message dates keep whole seconds: a message stored in the second of `read_at` itself is not counted. It stays in `visum to-handle`, and in the waiting list given with the checkpoint.
 
 ## Connectors
 
