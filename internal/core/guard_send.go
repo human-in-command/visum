@@ -94,6 +94,9 @@ func modeRuleName(tr *Translator, mode SendMode, defaultKey string) string {
 	if id := mode.ShownRuleID(); id != nil && *id != 0 {
 		return tr.T("rule_label.mode_rule", IntParam("id", *id))
 	}
+	if mode.HiddenRule {
+		return tr.T("msg.services_preflight.hidden_rule")
+	}
 	return tr.T(defaultKey)
 }
 

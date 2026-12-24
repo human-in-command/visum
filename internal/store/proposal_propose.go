@@ -159,7 +159,8 @@ func (d *DB) ProposeFactsOf(ctx context.Context, target ProposeTarget, now, defa
 		if err != nil {
 			return err
 		}
-		facts.Checks.Send, facts.Checks.ModeRuleID = facts.Mode.Send, facts.Mode.RuleID
+		facts.Checks.Send, facts.Checks.ModeRuleID = facts.Mode.Send, facts.Mode.ShownRuleID()
+		facts.Checks.HiddenRule = facts.Mode.HiddenRule
 		for _, m := range target.Covered() {
 			id := mustInt(m, "id")
 			pieces, err := rowMap(ctx, c, "SELECT lue_le FROM piece WHERE message_id=?", id)

@@ -43,6 +43,7 @@ type ProposeChecks struct {
 	ToList         []string // the notes saying an attachment list is missing
 	Send           string   // the send mode of the message
 	ModeRuleID     *int64   // the matrix rule that decided it
+	HiddenRule     bool     // the deciding line is one the caller is not told about (#929)
 	OwnerReactions []OwnerReaction
 	Despite        bool // `--despite-reaction`
 }
@@ -65,6 +66,9 @@ func ProposeRefusals(c ProposeChecks, loc *time.Location, tr *Translator) []Refu
 			id = strconv.FormatInt(*c.ModeRuleID, 10)
 		}
 		rule := tr.T("regle.regle_mode", StringParam("id", id))
+		if c.HiddenRule {
+			rule = tr.T("msg.services_preflight.hidden_rule")
+		}
 		refusals = append(refusals, Refusal{Code: codeModeNeverPropose,
 			Reason: tr.T("msg.services_envoi.mode_never_propose"), Rule: rule})
 	}
@@ -147,9 +151,13 @@ func ProposePersonModeRefusal(mode SendMode, names string, tr *Translator) []Ref
 	if shown := mode.ShownRuleID(); shown != nil {
 		id = strconv.FormatInt(*shown, 10)
 	}
+	rule := tr.T("rule_label.mode_rule", StringParam("id", id))
+	if mode.HiddenRule {
+		rule = tr.T("msg.services_preflight.hidden_rule")
+	}
 	return []Refusal{{
 		Code:   codeModeNeverPropose,
 		Reason: tr.T("msg.services_chat.matrix_forbids", StringParam("noms", names)),
-		Rule:   tr.T("rule_label.mode_rule", StringParam("id", id)),
+		Rule:   rule,
 	}}
 }

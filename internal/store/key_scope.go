@@ -233,5 +233,8 @@ func (d *DB) cutProposalOnConn(ctx context.Context, c *sql.Conn, card *ProposalS
 		ruleMandate[mustInt(row, "id")] = mustInt(row, "mandat_id")
 	}
 	cutProposalMandates(card, sees, ruleMandate)
+	if err := d.cutHiddenRulesOnConn(ctx, c, card); err != nil {
+		return err
+	}
 	return nil
 }
