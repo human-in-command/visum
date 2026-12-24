@@ -8793,6 +8793,9 @@
     "repo": {
      "key": "cmd.sujet depot"
     },
+    "scope": {
+     "key": "cmd.sujet perimetre"
+    },
     "set": {
      "key": "cmd.sujet poser"
     }
@@ -8871,6 +8874,50 @@
       "key": "arg.topic repo.repo"
      },
      "name": "repo",
+     "required": true
+    }
+   ]
+  },
+  "topic scope": {
+   "description": {
+    "key": "cmd.sujet perimetre"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--space"
+     ],
+     "help": {
+      "key": "arg.sujet perimetre.espace"
+     },
+     "metavar": "SPACE"
+    },
+    {
+     "flags": [
+      "--clear"
+     ],
+     "help": {
+      "key": "arg.sujet perimetre.vider"
+     }
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.sujet"
+     },
+     "name": "slug",
      "required": true
     }
    ]

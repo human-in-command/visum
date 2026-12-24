@@ -235,7 +235,7 @@ func topicSetLeaf() verbDecl {
 // topicListVerb answers `topic list` natively.
 func topicListVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
-	result, err := native.db.TopicList(context.Background(), v.choice("perimetre")) //nolint:misspell // internal dest name
+	result, err := native.db.ListedTopics(context.Background(), v.choice("perimetre")) //nolint:misspell // internal dest name
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
@@ -249,6 +249,7 @@ func topicListVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 			fld("depot", nullableTextValue(topic.Repo)),                    //nolint:misspell // internal key, translated at the boundary
 			fld("projet_tracker", nullableTextValue(topic.TrackerProject)), //nolint:misspell // internal key, translated at the boundary
 			fld("mots_cles", nullableTextValue(topic.Keywords)),            //nolint:misspell // internal key, translated at the boundary
+			fld("espaces", stringListValue(topic.Spaces)),                  //nolint:misspell // internal key, translated at the boundary
 		)
 	}
 	data := objectOf(
