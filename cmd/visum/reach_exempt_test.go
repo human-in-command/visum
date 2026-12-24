@@ -8,7 +8,7 @@ import "testing"
 // `reach` or `reachWrite` in the command table.
 var reachExempt = map[string][]string{
 	"settles a decision or a delivery of the owner's, and is not cut to a reach": {
-		"proposal decide", "message confirm", "delivery resolve", "delivery uncertain",
+		"message confirm", "delivery resolve", "delivery uncertain",
 	},
 	"agenda command whose reads are not cut to a reach": {
 		"agenda block link", "agenda block propose-removal", "agenda blocks", "agenda conflicts", "agenda decision",

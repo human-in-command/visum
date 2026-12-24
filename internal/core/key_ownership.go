@@ -102,16 +102,34 @@ func OwnershipRefusal(row Designation, creator RowCreator, cited bool, tr *Trans
 	return Refusal{Code: CodeCreatedByAnotherKey, Reason: text, Fix: &remedy}
 }
 
+// DecisionRefusal is OwnershipRefusal for the answer to a proposal. A caller with a reach, an `owner` one included,
+// is sent to a key without a reach: a role alone would not do.
+func DecisionRefusal(row Designation, creator RowCreator, limited bool, tr *Translator) Refusal {
+	refusal := OwnershipRefusal(row, creator, false, tr)
+	if !limited {
+		return refusal
+	}
+	fix := tr.T("msg.client_key.row_of_another_fix_reach", StringParam("label", creator.Label))
+	if creator.KeyID == 0 {
+		refusal.Reason = tr.T("msg.client_key.row_without_creator_reach",
+			StringParam("row", tr.T("msg.client_key.row_proposal", IntParam("id", row.ID))))
+		fix = tr.T("msg.client_key.row_without_creator_fix_reach")
+	}
+	refusal.Fix = &fix
+	return refusal
+}
+
 // UseRefusal answers the use of a row, nil when it is allowed or left to the verb. found says the row is there; shown,
 // that the reach of the key shows it, always true without a reach. A row a reach does not show is not told from a
 // missing one: a target of the command is left to the verb, which answers it as not found, and an approval that names
 // it gets the one refusal of an approval cited under a reach.
-func UseRefusal(row Designation, creator RowCreator, found, shown, cited bool, by KeyCaller, tr *Translator) error {
+func UseRefusal(row Designation, creator RowCreator, found, shown, cited bool, by KeyCaller, step ApprovalStep,
+	tr *Translator) error {
 	switch {
 	case by.Unrestricted():
 		return nil
 	case !shown && cited:
-		return ScopedApprovalRefusal(tr)
+		return ScopedApprovalRefusal(step, tr)
 	case !shown || !found || MayUseRow(creator.KeyID, by):
 		return nil
 	}

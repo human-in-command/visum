@@ -281,7 +281,7 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "preflight open", verb: preflightOpenDecl, class: core.ClassSend, effect: effectLocal, mcp: mcpShort, reachWrite: true},
 		{path: "preflight show", verb: preflightShowLeaf, class: core.ClassRead, effect: effectRead, reach: true},
 
-		{path: "proposal decide", verb: proposalDecideDecl, class: core.ClassGovernance, effect: effectGovernance},
+		{path: "proposal decide", verb: proposalDecideDecl, class: core.ClassSend, effect: effectGovernance, reachWrite: true},
 		{path: "proposal drop", verb: proposalDropDecl, class: core.ClassDraft, effect: effectLocal, reachWrite: true},
 		{path: "proposal list", verb: proposalListLeaf, class: core.ClassRead, effect: effectRead, reach: true},
 		{path: "proposal show", verb: proposalShowLeaf, class: core.ClassRead, effect: effectRead, reach: true},
