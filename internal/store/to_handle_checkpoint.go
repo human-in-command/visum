@@ -143,7 +143,7 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 			return err
 		}
 		sinceChosen, signaled = chosen, signals
-		agenda, err := todayAgenda(ctx, c, now, opts.Location, opts.Space)
+		agenda, err := shownTodayAgenda(ctx, c, now, opts.Location, opts.Space)
 		if err != nil {
 			return err
 		}

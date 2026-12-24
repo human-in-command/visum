@@ -251,7 +251,11 @@ func nextMeetingOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, op
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	return &core.StateMeeting{ID: mustInt(rows[0], "id"), Subject: textPtr(rows[0], "sujet"),
+	subject, err := shownEventSubject(ctx, c, mustInt(rows[0], "id"), textPtr(rows[0], "sujet"))
+	if err != nil {
+		return nil, err
+	}
+	return &core.StateMeeting{ID: mustInt(rows[0], "id"), Subject: subject,
 		At: localPtr(rowString(rows[0], "debut"), opts.Location)}, nil
 }
 
@@ -275,7 +279,7 @@ func meetingOfTwoOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, o
 			core.CurrentAgendaDecision(ev, decisions) != nil {
 			continue
 		}
-		attendees, err := agendaAttendees(ctx, c, ev, infos)
+		attendees, err := shownAgendaAttendees(ctx, c, ev, infos)
 		if err != nil {
 			return nil, err
 		}

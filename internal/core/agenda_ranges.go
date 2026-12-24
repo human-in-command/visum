@@ -46,6 +46,7 @@ type AgendaEvent struct {
 	ChannelID     *int64
 	AccountID     *int64
 	SpaceID       *int64
+	Closed        bool // closed by the sealed persons (sealed_events.go): its title and organizer are gone
 }
 
 // agendaTimePattern is the shape of a time a human typed (`parse_heure`).

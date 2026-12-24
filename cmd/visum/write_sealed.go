@@ -166,18 +166,39 @@ func calendarTargets(op string, event *core.AgendaEvent, participants []store.Ev
 // sealedGate refuses a calendar write that reaches a sealed person, as far as the event and the invitees known at
 // this point tell.
 func (c *agendaWriteCall) sealedGate(ctx context.Context, event *core.AgendaEvent) error {
-	var participants []store.EventParticipant
 	var invitees []core.CalendarInvitee
-	var err error
-	if event != nil {
-		if participants, err = c.native.db.EventParticipants(ctx, event.ID); err != nil {
-			return err
-		}
-	}
 	if c.meeting != nil {
 		invitees = c.meeting.invitees
 	}
-	ids, addresses := calendarTargets(c.op, event, participants, invitees)
-	_, err = refuseSealedTarget(ctx, c.native.db, sealedTarget{people: ids, addresses: addresses}, c.native.rt.tr)
-	return err
+	return refuseSealedCalendar(ctx, c.native, c.op, event, invitees)
+}
+
+// refuseSealedCalendar is sealedGate for a caller that holds no write call, the opening of a pre-flight included: its
+// answer would name the persons of the event.
+func refuseSealedCalendar(ctx context.Context, native nativeRead, op string, event *core.AgendaEvent,
+	invitees []core.CalendarInvitee) error {
+	var participants []store.EventParticipant
+	var err error
+	if event != nil {
+		if participants, err = native.db.EventParticipants(ctx, event.ID); err != nil {
+			return err
+		}
+	}
+	ids, addresses := calendarTargets(op, event, participants, invitees)
+	tr := native.rt.tr
+	if _, err := refuseSealedTarget(ctx, native.db, sealedTarget{people: ids, addresses: addresses}, tr); err != nil {
+		return err
+	}
+	// a meeting a read shows as a busy slot has nobody to answer; a block of ours linked to one is still ours to remove
+	if event == nil || event.Block {
+		return nil
+	}
+	closed, err := native.db.EventClosedToReads(ctx, event.ID)
+	if err != nil || !closed {
+		return err
+	}
+	if native.db.Reach() != nil {
+		return core.OutsideReachError(tr.T("msg.sealed.left_to_owner"))
+	}
+	return core.NewRefusals(core.SealedWriteRefusals(core.SealFull, false, tr)...)
 }
