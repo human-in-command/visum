@@ -27,7 +27,10 @@ func sourceReadTargets(ctx context.Context, native nativeRead, filter core.Accou
 	if err != nil && filter == (core.AccountFilter{}) {
 		return nil, err
 	}
-	if native.db.Reach() != nil {
+	// a trial database names no account: a reach that holds the one asked for reads as the owner does (#913)
+	asOwner := trial == "1" && native.db.Reach().HoldsTrialSource(filter.Account, demo.Name) &&
+		native.db.Reach().HoldsTrialSource(filter.Connector, demo.Name)
+	if native.db.Reach() != nil && !asOwner {
 		// a key with a reach reads at the source only through the accounts it holds (#721), and is told the same of a
 		// filter that names an account outside them and of one that names nothing
 		if targets = native.db.Reach().SourceTargetsInReach(targets); len(targets) == 0 || err != nil {

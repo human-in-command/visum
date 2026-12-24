@@ -123,10 +123,13 @@ func receiveDemo(rt runtimeConfig, folder, account, text string) (core.Value, co
 	var messageID int64
 	if err := db.Tx(ctx, func(ops core.StoreOps) error {
 		var qerr error
-		messageID, qerr = ops.QueryInt64(ctx, "SELECT id FROM message WHERE ref_message=?", message.Ref)
+		messageID, qerr = ops.QueryInt64(ctx, "SELECT COALESCE(MAX(id), 0) FROM message WHERE ref_message=?", message.Ref)
 		return qerr
 	}); err != nil {
 		return refused(err.Error())
+	}
+	if messageID == 0 { // the collection keeps nothing from a sealed person (#931)
+		return refused(rt.tr.T("msg.demo.sealed_sender", core.StringParam("nom", message.Author.Name)))
 	}
 	wakeups, _ := collectReport(result).Get("reveils") //nolint:misspell // internal key, translated at the boundary
 	return core.ObjectValue(core.NewOrderedObject(

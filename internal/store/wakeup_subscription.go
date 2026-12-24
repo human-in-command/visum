@@ -157,7 +157,7 @@ func (d *DB) UnsubscribeClientKey(ctx context.Context, keyID int64, asked []core
 // dropWakeSubscriptionsOnConn ends what a revoked key received, inside the revocation: its subscriptions and its wake
 // command go, its open wake-ups return to the main path, and its checkpoint cursor to
 // the shared one.
-func (d *DB) dropWakeSubscriptionsOnConn(ctx context.Context, c *sql.Conn, rec ClientKeyRecord,
+func (d *DB) dropWakeSubscriptionsOnConn(ctx context.Context, c *sql.Conn, rec *ClientKeyRecord,
 	actor string) (*CheckpointReturn, error) {
 	have, err := wakeSubscriptionsOnConn(ctx, c, rec.ID)
 	if err != nil {
@@ -177,7 +177,8 @@ func (d *DB) dropWakeSubscriptionsOnConn(ctx context.Context, c *sql.Conn, rec C
 	if err != nil {
 		return nil, err
 	}
-	return moved, d.journalSubscriptionsOnConn(ctx, c, SubscriptionChange{Key: rec, Changed: have, Returned: returned},
+	rec.Returned = returned
+	return moved, d.journalSubscriptionsOnConn(ctx, c, SubscriptionChange{Key: *rec, Changed: have, Returned: returned},
 		"unsubscribe", actor)
 }
 

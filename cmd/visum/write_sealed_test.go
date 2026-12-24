@@ -47,30 +47,35 @@ func TestCalendarTargets(t *testing.T) {
 	}
 }
 
-func TestSealedGateRefusals(t *testing.T) {
+func TestSealedRefusal(t *testing.T) {
 	tr, err := core.NewTranslator("en")
 	if err != nil {
 		t.Fatal(err)
 	}
-	recipients := core.MailRecipients{To: []string{"Sealed@example.com"}}
-	refused := map[string]error{
-		"send":  sendSealedRefusal(false, true, tr),
-		"first": sendSealedRefusal(true, true, tr),
-		"mail":  mailSealedRefusal(recipients, []string{"sealed@example.com"}, tr),
+	var refusal *core.RefusalsError
+	if got := sealedRefusal(true, tr); !errors.As(got, &refusal) {
+		t.Errorf("a sealed target: got %v, want a refusal", got)
 	}
-	for name, err := range refused {
-		var refusal *core.RefusalsError
-		if !errors.As(err, &refusal) {
-			t.Errorf("%s: got %v, want a refusal", name, err)
-		}
+	if got := sealedRefusal(false, tr); got != nil {
+		t.Errorf("an unsealed target is refused: %v", got)
 	}
-	for name, err := range map[string]error{
-		"send":  sendSealedRefusal(false, false, tr),
-		"first": sendSealedRefusal(true, false, tr),
-		"mail":  mailSealedRefusal(recipients, nil, tr),
-	} {
-		if err != nil {
-			t.Errorf("%s: an unsealed target is refused: %v", name, err)
-		}
+}
+
+// A declined invitation goes to its organizer alone: a sealed guest does not stop the pre-flight, a sealed organizer
+// does (#931).
+func TestCalendarPreflightTarget(t *testing.T) {
+	organizer, guest := int64(1), int64(2)
+	event := &core.AgendaEvent{OrganizerID: &organizer}
+	participants := []store.EventParticipant{{PersonID: &guest, Mail: "guest@example.com"}}
+
+	target := calendarPreflightTarget(core.CalendarReply, event, participants, nil, nil)
+	if !slices.Contains(target.people, organizer) {
+		t.Error("a sealed organizer must refuse the answer")
+	}
+	if slices.Contains(target.people, guest) || len(target.addresses) != 0 {
+		t.Errorf("a sealed guest must not refuse the answer, got %v", target)
+	}
+	if target = calendarPreflightTarget(core.CalendarModify, event, participants, nil, nil); !slices.Contains(target.people, guest) {
+		t.Error("a change reaches the guest")
 	}
 }

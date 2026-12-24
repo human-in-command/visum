@@ -166,6 +166,14 @@ func (r *preflightOpenRun) execute() int {
 	if done {
 		return code
 	}
+	// before anything is read about them or stored (#931)
+	target, err := r.sealedTargetOfPreflight(ctx, pids)
+	if err == nil {
+		err = refuseSealedTarget(ctx, r.native.db, target, r.native.rt.tr)
+	}
+	if err != nil {
+		return r.fail(err)
+	}
 	return r.buildAndPersist(ctx, topic, topicText, people, pids)
 }
 
