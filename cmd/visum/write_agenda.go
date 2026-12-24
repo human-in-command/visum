@@ -110,6 +110,9 @@ func (c *agendaWriteCall) resolveEvent(eventRef string) (int, bool) {
 		if ev != nil {
 			row = *ev
 		}
+		if err := c.requireCalendarBeforeReread(ctx, ev); err != nil {
+			return c.fail(err), true
+		}
 		loaded, code, ok := c.rereadEvent(ctx, eventRef, ev, row)
 		if !ok {
 			return code, true
@@ -134,7 +137,10 @@ func (c *agendaWriteCall) resolveProviderAndChannel() (int, bool) {
 		return c.fail(err), true
 	}
 	c.provider, c.accountCfg = prov, cfg
-	if err := requireRoutedAccount(ctx, c.native, cfg); err != nil {
+	if err := requireRoutedAccount(ctx, c.native, cfg); err != nil { // the reach before the level
+		return c.fail(err), true
+	}
+	if err := requireLevel(c.native, cfg, prov, core.PartCalendar, core.LevelWrite); err != nil {
 		return c.fail(err), true
 	}
 	if err := unusableConnector(c.native, prov, c.trial); err != nil {

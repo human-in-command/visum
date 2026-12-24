@@ -64,7 +64,7 @@ func (r *preflightOpenRun) buildAndPersist(ctx context.Context, topic *store.Pre
 		MailRecipients: r.mailLines,
 		Now:            now,
 		FreshnessMin:   freshnessThreshold(r.native.conf),
-		SupportsChats:  connectorSupportsChats(tr),
+		SupportsChats:  connectorSupportsChats(tr, r.native.conf),
 		Location:       r.native.rt.loc,
 		Translator:     tr,
 	})

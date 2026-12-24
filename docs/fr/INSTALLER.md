@@ -344,6 +344,34 @@ Merci,
 - Après l'approbation (souvent un mail de Microsoft Entra « Demande d'accès … approuvée », que le titulaire te signale) :
   relance `visum connection` (**→ demander au titulaire** de saisir le nouveau code), puis `visum connection --state` pour lire les droits réellement accordés ; `visum state` aussi.
 
+### Choisir ce que Visum peut faire : `mail`, `calendar`, `chat`
+
+Trois clés facultatives d'un bloc `[compte.<slug>]` avec `provider = m365` choisissent, brique par brique, ce que Visum demande à Microsoft, lit et écrit :
+
+```ini
+[compte.work]
+provider = m365
+mail = draft
+calendar = read
+chat = off
+```
+
+| Clé | Valeurs | Droits demandés (en plus de la connexion : `openid profile offline_access email User.Read`) |
+|---|---|---|
+| `mail` | `off`, `read`, `draft`, `send` | `read` : `Mail.Read` ; `draft` ajoute `Mail.ReadWrite` ; `send` ajoute `Mail.Send` |
+| `calendar` | `off`, `read`, `write` | `read` : `Calendars.Read` ; `write` ajoute `Calendars.ReadWrite` |
+| `chat` | `off`, `read`, `send` | `read` : `Chat.Read ChannelMessage.Read.All Channel.ReadBasic.All Team.ReadBasic.All Presence.Read User.ReadBasic.All Files.Read.All Sites.Read.All` ; `send` ajoute `Chat.ReadWrite` |
+
+- **Sans aucune des trois clés, rien ne change.** Dès que l'une est posée, une brique sans clé reste entière, et `Contacts.Read`, `People.Read`, `Tasks.Read` et `Notes.Read` ne sont plus demandés : rien ne les lit.
+- **Tous les comptes Microsoft 365 d'une instance partagent une connexion** : le niveau le plus étroit de chaque brique vaut pour tous, et `visum state` et `visum connection` le disent quand ils diffèrent. Un compte en pause (`actif = 0`, ou son espace) ne limite plus les autres tant qu'un autre est en service ; une écriture faite depuis lui suit toujours ses propres clés.
+- Une valeur illisible, ou l'une de ces clés sur un compte qui n'est pas `m365`, arrête les écritures de ce seul connecteur ; `visum state` et `visum health` nomment la clé.
+- Une brique à `off` n'est pas collectée, et n'est signalée ni en retard par `health` ni comme trou par `collection state`.
+- Une écriture au-dessus d'un niveau est refusée avant tout appel (sortie 3, `part_level`), et le `fix` nomme la clé. Avec `mail = draft`, `mail reply`, `mail forward` et `mail create` prennent `--draft` et laissent un brouillon dans Outlook. Sous `draft`, aucun mail n'est marqué.
+- Avec `chat` sous `send`, rien n'est écrit non plus dans le chat de notes : les lignes qu'un réveil y laisserait ne sont pas envoyées.
+- **Après un changement de clé, se reconnecter** (`visum connection`). **Baisser un niveau ne retire pas un droit déjà accordé** : le révoquer chez le fournisseur (les autorisations d'application du compte, ou demander à l'administrateur IT), puis se reconnecter. Dans le bloc `levels` de `visum state`, `lock: visum` dit que le jeton actuel permet davantage (`wider_rights`) ; `lock: token` dit que non, ce qui ne dit rien de l'accord que Microsoft conserve.
+- Avec `chat = off`, le chat de notes n'est pas lu : un accord ne peut pas y être vérifié. Ne pas le combiner avec `[approval] verify = notes`.
+- **Comptes Microsoft personnels** (pas encore essayé sur un vrai) : une inscription d'application qui accepte les comptes personnels, `TENANT_ID=consumers`, et `chat = off` ; sinon la connexion est refusée avant tout appel.
+
 ## Autres connecteurs : Gmail et IMAP / SMTP standard
 
 Le travail et le personnel peuvent cohabiter dans le même `assistant.ini`, strictement cloisonnés dans des espaces séparés (`[espace.<slug>]`).

@@ -38,6 +38,16 @@ type graphClient struct {
 	tr       *core.Translator
 	throttle *throttle
 	stats    *callStats
+	// permit refuses a request above the levels chosen for the account; nil permits all.
+	permit func(method, address string) error
+}
+
+// allowed is what permit says of a request.
+func (g *graphClient) allowed(request connectors.Request) error {
+	if g.permit == nil {
+		return nil
+	}
+	return g.permit(request.Method, request.URL)
 }
 
 // throttle is what Graph said of its limits during a pass, even to a read that was then sent again: the optional reads of
@@ -120,6 +130,13 @@ func (g *graphClient) getUpTo(ctx context.Context, address string, header http.H
 		return err
 	}
 	request.MaxBytes = maxBytes
+	// A whole address is a next page Graph gave: it belongs to the part of the read that gave it, whatever its form
+	// (`/me/mailFolders('inbox')/messages`), and that read was permitted.
+	if strings.HasPrefix(address, "/") {
+		if err := g.allowed(request); err != nil {
+			return err
+		}
+	}
 	response, err := g.send(ctx, request, func(authorized connectors.Request) (*connectors.Response, error) {
 		return g.http.DoJSON(ctx, authorized, out)
 	})
@@ -139,6 +156,9 @@ func (g *graphClient) getBytes(ctx context.Context, address string, maxBytes int
 		return nil, err
 	}
 	request.MaxBytes = maxBytes
+	if err := g.allowed(request); err != nil {
+		return nil, err
+	}
 	return g.send(ctx, request, func(authorized connectors.Request) (*connectors.Response, error) {
 		return g.http.Do(ctx, authorized)
 	})

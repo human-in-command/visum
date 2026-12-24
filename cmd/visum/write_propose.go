@@ -352,7 +352,7 @@ func (r *proposeRun) answer(ctx context.Context, target store.ProposeTarget, fac
 	}
 	shown := r.native.db.ProposeShownOf(ctx, store.ProposeShownInput{Target: target, PersonIDs: personIDs,
 		ProposalID: proposalID, Text: text, Now: nowISO(r.native), Location: r.native.rt.loc,
-		FreshnessMin: freshnessThreshold(r.native.conf), SupportsChats: connectorSupportsChats(tr), Translator: tr})
+		FreshnessMin: freshnessThreshold(r.native.conf), SupportsChats: connectorSupportsChats(tr, r.native.conf), Translator: tr})
 	r.warnings = append(r.warnings, shown.Warnings...)
 	explanation := make([]core.Value, len(facts.Mode.Explanation))
 	for i, line := range facts.Mode.Explanation {

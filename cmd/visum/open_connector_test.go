@@ -49,7 +49,7 @@ func TestConnectorSupportsChatsPredicate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	supportsChats := connectorSupportsChats(tr)
+	supportsChats := connectorSupportsChats(tr, nil)
 	if supportsChats == nil {
 		t.Fatal("connectorSupportsChats must return a non-nil predicate")
 	}

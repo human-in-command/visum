@@ -66,9 +66,22 @@ func sections(request core.CollectRequest) []section {
 	return run
 }
 
+// sectionParts is the part each section reads.
+var sectionParts = map[string]core.Part{sectionMails: core.PartMail, sectionCalendar: core.PartCalendar,
+	sectionChats: core.PartChat, sectionTeams: core.PartChat, sectionNotes: core.PartChat}
+
+// sectionsWithin leaves out the sections of a part that is off: it is neither read nor failed.
+func sectionsWithin(run []section, parts core.AccountParts) []section {
+	return slices.DeleteFunc(run, func(one section) bool { return !parts.Allows(sectionParts[one.name], core.LevelRead) })
+}
+
 // Collect runs one pass.
 func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (core.Collection, error) {
 	c.graph.throttle.forget() // a connector may serve several passes: the 429 of one says nothing of the next
+	parts, err := c.parts()
+	if err != nil {
+		return core.Collection{}, &core.AppError{Code: core.CodeConfigInvalid, Reason: err.Error()}
+	}
 	owner, err := c.Owner(ctx)
 	if err != nil {
 		return core.Collection{}, err
@@ -78,7 +91,7 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	dropNullCursors(out.Cursors)
 	out.Cursors["v"] = json.RawMessage("1")
 	current := &pass{Connector: c, request: request, owner: owner}
-	run := sections(request)
+	run := sectionsWithin(sections(request), parts)
 	var first error
 	for _, one := range run {
 		found := emptyCollection()

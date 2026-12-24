@@ -26,11 +26,19 @@ func (c *Connector) MailRequests(req core.MailRequestsRequest) []core.OrderedObj
 		}
 		calls = append(calls, c.attachmentCalls(f, mime)...)
 	}
-	return append(calls,
+	reread := "msg.connecteurs.sim_reread_before_send"
+	if req.Draft {
+		reread = "msg.m365_connecteur.sim_reread_draft"
+	}
+	calls = append(calls,
 		graphCall("GET", "/me/messages/{brouillon}?$select=toRecipients,ccRecipients,bccRecipients,subject,hasAttachments",
-			roleField(tr.T("msg.connecteurs.sim_reread_before_send"))),
+			roleField(tr.T(reread))),
 		graphCall("GET", draftAttachments+"?$select=name,size,isInline,contentId",
-			roleField(tr.T("msg.m365_connecteur.sim_reread_attachments"))),
+			roleField(tr.T("msg.m365_connecteur.sim_reread_attachments"))))
+	if req.Draft {
+		return calls
+	}
+	return append(calls,
 		core.NewOrderedObject(textField("methode", "POST"), textField("chemin", "/me/messages/{brouillon}/send"),
 			objectField("corps"), roleField(tr.T("msg.connecteurs.sim_send_if_exact"))))
 }

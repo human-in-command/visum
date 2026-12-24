@@ -96,6 +96,9 @@ func reactVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	if route.ChooseErr != nil {
 		return writeAppFailure(native, internal, route.ChooseErr, wantJSON, stdout, stderr)
 	}
+	if err := requireLevel(native, route.Account, route.Provider, core.PartChat, core.LevelSend); err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
 	conn, err := openNamedConnector(native, route.Provider, route.Account)
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)

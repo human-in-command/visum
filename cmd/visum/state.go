@@ -274,6 +274,7 @@ func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer
 		return fail(err.Error())
 	}
 	warnings = append(warnings, moreWarnings...)
+	data = withLevelsBlock(data, native, &warnings)
 	data = withHealthBlock(data, native, &warnings)
 	data = withTrustPosture(data, native, safety, &warnings)
 	translated := core.Translate(data, tr)

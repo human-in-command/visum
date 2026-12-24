@@ -5,6 +5,7 @@
 package core
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -45,6 +46,8 @@ type HealthAccountInput struct {
 	// AuthServIDSet tells whether an IMAP account names the authserv-id of its provider (visum#870); nil for the
 	// other connectors, which have none to name.
 	AuthServIDSet *bool
+	// Parts are the levels chosen for the account: what is off is not collected, so neither stale nor failed.
+	Parts AccountParts
 }
 
 // AccountHealth is the verdict of one account.
@@ -104,6 +107,9 @@ func MaxStreamFailures(streams []HealthStream) int64 {
 func EvaluateAccountHealth(in HealthAccountInput, now time.Time, staleMinutes int) AccountHealth {
 	out := AccountHealth{Account: in.Account, Provider: in.Provider, Reasons: []string{}, ThresholdMinutes: staleMinutes,
 		Token: HealthTokenUnknown, AuthServIDSet: in.AuthServIDSet}
+	if !in.Parts.Allows(PartChat, LevelRead) {
+		in.Streams = slices.DeleteFunc(slices.Clone(in.Streams), func(s HealthStream) bool { return IsPassLabel(s.Label) })
+	}
 	for _, s := range in.Streams {
 		if n := StreamFailures(s); n > out.ConsecutiveFailures {
 			out.ConsecutiveFailures = n
@@ -125,8 +131,8 @@ func EvaluateAccountHealth(in HealthAccountInput, now time.Time, staleMinutes in
 			}
 		}
 	}
-	out.LastGoodAt = freshnessEnd(freshnessStreams(in.Provider, in.Streams))
-	if !collectsNothing(in.Provider) {
+	out.LastGoodAt = freshnessEnd(freshnessStreams(in.Provider, in.Streams, in.Parts))
+	if !collectsNothing(in.Provider, in.Parts) {
 		out.Reasons = append(out.Reasons, freshnessReasons(&out, out.LastGoodAt, now, staleMinutes)...)
 	}
 	out.Status = HealthStatusOK
@@ -138,10 +144,16 @@ func EvaluateAccountHealth(in HealthAccountInput, now time.Time, staleMinutes in
 }
 
 // collectsNothing says that an account has nothing to collect: the demo connector of a trial database, which reads
-// no source. It is never judged stale or never collected; its failed passes and its token still are.
-func collectsNothing(provider string) bool {
+// no source, or an account whose every collected part is off. It is never judged stale or never collected; its failed
+// passes and its token still are.
+func collectsNothing(provider string, parts AccountParts) bool {
 	desc, known := ConnectorDescriptorOf(provider)
-	return known && desc.State == StateDemo
+	if !known {
+		return false
+	}
+	reads := desc.Mails && (parts.Allows(PartMail, LevelRead) || parts.Allows(PartCalendar, LevelRead)) ||
+		desc.Chats && parts.Allows(PartChat, LevelRead)
+	return desc.State == StateDemo || !reads
 }
 
 // freshnessStreams are the streams the freshness of an account is judged on: the mail and calendar pass when its
@@ -149,16 +161,16 @@ func collectsNothing(provider string) bool {
 // kind its connector does not read is left out, so an empty pass that always succeeds never makes the account fresh.
 // A connector the catalogue does not know is judged on every stream it has. A stream with no pass in reach stays as an
 // empty stream, which is never collected.
-func freshnessStreams(provider string, streams []HealthStream) []HealthStream {
+func freshnessStreams(provider string, streams []HealthStream, parts AccountParts) []HealthStream {
 	desc, known := ConnectorDescriptorOf(provider)
 	if !known {
 		return streams
 	}
 	var labels []string
-	if desc.Mails {
+	if desc.Mails && (parts.Allows(PartMail, LevelRead) || parts.Allows(PartCalendar, LevelRead)) {
 		labels = append(labels, provider)
 	}
-	if desc.Chats {
+	if desc.Chats && parts.Allows(PartChat, LevelRead) {
 		labels = append(labels, provider+teamsLabelSuffix)
 	}
 	out := make([]HealthStream, 0, len(labels))

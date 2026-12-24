@@ -60,6 +60,9 @@ func (w markWriter) connector(ctx context.Context, mail store.MarkMail) (core.Co
 	if !w.native.db.Reach().HoldsSource(account) {
 		return nil, core.OutsideReachError("the mail belongs to no account in the reach of the client key: it cannot be marked")
 	}
+	if err := requireLevel(w.native, account, mail.Connector, core.PartMail, core.LevelDraft); err != nil {
+		return nil, err
+	}
 	read, err := openNamedConnector(w.native, mail.Connector, account)
 	if err != nil {
 		return nil, err

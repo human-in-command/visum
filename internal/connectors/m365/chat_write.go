@@ -61,6 +61,9 @@ func (c *Connector) SendChat(ctx context.Context, authorization core.WriteAuthor
 	if err := authorization.Permit(core.PreflightActionMessage, message.ChatRef, c.environment.Translator); err != nil {
 		return core.WriteReceipt{}, err
 	}
+	if err := c.require(core.PartChat, core.LevelSend); err != nil {
+		return core.WriteReceipt{}, err
+	}
 	if isBlankID(message.ChatRef) {
 		return core.WriteReceipt{}, blankChat()
 	}
@@ -97,6 +100,9 @@ func (c *Connector) post(ctx context.Context, message core.ChatMessageWrite) (co
 // OpenChat writes the first message to one person, or to several in a new group.
 func (c *Connector) OpenChat(ctx context.Context, authorization core.WriteAuthorization, chat core.NewChatWrite) (core.NewChatReceipt, error) {
 	if err := authorization.Permit(core.PreflightActionMessage, chat.TargetRef, c.environment.Translator); err != nil {
+		return core.NewChatReceipt{}, err
+	}
+	if err := c.require(core.PartChat, core.LevelSend); err != nil {
 		return core.NewChatReceipt{}, err
 	}
 	owner, err := c.Owner(ctx)
@@ -245,6 +251,9 @@ func (c *Connector) expectedMembers(ctx context.Context, owner core.SourceAccoun
 // React sets a reaction on a message, or takes it away.
 func (c *Connector) React(ctx context.Context, authorization core.WriteAuthorization, reaction core.ReactionWrite) (core.WriteReceipt, error) {
 	if err := authorization.Permit(core.PreflightActionReaction, reaction.ChatRef, c.environment.Translator); err != nil {
+		return core.WriteReceipt{}, err
+	}
+	if err := c.require(core.PartChat, core.LevelSend); err != nil {
 		return core.WriteReceipt{}, err
 	}
 	if isBlankID(reaction.ChatRef) || isBlankID(reaction.MessageRef) {

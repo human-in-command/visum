@@ -1097,7 +1097,7 @@ tout passe par le registre (`internal/connectors/registry.go`) et les ports du c
 - **Écrire son propre connecteur** : contrat, liste d'enregistrement, curseurs et tests hors ligne dans [`ECRIRE_UN_CONNECTEUR.md`](ECRIRE_UN_CONNECTEUR.md).
 - **Plusieurs comptes et connecteurs dans une même instance** : une seule base et un seul `assistant.ini`, avec des
   `[espace.<slug>]` (catégorie, créneau, pause `actif = 0`) et des `[compte.<slug>]` (`espace`, `provider`, `identifiant`,
-  `envoi_mode`). La collecte passe chaque compte actif, avec une isolation d'erreur par compte ; `--space`, `--category`,
+  `envoi_mode` et, pour Microsoft 365, les [niveaux facultatifs `mail`, `calendar` et `chat`](INSTALLER.md#choisir-ce-que-visum-peut-faire--mail-calendar-chat)). La collecte passe chaque compte actif, avec une isolation d'erreur par compte ; `--space`, `--category`,
   `--account`, `--tool` et `--connector` la filtrent (`visum collect --account <slug>`). Une opération sur un objet existant
   (réponse, pièce, événement) va d'elle-même au compte qui le porte. Une configuration à un seul connecteur
   (`[connecteur] module = m365|gmail`, ou `[connecteurs] actifs = …`) reste lue. Exemple complet :
