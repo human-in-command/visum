@@ -12,17 +12,14 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// reachWelcome drops from `welcome` the owner's rule listings under a reach: mandates and their mode lines, but the
-// ones that name the key itself (#797), rules
-// and rules to sort, follow rules, wake-up paces, styles to validate and the learning review. Rules are the owner's
-// memory, not partitioned by space (Q1a, #799), and a listing of them can name conversations and accounts out of
-// the reach; the rules that apply to an object in reach still show where that object is read.
+// reachWelcome drops from `welcome` the owner's listings under a reach: mandates and their mode lines, but the ones
+// that name the key itself (#797), the count of rules to sort, follow rules, wake-up paces, styles to validate and
+// the learning review. The rules stay: they are read cut to the reach, as `rule list` shows them to the key (#940).
 func (d *DB) reachWelcome(result WelcomeResult) WelcomeResult {
 	if d.reach == nil {
 		return result
 	}
 	result.Mandates = slices.DeleteFunc(slices.Clone(result.Mandates), func(m WelcomeMandate) bool { return !d.ownMandate(m.KeyID) })
-	result.Rules = []RuleLine{}
 	result.RulesToSort = 0
 	result.FollowRules = []FollowLine{}
 	result.Paces = []PaceLine{}
