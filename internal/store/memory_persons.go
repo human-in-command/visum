@@ -305,7 +305,7 @@ func (d *DB) PersonShow(ctx context.Context, ref string, loc *time.Location) (Pe
 		}
 		topicRows, err := rowMap(ctx, c,
 			"SELECT s.slug, s.libelle, ps.role FROM personne_sujet ps JOIN sujet s ON s.id=ps.sujet_id "+
-				"WHERE ps.personne_id=? AND ps.valide_au IS NULL ORDER BY s.slug", pid)
+				"WHERE ps.personne_id=? AND ps.valide_au IS NULL AND "+d.reachTopicCondition("s")+" ORDER BY s.slug", pid)
 		if err != nil {
 			return err
 		}

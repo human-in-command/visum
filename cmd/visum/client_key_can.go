@@ -41,7 +41,13 @@ type keyVerdict struct {
 }
 
 // gateClass is the class the gate compares with the role of a key.
-func (d commandDescriptor) gateClass() core.CommandClass { return d.class }
+func (d commandDescriptor) gateClass() core.CommandClass {
+	// a leaf run on one's own wake-ups starts at reading; the verb then holds a reader to them (#911)
+	if d.ownPath {
+		return core.ClassRead
+	}
+	return d.class
+}
 
 // keyVerdicts reads the table for one key, a form that asks more than its command on a line of its own. The leaves
 // that open no database for a key (help, demo, mcp, serve) are left out: the gate never judges them.

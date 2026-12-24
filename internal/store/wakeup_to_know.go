@@ -132,7 +132,7 @@ func (d *DB) ToKnowBase(ctx context.Context, sit ToKnowSituation, opts ToKnowOpt
 	}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		var rerr error
-		if out.Forgotten, rerr = toKnowForgottenOnConn(ctx, c, sit, tr); rerr != nil {
+		if out.Forgotten, rerr = d.toKnowForgottenOnConn(ctx, c, sit, tr); rerr != nil {
 			warn("oublis", rerr)
 			out.Forgotten = []string{}
 		}

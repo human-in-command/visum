@@ -37,7 +37,11 @@ func (d *DB) NoteTarget(ctx context.Context, table string, id int64) (bool, erro
 	}
 	found := false
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, fmt.Sprintf("SELECT id FROM %s WHERE id=?", table), id)
+		query := fmt.Sprintf("SELECT id FROM %s WHERE id=?", table)
+		if table == "sujet" { //nolint:misspell // stored table name, shared with Python
+			query += d.namedTopic()
+		}
+		row, err := oneRow(ctx, c, query, id)
 		if err != nil {
 			return err
 		}

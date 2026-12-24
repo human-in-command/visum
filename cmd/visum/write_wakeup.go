@@ -47,6 +47,18 @@ func wakeupCloseVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	if err := refuseCloseOutOfReach(native); err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
+	ownOnly, code, done := ownReadingOnly(native, v, internal, wantJSON, stdout, stderr)
+	if done {
+		return code
+	}
+	sharedCursor := false
+	if ownOnly {
+		holds, err := native.db.HoldsCheckpointCursor(context.Background())
+		if err != nil {
+			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		}
+		sharedCursor = !holds
+	}
 	table, err := core.ReadScheduleTable(native.conf)
 	if err != nil {
 		return writeFailure(internal, &core.AppError{Code: "config_invalide", Reason: err.Error()}, //nolint:misspell // catalogue internal code
@@ -65,7 +77,12 @@ func wakeupCloseVerb(native nativeRead, v *leafValues, internal string, wantJSON
 		Location:      native.rt.loc,
 		Schedule:      table,
 		Translator:    native.rt.tr,
+		NoCheckpoint:  sharedCursor,
 	})
+	if errors.Is(err, store.ErrWakeupMovesCheckpoint) {
+		return writeAppFailure(native, internal, requireClass(native.rt, native.clientKey,
+			"wakeup close (checkpoint)", core.ClassDraft), wantJSON, stdout, stderr)
+	}
 	if err != nil {
 		if errors.Is(err, store.ErrWakeupNotFound) {
 			reason := native.rt.tr.T("msg.services_memoire.not_found", //nolint:misspell // internal message key
@@ -87,6 +104,33 @@ func wakeupCloseVerb(native nativeRead, v *leafValues, internal string, wantJSON
 // wakeupReadCommand is the command that shows the messages of a wake-up.
 func wakeupReadCommand(native nativeRead, id int64) string {
 	return native.rt.tr.M("msg.services_etat.wakeup_show_cmd", core.IntParam("id", id))
+}
+
+// readerKey says the call is made under a key whose role only reads. The gate lets it start the leaves run on its own
+// wake-ups (commandDescriptor.ownPath); each verb then holds it to them.
+func readerKey(native nativeRead) bool {
+	return native.clientKey != nil && !core.RoleAllows(native.clientKey.Role, core.ClassDraft)
+}
+
+// ownReadingOnly says the call closes under a key whose role only reads (#911): its own wake-up, and nothing more.
+// It refuses, writing the answer and saying done, a wake-up of the main path, which is the owner's, and `--messages`,
+// which classifies.
+func ownReadingOnly(native nativeRead, v *leafValues, internal string, wantJSON bool,
+	stdout, stderr io.Writer) (ownOnly bool, code int, done bool) {
+	if !readerKey(native) {
+		return false, 0, false
+	}
+	refused := ""
+	switch {
+	case native.db.WakeupView().KeyID == core.MainWakeupKey:
+		refused = "wakeup close (main path)"
+	case v.has("messages"):
+		refused = "wakeup close --messages"
+	default:
+		return true, 0, false
+	}
+	err := requireClass(native.rt, native.clientKey, refused, core.ClassDraft)
+	return true, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 }
 
 // refuseCloseOutOfReach keeps a key with a reach to the wake-ups of its own path (visum#433): one of the main path may

@@ -50,6 +50,10 @@ func noteAddVerb(native nativeRead, v *leafValues, internal string, wantJSON boo
 	}
 	if !found {
 		code, reason := noteTargetRefusal(native, table, id)
+		if table == "sujet" { //nolint:misspell // stored table name, shared with Python
+			return writeFailure(internal, &core.AppError{Code: code, Reason: reason, Fix: reachTopicFix(native)},
+				native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
+		}
 		return failCode(native, internal, code, reason, wantJSON, stdout, stderr)
 	}
 	text := pythonStrip(v.pos(1))

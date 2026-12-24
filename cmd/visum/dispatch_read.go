@@ -534,8 +534,21 @@ func runBare(argv []string, req request, prog0 string, stdout, stderr io.Writer,
 
 // failCode writes one failure of a native read under an explicit catalogue code.
 func failCode(native nativeRead, internal, code, reason string, wantJSON bool, stdout, stderr io.Writer) int {
-	return writeFailure(internal, &core.AppError{Code: code, Reason: reason},
+	fix := ""
+	if code == "sujet_introuvable" { //nolint:misspell // internal error code
+		fix = reachTopicFix(native)
+	}
+	return writeFailure(internal, &core.AppError{Code: code, Reason: reason, Fix: fix},
 		native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
+}
+
+// reachTopicFix is the remedy of a topic not found under a reach: it may be carried only out of it (#911), and only the
+// owner can tell. Empty without a reach, which keeps the catalogue's.
+func reachTopicFix(native nativeRead) string {
+	if native.db == nil || native.db.Reach() == nil {
+		return ""
+	}
+	return native.rt.tr.T("msg.client_key.topic_fix")
 }
 
 // warnSink collects the truncation warnings a store read reports.

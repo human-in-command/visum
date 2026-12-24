@@ -279,6 +279,18 @@ func ExchangeCount(requested *int, hasSince bool) int {
 	return ExchangeDefaultCount
 }
 
+// ExchangeConversationMax is how many messages a whole conversation returns when no count is asked (#911).
+const ExchangeConversationMax = 200
+
+// ConversationCount is how many messages `exchanges --conversation` returns: the asked count, else
+// ExchangeConversationMax. Pure.
+func ConversationCount(requested *int) int {
+	if requested != nil {
+		return *requested
+	}
+	return ExchangeConversationMax
+}
+
 // ExchangeBody is the full text of a retained message: a mail keeps its subject line, an empty body falls
 // back to the subject.
 func ExchangeBody(channelType, subject, body string) string {

@@ -119,7 +119,7 @@ visum message show 42 --client-key "$HOME_KEY"      # message_not_found
 visum message show 9999 --client-key "$HOME_KEY"    # message_not_found, la même réponse
 ```
 
-Toute écriture est refusée au lecteur :
+Toute écriture est refusée au lecteur, sauf la clôture de ses propres réveils (section 6) :
 
 ```bash
 visum propose 201 --text "Yes." --judgment no --reason "a try" --client-key "$READER_KEY"   # role_refused

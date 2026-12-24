@@ -60,7 +60,7 @@ func (d commandDescriptor) listedAsTool(listing mcpListing) bool {
 	if d.mcp == mcpNever || (d.mcp == mcpFull && !listing.all) {
 		return false
 	}
-	return !listing.gated || core.RoleAllows(listing.role, d.class)
+	return !listing.gated || core.RoleAllows(listing.role, d.gateClass())
 }
 
 // commandDescriptor declares one command leaf. A leaf answered over an open database gives verb; a leaf that reads
@@ -78,7 +78,8 @@ type commandDescriptor struct {
 	// forms: the sub-commands and options of the leaf that need a higher class than it, by the word typed. They are
 	// read after the command line, so the leaf checks them itself (requireFormRole).
 	forms map[string]core.CommandClass
-	// ownPath: a key with a reach runs the leaf on its own wake-ups only, so it needs a subscription (visum#433).
+	// ownPath: a key with a reach (visum#433), or a reader (#911), runs the leaf on its own wake-ups only, so it needs a
+	// subscription.
 	ownPath bool
 	// ownCheckpoint: with ownPath, the subscription needed is the one to checkpoint wake-ups (visum#912).
 	ownCheckpoint bool
@@ -149,7 +150,7 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "auto state", verb: autoStateLeaf, class: core.ClassRead, effect: effectRead, reach: true},
 		{path: "auto suspend", verb: autoSuspendDecl, class: core.ClassDraft, effect: effectGovernance, mcp: mcpShort, reachWrite: true},
 		{path: "backup", verb: backupDecl, class: core.ClassGovernance, effect: effectLocal},
-		{path: "brief", name: "brief", run: runBrief, args: briefCommandDecl, class: core.ClassRead, effect: effectRead, mcp: mcpShort, reach: true},
+		{path: "brief", name: "brief", run: runBrief, args: briefCommandDecl, class: core.ClassRead, effect: effectRead, mcp: mcpShort, reach: true, memory: true},
 		{path: "candidates", verb: candidatesLeaf, class: core.ClassRead, effect: effectRead},
 
 		{path: "case link", verb: caseLinkLeaf, class: core.ClassDraft, effect: effectLocal, reachWrite: true, memory: true},
@@ -194,7 +195,7 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "delivery resolve", verb: deliveryResolveDecl, class: core.ClassSend, effect: effectLocal},
 		{path: "delivery uncertain", verb: deliveryUncertainLeaf, class: core.ClassRead, effect: effectRead},
 		{path: "demo", name: "demo", run: runDemo, args: demoCommandDecl, class: core.ClassConsole, effect: effectLocal, mcp: mcpNever},
-		{path: "exchanges", verb: exchangesLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "exchanges", verb: exchangesLeaf, class: core.ClassRead, effect: effectRead, reach: true},
 
 		{path: "follow list", verb: followListLeaf, class: core.ClassRead, effect: effectRead, mcp: mcpShort},
 		{path: "follow priority", verb: followPriorityDecl, class: core.ClassGovernance, effect: effectGovernance, mcp: mcpShort},
@@ -240,9 +241,9 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 
 		{path: "message backfill-bursts", verb: messageBackfillBurstsLeaf, class: core.ClassDraft, effect: effectLocal},
 		{path: "message claim", verb: messageClaimLeaf, class: core.ClassDraft, effect: effectLocal, mcp: mcpShort, reach: true},
-		{path: "message confirm", verb: messageConfirmLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "message confirm", verb: messageConfirmLeaf, class: core.ClassDraft, effect: effectLocal, reachWrite: true},
 		{path: "message mark", verb: messageMarkLeaf, class: core.ClassSend, effect: effectExternal, reach: true},
-		{path: "message qualify", verb: messageQualifyLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "message qualify", verb: messageQualifyLeaf, class: core.ClassDraft, effect: effectLocal, reachWrite: true, memory: true},
 		{path: "message refetch-mail-fields", verb: messageRefetchMailFieldsLeaf, class: core.ClassDraft, effect: effectLocal},
 		{path: "message refetch-source-class", verb: messageRefetchSourceClassLeaf, class: core.ClassDraft, effect: effectLocal},
 		{path: "message search", verb: messageSearchLeaf, class: core.ClassRead, effect: effectRead, reach: true},
@@ -251,7 +252,7 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "message show", verb: messageShowLeaf, class: core.ClassRead, effect: effectRead, mcp: mcpShort, reach: true},
 
 		{path: "mode matrix", verb: modeMatrixLeaf, class: core.ClassRead, effect: effectRead},
-		{path: "mode show", verb: modeShowLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "mode show", verb: modeShowLeaf, class: core.ClassRead, effect: effectRead, reach: true},
 
 		{path: "note add", verb: noteAddLeaf, class: core.ClassDraft, effect: effectLocal, reachWrite: true, memory: true},
 		{path: "note list", verb: noteListLeaf, class: core.ClassRead, effect: effectRead, reach: true, memory: true},
