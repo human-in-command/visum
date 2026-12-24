@@ -55,7 +55,7 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
 
 ## Points de reprise
 
-- **Un message arrivé pendant que votre agent lit un point manque aux nouveautés du suivant.** `since_previous_checkpoint` et `muted_since_previous_checkpoint` partent du moment où l'agent clôt le point précédent, pas de celui où il l'a lu. Un message qui attend quelqu'un reste dans `visum to-handle`, et dans la liste d'attente donnée avec le point.
+- **Un message stocké dans la même seconde que la lecture d'un point n'est pas une nouveauté du suivant.** `to-handle --checkpoint` donne `read_at`, et `checkpoint close --read-at` avance le curseur à cet instant : ce qui arrive après la lecture est une nouveauté du point suivant. Les curseurs et les dates des messages gardent la seconde entière : un message stocké dans la seconde même de `read_at` n'est pas compté. Il reste dans `visum to-handle`, et dans la liste d'attente donnée avec le point.
 
 ## Connecteurs
 

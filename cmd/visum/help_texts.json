@@ -1915,6 +1915,15 @@
       "key": "arg.checkpoint close.checkpoint"
      },
      "metavar": "HH:MM|current"
+    },
+    {
+     "flags": [
+      "--read-at"
+     ],
+     "help": {
+      "key": "arg.checkpoint close.read-at"
+     },
+     "metavar": "ISO"
     }
    ]
   },
