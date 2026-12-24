@@ -198,11 +198,11 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 }
 
 func writeScreenLines(native nativeRead, lines []string, warning string, stdout, stderr io.Writer) int {
-	if err := writeTextErr(stdout, strings.Join(lines, "\n")+"\n"); err != nil {
+	if err := writeScreenText(stdout, strings.Join(lines, "\n")+"\n"); err != nil {
 		return exitCrash
 	}
 	if warning != "" {
-		if _, err := io.WriteString(stderr, "! "+warning+"\n"); err != nil {
+		if err := writeScreenText(stderr, "! "+warning+"\n"); err != nil {
 			return exitCrash
 		}
 	}

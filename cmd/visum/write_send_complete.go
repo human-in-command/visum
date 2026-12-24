@@ -50,6 +50,7 @@ func (r *sendRun) planReport(ctx context.Context, c *sendCheck) (sendReportPlan,
 func (r *sendRun) complete(ctx context.Context, c *sendCheck, d *sendDelivery, receipt core.WriteReceipt,
 	plan sendReportPlan) int {
 	tr := r.native.rt.tr
+	r.keepMarkApproval(c)
 	journal := r.journal(d.kind, d.target, d.approval, c.markedText)
 	hot := core.HotChatMinutes
 	if minutes, ok := r.native.conf.Int("collecte", "conversation_minutes"); ok {

@@ -1,6 +1,22 @@
 package core
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+	"unicode"
+)
+
+var terminalSequence = regexp.MustCompile(`(?:\x1b\[|\x{9b})[0-?]*[ -/]*[@-~]` +
+	`|(?:\x1b\]|\x{9d})[^\x07\x1b\x{9c}\n]*(?:\x07|\x1b\\|\x{9c})`)
+
+func DisplayText(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Bidi_Control, r) || unicode.IsControl(r) && r != '\n' && r != '\t' {
+			return -1
+		}
+		return r
+	}, terminalSequence.ReplaceAllString(s, ""))
+}
 
 // Null and empty string print as `-` inside an object; an empty object or list renders "".
 // Anything but French reads as English; no trailing newline.
@@ -24,10 +40,10 @@ func renderTextLines(v Value, lang string, indent int) []string {
 		for _, field := range v.Object.Fields() {
 			value := field.Value
 			if isBlockValue(value) {
-				lines = append(lines, pad+field.Key+sep)
+				lines = append(lines, pad+DisplayText(field.Key)+sep)
 				lines = append(lines, renderTextLines(value, lang, indent+1)...)
 			} else {
-				lines = append(lines, pad+field.Key+sep+" "+leafText(value))
+				lines = append(lines, pad+DisplayText(field.Key)+sep+" "+leafText(value))
 			}
 		}
 		return lines
@@ -38,14 +54,14 @@ func renderTextLines(v Value, lang string, indent int) []string {
 				lines = append(lines, pad+"-")
 				lines = append(lines, renderTextLines(item, lang, indent+1)...)
 			} else {
-				lines = append(lines, pad+"- "+valueStr(item))
+				lines = append(lines, pad+"- "+DisplayText(valueStr(item)))
 			}
 		}
 		return lines
 	case ValueNull, ValueBool, ValueString, ValueInt, ValueFloat:
-		return []string{pad + valueStr(v)}
+		return []string{pad + DisplayText(valueStr(v))}
 	default:
-		return []string{pad + valueStr(v)}
+		return []string{pad + DisplayText(valueStr(v))}
 	}
 }
 
@@ -66,5 +82,5 @@ func leafText(v Value) string {
 	if v.Kind == ValueNull || (v.Kind == ValueString && v.Text == "") {
 		return "-"
 	}
-	return valueStr(v)
+	return DisplayText(valueStr(v))
 }

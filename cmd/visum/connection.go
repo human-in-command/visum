@@ -271,7 +271,7 @@ func connectionGmailSignIn(ctx context.Context, native nativeRead, internal stri
 		}
 	}
 	show := func(line string) {
-		_, _ = io.WriteString(stderr, line+"\n")
+		_ = writeScreenText(stderr, line+"\n")
 	}
 	if _, err := signer.SignInWithPaste(ctx, show, readSignInPaste()); err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
@@ -300,7 +300,7 @@ func connectionM365SignIn(ctx context.Context, native nativeRead, internal strin
 			wantJSON, stdout, stderr)
 	}
 	show := func(line string) {
-		_, _ = io.WriteString(stderr, line+"\n")
+		_ = writeScreenText(stderr, line+"\n")
 	}
 	if _, err := signer.SignIn(ctx, show); err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)

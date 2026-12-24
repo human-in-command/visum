@@ -2,7 +2,6 @@
 package main
 
 import (
-	"io"
 	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -187,11 +186,11 @@ func writeQuietSuccess(c *collectCall, data core.Value) int {
 			core.IntParam("reveils", s.wakeups), //nolint:misspell // internal param name
 			core.StringParam("erreurs", errs))   //nolint:misspell // internal param name
 	}
-	if _, err := io.WriteString(c.stdout, line+"\n"); err != nil {
+	if err := writeScreenText(c.stdout, line+"\n"); err != nil {
 		return exitCrash
 	}
 	for _, warning := range c.warnings {
-		if _, err := io.WriteString(c.stderr, "! "+warning+"\n"); err != nil {
+		if err := writeScreenText(c.stderr, "! "+warning+"\n"); err != nil {
 			return exitCrash
 		}
 	}

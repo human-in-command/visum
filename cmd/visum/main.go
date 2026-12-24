@@ -123,7 +123,7 @@ func writeUsage(argv []string, command *string, reason string, stdout, stderr io
 	if block.Fix != nil {
 		fix = *block.Fix
 	}
-	_, err := io.WriteString(stderr, "visum: error: "+reason+"\n  fix: "+fix+"\n")
+	err := writeScreenText(stderr, "visum: error: "+reason+"\n  fix: "+fix+"\n")
 	return outcome(exitUsage, err)
 }
 

@@ -189,13 +189,13 @@ func writeFailure(commandInternal string, failure core.Failure, now time.Time, l
 			if label == "usage" || label == "external" {
 				label = "error"
 			}
-			if _, err := io.WriteString(stderr, label+": "+refusal.Reason+"\n"); err != nil {
+			if err := writeScreenText(stderr, label+": "+refusal.Reason+"\n"); err != nil {
 				return exitCrash
 			}
 			code = failure.Exit()
 		}
 		if block.Fix != nil {
-			if _, err := io.WriteString(stderr, "  fix: "+*block.Fix+"\n"); err != nil {
+			if err := writeScreenText(stderr, "  fix: "+*block.Fix+"\n"); err != nil {
 				return exitCrash
 			}
 		}
@@ -209,7 +209,7 @@ func writeFailure(commandInternal string, failure core.Failure, now time.Time, l
 	if block.Fix != nil {
 		text += "  fix: " + *block.Fix + "\n"
 	}
-	if _, err := io.WriteString(stderr, text); err != nil {
+	if err := writeScreenText(stderr, text); err != nil {
 		return exitCrash
 	}
 	return failure.Exit()
@@ -225,11 +225,11 @@ func writeSuccess(commandInternal string, data core.Value, warnings []string, no
 		}
 		return outcome(exitOK, writeText(stdout, text+"\n"))
 	}
-	if err := writeTextErr(stdout, core.RenderText(data, lang)+"\n"); err != nil {
+	if err := writeScreenText(stdout, core.RenderText(data, lang)+"\n"); err != nil {
 		return exitCrash
 	}
 	for _, warning := range warnings {
-		if _, err := io.WriteString(stderr, "! "+warning+"\n"); err != nil {
+		if err := writeScreenText(stderr, "! "+warning+"\n"); err != nil {
 			return exitCrash
 		}
 	}
@@ -241,7 +241,7 @@ func writeText(w io.Writer, text string) error {
 	return err
 }
 
-func writeTextErr(w io.Writer, text string) error { return writeText(w, text) }
+func writeScreenText(w io.Writer, text string) error { return writeText(w, core.DisplayText(text)) }
 
 // absolutePath is filepath.Abs, keeping the path as written when the working directory is unreadable.
 func absolutePath(path string) string {

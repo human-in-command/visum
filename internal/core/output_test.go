@@ -548,3 +548,34 @@ func TestRenderTextFrenchAndEdges(t *testing.T) {
 		t.Errorf("an empty object in a list: got %q", got)
 	}
 }
+
+func TestRenderTextDropsTerminalControls(t *testing.T) {
+	for name, c := range map[string]struct{ in, want string }{
+		"colours":          {"\x1b[1;31mred\x1b[0m", "red"},
+		"screen erase":     {"a\x1b[2J\x1b[Hb", "ab"},
+		"osc link":         {"\x1b]8;;https://example.com\x1b\\shown\x1b]8;;\x07", "shown"},
+		"unterminated osc": {"\x1b]0;kept", "]0;kept"},
+		"carriage return":  {"real\rfake", "realfake"},
+		"c1 sequence":      {"a\u009b2Jb", "ab"},
+		"c0 and delete":    {"a\x00\x08\x0b\x1f\x7f\u0085b", "ab"},
+		"bidi controls":    {"a\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069b", "ab"},
+		"newline and tab":  {"a\n\tb", "a\n\tb"},
+	} {
+		value := ObjectValue(NewOrderedObject(Field{Key: "k\x1b[2J", Value: StringValue(c.in)}))
+		if got := RenderText(value, "en"); got != "k: "+c.want {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+	if got := RenderText(ListValue([]Value{StringValue("\x1b[31mx\r")}), "en"); got != "- x" {
+		t.Errorf("list item: %q", got)
+	}
+}
+
+func TestRenderTextLeavesJSONIntact(t *testing.T) {
+	value := StringValue("\x1b[31mx\r\u009b")
+	before := encodeValue(t, value, false)
+	RenderText(value, "en")
+	if after := encodeValue(t, value, false); after != before || !strings.Contains(after, `\u001b[31mx\r`) {
+		t.Errorf("json changed: %q then %q", before, after)
+	}
+}
