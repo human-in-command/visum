@@ -86,9 +86,31 @@ func (r *mailWriteRun) sealedGate(ctx context.Context, plan mailWritePlan) error
 		sealedTarget{addresses: slices.Concat(calc.To, calc.Cc, calc.Bcc)}, tr)
 }
 
-// sealedTargetOfPreflight is who the pre-flight reaches: its conversation, its mail recipients, and its people unless
-// it writes in a group that exists, which the definition of a sealed conversation judges.
-func (r *preflightOpenRun) sealedTargetOfPreflight(pids []int64) sealedTarget {
+// calendarPreflightTarget is who a calendar pre-flight reaches: whom its write would (calendarTargets), and the people
+// the caller declared. The other attendees of the event are not reached by an answer to its invitation.
+func calendarPreflightTarget(op string, event *core.AgendaEvent, participants []store.EventParticipant,
+	invitees []core.CalendarInvitee, declared []int64) sealedTarget {
+	ids, addresses := calendarTargets(op, event, participants, invitees)
+	return sealedTarget{people: slices.Concat(ids, declared), addresses: addresses}
+}
+
+// sealedTargetOfPreflight is who the pre-flight reaches: a calendar write as above; else its conversation, its mail
+// recipients, and its people unless it writes in a group that exists, which the definition of a sealed conversation
+// judges.
+func (r *preflightOpenRun) sealedTargetOfPreflight(ctx context.Context, pids []int64) (sealedTarget, error) {
+	if prep := r.agendaPrep; prep != nil {
+		var participants []store.EventParticipant
+		if prep.Event != nil {
+			var err error
+			if participants, err = r.native.db.EventParticipants(ctx, prep.Event.ID); err != nil {
+				return sealedTarget{}, err
+			}
+		}
+		if len(r.v.all("destinataire")) == 0 { //nolint:misspell // internal dest name
+			pids = nil // the recipients taken by default are every attendee
+		}
+		return calendarPreflightTarget(prep.Operation, prep.Event, participants, prep.Invitees, pids), nil
+	}
 	target := sealedTarget{people: pids}
 	if r.channel != nil {
 		target.channel = r.channel.ID
@@ -100,13 +122,7 @@ func (r *preflightOpenRun) sealedTargetOfPreflight(pids []int64) sealedTarget {
 	for _, line := range r.mailLines {
 		target.addresses = append(target.addresses, line.Address)
 	}
-	if r.agendaPrep != nil {
-		target.people = slices.Concat(target.people, r.agendaPrep.ModePIDs)
-		for _, invitee := range r.agendaPrep.Invitees {
-			target.addresses = append(target.addresses, invitee.Address)
-		}
-	}
-	return target
+	return target, nil
 }
 
 // calendarTargets are the people and addresses a calendar write reaches. An answer to an invitation goes to the
