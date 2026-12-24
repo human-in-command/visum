@@ -20,6 +20,7 @@ type FusionCheckPerson struct {
 	IsOwner    bool
 	MergedInto *int64 // fusionnee_dans_id
 	Archived   bool   // archive_le stands
+	Seal       TargetSeal
 }
 
 // FusionCheck is `verifier_fusion`: the refusals that stand against the merge, empty when it is
@@ -58,6 +59,12 @@ func FusionCheck(garde, absorbe FusionCheckPerson, forceNature bool, tr *Transla
 					StringParam("slug", role.person.Slug), IntParam("dans", *role.person.MergedInto)),
 			})
 		}
+	}
+	// only the owner's approval lifts or lightens a seal, and the absorbed person takes the kept one's
+	if absorbe.Seal > garde.Seal {
+		refusal := sealedPersonRefusal(tr)
+		refusal.Reason = tr.T("msg.fusion.seal_would_lift", IntParam("garde", garde.ID), IntParam("absorbe", absorbe.ID))
+		refusals = append(refusals, refusal)
 	}
 	if garde.Archived && garde.MergedInto == nil {
 		refusals = append(refusals, Refusal{
