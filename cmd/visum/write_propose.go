@@ -133,6 +133,10 @@ func (r *proposeRun) executePerson(ctx context.Context) int {
 		return r.fail(err)
 	}
 	target, personIDs, names, newChatRender := chat.target, chat.ids, chat.names, chat.render
+	// refused before anything is written: a full seal closes writing to them too
+	if _, err := refuseSealedTarget(ctx, r.native.db, sealedTarget{people: personIDs, newText: true}, tr); err != nil {
+		return r.fail(err)
+	}
 	facts, err := r.native.db.ProposePersonFactsOf(ctx, target, personIDs, names, nowISO(r.native), defaultMarkOf(r.native), tr)
 	if err != nil {
 		return r.failStore(err)

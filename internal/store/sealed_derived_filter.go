@@ -49,12 +49,23 @@ func unsealedCaseCondition(alias string) string {
 	return "NOT " + sealedCaseCondition(alias)
 }
 
+// ownNewTextCondition is true for a `proposition` or `preflight` row holding the owner's own new message to persons
+// sealed for reading only (#914): it answers no message, and every sealed person it reaches, by the conversation or by
+// also, was already sealed that way when it was written. It quotes nothing of them, and the owner must read it to
+// approve it. Anything older, or about a full seal, stays hidden.
+func ownNewTextCondition(alias, also string) string {
+	reached := "sp.id IN (SELECT personne_id FROM (" + channelParticipantsSQL(alias+".canal_id") +
+		") WHERE personne_id IS NOT NULL)" + also
+	return "(" + alias + ".message_id IS NULL AND NOT EXISTS (SELECT 1 FROM main.personne sp WHERE " +
+		sealClosesDraftSQL(alias+".cree_le") + " AND (" + reached + ")))"
+}
+
 // sealedProposalCondition is true for a `proposition` row belonging to a sealed conversation or attached to a
 // sealed message, hiding derived draft text and judgment reasons for sealed targets.
 func sealedProposalCondition(alias string) string {
-	return "(COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelIDsSQL() + ") " +
+	return "((COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelIDsSQL() + ") " +
 		"OR EXISTS (SELECT 1 FROM main.message sdm WHERE sdm.id=" + alias + ".message_id " +
-		"AND " + sealedMessageCondition("sdm") + "))"
+		"AND " + sealedMessageCondition("sdm") + ")) AND NOT " + ownNewTextCondition(alias, "") + ")"
 }
 
 // unsealedProposalCondition is true for a `proposition` row a read may show.
@@ -66,11 +77,13 @@ func unsealedProposalCondition(alias string) string {
 // message, or naming a sealed person inside its JSON `destinataires` array, hiding quoted context, seen
 // messages, and confirmed text.
 func sealedPreflightCondition(alias string) string {
-	return "(COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelIDsSQL() + ") " +
+	named := "SELECT json_extract(sdje.value,'$.personne_id') FROM json_each(" + alias + ".destinataires) sdje"
+	return "((COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelIDsSQL() + ") " +
 		"OR EXISTS (SELECT 1 FROM main.message sdm WHERE sdm.id=" + alias + ".message_id " +
 		"AND " + sealedMessageCondition("sdm") + ") " +
 		"OR EXISTS (SELECT 1 FROM json_each(" + alias + ".destinataires) sdje " +
-		"WHERE json_extract(sdje.value,'$.personne_id') IN (" + sealedPersonIDsSQL + ")))"
+		"WHERE json_extract(sdje.value,'$.personne_id') IN (" + sealedPersonIDsSQL + "))) AND NOT " +
+		ownNewTextCondition(alias, " OR sp.id IN ("+named+")") + ")"
 }
 
 // unsealedPreflightCondition is true for a `preflight` row a read may show.

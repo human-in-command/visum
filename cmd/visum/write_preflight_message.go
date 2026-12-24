@@ -284,6 +284,11 @@ func (r *messageRun) rereadChat(connector core.ConnectorRead) (split core.Reread
 	if ctype != core.ChannelTypeChat1a1 && ctype != core.ChannelTypeGroupChat && ctype != core.ChannelMail {
 		return core.RereadSplit{}, core.RereadNotNeeded, nil
 	}
+	// what is sealed is never read again, at the source either (#914)
+	sealed, err := r.native.db.ChannelTargetSealed(context.Background(), r.source.Channel.ID)
+	if err != nil || sealed {
+		return core.RereadSplit{}, core.RereadNotNeeded, err
+	}
 	since, err := core.RereadSince(r.facts.CreatedAt)
 	if err != nil {
 		return core.RereadSplit{}, "", err

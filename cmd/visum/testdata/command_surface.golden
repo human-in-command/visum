@@ -2936,7 +2936,8 @@ positional arguments:
   nature                person nature (human|machine|list): read by the wake-up filter; an automated
                         sender = machine
   seal                  seal a person (owner's decision): their messages are no longer read or
-                        stored; --purge counts or removes the stored ones
+                        stored; --allow-writing seals the reading only; --purge counts or removes
+                        the stored ones
   search                fuzzy search (names, aliases, phonetics)
   show                  full profile: facts (current and history), trust, relations, notes
   topic                 link a person to a topic (or --remove); versioned
@@ -3173,16 +3174,18 @@ options:
                                  <id>", "phone call, 12/07"); verified only with [approval] verify
 $ visum person seal --help
 [exit 0]
-usage: visum person seal [-h] [--purge] [--apply] --approval APPROVAL ref
+usage: visum person seal [-h] [--allow-writing] [--purge] [--apply] --approval APPROVAL ref
 
-seal a person (owner's decision): their messages are no longer read or stored; --purge counts or
-removes the stored ones
+seal a person (owner's decision): their messages are no longer read or stored; --allow-writing seals
+the reading only; --purge counts or removes the stored ones
 
 positional arguments:
   ref                   person id or slug
 
 options:
   -h, --help            show this help message and exit
+  --allow-writing       seal their reading only: a new message or mail to them may still leave, on
+                        the approval of its text
   --purge               count the sealed messages of this person and what hangs on them (dry run,
                         counts only)
   --apply               with --purge: back up the database, then delete what the dry run counts

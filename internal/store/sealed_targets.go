@@ -8,6 +8,8 @@ import (
 	"context"
 	"database/sql"
 	"strings"
+
+	"github.com/human-in-command/visum/internal/core"
 )
 
 // anyPersonSealedSQL counts the sealed persons among n identifiers.
@@ -52,6 +54,54 @@ func (d *DB) AnyPersonSealed(ctx context.Context, personIDs []int64) (bool, erro
 		args[i] = id
 	}
 	return d.countsSome(ctx, anyPersonSealedSQL(len(args)), args...)
+}
+
+// closedAmongSQL counts the persons sealed both ways among n identifiers, m lower-case addresses and, when channel,
+// the participants of one conversation.
+func closedAmongSQL(n, m int, channel bool) string {
+	query := "SELECT COUNT(*) FROM main.personne WHERE scelle_le IS NOT NULL AND scelle_ecriture=0 AND (id IN (" +
+		placeHolders(n) + ") OR id IN (SELECT personne_id FROM main.identite WHERE type='mail' AND lower(valeur) IN (" +
+		placeHolders(m) + "))"
+	if channel {
+		query += " OR id IN (SELECT personne_id FROM (" + channelParticipantsSQL("?") + ") WHERE personne_id IS NOT NULL)"
+	}
+	return query + ")"
+}
+
+// TargetSeal is what the seals allow a write to this conversation, these persons and these addresses (#914): the
+// strictest seal among those it reaches.
+func (d *DB) TargetSeal(ctx context.Context, channelID int64, personIDs []int64,
+	addresses []string) (core.TargetSeal, error) {
+	channel, err := d.ChannelTargetSealed(ctx, channelID)
+	if err != nil {
+		return core.SealFull, err
+	}
+	people, err := d.AnyPersonSealed(ctx, personIDs)
+	if err != nil {
+		return core.SealFull, err
+	}
+	found, err := d.SealedRecipients(ctx, addresses)
+	if err != nil {
+		return core.SealFull, err
+	}
+	if !channel && !people && len(found) == 0 {
+		return core.SealNone, nil
+	}
+	args := []any{}
+	for _, id := range personIDs {
+		args = append(args, id)
+	}
+	for _, address := range addresses {
+		args = append(args, addressKey(address))
+	}
+	if channel {
+		args = append(args, channelID, channelID, channelID)
+	}
+	closed, err := d.countsSome(ctx, closedAmongSQL(len(personIDs), len(addresses), channel), args...)
+	if err != nil || closed {
+		return core.SealFull, err
+	}
+	return core.SealReading, nil
 }
 
 // ChannelTargetSealed reports whether a write to this conversation reaches a sealed one (sealed_filter.go): a
@@ -151,7 +201,8 @@ type EventParticipant struct {
 func (d *DB) EventParticipants(ctx context.Context, eventID int64) ([]EventParticipant, error) {
 	var out []EventParticipant
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c, "SELECT personne_id, mail FROM evenement_participant WHERE evenement_id=?", eventID)
+		rows, err := rowMap(ctx, c, // every participant, the ones a reach does not show included: this read decides a write
+			"SELECT personne_id, mail FROM main.evenement_participant WHERE evenement_id=?", eventID)
 		for _, row := range rows {
 			out = append(out, EventParticipant{PersonID: intPtr(row, "personne_id"), Mail: rowString(row, "mail")})
 		}

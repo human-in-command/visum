@@ -190,19 +190,21 @@ func compareJournal(lines []string, sends int64, since string) (journal int64, c
 		return 0, sends == 0
 	}
 	for _, line := range lines {
-		fields := strings.Split(line, "\t")
-		if len(fields) > 1 && fields[1] == "mail-brouillon" { //nolint:misspell // stored journal type, shared with Python
-			continue
-		}
-		at, perr := core.ParseUTC(strings.ReplaceAll(strings.TrimSpace(fields[0]), " ", "T"))
-		if perr != nil {
-			continue
-		}
-		if !at.Before(sinceAt) {
+		if at, ok := journalSendInstant(line); ok && !at.Before(sinceAt) {
 			journal++
 		}
 	}
 	return journal, journal == sends
+}
+
+// journalSendInstant is when a journal line says something was sent, false for a draft line or an unreadable one.
+func journalSendInstant(line string) (time.Time, bool) {
+	fields := strings.Split(line, "\t")
+	if len(fields) > 1 && fields[1] == "mail-brouillon" { //nolint:misspell // stored journal type, shared with Python
+		return time.Time{}, false
+	}
+	at, err := core.ParseUTC(strings.ReplaceAll(strings.TrimSpace(fields[0]), " ", "T"))
+	return at, err == nil
 }
 
 // runState answers `state` natively.
@@ -332,11 +334,11 @@ func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateN
 	if since < auditSinceFloor {
 		since = auditSinceFloor
 	}
-	sends, err := native.db.SendsSince(ctx, since)
+	journal, sends, err := writeAudit(ctx, native, since)
 	if err != nil {
 		return core.Value{}, nil, err
 	}
-	journal, coherent := compareJournal(writesLogLines(native), sends, since)
+	coherent := journal == sends
 	auditWarning := ""
 	if !coherent {
 		auditWarning = tr.T("msg.services_etat.write_audit",

@@ -14,8 +14,9 @@ import (
 
 // SealState is a person's seal after a write.
 type SealState struct {
-	SealedAt string // "" when not sealed
-	Changed  bool
+	SealedAt       string // "" when not sealed
+	WritingAllowed bool   // the seal closes their reading only
+	Changed        bool
 }
 
 // sealedAtOnConn reads the `scelle_le` of one person, "" when not sealed.
@@ -30,19 +31,32 @@ func sealedAtOnConn(ctx context.Context, c *sql.Conn, personID int64) (string, e
 	return rowString(row, "scelle_le"), nil
 }
 
-// PersonSeal seals a person on the owner's approval (paroleID); an already sealed one keeps its instant.
-func (d *DB) PersonSeal(ctx context.Context, personID int64, by string, paroleID int64, now string) (SealState, error) {
-	var out SealState
+// PersonSeal seals a person on the owner's approval (paroleID), their reading only when writingAllowed; an already
+// sealed one keeps its instant and moves to the state asked for.
+func (d *DB) PersonSeal(ctx context.Context, personID int64, writingAllowed bool, by string, paroleID int64,
+	now string) (SealState, error) {
+	out := SealState{WritingAllowed: writingAllowed}
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		current, err := sealedAtOnConn(ctx, c, personID)
 		if err != nil {
 			return err
 		}
-		out.SealedAt, out.Changed = core.SealDecision(current, now)
+		stored, err := oneRow(ctx, c, "SELECT scelle_ecriture FROM personne WHERE id=?", personID)
+		if err != nil {
+			return err
+		}
+		column := int64(0)
+		if writingAllowed {
+			column = 1
+		}
+		var sealedNow bool
+		out.SealedAt, sealedNow = core.SealDecision(current, now)
+		out.Changed = sealedNow || mustInt(stored, "scelle_ecriture") != column
 		if !out.Changed {
 			return nil
 		}
-		_, err = d.updateOnConn(ctx, c, "personne", personID, by, paroleID, Field{Name: "scelle_le", Value: out.SealedAt})
+		_, err = d.updateOnConn(ctx, c, "personne", personID, by, paroleID, Field{Name: "scelle_le", Value: out.SealedAt},
+			Field{Name: "scelle_ecriture", Value: column})
 		return err
 	})
 	return out, err
@@ -57,7 +71,8 @@ func (d *DB) PersonUnseal(ctx context.Context, personID int64, by string, parole
 			return err
 		}
 		out.Changed = true
-		_, err = d.updateOnConn(ctx, c, "personne", personID, by, paroleID, Field{Name: "scelle_le", Value: nil})
+		_, err = d.updateOnConn(ctx, c, "personne", personID, by, paroleID, Field{Name: "scelle_le", Value: nil},
+			Field{Name: "scelle_ecriture", Value: int64(0)})
 		return err
 	})
 	return out, err

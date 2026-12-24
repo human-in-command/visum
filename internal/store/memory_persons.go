@@ -118,6 +118,7 @@ type PersonProfile struct {
 	LastInteraction *string            `json:"last_interaction"`
 	FactHistory     []FactLine         `json:"fact_history"`
 	TrustHistory    []TrustLine        `json:"trust_history"`
+	Seal            string             `json:"seal,omitempty"` // "full" or "reading", "" when not sealed
 }
 
 // PersonShowResult is the answer of `person show`: the card, and the resolution note when a
@@ -159,10 +160,14 @@ func (d *DB) PersonSearch(ctx context.Context, text string, limit *int, loc *tim
 		if len(ids) > count {
 			ids = ids[:count]
 		}
+		sealed, err := sealedAmong(ctx, c)
+		if err != nil {
+			return err
+		}
 		for _, id := range ids {
 			row := byID[id]
-			last := ""
-			if value, ok := mapText(row, "derniere_interaction"); ok {
+			last := "" // a sealed person's last message is never dated
+			if value, ok := mapText(row, "derniere_interaction"); ok && !sealed[id] {
 				last = value
 			}
 			result.Results = append(result.Results, PersonHit{
@@ -293,7 +298,8 @@ func (d *DB) PersonShow(ctx context.Context, ref string, loc *time.Location) (Pe
 		relationRows, err := rowMap(ctx, c,
 			"SELECT r.type, r.source, a.nom AS de_nom, b.nom AS vers_nom FROM relation r "+
 				"JOIN main.personne a ON a.id=r.de_personne_id JOIN main.personne b ON b.id=r.vers_personne_id "+
-				"WHERE (r.de_personne_id=? OR r.vers_personne_id=?) AND r.valide_au IS NULL", pid, pid)
+				"WHERE (r.de_personne_id=? OR r.vers_personne_id=?) AND r.valide_au IS NULL AND "+
+				d.reachPersonCondition("a")+" AND "+d.reachPersonCondition("b"), pid, pid)
 		if err != nil {
 			return err
 		}
@@ -330,7 +336,9 @@ func (d *DB) PersonShow(ctx context.Context, ref string, loc *time.Location) (Pe
 		if err != nil {
 			return err
 		}
-		if last != nil {
+		if core.IsPersonSealed(rowString(person, "scelle_le")) {
+			profile.Seal = core.SealStateName(mustInt(person, "scelle_ecriture") != 0)
+		} else if last != nil {
 			profile.LastInteraction = localPtr(rowString(last, "le"), loc)
 		}
 		result.Profile = profile
@@ -476,4 +484,14 @@ func versionMarkerFor(current map[string]any, rows []map[string]any, valueOf fun
 	}
 	chain := core.ReplaceChain(mustInt(current, "id"), versionRowsByID(rows, valueOf))
 	return core.VersionMarker(chain, core.MaxVersionValue)
+}
+
+// sealedAmong are the sealed persons, whose messages give no date.
+func sealedAmong(ctx context.Context, c *sql.Conn) (map[int64]bool, error) {
+	rows, err := rowMap(ctx, c, sealedPersonIDsSQL)
+	out := map[int64]bool{}
+	for _, row := range rows {
+		out[mustInt(row, "id")] = true
+	}
+	return out, err
 }

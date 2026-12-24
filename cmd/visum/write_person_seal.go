@@ -16,11 +16,12 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-// personSealDecl is the native `person seal <ref> [--purge] [--apply] --approval <reference>`.
+// personSealDecl is the native `person seal <ref> [--allow-writing] [--purge] [--apply] --approval <reference>`.
 func personSealDecl() commandDecl {
 	return commandDecl{
 		positionals: []posDecl{{name: "ref", required: true, help: "arg.person seal.ref"}},
 		options: []optDecl{
+			{flag: "--allow-writing", dest: "allow_writing", kind: optFlag, help: "arg.person seal.allow_writing"},
 			{flag: "--purge", dest: "purge", kind: optFlag, help: "arg.personne sceller.purge"},
 			{flag: "--apply", dest: "appliquer", kind: optFlag, help: "arg.personne sceller.apply"}, //nolint:misspell // internal dest name
 			approvalOption(true),
@@ -57,7 +58,8 @@ func personSealVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		return code
 	}
 	ctx := context.Background()
-	state, err := native.db.PersonSeal(ctx, person.ID, v.globals.actor, paroleID, nowISO(native))
+	state, err := native.db.PersonSeal(ctx, person.ID, v.flag("allow_writing"), v.globals.actor, paroleID,
+		nowISO(native))
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
@@ -86,6 +88,7 @@ func personSealVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	}
 	data := objectOf(append(sealFields(person, state),
 		fld("sealed_at", localTextValue(ptrString(state.SealedAt), native.rt.loc)),
+		fld("writing_allowed", core.BoolValue(state.WritingAllowed)),
 		fld("purge", block))...)
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }

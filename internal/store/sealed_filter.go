@@ -16,6 +16,12 @@ import "github.com/human-in-command/visum/internal/core"
 // sealedPersonIDsSQL selects the sealed persons.
 const sealedPersonIDsSQL = "SELECT id FROM main.personne WHERE scelle_le IS NOT NULL"
 
+// sealClosesDraftSQL is true for a sealed person `sp` whose seal hides a new message of the owner written at created:
+// a full seal, or a seal of the reading set after the writing (#914).
+func sealClosesDraftSQL(created string) string {
+	return "sp.scelle_le IS NOT NULL AND (sp.scelle_ecriture=0 OR datetime(" + created + ")<datetime(sp.scelle_le))"
+}
+
 // ownerMailsSQL selects the addresses known to be the owner's, to tell the owner among the unresolved participants.
 const ownerMailsSQL = "SELECT lower(oi.valeur) FROM main.identite oi JOIN main.personne op ON op.id=oi.personne_id " +
 	"WHERE op.est_titulaire=1 AND oi.type='mail' " +

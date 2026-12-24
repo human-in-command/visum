@@ -112,6 +112,9 @@ func (r *sendRun) complete(ctx context.Context, c *sendCheck, d *sendDelivery, r
 // warning: it never fails a send that went out (`_essayer`).
 func (r *sendRun) memoryPrompts(ctx context.Context, c *sendCheck, messageID *int64,
 	deferred *core.OwedQualifications) *core.OrderedObject {
+	if r.seal != core.SealNone { // nothing is asked to be remembered about a sealed person
+		return nil
+	}
 	tr := r.native.rt.tr
 	in := store.MemoryPromptsSend{ChannelType: cmdRowString(r.target.Channel, "type"), MessageID: messageID,
 		Preflight: true, PreflightCreatedAt: r.declared.CreatedAt, PreflightTopicID: r.declared.TopicID,

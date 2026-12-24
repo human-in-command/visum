@@ -90,6 +90,7 @@ type preflightOpenRun struct {
 	defaultTopic       bool
 	agendaDefaultTopic string
 	agendaDefaultRecip []string
+	seal               core.TargetSeal // of a pre-flight the seal lets pass
 	inlineImages       []core.InspectedAttachment
 	attachmentsJSON    *string
 
@@ -169,12 +170,15 @@ func (r *preflightOpenRun) execute() int {
 	}
 	// before anything is read about them or stored (#931)
 	target, err := r.sealedTargetOfPreflight(ctx, pids)
-	if err == nil {
-		err = refuseSealedTarget(ctx, r.native.db, target, r.native.rt.tr)
-	}
 	if err != nil {
 		return r.fail(err)
 	}
+	seal, err := refuseSealedTarget(ctx, r.native.db, target, r.native.rt.tr)
+	if err != nil {
+		return r.fail(err)
+	}
+	r.seal = seal
+	r.warnings = append(r.warnings, sealedWarnings(seal, r.native.rt.tr)...)
 	return r.buildAndPersist(ctx, topic, topicText, people, pids)
 }
 

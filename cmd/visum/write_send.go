@@ -70,6 +70,7 @@ type sendRun struct {
 	first     *firstSend            // a first message, nil for a reply
 	routed    bool                  // whether the opened connector sends for this channel's system
 	verify    string
+	seal      core.TargetSeal // of a send the seal lets pass
 	simulated bool
 }
 

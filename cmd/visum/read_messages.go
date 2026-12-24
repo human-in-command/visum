@@ -190,7 +190,15 @@ func messageShowVerb(native nativeRead, v *leafValues, internal string, wantJSON
 		}
 		frais = &fresh
 	}
-	return succeed(native, internal, messageShowValue(result, frais, native), nil, wantJSON, stdout, stderr)
+	hidden, err := native.db.HidesSealedParticipant(ctx, id)
+	if err != nil {
+		return messageFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	var warnings []string
+	if hidden {
+		warnings = []string{native.rt.tr.T("msg.sealed.participant_not_shown")}
+	}
+	return succeed(native, internal, messageShowValue(result, frais, native), warnings, wantJSON, stdout, stderr)
 }
 
 // messageSearchVerb answers `message search` natively.

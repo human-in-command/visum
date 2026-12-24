@@ -429,6 +429,10 @@ func executeAgendaOpen(ctx context.Context, native nativeRead, plan agendaOpenPl
 	if err != nil {
 		return agendaOpenOutcome{}, err
 	}
+	recipients, err := shownRecipients(ctx, native.db, data)
+	if err != nil {
+		return agendaOpenOutcome{}, err
+	}
 	prep := core.AgendaOpenPrepared{
 		Operation: plan.operation, Answer: plan.answer, Event: plan.event, Fields: plan.fields,
 		IsMeeting: plan.isMeeting, Invitees: plan.invitees, InviteeDetails: plan.inviteeDetails,
@@ -436,7 +440,7 @@ func executeAgendaOpen(ctx context.Context, native nativeRead, plan agendaOpenPl
 		Decision: decision, Commitment: commitment, Committed: committed, Lifted: lifted,
 		LinkedBlock: data.LinkedBlock, Alerts: alerts, ToAsk: toAsk,
 		ModePIDs:          core.AgendaModePIDs(data.Attendees),
-		DefaultRecipients: core.AgendaDefaultRecipients(data.Attendees, data.OwnerPersonIDs),
+		DefaultRecipients: recipients,
 	}
 	return agendaOpenOutcome{channel: ch, prepared: prep, warnings: plan.warnings}, nil
 }
@@ -469,4 +473,23 @@ func resolveAgendaTargetChannel(ctx context.Context, native nativeRead, plan age
 		}
 	}
 	return native.db.EnsureAgendaChannel(ctx, plan.provider, cptID, espID)
+}
+
+// shownRecipients are the default recipients of a calendar pre-flight that the call may name. A key with a reach is
+// given no number of a person it does not see: the sealed-person refusal reads who the write reaches from the event.
+func shownRecipients(ctx context.Context, db *store.DB, data store.AgendaAnalysisStoreData) ([]string, error) {
+	var shown []core.AgendaAttendee
+	for _, attendee := range data.Attendees {
+		if attendee.PersonID != nil {
+			hidden, err := db.ReachHidesPerson(ctx, *attendee.PersonID)
+			if err != nil {
+				return nil, err
+			}
+			if hidden {
+				continue
+			}
+		}
+		shown = append(shown, attendee)
+	}
+	return core.AgendaDefaultRecipients(shown, data.OwnerPersonIDs), nil
 }

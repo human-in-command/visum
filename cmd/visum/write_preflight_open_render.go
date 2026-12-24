@@ -75,6 +75,7 @@ func (r *preflightOpenRun) buildAndPersist(ctx context.Context, topic *store.Pre
 	if done {
 		return code
 	}
+	modeRes.Mode = core.SealedSendMode(modeRes.Mode, r.seal)
 	alerts, toAsk := r.assembleAlerts(topic, topicText, modeRes.Mode, bundle, agreementExpected)
 	qualReq, qualDeferred, code, done := r.checkQualification(topic, topicText, bundle)
 	if done {

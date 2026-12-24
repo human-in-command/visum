@@ -51,6 +51,10 @@ func (r *sendRun) rereadSend(ctx context.Context, since, answerTo string) (sendR
 			channel.Type != core.ChannelMail) {
 		return sendReread{state: core.RereadNotNeeded}, nil
 	}
+	// what is sealed is never read again, at the source either (#914)
+	if sealed, err := r.native.db.ChannelTargetSealed(ctx, channel.ID); err != nil || sealed {
+		return sendReread{state: core.RereadNotNeeded}, err
+	}
 	after, err := core.RereadSince(since)
 	if err != nil {
 		return sendReread{}, err

@@ -30,6 +30,14 @@ const (
 	reachChannelTable = "visum_reach_canal"
 	reachEventTable   = "visum_reach_evenement"
 	reachKeyTable     = "visum_reach_key"
+	// the sealed persons and their addresses, whom no list of participants shows to a key with a reach
+	reachSealedTable        = "visum_reach_scelle"
+	reachSealedAddressTable = "visum_reach_scelle_adresse"
+	reachSealedChannelTable = "visum_reach_scelle_canal"
+	// the proposals and pre-flights whose stored text may name a sealed person
+	reachNamedProposalTable  = "visum_reach_scelle_proposition"
+	reachNamedPreflightTable = "visum_reach_scelle_prevol"
+	reachSealedMemberTable   = "visum_reach_scelle_membre"
 
 	reachChannels = "(SELECT id FROM temp." + reachChannelTable + ")"
 	reachEvents   = "(SELECT id FROM temp." + reachEventTable + ")"
@@ -43,8 +51,29 @@ func messageInReach(column string) string {
 
 // proposalInReach keeps a row whose proposal column names a proposal of a conversation in reach.
 func proposalInReach(column string) string {
-	return "EXISTS (SELECT 1 FROM main.proposition p WHERE p.id=" + column + " AND (+p.canal_id IN " + reachChannels +
-		" OR (p.canal_id IS NULL AND " + messageInReach("p.message_id") + ")))"
+	return "EXISTS (SELECT 1 FROM main.proposition p WHERE p.id=" + column + " AND " + channelUnsealed("p.canal_id") +
+		" AND " + unnamed("p.id", reachNamedProposalTable) + " AND (+p.canal_id IN " + reachChannels + " OR (p.canal_id IS NULL AND " + messageInReach("p.message_id") + ")))"
+}
+
+// participantUnsealed keeps a participant row that names no sealed person, by card or by address.
+func participantUnsealed(card string) string {
+	return "(" + card + " IS NULL OR +" + card + " NOT IN (SELECT id FROM temp." + reachSealedTable + "))"
+}
+
+// addressUnsealed keeps a row whose address is not one of a sealed person.
+func addressUnsealed(column string) string {
+	return "COALESCE(lower(" + column + "),'') NOT IN (SELECT adresse FROM temp." + reachSealedAddressTable + ")"
+}
+
+// channelUnsealed keeps a row whose conversation is not a sealed one: the owner's text to a person sealed for reading
+// is not for a key with a reach.
+func channelUnsealed(column string) string {
+	return "COALESCE(" + column + ",0) NOT IN (SELECT id FROM temp." + reachSealedChannelTable + ")"
+}
+
+// unnamed keeps a row that is not in one of the tables of rows naming a sealed person.
+func unnamed(column, table string) string {
+	return "+" + column + " NOT IN (SELECT id FROM temp." + table + ")"
 }
 
 // reachViews are the tables a reach shadows, each with the condition that keeps a row of `t`: every table that carries
@@ -94,10 +123,12 @@ var reachViews = []reachView{
 	{"espace", "+t.id IN (SELECT id FROM temp." + reachSpaceTable + ")"},
 	{"compte", "+t.id IN " + reachAccounts},
 	{"canal", "+t.id IN " + reachChannels},
-	{"canal_membre", "+t.canal_id IN " + reachChannels},
+	{"canal_membre", "+t.canal_id IN " + reachChannels + " AND " + participantUnsealed("t.personne_id") + " AND " +
+		addressUnsealed("t.mail")},
 	{"message", "+t.canal_id IN " + reachChannels},
-	{"message_destinataire", messageInReach("t.message_id")},
-	{"message_reaction", messageInReach("t.message_id")},
+	{"message_destinataire", messageInReach("t.message_id") + " AND " + participantUnsealed("t.personne_id") +
+		" AND " + addressUnsealed("t.mail")},
+	{"message_reaction", messageInReach("t.message_id") + " AND " + participantUnsealed("t.personne_id")},
 	{"message_statut", messageInReach("t.message_id")},
 	{"message_mail", messageInReach("t.message_id")},
 	{"message_claim", messageInReach("t.message_id")},
@@ -105,7 +136,8 @@ var reachViews = []reachView{
 	{"piece_fichier", "EXISTS (SELECT 1 FROM main.piece pc WHERE pc.id=t.piece_id AND " +
 		messageInReach("pc.message_id") + ")"},
 	{"evenement", "+t.id IN " + reachEvents},
-	{"evenement_participant", "+t.evenement_id IN " + reachEvents},
+	{"evenement_participant", "+t.evenement_id IN " + reachEvents + " AND " + participantUnsealed("t.personne_id") +
+		" AND " + addressUnsealed("t.mail")},
 	{"agenda_lien", "+t.bloc_evenement_id IN " + reachEvents + " AND +t.invitation_evenement_id IN " + reachEvents},
 	{"reunion_decision", "+t.evenement_id IN " + reachEvents},
 	{"reveil_message", messageInReach("t.message_id")},
@@ -113,9 +145,12 @@ var reachViews = []reachView{
 	{"reveil", "EXISTS (SELECT 1 FROM main.reveil_message rm WHERE rm.reveil_id=t.id AND " +
 		messageInReach("rm.message_id") + ") OR (+t.motif='point' AND +t.client_key_id IN (SELECT id FROM temp." +
 		reachKeyTable + ") AND NOT EXISTS (SELECT 1 FROM main.reveil_message rm WHERE rm.reveil_id=t.id))"},
-	{"proposition", "+t.canal_id IN " + reachChannels + " OR (t.canal_id IS NULL AND " + messageInReach("t.message_id") + ")"},
+	{"proposition", channelUnsealed("t.canal_id") + " AND " + unnamed("t.id", reachNamedProposalTable) +
+		" AND (+t.canal_id IN " + reachChannels +
+		" OR (t.canal_id IS NULL AND " + messageInReach("t.message_id") + "))"},
 	{"reponse_titulaire", proposalInReach("t.proposition_id")},
-	{"preflight", "+t.canal_id IN " + reachChannels},
+	{"preflight", "+t.canal_id IN " + reachChannels + " AND " + channelUnsealed("t.canal_id") + " AND " +
+		unnamed("t.id", reachNamedPreflightTable)},
 	{"envoi", "+t.canal_id IN " + reachChannels + " OR (t.canal_id IS NULL AND (+t.evenement_id IN " + reachEvents +
 		" OR " + messageInReach("t.message_id") + "))"},
 	{"passe", "+t.compte_id IN " + reachAccounts},
@@ -150,6 +185,14 @@ func reachInstallStatements(r *core.Reach) []string {
 	if r.KeyID != 0 {
 		stmts = append(stmts, idInserts(reachKeyTable, []int64{r.KeyID})...)
 	}
+	stmts = append(stmts, sealedTableStatements()...)
+	stmts = append(stmts,
+		"CREATE TEMP TABLE "+reachSealedChannelTable+" (id INTEGER PRIMARY KEY)",
+		"INSERT OR IGNORE INTO temp."+reachSealedChannelTable+" (id) "+sealedChannelIDsSQL(),
+		"CREATE TEMP TABLE "+reachNamedProposalTable+" (id INTEGER PRIMARY KEY)",
+		"INSERT INTO temp."+reachNamedProposalTable+" (id) "+hiddenProposalsSQL(),
+		"CREATE TEMP TABLE "+reachNamedPreflightTable+" (id INTEGER PRIMARY KEY)",
+		"INSERT INTO temp."+reachNamedPreflightTable+" (id) "+hiddenPreflightsSQL())
 	for _, v := range reachViews {
 		stmts = append(stmts, v.create())
 	}
@@ -178,7 +221,9 @@ func reachDropStatements() []string {
 		stmts = append(stmts, "DROP VIEW IF EXISTS temp."+v.table)
 	}
 	for _, t := range []string{reachSpaceTable, reachAccountTable, reachChannelTable, reachEventTable, reachPersonTable,
-		reachCaseTable, reachRuleTable, reachTargetTable, reachKeyTable, reachSubjectTable} {
+		reachCaseTable, reachRuleTable, reachTargetTable, reachKeyTable, reachSubjectTable, reachSealedTable,
+		reachSealedAddressTable, reachSealedChannelTable, reachNamedProposalTable, reachNamedPreflightTable,
+		reachSealedMemberTable} {
 		stmts = append(stmts, "DROP TABLE IF EXISTS temp."+t)
 	}
 	return stmts
