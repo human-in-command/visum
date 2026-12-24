@@ -248,6 +248,8 @@ type ProposalShowResult struct {
 	Answers  []OwnerAnswer         `json:"answers"`
 	Sends    []ProposalSend        `json:"sends"`
 	Message  *ProposalMessageBrief `json:"message"`
+	// DropReason is why the draft was dropped, nil when it was not or no reason was given.
+	DropReason *string `json:"drop_reason,omitempty"`
 }
 
 // proposalShowRowSQL reads one proposal row, sealed proposals excluded (#695): they answer not found.
@@ -287,6 +289,9 @@ func (d *DB) ProposalShow(ctx context.Context, proposalID int64) (ProposalShowRe
 			}
 		}
 		result.Proposal = profile
+		if result.DropReason, err = dropReasonOnConn(ctx, c, proposalID); err != nil {
+			return err
+		}
 		answerRows, err := rowMap(ctx, c, "SELECT * FROM reponse_titulaire WHERE proposition_id=? ORDER BY id", proposalID)
 		if err != nil {
 			return err

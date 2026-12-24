@@ -55,6 +55,43 @@ type ProposalDropItem struct {
 	SettledIDs    []int64
 }
 
+// dropReasonField is the `historique` field of a proposal that keeps why it was dropped.
+const dropReasonField = "abandon"
+
+// dropReasonOnConn is why a proposal was dropped, nil when no reason was given. The journal is not cut by a reach:
+// the caller has read the proposal first.
+func dropReasonOnConn(ctx context.Context, c *sql.Conn, proposalID int64) (*string, error) {
+	row, err := oneRow(ctx, c, "SELECT apres FROM historique WHERE table_nom='proposition' AND ligne_id=? AND champ=? "+
+		"ORDER BY id DESC LIMIT 1", proposalID, dropReasonField)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	return textPtr(row, "apres"), nil
+}
+
+// statusReasonOnConn is a status reason as `message show` gives it: after `proposal_dropped #N` come the words of
+// the drop, read from the journal and never stored with the status, so that a purge of the proposal takes them with
+// it. A caller who may not read the proposal (sealed, out of reach) gets the code alone.
+func statusReasonOnConn(ctx context.Context, c *sql.Conn, reason *string) (*string, error) {
+	if reason == nil {
+		return nil, nil
+	}
+	proposalID, ok := core.DroppedProposalID(*reason)
+	if !ok {
+		return reason, nil
+	}
+	row, err := oneRow(ctx, c, proposalShowRowSQL(), proposalID)
+	if err != nil || row == nil {
+		return reason, err
+	}
+	words, err := dropReasonOnConn(ctx, c, proposalID)
+	if err != nil || words == nil {
+		return reason, err
+	}
+	full := *reason + ": " + *words
+	return &full, nil
+}
+
 // loadDroppableProposals loads every requested proposal in order and verifies all of them are
 // present, open, and asked to the owner before any write begins.
 func loadDroppableProposals(ctx context.Context, c *sql.Conn, ids []int64) ([]map[string]any, error) {
@@ -104,7 +141,7 @@ func (d *DB) DropProposals(ctx context.Context, in ProposalDropInput) ([]Proposa
 				return err
 			}
 			if in.Reason != "" {
-				if err := d.historizeOnConn(ctx, c, "proposition", id, "abandon", nil, in.Reason, in.By, 0); err != nil {
+				if err := d.historizeOnConn(ctx, c, "proposition", id, dropReasonField, nil, in.Reason, in.By, 0); err != nil {
 					return err
 				}
 			}

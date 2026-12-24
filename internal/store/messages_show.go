@@ -315,9 +315,13 @@ func (d *DB) fillMessageShow(ctx context.Context, c *sql.Conn, result *MessageSh
 		return err
 	}
 	for _, status := range statusRows {
+		reason, err := statusReasonOnConn(ctx, c, textPtr(status, "raison"))
+		if err != nil {
+			return err
+		}
 		result.StatusHistory = append(result.StatusHistory, MessageStatusLine{
 			Status: textPtr(status, "statut"), At: localPtr(rowString(status, "le"), loc),
-			By: textPtr(status, "par"), Reason: textPtr(status, "raison"),
+			By: textPtr(status, "par"), Reason: reason,
 		})
 	}
 	reactionRows, err := rowMap(ctx, c, "SELECT * FROM message_reaction WHERE message_id=? AND COALESCE(personne_id,0) NOT IN ("+sealedPersonIDsSQL+") ORDER BY le, id", result.ID)
