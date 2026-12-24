@@ -178,7 +178,7 @@ Check exact options with `visum mandate set --help`, and verify the result with 
 
 ### Scheduling
 
-Two passes: Teams every minute (`visum collect --teams`), mail and calendar every 5 minutes (`visum collect`), plus a daily backup. The active window (weekdays, 8:00–20:00 local time) is enforced in code; two passes never overlap. **No installer activates anything**: activation is decided with the account holder.
+Two passes: Teams every minute (`visum collect --teams`), mail and calendar every 5 minutes (`visum collect`), plus a daily backup and a health check every 15 minutes, which alerts when collection stopped. The active window (weekdays, 8:00–20:00 local time) is enforced in code; two passes never overlap. **No installer activates anything**: activation is decided with the account holder.
 
 - Running the installer: **→ ask the account holder** first (explain what it creates below; on Windows, explain that PowerShell runs with `-ExecutionPolicy Bypass` for this single script and sets ACLs on their folders).
 - Activating the schedule: **→ ask the account holder** when they are ready, then activate.
@@ -188,14 +188,14 @@ The installer can also be run before step 3: it creates and secures the folders;
 - **macOS**: `sh deploy/macos/installer.sh` (or `VISUM_BIN=/path/to/visum sh deploy/macos/installer.sh`)
   - Picks the first executable `visum` among `~/.local/bin/visum`, `/usr/local/bin/visum`, `/opt/homebrew/bin/visum` and `PATH`;
   - Creates `~/.config/assistant`, `~/.config/m365`, `~/.local/state/assistant/journaux`, and `~/.local/state/m365` (mode `700`);
-  - Copies three agents into `~/Library/LaunchAgents/` (`local.assistant.collecte`, `local.assistant.teams`, `local.assistant.sauvegarde` — daily at 12:30), each running the chosen `visum` binary;
-  - Does not load them. Activate: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.assistant.collecte.plist` (same for `teams`, `sauvegarde`); verify: `launchctl list | grep assistant`;
+  - Copies four agents into `~/Library/LaunchAgents/` (`local.assistant.collecte`, `local.assistant.teams`, `local.assistant.sauvegarde`, daily at 12:30, and `local.assistant.sante`, the health check, every 15 minutes), each running the chosen `visum` binary;
+  - Does not load them. Activate: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.assistant.collecte.plist` (same for `teams`, `sauvegarde`, `sante`); verify: `launchctl list | grep assistant`;
   - Pass error logs: `~/.local/state/assistant/journaux/<agent>.log`.
 - **Windows**: `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\installer.ps1`, in the account holder's session (`-Visum C:\…\visum.exe` to pin the binary)
   - Finds `visum.exe` (`-Visum`, `VISUM_BIN`, `%LOCALAPPDATA%\visum\visum.exe`, then `PATH`);
   - Creates `%APPDATA%\assistant`, `%APPDATA%\m365`, `%LOCALAPPDATA%\assistant`, `%LOCALAPPDATA%\m365` and sets an ACL restricted to the account holder;
-  - Creates, **disabled**, the tasks `\Assistant\collecte`, `\Assistant\teams`, and `\Assistant\sauvegarde` (12:30); they run `visum.exe …` (a console window may flash), only while logged in;
-  - Activate: `Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte` (same for `teams`, `sauvegarde`);
+  - Creates, **disabled**, the tasks `\Assistant\collecte`, `\Assistant\teams`, `\Assistant\sauvegarde` (12:30), and `\Assistant\sante` (health check, every 15 minutes); they run `visum.exe …` (a console window may flash), only while logged in;
+  - Activate: `Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte` (same for `teams`, `sauvegarde`, `sante`);
   - Re-runnable: reapplies ACLs and recreates tasks in disabled state.
 - Stop (on your own if the account holder asks or if there is a problem, while telling them): `launchctl bootout gui/$(id -u)/local.assistant.collecte` (same for the others) or `Disable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte`. `visum auto suspend` additionally cuts all automatic writes immediately.
 

@@ -1098,7 +1098,7 @@ Le connecteur par défaut est le fournisseur du premier `[compte.*]`, sinon `[co
 aucun connecteur n'est le cœur. Le cœur ne nomme aucun fournisseur :
 tout passe par le registre (`internal/connectors/registry.go`) et les ports du cœur (`internal/core/connector_ports.go`).
 
-- **Connecteurs livrés** : `m365` (Teams 1-à-1, groupes et chat de notes ; mails Outlook : lecture, recherche, écriture ; agenda), `gmail` (mails Gmail et
+- **Connecteurs livrés** : `m365` (Teams 1-à-1, groupes, canaux d'équipe en lecture seule et chat de notes ; mails Outlook : lecture, recherche, écriture ; agenda), `gmail` (mails Gmail et
   agendas Google), `imap` (IMAP / SMTP standard, **pas encore testé sur une vraie boîte**), `sms_gateway` (SMS/MMS via passerelle Android auto-hébergée), `whatsapp` (chats WhatsApp via pont GOWA auto-hébergé), `gmessages` (SMS/MMS/RCS via pont Google Messages local, voir [CONNECTEUR_GMESSAGES.md](CONNECTEUR_GMESSAGES.md)), `demo` (base d'essai seulement). Les connecteurs sont compilés dans le binaire.
 - **Écrire son propre connecteur** : contrat, liste d'enregistrement, curseurs et tests hors ligne dans [`ECRIRE_UN_CONNECTEUR.md`](ECRIRE_UN_CONNECTEUR.md).
 - **Plusieurs comptes et connecteurs dans une même instance** : une seule base et un seul `assistant.ini`, avec des

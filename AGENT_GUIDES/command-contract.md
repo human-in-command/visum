@@ -8,13 +8,13 @@ CLI commands, options, `--json` keys, enum values, error codes, commit messages,
 
 ## User-Facing i18n
 
-Localized messages live in `locales/en.json` and `locales/fr.json`, loaded by `internal/core/i18n.go` (`VISUM_LANG`). Do not hardcode French strings in code, CLI `--help`, or English docs, except deliberate French lexical fixtures or patterns. `internal/core/i18n_test.go` checks that the two catalogues are in parity.
+Localized messages live in `locales/en.json` and `locales/fr.json`, always with the same keys (a test checks it). Do not hardcode French strings in code, CLI `--help`, or English docs, except deliberate French lexical fixtures or patterns.
 
 ## Error Codes (`locales/errors.json`)
 
-Every emitted `error.code` must be declared in `locales/errors.json` (family, exit code, message, fix). A new code is added to `locales/errors.json` only; then regenerate the public reference, [docs/reference/ERRORS.md](../docs/reference/ERRORS.md), with `go run ./tools/errors_doc` (it keeps the hand-written introduction and rewrites the tables), and commit both in the same change. `internal/core`'s `TestReferencePageIsTheRender` fails when the page differs from the render and names this command.
+Every emitted `error.code` must be declared in `locales/errors.json` (family, exit code, message, fix). A new code is added to `locales/errors.json` only; then regenerate the public reference, [docs/reference/ERRORS.md](../docs/reference/ERRORS.md), with `go run ./tools/errors_doc` (it keeps the hand-written introduction and rewrites the tables), and commit both in the same change. A test fails when the page differs.
 
-Never rename a published `error.code`. `internal/core/errors_test.go` checks the catalogue.
+Never rename a published `error.code`.
 
 ## Closure Reasons Are Stable Codes
 
@@ -36,7 +36,7 @@ Translated user docs live under `docs/fr/`. `README.md` and `docs/fr/README.fr.m
 - `class`: what a client key needs to call the leaf (`core.CommandClass`: read, draft, send, governance, key administration, console), the worst of what its options can do. A leaf without one fails the tests and is refused to every key.
 - `forms`: the sub-commands and options that need a higher class than the leaf; the handler checks each with `requireFormRole` before acting.
 
-The top-level command words, each group's verbs, the MCP tool specs and the reach gate derive from the table. `cmd/visum/help_texts.json` is generated: never edit it by hand. Regenerate it with `VISUM_UPDATE_HELP=1 go test ./cmd/visum -run HelpTextsAreTheRender`; a test fails when the committed file differs from the render. The golden files of `cmd/visum/testdata/` pin every help page (`VISUM_UPDATE_GOLDEN=1 go test ./cmd/visum -run Golden` records an intended change).
+`cmd/visum/help_texts.json` is generated: never edit it by hand. Regenerate it with `VISUM_UPDATE_HELP=1 go test ./cmd/visum -run HelpTextsAreTheRender`; a test fails when the committed file differs from the render. The golden files of `cmd/visum/testdata/` pin every help page (`VISUM_UPDATE_GOLDEN=1 go test ./cmd/visum -run Golden` records an intended change).
 
 What the help of a leaf needs, the texts going in `locales/en.json` and `locales/fr.json`:
 
@@ -45,5 +45,3 @@ What the help of a leaf needs, the texts going in `locales/en.json` and `locales
 - `metavar` only when the default is wrong (the choices, else the flag name in capitals), `optionalValue` when the value may be left out, `public` when a positional is shown under another name than the internal one;
 - on a shared option list, `withHelp` for the options a command words its own way;
 - for a new group, one entry in `commandGroups` (`cmd/visum/help_generate.go`).
-
-The help lists options in the order the leaf declares them.
