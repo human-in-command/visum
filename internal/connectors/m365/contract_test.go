@@ -3,7 +3,6 @@ package m365
 import (
 	"context"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 
@@ -67,13 +66,10 @@ func contractReads(t *testing.T) []contracttest.ReadCase {
 					msgs[0].Body != "Please find the invoice attached." {
 					t.Errorf("got %+v", msgs)
 				}
-				if len(msgs) == 1 && msgs[0].MailFacts != nil {
-					t.Errorf("a search asks for no header: %+v", msgs[0].MailFacts)
-				}
-				if len(msgs) == 1 && !slices.ContainsFunc(msgs[0].Recipients, func(r core.SourceRecipient) bool {
-					return r.Mail == "robin.hidden@example.com" && r.Role == core.MailRoleBcc
-				}) {
-					t.Errorf("a search gives the blind copies: %+v", msgs[0].Recipients)
+				want := &core.SourceMailFacts{Addresses: []core.SourceRecipient{
+					{Name: "Robin Hidden", Mail: "robin.hidden@example.com", Role: core.MailRoleBcc}}}
+				if len(msgs) == 1 && !reflect.DeepEqual(msgs[0].MailFacts, want) {
+					t.Errorf("a search asks for no header, and keeps the blind copies apart: %+v", msgs[0].MailFacts)
 				}
 			}},
 		{Name: "attachments", Tape: tapeOf(t, "list_attachments"),
