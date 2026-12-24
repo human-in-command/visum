@@ -186,6 +186,16 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 	if err != nil {
 		return fail(err.Error())
 	}
+	// a trial database stores its sends as real ones; nothing left, as `send` answered (#956)
+	if result.Checkpoint != nil {
+		trial, err := trialDatabase(ctx, native)
+		if err != nil {
+			return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+		}
+		for i := range result.Checkpoint.AutoReports {
+			result.Checkpoint.AutoReports[i].Simulated = result.Checkpoint.AutoReports[i].Simulated || trial
+		}
+	}
 	data := toHandleData(result, native)
 	if wantJSON {
 		return writeToHandle(native, data, nil, result.OnboardingWarn, wantJSON, stdout, stderr)
