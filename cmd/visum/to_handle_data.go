@@ -372,6 +372,9 @@ func followLineValue(line store.FollowLine) core.Value {
 	if line.UrgencyRuleID != nil {
 		obj.Set("regle_urgence_id", core.IntValue(*line.UrgencyRuleID)) //nolint:misspell // internal key, translated at the boundary
 	}
+	if line.ToConfirm {
+		obj.Set("a_confirmer", core.BoolValue(true)) //nolint:misspell // internal key, translated at the boundary
+	}
 	return core.ObjectValue(obj)
 }
 

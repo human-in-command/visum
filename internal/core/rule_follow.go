@@ -6,6 +6,8 @@
 
 package core
 
+import "slices"
+
 import "strings"
 
 // FollowLevels are the follow-up levels, most attentive first (`NIVEAUX`).
@@ -173,11 +175,23 @@ type FollowResolution struct {
 // that touch the message in their effective order (explicit priority, `urgent`, best anchor, more
 // facts, most attentive level, lowest id; see SortFollowConditionRules). No rule touches: the given
 // default level, with no rule.
+//
+// The converted rules are left out: each stands for the old default of a message received or read back, and speaks
+// of nothing else (visum#960). Only ResolveReceivedFollow reads them.
 func ResolveFollowRule(rules []FollowRule, m FollowMessageFeatures, defaultLevel string) FollowResolution {
+	return resolveFollow(rules, m, defaultLevel, false)
+}
+
+// ResolveReceivedFollow is the rule of a message somebody sent, converted rules included.
+func ResolveReceivedFollow(rules []FollowRule, m FollowMessageFeatures, defaultLevel string) FollowResolution {
+	return resolveFollow(rules, m, defaultLevel, true)
+}
+
+func resolveFollow(rules []FollowRule, m FollowMessageFeatures, defaultLevel string, converted bool) FollowResolution {
 	var winner *FollowRule
 	var best FollowConditionRule
 	for i := range rules {
-		if !FollowRuleTouches(rules[i], m) {
+		if (!converted && rules[i].IsDefault()) || !FollowRuleTouches(rules[i], m) {
 			continue
 		}
 		compiled := followCompiled(rules[i])
@@ -190,6 +204,26 @@ func ResolveFollowRule(rules []FollowRule, m FollowMessageFeatures, defaultLevel
 		return FollowResolution{Level: defaultLevel}
 	}
 	return FollowResolution{Level: winner.Level, Rule: winner}
+}
+
+// ResolveFollowOfStored is the rule of a message read back from the base, and the facts it was resolved on. A
+// converted rule reads participation as the triage does, later writings included (visum#960).
+func ResolveFollowOfStored(rules []FollowRule, m FollowMessageFeatures,
+	participates bool) (FollowResolution, FollowMessageFeatures) {
+	res := ResolveReceivedFollow(rules, m, "")
+	if res.Rule == nil || !res.Rule.IsDefault() || !participates || m.OwnerParticipates == nil || *m.OwnerParticipates {
+		return res, m
+	}
+	m.OwnerParticipates = &participates
+	return ResolveReceivedFollow(rules, m, ""), m
+}
+
+// RulesThatExplain are the rules an explanation of this message may name.
+func RulesThatExplain(rules []FollowRule, m TriageMessage, channelType string) []FollowRule {
+	if !ConvertedRulesSetAside(m, channelType) {
+		return rules
+	}
+	return slices.DeleteFunc(slices.Clone(rules), FollowRule.IsDefault)
 }
 
 // FollowGroupDecided says whether a group is decided (`groupe_decide`): a follow-up rule applies to all

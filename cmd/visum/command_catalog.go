@@ -197,6 +197,7 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "demo", name: "demo", run: runDemo, args: demoCommandDecl, class: core.ClassConsole, effect: effectLocal, mcp: mcpNever},
 		{path: "exchanges", verb: exchangesLeaf, class: core.ClassRead, effect: effectRead, reach: true},
 
+		{path: "follow confirm", verb: followConfirmDecl, class: core.ClassGovernance, effect: effectGovernance},
 		{path: "follow list", verb: followListLeaf, class: core.ClassRead, effect: effectRead, mcp: mcpShort},
 		{path: "follow priority", verb: followPriorityDecl, class: core.ClassGovernance, effect: effectGovernance, mcp: mcpShort},
 		{path: "follow remove", verb: followRemoveDecl, class: core.ClassGovernance, effect: effectGovernance},

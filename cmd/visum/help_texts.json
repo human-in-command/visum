@@ -3076,6 +3076,9 @@
    },
    "kind": "group",
    "verbs": {
+    "confirm": {
+     "key": "cmd.suivi confirmer"
+    },
     "list": {
      "key": "cmd.suivi lister"
     },
@@ -3092,6 +3095,34 @@
      "key": "cmd.suivi essayer"
     }
    }
+  },
+  "follow confirm": {
+   "description": {
+    "key": "cmd.suivi confirmer"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.follow remove.id"
+     },
+     "name": "id",
+     "required": true,
+     "variadic": true
+    }
+   ]
   },
   "follow list": {
    "description": {
@@ -3166,7 +3197,8 @@
       "key": "arg.follow remove.id"
      },
      "name": "id",
-     "required": true
+     "required": true,
+     "variadic": true
     }
    ]
   },

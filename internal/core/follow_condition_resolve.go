@@ -13,6 +13,7 @@ import (
 
 // The criteria that rank one rule before another.
 const (
+	FollowByDefault  = "default"
 	FollowByPriority = "priority"
 	FollowByUrgent   = "urgent"
 	FollowByAnchor   = "anchor"
@@ -55,6 +56,12 @@ func followCompare(a, b FollowConditionRule) (int, string) {
 		}
 		return 1
 	}
+	converted := func(r FollowConditionRule) int {
+		if r.Default {
+			return 1
+		}
+		return 0
+	}
 	id := func(r FollowConditionRule) int64 {
 		if r.ID == nil {
 			return 0
@@ -65,6 +72,7 @@ func followCompare(a, b FollowConditionRule) (int, string) {
 		order int
 		by    string
 	}{
+		{cmp.Compare(converted(a), converted(b)), FollowByDefault},
 		{compareFollowPriority(a.Priority, b.Priority), FollowByPriority},
 		{cmp.Compare(urgent(a), urgent(b)), FollowByUrgent},
 		{cmp.Compare(followAnchorRank(a.When), followAnchorRank(b.When)), FollowByAnchor},

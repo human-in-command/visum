@@ -28,6 +28,8 @@ type FollowLine struct {
 	ValidTo       *string `json:"valid_to,omitempty"`
 	UrgencyRuleID *int64  `json:"urgency_rule_id,omitempty"`
 	Priority      *int64  `json:"priority"`
+	// ToConfirm marks a converted rule nobody has confirmed or claimed yet (visum#960).
+	ToConfirm bool `json:"to_confirm,omitempty"`
 	// Rule is the line with its conditions, what its one-line text is written from.
 	Rule core.FollowConditionRule `json:"-"`
 }
@@ -62,6 +64,7 @@ func followLineOf(row map[string]any) FollowLine {
 		Level: rowString(row, "niveau"), ValidFrom: rowString(row, "valide_du"),
 		ApprovalID: intPtr(row, "parole_id"), ValidTo: textPtr(row, "valide_au"),
 		UrgencyRuleID: intPtr(row, "regle_urgence_id"), Priority: intPtr(row, "priorite"),
+		ToConfirm: rowString(row, "origine") == core.FollowOriginDefault && intPtr(row, "priorite") == nil,
 	}
 }
 
