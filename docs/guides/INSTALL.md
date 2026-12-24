@@ -306,6 +306,34 @@ Thank you,
 - The permission list in the template matches the sign-in scopes of this release: copy it from `internal/connectors/m365/auth.go` and `signin.go` if the code changed.
 - After approval (usually a Microsoft Entra email "Access request … approved", which the account holder will mention): re-run `visum connection` (**→ ask the account holder** to enter the new code), then `visum connection --state` to inspect the granted permissions, and `visum state`.
 
+### Choosing what Visum may do: `mail`, `calendar`, `chat`
+
+Three optional keys of a `[compte.<slug>]` block with `provider = m365` choose, part by part, what Visum asks of Microsoft, reads and writes:
+
+```ini
+[compte.work]
+provider = m365
+mail = draft
+calendar = read
+chat = off
+```
+
+| Key | Values | Rights asked (beyond sign-in: `openid profile offline_access email User.Read`) |
+|---|---|---|
+| `mail` | `off`, `read`, `draft`, `send` | `read`: `Mail.Read`; `draft` adds `Mail.ReadWrite`; `send` adds `Mail.Send` |
+| `calendar` | `off`, `read`, `write` | `read`: `Calendars.Read`; `write` adds `Calendars.ReadWrite` |
+| `chat` | `off`, `read`, `send` | `read`: `Chat.Read ChannelMessage.Read.All Channel.ReadBasic.All Team.ReadBasic.All Presence.Read User.ReadBasic.All Files.Read.All Sites.Read.All`; `send` adds `Chat.ReadWrite` |
+
+- **Without any of the three keys, nothing changes.** Once one is set, a part without a key stays whole, and `Contacts.Read`, `People.Read`, `Tasks.Read` and `Notes.Read` are no longer asked: nothing reads them.
+- **All Microsoft 365 accounts of an instance share one connection**: the narrowest level of each part holds for all of them, and `visum state` and `visum connection` say so when they differ. A paused account (`actif = 0`, or its space) no longer limits the others while another one is in use; a write made through it still follows its own keys.
+- A value that cannot be read, or one of these keys on an account that is not `m365`, stops the writes of that connector alone; `visum state` and `visum health` name the key.
+- A part that is `off` is not collected, and is reported neither as stale by `health` nor as a gap by `collection state`.
+- A write above a level is refused before any call (exit 3, `part_level`), and the `fix` names the key. With `mail = draft`, `mail reply`, `mail forward` and `mail create` take `--draft` and leave a draft in Outlook. Below `draft`, no mail is marked.
+- With `chat` below `send`, nothing is written in the notes chat either: the lines a wake-up would leave there are not sent.
+- **After changing a key, sign in again** (`visum connection`). **Lowering a level does not withdraw a right already granted**: revoke it at the provider (the account's app permissions, or ask the IT administrator), then sign in again. In the `levels` block of `visum state`, `lock: visum` says the current token allows more (`wider_rights`); `lock: token` says it does not, which tells nothing of the consent kept by Microsoft.
+- With `chat = off` the notes chat is not read, so an approval cannot be verified there: do not combine it with `[approval] verify = notes`.
+- **Personal Microsoft accounts** (not tried on a real one yet): an application registration that accepts personal accounts, `TENANT_ID=consumers`, and `chat = off`; otherwise sign-in is refused before any call.
+
 ## Other Connectors: Gmail & Standard IMAP / SMTP
 
 Work and personal accounts can live side by side in the same `assistant.ini`, strictly isolated in separate spaces (`[espace.<slug>]`).

@@ -1,6 +1,7 @@
 // The writes of mail (ported from `envoyer_mail_titulaire`, `repondre_mail`, `creer_mail`, the forward and
 // `_verifier_et_envoyer` of `assistant/connecteurs/m365/connecteur.py`). A mail is never sent straight: Graph makes a
 // draft with the declared recipients, the draft is read again, and it leaves only when it is exactly the declared mail.
+// When only a draft was asked for, the checked draft stays in the mailbox and nothing is sent.
 // Until the send, every failure is certain and takes the draft away. From the send on, the draft stays: it may have left.
 
 package m365
@@ -63,14 +64,18 @@ type graphDraftFile struct {
 // mailDraft is the draft of one write. Its path is "" until Graph created it.
 type mailDraft struct {
 	*Connector
-	mail core.MailWrite
-	ref  string
-	path string
+	mail   core.MailWrite
+	ref    string
+	path   string
+	status int // the HTTP status of the creation
 }
 
 // SendOwnerMail writes to the owner alone, at the address of the account.
 func (c *Connector) SendOwnerMail(ctx context.Context, authorization core.WriteAuthorization, mail core.OwnerMailWrite) (core.WriteReceipt, error) {
 	if err := authorization.Permit(core.PreflightActionMail, core.WriteOwnerMailRef, c.environment.Translator); err != nil {
+		return core.WriteReceipt{}, err
+	}
+	if err := c.require(core.PartMail, core.LevelSend); err != nil {
 		return core.WriteReceipt{}, err
 	}
 	owner, err := c.Owner(ctx)
@@ -90,15 +95,17 @@ func (c *Connector) SendOwnerMail(ctx context.Context, authorization core.WriteA
 	return core.WriteReceipt{Status: response.Status}, nil
 }
 
-// WriteMail drafts a mail, checks the draft and sends it.
+// WriteMail drafts a mail, checks the draft and sends it, unless only the draft was asked for.
 func (c *Connector) WriteMail(ctx context.Context, authorization core.WriteAuthorization, mail core.MailWrite) (core.MailReceipt, error) {
 	if err := authorization.Permit(core.PreflightActionMail, core.WriteMailRef(mail.Operation), c.environment.Translator); err != nil {
 		return core.MailReceipt{}, err
 	}
-	if mail.DraftOnly { // the capabilities declare no draft: a caller that asks for one must not see its mail leave
-		tr := c.environment.Translator
-		return core.MailReceipt{}, c.refusal("msg.registre.capability_missing", core.StringParam("connector", Name),
-			core.StringParam("capability", tr.T("label.capacite.defaut")))
+	need := core.LevelSend
+	if mail.DraftOnly {
+		need = core.LevelDraft
+	}
+	if err := c.require(core.PartMail, need); err != nil {
+		return core.MailReceipt{}, err
 	}
 	var err error
 	if mail.Recipients, err = c.declaredRecipients(mail.Recipients); err != nil {
@@ -123,6 +130,10 @@ func (c *Connector) WriteMail(ctx context.Context, authorization core.WriteAutho
 	verified, err := draft.verify(ctx)
 	if err != nil {
 		return core.MailReceipt{}, err
+	}
+	if mail.DraftOnly { // the checked draft stays in the mailbox: no send is asked
+		return core.MailReceipt{WriteReceipt: core.WriteReceipt{Status: draft.status, MessageRef: draft.ref},
+			DraftRef: draft.ref, Verified: verified}, nil
 	}
 	return draft.send(ctx, verified)
 }
@@ -205,6 +216,7 @@ func (d *mailDraft) create(ctx context.Context) error {
 		failure.Reason = d.beforeSend(failure, d.environment.Translator.T("msg.m365_connecteur.draft_may_remain")) //nolint:misspell // catalogue key shared with Python
 		return failure
 	}
+	d.status = response.Status
 	d.ref = replyOf[graphReference](response).ID
 	if isBlankID(d.ref) {
 		return d.refusal(missing, core.StringParam("call", call))

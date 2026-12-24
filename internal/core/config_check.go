@@ -36,7 +36,8 @@ var dynamicSections = map[string][]string{
 	"espace": {"nom", "categorie", "actif", "heure_debut", "heure_fin", "jours_ouvres_seulement",
 		"qualification_a_chaud", "chats_notes"},
 	"compte": {"espace", "provider", "identifiant", "envoi_mode", "actif", "dossier", "agendas", "chats_notes",
-		"heure_debut", "heure_fin", "jours_ouvres_seulement", "qualification_a_chaud"},
+		"heure_debut", "heure_fin", "jours_ouvres_seulement", "qualification_a_chaud",
+		string(PartMail), string(PartCalendar), string(PartChat)},
 }
 
 // keyAliases are the guesses an English reader makes, by section: the key the file really uses.

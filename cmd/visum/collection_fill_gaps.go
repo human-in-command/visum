@@ -70,6 +70,7 @@ func (s gapFillSetup) build(ctx context.Context) *gapFillContext {
 		if window, ok := conn.(core.ConnectorHistoryWindow); ok {
 			abilities.Window = window
 		}
+		abilities = historyWithin(s.native.conf, target.provider, abilities)
 		source := conn.Capabilities().Source
 		synced := s.synced.Accounts[account.Slug]
 		fc.conns[account.Slug] = gapFillConn{source: source, conn: conn, abilities: abilities, account: account,

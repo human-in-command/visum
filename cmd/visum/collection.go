@@ -135,6 +135,7 @@ func collectionStateVerb(native nativeRead, v *leafValues, internal string, want
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
+	gaps = core.GapsOfReadParts(native.conf, gaps)
 	mode, _, err := native.db.Setting(ctx, "mode_collecte") //nolint:misspell // stored setting name shared with Python
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)

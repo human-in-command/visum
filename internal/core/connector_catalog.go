@@ -62,12 +62,13 @@ type ConnectorDescriptor struct {
 	ReactionNames  bool               // it validates a reaction name
 	Marks          []MarkKind         // the marks it can set on a mail (ConnectorMarks), empty when it cannot mark
 	SendClosedKey  string             // the sentence it gives when its sending is left closed, "" when it says nothing
+	LevelParts     []Part             // the parts its accounts take a level for (`[compte.<slug>] mail = draft`)
 }
 
 // ConnectorCatalog is the table, in the order the vault lists its providers (the demo, which has no secret, last).
 var ConnectorCatalog = []ConnectorDescriptor{
 	{Name: "m365", Mails: true, Tools: ConnectorTools{Mail: "outlook", Agenda: "outlook_cal", Other: "teams"}, ReadBack: true, DirectSend: true, Routed: true, ReactionNames: true, Label: "Graph", State: StateM365, Chats: true, CanCreateGroup: true, Mentions: true, InVault: true, Marks: []MarkKind{MarkFlag},
-		AppKeys: []string{"TENANT_ID", "CLIENT_ID"}},
+		AppKeys: []string{"TENANT_ID", "CLIENT_ID"}, LevelParts: Parts},
 	{Name: "gmail", Mails: true, Tools: ConnectorTools{Mail: "gmail", Agenda: "gcal", Other: "gmail"}, ReadBack: true, Routed: true, Label: "Gmail", State: StateGmail, InVault: true, Marks: []MarkKind{MarkStar},
 		AppKeys:       []string{"CLIENT_ID", "CLIENT_SECRET", "ENVOI"},
 		SendClosedKey: "msg.gmail_connecteur.draft_mode"},

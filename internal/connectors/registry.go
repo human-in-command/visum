@@ -24,6 +24,7 @@ const DefaultConnector = core.LegacyConnector
 // or the network takes it from here: it reads no environment variable, no file and no clock of its own.
 type Environment struct {
 	Account    string // the slug of the account, "" for the default one; Secrets is already scoped to it
+	Through    string // the slug of the account the call goes through, "" without one: its own limits hold for writes
 	Config     core.Config
 	Secrets    core.SecretStore
 	Tokens     core.TokenStore // scoped as Secrets; nil when the connector has no renewable token
@@ -31,6 +32,7 @@ type Environment struct {
 	Transport  http.RoundTripper
 	Translator *core.Translator
 	Sleep      func(ctx context.Context, pause time.Duration) error // nil waits for real
+	Reached    bool                                                 // the caller has a reach: a refusal names no account
 }
 
 // NewClient is the HTTP client of an adapter in this environment. The adapter gives its own bounds and retry policy;

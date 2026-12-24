@@ -127,7 +127,7 @@ L'installateur est rejouable : il repose l'ACL et recrée les tâches, désactiv
 
 La connexion demande une liste **fixe** de droits (`internal/connectors/m365/signin.go`) : ceux du renouvellement plus
 `Calendars.ReadWrite` et `Mail.ReadWrite`, rien de plus (le tenant interdit le consentement utilisateur : un droit hors
-du consentement de l'administrateur bloquerait la connexion). Le jeton, le refresh token et le device code ne sont
+du consentement de l'administrateur bloquerait la connexion). Les [clés `mail`, `calendar` et `chat`](INSTALLER.md#choisir-ce-que-visum-peut-faire--mail-calendar-chat) d'un compte réduisent cette liste. Le jeton, le refresh token et le device code ne sont
 jamais affichés ni rendus ; un refus de Microsoft rend son code `AADSTS…` et son message.
 Le jeton se renouvelle seul ensuite ; s'il meurt, refaire `visum connection`.
 

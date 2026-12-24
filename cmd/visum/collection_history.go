@@ -152,6 +152,7 @@ func collectionHistoryRun(native nativeRead, v *leafValues, internal string, wan
 		if mails, ok := conn.(core.ConnectorHistoryMails); ok {
 			abilities.Mails = mails
 		}
+		abilities = historyWithin(native.conf, target.Provider, abilities)
 		if !abilities.Any() || (seulement == "mails" && abilities.Mails == nil) ||
 			(seulement == "chats" && abilities.Chats == nil) {
 			if lacking == "" {

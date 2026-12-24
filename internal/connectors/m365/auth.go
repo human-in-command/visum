@@ -52,12 +52,24 @@ func (r renewer) renew(ctx context.Context, current core.ConnectorToken) (core.C
 	if scope == "" {
 		scope = defaultScopes
 	}
+	// Never more than the levels allow, and never more than the token holds.
+	file, _ := r.environment.Config.(*core.INIFile)
+	parts, err := core.ProviderParts(file, Name)
+	if err != nil {
+		return core.ConnectorToken{}, &core.AppError{Code: core.CodeConfigInvalid, Reason: err.Error()}
+	}
+	scope = scopesWithin(scope, parts)
 	request := application.request("token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {current.Refresh},
 		"scope": {scope}})
 	var answer tokenAnswer
 	response, err := r.http.DoJSON(ctx, request, &answer)
 	if err != nil {
-		return core.ConnectorToken{}, renewalFailure(err, response, tr)
+		failure := renewalFailure(err, response, tr)
+		var refused *core.ConnectorError
+		if parts.Chosen() && errors.As(failure, &refused) && refused.Code == core.CodeAuthRequired {
+			refused.Reason = tr.T("msg.m365_auth.reduced_refused", core.StringParam("detail", refused.Reason))
+		}
+		return core.ConnectorToken{}, failure
 	}
 	if answer.Access == "" {
 		return core.ConnectorToken{}, r.http.UnreadableReply(request, response.Status)

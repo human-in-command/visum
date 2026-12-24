@@ -257,6 +257,7 @@ type MailRequestsRequest struct {
 	HTMLBody   string
 	Files      []MailFile
 	Types      []string // the MIME type of each of Files, in the same order
+	Draft      bool     // the draft stays in the mailbox: no send is planned
 }
 
 // ConnectorMailRequests is an optional ability: a connector that describes the provider calls

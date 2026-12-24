@@ -256,7 +256,7 @@ func collectionFreshnessWarning(ctx context.Context, native nativeRead) (string,
 	if err != nil {
 		return "", err
 	}
-	passes = core.FilterRelevantCollectionPasses(passes, connectorSupportsChats(native.rt.tr))
+	passes = core.FilterRelevantCollectionPasses(passes, connectorSupportsChats(native.rt.tr, native.conf))
 	if report := core.EvaluateCollectionFreshness(passes, nowISO(native), native.rt.loc,
 		freshnessThreshold(native.conf), native.rt.tr); report != nil {
 		return report.Warning, nil

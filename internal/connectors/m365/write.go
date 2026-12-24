@@ -20,6 +20,9 @@ func (g *graphClient) write(ctx context.Context, method, address string, body an
 		return nil, err
 	}
 	request.Method = method
+	if err := g.allowed(request); err != nil {
+		return nil, err
+	}
 	if body != nil {
 		if request.Body, err = json.Marshal(body); err != nil {
 			return nil, &core.ConnectorError{Code: core.CodeExternal, Reason: "the write could not be encoded: nothing was sent"}

@@ -27,6 +27,9 @@ func (c *Connector) SetMark(ctx context.Context, authorization core.WriteAuthori
 	if err := authorization.Permit(core.PreflightActionMark, mark.MessageRef, c.environment.Translator); err != nil {
 		return core.MarkReceipt{}, err
 	}
+	if err := c.require(core.PartMail, core.LevelDraft); err != nil {
+		return core.MarkReceipt{}, err
+	}
 	if mark.Kind != core.MarkFlag {
 		return core.MarkReceipt{}, core.CapabilityMissingError(Name, "marks", c.environment.Translator)
 	}
