@@ -35,6 +35,9 @@ func (c *Connector) WriteCalendar(ctx context.Context, authorization core.WriteA
 	if err := authorization.Permit(core.PreflightActionAgenda, core.WriteCalendarRef(write.EventRef), c.environment.Translator); err != nil {
 		return core.CalendarReceipt{}, err
 	}
+	if err := c.require(core.PartCalendar, core.LevelWrite); err != nil {
+		return core.CalendarReceipt{}, err
+	}
 	creates := write.Operation == core.CalendarCreate || write.Operation == core.CalendarMeeting
 	if creates != (write.EventRef == "") || !creates && isBlankID(write.EventRef) {
 		return core.CalendarReceipt{}, &core.ConnectorError{Code: core.CodeExternal,

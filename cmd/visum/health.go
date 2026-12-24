@@ -87,7 +87,13 @@ func collectHealthReport(ctx context.Context, native nativeRead) (core.HealthRep
 	threshold := freshnessThreshold(native.conf)
 	accounts := make([]core.AccountHealth, len(rows))
 	for i, row := range rows {
-		in := core.HealthAccountInput{Account: row.Slug, Provider: row.Provider, Streams: row.Streams}
+		// A configuration that cannot be read judges the account as one without levels: the alert of a collection
+		// that stopped on it must still be told.
+		parts, perr := core.ProviderParts(native.conf, row.Provider)
+		if perr != nil {
+			parts = core.AccountParts{}
+		}
+		in := core.HealthAccountInput{Account: row.Slug, Provider: row.Provider, Streams: row.Streams, Parts: parts}
 		if state, serr := native.db.ConnectionState(ctx, row.Provider, vaultOf[row.Slug],
 			native.conf.Opt("general", "default_country_code"), nil, native.now, native.rt.tr, native.rt.loc); serr == nil {
 			valid := state.Valid
@@ -161,7 +167,7 @@ func healthWithGaps(report core.HealthReport, native nativeRead) (core.Value, er
 	if err != nil {
 		return out, err
 	}
-	return withCollectionGaps(out, gaps, native.rt.loc, nowISO(native)), nil
+	return withCollectionGaps(out, core.GapsOfReadParts(native.conf, gaps), native.rt.loc, nowISO(native)), nil
 }
 
 // withHealthBlock lays the collection health block on the data of `welcome` or `state`. A block that cannot be read

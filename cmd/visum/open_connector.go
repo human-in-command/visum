@@ -40,13 +40,16 @@ func newConnectorRegistry(tr *core.Translator, trial bool) (*connectors.Registry
 }
 
 // connectorSupportsChats returns a predicate backed by the registered Go adapters so non-chat ":teams" passes
-// can be excluded from collection freshness warnings without hardcoding provider names.
-func connectorSupportsChats(tr *core.Translator) func(string) bool {
+// can be excluded from collection freshness warnings without hardcoding provider names. A provider whose chats are off
+// has none either.
+func connectorSupportsChats(tr *core.Translator, conf *core.INIFile) func(string) bool {
 	registry, err := newConnectorRegistry(tr, false)
 	if err != nil {
 		return nil
 	}
-	return registry.SupportsChats
+	return func(provider string) bool {
+		return registry.SupportsChats(provider) && !core.PartOff(conf, provider, core.PartChat)
+	}
 }
 
 // processTransport is the one HTTP transport of the process: its connections are shared by every connector opened.

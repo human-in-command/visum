@@ -179,6 +179,9 @@ func (c *collectCall) plan(ctx context.Context) (core.CollectPlan, int, bool) {
 // readsChats says whether the connector of an account reads chats: only a connector that says no is left out; one that
 // does not open stays in the pass, which says its error (`_sait_lire_chats`).
 func (c *collectCall) readsChats(account core.Compte) bool {
+	if core.PartOff(c.native.conf, account.Provider, core.PartChat) {
+		return false
+	}
 	conn, err := openConnector(c.native.db, c.registry, account.Provider, &account, c.environment())
 	if err != nil {
 		return true

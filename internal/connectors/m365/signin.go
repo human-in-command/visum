@@ -52,7 +52,14 @@ func (c *Connector) SignIn(ctx context.Context, show func(line string)) (core.Co
 	if err != nil {
 		return core.ConnectorRights{}, err
 	}
-	code, err := c.askDeviceCode(ctx, application)
+	parts, err := c.parts()
+	if err != nil {
+		return core.ConnectorRights{}, &core.AppError{Code: core.CodeConfigInvalid, Reason: err.Error()}
+	}
+	if err := checkPersonal(application, parts, c.environment.Translator); err != nil {
+		return core.ConnectorRights{}, err
+	}
+	code, err := c.askDeviceCode(ctx, application, scopesWithin(signInScopes, parts))
 	if err != nil {
 		return core.ConnectorRights{}, err
 	}
@@ -75,8 +82,20 @@ func (c *Connector) SignIn(ctx context.Context, show func(line string)) (core.Co
 	return c.Rights(ctx)
 }
 
-func (c *Connector) askDeviceCode(ctx context.Context, application settings) (deviceCode, error) {
-	request := application.request("devicecode", url.Values{"scope": {signInScopes}})
+// personalTenant is the tenant of the personal Microsoft accounts, which have no chats or teams.
+const personalTenant = "consumers"
+
+// checkPersonal refuses, before any request, a personal account whose chats are not off: the rights of chats and teams
+// exist for work and school accounts only. No key at all asks for them too.
+func checkPersonal(application settings, parts core.AccountParts, tr *core.Translator) error {
+	if strings.EqualFold(application.tenant, personalTenant) && parts.Chat != core.LevelOff {
+		return &core.AppError{Code: core.CodeConfigInvalid, Reason: tr.T("msg.m365_connexion.personal_needs_chat_off")}
+	}
+	return nil
+}
+
+func (c *Connector) askDeviceCode(ctx context.Context, application settings, scopes string) (deviceCode, error) {
+	request := application.request("devicecode", url.Values{"scope": {scopes}})
 	var code deviceCode
 	response, err := c.graph.http.DoJSON(ctx, request, &code)
 	if err != nil {

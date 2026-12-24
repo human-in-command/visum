@@ -131,6 +131,9 @@ func (r *mailWriteRun) execute(ctx context.Context) int {
 	if done {
 		return code
 	}
+	if err := requireMailLevel(r.native, plan.provider, r.v.flag("brouillon")); err != nil { //nolint:misspell // internal dest name
+		return r.fail(err)
+	}
 	if err := r.sealedGate(ctx, plan); err != nil {
 		return r.fail(err)
 	}
@@ -495,7 +498,7 @@ func (r *mailWriteRun) finalizeSummary(ctx context.Context, conn core.ConnectorR
 	}
 	planned := reqCap.MailRequests(core.MailRequestsRequest{
 		Operation: r.operation, Recipients: calc.MailRecipients, Subject: subject, HTMLBody: htmlBody, Files: allFiles,
-		Types: types,
+		Types: types, Draft: gateReq.Draft,
 	})
 	refusals := core.EvaluateMailWrite(gateReq, tr)
 	sizes := make([]int64, len(allFiles))

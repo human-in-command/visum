@@ -285,6 +285,9 @@ func (r *sendRun) chooseSource(ctx context.Context) (int, bool) {
 	if err := r.openSendConnectors(ctx); err != nil {
 		return r.fail(err), true
 	}
+	if err := requireSendLevel(r.native, r.source.Provider, cmdRowString(r.target.Channel, "type")); err != nil {
+		return r.fail(err), true
+	}
 	var err error
 	if r.verify, err = core.ApprovalVerifyMode(r.native.conf.Opt("approval", "verify"), r.native.rt.tr); err != nil {
 		return r.fail(err), true

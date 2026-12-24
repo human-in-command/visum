@@ -107,7 +107,6 @@ func TestAWriteForAnotherTargetSendsNothing(t *testing.T) {
 
 func TestAMailThatCannotBeRightIsRefusedBeforeAnyRequest(t *testing.T) {
 	for name, change := range map[string]func(*core.MailWrite){
-		"a draft to leave":      func(m *core.MailWrite) { m.DraftOnly = true },
 		"an unreadable address": func(m *core.MailWrite) { m.Recipients.Cc = []string{"alex at example"} },
 		"no primary recipient": func(m *core.MailWrite) {
 			m.Recipients = core.MailRecipients{Cc: []string{"alex@example.com"}}

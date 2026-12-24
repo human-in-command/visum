@@ -65,6 +65,7 @@ type Compte struct {
 	CredFolder string
 	Agendas    string
 	ChatsNotes string
+	Parts      AccountParts // the levels chosen for its parts, empty when the section says nothing
 }
 
 // SpaceAccounts is the answer of ReadSpaces: the spaces (in file order, then any implicit one) and the
@@ -211,7 +212,12 @@ func ReadSpaces(f *INIFile) (SpaceAccounts, error) {
 			return out, fmt.Errorf("account %q: unknown send mode %q (expected one of %s)",
 				slug, sendMode, strings.Join(SendModes, "|"))
 		}
+		parts, err := readAccountParts(f, section, slug, provider)
+		if err != nil {
+			return out, err
+		}
 		out.Accounts = append(out.Accounts, Compte{
+			Parts:      parts,
 			Slug:       slug,
 			Space:      espSlug,
 			Provider:   provider,

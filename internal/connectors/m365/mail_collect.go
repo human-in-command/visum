@@ -224,7 +224,11 @@ func (m graphMail) channel() core.SourceChannel {
 // details reads the event of an invitation and the attachments. A mail is given without what could not be read.
 func (m *mailPass) details(ctx context.Context, mail graphMail) (mailDetails, error) {
 	var details mailDetails
-	if mail.meetingType() != "" {
+	parts, err := m.parts()
+	if err != nil {
+		return mailDetails{}, err
+	}
+	if mail.meetingType() != "" && parts.Allows(core.PartCalendar, core.LevelRead) {
 		// Asked apart: an `$expand` of it in the list fails on ordinary mails.
 		var event graphEventID
 		err := m.graph.get(ctx, "/me/messages/"+escapeID(mail.ID)+"/microsoft.graph.eventMessage/event?$select=id,iCalUId",

@@ -65,13 +65,16 @@ func Open(environment connectors.Environment) (core.ConnectorRead, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Connector{environment: environment, tokens: tokens,
-		graph: &graphClient{http: client, tokens: tokens, tr: environment.Translator, throttle: limits, stats: stats}}, nil
+	connector := &Connector{environment: environment, tokens: tokens,
+		graph: &graphClient{http: client, tokens: tokens, tr: environment.Translator, throttle: limits, stats: stats}}
+	connector.graph.permit = connector.permitRequest
+	return connector, nil
 }
 
-// Capabilities declares what the connector does. It leaves no draft: the one a mail goes through is taken away or sent.
+// Capabilities declares what the connector does. A draft asked for stays in the mailbox; otherwise the one a mail goes
+// through is taken away or sent.
 func (*Connector) Capabilities() core.ConnectorCapabilities {
-	return core.ConnectorCapabilities{Source: Name, Label: Label, CanRead: true, CanWrite: true, CanSend: true,
+	return core.ConnectorCapabilities{Source: Name, Label: Label, CanRead: true, CanWrite: true, CanSend: true, Drafts: true,
 		SupportsPreflight: true, SupportsAttachments: true, Chats: true, MentionsOwner: true, BlindCopy: true,
 		InlineMailImages: true, ChatImages: true, CommentNeedsSend: true, Marks: []core.MarkKind{core.MarkFlag}}
 }
