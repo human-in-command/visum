@@ -51,7 +51,7 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
 - **La règle d'un seul agent ne crée pas d'alerte d'agenda.** Une réunion annulée ou déplacée est enregistrée, sauf si une règle commune la met au niveau `watch`. Tout autre changement ne l'est que si une règle commune le retient ou le rend muet : posez alors une règle commune ([#961](https://github.com/human-in-command/visum/issues/961)).
 - **Une règle d'un seul agent posée après l'arrivée d'un message ne le rend pas au point commun.** Un message déjà en attente que cet agent rend muet ensuite n'est compté à aucun point ; il reste dans `visum to-handle` de l'agent principal.
 - **Une conversation que les règles communes rendent muette ne réveille aucun agent quand vous y écrivez**, même un agent dont la règle la suit : retirez la règle commune, ou posez-la pour les autres agents.
-- **Quand vous écrivez vous-même dans une conversation, seule une règle sur cette conversation évite de réveiller un agent.** Dans une discussion à deux, une règle sur la personne suffit aussi. Une règle sur un domaine, ou sur une personne dans un mail, tait ce qu'ils envoient, pas votre propre réponse.
+- **Quand vous écrivez vous-même dans une conversation, seule une règle sur cette conversation, ou sur son sujet, son compte ou son équipe, évite de réveiller un agent.** Dans une discussion à deux, une règle sur la personne suffit aussi. Une règle sur un domaine, ou sur une personne dans un mail, tait ce qu'ils envoient, pas votre propre réponse.
 
 ## Connecteurs
 

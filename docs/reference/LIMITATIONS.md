@@ -51,7 +51,7 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
 - **A rule of one agent creates no calendar alert.** A cancelled or moved meeting is stored unless a common rule sets it to `watch`. Any other change is stored only when a common rule keeps or mutes it: set a common rule then ([#961](https://github.com/human-in-command/visum/issues/961)).
 - **A rule of one agent set after a message arrived does not give it back to the common checkpoint.** A message already waiting that this agent then mutes is counted at no checkpoint; it stays in `visum to-handle` of the main agent.
 - **A conversation the common rules mute wakes no agent when you write in it**, not even an agent whose own rule follows it: remove the common rule, or set it for the other agents.
-- **When you write in a conversation yourself, only a rule on that conversation keeps it from waking an agent.** In a one-to-one chat, a rule on the person does too. A rule on a domain, or on a person in a mail, silences what they send, not your own reply.
+- **When you write in a conversation yourself, only a rule on that conversation, or on its topic, account or team, keeps it from waking an agent.** In a one-to-one chat, a rule on the person does too. A rule on a domain, or on a person in a mail, silences what they send, not your own reply.
 
 ## Connectors
 
