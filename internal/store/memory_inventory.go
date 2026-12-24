@@ -63,6 +63,8 @@ func (d *DB) PersonInventory(ctx context.Context, opts InventoryOptions) (core.I
 	if err != nil {
 		return core.InventoryResult{}, err
 	}
+	// a key lists by the nature it is shown: one left out reads as the default
+	natureWhere = strings.Replace(natureWhere, "nature", "("+d.shownColumn("nature", "id", "'humain'")+")", 1)
 	var facts core.InventoryFacts
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		if err := readInventoryActivity(ctx, c, &facts); err != nil {
@@ -163,6 +165,9 @@ func (d *DB) readInventoryKnowledge(ctx context.Context, c *sql.Conn, natureWher
 	if err = readInventoryCards(ctx, c, facts); err != nil {
 		return err
 	}
+	if facts.TrustHidden, err = d.hiddenTrustOnConn(ctx, c); err != nil {
+		return err
+	}
 	if err = d.readInventoryRules(ctx, c, facts); err != nil {
 		return err
 	}
@@ -205,7 +210,8 @@ func readInventoryPeople(ctx context.Context, c *sql.Conn, natureWhere string) (
 // readInventoryCards reads who has a current fact and the current trust level of each person,
 // the latest row winning.
 func readInventoryCards(ctx context.Context, c *sql.Conn, facts *core.InventoryFacts) error {
-	faitRows, err := rowMap(ctx, c, "SELECT personne_id FROM fait_personne WHERE valide_au IS NULL")
+	// that there is a fact, not what it says: a card with one the key is not shown is not called empty
+	faitRows, err := rowMap(ctx, c, "SELECT personne_id FROM main.fait_personne WHERE valide_au IS NULL")
 	if err != nil {
 		return err
 	}

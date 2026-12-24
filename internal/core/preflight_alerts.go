@@ -69,6 +69,7 @@ type PreflightPerson struct {
 	Name            string
 	IsOwner         bool
 	Trust           string
+	TrustHidden     bool // a level is set that the reader is not shown (#930): nothing to ask
 	StyleValidation string
 	UncertainFacts  []string
 }
@@ -210,7 +211,7 @@ func personAlerts(list *alertList, person PreflightPerson, tr *Translator) {
 		return
 	}
 	name := StringParam("nom", person.Name)
-	if person.Trust == "" || person.Trust == "a_qualifier" {
+	if !person.TrustHidden && (person.Trust == "" || person.Trust == "a_qualifier") {
 		list.add(alertCodeConfianceAQualifier, AlertAttention, tr.T("preflight.alerte_confiance_a_qualifier", name))
 		list.ask(tr.T("preflight.demander_confiance", name))
 	}

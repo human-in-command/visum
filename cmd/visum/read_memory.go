@@ -79,6 +79,11 @@ func personNatureLeaf() verbDecl {
 	return verbDecl{internal: "personne nature", decl: personNatureDecl(), native: personNatureVerb}
 }
 
+// personPlaceLeaf is `person place`.
+func personPlaceLeaf() verbDecl {
+	return verbDecl{internal: "personne ranger", decl: personPlaceDecl(), native: personPlaceVerb} //nolint:misspell // internal command name
+}
+
 // personSealLeaf is `person seal`.
 func personSealLeaf() verbDecl {
 	return verbDecl{internal: "personne sceller", decl: personSealDecl(), native: personSealVerb}
@@ -188,7 +193,11 @@ func personShowVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		warnings = append(warnings, personResolvedWarning(native, strings.TrimSpace(ref),
 			profile.ID, profile.Name, profile.Slug))
 	}
-	return succeed(native, internal, personProfileValue(result.Profile), warnings, wantJSON, stdout, stderr)
+	card, err := personOrigins(native, personProfileValue(result.Profile), result.Profile.ID)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	return succeed(native, internal, card, warnings, wantJSON, stdout, stderr)
 }
 
 // personProfileValue is the full card of a person, as the reference builds it.
@@ -208,6 +217,12 @@ func personProfileValueHist(profile store.PersonProfile, withHistory bool) core.
 		fld("est_titulaire", core.BoolValue(profile.IsOwner)), //nolint:misspell // internal key, translated at the boundary
 		fld("archivee", core.BoolValue(profile.Archived)),     //nolint:misspell // internal key, translated at the boundary
 	)
+	if profile.Nature == "" { // left out with the category
+		obj.Set("nature", core.NullValue())
+	}
+	if profile.Partial {
+		obj.Set("elements_non_montres", core.BoolValue(true)) //nolint:misspell // internal key, translated at the boundary
+	}
 	if profile.MergedInto == nil {
 		obj.Set("fusionnee_dans", core.NullValue()) //nolint:misspell // internal key, translated at the boundary
 	} else {

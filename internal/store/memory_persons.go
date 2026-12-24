@@ -100,11 +100,13 @@ type PersonNoteLine struct {
 // suggestions of the Python card (« maybe the same person as… ») belong to the fusion read
 // unit and are not part of this read.
 type PersonProfile struct {
-	ID              int64              `json:"id"`
-	Slug            string             `json:"slug"`
-	Name            string             `json:"name"`
-	Nature          string             `json:"nature"`
-	Category        *string            `json:"category"`
+	ID       int64   `json:"id"`
+	Slug     string  `json:"slug"`
+	Name     string  `json:"name"`
+	Nature   string  `json:"nature"`
+	Category *string `json:"category"`
+	// Partial says some elements of the card are not shown to this key (#930).
+	Partial         bool               `json:"-"`
 	IsOwner         bool               `json:"is_owner"`
 	Archived        bool               `json:"archived"`
 	MergedInto      *PersonBrief       `json:"merged_into"`
@@ -137,7 +139,7 @@ func (d *DB) PersonSearch(ctx context.Context, text string, limit *int, loc *tim
 	}
 	result := PersonSearchResult{Query: text, Results: []PersonHit{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		_, byID, bestScore, bestVia, err := scoredPersons(ctx, c, text)
+		_, byID, bestScore, bestVia, err := scoredPersonsBy(ctx, c, text, d.shownElement(elementAlias, "id"))
 		if err != nil {
 			return err
 		}
@@ -244,7 +246,8 @@ func (d *DB) PersonShow(ctx context.Context, ref string, loc *time.Location) (Pe
 				profile.MergedInto = &PersonBrief{ID: mustInt(brief, "id"), Slug: rowString(brief, "slug"), Name: personNameOf(brief)}
 			}
 		}
-		aliasRows, err := rowMap(ctx, c, "SELECT alias FROM personne_alias WHERE personne_id=? ORDER BY id", pid)
+		aliasRows, err := rowMap(ctx, c, "SELECT alias FROM personne_alias WHERE personne_id=? AND "+
+			d.shownElement(elementAlias, "id")+" ORDER BY id", pid)
 		if err != nil {
 			return err
 		}
@@ -253,7 +256,8 @@ func (d *DB) PersonShow(ctx context.Context, ref string, loc *time.Location) (Pe
 		}
 		identityRows, err := rowMap(ctx, c,
 			"SELECT i.id, i.systeme, i.type, i.valeur, c.slug AS compte FROM identite i "+
-				"LEFT JOIN compte c ON c.id=i.compte_id WHERE i.personne_id=? AND i.valide_au IS NULL ORDER BY i.id", pid)
+				"LEFT JOIN compte c ON c.id=i.compte_id WHERE i.personne_id=? AND i.valide_au IS NULL AND "+
+				d.shownElement(elementIdentity, "i.id")+" ORDER BY i.id", pid)
 		if err != nil {
 			return err
 		}
@@ -340,6 +344,9 @@ func (d *DB) PersonShow(ctx context.Context, ref string, loc *time.Location) (Pe
 			profile.Seal = core.SealStateName(mustInt(person, "scelle_ecriture") != 0)
 		} else if last != nil {
 			profile.LastInteraction = localPtr(rowString(last, "le"), loc)
+		}
+		if err := d.cutCardOnConn(ctx, c, &profile); err != nil {
+			return err
 		}
 		result.Profile = profile
 		return nil

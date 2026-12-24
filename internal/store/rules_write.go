@@ -204,7 +204,7 @@ func (d *DB) insertTracedOnConn(ctx context.Context, c *sql.Conn, table, by stri
 			}
 		}
 	}
-	return id, nil
+	return id, d.markOriginOnConn(ctx, c, table, id)
 }
 
 // updateTracedOnConn is depot.modifier on an open transaction: the columns that really change, each leaving one

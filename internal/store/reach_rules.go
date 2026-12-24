@@ -45,7 +45,9 @@ func reachRuleViews() []reachView {
 	return []reachView{
 		{"rule", "+t.id IN (SELECT id FROM temp." + reachRuleTable + ")"},
 		{"rule_target", "+t.id IN (SELECT id FROM temp." + reachTargetTable + ")"},
-		{"note", reachNoteCondition()},
+		// a note on a person is an element of their card (#930)
+		{"note", "(" + reachNoteCondition() + ") AND (t.objet_table<>'personne' OR +t.id IN " +
+			shownElementIDs(elementNote) + ")"},
 	}
 }
 

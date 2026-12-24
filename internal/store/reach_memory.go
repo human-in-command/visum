@@ -3,8 +3,8 @@
 // participant, organiser), the owner, and the people the owner merged into one of them. They are read once per call from
 // the cut views, then the tables that name a person by row are shadowed the same way as the conversation tables, for
 // every command: whatever resolves a person finds nobody else, and the cases are cut the same way. The styles are cut
-// only for the commands over that memory (the memory entries of the command table, #799). What is known of a person in reach (facts, trust,
-// topics, notes, relations) is not cut: it is read by the id of a person already seen.
+// only for the commands over that memory (the memory entries of the command table, #799). What is known of a person in
+// reach is cut element by element, by its origin (reach_elements.go, #930).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -97,6 +97,7 @@ func (v reachView) create() string {
 // installedReachViews are the views the cut of this call puts in place. Pure.
 func installedReachViews(memory bool) []reachView {
 	views := append(append(append([]reachView(nil), reachViews...), reachPeopleViews...), reachRuleViews()...)
+	views = append(views, reachElementViews()...)
 	if memory {
 		views = append(views, reachMemoryViews...)
 	}
@@ -107,6 +108,7 @@ func installedReachViews(memory bool) []reachView {
 // memory holds. Pure.
 func reachStatements(r *core.Reach, memory bool) []string {
 	stmts := append(append(reachInstallStatements(r), reachPeopleStatements()...), reachRuleStatements()...)
+	stmts = append(stmts, reachElementStatements()...)
 	if memory {
 		stmts = append(stmts, reachMemoryStatements()...)
 	}

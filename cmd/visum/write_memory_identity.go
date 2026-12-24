@@ -19,6 +19,7 @@ func identityAddDecl() commandDecl {
 		positionals: []posDecl{{name: "personne", required: true, help: "arg.personne identite-ajouter.personne"}}, //nolint:misspell // internal positional name
 		options: []optDecl{
 			{flag: "--phone", dest: "telephone", kind: optText, required: true, help: "arg.personne identite-ajouter.telephone"}, //nolint:misspell // internal dest name
+			originSpaceOption(),
 		},
 	}
 }
@@ -35,6 +36,10 @@ func identityAddVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	if err != nil {
 		refusal := core.PhoneRefusalFailure(err, text, defaultCode, native.rt.tr)
 		return writeAppFailure(native, internal, refusal, wantJSON, stdout, stderr)
+	}
+	originWarnings, originCode, originOK := declareOrigin(native, v, "", internal, wantJSON, stdout, stderr)
+	if !originOK {
+		return originCode
 	}
 	result, err := native.db.IdentityAdd(context.Background(), store.IdentityAddInput{
 		PersonID: person.ID, Number: number, By: v.globals.actor, Now: nowISO(native)})
@@ -66,7 +71,7 @@ func identityAddVerb(native nativeRead, v *leafValues, internal string, wantJSON
 		fld("valeur", core.StringValue(number)),
 		fld("cree", core.BoolValue(result.Created)), //nolint:misspell // internal key, translated at the boundary
 	)
-	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
+	return succeed(native, internal, data, originWarnings, wantJSON, stdout, stderr)
 }
 
 // identityDecisionDecl is the native `person identity-confirm` and `person identity-unlink`.

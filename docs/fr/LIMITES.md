@@ -13,11 +13,15 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
   - Les sauvegardes antérieures (y compris celle que `--apply` prend) et votre fournisseur gardent leurs copies.
   - Les fichiers de pièces jointes enregistrés sont supprimés par `--apply` ; seuls ceux téléchargés avant la migration 46 restent non suivis sur le disque ([#700](https://github.com/human-in-command/visum/issues/700)).
   - Les citations d'une personne scellée dans les messages d'autres personnes restent, car c'est le texte de ces personnes.
-  - Le texte écrit par le titulaire reste visible : règles permanentes, mandats et règles de mode (dont les titres et cibles peuvent nommer la personne), et notes de style sur d'autres personnes qui la mentionnent par son nom ; tout envoi vers une personne scellée reste refusé.
+  - Le texte écrit par le titulaire reste visible : règles permanentes, mandats et règles de mode (dont les titres et cibles peuvent nommer la personne), et notes de style sur d'autres personnes qui la mentionnent par son nom ; rien ne part vers une personne scellée sans votre accord, et rien du tout avec un sceau complet.
   - Un dossier partagé avec d'autres personnes reste visible, avec son titre et ses états ; seul un dossier qui n'existe que pour des personnes scellées est masqué et purgé.
   - Les statistiques de propositions groupées par canal ou personne (`candidates`, suggestions de mandat) ne masquent un groupe que lorsque son canal ou sa personne est scellé.
   - Les lignes d'envoi sont conservées (détachées, sans texte) pour les compteurs d'audit.
   - Après `--apply`, relancez le comptage à sec jusqu'à ce qu'il affiche zéro : une conversation peut devenir scellée une fois supprimés les mails qui étaient seuls à nommer ses autres participants.
+- **Un sceau vous ferme aussi des choses à vous**, quelle que soit la clé, tant que vous ne le levez pas avec `visum person unseal` :
+  - Les réunions que cette personne organise, et vos tête-à-tête avec elle, gardent leur créneau et s'affichent « occupé » : ni titre, ni organisateur, ni raison de votre décision, et `search` ne les trouve pas. Dans une réunion plus large, la personne manque parmi les invités.
+  - Un pré-vol ouvert avant le sceau ne peut plus être confirmé ni envoyé, même pour quelqu'un d'autre : rouvrez-le. Vous lisez encore son résumé, sans son contexte.
+  - `person merge` refuse d'absorber une fiche dans une fiche moins fermée, et `person identity-unlink` refuse de détacher une de ses adresses.
 
 ## Mode automatique
 
@@ -28,12 +32,10 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
 
 - **Une clé ne retient un agent qu'en mode protégé.** Avec `access_mode = open`, le réglage par défaut, une clé ne limite rien : chaque agent lit et écrit tout ([PLUSIEURS_AGENTS.md](PLUSIEURS_AGENTS.md)).
 - **Une clé limitée enregistre elle-même votre accord**, comme toute autre clé, avec `[approval] verify = none` : Visum ne vérifie pas que vous l'avez donné. Choisissez `notes` ou `bridge` pour qu'il soit contrôlé, jamais vieux de plus de 24 heures ni utilisé deux fois.
-- **Une personne est montrée en entier.** Quelqu'un qui écrit dans un compte lu par la clé est montré avec toute sa fiche, y compris les faits, les adresses et les liens connus par un autre compte ([#930](https://github.com/human-in-command/visum/issues/930)).
-- **Un sujet va à la première clé limitée qui s'en sert** : dès que l'une classe un message sous un sujet neuf, une clé d'un autre espace ne peut plus le nommer ([#929](https://github.com/human-in-command/visum/issues/929)). Classez avec la clé principale un message de chaque espace sous un sujet partagé.
-- **Le point d'un agent principal qui a des abonnements compte aussi ce qu'une autre clé prend** ([#928](https://github.com/human-in-command/visum/issues/928)).
+- **Des éléments d'une fiche n'ont pas d'origine.** Ceux écrits avant la 1.4, et ceux qu'un appel sans périmètre écrit ensuite sans preuve `message:N` ni `--space`, ne sont pas montrés à une clé à périmètre tant que le titulaire ne les a pas placés (`person place`) ([#930](https://github.com/human-in-command/visum/issues/930)). `person search` peut encore trouver une personne par un surnom qui n'est pas montré à la clé, et `person alias` ou `person identity-add` répondent qu'un surnom ou un numéro existe déjà même quand il n'est pas montré à la clé. Un élément écrit par une clé garde cette origine : `person place` ne peut pas encore le rendre commun.
+- **Un sujet est partagé tant que vous ne le rattachez pas à un espace.** Toute clé limitée qui connaît déjà son nom exact peut s'en servir. Gardez-le à un espace avec `visum topic scope SUJET --space ESPACE --approval "…"` ([REFERENCE.fr.md](REFERENCE.fr.md)).
 - **Ce qu'une clé limitée prend à son point quitte celui de l'agent principal.** Si cet agent ne tourne plus, retirez son abonnement ou sa clé : tout revient. Gardez une clé sans abonnement au point pour lire le point commun.
 - **Les comptes qui partagent une connexion Microsoft 365 partagent le niveau le plus bas** choisi pour les mails, l'agenda et les discussions. C'est Visum qui tient ce niveau ; l'accord donné chez Microsoft peut rester plus large tant que vous ne le révoquez pas.
-- **Sceller quelqu'un ferme la lecture et l'écriture ensemble** : on ne peut pas encore garder l'une sans l'autre ([#914](https://github.com/human-in-command/visum/issues/914)).
 
 ## Règles de suivi
 

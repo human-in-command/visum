@@ -115,6 +115,7 @@ type InventoryFacts struct {
 	ChannelTitles  map[int64]string   // channel id to title
 	HasFacts       map[int64]bool     // a current fact exists
 	Trust          map[int64]string   // the current trust level, absent when none
+	TrustHidden    map[int64]bool     // a current level the reader is not shown (#930)
 	Mandates       map[int64][]MandateRef
 	FollowUp       map[int64][]FollowRef
 	PersonTopics   map[int64][]string // the labels of the topics attached to the person
@@ -221,7 +222,8 @@ func (e *InventoryEntry) lastISO() string {
 func inventoryLine(facts InventoryFacts, person InventoryPerson, entry *InventoryEntry, loc *time.Location) InventoryLine {
 	pid := person.ID
 	trust, trustKnown := facts.Trust[pid]
-	hasCard := facts.HasFacts[pid] || (trustKnown && trust != "" && trust != "a_qualifier")
+	hidden := facts.TrustHidden[pid]
+	hasCard := facts.HasFacts[pid] || hidden || (trustKnown && trust != "" && trust != "a_qualifier")
 	validation, own := inventoryStyleValidation(facts.Styles, pid, facts.GroupsOf[pid], entry.channelTypes())
 	styleArg := validation
 	if validation == "valide" && !own {
@@ -241,6 +243,10 @@ func inventoryLine(facts InventoryFacts, person InventoryPerson, entry *Inventor
 		presentedReasons = []string{"never presented"}
 	}
 	var trustPtr *string
+	statusTrust, statusKnown := trust, trustKnown
+	if hidden { // set, and not to be asked about; the level is not said
+		statusTrust, statusKnown = "", true
+	}
 	if trustKnown {
 		value := trust
 		trustPtr = &value
@@ -263,7 +269,7 @@ func inventoryLine(facts InventoryFacts, person InventoryPerson, entry *Inventor
 		Card:          hasCard, Trust: trustPtr, Style: validation, OwnStyle: own,
 		Mandate: mandateRefs, FollowUp: followRefs,
 		PresentedToOwner: len(reasons) > 0, PresentationReasons: presentedReasons,
-		Statuses: InventoryStatuses(hasCard, trust, trustKnown, styleArg, len(mandateRefs) > 0, len(reasons) > 0),
+		Statuses: InventoryStatuses(hasCard, statusTrust, statusKnown, styleArg, len(mandateRefs) > 0, len(reasons) > 0),
 	}
 }
 

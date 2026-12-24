@@ -13,7 +13,7 @@ Visum is a single binary: there is no language runtime or package to install fir
 ## 1. Get the binary
 
 On your own, check first what is already installed (`visum --version`).
-Before downloading and installing: **→ ask the account holder** (say what, from where, and where it goes).
+**Stop here before you download anything: → ask the account holder**, and wait for their answer. Tell them what you will download, from where, and where it goes on their machine. "Install Visum" is a request, not this answer: they do not know yet what it puts there.
 
 Download the file for your system from the [latest GitHub Release](https://github.com/human-in-command/visum/releases/latest), with `SHA256SUMS.txt`:
 
@@ -332,7 +332,8 @@ chat = off
 - With `chat` below `send`, nothing is written in the notes chat either: the lines a wake-up would leave there are not sent.
 - **After changing a key, sign in again** (`visum connection`). **Lowering a level does not withdraw a right already granted**: revoke it at the provider (the account's app permissions, or ask the IT administrator), then sign in again. In the `levels` block of `visum state`, `lock: visum` says the current token allows more (`wider_rights`); `lock: token` says it does not, which tells nothing of the consent kept by Microsoft.
 - With `chat = off` the notes chat is not read, so an approval cannot be verified there: do not combine it with `[approval] verify = notes`.
-- **Personal Microsoft accounts** (not tried on a real one yet): an application registration that accepts personal accounts, `TENANT_ID=consumers`, and `chat = off`; otherwise sign-in is refused before any call.
+- **Personal Microsoft accounts** (not tried on a real one yet): an application registration that accepts personal accounts, `TENANT_ID=consumers`, and `chat = off`; otherwise sign-in is refused before any call. Microsoft shows "Unverified" in place of the publisher until the application is verified.
+- **What an account can do is the list its holder accepts** on the Microsoft page. Leaving `Mail.Send` out of the registration is not a lock: an application may ask for more rights at a later sign-in ([Microsoft](https://learn.microsoft.com/entra/identity-platform/consent-types-developer)). Tell the holder to refuse a page that asks for a right they did not expect.
 
 ## Other Connectors: Gmail & Standard IMAP / SMTP
 

@@ -127,7 +127,8 @@ func (d *DB) ResolveMailRecipient(ctx context.Context, ref string, tr *core.Tran
 	var addrs []string
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		rows, err := rowMap(ctx, c,
-			"SELECT valeur FROM identite WHERE personne_id=? AND type='mail' AND valide_au IS NULL", pe.ID)
+			"SELECT valeur FROM identite WHERE personne_id=? AND type='mail' AND valide_au IS NULL AND "+
+				d.shownElement(elementIdentity, "id"), pe.ID)
 		if err != nil {
 			return err
 		}
@@ -142,6 +143,12 @@ func (d *DB) ResolveMailRecipient(ctx context.Context, ref string, tr *core.Tran
 	})
 	if err != nil {
 		return core.MailRecipientDetail{}, err
+	}
+	if len(addrs) == 0 && d.reach != nil { // does not say whether one is stored
+		return core.MailRecipientDetail{}, &core.AppError{
+			Reason: tr.T("msg.services_mail.person_give_address",
+				core.StringParam("nom", pe.Name), core.IntParam("id", pe.ID)),
+		}
 	}
 	if len(addrs) == 0 {
 		return core.MailRecipientDetail{}, &core.AppError{

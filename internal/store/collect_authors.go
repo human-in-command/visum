@@ -155,6 +155,15 @@ func (b *ingestBatch) createPerson(ctx context.Context, c *sql.Conn, in authorIn
 	if err := b.linkIdentities(ctx, c, pid, idents, in.ChannelID); err != nil {
 		return 0, "", err
 	}
+	if nature != "humain" { //nolint:misspell // stored default nature, shared with Python
+		origin, err := b.originFor(ctx, c, in.ChannelID)
+		if err != nil {
+			return 0, "", err
+		}
+		if err := markCollectedOnConn(ctx, c, pid, origin); err != nil {
+			return 0, "", err
+		}
+	}
 	_, _, err = b.db.versionOnConn(ctx, c, "confiance",
 		[]Field{{Name: "personne_id", Value: pid}},
 		[]Field{

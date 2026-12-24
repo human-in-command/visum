@@ -67,6 +67,9 @@ type DB struct {
 	// caller is what authenticated the call in protected mode (the tag of `core.AuditCaller`): every
 	// journal line carries it in historique.appelant; empty stays NULL.
 	caller string
+	// originSpace is the space the elements this call writes are put in (element_origine_writes.go), 0 for none.
+	originSpace int64
+	wroteCommon bool // the call wrote a value every agent reads (#930)
 	// keyCaller is the client key that authenticated the call (creator_key.go); keyTr words its refusals.
 	keyCaller core.KeyCaller
 	keyTr     *core.Translator

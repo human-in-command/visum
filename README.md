@@ -36,7 +36,7 @@
   <img src="docs/assets/visum-demo.svg" alt="Three questions asked to an AI agent connected to Visum: what is left today, where Brightwater stands, and preparing a meeting and reply." width="100%">
 </p>
 
-Visum is a single binary, with nothing else to install. Download it for Linux, macOS or Windows from the [latest GitHub Release](https://github.com/human-in-command/visum/releases/latest) (Docker image and source build: [docs/guides/INSTALL.md](docs/guides/INSTALL.md)):
+Visum is a single binary, with nothing else to install. Download it for Linux, macOS or Windows from the [latest GitHub Release](https://github.com/human-in-command/visum/releases/latest) (Docker image and source build: [docs/guides/INSTALL.md](docs/guides/INSTALL.md)). **If you are an agent, stop before the first line**: tell the owner what you will download, from where and where it goes, and wait for their yes, even if they asked you to install it.
 
 ```bash
 # Linux x86_64; pick the file that matches your system

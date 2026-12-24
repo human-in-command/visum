@@ -22,7 +22,8 @@ type PreflightContextBundle struct {
 	MissingRecipients []string
 	Cases             []core.PreflightCase
 	AlertPeople       []core.PreflightPerson
-	QualCards         []core.PersonCard
+	QualCards         []core.PersonCard // the whole cards, which decide what is left to qualify
+	ShownCards        []core.PersonCard // the cards an answer may quote: QualCards, cut under a reach
 	Styles            []core.Value
 	GuardTypes        []string
 	AutoSuspended     bool
@@ -61,7 +62,7 @@ func (d *DB) PreflightContextData(ctx context.Context, in PreflightContextInput)
 		if err := readRecipientsAndCasesOnConn(ctx, c, in.Channel, in.PersonIDs, in.TopicID, in.Message, in.IsMail, &out); err != nil {
 			return err
 		}
-		if err := readPeopleAndStylesOnConn(ctx, c, in.Channel, in.People, in.TopicID, in.Translator, &out); err != nil {
+		if err := d.readPeopleAndStylesOnConn(ctx, c, in.Channel, in.People, in.TopicID, in.Translator, &out); err != nil {
 			return err
 		}
 		if err := d.readGuardsAndMessageExtrasOnConn(ctx, c, in.Channel, in.Message, in.Action, &out); err != nil {
@@ -73,6 +74,7 @@ func (d *DB) PreflightContextData(ctx context.Context, in PreflightContextInput)
 		return out, err
 	}
 	out.QualCards = appendMailQualCards(out.QualCards, in.MailRecipients)
+	out.ShownCards = appendMailQualCards(out.ShownCards, in.MailRecipients)
 	if in.Action != core.PreflightActionAgenda && !slices.Contains(core.ActivityExcludedChannelTypes, in.Channel.Type) {
 		if err := d.readOpenActivity(ctx, in, &out); err != nil {
 			return out, err
@@ -212,7 +214,7 @@ func readOpenCasesOnConn(ctx context.Context, c *sql.Conn, pids []int64, topicID
 	return nil
 }
 
-func readPeopleAndStylesOnConn(ctx context.Context, c *sql.Conn, channel PreflightChannelFull,
+func (d *DB) readPeopleAndStylesOnConn(ctx context.Context, c *sql.Conn, channel PreflightChannelFull,
 	people []PreflightPersonRow, topicID *int64, tr *core.Translator, out *PreflightContextBundle) error {
 	styleRows, err := rowMap(ctx, c, preflightStyleLinesSQL())
 	if err != nil {
@@ -254,7 +256,7 @@ func readPeopleAndStylesOnConn(ctx context.Context, c *sql.Conn, channel Preflig
 			hist := styleHistoryMarker(res.UsedLines, styleByID)
 			out.Styles = append(out.Styles, core.PreflightStyleValue(pe.Name, res, hist, tr))
 		}
-		if err := appendPersonCardOnConn(ctx, c, pe, styleVal, out); err != nil {
+		if err := d.appendPersonCardOnConn(ctx, c, pe, styleVal, out); err != nil {
 			return err
 		}
 	}
@@ -276,12 +278,8 @@ func styleHistoryMarker(lineIDs []int64, byID map[int64]core.VersionRow) string 
 	return out
 }
 
-func appendPersonCardOnConn(ctx context.Context, c *sql.Conn, pe PreflightPersonRow, styleValidation string,
+func (d *DB) appendPersonCardOnConn(ctx context.Context, c *sql.Conn, pe PreflightPersonRow, styleValidation string,
 	out *PreflightContextBundle) error {
-	v, err := oneRow(ctx, c, "SELECT fonction, organisation FROM v_index WHERE personne_id=?", pe.ID)
-	if err != nil {
-		return err
-	}
 	conf, err := oneRow(ctx, c, "SELECT niveau FROM confiance WHERE personne_id=? AND valide_au IS NULL ORDER BY id DESC LIMIT 1", pe.ID)
 	if err != nil {
 		return err
@@ -299,34 +297,23 @@ func appendPersonCardOnConn(ctx context.Context, c *sql.Conn, pe PreflightPerson
 	for i, f := range uncertainRows {
 		uncertain[i] = fmt.Sprintf("%s=%s (%s)", rowString(f, "attribut"), rowString(f, "valeur"), rowString(f, "source"))
 	}
+	hidden, err := d.hiddenTrustOnConn(ctx, c)
+	if err != nil {
+		return err
+	}
 	out.AlertPeople = append(out.AlertPeople, core.PreflightPerson{
-		Name: pe.Name, IsOwner: pe.IsOwner, Trust: trust, StyleValidation: styleValidation, UncertainFacts: uncertain,
+		TrustHidden: hidden[pe.ID],
+		Name:        pe.Name, IsOwner: pe.IsOwner, Trust: trust, StyleValidation: styleValidation, UncertainFacts: uncertain,
 	})
-	factRows, err := rowMap(ctx, c, "SELECT attribut, valeur FROM fait_personne WHERE personne_id=? AND valide_au IS NULL", pe.ID)
+	whole, err := qualificationCardOnConn(ctx, c, pe, styleValidation, "main.", "1=1")
 	if err != nil {
 		return err
 	}
-	facts := make([]core.QualificationFact, len(factRows))
-	for i, f := range factRows {
-		facts[i] = core.QualificationFact{Attribute: rowString(f, "attribut"), Value: rowString(f, "valeur")}
-	}
-	mailRows, err := rowMap(ctx, c, "SELECT valeur FROM identite WHERE personne_id=? AND type='mail' AND valide_au IS NULL", pe.ID)
+	shown, err := qualificationCardOnConn(ctx, c, pe, styleValidation, "", d.shownElement(elementIdentity, "id"))
 	if err != nil {
 		return err
 	}
-	mails := make([]string, len(mailRows))
-	for i, m := range mailRows {
-		mails[i] = rowString(m, "valeur")
-	}
-	pid := pe.ID
-	fn, org := "", ""
-	if v != nil {
-		fn, org = rowString(v, "fonction"), rowString(v, "organisation")
-	}
-	out.QualCards = append(out.QualCards, core.PersonCard{
-		ID: &pid, Slug: pe.Slug, Name: pe.Name, Addresses: mails, IsOwner: pe.IsOwner,
-		Nature: pe.Nature, Trust: trust, Function: fn, Organization: org, Facts: facts, StyleValidation: styleValidation,
-	})
+	out.QualCards, out.ShownCards = append(out.QualCards, whole), append(out.ShownCards, shown)
 	return nil
 }
 
@@ -393,4 +380,46 @@ func readQualMetaOnConn(ctx context.Context, c *sql.Conn, channel PreflightChann
 		out.OwnerName = rowString(row, "valeur")
 	}
 	return nil
+}
+
+// qualificationCardOnConn reads the card a qualification is judged on, from the tables of the schema prefix: `main.`
+// for the whole card, "" for what the call is shown. identities cuts the addresses the views leave whole.
+func qualificationCardOnConn(ctx context.Context, c *sql.Conn, pe PreflightPersonRow, styleValidation, prefix,
+	identities string) (core.PersonCard, error) {
+	pid := pe.ID
+	card := core.PersonCard{ID: &pid, Slug: pe.Slug, Name: pe.Name, IsOwner: pe.IsOwner, Nature: pe.Nature,
+		StyleValidation: styleValidation}
+	v, err := oneRow(ctx, c, "SELECT fonction, organisation FROM "+prefix+"v_index WHERE personne_id=?", pid)
+	if err != nil {
+		return card, err
+	}
+	if v != nil {
+		card.Function, card.Organization = rowString(v, "fonction"), rowString(v, "organisation")
+	}
+	conf, err := oneRow(ctx, c, "SELECT niveau FROM "+prefix+
+		"confiance WHERE personne_id=? AND valide_au IS NULL ORDER BY id DESC LIMIT 1", pid)
+	if err != nil {
+		return card, err
+	}
+	if conf != nil {
+		card.Trust = rowString(conf, "niveau")
+	}
+	factRows, err := rowMap(ctx, c, "SELECT attribut, valeur FROM "+prefix+
+		"fait_personne WHERE personne_id=? AND valide_au IS NULL", pid)
+	if err != nil {
+		return card, err
+	}
+	for _, f := range factRows {
+		card.Facts = append(card.Facts, core.QualificationFact{Attribute: rowString(f, "attribut"),
+			Value: rowString(f, "valeur")})
+	}
+	mailRows, err := rowMap(ctx, c, "SELECT valeur FROM identite WHERE personne_id=? AND type='mail' AND "+
+		"valide_au IS NULL AND "+identities, pid)
+	if err != nil {
+		return card, err
+	}
+	for _, m := range mailRows {
+		card.Addresses = append(card.Addresses, rowString(m, "valeur"))
+	}
+	return card, nil
 }
