@@ -94,9 +94,24 @@ func TestEverySendIsAnnouncedOnce(t *testing.T) {
 	}
 }
 
+// A checkpoint is named by its label (`8h`, `12h30`): an account rings at its own, on its days only (visum#920).
 func TestScheduleRingingAtALabel(t *testing.T) {
-	s := DefaultSchedule()
-	if !RingsAtLabel(s, 0, "8h") || RingsAtLabel(s, 5, "8h") || RingsAtLabel(s, 0, "9h") {
-		t.Error("a checkpoint label is not read against the schedule")
+	eight, err := NewTimeOfDay(8, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	half, err := NewTimeOfDay(12, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := Schedule{Days: []int{0, 1, 2, 3, 4}, Times: []TimeOfDay{eight, half}}
+	for _, c := range []struct {
+		weekday int
+		label   string
+		rings   bool
+	}{{0, "8h", true}, {4, "12h30", true}, {5, "8h", false}, {6, "12h30", false}, {0, "9h", false}, {0, "08:00", false}} {
+		if got := RingsAtLabel(s, c.weekday, c.label); got != c.rings {
+			t.Errorf("day %d at %q: rings %v", c.weekday, c.label, got)
+		}
 	}
 }
