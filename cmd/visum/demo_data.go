@@ -20,7 +20,7 @@ import (
 const (
 	demoFolderDefault     = "visum-demo"
 	demoFileName          = "demo.db"
-	demoMarkerKey         = "demo"
+	demoMarkerKey         = core.DemoSettingKey
 	demoRequestMessageID  = 42
 	demoApprovalMessageID = 108
 	demoProposedText      = "Thanks, I will review this tomorrow morning."

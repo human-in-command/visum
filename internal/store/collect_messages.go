@@ -314,6 +314,7 @@ func (b *ingestBatch) resolveIncomingFollow(ctx context.Context, c *sql.Conn, m 
 		LastOwnerWriteISO:  lastWrite,
 		ReceivedAt:         m.ReceivedAt,
 		GroupActiveDays:    b.groupActiveDays,
+		MeetingAnswer:      isBareMeetingAnswer(m, channelType),
 	}), nil
 }
 

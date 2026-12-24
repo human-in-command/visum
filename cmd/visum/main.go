@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
 )
 
 // version carries no release number in the source: the release build injects the tag's own
@@ -193,6 +194,9 @@ func outcome(code int, err error) int {
 
 func main() {
 	argv := os.Args[1:]
+	if os.Getenv(core.DevBuildOpenEnv) != "1" {
+		store.GuardDevBuild(version)
+	}
 	if r := scan(argv); r.option == "" && r.missing == "" {
 		if socket, rest := socketSelection(argv, r, os.Getenv(envSocket)); socket != "" {
 			os.Exit(runClient(socket, rest, os.Args[0], os.Stdin, os.Stdout, os.Stderr))

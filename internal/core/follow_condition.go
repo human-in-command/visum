@@ -221,6 +221,7 @@ type FollowConditionRule struct {
 	Level    string
 	Priority *int64
 	Implicit string
+	Default  bool // a converted rule nobody claimed: it ranks after the others
 }
 
 // Canonical is the rule with sorted values and sorted, distinct unless clauses.
@@ -306,6 +307,7 @@ func FollowConditionRuleOf(rule FollowRule) (FollowConditionRule, bool) {
 	}
 	return FollowConditionRule{
 		ID: rule.ID, When: FollowCondition{fact: values}, Level: rule.Level, Implicit: rule.Implicit,
+		Default: rule.IsDefault(),
 	}, true
 }
 

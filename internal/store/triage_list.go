@@ -145,34 +145,6 @@ func triageRowOf(row map[string]any) TriageRow {
 	}
 }
 
-// triageMessageOf maps a row to the shape the pure processing state reads.
-func triageMessageOf(row TriageRow, ownerRole string) core.TriageMessage {
-	msg := core.TriageMessage{
-		ID: row.ID, Status: row.Status, ReceivedAt: textValue(row.ReceivedAt),
-		FromOwner: row.FromOwner, AuthorPersonID: row.AuthorPersonID,
-		AuthorName: textValue(row.AuthorName), AuthorMail: textValue(row.AuthorMail),
-		AuthorNature: textValue(row.AuthorNature), Urgency: row.Urgency,
-		CaseID: row.CaseID, CaseState: textValue(row.CaseState), OwnerRole: ownerRole,
-		ChannelType: textValue(row.ChannelType), MeetingResponse: textValue(row.MeetingResponse),
-		Subject: textValue(row.Subject), Body: textValue(row.Body),
-		FollowRuleID: row.FollowRuleID, UrgencyRuleID: row.UrgencyRuleID,
-	}
-	if row.Sender != nil {
-		msg.Sender = *row.Sender
-		msg.HasSender = true
-	}
-	if row.StatusBy != nil {
-		msg.StatusBy = row.StatusBy
-	}
-	if row.StatusReason != nil {
-		msg.StatusReason = *row.StatusReason
-	}
-	if row.StatusAt != nil {
-		msg.StatusAt = *row.StatusAt
-	}
-	return msg
-}
-
 // triageParticipationDays resolves the participation window: the option, else the posed setting.
 func (d *DB) triageParticipationDays(ctx context.Context, opts TriageOptions) (int, error) {
 	if opts.ParticipationDays != nil {
@@ -322,6 +294,8 @@ type triageCommonContext struct {
 	lastWritten  map[int64]string
 	ownerMail    []string
 	ownerMailSet map[string]bool
+	// defaultsSince is when the base was converted to follow rules (visum#960), "" when it never was.
+	defaultsSince string
 }
 
 func triageCommon(ctx context.Context, c *sql.Conn) (triageCommonContext, error) {
@@ -357,9 +331,13 @@ func triageCommon(ctx context.Context, c *sql.Conn) (triageCommonContext, error)
 	for mail := range addresses {
 		mails = append(mails, mail)
 	}
+	since, err := followDefaultsSince(ctx, c)
+	if err != nil {
+		return triageCommonContext{}, err
+	}
 	return triageCommonContext{
 		known: known, rules: rules, rulesByID: rulesByID,
-		lastWritten: lastWritten, ownerMail: mails, ownerMailSet: addresses,
+		lastWritten: lastWritten, ownerMail: mails, ownerMailSet: addresses, defaultsSince: since,
 	}, nil
 }
 
@@ -559,7 +537,12 @@ func triagePairs(rows []map[string]any, common triageCommonContext,
 			features.AccountID = triageRow.ChannelAccount
 		}
 		features = features.WithStoredFacts(facts[triageRow.ID])
-		resolution := core.ResolveFollowRule(common.rules, features, "")
+		var channelID int64
+		if triageRow.ChannelID != nil {
+			channelID = *triageRow.ChannelID
+		}
+		participates := core.FollowOwnerParticipates(common.lastWritten[channelID], msg.ReceivedAt, days)
+		resolution, features := core.ResolveFollowOfStored(common.rules, features, participates)
 		var ruleLabel, urgencyRule *core.TriageRuleLabel
 		if resolution.Rule != nil {
 			label := resolution.Rule.Label()
@@ -577,14 +560,13 @@ func triagePairs(rows []map[string]any, common triageCommonContext,
 		if original, ok := echoes[triageRow.ID]; ok {
 			echoOf = &original
 		}
-		var channelID int64
-		if triageRow.ChannelID != nil {
-			channelID = *triageRow.ChannelID
-		}
 		ctx := core.TriageContext{
 			ChannelType: textValue(triageRow.ChannelType), Known: common.known,
-			OwnerParticipates: core.FollowOwnerParticipates(common.lastWritten[channelID], msg.ReceivedAt, days),
+			OwnerParticipates: participates,
 			Level:             resolution.Level, Rule: ruleLabel, UrgencyRule: urgencyRule,
+			LevelIsDefault: resolution.Rule != nil && resolution.Rule.IsDefault(),
+			AnswerFromBeforeDefaults: common.defaultsSince != "" &&
+				textValue(triageRow.CreatedAt) <= common.defaultsSince,
 			SourceClass:   textValue(triageRow.SourceClass),
 			SocialNetwork: socialNetworkOf(textValue(triageRow.ChannelSystem)),
 			SendModes:     modes, SendModesByMessage: modesByMessage,
@@ -592,7 +574,7 @@ func triagePairs(rows []map[string]any, common triageCommonContext,
 		}
 		state := core.ProcessingStateOf(msg, conversations[channelID], ctx)
 		out = append(out, TriagePair{Message: triageRow, State: state, Mail: core.ExplainFollowMail(common.rules, features),
-			Follow: core.ExplainFollowRules(common.rules, features, "")})
+			Follow: core.ExplainFollowRules(core.RulesThatExplain(common.rules, msg, ctx.ChannelType), features, "")})
 	}
 	*pairs = out
 	return nil

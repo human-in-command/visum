@@ -156,13 +156,13 @@ func TestProcessingStateDefaults(t *testing.T) {
 	ctx := TriageContext{ChannelType: "conversation_mail", Known: map[int64]bool{}}
 	m := triageMsg("nouveau")
 	m.AuthorNature = "machine"
-	if got := ProcessingStateOf(m, nil, ctx); got.State != StateInformational || got.Cause != "automated_sender" {
+	if got := ProcessingStateOf(m, nil, ctx); got.State != StateToRead || got.Cause != "automated_sender" {
 		t.Fatalf("automated sender: %+v", got)
 	}
 	// visum#687: a declared list is automated, a technical-looking address alone is not.
 	m = triageMsg("nouveau")
 	m.AuthorNature = "liste" //nolint:misspell // stored nature, shared with Python
-	if got := ProcessingStateOf(m, nil, ctx); got.State != StateInformational || got.Cause != "automated_sender" {
+	if got := ProcessingStateOf(m, nil, ctx); got.State != StateToRead || got.Cause != "automated_sender" {
 		t.Fatalf("declared list: %+v", got)
 	}
 	m = triageMsg("nouveau")
@@ -172,7 +172,7 @@ func TestProcessingStateDefaults(t *testing.T) {
 	}
 	m = triageMsg("nouveau")
 	m.OwnerRole = "cc"
-	if got := ProcessingStateOf(m, nil, ctx); got.State != StateInformational || got.Cause != "copy_unknown_sender" {
+	if got := ProcessingStateOf(m, nil, ctx); got.State != StateToRead || got.Cause != "copy_unknown_sender" {
 		t.Fatalf("copy from unknown: %+v", got)
 	}
 	ctx.Known = map[int64]bool{42: true}

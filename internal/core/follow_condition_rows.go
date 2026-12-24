@@ -30,7 +30,7 @@ func followCompiled(rule FollowRule) FollowConditionRule {
 	}
 	return FollowConditionRule{
 		ID: rule.ID, When: rule.Conditions.When, Unless: rule.Conditions.Unless, Level: rule.Level,
-		Priority: rule.Priority, Implicit: rule.Implicit,
+		Priority: rule.Priority, Implicit: rule.Implicit, Default: rule.IsDefault(),
 	}
 }
 

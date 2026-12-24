@@ -19,6 +19,9 @@ func appendCheckpointBlocks(obj *core.OrderedObject, extras *store.CheckpointExt
 		obj.Set("rythmes_reveil", core.ListValue(values)) //nolint:misspell // internal key, translated at the boundary
 	}
 	obj.Set("depuis_le_point_precedent", sinceValue(extras.Since)) //nolint:misspell // internal key, translated at the boundary
+	if len(extras.Muted) > 0 {
+		obj.Set("muets_depuis_le_point_precedent", mutedValue(extras.Muted, native)) //nolint:misspell // internal key, translated at the boundary
+	}
 	agenda := make([]core.Value, len(extras.TodayAgenda))
 	for i, entry := range extras.TodayAgenda {
 		agenda[i] = core.ObjectValue(core.NewOrderedObject(

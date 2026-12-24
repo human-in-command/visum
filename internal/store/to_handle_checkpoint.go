@@ -31,6 +31,7 @@ type CheckpointExtras struct {
 	WeeklyReview     *WeeklyReviewBlock
 	Paces            []PaceLine
 	FirstCheckpoint  bool
+	Muted            []MutedByRule
 }
 
 // SinceCheckpoint is `depuis_le_point_precedent`.
@@ -143,6 +144,9 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 			return err
 		}
 		sinceChosen, signaled = chosen, signals
+		if extras.Muted, err = d.mutedSince(ctx, c, pairs, borne); err != nil {
+			return err
+		}
 		agenda, err := shownTodayAgenda(ctx, c, now, opts.Location, opts.Space)
 		if err != nil {
 			return err

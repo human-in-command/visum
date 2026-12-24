@@ -193,6 +193,7 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 	if result.GroupsLine != "" {
 		obj.Set("groupes_a_decider", core.StringValue(result.GroupsLine)) //nolint:misspell // internal key, translated at the boundary
 	}
+	withFollowDefaults(&obj, result, native)
 	if len(result.Paces) > 0 {
 		paces := make([]core.Value, len(result.Paces))
 		for i, pace := range result.Paces {
