@@ -93,7 +93,7 @@ func (p AccountParts) narrowest(other AccountParts) AccountParts {
 	out := p
 	for _, part := range Parts {
 		level := other.Level(part)
-		if level != "" && (out.Level(part) == "" || !out.Allows(part, level)) {
+		if level != "" && (out.Level(part) == "" || !other.Allows(part, out.Level(part))) {
 			out.set(part, level)
 		}
 	}

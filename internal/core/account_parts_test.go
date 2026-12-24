@@ -83,6 +83,24 @@ func TestAccountsSharingAConnectionHoldTheNarrowestLevel(t *testing.T) {
 	}
 }
 
+func TestTheOrderOfTheAccountsNeverWidensALevel(t *testing.T) {
+	wide := "provider = m365\nmail = send\ncalendar = write\nchat = send\n"
+	narrow := "provider = m365\nmail = off\ncalendar = read\nchat = off\n"
+	want := AccountParts{Mail: LevelOff, Calendar: LevelRead, Chat: LevelOff}
+	for _, ini := range []string{
+		"[compte.alpha]\n" + wide + "[compte.beta]\n" + narrow,
+		"[compte.alpha]\n" + narrow + "[compte.beta]\n" + wide,
+	} {
+		got, err := ProviderParts(partsFile(t, ini), "m365")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("%+v, want %+v for %q", got, want, ini)
+		}
+	}
+}
+
 func TestAccountsSayingTheSameGiveNoWarning(t *testing.T) {
 	f := partsFile(t, "[compte.alpha]\nprovider = m365\nmail = read\n[compte.beta]\nprovider = m365\nmail = read\n")
 	if warnings := DifferingPartsWarnings(f, "assistant.ini", englishTranslator(t)); len(warnings) != 0 {
