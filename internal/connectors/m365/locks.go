@@ -12,8 +12,8 @@ import (
 
 // Who holds a part to its level.
 const (
-	LockProvider = "provider" // the rights returned do not allow more: Microsoft itself refuses
-	LockVisum    = "visum"    // the rights allow more, or nothing tells: Visum alone refuses
+	LockToken = "token" // the current token does not allow more; the consent given at Microsoft may be wider
+	LockVisum = "visum" // the rights allow more, or nothing tells: Visum alone refuses
 )
 
 // unusedRights are asked of a connection without levels and read by no code: wider than any level, they open no write.
@@ -25,14 +25,14 @@ var topLevels = map[core.Part]core.PartLevel{core.PartMail: core.LevelSend, core
 
 // Locks compares the rights granted with the chosen levels. locks holds each part whose level holds something back;
 // wider are the rights beyond the setting. Without any right to read (never signed in, or Microsoft named none),
-// every lock is Visum's. A right this connector does not know may allow anything: it takes every lock from Microsoft.
+// every lock is Visum's. A right this connector does not know may allow anything: every lock is then Visum's.
 func Locks(parts core.AccountParts, granted []string) (locks map[core.Part]string, wider []string) {
 	locks, wider = map[core.Part]string{}, []string{}
 	held := []core.Part{}
 	for _, part := range core.Parts {
 		if level := parts.Level(part); level != "" && level != topLevels[part] {
 			held = append(held, part)
-			locks[part] = LockProvider
+			locks[part] = LockToken
 		}
 	}
 	if len(granted) == 0 {

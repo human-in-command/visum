@@ -95,6 +95,13 @@ func BridgeApprovalMessage(msg Value) *BridgeMessage {
 	return out
 }
 
+// IsBridgeFailure says err is a failure of the bridge itself, whose text is the bridge's own words: a key with a reach
+// is told the one refusal instead, since those words could tell a missing message from another one (#909).
+func IsBridgeFailure(err error) bool {
+	var failure *AppError
+	return errors.As(err, &failure) && failure.Code == codeBridgeFailed
+}
+
 // BridgeReadRefusal answers the refusal of a bridge that denies reading the thread (`controler`): an external
 // failure whose text says « refus » or « denied » is a refusal of the guardrail family. Nil when the failure is any
 // other (a configuration error included): it is answered as it stands.

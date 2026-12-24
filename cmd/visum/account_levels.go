@@ -7,13 +7,16 @@ package main
 import (
 	"context"
 	"slices"
+	"strings"
 
+	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/platform"
 )
 
 // requireLevel refuses a write above the level chosen for the accounts of a connector.
 func requireLevel(native nativeRead, provider string, part core.Part, need core.PartLevel) error {
-	return core.RequireLevel(native.conf, provider, part, need, native.rt.tr)
+	return core.RequireLevel(native.conf, provider, part, need, native.rt.tr, native.db.Reach() != nil)
 }
 
 // requireMailLevel is requireLevel for a mail: a draft needs less than a send.
@@ -51,13 +54,39 @@ func (c *agendaWriteCall) requireCalendarBeforeReread(ctx context.Context, event
 	if err != nil {
 		return err
 	}
-	if !slices.ContainsFunc(spaces.Accounts, func(account core.Compte) bool { return account.Parts.Chosen() }) {
+	if !slices.ContainsFunc(spaces.Accounts, func(account core.Compte) bool { return account.Parts.Chosen() || account.PartsError != nil }) {
 		return nil
 	}
 	c.event = event
-	system, _, err := c.routeProvider(ctx)
+	system, account, err := c.routeProvider(ctx)
 	if err != nil {
 		return err
 	}
+	// the reach first: what a level says must not tell whether an account outside it exists
+	if err := requireRoutedAccount(ctx, c.native, account); err != nil {
+		return err
+	}
 	return requireLevel(c.native, system, core.PartCalendar, core.LevelWrite)
+}
+
+// levelWarnings are what the owner is told of the levels, by `state`, `health` and `connection` alone. They name
+// accounts: a key with a reach is told none.
+func levelWarnings(native nativeRead) []string {
+	if native.conf == nil || native.db.Reach() != nil {
+		return nil
+	}
+	tr, path := native.rt.tr, platform.ConfigPath()
+	out := []string{}
+	for _, err := range core.UnreadableLevels(native.conf) {
+		out = append(out, tr.T("warn.config.level_unreadable", core.StringParam("chemin", path),
+			core.StringParam("error", err.Error())))
+	}
+	out = append(out, core.DifferingPartsWarnings(native.conf, path, tr)...)
+	parts, err := core.ProviderParts(native.conf, m365.Name)
+	verify, _ := native.conf.Value("approval", "verify")
+	if err == nil && parts.Chat == core.LevelOff && activeSystemOf(native.conf) == m365.Name &&
+		strings.EqualFold(strings.TrimSpace(verify), core.ApprovalVerifyNotes) {
+		out = append(out, tr.T("warn.config.chat_off_verify_notes", core.StringParam("chemin", path)))
+	}
+	return out
 }

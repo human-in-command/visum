@@ -52,8 +52,8 @@ func readBridgeReply(native nativeRead, thread int64) func(context.Context, int6
 // bridgeApproval verifies the approval of one bridge message: the stored row, or the failure to answer (a refusal
 // included, after the bridge answer was recorded).
 func bridgeApproval(native nativeRead, thread, message int64) (store.ApprovalRecord, error) {
-	if native.db.Reach() != nil { // a key with a reach cites the notes chat only (#794)
-		return store.ApprovalRecord{}, core.ScopedApprovalRefusal(native.rt.tr)
+	if core.ApprovalControlFor(native.db.Reach() != nil, core.ApprovalAskBridge) == core.ControlScopedBridge {
+		return scopedBridgeApproval(context.Background(), native, thread, message, false)
 	}
 	owner, err := bridgeSetting(native, "owner_channel", "owner_author")
 	if err != nil {
@@ -86,6 +86,30 @@ func bridgeApproval(native nativeRead, thread, message int64) (store.ApprovalRec
 	if refusal := core.BridgeApprovalRefusal(core.ApprovalCheck{Status: record.CheckStatus, Author: author},
 		thread, message, expected, tr); refusal != nil {
 		return store.ApprovalRecord{}, refusal
+	}
+	return record, nil
+}
+
+// scopedBridgeApproval verifies, for a key with a reach, the approval of one bridge message (#909): the owner's, in
+// their thread, recent and never used, claimed for this call; a dry run writes nothing.
+func scopedBridgeApproval(ctx context.Context, native nativeRead, thread, message int64,
+	dryRun bool) (store.ApprovalRecord, error) {
+	owner, err := bridgeSetting(native, "owner_channel", "owner_author")
+	if err != nil {
+		return store.ApprovalRecord{}, err
+	}
+	// outside the owner's thread: the one refusal, the bridge left unread, and no thread named
+	if _, outside := core.OutsideOwnerThreadWarning(thread, owner, native.rt.tr); outside {
+		return store.ApprovalRecord{}, core.ScopedApprovalRefusal(core.ApprovalAskBridge, native.rt.tr)
+	}
+	record, err := native.db.CheckScopedBridgeApproval(ctx, store.BridgeApprovalRequest{
+		ReadMessage: readBridgeReply(native, thread),
+		Thread:      thread, Message: message, Now: nowISO(native),
+		ExpectedAuthor: func() (string, error) { return bridgeSetting(native, "owner_author") },
+		Read:           readBridgeApproval(native, thread, message),
+	}, dryRun, native.rt.tr)
+	if err != nil {
+		return store.ApprovalRecord{}, err
 	}
 	return record, nil
 }

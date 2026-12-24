@@ -21,10 +21,10 @@ func TestLocks(t *testing.T) {
 		cal     string
 		wider   string
 	}{
-		{"as asked", asked, LockProvider, LockProvider, ""},
-		{"a send left granted", asked + " Mail.Send", LockVisum, LockProvider, "Mail.Send"},
-		{"a calendar write left granted", asked + " Calendars.ReadWrite", LockProvider, LockVisum, "Calendars.ReadWrite"},
-		{"a right nothing reads", asked + " Contacts.Read", LockProvider, LockProvider, "Contacts.Read"},
+		{"as asked", asked, LockToken, LockToken, ""},
+		{"a send left granted", asked + " Mail.Send", LockVisum, LockToken, "Mail.Send"},
+		{"a calendar write left granted", asked + " Calendars.ReadWrite", LockToken, LockVisum, "Calendars.ReadWrite"},
+		{"a right nothing reads", asked + " Contacts.Read", LockToken, LockToken, "Contacts.Read"},
 		{"an unknown right", asked + " Mail.Send.Shared", LockVisum, LockVisum, "Mail.Send.Shared"},
 		{"nothing told", "", LockVisum, LockVisum, ""},
 	} {

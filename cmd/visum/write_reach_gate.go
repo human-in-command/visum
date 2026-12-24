@@ -65,6 +65,10 @@ func writeTargetsOf(internal string, v *leafValues) (targets []writeTargetRef, r
 			add(targetMessage, strconv.FormatInt(n, 10))
 		}
 		refused = len(v.all("personne")) > 0
+	case "proposition decider":
+		if n := v.posInt(0); n != 0 {
+			add(targetProposal, strconv.FormatInt(n, 10))
+		}
 	case "proposition abandonner":
 		add(targetProposal, v.positionals...)
 	case "reagir":
@@ -201,14 +205,4 @@ func trialReachAccount(ctx context.Context, native nativeRead, asked string) (*c
 		return nil, core.WriteTargetFound(reach, false)
 	}
 	return &account, nil
-}
-
-// givenApprovalVerify is the `[approval] verify` that weighs an approval given with a command: the configured one,
-// and always the notes chat for a key with a reach, whose declared words would otherwise authorize the write. What
-// the owner already recorded (mandates, proposal answers) is weighed under the configured mode.
-func givenApprovalVerify(native nativeRead) string {
-	if native.db != nil && native.db.Reach() != nil {
-		return core.ApprovalVerifyNotes
-	}
-	return native.conf.Opt("approval", "verify")
 }

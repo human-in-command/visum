@@ -22,8 +22,7 @@ var confWarned sync.Map
 // confWarningsOf words what the loaded configuration holds that nothing reads (pure check, then the language's words).
 func confWarningsOf(conf *core.INIFile, tr *core.Translator) []string {
 	warnings := core.UnknownSettingWarnings(core.UnknownSettings(conf), platform.ConfigPath(), tr)
-	warnings = append(warnings, core.LegacyProviderWarnings(conf, platform.ConfigPath(), tr)...)
-	return append(warnings, core.DifferingPartsWarnings(conf, platform.ConfigPath(), tr)...)
+	return append(warnings, core.LegacyProviderWarnings(conf, platform.ConfigPath(), tr)...)
 }
 
 // confWarningsAfterGate are the warnings a call may be told once the client-key gate answered err: none when it refused

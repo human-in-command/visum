@@ -15,9 +15,10 @@ import (
 // withLevelsBlock lays the levels block on the data of `state`, and warns when the rights are wider than the levels.
 func withLevelsBlock(data core.Value, native nativeRead, warnings *[]string) core.Value {
 	tr := native.rt.tr
+	*warnings = append(*warnings, levelWarnings(native)...)
 	parts, err := core.ProviderParts(native.conf, m365.Name)
 	if err != nil || !parts.Chosen() || data.Kind != core.ValueObject {
-		return data // a configuration that cannot be read is told by the warnings and refused by the writes
+		return data // a level that cannot be read is told by the warnings above and refused by the writes
 	}
 	rights, _ := native.db.ConnectorRights(context.Background(), m365.Name, native.now, tr, native.rt.loc)
 	locks, wider := m365.Locks(parts, rights.Scopes)

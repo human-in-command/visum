@@ -25,7 +25,7 @@ func (r *reactRun) reactApprovalGate(ctx context.Context) (*core.ApprovalEvidenc
 		return nil, nil, 0, false
 	}
 	tr := r.native.rt.tr
-	plan, err := core.PlanApproval(givenApprovalVerify(r.native), r.native.conf.Opt("notification", "mode"),
+	plan, err := core.PlanApproval(r.native.conf.Opt("approval", "verify"), r.native.conf.Opt("notification", "mode"),
 		textOptPtr(r.v, "parole"), tr)
 	if err != nil {
 		gateRefusals, code, done := r.gateFailure(err)

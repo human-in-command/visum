@@ -33,7 +33,7 @@ func (r *sendRun) markOverride(ctx context.Context, c *sendCheck) (markSwitch, e
 		return markSwitch{refusals: out.Refusals}, nil
 	}
 	if !r.v.has("parole") {
-		_, err := core.PlanApproval(givenApprovalVerify(r.native), r.native.conf.Opt("notification", "mode"),
+		_, err := core.PlanApproval(r.native.conf.Opt("approval", "verify"), r.native.conf.Opt("notification", "mode"),
 			nil, tr)
 		var refused *core.RefusalsError
 		if errors.As(err, &refused) {
@@ -55,7 +55,7 @@ func (r *sendRun) markOverride(ctx context.Context, c *sendCheck) (markSwitch, e
 func (r *sendRun) simulatedOverrideApproval(ctx context.Context) (markSwitch, error) {
 	tr := r.native.rt.tr
 	reference := r.v.text("parole")
-	plan, err := core.PlanApproval(givenApprovalVerify(r.native), r.native.conf.Opt("notification", "mode"),
+	plan, err := core.PlanApproval(r.native.conf.Opt("approval", "verify"), r.native.conf.Opt("notification", "mode"),
 		&reference, tr)
 	var record store.ApprovalRecord
 	if err == nil {
@@ -79,7 +79,7 @@ func (r *sendRun) simulatedOverrideApproval(ctx context.Context) (markSwitch, er
 func (r *sendRun) overrideApproval(ctx context.Context) (markSwitch, error) {
 	tr := r.native.rt.tr
 	reference := r.v.text("parole")
-	plan, err := core.PlanApproval(givenApprovalVerify(r.native), r.native.conf.Opt("notification", "mode"),
+	plan, err := core.PlanApproval(r.native.conf.Opt("approval", "verify"), r.native.conf.Opt("notification", "mode"),
 		&reference, tr)
 	var record store.ApprovalRecord
 	if err == nil {

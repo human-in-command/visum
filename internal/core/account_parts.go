@@ -134,7 +134,8 @@ func joinLevels(levels []PartLevel) string {
 }
 
 // ProviderParts are the levels that hold for a connector whose accounts share one stored connection: for each part,
-// the narrowest level any of its accounts chose. A configuration that cannot be read is an error, never "no limit".
+// the narrowest level any of its accounts in use chose. A level of this connector that cannot be read is an error,
+// never "no limit".
 func ProviderParts(f *INIFile, provider string) (AccountParts, error) {
 	out := AccountParts{}
 	if f == nil {
@@ -144,39 +145,80 @@ func ProviderParts(f *INIFile, provider string) (AccountParts, error) {
 	if err != nil {
 		return out, err
 	}
-	for _, account := range spaces.Accounts {
-		if account.Provider == provider {
-			out = out.narrowest(account.Parts)
+	for _, account := range levelAccounts(spaces, provider) {
+		if account.PartsError != nil {
+			return AccountParts{}, account.PartsError
 		}
+		out = out.narrowest(account.Parts)
 	}
 	return out, nil
 }
 
-// DifferingPartsWarnings words, once per connector and part, accounts that share one connection and do not say the
-// same level: the narrowest holds for all of them, and the owner is told so.
-func DifferingPartsWarnings(f *INIFile, path string, tr *Translator) []string {
+// levelAccounts are the accounts of a connector whose keys count: those in use, neither paused nor in a paused space.
+// With none in use they all count: pausing everything never lifts a limit.
+func levelAccounts(spaces SpaceAccounts, provider string) []Compte {
+	paused := map[string]bool{}
+	for _, space := range spaces.Spaces {
+		paused[space.Slug] = !space.Active
+	}
+	all, used := []Compte{}, []Compte{}
+	for _, account := range spaces.Accounts {
+		if account.Provider != provider {
+			continue
+		}
+		all = append(all, account)
+		if account.Active && !paused[account.Space] {
+			used = append(used, account)
+		}
+	}
+	if len(used) == 0 {
+		return all
+	}
+	return used
+}
+
+// UnreadableLevels are the level keys that cannot be read, one error per account.
+func UnreadableLevels(f *INIFile) []error {
 	spaces, err := ReadSpaces(f)
 	if err != nil {
 		return nil // the command that reads the accounts refuses with the reason
 	}
+	var out []error
+	for _, account := range spaces.Accounts {
+		if account.PartsError != nil {
+			out = append(out, account.PartsError)
+		}
+	}
+	return out
+}
+
+// DifferingPartsWarnings words, once per connector, accounts that share one connection and do not say the same
+// levels: the narrowest holds for all of them, and the owner is told so.
+func DifferingPartsWarnings(f *INIFile, path string, tr *Translator) []string {
+	spaces, err := ReadSpaces(f)
+	if err != nil {
+		return nil
+	}
 	var out []string
 	for _, descriptor := range ConnectorCatalog {
+		accounts, slugs, differ := levelAccounts(spaces, descriptor.Name), []string{}, []string{}
 		for _, part := range descriptor.LevelParts {
-			holds := AccountParts{}
-			said, accounts := map[PartLevel]bool{}, []string{}
-			for _, account := range spaces.Accounts {
-				if account.Provider != descriptor.Name {
-					continue
-				}
-				accounts = append(accounts, account.Slug)
+			holds, said := AccountParts{}, map[PartLevel]bool{}
+			for _, account := range accounts {
 				said[account.Parts.Level(part)] = true
 				holds = holds.narrowest(account.Parts)
 			}
 			if len(said) > 1 {
-				out = append(out, tr.T("warn.config.levels_differ", StringParam("part", string(part)),
-					StringParam("accounts", strings.Join(accounts, ", ")), StringParam("connector", descriptor.Name),
-					StringParam("level", string(holds.Level(part))), StringParam("chemin", path)))
+				differ = append(differ, string(part)+" = "+string(holds.Level(part)))
 			}
+		}
+		for _, account := range accounts {
+			slugs = append(slugs, account.Slug)
+		}
+		if len(differ) > 0 {
+			out = append(out, tr.T("warn.config.levels_differ", StringParam("accounts", strings.Join(slugs, ", ")),
+				StringParam("connector", descriptor.Name), StringParam("levels", strings.Join(differ, ", ")),
+				StringParam("chemin", path)))
 		}
 	}
 	return out
@@ -186,11 +228,15 @@ func DifferingPartsWarnings(f *INIFile, path string, tr *Translator) []string {
 const CodePartLevel = "part_level"
 
 // RequireLevel refuses a use of a part that needs more than the level chosen for the accounts of a connector, naming
-// the keys that say so. It reads the configuration alone, never the rights of a token: a token may hold more than what
+// the keys that say so. bare is for a caller whose key has a reach: it is told the part and the level, never an account
+// nor a section it may not know of. It reads the configuration alone, never the rights of a token: a token may hold more than what
 // was chosen. A configuration that cannot be read refuses.
-func RequireLevel(f *INIFile, provider string, part Part, need PartLevel, tr *Translator) error {
+func RequireLevel(f *INIFile, provider string, part Part, need PartLevel, tr *Translator, bare bool) error {
 	holds, err := ProviderParts(f, provider)
 	if err != nil {
+		if bare {
+			return &AppError{Code: CodeConfigInvalid, Reason: tr.T("msg.levels.unreadable_bare")}
+		}
 		return &AppError{Code: CodeConfigInvalid, Reason: err.Error()}
 	}
 	if holds.Allows(part, need) {
@@ -201,8 +247,8 @@ func RequireLevel(f *INIFile, provider string, part Part, need PartLevel, tr *Tr
 		return &AppError{Code: CodeConfigInvalid, Reason: err.Error()}
 	}
 	keys := []string{}
-	for _, account := range spaces.Accounts {
-		if account.Provider == provider && !account.Parts.Allows(part, need) {
+	for _, account := range levelAccounts(spaces, provider) {
+		if !account.Parts.Allows(part, need) {
 			keys = append(keys, "[compte."+account.Slug+"] "+string(part))
 		}
 	}
@@ -213,6 +259,10 @@ func RequireLevel(f *INIFile, provider string, part Part, need PartLevel, tr *Tr
 	params := []Param{StringParam("keys", strings.Join(keys, ", ")), StringParam("part", string(part)),
 		StringParam("level", string(holds.Level(part))), StringParam("need", string(need)),
 		StringParam("connector", provider)}
+	if bare {
+		return &AppError{Code: CodePartLevel, Reason: tr.T("msg.levels.refused_bare", params...),
+			Fix: tr.T(fix+"_bare", params...)}
+	}
 	return &AppError{Code: CodePartLevel, Reason: tr.T("msg.levels.refused", params...), Fix: tr.T(fix, params...)}
 }
 

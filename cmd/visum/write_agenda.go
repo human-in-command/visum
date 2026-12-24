@@ -137,10 +137,10 @@ func (c *agendaWriteCall) resolveProviderAndChannel() (int, bool) {
 		return c.fail(err), true
 	}
 	c.provider, c.accountCfg = prov, cfg
-	if err := requireLevel(c.native, prov, core.PartCalendar, core.LevelWrite); err != nil {
+	if err := requireRoutedAccount(ctx, c.native, cfg); err != nil { // the reach before the level
 		return c.fail(err), true
 	}
-	if err := requireRoutedAccount(ctx, c.native, cfg); err != nil {
+	if err := requireLevel(c.native, prov, core.PartCalendar, core.LevelWrite); err != nil {
 		return c.fail(err), true
 	}
 	if err := unusableConnector(c.native, prov, c.trial); err != nil {

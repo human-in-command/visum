@@ -31,6 +31,7 @@ type Environment struct {
 	Transport  http.RoundTripper
 	Translator *core.Translator
 	Sleep      func(ctx context.Context, pause time.Duration) error // nil waits for real
+	Reached    bool                                                 // the caller has a reach: a refusal names no account
 }
 
 // NewClient is the HTTP client of an adapter in this environment. The adapter gives its own bounds and retry policy;

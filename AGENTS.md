@@ -55,6 +55,7 @@ Before a development or maintenance task, pick the guides that apply and read th
 | [workflow.md](AGENT_GUIDES/workflow.md) | issues, worktrees, branches, pull requests, CI, leak gate, change discipline |
 | [deployment.md](AGENT_GUIDES/deployment.md) | install, schedule, run, back up, or upgrade on Linux, macOS, Windows, Docker |
 | [release.md](AGENT_GUIDES/release.md) | versions, release notes, `changelog.json`, tags, binaries, GHCR image |
+| [agent-trials.md](AGENT_GUIDES/agent-trials.md) | trials played by agents before a stable version, with their acceptance criteria |
 | [security.md](AGENT_GUIDES/security.md) | guardrails, pre-flight, approvals, secrets, attachments, vulnerability disclosure |
 | [connectors.md](AGENT_GUIDES/connectors.md) | connectors, multi-account routing, adding a provider |
 

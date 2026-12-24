@@ -238,6 +238,7 @@ func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leaf
 		}
 		warnings = imported
 	}
+	warnings = append(warnings, levelWarnings(native)...)
 	vaultAccount := core.VaultAccountSlug(target.Account)
 	checkURL := func(raw string) error {
 		_, err := connectors.CheckURL(raw, tr)
@@ -358,7 +359,7 @@ func finishNativeSignIn(ctx context.Context, native nativeRead, internal, provid
 	if includeSend {
 		data.Set("envoi", core.StringValue(res.Send))
 	}
-	return succeed(native, internal, core.ObjectValue(data), nil, wantJSON, stdout, stderr)
+	return succeed(native, internal, core.ObjectValue(data), levelWarnings(native), wantJSON, stdout, stderr)
 }
 
 // m365ConnectionRights is the `droits` object of the Microsoft 365 connection answers: validity, expiry,

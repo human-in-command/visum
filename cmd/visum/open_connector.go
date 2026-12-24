@@ -80,6 +80,7 @@ func openConnector(db *store.DB, registry *connectors.Registry, name string, acc
 		}
 	}
 	env = withTransport(env)
+	env.Reached = db.Reach() != nil
 	env.Account = core.VaultAccountSlug(account)
 	vault := store.NewVault(db, env.Account)
 	env.Secrets, env.Tokens = vault, vault

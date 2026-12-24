@@ -16,12 +16,12 @@ func TestARowNotShownAnswersAsAMissingOne(t *testing.T) {
 	for _, table := range []string{OwnedPreflight, OwnedProposal} {
 		row := Designation{Table: table, ID: 7}
 		// a target: the verb answers it as not found
-		if err := UseRefusal(row, other, true, false, false, by, tr); err != nil {
+		if err := UseRefusal(row, other, true, false, false, by, ApprovalAskBridge, tr); err != nil {
 			t.Errorf("%s target: got %v", table, err)
 		}
 		// an approval: one refusal, whether the row is there or not
-		there := UseRefusal(row, other, true, false, true, by, tr)
-		missing := UseRefusal(row, RowCreator{}, false, false, true, by, tr)
+		there := UseRefusal(row, other, true, false, true, by, ApprovalAskBridge, tr)
+		missing := UseRefusal(row, RowCreator{}, false, false, true, by, ApprovalAskBridge, tr)
 		if there == nil || missing == nil || there.Error() != missing.Error() {
 			t.Fatalf("%s cited: there %v, missing %v", table, there, missing)
 		}
@@ -29,7 +29,7 @@ func TestARowNotShownAnswersAsAMissingOne(t *testing.T) {
 			t.Errorf("%s cited: the label is named: %v", table, there)
 		}
 		var refusals, scoped *RefusalsError
-		if !errors.As(there, &refusals) || !errors.As(ScopedApprovalRefusal(tr), &scoped) ||
+		if !errors.As(there, &refusals) || !errors.As(ScopedApprovalRefusal(ApprovalAskBridge, tr), &scoped) ||
 			refusals.Refusals[0].Code != scoped.Refusals[0].Code || refusals.Refusals[0].Reason != scoped.Refusals[0].Reason {
 			t.Errorf("%s cited: not the one refusal of an approval: %v", table, there)
 		}
@@ -42,19 +42,19 @@ func TestARowShownKeepsItsRefusal(t *testing.T) {
 	row := Designation{Table: OwnedProposal, ID: 7}
 	for _, cited := range []bool{false, true} {
 		var refusals *RefusalsError
-		err := UseRefusal(row, RowCreator{KeyID: 3, Label: "Alpha"}, true, true, cited, by, tr)
+		err := UseRefusal(row, RowCreator{KeyID: 3, Label: "Alpha"}, true, true, cited, by, ApprovalAskBridge, tr)
 		if !errors.As(err, &refusals) || refusals.Refusals[0].Code != CodeCreatedByAnotherKey ||
 			!strings.Contains(refusals.Refusals[0].Reason, "Alpha") {
 			t.Errorf("cited=%v: got %v", cited, err)
 		}
-		if err := UseRefusal(row, RowCreator{KeyID: 4}, true, true, cited, by, tr); err != nil {
+		if err := UseRefusal(row, RowCreator{KeyID: 4}, true, true, cited, by, ApprovalAskBridge, tr); err != nil {
 			t.Errorf("own row, cited=%v: got %v", cited, err)
 		}
-		if err := UseRefusal(row, RowCreator{}, false, true, cited, by, tr); err != nil {
+		if err := UseRefusal(row, RowCreator{}, false, true, cited, by, ApprovalAskBridge, tr); err != nil {
 			t.Errorf("missing row without a reach, cited=%v: got %v", cited, err)
 		}
 	}
-	if err := UseRefusal(row, RowCreator{}, false, false, true, KeyCaller{}, tr); err != nil {
+	if err := UseRefusal(row, RowCreator{}, false, false, true, KeyCaller{}, ApprovalAskBridge, tr); err != nil {
 		t.Errorf("no key: got %v", err)
 	}
 }

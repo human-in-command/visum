@@ -56,7 +56,7 @@ func runHealth(argv []string, req request, prog0 string, stdout, stderr io.Write
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	code = succeed(native, internal, value, healthWarnings(native), wantJSON, stdout, stderr)
+	code = succeed(native, internal, value, append(healthWarnings(native), levelWarnings(native)...), wantJSON, stdout, stderr)
 	if code == exitOK && report.Degraded {
 		return exitHealthDegraded
 	}

@@ -37,7 +37,12 @@ func TestAccountPartsRefuseWhatDoesNotExist(t *testing.T) {
 		{"connector without levels", "provider = gmail\nmail = read\n", "[compte.alpha] mail"},
 		{"part the connector lacks", "provider = imap\nchat = off\n", "[compte.alpha] chat"},
 	} {
-		_, err := ReadSpaces(partsFile(t, "[compte.alpha]\n"+one.text))
+		f := partsFile(t, "[compte.alpha]\n"+one.text)
+		spaces, err := ReadSpaces(f)
+		if err != nil {
+			t.Fatalf("%s: the other connectors go on: %v", one.name, err)
+		}
+		_, err = ProviderParts(f, spaces.Accounts[0].Provider)
 		if err == nil || !strings.Contains(err.Error(), one.key) {
 			t.Errorf("%s: error %v does not name %s", one.name, err, one.key)
 		}
@@ -78,8 +83,8 @@ func TestAccountsSharingAConnectionHoldTheNarrowestLevel(t *testing.T) {
 		t.Fatalf("%+v, want %+v", got, want)
 	}
 	warnings := DifferingPartsWarnings(f, "assistant.ini", englishTranslator(t))
-	if len(warnings) != 2 {
-		t.Fatalf("one warning per part that differs: %v", warnings)
+	if len(warnings) != 1 {
+		t.Fatalf("one warning for the connector: %v", warnings)
 	}
 }
 

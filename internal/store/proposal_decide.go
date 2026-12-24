@@ -57,8 +57,11 @@ func (d *DB) ProposalDecisionFactsOf(ctx context.Context, id int64) (ProposalDec
 }
 
 // ApprovalUsed says whether an approval already backs an answer, a mail send or another gated write
-// (`parole_deja_utilisee`, #742): an approval serves once.
+// (`parole_deja_utilisee`, #742): an approval serves once. The claim this call made for a key with a reach is its own.
 func (d *DB) ApprovalUsed(ctx context.Context, approvalID int64) (bool, error) {
+	if d.scopedClaims[approvalID] {
+		return false, nil
+	}
 	used := false
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		claimed, err := approvalClaimedOnConn(ctx, c, approvalID)

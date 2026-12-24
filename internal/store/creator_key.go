@@ -56,7 +56,8 @@ func (d *DB) rowShownOnConn(ctx context.Context, c *sql.Conn, row core.Designati
 }
 
 // requireCreatorOnConn refuses the caller a row it may not use (core.UseRefusal).
-func (d *DB) requireCreatorOnConn(ctx context.Context, c *sql.Conn, row core.Designation, cited bool) error {
+func (d *DB) requireCreatorOnConn(ctx context.Context, c *sql.Conn, row core.Designation, cited bool,
+	step core.ApprovalStep) error {
 	if d.keyCaller.Unrestricted() {
 		return nil
 	}
@@ -68,7 +69,7 @@ func (d *DB) requireCreatorOnConn(ctx context.Context, c *sql.Conn, row core.Des
 	if err != nil {
 		return err
 	}
-	return core.UseRefusal(row, creator, found, shown, cited, d.keyCaller, d.keyTr)
+	return core.UseRefusal(row, creator, found, shown, cited, d.keyCaller, step, d.keyTr)
 }
 
 // RequireCreator refuses the caller the use of a pre-flight or a proposal another key created.
@@ -77,17 +78,36 @@ func (d *DB) RequireCreator(ctx context.Context, table string, id int64) error {
 		return nil
 	}
 	return d.readConn(ctx, func(c *sql.Conn) error {
-		return d.requireCreatorOnConn(ctx, c, core.Designation{Table: table, ID: id}, false)
+		return d.requireCreatorOnConn(ctx, c, core.Designation{Table: table, ID: id}, false, core.ApprovalDeclare)
+	})
+}
+
+// RequireDecidable refuses the caller the answer to a proposal it may not decide (core.MayDecideProposal). One that is
+// not there or that the reach does not show is left to the gate of the targets and to the verb, which answer both as
+// missing.
+func (d *DB) RequireDecidable(ctx context.Context, id int64) error {
+	row := core.Designation{Table: core.OwnedProposal, ID: id}
+	return d.readConn(ctx, func(c *sql.Conn) error {
+		creator, found, err := creatorOnConn(ctx, c, row)
+		if err != nil || !found || core.MayDecideProposal(creator.KeyID, d.keyCaller, d.reach != nil) {
+			return err
+		}
+		shown, err := d.rowShownOnConn(ctx, c, row)
+		if err != nil || !shown {
+			return err
+		}
+		return core.NewRefusals(core.DecisionRefusal(row, creator, d.reach != nil, d.keyTr))
 	})
 }
 
 // requireDesignatedOnConn refuses an approval whose texts name a pre-flight or a proposal the caller may not use.
-func (d *DB) requireDesignatedOnConn(ctx context.Context, c *sql.Conn, texts ...string) error {
+func (d *DB) requireDesignatedOnConn(ctx context.Context, c *sql.Conn, step core.ApprovalStep,
+	texts ...string) error {
 	if d.keyCaller.Unrestricted() {
 		return nil
 	}
 	for _, row := range core.DesignatedRows(texts...) {
-		if err := d.requireCreatorOnConn(ctx, c, row, true); err != nil {
+		if err := d.requireCreatorOnConn(ctx, c, row, true, step); err != nil {
 			return err
 		}
 	}
@@ -110,7 +130,7 @@ func (d *DB) requireNotesDesignationsOnConn(ctx context.Context, c *sql.Conn, me
 			texts = append(texts, rowString(replied, "corps_texte"))
 		}
 	}
-	return d.requireDesignatedOnConn(ctx, c, texts...)
+	return d.requireDesignatedOnConn(ctx, c, core.ApprovalCheckNotes, texts...)
 }
 
 // RequireBridgeDesignations is requireDesignatedOnConn for a message of the control bridge. The stored approval keeps
@@ -140,7 +160,9 @@ func (d *DB) RequireBridgeDesignations(ctx context.Context, req BridgeApprovalRe
 			texts = append(texts, replied.Words())
 		}
 	}
-	return d.readConn(ctx, func(c *sql.Conn) error { return d.requireDesignatedOnConn(ctx, c, texts...) })
+	return d.readConn(ctx, func(c *sql.Conn) error {
+		return d.requireDesignatedOnConn(ctx, c, core.ApprovalAskBridge, texts...)
+	})
 }
 
 // RequireDesignated refuses an approval, given in these words, that names a pre-flight or a proposal the caller may
@@ -149,7 +171,7 @@ func (d *DB) RequireDesignated(ctx context.Context, words string) error {
 	if d.keyCaller.Unrestricted() {
 		return nil
 	}
-	return d.readConn(ctx, func(c *sql.Conn) error { return d.requireDesignatedOnConn(ctx, c, words) })
+	return d.readConn(ctx, func(c *sql.Conn) error { return d.requireDesignatedOnConn(ctx, c, core.ApprovalDeclare, words) })
 }
 
 // CreatorLabel is the label of the key that created a pre-flight or a proposal, "" when none did.
