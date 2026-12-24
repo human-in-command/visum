@@ -338,8 +338,9 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "style validate", verb: styleValidateLeaf, class: core.ClassGovernance, effect: effectGovernance},
 		{path: "to-handle", name: "a-traiter", run: runToHandle, args: toHandleCommandDecl, class: core.ClassRead, effect: effectRead, mcp: mcpShort, reach: true},
 
-		{path: "topic list", verb: topicListLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "topic list", verb: topicListLeaf, class: core.ClassRead, effect: effectRead, reach: true},
 		{path: "topic repo", verb: topicRepoLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "topic scope", verb: topicScopeLeaf, class: core.ClassGovernance, effect: effectGovernance},
 		{path: "topic set", verb: topicSetLeaf, class: core.ClassDraft, effect: effectLocal},
 
 		{path: "wakeup close", verb: wakeupCloseDecl, class: core.ClassDraft, effect: effectLocal, reach: true, ownPath: true},

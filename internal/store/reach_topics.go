@@ -1,0 +1,76 @@
+// The topics of a client key's reach on the connection (#929): core.TopicInReach decides each once per installation,
+// into a TEMP table that the two conditions read, one to name a topic and one to show it.
+
+//nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	"github.com/human-in-command/visum/internal/core"
+)
+
+const reachSubjectTable = "visum_reach_sujet"
+
+// reachOwnTopics are the topics whose rules and notes the reach reads.
+const reachOwnTopics = "(SELECT id FROM temp." + reachSubjectTable + " WHERE propre=1)"
+
+// reachTopicCondition keeps a row of `sujet` the call may name, alias naming it in the query. Every lookup of a topic
+// by what was typed takes it, so one the reach may not name answers as one that does not exist.
+func (d *DB) reachTopicCondition(alias string) string {
+	if d.reach == nil {
+		return "1=1"
+	}
+	return alias + ".id IN (SELECT id FROM temp." + reachSubjectTable + ")"
+}
+
+// reachTopicListed keeps a row of `sujet` the call may be shown unasked.
+func (d *DB) reachTopicListed(alias string) string {
+	if d.reach == nil {
+		return "1=1"
+	}
+	return alias + ".id IN (SELECT id FROM temp." + reachSubjectTable + " WHERE montre=1)"
+}
+
+// namedTopic cuts a query of `sujet` that already has a condition to the topics the call may name.
+func (d *DB) namedTopic() string {
+	return " AND " + d.reachTopicCondition("sujet")
+}
+
+// cutTopicsOnConn fills the table of the topics of the reach, once the messages are cut.
+func (d *DB) cutTopicsOnConn(ctx context.Context, c *sql.Conn) error {
+	attached := map[int64][]int64{}
+	links, err := rowMap(ctx, c, "SELECT sujet_id, espace_id FROM main.sujet_espace")
+	if err != nil {
+		return fmt.Errorf("read the spaces of the topics: %w", err)
+	}
+	for _, row := range links {
+		id := mustInt(row, "sujet_id")
+		attached[id] = append(attached[id], mustInt(row, "espace_id"))
+	}
+	topics, err := rowMap(ctx, c, "SELECT s.id, EXISTS (SELECT 1 FROM temp.message m WHERE m.sujet_id=s.id AND "+
+		unsealedMessageCondition("m")+") AS ici, EXISTS (SELECT 1 FROM main.message a WHERE a.sujet_id=s.id) AS pris "+
+		"FROM main.sujet s")
+	if err != nil {
+		return fmt.Errorf("read the use of the topics: %w", err)
+	}
+	if _, err := c.ExecContext(ctx, "CREATE TEMP TABLE "+reachSubjectTable+
+		" (id INTEGER PRIMARY KEY, montre INTEGER NOT NULL, propre INTEGER NOT NULL)"); err != nil {
+		return fmt.Errorf("cut the topics to the reach: %w", err)
+	}
+	for _, row := range topics {
+		id := mustInt(row, "id")
+		access := core.TopicInReach(core.TopicFacts{Attached: attached[id], UsedHere: mustInt(row, "ici") != 0,
+			Used: mustInt(row, "pris") != 0}, d.reach.Spaces)
+		if !access.Named {
+			continue
+		}
+		if _, err := c.ExecContext(ctx, "INSERT INTO temp."+reachSubjectTable+" (id, montre, propre) VALUES (?,?,?)",
+			id, access.Listed, access.Own); err != nil {
+			return fmt.Errorf("cut the topics to the reach: %w", err)
+		}
+	}
+	return nil
+}

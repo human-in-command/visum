@@ -31,6 +31,7 @@ var (
 		"follow_rule_actives", "fusion_personne_absorbe", "historique_l", "identite_val", "lien_objet", "lien_valeur",
 		"message_auteur", "message_canal", "message_conv", "message_destinataire_m", "message_destinataire_p", "message_destinataire_u",
 		"message_dossier", "message_emetteur_i", "message_reaction_m", "message_reporte", "message_statut_i", "message_statut_m",
+		"message_sujet",
 		"note_objet", "piece_fichier_piece", "preflight_envoi", "preflight_etat", "qualification_differee_active",
 		"qualification_differee_pers", "reunion_decision_cle", "reunion_decision_evt", "rule_origine",
 		"rule_shown_proposition", "rule_shown_rule", "rule_target_rule", "signal_apprentissage_etat",
@@ -49,7 +50,7 @@ var (
 		"personne_distincte", "rule", "rule_shown", "embedding_objet", "embedding_passage", "rule_target", "wake_pace",
 		"qualification_differee", "client_key", "piece_fichier", "parole_usage",
 		"client_key_reach", "mail_mark", "message_claim", "wake_subscription", "client_key_wake",
-		"client_key_checkpoint"}
+		"client_key_checkpoint", "sujet_espace"}
 )
 
 // fixedNow is the clock of the migrations under test.
@@ -235,8 +236,8 @@ func assertShape(t *testing.T, db *sql.DB) {
 	assertNames(t, "views", names(t, db, "SELECT name FROM sqlite_master WHERE type='view' ORDER BY name"), wantViews)
 	assertNames(t, "triggers", names(t, db, "SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY name"),
 		wantTriggers)
-	if len(wantIndexes) != 58 || len(wantViews) != 6 || len(wantTriggers) != 11 {
-		t.Errorf("expected shape: %d indexes, %d views, %d triggers; want 58, 6, 11", len(wantIndexes),
+	if len(wantIndexes) != 59 || len(wantViews) != 6 || len(wantTriggers) != 11 {
+		t.Errorf("expected shape: %d indexes, %d views, %d triggers; want 59, 6, 11", len(wantIndexes),
 			len(wantViews), len(wantTriggers))
 	}
 	if got := queryInt(t, db, "PRAGMA foreign_keys"); got != 1 {

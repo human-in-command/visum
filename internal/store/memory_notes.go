@@ -17,13 +17,14 @@ import (
 
 // TopicLine is one known topic (`topic list`, sujet_lister).
 type TopicLine struct {
-	ID             int64   `json:"id"`
-	Slug           string  `json:"slug"`
-	Caption        string  `json:"caption"`
-	Scope          string  `json:"scope"`
-	Repo           *string `json:"repo"`
-	TrackerProject *string `json:"tracker_project"`
-	Keywords       *string `json:"keywords"`
+	ID             int64    `json:"id"`
+	Slug           string   `json:"slug"`
+	Caption        string   `json:"caption"`
+	Scope          string   `json:"scope"`
+	Repo           *string  `json:"repo"`
+	TrackerProject *string  `json:"tracker_project"`
+	Keywords       *string  `json:"keywords"`
+	Spaces         []string `json:"spaces"` // the slugs of the spaces it is attached to, none for a shared one
 }
 
 // TopicListResult is the answer of `topic list`.
@@ -31,15 +32,25 @@ type TopicListResult struct {
 	Topics []TopicLine `json:"topics"`
 }
 
-// TopicList is `topic list` (sujet_lister), optionally restricted to one scope
-// (perimetre).
+// TopicList is the topics a command may be asked about by name or number, optionally restricted to one scope
+// (perimetre): all of them without a reach, else those the reach may name.
 func (d *DB) TopicList(ctx context.Context, scope string) (TopicListResult, error) {
+	return d.topics(ctx, scope, d.reachTopicCondition("s"))
+}
+
+// ListedTopics is `topic list` (sujet_lister): the topics of TopicList a reach is shown unasked.
+func (d *DB) ListedTopics(ctx context.Context, scope string) (TopicListResult, error) {
+	return d.topics(ctx, scope, d.reachTopicListed("s"))
+}
+
+// topics reads the topics a condition on `sujet s` keeps, each with the spaces it is attached to that the call reads.
+func (d *DB) topics(ctx context.Context, scope, condition string) (TopicListResult, error) {
 	result := TopicListResult{Topics: []TopicLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		query := "SELECT s.*, d.nom AS depot_nom FROM sujet s LEFT JOIN depot d ON d.id=s.depot_id"
+		query := "SELECT s.*, d.nom AS depot_nom FROM sujet s LEFT JOIN depot d ON d.id=s.depot_id WHERE " + condition
 		args := []any{}
 		if scope != "" {
-			query += " WHERE s.perimetre=?"
+			query += " AND s.perimetre=?"
 			args = append(args, scope)
 		}
 		query += " ORDER BY s.slug"
@@ -47,9 +58,14 @@ func (d *DB) TopicList(ctx context.Context, scope string) (TopicListResult, erro
 		if err != nil {
 			return err
 		}
+		spaces, err := topicSpacesOnConn(ctx, c)
+		if err != nil {
+			return err
+		}
 		for _, row := range rows {
 			result.Topics = append(result.Topics, TopicLine{
-				ID: mustInt(row, "id"), Slug: rowString(row, "slug"), Caption: rowString(row, "libelle"),
+				Spaces: spaces[mustInt(row, "id")],
+				ID:     mustInt(row, "id"), Slug: rowString(row, "slug"), Caption: rowString(row, "libelle"),
 				Scope: rowString(row, "perimetre"), Repo: textPtr(row, "depot_nom"),
 				TrackerProject: textPtr(row, "projet_tracker"), Keywords: textPtr(row, "mots_cles"),
 			})

@@ -231,6 +231,16 @@ visum rule list --client-key "$WORK_KEY"     # non ; les deux réponses prévien
 visum note list --client-key "$WORK_KEY"     # seulement les notes sur ce que l'agent pro atteint
 ```
 
+Les sujets sont communs : chaque agent peut classer sous n'importe lequel, par son nom exact. `topic list` montre à un agent les sujets de ses espaces, ceux que portent ses messages et ceux que personne n'a encore utilisés. Pour réserver un sujet à certains agents, le titulaire le rattache à leurs espaces ; pour les autres, il n'existe alors plus :
+
+```bash
+visum topic scope flat-lease --space home --approval "said in the kitchen, 24/12" --client-key "$OWNER_KEY"
+visum topic list --client-key "$HOME_KEY"    # flat-lease, avec son espace
+visum topic list --client-key "$WORK_KEY"    # flat-lease n'y est pas
+```
+
+`--clear` à la place de `--space` le rend de nouveau commun.
+
 ## 9. Arrêter un agent, ou tout
 
 Essaie-les sur la base d'essai. En réel, n'en lance une que quand le titulaire en a besoin : la dernière met l'agent perso dehors.

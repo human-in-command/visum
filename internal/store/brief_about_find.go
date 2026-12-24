@@ -73,7 +73,7 @@ func (r *aboutRun) peopleNamed(text string) ([]AboutPersonRef, error) {
 
 // topicIDs is the topics whose slug or label is the subject (`_sujets`).
 func (r *aboutRun) topicIDs() ([]int64, error) {
-	rows, err := rowMap(r.ctx, r.c, "SELECT id, slug, libelle FROM sujet WHERE "+r.db.reachTopicCondition("sujet"))
+	rows, err := rowMap(r.ctx, r.c, "SELECT id, slug, libelle FROM sujet WHERE "+r.db.reachTopicListed("sujet"))
 	if err != nil {
 		return nil, err
 	}
@@ -322,7 +322,7 @@ func (r *aboutRun) knownNames() ([]string, error) {
 	for _, row := range rows {
 		names = append(names, rowString(row, "nom"))
 	}
-	topics, err := rowMap(r.ctx, r.c, "SELECT libelle FROM sujet WHERE "+r.db.reachTopicCondition("sujet"))
+	topics, err := rowMap(r.ctx, r.c, "SELECT libelle FROM sujet WHERE "+r.db.reachTopicListed("sujet"))
 	if err != nil {
 		return nil, err
 	}

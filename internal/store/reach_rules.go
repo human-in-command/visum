@@ -20,14 +20,11 @@ const (
 	reachTargetTable = "visum_reach_cible"
 )
 
-// reachTopicFiled keeps a topic a message in reach is filed under.
-const reachTopicFiled = "(SELECT sujet_id FROM temp.message WHERE sujet_id IS NOT NULL)"
-
 // reachNoteObjects says, for each object a note may be about (core.ScopeTables), when the reach shows it.
 var reachNoteObjects = []struct{ table, seen string }{
 	{"personne", "+t.objet_id IN " + reachPeople},
 	{"dossier", "+t.objet_id IN (SELECT dossier_id FROM temp.message WHERE dossier_id IS NOT NULL)"},
-	{"sujet", "+t.objet_id IN " + reachTopicFiled},
+	{"sujet", "+t.objet_id IN " + reachOwnTopics},
 	{"message", "+t.objet_id IN (SELECT id FROM temp.message)"},
 	{"canal", "+t.objet_id IN " + reachChannels},
 	{"piece", "+t.objet_id IN (SELECT id FROM temp.piece)"},
@@ -74,9 +71,8 @@ func (d *DB) reachSeenTargetsOnConn(ctx context.Context, c *sql.Conn) (core.Rule
 		{&seen.Person, "SELECT id FROM temp." + reachPersonTable},
 		{&seen.Group, "SELECT DISTINCT groupe_id FROM main.groupe_membre WHERE valide_au IS NULL AND personne_id IN " +
 			reachPeople + " AND personne_id NOT IN (SELECT id FROM main.personne WHERE est_titulaire=1)"},
-		// each topic and case a rule names is looked up on its own, which stops at the first message in reach
-		{&seen.Topic, "SELECT t.sujet_id FROM (SELECT DISTINCT sujet_id FROM main.rule_target WHERE sujet_id IS NOT NULL) t " +
-			"WHERE EXISTS (SELECT 1 FROM temp.message m WHERE m.sujet_id=t.sujet_id)"},
+		{&seen.Topic, "SELECT id FROM temp." + reachSubjectTable + " WHERE propre=1"},
+		// each case a rule names is looked up on its own, which stops at the first message in reach
 		{&seen.Case, "SELECT t.dossier_id FROM (SELECT DISTINCT dossier_id FROM main.rule_target WHERE dossier_id " +
 			"IS NOT NULL) t WHERE EXISTS (SELECT 1 FROM temp.message m WHERE m.dossier_id=t.dossier_id)"},
 		{&seen.Message, "SELECT DISTINCT t.message_id FROM main.rule_target t JOIN temp.message m ON m.id=t.message_id"},
@@ -158,25 +154,6 @@ func reachShownTargets(rows []map[string]any, seen core.RuleTargetSet) ([]int64,
 		shown = append(shown, mustInt(row, "id"))
 	}
 	return shown, true
-}
-
-// NamedRuleTopics are the topics a rule list may be asked about by name or number: under a reach, those the call may
-// name (namedTopic), so that one carried only out of reach answers as one that does not exist.
-func (d *DB) NamedRuleTopics(ctx context.Context, topics []TopicLine) ([]TopicLine, error) {
-	if d.reach == nil {
-		return topics, nil
-	}
-	named := []TopicLine{}
-	for _, topic := range topics {
-		found, err := d.countsSome(ctx, "SELECT COUNT(*) FROM sujet WHERE id=?"+d.namedTopic(), topic.ID)
-		if err != nil {
-			return nil, err
-		}
-		if found {
-			named = append(named, topic)
-		}
-	}
-	return named, nil
 }
 
 // ReachNamesGroup says a key may name this group: under a reach, one the reach shows a current member of other than

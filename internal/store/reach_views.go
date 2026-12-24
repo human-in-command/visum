@@ -54,6 +54,8 @@ func proposalInReach(column string) string {
 //
 // The other tables that point at a conversation, a message, an account or a space stay unshadowed, each for a reason
 // checked against the reach-aware commands (the command table of cmd/visum):
+//   - sujet_espace: the spaces of a topic (visum#929), read by cutTopicsOnConn to decide which topics the reach
+//     names; `topic list` shows their names through the cut `espace`.
 //   - curseur: read by them only for installation-wide cursors (previous checkpoint, last learning maintenance,
 //     first creation date) and, in `state`, the section names of the configured notes chat; nothing of a
 //     conversation.
@@ -176,7 +178,7 @@ func reachDropStatements() []string {
 		stmts = append(stmts, "DROP VIEW IF EXISTS temp."+v.table)
 	}
 	for _, t := range []string{reachSpaceTable, reachAccountTable, reachChannelTable, reachEventTable, reachPersonTable,
-		reachCaseTable, reachRuleTable, reachTargetTable, reachKeyTable} {
+		reachCaseTable, reachRuleTable, reachTargetTable, reachKeyTable, reachSubjectTable} {
 		stmts = append(stmts, "DROP TABLE IF EXISTS temp."+t)
 	}
 	return stmts
@@ -251,6 +253,9 @@ func (d *DB) installReachOnConn(ctx context.Context, c *sql.Conn) error {
 		if _, err := c.ExecContext(ctx, stmt); err != nil {
 			return fmt.Errorf("cut the call to its reach: %s: %w", firstLine(stmt), err)
 		}
+	}
+	if err := d.cutTopicsOnConn(ctx, c); err != nil {
+		return err
 	}
 	if err := d.cutRulesOnConn(ctx, c); err != nil {
 		return err
