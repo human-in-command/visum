@@ -8,6 +8,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
@@ -314,6 +315,7 @@ func (d *DB) PreflightModeFor(ctx context.Context, channel PreflightChannelFull,
 	if err != nil {
 		return PreflightModeResult{}, err
 	}
+	topicID = cmp.Or(obeyedTopic(msg), topicID) // the send reads the topic of the message answered, not the declared one
 	cid, ctype := channel.ID, channel.Type
 	sendCtx := core.SendContext{ChannelID: &cid, ChannelType: &ctype, TopicID: topicID, Interlocutors: inter}
 	mode := core.ResolveSendMode(filtered, sendCtx, defaultMark)
@@ -353,6 +355,16 @@ func (d *DB) PreflightModeFor(ctx context.Context, channel PreflightChannelFull,
 	if mode.MandateID != nil {
 		if mandateVal, err = d.preflightMandateValue(ctx, *mode.MandateID, loc); err != nil {
 			return PreflightModeResult{}, err
+		}
+	}
+	hidden, err := d.HiddenMessageTopic(ctx, msg)
+	if err != nil {
+		return PreflightModeResult{}, err
+	}
+	if hidden != nil {
+		var onTopic bool
+		if mode, onTopic = core.WithoutHiddenTopic(mode, hidden.ID, tr.T("msg.services_preflight.hidden_topic_mode")); onTopic {
+			mandateVal = core.NullValue()
 		}
 	}
 	return PreflightModeResult{Mode: mode, CommitmentMandate: commitMandate, MandateValue: mandateVal}, nil
