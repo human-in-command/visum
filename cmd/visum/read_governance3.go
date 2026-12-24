@@ -124,6 +124,9 @@ func proposalShowVerb(native nativeRead, v *leafValues, internal string, wantJSO
 		fld("envois", core.ListValue(sends)),          //nolint:misspell // internal key, translated at the boundary
 		fld("message", message),
 	)
+	if result.DropReason != nil {
+		data.Object.Set("raison_abandon", core.StringValue(*result.DropReason)) //nolint:misspell // internal key, translated at the boundary
+	}
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 

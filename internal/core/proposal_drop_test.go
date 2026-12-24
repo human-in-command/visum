@@ -41,3 +41,16 @@ func TestProposalDroppedSettlementReason(t *testing.T) {
 		t.Errorf("got %q, want %q", got, "proposal_dropped #42")
 	}
 }
+
+func TestDroppedProposalIDReadsTheExactCodeOnly(t *testing.T) {
+	if id, ok := DroppedProposalID("proposal_dropped #42"); !ok || id != 42 {
+		t.Errorf("exact code = %d, %v", id, ok)
+	}
+	for _, other := range []string{"", "proposal_dropped", "proposal_dropped #", "proposal_dropped #5: words",
+		"proposal_dropped #5\n", " proposal_dropped #5", "proposal_refused #5", "proposal #5",
+		"my note: proposal_dropped #5", "proposal_dropped #99999999999999999999"} {
+		if id, ok := DroppedProposalID(other); ok {
+			t.Errorf("%q is read as the drop of #%d", other, id)
+		}
+	}
+}

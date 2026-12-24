@@ -90,9 +90,9 @@ func unnamed(column, table string) string {
 //     conversation.
 //   - wake_pace: read by `welcome` and `to-handle --checkpoint` (PaceList), whose pace listing is dropped under a
 //     reach (reach_reads.go): a pace is an owner rule on rhythm, and its team or topic target is free text.
-//   - historique: read by them only by the id of a row already read through the cut (`suite` of a message in reach,
-//     `lecture` counted for the reading groups in reach) or for the learning review, dropped under a reach; it also
-//     takes every journal line a write makes, so a view would break the bookkeeping of the reads.
+//   - historique: read by them only by the id of a row already read through the cut (`suite` of a message in reach, `abandon` of a
+//     proposal in reach, `lecture` counted for the reading groups in reach) or for the learning review, dropped under
+//     a reach; it also takes every journal line a write makes, so a view would break the bookkeeping of the reads.
 //   - follow_rule: applied to the messages and groups in reach (triage, onboarding, wake-up context), a rule on a
 //     conversation out of reach never matching one in reach; its listing in `welcome` is dropped under a reach.
 //   - follow_condition: the conditions of the follow rules, read with them. `to-handle --why` words the rules that
