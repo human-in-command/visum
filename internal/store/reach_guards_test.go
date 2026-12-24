@@ -1,6 +1,3 @@
-// Pure tests of the writes of a key with a reach (#794): every guard query reads the whole database, and a new row
-// under a reach needs its parents inside the reach. No database is opened.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -11,7 +8,6 @@ import (
 	"testing"
 )
 
-// guardTable finds the table after each FROM or JOIN of a query.
 var guardTable = regexp.MustCompile(`\b(?:FROM|JOIN)\s+([\w.]+)`)
 
 func TestReachGuardQueriesReadTheWholeDatabase(t *testing.T) {

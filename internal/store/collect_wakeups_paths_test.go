@@ -1,5 +1,3 @@
-// Pure tests of the wake-up rows each path of a pass holds (visum#433). No SQLite database is opened.
-
 package store
 
 import (

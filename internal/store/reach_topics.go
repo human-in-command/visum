@@ -1,5 +1,5 @@
-// The topics of a client key's reach on the connection (#929): core.TopicInReach decides each once per installation,
-// into a TEMP table that the two conditions read, one to name a topic and one to show it.
+// The topics of a client key's reach (#929): core.TopicInReach decides once per installation, into a TEMP
+// table read by two conditions, one to name a topic and one to show it.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,11 +15,11 @@ import (
 
 const reachSubjectTable = "visum_reach_sujet"
 
-// reachOwnTopics are the topics whose rules and notes the reach reads.
+// Only the rules and notes of these topics are read.
 const reachOwnTopics = "(SELECT id FROM temp." + reachSubjectTable + " WHERE propre=1)"
 
-// reachTopicCondition keeps a row of `sujet` the call may name, alias naming it in the query. Every lookup of a topic
-// by what was typed takes it, so one the reach may not name answers as one that does not exist.
+// Every lookup of a topic by what was typed takes this, so one the reach may not name answers as one
+// that does not exist.
 func (d *DB) reachTopicCondition(alias string) string {
 	if d.reach == nil {
 		return "1=1"
@@ -35,12 +35,12 @@ func (d *DB) reachTopicListed(alias string) string {
 	return alias + ".id IN (SELECT id FROM temp." + reachSubjectTable + " WHERE montre=1)"
 }
 
-// namedTopic cuts a query of `sujet` that already has a condition to the topics the call may name.
+// For a query of `sujet` that already has a condition.
 func (d *DB) namedTopic() string {
 	return " AND " + d.reachTopicCondition("sujet")
 }
 
-// cutTopicsOnConn fills the table of the topics of the reach, once the messages are cut.
+// Runs once the messages are cut.
 func (d *DB) cutTopicsOnConn(ctx context.Context, c *sql.Conn) error {
 	attached := map[int64][]int64{}
 	links, err := rowMap(ctx, c, "SELECT sujet_id, espace_id FROM main.sujet_espace")
@@ -76,7 +76,7 @@ func (d *DB) cutTopicsOnConn(ctx context.Context, c *sql.Conn) error {
 	return nil
 }
 
-// hiddenTopicsOnConn are the topics the key may not name, none without a reach.
+// None without a reach.
 func (d *DB) hiddenTopicsOnConn(ctx context.Context, c *sql.Conn) ([]int64, error) {
 	if d.reach == nil {
 		return nil, nil
@@ -89,8 +89,7 @@ func (d *DB) hiddenTopicsOnConn(ctx context.Context, c *sql.Conn) ([]int64, erro
 	return ids, err
 }
 
-// cutHiddenRulesOnConn takes out of a proposal card the numbers of the matrix lines of the topics hidden to the key
-// (#929): a proposal or a send stored under one keeps its number in the database.
+// Takes the line numbers of hidden topics out of a card; the database keeps them (#929).
 func (d *DB) cutHiddenRulesOnConn(ctx context.Context, c *sql.Conn, card *ProposalShowResult) error {
 	hidden, err := d.hiddenTopicsOnConn(ctx, c)
 	if err != nil || len(hidden) == 0 {

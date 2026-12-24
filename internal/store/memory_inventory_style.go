@@ -1,9 +1,3 @@
-// The presentation, style and member reads of the inventory (ported from
-// `services_inventaire._presentation`, `services_inventaire._meilleur_style` and
-// `services_canal_membres`): the rows that prove the owner was approached about a contact, the
-// style rows and groups, and the unattached members of the one-to-one chats. Strictly
-// read-only; the decisions on them are the pure core (`core/memory_inventory_style.go`).
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -16,9 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ownerAddresses reads the owner's addresses known to the base
-// (`services_canal_membres.adresses_titulaire_en_base`): mail identities of the owner card,
-// and the author addresses of messages the owner sent.
 func ownerAddresses(ctx context.Context, c *sql.Conn) (map[string]bool, error) {
 	addresses := map[string]bool{}
 	rows, err := rowMap(ctx, c,
@@ -43,8 +34,6 @@ func ownerAddresses(ctx context.Context, c *sql.Conn) (map[string]bool, error) {
 	return addresses, nil
 }
 
-// readUnattachedMembers reads the current members of the one-to-one chats attached to no
-// person (`services_canal_membres.membres_libres_par_canal`), for core.CountFreeMembers.
 func readUnattachedMembers(ctx context.Context, c *sql.Conn) ([]core.UnattachedMember, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT cm.canal_id, cm.mail FROM canal_membre cm JOIN canal c ON c.id=cm.canal_id "+
@@ -60,9 +49,6 @@ func readUnattachedMembers(ctx context.Context, c *sql.Conn) ([]core.UnattachedM
 	return out, nil
 }
 
-// presentationReasons reads what proves the owner was approached about a person
-// (`services_inventaire._presentation`): independent read-only sets, reasoned in English,
-// deduplicated and sorted by core.NormalizePresentationReasons.
 func presentationReasons(ctx context.Context, c *sql.Conn) (map[int64][]string, error) {
 	reasons := map[int64][]string{}
 	addSet := func(query, reason string) error {
@@ -107,8 +93,6 @@ func presentationReasons(ctx context.Context, c *sql.Conn) (map[int64][]string, 
 	return core.NormalizePresentationReasons(reasons), nil
 }
 
-// readInventoryStyles reads the current owner style rows not refused, as the inventory's style
-// validation reads them.
 func readInventoryStyles(ctx context.Context, c *sql.Conn) ([]core.InventoryStyleRow, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT id, personne_id, groupe_id, canal_type, canal_id, sujet_id, statut, tutoiement, registre, longueur, emojis, ouverture, cloture, langue, notes, exemples "+
@@ -134,7 +118,7 @@ func readInventoryStyles(ctx context.Context, c *sql.Conn) ([]core.InventoryStyl
 	return styles, nil
 }
 
-// rowStrings reads several text columns of a row map, "" for a NULL one.
+// A NULL column reads "".
 func rowStrings(row map[string]any, keys ...string) []string {
 	out := make([]string, len(keys))
 	for i, key := range keys {
@@ -143,7 +127,6 @@ func rowStrings(row map[string]any, keys ...string) []string {
 	return out
 }
 
-// readGroupsOf reads the current groups of each person.
 func readGroupsOf(ctx context.Context, c *sql.Conn) (map[int64]map[int64]bool, error) {
 	rows, err := rowMap(ctx, c, "SELECT personne_id, groupe_id FROM groupe_membre WHERE valide_au IS NULL")
 	if err != nil {
@@ -163,8 +146,7 @@ func readGroupsOf(ctx context.Context, c *sql.Conn) (map[int64]map[int64]bool, e
 	return groupsOf, nil
 }
 
-// idListMap reads {key id: [value ids]} for a query naming the two integer columns, in the order
-// the base answers them; a row with either column NULL is skipped.
+// In the order the base answers; a row with either column NULL is skipped.
 func idListMap(ctx context.Context, c *sql.Conn, query, keyCol, valueCol string) (map[int64][]int64, error) {
 	rows, err := rowMap(ctx, c, query)
 	if err != nil {
@@ -181,7 +163,6 @@ func idListMap(ctx context.Context, c *sql.Conn, query, keyCol, valueCol string)
 	return out, nil
 }
 
-// labelMap reads {id: text} for a two-column query.
 func labelMap(ctx context.Context, c *sql.Conn, query string) (map[int64]string, error) {
 	rows, err := rowMap(ctx, c, query)
 	if err != nil {
@@ -205,7 +186,6 @@ func secondTextKey(row map[string]any) string {
 	return "libelle"
 }
 
-// multiLabelMap reads {owner id: [labels]} for a query naming the owner and label columns.
 func multiLabelMap(ctx context.Context, c *sql.Conn, query, ownerKey, labelKey string) (map[int64][]string, error) {
 	rows, err := rowMap(ctx, c, query)
 	if err != nil {

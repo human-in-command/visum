@@ -1,8 +1,5 @@
-// The completion of a send that went out (ported from the transaction that ends `cmd_envoyer` in
-// `assistant/services_envoi.py`, with `marquer_canal_chaud` and `clore_rafale_envoi`, and from `attacher_envoi` of
-// `assistant/services_qualification.py`). One transaction: the send row gets its reference, status and instant, its
-// proposal and its message are marked sent, the burst it covers is closed, the reference is linked, a mark the owner
-// switched is journaled, the conversation stays hot, and what the pre-flight put off is tied to the send.
+// The completion of a send that went out is one transaction: the send, its proposal, message, burst,
+// journal and deferred qualifications move together or not at all.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,10 +12,9 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// SendCompletion is a send that went out. MessageID is nil for a first message: no message is marked sent and no burst
-// is closed, as `envoyer` of `assistant/services_chat.py` does. MessageRef is "" and Status 0 when the connector gave none: both are then
-// stored as NULL. Mark is the mark the send left under, DefaultMark the one of the matrix; MarkApprovalID is the
-// approval behind a switch (nil without). HotMinutes is how long a chat stays hot after a send.
+// MessageID is nil for a first message: no message is marked sent, no burst closed. MessageRef "" and
+// Status 0 (none from the connector) are stored NULL. MarkApprovalID is nil without a mark switch.
+// HotMinutes: how many minutes a chat stays hot after a send.
 type SendCompletion struct {
 	SendID         int64
 	ProposalID     int64
@@ -38,14 +34,12 @@ type SendCompletion struct {
 	Translator     *core.Translator
 }
 
-// SendCompleted is what the completion found: the burst messages it closed, and the qualifications still owed after
-// the send (nil when nothing is), with the reminder the send answers.
+// Deferred is nil when no qualification is still owed.
 type SendCompleted struct {
 	ClosedIDs []int64
 	Deferred  *core.OwedQualifications
 }
 
-// CompleteSend records a send that went out, in one transaction.
 func (d *DB) CompleteSend(ctx context.Context, in SendCompletion) (SendCompleted, error) {
 	var out SendCompleted
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -92,7 +86,6 @@ func (d *DB) CompleteSend(ctx context.Context, in SendCompletion) (SendCompleted
 	return out, nil
 }
 
-// completeSendRows gives the send row its proof, marks its proposal sent (journaled), and its message sent.
 func (d *DB) completeSendRows(ctx context.Context, c *sql.Conn, in SendCompletion) error {
 	var ref, status any
 	if in.MessageRef != "" {
@@ -116,8 +109,7 @@ func (d *DB) completeSendRows(ctx context.Context, c *sql.Conn, in SendCompletio
 		fmt.Sprintf("envoi #%d", in.SendID), 0, in.Now)
 }
 
-// markChannelHotOnConn keeps a chat hot after a send (`marquer_canal_chaud`): the end of its hot window moves on, and
-// is written only when it changed. It answers the end, "" for a conversation that is not there or never hot.
+// Answers the end of the hot window, "" for a conversation that is not there or never hot.
 func markChannelHotOnConn(ctx context.Context, c *sql.Conn, channelID int64, now string, minutes int) (string, error) {
 	row, err := oneRow(ctx, c, "SELECT id, type, chaud_jusqu_a FROM canal WHERE id=?", channelID)
 	if err != nil || row == nil {
@@ -137,9 +129,7 @@ func markChannelHotOnConn(ctx context.Context, c *sql.Conn, channelID int64, now
 	return end, nil
 }
 
-// attachSendQualificationsOnConn ties what a pre-flight put off to its send (`attacher_envoi`): each row gets the
-// send, and the ones qualified meanwhile are lifted. It answers the reminder of what is still owed, nil when nothing
-// is; the counts of a contact include this send.
+// Answers nil when nothing is still owed; the counts of a contact include this send.
 func attachSendQualificationsOnConn(ctx context.Context, c *sql.Conn, preflightID, sendID int64, now string,
 	tr *core.Translator) (*core.OwedQualifications, error) {
 	rows, err := rowMap(ctx, c, "SELECT * FROM qualification_differee WHERE preflight_id=? AND envoi_id IS NULL "+
@@ -180,7 +170,6 @@ func attachSendQualificationsOnConn(ctx context.Context, c *sql.Conn, preflightI
 // maxCount bounds a count read from SQLite before it is turned into an int.
 const maxCount = 1 << 30
 
-// deferred is a row still owed, as the pure reminder reads it.
 func (r deferredRow) deferred() core.DeferredQualification {
 	out := core.DeferredQualification{Kind: r.typ, PersonID: r.personID, Identifier: r.identifier,
 		Label: textValue(r.libelle), SendID: r.sendID}
@@ -190,8 +179,6 @@ func (r deferredRow) deferred() core.DeferredQualification {
 	return out
 }
 
-// SendCommitment says whether the pre-flight behind a send declared a commitment (`apres_envoi`): the answer then asks
-// whether a follow-up is to be noted.
 func (d *DB) SendCommitment(ctx context.Context, sendID int64) (bool, error) {
 	var commitment bool
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -202,8 +189,7 @@ func (d *DB) SendCommitment(ctx context.Context, sendID int64) (bool, error) {
 	return commitment, err
 }
 
-// MarkOverrideApprovalUsed says whether an approval already authorized a switch of mark (`deja` of
-// `surcharge_marque`): a switch is journaled on its send with the approval behind it.
+// Says whether an approval already authorized a switch of mark, journaled on its send.
 func (d *DB) MarkOverrideApprovalUsed(ctx context.Context, approvalID int64) (bool, error) {
 	if d.callClaims[approvalID] {
 		return false, nil

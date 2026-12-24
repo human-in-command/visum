@@ -1,8 +1,3 @@
-// Pure tests of the options of `person inventory`: the nature filter (issue #671), whose SQL
-// condition keeps the collection default (humain, every new sender is created so), filters on a
-// known nature and refuses anything else; and the refusal of an unknown sort or status before any
-// read (#759). No database, no server.
-
 //nolint:misspell // the stored natures shared with Python are French, byte for byte
 package store
 
@@ -13,9 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// TestInventoryNatureWhere proves the pure condition builder of the nature filter: the empty
-// filter keeps the collection default, each stored nature filters on itself, and the rest is
-// refused with ErrInvalidInventoryNature.
 func TestInventoryNatureWhere(t *testing.T) {
 	if where, err := InventoryNatureWhere(""); err != nil || where != "nature='humain'" {
 		t.Errorf("empty nature: %q %v, want the collection default nature='humain'", where, err)
@@ -38,9 +30,6 @@ func TestInventoryNatureWhere(t *testing.T) {
 	}
 }
 
-// TestInventoryOptionsWhere proves the options are checked before any read: the defaults pass, an
-// unknown sort, status or nature is refused with its own error, and a valid set answers the nature
-// condition.
 func TestInventoryOptionsWhere(t *testing.T) {
 	if where, err := inventoryOptionsWhere(InventoryOptions{}); err != nil || where != "nature='humain'" {
 		t.Fatalf("the defaults: %q %v", where, err)

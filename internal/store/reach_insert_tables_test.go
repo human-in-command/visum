@@ -9,7 +9,6 @@ import (
 	"testing"
 )
 
-// helperInsertRe is a row added to a table named in the call, by one of the helpers of the depot.
 var helperInsertRe = regexp.MustCompile(`(?:\binsertOnConn|\binsertTracedOnConn|\bversionOnConn|\.Version|\.Insert)` +
 	`\(\s*ctx,\s*(?:c,\s*)?"([a-z_]+)"`)
 

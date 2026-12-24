@@ -21,20 +21,16 @@ type claimant struct {
 	tr            *core.Translator
 }
 
-// SetClaimant names who the call is for a claim, beside the authenticated key (SetCallerKey).
 func (d *DB) SetClaimant(presentedHash string, loc *time.Location, tr *core.Translator) {
 	d.claimant = claimant{presentedHash: presentedHash, loc: loc, tr: tr}
 }
 
-// consumedMessagesSQL reads the messages named by a pre-flight, by the send that uses it and by a proposal: those of
-// the send, else the ones given.
 const consumedMessagesSQL = "SELECT p.message_id AS preflight, COALESCE(e.message_id, ?) AS send, " +
 	"pr.message_id AS proposal " +
 	"FROM main.preflight p LEFT JOIN main.envoi e ON e.id=? " +
 	"LEFT JOIN main.proposition pr ON pr.id=COALESCE(e.proposition_id, ?) WHERE p.id=?"
 
-// requireUnclaimedOnConn refuses the use of a pre-flight when another key holds a message it answers. sendID is 0 for
-// a draft, which has no send; messageID and proposalID name what it answers then.
+// sendID is 0 for a draft, which has no send; messageID and proposalID name what it answers then.
 func (d *DB) requireUnclaimedOnConn(ctx context.Context, c *sql.Conn, preflightID, sendID int64,
 	messageID, proposalID *int64, now string) error {
 	if d.claimant.tr == nil {
@@ -68,7 +64,6 @@ func (d *DB) requireUnclaimedOnConn(ctx context.Context, c *sql.Conn, preflightI
 	return nil
 }
 
-// claimKeyIDOnConn is core.ClaimKeyID for this call.
 func (d *DB) claimKeyIDOnConn(ctx context.Context, c *sql.Conn) (int64, error) {
 	var found int64
 	if d.keyCaller.ID == 0 && d.claimant.presentedHash != "" {

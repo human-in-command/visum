@@ -1,8 +1,3 @@
-// SQLite helpers for opening a new chat or group chat in `preflight open` (ported from `chats_connus`,
-// `membre_inconnu`, `adresses_titulaire_en_base`, `identites`, `groupes_connus`, `canal_pseudo`,
-// `canal_pseudo_groupe`, `chat_cree_sans_message` and `collecte.compte_lu` of `assistant/services_chat.py`,
-// `assistant/services_canal_membres.py` and `assistant/collecte.py`).
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -16,11 +11,9 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// unknownChatMemberID is the placeholder member id (`INCONNU = 0`) added when a chat has an unattached non-owner member.
+// Placeholder for an unattached non-owner member of a chat.
 const unknownChatMemberID int64 = 0
 
-// KnownPairChats reads one-to-one chats of `system` (and optionally `accountID`) where `personID` is a known member
-// or message author, along with their known members and latest message timestamp (`chats_connus`).
 func (d *DB) KnownPairChats(ctx context.Context, personID int64, system string, accountID *int64) ([]core.KnownChat, error) {
 	var out []core.KnownChat
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -128,14 +121,11 @@ func hasUnknownMemberOnConn(ctx context.Context, c *sql.Conn, channelID int64, o
 	return anyNonOwnerMail(mails, ownerMails), nil
 }
 
-// anyNonOwnerMail reports whether one of the unattached members, given by their mail ("" when they have none), is not
-// the owner: only a mail address of the owner proves it is them.
+// A member with no mail ("") is not the owner: only a mail address of the owner proves it is them.
 func anyNonOwnerMail(mails []string, ownerMails map[string]bool) bool {
 	return slices.ContainsFunc(mails, func(mail string) bool { return mail == "" || !ownerMails[strings.ToLower(mail)] })
 }
 
-// KnownGroupChats returns existing group chats of `system` whose non-owner known members are exactly `personIDs`
-// (`groupes_connus`).
 func (d *DB) KnownGroupChats(ctx context.Context, personIDs []int64, system string) ([]core.KnownGroupRef, error) {
 	if len(personIDs) == 0 {
 		return nil, nil
@@ -178,7 +168,6 @@ func (d *DB) KnownGroupChats(ctx context.Context, personIDs []int64, system stri
 	return out, err
 }
 
-// PersonIdentitiesOf reads all current identities of a person (`identites`).
 func (d *DB) PersonIdentitiesOf(ctx context.Context, personID int64) ([]core.PersonIdentity, error) {
 	var out []core.PersonIdentity
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -195,7 +184,6 @@ func (d *DB) PersonIdentitiesOf(ctx context.Context, personID int64) ([]core.Per
 	return out, err
 }
 
-// AccountBySlug reads `(compte.id, compte.espace_id)` for an account slug.
 func (d *DB) AccountBySlug(ctx context.Context, slug string) (accountID, spaceID *int64, found bool, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		row, err := oneRow(ctx, c, "SELECT id, espace_id FROM compte WHERE slug=?", slug)
@@ -229,7 +217,6 @@ func findPseudoGroupChannelOnConn(ctx context.Context, c *sql.Conn, ref, system 
 	return oneRow(ctx, c, "SELECT * FROM canal WHERE systeme=? AND ref_externe=?", system, ref)
 }
 
-// FindPseudoPairChannel looks up the pseudo one-to-one chat channel without creating it (`canal_pseudo` read-only).
 func (d *DB) FindPseudoPairChannel(ctx context.Context, personID int64, system string,
 	accountID *int64) (map[string]any, error) {
 	ref, err := core.NewChatRef(personID)
@@ -245,7 +232,6 @@ func (d *DB) FindPseudoPairChannel(ctx context.Context, personID int64, system s
 	return row, err
 }
 
-// FindPseudoGroupChannel looks up the pseudo group chat channel without creating it (`canal_pseudo_groupe` read-only).
 func (d *DB) FindPseudoGroupChannel(ctx context.Context, personIDs []int64, system string) (map[string]any, error) {
 	ref, err := core.NewGroupRef(personIDs)
 	if err != nil {
@@ -260,7 +246,7 @@ func (d *DB) FindPseudoGroupChannel(ctx context.Context, personIDs []int64, syst
 	return row, err
 }
 
-// ChannelRowByID reads one channel row by id, nil when absent.
+// Nil, with no error, when absent.
 func (d *DB) ChannelRowByID(ctx context.Context, id int64) (map[string]any, error) {
 	var row map[string]any
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -271,7 +257,6 @@ func (d *DB) ChannelRowByID(ctx context.Context, id int64) (map[string]any, erro
 	return row, err
 }
 
-// EnsurePseudoPairChannel looks up or creates the pseudo one-to-one chat channel (`canal_pseudo`).
 func (d *DB) EnsurePseudoPairChannel(ctx context.Context, person PreflightPersonRow, system string,
 	accountID, spaceID *int64, tr *core.Translator) (*PreflightChannelFull, error) {
 	ref, err := core.NewChatRef(person.ID)
@@ -311,7 +296,6 @@ func (d *DB) EnsurePseudoPairChannel(ctx context.Context, person PreflightPerson
 	return d.PreflightChannelFullOf(ctx, cid)
 }
 
-// EnsurePseudoGroupChannel looks up or creates the pseudo group chat channel (`canal_pseudo_groupe`).
 func (d *DB) EnsurePseudoGroupChannel(ctx context.Context, people []PreflightPersonRow, system string,
 	accountID, spaceID *int64, tr *core.Translator) (*PreflightChannelFull, error) {
 	ids := make([]int64, len(people))
@@ -357,8 +341,7 @@ func (d *DB) EnsurePseudoGroupChannel(ctx context.Context, people []PreflightPer
 	return d.PreflightChannelFullOf(ctx, cid)
 }
 
-// CreatedGroupChatRef returns the remote chat id stored on a pseudo group channel when a previous creation attempt
-// left the group without a message (`chat_cree_sans_message`).
+// The remote chat id a failed attempt left on a pseudo group: the group exists but has no message.
 func (d *DB) CreatedGroupChatRef(ctx context.Context, channelID int64, system string) (string, error) {
 	var ref string
 	err := d.readConn(ctx, func(c *sql.Conn) error {

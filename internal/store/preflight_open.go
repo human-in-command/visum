@@ -1,8 +1,3 @@
-// Opening a pre-flight in SQLite — entity resolution, send mode and writes (ported from `trouver_canal`,
-// `trouver_sujet`, `_mode`, `_mandat`, `cmd_ouvrir` of `assistant/services_preflight.py`, plus
-// `services_qualification.enregistrer_ouverture` and `usages_precedents_contact`). Read helpers stay
-// side-effect-free; `InsertPreflightOpen` writes in one transaction, `TracePreflightRules` records `rule_shown` apart.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -18,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// PreflightChannelFull is a channel row as `preflight open` reads it.
 type PreflightChannelFull struct {
 	ID        int64
 	System    string
@@ -32,7 +26,6 @@ type PreflightChannelFull struct {
 	ToolPtr   *string
 }
 
-// PreflightMessageRow is a message row as `preflight open` reads it.
 type PreflightMessageRow struct {
 	ID                int64
 	ChannelID         int64
@@ -51,7 +44,6 @@ type PreflightMessageRow struct {
 	Raw               map[string]any
 }
 
-// PreflightTopicRow is a known topic row as `preflight open` reads it.
 type PreflightTopicRow struct {
 	ID        int64
 	Slug      string
@@ -59,7 +51,6 @@ type PreflightTopicRow struct {
 	Perimeter string
 }
 
-// PreflightPersonRow is a person row resolved for `preflight open`.
 type PreflightPersonRow struct {
 	ID      int64
 	Slug    string
@@ -68,7 +59,6 @@ type PreflightPersonRow struct {
 	IsOwner bool
 }
 
-// FindPreflightChannel resolves a channel by numeric id, exact external ref, or exact title (`trouver_canal`).
 func (d *DB) FindPreflightChannel(ctx context.Context, ref string, tr *core.Translator) (*PreflightChannelFull, error) {
 	ref = strings.TrimSpace(ref)
 	var out *PreflightChannelFull
@@ -122,7 +112,7 @@ func channelFullFromRow(row map[string]any) *PreflightChannelFull {
 	}
 }
 
-// PreflightChannelFullOf reads one channel by id, nil when absent.
+// Nil, with no error, when absent.
 func (d *DB) PreflightChannelFullOf(ctx context.Context, id int64) (*PreflightChannelFull, error) {
 	var out *PreflightChannelFull
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -136,7 +126,6 @@ func (d *DB) PreflightChannelFullOf(ctx context.Context, id int64) (*PreflightCh
 	return out, err
 }
 
-// FindPreflightMessage loads a message by id (`trouver(con, "message", id, "message")`).
 func (d *DB) FindPreflightMessage(ctx context.Context, id int64, tr *core.Translator) (*PreflightMessageRow, error) {
 	var out *PreflightMessageRow
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -162,7 +151,6 @@ func (d *DB) FindPreflightMessage(ctx context.Context, id int64, tr *core.Transl
 	return out, err
 }
 
-// FindPreflightTopic resolves a topic by exact slug or case-insensitive caption (`trouver_sujet`).
 func (d *DB) FindPreflightTopic(ctx context.Context, ref string) (*PreflightTopicRow, string, error) {
 	text := strings.TrimSpace(ref)
 	var out *PreflightTopicRow
@@ -192,7 +180,7 @@ func (d *DB) FindPreflightTopic(ctx context.Context, ref string) (*PreflightTopi
 	return nil, text, nil
 }
 
-// ResolvePersonExact resolves a person strictly (`resoudre_personne(..., exact=True)`), never on a fuzzy score.
+// Never resolves on a fuzzy score.
 func (d *DB) ResolvePersonExact(ctx context.Context, ref string, tr *core.Translator) (*PreflightPersonRow, error) {
 	ref = strings.TrimSpace(ref)
 	var out *PreflightPersonRow
@@ -275,15 +263,12 @@ func personRowFromMap(row map[string]any) *PreflightPersonRow {
 	}
 }
 
-// PreflightModeResult carries the resolved send mode, whether an active mandate allows commitments, and the rendered
-// mandate summary for output.
 type PreflightModeResult struct {
 	Mode              core.SendMode
 	CommitmentMandate bool
 	MandateValue      core.Value
 }
 
-// PreflightModeFor resolves `_mode`, `sr.en_reponse`, `engagement_du_mandat`, and `_mandat` for `preflight open`.
 func (d *DB) PreflightModeFor(ctx context.Context, channel PreflightChannelFull, pids []int64, topicID *int64,
 	msg *PreflightMessageRow, action string, isMail bool, defaultMark, now string, loc *time.Location,
 	tr *core.Translator) (PreflightModeResult, error) {
@@ -370,8 +355,7 @@ func (d *DB) PreflightModeFor(ctx context.Context, channel PreflightChannelFull,
 	return PreflightModeResult{Mode: mode, CommitmentMandate: commitMandate, MandateValue: mandateVal}, nil
 }
 
-// applyReplyAutoGuard mirrors `services_regles.en_reponse`: an automatic mode only sends alone to answer an open
-// message from someone else on an allowed topic.
+// An automatic mode only sends alone to answer an open message from someone else on an allowed topic.
 func (d *DB) applyReplyAutoGuard(ctx context.Context, mode core.SendMode, channel PreflightChannelFull,
 	msg *PreflightMessageRow) (core.SendMode, error) {
 	if msg == nil {
@@ -442,7 +426,6 @@ func (d *DB) preflightMandateValue(ctx context.Context, mandateID int64, loc *ti
 	return val, err
 }
 
-// PreflightOpenInsert is the row written by `preflight open`, plus any deferred qualification debts.
 type PreflightOpenInsert struct {
 	Now                string
 	ExpiresAt          string
@@ -465,8 +448,6 @@ type PreflightOpenInsert struct {
 	Deferred           []core.DeferredQualification
 }
 
-// InsertPreflightOpen expires stale pre-flights, inserts the new `preflight` row (and any `--qualify-later` debts) in
-// one transaction, and returns warnings for contacts previously deferred.
 func (d *DB) InsertPreflightOpen(ctx context.Context, in PreflightOpenInsert, tr *core.Translator) (int64, []string, error) {
 	var pid int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -548,8 +529,6 @@ func (d *DB) previousDeferredUses(ctx context.Context, personID *int64, identifi
 	return count, err
 }
 
-// previousDeferredUsesOnConn is `usages_precedents_contact`: how many sends already went out to this contact with its
-// qualification put off.
 func previousDeferredUsesOnConn(ctx context.Context, c *sql.Conn, personID *int64, identifier string) (int64, error) {
 	row, err := oneRow(ctx, c, "SELECT COUNT(DISTINCT envoi_id) AS n FROM qualification_differee "+
 		"WHERE type='personne' AND envoi_id IS NOT NULL AND (personne_id=? OR lower(identifiant)=lower(?))",
@@ -560,8 +539,6 @@ func previousDeferredUsesOnConn(ctx context.Context, c *sql.Conn, personID *int6
 	return mustInt(row, "n"), nil
 }
 
-// TracePreflightRules records the `rule_shown` rows for a `preflight open` (`services_brief.tracer` +
-// `proposition_du_message`).
 func (d *DB) TracePreflightRules(ctx context.Context, trace []ruleTraceEntry, messageID *int64, now string) error {
 	if len(trace) == 0 {
 		return nil

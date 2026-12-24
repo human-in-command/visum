@@ -1,7 +1,5 @@
-// The reservation, the release and the completion of a native mail write (ported from the transactions of `cmd_mail`
-// and `_deposer_brouillon` in `assistant/services_mail.py`). A send is reserved in one BEGIN IMMEDIATE transaction
-// before anything leaves: a real `envoi` row with neither a reference nor a status, and the pre-flight consumed. A
-// draft consumes the pre-flight without any `envoi` row. ReleaseSend undoes a mail reservation.
+// A send is reserved and its pre-flight consumed before anything leaves: a real `envoi` row with neither a
+// reference nor a status. A draft consumes the pre-flight without any `envoi` row.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -16,7 +14,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// MailSendReservation is one mail to reserve. MessageID and ProposalID are nil for a mail that answers none.
+// MessageID and ProposalID are nil for a mail that answers none.
 type MailSendReservation struct {
 	Operation   string
 	ProposalID  *int64
@@ -34,7 +32,6 @@ type MailSendReservation struct {
 	Translator  *core.Translator
 }
 
-// ReserveMailSend reserves a mail before its write and consumes the pre-flight. It answers the id of the send.
 func (d *DB) ReserveMailSend(ctx context.Context, in MailSendReservation) (int64, error) {
 	var sendID int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -61,7 +58,6 @@ func (d *DB) ReserveMailSend(ctx context.Context, in MailSendReservation) (int64
 	return sendID, nil
 }
 
-// ConsumeDraftPreflight uses the pre-flight once for a draft: no send row, as nothing leaves.
 func (d *DB) ConsumeDraftPreflight(ctx context.Context, preflightID int64, messageID, proposalID *int64,
 	text, now string,
 	tr *core.Translator) error {
@@ -86,8 +82,7 @@ func (d *DB) ConsumeDraftPreflight(ctx context.Context, preflightID int64, messa
 	})
 }
 
-// ReleaseDraftPreflight confirms again the pre-flight of a draft that could not be made. It runs even when the call
-// was cancelled.
+// Runs even when the call was cancelled.
 func (d *DB) ReleaseDraftPreflight(ctx context.Context, preflightID int64) error {
 	ctx = context.WithoutCancel(ctx)
 	return d.tx(ctx, func(c *sql.Conn) error {
@@ -99,7 +94,6 @@ func (d *DB) ReleaseDraftPreflight(ctx context.Context, preflightID int64) error
 	})
 }
 
-// NoteMailDraft journals the draft a pre-flight was used for.
 func (d *DB) NoteMailDraft(ctx context.Context, preflightID int64, draftRef, by string) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		return d.historizeOnConn(ctx, c, "preflight", preflightID, "brouillon", nil, draftRef, by, 0)
@@ -124,8 +118,7 @@ type MailCompletion struct {
 	Translator  *core.Translator
 }
 
-// CompleteMailSend records a mail that went out, in one transaction. A status the provider did not give is stored as
-// 202, so that the send is not read as uncertain.
+// A status the provider did not give is stored as 202, so that the send is not read as uncertain.
 func (d *DB) CompleteMailSend(ctx context.Context, in MailCompletion) (SendCompleted, error) {
 	var out SendCompleted
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -153,8 +146,6 @@ func (d *DB) CompleteMailSend(ctx context.Context, in MailCompletion) (SendCompl
 	return out, nil
 }
 
-// completeMailRows gives the send its proof, marks its proposal sent, and settles the mail it answers: a reply, or
-// the mail of a proposal, also closes the burst it covers.
 func (d *DB) completeMailRows(ctx context.Context, c *sql.Conn, in MailCompletion, out *SendCompleted) error {
 	status := in.Status
 	if status == 0 {
@@ -190,7 +181,6 @@ func (d *DB) completeMailRows(ctx context.Context, c *sql.Conn, in MailCompletio
 	return err
 }
 
-// NonOwnerPersons keeps the persons that are not the owner.
 func (d *DB) NonOwnerPersons(ctx context.Context, ids []int64) ([]int64, error) {
 	out := []int64{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {

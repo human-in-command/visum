@@ -1,9 +1,3 @@
-// The native `message backfill-bursts` store read and write (ported from
-// `assistant/services_envoi.py:cmd_rafale_reprendre`, issue #606): collects proposed burst
-// messages on conversations with completed non-simulated sends, plans the closures through
-// `core.PlanBurstClosures`, and when `--apply` is asked, records each closure as sent in one
-// transaction.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -14,15 +8,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// BackfillBurstsResult is the plan of proposed burst messages closed or ready to close
-// (`cmd_rafale_reprendre`).
 type BackfillBurstsResult struct {
 	Plan      []core.BurstClosure
 	ClosedIDs []int64
 }
 
-// MessageBackfillBursts plans (and when apply is true, writes in one transaction) the closing of
-// `propose` burst messages left open after a completed non-simulated send.
+// Writes only when apply is true, in one transaction.
 func (d *DB) MessageBackfillBursts(ctx context.Context, apply bool, by, at string) (BackfillBurstsResult, error) {
 	var plan []core.BurstClosure
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -54,8 +45,6 @@ func (d *DB) MessageBackfillBursts(ctx context.Context, apply bool, by, at strin
 	return BackfillBurstsResult{Plan: plan, ClosedIDs: closedIDs}, nil
 }
 
-// loadBurstClosurePlan reads all inputs required by `core.PlanBurstClosures` for every channel
-// that currently holds at least one proposed message.
 func loadBurstClosurePlan(ctx context.Context, c *sql.Conn) ([]core.BurstClosure, error) {
 	channelRows, err := rowMap(ctx, c, "SELECT DISTINCT canal_id FROM message WHERE statut='propose'")
 	if err != nil {

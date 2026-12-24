@@ -1,7 +1,4 @@
-// The shared triage read (ported from `assistant/services_triage.py`): every open message with its
-// derived processing state, read in a fixed number of queries, plus the state of named messages
-// (`to-handle --why`). Strictly read-only: nothing is written and no column is added; the rule
-// itself is the pure `core.ProcessingStateOf`.
+// Strictly read-only: nothing is written and no column is added.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -44,7 +41,6 @@ const triageConversationsSQL = `WITH b AS (SELECT o.canal_id, MIN(o.recu_le) AS 
     SELECT m.id, m.canal_id, m.recu_le, m.emetteur, m.de_titulaire, m.statut, m.auteur_personne_id
     FROM message m JOIN b ON b.canal_id=m.canal_id AND m.recu_le>=b.d`
 
-// OpenMessageStatuses are the stored statuses of an open message (`STATUTS_OUVERTS`).
 var OpenMessageStatuses = []string{"nouveau", "a_lire", "a_repondre", "propose"} //nolint:misspell // stored status values, shared with Python
 
 func triageOpenWhere(alias string) string {
@@ -55,7 +51,6 @@ func triageOpenWhere(alias string) string {
 	return alias + ".statut IN (" + strings.Join(quoted, ",") + ")"
 }
 
-// TriageRow is one message row of the shared list, with its channel, case and latest status join.
 type TriageRow struct {
 	ID              int64
 	ChannelID       *int64
@@ -91,21 +86,18 @@ type TriageRow struct {
 	AccountID       *int64
 }
 
-// TriagePair is one message with its derived processing state.
 type TriagePair struct {
 	Message TriageRow
 	State   core.ProcessingState
-	Follow  core.FollowExplanation // why the follow level is what it is
-	Mail    *core.FollowMailWhy    // what the rules read of the mail fields, nil when none
+	Follow  core.FollowExplanation
+	Mail    *core.FollowMailWhy // nil when none
 }
 
-// TriageOptions carries the reading knobs of the shared list. ParticipationDays nil reads the
-// `group_active_days` setting from the base, as the reference reads its posed settings.
+// A nil ParticipationDays reads the `group_active_days` setting from the base.
 type TriageOptions struct {
 	ParticipationDays *int
 }
 
-// TriageWhyEntry is the derived state of one named message (`to-handle --why`).
 type TriageWhyEntry struct {
 	ID        int64
 	State     *string
@@ -145,7 +137,6 @@ func triageRowOf(row map[string]any) TriageRow {
 	}
 }
 
-// triageParticipationDays resolves the participation window: the option, else the posed setting.
 func (d *DB) triageParticipationDays(ctx context.Context, opts TriageOptions) (int, error) {
 	if opts.ParticipationDays != nil {
 		return *opts.ParticipationDays, nil
@@ -161,13 +152,10 @@ func (d *DB) triageParticipationDays(ctx context.Context, opts TriageOptions) (i
 	return core.DefaultFollowParticipationDays, nil
 }
 
-// TriageList is the shared triage list: every open message with its derived state, in id order
-// as the join returns them.
 func (d *DB) TriageList(ctx context.Context, opts TriageOptions) ([]TriagePair, error) {
 	return d.triageRead(ctx, opts, triageOpenWhere("m"), triageOpenWhere("o"), nil, nil)
 }
 
-// TriageWhy is the derived state of the named messages, open or not (`to-handle --why`).
 func (d *DB) TriageWhy(ctx context.Context, ids []int64, opts TriageOptions) ([]TriageWhyEntry, error) {
 	quoted := make([]string, 0, len(ids))
 	for _, id := range ids {
@@ -210,8 +198,6 @@ func (d *DB) TriageWhy(ctx context.Context, ids []int64, opts TriageOptions) ([]
 	return out, nil
 }
 
-// triageRead is `_lire`: the rows selected by filterRows (alias m), their conversations from the
-// oldest selected message on (filterConv, alias o), and one derived state per row.
 func (d *DB) triageRead(ctx context.Context, opts TriageOptions, filterRows, filterConv string,
 	rowArgs, convArgs []any) ([]TriagePair, error) {
 	days, err := d.triageParticipationDays(ctx, opts)
@@ -285,7 +271,6 @@ func triageReadOnConn(ctx context.Context, c *sql.Conn, keyID int64, days int, f
 	return pairs, nil
 }
 
-// triageConversations groups the conversation rows by channel id.
 func triageConversations(ctx context.Context, c *sql.Conn, filter string, args []any) (map[int64][]core.TriageMessage, error) {
 	rows, err := rowMap(ctx, c, fmt.Sprintf(triageConversationsSQL, filter), args...)
 	if err != nil {
@@ -308,7 +293,6 @@ func triageConversations(ctx context.Context, c *sql.Conn, filter string, args [
 	return out, nil
 }
 
-// triageRecipients reads the stored recipients of the listed mails, by message id.
 func triageRecipients(ctx context.Context, c *sql.Conn, mails []int64) (map[int64][]core.MessageRecipient, error) {
 	out := map[int64][]core.MessageRecipient{}
 	if len(mails) == 0 {
@@ -330,7 +314,6 @@ func triageRecipients(ctx context.Context, c *sql.Conn, mails []int64) (map[int6
 	return out, nil
 }
 
-// triageSendContext reads the send modes and owner reactions a terminal message may carry.
 func triageSendContext(ctx context.Context, c *sql.Conn, terminals []int64) (map[int64]string, map[int64]string, map[int64]bool, error) {
 	modes := map[int64]string{}
 	modesByMessage := map[int64]string{}
@@ -364,7 +347,6 @@ func triageSendContext(ctx context.Context, c *sql.Conn, terminals []int64) (map
 	return modes, modesByMessage, reactions, nil
 }
 
-// triageEchoes links each notification mail of the rows to the collected chat message it repeats.
 func triageEchoes(ctx context.Context, c *sql.Conn, rows []map[string]any) (map[int64]int64, error) {
 	out := map[int64]int64{}
 	for _, row := range rows {
@@ -414,11 +396,9 @@ func triageEchoes(ctx context.Context, c *sql.Conn, rows []map[string]any) (map[
 	return out, nil
 }
 
-// socialNetworkOf is `registre.reseau_social`: no shipped connector declares itself a social
-// network, so the channel type alone decides, as the reference answers for them.
+// No shipped connector declares itself a social network, so the channel type alone decides.
 func socialNetworkOf(system string) bool { return false }
 
-// triagePairs applies the derived state to every row, as `_lire` does in id order.
 func triagePairs(rows []map[string]any, common triageCommonContext,
 	conversations map[int64][]core.TriageMessage, recipients map[int64][]core.MessageRecipient,
 	modes, modesByMessage map[int64]string, reactions map[int64]bool, echoes map[int64]int64,

@@ -1,10 +1,3 @@
-// Unit tests of the read-only search (ported from the search cases of tests/test_lot_n15.py,
-// tests/test_lot_n16.py and tests/test_passages.py): the lexical FTS5 answer, the fake-embedder semantic
-// answer, the degraded lexical answers, the automated demotion, and the guarantee that a search writes
-// nothing — the history journal and the embedding tables stand exactly as they were. Every test opens its
-// own in-memory database. Token-shaped fixtures are built by concatenation so no line reads as a
-// credential.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -19,11 +12,9 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// searchFixtureSecret is a synthetic password value, built by concatenation.
+// Built by concatenation so that no line reads as a credential.
 var searchFixtureSecret = "Tr0ub4" + "dor&3"
 
-// seedSearchFixture writes one channel, one author and the given messages, and answers the channel id
-// and the message ids in order.
 func seedSearchFixture(t *testing.T, db *DB, bodies ...string) (int64, []int64) {
 	t.Helper()
 	execState(t, db,
@@ -46,7 +37,6 @@ func seedSearchFixture(t *testing.T, db *DB, bodies ...string) (int64, []int64) 
 	return canalID, ids
 }
 
-// seedSearchEmbedding writes one head vector row for a message, with the bytes given.
 func seedSearchEmbedding(t *testing.T, db *DB, messageID int64, vector []byte) {
 	t.Helper()
 	execState(t, db,
@@ -54,7 +44,6 @@ func seedSearchEmbedding(t *testing.T, db *DB, messageID int64, vector []byte) {
 		"message", messageID, core.DefaultSearchModel, 2, "fixture-hash", vector, "2026-10-20T08:00:00Z")
 }
 
-// fakeEmbedder is a stand-in core.Embedder: fixed vectors, or a fixed failure, and a call record.
 type fakeEmbedder struct {
 	vectors [][]float32
 	err     error
@@ -106,7 +95,6 @@ func TestSearchLexicalMasksExcerptAndWritesNothing(t *testing.T) {
 	if after := historyCount(t, db); after != before {
 		t.Errorf("history moved under a search: %d -> %d", before, after)
 	}
-	// The direct lexical query answers the same candidate, by bm25.
 	keys, err := db.SearchLexical(context.Background(), "renouvellement contrat", 10)
 	if err != nil {
 		t.Fatal(err)
@@ -159,8 +147,7 @@ func TestSearchWithFakeEmbedder(t *testing.T) {
 func TestSearchPythonLittleEndianBlob(t *testing.T) {
 	db := openTestDB(t)
 	_, ids := seedSearchFixture(t, db, "La note de cadrage part en relecture ce soir.")
-	// The bytes written independently of the core encoder: little-endian float32 (1, 0), as
-	// struct.pack("<2f", 1.0, 0.0) writes them in the Python store.
+	// Written apart from the core encoder: the little-endian float32 layout the Python store holds.
 	vector := make([]byte, 8)
 	binary.LittleEndian.PutUint32(vector[0:], math.Float32bits(1))
 	binary.LittleEndian.PutUint32(vector[4:], math.Float32bits(0))

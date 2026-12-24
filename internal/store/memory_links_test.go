@@ -1,7 +1,3 @@
-// Unit tests of `link search`: value and substring matching with LIKE escaping, the
-// object caption, the case complements, the ticket log complement, the documented-system
-// refusal, and the read-only guarantee.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -50,7 +46,6 @@ func TestLinkSearchExactSubstringAndComplements(t *testing.T) {
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
-	// the exact value and the containing value both answer, oldest link first
 	if len(found.Links) != 2 || found.Links[0].Object != "dossier:5" {
 		t.Fatalf("links: %+v", found.Links)
 	}
@@ -60,7 +55,6 @@ func TestLinkSearchExactSubstringAndComplements(t *testing.T) {
 	if found.Links[1].ObjectCaption == nil || *found.Links[1].ObjectCaption != "Alex Example" {
 		t.Fatalf("the person caption: %+v", found.Links[1])
 	}
-	// complements of the linked case, then the ticket log line
 	if len(found.Messages) != 1 || found.Messages[0].Subject == nil || *found.Messages[0].Subject != "Kickoff" {
 		t.Fatalf("messages: %+v", found.Messages)
 	}
@@ -81,12 +75,10 @@ func TestLinkSearchRefusalsAndEscaping(t *testing.T) {
 	if _, err := db.LinkSearch(context.Background(), "tracker", "  ", []string{"demo"}, nil); !errors.Is(err, ErrEmptyLinkValue) {
 		t.Fatalf("an empty value: %v", err)
 	}
-	// a LIKE wildcard in the value matches literally: nothing holds PROJ%42
 	found, err := db.LinkSearch(context.Background(), "tracker", "PROJ%42", []string{"demo"}, nil)
 	if err != nil || len(found.Links) != 0 {
 		t.Fatalf("the wildcard is escaped: %+v err=%v", found.Links, err)
 	}
-	// a fixed system with no connector list still validates
 	found, err = db.LinkSearch(context.Background(), "web", "nothing", nil, nil)
 	if err != nil || len(found.Links) != 0 {
 		t.Fatalf("a fixed system: %+v err=%v", found.Links, err)

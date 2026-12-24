@@ -1,6 +1,3 @@
-// Moved-mail updates, owner-exchange gating and calendar-invite deduplication SQL helpers for
-// collection ingest (split from collect_messages.go to keep files short and focused).
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -47,9 +44,7 @@ func (b *ingestBatch) moveMail(ctx context.Context, c *sql.Conn, messageID int64
 	return b.db.moveMailOnConn(ctx, c, messageID, m, b.now, b.tr.T("msg.collecte.graph_id_updated"))
 }
 
-// moveMailOnConn is the moved-mail write shared by the collection and the on-demand refresh of `attachment read`
-// (`collecte._deplacer_mail`): the remote ids move — message and pieces — everything else is kept, and the trace
-// stands in `message_statut`.
+// Only the remote ids move, message and pieces: everything else is kept.
 func (d *DB) moveMailOnConn(ctx context.Context, c *sql.Conn, messageID int64, m core.SourceMessage,
 	at, reason string) error {
 	before, err := oneRow(ctx, c,
@@ -75,9 +70,7 @@ func (d *DB) moveMailOnConn(ctx context.Context, c *sql.Conn, messageID int64, m
 	return d.AddStateOnConn(ctx, c, "message_statut", messageID, rowString(before, "statut"), "code", reason, 0, at)
 }
 
-// updateMovedAttachmentsOnConn pairs a fresh listing against the stored rows and writes what moved
-// (`collecte._maj_pieces_deplacees`): by remote id first, then by name; a never-seen file is added, a row without a
-// counterpart stays (a partial listing must not lose what is known).
+// A row without a counterpart stays: a partial listing must not lose what is known.
 func (d *DB) updateMovedAttachmentsOnConn(ctx context.Context, c *sql.Conn,
 	messageID int64, fresh []core.IngestFile) error {
 	rows, err := rowMap(ctx, c, "SELECT id, ref_piece, nom FROM piece WHERE message_id=?", messageID)
@@ -500,8 +493,7 @@ func toMessageRecipients(recipients []core.SourceRecipient) []core.MessageRecipi
 	return out
 }
 
-// fixSentSendersOnConn corrects the race where a send ref is recorded after the message was
-// collected (`collecte.corriger_emetteurs_envoyes`).
+// Corrects the race where a send ref is recorded after the message was collected.
 func fixSentSendersOnConn(ctx context.Context, c *sql.Conn) (int64, error) {
 	res, err := c.ExecContext(ctx,
 		"UPDATE message SET emetteur='assistant' "+

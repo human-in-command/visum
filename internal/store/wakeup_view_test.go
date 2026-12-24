@@ -1,5 +1,3 @@
-// Pure tests of whose wake-ups a call reads (visum#433). No SQLite database is opened.
-
 package store
 
 import (
@@ -29,7 +27,6 @@ func TestWakeupViewOfTheConsoleReadsAllAndWaitsForTheMainPath(t *testing.T) {
 	}
 }
 
-// Only the caller a wake-up waits for acknowledges it: the console reading every wake-up still waits for the main path.
 func TestWakeupViewTellsWhoAcknowledges(t *testing.T) {
 	for _, view := range []WakeupView{{}, {KeyID: 3}, {Console: true}} {
 		if got := view.columns(); !strings.Contains(got, "("+view.waiting("reveil")+") AS for_caller") {

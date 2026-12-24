@@ -1,7 +1,3 @@
-// Writing rules (ported from `cmd_ajouter`, `cmd_confirmer` and `cmd_retirer` of `assistant/services_rule.py`):
-// adding (with optional all-or-nothing replacement), removing, and confirming a rule the agent inferred. One
-// transaction per command, every change journaled in `historique`.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -14,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// RulesForWrite reads every rule oldest first (`charger`), for write pre-checks and target matching.
 func (d *DB) RulesForWrite(ctx context.Context) ([]core.StoredRule, error) {
 	var out []core.StoredRule
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -28,8 +23,7 @@ func (d *DB) RulesForWrite(ctx context.Context) ([]core.StoredRule, error) {
 	return out, err
 }
 
-// RuleForWrite reads one rule the way the writes see it (`_trouver` over `charger`): refused with
-// `ErrRuleNotFound` when the id is not there. Removed rules are returned; the caller decides.
+// Removed rules are returned; the caller decides.
 func (d *DB) RuleForWrite(ctx context.Context, id int64) (core.StoredRule, error) {
 	var out core.StoredRule
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -47,7 +41,7 @@ func (d *DB) RuleForWrite(ctx context.Context, id int64) (core.StoredRule, error
 	return out, err
 }
 
-// ruleStatedAtOnConn reads when the approval was said (`_dite_le`), falling back to now.
+// Falls back to now when the approval has no stored instant.
 func ruleStatedAtOnConn(ctx context.Context, c *sql.Conn, paroleID int64, now string) (string, error) {
 	row, err := oneRow(ctx, c, "SELECT dite_le FROM parole WHERE id=?", paroleID)
 	if err != nil {
@@ -59,7 +53,7 @@ func ruleStatedAtOnConn(ctx context.Context, c *sql.Conn, paroleID int64, now st
 	return now, nil
 }
 
-// RuleRemove marks a rule removed (nothing is deleted) and journals the reason under `retiree`.
+// Nothing is deleted: the rule is marked removed.
 func (d *DB) RuleRemove(ctx context.Context, id int64, reason string, paroleID int64, by, now string) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		if _, err := c.ExecContext(ctx, "UPDATE rule SET retiree_le=? WHERE id=?", now, id); err != nil {
@@ -69,8 +63,7 @@ func (d *DB) RuleRemove(ctx context.Context, id int64, reason string, paroleID i
 	})
 }
 
-// RuleConfirm turns an inferred rule into one the owner stated: its source, its approval and the date the owner
-// said it change, its words and targets stay. It answers the rule as `rule list` shows it.
+// Only the source, the approval and the date said change; words and targets stay.
 func (d *DB) RuleConfirm(ctx context.Context, id, paroleID int64, by, now string, loc *time.Location,
 	tr *core.Translator) (RuleLine, error) {
 	var out RuleLine
@@ -99,7 +92,6 @@ func (d *DB) RuleConfirm(ctx context.Context, id, paroleID int64, by, now string
 	return out, err
 }
 
-// RuleAddInput is what `rule add` writes in a single transaction.
 type RuleAddInput struct {
 	Text       string
 	Quote      *string
@@ -116,13 +108,11 @@ type RuleAddInput struct {
 	Tr         *core.Translator
 }
 
-// RuleAddResult is the created rule as `affichage` renders it.
 type RuleAddResult struct {
 	Rule RuleLine
 }
 
-// RuleAdd creates a rule, writes its targets, and retires any replaced rules in one all-or-nothing
-// transaction, journaling every new and updated field in `historique`.
+// Adding and retiring the replaced rules is all or nothing.
 func (d *DB) RuleAdd(ctx context.Context, in RuleAddInput) (RuleAddResult, error) {
 	var out RuleAddResult
 	moments, err := pythonJSONStrings(in.Moments)

@@ -1,7 +1,4 @@
-// Author resolution, person creation and mandate coverage SQL helpers for collection ingest
-// (ported from `rattacher_auteur`, `_creer_personne`, `_lien_a_confirmer`, `_groupes_de` and
-// `couverture_mandat_auto` of `assistant/collecte.py`). Every operation runs on the caller's open
-// transaction connection.
+// Every operation runs on the caller's open transaction connection.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// authorInput holds the raw source fields of an author to resolve against `identite` / `personne`.
 type authorInput struct {
 	Name        string
 	Mail        string
@@ -206,8 +202,7 @@ func (b *ingestBatch) linkAwaitingConfirmation(ctx context.Context, c *sql.Conn,
 	return b.unconfirmedIDs[mustInt(row, "id")], nil
 }
 
-// attachAuthor resolves an author by certain identifiers only, never by display name
-// (`collecte.rattacher_auteur`, visum#144). Returns (personID, created, nature, err).
+// Resolved by certain identifiers only, never by display name (visum#144).
 func (b *ingestBatch) attachAuthor(ctx context.Context, c *sql.Conn,
 	in authorInput) (*int64, bool, string, error) {
 	idents := core.AuthorIdentifiers(in.Mail, in.AccountID, in.AppID, in.Phone, in.MessagingID, b.defaultCountryCode)
@@ -307,8 +302,6 @@ func (b *ingestBatch) knownPersons(ctx context.Context, c *sql.Conn) (map[int64]
 	return b.known, nil
 }
 
-// autoMandateCoverage checks whether a message is covered by an active automatic mandate without a
-// topic, or would become covered once its topic is qualified (`collecte.couverture_mandat_auto`).
 func (b *ingestBatch) autoMandateCoverage(ctx context.Context, c *sql.Conn, channelID int64,
 	channelType string, pid *int64, presumedTopicID *int64) (bool, []int64, error) {
 	groups, err := b.personGroups(ctx, c, pid)

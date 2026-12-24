@@ -1,8 +1,4 @@
-// Digging into a message, a person or a case in one call (ported from `contexte_message`,
-// `contexte_personne` and `contexte_dossier` of `assistant/services_etat.py`): the readable body and
-// recent conversation, the person and case cards, the open cases, the rules of the situation, the
-// applicable mandates, the reply history and the recent log. Strictly read-only: every block is a
-// SELECT on a read connection, and the cards are the reads of their own units.
+// Strictly read-only: every block is a SELECT on a read connection.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -18,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ContextOptions is the shared read of the three context commands.
 type ContextOptions struct {
 	Location    *time.Location
 	Now         string
@@ -26,8 +21,6 @@ type ContextOptions struct {
 	Translator  *core.Translator
 }
 
-// ContextMessageLine is the message of `context message`: its summary, its readable body and the
-// attachments-not-listed signal.
 type ContextMessageLine struct {
 	MessageSummaryLine
 	BodyText             string           `json:"body_text"`
@@ -35,7 +28,6 @@ type ContextMessageLine struct {
 	AttachmentsNotListed bool             `json:"attachments_not_listed,omitempty"`
 }
 
-// ProposalHistoryLine is one past proposal and the owner response it drew.
 type ProposalHistoryLine struct {
 	ID            int64   `json:"id"`
 	At            *string `json:"at,omitempty"`
@@ -48,7 +40,6 @@ type ProposalHistoryLine struct {
 	Verdict       *string `json:"verdict,omitempty"`
 }
 
-// SendHistoryLine is one past send.
 type SendHistoryLine struct {
 	ID        int64   `json:"id"`
 	At        *string `json:"at,omitempty"`
@@ -59,13 +50,11 @@ type SendHistoryLine struct {
 	Type      *string `json:"type,omitempty"`
 }
 
-// SendHistory is the reply history of a context: proposals and sends, newest first.
 type SendHistory struct {
 	Proposals []ProposalHistoryLine `json:"proposals"`
 	Sends     []SendHistoryLine     `json:"sends"`
 }
 
-// ContextLogLine is one recent log entry.
 type ContextLogLine struct {
 	ID       int64   `json:"id"`
 	At       *string `json:"at,omitempty"`
@@ -77,7 +66,6 @@ type ContextLogLine struct {
 	CaseID   *int64  `json:"case_id,omitempty"`
 }
 
-// ApplicableMandateLine is one matrix rule aiming at a context, with its mandate approval label.
 type ApplicableMandateLine struct {
 	RuleID        int64   `json:"rule_id"`
 	Send          string  `json:"send"`
@@ -88,7 +76,6 @@ type ApplicableMandateLine struct {
 	Approval      *string `json:"approval,omitempty"`
 }
 
-// ContextMessageResult is the answer of `context message`.
 type ContextMessageResult struct {
 	Message            ContextMessageLine      `json:"message"`
 	RecentConversation []RecentMessageLine     `json:"recent_conversation"`
@@ -100,7 +87,6 @@ type ContextMessageResult struct {
 	RecentLog          []ContextLogLine        `json:"recent_log"`
 }
 
-// ContextPersonResult is the answer of `context person`.
 type ContextPersonResult struct {
 	Person             PersonProfile           `json:"person"`
 	RecentMessages     []MessageSummaryLine    `json:"recent_messages"`
@@ -112,7 +98,6 @@ type ContextPersonResult struct {
 	ResolutionNote     string                  `json:"-"`
 }
 
-// ContextCaseResult is the answer of `context case`.
 type ContextCaseResult struct {
 	Case               CaseProfile             `json:"case"`
 	People             []PersonProfile         `json:"people"`
@@ -123,7 +108,6 @@ type ContextCaseResult struct {
 	RecentLog          []ContextLogLine        `json:"recent_log"`
 }
 
-// ContextMessage is `context message` (contexte_message).
 func (d *DB) ContextMessage(ctx context.Context, id int64, opts ContextOptions) (ContextMessageResult, error) {
 	var channelRow, summaryRowValue map[string]any
 	var authorPersonID, caseID, topicID *int64
@@ -296,7 +280,6 @@ func (d *DB) ContextMessage(ctx context.Context, id int64, opts ContextOptions) 
 	return result, nil
 }
 
-// ContextPerson is `context person` (contexte_personne).
 func (d *DB) ContextPerson(ctx context.Context, ref string, opts ContextOptions) (ContextPersonResult, error) {
 	personRow, note, err := d.resolvePerson(ctx, ref)
 	if err != nil {
@@ -368,7 +351,6 @@ func (d *DB) ContextPerson(ctx context.Context, ref string, opts ContextOptions)
 	if err != nil {
 		return ContextPersonResult{}, err
 	}
-	// Rules of the situation: people and their groups, cases.
 	ruleSet := core.RuleTargetSet{Person: []int64{personID}, Case: caseIDs}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		groups, err := groupsOfPeople(ctx, c, []int64{personID})
@@ -394,7 +376,6 @@ func (d *DB) ContextPerson(ctx context.Context, ref string, opts ContextOptions)
 	return result, nil
 }
 
-// ContextCase is `context case` (contexte_dossier).
 func (d *DB) ContextCase(ctx context.Context, caseID int64, opts ContextOptions) (ContextCaseResult, error) {
 	profile, err := d.CaseShow(ctx, caseID, opts.Location)
 	if err != nil {

@@ -1,10 +1,3 @@
-// The hybrid search itself (ported from `chercher` of `assistant/services_recherche.py`, read-only
-// side): the question embedded when an embedder stands, the stored vectors scored against it, the words
-// of the question weighed, one score per object — its best passage by meaning and by words — then the
-// messages first, the other records apart, the automated messages apart. An absent or failing embedder,
-// or an empty index, degrades to the lexical FTS5 answer alone, marked unavailable with its reason: a
-// search never fails for the model. Indicative only: it decides nothing and writes nothing.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -20,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// The candidate and display caps of the reference of the reference.
 const (
 	searchCandidatesCap    = 200
 	searchRecordsCap       = 5
@@ -28,9 +20,6 @@ const (
 	searchLexicalTripleCap = 3
 )
 
-// searchDocTexts is {rank: text} of the passages of a document, the head under SearchHeadRank
-// (`_textes` of the reference): the passages that hold a vector, or all of them when the object has none
-// yet.
 func searchDocTexts(doc core.IndexedDocument, cosines map[int]float64) map[int]string {
 	out := map[int]string{core.SearchHeadRank: doc.Text}
 	vectored := map[int]bool{}
@@ -47,12 +36,10 @@ func searchDocTexts(doc core.IndexedDocument, cosines map[int]float64) map[int]s
 	return out
 }
 
-// roundSearchScore rounds a score to four decimals, as the reference answers it.
 func roundSearchScore(score float64) float64 {
 	return math.Round(score*10000) / 10000
 }
 
-// searchSemanticReason truncates an embedder failure the way the reference caps its reasons.
 func searchSemanticReason(err error) string {
 	text := err.Error()
 	runes := []rune(text)
@@ -62,9 +49,6 @@ func searchSemanticReason(err error) string {
 	return text
 }
 
-// Search runs one hybrid search, read only. See SearchOptions for the knobs and SearchAnswer for the
-// answer: results (messages first), records apart, automated messages apart, the people tally, and the
-// semantic mark. A query that cleans to nothing, or no valid type, is refused.
 func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, error) {
 	model := opts.Model
 	if model == "" {
@@ -92,7 +76,6 @@ func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, erro
 		limit = 10
 	}
 
-	// The admitted sets of the date and person filters, and the word weights, read first.
 	var admittedSets map[string]map[int64]bool
 	var totalMessages int64
 	var wordCounts map[string]int64
@@ -132,8 +115,8 @@ func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, erro
 	}
 	weighted := core.NewWeightedWordsOrdered(words, core.WordWeights(wordCounts, totalMessages), false)
 
-	// The semantic side: an absent embedder, an empty index, or a failed embedding each degrade to the
-	// lexical answer with their reason, never to an error.
+	// An absent or failing embedder, or an empty index, degrades to the lexical answer with its reason:
+	// a search never fails for the model.
 	var queryVector []float32
 	var failure string
 	hasFailure := false
@@ -164,7 +147,6 @@ func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, erro
 		}
 	}
 
-	// The stored vectors of the asked types, admitted ones only, against the question.
 	var cosines map[core.SearchKey]map[int]float64
 	best := map[core.SearchKey]float64{}
 	if queryVector != nil {
@@ -197,7 +179,6 @@ func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, erro
 		cosines = map[core.SearchKey]map[int]float64{}
 	}
 
-	// The automated senders demoted, unless asked to keep them in place.
 	autoMessages := map[int64]bool{}
 	autoPeople := map[int64]bool{}
 	if !opts.WithAutomated {
@@ -223,8 +204,6 @@ func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, erro
 		return 1
 	}
 
-	// The documents to score: every admitted record of the non-message types, and the candidate
-	// messages — the best semantic ones (automated apart), then the lexical ones.
 	docs := map[core.SearchKey]core.IndexedDocument{}
 	candidateIDs := map[int64]bool{}
 	messageAsked := containsString(types, "message")
@@ -286,7 +265,6 @@ func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, erro
 		return SearchAnswer{}, fmt.Errorf("read the search documents: %w", err)
 	}
 
-	// One score per object: its best passage by meaning and by the words it holds.
 	scale := core.ScaleOfCosines(bestValues(best))
 	notes := map[core.SearchKey]float64{}
 	ranks := map[core.SearchKey]int{}
@@ -304,8 +282,6 @@ func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, erro
 		}
 	}
 
-	// The ranked answer: messages first; the records and the automated messages apart when messages
-	// were asked for.
 	separate := messageAsked && !opts.Mixed
 	results := []SearchResultItem{}
 	records := []SearchResultItem{}
@@ -374,7 +350,7 @@ func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, erro
 			item.Score = &rounded
 			itemScore = rounded
 		}
-		// The passage that answers best speaks in the excerpt, secrets hidden.
+		// The excerpt is the best passage, secrets hidden.
 		if excerpt := searchPassageExcerpt(docs[key], ranks[key]); excerpt != "" {
 			item.Excerpt = &excerpt
 		} else {
@@ -402,7 +378,6 @@ func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, erro
 			credit(key.ID, meta.Person, itemScore, true)
 		}
 	}
-	// Nothing but these: they are the answer.
 	if len(results) == 0 {
 		if len(automated) > 0 {
 			results = automated
@@ -457,7 +432,6 @@ func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, erro
 	return answer, nil
 }
 
-// bestValues is the best cosine of each key, for the scale of the question.
 func bestValues(best map[core.SearchKey]float64) []float64 {
 	values := make([]float64, 0, len(best))
 	for _, score := range best {

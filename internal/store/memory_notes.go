@@ -1,7 +1,3 @@
-// Reading topics, notes and the log (ported from the read side of
-// `assistant/services_memoire.py`): `topic list`, `note list` and `log list`, each cut by the
-// shared list cutoff. Strictly read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -15,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// TopicLine is one known topic (`topic list`, sujet_lister).
 type TopicLine struct {
 	ID             int64    `json:"id"`
 	Slug           string   `json:"slug"`
@@ -27,23 +22,20 @@ type TopicLine struct {
 	Spaces         []string `json:"spaces"` // the slugs of the spaces it is attached to, none for a shared one
 }
 
-// TopicListResult is the answer of `topic list`.
 type TopicListResult struct {
 	Topics []TopicLine `json:"topics"`
 }
 
-// TopicList is the topics a command may be asked about by name or number, optionally restricted to one scope
-// (perimetre): all of them without a reach, else those the reach may name.
+// Without a reach all topics, else only those the reach may name.
 func (d *DB) TopicList(ctx context.Context, scope string) (TopicListResult, error) {
 	return d.topics(ctx, scope, d.reachTopicCondition("s"))
 }
 
-// ListedTopics is `topic list` (sujet_lister): the topics of TopicList a reach is shown unasked.
+// Only the topics a reach is shown unasked, unlike TopicList.
 func (d *DB) ListedTopics(ctx context.Context, scope string) (TopicListResult, error) {
 	return d.topics(ctx, scope, d.reachTopicListed("s"))
 }
 
-// topics reads the topics a condition on `sujet s` keeps, each with the spaces it is attached to that the call reads.
 func (d *DB) topics(ctx context.Context, scope, condition string) (TopicListResult, error) {
 	result := TopicListResult{Topics: []TopicLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -78,8 +70,6 @@ func (d *DB) topics(ctx context.Context, scope, condition string) (TopicListResu
 	return result, nil
 }
 
-// NoteLine is one note of `note list` (note_lister): the object is named by its public
-// scope word, the text is the flat preview.
 type NoteLine struct {
 	ID        int64   `json:"id"`
 	Object    string  `json:"object"`
@@ -91,23 +81,20 @@ type NoteLine struct {
 	ValidTo   *string `json:"valid_to"`
 }
 
-// NoteListOptions is the read of `note list`.
 type NoteListOptions struct {
 	On       string // a scope text, "" for every object
-	All      bool   // include the retired notes
-	Limit    *int   // nil reads 30; 0 lists all
+	All      bool
+	Limit    *int // nil reads 30; 0 lists all
 	Location *time.Location
 	Warn     func(string)
 }
 
-// NoteListResult is the answer of `note list`, with its cutoff summary.
 type NoteListResult struct {
 	Notes     []NoteLine `json:"notes"`
 	Total     int        `json:"total"`
 	Truncated bool       `json:"truncated"`
 }
 
-// NoteList is `note list` (note_lister).
 func (d *DB) NoteList(ctx context.Context, opts NoteListOptions) (NoteListResult, error) {
 	conds, args, err := noteListConds(opts)
 	if err != nil {
@@ -127,7 +114,6 @@ func (d *DB) NoteList(ctx context.Context, opts NoteListOptions) (NoteListResult
 			table := ""
 			if value, ok := mapText(row, "objet_table"); ok {
 				table = core.ScopeRef(value, mustInt(row, "objet_id"))
-				// the line names the object by its public table word, the id apart
 				if english, isEnglish := englishScopeTable(value); isEnglish {
 					table = english
 				}
@@ -154,8 +140,7 @@ func (d *DB) NoteList(ctx context.Context, opts NoteListOptions) (NoteListResult
 	return result, nil
 }
 
-// noteListConds builds the WHERE parts of `note list` (object filter, open-only, sealed
-// exclusion); derived text of sealed persons stays hidden, `--all` included.
+// Derived text of sealed persons stays hidden, `--all` included.
 func noteListConds(opts NoteListOptions) ([]string, []any, error) {
 	conds := []string{"1=1"}
 	args := []any{}
@@ -174,7 +159,6 @@ func noteListConds(opts NoteListOptions) ([]string, []any, error) {
 	return conds, args, nil
 }
 
-// englishScopeTable is the public word of a stored scope table (core.ScopeRef without the id).
 func englishScopeTable(table string) (string, bool) {
 	for _, stored := range core.ScopeTables {
 		if stored == table {
@@ -192,7 +176,6 @@ func scopeEnglishWord(table string) string {
 	return ref
 }
 
-// LogEntryLine is one entry of `log list` (journal_lister).
 type LogEntryLine struct {
 	ID       int64   `json:"id"`
 	At       *string `json:"at"`
@@ -204,7 +187,6 @@ type LogEntryLine struct {
 	CaseID   *int64  `json:"case_id"`
 }
 
-// LogListOptions is the read of `log list`.
 type LogListOptions struct {
 	PersonRef string // a person reference, "" for every log
 	CaseID    *int64
@@ -214,18 +196,13 @@ type LogListOptions struct {
 	Warn      func(string)
 }
 
-// LogListResult is the answer of `log list`, with its cutoff summary.
 type LogListResult struct {
 	Entries   []LogEntryLine `json:"entries"`
 	Total     int            `json:"total"`
 	Truncated bool           `json:"truncated"`
 }
 
-// LogList is `log list` (journal_lister). The second answer is the fuzzy-resolution note of
-// the person filter, for the router to surface as a warning.
-// journalReadConds builds the WHERE parts shared by the journal reads (`log list` and the
-// context log): person, case and type filters, always excluding log entries derived from
-// sealed persons.
+// Log entries derived from sealed persons are always excluded.
 func journalReadConds(personID, caseID *int64, entryType string) ([]string, []any) {
 	conds := []string{unsealedJournalCondition("j")}
 	args := []any{}
@@ -244,8 +221,6 @@ func journalReadConds(personID, caseID *int64, entryType string) ([]string, []an
 	return conds, args
 }
 
-// LogList is `log list` (journal_lister). The second answer is the fuzzy-resolution note of
-// the person filter, for the router to surface as a warning.
 func (d *DB) LogList(ctx context.Context, opts LogListOptions) (LogListResult, string, error) {
 	note := ""
 	var personID *int64

@@ -1,8 +1,3 @@
-// The native `proposal drop` write (ported from `cmd_ranger` of `assistant/services_brouillon.py`):
-// verifies every requested proposal before writing anything, marks them abandoned in one
-// transaction, records any reason in `historique`, and settles covered messages via
-// `settleWaitingMessages`.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -15,7 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ProposalNotFoundError identifies the missing proposal ID when loading one or more proposals.
 type ProposalNotFoundError struct {
 	ID int64
 }
@@ -26,7 +20,6 @@ func (e *ProposalNotFoundError) Error() string {
 
 func (e *ProposalNotFoundError) Unwrap() error { return ErrProposalNotFound }
 
-// ProposalDropConflictError refuses dropping a proposal that is not open and asked to the owner.
 type ProposalDropConflictError struct {
 	ID     int64
 	State  string
@@ -37,8 +30,6 @@ func (e *ProposalDropConflictError) Error() string {
 	return fmt.Sprintf("proposal #%d cannot be dropped (state=%s, action=%s)", e.ID, e.State, e.Action)
 }
 
-// ProposalDropInput is one `proposal drop` write: deduplicated proposal IDs, the status settled
-// messages receive, the optional reason for `historique`, the actor, and the UTC timestamp.
 type ProposalDropInput struct {
 	IDs           []int64
 	MessageStatus string
@@ -47,7 +38,6 @@ type ProposalDropInput struct {
 	Now           string
 }
 
-// ProposalDropItem is the outcome of one dropped proposal.
 type ProposalDropItem struct {
 	ID            int64
 	State         string
@@ -55,11 +45,9 @@ type ProposalDropItem struct {
 	SettledIDs    []int64
 }
 
-// dropReasonField is the `historique` field of a proposal that keeps why it was dropped.
 const dropReasonField = "abandon"
 
-// dropReasonOnConn is why a proposal was dropped, nil when no reason was given. The journal is not cut by a reach:
-// the caller has read the proposal first.
+// nil when no reason was given. The journal is not cut by a reach: the caller must have read the proposal first.
 func dropReasonOnConn(ctx context.Context, c *sql.Conn, proposalID int64) (*string, error) {
 	row, err := oneRow(ctx, c, "SELECT apres FROM historique WHERE table_nom='proposition' AND ligne_id=? AND champ=? "+
 		"ORDER BY id DESC LIMIT 1", proposalID, dropReasonField)
@@ -69,9 +57,8 @@ func dropReasonOnConn(ctx context.Context, c *sql.Conn, proposalID int64) (*stri
 	return textPtr(row, "apres"), nil
 }
 
-// statusReasonOnConn is a status reason as `message show` gives it: after `proposal_dropped #N` come the words of
-// the drop, read from the journal and never stored with the status, so that a purge of the proposal takes them with
-// it. A caller who may not read the proposal (sealed, out of reach) gets the code alone.
+// The words of the drop are read from the journal, never stored with the status: a purge of the proposal takes
+// them. A caller who may not read the proposal (sealed, out of reach) gets the code alone.
 func statusReasonOnConn(ctx context.Context, c *sql.Conn, reason *string) (*string, error) {
 	if reason == nil {
 		return nil, nil
@@ -92,8 +79,7 @@ func statusReasonOnConn(ctx context.Context, c *sql.Conn, reason *string) (*stri
 	return &full, nil
 }
 
-// loadDroppableProposals loads every requested proposal in order and verifies all of them are
-// present, open, and asked to the owner before any write begins.
+// Every proposal is checked present, open and asked to the owner before any write.
 func loadDroppableProposals(ctx context.Context, c *sql.Conn, ids []int64) ([]map[string]any, error) {
 	rows := make([]map[string]any, 0, len(ids))
 	for _, id := range ids {
@@ -115,8 +101,6 @@ func loadDroppableProposals(ctx context.Context, c *sql.Conn, ids []int64) ([]ma
 	return rows, nil
 }
 
-// DropProposals marks the requested proposals as abandoned in one transaction, journals any
-// non-empty reason in `historique`, and settles covered waiting messages.
 func (d *DB) DropProposals(ctx context.Context, in ProposalDropInput) ([]ProposalDropItem, error) {
 	if len(in.IDs) == 0 {
 		return nil, errors.New("at least one proposal id is required")

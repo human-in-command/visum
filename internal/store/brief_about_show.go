@@ -1,7 +1,3 @@
-// The conversations of `brief --about` (`_discussion`, `_message` and `_suite_notee` of
-// `assistant/services_propos.py` and `assistant/services_vues.py`): the last messages of each
-// conversation, the passage that says the subject when they do not, and what was noted as a follow-up.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -14,10 +10,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// briefMessageLine renders one message for the brief (`_message`): the beginning of what it says,
-// without the quoted end (for `conversation_mail`) nor the secrets, falling back to the subject when
-// empty after stripping any banner. words caps the length (0: the default); said, when set, shows
-// the text around the place where it holds.
+// The text carries neither the quoted end (for `conversation_mail`) nor the secrets; the subject stands in
+// when nothing is left. words 0 is the default length.
 func briefMessageLine(ctx context.Context, c *sql.Conn, row map[string]any, channelType string, words int, said func(string) bool, loc *time.Location, tr *core.Translator) (BriefMessageLine, error) {
 	body := rowString(row, "corps_texte")
 	if body != "" {
@@ -62,9 +56,7 @@ func briefMessageLine(ctx context.Context, c *sql.Conn, row map[string]any, chan
 	return line, nil
 }
 
-// messageLine is one message in brief (`_message`): the beginning of what it says, without the quoted
-// end nor the secrets. words caps the length (0: the default); said, when set, shows the text around the
-// place where it holds.
+// Without the quoted end nor the secrets; words 0 is the default length.
 func (r *aboutRun) messageLine(id int64, words int, said func(string) bool) (AboutMessage, error) {
 	row, err := oneRow(r.ctx, r.c, readableMessageByIDSQL(), id)
 	if err != nil || row == nil {
@@ -77,7 +69,7 @@ func (r *aboutRun) messageLine(id int64, words int, said func(string) bool) (Abo
 	return AboutMessage(line), nil
 }
 
-// fromOwnerRow is `_du_titulaire`: the owner's own message, or the agent's in their name.
+// The agent's message in the owner's name counts as the owner's.
 func fromOwnerRow(row map[string]any) bool {
 	if mustInt(row, "de_titulaire") != 0 {
 		return true
@@ -89,8 +81,6 @@ func fromOwnerRow(row map[string]any) bool {
 	return false
 }
 
-// readableBodyOnConn is `corps_lisible` of a mail: only the new part when its end surely repeats an
-// earlier mail of the conversation.
 func readableBodyOnConn(ctx context.Context, c *sql.Conn, row map[string]any, body string) (string, error) {
 	rows, err := rowMap(ctx, c, "SELECT id, objet, corps_texte FROM message WHERE canal_id=? AND id<>? AND recu_le<? "+
 		"ORDER BY recu_le DESC LIMIT 50", mustInt(row, "canal_id"), mustInt(row, "id"), rowString(row, "recu_le"))
@@ -107,7 +97,7 @@ func readableBodyOnConn(ctx context.Context, c *sql.Conn, row map[string]any, bo
 	return readable, nil
 }
 
-// discussion is one conversation shown (`_discussion`), nil when it holds no message of anyone.
+// nil when the conversation holds no message of anyone.
 func (r *aboutRun) discussion(id int64, atCore bool, found aboutFound, sure bool) (*AboutDiscussion, error) {
 	rows, err := rowMap(r.ctx, r.c, "SELECT id FROM message WHERE canal_id=? AND emetteur IS NOT NULL AND "+unsealedMessageCondition("message")+" "+
 		"ORDER BY recu_le DESC, id DESC LIMIT ?", id, core.AboutHistoryMessages)
@@ -155,7 +145,6 @@ func (r *aboutRun) discussion(id int64, atCore bool, found aboutFound, sure bool
 	return discussion, r.passage(discussion, shown, found, sure, title)
 }
 
-// passage adds what says the subject when the messages shown do not (`_discussion`).
 func (r *aboutRun) passage(discussion *AboutDiscussion, shown []int64, found aboutFound, sure bool, title string) error {
 	shownSet := map[int64]bool{}
 	for _, id := range shown {
@@ -200,7 +189,6 @@ func (r *aboutRun) passage(discussion *AboutDiscussion, shown []int64, found abo
 	return nil
 }
 
-// followNote is what was noted about these messages (`_suite_notee`): the follow-up to do and the ticket.
 func (r *aboutRun) followNote(discussion *AboutDiscussion, ids []int64) error {
 	for _, id := range ids {
 		history, err := oneRow(r.ctx, r.c, "SELECT apres FROM historique WHERE table_nom='message' AND ligne_id=? "+

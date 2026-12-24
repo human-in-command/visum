@@ -1,7 +1,4 @@
-// Reading a person (ported from the read side of `assistant/services_memoire.py` and the
-// version-marker read of `historique_personnes`): the fuzzy search, the full card, and the
-// history markers of trust and facts. Strictly read-only: several queries on one read
-// connection, nothing written, nothing journaled.
+// Strictly read-only: nothing written, nothing journaled.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -16,14 +13,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// PersonBrief is a person named in passing.
 type PersonBrief struct {
 	ID   int64  `json:"id"`
 	Slug string `json:"slug"`
 	Name string `json:"name"`
 }
 
-// PersonHit is one search result (`personne chercher`).
 type PersonHit struct {
 	ID              int64   `json:"id"`
 	Slug            string  `json:"slug"`
@@ -36,13 +31,11 @@ type PersonHit struct {
 	LastInteraction *string `json:"last_interaction"`
 }
 
-// PersonSearchResult is the answer of `person search`.
 type PersonSearchResult struct {
 	Query   string      `json:"query"`
 	Results []PersonHit `json:"results"`
 }
 
-// IdentityCardLine is one identity of the card.
 type IdentityCardLine struct {
 	ID      int64   `json:"id"`
 	System  string  `json:"system"`
@@ -51,7 +44,6 @@ type IdentityCardLine struct {
 	Value   string  `json:"value"`
 }
 
-// FactLine is one person fact, current or history.
 type FactLine struct {
 	ID        int64   `json:"id"`
 	Attribute string  `json:"attribute"`
@@ -63,7 +55,6 @@ type FactLine struct {
 	To        *string `json:"to"`
 }
 
-// TrustLine is one trust level, current or history.
 type TrustLine struct {
 	Level    string  `json:"level"`
 	Reason   *string `json:"reason"`
@@ -73,7 +64,6 @@ type TrustLine struct {
 	To       *string `json:"to"`
 }
 
-// RelationLine is one relation of the card, by names.
 type RelationLine struct {
 	FromName string `json:"from"`
 	ToName   string `json:"towards"`
@@ -81,14 +71,12 @@ type RelationLine struct {
 	Source   string `json:"source"`
 }
 
-// PersonTopicLine is one topic the person is linked to.
 type PersonTopicLine struct {
 	Slug    string  `json:"slug"`
 	Caption string  `json:"caption"`
 	Role    *string `json:"role"`
 }
 
-// PersonNoteLine is one note of the card.
 type PersonNoteLine struct {
 	ID     int64   `json:"id"`
 	Text   string  `json:"text"`
@@ -96,9 +84,6 @@ type PersonNoteLine struct {
 	From   *string `json:"from"`
 }
 
-// PersonProfile is the full card of a person (`personne voir`, fiche_personne). The merge
-// suggestions of the Python card (« maybe the same person as… ») belong to the fusion read
-// unit and are not part of this read.
 type PersonProfile struct {
 	ID       int64   `json:"id"`
 	Slug     string  `json:"slug"`
@@ -123,16 +108,12 @@ type PersonProfile struct {
 	Seal            string             `json:"seal,omitempty"` // "full" or "reading", "" when not sealed
 }
 
-// PersonShowResult is the answer of `person show`: the card, and the resolution note when a
-// fuzzy reference resolved (« resolved from … »), for the router to surface as a warning.
 type PersonShowResult struct {
 	Profile        PersonProfile
 	ResolutionNote string
 }
 
-// PersonSearch is `person search` (personne_chercher): every indexed person scoring at the
-// search threshold, best first then by name, cut at the limit (10 by default, as in Python
-// where a limit of 0 also reads 10).
+// A nil or 0 limit reads 10.
 func (d *DB) PersonSearch(ctx context.Context, text string, limit *int, loc *time.Location) (PersonSearchResult, error) {
 	if core.NormalizeName(text) == "" {
 		return PersonSearchResult{}, ErrEmptySearch
@@ -218,7 +199,6 @@ func mustInt(row map[string]any, key string) int64 {
 	return value
 }
 
-// PersonShow is `person show` (personne_voir): the full card of the resolved person.
 func (d *DB) PersonShow(ctx context.Context, ref string, loc *time.Location) (PersonShowResult, error) {
 	var result PersonShowResult
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -357,10 +337,7 @@ func (d *DB) PersonShow(ctx context.Context, ref string, loc *time.Location) (Pe
 	return result, nil
 }
 
-// PersonHistoryMarkers answers {person id: {field: marker}} for the trust and facts that
-// reached three versions (`services_memoire.historique_personnes`): attributes nil reads
-// every fact, an empty non-nil list reads none. Degrees the Python module names « trust »
-// and, for facts, the English attribute name.
+// Nil attributes reads every fact, an empty non-nil list none.
 func (d *DB) PersonHistoryMarkers(ctx context.Context, personIDs []int64, attributes []string) (map[int64]map[string]string, error) {
 	set := map[int64]bool{}
 	for _, id := range personIDs {
@@ -462,8 +439,7 @@ func stringArgs(values []string) []any {
 	return args
 }
 
-// currentVersionRow answers the open row of a version chain read newest first, nil when
-// every version is closed.
+// nil when every version is closed.
 func currentVersionRow(rows []map[string]any) map[string]any {
 	for _, row := range rows {
 		if textPtr(row, "valide_au") == nil {
@@ -473,7 +449,6 @@ func currentVersionRow(rows []map[string]any) map[string]any {
 	return nil
 }
 
-// versionRowsByID indexes version rows by id with their marker value.
 func versionRowsByID(rows []map[string]any, valueOf func(map[string]any) string) map[int64]core.VersionRow {
 	byID := map[int64]core.VersionRow{}
 	for _, row := range rows {
@@ -483,8 +458,6 @@ func versionRowsByID(rows []map[string]any, valueOf func(map[string]any) string)
 	return byID
 }
 
-// versionMarkerFor answers the marker of one current row, false below three versions or when
-// the row replaces nothing.
 func versionMarkerFor(current map[string]any, rows []map[string]any, valueOf func(map[string]any) string) (string, bool) {
 	if mustInt(current, "remplace_id") == 0 {
 		return "", false

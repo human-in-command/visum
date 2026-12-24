@@ -1,6 +1,5 @@
-// The idempotent upsert of the configured spaces and accounts into the database (ported from
-// `synchroniser_base` in `assistant/connecteurs/__init__.py`). A collection pass names its account and space by
-// row id, so the rows must exist before it runs. The upsert is silent, as in Python: no history line.
+// The rows must exist before a collection pass, which names its account and space by row id.
+// The upsert is silent, as in Python: no history line.
 
 package store
 
@@ -12,21 +11,17 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// SyncedAccount is the row ids of one configured account after the upsert.
 type SyncedAccount struct {
 	AccountID int64
 	SpaceID   int64
 }
 
-// SpaceSyncResult maps each configured slug to its row id: spaces by space slug, accounts by account slug.
 type SpaceSyncResult struct {
 	Spaces   map[string]int64
 	Accounts map[string]SyncedAccount
 }
 
-// SyncSpaceAccounts writes the spaces and accounts of the configuration in one transaction: a missing row is
-// inserted, a known one takes the configured name, category, provider, send mode and activity (an unset identity
-// keeps the stored one).
+// An unset identity keeps the stored one.
 func (d *DB) SyncSpaceAccounts(ctx context.Context, sa core.SpaceAccounts) (SpaceSyncResult, error) {
 	res := SpaceSyncResult{Spaces: map[string]int64{}, Accounts: map[string]SyncedAccount{}}
 	err := d.outsideCut(ctx, func() error {

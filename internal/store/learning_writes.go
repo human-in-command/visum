@@ -1,7 +1,3 @@
-// The learning signal tracking writes (ported from `_upsert_suivi`, `cmd_ignorer`, `cmd_reporter`,
-// and `cmd_reinitialiser` of `assistant/services_apprentissage.py`): `learning ignore`, `learning
-// postpone`, `learning reset`, and the shared upsert helper for `learning mark-done` (#444).
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -14,10 +10,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ErrLearningTrackingNotFound is returned by `learning reset` when no tracking row exists for the key.
 var ErrLearningTrackingNotFound = errors.New("no tracking recorded for key")
 
-// LearningTrackingUpsert describes one upsert into `signal_apprentissage` (`_upsert_suivi`).
 type LearningTrackingUpsert struct {
 	Key      string
 	Family   string
@@ -29,7 +23,6 @@ type LearningTrackingUpsert struct {
 	By       string
 }
 
-// LearningResetResult is what `learning reset` returns after removing a tracking row.
 type LearningResetResult struct {
 	Key           string
 	PreviousState string
@@ -43,8 +36,6 @@ func textPtrValue(s *string) any {
 	return *s
 }
 
-// upsertLearningTrackingOnConn inserts or updates one `signal_apprentissage` row on an open
-// transaction (`_upsert_suivi`), journaling every changed or inserted column into `historique`.
 func (d *DB) upsertLearningTrackingOnConn(ctx context.Context, c *sql.Conn, in LearningTrackingUpsert) (int64, error) {
 	existing, err := oneRow(ctx, c, "SELECT * FROM signal_apprentissage WHERE cle=?", in.Key)
 	if err != nil {
@@ -77,7 +68,6 @@ func (d *DB) upsertLearningTrackingOnConn(ctx context.Context, c *sql.Conn, in L
 	)
 }
 
-// LearningIgnore permanently ignores a learning signal (`cmd_ignorer`).
 func (d *DB) LearningIgnore(ctx context.Context, key, family string, reason *string, by, now string) (int64, error) {
 	var id int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -95,7 +85,7 @@ func (d *DB) LearningIgnore(ctx context.Context, key, family string, reason *str
 	return id, err
 }
 
-// LearningPostpone snoozes a learning signal until a UTC ISO timestamp (`cmd_reporter`).
+// until is a UTC ISO timestamp.
 func (d *DB) LearningPostpone(ctx context.Context, key, family, until string, reason *string, by, now string) (int64, error) {
 	var id int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -114,7 +104,6 @@ func (d *DB) LearningPostpone(ctx context.Context, key, family, until string, re
 	return id, err
 }
 
-// LearningReset removes the tracking row for a signal key and journals the reset (`cmd_reinitialiser`).
 func (d *DB) LearningReset(ctx context.Context, key, by string) (LearningResetResult, error) {
 	var out LearningResetResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -143,8 +132,6 @@ func (d *DB) LearningReset(ctx context.Context, key, by string) (LearningResetRe
 	return out, err
 }
 
-// LearningMarkDone closes a learning pass (`cmd_marquer_fait`): updates the `dernier_entretien`
-// cursor, journals the maintenance pass, and puts selected signals in cooldown when requested.
 func (d *DB) LearningMarkDone(ctx context.Context, now, until, reason, by string,
 	noCooldown bool, cooldownDays int64, signals []core.LearningSignal) ([]string, error) {
 	inCooldown := []string{}

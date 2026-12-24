@@ -1,8 +1,3 @@
-// The conversation a first message created (ported from `rattacher_chat_cree` and the moves of `envoyer` in
-// `assistant/services_chat.py`): the conversation not created yet takes the reference of the real one and its title,
-// or the send goes to the conversation the database already knows under that reference; the members read again after
-// the creation are recorded. A send whose outcome is unknown follows the conversation too.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -15,8 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ChatAttachment is a conversation created by a first message: the conversation not created yet it was opened for,
-// the reference and the title of the real one, its members read again, and what they are recognized by.
 type ChatAttachment struct {
 	Channel        map[string]any
 	ChatRef        string
@@ -29,8 +22,6 @@ type ChatAttachment struct {
 	Now            string
 }
 
-// AttachCreatedChat records the conversation a first message created, in one transaction, and answers the
-// conversation the send belongs to.
 func (d *DB) AttachCreatedChat(ctx context.Context, in ChatAttachment) (int64, error) {
 	system, channelID := rowString(in.Channel, "systeme"), mustInt(in.Channel, "id")
 	var final int64
@@ -60,8 +51,7 @@ func (d *DB) AttachCreatedChat(ctx context.Context, in ChatAttachment) (int64, e
 	return final, err
 }
 
-// knownChatOnConn is the conversation the database already knows under this reference, for the same account when
-// the conversation not created yet has one; 0 without.
+// The same account when the conversation not created yet has one; 0 when unknown.
 func knownChatOnConn(ctx context.Context, c *sql.Conn, channel map[string]any, chatRef string) (int64, error) {
 	system := rowString(channel, "systeme")
 	var row map[string]any
@@ -78,7 +68,6 @@ func knownChatOnConn(ctx context.Context, c *sql.Conn, channel map[string]any, c
 	return mustInt(row, "id"), nil
 }
 
-// recordCreatedMembers records the members of the conversation that are not recorded yet.
 func (d *DB) recordCreatedMembers(ctx context.Context, c *sql.Conn, channelID int64, owners []int64,
 	in ChatAttachment) error {
 	rows, err := rowMap(ctx, c, "SELECT mail, ref_compte FROM canal_membre WHERE canal_id=? AND parti_le IS NULL",
@@ -112,14 +101,12 @@ func (d *DB) recordCreatedMembers(ctx context.Context, c *sql.Conn, channelID in
 	return nil
 }
 
-// MoveSendChannel moves a send, and its proposal, to the conversation it ended in.
 func (d *DB) MoveSendChannel(ctx context.Context, sendID, proposalID, channelID int64) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		return moveSendOnConn(ctx, c, sendID, proposalID, channelID)
 	})
 }
 
-// moveSendOnConn points the send and its proposal at a conversation.
 func moveSendOnConn(ctx context.Context, c *sql.Conn, sendID, proposalID, channelID int64) error {
 	if _, err := c.ExecContext(ctx, "UPDATE main.envoi SET canal_id=? WHERE id=?", channelID, sendID); err != nil {
 		return fmt.Errorf("move send #%d: %w", sendID, err)

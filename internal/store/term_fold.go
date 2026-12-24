@@ -1,7 +1,5 @@
-// Text folding for the comparisons a migration makes the way the Python implementation does: Python's str.strip and
-// str.lower on an address, and regles.normaliser (NFKD, combining marks dropped, case-folded) on the pattern of an
-// old change rule. The standard library of Go has no Unicode normalisation; the fold of the letters such a pattern is
-// matched on is a table generated from Python's own unicodedata (term_fold_table.go).
+// Folds text as the Python migration did (str.strip, str.lower, regles.normaliser). Go's standard library has no
+// Unicode normalisation: the fold comes from a table generated from unicodedata (term_fold_table.go).
 
 package store
 

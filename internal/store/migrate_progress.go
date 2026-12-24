@@ -1,5 +1,4 @@
-// Telling a long upgrade: a large base takes minutes, and a silent command is taken for a hang. Nothing is said
-// of a quick one.
+// A large base takes minutes to upgrade, and a silent command is taken for a hang.
 
 package store
 
@@ -9,18 +8,17 @@ import (
 )
 
 const (
-	migrationQuiet = 3 * time.Second  // an upgrade shorter than this says nothing
-	migrationAgain = 15 * time.Second // then it says where it stands again, however long a step is
+	migrationQuiet = 3 * time.Second
+	migrationAgain = 15 * time.Second
 )
 
 var migrationProgress atomic.Pointer[func(step, total int)]
 
-// SetMigrationProgress names who is told where a long upgrade stands: the step running out of total, and total+1
-// while the whole base is checked before it is saved. say is called from another goroutine.
+// step runs to total, then total+1 while the whole base is checked before it is saved.
+// say is called from another goroutine.
 func SetMigrationProgress(say func(step, total int)) { migrationProgress.Store(&say) }
 
-// watchMigration follows an upgrade of total steps: at names the step that starts, done ends the watch and returns
-// once nothing more will be said.
+// done returns only once nothing more will be said.
 func watchMigration(total int) (at func(step int), done func()) {
 	say := migrationProgress.Load()
 	if say == nil || *say == nil {

@@ -1,10 +1,5 @@
-// The short form of a message for the triage views (ported from `resume_message`,
-// `_messages_resumes` and `mode_message` of `assistant/services_etat.py`): channel, author,
-// sender label, preview, status, urgency, attachments signal, topic and case, follow-up due
-// date, the send mode of the matrix answered for this message (with the owner-agreement
-// obstacle and the topics that would qualify it), its follow-up rule, and the stored
-// source-read flag. Strictly read-only; a mode that cannot be computed is simply absent, as
-// the reference makes it a comfort of reading, never a failure of the command.
+// Strictly read-only. A mode that cannot be computed is simply absent: it is a reading comfort, never
+// a failure of the command.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -19,8 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// TriageSummaryMode is the `mode` resume of one message (`resume_mode` plus the qualified
-// topics hint when one applies).
 type TriageSummaryMode struct {
 	Send           string
 	Mark           string
@@ -30,14 +23,12 @@ type TriageSummaryMode struct {
 	QualifiedTopic *TriageQualifiedTopic
 }
 
-// TriageQualifiedTopic is the `sujet_a_qualifier` hint of a summary mode.
 type TriageQualifiedTopic struct {
 	InheritedTopic *int64
 	Qualified      []core.QualifiedAutoTopic
 	Reading        string
 }
 
-// TriageSummary is one short message line (`resume_message` with its rule and source-read flag).
 type TriageSummary struct {
 	ID             int64
 	Channel        *string
@@ -60,9 +51,6 @@ type TriageSummary struct {
 	SourceRead     *bool
 }
 
-// TriageSummaryOptions is the reading of the summaries: the current instant for the matrix,
-// the configured default mark, the location for local times, and the translator for the
-// qualified-topic reading line.
 type TriageSummaryOptions struct {
 	NowISO      string
 	DefaultMark string
@@ -70,7 +58,6 @@ type TriageSummaryOptions struct {
 	Translator  *core.Translator
 }
 
-// summaryContext carries the maps the bulk mode reading shares.
 type summaryContext struct {
 	channels        map[int64]summaryChannel
 	groupsByPerson  map[int64][]int64
@@ -88,7 +75,6 @@ type summaryChannel struct {
 	id    int64
 }
 
-// TriageSummaries is `_messages_resumes` over the given triage rows, in the given order.
 func (d *DB) TriageSummaries(ctx context.Context, rows []TriageRow, opts TriageSummaryOptions) ([]TriageSummary, error) {
 	defMark, err := checkedDefaultMark(opts.DefaultMark)
 	if err != nil {
@@ -126,8 +112,6 @@ func (d *DB) TriageSummaries(ctx context.Context, rows []TriageRow, opts TriageS
 	return out, nil
 }
 
-// loadSummaryContext reads the channel rows, group memberships, owner flags, mandate
-// approvals, follow rules and the send matrix once for the whole batch.
 func (d *DB) loadSummaryContext(ctx context.Context, c *sql.Conn, nowISO, defMark string, tr *core.Translator) (summaryContext, error) {
 	sc := summaryContext{
 		channels: map[int64]summaryChannel{}, groupsByPerson: map[int64][]int64{},
@@ -183,7 +167,6 @@ func (d *DB) loadSummaryContext(ctx context.Context, c *sql.Conn, nowISO, defMar
 	return sc, nil
 }
 
-// triageSourceRead is `_lus_source_messages`: the stored source-read flag by message id.
 func triageSourceRead(ctx context.Context, c *sql.Conn, ids []int64) (map[int64]bool, error) {
 	out := map[int64]bool{}
 	unique := []int64{}
@@ -213,7 +196,6 @@ func triageSourceRead(ctx context.Context, c *sql.Conn, ids []int64) (map[int64]
 	return out, nil
 }
 
-// summaryOf is one `resume_message` with its mode, follow rule and time renderings.
 func summaryOf(ctx context.Context, c *sql.Conn, sc summaryContext, row TriageRow, loc *time.Location) (TriageSummary, error) {
 	author := row.AuthorName
 	if author == nil {
@@ -255,9 +237,7 @@ func summaryOf(ctx context.Context, c *sql.Conn, sc summaryContext, row TriageRo
 	return summary, nil
 }
 
-// summaryMode is `mode_message`: the matrix mode answered for this message, with the
-// owner-agreement obstacle applied and the qualified-topics hint. Nil when the channel is
-// unknown, as the reference answers None outside its try.
+// Nil when the channel is unknown.
 func summaryMode(ctx context.Context, c *sql.Conn, sc summaryContext, row TriageRow, channel summaryChannel) (*TriageSummaryMode, error) {
 	channelID := int64(0)
 	if row.ChannelID != nil {
@@ -328,7 +308,6 @@ func summaryMode(ctx context.Context, c *sql.Conn, sc summaryContext, row Triage
 	return summary, nil
 }
 
-// answeredAfterRecu reports whether our side wrote in the channel after the received instant.
 func answeredAfterRecu(ctx context.Context, c *sql.Conn, channelID int64, recu string) (bool, error) {
 	var n int64
 	err := c.QueryRowContext(ctx,
@@ -343,7 +322,6 @@ func answeredAfterRecu(ctx context.Context, c *sql.Conn, channelID int64, recu s
 	return true, nil
 }
 
-// strPtr is a string pointer for a non-empty text.
 func strPtr(text string) *string {
 	if text == "" {
 		return nil
@@ -351,7 +329,7 @@ func strPtr(text string) *string {
 	return &text
 }
 
-// intStringOf renders a nullable id as the reference interpolates it.
+// A nil id renders as "None", as the reference interpolates it.
 func intStringOf(id *int64) string {
 	if id == nil {
 		return "None"

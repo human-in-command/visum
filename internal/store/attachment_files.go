@@ -1,9 +1,3 @@
-// The attachments of one message, on demand (ported from `enregistrer_pieces` of `assistant/collecte.py` and the
-// piece reads of `assistant/services_etat.py`, issue #469): the row of an attachment, the recording of a listing just
-// read at the source, the read mark of one downloaded file, and the moved-mail refresh that gives a stale remote id
-// its current one (`rafraichir_ref_message`: trace in `message_statut`, neither urgency nor wake-up). Decisions live
-// in the pure core; this file only reads and writes.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -17,10 +11,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ErrAttachmentNotFound says the piece row the caller named does not exist (the id follows, "#<id>").
 var ErrAttachmentNotFound = errors.New("attachment not found")
 
-// AttachmentLine is one stored row of `piece` as `attachment read` reads it.
 type AttachmentLine struct {
 	ID        int64
 	MessageID int64
@@ -32,7 +24,6 @@ type AttachmentLine struct {
 	ReadAt    *string
 }
 
-// MessageSourceRow is the message an attachment belongs to, as the source read of both commands takes it.
 type MessageSourceRow struct {
 	ID               int64
 	ChannelID        int64
@@ -48,7 +39,6 @@ type MessageSourceRow struct {
 	AttachmentReadAt *string
 }
 
-// AttachmentOf reads one piece row by its id.
 func (d *DB) AttachmentOf(ctx context.Context, id int64) (AttachmentLine, error) {
 	var line AttachmentLine
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -67,7 +57,6 @@ func (d *DB) AttachmentOf(ctx context.Context, id int64) (AttachmentLine, error)
 	return line, err
 }
 
-// AttachmentMessage reads the message of an attachment with the piece row itself (`piece_lire`'s two lookups).
 func (d *DB) AttachmentMessage(ctx context.Context, piece AttachmentLine) (MessageSourceRow, error) {
 	row, err := d.messageSourceRow(ctx, piece.MessageID)
 	if err != nil {
@@ -78,12 +67,10 @@ func (d *DB) AttachmentMessage(ctx context.Context, piece AttachmentLine) (Messa
 	return row, nil
 }
 
-// MessageForListing reads the message a listing is about (`piece_lister`'s lookup).
 func (d *DB) MessageForListing(ctx context.Context, messageID int64) (MessageSourceRow, error) {
 	return d.messageSourceRow(ctx, messageID)
 }
 
-// messageSourceRow is the shared read of one message row with its reply parent.
 func (d *DB) messageSourceRow(ctx context.Context, messageID int64) (MessageSourceRow, error) {
 	var out MessageSourceRow
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -102,7 +89,6 @@ func (d *DB) messageSourceRow(ctx context.Context, messageID int64) (MessageSour
 	return out, err
 }
 
-// AgentSummaryOfAttachment is the standing assistant note on one attachment (`resume_piece`).
 func (d *DB) AgentSummaryOfAttachment(ctx context.Context, pieceID int64) (*string, error) {
 	var note *string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -118,9 +104,8 @@ func (d *DB) AgentSummaryOfAttachment(ctx context.Context, pieceID int64) (*stri
 	return note, err
 }
 
-// RecordMessageAttachments stores the attachments of one message just read at the source, without duplicates
-// (`enregistrer_pieces`): the moved ids are set, a never-seen file is added, and `a_pieces` follows — a mail that
-// turns out to have none no longer counts as unread. Replayable: the same listing twice changes nothing.
+// Replayable: the same listing twice changes nothing. A mail that turns out to have no attachment no longer
+// counts as unread.
 func (d *DB) RecordMessageAttachments(ctx context.Context, messageID int64, m core.SourceMessage) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		if err := d.updateMovedAttachmentsOnConn(ctx, c, messageID, messageIngestFiles(m)); err != nil {
@@ -136,8 +121,6 @@ func (d *DB) RecordMessageAttachments(ctx context.Context, messageID int64, m co
 	})
 }
 
-// MarkAttachmentRead poses the read mark of one downloaded file and records where that copy was written
-// (`piece_lire`'s single write).
 func (d *DB) MarkAttachmentRead(ctx context.Context, pieceID int64, path, by, at string) error {
 	if path == "" {
 		return errors.New("attachment path is empty")
@@ -156,8 +139,7 @@ func (d *DB) MarkAttachmentRead(ctx context.Context, pieceID int64, path, by, at
 	})
 }
 
-// MessageAttachments is the known-attachments block of one message (`_pieces_connues`): none listed for a mail that
-// has some is a signal, never an empty list read as "no attachment".
+// None listed for a mail that has some is a signal, never an empty list read as "no attachment".
 type MessageAttachments struct {
 	NotListed   bool
 	Lines       []MessageAttachmentLine
@@ -165,7 +147,6 @@ type MessageAttachments struct {
 	Images      []int64
 }
 
-// MessageAttachments reads that block for one message, isMail saying whether an image of it may wait for its read.
 func (d *DB) MessageAttachments(ctx context.Context, messageID int64, isMail bool, loc *time.Location) (MessageAttachments, error) {
 	var block MessageAttachments
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -176,9 +157,7 @@ func (d *DB) MessageAttachments(ctx context.Context, messageID int64, isMail boo
 	return block, err
 }
 
-// RefreshMovedMailRef gives a message whose remote id answers nothing its current one (`_deplacer_mail`, called by
-// `rafraichir_ref_message`): everything else is kept, only the ids move — message and pieces — with the trace in
-// `message_statut`. Reason is the coded sentence of the moved id.
+// Only the ids move, message and pieces, with a trace in `message_statut`: neither urgency nor wake-up.
 func (d *DB) RefreshMovedMailRef(ctx context.Context, messageID int64, m core.SourceMessage, at, reason string) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		return d.moveMailOnConn(ctx, c, messageID, m, at, reason)

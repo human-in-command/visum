@@ -1,6 +1,3 @@
-// Unit tests of `wakeup pace list`: only the paces in force, the named target, and the read-only
-// guarantee.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 

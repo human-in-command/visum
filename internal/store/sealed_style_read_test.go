@@ -1,6 +1,3 @@
-// Pure string-level tests for the sealed-derived filtering of the style and learning reads (#695, #352):
-// each built query carries the matching unsealed condition with the right alias. No database.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 

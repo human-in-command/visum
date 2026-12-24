@@ -1,8 +1,3 @@
-// What the subject of `brief --about` is and where it is said (`_personnes`, `_sujets`, `_fiche`,
-// `_messages`, `_sens_unique`, `_de_la_personne`, `_des_sujets`, `_noms` of
-// `assistant/services_propos.py`): the people and topics it names, the messages that say it, the
-// automated senders among them, and the conversations known to be about it.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -14,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// aboutSaid is one message that says the subject: its conversation, its date and the passage that says it.
 type aboutSaid struct {
 	id         int64
 	channel    int64
@@ -22,13 +16,11 @@ type aboutSaid struct {
 	passage    string
 }
 
-// aboutNear is one of the first messages the search gave, whether they say the subject or not.
 type aboutNear struct {
 	id      int64
 	channel int64
 }
 
-// aboutFound is what the search gave, sorted.
 type aboutFound struct {
 	said      []aboutSaid
 	nearby    []aboutNear
@@ -36,8 +28,6 @@ type aboutFound struct {
 	aside     map[int64]bool
 }
 
-// peopleNamed is the people a text names (`_personnes`): the one with exactly this name, else those
-// whose name or alias holds all its words.
 func (r *aboutRun) peopleNamed(text string) ([]AboutPersonRef, error) {
 	rows, err := rowMap(r.ctx, r.c,
 		"SELECT p.id, p.nom, p.slug, p.est_titulaire, a.alias FROM personne p LEFT JOIN personne_alias a "+
@@ -71,7 +61,6 @@ func (r *aboutRun) peopleNamed(text string) ([]AboutPersonRef, error) {
 	return out, nil
 }
 
-// topicIDs is the topics whose slug or label is the subject (`_sujets`).
 func (r *aboutRun) topicIDs() ([]int64, error) {
 	rows, err := rowMap(r.ctx, r.c, "SELECT id, slug, libelle FROM sujet WHERE "+r.db.reachTopicListed("sujet"))
 	if err != nil {
@@ -87,7 +76,6 @@ func (r *aboutRun) topicIDs() ([]int64, error) {
 	return ids, nil
 }
 
-// card is the one person the subject names (`_fiche`).
 func (r *aboutRun) card(person AboutPersonRef) (AboutCard, error) {
 	card := AboutCard{ID: person.ID, Name: person.Name}
 	index, err := oneRow(r.ctx, r.c, "SELECT fonction, organisation FROM v_index WHERE personne_id=?", person.ID)
@@ -117,8 +105,6 @@ func (r *aboutRun) card(person AboutPersonRef) (AboutCard, error) {
 	return card, nil
 }
 
-// messages is the messages that say the subject (`_messages`): the best first; the ones closest in
-// meaning; the automated senders that say it.
 func (r *aboutRun) messages() (aboutFound, error) {
 	found := aboutFound{aside: map[int64]bool{}}
 	oneWay, err := r.oneWayMessages()
@@ -143,7 +129,6 @@ func (r *aboutRun) messages() (aboutFound, error) {
 	return found, nil
 }
 
-// aboutSenders are the automated senders that say the subject, in the order they were met.
 type aboutSenders struct {
 	order  []string
 	byName map[string][]aboutSaid
@@ -156,7 +141,6 @@ func (s *aboutSenders) add(name string, message aboutSaid) {
 	s.byName[name] = append(s.byName[name], message)
 }
 
-// summary is how many mails each sender sent and the last one, the most first.
 func (s *aboutSenders) summary() []AboutAutomated {
 	out := []AboutAutomated{}
 	for _, name := range s.order {
@@ -173,8 +157,6 @@ func (s *aboutSenders) summary() []AboutAutomated {
 	return out
 }
 
-// sortResult files one result of the search: an automated sender that says the subject, one of the
-// closest messages, a message that says it.
 func (r *aboutRun) sortResult(found *aboutFound, senders *aboutSenders, row map[string]any, item SearchResultItem,
 	oneWay map[int64]bool) {
 	body := core.MaskSecrets(core.ReadableSearchText(core.StripBanner(rowString(row, "corps_texte"))))
@@ -214,7 +196,6 @@ func nearHas(list []aboutNear, channel int64) bool {
 	return false
 }
 
-// firstText is the first text that is not empty.
 func firstText(values ...string) string {
 	for _, value := range values {
 		if value != "" {
@@ -224,8 +205,7 @@ func firstText(values ...string) string {
 	return ""
 }
 
-// oneWayMessages is the mails of those who write and write again to someone who never wrote to them: in
-// three conversations or more, the owner in none (`_sens_unique`).
+// One-way: writing in three conversations or more, the owner in none.
 func (r *aboutRun) oneWayMessages() (map[int64]bool, error) {
 	known, err := searchKnownPersonIDs(r.ctx, r.c)
 	if err != nil {
@@ -269,8 +249,6 @@ func (r *aboutRun) oneWayMessages() (map[int64]bool, error) {
 	return out, nil
 }
 
-// ofPerson is the conversations the person wrote in lately, visible, the latest first
-// (`_de_la_personne`).
 func (r *aboutRun) ofPerson() ([]int64, error) {
 	now, err := core.ParseUTC(r.opts.NowISO)
 	if err != nil {
@@ -285,8 +263,6 @@ func (r *aboutRun) ofPerson() ([]int64, error) {
 	return r.visibleChannels(rows), nil
 }
 
-// ofTopics is the conversations that hold messages of the topics, visible, the latest first
-// (`_des_sujets`).
 func (r *aboutRun) ofTopics(topics []int64) ([]int64, error) {
 	out := []int64{}
 	for _, id := range topics {
@@ -310,8 +286,6 @@ func (r *aboutRun) visibleChannels(rows []map[string]any) []int64 {
 	return out
 }
 
-// knownNames is what the subject may be a misspelling of (`_noms`): the people, the topics and the
-// conversations.
 func (r *aboutRun) knownNames() ([]string, error) {
 	rows, err := rowMap(r.ctx, r.c, "SELECT nom FROM personne WHERE archive_le IS NULL AND "+
 		"fusionnee_dans_id IS NULL AND est_titulaire=0 AND "+r.db.reachPersonCondition("personne"))
@@ -337,8 +311,6 @@ func (r *aboutRun) knownNames() ([]string, error) {
 	return names, nil
 }
 
-// similarPeople is the people the subject may be when nothing says it: those scoring at the search
-// threshold, then those the close names designate.
 func (r *aboutRun) similarPeople(closeNames []string) ([]AboutPersonRef, error) {
 	_, byID, best, _, err := scoredPersons(r.ctx, r.c, r.subject)
 	if err != nil {
@@ -382,8 +354,8 @@ func (r *aboutRun) similarPeople(closeNames []string) ([]AboutPersonRef, error) 
 	return out, nil
 }
 
-// hiddenPeople is the sealed persons a key with a reach is not told of, none without a reach. On the connection of the
-// reading: a second one would never be free.
+// The sealed persons a key with a reach is not told of. Read on the connection of the reading:
+// a second one would never be free.
 func (r *aboutRun) hiddenPeople() (map[int64]bool, error) {
 	out := map[int64]bool{}
 	if r.db.reach == nil {

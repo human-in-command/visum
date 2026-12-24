@@ -1,6 +1,3 @@
-// Reading the sends that wait on the owner in reports (ported from
-// `assistant/noyau/depot.py` and `assistant/services_envoi_reprise.py`): the automatic
-// sends not yet reported, and the uncertain reservations whose outcome is unknown.
 // Strictly read-only: listing the unreported sends never marks them reported.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
@@ -12,7 +9,6 @@ import (
 	"time"
 )
 
-// UnreportedSend is one automatic send not yet reported to the owner.
 type UnreportedSend struct {
 	ID          int64   `json:"id"`
 	At          string  `json:"at"`
@@ -32,14 +28,12 @@ type UnreportedSend struct {
 	Text        *string `json:"text"`
 }
 
-// UnreportedAutoResult is the read-only listing of `report deliveries`.
 type UnreportedAutoResult struct {
 	Unreported []UnreportedSend `json:"unreported"`
 	Total      int              `json:"total"`
 }
 
-// unreportedAutoDeliveriesSQL reads the unreported automatic sends, sealed exchanges excluded (#695):
-// their channel title and proposal text stay hidden.
+// Sealed exchanges are excluded: their channel title and proposal text stay hidden (#695).
 func unreportedAutoDeliveriesSQL() string {
 	return `
 		SELECT e.id, e.le, e.mandat_id, e.canal_id, e.message_id, e.marque, e.taille, e.ref_message,
@@ -53,8 +47,7 @@ func unreportedAutoDeliveriesSQL() string {
 		  (SELECT 1 FROM lien l WHERE l.objet_table='envoi' AND l.objet_id=e.id AND l.type='compte_rendu') ORDER BY e.id`
 }
 
-// UnreportedAutoDeliveries is the read-only half of `report deliveries`: the list of the
-// Python depot, cut to the sends of the call's checkpoint path, with nothing marked as reported.
+// Cut to the sends of the call's checkpoint path, with nothing marked as reported.
 func (d *DB) UnreportedAutoDeliveries(ctx context.Context, loc *time.Location) (UnreportedAutoResult, error) {
 	result := UnreportedAutoResult{Unreported: []UnreportedSend{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -85,8 +78,7 @@ func (d *DB) UnreportedAutoDeliveries(ctx context.Context, loc *time.Location) (
 	return result, nil
 }
 
-// MarkDeliveriesReported marks automatic sends as reported to the owner, each with the daily check-in link and
-// without duplicate (`report deliveries` without `--reading`): one transaction for all of them.
+// One transaction for all of them.
 func (d *DB) MarkDeliveriesReported(ctx context.Context, ids []int64) error {
 	if len(ids) == 0 {
 		return nil
@@ -101,7 +93,6 @@ func (d *DB) MarkDeliveriesReported(ctx context.Context, ids []int64) error {
 	})
 }
 
-// UncertainSend is one send reservation with an unknown outcome (`delivery uncertain`).
 type UncertainSend struct {
 	ID          int64   `json:"id"`
 	Type        string  `json:"type"`
@@ -118,14 +109,12 @@ type UncertainSend struct {
 	ExternalRef string  `json:"external_ref"`
 }
 
-// UncertainResult is the answer of `delivery uncertain`.
 type UncertainResult struct {
 	Uncertain []UncertainSend `json:"uncertain"`
 	Guidance  string          `json:"guidance"`
 }
 
-// uncertainDeliveriesSQL reads the uncertain reservations, sealed exchanges excluded (#695): their channel
-// title and external reference stay hidden.
+// Sealed exchanges are excluded: their channel title and external reference stay hidden (#695).
 func uncertainDeliveriesSQL() string {
 	return `
 		SELECT e.id, e.type, e.operation, e.evenement_id, e.proposition_id, e.message_id, e.canal_id, e.le,
@@ -135,8 +124,7 @@ func uncertainDeliveriesSQL() string {
 		unsealedSendCondition("e") + ` ORDER BY e.id`
 }
 
-// UncertainDeliveries is `delivery uncertain` (envoi_incertains): reservations the agent
-// must re-read in the conversation before anything else may be sent for their proposal.
+// The agent must re-read these in the conversation before anything else is sent for their proposal.
 func (d *DB) UncertainDeliveries(ctx context.Context, loc *time.Location) (UncertainResult, error) {
 	result := UncertainResult{Uncertain: []UncertainSend{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {

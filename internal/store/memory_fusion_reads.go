@@ -1,7 +1,5 @@
-// The merge reads (ported from `assistant/services_fusion.py`): `merge-preview`, which renders one
-// stored merge record as it was written (the key order of the stored JSON is part of the answer),
-// and `duplicates`, the candidate pairs with the two gestures possible on each. Strictly read-only:
-// a candidate list merges nothing.
+// Strictly read-only: a candidate list merges nothing. The key order of a stored merge record is part
+// of the answer.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -21,15 +19,10 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ErrMergeIDNotNumeric is the refusal of a merge reference that is not a number.
 var ErrMergeIDNotNumeric = errors.New("numeric merge id expected")
 
-// ErrMergeNotFound is the refusal of a merge record that does not exist.
 var ErrMergeNotFound = errors.New("merge not found")
 
-// MergePreviewResult is one stored merge, as `merge-preview` renders it: the record, the two briefs,
-// the new aliases, the actions (the postponed ids counted, or listed whole with --ids), and the
-// reference counts before and after, as stored.
 type MergePreviewResult struct {
 	FusionID   int64
 	At         *string
@@ -43,8 +36,6 @@ type MergePreviewResult struct {
 	After      core.Value
 }
 
-// MergePreview reads one merge record (`fusion_voir`): the id must be a number, the record must be
-// there, the stored JSON is rendered as it was written.
 func (d *DB) MergePreview(ctx context.Context, ref string, withIDs bool, loc *time.Location) (MergePreviewResult, error) {
 	ident := strings.TrimSpace(ref)
 	if !isDigits(ident) {
@@ -93,7 +84,6 @@ func (d *DB) MergePreview(ctx context.Context, ref string, withIDs bool, loc *ti
 	return out, err
 }
 
-// mergePreviewBriefs reads the two people of the merge record into their briefs.
 func mergePreviewBriefs(ctx context.Context, c *sql.Conn, row map[string]any) (map[int64]MergeBrief, error) {
 	people, err := rowMap(ctx, c, "SELECT * FROM personne WHERE id IN (?,?)",
 		mustInt(row, "garde_id"), mustInt(row, "absorbe_id"))
@@ -107,8 +97,6 @@ func mergePreviewBriefs(ctx context.Context, c *sql.Conn, row map[string]any) (m
 	return briefs, nil
 }
 
-// mergePreviewActions renders the stored actions in their key order: the postponed ids counted, or
-// listed whole with --ids.
 func mergePreviewActions(stored core.OrderedObject, withIDs bool) core.OrderedObject {
 	actions := core.NewOrderedObject()
 	if actionsValue, ok := stored.Get("actions"); ok && actionsValue.Kind == core.ValueObject {
@@ -119,8 +107,6 @@ func mergePreviewActions(stored core.OrderedObject, withIDs bool) core.OrderedOb
 	return actions
 }
 
-// mergePreviewGroup renders one table's actions: {action: count} for the reporters without the ids,
-// the stored value otherwise; a field that is not an object renders empty.
 func mergePreviewGroup(value core.Value, withIDs bool) core.Value {
 	if value.Kind != core.ValueObject {
 		return core.ObjectValue(core.NewOrderedObject())
@@ -132,8 +118,6 @@ func mergePreviewGroup(value core.Value, withIDs bool) core.Value {
 	return core.ObjectValue(inner)
 }
 
-// mergePreviewActionValue renders one action: its count when the ids are left out and it is a
-// reporter, its stored value otherwise.
 func mergePreviewActionValue(action core.Field, withIDs bool) core.Value {
 	value := action.Value
 	if action.Key == "reporter" && !withIDs && value.Kind == core.ValueList {
@@ -142,7 +126,6 @@ func mergePreviewActionValue(action core.Field, withIDs bool) core.Value {
 	return value
 }
 
-// mergePreviewAliases lists the aliases the stored record says were added.
 func mergePreviewAliases(stored core.OrderedObject) []string {
 	var aliases []string
 	if list, ok := stored.Get("alias_ajoutes"); ok && list.Kind == core.ValueList {
@@ -158,7 +141,6 @@ func mergePreviewAliases(stored core.OrderedObject) []string {
 	return aliases
 }
 
-// mergePreviewSection reads one stored section: null when the record does not carry it.
 func mergePreviewSection(stored core.OrderedObject, key string) core.Value {
 	if value, ok := stored.Get(key); ok {
 		return value
@@ -166,8 +148,7 @@ func mergePreviewSection(stored core.OrderedObject, key string) core.Value {
 	return core.NullValue()
 }
 
-// decodeOrderedJSON parses JSON keeping the order of the object keys, as Python's json.load keeps a
-// dict: the merge record is rendered as it was written, and the byte order is part of the answer.
+// Keeps the object key order (a Go map would lose it): the record's byte order is part of the answer.
 func decodeOrderedJSON(data string) (core.OrderedObject, error) {
 	dec := json.NewDecoder(bytes.NewReader([]byte(data)))
 	dec.UseNumber()
@@ -195,13 +176,12 @@ func decodeOrderedJSON(data string) (core.OrderedObject, error) {
 		}
 		obj.Set(key, value)
 	}
-	if _, err := dec.Token(); err != nil { // the closing brace
+	if _, err := dec.Token(); err != nil {
 		return core.OrderedObject{}, err
 	}
 	return obj, nil
 }
 
-// decodeOrderedValue reads one JSON value, objects in their key order.
 func decodeOrderedValue(dec *json.Decoder) (core.Value, error) {
 	token, err := dec.Token()
 	if err != nil {
@@ -230,7 +210,6 @@ func decodeOrderedValue(dec *json.Decoder) (core.Value, error) {
 	}
 }
 
-// decodeOrderedObject reads one JSON object in its key order.
 func decodeOrderedObject(dec *json.Decoder) (core.Value, error) {
 	obj := core.NewOrderedObject()
 	for dec.More() {
@@ -254,7 +233,6 @@ func decodeOrderedObject(dec *json.Decoder) (core.Value, error) {
 	return core.ObjectValue(obj), nil
 }
 
-// decodeOrderedList reads one JSON array.
 func decodeOrderedList(dec *json.Decoder) (core.Value, error) {
 	items := []core.Value{}
 	for dec.More() {
@@ -270,7 +248,6 @@ func decodeOrderedList(dec *json.Decoder) (core.Value, error) {
 	return core.ListValue(items), nil
 }
 
-// decodeOrderedNumber reads a JSON number: an int when it reads as one, a float otherwise.
 func decodeOrderedNumber(number json.Number) (core.Value, error) {
 	if value, err := number.Int64(); err == nil {
 		return core.IntValue(value), nil
@@ -282,8 +259,6 @@ func decodeOrderedNumber(number json.Number) (core.Value, error) {
 	return core.FloatValue(value), nil
 }
 
-// DuplicatesCandidate is one candidate pair: the two briefs, the reasons, and the two gestures
-// possible on it — unite them, or dismiss them.
 type DuplicatesCandidate struct {
 	A           MergeBrief
 	B           MergeBrief
@@ -293,7 +268,6 @@ type DuplicatesCandidate struct {
 	DistinctCmd string
 }
 
-// DuplicatesResult is what `person duplicates` answers.
 type DuplicatesResult struct {
 	Total      int
 	Shown      int
@@ -301,8 +275,6 @@ type DuplicatesResult struct {
 	Note       string
 }
 
-// PersonDuplicates answers the duplicate candidates (`personne_doublons`): the pairs the reference
-// finds, the suggestions first, each with its two gestures. Nothing is merged here.
 func (d *DB) PersonDuplicates(ctx context.Context, limit int, tr *core.Translator) (DuplicatesResult, error) {
 	var out DuplicatesResult
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -328,7 +300,6 @@ func (d *DB) PersonDuplicates(ctx context.Context, limit int, tr *core.Translato
 		}
 		candidates := core.FusionCandidates(active, aliases, identities,
 			core.FusionFinalPairs(dismissed, fusions), core.FusionCommonMembers(members, identities))
-		// the suggestions first, the order of the candidates kept otherwise (a stable sort).
 		sort.SliceStable(candidates, func(i, j int) bool {
 			return len(core.FusionSuggestionReasons(candidates[i])) > 0 &&
 				len(core.FusionSuggestionReasons(candidates[j])) == 0
@@ -353,7 +324,6 @@ func (d *DB) PersonDuplicates(ctx context.Context, limit int, tr *core.Translato
 	return out, err
 }
 
-// duplicatesPeople reads the active people and their current trust level.
 func duplicatesPeople(ctx context.Context, c *sql.Conn) ([]core.FusionPerson, map[int64]*string, error) {
 	people, err := rowMap(ctx, c, `SELECT p.id, p.slug, p.nom, p.nature, p.est_titulaire,
 		(SELECT c.niveau FROM confiance c WHERE c.personne_id=p.id AND c.valide_au IS NULL
@@ -377,7 +347,6 @@ func duplicatesPeople(ctx context.Context, c *sql.Conn) ([]core.FusionPerson, ma
 	return active, trust, nil
 }
 
-// duplicatesAliases reads the normalized aliases of the people.
 func duplicatesAliases(ctx context.Context, c *sql.Conn) ([]core.FusionAlias, error) {
 	aliasRows, err := rowMap(ctx, c, "SELECT personne_id, alias_normalise FROM personne_alias")
 	if err != nil {
@@ -392,7 +361,6 @@ func duplicatesAliases(ctx context.Context, c *sql.Conn) ([]core.FusionAlias, er
 	return aliases, nil
 }
 
-// duplicatesIdentities reads the current identities of the people.
 func duplicatesIdentities(ctx context.Context, c *sql.Conn) ([]core.FusionIdentity, error) {
 	identityRows, err := rowMap(ctx, c, "SELECT personne_id, type, valeur FROM identite WHERE valide_au IS NULL")
 	if err != nil {
@@ -407,7 +375,6 @@ func duplicatesIdentities(ctx context.Context, c *sql.Conn) ([]core.FusionIdenti
 	return identities, nil
 }
 
-// duplicatesMembers reads the channel members with a mail and a reference account.
 func duplicatesMembers(ctx context.Context, c *sql.Conn) ([]core.FusionMember, error) {
 	memberRows, err := rowMap(ctx, c,
 		"SELECT DISTINCT mail, ref_compte FROM canal_membre WHERE mail IS NOT NULL "+
@@ -422,7 +389,6 @@ func duplicatesMembers(ctx context.Context, c *sql.Conn) ([]core.FusionMember, e
 	return members, nil
 }
 
-// duplicatesDismissed reads the pairs already dismissed and the people already merged.
 func duplicatesDismissed(ctx context.Context, c *sql.Conn) ([][2]int64, map[int64]int64, error) {
 	dismissedRows, err := rowMap(ctx, c, "SELECT personne_a_id, personne_b_id FROM personne_distincte")
 	if err != nil {
@@ -444,8 +410,6 @@ func duplicatesDismissed(ctx context.Context, c *sql.Conn) ([][2]int64, map[int6
 	return dismissed, fusions, nil
 }
 
-// duplicatesCandidateOf renders one candidate pair: the two briefs in the order the reference keeps
-// them, the reasons, and the two gestures.
 func duplicatesCandidateOf(candidate core.FusionCandidate, a, b core.FusionPerson,
 	trust map[int64]*string, tr *core.Translator) DuplicatesCandidate {
 	keep, absorbed := core.FusionOrder(
@@ -463,8 +427,7 @@ func duplicatesCandidateOf(candidate core.FusionCandidate, a, b core.FusionPerso
 	}
 }
 
-// duplicatesEndOf is how many candidates the limit shows: never past the list, a negative limit
-// counting back from the end.
+// A negative limit counts back from the end of the list.
 func duplicatesEndOf(limit, total int) int {
 	end := limit
 	if end < 0 {

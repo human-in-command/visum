@@ -1,6 +1,3 @@
-// Attaching a rule (ported from `cmd_rattacher` and `_poser_cibles` of `assistant/services_rule.py`): when it
-// matters and what it concerns, replaced in one transaction, the move journaled as one readable line.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -15,15 +12,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// RuleAttachView is a rule as `rule attach` starts from it: the rule, its axes in their stored order, and the
-// line the journal will keep as the "before".
 type RuleAttachView struct {
 	Rule   core.StoredRule
 	Axes   []core.RuleAxis
 	Before string
 }
 
-// RuleAttachInput is what the transaction writes: the settled plan and the merged axes.
 type RuleAttachInput struct {
 	ID       int64
 	Plan     core.RuleAttachPlan
@@ -36,14 +30,12 @@ type RuleAttachInput struct {
 	Tr       *core.Translator
 }
 
-// RuleAttachResult is the rule after the move and the two journal lines.
 type RuleAttachResult struct {
 	Rule   RuleLine
 	Before string
 	After  string
 }
 
-// ruleAttachmentOf is `_rattachement` of a loaded rule.
 func ruleAttachmentOf(entry loadedRule, loc *time.Location) string {
 	axes := make([]core.RuleAxisNames, 0, len(entry.axisOrder))
 	for _, axis := range entry.axisOrder {
@@ -56,12 +48,10 @@ func ruleAttachmentOf(entry loadedRule, loc *time.Location) string {
 	return core.RuleAttachmentLine(entry.rule.Moments, axes, ends, entry.rule.Rank, entry.rule.ToSort)
 }
 
-// ruleAxesOf lists the axes of a loaded rule in their stored order.
 func ruleAxesOf(entry loadedRule) []core.RuleAxis {
 	return core.RuleAxesInOrder(entry.rule.Targets, entry.axisOrder)
 }
 
-// RuleAttachView reads the rule `rule attach` starts from; `ErrRuleNotFound` when the id is not there.
 func (d *DB) RuleAttachView(ctx context.Context, id int64, loc *time.Location) (RuleAttachView, error) {
 	var out RuleAttachView
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -79,8 +69,6 @@ func (d *DB) RuleAttachView(ctx context.Context, id int64, loc *time.Location) (
 	return out, err
 }
 
-// ResolveRuleSpace resolves a space reference (`cible` on `espace`): numeric id, slug, or name
-// (matching the source-read filters via core.ResolveSpaceRef).
 func (d *DB) ResolveRuleSpace(ctx context.Context, ref string) (int64, error) {
 	var id int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -117,7 +105,7 @@ func (d *DB) ResolveRuleSpace(ctx context.Context, ref string) (int64, error) {
 	return id, err
 }
 
-// pythonJSONStrings renders a list of texts the way Python's `json.dumps` does (`", "` between items).
+// Spaced as Python's `json.dumps` does (`", "` between items).
 func pythonJSONStrings(items []string) (string, error) {
 	parts := make([]string, 0, len(items))
 	for _, item := range items {
@@ -130,8 +118,6 @@ func pythonJSONStrings(items []string) (string, error) {
 	return "[" + strings.Join(parts, ", ") + "]", nil
 }
 
-// RuleAttach replaces the moments, end, rank and targets of a rule, clears its "to sort" mark, and journals the
-// move under `rattachement` when the line changed.
 func (d *DB) RuleAttach(ctx context.Context, in RuleAttachInput) (RuleAttachResult, error) {
 	var out RuleAttachResult
 	moments, err := pythonJSONStrings(in.Plan.Moments)
@@ -176,7 +162,6 @@ func (d *DB) RuleAttach(ctx context.Context, in RuleAttachInput) (RuleAttachResu
 	return out, err
 }
 
-// insertRuleTargets writes one `rule_target` row per value, axis by axis (`_poser_cibles`).
 func insertRuleTargets(ctx context.Context, c *sql.Conn, ruleID int64, axes []core.RuleAxis) error {
 	for _, axis := range axes {
 		column, ok := core.RuleAxisColumns[axis.Axis]

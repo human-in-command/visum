@@ -1,7 +1,5 @@
-// The merged cards under a client key's reach (#930). A card absorbed by a merge is in reach only by its own rows:
-// the ones that named it before the merge, which the merge log still lists after they moved to the kept card. A key
-// that reaches none of them is answered as for a card that does not exist, and is not led from the absorbed name or
-// address to the kept card either.
+// A card absorbed by a merge (#930) is in reach only by the rows that named it before; a key that reaches none is
+// answered as for a missing card, and is not led from the absorbed name or address to the kept card.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,8 +13,7 @@ import (
 
 const reachMergedTable = "visum_reach_fusion"
 
-// reachMergedSources are the moved rows that put a person in reach, as the cut views of reachPersonFill read them:
-// the reference the merge log stores, then the view the row must be in.
+// Reference the merge log stores, then the view the moved row must be in, as the cut views of reachPersonFill read.
 var reachMergedSources = [][2]string{
 	{"message.auteur_personne_id", "message"},
 	{"message_destinataire.personne_id", "message_destinataire"},
@@ -26,14 +23,13 @@ var reachMergedSources = [][2]string{
 	{"evenement.organisateur_id", "evenement"},
 }
 
-// movedRowsSQL reads the rows the merge log lists for one reference: an action holds ids, or objects with an id.
+// A merge log action holds ids, or objects with an id.
 func movedRowsSQL(reference string) string {
 	return "SELECT f.absorbe_id AS personne, CASE x.type WHEN 'object' THEN json_extract(x.value,'$.id') " +
 		"ELSE x.value END AS ligne FROM main.fusion_personne f, " +
 		"json_each(f.deplacements,'$.actions.\"" + reference + "\"') a, json_each(a.value) x"
 }
 
-// reachMergedFill adds the absorbed cards the reach shows a moved row of. Pure.
 func reachMergedFill() string {
 	arms := make([]string, 0, len(reachMergedSources))
 	for _, s := range reachMergedSources {
@@ -43,8 +39,8 @@ func reachMergedFill() string {
 	return "INSERT OR IGNORE INTO temp." + reachPersonTable + " (id) " + strings.Join(arms, " UNION ")
 }
 
-// reachMergedHiddenStatements list the aliases and addresses that came from a card out of reach: they moved to the
-// kept card, or the merge wrote its name there. Pure.
+// Aliases and addresses from a card out of reach stay hidden: they moved to the kept card, or the merge wrote
+// its name there.
 func reachMergedHiddenStatements() []string {
 	unreached := " NOT IN " + reachPeople
 	insert := "INSERT OR IGNORE INTO temp." + reachMergedTable + " (table_nom, id) "
@@ -65,12 +61,10 @@ func reachMergedHiddenStatements() []string {
 		"AND a.alias_normalise=json_extract(x.value,'$.alias_normalise')")
 }
 
-// notFromUnreachedMerge keeps a row of `t` that did not come from an absorbed card out of reach.
 func notFromUnreachedMerge(table string) string {
 	return " AND t.id NOT IN (SELECT id FROM temp." + reachMergedTable + " WHERE table_nom='" + table + "')"
 }
 
-// personSpacesSQL selects the spaces the card ?1 is from: those of its addresses, conversations and meetings.
 const personSpacesSQL = "SELECT COALESCE(r.espace_id, c.espace_id) AS espace FROM (" +
 	"SELECT espace_id, compte_id FROM identite WHERE personne_id=?1 " +
 	"UNION ALL SELECT espace_id, compte_id FROM canal WHERE id IN (" +
@@ -81,8 +75,7 @@ const personSpacesSQL = "SELECT COALESCE(r.espace_id, c.espace_id) AS espace FRO
 	"SELECT evenement_id FROM evenement_participant WHERE personne_id=?1)" +
 	") r LEFT JOIN compte c ON c.id=r.compte_id"
 
-// mergeCrossesSpacesOnConn says whether the absorbed card is from a space the kept one is not. A call with a reach is
-// not told: it would learn of a space it does not read.
+// A call with a reach is not told: it would learn of a space it does not read.
 func (d *DB) mergeCrossesSpacesOnConn(ctx context.Context, c *sql.Conn, keptID, absorbedID int64) (bool, error) {
 	if d.reach != nil {
 		return false, nil

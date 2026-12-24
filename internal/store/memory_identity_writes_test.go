@@ -1,7 +1,3 @@
-// Unit tests of the identifier writes: the phone attachment (idempotent, refused when another
-// person holds the number), the by-name choices, the confirmation and the unlinking with their
-// journal and the detached chat member. In-memory databases only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -11,8 +7,6 @@ import (
 	"testing"
 )
 
-// seedIdentity writes one current identity of a person and the history line by which collection
-// attached it: the person line, the `graph:<type>` value, at the identity's own instant.
 func seedIdentity(t *testing.T, db *DB, id, personID int64, kind, value, at string) {
 	t.Helper()
 	insertRow(t, db, "identite",

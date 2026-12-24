@@ -1,9 +1,5 @@
-// Reading one message at the source and searching the messages (ported from `message_voir` and
-// `message_chercher` of `assistant/services_etat.py`): the full stored body — never a preview in its
-// place — with the quoted end of a mail cut only on the sure proof of `core.FindQuoted`, the known
-// attachments, the mail recipients, the status and reaction journals, the recent conversation, and the
-// send mode of the matrix. Strictly read-only: showing a message writes nothing here (the `--fresh`
-// re-read at the connector belongs to the wiring unit, not to this layer).
+// Strictly read-only: showing a message writes nothing. A stored body is never replaced by its preview, and a
+// quoted end is cut only on the sure proof of `core.FindQuoted`.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -21,18 +17,13 @@ import (
 )
 
 var (
-	// ErrMessageNotFound refuses a message id that is not there.
-	ErrMessageNotFound = errors.New("message not found")
-	// ErrEmptyMessageSearch refuses a message search whose text holds no word.
+	ErrMessageNotFound    = errors.New("message not found")
 	ErrEmptyMessageSearch = errors.New("empty search text")
 )
 
-// messageBodyMaxChars is how long a collected body may be before a quote may be a cut quote
-// (`CORPS_MAX` of the connector base).
+// `CORPS_MAX` of the connector base: a body that long may be truncated, its quote with it.
 const messageBodyMaxChars = 20000
 
-// MessageSummaryLine is the short form of a message (`resume_message`): channel, author, sender, preview,
-// status, urgency, attachments signal, topic and case, with its send mode when one could be computed.
 type MessageSummaryLine struct {
 	ID             int64          `json:"id"`
 	Channel        *string        `json:"channel,omitempty"`
@@ -56,7 +47,6 @@ type MessageSummaryLine struct {
 	FollowRule     *FollowLine    `json:"follow_rule,omitempty"`
 }
 
-// MessageAttachmentLine is one known attachment of a message.
 type MessageAttachmentLine struct {
 	ID           int64   `json:"id"`
 	Name         string  `json:"name"`
@@ -67,7 +57,6 @@ type MessageAttachmentLine struct {
 	AgentSummary *string `json:"agent_summary,omitempty"`
 }
 
-// MessageRecipientLine is one stored recipient of a mail, the owner flagged by address.
 type MessageRecipientLine struct {
 	Role    string  `json:"role"`
 	Name    *string `json:"name,omitempty"`
@@ -75,14 +64,13 @@ type MessageRecipientLine struct {
 	IsOwner bool    `json:"is_owner"`
 }
 
-// MessageRecipients is the stored recipients of a mail: the owner is located by address, and his absence
-// proves nothing (he is recorded only when the collection saw him).
+// The owner is located by address, and being absent proves nothing: they are recorded only when the collection
+// saw them.
 type MessageRecipients struct {
 	List        []MessageRecipientLine `json:"list"`
 	OwnerListed bool                   `json:"owner_listed"`
 }
 
-// MessageStatusLine is one line of the status journal of a message.
 type MessageStatusLine struct {
 	Status *string `json:"status"`
 	At     *string `json:"at,omitempty"`
@@ -90,7 +78,6 @@ type MessageStatusLine struct {
 	Reason *string `json:"reason,omitempty"`
 }
 
-// MessageReactionLine is one reaction on a message.
 type MessageReactionLine struct {
 	Reaction  string  `json:"reaction"`
 	Name      *string `json:"name,omitempty"`
@@ -99,7 +86,6 @@ type MessageReactionLine struct {
 	RemovedAt *string `json:"removed_at,omitempty"`
 }
 
-// RecentMessageLine is one message of the recent conversation around a message.
 type RecentMessageLine struct {
 	ID            int64   `json:"id"`
 	Author        *string `json:"author,omitempty"`
@@ -109,20 +95,17 @@ type RecentMessageLine struct {
 	Status        string  `json:"status"`
 }
 
-// MessageQuoteCut is the quoted end cut from a mail body, with its words and its source.
 type MessageQuoteCut struct {
 	WordsRemoved int   `json:"words_removed"`
 	SourceID     int64 `json:"source_id"`
 }
 
-// MessageLinks is the source references of a message.
 type MessageLinks struct {
 	MessageRef      *string `json:"message_ref,omitempty"`
 	ConversationRef *string `json:"conversation_ref,omitempty"`
 	InternetID      *string `json:"internet_message_id,omitempty"`
 }
 
-// MessageShowResult is the answer of `message show`.
 type MessageShowResult struct {
 	MessageSummaryLine
 	BodyText             string                  `json:"body_text"`
@@ -145,8 +128,6 @@ type MessageShowResult struct {
 	Claim                *core.MessageClaim      `json:"-"` // the claim holding the message now, nil when free (#798)
 }
 
-// MessageShowOptions is the read of `message show`: the full stored body when Full holds (with the quoted
-// history of a mail), else the readable body with a proven quote cut.
 type MessageShowOptions struct {
 	Full        bool
 	Location    *time.Location
@@ -177,8 +158,6 @@ func messageSummaryFromRow(row map[string]any, channelTitle, channelType *string
 	}
 }
 
-// readableBody is `corps_lisible`: a mail whose end surely repeats an earlier mail of the same
-// conversation shows only its new part, with where the cut source is.
 func readableBody(body, subject string, precedents []core.QuotedPrecedent) (string, *MessageQuoteCut) {
 	if body == "" {
 		return body, nil
@@ -191,7 +170,6 @@ func readableBody(body, subject string, precedents []core.QuotedPrecedent) (stri
 	return strings.TrimRight(body[:start], " \t\r\n"), &MessageQuoteCut{WordsRemoved: words, SourceID: sourceID}
 }
 
-// MessageShow is `message show` (message_voir without the connector re-read).
 func (d *DB) MessageShow(ctx context.Context, id int64, opts MessageShowOptions) (MessageShowResult, error) {
 	result := MessageShowResult{
 		Attachments: []MessageAttachmentLine{}, StatusHistory: []MessageStatusLine{},
@@ -224,7 +202,6 @@ func (d *DB) MessageShow(ctx context.Context, id int64, opts MessageShowOptions)
 	return result, nil
 }
 
-// fillMessageShow completes the show result on the read connection of the message.
 func (d *DB) fillMessageShow(ctx context.Context, c *sql.Conn, result *MessageShowResult, row, channelRow map[string]any, opts MessageShowOptions) error {
 	loc := opts.Location
 	var channelTitle, channelType *string
@@ -355,8 +332,7 @@ func (d *DB) fillMessageShow(ctx context.Context, c *sql.Conn, result *MessageSh
 	return nil
 }
 
-// fillMessageAttachments reads the known attachments: none listed for a mail that has some is a signal,
-// never an empty list read as "no attachment".
+// None listed for a mail that has some is a signal, never an empty list read as "no attachment".
 func (d *DB) fillMessageAttachments(ctx context.Context, c *sql.Conn, result *MessageShowResult, isMail bool, loc *time.Location) error {
 	block, err := loadMessageAttachments(ctx, c, result.ID, isMail, loc)
 	if err != nil {
@@ -369,7 +345,6 @@ func (d *DB) fillMessageAttachments(ctx context.Context, c *sql.Conn, result *Me
 	return nil
 }
 
-// loadMessageAttachments is the shared read of the known-attachments block of one message (`_pieces_connues`).
 func loadMessageAttachments(ctx context.Context, c *sql.Conn, messageID int64, isMail bool, loc *time.Location) (MessageAttachments, error) {
 	var block MessageAttachments
 	var marker int64
@@ -420,7 +395,7 @@ func loadMessageAttachments(ctx context.Context, c *sql.Conn, messageID int64, i
 	return block, nil
 }
 
-// messageSourceRead is the stored source-read flag of one message, nil when none is stored.
+// nil when no flag is stored.
 func messageSourceRead(ctx context.Context, c *sql.Conn, messageID int64) (*bool, error) {
 	row, err := oneRow(ctx, c,
 		"SELECT valeur FROM lien WHERE objet_table='message' AND type='lu_source' AND objet_id=? ORDER BY id DESC LIMIT 1",
@@ -432,7 +407,6 @@ func messageSourceRead(ctx context.Context, c *sql.Conn, messageID int64) (*bool
 	return &read, nil
 }
 
-// messageEchoOf is the collected chat message a notification mail repeats, when it does.
 func (d *DB) messageEchoOf(ctx context.Context, c *sql.Conn, row map[string]any) (*int64, error) {
 	info, ok := core.DetectEcho(core.EchoMessage{
 		AuthorMail: rowString(row, "auteur_mail"), Subject: rowString(row, "objet"),
@@ -476,8 +450,7 @@ func (d *DB) messageEchoOf(ctx context.Context, c *sql.Conn, row map[string]any)
 	return &original, nil
 }
 
-// messageMode is the send mode of the matrix for one message, None when it cannot be computed: a comfort
-// of reading, never a failure of the command.
+// nil when it cannot be computed: the mode is a comfort of reading, never a failure of the command.
 func (d *DB) messageMode(ctx context.Context, row, channelRow map[string]any, opts MessageShowOptions) (*core.SendMode, error) {
 	now := d.governanceNow(opts.Now)
 	defMark, err := checkedDefaultMark(opts.DefaultMark)
@@ -533,20 +506,17 @@ func (d *DB) messageMode(ctx context.Context, row, channelRow map[string]any, op
 	return &mode, nil
 }
 
-// MessageSearchHit is one full-text hit of `message search`, with its excerpt from the index.
 type MessageSearchHit struct {
 	MessageSummaryLine
 	Excerpt string `json:"excerpt"`
 }
 
-// MessageSearchResult is the answer of `message search`.
 type MessageSearchResult struct {
 	Query   string             `json:"query"`
 	Results []MessageSearchHit `json:"results"`
 }
 
-// MessageSearch is `message search` (message_chercher): the indexed messages holding every word, newest
-// first. A limit of 0 or less reads the default of 10, as the reference does.
+// A limit of 0 or less reads 10.
 func (d *DB) MessageSearch(ctx context.Context, text string, limit int, loc *time.Location) (MessageSearchResult, error) {
 	query, err := core.FTSQuery(text)
 	if err != nil {

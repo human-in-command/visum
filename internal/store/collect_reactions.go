@@ -1,7 +1,3 @@
-// Chat reaction selection and SQL ingest (ported from `chats_pour_reactions` and
-// `enregistrer_reactions` of `assistant/collecte.py`). Pure diff, sender and burst-settlement
-// rules live in `internal/core/reaction_write.go`.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -15,14 +11,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ReactionChatsConfig controls which active chats have their reactions re-read on a pass.
 type ReactionChatsConfig struct {
 	MaxPerPass      int
 	IntervalMinutes int
 	Days            int
 }
 
-// ReactionIngestCounts summarizes the reaction updates written during one collection batch.
 type ReactionIngestCounts struct {
 	Added     int
 	Removed   int
@@ -35,10 +29,7 @@ type reactionMessageInput struct {
 	Reactions  []core.SourceReaction
 }
 
-// ChatsForReactions returns the chat references whose reactions should be re-read on this pass
-// (`chats_pour_reactions`): chats with a recent active or proposed non-owner message, excluding
-// chats flagged with `m365_reactions_403:<ref>` in the account's cursor state, ranked by
-// `core.ChatsToReread`. Strictly read-only.
+// Read-only. Chats flagged `m365_reactions_403:<ref>` in the account's cursor state are left out on purpose.
 func (d *DB) ChatsForReactions(ctx context.Context, system string, accountID int64,
 	nowISO string, cfg ReactionChatsConfig) ([]string, error) {
 	if cfg.MaxPerPass <= 0 || cfg.Days <= 0 {
@@ -137,9 +128,7 @@ func parseReportedLimitsJSON(raw string) map[string]bool {
 	return out
 }
 
-// collectReactionInputs gathers message reaction lists (dedicated reread + inline message reads)
-// and chat refs whose reread cursor advances. Messages with nil Reactions were not read for
-// reactions and are skipped; non-nil empty slices represent cleared reactions.
+// nil Reactions means not read for reactions (skipped); an empty slice means the reactions were cleared.
 func collectReactionInputs(collection core.Collection) ([]reactionMessageInput, []string) {
 	items := []reactionMessageInput{}
 	refsRead := []string{}
@@ -164,7 +153,6 @@ func collectReactionInputs(collection core.Collection) ([]reactionMessageInput, 
 	return items, refsRead
 }
 
-// filterSettledWakeups drops messages settled by an owner reaction from wake-up candidates.
 func filterSettledWakeups(messages []core.WakeupMessage, closedIDs []int64) []core.WakeupMessage {
 	if len(closedIDs) == 0 || len(messages) == 0 {
 		return messages
@@ -182,9 +170,8 @@ func filterSettledWakeups(messages []core.WakeupMessage, closedIDs []int64) []co
 	return out
 }
 
-// ingestReactions records added/removed reactions, updates shared reaction reread cursors
-// (compte_id = 0, visum#35), and closes active non-owner messages acknowledged by an owner's own
-// reaction (never an application-sent reaction).
+// Shared reread cursors use compte_id = 0 (visum#35). Only the owner's own reaction closes a message,
+// never an application-sent one.
 func (b *ingestBatch) ingestReactions(ctx context.Context, c *sql.Conn,
 	collection core.Collection) (ReactionIngestCounts, error) {
 	counts := ReactionIngestCounts{Closed: []int64{}}

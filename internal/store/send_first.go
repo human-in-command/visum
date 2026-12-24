@@ -1,8 +1,5 @@
-// What a first message reads before its guardrails (ported from `envoyer`, `personnes_du_canal`, `personne_du_canal`
-// and `envoi_incertain_du_canal` of `assistant/services_chat.py`): who the conversation of a proposal without a message
-// goes to, the mode the matrix gives these people, the guards of the conversation, the mandate, the kill switch, the
-// owner, and the send of the conversation whose outcome is still uncertain. The due mandates expire first, as
-// `mode_personnes` does: that is the one write of this step, and it stays even when a refusal follows.
+// The due mandates expire first, as in `mode_personnes`: the one write of this step,
+// and it stays even when a refusal follows.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,10 +12,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// FirstSendPeopleOf is who the first message of a conversation goes to (`personnes_du_canal`): the recipients of a
-// group not created yet, otherwise the person of the conversation of two. The references of a conversation not created
-// yet are read as everywhere in Go (`core.PeopleOfNewGroupRef`, `core.PersonOfNewChatRef`). A recipient gone, or a conversation that is
-// not one of two with a known person, is a usage error.
+// A recipient gone, or a conversation that is not one of two with a known person, is a usage error.
 func (d *DB) FirstSendPeopleOf(ctx context.Context, channel map[string]any,
 	tr *core.Translator) ([]PreflightPersonRow, error) {
 	channelID := mustInt(channel, "id")
@@ -51,9 +45,7 @@ func (d *DB) FirstSendPeopleOf(ctx context.Context, channel map[string]any,
 	return people, err
 }
 
-// pairPersonOnConn is the person of a conversation of two (`personne_du_canal`): the one of a conversation not created
-// yet, the one known member besides the owner of a one-to-one chat, or the owner alone in their own conversation. Nil
-// when there is none.
+// Nil when there is none.
 func pairPersonOnConn(ctx context.Context, c *sql.Conn, channel map[string]any) (*PreflightPersonRow, error) {
 	channelID := mustInt(channel, "id")
 	var personID *int64
@@ -76,8 +68,7 @@ func pairPersonOnConn(ctx context.Context, c *sql.Conn, channel map[string]any) 
 	return personRowFromMap(row), nil
 }
 
-// loneMemberOnConn is the one known member of a one-to-one chat besides the owner, or the owner when they are alone in
-// it and no member without a record stands beside them; nil otherwise.
+// The owner only when no member without a record stands beside them; nil otherwise.
 func loneMemberOnConn(ctx context.Context, c *sql.Conn, channelID int64) (*int64, error) {
 	owners, err := ownerIDsOnConn(ctx, c)
 	if err != nil {
@@ -117,7 +108,6 @@ func loneMemberOnConn(ctx context.Context, c *sql.Conn, channelID int64) (*int64
 	return nil, nil
 }
 
-// ownerIDsOnConn are the people marked as the owner (`titulaire_ids`).
 func ownerIDsOnConn(ctx context.Context, c *sql.Conn) ([]int64, error) {
 	rows, err := rowMap(ctx, c, "SELECT id FROM personne WHERE est_titulaire=1")
 	if err != nil {
@@ -130,8 +120,6 @@ func ownerIDsOnConn(ctx context.Context, c *sql.Conn) ([]int64, error) {
 	return ids, nil
 }
 
-// FirstSendFactsInput is a first message whose mode is to lock: its conversation, the people it goes to and their
-// names as the proposal records them, and the instant.
 type FirstSendFactsInput struct {
 	Channel     map[string]any
 	PersonIDs   []int64
@@ -141,8 +129,7 @@ type FirstSendFactsInput struct {
 	Translator  *core.Translator
 }
 
-// FirstSendFactsOf locks the mode a first message goes under (`mode_personnes`) and reads every fact its guardrails
-// weigh, in one transaction. A first message answers no message: nobody wrote it, and it has no attachment.
+// One transaction. A first message answers none, so it has no author and no attachment.
 func (d *DB) FirstSendFactsOf(ctx context.Context, in FirstSendFactsInput) (SendFacts, error) {
 	facts := SendFacts{RecipientNames: in.Names}
 	channelID := mustInt(in.Channel, "id")
@@ -179,8 +166,7 @@ func (d *DB) FirstSendFactsOf(ctx context.Context, in FirstSendFactsInput) (Send
 	return facts, err
 }
 
-// uncertainSendOnConn is the last real send of a conversation that has neither a reference nor a status
-// (`envoi_incertain_du_canal`): its outcome is unknown until the owner settles it. Nil without.
+// A real send with neither reference nor status: unknown outcome until the owner settles it. Nil without.
 func uncertainSendOnConn(ctx context.Context, c *sql.Conn, channelID int64) (*int64, error) {
 	row, err := oneRow(ctx, c, guardUncertainFirstSQL+
 		"AND http IS NULL AND ref_message IS NULL ORDER BY id DESC LIMIT 1", channelID)

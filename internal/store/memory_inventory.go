@@ -1,8 +1,5 @@
-// `person inventory` (ported from `assistant/services_inventaire.py`): every contact of the
-// owner, their volumes both ways, and what is known of them. Strictly read-only. The owner
-// is identified only by `emetteur` / `de_titulaire` / `est_titulaire`, never by name. This
-// file holds only the SQL reads into typed rows; the aggregation, each line, the filter, the
-// order and the summary are the pure core (`core.BuildInventory`).
+// Strictly read-only. The owner is identified only by `emetteur` / `de_titulaire` / `est_titulaire`,
+// never by name.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -17,20 +14,17 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// InventoryOptions is the read of `person inventory`.
 type InventoryOptions struct {
-	Sort        string // volume | recent | nom ("" reads volume)
-	Status      string // one of core.InventoryStatusTags, "" for every contact
-	Nature      string // one of core.PersonNatures ("" reads humain, the collection default)
+	Sort        string // "" reads volume
+	Status      string // "" for every contact
+	Nature      string // "" reads humain, the collection default
 	MinMessages *int   // nil reads 1; 0 reads every known human
 	Limit       *int   // nil reads 100; 0 lists all
-	SummaryOnly bool   // counts by status only
+	SummaryOnly bool
 	Location    *time.Location
 }
 
-// InventoryNatureWhere is the pure SQL condition on `personne.nature` of the inventory read
-// (`person inventory --nature`): "" keeps the collection default (every new sender is created
-// `humain`), a known nature filters on it, anything else is refused. The tool never sorts senders
+// "" keeps the collection default (every new sender is created `humain`). The tool never sorts senders
 // by itself (#355): the agent lists the candidates, the owner decides with `person nature`.
 func InventoryNatureWhere(nature string) (string, error) {
 	if nature == "" {
@@ -42,9 +36,6 @@ func InventoryNatureWhere(nature string) (string, error) {
 	return "nature='" + nature + "'", nil
 }
 
-// inventoryOptionsWhere checks the options of `person inventory` before any read: a sort outside
-// core.InventorySorts, a status outside core.InventoryStatusTags or an unknown nature is refused
-// ("" reads the default of each); it answers the SQL condition on the nature.
 func inventoryOptionsWhere(opts InventoryOptions) (string, error) {
 	if opts.Sort != "" && !containsString(core.InventorySorts, opts.Sort) {
 		return "", fmt.Errorf("%w: --sort: %s", ErrInvalidInventorySort, strings.Join(core.InventorySorts, ", "))
@@ -55,9 +46,6 @@ func inventoryOptionsWhere(opts InventoryOptions) (string, error) {
 	return InventoryNatureWhere(opts.Nature)
 }
 
-// PersonInventory is `person inventory` (services_inventaire.cmd_inventaire): the options are
-// checked, the rows read in one read connection, and the answer decided by the pure core
-// (`core.BuildInventory`).
 func (d *DB) PersonInventory(ctx context.Context, opts InventoryOptions) (core.InventoryResult, error) {
 	natureWhere, err := inventoryOptionsWhere(opts)
 	if err != nil {
@@ -81,9 +69,6 @@ func (d *DB) PersonInventory(ctx context.Context, opts InventoryOptions) (core.I
 	}), nil
 }
 
-// readInventoryActivity reads what the aggregation folds: the owner card, the messages of the
-// inventory channel types, their known recipients, the current channel members, and the
-// unattached members of the one-to-one chats.
 func readInventoryActivity(ctx context.Context, c *sql.Conn, facts *core.InventoryFacts) error {
 	ownerRow, err := oneRow(ctx, c, "SELECT id FROM personne WHERE est_titulaire=1 ORDER BY id LIMIT 1")
 	if err != nil {
@@ -118,8 +103,6 @@ func readInventoryActivity(ctx context.Context, c *sql.Conn, facts *core.Invento
 	return nil
 }
 
-// readInventoryMessages reads the messages of the inventory channel types, as the aggregation
-// reads them.
 func readInventoryMessages(ctx context.Context, c *sql.Conn) ([]core.InventoryMessage, error) {
 	rows, err := rowMap(ctx, c, `SELECT m.id, m.canal_id, c.type AS canal_type, m.auteur_personne_id,
 		m.emetteur, m.de_titulaire, m.recu_le, m.sujet_id, m.dossier_id
@@ -145,9 +128,6 @@ func readInventoryMessages(ctx context.Context, c *sql.Conn) ([]core.InventoryMe
 	return messages, nil
 }
 
-// readInventoryKnowledge reads what is known of each contact: the people of the nature read,
-// the labels of topics, cases and channels, cards, trust, mandates, follow-up rules, attached
-// topics, cases and links, the proofs of presentation, the styles and the groups.
 func (d *DB) readInventoryKnowledge(ctx context.Context, c *sql.Conn, natureWhere string, facts *core.InventoryFacts) error {
 	var err error
 	if facts.People, err = readInventoryPeople(ctx, c, natureWhere); err != nil {
@@ -193,8 +173,7 @@ func (d *DB) readInventoryKnowledge(ctx context.Context, c *sql.Conn, natureWher
 	return err
 }
 
-// readInventoryPeople reads the contacts of the nature read, owner and archived excluded, in the
-// order the base answers them (the sort keeps it on ties).
+// The order the base answers in is kept on ties by the sort.
 func readInventoryPeople(ctx context.Context, c *sql.Conn, natureWhere string) ([]core.InventoryPerson, error) {
 	rows, err := rowMap(ctx, c, "SELECT * FROM personne WHERE "+natureWhere+" AND est_titulaire=0 AND archive_le IS NULL")
 	if err != nil {
@@ -207,8 +186,7 @@ func readInventoryPeople(ctx context.Context, c *sql.Conn, natureWhere string) (
 	return people, nil
 }
 
-// readInventoryCards reads who has a current fact and the current trust level of each person,
-// the latest row winning.
+// The latest trust row wins.
 func readInventoryCards(ctx context.Context, c *sql.Conn, facts *core.InventoryFacts) error {
 	// that there is a fact, not what it says: a card with one the key is not shown is not called empty
 	faitRows, err := rowMap(ctx, c, "SELECT personne_id FROM main.fait_personne WHERE valide_au IS NULL")
@@ -234,8 +212,6 @@ func readInventoryCards(ctx context.Context, c *sql.Conn, facts *core.InventoryF
 	return nil
 }
 
-// readInventoryRules reads the mode-matrix rows and the current sender follow-up rules of each
-// person.
 func (d *DB) readInventoryRules(ctx context.Context, c *sql.Conn, facts *core.InventoryFacts) error {
 	matrixRows, err := rowMap(ctx, c, "SELECT v.id, v.personne_id, v.envoi, v.marque, v.mandat_id, "+
 		"m.client_key_id AS mandat_client_key_id FROM v_matrice v LEFT JOIN mandat m ON m.id=v.mandat_id "+

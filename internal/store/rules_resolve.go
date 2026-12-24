@@ -1,7 +1,3 @@
-// Resolving the references of a mandate line and of `mandate topics` (ported from `trouver_canal`,
-// `trouver_personne`, `trouver_groupe` and `trouver_sujet` of `assistant/services_regles.py`): read-only, in the
-// order the reference resolves them, refusing an unknown or ambiguous reference with a GovernanceEntityError.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -12,7 +8,6 @@ import (
 	"strconv"
 )
 
-// findGovernanceGroup resolves a group reference: id, else exact slug.
 func findGovernanceGroup(ctx context.Context, c *sql.Conn, ref *string) (map[string]any, error) {
 	if ref == nil {
 		return nil, nil
@@ -48,7 +43,7 @@ func findGovernanceGroup(ctx context.Context, c *sql.Conn, ref *string) (map[str
 	return nil, fmt.Errorf("%w: group %q not found", ErrGovernanceEntityNotFound, text)
 }
 
-// MandateLineRefs are the references a matrix line names; nil (or empty) for none.
+// A nil or empty reference names nothing.
 type MandateLineRefs struct {
 	Channel *string
 	Person  *string
@@ -56,7 +51,6 @@ type MandateLineRefs struct {
 	Topic   *string
 }
 
-// MandateLineIDs are the resolved ids of a matrix line.
 type MandateLineIDs struct {
 	ChannelID *int64
 	PersonID  *int64
@@ -64,7 +58,6 @@ type MandateLineIDs struct {
 	TopicID   *int64
 }
 
-// given is a reference that names something: present and not empty.
 func given(ref *string) *string {
 	if ref == nil || *ref == "" {
 		return nil
@@ -72,7 +65,6 @@ func given(ref *string) *string {
 	return ref
 }
 
-// rowID is the id of a resolved row, nil when nothing was named.
 func rowID(row map[string]any) *int64 {
 	if row == nil {
 		return nil
@@ -81,7 +73,7 @@ func rowID(row map[string]any) *int64 {
 	return &id
 }
 
-// ResolveMandateLine resolves the references of one line in the reference order: channel, person, group, topic.
+// In the reference order: channel, person, group, topic.
 func (d *DB) ResolveMandateLine(ctx context.Context, refs MandateLineRefs) (MandateLineIDs, error) {
 	var ids MandateLineIDs
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -108,7 +100,6 @@ func (d *DB) ResolveMandateLine(ctx context.Context, refs MandateLineRefs) (Mand
 	return ids, err
 }
 
-// ResolveTopics resolves the topics of `mandate topics`, in the order given.
 func (d *DB) ResolveTopics(ctx context.Context, refs []string) ([]int64, error) {
 	ids := make([]int64, 0, len(refs))
 	err := d.readConn(ctx, func(c *sql.Conn) error {

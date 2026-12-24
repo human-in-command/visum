@@ -1,7 +1,3 @@
-// Read-only inputs of the collection verdict per account (`visum health`, and its block in `welcome` and `state`): the
-// recent passes of each active account, grouped by connector label, and the end of its last good pass. Every method here
-// only reads.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -13,10 +9,9 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// healthStreamDepth is how many recent passes of one stream health reads: enough to count a run of failures.
+// Enough recent passes of one stream to count a run of failures.
 const healthStreamDepth = 10
 
-// HealthAccountRow is one active account with what its verdict is decided from.
 type HealthAccountRow struct {
 	ID       int64
 	Slug     string
@@ -24,8 +19,6 @@ type HealthAccountRow struct {
 	Streams  []core.HealthStream
 }
 
-// HealthAccountRows lists the active accounts, in creation order, with their recent passes per connector label (newest
-// first, dry-run passes left out), each stream carrying the end of its own last good pass.
 func (d *DB) HealthAccountRows(ctx context.Context) ([]HealthAccountRow, error) {
 	out := []HealthAccountRow{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -58,8 +51,7 @@ func (d *DB) HealthAccountRows(ctx context.Context) ([]HealthAccountRow, error) 
 	return out, nil
 }
 
-// healthStreamsOnConn reads the last healthStreamDepth passes of every (account, connector label) stream, by account id
-// (0 for the passes of no account).
+// By account id, 0 for the passes of no account.
 func healthStreamsOnConn(ctx context.Context, c *sql.Conn) (map[int64][]core.HealthStream, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT compte_id, connecteur, erreurs FROM ("+
@@ -87,9 +79,8 @@ func healthStreamsOnConn(ctx context.Context, c *sql.Conn) (map[int64][]core.Hea
 	return out, nil
 }
 
-// lastGoodPassesOnConn gives, by account id and connector label, the end of the latest finished pass that did not fail
-// (its error text does not start with the failure marker). Every label is kept, the chat ones included: which of them
-// decides the freshness of an account is the core's rule, not the query's.
+// Every label is kept, the chat ones included: which of them decides the freshness of an account is the core's
+// rule, not the query's.
 func lastGoodPassesOnConn(ctx context.Context, c *sql.Conn) (map[int64]map[string]string, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT compte_id, connecteur, MAX(fin) AS fin FROM passe WHERE mode<>'a_sec' AND compte_id IS NOT NULL AND fin IS NOT NULL "+
@@ -128,9 +119,8 @@ func (d *DB) WakeupSignalRefused(ctx context.Context) (bool, error) {
 	return refused, nil
 }
 
-// MaxConsecutiveFailures is the longest run of failed passes in a row among every stream of every account, counted as
-// `health` counts them: a failing account between two healthy ones counts, where one count over all the passes
-// interleaved would show 0.
+// Counted per stream, as `health` does: one count over all the passes interleaved would show 0 for a failing
+// account between two healthy ones.
 func (d *DB) MaxConsecutiveFailures(ctx context.Context) (int, error) {
 	worst := 0
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -144,8 +134,7 @@ func (d *DB) MaxConsecutiveFailures(ctx context.Context) (int, error) {
 	return worst, nil
 }
 
-// maxConsecutiveFailuresOnConn counts with the rule health applies to each stream (core.StreamFailures): `health`,
-// `state` and `collection state` then say the same number of failed passes in a row.
+// The rule health applies (core.StreamFailures), so that `health`, `state` and `collection state` agree.
 func maxConsecutiveFailuresOnConn(ctx context.Context, c *sql.Conn) (int, error) {
 	streams, err := healthStreamsOnConn(ctx, c)
 	worst := 0

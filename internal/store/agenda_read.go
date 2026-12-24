@@ -1,7 +1,5 @@
-// Local read-only agenda queries (ported from the reading half of `assistant/services_agenda.py`):
-// `agenda list` and `agenda conflicts` over the local store alone — no connector refresh, no write.
-// An event is found by database id, remote reference or ical_uid; a series with several occurrences
-// refuses rather than guesses. Every read checks that `historique` did not move.
+// Local store only, no connector refresh and no write: every read checks that `historique` did not move.
+// A series with several occurrences is refused rather than guessed.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -19,13 +17,10 @@ import (
 )
 
 var (
-	// ErrEventNotFound refuses an event reference that matches nothing (`evenement_introuvable`).
-	ErrEventNotFound = errors.New("event not found")
-	// ErrAmbiguousEvent refuses an ical_uid carried by several occurrences (`reference_ambigue`).
+	ErrEventNotFound  = errors.New("event not found")
 	ErrAmbiguousEvent = errors.New("ambiguous event reference")
 )
 
-// AgendaDecisionLine is one standing decision on an event, as the reads show it (`_resume_decision`).
 type AgendaDecisionLine struct {
 	ID         int64   `json:"id"`
 	Decision   string  `json:"decision"`
@@ -36,7 +31,6 @@ type AgendaDecisionLine struct {
 	Scope      string  `json:"scope"`
 }
 
-// AgendaEventLine is one event as the agenda reads show it (`resume_evenement`, enriched).
 type AgendaEventLine struct {
 	ID            int64               `json:"id"`
 	Subject       *string             `json:"subject"`
@@ -59,8 +53,6 @@ type AgendaEventLine struct {
 	ConflictsWith []int64             `json:"conflicts_with"`
 }
 
-// AgendaListOptions is the read of `agenda list`: a date range or a number of days, the no-reply and
-// conflicts-only cuts, and the space/account/connector/tool filters.
 type AgendaListOptions struct {
 	NowISO         string
 	Location       *time.Location
@@ -77,7 +69,6 @@ type AgendaListOptions struct {
 	Tool           string
 }
 
-// AgendaListResult is the answer of `agenda list`.
 type AgendaListResult struct {
 	FromLocal string            `json:"from_local"`
 	ToLocal   string            `json:"to_local"`
@@ -87,13 +78,11 @@ type AgendaListResult struct {
 	ReadOnly  string            `json:"read_only"`
 }
 
-// AgendaEventAttendeesLine is one conflict event with its important attendees.
 type AgendaEventAttendeesLine struct {
 	AgendaEventLine
 	ImportantAttendees []string `json:"important_attendees"`
 }
 
-// AgendaConflictLine is one conflict as `agenda conflicts` renders it (`_conflit_rendu`).
 type AgendaConflictLine struct {
 	StartLocal     *string                     `json:"start_local"`
 	EndLocal       *string                     `json:"end_local"`
@@ -102,7 +91,6 @@ type AgendaConflictLine struct {
 	DecidedByOwner bool                        `json:"decided_by_owner"`
 }
 
-// AgendaConflictsResult is the answer of `agenda conflicts`.
 type AgendaConflictsResult struct {
 	FromLocal            string               `json:"from_local"`
 	ToLocal              string               `json:"to_local"`
@@ -115,7 +103,6 @@ type AgendaConflictsResult struct {
 const agendaConflictsRule = "overlap between non-cancelled events the owner has not declined, excluding showAs free; an all-day event only counts if it blocks (busy/away); a block linked to its invitation is not a conflict"
 const agendaListNote = "local times; `owner_answer` = what the owner replied (notResponded = no reply)"
 
-// eventOfRow maps one `evenement` row to the pure event.
 func eventOfRow(row map[string]any) core.AgendaEvent {
 	return core.AgendaEvent{
 		ID: mustInt(row, "id"), Ref: rowString(row, "ref_evenement"), ICalUID: textPtr(row, "ical_uid"),
@@ -139,7 +126,6 @@ func agendaDecisionOfRow(row map[string]any) core.AgendaDecision {
 	}
 }
 
-// agendaEventsQuery is the living events touching [start, end[ (`evenements_fenetre`), anchor-filtered.
 func agendaEventsQuery(ctx context.Context, c *sql.Conn, startISO, endISO, nowISO string, includeCancelled bool, loc *time.Location) ([]core.AgendaEvent, error) {
 	rows, err := rowMap(ctx, c, "SELECT * FROM evenement WHERE debut<? AND fin>? ORDER BY debut, id", endISO, startISO)
 	if err != nil {
@@ -188,7 +174,6 @@ func agendaCollectionEnd(nowISO string, loc *time.Location) string {
 	return end
 }
 
-// agendaLinkedPairsOnConn is the standing (block, invitation) pairs (`paires_liees`).
 func agendaLinkedPairsOnConn(ctx context.Context, c *sql.Conn) ([][2]int64, error) {
 	rows, err := rowMap(ctx, c, "SELECT bloc_evenement_id, invitation_evenement_id FROM agenda_lien WHERE retire_le IS NULL ORDER BY id")
 	if err != nil {
@@ -210,7 +195,6 @@ func decisionScopeOf(decision core.AgendaDecision) string {
 	return "this occurrence"
 }
 
-// decisionLineOf renders one decision (`_resume_decision`).
 func decisionLineOf(decision *core.AgendaDecision, loc *time.Location) *AgendaDecisionLine {
 	if decision == nil {
 		return nil
@@ -222,7 +206,6 @@ func decisionLineOf(decision *core.AgendaDecision, loc *time.Location) *AgendaDe
 	}
 }
 
-// eventLineOf renders one event with its standing decision (`resume_evenement`).
 func eventLineOf(ev core.AgendaEvent, decisions []core.AgendaDecision, loc *time.Location) AgendaEventLine {
 	return AgendaEventLine{
 		ID: ev.ID, Subject: ev.Subject, StartLocal: localPtr(ev.StartISO, loc), EndLocal: localPtr(ev.EndISO, loc),
@@ -234,8 +217,6 @@ func eventLineOf(ev core.AgendaEvent, decisions []core.AgendaDecision, loc *time
 	}
 }
 
-// agendaEventByRefOnConn finds an event by database id, remote ref or sole ical_uid
-// (`_chercher_en_base`), a series with several occurrences refused by name.
 func agendaEventByRefOnConn(ctx context.Context, c *sql.Conn, ref string) (*core.AgendaEvent, error) {
 	ref = strings.TrimSpace(ref)
 	if isDigits(ref) {
@@ -280,8 +261,6 @@ func agendaEventByRefOnConn(ctx context.Context, c *sql.Conn, ref string) (*core
 	return nil, nil
 }
 
-// AgendaEventByRef is the local lookup of one event (`trouver_evenement` without the on-demand
-// connector re-read, which belongs to the wiring layer).
 func (d *DB) AgendaEventByRef(ctx context.Context, ref string) (core.AgendaEvent, error) {
 	var found *core.AgendaEvent
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -302,8 +281,6 @@ func (d *DB) AgendaEventByRef(ctx context.Context, ref string) (core.AgendaEvent
 	return *found, nil
 }
 
-// AgendaWindowOf is the window `agenda list` reads, from its options, exported for the
-// on-demand source read that happens before the listing.
 func AgendaWindowOf(opts AgendaListOptions) (string, string, error) { return agendaWindowOf(opts) }
 
 func agendaWindowOf(opts AgendaListOptions) (string, string, error) {
@@ -332,7 +309,6 @@ func agendaWindowOf(opts AgendaListOptions) (string, string, error) {
 	return core.DaysWindow(opts.NowISO, days, 0, loc)
 }
 
-// AgendaList is `agenda list` over the local store (`cmd_lister` without the on-demand source read).
 func (d *DB) AgendaList(ctx context.Context, opts AgendaListOptions) (AgendaListResult, error) {
 	startISO, endISO, err := agendaWindowOf(opts)
 	if err != nil {
@@ -494,7 +470,6 @@ func agendaNameMatches(ev core.AgendaEvent, canalRow map[string]any, folded stri
 	return containsString(values, folded)
 }
 
-// conflictLineOf renders one conflict with attendees (`_conflit_rendu`).
 func conflictLineOf(ctx context.Context, c *sql.Conn, pair core.AgendaConflict, decisions []core.AgendaDecision, infos *agendaPeopleInfo, loc *time.Location) (AgendaConflictLine, error) {
 	render := func(ev core.AgendaEvent) (AgendaEventAttendeesLine, error) {
 		attendees, err := shownAgendaAttendees(ctx, c, ev, infos)
@@ -523,7 +498,6 @@ func conflictLineOf(ctx context.Context, c *sql.Conn, pair core.AgendaConflict, 
 	}, nil
 }
 
-// AgendaConflicts is `agenda conflicts` over the local store (`cmd_conflits`).
 func (d *DB) AgendaConflicts(ctx context.Context, nowISO string, days int, loc *time.Location) (AgendaConflictsResult, error) {
 	if days <= 0 {
 		days = 14

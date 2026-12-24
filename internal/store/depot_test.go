@@ -1,7 +1,3 @@
-// Unit tests of the SQLite depot (ported from the depot cases of the Python suite): the migrations and
-// the seeded defaults at open, the transaction that rolls back on failure, the history journal, the
-// versioned rows of the sixteen tables, the refusal on a table that is not versioned, the state
-// journals and the expiries of the mandates, the strictly read-only matrix, the cursors and the links.
 // Every test opens its own in-memory database: nothing here touches a file of the owner.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
@@ -17,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// openTestDB opens an in-memory depot, closed at the end of the test.
 func openTestDB(t *testing.T) *DB {
 	t.Helper()
 	db, err := OpenDepot(context.Background(), "")
@@ -28,7 +23,6 @@ func openTestDB(t *testing.T) *DB {
 	return db
 }
 
-// scalar reads one integer of the database on a read connection.
 func scalar(t *testing.T, db *DB, query string, args ...any) int64 {
 	t.Helper()
 	var n int64
@@ -167,7 +161,6 @@ func TestVersionedTablesAreTheSixteenOfTheSchema(t *testing.T) {
 			t.Fatalf("table %d: got %q want %q", i, got[i], name)
 		}
 	}
-	// every versioned table carries the three version columns of the schema
 	db := openTestDB(t)
 	for _, table := range got {
 		for _, col := range []string{"valide_du", "valide_au", "remplace_id"} {
@@ -200,13 +193,11 @@ func TestVersionChainClosesReplacesAndSkipsIdenticalValues(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("first version: created=%v err=%v", created, err)
 	}
-	// the same values again: nothing changes, the current id comes back
 	idAgain, created, err := db.Version(ctx, "note", key,
 		[]Field{{Name: "texte", Value: "first"}}, "2026-01-02T00:00:00Z", "code", 0)
 	if err != nil || created || idAgain != id1 {
 		t.Fatalf("identical values: id=%d created=%v err=%v", idAgain, created, err)
 	}
-	// a new value: the current version is closed, the new one replaces it
 	id2, created, err := db.Version(ctx, "note", key,
 		[]Field{{Name: "texte", Value: "second"}}, "2026-01-03T00:00:00Z", "code", 0)
 	if err != nil || !created {
@@ -222,7 +213,6 @@ func TestVersionChainClosesReplacesAndSkipsIdenticalValues(t *testing.T) {
 	if n := scalar(t, db, "SELECT COUNT(*) FROM historique WHERE table_nom='note' AND ligne_id=? AND champ='texte'", id2); n != 1 {
 		t.Fatal("the new value is journaled")
 	}
-	// closing without a new version: a removal
 	if err := db.CloseVersion(ctx, "note", id2, "2026-01-04T00:00:00Z"); err != nil {
 		t.Fatalf("close: %v", err)
 	}
@@ -287,7 +277,6 @@ func TestExpireDueMandatesExpiresOnlyTheDueOnes(t *testing.T) {
 func TestMatrixAtIsAReadThatChangesNothing(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
-	// a system default row of the matrix: no mandate, always in
 	if _, err := db.Insert(ctx, "regle_mode", "code", 0, false,
 		Field{Name: "envoi", Value: "proposition"}); err != nil {
 		t.Fatalf("insert the matrix row: %v", err)

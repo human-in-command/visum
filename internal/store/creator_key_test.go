@@ -1,6 +1,3 @@
-// Which rows record the client key that created them (#796): pre-flights, proposals and sends, and no other. No test
-// opens a database.
-
 package store
 
 import (

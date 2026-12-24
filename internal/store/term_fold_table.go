@@ -1,17 +1,15 @@
-// The fold table of foldForTermMatch, generated from Python's unicodedata (Unicode 15.0.0): for every character above
-// ASCII whose NFKD decomposition, stripped of its combining marks and case-folded, is empty or holds one of the
-// letters of the terms a change pattern is matched on (a, d, f, i, l, m, n, o, u), what that fold gives. Runs of
-// neighbouring characters with the same fold share one entry. Generated, never edited by hand.
+// Generated from Python's unicodedata (Unicode 15.0.0), never edited by hand: the non-ASCII characters whose
+// fold (NFKD, marks dropped, case-folded) is empty or holds a letter of a change pattern (a, d, f, i, l, m, n, o, u).
 
 package store
 
-// termFold is one run of characters, lo to hi included, that all fold to out.
+// lo and hi are both included.
 type termFold struct {
 	lo, hi rune
 	out    string
 }
 
-// termFolds is sorted by lo, the runs disjoint: foldForTermMatch searches it by bisection.
+// Sorted by lo, runs disjoint: foldForTermMatch searches it by bisection.
 var termFolds = [...]termFold{
 	{0xaa, 0xaa, "a"}, {0xba, 0xba, "o"}, {0xc0, 0xc5, "a"}, {0xcc, 0xcf, "i"}, {0xd1, 0xd1, "n"},
 	{0xd2, 0xd6, "o"}, {0xd9, 0xdc, "u"}, {0xe0, 0xe5, "a"}, {0xec, 0xef, "i"}, {0xf1, 0xf1, "n"},

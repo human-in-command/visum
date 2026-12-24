@@ -1,7 +1,3 @@
-// Unit tests of the topic, note and log reads: the topic listing with its repo, the note
-// listing scopes and retired filtering with preview and cutoff, the log filters, and the
-// read-only guarantee.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -66,7 +62,7 @@ func TestNoteListScopesCutoffAndPreview(t *testing.T) {
 	if err != nil || len(active.Notes) != 2 || active.Total != 2 {
 		t.Fatalf("active notes by default: %+v err=%v", active, err)
 	}
-	if active.Notes[0].ID != 3 { // newest id first
+	if active.Notes[0].ID != 3 {
 		t.Fatalf("order: %+v", active.Notes)
 	}
 	onPerson, err := db.NoteList(context.Background(), NoteListOptions{On: "person:1", Location: loc})

@@ -1,7 +1,3 @@
-// The condition rows of follow rules (visum#806): the one query that loads rules with their rows, and
-// the insert that writes them. Which fact goes in which column is decided here; what a rule means is in
-// core.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -13,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// followRefColumns are the foreign-key columns of follow_condition, one per row-id fact.
 var followRefColumns = map[core.FollowFact]string{
 	core.FactPerson: "personne_id", core.FactGroup: "groupe_id", core.FactConversation: "canal_id",
 	core.FactTopic: "sujet_id", core.FactAccount: "compte_id", core.FactSpace: "espace_id",
@@ -24,7 +19,6 @@ const activeFollowRulesQuery = `SELECT f.*, fc.clause AS cond_clause, fc.fact AS
 	FROM follow_rule f LEFT JOIN follow_condition fc ON fc.rule_id=f.id
 	WHERE f.valide_au IS NULL AND f.client_key_id IS ? ORDER BY f.id, fc.clause, fc.id`
 
-// followRuleOfRow is the own line of a rule.
 func followRuleOfRow(row map[string]any) core.FollowRule {
 	rule := core.FollowRule{
 		Axis: rowString(row, "axe"), Target: rowString(row, "cible"),
@@ -39,7 +33,6 @@ func followRuleOfRow(row map[string]any) core.FollowRule {
 	return rule
 }
 
-// followRulesOfRows gathers the joined rows of activeFollowRulesQuery, one rule per id. Pure.
 func followRulesOfRows(rows []map[string]any) []core.FollowRule {
 	rules := []core.FollowRule{}
 	conditions := []core.FollowConditionRow{}
@@ -66,12 +59,11 @@ func followRulesOfRows(rows []map[string]any) []core.FollowRule {
 	return rules
 }
 
-// loadActiveFollowRules reads the active rules common to every agent, with their conditions, in one query.
 func loadActiveFollowRules(ctx context.Context, c *sql.Conn) ([]core.FollowRule, error) {
 	return loadKeyFollowRules(ctx, c, 0)
 }
 
-// loadKeyFollowRules reads the active rules of one client key (visum#961), the common ones when keyID is 0.
+// A keyID of 0 reads the common rules (visum#961).
 func loadKeyFollowRules(ctx context.Context, c *sql.Conn, keyID int64) ([]core.FollowRule, error) {
 	rows, err := rowMap(ctx, c, activeFollowRulesQuery, nullInt64(keyID))
 	if err != nil {

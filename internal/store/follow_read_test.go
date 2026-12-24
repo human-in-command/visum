@@ -1,6 +1,3 @@
-// Unit tests of `follow list`: active rules by default, the removed ones too on demand, the named
-// target, and the read-only guarantee.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -50,7 +47,6 @@ func TestFollowListActiveAndAll(t *testing.T) {
 	if active.Rules[0].Target == nil || *active.Rules[0].Target != "Alex Example (#1)" {
 		t.Fatalf("the person target is named: %+v", active.Rules[0])
 	}
-	// The effective order: the person, then the topic, then the channel type.
 	if active.Rules[2].Target == nil || *active.Rules[2].Target != "chat_1a1" {
 		t.Fatalf("the stored target stands when no id replaces it: %+v", active.Rules[2])
 	}

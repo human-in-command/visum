@@ -1,7 +1,3 @@
-// The gap ledger in the store (#766): a pass records the windows its connector could not read, the health wake-up of
-// the pass loads those of its account that no wake-up told yet and marks them reported, and `collection state` and
-// `welcome` list the recent ones not filled. The rules (completion of a gap, what is told) are in core.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -14,9 +10,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// recordCollectionGapsOnConn records the gaps a pass reported. A bound the connector did not know is completed from
-// lastReadAt (when the cursor of the source last moved) and the instant of the pass; a gap the ledger refuses comes
-// back as a warning, never lost.
+// A gap the ledger refuses comes back as a warning, never lost. A bound the connector did not know is
+// completed from lastReadAt and the instant of the pass.
 func recordCollectionGapsOnConn(ctx context.Context, c *sql.Conn, connector string, accountID *int64,
 	gaps []core.CollectionGap, lastReadAt, nowISO string) ([]string, error) {
 	warnings := []string{}
@@ -43,8 +38,7 @@ func recordCollectionGapsOnConn(ctx context.Context, c *sql.Conn, connector stri
 	return warnings, nil
 }
 
-// recordOnceGapOnConn records a gap unless an open one already says the same for its channel: the same message, read
-// again by a later pass, is still one gap.
+// The same message, read again by a later pass, is still one gap.
 func recordOnceGapOnConn(ctx context.Context, c *sql.Conn, connector string, accountID *int64, gap core.CollectionGap,
 	nowISO string) error {
 	if _, err := c.ExecContext(ctx,
@@ -58,8 +52,7 @@ func recordOnceGapOnConn(ctx context.Context, c *sql.Conn, connector string, acc
 	return nil
 }
 
-// recordSetAsideGapsOnConn records the gaps a fill leaves, under the connector and account of the gap it fills. One
-// still open for the same channel and window is the same mail: a window read again records it once.
+// A window read again records the same set-aside mail once.
 func recordSetAsideGapsOnConn(ctx context.Context, c *sql.Conn, filledID int64, gaps []core.CollectionGap,
 	nowISO string) error {
 	for _, gap := range gaps {
@@ -76,8 +69,7 @@ func recordSetAsideGapsOnConn(ctx context.Context, c *sql.Conn, filledID int64, 
 	return nil
 }
 
-// recordPassGapsOnConn records the gaps of a pass before its cursors move: the time the cursor row last moved is the
-// start of a gap whose connector did not know it.
+// Runs before the cursors move: a cursor row's last move starts a gap whose connector did not know it.
 func recordPassGapsOnConn(ctx context.Context, c *sql.Conn, in batchTxInput, accountID *int64,
 	nowISO string) ([]string, error) {
 	if in.Collection == nil || len(in.Collection.Gaps) == 0 {
@@ -94,7 +86,6 @@ func recordPassGapsOnConn(ctx context.Context, c *sql.Conn, in batchTxInput, acc
 	return recordCollectionGapsOnConn(ctx, c, in.System, accountID, in.Collection.Gaps, lastReadAt, nowISO)
 }
 
-// unreportedGapsOnConn is the gaps of a connector and account that no wake-up told yet, oldest first.
 func unreportedGapsOnConn(ctx context.Context, c *sql.Conn, connector string, accountID *int64) ([]core.RecordedGap, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT g.*, cp.slug FROM collection_gap g LEFT JOIN compte cp ON cp.id=g.account_id "+
@@ -106,7 +97,6 @@ func unreportedGapsOnConn(ctx context.Context, c *sql.Conn, connector string, ac
 	return gapsFromRows(rows), nil
 }
 
-// markGapsReportedOnConn records that a health wake-up told these gaps.
 func markGapsReportedOnConn(ctx context.Context, c *sql.Conn, ids []int64, nowISO string) error {
 	if len(ids) == 0 {
 		return nil
@@ -123,10 +113,8 @@ func markGapsReportedOnConn(ctx context.Context, c *sql.Conn, ids []int64, nowIS
 	return nil
 }
 
-// recordGapsToldOnConn follows the health wake-up that told gaps: the detail of a wake-up merged into an open one is
-// added to it (the repeated warnings already did it when they were there too), a wake-up that told only gaps is marked
-// as a warning so that it is not the alert of the day, and the gaps are marked reported. A shadow wake-up reaches
-// nobody: it marks nothing, and the gaps wait for the next real wake-up.
+// A shadow wake-up reaches nobody: it marks nothing, and the gaps wait for the next real one. A wake-up
+// that told only gaps is marked as a warning so that it is not the alert of the day.
 func (d *DB) recordGapsToldOnConn(ctx context.Context, c *sql.Conn, plan core.RoutedWakeupPlan, lines []WakeupReportLine,
 	repeated []RepeatedWarningAlert, label, family, nowISO string) error {
 	if len(plan.GapsTold) == 0 || family == "ombre" {
@@ -155,8 +143,6 @@ func (d *DB) recordGapsToldOnConn(ctx context.Context, c *sql.Conn, plan core.Ro
 	return markGapsReportedOnConn(ctx, c, plan.GapsTold, nowISO)
 }
 
-// RecentCollectionGaps lists the gaps not filled recorded since the last core.GapListDays days, newest first, at most
-// core.GapListLimit. Strictly read-only.
 func (d *DB) RecentCollectionGaps(ctx context.Context, now time.Time) ([]core.RecordedGap, error) {
 	since := core.ToUTCISO(now.Add(-time.Duration(core.GapListDays) * 24 * time.Hour))
 	var out []core.RecordedGap

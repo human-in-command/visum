@@ -1,5 +1,3 @@
-// The pure side of the sealed persons (#352): the SQL fragments and the ingest decision. No database.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 

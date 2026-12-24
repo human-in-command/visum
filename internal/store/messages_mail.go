@@ -1,8 +1,4 @@
-// Local mail reads (ported from the local half of `cmd_chercher` and `cmd_fil` of
-// `assistant/services_mail.py`): searching the stored mails by words and reading a mail thread in full
-// from the local base. The connector forms of these commands re-read at the provider; they belong to
-// the wiring unit. Here everything is a SELECT: previews are masked excerpts, thread bodies are the
-// full stored texts with secrets masked, never a truncated preview in their place.
+// Read-only. Previews and thread bodies have their secrets masked; a thread gives the full text, never a preview.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -16,10 +12,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ErrNoMailThread refuses a mail thread read on a message with no known conversation reference.
 var ErrNoMailThread = errors.New("message has no known thread")
 
-// MailSearchHit is one stored mail of a search, with its masked preview.
 type MailSearchHit struct {
 	MessageID       *int64  `json:"message_id,omitempty"`
 	RefMessage      *string `json:"message_ref,omitempty"`
@@ -31,14 +25,12 @@ type MailSearchHit struct {
 	Excerpt         string  `json:"excerpt"`
 }
 
-// MailSearchResult is the answer of the local `mail search`.
 type MailSearchResult struct {
 	Query   string          `json:"query"`
 	Results []MailSearchHit `json:"results"`
 }
 
-// MailSearchLocal is the local `mail search`: the stored mails holding every word of the query, newest
-// first. A bound of 0 or less reads the default of 20, as the reference does.
+// A max of 0 or less reads 20.
 func (d *DB) MailSearchLocal(ctx context.Context, query string, max int) (MailSearchResult, error) {
 	ftsQuery, err := core.FTSQuery(query)
 	if err != nil {
@@ -73,7 +65,6 @@ func (d *DB) MailSearchLocal(ctx context.Context, query string, max int) (MailSe
 	return result, nil
 }
 
-// MailPieceLine is one known attachment of a mail thread message.
 type MailPieceLine struct {
 	ID   int64   `json:"id"`
 	Name string  `json:"name"`
@@ -81,7 +72,6 @@ type MailPieceLine struct {
 	Size *int64  `json:"size,omitempty"`
 }
 
-// MailThreadLine is one mail of a thread, in full.
 type MailThreadLine struct {
 	MessageID            *int64                 `json:"message_id,omitempty"`
 	RefMessage           *string                `json:"message_ref,omitempty"`
@@ -96,15 +86,12 @@ type MailThreadLine struct {
 	AttachmentsNotListed bool                   `json:"attachments_not_listed,omitempty"`
 }
 
-// MailThreadResult is the answer of the local `mail thread`.
 type MailThreadResult struct {
 	MessageID int64            `json:"message_id"`
 	Connector string           `json:"connector"`
 	Messages  []MailThreadLine `json:"messages"`
 }
 
-// MailThreadLocal is the local `mail thread`: every stored mail of the conversation of a message, in
-// full, oldest first. A message without a conversation reference is refused.
 func (d *DB) MailThreadLocal(ctx context.Context, messageID int64) (MailThreadResult, error) {
 	result := MailThreadResult{MessageID: messageID, Messages: []MailThreadLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -146,7 +133,6 @@ func (d *DB) MailThreadLocal(ctx context.Context, messageID int64) (MailThreadRe
 	return result, nil
 }
 
-// mailThreadLine renders one stored mail in full, with its recipients and its known attachments.
 func (d *DB) mailThreadLine(ctx context.Context, c *sql.Conn, row map[string]any) (MailThreadLine, error) {
 	id := mustInt(row, "id")
 	line := MailThreadLine{

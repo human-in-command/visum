@@ -1,5 +1,4 @@
-// The token port of the connectors over the vault (core.TokenStore): the same row, the same fields and the same lock
-// file as `assistant/coffre.py`, so that a token renewed by one implementation is read by the other, and that the two
+// Same row, fields and lock file as `assistant/coffre.py`: each reads the token the other renews, and the two
 // never renew it at the same time.
 
 //nolint:misspell // the secret natures and the fields shared with Python are French, byte for byte
@@ -21,7 +20,6 @@ const (
 	sourceToken = "connexion"
 )
 
-// The fields of a stored token.
 const (
 	fieldAccess    = "access_token"
 	fieldRefresh   = "refresh_token"
@@ -30,12 +28,11 @@ const (
 	fieldRefusedAt = "refuse_le"
 )
 
-// maxExpirySeconds bounds a stored expiry to what a date can hold (the year 9999).
+// Seconds since the epoch at the end of the year 9999, the most a date can hold.
 const maxExpirySeconds = 253402300799
 
 var _ core.TokenStore = (*Vault)(nil)
 
-// ReadToken implements core.TokenStore.
 func (v *Vault) ReadToken(ctx context.Context, connector string) (core.ConnectorToken, bool, error) {
 	stored, err := v.Read(ctx, connector, natureToken)
 	if err != nil || stored == nil {
@@ -44,17 +41,15 @@ func (v *Vault) ReadToken(ctx context.Context, connector string) (core.Connector
 	return tokenFromSecret(stored), true, nil
 }
 
-// WriteToken implements core.TokenStore.
 func (v *Vault) WriteToken(ctx context.Context, connector string, token core.ConnectorToken) error {
 	return v.Write(ctx, connector, natureToken, secretFromToken(token), sourceToken)
 }
 
-// RefuseToken implements core.TokenStore.
 func (v *Vault) RefuseToken(ctx context.Context, connector string, token core.ConnectorToken, code string) {
 	v.RecordRefusal(ctx, connector, secretFromToken(token), code)
 }
 
-// LockToken implements core.TokenStore. A wait that the context ends leaves the lock to whoever takes it next.
+// A wait that the context ends leaves the lock to whoever takes it next.
 func (v *Vault) LockToken(ctx context.Context, connector string) (func(), error) {
 	path, err := v.TokenLockPath(ctx, connector)
 	if err != nil {
@@ -94,8 +89,7 @@ func tokenFromSecret(stored map[string]any) core.ConnectorToken {
 	return token
 }
 
-// secretFromToken is the fields Python writes: a missing refresh token is a null, and a refusal is there only when
-// there is one.
+// The fields Python writes: a missing refresh token is a null, a refusal is there only when there is one.
 func secretFromToken(token core.ConnectorToken) map[string]any {
 	stored := map[string]any{fieldAccess: token.Access, fieldRefresh: nil, fieldExpiresAt: 0, fieldScope: token.Scope}
 	if token.Refresh != "" {

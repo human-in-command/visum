@@ -1,7 +1,3 @@
-// What the local database says moved around a pre-flight, and how fresh it is (ported from the activity readers of
-// `assistant/services_preflight.py`).
-// Reads only. The choice among the candidates is `core.SelectActivity`, the warning `core.EvaluateCollectionFreshness`.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -18,10 +14,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// activityCandidateLimit is how many candidates are read, as Python does.
 const activityCandidateLimit = 200
 
-// OwnerPersonIDs are the people who are the owner (`_titulaire_ids`).
 func (d *DB) OwnerPersonIDs(ctx context.Context) ([]int64, error) {
 	var ids []int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -36,8 +30,6 @@ func (d *DB) OwnerPersonIDs(ctx context.Context) ([]int64, error) {
 	return ids, err
 }
 
-// RecipientPersonIDs reads the people a pre-flight writes to out of its stored list, the owner left out
-// (`_cibles_activite_preflight`).
 func RecipientPersonIDs(stored string, owners []int64) []int64 {
 	var recipients []struct {
 		PersonID *json.Number `json:"personne_id"`
@@ -63,15 +55,12 @@ func RecipientPersonIDs(stored string, owners []int64) []int64 {
 	return ids
 }
 
-// ActivityTargets are the people and topics a pre-flight is about, and the message it answers (never counted).
 type ActivityTargets struct {
 	PersonIDs []int64
 	TopicIDs  []int64
 	Excluded  []int64
 }
 
-// PreflightActivityTargets says what a pre-flight is about (`_cibles_activite_preflight`): its recipients but the owner,
-// its topic and the topic of the message it answers.
 func (d *DB) PreflightActivityTargets(ctx context.Context, facts PreflightFacts) (ActivityTargets, error) {
 	owners, err := d.OwnerPersonIDs(ctx)
 	if err != nil {
@@ -97,16 +86,14 @@ func (d *DB) PreflightActivityTargets(ctx context.Context, facts PreflightFacts)
 	return targets, err
 }
 
-// ActivityQuery is the candidates a pre-flight asks for after its opening (`candidats_activite`, `post_preflight`).
 type ActivityQuery struct {
 	PersonIDs []int64
 	TopicIDs  []int64
 	ChannelID int64
-	Since     string // the opening of the pre-flight
+	Since     string
 	MaxOpenID *int64 // the highest message id when it was opened, when it noted one
 }
 
-// intArgs is the ids as statement values.
 func intArgs(ids []int64) []any {
 	args := make([]any, len(ids))
 	for i, id := range ids {
@@ -115,7 +102,6 @@ func intArgs(ids []int64) []any {
 	return args
 }
 
-// activityWhere is the branches and the bound of the candidates query, with their values.
 func activityWhere(q ActivityQuery) (string, []any, error) {
 	var branches []string
 	var params []any
@@ -153,7 +139,6 @@ func activityWhere(q ActivityQuery) (string, []any, error) {
 	return strings.Join(conds, " AND "), params, nil
 }
 
-// activityCandidates reads the messages of other conversations that may concern a pre-flight (`candidats_activite`).
 func (d *DB) activityCandidates(ctx context.Context, q ActivityQuery, tr *core.Translator) ([]core.ActivityCandidate, error) {
 	if len(q.PersonIDs) == 0 && len(q.TopicIDs) == 0 {
 		return nil, nil
@@ -179,7 +164,6 @@ func (d *DB) activityCandidates(ctx context.Context, q ActivityQuery, tr *core.T
 	return out, err
 }
 
-// hydrateActivity adds to each candidate its recipients and, for a one-to-one chat, its members.
 func hydrateActivity(ctx context.Context, c *sql.Conn, rows []map[string]any, tr *core.Translator) ([]core.ActivityCandidate, error) {
 	var candidates []core.ActivityCandidate
 	var ids, chats []string
@@ -251,18 +235,15 @@ func appendUnique(ids []int64, id int64) []int64 {
 	return append(ids, id)
 }
 
-// LocalActivityRequest is what moved in the local database around a pre-flight since it was opened.
 type LocalActivityRequest struct {
 	Channel    PreflightChannel
 	Targets    ActivityTargets
 	OpenedAt   string
 	MaxOpenID  *int64
-	Seen       []string // the references already shown, and the ones the second reading just gave
+	Seen       []string
 	Translator *core.Translator
 }
 
-// LocalActivity is the messages of other conversations about the same people or topic that arrived after the opening
-// of a pre-flight (`relire_activite_locale`), never the ones already shown.
 func (d *DB) LocalActivity(ctx context.Context, req LocalActivityRequest) ([]core.ActivityCandidate, error) {
 	if len(req.Targets.PersonIDs) == 0 && len(req.Targets.TopicIDs) == 0 {
 		return nil, nil
@@ -278,8 +259,6 @@ func (d *DB) LocalActivity(ctx context.Context, req LocalActivityRequest) ([]cor
 		MaxOpenID: req.MaxOpenID, Seen: req.Seen}), nil
 }
 
-// CollectionPasses is the latest finished pass of each connector, the dry runs and the inactive accounts left out
-// (`passes_fraicheur`).
 func (d *DB) CollectionPasses(ctx context.Context) ([]core.CollectionPass, error) {
 	var passes []core.CollectionPass
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -295,8 +274,7 @@ func (d *DB) CollectionPasses(ctx context.Context) ([]core.CollectionPass, error
 	return passes, err
 }
 
-// collectionFreshness evaluates collection freshness for pre-flight and proposal warnings, omitting ":teams"
-// passes whose provider does not support chats.
+// ":teams" passes of a provider without chats are omitted, so no false staleness warning.
 func (d *DB) collectionFreshness(ctx context.Context, now string, loc *time.Location, freshnessMin int,
 	supportsChats func(provider string) bool, tr *core.Translator) (*core.FreshnessReport, error) {
 	passes, err := d.CollectionPasses(ctx)
@@ -307,7 +285,6 @@ func (d *DB) collectionFreshness(ctx context.Context, now string, loc *time.Loca
 	return core.EvaluateCollectionFreshness(passes, now, loc, freshnessMin, tr), nil
 }
 
-// readOpenActivity runs `activite_et_fraicheur` and snapshots `max_message_id` for `preflight open`.
 func (d *DB) readOpenActivity(ctx context.Context, in PreflightContextInput, out *PreflightContextBundle) error {
 	owners, err := d.OwnerPersonIDs(ctx)
 	if err != nil {
@@ -390,7 +367,6 @@ func (d *DB) openActivitySince(ctx context.Context, channel PreflightChannelFull
 	return core.RecentWindowStart(now, core.RecentActivityDays)
 }
 
-// openActivityCandidates queries `candidats_activite` in pre-open mode (`post_preflight=False`).
 func (d *DB) openActivityCandidates(ctx context.Context, pids, topicIDs []int64, channelID int64,
 	since string, tr *core.Translator) ([]core.ActivityCandidate, error) {
 	if len(pids) == 0 && len(topicIDs) == 0 {

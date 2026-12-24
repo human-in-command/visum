@@ -1,7 +1,5 @@
-// The SQLite depot (ported from `assistant/noyau/depot.py`): SQL only, the one write path, feeding the
-// `historique` journal. No business rule lives here (they live in the pure core). Every timestamp is a
-// UTC ISO string. This file owns the database, the transactions and the settings; the versioned rows,
-// the state journals and the cursors live in depot_ops.go.
+// SQL only, the one write path, feeding the `historique` journal; no business rule here (pure core).
+// Every timestamp is a UTC ISO string.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -22,25 +20,17 @@ import (
 	"github.com/human-in-command/visum/internal/platform"
 )
 
-// IdentifierPattern is what a table or column name may be here: word characters only. Names arrive from
-// the caller of a write, never from the outside world, and they are bound into the statement text the
-// way the Python implementation binds them — this check keeps the door shut anyway.
+// What a table or column name may be. Names come from the caller of a write, never from outside, and are
+// bound into the statement text: this check keeps the door shut anyway.
 var identifierPattern = regexp.MustCompile(`^\w+$`)
 
 var (
-	// ErrNotVersioned refuses a version write on a table outside versionedTables: only the sixteen
-	// tables the schema versions may carry a version chain.
-	ErrNotVersioned = errors.New("table is not versioned")
-	// ErrRowNotFound refuses an update of a row that is not there (KeyError in the Python depot).
-	ErrRowNotFound = errors.New("row not found")
-	// ErrUnknownStateTable refuses a state journal outside the three the schema defines.
+	ErrNotVersioned      = errors.New("table is not versioned")
+	ErrRowNotFound       = errors.New("row not found")
 	ErrUnknownStateTable = errors.New("unknown state journal table")
-	// ErrBadIdentifier refuses a table or column name that is not a plain word.
-	ErrBadIdentifier = errors.New("table or column name is not a plain word")
+	ErrBadIdentifier     = errors.New("table or column name is not a plain word")
 )
 
-// versionedTables is depot.TABLES_VERSIONNEES: the sixteen tables whose rows are versioned
-// (valide_du / valide_au / remplace_id).
 var versionedTables = map[string]bool{
 	"identite": true, "fait_personne": true, "relation": true, "confiance": true,
 	"groupe_membre": true, "personne_sujet": true, "note": true, "canal_garde": true,
@@ -48,7 +38,6 @@ var versionedTables = map[string]bool{
 	"depot_poste": true, "depot_agent": true, "sujet_depot": true, "reunion_decision": true,
 }
 
-// VersionedTables lists the versioned tables, sorted, for tests and refusal messages.
 func VersionedTables() []string {
 	names := make([]string, 0, len(versionedTables))
 	for name := range versionedTables {
@@ -58,29 +47,23 @@ func VersionedTables() []string {
 	return names
 }
 
-// DB is the SQLite depot: one database, one connection wide, the migrations applied at open. It
-// implements core.Store; the named operations are its concrete surface.
+// DB is one connection wide.
 type DB struct {
 	db   *sql.DB
 	path string // the file holding the database, "" when it lives in memory
 	now  func() time.Time
-	// caller is what authenticated the call in protected mode (the tag of `core.AuditCaller`): every
-	// journal line carries it in historique.appelant; empty stays NULL.
+	// caller is what authenticated the call in protected mode, journaled in historique.appelant; empty stays NULL.
 	caller string
 	// originSpace is the space the elements this call writes are put in (element_origine_writes.go), 0 for none.
 	originSpace int64
-	wroteCommon bool // the call wrote a value every agent reads (#930)
-	// keyCaller is the client key that authenticated the call (creator_key.go); keyTr words its refusals.
-	keyCaller core.KeyCaller
-	keyTr     *core.Translator
-	// claimant is who the call is for a claim (consumption_claim.go).
-	claimant claimant
-	// reach is the resolved reach of the key that authenticated the call (#721): nil reads everything; set, every
-	// taking of the connection cuts it to the reach first (reach_views.go).
+	wroteCommon bool
+	keyCaller   core.KeyCaller
+	keyTr       *core.Translator
+	claimant    claimant
+	// reach is the calling key's (#721): nil reads everything; set, every taking of the connection cuts to it first.
 	reach *core.Reach
 	// reachMemory cuts the styles to the reach too, for the commands over that memory (reach_memory.go).
-	reachMemory bool
-	// callClaims are the approvals this call claimed for its write (#742, #794).
+	reachMemory  bool
 	callClaims   map[int64]bool
 	reachWriting bool
 	// wakeupView is whose wake-ups the call reads (wakeup_view.go), the main path by default.
@@ -89,14 +72,11 @@ type DB struct {
 	unseenHolders []int64
 }
 
-// SetCaller names what authenticated the calls this depot will journal (client key, socket peer): it
-// lands in historique.appelant, never in historique.par, which stays the strict --as actor.
+// It lands in historique.appelant, never in historique.par, which stays the strict --as actor.
 func (d *DB) SetCaller(caller string) { d.caller = caller }
 
-// ensure the depot answers the store port of the pure core.
 var _ core.Store = (*DB)(nil)
 
-// clock returns the time source of the depot, the system clock unless the caller fixed it.
 func (d *DB) clock() func() time.Time {
 	if d.now != nil {
 		return d.now
@@ -104,20 +84,16 @@ func (d *DB) clock() func() time.Time {
 	return time.Now
 }
 
-// nowISO is the current UTC time as the depot writes it (depot.maintenant).
 func (d *DB) nowISO() string {
 	return d.clock()().UTC().Format("2006-01-02T15:04:05Z")
 }
 
-// Open opens the database at path (created with owner-only permissions when missing, its folder 0700)
-// and brings it to the latest migration (depot.ouvrir). The caller closes it with Close. An empty path
-// opens an in-memory database, for tests.
+// A missing file is created owner-only, its folder 0700. An empty path opens an in-memory database, for tests.
 func OpenDepot(ctx context.Context, path string) (*DB, error) {
 	return openDepotBusy(ctx, path, defaultBusyMs)
 }
 
-// OpenDepotBusy is OpenDepot with a busy timeout of busyMs milliseconds on every statement: a check that must
-// answer in seconds (`health --notify`) fails on a locked database instead of waiting the 30 s of the store.
+// A check that must answer in seconds (`health --notify`) fails on a locked database instead of waiting 30 s.
 func OpenDepotBusy(ctx context.Context, path string, busyMs int) (*DB, error) {
 	return openDepotBusy(ctx, path, busyMs)
 }
@@ -165,7 +141,7 @@ func openDepotBusy(ctx context.Context, path string, busyMs int) (*DB, error) {
 	return &DB{db: db, path: path}, nil
 }
 
-// ensureDepotFolder creates the folder of a database when it is missing, for the owner only. "" and "." need nothing.
+// A missing folder is created for the owner only.
 func ensureDepotFolder(dir string) error {
 	if dir == "" || dir == "." {
 		return nil
@@ -180,7 +156,6 @@ func ensureDepotFolder(dir string) error {
 		return fmt.Errorf("create the database folder: %w", err)
 	}
 	// a folder that was already there keeps its rights: the depot tightens only what it made
-	// (the Python depot only creates the folder of a missing database, and chmods the file)
 	if missing {
 		if _, err := platform.Protect(dir); err != nil {
 			return fmt.Errorf("protect the database folder: %w", err)
@@ -189,14 +164,12 @@ func ensureDepotFolder(dir string) error {
 	return nil
 }
 
-// Close releases the database.
 func (d *DB) Close() error { return d.db.Close() }
 
 // Path is the file holding the database, "" when it lives in memory.
 func (d *DB) Path() string { return d.path }
 
-// tx runs fn on the one connection inside BEGIN IMMEDIATE / COMMIT, rolling back when fn fails
-// (depot.Transaction). The conn handed to fn is valid for the duration of the call only.
+// The conn handed to fn is valid for the duration of the call only.
 func (d *DB) tx(ctx context.Context, fn func(*sql.Conn) error) (err error) {
 	d.db.SetMaxOpenConns(1)
 	c, err := d.db.Conn(ctx)
@@ -252,29 +225,24 @@ func (d *DB) readConn(ctx context.Context, fn func(*sql.Conn) error) (err error)
 	return fn(c)
 }
 
-// Tx runs fn against the store the way the pure core reads its port: on error the work is rolled back,
-// otherwise it is committed. The StoreOps handed to fn lives for the duration of the call only.
+// The StoreOps handed to fn lives for the duration of the call only.
 func (d *DB) Tx(ctx context.Context, fn func(core.StoreOps) error) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		return fn(&connOps{conn: c})
 	})
 }
 
-// TxConn runs fn on one transaction connection: on error the work is rolled back, otherwise committed.
 // The connection handed to fn lives for the duration of the call only.
 func (d *DB) TxConn(ctx context.Context, fn func(*sql.Conn) error) error {
 	return d.tx(ctx, fn)
 }
 
-// connOps is the smallest statement port over the transaction connection.
 type connOps struct {
 	conn *sql.Conn
 }
 
-// ensure the statement port answers over the transaction connection.
 var _ core.StoreOps = (*connOps)(nil)
 
-// Exec runs one statement and answers the number of rows it touched.
 func (o *connOps) Exec(ctx context.Context, query string, args ...any) (int64, error) {
 	res, err := o.conn.ExecContext(ctx, query, args...)
 	if err != nil {
@@ -287,7 +255,6 @@ func (o *connOps) Exec(ctx context.Context, query string, args ...any) (int64, e
 	return n, nil
 }
 
-// QueryInt64 reads one integer scalar.
 func (o *connOps) QueryInt64(ctx context.Context, query string, args ...any) (int64, error) {
 	var n int64
 	if err := o.conn.QueryRowContext(ctx, query, args...).Scan(&n); err != nil {
@@ -296,7 +263,6 @@ func (o *connOps) QueryInt64(ctx context.Context, query string, args ...any) (in
 	return n, nil
 }
 
-// QueryString reads one text scalar.
 func (o *connOps) QueryString(ctx context.Context, query string, args ...any) (string, error) {
 	var s string
 	if err := o.conn.QueryRowContext(ctx, query, args...).Scan(&s); err != nil {
@@ -305,7 +271,6 @@ func (o *connOps) QueryString(ctx context.Context, query string, args ...any) (s
 	return s, nil
 }
 
-// checkIdentifier refuses a table or column name that is not a plain word.
 func checkIdentifier(name string) error {
 	if !identifierPattern.MatchString(name) {
 		return fmt.Errorf("%w: %q", ErrBadIdentifier, name)
@@ -313,8 +278,7 @@ func checkIdentifier(name string) error {
 	return nil
 }
 
-// valueText renders a stored or written value the way the history journal stores it: nothing for a
-// NULL, the string of the value otherwise (str() in the Python depot).
+// The history journal's text form of a value: empty for a NULL.
 func valueText(v any) string {
 	if v == nil {
 		return ""
@@ -329,7 +293,7 @@ func valueText(v any) string {
 	}
 }
 
-// nullInt64 binds id, or NULL when it is 0: the depot writes a missing reference as NULL.
+// 0 binds as NULL: a missing reference is stored as NULL.
 func nullInt64(id int64) any {
 	if id == 0 {
 		return nil
@@ -337,8 +301,7 @@ func nullInt64(id int64) any {
 	return id
 }
 
-// sameValue says whether a stored value and a written value are the same one: a NULL and an empty
-// text are different things, the way str(None) and str("") differ in the Python depot.
+// A NULL and an empty text are different values.
 func sameValue(a, b any) bool {
 	if (a == nil) != (b == nil) {
 		return false
@@ -346,8 +309,6 @@ func sameValue(a, b any) bool {
 	return valueText(a) == valueText(b)
 }
 
-// asInt64 reads an integer the database answered, refusing anything else: a column expected to hold
-// an id holds one, and a surprise is an error, never a crash.
 func asInt64(v any) (int64, error) {
 	n, ok := v.(int64)
 	if !ok {
@@ -356,8 +317,7 @@ func asInt64(v any) (int64, error) {
 	return n, nil
 }
 
-// nullString binds s, or NULL when it is empty: an absent reason, label or previous value is a NULL,
-// never an empty text.
+// An empty s is stored as NULL, never as an empty text.
 func nullString(s string) any {
 	if s == "" {
 		return nil
@@ -365,14 +325,11 @@ func nullString(s string) any {
 	return s
 }
 
-// Field is one column and its value, of an insert or an update: the names stay in their given order.
 type Field struct {
 	Name  string
 	Value any
 }
 
-// fields builds the ordered column list and bound values of a write, refusing a name that is not a
-// plain word.
 func fields(values []Field) ([]string, []any, error) {
 	names := make([]string, 0, len(values))
 	args := make([]any, 0, len(values))
@@ -386,13 +343,11 @@ func fields(values []Field) ([]string, []any, error) {
 	return names, args, nil
 }
 
-// placeHolders is "?,?,..." for n bound values.
 func placeHolders(n int) string {
 	return strings.TrimSuffix(strings.Repeat("?,", n), ",")
 }
 
-// rowMap reads whole rows of a query as maps keyed by column name, the way a Python sqlite3.Row turns
-// into a dict. Read-only: it is called on reads only.
+// Read-only: called on reads only.
 func rowMap(ctx context.Context, c *sql.Conn, query string, args ...any) (out []map[string]any, err error) {
 	rows, err := c.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -428,7 +383,6 @@ func rowMap(ctx context.Context, c *sql.Conn, query string, args ...any) (out []
 	return out, err
 }
 
-// Setting reads one value of the reglage table, false when it is not there (depot.reglage).
 func (d *DB) Setting(ctx context.Context, key string) (string, bool, error) {
 	var value string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -443,8 +397,6 @@ func (d *DB) Setting(ctx context.Context, key string) (string, bool, error) {
 	return value, true, nil
 }
 
-// SettingRows answers every row of the reglage table whose key starts with prefix, as a map
-// (the rows `services_reglages.poses` reads for the setting prefix).
 func (d *DB) SettingRows(ctx context.Context, prefix string) (out map[string]string, err error) {
 	out = map[string]string{}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
@@ -472,7 +424,6 @@ func (d *DB) SettingRows(ctx context.Context, prefix string) (out map[string]str
 	return out, nil
 }
 
-// rowText reads a stored text value, refusing anything else.
 func rowText(v any) (string, error) {
 	switch value := v.(type) {
 	case string:
@@ -486,8 +437,7 @@ func rowText(v any) (string, error) {
 	}
 }
 
-// SetSetting writes one setting and leaves the previous value in the history journal
-// (depot.poser_reglage). An empty paroleID writes NULL.
+// A zero paroleID writes NULL.
 func (d *DB) SetSetting(ctx context.Context, key, value, by string, paroleID int64) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		return d.setSettingOnConn(ctx, c, key, value, by, paroleID)
@@ -509,14 +459,10 @@ func (d *DB) setSettingOnConn(ctx context.Context, c *sql.Conn, key, value, by s
 	return d.historizeOnConn(ctx, c, "reglage", 0, key, before, value, by, paroleID)
 }
 
-// DeleteSetting drops one setting, reporting whether it was there, and leaves the previous value in
-// the history journal (depot.retirer_reglage).
 func (d *DB) DeleteSetting(ctx context.Context, key, by string) (bool, error) {
 	return d.DeleteSettingWithApproval(ctx, key, by, 0)
 }
 
-// DeleteSettingWithApproval drops one setting with an optional approval reference recorded in the
-// history journal.
 func (d *DB) DeleteSettingWithApproval(ctx context.Context, key, by string, paroleID int64) (bool, error) {
 	removed := false
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -536,7 +482,7 @@ func (d *DB) DeleteSettingWithApproval(ctx context.Context, key, by string, paro
 	return removed, err
 }
 
-// settingOnConn reads one setting value on an open connection, nil when it is not there.
+// nil when the setting is not there.
 func settingOnConn(ctx context.Context, c *sql.Conn, key string) (any, error) {
 	var value any
 	err := c.QueryRowContext(ctx, "SELECT valeur FROM reglage WHERE cle=?", key).Scan(&value)

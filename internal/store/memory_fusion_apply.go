@@ -1,8 +1,3 @@
-// The application of a merge plan (the `_appliquer` of `assistant/services_fusion.py`): the
-// closings that free the unique indexes, the reports moved in batches, the new aliases, and the
-// pieces the merge writes around the two people. The plan lives in internal/core; this file holds
-// the SQL of the application.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -15,10 +10,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// fusionGroupKey is one (table, column, action) of the plan.
 type fusionGroupKey struct{ table, column, action string }
 
-// fusionGroupsOf groups the plan's actions by table, column and action, keeping the first-seen order.
 func fusionGroupsOf(actions []core.FusionAction) ([]fusionGroupKey, map[fusionGroupKey][]core.FusionAction) {
 	groups := []fusionGroupKey{}
 	members := map[fusionGroupKey][]core.FusionAction{}
@@ -32,8 +25,7 @@ func fusionGroupsOf(actions []core.FusionAction) ([]fusionGroupKey, map[fusionGr
 	return groups, members
 }
 
-// fusionApplyOnConn is `_appliquer`: the plan applied — the closings first (they free the unique
-// indexes), then the reports in batches of 400, then the new aliases, each traced.
+// The closings go first: they free the unique indexes.
 func (d *DB) fusionApplyOnConn(ctx context.Context, c *sql.Conn, plan core.FusionPlan, by, now string) error {
 	groups, members := fusionGroupsOf(plan.Actions)
 	if err := d.fusionCloseGroupsOnConn(ctx, c, groups, members, plan, by, now); err != nil {
@@ -54,7 +46,6 @@ func (d *DB) fusionApplyOnConn(ctx context.Context, c *sql.Conn, plan core.Fusio
 	return nil
 }
 
-// fusionCloseGroupsOnConn closes the absorbed versions the plan closes, in the plan's order.
 func (d *DB) fusionCloseGroupsOnConn(ctx context.Context, c *sql.Conn, groups []fusionGroupKey,
 	members map[fusionGroupKey][]core.FusionAction, plan core.FusionPlan, by, now string) error {
 	for _, key := range groups {
@@ -76,8 +67,6 @@ func (d *DB) fusionCloseGroupsOnConn(ctx context.Context, c *sql.Conn, groups []
 	return nil
 }
 
-// fusionCloseOneOnConn closes one absorbed line: its version, the journal of the closing, and the
-// move to the kept one when the closed version follows it.
 func (d *DB) fusionCloseOneOnConn(ctx context.Context, c *sql.Conn, key fusionGroupKey, x core.FusionAction,
 	plan core.FusionPlan, by, now string) error {
 	if _, err := c.ExecContext(ctx,
@@ -104,7 +93,6 @@ func (d *DB) fusionCloseOneOnConn(ctx context.Context, c *sql.Conn, key fusionGr
 	return nil
 }
 
-// fusionReportGroupsOnConn moves the postponed rows of the plan to the kept one, in batches.
 func (d *DB) fusionReportGroupsOnConn(ctx context.Context, c *sql.Conn, groups []fusionGroupKey,
 	members map[fusionGroupKey][]core.FusionAction, gardeID int64) error {
 	for _, key := range groups {
@@ -134,7 +122,6 @@ func (d *DB) fusionReportGroupsOnConn(ctx context.Context, c *sql.Conn, groups [
 	return nil
 }
 
-// fusionPeopleOnConn reads the two people of the merge; either missing refuses.
 func fusionPeopleOnConn(ctx context.Context, c *sql.Conn, gardeID, absorbeID int64) (map[string]any, map[string]any, error) {
 	gardeRow, err := oneRow(ctx, c, "SELECT * FROM personne WHERE id=?", gardeID)
 	if err != nil {
@@ -150,8 +137,6 @@ func fusionPeopleOnConn(ctx context.Context, c *sql.Conn, gardeID, absorbeID int
 	return gardeRow, absorbeRow, nil
 }
 
-// fusionArchiveOnConn applies the merge to the two people: the category takeover, the archive of
-// the absorbed, and the record of the union.
 func (d *DB) fusionArchiveOnConn(ctx context.Context, c *sql.Conn, plan core.FusionPlan, in MergePersonInput) error {
 	if plan.Category != nil {
 		if _, err := d.updateTracedOnConn(ctx, c, "personne", in.GardeID, in.By, 0,
@@ -171,8 +156,7 @@ func (d *DB) fusionArchiveOnConn(ctx context.Context, c *sql.Conn, plan core.Fus
 		in.GardeID, in.By, 0)
 }
 
-// fusionRecordOnConn stores the merge record when the merge is not a dry run: the displacements as
-// written, the two people, the author. It answers the record id, or nil for a dry run.
+// Answers nil on a dry run, which stores no record.
 func (d *DB) fusionRecordOnConn(ctx context.Context, c *sql.Conn, in MergePersonInput, plan core.FusionPlan,
 	before, after core.OrderedObject) (*int64, error) {
 	if in.DryRun {

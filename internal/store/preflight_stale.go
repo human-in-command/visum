@@ -12,7 +12,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// sealSinceOnConn is the instant of the latest seal not older than a pre-flight opened at createdAt, "" for none.
+// "" when no seal is that recent.
 func sealSinceOnConn(ctx context.Context, c *sql.Conn, createdAt string) (string, error) {
 	var since sql.NullString
 	err := c.QueryRowContext(ctx, "SELECT MAX(scelle_le) FROM main.personne WHERE scelle_le >= ?", createdAt).Scan(&since)

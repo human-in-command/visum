@@ -1,7 +1,3 @@
-// Pure unit tests of the sealed-derived-text exclusions of the memory, link, case, person
-// and channel reads (#695): every WHERE builder and SQL constant of the lot carries the
-// matching unsealed condition, so text derived from sealed persons never reaches a read.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -119,8 +115,7 @@ func TestChannelListCondsExcludeSealed(t *testing.T) {
 	}
 }
 
-// TestSealedConditionsBindNoParameter guards the lot's premise: the reused fragments add no
-// placeholder, so wiring them cannot shift the parameter order of a host query.
+// The reused fragments must add no placeholder, or they would shift the parameter order of a host query.
 func TestSealedConditionsBindNoParameter(t *testing.T) {
 	for _, fragment := range []string{
 		unsealedNoteCondition("note"), unsealedJournalCondition("j"), unsealedCaseCondition("dossier"),
@@ -133,7 +128,6 @@ func TestSealedConditionsBindNoParameter(t *testing.T) {
 	}
 }
 
-// TestNoteListCondsStillParseScope keeps the scope error path of the builder under test.
 func TestNoteListCondsStillParseScope(t *testing.T) {
 	if _, _, err := noteListConds(NoteListOptions{On: "not-a-scope"}); err == nil {
 		t.Fatal("an invalid scope must fail the note list")

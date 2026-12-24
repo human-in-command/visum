@@ -1,5 +1,3 @@
-// Pure string-level tests for the derived-text sealed SQL conditions (#695, #352). No database.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -171,13 +169,11 @@ func TestUnsealedDerivedConditions(t *testing.T) {
 				}
 			}
 
-			// Verify alias substitution is applied everywhere and never collides with inner aliases.
 			asTable := tc.unsealFn(tc.table)
 			if strings.ReplaceAll(unsealed, tc.alias+".", tc.table+".") != asTable {
 				t.Errorf("alias %q not uniformly applied compared to %q", tc.alias, tc.table)
 			}
 
-			// Verify no scelle_le check exists outside sealed_filter.go fragments.
 			stripped := strings.ReplaceAll(unsealed, sealedChannelIDsSQL(), "")
 			stripped = strings.ReplaceAll(stripped, sealedPersonIDsSQL, "")
 			for _, row := range []string{tc.alias, "sdp"} { // a send also carries its proposal's condition

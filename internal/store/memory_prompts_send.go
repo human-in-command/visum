@@ -1,7 +1,3 @@
-// Deterministic memory prompts at the end of a real send (ported from `pour_envoi` of
-// `assistant/services_memory_prompts.py`): the people the send went to and the author of the message it answers, the
-// topic of that message (or of the pre-flight when there is none), and whether a dated follow-up is set. It differs
-// from `pour_reveil`: the recipients count, unqualified people can be left out, and raw addresses are prompted too.
 // Strictly read-only; the owner's notes chat prompts nothing.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
@@ -15,10 +11,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// MemoryPromptsSend is a send whose prompts are computed. MessageID is the message it answers (nil for a first
-// message); Preflight says a pre-flight stands behind it, with its creation instant and declared topic. RecipientIDs
-// are the people it went to, RawRecipients the addresses without a person record. ExcludeUnqualified leaves out the
-// unqualified people, when the send already owes their qualification.
+// MessageID is nil for a first message. RawRecipients are addresses without a person record.
+// ExcludeUnqualified is for a send that already owes their qualification.
 type MemoryPromptsSend struct {
 	ChannelType        string
 	MessageID          *int64
@@ -31,8 +25,7 @@ type MemoryPromptsSend struct {
 	Now                string
 }
 
-// MemoryPromptsForSend computes the trailing `memory_prompts` block of a real send (`pour_envoi`). It answers
-// (empty, false, nil) when nothing is prompted. The caller leaves a dry run out.
+// Answers (empty, false, nil) when nothing is prompted. The caller must leave a dry run out.
 func (d *DB) MemoryPromptsForSend(ctx context.Context, in MemoryPromptsSend, tr *core.Translator) (core.OrderedObject,
 	bool, error) {
 	if in.ChannelType == core.ChannelNotes {
@@ -48,7 +41,6 @@ func (d *DB) MemoryPromptsForSend(ctx context.Context, in MemoryPromptsSend, tr 
 	return out, hasBlock, err
 }
 
-// sendPromptsOnConn reads the message the send answers again, then gathers the four kinds of lines.
 func (d *DB) sendPromptsOnConn(ctx context.Context, c *sql.Conn, in MemoryPromptsSend, tr *core.Translator) (core.OrderedObject,
 	bool, error) {
 	var fresh map[string]any
@@ -98,8 +90,6 @@ func (d *DB) sendPromptsOnConn(ctx context.Context, c *sql.Conn, in MemoryPrompt
 	return out, hasBlock, nil
 }
 
-// sendPromptPeopleLines are the unqualified and durable-fact lines of the people of a send, each once in first-seen
-// order (`_lignes_personnes`). excludeUnqualified leaves the unqualified lines out.
 func sendPromptPeopleLines(ctx context.Context, c *sql.Conn, ids []int64, since string, excludeUnqualified bool,
 	tr *core.Translator) ([]string, []string, error) {
 	unqualified, durable := []string{}, []string{}
@@ -138,7 +128,6 @@ func sendPromptPeopleLines(ctx context.Context, c *sql.Conn, ids []int64, since 
 	return unqualified, durable, nil
 }
 
-// rawAddressLines are the addresses of a send without a person record, each once, still to qualify.
 func rawAddressLines(raw []string, tr *core.Translator) []string {
 	lines := []string{}
 	seen := map[string]bool{}

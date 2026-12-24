@@ -1,5 +1,3 @@
-// The slug of a topic read by its id, so that a fix hint can name the topic a command must set.
-
 package store
 
 import (
@@ -7,7 +5,7 @@ import (
 	"database/sql"
 )
 
-// TopicSlug is the slug of a topic, "" when it does not exist.
+// "" when the topic does not exist.
 func (d *DB) TopicSlug(ctx context.Context, id int64) (string, error) {
 	slug := ""
 	err := d.readConn(ctx, func(c *sql.Conn) error {

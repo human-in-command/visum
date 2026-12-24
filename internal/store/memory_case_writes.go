@@ -1,8 +1,3 @@
-// The case writes (ported from `dossier_ouvrir`, `dossier_etat`, `dossier_lier` and
-// `dossier_delier` of `assistant/services_memoire.py`): opening a case with its journal and burst,
-// changing its status with the closure cascade, linking and unlinking an external object. The
-// pure rules live in internal/core (memory_cases.go, memory_links.go); this file holds the SQL.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -16,15 +11,11 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// The refusals of the case writes: named errors, the caller words them.
 var (
-	// ErrLinkNotFound: `case unlink` naming a link that is not there.
 	ErrLinkNotFound = errors.New("link not found")
-	// ErrLinkNotCase: `case unlink` naming a link that belongs to another object.
-	ErrLinkNotCase = errors.New("link does not belong to a case")
+	ErrLinkNotCase  = errors.New("link does not belong to a case")
 )
 
-// CaseFind reads one case lightly: its id and its state (`trouver(con, "dossier", ...)`).
 func (d *DB) CaseFind(ctx context.Context, caseID int64) (CaseInfo, error) {
 	var out CaseInfo
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -41,15 +32,12 @@ func (d *DB) CaseFind(ctx context.Context, caseID int64) (CaseInfo, error) {
 	return out, err
 }
 
-// CaseInfo is one case as the writes read it before they act.
 type CaseInfo struct {
 	ID    int64
 	State string
 }
 
-// CaseOpenInput is one `case open`: the title, the resolved topic and people (0 / none when
-// absent), the state, the deadline (UTC ISO, "" for none), the never-retry flag and the message
-// the case opens from (0 for none, the integer already read by the caller).
+// 0 (topic, people, message) and "" (deadline) mean none.
 type CaseOpenInput struct {
 	Title      string
 	TopicID    int64
@@ -62,8 +50,7 @@ type CaseOpenInput struct {
 	Now        string
 }
 
-// CaseOpenResult is what `case open` answers: the new case, its deadline ("" for none) and the
-// messages the burst attached (empty without --from-message).
+// The deadline is "" for none.
 type CaseOpenResult struct {
 	ID       int64
 	Title    string
@@ -73,8 +60,6 @@ type CaseOpenResult struct {
 	From     bool
 }
 
-// CaseOpen opens a case (`dossier_ouvrir`): the case with its journal, the opening state line,
-// its people, and — from a message — the open burst of its conversation, which joins the case.
 func (d *DB) CaseOpen(ctx context.Context, in CaseOpenInput) (CaseOpenResult, error) {
 	var out CaseOpenResult
 	if err := d.requireCaseSource(in.FromID); err != nil {
@@ -124,7 +109,6 @@ func (d *DB) CaseOpen(ctx context.Context, in CaseOpenInput) (CaseOpenResult, er
 	return out, err
 }
 
-// caseBurstOnConn answers the ids the burst of one message attaches (`_rafale_de` + `dossiers.rafale`).
 func caseBurstOnConn(ctx context.Context, c *sql.Conn, fromID int64) ([]int64, error) {
 	message, err := oneRow(ctx, c, readableMessageByIDSQL(), fromID)
 	if err != nil {
@@ -151,7 +135,6 @@ func caseBurstOnConn(ctx context.Context, c *sql.Conn, fromID int64) ([]int64, e
 	return core.BurstCaseMessageIDs(caseMessagesOf(conversation), fromID, active), nil
 }
 
-// caseMessagesOf maps message rows to the pure reading of a conversation.
 func caseMessagesOf(rows []map[string]any) []core.CaseMessage {
 	out := make([]core.CaseMessage, 0, len(rows))
 	for _, row := range rows {
@@ -169,7 +152,6 @@ func caseMessagesOf(rows []map[string]any) []core.CaseMessage {
 	return out
 }
 
-// stateArgs binds the states of an IN clause.
 func stateArgs(states []string) []any {
 	args := make([]any, len(states))
 	for i, state := range states {
@@ -178,8 +160,7 @@ func stateArgs(states []string) []any {
 	return args
 }
 
-// CaseStateInput is one `case state`: the case, the new state, the reason (*string, nil for none),
-// the deadline (UTC ISO, "" for none), the dry run, the approval id (0 for none) and the clock.
+// A nil reason, an empty deadline and a 0 approval id mean none.
 type CaseStateInput struct {
 	CaseID   int64
 	State    string
@@ -191,9 +172,7 @@ type CaseStateInput struct {
 	Now      string
 }
 
-// CaseStateResult is what `case state` answers: the case, its state before and after, the deadline
-// in force ("" for none) and — when the case closes — the messages the cascade closes and their
-// coded reason.
+// The deadline is "" for none.
 type CaseStateResult struct {
 	ID       int64
 	Before   string
@@ -204,10 +183,7 @@ type CaseStateResult struct {
 	Reason   string
 }
 
-// CaseState changes a case's state (`dossier_etat`): the status log and the close stamp when the
-// state stands, the deadline when it stands, and — closing or abandoning — the cascade that closes
-// the case's open messages with the coded reason. The dry run answers the same plan, writing
-// nothing.
+// The dry run answers the same plan and writes nothing.
 func (d *DB) CaseState(ctx context.Context, in CaseStateInput) (CaseStateResult, error) {
 	var out CaseStateResult
 	plan := func(c *sql.Conn) error {
@@ -246,9 +222,6 @@ func (d *DB) CaseState(ctx context.Context, in CaseStateInput) (CaseStateResult,
 	return out, err
 }
 
-// caseStateWriteOnConn journals the state change and applies what the plan read: the close stamp
-// when the state closes, the deadline when it stands, and the cascade that closes the case's open
-// messages.
 func (d *DB) caseStateWriteOnConn(ctx context.Context, c *sql.Conn, in CaseStateInput, out *CaseStateResult) error {
 	if out.Before != in.State {
 		reason := ""
@@ -283,7 +256,6 @@ func (d *DB) caseStateWriteOnConn(ctx context.Context, c *sql.Conn, in CaseState
 	return nil
 }
 
-// LinkInfo is one `lien` row as the unlink reads it.
 type LinkInfo struct {
 	ID          int64
 	ObjectTable string
@@ -293,8 +265,7 @@ type LinkInfo struct {
 	Value       string
 }
 
-// CaseLink attaches a link to a case (`dossier_lier` via `depot.lier`): idempotent on the exact
-// (object, system, type, value); the answer is the link id.
+// Idempotent on the exact (object, system, type, value).
 func (d *DB) CaseLink(ctx context.Context, caseID int64, system, linkType, value string, label *string) (int64, error) {
 	var out int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -327,8 +298,6 @@ func (d *DB) CaseLink(ctx context.Context, caseID int64, system, linkType, value
 	return out, err
 }
 
-// CaseUnlinkCheck reads one link and says whether `case unlink` may act on it (`dossier_delier`):
-// ErrLinkNotFound when it is not there, ErrLinkNotCase when it belongs to another object.
 func (d *DB) CaseUnlinkCheck(ctx context.Context, linkID int64) (LinkInfo, error) {
 	var out LinkInfo
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -356,7 +325,7 @@ func (d *DB) CaseUnlinkCheck(ctx context.Context, linkID int64) (LinkInfo, error
 	return out, err
 }
 
-// CaseUnlink removes one link (`depot.delier`): the row goes, the history keeps its shape.
+// The link row is deleted for real; the history keeps its old value.
 func (d *DB) CaseUnlink(ctx context.Context, link LinkInfo, paroleID int64, by string) error {
 	before := fmt.Sprintf("%s:%s:%s", link.System, link.LinkType, link.Value)
 	return d.tx(ctx, func(c *sql.Conn) error {
@@ -367,7 +336,6 @@ func (d *DB) CaseUnlink(ctx context.Context, link LinkInfo, paroleID int64, by s
 	})
 }
 
-// boolInt is a flag as the schema stores it: 1 or 0.
 func boolInt(flag bool) int64 {
 	if flag {
 		return 1

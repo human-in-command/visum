@@ -1,9 +1,5 @@
-// The native `mail dedupe` (ported from `assistant/services_mail.py`, issue #457): the duplicate
-// rows a moved mail leaves behind (same internet_message_id, two message rows). Dry run by
-// default: the pairs are listed, nothing is written. --apply handles the movable pairs only, in
-// one transaction: nothing is deleted — a duplicate row stays, closed ignore without a remote id,
-// while the oldest row takes the newest remote id (attachments included) — and the registries,
-// proposals, sends and wake-ups are never moved nor merged.
+// `mail dedupe` (#457) deletes nothing and never moves nor merges the registries, proposals, sends and
+// wake-ups. Without --apply it writes nothing.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -16,8 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// mailDedupeLine is one stored `message` row the dedupe reads: the pairing fields and the
-// workload counts the listing shows.
 type mailDedupeLine struct {
 	id              int64
 	receivedAt      string
@@ -32,17 +26,15 @@ type mailDedupeLine struct {
 	openWakeups     int64
 }
 
-// MailDedupeDuplicate is one duplicate row as `mail dedupe` lists it.
 type MailDedupeDuplicate struct {
 	ID          int64
 	Status      string
-	Ref         string // the full remote id, truncated for display by the caller
+	Ref         string
 	Proposals   int64
 	Sends       int64
 	OpenWakeups int64
 }
 
-// MailDedupePair is one listed pair: the kept row, its duplicates, and whether --apply handled it.
 type MailDedupePair struct {
 	InternetMessageID string
 	KeepID            int64
@@ -54,8 +46,6 @@ type MailDedupePair struct {
 	Applied           bool
 }
 
-// MailDedupeResult is the answer of `mail dedupe`: the pairs as listed, the counts, the applied
-// keep ids, and the summary message.
 type MailDedupeResult struct {
 	DryRun     bool
 	Pairs      []MailDedupePair
@@ -65,9 +55,6 @@ type MailDedupeResult struct {
 	Message    string
 }
 
-// MailDedupe lists the duplicate pairs of moved mails (`mail dedoublonner`), and absorbs the
-// movable ones when apply is set: one transaction, the same journaling as the collection ingest
-// (`message_statut` lines, history of each changed column, one link of the new remote id).
 func (d *DB) MailDedupe(ctx context.Context, apply bool, by, at string,
 	tr *core.Translator) (MailDedupeResult, error) {
 	lines, err := d.mailDedupeLines(ctx)
@@ -107,8 +94,6 @@ func (d *DB) MailDedupe(ctx context.Context, apply bool, by, at string,
 	return result, nil
 }
 
-// mailDedupeLines reads every stored mail row that carries an internet_message_id and is not
-// ignored, with the workload counts the listing shows (the reference query, verbatim).
 func (d *DB) mailDedupeLines(ctx context.Context) ([]mailDedupeLine, error) {
 	var lines []mailDedupeLine
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -144,7 +129,6 @@ func (d *DB) mailDedupeLines(ctx context.Context) ([]mailDedupeLine, error) {
 	return lines, nil
 }
 
-// mailDedupePairOf renders one pure pair against the stored rows it names.
 func mailDedupePairOf(pair core.DuplicatePair, byID map[int64]mailDedupeLine) MailDedupePair {
 	keep := byID[pair.KeepID]
 	duplicates := make([]MailDedupeDuplicate, len(pair.DuplicateIDs))
@@ -158,8 +142,6 @@ func mailDedupePairOf(pair core.DuplicatePair, byID map[int64]mailDedupeLine) Ma
 		NewRef: pair.NewRef, Movable: pair.Movable}
 }
 
-// mailDedupeApply absorbs every movable pair in one transaction, marking the rendered pairs and
-// collecting the applied keep ids (`services_mail._absorber_doublon` for each pair).
 func (d *DB) mailDedupeApply(ctx context.Context, pairs []core.DuplicatePair, byID map[int64]mailDedupeLine,
 	by, at string, tr *core.Translator, result *MailDedupeResult) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
@@ -177,10 +159,6 @@ func (d *DB) mailDedupeApply(ctx context.Context, pairs []core.DuplicatePair, by
 	})
 }
 
-// absorbMailDuplicateOnConn handles one movable pair inside the transaction: each duplicate loses
-// its remote id and is closed ignore (reason « duplicate of the kept row »), while the kept row
-// takes the newest remote id, the attachments of the newest duplicate, the link of the new remote
-// id, and one status line of its own status with the moved-id reason.
 func (d *DB) absorbMailDuplicateOnConn(ctx context.Context, c *sql.Conn, pair core.DuplicatePair,
 	byID map[int64]mailDedupeLine, by, at string, tr *core.Translator) error {
 	keep := byID[pair.KeepID]
@@ -224,7 +202,6 @@ func (d *DB) absorbMailDuplicateOnConn(ctx context.Context, c *sql.Conn, pair co
 		tr.T("msg.collecte.graph_id_updated"), 0, at) //nolint:misspell // internal message key
 }
 
-// mailDedupeFiles is the fresh listing of the attachments of the newest duplicate row.
 func mailDedupeFiles(ctx context.Context, c *sql.Conn,
 	messageID int64) ([]core.IngestFile, error) {
 	rows, err := rowMap(ctx, c,

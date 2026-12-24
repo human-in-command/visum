@@ -1,10 +1,5 @@
-// The reservation, release and completion of a reaction (ported from the second half of `cmd_reagir` of
-// `assistant/services_reaction.py`, with `consommer` and `liberer` of `assistant/services_preflight.py` and
-// `attacher_envoi` of `assistant/services_qualification.py`). The reservation is one BEGIN IMMEDIATE transaction made
-// before anything leaves: a real `envoi` row of type reaction with neither a posted reference nor a status, and the
-// pre-flight consumed. The release undoes it after a failure that proves nothing left. The completion is one
-// transaction: the row gets its status, the reaction is journaled in history, and what the pre-flight put off is tied
-// to the send.
+// The reaction is reserved (send row, pre-flight consumed) in one BEGIN IMMEDIATE transaction before anything
+// leaves; only a failure that proves nothing left releases it.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -19,8 +14,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ReactionReservation is one reaction to reserve. ApprovalID is the approval the reaction rests on (`parole_trace`):
-// the owner's given one, or else the one behind the mandate. PreflightID is 0 when no pre-flight is consumed.
+// ApprovalID is the owner's given approval, or else the one behind the mandate. PreflightID is 0 when no
+// pre-flight is consumed.
 type ReactionReservation struct {
 	MessageID   int64
 	ChannelID   int64
@@ -38,8 +33,6 @@ type ReactionReservation struct {
 	Translator  *core.Translator
 }
 
-// ReserveReaction reserves a reaction before its write (`cmd_reagir`): the send row, then the pre-flight consumed on
-// the sealed reaction. Any refusal rolls the whole of it back.
 func (d *DB) ReserveReaction(ctx context.Context, in ReactionReservation) (int64, error) {
 	var sendID int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -66,8 +59,7 @@ func (d *DB) ReserveReaction(ctx context.Context, in ReactionReservation) (int64
 	return sendID, nil
 }
 
-// insertReactionReservation writes the reaction row, without a status yet. It reserves no proposal: a reaction
-// answers a message and posts none.
+// It reserves no proposal: a reaction answers a message and posts none.
 func (d *DB) insertReactionReservation(ctx context.Context, c *sql.Conn, in ReactionReservation) (int64, error) {
 	way := "valide"
 	if in.AutoWay {
@@ -83,8 +75,7 @@ func (d *DB) insertReactionReservation(ctx context.Context, c *sql.Conn, in Reac
 		Field{"simule", 0})
 }
 
-// ReleaseReaction undoes a reservation after a failure that proves nothing left: the pre-flight is confirmed again,
-// then the reaction row goes. It runs even when the call was cancelled.
+// Only after a failure that proves nothing left. It runs even when the call was cancelled.
 func (d *DB) ReleaseReaction(ctx context.Context, sendID int64) error {
 	ctx = context.WithoutCancel(ctx)
 	return d.tx(ctx, func(c *sql.Conn) error {
@@ -113,8 +104,7 @@ type ReactionCompletion struct {
 	Translator  *core.Translator
 }
 
-// CompleteReaction records a reaction that went out, in one transaction, and answers what the pre-flight put off and
-// is still owed (nil when nothing is).
+// The result is nil when nothing is still owed.
 func (d *DB) CompleteReaction(ctx context.Context, in ReactionCompletion) (*core.OwedQualifications, error) {
 	var deferred *core.OwedQualifications
 	err := d.tx(ctx, func(c *sql.Conn) error {

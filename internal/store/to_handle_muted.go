@@ -1,5 +1,4 @@
-// What a rule kept mute since the previous checkpoint (visum#960): one count for each rule, so that a silence is
-// seen and not only counted as "hidden".
+// One count per mute rule, so that a silence is seen and not only counted as hidden (visum#960).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -13,14 +12,13 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// MutedByRule is one rule and the messages it muted. Line is nil under a reach: a rule may name what it hides.
+// Line is nil under a reach: a rule may name what it hides.
 type MutedByRule struct {
 	RuleID   int64
 	Messages int
 	Line     *FollowLine
 }
 
-// mutedCounts counts the messages a rule mutes among those collected after bound. Pure.
 func mutedCounts(pairs []TriagePair, bound string) []MutedByRule {
 	after, err := core.ParseUTC(bound)
 	if err != nil {
@@ -46,7 +44,6 @@ func mutedCounts(pairs []TriagePair, bound string) []MutedByRule {
 	return out
 }
 
-// mutedSince is mutedCounts with the text of each rule, left out under a reach.
 func (d *DB) mutedSince(ctx context.Context, c *sql.Conn, pairs []TriagePair, bound string) ([]MutedByRule, error) {
 	out := mutedCounts(pairs, bound)
 	if d.reach != nil {

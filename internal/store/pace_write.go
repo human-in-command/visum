@@ -1,7 +1,3 @@
-// Writing wake-up paces (ported from `cmd_poser`, `_cible` and `cmd_arreter` of
-// `assistant/services_rythme.py`): `wakeup pace set` and `wakeup pace stop`. Each command runs in
-// one BEGIN IMMEDIATE transaction and journals every change to `historique`.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -17,13 +13,10 @@ import (
 )
 
 var (
-	// ErrPaceNotAGroup refuses a conversation target that is not a group or team channel.
 	ErrPaceNotAGroup = errors.New("pace target is not a group or channel")
-	// ErrPaceNotFound refuses stopping an unknown or inactive pace id.
-	ErrPaceNotFound = errors.New("wake-up pace not found")
+	ErrPaceNotFound  = errors.New("wake-up pace not found")
 )
 
-// PaceSetOptions are the validated parameters of `wakeup pace set`.
 type PaceSetOptions struct {
 	Axis        string
 	TargetValue string
@@ -35,7 +28,6 @@ type PaceSetOptions struct {
 	Loc         *time.Location
 }
 
-// PaceSetResult is the store answer of `wakeup pace set`.
 type PaceSetResult struct {
 	Pace        PaceLine
 	Groups      int
@@ -167,7 +159,6 @@ func countTouchedGroupsOnConn(ctx context.Context, c *sql.Conn, pace core.WakePa
 	return len(systems), core.CountBlindGroups(systems), nil
 }
 
-// PaceSet writes a wake-up pace (`cmd_poser`), stopping any active pace on the same target.
 func (d *DB) PaceSet(ctx context.Context, opts PaceSetOptions) (PaceSetResult, error) {
 	var result PaceSetResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -235,7 +226,6 @@ func ptrStrVal(s *string) string {
 	return *s
 }
 
-// PaceStopOptions are the parameters of `wakeup pace stop`.
 type PaceStopOptions struct {
 	ID     *int64
 	All    bool
@@ -243,7 +233,6 @@ type PaceStopOptions struct {
 	NowISO string
 }
 
-// PaceStop stops one active wake-up pace or all active paces (`cmd_arreter`).
 func (d *DB) PaceStop(ctx context.Context, opts PaceStopOptions) ([]int64, error) {
 	stopped := []int64{}
 	err := d.tx(ctx, func(c *sql.Conn) error {

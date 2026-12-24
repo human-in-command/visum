@@ -1,10 +1,6 @@
-// The reach of a client key (#721): its rows in `client_key_reach` (migration 57), their replacement by the owner,
-// the rows the pure resolution reads, and the cut itself. When a key with a reach passes the gate, SetReach installs
-// TEMP views on the depot's connection, one per table that carries a conversation, each named like the table it
-// shadows: SQLite resolves an unqualified name to the `temp` schema before `main`, so every read of the call sees
-// only what the reach holds, and a write to a shadowed table fails instead of reaching past it. Which conversation or
-// event is in reach is decided by the pure core (core.ResolveReach); the store only writes the resolved ids into TEMP
-// tables. Without a reach nothing is installed and every statement reads `main` as before.
+// A client key's reach (#721): TEMP views named like the tables they shadow, which SQLite resolves before `main`,
+// so every read sees only the reach and a write to a shadowed table fails instead of reaching past it.
+// Without a reach nothing is installed.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -19,7 +15,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ClientKeyReachRow is one row of a key's reach as `client-key list` shows it: a space or an account, by id and slug.
 type ClientKeyReachRow struct {
 	SpaceID     *int64
 	SpaceSlug   string
@@ -27,7 +22,7 @@ type ClientKeyReachRow struct {
 	AccountSlug string
 }
 
-// clientKeyReachEntriesOnConn answers the raw reach rows of one key, for the resolution: none means unrestricted.
+// No row means unrestricted.
 func clientKeyReachEntriesOnConn(ctx context.Context, c *sql.Conn, keyID int64) ([]core.ReachEntry, error) {
 	rows, err := rowMap(ctx, c, "SELECT espace_id, compte_id FROM main.client_key_reach "+
 		"WHERE client_key_id=? ORDER BY id", keyID)
@@ -48,7 +43,6 @@ func clientKeyReachEntriesOnConn(ctx context.Context, c *sql.Conn, keyID int64) 
 	return out, nil
 }
 
-// ClientKeyReaches answers the reach of every key, keyed by key id, with the slugs the listing shows.
 func (d *DB) ClientKeyReaches(ctx context.Context) (map[int64][]ClientKeyReachRow, error) {
 	out := map[int64][]ClientKeyReachRow{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -73,8 +67,6 @@ func (d *DB) ClientKeyReaches(ctx context.Context) (map[int64][]ClientKeyReachRo
 	return out, nil
 }
 
-// ReachAccounts answers every account with its space, slug and identifier: what a reach names, and what the
-// resolution reads.
 func (d *DB) ReachAccounts(ctx context.Context) ([]core.ReachAccount, error) {
 	var out []core.ReachAccount
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -98,12 +90,10 @@ func reachAccountsOnConn(ctx context.Context, c *sql.Conn, out *[]core.ReachAcco
 		})
 }
 
-// ErrClientKeyRevoked refuses a change of reach on a revoked key.
 var ErrClientKeyRevoked = errors.New("the client key is revoked")
 
-// SetClientKeyReach replaces the whole reach of one key by the given spaces and accounts (none: unrestricted), in
-// one transaction, and journals the new reach by ids. sql.ErrNoRows when the key does not exist,
-// core.ErrAdminKeyReach for a reach on an `admin` key (#795).
+// No space and no account means unrestricted. sql.ErrNoRows for an unknown key, core.ErrAdminKeyReach for an
+// `admin` key (#795).
 func (d *DB) SetClientKeyReach(ctx context.Context, keyID int64, spaceIDs, accountIDs []int64, actor string) (ClientKeyRecord, error) {
 	var out ClientKeyRecord
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -122,7 +112,6 @@ func (d *DB) SetClientKeyReach(ctx context.Context, keyID int64, spaceIDs, accou
 	return out, nil
 }
 
-// replaceClientKeyReachOnConn writes the reach rows of a key on the transaction connection, then journals them.
 func replaceClientKeyReachOnConn(ctx context.Context, c *sql.Conn, d *DB, keyID int64, rec ClientKeyRecord,
 	spaceIDs, accountIDs []int64, actor string) error {
 	if _, err := c.ExecContext(ctx, "DELETE FROM main.client_key_reach WHERE client_key_id=?", keyID); err != nil {
@@ -151,7 +140,6 @@ func replaceClientKeyReachOnConn(ctx context.Context, c *sql.Conn, d *DB, keyID 
 			idList(spaceIDs), idList(accountIDs)), actor, 0)
 }
 
-// idList is ids as `[1,2]`: a line of the journal, or the JSON list a statement takes.
 func idList(ids []int64) string {
 	parts := make([]string, len(ids))
 	for i, id := range ids {
@@ -160,8 +148,7 @@ func idList(ids []int64) string {
 	return "[" + strings.Join(parts, ",") + "]"
 }
 
-// ResolveClientKeyReach reads a key's reach and resolves it against the accounts, conversations and events of the
-// database: nil when the key has no reach row, which is no restriction.
+// nil when the key has no reach row, which is no restriction.
 func (d *DB) ResolveClientKeyReach(ctx context.Context, keyID int64) (*core.Reach, error) {
 	var out *core.Reach
 	err := d.readConn(ctx, func(c *sql.Conn) (err error) {
@@ -171,8 +158,7 @@ func (d *DB) ResolveClientKeyReach(ctx context.Context, keyID int64) (*core.Reac
 	return out, err
 }
 
-// resolveClientKeyReachOnConn is ResolveClientKeyReach on a connection already taken. The events are read only when
-// withEvents asks for them: the wake-ups go by conversation.
+// The events are read only when withEvents asks for them: the wake-ups go by conversation.
 func resolveClientKeyReachOnConn(ctx context.Context, c *sql.Conn, keyID int64, withEvents bool) (*core.Reach, error) {
 	entries, err := clientKeyReachEntriesOnConn(ctx, c, keyID)
 	if err != nil || len(entries) == 0 {
@@ -214,7 +200,6 @@ func resolveClientKeyReachOnConn(ctx context.Context, c *sql.Conn, keyID int64, 
 	return reach, nil
 }
 
-// nullableID is the value of a nullable integer, nil when NULL.
 func nullableID(v sql.NullInt64) *int64 {
 	if !v.Valid {
 		return nil

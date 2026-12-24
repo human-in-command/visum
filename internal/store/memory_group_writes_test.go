@@ -1,7 +1,3 @@
-// Unit tests of the group writes: the creation with its journal and its first members, the
-// membership changes with their closures and their history, and the context the approval gate
-// reads. In-memory databases only, closed at the end of each test.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -26,7 +22,6 @@ func TestCaseGroupAddCreatesTheGroupItsJournalAndItsMembers(t *testing.T) {
 	if len(profile.Members) != 2 {
 		t.Fatalf("the card carries the members: %+v", profile.Members)
 	}
-	// The group is journaled, the members joined with their history.
 	if n := scalar(t, db, "SELECT COUNT(*) FROM historique WHERE table_nom='groupe'"); n != 2 {
 		t.Errorf("the group is journaled: %d", n)
 	}
@@ -63,7 +58,6 @@ func TestGroupMemberAddsRemovesAndNoticesTheNoops(t *testing.T) {
 	if err != nil || !added.Changed || len(added.Profile.Members) != 1 {
 		t.Fatalf("the addition: %+v %v", added, err)
 	}
-	// The same person again changes nothing.
 	again, err := db.GroupMember(ctx, GroupMemberInput{
 		GroupRef: "1", PeopleIDs: []int64{1}, By: "assistant", Now: "2026-12-17T11:00:00Z"})
 	if err != nil || again.Changed {
@@ -82,7 +76,6 @@ func TestGroupMemberAddsRemovesAndNoticesTheNoops(t *testing.T) {
 	if journal["apres"] != nil {
 		t.Errorf("the removal journals its person: %+v", journal)
 	}
-	// Removing someone who is not in changes nothing.
 	noop, err := db.GroupMember(ctx, GroupMemberInput{
 		GroupRef: "fx-delivery", PeopleIDs: []int64{9}, Remove: true, By: "assistant", Now: "2026-12-17T13:00:00Z"})
 	if err != nil || noop.Changed {

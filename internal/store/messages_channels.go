@@ -1,8 +1,3 @@
-// Reading the known conversations (ported from `canal_lister` and `canal_reactifs` of
-// `assistant/services_canal.py`): the listing by type or title search, most recent first, cut by the
-// shared list cutoff, and the conversations currently in reactive mode. Strictly read-only: listing and
-// reading the reactive mode write nothing (setting it is a write command, not this layer).
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -17,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ChannelListOptions is the read of `channel list`.
 type ChannelListOptions struct {
 	Type     *string
 	Search   *string
@@ -27,7 +21,6 @@ type ChannelListOptions struct {
 	Warn     func(string)
 }
 
-// ChannelLine is one known conversation of the listing.
 type ChannelLine struct {
 	ID            int64   `json:"id"`
 	System        string  `json:"system"`
@@ -41,24 +34,20 @@ type ChannelLine struct {
 	LastLocal     *string `json:"last_local,omitempty"`
 }
 
-// ChannelListResult is the answer of `channel list`, with its cutoff summary.
 type ChannelListResult struct {
 	Channels  []ChannelLine `json:"channels"`
 	Total     int           `json:"total"`
 	Truncated bool          `json:"truncated"`
 }
 
-// ChannelTypes are the channel types the listing knows.
 var ChannelTypes = []string{
 	"conversation_mail", "chat_1a1", "chat_groupe", "canal_equipe", "notes", "agenda", //nolint:misspell // stored channel types, shared with Python
 }
 
-// ChannelReactiveTypes are the types that may enter reactive mode.
 var ChannelReactiveTypes = []string{
 	"conversation_mail", "chat_1a1", "chat_groupe", "canal_equipe", //nolint:misspell // stored channel types, shared with Python
 }
 
-// isReactiveAt reports whether a reactive-until instant is still in the future at now.
 func isReactiveAt(until, now string) bool {
 	if until == "" {
 		return false
@@ -74,7 +63,6 @@ func isReactiveAt(until, now string) bool {
 	return untilTime.After(nowTime)
 }
 
-// truncateRunes is the first n characters of a text, the way the reference cuts an external reference.
 func truncateRunes(text string, n int) string {
 	if n <= 0 || utf8.RuneCountInString(text) <= n {
 		return text
@@ -94,12 +82,11 @@ func truncateRunes(text string, n int) string {
 var channelMessageCountSQL = "(SELECT COUNT(*) FROM message m WHERE m.canal_id=c.id AND " +
 	unsealedMessageCondition("m") + ") AS messages"
 
-// channelLastMessageSQL is the latest visible message of a channel.
+// Sealed messages stay out, as in channelMessageCountSQL.
 var channelLastMessageSQL = "(SELECT MAX(recu_le) FROM message m WHERE m.canal_id=c.id AND " +
 	unsealedMessageCondition("m") + ") AS dernier"
 
-// channelListConds builds the WHERE parts of `channel list` (type, title search, sealed
-// exclusion): a sealed conversation and its title never reach the listing.
+// A sealed conversation and its title never reach the listing.
 func channelListConds(channelType, search *string) ([]string, []any) {
 	conditions := []string{unsealedChannelCondition("c")}
 	args := []any{}
@@ -115,7 +102,6 @@ func channelListConds(channelType, search *string) ([]string, []any) {
 	return conditions, args
 }
 
-// ChannelList is `channel list` (canal_lister).
 func (d *DB) ChannelList(ctx context.Context, opts ChannelListOptions) (ChannelListResult, error) {
 	conditions, args := channelListConds(opts.Type, opts.Search)
 	where := strings.Join(conditions, " AND ")
@@ -159,7 +145,6 @@ func (d *DB) ChannelList(ctx context.Context, opts ChannelListOptions) (ChannelL
 	return result, nil
 }
 
-// ReactiveChannelLine is one conversation in reactive mode, with what it still waits to release.
 type ReactiveChannelLine struct {
 	Channel          int64   `json:"channel_id"`
 	Title            *string `json:"title,omitempty"`
@@ -170,13 +155,10 @@ type ReactiveChannelLine struct {
 	PostponedPending int64   `json:"pending_postponed"`
 }
 
-// ReactiveChannelListResult is the answer of `channel reactive` (canaux_reactifs: the read form).
 type ReactiveChannelListResult struct {
 	Channels []ReactiveChannelLine `json:"channels"`
 }
 
-// postponedPending is how many messages of a channel still wait for the calm (the count a reactive
-// mode would release).
 func postponedPending(ctx context.Context, c *sql.Conn, channelID int64) (int64, error) {
 	var n int64
 	err := c.QueryRowContext(ctx,
@@ -189,8 +171,6 @@ func postponedPending(ctx context.Context, c *sql.Conn, channelID int64) (int64,
 	return n, nil
 }
 
-// ReactiveChannelList is `channel reactive` in its read form (canal_reactifs): the conversations whose
-// reactive window is still open, with their remaining minutes.
 func (d *DB) ReactiveChannelList(ctx context.Context, nowISO string, loc *time.Location) (ReactiveChannelListResult, error) {
 	now := d.governanceNow(nowISO)
 	nowTime, err := core.ParseUTC(now)

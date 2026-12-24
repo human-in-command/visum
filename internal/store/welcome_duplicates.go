@@ -1,7 +1,3 @@
-// The duplicate-person suggestion count of `welcome` (ported from
-// `services_fusion.nombre_suggestions`): the pairs another pass suggests are the same
-// person, dismissed pairs followed through the merges left out. Strictly read-only.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -12,8 +8,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// duplicateSuggestions counts the undecided duplicate-person suggestions
-// (`services_fusion.nombre_suggestions`).
 func duplicateSuggestions(ctx context.Context, c *sql.Conn) (int, error) {
 	people, err := fusionPeople(ctx, c)
 	if err != nil {

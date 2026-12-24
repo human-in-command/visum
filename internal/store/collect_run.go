@@ -1,8 +1,5 @@
-// Collection pass orchestration (ported from `_transaction_lot` and `une_passe` of
-// `assistant/collecte.py`): runs connector reads, absent-event reread and metadata lookups outside
-// any SQLite lock, writes channels/messages/events/reactions/cursors/pass/wake-ups inside one
-// BEGIN IMMEDIATE transaction (rolled back on dry-run), records write failures in a fallback pass
-// row for health alerts, and delivers wake-up signals strictly after commit.
+// Connector reads run outside any SQLite lock, the writes in one BEGIN IMMEDIATE transaction (rolled back
+// on dry run); a failed write leaves a fallback pass row for health alerts; signals go after commit.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -18,14 +15,11 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// PassConfig configures one collection pass (`RunPass`) or full run with conversation loop
-// (`RunCollection`). All external collaborators (notifier, clock, sleep, indexer) are injected so
-// the store stays decoupled from CLI and bridge transports.
 type PassConfig struct {
 	Mode                   string // "reel" (default) or "ombre"
 	DryRun                 bool
 	Seed                   bool // initial seeding pass: ignore cursors, mark everything closed, no wake-ups
-	Conversation           bool // run hot/notes conversation loop after the initial pass
+	Conversation           bool
 	PassOptions            core.PassOptions
 	ForceTeamChannels      bool
 	MailLimit              int
@@ -55,13 +49,12 @@ type PassConfig struct {
 	Notifier               core.WakeupNotifier
 	Now                    func() string
 	Sleep                  func(ctx context.Context, pause time.Duration) error
-	RateLimited            func() bool                                                              // optional 429 check to stop the conversation loop early
-	Indexer                func(ctx context.Context, full bool, remSec float64) (core.Value, error) // optional end-of-pass search indexing hook; its answer is the report's `indexation`
+	RateLimited            func() bool
+	Indexer                func(ctx context.Context, full bool, remSec float64) (core.Value, error)
 	OnWarning              func(warning string)
 }
 
-// PassReport is the structured summary returned by RunPass and RunCollection (counts and ids only,
-// never untrusted message text).
+// Counts and ids only, never untrusted message text.
 type PassReport struct {
 	PassID            int64
 	Mode              string
@@ -115,9 +108,6 @@ type batchTxOutput struct {
 	ToSignal       []WakeupSignal
 }
 
-// RunPass executes one complete collection pass (`une_passe`): reads cursors and runs connector
-// collection outside any transaction, writes all state and plans wake-ups inside one transaction,
-// and delivers wake-up signals strictly after commit.
 func (d *DB) RunPass(ctx context.Context, connector core.ConnectorRead, cfg PassConfig) (PassReport, error) {
 	if connector == nil {
 		return PassReport{}, fmt.Errorf("run pass: connector is required")
@@ -374,8 +364,8 @@ func formatPassOutcomeError(passErr string, warnings []string) string {
 	return ""
 }
 
-// formatConnectorError is what a pass that failed on its source stores and reports: the public code, the family and
-// the exit code of the failure (core.PassFailureText), never its reason, which can quote the address of a local bridge.
+// Only the public code, family and exit code (core.PassFailureText), never the reason, which can quote
+// the address of a local bridge.
 func formatConnectorError(err error) string {
 	var failure *core.ConnectorError
 	if errors.As(err, &failure) {
@@ -388,8 +378,7 @@ func formatConnectorError(err error) string {
 	return core.PassFailureText(core.CodeExternal, 0)
 }
 
-// connectorErrorClass maps a ConnectorError to the Python exception class name the history report keeps
-// (`historique.executer`).
+// The Python exception class name the history report stores.
 func connectorErrorClass(failure *core.ConnectorError) string {
 	switch core.PublicCode(failure.Code) {
 	case core.CodeAuthRequired:

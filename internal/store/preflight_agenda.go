@@ -1,7 +1,3 @@
-// SQLite helpers for opening a calendar pre-flight (`preflight open --action agenda`, ported from
-// `_chercher_en_base`, `adresses_titulaire`, `canal_agenda`, `presents`, `presents_reunion`, and
-// `analyse_action` database reads of `assistant/services_agenda.py`).
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -16,11 +12,10 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// AgendaAnalysisStoreData holds every local SQLite fact needed by `analyse_action` and `preparer_ouverture`.
 type AgendaAnalysisStoreData struct {
 	Decisions         []core.AgendaDecision
 	Attendees         []core.AgendaAttendee
-	Shown             []core.AgendaAttendee // the attendees an answer names
+	Shown             []core.AgendaAttendee // the attendees an answer may name: no sealed person
 	AllEvents         []core.AgendaEvent
 	LinkedPairs       [][2]int64
 	LinkedBlock       *core.LinkedEvent
@@ -28,9 +23,7 @@ type AgendaAnalysisStoreData struct {
 	OwnerPersonIDs    []int64
 }
 
-// FindAgendaEventByRef looks up an event by database ID, `ref_evenement`, or unique `ical_uid` (`_chercher_en_base`).
-// Returns (nil, nil) when absent, or a translated AppError (`reference_ambigue`) when an `ical_uid` matches multiple
-// occurrences.
+// (nil, nil) when absent; an ical_uid matching several occurrences is refused as ambiguous.
 func (d *DB) FindAgendaEventByRef(ctx context.Context, ref string, tr *core.Translator) (*core.AgendaEvent, error) {
 	ref = strings.TrimSpace(ref)
 	var out *core.AgendaEvent
@@ -87,8 +80,6 @@ func (d *DB) FindAgendaEventByRef(ctx context.Context, ref string, tr *core.Tran
 	return out, err
 }
 
-// AgendaOwnerAddresses returns the sorted union of the `adresses_titulaire` setting and active mail identities of
-// owner persons (`services_agenda.adresses_titulaire`).
 func (d *DB) AgendaOwnerAddresses(ctx context.Context) ([]string, error) {
 	seen := map[string]bool{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -127,8 +118,7 @@ func (d *DB) AgendaOwnerAddresses(ctx context.Context) ([]string, error) {
 	return out, nil
 }
 
-// FindAgendaChannel returns the first existing `agenda` channel for `(system, accountID)` without creating one
-// (`canal_agenda(creer=False)`). Returns (nil, nil) when none exists.
+// Never creates the channel; (nil, nil) when none exists.
 func (d *DB) FindAgendaChannel(ctx context.Context, system string, accountID *int64) (*PreflightChannelFull, error) {
 	var existing *PreflightChannelFull
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -151,8 +141,7 @@ func (d *DB) FindAgendaChannel(ctx context.Context, system string, accountID *in
 	return existing, err
 }
 
-// MandateEvidenceOf reads the mandate a resolved mode names, with the approval behind it (`_ecriture` mandate lookup):
-// nil when the mode names none, or one that does not serve the caller.
+// nil when the mode names no mandate, or one that does not serve the caller.
 func (d *DB) MandateEvidenceOf(ctx context.Context, mandateID *int64) (*core.MandateEvidence, error) {
 	if mandateID == nil {
 		return nil, nil
@@ -166,7 +155,6 @@ func (d *DB) MandateEvidenceOf(ctx context.Context, mandateID *int64) (*core.Man
 	return out, err
 }
 
-// UncertainCalendarWrite returns the most recent unresolved calendar write targeting `key` or `eventID` (`_incertaine`).
 func (d *DB) UncertainCalendarWrite(ctx context.Context, key string, eventID *int64) (*core.CalendarUncertainWrite, error) {
 	targetID := int64(-1)
 	if eventID != nil {
@@ -189,7 +177,6 @@ func (d *DB) UncertainCalendarWrite(ctx context.Context, key string, eventID *in
 	return out, err
 }
 
-// EnsureAgendaChannel finds or creates the `agenda` channel for `(system, accountID, spaceID)` (`canal_agenda`).
 func (d *DB) EnsureAgendaChannel(ctx context.Context, system string, accountID, spaceID *int64) (*PreflightChannelFull, error) {
 	var existing *PreflightChannelFull
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -232,8 +219,6 @@ func (d *DB) EnsureAgendaChannel(ctx context.Context, system string, accountID, 
 	return d.PreflightChannelFullOf(ctx, cid)
 }
 
-// AgendaAnalysisData reads all local SQLite data needed by `services_agenda.analyse_action` and `preparer_ouverture`
-// in one strictly read-only connection.
 func (d *DB) AgendaAnalysisData(ctx context.Context, ev *core.AgendaEvent, invites []core.CalendarInvitee,
 	details map[string]core.MailRecipientDetail, now string, loc *time.Location, tr *core.Translator) (AgendaAnalysisStoreData, error) {
 	var out AgendaAnalysisStoreData

@@ -1,8 +1,4 @@
-// The briefing blocks `message qualify` answers after a write (ported from `_a_savoir_qualifie` in
-// `assistant/services_etat.py` and from `regles_du_moment_compactes`, `agent_du_sujet`, `reste_a_faire`
-// and `tracer` of `assistant/services_brief.py`): the rules of the topic just set and the agent of its
-// project, the closing rules and what is left to do when the message is settled, and the trace of the rules
-// shown. A part that cannot be read leaves a warning, never a failure: the write is already done.
+// A part that cannot be read leaves a warning, never a failure: the write is already done.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -16,18 +12,16 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// QualifyBlocksInput says which blocks the gesture earns.
 type QualifyBlocksInput struct {
-	Message    QualifyMessage // the message as the write left it
-	TopicGiven bool           // `--topic` stood
-	Status     string         // the status asked for, "" when none
-	Compact    bool           // the general rules fold into one line of ids
+	Message    QualifyMessage
+	TopicGiven bool
+	Status     string // the status asked for, "" when none
+	Compact    bool
 	Now        string
 	Location   *time.Location
 	Tr         *core.Translator
 }
 
-// QualifyBlocks are the briefing blocks of one `message qualify`.
 type QualifyBlocks struct {
 	TopicRules   []BriefRuleLine
 	ClosingRules []BriefRuleLine
@@ -39,7 +33,6 @@ type QualifyBlocks struct {
 	Warnings     []string
 }
 
-// QualifyBlocks reads the blocks and traces the rules they showed.
 func (d *DB) QualifyBlocks(ctx context.Context, in QualifyBlocksInput) QualifyBlocks {
 	var out QualifyBlocks
 	var trace []ruleTraceEntry
@@ -83,9 +76,6 @@ func (d *DB) QualifyBlocks(ctx context.Context, in QualifyBlocksInput) QualifyBl
 	return out
 }
 
-// qualifyRules is `regles_du_moment_compactes` for the one message: the rules of these moments (only those
-// attached to a topic when keepTopic), the general ones folded into their ids when compact, and the trace of
-// every rule shown.
 func (d *DB) qualifyRules(ctx context.Context, in QualifyBlocksInput, moments []string,
 	keepTopic bool) ([]BriefRuleLine, []int64, []ruleTraceEntry, error) {
 	var lines []BriefRuleLine
@@ -120,8 +110,6 @@ func (d *DB) qualifyRules(ctx context.Context, in QualifyBlocksInput, moments []
 	return lines, general, trace, err
 }
 
-// qualifyRuleTargets is `contexte_regles` for the message: its author and their groups, its conversation, its
-// topic, its case and itself.
 func qualifyRuleTargets(ctx context.Context, c *sql.Conn, m QualifyMessage) (core.RuleTargetSet, error) {
 	row, channels, err := qualifySituation(ctx, c, m.ID)
 	if err != nil {
@@ -146,7 +134,6 @@ func qualifySituation(ctx context.Context, c *sql.Conn, id int64) (map[string]an
 	return row, channels, nil
 }
 
-// qualifyWhatIsLeft is `reste_a_faire` for the one message.
 func (d *DB) qualifyWhatIsLeft(ctx context.Context, in QualifyBlocksInput) (string, error) {
 	var line string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -160,7 +147,6 @@ func (d *DB) qualifyWhatIsLeft(ctx context.Context, in QualifyBlocksInput) (stri
 	return line, err
 }
 
-// qualifyAgent is `agent_du_sujet`: the first repository of the topic that has an agent, from the database only.
 func (d *DB) qualifyAgent(ctx context.Context, topicID int64) (string, *core.RoutingAgentOut, []core.RoutingAgentOut, error) {
 	var repo string
 	var agent *core.RoutingAgentOut

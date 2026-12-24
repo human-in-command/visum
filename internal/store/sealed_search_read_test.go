@@ -1,7 +1,3 @@
-// Pure SQL-text tests of the search reads hiding derived text of sealed persons (#695, #352): every
-// fiche loader, meta object query and filter set carries the matching unsealed condition, with the
-// alias its query gives the table. No database is opened.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -10,8 +6,6 @@ import (
 	"testing"
 )
 
-// TestSearchFicheSQLCarriesUnsealedConditions checks each fiche loader of the search hides the sealed
-// rows of its store.
 func TestSearchFicheSQLCarriesUnsealedConditions(t *testing.T) {
 	cases := []struct {
 		name string
@@ -32,8 +26,7 @@ func TestSearchFicheSQLCarriesUnsealedConditions(t *testing.T) {
 	}
 }
 
-// TestSearchMetaObjectSQLHidesSealedNotes checks the note result query hides sealed notes while the
-// rule result query stays ungated (owner-authored rules are a documented limit).
+// Owner-authored rules stay ungated: a documented limit.
 func TestSearchMetaObjectSQLHidesSealedNotes(t *testing.T) {
 	note := searchMetaObjectSQL("note")
 	if !strings.Contains(note, unsealedNoteCondition("note")) {
@@ -45,9 +38,6 @@ func TestSearchMetaObjectSQLHidesSealedNotes(t *testing.T) {
 	}
 }
 
-// TestSearchEmbeddingSealedExclusionSQL checks the stored vectors of sealed messages, notes, log
-// entries, proposals and sealed-only cases stay out of the ranking, and that an asked type which
-// never carries sealed text adds no branch.
 func TestSearchEmbeddingSealedExclusionSQL(t *testing.T) {
 	sealed := searchEmbeddingSealedExclusionSQL(
 		[]string{"message", "note", "journal", "proposition", "dossier"})
@@ -74,8 +64,6 @@ func TestSearchEmbeddingSealedExclusionSQL(t *testing.T) {
 	}
 }
 
-// TestSearchFilterPersonQueriesHideSealed checks the person filter of `searchFilterSets` admits no
-// sealed note and no sealed-only case, and leaves the person, rule and topic branches ungated.
 func TestSearchFilterPersonQueriesHideSealed(t *testing.T) {
 	queries := searchFilterPersonQueries()
 	if !strings.Contains(queries["note"], unsealedNoteCondition("n")) {
@@ -91,7 +79,6 @@ func TestSearchFilterPersonQueriesHideSealed(t *testing.T) {
 	}
 }
 
-// TestSearchDatedFilterSealedCondition checks the dated filter tables hide their sealed rows.
 func TestSearchDatedFilterSealedCondition(t *testing.T) {
 	cases := []struct {
 		table string

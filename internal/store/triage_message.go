@@ -1,10 +1,7 @@
-// The shape of a stored row as the pure processing state reads it.
-
 package store
 
 import "github.com/human-in-command/visum/internal/core"
 
-// triageMessageOf maps a row to the shape the pure processing state reads.
 func triageMessageOf(row TriageRow, ownerRole string) core.TriageMessage {
 	msg := core.TriageMessage{
 		ID: row.ID, Status: row.Status, ReceivedAt: textValue(row.ReceivedAt),

@@ -1,9 +1,3 @@
-// Collecting the mandate candidates and the rule signals (ported from `signaux_rules`
-// and `_paires_proches` of `assistant/services_apprentissage.py`). The mandate
-// coverage reads the mode matrix the way `regles.resoudre_mode` decides it for one interlocutor —
-// the shared matrix resolution itself belongs to the governance unit; here only its winning send
-// mode matters. Strictly read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -19,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// learningMatrixRow is one row of the mode matrix as the coverage read uses it.
 type learningMatrixRow struct {
 	id            int64
 	channelID     *int64
@@ -34,7 +27,6 @@ type learningMatrixRow struct {
 	systemDefault bool
 }
 
-// learningMatrixRowOf reads one v_matrice row.
 func learningMatrixRowOf(row map[string]any) learningMatrixRow {
 	return learningMatrixRow{
 		id: mustInt(row, "id"), channelID: intPtr(row, "canal_id"), channelType: textPtr(row, "canal_type"),
@@ -44,7 +36,6 @@ func learningMatrixRowOf(row map[string]any) learningMatrixRow {
 	}
 }
 
-// learningMatrixSpecificity is `_specificite`: (topic, interlocutor, channel).
 func learningMatrixSpecificity(row learningMatrixRow) [3]int {
 	specificity := [3]int{}
 	if row.topicID != nil {
@@ -85,7 +76,6 @@ func learningMarkRank(mark string) int {
 	}
 }
 
-// learningMatrixMatches is `_correspond` plus `_regle_active` for one interlocutor.
 func learningMatrixMatches(row learningMatrixRow, channelID int64, channelType string, topicID *int64, personID *int64, groups map[int64]bool) bool {
 	if !row.systemDefault && row.mandateID != nil && (row.mandateState == nil || *row.mandateState != "actif") {
 		return false
@@ -108,7 +98,6 @@ func learningMatrixMatches(row learningMatrixRow, channelID int64, channelType s
 	return true
 }
 
-// learningMatrixContained is `_contenue_dans` over the matrix scopes.
 func learningMatrixContained(precise, large learningMatrixRow) bool {
 	type scopeValue struct {
 		precise, large any
@@ -147,9 +136,7 @@ func learningMatrixContained(precise, large learningMatrixRow) bool {
 	return extra
 }
 
-// learningMandateCovered decides the winning matrix row for one candidate (`resoudre_mode` for a
-// single interlocutor, the mail default set aside for mail channels) and says whether it sends
-// automatically under a mandate. The matrix was read as of nowISO (due mandates already excluded).
+// rows must already exclude the mandates due now.
 func learningMandateCovered(rows []learningMatrixRow, channelID *int64, channelType string, topicID, personID *int64, groups map[int64]bool) bool {
 	cid := int64(0)
 	if channelID != nil {
@@ -214,14 +201,12 @@ func learningTripleKey(channelID, personID, topicID *int64) string {
 	return value(channelID) + "/" + value(personID) + "/" + value(topicID)
 }
 
-// learningCandidateRowsSQL reads the mandate candidate figures, groups tied to a sealed channel or person
-// excluded (#695).
+// Groups tied to a sealed channel or person are excluded (#695).
 func learningCandidateRowsSQL() string {
 	return "SELECT * FROM v_candidats WHERE validees_sans_engagement >= ? AND refusees = 0 AND " +
 		unsealedCandidateGroupCondition("v_candidats")
 }
 
-// learningNamesOnConn are the conversations, the names of the people and the labels of the topics, by id.
 func learningNamesOnConn(ctx context.Context, c *sql.Conn) (channels map[int64]map[string]any,
 	personNames, topicLabels map[int64]string, err error) {
 	channelRows, err := rowMap(ctx, c, "SELECT id, titre, type FROM canal")
@@ -251,7 +236,6 @@ func learningNamesOnConn(ctx context.Context, c *sql.Conn) (channels map[int64]m
 	return channels, personNames, topicLabels, nil
 }
 
-// learningProposedTriplesOnConn are the conversation, person and topic of the mandates already proposed.
 func learningProposedTriplesOnConn(ctx context.Context, c *sql.Conn) (map[string]bool, error) {
 	proposedRows, err := rowMap(ctx, c,
 		"SELECT rm.canal_id, rm.personne_id, rm.sujet_id FROM regle_mode rm "+
@@ -266,7 +250,6 @@ func learningProposedTriplesOnConn(ctx context.Context, c *sql.Conn) (map[string
 	return proposed, nil
 }
 
-// learningGroupsOnConn are the groups of each person, by id.
 func learningGroupsOnConn(ctx context.Context, c *sql.Conn) (map[int64]map[int64]bool, error) {
 	groupRows, err := rowMap(ctx, c, "SELECT personne_id, groupe_id FROM groupe_membre WHERE valide_au IS NULL")
 	if err != nil {
@@ -283,7 +266,6 @@ func learningGroupsOnConn(ctx context.Context, c *sql.Conn) (map[int64]map[int64
 	return groupsByPerson, nil
 }
 
-// learningMatrixOnConn are the mode lines that count for the caller.
 func (d *DB) learningMatrixOnConn(ctx context.Context, c *sql.Conn, nowISO string) ([]learningMatrixRow, error) {
 	matrixRows, err := d.modeLinesOnConn(ctx, c, nowISO)
 	if err != nil {
@@ -296,7 +278,6 @@ func (d *DB) learningMatrixOnConn(ctx context.Context, c *sql.Conn, nowISO strin
 	return matrix, nil
 }
 
-// learningMandateCandidatesOnConn is `_donnees_mandats`.
 func (d *DB) learningMandateCandidatesOnConn(ctx context.Context, c *sql.Conn, nowISO string) ([]core.LearningMandateCandidate, error) {
 	candidateRows, err := rowMap(ctx, c, learningCandidateRowsSQL(), core.LearningMandateValidations)
 	if err != nil {
@@ -363,15 +344,14 @@ func (d *DB) learningMandateCandidatesOnConn(ctx context.Context, c *sql.Conn, n
 	return candidates, nil
 }
 
-// learningCorrectionRowsSQL reads the corrected or refused proposals, sealed proposals excluded (#695).
+// Sealed proposals are excluded (#695).
 func learningCorrectionRowsSQL(refus string) string {
 	return "SELECT p.id, MAX(rt.cree_le) AS le, p.canal_id, m.auteur_personne_id AS auteur, m.sujet_id FROM " +
 		"reponse_titulaire rt JOIN proposition p ON p.id=rt.proposition_id LEFT JOIN message m ON m.id=p.message_id " +
 		"WHERE " + refus + " AND " + unsealedProposalCondition("p") + " GROUP BY p.id ORDER BY p.id"
 }
 
-// learningWrittenSQL reads the recently written rows of one table; styles scoped to a sealed person or
-// conversation stay out of the signals (#695), owner facts alone carry no sealed condition.
+// Sealed styles stay out of the signals (#695); owner facts carry no sealed condition.
 func learningWrittenSQL(table string) string {
 	query := "SELECT cree_le, personne_id FROM " + table + " WHERE cree_le>=?"
 	if table == "style_titulaire" {
@@ -380,22 +360,20 @@ func learningWrittenSQL(table string) string {
 	return query
 }
 
-// learningDormantSQL reads the dormant topics; only an unsealed pre-flight keeps a topic awake (#695). The recent
-// messages are read once, not once per topic (#892).
+// Only an unsealed pre-flight keeps a topic awake (#695). Recent messages are read once (#892).
 func learningDormantSQL() string {
 	return "SELECT id FROM sujet s WHERE cree_le<? AND s.id NOT IN (SELECT m.sujet_id FROM message m " +
 		"WHERE m.sujet_id IS NOT NULL AND m.recu_le>=?) AND NOT EXISTS (SELECT 1 FROM preflight p WHERE p.sujet_id=s.id AND p.cree_le>=? " +
 		"AND " + unsealedPreflightCondition("p") + ")"
 }
 
-// learningMisfollowedSQL reads the misfollowed-rule counts, sealed proposals excluded (#695).
+// Sealed proposals are excluded (#695).
 func learningMisfollowedSQL(refus string) string {
 	return "SELECT x.rule_id, COUNT(DISTINCT x.proposition_id) AS n FROM rule_shown x JOIN reponse_titulaire rt " +
 		"ON rt.proposition_id=x.proposition_id WHERE " + refus + " AND EXISTS (SELECT 1 FROM proposition sdp " +
 		"WHERE sdp.id=x.proposition_id AND " + unsealedProposalCondition("sdp") + ") GROUP BY x.rule_id"
 }
 
-// learningRuleSignalsOnConn is `signaux_rules`: the rule family signals from the stored facts.
 func learningRuleSignalsOnConn(ctx context.Context, c *sql.Conn, nowISO, embeddingModel string, loc *time.Location, tr *core.Translator) ([]core.LearningSignal, error) {
 	loaded, err := loadRulesOnConn(ctx, c)
 	if err != nil {
@@ -512,7 +490,6 @@ func learningRuleSignalsOnConn(ctx context.Context, c *sql.Conn, nowISO, embeddi
 	return core.DetectRuleSignals(storedRulesOf(loaded), nowISO, facts, loc, tr), nil
 }
 
-// learningDuplicatePairsOnConn is `_paires_proches`: dot products of the stored rule vectors.
 func learningDuplicatePairsOnConn(ctx context.Context, c *sql.Conn, model string, loaded []loadedRule) ([]core.RuleDuplicatePair, error) {
 	eligible := map[int64]bool{}
 	for _, entry := range loaded {
@@ -552,7 +529,6 @@ func learningDuplicatePairsOnConn(ctx context.Context, c *sql.Conn, model string
 	return pairs, nil
 }
 
-// learningVectorOf decodes the stored float32 vector (`recherche.depuis_octets`).
 func learningVectorOf(value any) ([]float32, bool) {
 	var data []byte
 	switch typed := value.(type) {

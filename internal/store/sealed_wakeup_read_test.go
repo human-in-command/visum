@@ -1,6 +1,4 @@
-// Pure unit tests of the sealed-derived-text exclusions of the wake-up, state and welcome
-// reads (#695): the SQL fragments of the lot carry the matching unsealed condition, so
-// all-sealed wake-ups, sealed sends and sealed styles never reach a read.
+// All-sealed wake-ups, sealed sends and sealed styles must never reach a read (#695).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store

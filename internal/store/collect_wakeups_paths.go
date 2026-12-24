@@ -1,7 +1,5 @@
-// The paths of a pass (visum#433): the main path and each subscribed client key, read inside the transaction of the
-// pass. This file reads who is subscribed, which rows of `reveil` belong to each path, what each path holds of its own
-// (open wake-ups, last wake-up of each conversation, messages seen or delivered) and the facts the routing goes by.
-// With no subscription the main path holds every row, so each query answers as it did before.
+// The paths of a pass (visum#433), read inside its transaction. With no subscription the main path holds every row,
+// so each query answers as it did before.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -16,13 +14,11 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// wakeupPathSet is who a pass may wake: the active keys with a subscription, by id, their reach resolved now.
 type wakeupPathSet struct {
 	keys          []core.WakeupKey
 	subscriptions []core.WakeupSubscription
 }
 
-// wakeupPathsOnConn reads the subscribed keys and their subscriptions.
 func wakeupPathsOnConn(ctx context.Context, c *sql.Conn) (wakeupPathSet, error) {
 	subscriptions, err := wakeSubscriptionsOnConn(ctx, c, 0)
 	if err != nil || len(subscriptions) == 0 {
@@ -44,7 +40,6 @@ func wakeupPathsOnConn(ctx context.Context, c *sql.Conn) (wakeupPathSet, error) 
 	return out, nil
 }
 
-// ids are the paths in order: the main one, then the keys.
 func (p wakeupPathSet) ids() []int64 {
 	out := []int64{core.MainWakeupKey}
 	for _, key := range p.keys {
@@ -53,8 +48,7 @@ func (p wakeupPathSet) ids() []int64 {
 	return out
 }
 
-// owns is the condition that keeps the wake-ups of one path, alias naming `reveil` in the query. The main path holds
-// what no subscribed key does: a wake-up of a key that no longer receives any is its own.
+// The main path holds what no subscribed key does: a wake-up of a key that no longer receives any is its own.
 func (p wakeupPathSet) owns(alias string, keyID int64) string {
 	switch {
 	case keyID != core.MainWakeupKey:
@@ -69,7 +63,6 @@ func (p wakeupPathSet) owns(alias string, keyID int64) string {
 	return "COALESCE(" + alias + ".client_key_id,0) NOT IN (" + strings.Join(ids, ",") + ")"
 }
 
-// pathOpenWakeups are the wake-ups a path has open: the newest, and the newest of the owner's.
 type pathOpenWakeups struct{ any, owner *openWakeupRow }
 
 func openWakeupsOfPathOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, keyID int64) (pathOpenWakeups, error) {
@@ -92,7 +85,6 @@ func (r *openWakeupRow) id() *int64 {
 	return &id
 }
 
-// planPathsOnConn plans the pass for every path, and answers what each path has open, the main one included.
 func (d *DB) planPathsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, built builtWakeupInput,
 	tr *core.Translator) (core.RoutedWakeupPlan, map[int64]pathOpenWakeups, error) {
 	state := built.State
@@ -154,8 +146,7 @@ func (d *DB) planPathsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextI
 	return plan, open, err
 }
 
-// countPathReportsOnConn writes in own what the checkpoint wake-up of each path counts (visum#912). The count of the
-// state is over every send, 0 when no report is due at this checkpoint.
+// The state counts every send; 0 when no report is due at this checkpoint (visum#912).
 func countPathReportsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, state core.WakeupState,
 	own map[int64]core.WakeupPathState) error {
 	keys := in.Paths.keys
@@ -194,7 +185,6 @@ func countPathReportsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextIn
 	return nil
 }
 
-// keyStateOnConn reads what one key holds of its own.
 func keyStateOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, keyID int64, open pathOpenWakeups,
 	combined, postponed []core.WakeupMessage) (core.WakeupPathState, error) {
 	own := core.WakeupPathState{OpenWakeupID: open.any.id(), OpenOwnerWakeupID: open.owner.id()}
@@ -213,7 +203,6 @@ func keyStateOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, key
 	return own, err
 }
 
-// deliveredMessageIDsOnConn are the postponed messages already linked to a wake-up of a path.
 func deliveredMessageIDsOnConn(ctx context.Context, c *sql.Conn, family, owns string,
 	postponed []core.WakeupMessage) (map[int64]bool, error) {
 	out := map[int64]bool{}
@@ -235,8 +224,6 @@ func deliveredMessageIDsOnConn(ctx context.Context, c *sql.Conn, family, owns st
 	return out, nil
 }
 
-// routeFactsOnConn places every message a plan may carry (new, waiting, or in the burst of one of those): its
-// account, its space (the conversation's, else the account's) and its topic, its case's when it has none.
 func routeFactsOnConn(ctx context.Context, c *sql.Conn, messages []core.WakeupMessage,
 	bursts []map[int64][]core.BurstMessage) (map[int64]core.WakeupRouteMessage, error) {
 	known := map[int64]core.WakeupMessage{}
@@ -280,8 +267,7 @@ func routeFactsOnConn(ctx context.Context, c *sql.Conn, messages []core.WakeupMe
 	return out, nil
 }
 
-// signalRefusedOnConn says whether the last announcement of a path was refused, whichever the path: the wake command
-// of a key that fails is told like the one of the main path.
+// Any path counts: a key whose wake command fails is told like the main path.
 func signalRefusedOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput) (bool, error) {
 	for _, keyID := range in.Paths.ids() {
 		last, err := oneRow(ctx, c, "SELECT notify_ok FROM reveil WHERE "+wakeupFamilyFilter(in.Family)+

@@ -1,8 +1,4 @@
-// Closing a wake-up (ported from `reveil_clore` in `assistant/services_etat.py`): marks the
-// wake-up with its follow-up (and first acknowledgement if unset), optionally qualifies its open
-// messages (`message_statut` + `message.statut`) in the same transaction, renders closing brief
-// rules / missing-ticket notice / `rule_shown` trace, closes the checkpoint when the wake-up reason
-// is `point` (reusing `CloseCheckpoint`), and attaches `memory_prompts`. `--dry-run` writes nothing.
+// `--dry-run` writes nothing.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -18,10 +14,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ErrWakeupNotFound is returned when the requested wake-up id does not exist.
 var ErrWakeupNotFound = errors.New("wake-up not found")
 
-// WakeupCloseInput carries the parameters of `wakeup close`.
 type WakeupCloseInput struct {
 	WakeupID      int64
 	FollowUp      string // "agi" or "rien"
@@ -37,10 +31,8 @@ type WakeupCloseInput struct {
 	NoCheckpoint bool
 }
 
-// ErrWakeupMovesCheckpoint refuses, under NoCheckpoint, the close of a checkpoint wake-up.
 var ErrWakeupMovesCheckpoint = errors.New("the wake-up of a checkpoint moves the checkpoint cursor")
 
-// WakeupCloseResult carries the outcome of `wakeup close`.
 type WakeupCloseResult struct {
 	WakeupID          int64
 	FollowUp          string
@@ -53,19 +45,17 @@ type WakeupCloseResult struct {
 	Rules             []BriefRuleLine
 	WhatIsLeft        string
 	ClosedCheckpoint  *CloseCheckpointResult
-	OpenCheckpoint    string // a checkpoint that joined this wake-up and stays to close
+	OpenCheckpoint    string
 	MemoryPrompts     *core.OrderedObject
 	Warnings          []string
 }
 
 type ruleTraceEntry struct {
-	ruleID int64
-	moment string
-	// signalKey names the learning signal shown in the place of a rule, when moment is toCheckMoment.
+	ruleID    int64
+	moment    string
 	signalKey string
 }
 
-// WakeupClose executes `wakeup close` against the store.
 func (d *DB) WakeupClose(ctx context.Context, in WakeupCloseInput) (WakeupCloseResult, error) {
 	wakeup, msgs, shown, err := d.readWakeupForClose(ctx, in.WakeupID, d.shownAgent(in.By))
 	if err != nil {
@@ -365,8 +355,6 @@ func (d *DB) wakeupWhatIsLeft(ctx context.Context, wakeupID int64, tr *core.Tran
 	return line, err
 }
 
-// whatIsLeftOnConn is `reste_a_faire`: the messages from someone else whose topic has a tracker project and no
-// ticket noted, as the one line saying what is left; "" when nothing is.
 func whatIsLeftOnConn(ctx context.Context, c *sql.Conn, situations []map[string]any, tr *core.Translator) (string, error) {
 	var ids []int64
 	for _, m := range situations {

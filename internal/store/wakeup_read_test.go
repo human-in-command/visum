@@ -1,6 +1,3 @@
-// Unit tests of the read-only wake-up queries: listing newest first with message counts and the
-// true total, showing one wake-up with its messages, images and previous messages, and reading
-// nothing at all when the wake-up does not exist.
 package store
 
 import (
@@ -79,7 +76,6 @@ func TestWakeupShowReadsMessagesWithoutWriting(t *testing.T) {
 	if len(msg.Previous) != 1 || len(msg.Precedents) == 0 {
 		t.Fatalf("previous/precedents: prev=%d prec=%d", len(msg.Previous), len(msg.Precedents))
 	}
-	// The read recorded nothing: the wake-up is still unacknowledged afterwards.
 	if data.Wakeup.AcknowledgedAt != nil {
 		t.Fatalf("show must not acknowledge: %v", *data.Wakeup.AcknowledgedAt)
 	}

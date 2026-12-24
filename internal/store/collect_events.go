@@ -1,7 +1,5 @@
-// Calendar event SQL ingest and absent-event re-reading (ported from `_enregistrer_evenement`,
-// `_ecrire_champs_agenda`, `_ecrit_par_nous`, `relire_absents` and `relire_absents_sans_risque`
-// of `assistant/collecte.py`). Event ingest runs inside the caller's open transaction; absent-event
-// re-reading reads SQLite read-only and releases the connection BEFORE calling any external source.
+// Event ingest runs inside the caller's transaction; the absent-event re-read releases the connection before any
+// external source is called.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -18,15 +16,13 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// EventIngestCounts summarizes calendar event outcomes in one collection batch.
 type EventIngestCounts struct {
 	New       int
 	Modified  int
 	Unchanged int
 }
 
-// ingestEvents applies confirmed removals, reread cursors and collected events in the exact order
-// of `ecrire_resultat`. Fatal savepoint/context errors abort the entire batch.
+// The order is `ecrire_resultat`'s. A savepoint or context error aborts the whole batch.
 func (b *ingestBatch) ingestEvents(ctx context.Context, c *sql.Conn,
 	collection core.Collection, res *IngestResult) error {
 	if err := b.applyRemovedAndRereadEvents(ctx, c, collection.RemovedEvents, collection.RereadEvents); err != nil {
@@ -271,7 +267,6 @@ func (b *ingestBatch) upsertEventRow(ctx context.Context, c *sql.Conn, row map[s
 	return err
 }
 
-// writeAgendaFieldsOnConn updates calendar-only fields and replaces attendees (`_ecrire_champs_agenda`).
 func (b *ingestBatch) writeAgendaFieldsOnConn(ctx context.Context, c *sql.Conn, eid int64,
 	ev core.SourceEvent, canalID int64) error {
 	if _, err := c.ExecContext(ctx,
@@ -387,7 +382,6 @@ func (b *ingestBatch) maybeEmitEventMessage(ctx context.Context, c *sql.Conn, ev
 		keyRows, wakeups)
 }
 
-// eventKeyFollows is what the rules of each key decide for a change of an event, and whether one of them calls for it.
 func (b *ingestBatch) eventKeyFollows(ctx context.Context, c *sql.Conn, features core.FollowMessageFeatures,
 	movement string, soon bool) ([]keyFollowRow, bool, error) {
 	applying := map[int64]core.FollowResolution{}
@@ -426,8 +420,6 @@ func (b *ingestBatch) eventKeyFollows(ctx context.Context, c *sql.Conn, features
 	return rows, calls, nil
 }
 
-// eventFollowFeatures adds to an event the facts of the calendar conversation its message goes to, when
-// it exists already, and of its organizer.
 func (b *ingestBatch) eventFollowFeatures(ctx context.Context, c *sql.Conn,
 	f core.FollowMessageFeatures) (core.FollowMessageFeatures, error) {
 	cid, found, err := b.findChannelIDOnConn(ctx, c, "agenda")

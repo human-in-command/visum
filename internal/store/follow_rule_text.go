@@ -1,6 +1,3 @@
-// The store side of a follow rule written by hand (visum#808): resolving the names a JSON rule uses,
-// reading what is stored about the rows it names, naming them back, and setting a priority.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -13,8 +10,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ResolveFollowRuleText reads a rule written as JSON, resolves its references and checks it can match.
-// An unknown or ambiguous reference is a *GovernanceEntityError, any other refusal comes from core.
 func (d *DB) ResolveFollowRuleText(ctx context.Context, text string,
 	tr *core.Translator) (core.FollowConditionRule, error) {
 	var rule core.FollowConditionRule
@@ -67,7 +62,6 @@ func resolveFollowRef(ctx context.Context, c *sql.Conn, fact core.FollowFact, re
 	return mustInt(row, "id"), nil
 }
 
-// findFollowSpace resolves a space by id, else by slug or name.
 func findFollowSpace(ctx context.Context, c *sql.Conn, ref string) (map[string]any, error) {
 	rows, err := rowMap(ctx, c, "SELECT * FROM espace WHERE CAST(id AS TEXT)=? OR slug=? OR nom=?", ref, ref, ref)
 	if err != nil {
@@ -89,7 +83,6 @@ func findFollowSpace(ctx context.Context, c *sql.Conn, ref string) (map[string]a
 	return nil, fmt.Errorf("%w: space %q not found", ErrGovernanceEntityNotFound, ref)
 }
 
-// readFollowRefContext adds what the validation reads about a named conversation or person.
 func readFollowRefContext(ctx context.Context, c *sql.Conn, fact core.FollowFact, id int64,
 	about core.FollowRuleContext) error {
 	switch fact { //nolint:exhaustive // the other rows constrain nothing
@@ -112,7 +105,6 @@ func readFollowRefContext(ctx context.Context, c *sql.Conn, fact core.FollowFact
 	return nil
 }
 
-// followRefNamesQuery names every row the condition rows point to.
 const followRefNamesQuery = `SELECT fc.fact, p.id, p.nom AS name FROM follow_condition fc JOIN personne p ON p.id=fc.personne_id
 	UNION SELECT fc.fact, g.id, g.nom FROM follow_condition fc JOIN groupe g ON g.id=fc.groupe_id
 	UNION SELECT fc.fact, k.id, k.titre FROM follow_condition fc JOIN canal k ON k.id=fc.canal_id
@@ -120,7 +112,6 @@ const followRefNamesQuery = `SELECT fc.fact, p.id, p.nom AS name FROM follow_con
 	UNION SELECT fc.fact, a.id, a.slug FROM follow_condition fc JOIN compte a ON a.id=fc.compte_id
 	UNION SELECT fc.fact, e.id, e.nom FROM follow_condition fc JOIN espace e ON e.id=fc.espace_id`
 
-// FollowRefNames reads the names of the rows the rules point to: "name (#id)".
 func (d *DB) FollowRefNames(ctx context.Context) (core.FollowRefName, error) {
 	type ref struct {
 		fact core.FollowFact
@@ -146,7 +137,7 @@ func (d *DB) FollowRefNames(ctx context.Context) (core.FollowRefName, error) {
 	return func(fact core.FollowFact, id int64) string { return names[ref{fact, id}] }, nil
 }
 
-// FollowSetPriority sets or clears (nil) the priority of an active rule, and journals it.
+// A nil priority clears it.
 func (d *DB) FollowSetPriority(ctx context.Context, id int64, priority *int64,
 	paroleID int64, by, now string) (FollowLine, error) {
 	var out FollowLine

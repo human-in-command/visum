@@ -1,5 +1,3 @@
-// What a key closes and reads at a checkpoint (#797). Pure: the rows are given, no database is opened.
-
 package store
 
 import (
@@ -24,12 +22,11 @@ func TestAKeyMarksItsOwnSendsAtACheckpointClose(t *testing.T) {
 	}
 }
 
-// Two keys with their own cursor mark none of each other's sends, whatever their role.
 func TestAKeyMarksNothingOfAnotherCursor(t *testing.T) {
 	holders := core.CursorHolders{3: nil, 9: nil}
 	owner := &DB{keyCaller: core.KeyCaller{ID: 9, Role: core.RoleOwner}}
 	for _, id := range owner.reportedAtClose(deliveryRows(), holders) {
-		if id == 1 { // the send of key 3
+		if id == 1 {
 			t.Errorf("key 9 marks the send of key 3")
 		}
 	}

@@ -37,7 +37,7 @@ var commentCeilings = map[string]int{
 	"internal/mcp":                                 19,
 	"internal/onnx":                                20,
 	"internal/platform":                            45,
-	"internal/store":                               5770,
+	"internal/store":                               1712,
 	"tools/alerts_doc":                             4,
 	"tools/errors_doc":                             4,
 }

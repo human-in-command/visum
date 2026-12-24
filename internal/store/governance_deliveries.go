@@ -1,7 +1,3 @@
-// Reading the decision log and the proposals (ported from `assistant/services_envoi.py`):
-// the register lines and summary, the candidate figures, and the proposal listing and card
-// with the owner's answers and sends. Strictly read-only throughout.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -16,13 +12,10 @@ import (
 )
 
 var (
-	// ErrInvalidRegisterFilter refuses a register filter outside the known values.
 	ErrInvalidRegisterFilter = errors.New("unknown register filter")
-	// ErrInvalidJudgment refuses an automatic-send judgment outside yes/no.
-	ErrInvalidJudgment = errors.New("unknown automatic-send judgment")
+	ErrInvalidJudgment       = errors.New("unknown automatic-send judgment")
 )
 
-// RegisterLine is one line of the decision log (`register show`).
 type RegisterLine struct {
 	ProposalID     int64   `json:"proposal_id"`
 	CreatedAt      string  `json:"created_at"`
@@ -45,7 +38,6 @@ type RegisterLine struct {
 	ProposedText   *string `json:"proposed_text"`
 }
 
-// RegisterShowOptions is the read of `register show`.
 type RegisterShowOptions struct {
 	MessageID    *int64
 	AutoJudgment string
@@ -55,7 +47,6 @@ type RegisterShowOptions struct {
 	Warn         func(string)
 }
 
-// RegisterShowResult is the answer of `register show`, with its cutoff summary.
 type RegisterShowResult struct {
 	Lines     []RegisterLine `json:"lines"`
 	Total     int            `json:"total"`
@@ -65,7 +56,6 @@ type RegisterShowResult struct {
 var validRegisterVerdicts = []string{"juste", "a_tort_audacieux", "a_constater"} //nolint:misspell // stored verdicts shared with Python
 var validRegisterActions = []string{"rien", "propose", "envoye"}                 //nolint:misspell // stored actions shared with Python
 
-// RegisterShow is `register show` (cmd_registre_voir).
 func (d *DB) RegisterShow(ctx context.Context, opts RegisterShowOptions) (RegisterShowResult, error) {
 	cond := []string{}
 	args := []any{}
@@ -94,8 +84,7 @@ func (d *DB) RegisterShow(ctx context.Context, opts RegisterShowOptions) (Regist
 		cond = append(cond, "r.action=?")
 		args = append(args, opts.Action)
 	}
-	// Sealed proposals stay out of the decision log (#695); the condition reads always true when nobody
-	// is sealed, and it uses only `r` columns so the cutoff count shares it.
+	// Sealed proposals stay out (#695); the condition uses only `r` columns so that the cutoff count shares it.
 	cond = append(cond, unsealedProposalCondition("r"))
 	where := ""
 	if len(cond) > 0 {
@@ -154,7 +143,6 @@ func (d *DB) RegisterShow(ctx context.Context, opts RegisterShowOptions) (Regist
 	return result, nil
 }
 
-// RegisterSummaryLine is one person-by-topic line of the register summary.
 type RegisterSummaryLine struct {
 	PersonID     *int64   `json:"person_id"`
 	TopicID      *int64   `json:"topic_id"`
@@ -171,13 +159,11 @@ type RegisterSummaryLine struct {
 	Accuracy     *float64 `json:"accuracy"`
 }
 
-// RegisterSummaryOptions is the read of `register summary`.
 type RegisterSummaryOptions struct {
 	Week bool // the last seven days only
 	Now  string
 }
 
-// RegisterSummaryResult is the answer of `register summary`.
 type RegisterSummaryResult struct {
 	Since          *string               `json:"since"`
 	Lines          []RegisterSummaryLine `json:"lines"`
@@ -186,7 +172,6 @@ type RegisterSummaryResult struct {
 	Note           string                `json:"note"`
 }
 
-// RegisterSummary is `register summary` (cmd_registre_bilan).
 func (d *DB) RegisterSummary(ctx context.Context, opts RegisterSummaryOptions) (RegisterSummaryResult, error) {
 	result := RegisterSummaryResult{Lines: []RegisterSummaryLine{}}
 	conds := []string{unsealedProposalCondition("r")} // sealed proposals stay out of the summary figures (#695)
@@ -249,7 +234,6 @@ func (d *DB) RegisterSummary(ctx context.Context, opts RegisterSummaryOptions) (
 	return result, nil
 }
 
-// CandidateLine is one channel-by-person-by-topic figure set (`candidates`).
 type CandidateLine struct {
 	ChannelID     *int64       `json:"channel_id"`
 	PersonID      *int64       `json:"person_id"`
@@ -270,16 +254,13 @@ type CandidateLine struct {
 	CurrentMode   *CurrentMode `json:"current_mode,omitempty"`
 }
 
-// unsealedCandidateGroupCondition is true for a `v_candidats` row a read may show (#695). The grouped view
-// keeps no message link, so a group hides when its channel or its person is sealed: a proposal is sealed
-// through its channel or its author, and the grouped person is the author of the underlying message.
+// The grouped view keeps no message link, so a group hides when its channel or its person is sealed (#695).
 func unsealedCandidateGroupCondition(alias string) string {
 	return "(COALESCE(" + alias + ".canal_id,0) NOT IN (" + sealedChannelIDsSQL() + ") " +
 		"AND COALESCE(" + alias + ".personne_id,0) NOT IN (" + sealedPersonIDsSQL + "))"
 }
 
-// candidateLines reads the candidate figures with their names, on a read connection; groups tied to a sealed
-// channel or person stay out (#695).
+// Groups tied to a sealed channel or person stay out (#695).
 func candidateLines(ctx context.Context, c *sql.Conn) ([]CandidateLine, error) {
 	rows, err := rowMap(ctx, c, candidateLinesSQL())
 	if err != nil {
@@ -299,7 +280,6 @@ func candidateLines(ctx context.Context, c *sql.Conn) ([]CandidateLine, error) {
 	return lines, nil
 }
 
-// candidateLinesSQL reads the candidate figures with their readable names.
 func candidateLinesSQL() string {
 	return `
 		SELECT v.*, c.titre AS canal, c.type AS canal_type, p.nom AS personne, s.slug AS sujet
@@ -308,14 +288,12 @@ func candidateLinesSQL() string {
 		` ORDER BY v.propositions DESC, v.derniere DESC`
 }
 
-// CandidatesResult is the answer of `candidates`.
 type CandidatesResult struct {
 	Candidates []CandidateLine `json:"candidates"`
 	Total      int             `json:"total"`
 	Note       string          `json:"note"`
 }
 
-// Candidates is `candidates` (cmd_candidats): figures only, no rule proposed.
 func (d *DB) Candidates(ctx context.Context) (CandidatesResult, error) {
 	var lines []CandidateLine
 	err := d.readConn(ctx, func(c *sql.Conn) error {

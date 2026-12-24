@@ -1,8 +1,5 @@
-// Read-only search queries (ported from the reading half of `assistant/services_recherche.py`): the FTS5
-// lexical candidates by bm25, the word counts they weigh by, the stored embedding rows, the admitted sets
-// of the date and person filters, and the automated senders a search demotes. Every query runs on a read
-// connection and writes nothing: no vector is made on the fly and kept here, the next indexing pass makes
-// them, so a search leaves the history journal exactly as it found it.
+// A search writes nothing: no missing vector is made and kept here (the next indexing pass does it),
+// so the history journal stays as it was.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -19,17 +16,11 @@ import (
 )
 
 var (
-	// ErrEmptySearchQuery refuses a search whose text cleans to nothing.
-	ErrEmptySearchQuery = errors.New("empty search query")
-	// ErrNoValidSearchType refuses a search with no known object type.
+	ErrEmptySearchQuery  = errors.New("empty search query")
 	ErrNoValidSearchType = errors.New("no valid search type")
 )
 
-// SearchOptions is one search (`chercher` of the reference, read-only): the query text, the object types
-// asked for (internal table names, core.SearchQueryTypes; empty asks for all), the result limit, an
-// optional since bound and person restriction, the automated senders kept in place when WithAutomated
-// holds, the embedder and model of the semantic side (nil or an empty index degrades to the lexical
-// answer, marked as such), the location dates render in, and the objects excluded outright.
+// Empty types ask for all; a nil embedder or an empty index degrades to the lexical answer, marked as such.
 type SearchOptions struct {
 	Query         string
 	Types         []string
@@ -37,18 +28,14 @@ type SearchOptions struct {
 	Since         *string
 	PersonID      *int64
 	WithAutomated bool
-	// Mixed keeps the records (the non-message types) and the automated messages in the ranked results,
-	// with the messages, instead of apart (`separer` False of the reference). The automated ones are
-	// still demoted by their factor.
-	Mixed    bool
-	Embedder core.Embedder
-	Model    string
-	Location *time.Location
-	Exclude  map[core.SearchKey]bool
+	Mixed         bool
+	Embedder      core.Embedder
+	Model         string
+	Location      *time.Location
+	Exclude       map[core.SearchKey]bool
 }
 
-// SearchResultItem is one result of a search, with the English JSON keys of the public surface (aligned
-// on `locales/names.json`): type, id, score, lexical and the metadata of its object.
+// The JSON keys are those of the public surface, aligned on `locales/names.json`.
 type SearchResultItem struct {
 	Type       string   `json:"type"`
 	ID         int64    `json:"id"`
@@ -70,7 +57,6 @@ type SearchResultItem struct {
 	Link       *string  `json:"link,omitempty"`
 }
 
-// SearchPersonSummary tallies the people the results speak of.
 type SearchPersonSummary struct {
 	PersonID  int64   `json:"person_id"`
 	Name      *string `json:"name,omitempty"`
@@ -79,17 +65,12 @@ type SearchPersonSummary struct {
 	Card      bool    `json:"card,omitempty"`
 }
 
-// SearchMeasures is what a search can say of itself without a clock: how many candidates were ranked and
-// how many automated senders were demoted.
 type SearchMeasures struct {
 	RankedCandidates        int `json:"ranked_candidates"`
 	DemotedAutomatedSenders int `json:"demoted_automated_senders"`
 }
 
-// SearchAnswer is the answer of a search (`chercher`): the ranked results, the records apart when
-// messages were asked for, the automated messages apart, the people tally, the measures, and the semantic
-// mark: available, or unavailable with its reason when the lexical answer stood alone. It is indicative
-// only: a search decides nothing.
+// Indicative only: a search decides nothing.
 type SearchAnswer struct {
 	QueryChars     int                   `json:"query_chars"`
 	Types          []string              `json:"types"`
@@ -103,7 +84,7 @@ type SearchAnswer struct {
 	SemanticReason *string               `json:"semantic_reason,omitempty"`
 }
 
-// searchTextPrefix is the first n code points of a text.
+// n counts code points.
 func searchTextPrefix(text string, n int) string {
 	if n <= 0 {
 		return ""
@@ -118,7 +99,6 @@ func searchTextPrefix(text string, n int) string {
 	return text
 }
 
-// SearchMessageTotal is the number of stored messages, the total the word weights weigh against.
 func (d *DB) SearchMessageTotal(ctx context.Context) (int64, error) {
 	var total int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -130,8 +110,7 @@ func (d *DB) SearchMessageTotal(ctx context.Context) (int64, error) {
 	return total, nil
 }
 
-// CountSearchWord is how many messages hold a word, by the FTS5 table (`_compte_mot`): 0 when the table
-// refuses the query, as the reference answers.
+// 0 when the FTS5 table refuses the query: the error is swallowed, as the reference does.
 func (d *DB) CountSearchWord(ctx context.Context, word string) (int64, error) {
 	var count int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -148,8 +127,7 @@ func (d *DB) CountSearchWord(ctx context.Context, word string) (int64, error) {
 	return count, nil
 }
 
-// SearchLexical is the messages that hold words of the query, the best first by bm25 (`_lexical`): the
-// candidates of the lexical side, at most limit of them. A query the FTS5 table refuses answers empty.
+// A query the FTS5 table refuses answers empty.
 func (d *DB) SearchLexical(ctx context.Context, query string, limit int) ([]core.SearchKey, error) {
 	words := core.UsefulWords(query)
 	if len(words) == 0 {
@@ -183,8 +161,7 @@ func (d *DB) SearchLexical(ctx context.Context, query string, limit int) ([]core
 	return out, nil
 }
 
-// SearchEmbeddingCount is how many head vectors the model holds: 0 is an empty index, which the semantic
-// side answers as unavailable before any engine starts, as the reference does.
+// 0 is an empty index: the semantic side answers unavailable before any engine starts.
 func (d *DB) SearchEmbeddingCount(ctx context.Context, model string) (int64, error) {
 	var count int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -197,8 +174,6 @@ func (d *DB) SearchEmbeddingCount(ctx context.Context, model string) (int64, err
 	return count, nil
 }
 
-// SearchEmbeddingRows is every stored vector of the model for the tables: the heads of `embedding` at
-// SearchHeadRank and the passages of `embedding_passage` at their rank, BLOB bytes as stored.
 func (d *DB) SearchEmbeddingRows(ctx context.Context, model string, tables []string) ([]core.VectorRow, error) {
 	if len(tables) == 0 {
 		return []core.VectorRow{}, nil
@@ -254,10 +229,8 @@ func appendVectorRows(ctx context.Context, c *sql.Conn, out []core.VectorRow, qu
 	return out, rows.Err()
 }
 
-// searchEmbeddingSealedExclusionSQL is the condition appended to the embedding reads of a search so the
-// stored vectors of sealed messages and of sealed notes, log entries, proposals and sealed-only cases never
-// enter the ranking (#695): without it, sealed message vectors would crowd the semantic candidate cap. An
-// asked type that never carries sealed text (person, topic, rule, event) adds no branch. Pure SQL text.
+// Sealed vectors never enter a search's ranking (#695): sealed message vectors would also crowd
+// the semantic candidate cap.
 func searchEmbeddingSealedExclusionSQL(tables []string) string {
 	branches := []string{}
 	for _, table := range tables {
@@ -285,7 +258,6 @@ func searchEmbeddingSealedExclusionSQL(tables []string) string {
 	return " AND NOT (" + strings.Join(branches, " OR ") + ")"
 }
 
-// searchIDSet reads a one-column id query into a set.
 func searchIDSet(ctx context.Context, c *sql.Conn, query string, args ...any) (map[int64]bool, error) {
 	rows, err := rowMap(ctx, c, query, args...)
 	if err != nil {
@@ -300,9 +272,7 @@ func searchIDSet(ctx context.Context, c *sql.Conn, query string, args ...any) (m
 	return set, nil
 }
 
-// searchFilterSets is the admitted ids per table when a since bound or a person restricts the search
-// (`_ensemble_filtre`): an empty map when neither filter stands. A table absent from the map admits
-// nobody while the map stands.
+// An empty map means neither filter stands; while one stands, a table absent from the map admits nobody.
 func (d *DB) searchFilterSets(ctx context.Context, c *sql.Conn, types []string, since *string, personID *int64) (map[string]map[int64]bool, error) {
 	if since == nil && personID == nil {
 		return map[string]map[int64]bool{}, nil
@@ -387,17 +357,14 @@ func (d *DB) searchFilterSets(ctx context.Context, c *sql.Conn, types []string, 
 		if table == "message" || table == "journal" || table == "proposition" {
 			continue
 		}
-		// An undated table (person, topic) admits nobody under a date bound; every other table the
-		// person filter did not write admits nobody either.
+		// Admits nobody: an undated table under a date bound, or a table the person filter did not write.
 		ok[table] = map[int64]bool{}
 	}
 	return ok, nil
 }
 
-// searchFilterPersonQueries is the per-table id query of the person filter of `searchFilterSets`
-// (`_ensemble_filtre`): the notes and cases the filter admits hide sealed ones (#695) — a note on a sealed
-// person, sealed conversation, sealed-only case or missing/sealed message or attachment stays out of the
-// set, and so does a sealed-only case. The `note` query takes its person parameter twice. Pure SQL text.
+// The notes and cases admitted hide the sealed ones (#695).
+// The `note` query takes its person parameter twice.
 func searchFilterPersonQueries() map[string]string {
 	return map[string]string{
 		"personne": "SELECT id FROM personne WHERE id=?",
@@ -411,8 +378,7 @@ func searchFilterPersonQueries() map[string]string {
 	}
 }
 
-// searchDatedFilterSealedCondition is the sealed hiding of a dated filter table of `searchFilterSets`
-// (#695), "" for a table that never hides. Pure SQL text.
+// Sealed hiding of a dated filter table (#695), "" for a table that never hides.
 func searchDatedFilterSealedCondition(table string) string {
 	switch table {
 	case "journal":
@@ -423,9 +389,6 @@ func searchDatedFilterSealedCondition(table string) string {
 	return ""
 }
 
-// SearchAutomatedIDs is what a machine sent (`ids_automates` and `ids_personnes_automates`): the message
-// ids of machine or list authors, of recognized automated senders, and of promotions (an unknown sender
-// the source itself classifies as "other"), plus the person ids of machine or list people.
 func (d *DB) SearchAutomatedIDs(ctx context.Context) (map[int64]bool, map[int64]bool, error) {
 	messages := map[int64]bool{}
 	people := map[int64]bool{}
@@ -447,7 +410,6 @@ func (d *DB) SearchAutomatedIDs(ctx context.Context) (map[int64]bool, map[int64]
 		for i, nature := range core.AutomatedPersonNatures {
 			natures[i] = nature
 		}
-		// only a message that may be demoted is read: the rule below decides
 		rows, qerr := rowMap(ctx, c,
 			"SELECT m.id, m.auteur_personne_id, m.source_class, m.de_titulaire, pe.nature "+
 				"FROM message m LEFT JOIN personne pe ON pe.id=m.auteur_personne_id WHERE "+
@@ -475,9 +437,7 @@ func (d *DB) SearchAutomatedIDs(ctx context.Context) (map[int64]bool, map[int64]
 	return messages, people, nil
 }
 
-// searchKnownPersonIDs is the validated known-people definition (visum#24): the owner or the agent wrote
-// to them at least once — a reply in a one-to-one chat with them, an owner mail with them in to/cc, or a
-// reply in a conversation after one of their messages.
+// Known people (visum#24): the owner or the agent wrote to them at least once.
 func searchKnownPersonIDs(ctx context.Context, c *sql.Conn) (map[int64]bool, error) {
 	replied := "(%s.emetteur IN ('titulaire','assistant','assistant_presume') OR (%s.emetteur IS NULL AND %s.de_titulaire=1))" //nolint:misspell // stored sender values, shared with Python
 	query := "WITH rep AS (SELECT canal_id, MAX(recu_le) AS der FROM message r WHERE " +

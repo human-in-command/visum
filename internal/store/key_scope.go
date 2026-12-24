@@ -1,6 +1,5 @@
-// What the store reads for the client key of a call (#797): the mode lines and the mandates it acts under, by the pure
-// rules of core.KeyCaller. Every reader of the send matrix and every reader of a mandate by its id goes through here,
-// so that no command weighs the mandate of another key. These are guards: they read `main` (reach_guards.go).
+// Every reader of the send matrix or of a mandate by its id goes through here, so that no command weighs the
+// mandate of another key (#797). These are guards: they read `main` (reach_guards.go).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -14,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// mandateKeyColumn is the key a mandate names, as the reads of the mode lines call it.
 const mandateKeyColumn = "mandat_client_key_id"
 
 const (
@@ -25,10 +23,9 @@ const (
 		"LEFT JOIN main.parole p ON p.id=m.parole_id WHERE m.id=?"
 )
 
-// CallerKeyID is the client key that makes the call, 0 for none.
+// 0 for none.
 func (d *DB) CallerKeyID() int64 { return d.keyCaller.ID }
 
-// modeRulesOnConn reads the mode lines that count for the caller, the mandates due at now left out.
 func (d *DB) modeRulesOnConn(ctx context.Context, c *sql.Conn, now string) ([]core.SendRule, error) {
 	rules, err := everyModeRuleOnConn(ctx, c, now)
 	if err != nil {
@@ -60,7 +57,6 @@ func everyModeRuleOnConn(ctx context.Context, c *sql.Conn, now string) ([]core.S
 	return rules, nil
 }
 
-// modeLinesOnConn is modeRulesOnConn with the stored rows.
 func (d *DB) modeLinesOnConn(ctx context.Context, c *sql.Conn, now string) ([]map[string]any, error) {
 	rows, err := rowMap(ctx, c, guardModeLinesSQL, now)
 	if err != nil {
@@ -69,8 +65,7 @@ func (d *DB) modeLinesOnConn(ctx context.Context, c *sql.Conn, now string) ([]ma
 	return d.heldModeLines(rows), nil
 }
 
-// heldModeLines keeps the rows of mode lines that count for the caller. A row gives id, envoi, mandat_id and
-// mandateKeyColumn.
+// The rows must give id, envoi, mandat_id and mandateKeyColumn.
 func (d *DB) heldModeLines(rows []map[string]any) []map[string]any {
 	rules := make([]core.SendRule, 0, len(rows))
 	for _, row := range rows {
@@ -83,19 +78,16 @@ func (d *DB) heldModeLines(rows []map[string]any) []map[string]any {
 	return slices.DeleteFunc(slices.Clone(rows), func(row map[string]any) bool { return !kept[mustInt(row, "id")] })
 }
 
-// heldMandates keeps the rows of `mandat` the caller acts under.
 func (d *DB) heldMandates(rows []map[string]any) []map[string]any {
 	scope := d.keyCaller
 	return slices.DeleteFunc(slices.Clone(rows), func(row map[string]any) bool { return !scope.HoldsMandate(intPtr(row, creatorKeyColumn)) })
 }
 
-// seenMandates keeps the rows of `mandat` a listing shows the caller.
 func (d *DB) seenMandates(rows []map[string]any) []map[string]any {
 	scope := d.keyCaller
 	return slices.DeleteFunc(slices.Clone(rows), func(row map[string]any) bool { return !scope.SeesMandate(intPtr(row, creatorKeyColumn)) })
 }
 
-// mandateSightOnConn says of a mandate number whether a listing shows it to the caller.
 func (d *DB) mandateSightOnConn(ctx context.Context, c *sql.Conn) (func(int64) bool, error) {
 	if d.keyCaller.Unrestricted() {
 		return func(int64) bool { return true }, nil
@@ -151,7 +143,6 @@ func (d *DB) mandateOnConn(ctx context.Context, c *sql.Conn, id int64) (map[stri
 	return row, nil
 }
 
-// mandateEvidenceFrom is a row of mandateOnConn as the automatic way checks it, nil for none.
 func mandateEvidenceFrom(row map[string]any) *core.MandateEvidence {
 	if row == nil {
 		return nil
@@ -161,7 +152,6 @@ func mandateEvidenceFrom(row map[string]any) *core.MandateEvidence {
 		ApprovalSource: rowString(row, "parole_source")}
 }
 
-// commitmentMandateOnConn says whether the mandate a mode names is active, allows commitments, and serves the caller.
 func (d *DB) commitmentMandateOnConn(ctx context.Context, c *sql.Conn, id *int64) (bool, error) {
 	if id == nil {
 		return false, nil
@@ -173,7 +163,6 @@ func (d *DB) commitmentMandateOnConn(ctx context.Context, c *sql.Conn, id *int64
 	return rowString(row, "etat") == core.MandateStateActive && mustInt(row, "engagement") != 0, nil
 }
 
-// proposedMandates reads the mandates in the proposed state, those the caller may see.
 func (d *DB) proposedMandates(ctx context.Context, c *sql.Conn) ([]ProposedMandate, error) {
 	rows, err := rowMap(ctx, c, "SELECT * FROM mandat WHERE etat='propose' ORDER BY id")
 	if err != nil {
@@ -189,8 +178,8 @@ func (d *DB) proposedMandates(ctx context.Context, c *sql.Conn) ([]ProposedManda
 	return out, nil
 }
 
-// cutProposalMandates takes out of a proposal card what names a mandate the caller does not see: its number in the
-// judgment reason and on a send, and the rule it holds. ruleMandate gives the mandate of each rule that has one.
+// What names a mandate the caller does not see is taken out: its number and the rule it holds.
+// ruleMandate gives the mandate of each rule that has one.
 func cutProposalMandates(card *ProposalShowResult, sees func(int64) bool, ruleMandate map[int64]int64) {
 	rule := func(id *int64) *int64 {
 		if id == nil {
@@ -215,7 +204,7 @@ func cutProposalMandates(card *ProposalShowResult, sees func(int64) bool, ruleMa
 	}
 }
 
-// cutProposalOnConn applies cutProposalMandates for the caller; who governs reads the card as stored.
+// Who governs reads the card as stored.
 func (d *DB) cutProposalOnConn(ctx context.Context, c *sql.Conn, card *ProposalShowResult) error {
 	if d.keyCaller.Unrestricted() {
 		return nil

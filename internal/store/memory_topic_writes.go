@@ -1,8 +1,3 @@
-// The topic writes (ported from `sujet_poser` of `assistant/services_memoire.py` and `sujet_depot`
-// of `assistant/services_routage.py`): `topic set`, the create-or-update of a topic, and `topic
-// repo`, the ranked topic-to-repository link, versioned and protected once the owner stated it.
-// The vocabulary lives in internal/core; this file holds the SQL.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -17,31 +12,24 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// The refusals of the topic writes: named errors, the caller words them.
 var (
-	// ErrTopicCaptionRequired: a new topic needs a caption (`sujet_poser`).
 	ErrTopicCaptionRequired = errors.New("a caption is required to create a topic")
-	// ErrRankStartsAtOne: a rank below 1 (`sujet_depot`).
-	ErrRankStartsAtOne = errors.New("the rank starts at 1")
-	// ErrRepoUnknown: `topic set --repo` naming a repository whose exact name is not there.
-	ErrRepoUnknown = errors.New("unknown repository")
+	ErrRankStartsAtOne      = errors.New("the rank starts at 1")
+	ErrRepoUnknown          = errors.New("unknown repository")
 )
 
-// TopicSetInput is one `topic set`: the slug (normalized by the caller), the optional columns, and
-// the repository name to resolve exactly. A nil option never stood; an empty caption stands as empty.
+// The caller normalizes the slug. A nil option was not given; an empty caption is stored as empty.
 type TopicSetInput struct {
 	Slug     string
-	Caption  *string // libelle
-	Scope    *string // perimetre
-	Repo     *string // resolved to its id when it stands
-	Project  *string // projet_tracker
-	Keywords *string // mots_cles
+	Caption  *string
+	Scope    *string
+	Repo     *string
+	Project  *string
+	Keywords *string
 	By       string
 	Now      string
 }
 
-// TopicSetResult is what `topic set` answers: the topic, whether it was created, the columns the
-// update changed (in the order the reference writes them).
 type TopicSetResult struct {
 	ID       int64
 	Slug     string
@@ -49,9 +37,6 @@ type TopicSetResult struct {
 	Modified []string
 }
 
-// TopicSet creates or updates a topic (`sujet_poser`): an existing slug is updated with the given
-// columns only, journaled; a new slug needs a caption and is inserted traced. The repository of
-// `--repo` is resolved by its exact name, before any write.
 func (d *DB) TopicSet(ctx context.Context, in TopicSetInput) (TopicSetResult, error) {
 	var out TopicSetResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -74,8 +59,6 @@ func (d *DB) TopicSet(ctx context.Context, in TopicSetInput) (TopicSetResult, er
 	return out, err
 }
 
-// topicRepoValueOnConn resolves the repository of `--repo` by its exact name: its id, or nil when
-// the option never stood. An unknown name refuses (`ErrRepoUnknown`).
 func topicRepoValueOnConn(ctx context.Context, c *sql.Conn, repo *string) (any, error) {
 	if repo == nil || *repo == "" {
 		return nil, nil
@@ -90,8 +73,6 @@ func topicRepoValueOnConn(ctx context.Context, c *sql.Conn, repo *string) (any, 
 	return mustInt(row, "id"), nil
 }
 
-// topicSetChanges lists the columns the reference considers, in its order; the absent ones are left
-// out, the resolved repository last.
 func topicSetChanges(in TopicSetInput, depotValue any) []Field {
 	changes := []Field{}
 	if in.Caption != nil {
@@ -112,8 +93,6 @@ func topicSetChanges(in TopicSetInput, depotValue any) []Field {
 	return changes
 }
 
-// topicUpdateOnConn updates an existing topic with the given columns only, journaled; no column
-// given changes nothing.
 func (d *DB) topicUpdateOnConn(ctx context.Context, c *sql.Conn, in TopicSetInput,
 	existant map[string]any, changes []Field) (TopicSetResult, error) {
 	id := mustInt(existant, "id")
@@ -131,7 +110,6 @@ func (d *DB) topicUpdateOnConn(ctx context.Context, c *sql.Conn, in TopicSetInpu
 	return out, nil
 }
 
-// topicCreateOnConn inserts a new topic, traced; it needs a caption.
 func (d *DB) topicCreateOnConn(ctx context.Context, c *sql.Conn, in TopicSetInput,
 	changes []Field) (TopicSetResult, error) {
 	if in.Caption == nil || *in.Caption == "" {
@@ -145,9 +123,7 @@ func (d *DB) topicCreateOnConn(ctx context.Context, c *sql.Conn, in TopicSetInpu
 	return TopicSetResult{ID: id, Slug: in.Slug, Created: true}, nil
 }
 
-// TopicRepoSetInput is one `topic repo` link: the references as written, the rank as given (0 when
-// the option never stood), the reason, the stored source ("" when the option never stood) and the
-// owner's approval when the source demands it.
+// Rank 0 and source "" mean the option was not given; some sources demand the owner's approval.
 type TopicRepoSetInput struct {
 	TopicRef string
 	RepoRef  string
@@ -159,9 +135,7 @@ type TopicRepoSetInput struct {
 	Now      string
 }
 
-// TopicRepoSetResult is what `topic repo` answers: the topic and repository names, the rank (0 when
-// the link was conserved), and the outcome: conserved (the owner stated it, a weaker source keeps
-// it), wrote (a new version), or neither (nothing changed).
+// Rank is 0 when the link was conserved: the owner stated it and a weaker source does not replace it.
 type TopicRepoSetResult struct {
 	TopicSlug string
 	RepoName  string
@@ -170,9 +144,7 @@ type TopicRepoSetResult struct {
 	Wrote     bool
 }
 
-// TopicRepoSet links a topic to a repository (`sujet_depot`): the link is versioned; rank 1 also
-// makes the repository the primary one of the topic. A link the owner stated (`dit_titulaire`) is
-// kept against any weaker source.
+// A link the owner stated (`dit_titulaire`) is kept against any weaker source.
 func (d *DB) TopicRepoSet(ctx context.Context, in TopicRepoSetInput) (TopicRepoSetResult, error) {
 	var out TopicRepoSetResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -218,7 +190,7 @@ func (d *DB) TopicRepoSet(ctx context.Context, in TopicRepoSetInput) (TopicRepoS
 		if err != nil {
 			return err
 		}
-		if rang == 1 { // rank 1 makes the repository the primary one of the topic
+		if rang == 1 {
 			if _, err := d.updateTracedOnConn(ctx, c, "sujet", sujetID, in.By, in.ParoleID,
 				Field{Name: "depot_id", Value: repoID}); err != nil {
 				return err
@@ -230,7 +202,6 @@ func (d *DB) TopicRepoSet(ctx context.Context, in TopicRepoSetInput) (TopicRepoS
 	return out, err
 }
 
-// topicResolveOnConn resolves a topic reference exactly (`trouver_sujet`).
 func topicResolveOnConn(ctx context.Context, c *sql.Conn, ref string) (map[string]any, error) {
 	trimmed := strings.TrimSpace(ref)
 	var row map[string]any
@@ -250,8 +221,6 @@ func topicResolveOnConn(ctx context.Context, c *sql.Conn, ref string) (map[strin
 	return row, nil
 }
 
-// depotResolveOnConn resolves a repository reference (`_depot_par_nom`): a current depot by id, by
-// its name, else by its comparison key (`cle_depot`); none answers, DepotNotFoundError.
 func depotResolveOnConn(ctx context.Context, c *sql.Conn, ref string) (map[string]any, error) {
 	trimmed := strings.TrimSpace(ref)
 	var row map[string]any

@@ -2,7 +2,6 @@ package store
 
 import "testing"
 
-// Pure test of the failed-signal rule of welcome: no database is opened.
 func TestSignalFailedWithoutAWakeChannel(t *testing.T) {
 	never := map[string]any{"notify_ok": nil}
 	refused := map[string]any{"notify_ok": int64(0)}
@@ -22,7 +21,6 @@ func TestSignalFailedWithoutAWakeChannel(t *testing.T) {
 	}
 }
 
-// Pure test: a wake-up held for the next start waits, it has not failed.
 func TestSignalFailedIgnoresAHeldWakeup(t *testing.T) {
 	held := map[string]any{"notify_ok": nil, "notify_detail": "held: the previous wake command still runs"}
 	if signalFailed(held, false) || signalFailed(held, true) {

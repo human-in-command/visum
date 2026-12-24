@@ -1,5 +1,4 @@
-// `exchanges --conversation` (#911): one whole conversation, oldest first, with the same entries as the exchanges with
-// a person. Read-only. A sealed conversation answers as one that does not exist, and sealed messages are left out.
+// A sealed conversation answers as one that does not exist, and sealed messages are left out (#911).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -12,15 +11,13 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ExchangeConversation is the conversation of an exchanges answer.
 type ExchangeConversation struct {
 	ID    int64   `json:"id"`
 	Title *string `json:"title,omitempty"`
 	Type  string  `json:"type"`
 }
 
-// ConversationExchanges reads a conversation the caller has already resolved: every message, or those since the bound,
-// the last N of them when N is given or above core.ExchangeConversationMax otherwise.
+// The caller has already resolved the conversation.
 func (d *DB) ConversationExchanges(ctx context.Context, channelID int64, opts ExchangeOptions) (ExchangesResult, error) {
 	sealed, err := d.ChannelTargetSealed(ctx, channelID)
 	if err != nil {

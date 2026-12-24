@@ -1,8 +1,4 @@
-// The whole `to_know` block of `wakeup show` for one conversation (ported from `a_savoir` in `services_brief.py`):
-// the people, the rules, the general rules applied, the state, what may have been forgotten, and the one rule
-// signal to check, in the fixed order of the block, with the trace of what was shown. Read-only: nothing is
-// written here, the trace is returned for the caller to record once the acknowledgement is. Nothing calls this
-// yet.
+// The trace of what was shown is returned, not written: the caller records it once the acknowledgement is.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -14,24 +10,21 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// toCheckMoment is the moment a trace gives to the learning signal shown in the place of a rule.
 const toCheckMoment = "a_verifier"
 
-// ToKnowBlockOptions are the choices of one block.
 type ToKnowBlockOptions struct {
 	ToKnowOptions
 	EmbeddingModel string // the vector model of the near-duplicate rules, "" without one
 	WithCheck      bool   // the line of upkeep is asked until a block of the answer carries one
 }
 
-// ToKnowBlock is one block, the trace of what it showed, and the warnings of the parts it could not read.
 type ToKnowBlock struct {
 	Block    core.OrderedObject
 	Trace    []ruleTraceEntry
 	Warnings []string
 }
 
-// ToKnowBlock assembles the block of one situation: a part that cannot be read is left out with a warning.
+// A part that cannot be read is left out with a warning.
 func (d *DB) ToKnowBlock(ctx context.Context, sit ToKnowSituation, opts ToKnowBlockOptions, tr *core.Translator) ToKnowBlock {
 	base := d.ToKnowBase(ctx, sit, opts.ToKnowOptions, tr)
 	out := ToKnowBlock{Trace: base.Trace, Warnings: base.Warnings}
@@ -68,7 +61,6 @@ func (d *DB) ToKnowBlock(ctx context.Context, sit ToKnowSituation, opts ToKnowBl
 	return out
 }
 
-// toKnowCheck is `_a_verifier`: the line of upkeep about a rule just shown, and its key; "" when none.
 func (d *DB) toKnowCheck(ctx context.Context, trace []ruleTraceEntry, opts ToKnowBlockOptions, tr *core.Translator) (string, string, error) {
 	// the upkeep of the rules is the owner's, and its counts weigh what a reach does not show
 	if len(trace) == 0 || d.reach != nil {
@@ -105,7 +97,6 @@ func (d *DB) toKnowCheck(ctx context.Context, trace []ruleTraceEntry, opts ToKno
 	return core.ToCheckLine(signal, tr), signal.Key, nil
 }
 
-// toKnowRuleValues are the rules as the block shows them: what to do, whether it is still to sort, when it ends.
 func toKnowRuleValues(rules []BriefRuleLine) core.Value {
 	items := make([]core.Value, 0, len(rules))
 	for _, rule := range rules {

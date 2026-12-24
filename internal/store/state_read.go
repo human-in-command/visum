@@ -1,7 +1,5 @@
-// Read-only queries of `visum state` (ported from `services_etat.etat` and `etat_notes`), plus the
-// connector rights derived from the vault without a network call. Every method here only reads: the
-// depot was opened (and migrated) by the caller, no row is written, and no secret value ever leaves
-// this file — the rights reader answers validity, expiry, scope names and an error sentence only.
+// Every method here only reads, and no secret value ever leaves this file: the rights reader answers
+// validity, expiry, scope names and an error sentence only.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -16,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// StatePass is one collection pass row as `state` summarizes it (`passe_resume`).
 type StatePass struct {
 	ID        int64
 	Start     *string
@@ -27,7 +24,6 @@ type StatePass struct {
 	Errors    *string
 }
 
-// StateMandate is one active mandate row as `state` lists it.
 type StateMandate struct {
 	ID          int64
 	Title       *string
@@ -38,7 +34,6 @@ type StateMandate struct {
 	KeyID       *int64 // the client key it names (#797), nil for none
 }
 
-// StateWakeup is one open wake-up row as `state` lists it.
 type StateWakeup struct {
 	ID           int64
 	Reason       string
@@ -46,7 +41,6 @@ type StateWakeup struct {
 	Acknowledged bool
 }
 
-// StateSnapshot is everything `state` reads from the database in one pass.
 type StateSnapshot struct {
 	LastPass            *StatePass
 	RecentFailures      []StatePass
@@ -61,7 +55,6 @@ type StateSnapshot struct {
 	DBPath              string
 }
 
-// rowTextPtr reads a nullable text column of a rowMap row.
 func rowTextPtr(row map[string]any, column string) *string {
 	switch value := row[column].(type) {
 	case nil:
@@ -78,7 +71,6 @@ func rowTextPtr(row map[string]any, column string) *string {
 	}
 }
 
-// rowTextValue reads a text column, "" when NULL.
 func rowTextValue(row map[string]any, column string) string {
 	if text := rowTextPtr(row, column); text != nil {
 		return *text
@@ -86,7 +78,6 @@ func rowTextValue(row map[string]any, column string) string {
 	return ""
 }
 
-// rowIntValue reads an integer column, 0 when NULL or absent.
 func rowIntValue(row map[string]any, column string) int64 {
 	if n, ok := row[column].(int64); ok {
 		return n
@@ -94,7 +85,6 @@ func rowIntValue(row map[string]any, column string) int64 {
 	return 0
 }
 
-// passFromRow maps one passe row.
 func passFromRow(row map[string]any) StatePass {
 	return StatePass{
 		ID: rowIntValue(row, "id"), Start: rowTextPtr(row, "debut"), End: rowTextPtr(row, "fin"),
@@ -103,7 +93,6 @@ func passFromRow(row map[string]any) StatePass {
 	}
 }
 
-// StateSnapshot reads passes, failures, mandates, open wake-ups and the state settings.
 func (d *DB) StateSnapshot(ctx context.Context, nowISO string) (out StateSnapshot, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		rows, qerr := rowMap(ctx, c, "SELECT * FROM passe ORDER BY id DESC LIMIT 1")
@@ -195,7 +184,7 @@ func (d *DB) StateSnapshot(ctx context.Context, nowISO string) (out StateSnapsho
 	return d.reachStateSnapshot(out), nil
 }
 
-// DatabaseListPath is the file of the main database (`PRAGMA database_list`), "" for an in-memory base.
+// "" for an in-memory database.
 func (d *DB) DatabaseListPath(ctx context.Context) (path string, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		rows, qerr := rowMap(ctx, c, "PRAGMA database_list")
@@ -225,7 +214,6 @@ func (d *DB) DatabaseListPath(ctx context.Context) (path string, err error) {
 	return path, nil
 }
 
-// SendsSince counts real sends since an ISO instant (the write audit of `state`).
 func (d *DB) SendsSince(ctx context.Context, sinceISO string) (int64, error) {
 	var n int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -238,8 +226,7 @@ func (d *DB) SendsSince(ctx context.Context, sinceISO string) (int64, error) {
 	return n, nil
 }
 
-// ActiveAccountID is the id of the first candidate slug the database knows, 0 when none does
-// (`compte_actif` reads the legacy row then).
+// 0 when the database knows no candidate slug: the legacy row is read then.
 func (d *DB) ActiveAccountID(ctx context.Context, slugs []string) (int64, error) {
 	for _, slug := range slugs {
 		var id int64
@@ -257,8 +244,6 @@ func (d *DB) ActiveAccountID(ctx context.Context, slugs []string) (int64, error)
 	return 0, nil
 }
 
-// CursorSections is the set of sections of the cursors row read (`lire_curseurs`): the account row,
-// else the legacy row, else nothing.
 func (d *DB) CursorSections(ctx context.Context, system string, accountID int64) (map[string]bool, error) {
 	out := map[string]bool{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -306,7 +291,6 @@ func (d *DB) CursorSections(ctx context.Context, system string, accountID int64)
 	return out, nil
 }
 
-// StateNotesChat is one notes chat row of `state` (`etat_notes`).
 type StateNotesChat struct {
 	Ref           string
 	ChannelID     *int64
@@ -318,7 +302,6 @@ type StateNotesChat struct {
 	LastOwnerAt   *string
 }
 
-// NotesChatStates reads the notes chats of the configuration, in order.
 func (d *DB) NotesChatStates(ctx context.Context, system string, accountID int64, refs []string) ([]StateNotesChat, error) {
 	sections, err := d.CursorSections(ctx, system, accountID)
 	if err != nil {
@@ -376,7 +359,6 @@ func (d *DB) NotesChatStates(ctx context.Context, system string, accountID int64
 	return out, nil
 }
 
-// StateReactiveChannel is one channel in reactive mode whose window is open.
 type StateReactiveChannel struct {
 	ID            int64
 	Type          string
@@ -384,7 +366,6 @@ type StateReactiveChannel struct {
 	ReactiveUntil *string
 }
 
-// ReactiveChannels lists the channels in reactive mode, window open (`canaux_reactifs`).
 func (d *DB) ReactiveChannels(ctx context.Context, nowISO string) ([]StateReactiveChannel, error) {
 	out := []StateReactiveChannel{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -408,8 +389,8 @@ func (d *DB) ReactiveChannels(ctx context.Context, nowISO string) ([]StateReacti
 	return out, nil
 }
 
-// SendsOfReachSince are the real sends since sinceISO, whatever the reach, each saying whether the reach of this depot
-// holds it: the write audit of a key with a reach pairs the journal with all of them and counts its own.
+// All real sends, whatever the reach, each saying whether the reach holds it: the audit of a key with a reach
+// pairs the journal with all of them and counts only its own.
 func (d *DB) SendsOfReachSince(ctx context.Context, sinceISO string) ([]core.AuditSend, error) {
 	out := []core.AuditSend{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -425,5 +406,5 @@ func (d *DB) SendsOfReachSince(ctx context.Context, sinceISO string) ([]core.Aud
 	return out, nil
 }
 
-// auditSendsSQL reads `main.envoi` around the view of the reach, and asks the view which rows it keeps.
+// Reads `main.envoi` around the view of the reach on purpose, and asks the view which rows it keeps.
 const auditSendsSQL = "SELECT le, id IN (SELECT id FROM temp.envoi) AS in_reach FROM main.envoi WHERE simule=0 AND le>=?"

@@ -1,7 +1,4 @@
-// The native `register note` write (ported from `cmd_registre_noter` and `_reutiliser_ou_creer` of
-// `assistant/services_envoi.py`): one decision-log entry for a message that calls for a reply, even with no action.
-// The mode is locked in the same transaction as the write: due mandates are expired, the matrix is resolved for the
-// message, and the entry of the message that is still open is rewritten, or a new one is inserted.
+// The mode is locked in the same transaction as the write of the entry.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -14,8 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// RegisterNoteInput is one entry to write: the message, the stripped reply and the stored options (nil when none),
-// the judgment and its reason, and who writes.
 type RegisterNoteInput struct {
 	MessageID   int64
 	Text        *string
@@ -25,13 +20,11 @@ type RegisterNoteInput struct {
 	By          string
 	Now         string
 	DefaultMark string
-	// Action and ToneCheck serve a proposal: the entry is kept as a proposal ("propose") and carries the stored tone
-	// check. A register note leaves them empty: its action is "rien" and it stores no check.
+	// Set for a proposal only: empty, the action is "rien" and no tone check is stored.
 	Action    string
 	ToneCheck *string
 }
 
-// RegisterNoteResult is the id of the entry and the mode that was locked in it.
 type RegisterNoteResult struct {
 	ProposalID int64
 	Send       string
@@ -39,7 +32,6 @@ type RegisterNoteResult struct {
 	RuleID     *int64
 }
 
-// RegisterNote writes one entry of the decision log in one transaction. An unknown message is ErrMessageNotFound.
 func (d *DB) RegisterNote(ctx context.Context, in RegisterNoteInput) (RegisterNoteResult, error) {
 	defaultMark, err := checkedDefaultMark(in.DefaultMark)
 	if err != nil {
@@ -72,8 +64,6 @@ func (d *DB) RegisterNote(ctx context.Context, in RegisterNoteInput) (RegisterNo
 	return out, err
 }
 
-// lockMessageMode is `_mode` for a message: the due mandates expire, the matrix is resolved for the message's
-// contacts and explicit topic, then the owner-agreement and notes-chat rules apply.
 func (d *DB) lockMessageMode(ctx context.Context, c *sql.Conn, message, channel map[string]any, now,
 	defaultMark string) (core.SendMode, []core.SendInterlocutor, error) {
 	return d.lockMessageModeWith(ctx, c, message, channel, now, defaultMark,
@@ -82,11 +72,8 @@ func (d *DB) lockMessageMode(ctx context.Context, c *sql.Conn, message, channel 
 		})
 }
 
-// modeFinisher completes a resolved matrix mode for one message: the rules that depend on the message and the channel.
 type modeFinisher func(mode core.SendMode, channelType string, msg core.MessageForAuto, answeredAfter bool) core.SendMode
 
-// lockMessageModeWith is lockMessageMode with its own last step, for the commands whose mode carries more than the
-// register entry shows.
 func (d *DB) lockMessageModeWith(ctx context.Context, c *sql.Conn, message, channel map[string]any, now,
 	defaultMark string, finish modeFinisher) (core.SendMode, []core.SendInterlocutor, error) {
 	if _, err := d.expireDueMandatesOnConn(ctx, c, now); err != nil {
@@ -125,8 +112,6 @@ func (d *DB) lockMessageModeWith(ctx context.Context, c *sql.Conn, message, chan
 	return mode, interlocutors, nil
 }
 
-// reuseOrCreateEntry is `_reutiliser_ou_creer` for an action "nothing": the latest entry of the message that is
-// still open is rewritten (each changed field journalled), otherwise a new entry is inserted.
 func (d *DB) reuseOrCreateEntry(ctx context.Context, c *sql.Conn, message, channel map[string]any, mode core.SendMode,
 	interlocutors []core.SendInterlocutor, in RegisterNoteInput) (int64, error) {
 	values := []Field{
@@ -155,7 +140,7 @@ func (d *DB) reuseOrCreateEntry(ctx context.Context, c *sql.Conn, message, chann
 		if _, err := d.updateTracedOnConn(ctx, c, "proposition", id, in.By, 0, values...); err != nil {
 			return id, err
 		}
-		// The entry now says what this caller wrote: its creator is this caller's key, none without one. Not journaled.
+		// The creator is this caller's key, none without one. Not journaled.
 		_, err := c.ExecContext(ctx, "UPDATE main.proposition SET client_key_id=? WHERE id=?", nullInt64(d.keyCaller.ID), id)
 		return id, err
 	}
@@ -168,7 +153,6 @@ func (d *DB) reuseOrCreateEntry(ctx context.Context, c *sql.Conn, message, chann
 	return d.insertTracedOnConn(ctx, c, "proposition", in.By, 0, false, values...)
 }
 
-// entryRecipients is `_destinataires`: the names of the identified interlocutors, or the author of the message.
 func (d *DB) entryRecipients(ctx context.Context, c *sql.Conn, interlocutors []core.SendInterlocutor,
 	authorName string) (string, error) {
 	names := []string{}
@@ -187,7 +171,6 @@ func (d *DB) entryRecipients(ctx context.Context, c *sql.Conn, interlocutors []c
 	return core.RegisterRecipients(names, authorName), nil
 }
 
-// entryAction is the action of an entry of the decision log: "rien" unless the entry is a proposal.
 func entryAction(action string) string {
 	if action == "" {
 		return "rien" //nolint:misspell // stored action, shared with Python

@@ -1,10 +1,6 @@
-// The cut of a client key's reach on the depot's connection (#721). SetReach keeps the resolved reach on the depot;
-// every taking of the connection (readConn, tx) then makes sure the TEMP tables of the reach, the TEMP views that
-// shadow the conversation tables, and a TEMP copy of each view of the schema stand on it, before the first statement
-// of the caller runs. The views are checked at
-// each taking, so a connection the pool recycled is cut again before use, never read uncut. The store prepares no
-// statement ahead (every query is compiled at its call), and SQLite recompiles any statement after a schema change,
-// the TEMP schema included. Without a reach none of this runs.
+// The cut of a client key's reach (#721): TEMP tables, then TEMP views shadowing the tables and every view of the
+// schema, checked at each taking of the connection, so a recycled connection is never read uncut. Safe because the
+// store prepares no statement ahead and SQLite recompiles after any schema change, TEMP included.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -19,11 +15,9 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// The TEMP tables holding the resolved ids of a reach, and the conditions the views are made of. Each view reads its
-// table under the alias `t`; a child row is kept by a correlated EXISTS on its parent's primary key, never by a list
-// of every message in reach, so a query of one row stays one index lookup. Each test of a column against a set of
-// ids carries a unary `+`: SQLite must not drive an index from the set (one probe per conversation in reach, rows
-// fetched out of order) where the query it cuts scans the table in order, which made the cut four times slower.
+// A child row is kept by a correlated EXISTS on its parent's key, never by a list of every message in reach, and
+// each test of a column against a set of ids carries a unary `+`: SQLite must not drive an index from the set
+// (rows out of order, four times slower).
 const (
 	reachSpaceTable   = "visum_reach_espace"
 	reachAccountTable = "visum_reach_compte"
@@ -44,34 +38,28 @@ const (
 	reachAccounts = "(SELECT id FROM temp." + reachAccountTable + ")"
 )
 
-// messageInReach keeps a row whose message column names a message of a conversation in reach.
 func messageInReach(column string) string {
 	return "EXISTS (SELECT 1 FROM main.message m WHERE m.id=" + column + " AND +m.canal_id IN " + reachChannels + ")"
 }
 
-// proposalInReach keeps a row whose proposal column names a proposal of a conversation in reach.
 func proposalInReach(column string) string {
 	return "EXISTS (SELECT 1 FROM main.proposition p WHERE p.id=" + column + " AND " + channelUnsealed("p.canal_id") +
 		" AND " + unnamed("p.id", reachNamedProposalTable) + " AND (+p.canal_id IN " + reachChannels + " OR (p.canal_id IS NULL AND " + messageInReach("p.message_id") + ")))"
 }
 
-// participantUnsealed keeps a participant row that names no sealed person, by card or by address.
 func participantUnsealed(card string) string {
 	return "(" + card + " IS NULL OR +" + card + " NOT IN (SELECT id FROM temp." + reachSealedTable + "))"
 }
 
-// addressUnsealed keeps a row whose address is not one of a sealed person.
 func addressUnsealed(column string) string {
 	return "COALESCE(lower(" + column + "),'') NOT IN (SELECT adresse FROM temp." + reachSealedAddressTable + ")"
 }
 
-// channelUnsealed keeps a row whose conversation is not a sealed one: the owner's text to a person sealed for reading
-// is not for a key with a reach.
+// The owner's text to a person sealed for reading is not for a key with a reach.
 func channelUnsealed(column string) string {
 	return "COALESCE(" + column + ",0) NOT IN (SELECT id FROM temp." + reachSealedChannelTable + ")"
 }
 
-// unnamed keeps a row that is not in one of the tables of rows naming a sealed person.
 func unnamed(column, table string) string {
 	return "+" + column + " NOT IN (SELECT id FROM temp." + table + ")"
 }
@@ -158,14 +146,12 @@ var reachViews = []reachView{
 	{"passe", "+t.compte_id IN " + reachAccounts},
 	{"collection_gap", "+t.account_id IN " + reachAccounts},
 	{"collection_gap_wakeup", messageInReach("t.message_id")},
-	// a log entry about a message follows that message, and one without a message its case; one about neither is the
-	// owner's own
+	// A log entry follows its message, one without a message its case; one about neither is the owner's own.
 	{"journal", messageInReach("t.message_id") +
 		" OR (t.message_id IS NULL AND +t.dossier_id IN (SELECT dossier_id FROM temp.message WHERE dossier_id IS NOT NULL))"},
 	{"journal_personne", "+t.journal_id IN (SELECT id FROM temp.journal)"},
 }
 
-// ReachShadowedTables lists the tables a reach shadows, in order, for the tests and the reference.
 func ReachShadowedTables() []string {
 	out := make([]string, len(reachViews))
 	for i, v := range reachViews {
@@ -174,8 +160,6 @@ func ReachShadowedTables() []string {
 	return out
 }
 
-// reachInstallStatements are the statements that cut one connection to a reach: the TEMP tables of ids, filled,
-// then one TEMP view per shadowed table, each reading `main` explicitly. Pure.
 func reachInstallStatements(r *core.Reach) []string {
 	stmts := []string{}
 	for _, set := range []struct {
@@ -206,7 +190,7 @@ func reachInstallStatements(r *core.Reach) []string {
 	return stmts
 }
 
-// idInserts fills a TEMP table of ids, 500 to a statement. The ids are integers the store read: no user text.
+// The ids are integers the store read: no user text.
 func idInserts(table string, ids []int64) []string {
 	var out []string
 	for start := 0; start < len(ids); start += 500 {
@@ -220,7 +204,6 @@ func idInserts(table string, ids []int64) []string {
 	return out
 }
 
-// reachDropStatements remove whatever part of a cut stands on a connection, before it is installed again.
 func reachDropStatements() []string {
 	views := installedReachViews(true)
 	stmts := make([]string, 0, len(views)+6)
@@ -236,9 +219,8 @@ func reachDropStatements() []string {
 	return stmts
 }
 
-// SetReach cuts every later read of this depot to a key's resolved reach, installing the cut on the connection at
-// once so a failure surfaces at the gate. memory cuts the cases and styles too (reach_memory.go). A nil reach changes
-// nothing: open mode, a key without a reach.
+// SetReach installs the cut at once so a failure surfaces at the gate. memory cuts the cases and styles too
+// (reach_memory.go). A nil reach changes nothing: open mode, a key without a reach.
 func (d *DB) SetReach(ctx context.Context, r *core.Reach, memory bool) error {
 	if r == nil {
 		return nil
@@ -247,14 +229,12 @@ func (d *DB) SetReach(ctx context.Context, r *core.Reach, memory bool) error {
 	return d.readConn(ctx, func(*sql.Conn) error { return nil })
 }
 
-// Reach is the reach this depot is cut to, nil when unrestricted.
+// nil when unrestricted.
 func (d *DB) Reach() *core.Reach { return d.reach }
 
-// reachMarkerTable is created last by an installation: a connection without it is cut again from scratch.
+// Created last by an installation: a connection without it is cut again from scratch.
 const reachMarkerTable = "visum_reach_installed"
 
-// ensureReachOnConn makes sure the cut of the depot's reach stands on a connection just taken: every view in place,
-// or the whole cut installed again. Nothing without a reach.
 func (d *DB) ensureReachOnConn(ctx context.Context, c *sql.Conn) error {
 	if d.reach == nil {
 		return nil
@@ -279,10 +259,8 @@ func (d *DB) ensureReachOnConn(ctx context.Context, c *sql.Conn) error {
 	return d.installReachOnConn(ctx, c)
 }
 
-// installReachOnConn drops whatever part of a cut stands on the connection and installs it whole: the TEMP tables
-// of ids, the TEMP views over the tables, then a TEMP copy of every view of the schema. A view of `main` reads the
-// tables of `main` whatever TEMP object shadows them; its TEMP copy, holding the same text, reads the shadowing
-// views instead. The marker table comes last.
+// A view of `main` reads the tables of `main` whatever TEMP object shadows them, so each gets a TEMP copy that
+// reads the shadowing views. The marker table comes last.
 func (d *DB) installReachOnConn(ctx context.Context, c *sql.Conn) error {
 	mainViews, err := rowMap(ctx, c, "SELECT name, sql FROM main.sqlite_master WHERE type='view' ORDER BY name")
 	if err != nil {
@@ -321,7 +299,6 @@ func (d *DB) installReachOnConn(ctx context.Context, c *sql.Conn) error {
 	return nil
 }
 
-// tempViewCopy turns the stored text of a view of `main` into the same view created TEMP. Pure.
 func tempViewCopy(stored string) (string, bool) {
 	text := strings.TrimSpace(stored)
 	const prefix = "CREATE VIEW "
@@ -340,9 +317,8 @@ func quotedNames(names []string) string {
 	return strings.Join(quoted, ",")
 }
 
-// writeTarget is the table a write names. Without a reach, the table itself, as before. Under a reach, the shadowed
-// table would refuse the write (a view), so the write names `main.<table>`: only for a row the caller has just read
-// through the cut (the update helpers read the row first), or a row whose parent requireInReachOnConn checked.
+// Under a reach the view would refuse a write, so it names `main.<table>`: only for a row the caller has just
+// read through the cut, or one whose parent requireInReachOnConn checked.
 func (d *DB) writeTarget(table string) string {
 	if d.reach == nil {
 		return table
@@ -350,8 +326,7 @@ func (d *DB) writeTarget(table string) string {
 	return "main." + table
 }
 
-// requireInReachOnConn checks, under a reach, that a row is visible through the cut before a write touches it or
-// adds a child to it: a row outside the reach answers ErrRowNotFound, as a missing one. Nothing without a reach.
+// A row outside the reach answers ErrRowNotFound, as a missing one, so it is not disclosed.
 func (d *DB) requireInReachOnConn(ctx context.Context, c *sql.Conn, table string, id int64) error {
 	if d.reach == nil {
 		return nil
@@ -369,24 +344,16 @@ func (d *DB) requireInReachOnConn(ctx context.Context, c *sql.Conn, table string
 	return nil
 }
 
-// reachLink is one parent a new row hangs from under a reach: the column that names it, its table, and whether the
-// column may stay empty.
 type reachLink struct {
 	column, parent string
 	optional       bool
 }
 
-// reachConversationLinks are the parents of a row written in a conversation: the conversation, required, and the
-// message or the event it is about when it names one.
 var reachConversationLinks = []reachLink{{"canal_id", "canal", false}, {"message_id", "message", true},
 	{"evenement_id", "evenement", true}}
 
-// reachInsertParents are the shadowed tables a key with a reach may add rows to (#721, #794), each with the parents
-// the new row hangs from: an attachment listed or moved at the source hangs from its message, a written copy from
-// its attachment, a send, a pre-flight and a proposal from their conversation, the conversation of a new mail or of
-// an agenda from its account. The writes over the owner's memory (#799) add an alias or an identity to its person; a new
-// case hangs from no row, its message being checked by requireCaseSource and CaseOpen. An insert into any other shadowed
-// table under a reach meets the view and fails.
+// The shadowed tables a key with a reach may add rows to (#721, #794, #799), each with the parents the new row
+// hangs from, checked in reach. An insert into any other shadowed table under a reach meets the view and fails.
 var reachInsertParents = map[string][]reachLink{
 	"piece":         {{"message_id", "message", false}},
 	"piece_fichier": {{"piece_id", "piece", false}},
@@ -410,14 +377,12 @@ var reachInsertParents = map[string][]reachLink{
 	"canal_membre": {{"canal_id", "canal", false}},
 }
 
-// reachParent is one row a new row hangs from.
 type reachParent struct {
 	table string
 	id    int64
 }
 
-// reachParentsOf names the parents an insert into a table of reachInsertParents must find inside the reach: a
-// required one that is null or absent, or a value that is not an id, refuses the insert. Pure.
+// A required parent that is null or absent, or a value that is not an id, refuses the insert.
 func reachParentsOf(table string, values []Field) ([]reachParent, error) {
 	out := []reachParent{}
 	for _, link := range reachInsertParents[table] {
@@ -442,8 +407,7 @@ func reachParentsOf(table string, values []Field) ([]reachParent, error) {
 	return out, nil
 }
 
-// reachInsertTargetOnConn is the table an insert names: the table itself without a reach; under a reach, for a table
-// of reachInsertParents, `main.<table>` once every parent the new row names is checked inside the reach.
+// Under a reach, `main.<table>` only once every parent the new row names is checked inside the reach.
 func (d *DB) reachInsertTargetOnConn(ctx context.Context, c *sql.Conn, table string, values []Field) (string, error) {
 	if _, ok := reachInsertParents[table]; d.reach == nil || !ok {
 		return table, nil
@@ -460,8 +424,8 @@ func (d *DB) reachInsertTargetOnConn(ctx context.Context, c *sql.Conn, table str
 	return "main." + table, nil
 }
 
-// reachAdmitConversationOnConn brings a conversation this call just created, under an account of the reach, into the
-// cut: the rows that hang from it are written in the same call.
+// Brings a conversation this call just created under an account of the reach into the cut: rows hanging from it
+// are written in the same call.
 func (d *DB) reachAdmitConversationOnConn(ctx context.Context, c *sql.Conn, id int64) error {
 	if d.reach == nil {
 		return nil

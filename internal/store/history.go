@@ -1,8 +1,5 @@
-// The storage of the historical backfill (ported from the cursor and page half of
-// `assistant/historique.py`): the cursors of its sources (the exact JSON shape the reference stores, so a run
-// started by one implementation resumes on the other), the status of those cursors, and the write of one page —
-// channels, messages stored as closed with the history reason, recipients and the cursor of the page, all in one
-// transaction, rolled back on a dry run. No wake-up is ever planned: what the backfill stores is closed.
+// The cursors keep the exact JSON shape of the Python reference: a run started by one implementation resumes on the
+// other. A backfill page plans no wake-up: its messages are stored closed.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -17,11 +14,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// historySystemName is the cursor system of the backfill.
 const historySystemName = core.HistorySystem //nolint:misspell // stored system name shared with Python
 
-// ReadHistoryCursor reads one saved cursor of a source: nil when there is none or it does not parse
-// (`lire_curseur`).
 func (d *DB) ReadHistoryCursor(ctx context.Context, key string) (*core.HistoryCursor, error) {
 	raw, found, err := d.GetCursor(ctx, historySystemName, key, 0)
 	if err != nil || !found {
@@ -34,7 +28,6 @@ func (d *DB) ReadHistoryCursor(ctx context.Context, key string) (*core.HistoryCu
 	return &cursor, nil
 }
 
-// WriteHistoryCursor saves one cursor of a source outside the write of a page (the unreadable 403 mark).
 func (d *DB) WriteHistoryCursor(ctx context.Context, key string, cursor core.HistoryCursor, nowISO string) error {
 	encoded, err := json.Marshal(cursor)
 	if err != nil {
@@ -43,8 +36,7 @@ func (d *DB) WriteHistoryCursor(ctx context.Context, key string, cursor core.His
 	return d.SetCursor(ctx, historySystemName, key, string(encoded), 0)
 }
 
-// HistoryStatus is the read-only status of the cursors of the backfill (`etat_curseurs`): the sources by state,
-// the messages read and inserted, and the instant the latest cursor was written ("" when there is none).
+// The instant of the latest written cursor is "" when there is none.
 type HistoryStatus struct {
 	Sources  int
 	ByState  map[string]int
@@ -53,7 +45,6 @@ type HistoryStatus struct {
 	Updated  string
 }
 
-// HistoryStatusOf reads the status of the cursors of the backfill, a pure read.
 func (d *DB) HistoryStatusOf(ctx context.Context) (HistoryStatus, error) {
 	out := HistoryStatus{ByState: map[string]int{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -90,8 +81,7 @@ func (d *DB) HistoryStatusOf(ctx context.Context) (HistoryStatus, error) {
 	return out, err
 }
 
-// LastCompletePassStart is the start of the last successful pass of a system (`_derniere_passe`): complete
-// mails or Teams, never a dry run, "" when there was none.
+// Complete mail or Teams passes only, never a dry run; "" when there was none.
 func (d *DB) LastCompletePassStart(ctx context.Context, system string) (string, error) {
 	var start sql.NullString
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -103,9 +93,7 @@ func (d *DB) LastCompletePassStart(ctx context.Context, system string) (string, 
 	return start.String, err
 }
 
-// HistoryAccountIDs resolves the row ids of one configured account by slug, a pure read for the runs whose
-// space upsert is skipped (`--dry-run`, the reference reads its account row there too): ok is false when the
-// account has no row yet.
+// A pure read for `--dry-run`, which skips the space upsert: ok is false while the account has no row.
 func (d *DB) HistoryAccountIDs(ctx context.Context, slug string) (accountID, spaceID int64, ok bool, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		row, rerr := oneRow(ctx, c, "SELECT id, espace_id FROM compte WHERE slug=?", slug)
@@ -118,7 +106,6 @@ func (d *DB) HistoryAccountIDs(ctx context.Context, slug string) (accountID, spa
 	return accountID, spaceID, ok, err
 }
 
-// HistoryPageWrite is one page of one source of the backfill, ready to be written.
 type HistoryPageWrite struct {
 	System             string
 	AccountID          *int64
@@ -145,7 +132,6 @@ type HistoryPageWrite struct {
 	SetAside []core.CollectionGap
 }
 
-// HistoryPageCounts is what the write of one page answered.
 type HistoryPageCounts struct {
 	Inserted       int
 	AlreadyKnown   int
@@ -155,9 +141,7 @@ type HistoryPageCounts struct {
 	PersonsCreated int
 }
 
-// WriteHistoryPage writes one page in ONE transaction (`_ecrire_page`): the channels, the messages stored as
-// closed with the history reason, their recipients, and the cursor that describes the page — a resume stands at
-// the page, so at the message: the insertion is idempotent. A dry run writes nothing at all.
+// One transaction. A resume stands at the page, so the insertion is idempotent. A dry run writes nothing.
 func (d *DB) WriteHistoryPage(ctx context.Context, in HistoryPageWrite) (HistoryPageCounts, error) {
 	var result IngestResult
 	seedReason := core.HistoryCloseReason
@@ -185,8 +169,7 @@ func (d *DB) WriteHistoryPage(ctx context.Context, in HistoryPageWrite) (History
 			}
 		}
 		if in.CursorKey != "" && !in.DryRun {
-			// the cursor counts the page it describes: its inserted total takes this page in before it is
-			// saved (`curseur(compte)` in the reference writes after adding `compte["inseres"]`).
+			// The inserted total takes this page in before the cursor is saved, as the reference does.
 			in.Cursor.Inserted += result.Counts.Inserted
 			encoded, merr := json.Marshal(in.Cursor)
 			if merr != nil {
@@ -207,7 +190,6 @@ func (d *DB) WriteHistoryPage(ctx context.Context, in HistoryPageWrite) (History
 	return historyPageCountsOf(result), nil
 }
 
-// historyPageCountsOf maps the ingest answer to the counts of a page.
 func historyPageCountsOf(result IngestResult) HistoryPageCounts {
 	return HistoryPageCounts{
 		Inserted: result.Counts.Inserted, AlreadyKnown: result.Counts.AlreadyKnown, Moved: result.Counts.Moved,
@@ -215,8 +197,6 @@ func historyPageCountsOf(result IngestResult) HistoryPageCounts {
 	}
 }
 
-// ResolveHistoryPerson resolves one `--person` of the backfill (`resoudre_personne`): by id, by slug, or by one
-// unambiguous name match. A person nothing names is refused with the catalogue code of the reference.
 func (d *DB) ResolveHistoryPerson(ctx context.Context, ref string, tr *core.Translator) (int64, error) {
 	row, _, err := d.resolvePerson(ctx, ref)
 	if err != nil {
@@ -238,7 +218,6 @@ func (d *DB) ResolveHistoryPerson(ctx context.Context, ref string, tr *core.Tran
 	return mustInt(row, "id"), nil
 }
 
-// FixSentSenders corrects the senders of the mails the owner sent (the received copies of them, `corriger_emetteurs_envoyes`).
 func (d *DB) FixSentSenders(ctx context.Context) (int, error) {
 	var corrected int
 	err := d.tx(ctx, func(c *sql.Conn) error {

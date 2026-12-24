@@ -1,7 +1,4 @@
-// Read-only queries of `collection state` (ported from `couverture_comptes` and `cmd_etat` of
-// `assistant/services_collecte.py`, with `canaux_chauds`, `canaux_reactifs` and `echecs_en_tete`
-// of `assistant/collecte.py`): the recent passes, the hot and reactive channels, the open wake-up
-// count and the account coverage. Every method here only reads.
+// Every method here only reads.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -12,7 +9,6 @@ import (
 	"fmt"
 )
 
-// CollectionPass is one `passe` row as `collection state` lists it.
 type CollectionPass struct {
 	ID        int64
 	Start     *string
@@ -23,15 +19,12 @@ type CollectionPass struct {
 	Errors    *string
 }
 
-// StateHotChannel is one channel whose hot window is open (`canaux_chauds`).
 type StateHotChannel struct {
 	ID       int64
 	Type     string
 	HotUntil *string
 }
 
-// CoverageAccount is one active account with the instant of its oldest stored message
-// (`couverture_comptes`).
 type CoverageAccount struct {
 	Account       string
 	Provider      string
@@ -39,7 +32,6 @@ type CoverageAccount struct {
 	MessagesCount int64
 }
 
-// RecentCollectionPasses lists the recent passes, newest first.
 func (d *DB) RecentCollectionPasses(ctx context.Context, limit int64) ([]CollectionPass, error) {
 	out := []CollectionPass{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -62,7 +54,6 @@ func (d *DB) RecentCollectionPasses(ctx context.Context, limit int64) ([]Collect
 	return out, nil
 }
 
-// HotChannels lists the channels whose hot window is open (`canaux_chauds`).
 func (d *DB) HotChannels(ctx context.Context, nowISO string) ([]StateHotChannel, error) {
 	out := []StateHotChannel{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -85,7 +76,6 @@ func (d *DB) HotChannels(ctx context.Context, nowISO string) ([]StateHotChannel,
 	return out, nil
 }
 
-// OpenWakeupCount counts the wake-ups not acknowledged yet.
 func (d *DB) OpenWakeupCount(ctx context.Context) (int64, error) {
 	var n int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -102,9 +92,6 @@ func (d *DB) OpenWakeupCount(ctx context.Context) (int64, error) {
 	return n, nil
 }
 
-// AccountCoverage gives every active account the instant of its oldest stored message
-// (`couverture_comptes`, without filters). With no account row at all, the inherited channels
-// without any account are listed by system instead.
 func (d *DB) AccountCoverage(ctx context.Context) ([]CoverageAccount, error) {
 	out := []CoverageAccount{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -144,7 +131,6 @@ func (d *DB) AccountCoverage(ctx context.Context) ([]CoverageAccount, error) {
 	return out, nil
 }
 
-// coverageFromRow maps one coverage row.
 func coverageFromRow(row map[string]any) CoverageAccount {
 	return CoverageAccount{
 		Account: rowTextValue(row, "compte"), Provider: rowTextValue(row, "provider"),

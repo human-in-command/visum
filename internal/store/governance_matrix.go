@@ -1,7 +1,4 @@
-// Reading the send matrix (ported from `assistant/services_regles.py`): the active matrix
-// as it stands at an instant, and the explained resolution of `mode show`. Entity
-// references resolve exactly as the Python finders do. Strictly read-only: an expired
-// mandate drops out of the picture without a line being written.
+// Strictly read-only: an expired mandate drops out of the picture without a line being written.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -19,20 +16,13 @@ import (
 )
 
 var (
-	// ErrGovernanceEntityNotFound refuses a channel, person or topic reference that resolves
-	// to nobody (`introuvable`).
-	ErrGovernanceEntityNotFound = errors.New("entity not found")
-	// ErrGovernanceEntityAmbiguous refuses a reference several entities answer to
-	// (`reference_ambigue`).
+	ErrGovernanceEntityNotFound  = errors.New("entity not found")
 	ErrGovernanceEntityAmbiguous = errors.New("ambiguous entity")
-	// ErrInvalidChannelType refuses a channel type outside the known ones.
-	ErrInvalidChannelType = errors.New("unknown channel type")
+	ErrInvalidChannelType        = errors.New("unknown channel type")
 )
 
-// validChannelTypes are the channel types `mode show` accepts.
 var validChannelTypes = []string{"conversation_mail", "chat_1a1", "chat_groupe", "canal_equipe", "notes", "agenda"}
 
-// governanceNow is the reading instant: the caller's, or the depot clock's.
 func (d *DB) governanceNow(now string) string {
 	if now != "" {
 		return now
@@ -40,7 +30,7 @@ func (d *DB) governanceNow(now string) string {
 	return d.nowISO()
 }
 
-// checkedDefaultMark validates a configured default mark, empty for the coded one.
+// An empty mark stands for the coded one.
 func checkedDefaultMark(value string) (string, error) {
 	mark, err := core.CheckedDefaultMark(value)
 	if err != nil {
@@ -49,7 +39,6 @@ func checkedDefaultMark(value string) (string, error) {
 	return mark, nil
 }
 
-// sendRuleFromRow maps one v_matrice row (with its mandate commitment) to a pure rule.
 func sendRuleFromRow(row map[string]any) core.SendRule {
 	return core.SendRule{
 		ID:                mustInt(row, "id"),
@@ -73,7 +62,7 @@ func sendRuleFromRow(row map[string]any) core.SendRule {
 	}
 }
 
-// sendRules reads the matrix at now on a read connection as pure rules, the lines that count for the caller only.
+// Only the lines that count for the caller.
 func (d *DB) sendRules(ctx context.Context, now string) ([]core.SendRule, error) {
 	var rules []core.SendRule
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -87,7 +76,6 @@ func (d *DB) sendRules(ctx context.Context, now string) ([]core.SendRule, error)
 	return rules, nil
 }
 
-// MatrixLine is one row of `mode matrix`, with its group members when it names a group.
 type MatrixLine struct {
 	ID            int64    `json:"id"`
 	Send          string   `json:"send"`
@@ -104,27 +92,24 @@ type MatrixLine struct {
 	Topic         *string  `json:"topic"`
 }
 
-// DefaultMode is the coded mode when no rule matches.
 type DefaultMode struct {
 	Send string `json:"send"`
 	Mark string `json:"mark"`
 }
 
-// ModeMatrixResult is the answer of `mode matrix`.
 type ModeMatrixResult struct {
 	Lines           []MatrixLine `json:"lines"`
 	Total           int          `json:"total"`
 	DefaultIfNoRule DefaultMode  `json:"default_if_no_rule"`
 }
 
-// ModeMatrixOptions is the read of `mode matrix`.
 type ModeMatrixOptions struct {
 	Now         string
 	DefaultMark string
 	Location    *time.Location
 }
 
-// ModeMatrix is `mode matrix` (cmd_mode_matrice): the active lines that count for the caller, expired mandates out.
+// Only the active lines that count for the caller; expired mandates are out.
 func (d *DB) ModeMatrix(ctx context.Context, opts ModeMatrixOptions) (ModeMatrixResult, error) {
 	now := d.governanceNow(opts.Now)
 	defMark, err := checkedDefaultMark(opts.DefaultMark)
@@ -170,7 +155,6 @@ func (d *DB) ModeMatrix(ctx context.Context, opts ModeMatrixOptions) (ModeMatrix
 	return result, nil
 }
 
-// groupMemberNames answers the names of a group, in the membership listing order.
 func groupMemberNames(ctx context.Context, c *sql.Conn, groupID int64) ([]string, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT pe.nom FROM groupe_membre gm JOIN personne pe ON pe.id=gm.personne_id "+
@@ -185,17 +169,13 @@ func groupMemberNames(ctx context.Context, c *sql.Conn, groupID int64) ([]string
 	return names, nil
 }
 
-// governanceEntity is one candidate a finder answers with.
 type governanceEntity struct {
 	ID   int64
 	Name string
 }
 
-// GovernanceEntityError is a refused entity reference (`_unique` of the reference): its kind
-// ("channel", "person" or "topic"), the reference as written, and, when several answer, the
-// "#id name" candidates (at most six). It matches ErrGovernanceEntityNotFound or
-// ErrGovernanceEntityAmbiguous under errors.Is, so callers read the kind and candidates while
-// existing checks keep working.
+// It matches ErrGovernanceEntityNotFound or ErrGovernanceEntityAmbiguous under errors.Is,
+// so callers read the kind and candidates while existing checks keep working.
 type GovernanceEntityError struct {
 	Kind       string
 	Ref        string
@@ -217,7 +197,6 @@ func (e *GovernanceEntityError) Is(target error) bool {
 	return target == ErrGovernanceEntityNotFound
 }
 
-// uniqueGovernanceEntity refuses zero or several candidates the way the Python `_unique` does.
 func uniqueGovernanceEntity(kind string, candidates []governanceEntity, ref string) (governanceEntity, error) {
 	if len(candidates) == 0 {
 		return governanceEntity{}, &GovernanceEntityError{Kind: kind, Ref: ref}
@@ -244,7 +223,6 @@ func entityName(row map[string]any, keys ...string) string {
 	return ""
 }
 
-// findGovernanceChannel resolves a channel reference: id, external reference, title part.
 func findGovernanceChannel(ctx context.Context, c *sql.Conn, ref *string) (map[string]any, error) {
 	if ref == nil {
 		return nil, nil
@@ -294,7 +272,6 @@ func findGovernanceChannel(ctx context.Context, c *sql.Conn, ref *string) (map[s
 	return nil, fmt.Errorf("%w: channel %q not found", ErrGovernanceEntityNotFound, text)
 }
 
-// findGovernancePerson resolves a person reference: id, slug, exact name, exact alias.
 func findGovernancePerson(ctx context.Context, c *sql.Conn, ref *string) (map[string]any, error) {
 	if ref == nil {
 		return nil, nil
@@ -350,7 +327,6 @@ func findGovernancePerson(ctx context.Context, c *sql.Conn, ref *string) (map[st
 	return nil, fmt.Errorf("%w: person %q not found", ErrGovernanceEntityNotFound, text)
 }
 
-// findGovernanceTopic resolves a topic reference: id, slug, exact caption.
 func findGovernanceTopic(ctx context.Context, c *sql.Conn, ref *string) (map[string]any, error) {
 	if ref == nil {
 		return nil, nil
@@ -397,7 +373,6 @@ func findGovernanceTopic(ctx context.Context, c *sql.Conn, ref *string) (map[str
 	return nil, fmt.Errorf("%w: topic %q not found", ErrGovernanceEntityNotFound, text)
 }
 
-// governanceGroupIDs answers the groups a person currently belongs to.
 func governanceGroupIDs(ctx context.Context, c *sql.Conn, personID *int64) ([]int64, error) {
 	if personID == nil {
 		return []int64{}, nil
@@ -416,9 +391,7 @@ func governanceGroupIDs(ctx context.Context, c *sql.Conn, personID *int64) ([]in
 	return ids, nil
 }
 
-// governanceInterlocutors answers the contacts of a channel for the matrix (`interlocuteurs`): the author of the
-// message when there is one and the owner is not them, then, in a group or team chat or when nobody is known yet,
-// the known members of the channel, the owner aside; one unidentified contact when nobody is known.
+// The owner is never a contact; one unidentified contact stands when nobody is known.
 func governanceInterlocutors(ctx context.Context, c *sql.Conn, channel map[string]any,
 	authorID *int64) ([]core.SendInterlocutor, error) {
 	ids := []int64{}
@@ -450,7 +423,6 @@ func governanceInterlocutors(ctx context.Context, c *sql.Conn, channel map[strin
 	return interlocutorsOf(ctx, c, ids)
 }
 
-// addContact appends a person to the contacts unless they are there already or are the owner.
 func addContact(ctx context.Context, c *sql.Conn, ids []int64, pid int64) ([]int64, error) {
 	for _, id := range ids {
 		if id == pid {
@@ -467,7 +439,7 @@ func addContact(ctx context.Context, c *sql.Conn, ids []int64, pid int64) ([]int
 	return ids, nil
 }
 
-// interlocutorsOf gives each person their current groups; no person is one unidentified contact.
+// No person means one unidentified contact.
 func interlocutorsOf(ctx context.Context, c *sql.Conn, ids []int64) ([]core.SendInterlocutor, error) {
 	if len(ids) == 0 {
 		return []core.SendInterlocutor{{PersonID: nil, Groups: []int64{}}}, nil

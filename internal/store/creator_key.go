@@ -1,5 +1,4 @@
-// The creating key of a pre-flight, a proposal or a send (#796): the depot names it on every row it inserts in one of
-// those tables, so that no writer of one can forget it.
+// The depot names the creating key (#796) on every insert, so that no writer can forget it.
 
 package store
 
@@ -14,15 +13,11 @@ import (
 
 const creatorKeyColumn = "client_key_id"
 
-// creatorKeyTables are the tables whose rows record the client key that created them.
 var creatorKeyTables = []string{"preflight", "proposition", "envoi"}
 
-// SetCallerKey names the client key that authenticated the call, the zero value without one: the creator of the
-// pre-flights, proposals and sends this depot inserts, and who their use is checked against. tr words the refusals.
+// The zero value is a call without a client key. tr words the refusals.
 func (d *DB) SetCallerKey(by core.KeyCaller, tr *core.Translator) { d.keyCaller, d.keyTr = by, tr }
 
-// withCreatorKey is the values of an insert into table, with the creating key when the table records it and a key
-// authenticated the call. Pure.
 func withCreatorKey(table string, callerKey int64, values []Field) []Field {
 	if callerKey == 0 || !slices.Contains(creatorKeyTables, table) {
 		return values
@@ -30,8 +25,7 @@ func withCreatorKey(table string, callerKey int64, values []Field) []Field {
 	return append(slices.Clip(values), Field{Name: creatorKeyColumn, Value: callerKey})
 }
 
-// creatorOnConn is the creating key of a pre-flight or a proposal, found false when the row is not there. It reads
-// `main`: a reach decides what a key sees, not whose row it is.
+// It reads `main`: a reach decides what a key sees, not whose row it is.
 func creatorOnConn(ctx context.Context, c *sql.Conn, row core.Designation) (core.RowCreator, bool, error) {
 	if row.Table != core.OwnedPreflight && row.Table != core.OwnedProposal {
 		return core.RowCreator{}, false, fmt.Errorf("no creating key to read on %q", row.Table)
@@ -45,8 +39,7 @@ func creatorOnConn(ctx context.Context, c *sql.Conn, row core.Designation) (core
 	return core.RowCreator{KeyID: id, Label: rowString(found, "label")}, true, nil
 }
 
-// rowShownOnConn says whether the reach of the call shows a pre-flight or a proposal, read through the cut. Always
-// without a reach.
+// Always true without a reach.
 func (d *DB) rowShownOnConn(ctx context.Context, c *sql.Conn, row core.Designation) (bool, error) {
 	if d.reach == nil {
 		return true, nil
@@ -55,7 +48,6 @@ func (d *DB) rowShownOnConn(ctx context.Context, c *sql.Conn, row core.Designati
 	return found != nil, err
 }
 
-// requireCreatorOnConn refuses the caller a row it may not use (core.UseRefusal).
 func (d *DB) requireCreatorOnConn(ctx context.Context, c *sql.Conn, row core.Designation, cited bool,
 	step core.ApprovalStep) error {
 	if d.keyCaller.Unrestricted() {
@@ -72,7 +64,6 @@ func (d *DB) requireCreatorOnConn(ctx context.Context, c *sql.Conn, row core.Des
 	return core.UseRefusal(row, creator, found, shown, cited, d.keyCaller, step, d.keyTr)
 }
 
-// RequireCreator refuses the caller the use of a pre-flight or a proposal another key created.
 func (d *DB) RequireCreator(ctx context.Context, table string, id int64) error {
 	if d.keyCaller.Unrestricted() {
 		return nil
@@ -100,7 +91,6 @@ func (d *DB) RequireDecidable(ctx context.Context, id int64) error {
 	})
 }
 
-// requireDesignatedOnConn refuses an approval whose texts name a pre-flight or a proposal the caller may not use.
 func (d *DB) requireDesignatedOnConn(ctx context.Context, c *sql.Conn, step core.ApprovalStep,
 	texts ...string) error {
 	if d.keyCaller.Unrestricted() {
@@ -114,8 +104,7 @@ func (d *DB) requireDesignatedOnConn(ctx context.Context, c *sql.Conn, step core
 	return nil
 }
 
-// requireNotesDesignationsOnConn is requireDesignatedOnConn for a message of the notes chat: its text, and the text of
-// the message it answers.
+// The text of the message answered is checked too.
 func (d *DB) requireNotesDesignationsOnConn(ctx context.Context, c *sql.Conn, message map[string]any) error {
 	if d.keyCaller.Unrestricted() {
 		return nil
@@ -133,9 +122,8 @@ func (d *DB) requireNotesDesignationsOnConn(ctx context.Context, c *sql.Conn, me
 	return d.requireDesignatedOnConn(ctx, c, core.ApprovalCheckNotes, texts...)
 }
 
-// RequireBridgeDesignations is requireDesignatedOnConn for a message of the control bridge. The stored approval keeps
-// only the beginning of its text: a restricted key reads the message again, and the one it answers. read is that
-// message when the call already has it. A failure to read refuses the approval.
+// The stored approval keeps only the beginning of its text: a restricted key reads the message again,
+// and the one it answers. A failure to read refuses the approval.
 func (d *DB) RequireBridgeDesignations(ctx context.Context, req BridgeApprovalRequest, read *core.BridgeMessage) error {
 	if d.keyCaller.Unrestricted() {
 		return nil
@@ -165,8 +153,7 @@ func (d *DB) RequireBridgeDesignations(ctx context.Context, req BridgeApprovalRe
 	})
 }
 
-// RequireDesignated refuses an approval, given in these words, that names a pre-flight or a proposal the caller may
-// not use: for the dry runs, which record no approval.
+// For the dry runs, which record no approval.
 func (d *DB) RequireDesignated(ctx context.Context, words string) error {
 	if d.keyCaller.Unrestricted() {
 		return nil
@@ -174,7 +161,7 @@ func (d *DB) RequireDesignated(ctx context.Context, words string) error {
 	return d.readConn(ctx, func(c *sql.Conn) error { return d.requireDesignatedOnConn(ctx, c, core.ApprovalDeclare, words) })
 }
 
-// CreatorLabel is the label of the key that created a pre-flight or a proposal, "" when none did.
+// "" when no key created it.
 func (d *DB) CreatorLabel(ctx context.Context, table string, id int64) (string, error) {
 	var creator core.RowCreator
 	err := d.readConn(ctx, func(c *sql.Conn) error {

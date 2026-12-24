@@ -1,8 +1,5 @@
-// The schema of Visum is one chain of numbered migrations, the same for every installation and shared with the Python
-// implementation (assistant/noyau/schema.py), which opens the same database during the migration to Go (ADR 0002).
-// This file holds the base of the chain (BaseVersion, BaseSQL) and how a database is recognised before any migration
-// touches it (the steps themselves live in migrations.go and migration_registry.go): a new
-// one, one Visum 0.3.2 created, one already on the chain, or one the chain does not know, which is refused intact.
+// One chain of numbered migrations, shared with the Python implementation (assistant/noyau/schema.py), which
+// opens the same database (ADR 0002). A database the chain does not know is refused intact.
 
 package store
 
@@ -16,45 +13,37 @@ import (
 )
 
 const (
-	// BaseVersion is the first migration of the chain: the schema Visum 0.3.2 shipped, kept byte for byte (BaseSQL).
+	// The schema Visum 0.3.2 shipped, kept byte for byte (BaseSQL).
 	BaseVersion = 23
-	// Version032 is the `user_version` of a database Visum 0.3.2 created: it numbered its schema 1.
+	// Visum 0.3.2 numbered its schema 1.
 	Version032 = 1
 )
 
-// BaseSQL is the schema Visum 0.3.2 shipped, migration BaseVersion: a new database receives it, then every later
-// migration. It is the text of MIGRATIONS[BASE] of assistant/noyau/schema.py, byte for byte (its SHA-256 is tested).
+// Byte for byte MIGRATIONS[BASE] of assistant/noyau/schema.py: its SHA-256 is tested.
 const BaseSQL = baseSQLHead + baseSQLTail
 
 var (
-	// ErrUnknownSchema refuses a database the chain does not know: below BaseVersion and not a 0.3.2 one, or with
-	// no version but tables. It is left untouched.
+	// A database the chain does not know is left untouched.
 	ErrUnknownSchema = errors.New("database schema version is not part of the migration chain " +
 		"(a new database, a Visum 0.3.2 one, or version 23 and above): left untouched")
-	// ErrNewerSchema refuses a database a newer Visum migrated past LatestVersion. It is left untouched.
+	// A newer database is left untouched.
 	ErrNewerSchema = errors.New(core.NewerSchemaReason + ": left untouched")
-	// ErrForeignKeyViolations refuses a migration that adds foreign key violations; the migration is rolled back.
+	// The migration that adds them is rolled back.
 	ErrForeignKeyViolations = errors.New("migration adds foreign key violations")
 )
 
-// schemaAction is what Migrate does with a database, from its version and its tables.
 type schemaAction int
 
 const (
-	// actionChain applies every migration above the start version (0: a new database receives BaseSQL first).
+	// Start version 0: a new database receives BaseSQL first.
 	actionChain schemaAction = iota
-	// actionRenumber032 renumbers a 0.3.2 database BaseVersion, then applies the migrations above it.
 	actionRenumber032
-	// actionUnknown refuses a database the chain does not know.
 	actionUnknown
-	// actionNewer refuses a database above LatestVersion.
 	actionNewer
 )
 
-// createTablePattern finds the tables a SQL script creates, virtual ones included (schema.tables_creees).
 var createTablePattern = regexp.MustCompile(`(?i)CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?`)
 
-// tablesCreated returns the names of the tables a SQL script creates, sorted. Pure.
 func tablesCreated(script string) []string {
 	seen := map[string]bool{}
 	for _, m := range createTablePattern.FindAllStringSubmatch(script, -1) {
@@ -68,11 +57,8 @@ func tablesCreated(script string) []string {
 	return names
 }
 
-// tables032 are the tables of the 0.3.2 schema: a database at Version032 holding all of them is a 0.3.2 one.
 var tables032 = tablesCreated(BaseSQL)
 
-// recognize says what Migrate does with a database at version (`PRAGMA user_version`) holding tables, and the
-// version the chain starts from (schema.reconnaitre, plus the refusal of a newer database). Pure.
 func recognize(version int64, tables []string) (schemaAction, int64) {
 	held := map[string]bool{}
 	for _, t := range tables {
@@ -98,7 +84,6 @@ func recognize(version int64, tables []string) (schemaAction, int64) {
 	return actionChain, version
 }
 
-// holdsAll reports whether every name of want is in held.
 func holdsAll(held map[string]bool, want []string) bool {
 	for _, name := range want {
 		if !held[name] {

@@ -1,9 +1,5 @@
-// The connector vault (ported from `assistant/coffre.py`): tokens and secret settings live in the
-// database — one place, already owner-only, already holding every personal fact. One row of the
-// `secret` table maps (provider, account, nature) to a flat JSON value; the vault never touches the
-// `historique` journal. The absolute security rule of this file: no secret value ever reaches an
-// error, a rendering, a summary or a journal line — only the authentication code that calls Read sees
-// one.
+// Absolute security rule: no secret value ever reaches an error, a rendering, a summary, a log or the
+// `historique` journal; only the authentication code that calls Read sees one.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -22,15 +18,11 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// VaultProviders are the connectors the vault knows (coffre.PROVIDERS).
 var VaultProviders = core.VaultProviders
 
-// VaultNatures are the two kinds of a secret row (coffre.NATURES): "jeton" is an access bundle,
-// "app" the settings of an old app.env.
 var VaultNatures = core.VaultNatures
 
-// AppKeys are the app settings `connection --settings` accepts, per provider: the keys of the old
-// app.env files, nothing else (coffre.CLES_APP).
+// AppKeys is a closed list: `connection --settings` accepts no other setting.
 var AppKeys = func() map[string][]string {
 	out := make(map[string][]string, len(core.VaultProviders))
 	for _, provider := range core.VaultProviders {
@@ -39,27 +31,21 @@ var AppKeys = func() map[string][]string {
 	return out
 }()
 
-// ErrVaultUnknownKey refuses a provider or a nature the vault does not know: the secret names are a
-// closed list, and the refusal names the provider and the nature only, never a value.
+// The secret names are a closed list; the refusal names the provider and nature only, never a value.
 var ErrVaultUnknownKey = errors.New("unknown vault provider or nature")
 
-// Vault is the secret store of one database and one account: reads and writes are scoped to the
-// account slug ("" is the provider's default account), the way `pour_compte` scopes them in Python.
-// It implements core.SecretStore.
+// Reads and writes are scoped to the account slug; "" is the provider's default account.
 type Vault struct {
 	db      *DB
 	account string
 }
 
-// ensure the vault answers the secret port of the pure core.
 var _ core.SecretStore = (*Vault)(nil)
 
-// NewVault is the vault of one database and one account ("" is the default account).
 func NewVault(db *DB, account string) *Vault {
 	return &Vault{db: db, account: account}
 }
 
-// vaultKey checks the provider and nature and answers the row key of the secret.
 func vaultKey(provider, nature, account string) (string, string, string, error) {
 	if !containsString(VaultProviders, provider) || !containsString(VaultNatures, nature) {
 		return "", "", "", fmt.Errorf("%w: %s/%s", ErrVaultUnknownKey, provider, nature)
@@ -67,7 +53,6 @@ func vaultKey(provider, nature, account string) (string, string, string, error) 
 	return provider, account, nature, nil
 }
 
-// containsString says whether the list holds the value.
 func containsString(list []string, value string) bool {
 	for _, v := range list {
 		if v == value {
@@ -77,8 +62,7 @@ func containsString(list []string, value string) bool {
 	return false
 }
 
-// serializeSecret renders a flat value as stable JSON, keys sorted (coffre.serialiser). Anything but
-// a flat map of simple values is refused, and the refusal names no value: only the offending key.
+// The refusal of a value that is not a flat map of simple values names the offending key, never a value.
 func serializeSecret(value map[string]any) (string, error) {
 	for k, v := range value {
 		if k == "" {
@@ -90,15 +74,14 @@ func serializeSecret(value map[string]any) (string, error) {
 			return "", fmt.Errorf("secret: key %s does not hold a simple value", k)
 		}
 	}
-	data, err := json.Marshal(value) // map keys are sorted, the rendering is stable
+	data, err := json.Marshal(value)
 	if err != nil {
 		return "", fmt.Errorf("secret: render the value: %w", err)
 	}
 	return string(data), nil
 }
 
-// deserializeSecret reads a stored JSON value; an unreadable line is worth "not connected", never a
-// trace (coffre.deserialiser): it answers nil, and no error carries the text.
+// An unreadable line reads as "not connected" (nil): no error is answered, so none carries the secret.
 func deserializeSecret(text string) map[string]any {
 	if text == "" {
 		return nil
@@ -110,8 +93,7 @@ func deserializeSecret(text string) map[string]any {
 	return value
 }
 
-// Read answers the secret value of one provider and nature for the vault's account, nil when it is
-// absent or unreadable (coffre.lire). The value a caller gets is a secret: it logs it nowhere.
+// Read answers nil when the secret is absent or unreadable. The value is a secret: log it nowhere.
 func (v *Vault) Read(ctx context.Context, provider, nature string) (map[string]any, error) {
 	p, account, n, err := vaultKey(provider, nature, v.account)
 	if err != nil {
@@ -135,7 +117,6 @@ func (v *Vault) Read(ctx context.Context, provider, nature string) (map[string]a
 	return deserializeSecret(*text), nil
 }
 
-// Write replaces the secret of one provider and nature for the vault's account (coffre.ecrire).
 // Source says where the value comes from; it is stored, never shown with a value.
 func (v *Vault) Write(ctx context.Context, provider, nature string, value map[string]any,
 	source string) error {
@@ -161,8 +142,7 @@ func (v *Vault) Write(ctx context.Context, provider, nature string, value map[st
 	})
 }
 
-// Get answers the serialized secret the core asks for by provider name: the app settings of the
-// provider's default account. The string a caller gets is a secret.
+// Get reads the app settings of the provider's default account. The string is a secret.
 func (v *Vault) Get(name string) (string, bool, error) {
 	if !containsString(VaultProviders, name) {
 		return "", false, nil
@@ -179,8 +159,7 @@ func (v *Vault) Get(name string) (string, bool, error) {
 	return text, true, nil
 }
 
-// Names answers the providers that hold a secret for the vault's account, sorted. Names are not
-// secrets and are safe to show.
+// Names are not secrets and are safe to show.
 func (v *Vault) Names() ([]string, error) {
 	ctx := context.Background()
 	providers := map[string]bool{}
@@ -215,7 +194,7 @@ func (v *Vault) Names() ([]string, error) {
 	return names, nil
 }
 
-// SecretSummary is one line of the vault summary: what is stored, never a value (coffre.resume).
+// SecretSummary never carries a value.
 type SecretSummary struct {
 	Provider string   `json:"provider"`
 	Account  string   `json:"account"`
@@ -231,8 +210,7 @@ func (s SecretSummary) String() string {
 		strings.Join(s.Keys, ","))
 }
 
-// Summary answers what the vault holds, without a single value (coffre.resume): providers, accounts,
-// natures, key names, dates and sources only.
+// Summary answers without a single value: providers, accounts, natures, key names, dates and sources.
 func (v *Vault) Summary(ctx context.Context) ([]SecretSummary, error) {
 	out := []SecretSummary{}
 	err := v.db.readConn(ctx, func(c *sql.Conn) (err error) {
@@ -274,8 +252,7 @@ func (v *Vault) Summary(ctx context.Context) ([]SecretSummary, error) {
 	return out, nil
 }
 
-// MaskedKeys answers what may be shown of a secret: the names of its keys, sorted, never a value
-// (coffre.masquer).
+// Only the key names of a secret may be shown, never a value.
 func MaskedKeys(value map[string]any) []string {
 	keys := make([]string, 0, len(value))
 	for k := range value {
@@ -285,9 +262,7 @@ func MaskedKeys(value map[string]any) []string {
 	return keys
 }
 
-// MergeApp merges settings into the app secret of a provider: a key given an empty value is removed,
-// the others are kept or replaced (coffre.fusionner_app). It answers the sorted keys kept, and never a
-// value.
+// A key given an empty value is removed. It answers the sorted keys kept, never a value.
 func (v *Vault) MergeApp(ctx context.Context, provider string, values map[string]string) ([]string, error) {
 	current, err := v.Read(ctx, provider, "app")
 	if err != nil {
@@ -309,11 +284,8 @@ func (v *Vault) MergeApp(ctx context.Context, provider string, values map[string
 	return MaskedKeys(current), nil
 }
 
-// RecordRefusal keeps the date a provider refused for good to renew a token, with the token itself
-// (coffre.noter_refus): the state of the connection then tells it without a call. Nothing is recorded
-// for an error a renewal could still clear, when no token is stored, when it already says its refusal,
-// or when the stored token is not the one that was refused. The failure that brought the caller here
-// is never hidden: this method answers no error for the same reason the Python one swallows its own.
+// Best effort, no error answered: the failure that brought the caller here is never hidden. Nothing is
+// recorded for a clearable error, no token, a refusal already noted, or a token other than the refused one.
 func (v *Vault) RecordRefusal(ctx context.Context, provider string, token map[string]any, errCode string) {
 	if !core.IsFinalTokenRefusal(errCode) {
 		return
@@ -332,11 +304,8 @@ func (v *Vault) RecordRefusal(ctx context.Context, provider string, token map[st
 	_ = v.Write(ctx, provider, "jeton", stored, "refus")
 }
 
-// TokenLockPath is the renewal lock of a provider's token, next to the database file
-// (coffre.chemin_verrou): "" when the database lives in memory, where no lock is needed. The file
-// name is the one of the Python implementation, and its folder is the one of the file SQLite names,
-// as there: behind a symbolic link both still share the same lock and never renew one token in
-// parallel.
+// "" for a database in memory, where no lock is needed. Name and folder (the one SQLite names) match
+// Python's: behind a symbolic link both share the lock and never renew one token in parallel.
 func (v *Vault) TokenLockPath(ctx context.Context, provider string) (string, error) {
 	base, err := v.db.DatabaseListPath(ctx)
 	if err != nil {
@@ -345,8 +314,7 @@ func (v *Vault) TokenLockPath(ctx context.Context, provider string) (string, err
 	return tokenLockPath(base, provider, v.account), nil
 }
 
-// tokenLockPath is the lock file of the token of one provider and account ("" is the default one), next to a database
-// file; "" when the database has no file.
+// An empty account is the default one; the answer is "" when the database has no file.
 func tokenLockPath(base, provider, account string) string {
 	if base == "" {
 		return ""
@@ -358,13 +326,10 @@ func tokenLockPath(base, provider, account string) string {
 	return filepath.Join(filepath.Dir(base), name+".lock")
 }
 
-// ReadEnvText reads the content of an old app.env (KEY=VALUE, # comments, quotes stripped), upper-cased
-// when asked (coffre.lire_env_texte). Pure.
 func ReadEnvText(text string, upper bool) map[string]string {
 	return core.ReadEnvText(text, upper)
 }
 
-// LegacyFilesFromSpecs converts pure core file specs into store legacy file inputs.
 func LegacyFilesFromSpecs(specs []core.LegacyFileSpec) []LegacyFile {
 	out := make([]LegacyFile, len(specs))
 	for i, s := range specs {
@@ -379,13 +344,11 @@ func LegacyFilesFromSpecs(specs []core.LegacyFileSpec) []LegacyFile {
 	return out
 }
 
-// legacySuffix is what an imported legacy file is renamed to (coffre.SUFFIXE_MIGRE): the historical
-// French participle of the Python implementation, kept byte for byte so an owner can roll a file back
-// by renaming it the other way, whatever implementation took it in.
+// The French suffix of the Python implementation, byte for byte, so that the import of either one
+// can be rolled back by renaming the file.
 const legacySuffix = ".migre" //nolint:misspell // historical suffix shared with the Python implementation
 
-// legacyTarget is where a legacy file is renamed, never over what is already there: token.json ->
-// token.json.migrated, then .migrated.2, .3... (coffre.chemin_migre).
+// Never renames over an existing file: .migrated, then .migrated.2, .3...
 func legacyTarget(path string, exists func(string) bool) string {
 	target := path + legacySuffix
 	for n := 2; exists(target); n++ {
@@ -394,9 +357,8 @@ func legacyTarget(path string, exists func(string) bool) string {
 	return target
 }
 
-// ImportFact is one legacy file the vault took in: paths only, never a value. RenamedTo is empty when
-// the file was poured into the database but stayed in place — it will be taken in again at the next
-// opening (coffre.reprendre).
+// Paths only, never a value. An empty RenamedTo means the file stayed in place and will be taken in
+// again at the next opening.
 type ImportFact struct {
 	Provider string
 	Account  string
@@ -405,12 +367,8 @@ type ImportFact struct {
 	Renamed  string
 }
 
-// ImportLegacy takes the legacy files of the caller's list into the vault, then renames each one out
-// of the way without ever overwriting (see vault_import.go for how the files are read). A file is
-// taken in only when it is a regular file on disk; exists, when not nil, says whether a rename
-// target is already there (the disk answers otherwise). The brief of this port settles one
-// difference with the Python implementation: a secret already in the database wins, a legacy file
-// never replaces it.
+// A secret already in the database wins: a legacy file never replaces it. Only a regular file is taken
+// in, and its rename never overwrites. A nil exists asks the disk.
 func (v *Vault) ImportLegacy(ctx context.Context, files []LegacyFile,
 	exists func(string) bool) ([]ImportFact, error) {
 	if exists == nil {

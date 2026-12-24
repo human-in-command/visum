@@ -1,8 +1,3 @@
-// Writing style lines (ported from `proposer` of `assistant/services_style.py`): proposing a line
-// for a scope never touches a line in force, closes an in-progress proposal when it is replaced,
-// and inserts the new proposed row traced into the history journal. Strictly the write path; the
-// pure checks live in `internal/core`.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -14,33 +9,25 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// StyleProposeInput is the input of StyleProposeOnConn (`proposer`).
 type StyleProposeInput struct {
-	Cle      map[string]any           // scope: personne_id, groupe_id, canal_type, canal_id, sujet_id
-	Values   core.StyleProposalValues // comparable normalized values
-	Source   string                   // "observe", "suppose", "deduit"
-	By       string                   // actor for the audit journal
-	ParoleID int64                    // 0 when no approval backs the row
-	Now      string                   // UTC ISO instant for valide_du / valide_au
+	Cle      map[string]any // scope: personne_id, groupe_id, canal_type, canal_id, sujet_id
+	Values   core.StyleProposalValues
+	Source   string // "observe", "suppose", "deduit"
+	By       string
+	ParoleID int64  // 0 when no approval backs the row
+	Now      string // UTC ISO instant for valide_du / valide_au
 }
 
-// styleProposeAnswer is what StyleProposeOnConn answers.
 type styleProposeAnswer struct {
 	Action string // "cree", "nouvelle_version", "inchange", "inchange_valide", "inchange_refuse"
 	ID     int64
 }
 
-// styleProposeQuery reads every row of style_titulaire matching one scope, newest first.
 const styleProposeQuery = `SELECT * FROM style_titulaire
 	WHERE personne_id IS ? AND groupe_id IS ? AND canal_type IS ? AND canal_id IS ? AND sujet_id IS ?
 	ORDER BY id DESC`
 
-// StyleProposeOnConn is the `proposer` of the style service on an open transaction connection:
-// it never touches a line `valide` in force. When an in-progress `propose` line holds the same
-// values, it answers `inchange`; when the in-force `valide` line holds them, `inchange_valide`;
-// when a `refuse` line holds them, `inchange_refuse`. Otherwise it closes an in-progress proposal
-// (valide_au = now), remembers a validated line as the replaced one, and inserts the new `propose`
-// row traced into `historique`.
+// Never touches a line `valide` in force: only an in-progress proposal is closed and replaced.
 func (d *DB) StyleProposeOnConn(ctx context.Context, c *sql.Conn, input StyleProposeInput) (styleProposeAnswer, error) {
 	cle := []any{
 		nullInt64(cleInt64(input.Cle, "personne_id")),
@@ -57,7 +44,7 @@ func (d *DB) StyleProposeOnConn(ctx context.Context, c *sql.Conn, input StylePro
 	var refusee *core.StyleLine
 	for i := range rows {
 		line := styleLineOf(rows[i])
-		// The query is newest-first: the first row of each kind is the one Python's `next()` keeps.
+		// The query is newest-first: the first row of each kind is the one kept.
 		switch {
 		case line.ValidTo == "" && line.Status == core.StyleStatusProposed && enCoursP == nil:
 			enCoursP = &line
@@ -97,19 +84,18 @@ func (d *DB) StyleProposeOnConn(ctx context.Context, c *sql.Conn, input StylePro
 	return styleProposeAnswer{Action: "cree", ID: id}, nil
 }
 
-// cleInt64 reads an integer scope value from the cle map, zero when absent or NULL.
+// Zero when absent or NULL.
 func cleInt64(cle map[string]any, key string) int64 {
 	v, _ := mapInt(cle, key)
 	return v
 }
 
-// cleText reads a text scope value from the cle map, empty when absent or NULL.
+// Empty when absent or NULL.
 func cleText(cle map[string]any, key string) string {
 	v, _ := mapText(cle, key)
 	return v
 }
 
-// styleProposeFields builds the ordered insert fields for a new proposed style line.
 func styleProposeFields(cle map[string]any, values core.StyleProposalValues, source, now string,
 	remplace any) []Field {
 	return []Field{
@@ -135,8 +121,7 @@ func styleProposeFields(cle map[string]any, values core.StyleProposalValues, sou
 	}
 }
 
-// nullStringPtr renders a *string as a journal value: nil when the pointer is nil, NULL-wrapped
-// when the text is empty, the text otherwise.
+// nil for a nil pointer, a NULL-wrapped value for an empty text.
 func nullStringPtr(v *string) any {
 	if v == nil {
 		return nil
@@ -144,11 +129,8 @@ func nullStringPtr(v *string) any {
 	return nullString(*v)
 }
 
-// styleFactAttributes are the profile facts `style seed` turns into weak proposals.
 var styleFactAttributes = []string{"style_tutoiement", "style_ton", "style_moment"}
 
-// styleFactsOnConn reads the current style facts of every non-owner, non-archived human person,
-// grouped by person id (`style amorcer`'s facts query). Each person's entry also carries its slug.
 func styleFactsOnConn(ctx context.Context, c *sql.Conn) (map[int64]map[string]any, error) {
 	query := `SELECT f.personne_id, p.slug, f.attribut, f.valeur, f.source FROM fait_personne f
 		JOIN personne p ON p.id=f.personne_id
@@ -177,8 +159,6 @@ func styleFactsOnConn(ctx context.Context, c *sql.Conn) (map[int64]map[string]an
 	return out, nil
 }
 
-// StyleFacts reads the current style facts of every non-owner, non-archived human person
-// (`style amorcer`'s facts query), on a read connection.
 func (d *DB) StyleFacts(ctx context.Context) (map[int64]map[string]any, error) {
 	var out map[int64]map[string]any
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -189,13 +169,11 @@ func (d *DB) StyleFacts(ctx context.Context) (map[int64]map[string]any, error) {
 	return out, err
 }
 
-// StyleDecisionRow is one style row read before a validation or refusal decision.
 type StyleDecisionRow struct {
 	Line       core.StyleLine
 	ReplacesID *int64
 }
 
-// StyleForDecision reads one style row by id (`trouver` on `style_titulaire`).
 func (d *DB) StyleForDecision(ctx context.Context, id int64) (StyleDecisionRow, error) {
 	var out StyleDecisionRow
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -215,7 +193,6 @@ func (d *DB) StyleForDecision(ctx context.Context, id int64) (StyleDecisionRow, 
 	return out, err
 }
 
-// StyleValidateInput is the validated write of `style validate` (`style_valider`).
 type StyleValidateInput struct {
 	Row            StyleDecisionRow
 	HasCorrections bool
@@ -226,14 +203,10 @@ type StyleValidateInput struct {
 	Translator     *core.Translator
 }
 
-// styleActiveValidatedQuery finds a standing validated row for the same scope other than the target.
 const styleActiveValidatedQuery = `SELECT * FROM style_titulaire
 	WHERE personne_id IS ? AND groupe_id IS ? AND canal_type IS ? AND canal_id IS ? AND sujet_id IS ?
 	AND statut='valide' AND valide_au IS NULL AND id<>?`
 
-// StyleValidate validates a proposed style row (`style_valider`): closes any standing validated row
-// for the same scope, either promotes the proposal in place (when no `--correct` overrides were
-// given) or closes it and inserts a new corrected validated row, and returns the resulting view.
 func (d *DB) StyleValidate(ctx context.Context, in StyleValidateInput) (StyleLineView, error) {
 	var view StyleLineView
 	line := in.Row.Line
@@ -313,7 +286,6 @@ func styleValidateInsertFields(line core.StyleLine, values core.StyleProposalVal
 	}
 }
 
-// StyleRefuse marks a style line refused and closes it (`style_refuser`), tracing every changed column.
 func (d *DB) StyleRefuse(ctx context.Context, id, approvalID int64, by, now string) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		_, err := d.updateTracedOnConn(ctx, c, "style_titulaire", id, by, approvalID,

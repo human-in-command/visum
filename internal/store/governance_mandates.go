@@ -1,6 +1,3 @@
-// Reading approvals, mandates, suggestions, the automatic-send switch and the phase
-// (ported from `assistant/services_regles.py`): who approved what, which mandates stand
-// and which reviews fall due, the figures behind a suggestion, and the switch state.
 // Strictly read-only: an expired mandate reads as expired here and is written nowhere.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
@@ -19,13 +16,11 @@ import (
 )
 
 var (
-	// ErrInvalidApprovalStatus refuses an approval check status outside the known ones.
 	ErrInvalidApprovalStatus = errors.New("unknown approval status")
 	// ErrInvalidMandateFilter is kept for symmetry with the other invalid filters.
 	ErrInvalidMandateFilter = errors.New("unknown mandate state")
 )
 
-// ApprovalLine is one recorded approval (`approval list`).
 type ApprovalLine struct {
 	ID            int64   `json:"id"`
 	CreatedAt     string  `json:"created_at"`
@@ -40,21 +35,18 @@ type ApprovalLine struct {
 	ExternalRef   *string `json:"external_ref"`
 }
 
-// ApprovalListOptions is the read of `approval list`.
 type ApprovalListOptions struct {
 	Status string // a check status, "" for all
 	Limit  *int   // nil reads 20; 0 lists all
 	Warn   func(string)
 }
 
-// ApprovalListResult is the answer of `approval list`, with its cutoff summary.
 type ApprovalListResult struct {
 	Approvals []ApprovalLine `json:"approvals"`
 	Total     int            `json:"total"`
 	Truncated bool           `json:"truncated"`
 }
 
-// ApprovalList is `approval list` (cmd_parole_lister).
 func (d *DB) ApprovalList(ctx context.Context, opts ApprovalListOptions) (ApprovalListResult, error) {
 	where := ""
 	args := []any{}
@@ -100,7 +92,6 @@ func (d *DB) ApprovalList(ctx context.Context, opts ApprovalListOptions) (Approv
 	return result, nil
 }
 
-// MandateRuleLine is one matrix rule of a mandate (`regle_mode` rows of the mandate).
 type MandateRuleLine struct {
 	ID            int64    `json:"id"`
 	CreatedAt     string   `json:"created_at"`
@@ -121,8 +112,6 @@ type MandateRuleLine struct {
 	GroupMembers  []string `json:"members,omitempty"`
 }
 
-// MandateLine is one mandate of `mandate list`, expiry and review computed at the reading
-// instant, its lines attached.
 type MandateLine struct {
 	ID             int64             `json:"id"`
 	CreatedAt      string            `json:"created_at"`
@@ -146,7 +135,6 @@ type MandateLine struct {
 	ToReview       bool              `json:"to_review,omitempty"`
 }
 
-// MandateListOptions is the read of `mandate list`.
 type MandateListOptions struct {
 	All      bool // the full history, not only active and proposed
 	Now      string
@@ -154,14 +142,12 @@ type MandateListOptions struct {
 	Warn     func(string)
 }
 
-// MandateListResult is the answer of `mandate list`.
 type MandateListResult struct {
 	Mandates []MandateLine `json:"mandates"`
 	Total    int           `json:"total"`
 	ToReview []int64       `json:"to_review"`
 }
 
-// mandateRuleLines reads the rules of one mandate, group slugs and members attached.
 func mandateRuleLines(ctx context.Context, c *sql.Conn, mandateID int64) ([]MandateRuleLine, error) {
 	rows, err := rowMap(ctx, c, "SELECT * FROM regle_mode WHERE mandat_id=? ORDER BY id", mandateID)
 	if err != nil {
@@ -196,8 +182,7 @@ func mandateRuleLines(ctx context.Context, c *sql.Conn, mandateID int64) ([]Mand
 	return lines, nil
 }
 
-// MandateList is `mandate list` (cmd_mandat_lister), of the mandates the caller may see: a pure reading, where a mandate past
-// its end date already reads expired, and active ones past their review delay are flagged.
+// Only the mandates the caller may see.
 func (d *DB) MandateList(ctx context.Context, opts MandateListOptions) (MandateListResult, error) {
 	nowISO := d.governanceNow(opts.Now)
 	now, err := core.ParseUTC(nowISO)
@@ -275,28 +260,24 @@ func (d *DB) MandateList(ctx context.Context, opts MandateListOptions) (MandateL
 	return result, nil
 }
 
-// CurrentMode is the mode a candidate context resolves to today.
 type CurrentMode struct {
 	Send      string `json:"send"`
 	Mark      string `json:"mark"`
 	MandateID *int64 `json:"mandate_id"`
 }
 
-// MandateSuggestionsOptions is the read of `mandate suggestions`.
 type MandateSuggestionsOptions struct {
 	Now         string
 	DefaultMark string
 }
 
-// MandateSuggestionsResult is the answer of `mandate suggestions`.
 type MandateSuggestionsResult struct {
 	Candidates []CandidateLine `json:"candidates"`
 	Total      int             `json:"total"`
 	Note       string          `json:"note"`
 }
 
-// MandateSuggestions is `mandate suggestions` (cmd_mandat_suggestions): the decision-log
-// figures with the mode each candidate context resolves to today. No rule is proposed.
+// No rule is proposed here: only the figures and the current modes.
 func (d *DB) MandateSuggestions(ctx context.Context, opts MandateSuggestionsOptions) (MandateSuggestionsResult, error) {
 	now := d.governanceNow(opts.Now)
 	defMark, err := checkedDefaultMark(opts.DefaultMark)
@@ -366,7 +347,6 @@ func (d *DB) MandateSuggestions(ctx context.Context, opts MandateSuggestionsOpti
 	}, nil
 }
 
-// settingOr reads one setting, answering the given default when it is not there.
 func (d *DB) settingOr(ctx context.Context, key, fallback string) (string, error) {
 	value, ok, err := d.Setting(ctx, key)
 	if err != nil {
@@ -378,21 +358,18 @@ func (d *DB) settingOr(ctx context.Context, key, fallback string) (string, error
 	return value, nil
 }
 
-// AutoStateOptions is the read of `auto state`.
 type AutoStateOptions struct {
 	Now string
 }
 
-// AutoStateResult is `auto state`: the kill switch, the phase, and what stands active.
 type AutoStateResult struct {
-	Suspended         bool   `json:"suspended"`          // for the caller: by the global switch or the one of its key
-	SuspendedGlobally bool   `json:"suspended_globally"` // by the global switch
+	Suspended         bool   `json:"suspended"` // for the caller: by the global switch or the one of its key
+	SuspendedGlobally bool   `json:"suspended_globally"`
 	Phase             string `json:"phase"`
 	ActiveMandates    int64  `json:"active_mandates"`
 	ActiveAutoLines   int    `json:"active_auto_lines"`
 }
 
-// AutoState is `auto state` (cmd_auto_etat).
 func (d *DB) AutoState(ctx context.Context, opts AutoStateOptions) (AutoStateResult, error) {
 	now := d.governanceNow(opts.Now)
 	suspension, err := d.AutoSuspension(ctx)
@@ -421,8 +398,8 @@ func (d *DB) AutoState(ctx context.Context, opts AutoStateOptions) (AutoStateRes
 	return AutoStateResult{Suspended: suspension.On(), SuspendedGlobally: suspension.Global, Phase: phase, ActiveMandates: active, ActiveAutoLines: autoLines}, nil
 }
 
-// autoCounts counts the mandates and the automatic mode lines the caller acts under. Under a reach, only what names the
-// key itself counts: the rest is a count of the owner's rules for the whole installation.
+// Under a reach, only what names the key itself counts: the rest counts the owner's rules for the
+// whole installation.
 func (d *DB) autoCounts(mandates []map[string]any, rules []core.SendRule) (active int64, autoLines int) {
 	for _, row := range d.heldMandates(mandates) {
 		if d.reach == nil || d.ownMandate(intPtr(row, creatorKeyColumn)) {
@@ -437,7 +414,6 @@ func (d *DB) autoCounts(mandates []map[string]any, rules []core.SendRule) (activ
 	return active, autoLines
 }
 
-// IncomingWakeup is the incoming-message wake-up state of `phase show`.
 type IncomingWakeup struct {
 	Setting bool   `json:"setting"`
 	Phase   string `json:"phase"`
@@ -445,14 +421,12 @@ type IncomingWakeup struct {
 	Note    string `json:"note"`
 }
 
-// PhaseShowResult is `phase show`: the phase, its reports, and the incoming wake-up.
 type PhaseShowResult struct {
 	Phase                 string            `json:"phase"`
 	Reports               core.PhaseReports `json:"reports"`
 	IncomingMessageWakeup IncomingWakeup    `json:"incoming_message_wakeup"`
 }
 
-// PhaseShow is `phase show` (cmd_phase_voir).
 func (d *DB) PhaseShow(ctx context.Context) (PhaseShowResult, error) {
 	phase, err := d.settingOr(ctx, "phase", "adoption")
 	if err != nil {

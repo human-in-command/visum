@@ -1,7 +1,5 @@
-// The metadata of one search result (ported from `_meta` and `_interlocuteurs` of
-// `assistant/services_recherche.py`): date, linked person, channel, sender, excerpt with its secrets
-// masked, and the public link of the object. Read only: a missing object, or a rule no longer in force,
-// answers no metadata and the result is skipped.
+// Excerpts have their secrets masked. A missing object or a rule no longer in force answers no metadata: the
+// result is skipped.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -21,20 +19,15 @@ import (
 // (`AVANT_MASQUE` of the reference): a secret cut by the excerpt limit itself never leaks.
 const searchExcerptMaxRunes = 2000
 
-// searchPassageExcerptChars is the length of the passage shown as the excerpt (`PASSAGE`).
 const searchPassageExcerptChars = 350
 
-// searchExcerptChars is the length of the excerpt shown for an object (`EXTRAIT`).
 const searchExcerptChars = 200
 
-// searchInterlocutor is one person to credit for a message result.
 type searchInterlocutor struct {
 	ID   int64
 	Name *string
 }
 
-// SearchMeta is the metadata of one search result: the fields the result item carries outside its type,
-// id, score and lexical mark.
 type SearchMeta struct {
 	Date       *string
 	Person     *string
@@ -53,17 +46,15 @@ type SearchMeta struct {
 	interlocutors []searchInterlocutor
 }
 
-// searchExcerpt is the excerpt shown for a text (`extrait` of the reference): its readable form cut at
-// the masking horizon, its secrets masked whole, then the flat preview.
+// Secrets are masked before the excerpt is cut, so that a cut never leaves part of one.
 func searchExcerpt(text string) string {
 	readable := core.ReadableSearchText(text)
 	readable = searchTextPrefix(readable, searchExcerptMaxRunes)
 	return core.PreviewText(core.MaskSecrets(readable), searchExcerptChars)
 }
 
-// searchPassageExcerpt is the passage of a document that answers best, its secrets hidden
-// (`_extrait_passage` of the reference): the passage before is read together with this one, so a label
-// ending the passage before and its value starting this one are both read and the value is hidden.
+// The passage before is read with this one, so that a secret whose label ends one and whose value starts the
+// other is still hidden.
 func searchPassageExcerpt(doc core.IndexedDocument, rank int) string {
 	if rank < 0 {
 		return ""
@@ -86,17 +77,12 @@ func searchPassageExcerpt(doc core.IndexedDocument, rank int) string {
 	return core.PreviewText(text, searchPassageExcerptChars)
 }
 
-// searchMetaDate renders a stored instant in loc, nil when absent.
 func searchMetaDate(row map[string]any, column string, loc *time.Location) *string {
 	return localPtr(rowTextValue(row, column), loc)
 }
 
-// searchLinkText is a link value as a pointer.
 func searchLinkText(link string) *string { return &link }
 
-// noteLinkTable translates the object table of a note into the public key its link carries, as the
-// reference translates it (`nom_en` on the keys of names.json): the English name, the raw name when the
-// catalog knows none.
 func noteLinkTable(table string) string {
 	switch table {
 	case "personne":
@@ -118,8 +104,7 @@ func noteLinkTable(table string) string {
 	}
 }
 
-// SearchMeta reads the metadata of one object for a search result. It answers nil when the object is not
-// there (or, for a rule, no longer in force): the caller skips such a result.
+// nil when the object is not there or, for a rule, no longer in force: the caller skips the result.
 func (d *DB) SearchMeta(ctx context.Context, key core.SearchKey, loc *time.Location) (*SearchMeta, error) {
 	var meta *SearchMeta
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -133,7 +118,6 @@ func (d *DB) SearchMeta(ctx context.Context, key core.SearchKey, loc *time.Locat
 	return meta, nil
 }
 
-// searchMetaOnConn is SearchMeta on an open read connection.
 func (d *DB) searchMetaOnConn(ctx context.Context, c *sql.Conn, key core.SearchKey, loc *time.Location) (*SearchMeta, error) {
 	switch key.Table {
 	case "message":
@@ -249,8 +233,7 @@ func (d *DB) searchMetaOnConn(ctx context.Context, c *sql.Conn, key core.SearchK
 	}
 }
 
-// searchMetaPersonSQL is what a person result reads, as the view v_index gives it. The last interaction is read
-// for this person alone: through the view, SQLite works it out for everybody before keeping one.
+// The last interaction is read for this person alone: through v_index, SQLite works it out for everybody first.
 const searchMetaPersonSQL = "SELECT p.nom," +
 	" (SELECT valeur FROM fait_personne f WHERE f.personne_id=p.id AND f.attribut='fonction' AND f.valide_au IS NULL) AS fonction," +
 	" (SELECT valeur FROM fait_personne f WHERE f.personne_id=p.id AND f.attribut='organisation' AND f.valide_au IS NULL) AS organisation," +
@@ -260,7 +243,6 @@ const searchMetaPersonSQL = "SELECT p.nom," +
 	" AND COALESCE(emetteur,'') NOT IN ('assistant','assistant_presume'))) AS derniere_interaction" +
 	" FROM personne p WHERE p.id=? AND p.archive_le IS NULL"
 
-// searchMessageMeta is the metadata of a message result, with its interlocutors to credit.
 func (d *DB) searchMessageMeta(ctx context.Context, c *sql.Conn, id int64, loc *time.Location) (*SearchMeta, error) {
 	row, err := oneRow(ctx, c,
 		"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type FROM message m JOIN canal c ON c.id=m.canal_id WHERE m.id=? AND "+unsealedMessageCondition("m"), id)
@@ -283,7 +265,6 @@ func (d *DB) searchMessageMeta(ctx context.Context, c *sql.Conn, id int64, loc *
 		Excerpt:  &excerpt,
 		Link:     searchLinkText("message show " + strconv.FormatInt(id, 10)),
 	}
-	// People to credit: the author when a third party wrote, else the other member of a one-to-one.
 	if rowTextValue(row, "emetteur") == "autrui" && meta.PersonID != nil {
 		meta.interlocutors = append(meta.interlocutors,
 			searchInterlocutor{ID: *meta.PersonID, Name: meta.Person})
@@ -306,8 +287,6 @@ func (d *DB) searchMessageMeta(ctx context.Context, c *sql.Conn, id int64, loc *
 	return meta, nil
 }
 
-// searchRuleMeta is the metadata of a rule result: none when the rule is no longer in force (removed, or
-// past its end date), and its single target person when it has exactly one.
 func (d *DB) searchRuleMeta(ctx context.Context, c *sql.Conn, row map[string]any, id int64, loc *time.Location) (*SearchMeta, error) {
 	if rowTextValue(row, "retiree_le") != "" {
 		return nil, nil
@@ -334,9 +313,8 @@ func (d *DB) searchRuleMeta(ctx context.Context, c *sql.Conn, row map[string]any
 	return meta, nil
 }
 
-// searchMetaObjectSQL is the row query of a rule or note result, a note hidden when it targets a sealed
-// person, a sealed conversation, a sealed-only case, or a missing/sealed message or attachment (#695).
-// Pure SQL text.
+// A note is hidden when it targets a sealed person or conversation, a sealed-only case, or a missing or sealed
+// message or attachment (#695).
 func searchMetaObjectSQL(table string) string {
 	query := "SELECT * FROM " + table + " WHERE id=?"
 	if table == "note" {
@@ -345,8 +323,6 @@ func searchMetaObjectSQL(table string) string {
 	return query
 }
 
-// searchNoteMeta is the metadata of a note result: its object link, the linked person for a person's
-// note, the message of an attachment note.
 func (d *DB) searchNoteMeta(ctx context.Context, c *sql.Conn, row map[string]any, id int64, loc *time.Location) (*SearchMeta, error) {
 	excerpt := searchExcerpt(rowTextValue(row, "texte"))
 	meta := &SearchMeta{
@@ -367,8 +343,7 @@ func (d *DB) searchNoteMeta(ctx context.Context, c *sql.Conn, row map[string]any
 		}
 		meta.PersonID = &ownerID
 	case "piece":
-		// What the agent says of an attachment: the message holds the real one. Its author stands as the
-		// note author (the reference reads it from the joined message row).
+		// The message holds the real attachment: its author stands as the note author.
 		piece, err := oneRow(ctx, c,
 			"SELECT p.nom, p.message_id, m.auteur_nom, m.auteur_personne_id FROM piece p "+
 				"JOIN message m ON m.id=p.message_id WHERE p.id=? AND "+unsealedMessageCondition("m"), rowIntValue(row, "objet_id"))

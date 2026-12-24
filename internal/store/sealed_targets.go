@@ -1,6 +1,3 @@
-// Targets of an outbound write and the sealed persons (#352): the reads a send, a mail, a reaction or a calendar
-// write makes before leaving, over the definition of sealed_filter.go. Read-only.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -12,28 +9,23 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// anyPersonSealedSQL counts the sealed persons among n identifiers.
 func anyPersonSealedSQL(n int) string {
 	return "SELECT COUNT(*) FROM (" + sealedPersonIDsSQL + ") s WHERE s.id IN (" + placeHolders(n) + ")"
 }
 
-// channelSealedSQL counts the sealed conversations holding the given identifier.
 func channelSealedSQL() string {
 	return "SELECT COUNT(*) FROM (" + sealedChannelIDsSQL() + ") s WHERE s.canal_id=?"
 }
 
-// sealedAddressesSQL selects, among n lower-case addresses, those that identify a sealed person.
 func sealedAddressesSQL(n int) string {
 	return "SELECT lower(valeur) AS adresse FROM main.identite WHERE type='mail' AND personne_id IN (" +
 		sealedPersonIDsSQL + ") AND lower(valeur) IN (" + placeHolders(n) + ")"
 }
 
-// addressKey is the form two addresses are compared in.
 func addressKey(address string) string {
 	return strings.ToLower(strings.TrimSpace(address))
 }
 
-// addressesAmong keeps the addresses, as given, whose key is in found. Pure.
 func addressesAmong(addresses []string, found map[string]bool) []string {
 	out := []string{}
 	for _, address := range addresses {
@@ -44,7 +36,6 @@ func addressesAmong(addresses []string, found map[string]bool) []string {
 	return out
 }
 
-// AnyPersonSealed reports whether one of these persons is sealed.
 func (d *DB) AnyPersonSealed(ctx context.Context, personIDs []int64) (bool, error) {
 	if len(personIDs) == 0 {
 		return false, nil
@@ -56,8 +47,6 @@ func (d *DB) AnyPersonSealed(ctx context.Context, personIDs []int64) (bool, erro
 	return d.countsSome(ctx, anyPersonSealedSQL(len(args)), args...)
 }
 
-// closedAmongSQL counts the persons sealed both ways among n identifiers, m lower-case addresses and, when channel,
-// the participants of one conversation.
 func closedAmongSQL(n, m int, channel bool) string {
 	query := "SELECT COUNT(*) FROM main.personne WHERE scelle_le IS NOT NULL AND scelle_ecriture=0 AND (id IN (" +
 		placeHolders(n) + ") OR id IN (SELECT personne_id FROM main.identite WHERE type='mail' AND lower(valeur) IN (" +
@@ -68,8 +57,7 @@ func closedAmongSQL(n, m int, channel bool) string {
 	return query + ")"
 }
 
-// TargetSeal is what the seals allow a write to this conversation, these persons and these addresses (#914): the
-// strictest seal among those it reaches.
+// The strictest seal among those a write to this conversation, persons and addresses reaches (#914).
 func (d *DB) TargetSeal(ctx context.Context, channelID int64, personIDs []int64,
 	addresses []string) (core.TargetSeal, error) {
 	channel, err := d.ChannelTargetSealed(ctx, channelID)
@@ -104,8 +92,7 @@ func (d *DB) TargetSeal(ctx context.Context, channelID int64, personIDs []int64,
 	return core.SealReading, nil
 }
 
-// ChannelTargetSealed reports whether a write to this conversation reaches a sealed one (sealed_filter.go): a
-// one-to-one with a sealed person, or a conversation whose non-owner participants are all sealed.
+// Sealed: a one-to-one with a sealed person, or a conversation whose non-owner participants are all sealed.
 func (d *DB) ChannelTargetSealed(ctx context.Context, channelID int64) (bool, error) {
 	return d.countsSome(ctx, channelSealedSQL(), channelID)
 }
@@ -118,7 +105,7 @@ func (d *DB) countsSome(ctx context.Context, query string, args ...any) (bool, e
 	return count > 0, err
 }
 
-// SealedRecipients answers the addresses that belong to a sealed person, whatever their case.
+// Matched whatever the case of the address.
 func (d *DB) SealedRecipients(ctx context.Context, addresses []string) ([]string, error) {
 	if len(addresses) == 0 {
 		return []string{}, nil
@@ -141,12 +128,10 @@ func (d *DB) SealedRecipients(ctx context.Context, addresses []string) ([]string
 	return addressesAmong(addresses, found), nil
 }
 
-// AnyoneSealed reports whether a person is sealed at all.
 func (d *DB) AnyoneSealed(ctx context.Context) (bool, error) {
 	return d.countsSome(ctx, "SELECT COUNT(*) FROM ("+sealedPersonIDsSQL+")")
 }
 
-// OwnerAddresses are the addresses known to be the owner's.
 func (d *DB) OwnerAddresses(ctx context.Context) ([]string, error) {
 	out := []string{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -162,13 +147,11 @@ func (d *DB) OwnerAddresses(ctx context.Context) ([]string, error) {
 	return out, err
 }
 
-// sealedMessageRefsSQL selects, among n source references, those of a sealed stored message.
 func sealedMessageRefsSQL(n int) string {
 	return "SELECT m.ref_message AS ref FROM main.message m WHERE m.ref_message IN (" + placeHolders(n) + ") AND " +
 		sealedMessageCondition("m")
 }
 
-// SealedMessageRefs answers the source references that stand for a sealed stored message.
 func (d *DB) SealedMessageRefs(ctx context.Context, refs []string) (map[string]bool, error) {
 	found := map[string]bool{}
 	if len(refs) == 0 {
@@ -191,13 +174,11 @@ func (d *DB) SealedMessageRefs(ctx context.Context, refs []string) (map[string]b
 	return found, nil
 }
 
-// EventParticipant is one participant of a stored event: the person when resolved, the address when known.
 type EventParticipant struct {
 	PersonID *int64
 	Mail     string
 }
 
-// EventParticipants reads the participants of a stored event.
 func (d *DB) EventParticipants(ctx context.Context, eventID int64) ([]EventParticipant, error) {
 	var out []EventParticipant
 	err := d.readConn(ctx, func(c *sql.Conn) error {

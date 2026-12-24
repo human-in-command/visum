@@ -1,6 +1,5 @@
-// The follow-up rules that belong to one client key, at collection and at wake-up time (visum#961). A message keeps
-// the level of the common rules. When a rule of a key applies to it, what that rule decided is kept in
-// message_key_follow, and the wake path of the key reads that instead.
+// A message keeps the level of the common rules; what a key's rules decide goes in message_key_follow, which
+// the wake path of that key reads instead (visum#961).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -13,14 +12,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// keyFollowSet is one active key that has rules of its own.
 type keyFollowSet struct {
 	keyID   int64
 	limited bool
 	rules   []core.FollowRule
 }
 
-// keyFollowRow is what the rules of one key decided for one message.
 type keyFollowRow struct {
 	keyID   int64
 	ruleID  int64
@@ -116,7 +113,6 @@ func silentForClaimantsOnConn(ctx context.Context, c *sql.Conn,
 	return out, nil
 }
 
-// keyFollowsOnConn reads what the rules of a key decided for the messages of a pass.
 func keyFollowsOnConn(ctx context.Context, c *sql.Conn, keyID int64,
 	messages []core.WakeupMessage) (map[int64]core.KeyFollow, error) {
 	out := map[int64]core.KeyFollow{}

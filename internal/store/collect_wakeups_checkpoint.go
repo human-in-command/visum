@@ -1,7 +1,3 @@
-// Checkpoint schedule, space-hours, backlog and reading-summary reads inside a collection pass
-// transaction (ported from `horaire_passe`, `canaux_ouverts`, `_points_emis`, `_points_examines`,
-// `_en_attente`, `du_point` and `ids_a_montrer` of `assistant/collecte.py`).
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -176,7 +172,6 @@ func (d *DB) populateCheckpointBacklogOnConn(ctx context.Context, c *sql.Conn, i
 	return readingIDs, nil
 }
 
-// pointBacklogOnConn is what waits at point for the path keep cuts to, and the groups to read it is shown.
 func pointBacklogOnConn(ctx context.Context, c *sql.Conn, keyID int64, in wakeupContextInput, point string,
 	keep func(*int64) bool, back map[int64]bool, window *checkpointWindow) (core.CheckpointBacklog, []int64, error) {
 	var none core.CheckpointBacklog
@@ -317,7 +312,7 @@ func checkpointFollowUpsDueOnConn(ctx context.Context, c *sql.Conn, nowISO strin
 	return int64(len(dueFU)), nil
 }
 
-// checkpointCasesDueOnConn counts the cases due; with keep, those holding a message of a kept conversation.
+// A nil keep counts every case due.
 func checkpointCasesDueOnConn(ctx context.Context, c *sql.Conn, nowISO string, keep func(*int64) bool) (int64, error) {
 	caseRows, err := rowMap(ctx, c,
 		"SELECT id, etat, echeance FROM dossier WHERE etat='attente_titulaire' AND echeance IS NOT NULL")
@@ -367,7 +362,7 @@ func checkpointReportsCountOnConn(ctx context.Context, c *sql.Conn, in wakeupCon
 	return int64(len(repList)), nil
 }
 
-// keptRows are the rows whose conversation keep holds, every one with no keep.
+// A nil keep keeps every row.
 func keptRows(rows []map[string]any, keep func(*int64) bool) []map[string]any {
 	if keep == nil {
 		return rows
@@ -375,7 +370,6 @@ func keptRows(rows []map[string]any, keep func(*int64) bool) []map[string]any {
 	return slices.DeleteFunc(rows, func(r map[string]any) bool { return !keep(intPtr(r, "canal_id")) })
 }
 
-// checkpointNextStepsOnConn counts the follow-ups whose day is due, of the kept conversations.
 func checkpointNextStepsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput,
 	keep func(*int64) bool, window *checkpointWindow) (int64, error) {
 	suites, err := suitesVue(ctx, c, in.Now, in.Zone, defaultPassTranslator(), nil)

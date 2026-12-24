@@ -1,7 +1,6 @@
-// The owner's rules and notes under a client key's reach (#910), on top of the people cut of reach_memory.go and for
-// every command: whatever reads a rule or a note finds only the seen ones, so a hidden one answers as one that does
-// not exist. Which rule is seen is decided in Go (core.RuleInReach) once per installation, into TEMP tables of ids
-// the views read; until they are filled the views show nothing. A note is seen when its object is.
+// Under a client key's reach (#910) a hidden rule or note answers as one that does not exist.
+// core.RuleInReach decides once per installation, into TEMP tables of ids; until they are filled the
+// views show nothing. A note is seen when its object is.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -20,7 +19,6 @@ const (
 	reachTargetTable = "visum_reach_cible"
 )
 
-// reachNoteObjects says, for each object a note may be about (core.ScopeTables), when the reach shows it.
 var reachNoteObjects = []struct{ table, seen string }{
 	{"personne", "+t.objet_id IN " + reachPeople},
 	{"dossier", "+t.objet_id IN (SELECT dossier_id FROM temp.message WHERE dossier_id IS NOT NULL)"},
@@ -30,8 +28,7 @@ var reachNoteObjects = []struct{ table, seen string }{
 	{"piece", "+t.objet_id IN (SELECT id FROM temp.piece)"},
 }
 
-// reachNoteCondition keeps a note about an object the reach shows; a note about nothing, or about an object of a
-// kind not listed, is left out. Pure.
+// A note about nothing, or about an object of a kind not listed, is left out.
 func reachNoteCondition() string {
 	parts := make([]string, len(reachNoteObjects))
 	for i, o := range reachNoteObjects {
@@ -40,7 +37,6 @@ func reachNoteCondition() string {
 	return strings.Join(parts, " OR ")
 }
 
-// reachRuleViews are the rules, their targets and the notes, shadowed for every command of a key with a reach.
 func reachRuleViews() []reachView {
 	return []reachView{
 		{"rule", "+t.id IN (SELECT id FROM temp." + reachRuleTable + ")"},
@@ -51,7 +47,7 @@ func reachRuleViews() []reachView {
 	}
 }
 
-// reachRuleStatements cut the rules and notes, once the people are cut. Pure.
+// Runs once the people are cut.
 func reachRuleStatements() []string {
 	stmts := []string{"CREATE TEMP TABLE " + reachRuleTable + " (id INTEGER PRIMARY KEY)",
 		"CREATE TEMP TABLE " + reachTargetTable + " (id INTEGER PRIMARY KEY)"}
@@ -61,8 +57,8 @@ func reachRuleStatements() []string {
 	return stmts
 }
 
-// reachSeenTargetsOnConn reads what of the rule targets the installed cut shows. A group is shown by a current member
-// in reach other than the owner, who is in every reach and would show every group they belong to.
+// A group is shown by a current member in reach other than the owner, who is in every reach and would
+// show every group they belong to.
 func (d *DB) reachSeenTargetsOnConn(ctx context.Context, c *sql.Conn) (core.RuleTargetSet, error) {
 	seen := core.RuleTargetSet{Account: core.SortedIDs(d.reach.Accounts), Space: core.SortedIDs(d.reach.Spaces)}
 	for _, axis := range []struct {
@@ -94,7 +90,6 @@ func (d *DB) reachSeenTargetsOnConn(ctx context.Context, c *sql.Conn) (core.Rule
 	return seen, nil
 }
 
-// cutRulesOnConn fills the tables of the seen rules and of the targets they show.
 func (d *DB) cutRulesOnConn(ctx context.Context, c *sql.Conn) error {
 	seen, err := d.reachSeenTargetsOnConn(ctx, c)
 	if err != nil {
@@ -129,8 +124,7 @@ func (d *DB) cutRulesOnConn(ctx context.Context, c *sql.Conn) error {
 	return nil
 }
 
-// reachShownTargets decides one rule from its target rows: whether the reach sees it, and the ids of the rows it
-// shows. A row that names no known kind of target hides its rule. Pure.
+// A row that names no known kind of target hides its rule.
 func reachShownTargets(rows []map[string]any, seen core.RuleTargetSet) ([]int64, bool) {
 	all := loadedRule{rule: core.StoredRule{Names: map[string][]string{}}}
 	own := make([]core.RuleTargetSet, len(rows))
@@ -158,8 +152,7 @@ func reachShownTargets(rows []map[string]any, seen core.RuleTargetSet) ([]int64,
 	return shown, true
 }
 
-// ReachNamesGroup says a key may name this group: under a reach, one the reach shows a current member of other than
-// the owner, the groups whose rules it sees.
+// Under a reach, a group may be named only if the reach shows a current member other than the owner.
 func (d *DB) ReachNamesGroup(ctx context.Context, groupID int64) (bool, error) {
 	if d.reach == nil {
 		return true, nil

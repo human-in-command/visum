@@ -1,8 +1,3 @@
-// The state part of the `to_know` block of `wakeup show` (ported from `_etat` and `_a_deux` in
-// `services_brief.py`, and from `services_brouillon.etat`): whether the conversation was answered since, the
-// open draft and whether an answer overtook it, the last exchange with the author, and the next meetings.
-// Read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -14,13 +9,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// stateExcerpt is a message text on one line, secrets masked, cut at the excerpt length (`_extrait`).
+// Secrets are masked.
 func stateExcerpt(text string) string {
 	line, _ := core.ExtractLine(core.MaskSecrets(core.ReadableSearchText(text)), core.ToKnowExcerpt)
 	return line
 }
 
-// toKnowStateOnConn is `_etat`: the keys that hold something, in order.
 func toKnowStateOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, opts ToKnowOptions,
 	spaceUncertain bool, tr *core.Translator) (core.OrderedObject, error) {
 	state := core.NewOrderedObject()
@@ -62,7 +56,6 @@ func toKnowStateOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, op
 	return state, nil
 }
 
-// stateAnsweredOnConn says what the owner, or the agent for them, wrote after the message.
 func stateAnsweredOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, opts ToKnowOptions,
 	tr *core.Translator) (*core.Value, error) {
 	rows, err := rowMap(ctx, c, "SELECT id, recu_le, emetteur, corps_texte FROM message WHERE canal_id=? AND recu_le>? AND "+
@@ -88,7 +81,6 @@ func nullableText(text *string) core.Value {
 	return core.StringValue(*text)
 }
 
-// stateDraftOnConn is the open draft of the conversation, under the key that says whether an answer overtook it.
 func stateDraftOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, opts ToKnowOptions,
 	tr *core.Translator) (string, *core.Value, error) {
 	query, args := "SELECT id, cree_le, message_id, canal_id, texte FROM proposition WHERE canal_id=? AND "+
@@ -123,7 +115,7 @@ func stateDraftOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, opt
 	return core.ProposalStateKey(overtaken), &value, nil
 }
 
-// authorValue is the author label, null when the message names nobody (no name, no address).
+// null when the message names nobody (no name, no address).
 func authorValue(label string) core.Value {
 	if label == "" {
 		return core.NullValue()
@@ -138,8 +130,7 @@ func nullableInt(n *int64) core.Value {
 	return core.IntValue(*n)
 }
 
-// draftReplyOnConn is `reponse_depuis`: what the owner, or the agent for them, sent in the conversation after the
-// draft was written. The sends count too: the collection may not have seen them yet.
+// The sends count too: the collection may not have seen them yet.
 func draftReplyOnConn(ctx context.Context, c *sql.Conn, draftID, channelID int64, createdAt string) (*core.ProposalReply, error) {
 	sent, err := rowMap(ctx, c, "SELECT COALESCE(emetteur,'titulaire') AS par, MAX(recu_le) AS le FROM message WHERE "+
 		"canal_id=? AND (emetteur IN ('titulaire','assistant','assistant_presume') OR (emetteur IS NULL AND "+
@@ -162,7 +153,6 @@ func draftReplyOnConn(ctx context.Context, c *sql.Conn, draftID, channelID int64
 	return core.LatestReplyAfter(replies, createdAt), nil
 }
 
-// stateLastExchangeOnConn is the latest exchange with the first person that this wake-up does not already show.
 func stateLastExchangeOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, opts ToKnowOptions,
 	tr *core.Translator) (*core.Value, error) {
 	people, err := rowMap(ctx, c, "SELECT * FROM personne WHERE id=?", sit.People[0])
@@ -212,8 +202,6 @@ func stateLastExchangeOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituati
 	return &value, nil
 }
 
-// stateMeetingsOnConn reads the next meeting with these people within a week and, for the author of the message,
-// the next meeting of two within ten days that no decision covers.
 func stateMeetingsOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, opts ToKnowOptions,
 	tr *core.Translator) ([]core.Field, error) {
 	now, err := core.ParseUTC(opts.NowISO)
@@ -259,7 +247,6 @@ func nextMeetingOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, op
 		At: localPtr(rowString(rows[0], "debut"), opts.Location)}, nil
 }
 
-// meetingOfTwoOnConn is `_a_deux`: their next meeting of two, soon, that nothing was decided about.
 func meetingOfTwoOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, opts ToKnowOptions, endISO string) (*core.StateMeeting, error) {
 	events, err := agendaEventsQuery(ctx, c, opts.NowISO, endISO, opts.NowISO, false, opts.Location)
 	if err != nil {
@@ -290,7 +277,6 @@ func meetingOfTwoOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, o
 	return nil, nil
 }
 
-// onlyWith says whether the one person present besides the owner is this person.
 func onlyWith(attendees []core.AgendaAttendee, personID int64) bool {
 	others := []*int64{}
 	for _, a := range attendees {

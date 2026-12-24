@@ -1,6 +1,3 @@
-// Read-only listing and resolution helpers for configured spaces and accounts stored in SQLite
-// (`visum space list`, `ResolveSpaceSlugByID`, and shared `--space` id/slug/name matching).
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -14,13 +11,11 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// SpaceAccountLine is one active account belonging to a listed space.
 type SpaceAccountLine struct {
 	Slug      string
 	Connector string
 }
 
-// SpaceLine is one active space with its database id, slug, name, category, and active accounts.
 type SpaceLine struct {
 	ID       int64
 	Slug     string
@@ -29,13 +24,11 @@ type SpaceLine struct {
 	Accounts []SpaceAccountLine
 }
 
-// SpaceListResult is the answer of `space list`.
 type SpaceListResult struct {
 	Spaces []SpaceLine
 	Total  int
 }
 
-// SpaceList returns every active space ordered by id, together with its active accounts ordered by id.
 func (d *DB) SpaceList(ctx context.Context) (SpaceListResult, error) {
 	result := SpaceListResult{Spaces: []SpaceLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -78,7 +71,6 @@ func (d *DB) SpaceList(ctx context.Context) (SpaceListResult, error) {
 	return result, nil
 }
 
-// SpaceSlugByID resolves a numeric space id in SQLite to its slug, returning false when absent.
 func (d *DB) SpaceSlugByID(ctx context.Context, rawID string) (string, bool, error) {
 	trimmed := strings.TrimSpace(rawID)
 	if !core.IsAllDigits(trimmed) {
@@ -104,8 +96,6 @@ func (d *DB) SpaceSlugByID(ctx context.Context, rawID string) (string, bool, err
 	return slug, found, err
 }
 
-// spaceSQLCondition builds the SQL predicate and parameters matching an `espace` row aliased as `e`
-// by numeric id (when ref is digits), slug, or name (case-insensitive).
 func spaceSQLCondition(ref string) (string, []any) {
 	trimmed := strings.TrimSpace(ref)
 	folded := strings.ToLower(trimmed)
@@ -117,8 +107,6 @@ func spaceSQLCondition(ref string) (string, []any) {
 	return "(lower(e.slug)=? OR lower(e.nom)=?)", []any{folded, folded}
 }
 
-// spaceRowMatches reports whether an `espace` row matches a folded `--space` filter by slug, name,
-// or numeric id.
 func spaceRowMatches(row map[string]any, folded string) bool {
 	if row == nil {
 		return false

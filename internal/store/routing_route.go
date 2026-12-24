@@ -1,7 +1,6 @@
-// The `route` read (ported from `router` of `assistant/services_routage.py`): who handles a person,
-// a topic, a message or a free text — repository, machines and habitual agent as data, never a launch
-// command. The local base router answers alone; an injected external router (core.ExternalRouter) is
-// asked first and the base takes over when it fails, with the fallback named. Strictly read-only.
+// Who handles something is answered as data (repository, machines, agent), never a launch command. An
+// external router is asked first; the base takes over when it fails, with the fallback named.
+// Strictly read-only.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// RouteInput is the entry of a `route` answer (`entree`).
 type RouteInput struct {
 	Person      *string `json:"person"`
 	Topic       *string `json:"topic"`
@@ -24,15 +22,12 @@ type RouteInput struct {
 	Text        *string `json:"text"`
 }
 
-// UnqualifiedLine is one thing that stands without a qualified handler (`non_qualifie`).
 type UnqualifiedLine struct {
 	Type   string  `json:"type"`
 	Ref    string  `json:"ref"`
 	Detail *string `json:"detail"`
 }
 
-// RouteOptions is the read of `route`: at most one person, topic or message reference is resolved
-// each, plus a free text. Router is the optional outer directory; its name is RouterName.
 type RouteOptions struct {
 	PersonRef  string
 	TopicRef   string
@@ -43,7 +38,6 @@ type RouteOptions struct {
 	NoFallback bool
 }
 
-// RouteResult is the answer of `route`.
 type RouteResult struct {
 	Router         string                   `json:"router"`
 	FallbackFrom   *string                  `json:"fallback_from,omitempty"`
@@ -173,8 +167,6 @@ func (d *DB) buildRouteRequest(ctx context.Context, c *sql.Conn, opts RouteOptio
 
 func int64Ptr(v int64) *int64 { return &v }
 
-// completeExternalFromBase gives an external candidate its base repository name and habitual agent
-// when the repository is known locally (`_completer_depuis_base`).
 func completeExternalFromBase(ctx context.Context, c *sql.Conn, candidates []core.RoutingCandidate) ([]core.RoutingCandidate, error) {
 	repoRows, err := rowMap(ctx, c, "SELECT id, nom FROM depot WHERE valide_au IS NULL")
 	if err != nil {
@@ -214,7 +206,6 @@ func completeExternalFromBase(ctx context.Context, c *sql.Conn, candidates []cor
 	return candidates, nil
 }
 
-// Route is `route` (`router`): the external router when one is injected and answers, else the base.
 func (d *DB) Route(ctx context.Context, opts RouteOptions) (RouteResult, error) {
 	result := RouteResult{Unqualified: []UnqualifiedLine{}, Reminder: routingReminder}
 	var data routeRequestData
@@ -275,7 +266,7 @@ func (d *DB) Route(ctx context.Context, opts RouteOptions) (RouteResult, error) 
 		if candidates == nil {
 			result.Candidates = []core.RoutingCandidate{}
 		}
-		// Unqualified entries, in the reference order.
+		// In the reference order.
 		if data.exactTopicID != nil {
 			hasLink := false
 			for _, link := range links {

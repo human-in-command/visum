@@ -1,6 +1,3 @@
-// The explained resolution of `mode show` (ported from `assistant/services_regles.py`):
-// the send mode for one contact and instant, with its context. Strictly read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -12,13 +9,11 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ModeShowInterlocutor is one contact of a `mode show` context, as answered.
 type ModeShowInterlocutor struct {
 	PersonID *int64  `json:"person_id"`
 	Groups   []int64 `json:"groups"`
 }
 
-// ModeShowContext is the context a `mode show` resolution ran on.
 type ModeShowContext struct {
 	ChannelID     *int64                 `json:"channel_id"`
 	ChannelType   *string                `json:"channel_type"`
@@ -26,7 +21,6 @@ type ModeShowContext struct {
 	Interlocutors []ModeShowInterlocutor `json:"interlocutors"`
 }
 
-// ModeShowResult is the answer of `mode show`.
 type ModeShowResult struct {
 	Mode    core.SendMode   `json:"mode"`
 	Context ModeShowContext `json:"context"`
@@ -35,7 +29,6 @@ type ModeShowResult struct {
 	Topic   *string         `json:"topic"`
 }
 
-// ModeShowOptions is the read of `mode show`: channel, type, person and topic references.
 type ModeShowOptions struct {
 	Channel     *string
 	ChannelType *string
@@ -46,8 +39,7 @@ type ModeShowOptions struct {
 	Warn        func(string)
 }
 
-// ModeShow is `mode show` (cmd_mode_voir): the explained resolution for a context. An
-// automatic mode without a topic becomes a proposal with its reason, as in Python.
+// An automatic mode without a topic becomes a proposal, with its reason.
 func (d *DB) ModeShow(ctx context.Context, opts ModeShowOptions) (ModeShowResult, error) {
 	if opts.ChannelType != nil && !containsString(validChannelTypes, *opts.ChannelType) {
 		return ModeShowResult{}, fmt.Errorf("%w: %q", ErrInvalidChannelType, *opts.ChannelType)
@@ -152,8 +144,8 @@ func (d *DB) ModeShow(ctx context.Context, opts ModeShowOptions) (ModeShowResult
 	return result, nil
 }
 
-// requireModeShowTargetsOnConn refuses to a key with a reach, as unknown, a sealed conversation or person and a topic
-// no message in reach carries (#911). The cut of the tables has already hidden what is out of reach.
+// A key with a reach is refused, as unknown, a sealed conversation or person and a topic no message
+// in reach carries (#911).
 func (d *DB) requireModeShowTargetsOnConn(ctx context.Context, c *sql.Conn, opts ModeShowOptions,
 	channel, person, topic map[string]any) error {
 	if d.reach == nil {

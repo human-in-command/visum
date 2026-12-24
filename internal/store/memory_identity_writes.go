@@ -1,8 +1,3 @@
-// The write operations over the identifiers of people (ported from `assistant/services_identites.py`):
-// the phone attachment, the confirmation and the unlinking of the attachments collection made by
-// name alone. Every write runs in one BEGIN IMMEDIATE transaction and feeds the history journal the
-// way the depot does; the by-name set is the one the read already computes.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -16,8 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// PhoneTakenError refuses a phone number already linked to another person (`deja_existant`): the
-// identity holding it, and the person who holds it.
 type PhoneTakenError struct {
 	IdentityID int64
 	PersonID   int64
@@ -28,8 +21,6 @@ func (e *PhoneTakenError) Error() string {
 	return fmt.Sprintf("phone number is already linked to person #%d", e.PersonID)
 }
 
-// IdentityNotByNameError refuses a reference that is not a current identifier linked by name alone
-// (`introuvable`): the reference as given, for the message.
 type IdentityNotByNameError struct {
 	Ref string
 }
@@ -38,7 +29,6 @@ func (e *IdentityNotByNameError) Error() string {
 	return fmt.Sprintf("%q is not a current identifier linked by name alone", e.Ref)
 }
 
-// IdentityAddInput is one phone attachment to write (`identite_ajouter`).
 type IdentityAddInput struct {
 	PersonID int64
 	Number   string // the normalized E.164 number
@@ -46,8 +36,6 @@ type IdentityAddInput struct {
 	Now      string
 }
 
-// IdentityAddResult is the identity a phone attachment answers: its id, its person, its system, and
-// whether it was just created (Existed when the same person already held it).
 type IdentityAddResult struct {
 	ID       int64
 	PersonID int64
@@ -56,8 +44,7 @@ type IdentityAddResult struct {
 	Existed  bool
 }
 
-// IdentityAdd attaches a phone number to a person (`identite_ajouter`): idempotent on the same
-// person, refused (`PhoneTakenError`) when another person already carries the number.
+// Idempotent on the same person; a number another person carries is refused.
 func (d *DB) IdentityAdd(ctx context.Context, in IdentityAddInput) (IdentityAddResult, error) {
 	var out IdentityAddResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -92,7 +79,7 @@ func (d *DB) IdentityAdd(ctx context.Context, in IdentityAddInput) (IdentityAddR
 	return out, err
 }
 
-// PersonName reads the name of one person, "" when there is none.
+// "" when there is none.
 func (d *DB) PersonName(ctx context.Context, personID int64) (string, error) {
 	var name string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -108,18 +95,15 @@ func (d *DB) PersonName(ctx context.Context, personID int64) (string, error) {
 	return name, err
 }
 
-// IdentityChoice is one current identifier linked by name alone, as the decisions read it.
 type IdentityChoice struct {
 	ID       int64
 	PersonID int64
 	Type     string
 	Value    string
-	Sealed   bool // its person is sealed
+	Sealed   bool
 }
 
-// IdentityChoices picks the current identities the references name
-// (`services_identites._choisies`): every reference must be a current identifier linked by name
-// alone; the first one that is not is an IdentityNotByNameError, before anything is written.
+// Every reference must be a current identifier linked by name alone, refused before anything is written.
 func (d *DB) IdentityChoices(ctx context.Context, refs []string) ([]IdentityChoice, error) {
 	choices := []IdentityChoice{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -161,8 +145,6 @@ func (d *DB) IdentityChoices(ctx context.Context, refs []string) ([]IdentityChoi
 	return choices, err
 }
 
-// IdentityConfirm records the owner-side confirmation of identifiers linked by name alone
-// (`identite_confirmer`): one decision line each, nothing else.
 func (d *DB) IdentityConfirm(ctx context.Context, choices []IdentityChoice, by string) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		for _, choice := range choices {
@@ -175,10 +157,8 @@ func (d *DB) IdentityConfirm(ctx context.Context, choices []IdentityChoice, by s
 	})
 }
 
-// IdentityUnlink closes the identifiers linked by name alone (`identite_retirer`): each is closed,
-// its closure and its removal are journaled, and the chat member carrying it is detached from its
-// person, so collection attaches it again to its own person. An identifier belongs to the person, not to a space: the
-// members are detached in every conversation, out of a key's reach too.
+// The chat member is detached so that collection attaches it again to its own person. An identifier belongs to the
+// person, not to a space: members are detached in every conversation, out of a key's reach too.
 func (d *DB) IdentityUnlink(ctx context.Context, choices []IdentityChoice, by, now string) error {
 	return d.tx(ctx, func(c *sql.Conn) error {
 		for _, choice := range choices {
@@ -207,8 +187,6 @@ func (d *DB) IdentityUnlink(ctx context.Context, choices []IdentityChoice, by, n
 	})
 }
 
-// IdentitiesWaiting answers how many identifiers linked by name alone still await a decision
-// (`services_identites.a_confirmer`), after a write.
 func (d *DB) IdentitiesWaiting(ctx context.Context) (int, error) {
 	waiting := 0
 	err := d.readConn(ctx, func(c *sql.Conn) error {

@@ -1,5 +1,4 @@
-// Reading wake-up paces (ported from `vue`, `actifs` and `_affichage` of
-// `assistant/services_rythme.py`): `wakeup pace list`, the paces in force. Strictly read-only.
+// Strictly read-only.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -11,7 +10,6 @@ import (
 	"time"
 )
 
-// PaceLine is one pace in force as shown (`_affichage` of `services_rythme.py`).
 type PaceLine struct {
 	ID           int64   `json:"id"`
 	Axis         string  `json:"axis"`
@@ -21,14 +19,11 @@ type PaceLine struct {
 	EndsAt       *string `json:"ends_at"`
 }
 
-// PaceListResult is the answer of `wakeup pace list`.
 type PaceListResult struct {
 	Paces []PaceLine `json:"paces"`
 	Total int        `json:"total"`
 }
 
-// paceTargetOf is the `_affichage` target of a pace: the stored target, replaced by the named
-// channel, topic or account when the pace carries that id.
 func paceTargetOf(row map[string]any) *string {
 	target := textPtr(row, "cible")
 	for _, axis := range []struct{ idKey, nameKey string }{
@@ -46,7 +41,6 @@ func paceTargetOf(row map[string]any) *string {
 	return target
 }
 
-// PaceList is `wakeup pace list` (cmd_lister of `services_rythme.py`): the paces in force at nowISO.
 func (d *DB) PaceList(ctx context.Context, nowISO string, loc *time.Location) (PaceListResult, error) {
 	result := PaceListResult{Paces: []PaceLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {

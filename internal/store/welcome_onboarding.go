@@ -1,8 +1,4 @@
-// The onboarding state read from the database (ported from
-// `assistant/services_mise_en_service.py`): the measured sources of `welcome` and
-// `to-handle`, and the undecided groups of `services_suivi` they count. Strictly read-only
-// and derived, no migration: a source's commissioning date is its earliest measured
-// existence, and every count is measured in SQL, never per person.
+// Read-only and derived, no migration: a source's commissioning date is its earliest measured existence.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -18,13 +14,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// onboardingSourceKey is `(account id or 0, system)` of a source.
+// The account id is 0 when the source has no account.
 type onboardingSourceKey struct {
 	accountID int64
 	system    string
 }
 
-// onboardingCounts are the measured counts of one source.
 type onboardingCounts struct {
 	messages        int
 	people          int
@@ -33,7 +28,7 @@ type onboardingCounts struct {
 	groupsToDecide  int
 }
 
-// OnboardingBlock is `services_mise_en_service.bloc`, or nil when nothing is pending.
+// nil when nothing is pending.
 func (d *DB) OnboardingBlock(ctx context.Context, nowISO string, loc *time.Location, tr *core.Translator) (*core.OnboardingBlock, error) {
 	now, err := core.ParseUTC(nowISO)
 	if err != nil {
@@ -58,8 +53,7 @@ func (d *DB) OnboardingBlock(ctx context.Context, nowISO string, loc *time.Locat
 	return block, nil
 }
 
-// OnboardingBlockGuarded is the block as `welcome` and `to-handle` show it: a failing part
-// never stops the command, it becomes a warning (`_essayer`).
+// A failing part never stops `welcome` or `to-handle`: it becomes a warning.
 func (d *DB) OnboardingBlockGuarded(ctx context.Context, nowISO string, loc *time.Location, tr *core.Translator) (*core.OnboardingBlock, string) {
 	block, err := d.OnboardingBlock(ctx, nowISO, loc, tr)
 	if err == nil {
@@ -75,7 +69,6 @@ func (d *DB) OnboardingBlockGuarded(ctx context.Context, nowISO string, loc *tim
 		core.StringParam("erreur", detail))
 }
 
-// onboardingSources measures every source (`_sources`).
 func onboardingSources(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location) ([]core.OnboardingSource, error) {
 	passes, channelDates, err := onboardingDates(ctx, c)
 	if err != nil {
@@ -171,7 +164,6 @@ func onboardingSources(ctx context.Context, c *sql.Conn, nowISO string, loc *tim
 	return out, nil
 }
 
-// sourceKeyOf folds a label to its base system (`_cle_source`).
 func sourceKeyOf(accountID int64, label string) (onboardingSourceKey, bool) {
 	system, ok := core.SystemFromLabel(label)
 	if !ok {
@@ -195,7 +187,6 @@ type onboardingAccount struct {
 	active   bool
 }
 
-// onboardingDates reads the grouped first-pass and first-channel dates (`_cles_sources`).
 func onboardingDates(ctx context.Context, c *sql.Conn) (map[onboardingSourceKey]onboardingPass, map[onboardingSourceKey]string, error) {
 	passRows, err := rowMap(ctx, c,
 		"SELECT connecteur, compte_id, MIN(debut) AS debut, COUNT(*) AS n FROM passe WHERE mode<>'a_sec' GROUP BY connecteur, compte_id")
@@ -247,7 +238,6 @@ func onboardingDates(ctx context.Context, c *sql.Conn) (map[onboardingSourceKey]
 	return passes, channels, nil
 }
 
-// onboardingAccounts reads every account row the base knows (`_comptes`).
 func onboardingAccounts(ctx context.Context, c *sql.Conn) (map[int64]onboardingAccount, error) {
 	rows, err := rowMap(ctx, c, "SELECT id, slug, provider, cree_le, actif FROM compte")
 	if err != nil {
@@ -263,7 +253,6 @@ func onboardingAccounts(ctx context.Context, c *sql.Conn) (map[int64]onboardingA
 	return out, nil
 }
 
-// onboardingCountsOf measures the per-source counts (`_comptages`).
 func onboardingCountsOf(ctx context.Context, c *sql.Conn) (map[onboardingSourceKey]*onboardingCounts, error) {
 	out := map[onboardingSourceKey]*onboardingCounts{}
 	add := func(key onboardingSourceKey, ok bool, apply func(*onboardingCounts)) {
@@ -335,7 +324,6 @@ func onboardingCountsOf(ctx context.Context, c *sql.Conn) (map[onboardingSourceK
 	return out, nil
 }
 
-// onboardingGroups counts the undecided groups onto their source (`_groupes_a_decider`).
 func onboardingGroups(ctx context.Context, c *sql.Conn, nowISO string, counts map[onboardingSourceKey]*onboardingCounts) error {
 	groups, err := undecidedGroups(ctx, c, nowISO)
 	if err != nil {
@@ -378,7 +366,6 @@ func onboardingGroups(ctx context.Context, c *sql.Conn, nowISO string, counts ma
 	return nil
 }
 
-// onboardingVirgin is `_vierge_le`: the local creation date of a never-collected base.
 func onboardingVirgin(ctx context.Context, c *sql.Conn, loc *time.Location) (string, error) {
 	for _, table := range []string{"compte", "passe", "canal", "message"} {
 		var n int64
@@ -399,7 +386,6 @@ func onboardingVirgin(ctx context.Context, c *sql.Conn, loc *time.Location) (str
 	return textValue(localPtr(rowString(row, "d"), loc)), nil
 }
 
-// UndecidedGroup is one active group with no follow-up decision (`groupes_sans_decision`).
 type UndecidedGroup struct {
 	ChannelID int64
 	Title     *string
@@ -415,7 +401,6 @@ const undecidedGroupsSQL = `SELECT c.id AS canal_id, c.titre, c.type AS canal_ty
      ORDER BY s.recu_le DESC, s.id DESC LIMIT 1) AS sujet_id, COUNT(*) AS messages
     FROM canal c JOIN message m ON m.canal_id=c.id WHERE c.type IN ('chat_groupe','canal_equipe') AND m.emetteur='autrui' AND m.recu_le>=? GROUP BY c.id ORDER BY messages DESC, c.id`
 
-// undecidedGroups is `services_suivi.groupes_sans_decision`.
 func undecidedGroups(ctx context.Context, c *sql.Conn, nowISO string) ([]UndecidedGroup, error) {
 	now, err := core.ParseUTC(nowISO)
 	if err != nil {
@@ -457,7 +442,6 @@ func undecidedGroups(ctx context.Context, c *sql.Conn, nowISO string) ([]Undecid
 	return out, nil
 }
 
-// undecidedGroupsLine is `services_suivi.ligne_groupes`, or "" when none.
 func undecidedGroupsLine(groups []UndecidedGroup, tr *core.Translator) string {
 	if len(groups) == 0 {
 		return ""
@@ -473,7 +457,7 @@ func undecidedGroupsLine(groups []UndecidedGroup, tr *core.Translator) string {
 		core.StringParam("groups", strings.Join(names, ", ")), core.StringParam("command", command))
 }
 
-// groupTitle collapses whitespace and cuts at 40 runes (`_titre`).
+// The cut is at 40 runes.
 func groupTitle(title *string) string {
 	text := strings.Join(strings.Fields(textValue(title)), " ")
 	runes := []rune(text)

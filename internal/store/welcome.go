@@ -1,10 +1,5 @@
-// The `welcome` data read from the base (ported from `cmd_accueil` of
-// `assistant/services_accueil.py`): the owner's name, phase and auto switch, the active
-// mandates with their mode lines, the open and failed wake-ups, the to-handle counts, the
-// undecided groups, the wake paces, the styles to validate, the uncertain sends, the rules
-// of the resuming moment, the key people and the follow rules. Strictly read-only: the
-// welcomed version is only read here (the caller computes the `new_since` block from it and
-// records the installed version once the full welcome is built).
+// Read-only: the welcomed version is only read here, the caller records the installed one once the full
+// welcome is built.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -19,7 +14,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// WelcomeOptions is the reading of `welcome`.
 type WelcomeOptions struct {
 	NowISO               string
 	Location             *time.Location
@@ -37,7 +31,6 @@ type WelcomeOptions struct {
 	NoWakeChannel bool
 }
 
-// WelcomeMandate is one active mandate as `welcome` shows it.
 type WelcomeMandate struct {
 	ID           int64
 	Title        *string
@@ -50,7 +43,6 @@ type WelcomeMandate struct {
 	KeyID        *int64 // the client key it names (#797), nil for none
 }
 
-// WelcomeWakeup is one open wake-up as `welcome` shows it.
 type WelcomeWakeup struct {
 	ID           int64
 	Cause        string
@@ -58,7 +50,6 @@ type WelcomeWakeup struct {
 	Acknowledged bool
 }
 
-// WelcomeFailedWakeup is one open wake-up whose signal never got through.
 type WelcomeFailedWakeup struct {
 	ID      int64
 	Cause   string
@@ -66,7 +57,6 @@ type WelcomeFailedWakeup struct {
 	Show    string
 }
 
-// WelcomeToHandle is the `a_traiter` resume of `welcome` (`resume_a_traiter`).
 type WelcomeToHandle struct {
 	Immediate     int
 	Point         int
@@ -78,7 +68,6 @@ type WelcomeToHandle struct {
 	Handled       int
 }
 
-// WelcomeKeyPerson is one key person of the full welcome (`_personnes_cles`).
 type WelcomeKeyPerson struct {
 	Name            *string
 	Slug            *string
@@ -91,7 +80,6 @@ type WelcomeKeyPerson struct {
 	History         map[string]string
 }
 
-// WelcomeResult is every base-read block of `welcome`, in the reference order.
 type WelcomeResult struct {
 	Owner            string
 	SeenVersion      string
@@ -102,7 +90,7 @@ type WelcomeResult struct {
 	Mandates         []WelcomeMandate
 	OpenWakeups      []WelcomeWakeup
 	FailedWakeups    []WelcomeFailedWakeup
-	NoWakeChannel    bool // `[notification] mode` is none: the open wake-ups are read on demand
+	NoWakeChannel    bool
 	ToHandle         WelcomeToHandle
 	Duplicates       int
 	GroupsLine       string
@@ -118,12 +106,9 @@ type WelcomeResult struct {
 	NoFollowRule    bool
 	Learning        core.LearningProactiveBlock
 	LearningLastISO string
-	Gaps            []core.RecordedGap // the collection gaps of the last days not filled yet (#766)
+	Gaps            []core.RecordedGap
 }
 
-// Welcome reads the base blocks of `welcome`. The role lines, the new-since block, the
-// approval line, the search line and the extra local complement stay with the caller, which
-// holds the configuration and the installation facts.
 func (d *DB) Welcome(ctx context.Context, opts WelcomeOptions) (WelcomeResult, error) {
 	result := WelcomeResult{
 		Mandates: []WelcomeMandate{}, OpenWakeups: []WelcomeWakeup{},
@@ -151,8 +136,6 @@ func (d *DB) Welcome(ctx context.Context, opts WelcomeOptions) (WelcomeResult, e
 	return d.reachWelcome(result), nil
 }
 
-// welcomeCore reads the owner, settings, mandates, wake-ups, triage counts, groups, paces,
-// styles and uncertain sends on one connection.
 func (d *DB) welcomeCore(ctx context.Context, opts WelcomeOptions, tr *core.Translator, result *WelcomeResult) error {
 	seenVersion, _, err := d.Setting(ctx, core.SeenVersionKey)
 	if err != nil {
@@ -238,7 +221,6 @@ func (d *DB) welcomeCore(ctx context.Context, opts WelcomeOptions, tr *core.Tran
 	return nil
 }
 
-// welcomeMandates is `_mandats`: active mandates with their plain-language mode lines.
 func (d *DB) welcomeMandates(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator) ([]WelcomeMandate, error) {
 	rows, err := rowMap(ctx, c, "SELECT * FROM mandat WHERE etat='actif' AND (expire_le IS NULL OR expire_le>?) ORDER BY id", nowISO)
 	if err != nil {
@@ -275,8 +257,7 @@ func (d *DB) welcomeMandates(ctx context.Context, c *sql.Conn, nowISO string, lo
 	return out, nil
 }
 
-// nameOutOfReach gives the conversation or the person of a mode line its id when the reach hides its name: without it
-// the line would read as a wider one.
+// The id stands for a name the reach hides: without it the mode line would read as a wider one.
 func nameOutOfReach(row map[string]any) {
 	for column, name := range map[string]string{"canal_id": "canal", "personne_id": "personne"} {
 		if id, ok := mapInt(row, column); ok && rowString(row, name) == "" {
@@ -285,7 +266,6 @@ func nameOutOfReach(row map[string]any) {
 	}
 }
 
-// welcomeRuleLine is `phrase_ligne`: one mode-matrix line in plain language.
 func welcomeRuleLine(row map[string]any, tr *core.Translator) string {
 	where := []string{}
 	if canal, ok := mapText(row, "canal"); ok && canal != "" {
@@ -326,20 +306,18 @@ func welcomeMarkPhrase(tr *core.Translator, stored string) string {
 	return stored
 }
 
-// welcomeOpenWakeupsSQL reads the open wake-ups of `welcome`, all-sealed message wake-ups
-// hidden.
+// Wake-ups whose messages are all sealed stay hidden.
 var welcomeOpenWakeupsSQL = "SELECT * FROM reveil WHERE suite IS NULL AND " +
 	unsealedWakeupCondition("reveil")
 
-// welcomeStylesToValidateSQL counts the styles to validate, sealed ones hidden.
+// Sealed styles stay hidden.
 var welcomeStylesToValidateSQL = "SELECT COUNT(*) AS n FROM style_titulaire WHERE statut='propose' AND valide_au IS NULL AND " +
 	unsealedStyleCondition("style_titulaire")
 
-// welcomeUncertainSendsSQL is the welcome uncertain list, sealed sends hidden.
+// Sealed sends stay hidden.
 var welcomeUncertainSendsSQL = "SELECT id, type, le, canal_id, message_id FROM envoi WHERE simule=0 AND http IS NULL AND " +
 	"ref_message IS NULL AND " + unsealedSendCondition("envoi") + " ORDER BY id"
 
-// welcomeWakeups reads the open wake-ups and the failed ones (`reveils_rates`).
 func (d *DB) welcomeWakeups(ctx context.Context, c *sql.Conn, loc *time.Location, tr *core.Translator, result *WelcomeResult) error {
 	rows, err := rowMap(ctx, c, welcomeOpenWakeupsSQL+" AND "+d.wakeupView.waiting("reveil")+" ORDER BY id")
 	if err != nil {
@@ -379,7 +357,6 @@ func signalFailed(row map[string]any, noWakeChannel bool) bool {
 	return mustInt(row, "notify_ok") == 0
 }
 
-// uncertainSends is the welcome uncertain list: real sends with no outcome known.
 func uncertainSends(ctx context.Context, c *sql.Conn, loc *time.Location) ([]UncertainSend, error) {
 	rows, err := rowMap(ctx, c, welcomeUncertainSendsSQL)
 	if err != nil {
@@ -396,7 +373,6 @@ func uncertainSends(ctx context.Context, c *sql.Conn, loc *time.Location) ([]Unc
 	return out, nil
 }
 
-// countWhere counts rows of a COUNT(*) query on the connection.
 func countWhere(ctx context.Context, c *sql.Conn, query string) (int64, error) {
 	var n int64
 	if err := c.QueryRowContext(ctx, query).Scan(&n); err != nil {
@@ -405,7 +381,6 @@ func countWhere(ctx context.Context, c *sql.Conn, query string) (int64, error) {
 	return n, nil
 }
 
-// welcomeToHandle is `resume_a_traiter` over the shared list.
 func welcomeToHandle(pairs []TriagePair) WelcomeToHandle {
 	out := WelcomeToHandle{}
 	for _, pair := range pairs {
@@ -433,7 +408,6 @@ func welcomeToHandle(pairs []TriagePair) WelcomeToHandle {
 	return out
 }
 
-// welcomeRulesAndPeople reads the resuming rules, their to-sort count, and the key people.
 func (d *DB) welcomeRulesAndPeople(ctx context.Context, opts WelcomeOptions, tr *core.Translator, result *WelcomeResult) error {
 	var loaded []loadedRule
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -468,8 +442,6 @@ func (d *DB) welcomeRulesAndPeople(ctx context.Context, opts WelcomeOptions, tr 
 	return nil
 }
 
-// keyPeople is `_personnes_cles`: the people with open cases, replies to give, or a recent
-// interaction (full list, or only its count in the short welcome).
 func (d *DB) keyPeople(ctx context.Context, opts WelcomeOptions, tr *core.Translator) ([]WelcomeKeyPerson, int, error) {
 	now, err := core.ParseUTC(opts.NowISO)
 	if err != nil {
@@ -529,7 +501,6 @@ func (d *DB) keyPeople(ctx context.Context, opts WelcomeOptions, tr *core.Transl
 	return out, len(rows), nil
 }
 
-// welcomeLearning is `ligne_apprentissage`: the proactive learning block.
 func (d *DB) welcomeLearning(ctx context.Context, opts WelcomeOptions, tr *core.Translator, result *WelcomeResult) (core.LearningProactiveBlock, error) {
 	signals, err := d.LearningSignals(ctx, LearningSignalOptions{
 		NowISO: opts.NowISO, WindowDays: opts.LearningWindow, Limit: opts.LearningLimit,
@@ -559,7 +530,7 @@ func (d *DB) welcomeLearning(ctx context.Context, opts WelcomeOptions, tr *core.
 	return block, nil
 }
 
-// learningLastMaintenance reads the last learning maintenance cursor, "" when never done.
+// "" when never done.
 func (d *DB) learningLastMaintenance(ctx context.Context) (string, error) {
 	var value string
 	err := d.readConn(ctx, func(c *sql.Conn) error {

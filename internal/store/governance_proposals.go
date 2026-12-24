@@ -1,7 +1,3 @@
-// Reading the proposals (ported from `assistant/services_envoi.py`): the listing, newest
-// first and decision-log entries aside unless asked, with the overtaken-draft note; and
-// the full card with the owner's answers, the sends, and the answered message. Read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -17,13 +13,10 @@ import (
 )
 
 var (
-	// ErrInvalidProposalState refuses a proposal state outside the known ones.
 	ErrInvalidProposalState = errors.New("unknown proposal state")
-	// ErrProposalNotFound refuses a proposal id that is not there (`proposition_introuvable`).
-	ErrProposalNotFound = errors.New("proposal not found")
+	ErrProposalNotFound     = errors.New("proposal not found")
 )
 
-// ProposalLine is one proposal of `proposal list`.
 type ProposalLine struct {
 	ID            int64   `json:"id"`
 	CreatedAt     string  `json:"created_at"`
@@ -39,7 +32,6 @@ type ProposalLine struct {
 	ToNote        *string `json:"to_note,omitempty"`
 }
 
-// ProposalListOptions is the read of `proposal list`.
 type ProposalListOptions struct {
 	State     string
 	MessageID *int64
@@ -49,7 +41,6 @@ type ProposalListOptions struct {
 	Warn      func(string)
 }
 
-// ProposalListResult is the answer of `proposal list`, with its cutoff summary.
 type ProposalListResult struct {
 	Proposals []ProposalLine `json:"proposals"`
 	Total     int            `json:"total"`
@@ -58,7 +49,6 @@ type ProposalListResult struct {
 
 var validProposalStates = []string{"ouverte", "decidee", "envoyee", "abandonnee"} //nolint:misspell // stored states shared with Python
 
-// draftNoteLine answers the note of an overtaken open draft, when one stands.
 func draftNoteLine(ctx context.Context, c *sql.Conn, row map[string]any, loc *time.Location) (*string, error) {
 	channelID, ok := mapInt(row, "canal_id")
 	if !ok {
@@ -103,8 +93,6 @@ func draftNoteLine(ctx context.Context, c *sql.Conn, row map[string]any, loc *ti
 	return &note, nil
 }
 
-// ProposalList is `proposal list` (cmd_proposition_lister), newest first, with the
-// overtaken-draft note of open proposals that propose a reply.
 func (d *DB) ProposalList(ctx context.Context, opts ProposalListOptions) (ProposalListResult, error) {
 	if opts.State != "" && !containsString(validProposalStates, opts.State) {
 		return ProposalListResult{}, fmt.Errorf("%w: %q", ErrInvalidProposalState, opts.State)
@@ -122,7 +110,7 @@ func (d *DB) ProposalList(ctx context.Context, opts ProposalListOptions) (Propos
 	if !opts.All {
 		cond = append(cond, "pr.action<>'rien'")
 	}
-	// Sealed targets stay hidden (#695): the condition reads always true when nobody is sealed.
+	// Sealed targets stay hidden (#695).
 	cond = append(cond, unsealedProposalCondition("pr"))
 	where := ""
 	if len(cond) > 0 {
@@ -173,7 +161,6 @@ func (d *DB) ProposalList(ctx context.Context, opts ProposalListOptions) (Propos
 	return result, nil
 }
 
-// ProposalProfile is the full card of a proposal (`proposal show`).
 type ProposalProfile struct {
 	ID             int64           `json:"id"`
 	CreatedAt      string          `json:"created_at"`
@@ -194,7 +181,6 @@ type ProposalProfile struct {
 	ToneCheck      json.RawMessage `json:"tone_check,omitempty"`
 }
 
-// OwnerAnswer is one answer of the owner to a proposal.
 type OwnerAnswer struct {
 	ID         int64   `json:"id"`
 	CreatedAt  string  `json:"created_at"`
@@ -206,7 +192,6 @@ type OwnerAnswer struct {
 	Remark     *string `json:"remark"`
 }
 
-// ProposalSend is one send tied to a proposal.
 type ProposalSend struct {
 	ID         int64   `json:"id"`
 	CreatedAt  string  `json:"created_at"`
@@ -232,7 +217,6 @@ type ProposalSend struct {
 	SpaceID    *int64  `json:"space_id"`
 }
 
-// ProposalMessageBrief is the message a proposal answers, as `proposal show` shows it.
 type ProposalMessageBrief struct {
 	ID         int64   `json:"id"`
 	ChannelID  *int64  `json:"channel_id"`
@@ -242,22 +226,20 @@ type ProposalMessageBrief struct {
 	Status     string  `json:"status"`
 }
 
-// ProposalShowResult is the answer of `proposal show`.
 type ProposalShowResult struct {
 	Proposal ProposalProfile       `json:"proposal"`
 	Answers  []OwnerAnswer         `json:"answers"`
 	Sends    []ProposalSend        `json:"sends"`
 	Message  *ProposalMessageBrief `json:"message"`
-	// DropReason is why the draft was dropped, nil when it was not or no reason was given.
+	// nil when the draft was not dropped or no reason was given.
 	DropReason *string `json:"drop_reason,omitempty"`
 }
 
-// proposalShowRowSQL reads one proposal row, sealed proposals excluded (#695): they answer not found.
+// Sealed proposals are excluded (#695): they answer not found.
 func proposalShowRowSQL() string {
 	return "SELECT * FROM proposition WHERE id=? AND " + unsealedProposalCondition("proposition")
 }
 
-// ProposalShow is `proposal show` (cmd_proposition_voir).
 func (d *DB) ProposalShow(ctx context.Context, proposalID int64) (ProposalShowResult, error) {
 	result := ProposalShowResult{Answers: []OwnerAnswer{}, Sends: []ProposalSend{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {

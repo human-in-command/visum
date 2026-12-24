@@ -1,5 +1,3 @@
-// What a key reads of the sends and the mandates of another (#797). Pure: the rows are given, no database is opened.
-
 package store
 
 import (
@@ -38,7 +36,6 @@ func TestWhoGovernsKeepsEverySend(t *testing.T) {
 	}
 }
 
-// A send of the key under a mandate it does not see keeps its line, without the mandate.
 func TestAnOwnSendHidesAnUnseenMandate(t *testing.T) {
 	d := &DB{keyCaller: core.KeyCaller{ID: 3, Role: core.RoleSender}}
 	given := []map[string]any{{"id": int64(1), "client_key_id": int64(3), "mandat_id": int64(12),

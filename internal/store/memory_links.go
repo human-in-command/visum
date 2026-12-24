@@ -1,8 +1,3 @@
-// Finding everything linked to an external object (ported from `lien_chercher` of
-// `assistant/services_memoire.py`): the links of a system and value, with the recent
-// messages and log lines of a linked case, and the log lines of a ticket. Strictly
-// read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -16,7 +11,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// LinkHit is one link of a search.
 type LinkHit struct {
 	Link          int64   `json:"link"`
 	Value         string  `json:"value"`
@@ -26,7 +20,6 @@ type LinkHit struct {
 	ObjectCaption *string `json:"object_caption"`
 }
 
-// LinkMessageLine is one recent message of a linked case.
 type LinkMessageLine struct {
 	ID         int64   `json:"id"`
 	ReceivedAt *string `json:"received_at_local"`
@@ -34,14 +27,12 @@ type LinkMessageLine struct {
 	Status     string  `json:"status"`
 }
 
-// LinkLogLine is one recent log line of a linked case or ticket.
 type LinkLogLine struct {
 	ID    int64   `json:"id"`
 	At    *string `json:"at"`
 	Title string  `json:"title"`
 }
 
-// LinkSearchResult is the answer of `link search`.
 type LinkSearchResult struct {
 	System   string            `json:"system"`
 	Value    string            `json:"value"`
@@ -50,13 +41,11 @@ type LinkSearchResult struct {
 	Log      []LinkLogLine     `json:"log,omitempty"`
 }
 
-// objectCaptionFields is the readable column of each object table a link may name
-// (`libelle_objet`): a table outside this list has no caption, and never reaches SQL.
+// A table outside this list has no caption and never reaches SQL.
 var objectCaptionFields = map[string]string{
 	"personne": "nom", "dossier": "titre", "sujet": "libelle", "message": "objet", "canal": "titre",
 }
 
-// objectCaption reads the readable name of a linked object, nil when it has none or is gone.
 func objectCaption(ctx context.Context, c *sql.Conn, table string, id int64) (*string, error) {
 	field, known := objectCaptionFields[table]
 	if !known {
@@ -69,7 +58,6 @@ func objectCaption(ctx context.Context, c *sql.Conn, table string, id int64) (*s
 	return textPtr(row, "l"), nil
 }
 
-// escapeLike escapes a value for a LIKE pattern with ESCAPE '\'.
 func escapeLike(value string) string {
 	value = strings.ReplaceAll(value, `\`, `\\`)
 	value = strings.ReplaceAll(value, "%", `\%`)
@@ -77,10 +65,8 @@ func escapeLike(value string) string {
 	return value
 }
 
-// linkUnsealedObjectSQL keeps links whose object names a sealed person, a sealed
-// conversation, a sealed message or attachment, a sealed proposal or log entry, or a
-// sealed-only case out of `link search`: their values (ticket keys, URLs) derive from the
-// sealed exchange (links on purged messages and attachments go with the purge itself).
+// Keeps links to anything sealed (person, conversation, message, attachment, proposal, log, sealed-only
+// case) out of `link search`: their values (ticket keys, URLs) derive from the sealed exchange.
 var linkUnsealedObjectSQL = "NOT ((" +
 	"objet_table='personne' AND objet_id IN (" + sealedPersonIDsSQL + ")) " +
 	"OR (objet_table='canal' AND objet_id IN (" + sealedChannelIDsSQL() + ")) " +
@@ -94,8 +80,6 @@ var linkUnsealedObjectSQL = "NOT ((" +
 	"OR (objet_table='piece' AND EXISTS (SELECT 1 FROM piece lpi JOIN message lpm ON lpm.id=lpi.message_id " +
 	"WHERE lpi.id=objet_id AND " + sealedMessageCondition("lpm") + ")))"
 
-// LinkSearch is `link search` (lien_chercher). connectorNames are the registered connector
-// systems: with the fixed systems they are the documented link systems.
 func (d *DB) LinkSearch(ctx context.Context, system, value string, connectorNames []string, loc *time.Location) (LinkSearchResult, error) {
 	known := core.KnownLinkSystems(connectorNames)
 	if !core.IsKnownLinkSystem(system, known) {
@@ -133,7 +117,6 @@ func (d *DB) LinkSearch(ctx context.Context, system, value string, connectorName
 			})
 			raw = append(raw, rawLink{table: table, object: objectID, kind: rowString(row, "type")})
 		}
-		// complements: per linked case, its recent messages and log lines, in link order
 		for _, link := range raw {
 			if link.table != "dossier" {
 				continue
@@ -180,8 +163,7 @@ func (d *DB) LinkSearch(ctx context.Context, system, value string, connectorName
 				})
 			}
 		}
-		// a complement block stands as soon as it applies, even empty: `lien_chercher` sets the key
-		// (`complements.setdefault(...)`), and the router must tell an empty block from an absent one
+		// The block stands even empty: the router must tell an empty block from an absent one.
 		linkedCase := false
 		for _, link := range raw {
 			if link.table == "dossier" {

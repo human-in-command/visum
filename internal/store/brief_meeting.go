@@ -1,9 +1,3 @@
-// The meeting view of `brief` (ported from `vue_reunion` of `assistant/services_vues.py`): what to
-// have in mind for a meeting — the event, its people, their recent exchanges, what is open with them
-// (from the shared triage list) and their open cases, and the rules for the meeting. Reading only.
-// This file also carries the helpers shared by the two brief views (rules shown, list cuts, late
-// replies, the day points and cases).
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -19,7 +13,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// BriefMeetingDecisionLine is the standing decision of the meeting event (`_resume_decision`).
 type BriefMeetingDecisionLine struct {
 	ID         int64   `json:"id"`
 	Decision   string  `json:"decision"`
@@ -30,7 +23,6 @@ type BriefMeetingDecisionLine struct {
 	Scope      string  `json:"scope"`
 }
 
-// BriefMeetingEventLine is the event of the meeting view.
 type BriefMeetingEventLine struct {
 	ID          int64                     `json:"id"`
 	Subject     *string                   `json:"subject"`
@@ -42,14 +34,12 @@ type BriefMeetingEventLine struct {
 	Decision    *BriefMeetingDecisionLine `json:"decision"`
 }
 
-// BriefAttendeeLine is one person at the meeting.
 type BriefAttendeeLine struct {
 	Name   string  `json:"name"`
 	Answer *string `json:"answer,omitempty"`
 	Role   *string `json:"role,omitempty"`
 }
 
-// BriefMessageLine is one exchange shown in the meeting view (`_message`).
 type BriefMessageLine struct {
 	ID      int64  `json:"id"`
 	Author  string `json:"author"`
@@ -57,13 +47,11 @@ type BriefMessageLine struct {
 	Excerpt string `json:"excerpt"`
 }
 
-// BriefCaseRef is one open case of a person.
 type BriefCaseRef struct {
 	ID    int64   `json:"id"`
 	Title *string `json:"title"`
 }
 
-// BriefPersonLine is one person of the meeting with what is open or recent with them.
 type BriefPersonLine struct {
 	ID           int64              `json:"id"`
 	Name         string             `json:"name"`
@@ -73,7 +61,6 @@ type BriefPersonLine struct {
 	Cases        []BriefCaseRef     `json:"cases,omitempty"`
 }
 
-// BriefMeetingResult is the answer of `brief meeting` (`vue_reunion`).
 type BriefMeetingResult struct {
 	View          string                `json:"view"`
 	Event         BriefMeetingEventLine `json:"event"`
@@ -88,7 +75,6 @@ type BriefMeetingResult struct {
 
 const briefNoSpaceText = "the space of this meeting is not known: no exchange is shown"
 
-// briefAuthorLabel is `auteur_affiche`: “[agent]” for an agent, the owner label for the owner's own.
 func briefAuthorLabel(row map[string]any, tr *core.Translator) string {
 	sender := rowString(row, "emetteur")
 	if containsString(core.AgentSenders, sender) {
@@ -104,13 +90,12 @@ func briefAuthorLabel(row map[string]any, tr *core.Translator) string {
 	return author
 }
 
-// briefPersonCasesSQL is the open cases of one person of the meeting view, sealed-only cases hidden (#695). Pure SQL text.
+// Sealed-only cases are hidden (#695).
 func briefPersonCasesSQL() string {
 	return "SELECT d.id, d.titre FROM dossier d JOIN dossier_personne x ON x.dossier_id=d.id WHERE x.personne_id=? " +
 		"AND d.etat IN ('ouvert','attente_titulaire','attente_tiers') AND " + unsealedCaseCondition("d") + " ORDER BY d.id DESC LIMIT ?" //nolint:misspell // stored case states, shared with Python
 }
 
-// briefMessageLineOf renders one message for the brief (`_message`) with the default word cap.
 func briefMessageLineOf(ctx context.Context, c *sql.Conn, row map[string]any, channelType string, loc *time.Location, tr *core.Translator) (BriefMessageLine, error) {
 	return briefMessageLine(ctx, c, row, channelType, 0, nil, loc, tr)
 }
@@ -221,7 +206,6 @@ func briefMeetingPeople(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, a
 	return people, more, nil
 }
 
-// BriefMeeting is `brief meeting` (`vue_reunion`) for the event a reference names.
 func (d *DB) BriefMeeting(ctx context.Context, ref string, nowISO string, loc *time.Location, tr *core.Translator) (BriefMeetingResult, error) {
 	result := BriefMeetingResult{View: "meeting", Attendees: []BriefAttendeeLine{}, Rules: []BriefRuleLine{}}
 	pairs, err := d.TriageList(ctx, TriageOptions{})
@@ -326,7 +310,6 @@ func (d *DB) BriefMeeting(ctx context.Context, ref string, nowISO string, loc *t
 	return result, nil
 }
 
-// briefOpenWithThem is the « open with them » mapping of `vue_reunion`, from the shared triage list.
 func briefOpenWithThem(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, attendees []core.AgendaAttendee, pairs []TriagePair) (map[int64][]int64, error) {
 	present := map[int64]bool{}
 	for _, attendee := range attendees {
@@ -362,7 +345,6 @@ func briefOpenWithThem(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, at
 	return ouverts, nil
 }
 
-// --- shared brief helpers (both views cut and count the same way) ---
 func briefMore(tr *core.Translator, n int) *string {
 	var text string
 	if tr != nil {
@@ -373,7 +355,6 @@ func briefMore(tr *core.Translator, n int) *string {
 	return &text
 }
 
-// briefShortLocal renders a local ISO time as `11/12 09:30` (`_court`).
 func briefShortLocal(local string) string {
 	if len(local) < 16 {
 		return "-"
@@ -381,8 +362,6 @@ func briefShortLocal(local string) string {
 	return local[8:10] + "/" + local[5:7] + " " + local[11:16]
 }
 
-// briefRulesFor loads the rules and picks those a moment shows (`_regles`): at most ViewRulesShown,
-// the rest counted.
 func briefRulesFor(ctx context.Context, c *sql.Conn, moment string, targetSet core.RuleTargetSet, nowISO string, loc *time.Location, tr *core.Translator) ([]BriefRuleLine, *string, error) {
 	loaded, err := loadRulesOnConn(ctx, c)
 	if err != nil {
@@ -420,7 +399,6 @@ func briefListCut[T any](items []T, maximum int, tr *core.Translator) ([]T, *str
 	return cut, more
 }
 
-// briefReplyLateDays is the reply-late delay of the settings (`reply_late_days`, default 2).
 func briefReplyLateDays(ctx context.Context, c *sql.Conn) int {
 	value, ok, err := agendaSettingOnConn(ctx, c, "reply_late_days")
 	if err != nil || !ok {
@@ -439,8 +417,6 @@ type briefLateMessage struct {
 	title    string
 }
 
-// briefLateReplies is `_relances` reduced to its lines: waiting messages whose follow-up deadline
-// has passed, earliest deadline first.
 func briefLateReplies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location,
 	scope *core.SpaceScope) ([]briefLateMessage, error) {
 	rows, err := rowMap(ctx, c,
@@ -497,7 +473,6 @@ func agendaEventNotFound(ref string) error {
 	return &core.AppError{Code: "evenement_introuvable", Reason: "event \"" + short + "\": no match in the database (see `visum agenda list`)"} //nolint:misspell // catalogue internal code
 }
 
-// briefDayCases is `_dossiers`: the waiting cases late, due today or waiting for the owner.
 func briefDayCases(rows []core.CaseRow, nowISO string, loc *time.Location) []BriefCaseDayLine {
 	nowLocal := textValue(localPtr(nowISO, loc))
 	out := []BriefCaseDayLine{}
@@ -514,7 +489,6 @@ func briefDayCases(rows []core.CaseRow, nowISO string, loc *time.Location) []Bri
 	return out
 }
 
-// briefPointLineOf is `_point`: one open conversation with its last message and noted follow-up.
 func briefPointLineOf(ctx context.Context, c *sql.Conn, entry ToHandleConversation, loc *time.Location, tr *core.Translator) (BriefPointLine, error) {
 	line := BriefPointLine{
 		Conversation: entry.Conversation, Title: entry.Title, ChannelType: entry.ChannelType,

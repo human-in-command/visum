@@ -1,8 +1,3 @@
-// Unit tests of the governance reads (ported from the `services_regles` read cases): the
-// matrix at an instant, the explained mode resolution with its entity finders, the approval
-// listing, the mandate listing with computed expiry and review flags, and the switch and
-// phase states. Every read checks that `historique` did not move.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 

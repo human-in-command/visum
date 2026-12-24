@@ -1,6 +1,3 @@
-// The unreported automatic sends of the checkpoint (`comptes_rendus_envois_auto`): what each one is, to whom, when and
-// what was sent.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -12,7 +9,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// AutoReportEntry is one automatic send not yet reported to the owner.
 type AutoReportEntry struct {
 	SendID    int64
 	AtLocal   string
@@ -26,7 +22,7 @@ type AutoReportEntry struct {
 	Text      *string // what was sent, as confirmed at its pre-flight; nil when none is kept
 }
 
-// autoReportsSQL reads the unreported automatic sends of the checkpoint, sealed send records hidden (#695). Pure SQL text.
+// Sealed send records stay hidden (#695).
 func autoReportsSQL() string {
 	return "SELECT e.id, e.le, e.mandat_id, e.message_id, e.marque, e.simule, e.http, e.canal_id, c.titre AS canal, " +
 		"m.titre AS mandat, m.supervision AS supervision, e.client_key_id, m.client_key_id AS mandat_client_key_id, " +
@@ -37,8 +33,8 @@ func autoReportsSQL() string {
 		unsealedSendCondition("e") + " AND NOT EXISTS (SELECT 1 FROM lien l WHERE l.objet_table='envoi' AND l.objet_id=e.id AND l.type='compte_rendu') ORDER BY e.id"
 }
 
-// autoReports is `comptes_rendus_envois_auto`. cut keeps the lines the reader is shown: (*DB).pathDeliveries for a
-// checkpoint a key reads, nil for the count of the owner's wake-up, which weighs every send.
+// cut keeps the lines the reader is shown: (*DB).pathDeliveries for a checkpoint a key reads, nil for the count
+// of the owner's wake-up, which weighs every send.
 func autoReports(ctx context.Context, c *sql.Conn, loc *time.Location, scope *core.SpaceScope,
 	cut func([]map[string]any) []map[string]any) ([]AutoReportEntry, error) {
 	rows, err := rowMap(ctx, c, autoReportsSQL())

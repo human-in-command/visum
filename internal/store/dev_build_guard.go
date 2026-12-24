@@ -17,14 +17,12 @@ import (
 // only the command line program turns it on).
 var guardedProgram string
 
-// GuardDevBuild turns the lock on when program is a development build.
 func GuardDevBuild(program string) {
 	if core.IsDevelopmentBuild(program) {
 		guardedProgram = program
 	}
 }
 
-// refuseInstalled answers an error when the lock is on and the database at path is that of an installation.
 func refuseInstalled(ctx context.Context, path string, busyMs int) (err error) {
 	if guardedProgram == "" {
 		return nil

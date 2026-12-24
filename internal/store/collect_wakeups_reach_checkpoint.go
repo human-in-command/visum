@@ -1,6 +1,5 @@
-// The checkpoint of a client key with a reach (visum#912): inside the transaction of a pass, the point due at the
-// hours of its accounts and what waits in its reach, counted from that reach alone. What it takes leaves the counts of
-// the other paths (collect_wakeups_claims.go).
+// The checkpoint of a key with a reach is counted from that reach alone; what it takes leaves the counts of the
+// other paths (visum#912).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -20,7 +19,7 @@ func subscribesCheckpoint(subscriptions []core.WakeupSubscription, keyID int64) 
 	})
 }
 
-// keyPointFamily is what the checkpoints of a key with a reach are recorded under: its own "already sent".
+// A key with a reach records its checkpoints apart: its own "already sent".
 func keyPointFamily(family string, keyID int64) string {
 	return family + "#" + strconv.FormatInt(keyID, 10)
 }
@@ -32,8 +31,6 @@ func orFamily(own, family string) string {
 	return family
 }
 
-// ownCheckpointOnConn plans the checkpoint of one key with a reach: the latest point due among the schedules of its
-// accounts whose space is open now, then what waits in its reach for the accounts that ring at it.
 func (d *DB) ownCheckpointOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput,
 	key core.WakeupKey) (*core.OwnCheckpoint, error) {
 	own := &core.OwnCheckpoint{}
@@ -66,7 +63,7 @@ func (d *DB) ownCheckpointOnConn(ctx context.Context, c *sql.Conn, in wakeupCont
 	return own, err
 }
 
-// duePointOfReachOnConn is the latest checkpoint due for a reach and the schedule that names it, "" for none.
+// "" for none.
 func duePointOfReachOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, reach *core.Reach,
 	done []string) (string, core.Schedule, error) {
 	point, chosen, latest := "", core.Schedule{}, -1
@@ -93,7 +90,7 @@ func duePointOfReachOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInp
 	return point, chosen, nil
 }
 
-// reachBacklogOnConn counts what waits at point in the reach of a key: nothing of another one, and no mandate.
+// Nothing of another reach, and no mandate.
 func (d *DB) reachBacklogOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, point string,
 	schedule core.Schedule, key core.WakeupKey) (core.CheckpointBacklog, error) {
 	var none core.CheckpointBacklog
@@ -109,7 +106,6 @@ func (d *DB) reachBacklogOnConn(ctx context.Context, c *sql.Conn, in wakeupConte
 	if err != nil {
 		return none, err
 	}
-	// the conversations of the reach whose account rings at this point today
 	weekday := (int(core.ToLocal(in.NowTime, in.Zone).Weekday()) + 6) % 7
 	channels, err := rowMap(ctx, c, "SELECT id, compte_id FROM main.canal")
 	if err != nil {
@@ -154,7 +150,6 @@ func (d *DB) reachBacklogOnConn(ctx context.Context, c *sql.Conn, in wakeupConte
 	return backlog, err
 }
 
-// reachReportsOnConn counts the unreported sends of a key with a reach, in the conversations kept.
 func reachReportsOnConn(ctx context.Context, c *sql.Conn, key core.WakeupKey,
 	keep func(*int64) bool, window *checkpointWindow) (int64, error) {
 	holders, err := cursorHoldersOnConn(ctx, c)

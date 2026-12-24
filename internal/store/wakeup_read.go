@@ -1,9 +1,5 @@
-// Read-only queries of the wake-up reads (ported from `reveil_lister` and the reading half of
-// `reveil_voir` in `services_etat.py`). Listing and showing write nothing: no acknowledgement is
-// recorded, no trace is left — showing a wake-up in Go is a read, where the Python reference also
-// marks the first read as acknowledged. The message rows carry everything the short reading
-// renders: the summary fields, earlier mails of the conversation for the quoted-cut proof, the
-// previous messages, the unread attachments signal and the image attachments.
+// Listing and showing write nothing: no acknowledgement and no trace, where the Python reference marks the first
+// read as acknowledged.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -16,7 +12,6 @@ import (
 	"fmt"
 )
 
-// WakeupRow is one wake-up row as the reads list and show it.
 type WakeupRow struct {
 	ID             int64
 	At             *string
@@ -28,13 +23,11 @@ type WakeupRow struct {
 	ForCaller      bool    // it waits for the caller, who acknowledges it by reading it
 }
 
-// WakeupListItem is one wake-up with its message count.
 type WakeupListItem struct {
 	Wakeup   WakeupRow
 	Messages int64
 }
 
-// wakeupFromRow maps one reveil row.
 func wakeupFromRow(row map[string]any) WakeupRow {
 	return WakeupRow{
 		ID: rowIntValue(row, "id"), At: rowTextPtr(row, "le"),
@@ -44,8 +37,7 @@ func wakeupFromRow(row map[string]any) WakeupRow {
 	}
 }
 
-// wakeupListConditionSQL is the WHERE part of the wake-up listing (open-only unless all)
-// with all-sealed message wake-ups hidden; mixed and non-message wake-ups stay listed.
+// Wake-ups whose messages are all sealed are hidden; mixed and non-message wake-ups stay listed.
 func wakeupListConditionSQL(all bool) string {
 	if all {
 		return "WHERE " + unsealedWakeupCondition("reveil")
@@ -53,14 +45,12 @@ func wakeupListConditionSQL(all bool) string {
 	return "WHERE suite IS NULL AND " + unsealedWakeupCondition("reveil")
 }
 
-// wakeupVisibleMessageCountSQL counts, for each wake-up of a JSON list of numbers, the linked messages the reads may
-// show: sealed messages stay out of the count, and a wake-up without a visible message has no row. One query for the
-// whole listing (#892): the sealed condition is prepared once.
+// Sealed messages stay out of the count, and a wake-up without a visible message has no row.
+// One query for the whole listing (#892): the sealed condition is prepared once.
 var wakeupVisibleMessageCountSQL = "SELECT rm.reveil_id AS id, COUNT(*) AS n FROM reveil_message rm " +
 	"JOIN message m ON m.id=rm.message_id WHERE rm.reveil_id IN (SELECT value FROM json_each(?)) AND " +
 	unsealedMessageCondition("m") + " GROUP BY rm.reveil_id"
 
-// wakeupMessageCounts is the visible messages of each listed wake-up, by number.
 func wakeupMessageCounts(ctx context.Context, c *sql.Conn, rows []map[string]any) (map[int64]int64, error) {
 	ids := make([]int64, 0, len(rows))
 	for _, row := range rows {
@@ -81,8 +71,7 @@ func wakeupMessageCounts(ctx context.Context, c *sql.Conn, rows []map[string]any
 	return out, nil
 }
 
-// WakeupList lists wake-ups newest first (open only unless all), with the true total. limit -1
-// lists everything, as `limite_sql` answers for --limit 0.
+// A limit of -1 lists everything.
 func (d *DB) WakeupList(ctx context.Context, all bool, limit int64) ([]WakeupListItem, int64, error) {
 	condition := wakeupListConditionSQL(all) + " AND " + d.wakeupView.readable("reveil")
 	out := []WakeupListItem{}
@@ -117,7 +106,6 @@ func (d *DB) WakeupList(ctx context.Context, all bool, limit int64) ([]WakeupLis
 	return out, total, nil
 }
 
-// WakeupMessageRow is one message of a wake-up as the short reading renders it.
 type WakeupMessageRow struct {
 	ID              int64
 	ChannelID       int64
@@ -146,7 +134,6 @@ type WakeupMessageRow struct {
 	Precedents      []WakeupPrecedentRow
 }
 
-// WakeupPreviousRow is one of the three messages before a wake-up message.
 type WakeupPreviousRow struct {
 	ID         int64
 	AuthorName *string
@@ -159,20 +146,17 @@ type WakeupPreviousRow struct {
 	Precedents []WakeupPrecedentRow
 }
 
-// WakeupPrecedentRow is an earlier mail of the conversation, for the quoted-cut proof.
 type WakeupPrecedentRow struct {
 	ID      int64
 	Subject *string
 	Body    *string
 }
 
-// WakeupShowData is one wake-up and its messages, read only.
 type WakeupShowData struct {
 	Wakeup   WakeupRow
 	Messages []WakeupMessageRow
 }
 
-// optIntPtr reads a nullable integer column.
 func optIntPtr(row map[string]any, column string) *int64 {
 	if row[column] == nil {
 		return nil
@@ -181,9 +165,6 @@ func optIntPtr(row map[string]any, column string) *int64 {
 	return &n
 }
 
-// WakeupShow reads one wake-up and its messages (`reveil_voir` without the acknowledgement write
-// and without the brief blocks). The second result is false when the caller has no
-// wake-up of that id.
 func (d *DB) WakeupShow(ctx context.Context, id int64) (data WakeupShowData, found bool, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		rows, qerr := rowMap(ctx, c, "SELECT *, "+d.wakeupView.columns()+" FROM reveil WHERE id=? AND "+
@@ -234,8 +215,6 @@ func (d *DB) WakeupShow(ctx context.Context, id int64) (data WakeupShowData, fou
 	return data, found, nil
 }
 
-// fillWakeupMessage completes one message row: source-read flag, images, not-listed signal,
-// precedents for the quote proof, and the three previous messages.
 func (d *DB) fillWakeupMessage(ctx context.Context, c *sql.Conn, msg *WakeupMessageRow, row map[string]any) error {
 	rows, err := rowMap(ctx, c,
 		"SELECT valeur FROM lien WHERE objet_table='message' AND type='lu_source' AND objet_id=? ORDER BY id DESC LIMIT 1",
@@ -277,7 +256,6 @@ func (d *DB) fillWakeupMessage(ctx context.Context, c *sql.Conn, msg *WakeupMess
 	if err != nil {
 		return err
 	}
-	// Python reverses the newest-first three: read them oldest first, as shown.
 	for i := len(rows) - 1; i >= 0; i-- {
 		prev := WakeupPreviousRow{
 			ID:         rowIntValue(rows[i], "id"),
@@ -295,7 +273,6 @@ func (d *DB) fillWakeupMessage(ctx context.Context, c *sql.Conn, msg *WakeupMess
 	return nil
 }
 
-// wakeupPrecedents reads the earlier mails of a conversation, latest first (the quote proof set).
 func (d *DB) wakeupPrecedents(ctx context.Context, c *sql.Conn, channelID, messageID int64, receivedAt string) ([]WakeupPrecedentRow, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT id, objet, corps_texte FROM message WHERE canal_id=? AND id<>? AND recu_le<? AND "+unsealedMessageCondition("message")+" "+
@@ -312,7 +289,6 @@ func (d *DB) wakeupPrecedents(ctx context.Context, c *sql.Conn, channelID, messa
 	return out, nil
 }
 
-// textValue is a nullable text, "" when absent.
 func textValue(text *string) string {
 	if text == nil {
 		return ""
@@ -320,7 +296,6 @@ func textValue(text *string) string {
 	return *text
 }
 
-// Required is what `required_actions` reads of this message.
 func (m WakeupMessageRow) Required() RequiredMessage {
 	return RequiredMessage{ID: m.ID, ChannelID: m.ChannelID, ChannelType: m.ChannelType,
 		AuthorPersonID: m.AuthorPersonID, TopicID: m.TopicID, Sender: m.Sender,

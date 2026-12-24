@@ -1,6 +1,3 @@
-// Unit tests of the brief views: the day agenda and urgencies, the meeting with its people and
-// exchanges, the no-space case, and the read-only guarantee.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -10,8 +7,6 @@ import (
 	"testing"
 )
 
-// seedBriefFixture builds today's meetings, one collection pass, one open draft and one exchange
-// from the client attendee.
 func seedBriefFixture(t *testing.T, db *DB) {
 	t.Helper()
 	seedAgendaFixture(t, db)

@@ -1,8 +1,5 @@
-// The reservation of a send and its release (ported from `_reserver` and `_liberer` of `assistant/services_envoi.py`
-// and from `consommer` and `liberer` of `assistant/services_preflight.py`). The reservation is one BEGIN IMMEDIATE
-// transaction, made before anything leaves: a real `envoi` row with neither a reference nor a status, guarded by the
-// partial unique index, the proposal created for a send by message, and the pre-flight consumed. Any refusal rolls the
-// whole of it back. The release undoes it after a failure that proves nothing left.
+// The reservation is one BEGIN IMMEDIATE transaction made before anything leaves, guarded by the partial
+// unique index; any refusal rolls all of it back. Released only after a failure proving nothing left.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -22,11 +19,9 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// SendReservation is one send to reserve. ProposalID is nil for a send by message or a first message: a proposal is
-// then created, judged automatic for CoveredBy (the reason, already in the owner's words). MessageID is nil for a first
-// message, which answers none. Text is the text the pre-flight sealed, MarkedText the one that leaves. PreflightID is 0
-// when no pre-flight is consumed. AutoWay controls the stored `envoi.mode`; CapCheck controls automatic-send cap
-// enforcement (false when a validated proposal bypasses caps while keeping `AutoWay` unchanged).
+// Nil ProposalID: one is created, automatic for CoveredBy. Nil MessageID: a first message. PreflightID 0: none.
+// Text is what the pre-flight sealed, MarkedText what leaves. AutoWay sets `envoi.mode`; CapCheck is false
+// when a validated proposal bypasses the automatic-send caps.
 type SendReservation struct {
 	ProposalID  *int64
 	MessageID   *int64
@@ -47,15 +42,12 @@ type SendReservation struct {
 	Translator  *core.Translator
 }
 
-// SendReserved is a reservation made: the send row, its proposal, and whether that proposal was created for it.
 type SendReserved struct {
 	SendID          int64
 	ProposalID      int64
 	ProposalCreated bool
 }
 
-// ReserveSend reserves a send before its write (`_reserver`), or refuses: a send already reserved for the proposal or
-// the message, a message already answered, a pre-flight another write used.
 func (d *DB) ReserveSend(ctx context.Context, in SendReservation) (SendReserved, error) {
 	var out SendReserved
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -90,9 +82,7 @@ func (d *DB) ReserveSend(ctx context.Context, in SendReservation) (SendReserved,
 	return out, nil
 }
 
-// createSendProposal refuses a message already sent or reserved, then records the proposal a send by message answers.
-// A first message answers no message: its proposal is recorded without that check, as `envoyer` of
-// `assistant/services_chat.py` does.
+// A first message answers no message: its proposal is recorded without the already-sent check.
 func (d *DB) createSendProposal(ctx context.Context, c *sql.Conn, in SendReservation) (int64, error) {
 	if in.MessageID != nil {
 		if err := d.refuseAnsweredMessage(ctx, c, *in.MessageID, in.Translator); err != nil {
@@ -106,7 +96,6 @@ func (d *DB) createSendProposal(ctx context.Context, c *sql.Conn, in SendReserva
 		Field{"jugement_raison", in.CoveredBy}, Field{"action", "propose"}, Field{"etat", "ouverte"})
 }
 
-// refuseAnsweredMessage refuses a message that already has a real send, or that is already marked sent.
 func (d *DB) refuseAnsweredMessage(ctx context.Context, c *sql.Conn, messageID int64, tr *core.Translator) error {
 	existing, err := oneRow(ctx, c, guardAnsweredSendSQL, messageID)
 	if err != nil {
@@ -129,7 +118,7 @@ func (d *DB) refuseAnsweredMessage(ctx context.Context, c *sql.Conn, messageID i
 	return nil
 }
 
-// refuseReservedProposal refuses a proposal that already has a real send, delivered or not.
+// A real send blocks its proposal whether delivered or not.
 func (d *DB) refuseReservedProposal(ctx context.Context, c *sql.Conn, proposalID int64, tr *core.Translator) error {
 	existing, err := oneRow(ctx, c, guardReservedProposalSQL, proposalID)
 	if err != nil || existing == nil {
@@ -142,14 +131,12 @@ func (d *DB) refuseReservedProposal(ctx context.Context, c *sql.Conn, proposalID
 	return core.ReservationRefusal(named, tr)
 }
 
-// reservedSend is a stored send as the refusal names it.
 func reservedSend(row map[string]any) core.ReservedSend {
 	return core.ReservedSend{ID: strconv.FormatInt(mustInt(row, "id"), 10),
 		Delivered: row["ref_message"] != nil || row["http"] != nil, At: rowString(row, "le")}
 }
 
-// insertSendReservation writes the send row, without a reference or a status yet. The partial unique index refuses a
-// second real send of the proposal, as any constraint does in Python (`sqlite3.IntegrityError`).
+// The partial unique index refuses a second real send of the proposal.
 func (d *DB) insertSendReservation(ctx context.Context, c *sql.Conn, proposalID int64, in SendReservation) (int64, error) {
 	way := "valide"
 	if in.AutoWay {
@@ -168,14 +155,13 @@ func (d *DB) insertSendReservation(ctx context.Context, c *sql.Conn, proposalID 
 	return id, err
 }
 
-// isConstraintFailure reports a write SQLite refused for a constraint (unique index, NOT NULL, foreign key).
 func isConstraintFailure(err error) bool {
 	var failure *sqlite.Error
 	return errors.As(err, &failure) && failure.Code()&0xff == sqlite3.SQLITE_CONSTRAINT
 }
 
-// consumePreflight uses the pre-flight once, for this send (`consommer`): still confirmed, unused, sealed on this text
-// and valid at now. Anything else refuses, and the reservation goes with it.
+// One use only: still confirmed, unused, sealed on this text and valid at now, else the reservation
+// goes with it.
 func (d *DB) consumePreflight(ctx context.Context, c *sql.Conn, preflightID int64, textSeal, now string, sendID int64,
 	tr *core.Translator) error {
 	if err := d.requireUnclaimedOnConn(ctx, c, preflightID, sendID, nil, nil, now); err != nil {
@@ -197,8 +183,7 @@ func (d *DB) consumePreflight(ctx context.Context, c *sql.Conn, preflightID int6
 	return nil
 }
 
-// ReleaseSend undoes a reservation after a failure that proves nothing left (`_liberer`): the pre-flight is confirmed
-// again, then the send row goes, and the proposal created for it. It runs even when the call was cancelled.
+// Only for a failure that proves nothing left. It runs even when the call was cancelled.
 func (d *DB) ReleaseSend(ctx context.Context, sendID int64, createdProposal *int64) error {
 	ctx = context.WithoutCancel(ctx)
 	return d.tx(ctx, func(c *sql.Conn) error {

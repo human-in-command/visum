@@ -1,5 +1,3 @@
-// The order of `follow list` (visum#808). Pure: no database.
-
 package store
 
 import (

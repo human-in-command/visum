@@ -1,5 +1,3 @@
-// What the refusal of `group member` names to a key (#797). Pure: the rows are given, no database is opened.
-
 package store
 
 import (
@@ -8,7 +6,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// The approval is weighed on every use of the group, the refusal names the ones the key sees.
 func TestAGroupRefusalNamesTheSeenMandatesOnly(t *testing.T) {
 	rows := []map[string]any{
 		{"mandat_id": int64(10), "mandat_client_key_id": int64(3), "titre": "Alpha", "envoi": "auto"},

@@ -1,6 +1,3 @@
-// The spaces the owner attaches a topic to (#929, table sujet_espace, migration 67): what `topic scope` writes and
-// `topic list` shows.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -12,8 +9,7 @@ import (
 	"strings"
 )
 
-// topicSpacesOnConn is the space slugs of each attached topic, in order. A key with a reach reads `espace` cut, so it
-// is told of its own spaces only.
+// A key with a reach reads `espace` cut, so it is told of its own spaces only.
 func topicSpacesOnConn(ctx context.Context, c *sql.Conn) (map[int64][]string, error) {
 	rows, err := rowMap(ctx, c, "SELECT se.sujet_id, e.slug FROM sujet_espace se JOIN espace e ON e.id=se.espace_id "+
 		"ORDER BY e.slug")
@@ -28,8 +24,7 @@ func topicSpacesOnConn(ctx context.Context, c *sql.Conn) (map[int64][]string, er
 	return out, nil
 }
 
-// TopicScopeSet attaches a topic to these spaces and no other, none to make it shared again, and journals the change.
-// It returns the slugs before and after.
+// No space makes the topic shared again.
 func (d *DB) TopicScopeSet(ctx context.Context, topicID int64, spaceIDs []int64, by string, paroleID int64) (
 	before, after []string, err error) {
 	err = d.tx(ctx, func(c *sql.Conn) error {

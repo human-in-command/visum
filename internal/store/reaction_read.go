@@ -1,8 +1,4 @@
-// The reads of a native reaction (`react`), ported from the reading half of `cmd_reagir` of
-// `assistant/services_reaction.py` and the helpers it calls: the mode of a reaction (`_mode` with reaction=True), the
-// mandate row of that mode, the expected members of a channel (`_garde`), the interlocutors (`interlocuteurs`), a
-// pre-flight as its use is checked (`charger`, decoded), and the earlier reaction of uncertain outcome. Read-only: a
-// reaction that passes every guard is Python's to write.
+// Read-only reads of a native reaction: a reaction that passes every guard is Python's to write.
 
 //nolint:misspell // the SQL and JSON names of the schema shared with Python are French, byte for byte
 package store
@@ -18,9 +14,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// reactInterlocutorIDsOnConn lists the people a conversation is with, for the matrix and for a pre-flight
-// (`interlocuteurs`): the author of the message when it is not the owner, the known members of a many-party channel,
-// nobody identified when neither answers. The owner never is one.
+// The owner is never one of the interlocutors.
 func reactInterlocutorIDsOnConn(ctx context.Context, c *sql.Conn, message, channel map[string]any) ([]int64, error) {
 	ids := []int64{}
 	add := func(pid *int64) error {
@@ -62,7 +56,6 @@ func reactInterlocutorIDsOnConn(ctx context.Context, c *sql.Conn, message, chann
 	return ids, nil
 }
 
-// ReactInterlocutorIDs lists the people the reaction is with, as a pre-flight names its recipients.
 func (d *DB) ReactInterlocutorIDs(ctx context.Context, message, channel map[string]any) ([]int64, error) {
 	var ids []int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -73,9 +66,7 @@ func (d *DB) ReactInterlocutorIDs(ctx context.Context, message, channel map[stri
 	return ids, err
 }
 
-// ReactModeFor resolves the mode of a reaction about a message (`_mode` with reaction=True): the matrix at now over the
-// interlocutors of the conversation, no reply guard (a reaction answers nobody), the mark imposed in the notes chat,
-// and an inherited topic told apart from a declared one.
+// No reply guard, since a reaction answers nobody; the mark is imposed in the notes chat.
 func (d *DB) ReactModeFor(ctx context.Context, message, channel map[string]any, defaultMark, now string,
 	tr *core.Translator) (core.SendMode, error) {
 	rules, err := d.sendRules(ctx, now)
@@ -119,8 +110,6 @@ func (d *DB) ReactModeFor(ctx context.Context, message, channel map[string]any, 
 	return mode, nil
 }
 
-// ReactMemberGuard reads the members a channel expects (`_garde`, members half): the values of a valid exact-members
-// guard, else the mails of the members marked expected.
 func (d *DB) ReactMemberGuard(ctx context.Context, channelID int64) ([]string, error) {
 	expected := []string{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -148,8 +137,6 @@ func (d *DB) ReactMemberGuard(ctx context.Context, channelID int64) ([]string, e
 	return expected, err
 }
 
-// ReactKnownNoAddressMembers lists the members without an address noted in a conversation, with their account id
-// (`comptes_des_membres`): what a guard written by name designates.
 func (d *DB) ReactKnownNoAddressMembers(ctx context.Context, channelID int64) ([]core.KnownMemberAccount, error) {
 	known := []core.KnownMemberAccount{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -183,8 +170,7 @@ func (d *DB) ReactOwnerIDs(ctx context.Context) ([]int64, error) {
 	return ids, err
 }
 
-// ReactUncertainSend reads the earlier reaction of uncertain outcome on a message: a real reaction, never posted nor
-// answered. Nil when there is none.
+// Uncertain: a real reaction, never posted nor answered. Nil when there is none.
 func (d *DB) ReactUncertainSend(ctx context.Context, messageID int64) (*int64, error) {
 	var sendID *int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -198,20 +184,16 @@ func (d *DB) ReactUncertainSend(ctx context.Context, messageID int64) (*int64, e
 	return sendID, err
 }
 
-// reactContext is the stored context of a pre-flight, as a reaction reads it.
 type reactContext struct {
 	Members []string `json:"membres_chat"`
 }
 
-// ReactPreflight is a stored pre-flight as a reaction reads it: the facts the moved-discussion check rereads, and the
-// sealed row the use check weighs.
 type ReactPreflight struct {
 	Facts  PreflightFacts
 	Sealed core.SealedPreflight
 }
 
-// ReactPreflightOf reads one pre-flight by its reference the way `charger` does: a blank, unreadable or unknown
-// reference is no pre-flight at all (found=false), never a failure.
+// A blank, unreadable or unknown reference is found=false, never a failure.
 func (d *DB) ReactPreflightOf(ctx context.Context, reference string) (ReactPreflight, bool, error) {
 	if strings.TrimSpace(reference) == "" {
 		return ReactPreflight{}, false, nil
@@ -261,7 +243,7 @@ func (d *DB) ReactPreflightOf(ctx context.Context, reference string) (ReactPrefl
 	return ReactPreflight{Facts: facts, Sealed: sealed}, true, nil
 }
 
-// derefInt is the value of an optional integer, 0 when absent.
+// 0 when raw is nil.
 func derefInt(raw *int64) int64 {
 	if raw == nil {
 		return 0
@@ -269,8 +251,7 @@ func derefInt(raw *int64) int64 {
 	return *raw
 }
 
-// ReactNotesApproval verifies an approval of the owner's notes chat without recording anything (the dry-run half of
-// `exiger_ligne`): the check of `controler_notes` with stocker=False. The refusal of the check is an error.
+// Verifies a notes chat approval without recording anything (dry run); a refusal is an error.
 func (d *DB) ReactNotesApproval(ctx context.Context, notesID string, tr *core.Translator) (core.ApprovalEvidence, error) {
 	evidence := core.ApprovalEvidence{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -287,13 +268,11 @@ func (d *DB) ReactNotesApproval(ctx context.Context, notesID string, tr *core.Tr
 	return evidence, nil
 }
 
-// ReactOwnerMessagesSince reads the messages the owner wrote in a channel since an instant, as the reply check of an
-// automatic reaction weighs them (`reponses_du_titulaire`, the base half): the source half arrives with the call.
 func (d *DB) ReactOwnerMessagesSince(ctx context.Context, channelID int64, sinceISO string) ([]core.RereadMessage, error) {
 	out := []core.RereadMessage{}
 	bound := sinceISO
 	if len(bound) > 19 {
-		bound = bound[:19] // the stored instant compares to the second, as Python slices it
+		bound = bound[:19] // the stored instant compares to the second
 	}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		rows, inErr := rowMap(ctx, c, "SELECT ref_message, recu_le, corps_texte, objet, auteur_nom, auteur_mail "+

@@ -1,8 +1,3 @@
-// Unit tests of the topic writes: the topic creation with its journal, the update that changes
-// only what differs, the repository resolution by exact name then by comparison key, and the
-// topic-repository link with its versions and the protection of a link the owner stated. In-memory
-// databases only, closed at the end of each test.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -148,7 +143,6 @@ func TestTopicRepoSetWritesANewLink(t *testing.T) {
 	if link == nil || link["rang"] != int64(2) || link["source"] != "suppose" {
 		t.Fatalf("the link is there: %+v", link)
 	}
-	// Rank 2 leaves the topic's primary repository untouched.
 	if n := scalar(t, db, "SELECT COUNT(*) FROM historique WHERE table_nom='sujet'"); n != 0 {
 		t.Errorf("a rank above 1 touches no topic: %d", n)
 	}

@@ -1,7 +1,3 @@
-// Reading rules (ported from `cmd_lister` and `cmd_voir` of `assistant/services_rule.py`): `rule list`
-// with its filters and cutoff, and `rule show` with its origin, the rules it replaced and its trace.
-// Strictly read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -14,8 +10,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// RuleListOptions is the read of `rule list`. NowISO decides which rules stand; Targets carries the
-// already-resolved target filters (the router resolves the references); Limit nil lists all.
+// A nil Limit lists all.
 type RuleListOptions struct {
 	NowISO     string
 	All        bool
@@ -28,14 +23,12 @@ type RuleListOptions struct {
 	Translator *core.Translator
 }
 
-// RuleListResult is the answer of `rule list`, newest first, with its cutoff summary.
 type RuleListResult struct {
 	Rules     []RuleLine `json:"rules"`
 	Total     int        `json:"total"`
 	Truncated bool       `json:"truncated"`
 }
 
-// ruleListMatches is the `cmd_lister` filter over one loaded rule.
 func ruleListMatches(rule core.StoredRule, opts RuleListOptions) bool {
 	if !opts.All && !core.RuleIsActive(rule, opts.NowISO) {
 		return false
@@ -63,7 +56,6 @@ func ruleListMatches(rule core.StoredRule, opts RuleListOptions) bool {
 	return true
 }
 
-// RuleList is `rule list` (cmd_lister): newest first, cut by the shared list cutoff.
 func (d *DB) RuleList(ctx context.Context, opts RuleListOptions) (RuleListResult, error) {
 	result := RuleListResult{Rules: []RuleLine{}}
 	var loaded []loadedRule
@@ -81,7 +73,6 @@ func (d *DB) RuleList(ctx context.Context, opts RuleListOptions) (RuleListResult
 			filtered = append(filtered, entry)
 		}
 	}
-	// Newest first: the loader order reversed.
 	for i, j := 0, len(filtered)-1; i < j; i, j = i+1, j-1 {
 		filtered[i], filtered[j] = filtered[j], filtered[i]
 	}
@@ -100,14 +91,12 @@ func (d *DB) RuleList(ctx context.Context, opts RuleListOptions) (RuleListResult
 	return result, nil
 }
 
-// RuleOrigin is where a rule of the migration of before came from, as it still stands in the database.
 type RuleOrigin struct {
 	Table string  `json:"table"`
 	ID    int64   `json:"id"`
 	Text  *string `json:"text"`
 }
 
-// RuleAncestryLine is one rule a shown rule replaced, as `rule show` lists it.
 type RuleAncestryLine struct {
 	ID          int64              `json:"id"`
 	Text        string             `json:"text"`
@@ -119,7 +108,6 @@ type RuleAncestryLine struct {
 	Replaced    []RuleAncestryLine `json:"replaced,omitempty"`
 }
 
-// RuleTraceLine is one `historique` line of a rule's trace.
 type RuleTraceLine struct {
 	At     *string `json:"at"`
 	Field  string  `json:"field"`
@@ -128,7 +116,6 @@ type RuleTraceLine struct {
 	By     string  `json:"by"`
 }
 
-// RuleShowResult is the answer of `rule show`.
 type RuleShowResult struct {
 	RuleLine
 	At       *string            `json:"at"`
@@ -137,8 +124,7 @@ type RuleShowResult struct {
 	Trace    []RuleTraceLine    `json:"trace,omitempty"`
 }
 
-// ruleOriginOf is `_origine`: the decision or lesson row a carried-over rule came from. The table is
-// one of the two the schema allows; anything else reads as no origin rather than reaching the SQL.
+// A table other than the two the schema allows reads as no origin rather than reaching the SQL.
 func ruleOriginOf(ctx context.Context, c *sql.Conn, rule core.StoredRule) (*RuleOrigin, error) {
 	if rule.OriginTable == "" || rule.OriginID == nil {
 		return nil, nil
@@ -157,7 +143,6 @@ func ruleOriginOf(ctx context.Context, c *sql.Conn, rule core.StoredRule) (*Rule
 	return origin, nil
 }
 
-// ruleAncestryLinesOf is `_ascendance` over core ancestry nodes.
 func ruleAncestryLinesOf(ctx context.Context, c *sql.Conn, nodes []core.RuleAncestryNode, byID map[int64]loadedRule, loc *time.Location, tr *core.Translator) ([]RuleAncestryLine, error) {
 	out := []RuleAncestryLine{}
 	for _, node := range nodes {
@@ -190,7 +175,6 @@ func ruleAncestryLinesOf(ctx context.Context, c *sql.Conn, nodes []core.RuleAnce
 	return out, nil
 }
 
-// RuleShow is `rule show` (cmd_voir).
 func (d *DB) RuleShow(ctx context.Context, id int64, loc *time.Location, tr *core.Translator) (RuleShowResult, error) {
 	var result RuleShowResult
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -256,7 +240,6 @@ func (d *DB) RuleShow(ctx context.Context, id int64, loc *time.Location, tr *cor
 	return result, nil
 }
 
-// dropRuleOrigins removes the origin of every replaced rule.
 func dropRuleOrigins(lines []RuleAncestryLine) {
 	for i := range lines {
 		lines[i].Origin = nil

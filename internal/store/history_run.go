@@ -1,9 +1,3 @@
-// One run of the historical backfill (ported from `executer` of `assistant/historique.py`): the sources of the
-// window, each behind its cursor, the pages the connector answers, and the conduct that keeps the run bounded —
-// the budget stops it cleanly between two calls, a 429 the retry layer could not absorb is retried once then
-// stops it, a failing source never stops the others, and what arrived since the last collection pass is left to
-// it. The whole run stays behind the history lock; a busy lock answers that another run is in progress.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -18,12 +12,11 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// HistoryConfig is one run of the historical backfill, everything it reads decided by its caller.
 type HistoryConfig struct {
 	System             string
-	AccountID          *int64 // the account the pages are written for
+	AccountID          *int64
 	SpaceID            *int64
-	CursorAccountID    int64  // the account the collection cursors are read for
+	CursorAccountID    int64
 	CursorScope        string // keeps the backfill cursors of this account apart (core.HistoryCursorScope)
 	Days               int
 	UntilISO           string // --until, UTC ISO, "" for none
@@ -36,7 +29,7 @@ type HistoryConfig struct {
 	Resume             bool
 	PauseSec           float64 // 0: the default pause
 	Progress           bool
-	Now                string // the wall-clock instant of the run, UTC ISO
+	Now                string // UTC ISO
 	Monotonic          func() float64
 	Sleep              func(ctx context.Context, pause time.Duration) error
 	OwnerAddresses     []string
@@ -46,10 +39,9 @@ type HistoryConfig struct {
 	WriteJournal       []core.WriteLogEntry
 	Location           *time.Location
 	Translator         *core.Translator
-	OnProgress         func(running HistoryReport) // one progress emission, when Progress is set
+	OnProgress         func(running HistoryReport)
 }
 
-// Why a run stopped before its last source, as the report says it.
 const (
 	historyStopBudget      = "budget"
 	historyStopRateLimited = "limite_429" //nolint:misspell // report value shared with Python
@@ -57,9 +49,8 @@ const (
 	historyStopDone        = "termine" //nolint:misspell // report value shared with Python
 )
 
-// HistoryReport is the counts of one run, the shape the reference reports.
 type HistoryReport struct {
-	Busy              bool   // another run holds the lock
+	Busy              bool
 	Mode              string // "reel" or "a_sec" //nolint:misspell // report value shared with Python
 	Days              int
 	StartISO          string
@@ -83,7 +74,6 @@ type HistoryReport struct {
 	ElapsedSec       float64
 }
 
-// historySource is one source of the run.
 type historySource struct {
 	key        string // the cursor key, the bound included
 	kind       string // "chat", "mails", or "window" (a gap fill of a mail folder, #824)
@@ -93,7 +83,6 @@ type historySource struct {
 	bound      string // from there the source is still the collection's
 }
 
-// historyRun is the mutable state of one run.
 type historyRun struct {
 	db           *DB
 	abilities    core.HistoryAbilities
@@ -114,9 +103,8 @@ type historyRun struct {
 	setAside int
 }
 
-// RunHistory runs one historical backfill (`executer`). The abilities are those of the connector the caller
-// resolved — each half nil when the connector reads none of it; the caller already refused a connector with
-// no history at all.
+// A half of the abilities is nil when the connector reads none of it; the caller already refused a connector
+// with no history at all.
 func (d *DB) RunHistory(ctx context.Context, cfg HistoryConfig, abilities core.HistoryAbilities) (HistoryReport, error) {
 	if !abilities.Any() {
 		return HistoryReport{}, errors.New("run history: the connector reads no history")
@@ -157,8 +145,6 @@ func (d *DB) RunHistory(ctx context.Context, cfg HistoryConfig, abilities core.H
 	return run.report, nil
 }
 
-// plan decides the sources of the run: the chats of the window, then the two mail folders. A half the connector
-// does not read is left out, exactly as the reference turns `o["chats"]` or `o["mails"]` off.
 func (r *historyRun) plan(ctx context.Context) ([]historySource, error) {
 	cfg := r.cfg
 	chats, err := r.planChats(ctx)
@@ -190,7 +176,6 @@ func (r *historyRun) plan(ctx context.Context) ([]historySource, error) {
 	return sources, nil
 }
 
-// planChats lists and filters the chat sources requested by the run.
 func (r *historyRun) planChats(ctx context.Context) ([]core.HistoryChat, error) {
 	cfg := r.cfg
 	chats := []core.HistoryChat{}
@@ -232,7 +217,6 @@ func (r *historyRun) planChats(ctx context.Context) ([]core.HistoryChat, error) 
 	return chats, nil
 }
 
-// callListChats lists the chats under the conduct of a call: the budget first, one pause after.
 func (r *historyRun) callListChats(ctx context.Context) ([]core.HistoryChat, bool, error) {
 	if r.budgetSpent() {
 		r.stop = historyStopBudget
@@ -247,7 +231,6 @@ func (r *historyRun) callListChats(ctx context.Context) ([]core.HistoryChat, boo
 	return chats, truncated, err
 }
 
-// visit runs the sources in order, each behind its collection bound.
 func (r *historyRun) visit(ctx context.Context, sources []historySource) {
 	cursors, _, err := r.db.ReadCursors(ctx, r.cfg.System, r.cfg.CursorAccountID)
 	if err != nil {
@@ -287,7 +270,6 @@ func (r *historyRun) visit(ctx context.Context, sources []historySource) {
 	r.report.Finished = r.report.Stop == historyStopDone && r.report.Sources.Remaining == 0 //nolint:misspell // report values shared with Python
 }
 
-// visitSource runs one source under its cursor, page after page.
 func (r *historyRun) visitSource(ctx context.Context, src historySource) {
 	cursor, err := r.db.ReadHistoryCursor(ctx, src.key)
 	if err != nil {
@@ -351,8 +333,6 @@ func (r *historyRun) visitSource(ctx context.Context, src historySource) {
 	}
 }
 
-// failedSource applies the conduct to an error of a page: an unreadable source (403) is marked outside a page,
-// too many failures stop the run.
 func (r *historyRun) failedSource(ctx context.Context, src historySource, err error, failed, unreadable *bool) {
 	conduct := core.HistoryErrorConduct(r.statusOf(err), r.retried429, r.failures)
 	switch conduct {
@@ -370,8 +350,6 @@ func (r *historyRun) failedSource(ctx context.Context, src historySource, err er
 	}
 }
 
-// writePage writes one page of a source and folds its counts into the report. It answers whether the source is
-// exhausted, and marks a failed write on the source.
 func (r *historyRun) writePage(ctx context.Context, src historySource, page historyAnswer, before, suite string,
 	read, inserted *int, failed *bool) bool {
 	r.report.Messages.Read += len(page.Messages)
@@ -403,7 +381,7 @@ func (r *historyRun) writePage(ctx context.Context, src historySource, page hist
 	state, cursor := "en_cours", core.HistoryCursor{Start: r.start, //nolint:misspell // stored state shared with Python
 		Read: *read, Inserted: *inserted, Updated: r.cfg.Now}
 	if oldestNext != "" {
-		cursor.Oldest = &oldestNext // an empty bound stays null in the saved cursor, as in the reference
+		cursor.Oldest = &oldestNext // an empty bound stays null in the saved cursor
 	}
 	if page.Done {
 		state = "fait" //nolint:misspell // stored state shared with Python
@@ -435,18 +413,16 @@ func (r *historyRun) writePage(ctx context.Context, src historySource, page hist
 	return page.Done
 }
 
-// historyAnswer is one page of one source, in the shape the run works on.
 type historyAnswer struct {
 	Messages   []core.SourceMessage
 	Channels   []core.SourceChannel
 	Next       string
 	Oldest     string
 	Done       bool
-	Unreadable []string // refs of the page's mails that could not be read (gap fills count them)
+	Unreadable []string
 	SetAside   []core.CollectionGap
 }
 
-// readPage reads one page of one source: the budget is checked before the call, a 429 is retried once.
 func (r *historyRun) readPage(ctx context.Context, src historySource, suite, before string) (historyAnswer, error) {
 	if r.budgetSpent() {
 		r.stop = historyStopBudget
@@ -473,7 +449,6 @@ func (r *historyRun) readPage(ctx context.Context, src historySource, suite, bef
 	return r.readPage(ctx, src, suite, before)
 }
 
-// pageOf reads one page of one source, chat or mails.
 func (r *historyRun) pageOf(ctx context.Context, src historySource, suite, before string) (historyAnswer, error) {
 	if src.kind == "window" {
 		page, err := r.abilities.Window.PageHistoryWindow(ctx, src.folder, r.start, r.cfg.UntilISO, suite)
@@ -501,7 +476,6 @@ func (r *historyRun) pageOf(ctx context.Context, src historySource, suite, befor
 		Oldest: page.Oldest, Done: page.Done || page.Next == ""}, nil
 }
 
-// budgetSpent says whether the run ran out of its budget.
 func (r *historyRun) budgetSpent() bool {
 	if r.cfg.BudgetSec == nil {
 		return false
@@ -509,12 +483,10 @@ func (r *historyRun) budgetSpent() bool {
 	return core.HistoryBudgetSpent(r.cfg.Monotonic()-r.t0, *r.cfg.BudgetSec)
 }
 
-// pause sleeps the pause of the run between two calls.
 func (r *historyRun) pause(ctx context.Context) error {
 	return r.sleepFor(ctx, r.pauseSeconds())
 }
 
-// pauseSeconds is the pause between two calls, the default when none was asked.
 func (r *historyRun) pauseSeconds() float64 {
 	if r.cfg.PauseSec > 0 {
 		return r.cfg.PauseSec
@@ -522,7 +494,6 @@ func (r *historyRun) pauseSeconds() float64 {
 	return core.HistoryPauseSec
 }
 
-// sleepFor sleeps a pause of the run, nothing when the run cannot sleep.
 func (r *historyRun) sleepFor(ctx context.Context, sec float64) error {
 	if r.cfg.Sleep == nil || sec <= 0 {
 		return nil
@@ -530,7 +501,6 @@ func (r *historyRun) sleepFor(ctx context.Context, sec float64) error {
 	return r.cfg.Sleep(ctx, time.Duration(sec*float64(time.Second)))
 }
 
-// emitProgress emits one progress line when enough seconds passed since the last one.
 func (r *historyRun) emitProgress() {
 	if !r.cfg.Progress || r.cfg.OnProgress == nil {
 		return
@@ -577,8 +547,7 @@ func (d *DB) personIdentities(ctx context.Context, personID int64, defaultCountr
 	return core.HistoryIdentitiesOf(rows, defaultCountryCode), nil
 }
 
-// failureName names a failure for the report, without its message: the Python exception class name
-// for connector failures, the error code for application failures, or "error".
+// Never the message of a failure: the Python class name for a connector failure, else the code or "error".
 func failureName(err error) string {
 	var failure *core.ConnectorError
 	if errors.As(err, &failure) {
@@ -591,7 +560,6 @@ func failureName(err error) string {
 	return "error"
 }
 
-// elapsedOf renders the elapsed seconds of a run, one decimal at most.
 func elapsedOf(sec float64) float64 {
 	return float64(int64(sec*10)) / 10
 }

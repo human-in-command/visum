@@ -1,6 +1,4 @@
-// The local agenda writes (ported from `cmd_decision`, `cmd_bloc_lier` and `cmd_bloc_proposer_retrait` of
-// `assistant/services_agenda.py`): a versioned decision note, a link between a block and the invitation that replaces
-// it, and the trace that removing a block was proposed. Each runs in one transaction: a refusal leaves nothing behind.
+// Each agenda write runs in one transaction: a refusal leaves nothing behind.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,16 +13,13 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ErrBlockNotLinked is the proposal of removing a block that no invitation replaces.
 var ErrBlockNotLinked = errors.New("the block is not linked to any invitation")
 
-// AgendaConcernedConflict is one overlap of the event of a decision note.
 type AgendaConcernedConflict struct {
 	With    *string
 	Minutes int
 }
 
-// AgendaDecisionWriteInput is one decision note to write.
 type AgendaDecisionWriteInput struct {
 	Event      core.AgendaEvent
 	Key        string
@@ -37,8 +32,7 @@ type AgendaDecisionWriteInput struct {
 	Location   *time.Location
 }
 
-// AgendaDecisionWriteResult is what a decision note left: nothing but the decision that blocked it, or the current
-// decision, whether it was written now, and the overlaps of the event.
+// When a decision blocked the write, only Blocker is set.
 type AgendaDecisionWriteResult struct {
 	Blocker   *core.AgendaDecision
 	Decision  *AgendaDecisionLine
@@ -46,8 +40,7 @@ type AgendaDecisionWriteResult struct {
 	Conflicts []AgendaConcernedConflict
 }
 
-// AgendaDecisionWrite notes the decision of an event (`cmd_decision`): versioned, never replacing what the owner said by
-// a note of the assistant.
+// A note of the assistant never replaces what the owner said.
 func (d *DB) AgendaDecisionWrite(ctx context.Context, in AgendaDecisionWriteInput) (AgendaDecisionWriteResult, error) {
 	var out AgendaDecisionWriteResult
 	var id int64
@@ -96,7 +89,6 @@ func (d *DB) AgendaDecisionWrite(ctx context.Context, in AgendaDecisionWriteInpu
 	return out, err
 }
 
-// concernedConflicts is the overlaps of the event of a note with the events that count (`conflits_concernes`).
 func concernedConflicts(ctx context.Context, c *sql.Conn, in AgendaDecisionWriteInput) ([]AgendaConcernedConflict, error) {
 	events, err := agendaEventsQuery(ctx, c, in.Event.StartISO, in.Event.EndISO, in.NowISO, false, in.Location)
 	if err != nil {
@@ -122,7 +114,6 @@ func concernedConflicts(ctx context.Context, c *sql.Conn, in AgendaDecisionWrite
 	return out, nil
 }
 
-// AgendaLinkInput is one link between a block and an invitation to write.
 type AgendaLinkInput struct {
 	Block      core.AgendaEvent
 	Invitation core.AgendaEvent
@@ -132,14 +123,11 @@ type AgendaLinkInput struct {
 	By         string
 }
 
-// AgendaLinkResult is the link as it stands, and whether this call created it.
 type AgendaLinkResult struct {
 	Link    OrderedRow
 	Created bool
 }
 
-// AgendaLinkWrite links a block to the invitation that replaces it (`cmd_bloc_lier`): a link already there is
-// updated, never doubled, and the event becomes a block of the assistant.
 func (d *DB) AgendaLinkWrite(ctx context.Context, in AgendaLinkInput) (AgendaLinkResult, error) {
 	var out AgendaLinkResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -178,8 +166,7 @@ func (d *DB) AgendaLinkWrite(ctx context.Context, in AgendaLinkInput) (AgendaLin
 	return out, err
 }
 
-// updateLinkOnConn updates the link that is already there: confirmed when asked to, the reason and the approval kept
-// when none is given, taken out of any removal.
+// The stored reason and approval are kept when none is given.
 func (d *DB) updateLinkOnConn(ctx context.Context, c *sql.Conn, id int64, existing map[string]any,
 	in AgendaLinkInput) error {
 	state := existing["statut"]
@@ -200,7 +187,6 @@ func (d *DB) updateLinkOnConn(ctx context.Context, c *sql.Conn, id int64, existi
 	return err
 }
 
-// insertLinkOnConn writes a new link, each column journaled.
 func (d *DB) insertLinkOnConn(ctx context.Context, c *sql.Conn, in AgendaLinkInput) (int64, error) {
 	var reason, approval any
 	if in.Reason != nil {
@@ -216,8 +202,7 @@ func (d *DB) insertLinkOnConn(ctx context.Context, c *sql.Conn, in AgendaLinkInp
 		Field{Name: "parole_id", Value: approval}, Field{Name: "par", Value: in.By})
 }
 
-// AgendaProposeRemoval logs that removing the block was proposed to the owner (`cmd_bloc_proposer_retrait`): every
-// link still standing carries the instant. A block that no link holds is refused before anything is written.
+// Only logs that the removal was proposed to the owner: nothing is removed.
 func (d *DB) AgendaProposeRemoval(ctx context.Context, blockID int64, nowISO, by string) ([]int64, error) {
 	ids := []int64{}
 	err := d.tx(ctx, func(c *sql.Conn) error {

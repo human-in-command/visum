@@ -1,6 +1,3 @@
-// The checkpoint cursors (visum#912): the shared one, in `curseur`, and the one of each client key subscribed to checkpoints, in
-// `client_key_checkpoint` (migration 66). Which one a call takes is decided by the pure core.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -12,13 +9,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// checkpointCursor is one cursor: the key that holds it (0: shared), the previous checkpoint and the last one closed.
+// Key 0 is the shared cursor.
 type checkpointCursor struct {
 	keyID            int64
 	previous, closed *string
 }
 
-// cursorHoldersOnConn reads the keys that hold a cursor, their reach resolved now.
 func cursorHoldersOnConn(ctx context.Context, c *sql.Conn) (core.CursorHolders, error) {
 	rows, err := rowMap(ctx, c, "SELECT client_key_id FROM main.client_key_checkpoint")
 	if err != nil {
@@ -34,7 +30,6 @@ func cursorHoldersOnConn(ctx context.Context, c *sql.Conn) (core.CursorHolders, 
 	return holders, nil
 }
 
-// checkpointCursorOnConn reads the cursor of keyID, 0 for the shared one.
 func checkpointCursorOnConn(ctx context.Context, c *sql.Conn, keyID int64) (checkpointCursor, error) {
 	query, args := "SELECT "+sharedCursorSQL+" LIMIT 1", []any{}
 	if keyID != core.MainWakeupKey {
@@ -54,7 +49,6 @@ func checkpointCursorOnConn(ctx context.Context, c *sql.Conn, keyID int64) (chec
 	return out, nil
 }
 
-// callerCursorOnConn is the cursor the call reads and moves.
 func (d *DB) callerCursorOnConn(ctx context.Context, c *sql.Conn) (checkpointCursor, error) {
 	holders, err := cursorHoldersOnConn(ctx, c)
 	if err != nil {
@@ -63,7 +57,6 @@ func (d *DB) callerCursorOnConn(ctx context.Context, c *sql.Conn) (checkpointCur
 	return checkpointCursorOnConn(ctx, c, core.CheckpointCursorKey(d.keyCaller.ID, holders))
 }
 
-// HoldsCheckpointCursor says the call has a cursor of its own.
 func (d *DB) HoldsCheckpointCursor(ctx context.Context) (bool, error) {
 	var holds bool
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -74,7 +67,6 @@ func (d *DB) HoldsCheckpointCursor(ctx context.Context) (bool, error) {
 	return holds, err
 }
 
-// moveCheckpointCursorOnConn closes the checkpoint closedKey on the cursor of keyID, at nowISO.
 func moveCheckpointCursorOnConn(ctx context.Context, c *sql.Conn, keyID int64, closedKey, nowISO string) error {
 	if keyID == core.MainWakeupKey {
 		if err := setCursorOnConn(ctx, c, "assistant", "point_precedent", nowISO, 0, nowISO); err != nil {
@@ -89,8 +81,7 @@ func moveCheckpointCursorOnConn(ctx context.Context, c *sql.Conn, keyID int64, c
 	return nil
 }
 
-// seedCheckpointCursorOnConn gives a key that subscribes to checkpoints its own cursor, starting at the shared one. A cursor it
-// already holds is left as it is.
+// A cursor the key already holds is left as it is.
 func seedCheckpointCursorOnConn(ctx context.Context, c *sql.Conn, keyID int64) error {
 	if _, err := c.ExecContext(ctx, "INSERT OR IGNORE INTO main.client_key_checkpoint (client_key_id, previous_at, "+
 		"closed) SELECT ?, "+sharedCursorSQL, keyID); err != nil {
@@ -99,12 +90,11 @@ func seedCheckpointCursorOnConn(ctx context.Context, c *sql.Conn, keyID int64) e
 	return nil
 }
 
-// CheckpointReturn is the shared checkpoint moving back when a key gives up its cursor: At is the date it goes back
-// to, nil when none was closed yet.
+// At is nil when no checkpoint was closed yet.
 type CheckpointReturn struct{ At *string }
 
-// releaseCheckpointCursorOnConn ends the cursor of a key: the shared one goes back to where the key was when it was
-// behind, and may then close the current checkpoint again. It says so, nil when the shared one did not move.
+// The shared cursor goes back to where a key that was behind stood, and may close the current
+// checkpoint again. Answers nil when it did not move.
 func releaseCheckpointCursorOnConn(ctx context.Context, c *sql.Conn, keyID int64) (*CheckpointReturn, error) {
 	holders, err := cursorHoldersOnConn(ctx, c)
 	if err != nil {
@@ -140,8 +130,7 @@ func releaseCheckpointCursorOnConn(ctx context.Context, c *sql.Conn, keyID int64
 	return moved, nil
 }
 
-// pathDeliveries keeps, of the automatic sends, those of the call's checkpoint: among the ones it may use
-// (ownDeliveries), those of its cursor.
+// Only sends the call may use (ownDeliveries), and of its own cursor.
 func (d *DB) pathDeliveries(rows []map[string]any, holders core.CursorHolders) []map[string]any {
 	out := []map[string]any{}
 	for _, row := range d.ownDeliveries(rows) {
@@ -153,7 +142,7 @@ func (d *DB) pathDeliveries(rows []map[string]any, holders core.CursorHolders) [
 	return out
 }
 
-// sendOwnerAndChannel reads the key that made a send and its conversation, 0 for none.
+// 0 means none.
 func sendOwnerAndChannel(row map[string]any) (int64, int64) {
 	var creator, channel int64
 	if id := intPtr(row, creatorKeyColumn); id != nil {

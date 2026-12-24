@@ -1,7 +1,5 @@
-// The consistent backup of the database (ported from `assistant/sauvegarde.py`): an online copy through the
-// SQLite backup API under a `.tmp` name created owner-only (0600; on Windows the folder ACL protects it, as in
-// Python), switched to the rollback journal, checked with `PRAGMA integrity_check`, then put in place by an atomic
-// rename and rotated. The rotation rule is the pure core's (`core.BackupsToDelete`).
+// The copy is created owner-only (0600; on Windows the folder ACL protects it), checked for integrity, and only
+// then put in place by an atomic rename.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -22,10 +20,8 @@ import (
 	"github.com/human-in-command/visum/internal/platform"
 )
 
-// ErrBackupNoFile refuses the backup of a database that lives in memory.
 var ErrBackupNoFile = errors.New("database without a file")
 
-// BackupFolderError is a backup folder that cannot be created: a usage error, never a crash.
 type BackupFolderError struct {
 	Folder string
 	Detail string
@@ -35,14 +31,12 @@ func (e *BackupFolderError) Error() string {
 	return "cannot create the backup folder " + e.Folder + ": " + e.Detail
 }
 
-// BackupCorruptError is a copy that failed its integrity check: it is not kept.
 type BackupCorruptError struct {
 	Detail string
 }
 
 func (e *BackupCorruptError) Error() string { return "corrupt copy: " + e.Detail }
 
-// BackupResult is what one backup answers: the copy, its size, the copies kept and those removed.
 type BackupResult struct {
 	Path    string
 	Size    int64
@@ -50,13 +44,10 @@ type BackupResult struct {
 	Deleted []string
 }
 
-// backuper is the online backup of the pure-Go driver connection.
 type backuper interface {
 	NewBackup(dstURI string) (*sqlite.Backup, error)
 }
 
-// DefaultBackupFolder is `sauvegardes/` next to the open database file (`dossier_par_defaut`), read from
-// `PRAGMA database_list` as Python does; ErrBackupNoFile for a database in memory.
 func (d *DB) DefaultBackupFolder(ctx context.Context) (string, error) {
 	folder := ""
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -75,7 +66,6 @@ func (d *DB) DefaultBackupFolder(ctx context.Context) (string, error) {
 	return folder, err
 }
 
-// folderDetail is the short reason of a folder failure, as Python prints `strerror`.
 func folderDetail(err error) string {
 	var pathErr *os.PathError
 	if errors.As(err, &pathErr) {
@@ -84,8 +74,6 @@ func folderDetail(err error) string {
 	return err.Error()
 }
 
-// Backup copies the database into folder (the default folder when empty) under the name of now, then rotates
-// the folder keeping the keep latest copies and the first copy of each of the latest days.
 func (d *DB) Backup(ctx context.Context, folder string, now time.Time, keep int) (BackupResult, error) {
 	if folder == "" {
 		var err error
@@ -155,7 +143,6 @@ func (d *DB) Backup(ctx context.Context, folder string, now time.Time, keep int)
 	return BackupResult{Path: final, Size: info.Size(), Kept: kept, Deleted: deleted}, nil
 }
 
-// copyOnline runs the SQLite online backup of the open database into path.
 func (d *DB) copyOnline(ctx context.Context, path string) error {
 	return d.readConn(ctx, func(c *sql.Conn) error {
 		return c.Raw(func(driverConn any) error {
@@ -181,8 +168,6 @@ func (d *DB) copyOnline(ctx context.Context, path string) error {
 	})
 }
 
-// checkCopy switches the copy to the rollback journal and runs its integrity check; a copy that fails it is
-// removed and refused.
 func checkCopy(ctx context.Context, path string) (err error) {
 	db, err := Open(path)
 	if err != nil {
@@ -216,8 +201,7 @@ func checkCopy(ctx context.Context, path string) (err error) {
 	return nil
 }
 
-// pythonJoin is os.path.join of a folder and a name: the folder kept as written (`./copies` stays so), one
-// separator added unless it already ends with one.
+// Unlike filepath.Join, keeps the folder as written (`./copies` stays so), as os.path.join does.
 func pythonJoin(folder, name string) string {
 	if folder == "" || os.IsPathSeparator(folder[len(folder)-1]) {
 		return folder + name
@@ -225,7 +209,6 @@ func pythonJoin(folder, name string) string {
 	return folder + string(os.PathSeparator) + name
 }
 
-// firstRunes is the first n characters of a text.
 func firstRunes(text string, n int) string {
 	runes := []rune(text)
 	if len(runes) > n {
@@ -234,7 +217,6 @@ func firstRunes(text string, n int) string {
 	return text
 }
 
-// folderNames lists the names in a folder, sorted.
 func folderNames(folder string) ([]string, error) {
 	entries, err := os.ReadDir(folder)
 	if err != nil {

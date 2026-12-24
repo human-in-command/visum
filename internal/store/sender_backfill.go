@@ -1,9 +1,5 @@
-// The native `message sender-backfill` (ported from `emetteur_reprendre` of
-// `assistant/services_emetteur.py`, issue #479): the plan over every stored message, applied in
-// one transaction; a dry run computes the same plan, the same projected counts and the same
-// `assistant_presume` list, then rolls everything back. A value already set (collection or manual
-// correction) is never replaced, except for the assistant when the Graph id of the message names a
-// send. The write journal (`ecritures.log`) is read by the command layer and handed in.
+// A value already set (collection or manual correction) is never replaced, except for the assistant
+// when the Graph id of the message names a send. A dry run rolls everything back.
 //
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -17,13 +13,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// errSenderBackfillDryRun rolls the backfill transaction back on a dry run, after the projected
-// answer has been computed (the marker error of `_ASec` in the reference).
 var errSenderBackfillDryRun = errors.New("sender backfill dry-run rollback")
 
-// SenderBackfillInput is what the command hands to the backfill: the dry-run flag, the actor, the
-// write journal and the rendering timezone of the presumed list. The agent mark stays at its
-// default, as the reference decides (`decider_emetteur` without a mark).
 type SenderBackfillInput struct {
 	DryRun bool
 	By     string
@@ -32,7 +23,6 @@ type SenderBackfillInput struct {
 	Tr     *core.Translator
 }
 
-// SenderBackfillPresumed is one `assistant_presume` message listed for confirmation.
 type SenderBackfillPresumed struct {
 	ID            int64
 	Channel       string
@@ -40,9 +30,6 @@ type SenderBackfillPresumed struct {
 	Excerpt       string
 }
 
-// SenderBackfillResult is the answer of `message sender-backfill`: the dry-run flag, the journal
-// size, the messages read, the planned counts per value, the counts after the plan, the presumed
-// list and the message that asks the agent to confirm it.
 type SenderBackfillResult struct {
 	DryRun         bool
 	WritesScanned  int
@@ -53,9 +40,6 @@ type SenderBackfillResult struct {
 	ToConfirm      string
 }
 
-// MessageSenderBackfill backfills `message.emetteur` (`message emetteur-reprendre`): the plan over
-// every message, applied in one transaction with the journaling of each changed column, then the
-// counts and the presumed list computed on the applied state.
 func (d *DB) MessageSenderBackfill(ctx context.Context, in SenderBackfillInput) (SenderBackfillResult, error) {
 	var out SenderBackfillResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -120,7 +104,6 @@ func (d *DB) MessageSenderBackfill(ctx context.Context, in SenderBackfillInput) 
 	return out, err
 }
 
-// sentRefsOnConn reads the Graph ids that name a send (`envoi.ref_message`).
 func sentRefsOnConn(ctx context.Context, c *sql.Conn) (map[string]bool, error) {
 	rows, err := rowMap(ctx, c, "SELECT ref_message FROM envoi WHERE ref_message IS NOT NULL")
 	if err != nil {
@@ -133,7 +116,6 @@ func sentRefsOnConn(ctx context.Context, c *sql.Conn) (map[string]bool, error) {
 	return refs, nil
 }
 
-// senderCountsOnConn counts the messages per sender value, the unset ones apart (`_comptes`).
 func senderCountsOnConn(ctx context.Context, c *sql.Conn) (core.OrderedObject, error) {
 	rows, err := rowMap(ctx, c, "SELECT emetteur, COUNT(*) AS n FROM message GROUP BY emetteur")
 	if err != nil {
@@ -159,7 +141,6 @@ func senderCountsOnConn(ctx context.Context, c *sql.Conn) (core.OrderedObject, e
 	return counts, nil
 }
 
-// senderPresumedOnConn lists the `assistant_presume` messages for confirmation (`_presumes`).
 func senderPresumedOnConn(ctx context.Context, c *sql.Conn, loc *time.Location) ([]SenderBackfillPresumed, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT m.id, m.recu_le, m.corps_texte, c.titre FROM message m "+

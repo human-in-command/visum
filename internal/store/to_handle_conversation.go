@@ -1,8 +1,5 @@
-// One conversation of the `to-handle` screen.
 package store
 
-// ToHandleConversation is one conversation of the grouped view (`_conversation_publique`),
-// before its public rendering.
 type ToHandleConversation struct {
 	Conversation *int64
 	Title        *string
@@ -19,5 +16,5 @@ type ToHandleConversation struct {
 	ToConfirm    []int64
 	SourceUnread *bool
 	Notes        []string
-	TakenBy      []string // the agents that count it at their own checkpoint (visum#928)
+	TakenBy      []string
 }

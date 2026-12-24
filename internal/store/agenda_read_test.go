@@ -1,6 +1,3 @@
-// Unit tests of the local agenda reads: list with its conflicts and filters, conflicts rendered,
-// pending invitations with attendees and linked blocks, event lookup, and the read-only guarantee.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -22,9 +19,6 @@ func seedAgendaEvent(t *testing.T, db *DB, id int64, fields ...Field) {
 	insertRow(t, db, "evenement", append(base, fields...)...)
 }
 
-// seedAgendaFixture builds one space, one account, the agenda channel, three people, five events
-// (two overlapping, one linked block, one all-day free, one cancelled), one participant and one
-// owner-stated decision.
 func seedAgendaFixture(t *testing.T, db *DB) {
 	t.Helper()
 	insertRow(t, db, "espace",
@@ -141,7 +135,6 @@ func TestAgendaConflictsPendingAndBlocks(t *testing.T) {
 	insertRow(t, db, "agenda_lien",
 		Field{Name: "bloc_evenement_id", Value: int64(5)}, Field{Name: "invitation_evenement_id", Value: int64(1)},
 		Field{Name: "statut", Value: "propose"})
-	// an unlinked block overlapping a fresh invitation.
 	seedAgendaEvent(t, db, 6,
 		Field{Name: "ref_evenement", Value: "ref-e6"}, Field{Name: "sujet", Value: "[Block] Hold"},
 		Field{Name: "debut", Value: "2026-12-11T16:00:00Z"}, Field{Name: "fin", Value: "2026-12-11T17:00:00Z"},

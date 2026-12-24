@@ -1,8 +1,3 @@
-// The storage side of the owner's approval (ported from `assistant/paroles.py`): recording a declared approval,
-// checking an approval of the owner's notes chat against the stored messages, and reading one approval back.
-// The decisions are the pure core's (`core.VerifyNotesApproval`, `core.NotesApprovalRefusal`); this file runs the
-// SQL around them, each operation in its own BEGIN IMMEDIATE transaction.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -21,7 +16,6 @@ import (
 const sqlDeclareApproval = "INSERT INTO parole (canal_fil, canal_msg, citation, statut_verif, source) " +
 	"SELECT ?, COALESCE(MAX(canal_msg), 0) + 1, ?, 'non_verifiee', ? FROM parole WHERE canal_fil=?"
 
-// ApprovalRecord is one stored approval row.
 type ApprovalRecord struct {
 	ID          int64
 	CreatedAt   string
@@ -36,13 +30,11 @@ type ApprovalRecord struct {
 	ExternalRef *string
 }
 
-// Row is the approval as the pure readings take it.
 func (r ApprovalRecord) Row() core.ApprovalRow {
 	return core.ApprovalRow{Thread: r.Thread, Message: r.Message, Source: r.Source, Citation: r.Citation,
 		ExternalRef: r.ExternalRef, SaidAt: r.SaidAt}
 }
 
-// approvalFromRow maps one parole row.
 func approvalFromRow(row map[string]any) ApprovalRecord {
 	return ApprovalRecord{
 		ID: mustInt(row, "id"), CreatedAt: rowString(row, "cree_le"), Thread: mustInt(row, "canal_fil"), Message: mustInt(row, "canal_msg"),
@@ -52,8 +44,7 @@ func approvalFromRow(row map[string]any) ApprovalRecord {
 	}
 }
 
-// DeclareApproval records an approval declared by the agent (`[approval] verify = none`): the text as given, not
-// verified, one row per declaration (`paroles.declarer`). The text was checked non-blank by the core.
+// The text is recorded as given, not verified (`[approval] verify = none`); the core has checked it non-blank.
 func (d *DB) DeclareApproval(ctx context.Context, text string) (int64, error) {
 	var id int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -75,7 +66,6 @@ func (d *DB) DeclareApproval(ctx context.Context, text string) (int64, error) {
 	return id, nil
 }
 
-// ApprovalByID reads one stored approval; false when it is not there.
 func (d *DB) ApprovalByID(ctx context.Context, id int64) (ApprovalRecord, bool, error) {
 	var record ApprovalRecord
 	found := false
@@ -104,9 +94,7 @@ func notesMessageOnConn(ctx context.Context, c *sql.Conn, notesID string) (map[s
 	return oneRow(ctx, c, guardNotesByIDSQL, id)
 }
 
-// notesMessageForCheckOnConn builds the pure reading of one stored message for the notes check: the channel type,
-// whether the owner said it, its text, its reception instant, and whether the application sent it. nil when the
-// message row is not there: the check then refuses it as not found.
+// nil when the message row is not there: the check then refuses it as not found.
 func notesMessageForCheckOnConn(ctx context.Context, c *sql.Conn,
 	message map[string]any) (*core.NotesMessage, error) {
 	if message == nil {
@@ -136,8 +124,6 @@ func notesMessageForCheckOnConn(ctx context.Context, c *sql.Conn,
 		SentByApplication: sent}, nil
 }
 
-// recordNotesApprovalOnConn answers the stored approval of a verified notes message: the one already verified for
-// that message when there is one, else a new row dated now.
 func recordNotesApprovalOnConn(ctx context.Context, c *sql.Conn, message map[string]any, quote,
 	now string) (int64, error) {
 	messageID := mustInt(message, "id")
@@ -163,9 +149,8 @@ func recordNotesApprovalOnConn(ctx context.Context, c *sql.Conn, message map[str
 	return id, nil
 }
 
-// notesCheckOnConn reads the cited notes message and checks it: the refusal of the core without a reach; under a
-// reach, the narrow check that answers one refusal for every cause (#794). Either way the message must be recent and
-// back no other write (core.ApprovalUseRefusals).
+// Under a reach, one refusal answers every cause (#794). Either way the message must be recent and back
+// no other write.
 func (d *DB) notesCheckOnConn(ctx context.Context, c *sql.Conn, notesID, now string,
 	tr *core.Translator) (map[string]any, core.ApprovalCheck, error) {
 	if core.ApprovalControlFor(d.reach != nil, core.ApprovalCheckNotes) == core.ControlScopedNotes {
@@ -201,10 +186,8 @@ func (d *DB) notesCheckOnConn(ctx context.Context, c *sql.Conn, notesID, now str
 	return message, check, nil
 }
 
-// CheckNotesApproval verifies an approval of the owner's notes chat locally (`controler_notes`): the message
-// exists, in a notes chat, from the owner, unmarked, not sent by the application, recent and unused. A refused check
-// answers the refusal of the core; a verified one answers the id of the stored approval, the one already verified for
-// that message when there is one, else a new row dated now, claimed for this call in the same transaction.
+// Verified only for a message of a notes chat, from the owner, unmarked, not sent by the application, recent and
+// unused; the approval is claimed for this call in the same transaction.
 func (d *DB) CheckNotesApproval(ctx context.Context, notesID, now string, tr *core.Translator) (int64, error) {
 	var id int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -225,8 +208,7 @@ func (d *DB) CheckNotesApproval(ctx context.Context, notesID, now string, tr *co
 	return id, nil
 }
 
-// CheckNotesApprovalDryRun verifies a notes approval strictly read-only (`stocker=False`): checks the message and
-// returns either an existing verified `parole` row or an unsaved verified record, without writing to SQLite.
+// Writes nothing: answers the existing verified row, or an unsaved record.
 func (d *DB) CheckNotesApprovalDryRun(ctx context.Context, notesID string, tr *core.Translator) (ApprovalRecord, error) {
 	var record ApprovalRecord
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -254,7 +236,6 @@ func (d *DB) CheckNotesApprovalDryRun(ctx context.Context, notesID string, tr *c
 	return record, err
 }
 
-// IsApprovalRefusal reports a refusal of the approval gate, as opposed to a storage failure.
 func IsApprovalRefusal(err error) bool {
 	var refusals *core.RefusalsError
 	return errors.As(err, &refusals)

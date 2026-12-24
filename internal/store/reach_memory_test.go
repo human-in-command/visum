@@ -1,6 +1,3 @@
-// Pure tests of the cut of the owner's memory (#799): it comes after the conversation cut it reads, only when asked,
-// its views read `main` and `temp` explicitly, and the sealing rules never read through a cut. No database is opened.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -12,10 +9,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// readTable finds the table after each FROM and JOIN of a statement, a parenthesis (a subquery) left out.
 var readTable = regexp.MustCompile(`(?:FROM|JOIN)\s+([\w.]+)`)
 
-// withName finds the name a statement gives to its own WITH table, which has no schema.
 var withName = regexp.MustCompile(`\bWITH\s+(?:RECURSIVE\s+)?(\w+)`)
 
 func TestReachCutsThePeopleForEveryCommandAndTheRestOfTheMemoryWhenAsked(t *testing.T) {

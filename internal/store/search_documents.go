@@ -1,8 +1,5 @@
-// The documents a search scores (ported from `documents` and `_docs_messages` of
-// `assistant/services_recherche.py`): every non-message object of the asked types, built by the pure core
-// builders, and the candidate messages. Read only: the rows are read, the documents built in memory, and
-// nothing is written — what a search would index on the fly in the reference is left to the next indexing
-// pass here, so the history journal never moves under a search.
+// Read only: what the reference indexes on the fly is left to the next indexing pass,
+// so the history journal never moves under a search.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -14,11 +11,8 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// searchDocAdmitter says whether a key passes the filters of a search.
 type searchDocAdmitter func(key core.SearchKey) bool
 
-// loadSearchFicheDocuments is every non-message document of the types, admitted ones only, keyed by
-// object. The message documents are loaded apart, for the candidates only.
 func (d *DB) loadSearchFicheDocuments(ctx context.Context, c *sql.Conn, types []string, admitted searchDocAdmitter) (map[core.SearchKey]core.IndexedDocument, error) {
 	docs := map[core.SearchKey]core.IndexedDocument{}
 	add := func(doc core.IndexedDocument, ok bool) {
@@ -114,28 +108,25 @@ func (d *DB) loadSearchFicheDocuments(ctx context.Context, c *sql.Conn, types []
 	return docs, nil
 }
 
-// searchFicheCaseSQL is the case documents of a search, sealed-only cases hidden (#695): their titles exist
-// solely for sealed persons. Pure SQL text.
+// Sealed-only cases are hidden (#695): their titles exist solely for sealed persons.
 func searchFicheCaseSQL() string {
 	return "SELECT d.id, d.titre, s.libelle AS sujet_libelle FROM dossier d LEFT JOIN sujet s ON s.id=d.sujet_id " +
 		"WHERE " + unsealedCaseCondition("d") + " ORDER BY d.id"
 }
 
-// searchFicheNoteSQL is the note documents of a search, notes on sealed persons, sealed conversations,
-// sealed-only cases or missing/sealed messages or attachments hidden (#695), dangling notes included.
-// Pure SQL text.
+// Hidden (#695): notes on sealed persons, sealed conversations, sealed-only cases, or missing or sealed
+// messages or attachments, dangling notes included.
 func searchFicheNoteSQL() string {
 	return "SELECT n.id, n.texte, p.nom AS piece FROM note n LEFT JOIN piece p ON n.objet_table='piece' AND p.id=n.objet_id " +
 		"WHERE n.valide_au IS NULL AND " + unsealedNoteCondition("n") + " ORDER BY n.id"
 }
 
-// searchFicheJournalSQL is the log documents of a search, sealed log entries hidden (#695). Pure SQL text.
+// Sealed log entries are hidden (#695).
 func searchFicheJournalSQL() string {
 	return "SELECT id, titre, texte FROM journal WHERE " + unsealedJournalCondition("journal") + " ORDER BY id"
 }
 
-// loadSearchProposalDocuments is the proposal documents the reference indexes: the latest version of each
-// text, except the ones already collected as messages (their message is searched instead).
+// Proposals already collected as messages are left out: their message is searched instead.
 func (d *DB) loadSearchProposalDocuments(ctx context.Context, c *sql.Conn, admitted searchDocAdmitter) (map[core.SearchKey]core.IndexedDocument, error) {
 	rows, err := rowMap(ctx, c, searchProposalVersionsSQL())
 	if err != nil {
@@ -172,8 +163,7 @@ func (d *DB) loadSearchProposalDocuments(ctx context.Context, c *sql.Conn, admit
 	return out, nil
 }
 
-// searchProposalVersionsSQL is the proposal versions a search indexes, proposals of sealed conversations or
-// sealed messages hidden (#695). Pure SQL text.
+// Proposals of sealed conversations or sealed messages are hidden (#695).
 func searchProposalVersionsSQL() string {
 	return "SELECT id, destinataires, texte, message_id, canal_id, etat='envoyee' AS envoyee, " +
 		"EXISTS (SELECT 1 FROM envoi e JOIN message m ON m.ref_message=e.ref_message AND m.canal_id=e.canal_id " +
@@ -181,9 +171,6 @@ func searchProposalVersionsSQL() string {
 		"FROM proposition p WHERE texte IS NOT NULL AND action<>'rien' AND " + unsealedProposalCondition("p") + " ORDER BY id"
 }
 
-// loadSearchPersonDocuments builds the person documents from their rows, as the reference aggregates them:
-// index facts, current notes, topics with their role, relations in both directions, aliases, groups and
-// open cases.
 func (d *DB) loadSearchPersonDocuments(ctx context.Context, c *sql.Conn, admitted searchDocAdmitter, docs map[core.SearchKey]core.IndexedDocument) error {
 	indexRows, err := rowMap(ctx, c, "SELECT personne_id, fonction, organisation, confiance FROM v_index")
 	if err != nil {
@@ -320,22 +307,18 @@ func (d *DB) loadSearchPersonDocuments(ctx context.Context, c *sql.Conn, admitte
 	return nil
 }
 
-// searchPersonNoteSQL is the current notes of the person documents, notes on sealed persons hidden (#695).
-// Pure SQL text.
+// Notes on sealed persons are hidden (#695).
 func searchPersonNoteSQL() string {
 	return "SELECT objet_id, texte FROM note WHERE objet_table='personne' AND valide_au IS NULL AND " +
 		unsealedNoteCondition("note") + " ORDER BY id"
 }
 
-// searchPersonCaseSQL is the open case titles of the person documents, sealed-only cases hidden (#695).
-// Pure SQL text.
+// Sealed-only cases are hidden (#695).
 func searchPersonCaseSQL() string {
 	return "SELECT dp.personne_id, d.titre FROM dossier_personne dp JOIN dossier d ON d.id=dp.dossier_id " +
 		"WHERE d.etat NOT IN ('clos','abandonne') AND " + unsealedCaseCondition("d") + " ORDER BY dp.personne_id, d.id"
 }
 
-// loadSearchMessageDocuments is the documents of the candidate messages, by chunks of ids
-// (`_docs_messages` of the reference).
 func (d *DB) loadSearchMessageDocuments(ctx context.Context, c *sql.Conn, ids map[int64]bool) (map[core.SearchKey]core.IndexedDocument, error) {
 	sorted := sortedInt64Keys(ids)
 	out := map[core.SearchKey]core.IndexedDocument{}

@@ -1,7 +1,3 @@
-// Unit tests of the case writes: the opening with its journal, people and burst, the status change
-// with its closure cascade and its dry run, the idempotent link and the unlink that keeps a trace.
-// In-memory databases only, closed at the end of each test.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -12,8 +8,6 @@ import (
 	"testing"
 )
 
-// seedCaseCanal writes the channel and the three messages of the burst tests: the one the case
-// opens from, an open message of someone else, and the owner's reply.
 func seedCaseCanal(t *testing.T, db *DB) {
 	t.Helper()
 	insertRow(t, db, "espace", Field{Name: "id", Value: int64(1)}, Field{Name: "slug", Value: "work-fixture"},
@@ -51,7 +45,6 @@ func TestCaseOpenWritesTheCaseItsJournalAndItsPeople(t *testing.T) {
 		row["sujet_id"] != int64(1) || row["ouvert_le"] != "2026-12-17T10:00:00Z" {
 		t.Fatalf("the case carries its columns: %+v", row)
 	}
-	// The opening state line, the six journaled columns and the person.
 	etat := storeOne(t, db, "SELECT * FROM dossier_etat WHERE dossier_id=?", result.ID)
 	if etat == nil || etat["etat"] != "attente_tiers" || etat["raison"] != "ouverture" {
 		t.Errorf("the opening is journaled: %+v", etat)
@@ -78,7 +71,6 @@ func TestCaseOpenBurstAttachesTheOpenMessages(t *testing.T) {
 	if err != nil || !result.From {
 		t.Fatalf("open from a message: %+v %v", result, err)
 	}
-	// The message itself, the other open one of the conversation; the owner's reply stays out.
 	if len(result.Attached) != 2 || result.Attached[0] != 100 || result.Attached[1] != 101 {
 		t.Fatalf("the burst: %v", result.Attached)
 	}
@@ -139,7 +131,6 @@ func TestCaseStateClosesAndCascades(t *testing.T) {
 	if result.Reason != "case_closed #"+strconv.FormatInt(result.ID, 10) {
 		t.Errorf("the coded reason: %q", result.Reason)
 	}
-	// The two open messages close, oldest first; the closed one stands.
 	if len(result.Closed) != 2 || result.Closed[0] != 100 || result.Closed[1] != 101 {
 		t.Fatalf("the cascade: %v", result.Closed)
 	}

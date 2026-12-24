@@ -1,8 +1,6 @@
-// The elements of the person cards under a client key's reach (#930), on top of the people cut: each fact, trust level,
-// note, topic, link, address and surname is shown only when core.ElementShown says so of its origins. The facts, trust
-// levels, topics, links and person notes are cut by their views, so that every read shows the same; a read that allows
-// or refuses something names `main.` and reads them all. The addresses, surnames, categories and natures resolve who a
-// write reaches, so their tables stay whole and each read that shows them adds shownElement.
+// Under a key's reach a card element shows only as core.ElementShown says of its origins (#930). Addresses,
+// surnames, categories and natures resolve who a write reaches: their tables stay whole, and each read that
+// shows them adds shownElement. A read that allows or refuses something names `main.` and reads them all.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -19,7 +17,6 @@ import (
 
 const reachElementTable = "visum_reach_element"
 
-// The tables whose rows have an origin, by the name element_origine stores.
 const (
 	elementFact      = "fait_personne"
 	elementTrust     = "confiance"
@@ -31,10 +28,8 @@ const (
 	elementCardTypes = "personne"
 )
 
-// elementRows reads, for each table of elements, its rows with what they say of their own origin: the account and
-// space they were collected from, the text that may name the message proving them, and whether they tell nothing and
-// are anyone's to read: the trust level still to qualify that the collection or the creation of a person writes, with
-// the reason they write, and a surname that is the name of the card.
+// The last column marks a row that tells nothing and anyone may read: a default "to qualify" trust level
+// written at creation, or a surname equal to the name of the card.
 var elementRows = map[string]string{
 	elementFact: "SELECT id, NULL, NULL, preuve, 0 FROM main.fait_personne",
 	elementTrust: "SELECT id, NULL, NULL, NULL, niveau='a_qualifier' AND parole_id IS NULL AND " +
@@ -50,12 +45,10 @@ var elementRows = map[string]string{
 		"nature<>'humain'",
 }
 
-// shownElementIDs is the ids of one table of elements the call is shown.
 func shownElementIDs(table string) string {
 	return "(SELECT id FROM temp." + reachElementTable + " WHERE table_nom='" + table + "')"
 }
 
-// shownElement keeps a row the card may show, column naming its id in the query, for the tables no view cuts.
 func (d *DB) shownElement(table, column string) string {
 	if d.reach == nil {
 		return "1=1"
@@ -72,7 +65,7 @@ func reachElementViews() []reachView {
 	return out
 }
 
-// reachElementStatements cut the elements, once the messages are cut. Pure.
+// Runs after the messages are cut.
 func reachElementStatements() []string {
 	stmts := []string{"CREATE TEMP TABLE " + reachElementTable +
 		" (table_nom TEXT NOT NULL, id INTEGER NOT NULL, PRIMARY KEY (table_nom, id))"}
@@ -82,7 +75,6 @@ func reachElementStatements() []string {
 	return stmts
 }
 
-// recordedOrigins is what element_origine holds, by table and row, each writing key with the reach it has.
 func recordedOrigins(ctx context.Context, c *sql.Conn) (map[string]map[int64][]core.ElementOrigin, error) {
 	placed, err := rowMap(ctx, c, "SELECT table_nom, ligne_id, client_key_id, espace_id, compte_id, commun FROM main.element_origine")
 	if err != nil {
@@ -116,8 +108,7 @@ func recordedOrigins(ctx context.Context, c *sql.Conn) (map[string]map[int64][]c
 	return out, nil
 }
 
-// elementOrigins is what is known of the origins of every element, by table and row. seen holds the messages the
-// reader is shown, nil for a reader that only asks whether an origin is known.
+// seen holds the messages the reader is shown, nil when only asking whether an origin is known.
 func elementOrigins(ctx context.Context, c *sql.Conn, seen map[int64]bool) (map[string]map[int64][]core.ElementOrigin,
 	error) {
 	written, err := recordedOrigins(ctx, c)
@@ -155,7 +146,6 @@ func elementOrigins(ctx context.Context, c *sql.Conn, seen map[int64]bool) (map[
 	return out, nil
 }
 
-// provingMessagesInReach is the messages a proof names that the reach shows: only those are looked up.
 func provingMessagesInReach(ctx context.Context, c *sql.Conn) (map[int64]bool, error) {
 	cited := []string{}
 	for _, table := range []string{elementFact, elementNote} {
@@ -194,7 +184,6 @@ func provingMessagesInReach(ctx context.Context, c *sql.Conn) (map[int64]bool, e
 	return seen, nil
 }
 
-// cutElementsOnConn fills the table of the elements the reach is shown.
 func (d *DB) cutElementsOnConn(ctx context.Context, c *sql.Conn) error {
 	seen, err := provingMessagesInReach(ctx, c)
 	if err != nil {
@@ -221,8 +210,7 @@ func (d *DB) cutElementsOnConn(ctx context.Context, c *sql.Conn) error {
 	return nil
 }
 
-// hiddenElementsSQL reads whether some element of one person is left out of what the call is shown: each arm takes
-// the person once, the relation twice.
+// Each arm takes the person as argument once, the relation arm twice.
 func hiddenElementsSQL() string {
 	arm := func(table, key, where string) string {
 		return "SELECT 1 FROM main." + table + " t WHERE " + where + " AND t." + key + " NOT IN " + shownElementIDs(table)
@@ -239,7 +227,7 @@ func hiddenElementsSQL() string {
 	}, " UNION ALL ") + " LIMIT 1)"
 }
 
-// hiddenElementsOnConn says whether the card of a person holds more than the call is shown, without saying what.
+// Says that a card holds more than the call is shown, never what.
 func (d *DB) hiddenElementsOnConn(ctx context.Context, c *sql.Conn, personID int64) (bool, error) {
 	if d.reach == nil {
 		return false, nil
@@ -255,8 +243,6 @@ func (d *DB) hiddenElementsOnConn(ctx context.Context, c *sql.Conn, personID int
 	return found > 0, nil
 }
 
-// cutCardOnConn leaves the category and nature out of a card the call is not shown them on, and says whether
-// anything of the card is left out.
 func (d *DB) cutCardOnConn(ctx context.Context, c *sql.Conn, profile *PersonProfile) error {
 	if d.reach == nil {
 		return nil

@@ -1,7 +1,6 @@
-// The guards of the writes under a client key's reach (#794). What a command targets and shows is read through the
-// cut; every guard reads `main`, so the cut never makes it count less: the cap, the single use of an approval, the
-// answered message, the duplicate or uncertain delivery, the members. Its refusal then names nothing the reach does
-// not hold. The queries are listed here, by name, for the pure test that checks each of them.
+// Write guards under a client key's reach (#794). Targets are read through the cut, but every guard reads `main`
+// so the cut never makes it count less (cap, single use of an approval, duplicate or uncertain delivery,
+// members), and its refusal names nothing the reach does not hold.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -98,7 +97,6 @@ func (d *DB) holdAddressOnConn(ctx context.Context, c *sql.Conn, address string)
 	return nil
 }
 
-// interlocutorsHeldOnConn are the contacts of a send with the unseen holders of its addresses, nil when there is none.
 func (d *DB) interlocutorsHeldOnConn(ctx context.Context, c *sql.Conn, ids []int64) ([]core.SendInterlocutor, error) {
 	if len(d.unseenHolders) == 0 {
 		return nil, nil
@@ -106,7 +104,6 @@ func (d *DB) interlocutorsHeldOnConn(ctx context.Context, c *sql.Conn, ids []int
 	return interlocutorsOf(ctx, c, append(slices.Clone(ids), d.unseenHolders...))
 }
 
-// sendShownOnConn says whether the reach shows a send, so that a refusal may name it. Always without a reach.
 func (d *DB) sendShownOnConn(ctx context.Context, c *sql.Conn, id int64) (bool, error) {
 	if d.reach == nil {
 		return true, nil
@@ -136,8 +133,6 @@ func (d *DB) checkAutoSendCapReached(ctx context.Context, c *sql.Conn, nowISO st
 	return core.NewRefusals(core.ScopedCapRefusals(refusals.Refusals, tr)...)
 }
 
-// scopedApprovalOnConn weighs the notes message a key with a reach cites, reading it and its uses in `main`: the
-// message and its check, or the one refusal (core.VerifyScopedApproval). Nothing is written.
 func (d *DB) scopedApprovalOnConn(ctx context.Context, c *sql.Conn, notesID, now string,
 	tr *core.Translator) (map[string]any, core.ApprovalCheck, error) {
 	message, err := notesMessageOnConn(ctx, c, notesID)
@@ -206,10 +201,8 @@ func (d *DB) claimApprovalOnConn(ctx context.Context, c *sql.Conn, approvalID in
 	return nil
 }
 
-// CallClaims lists the approvals this call claimed.
 func (d *DB) CallClaims() []int64 { return core.SortedIDs(d.callClaims) }
 
-// ReachShows says whether the reach shows a row of a shadowed table: always without a reach.
 func (d *DB) ReachShows(ctx context.Context, table string, id int64) (bool, error) {
 	if d.reach == nil {
 		return true, nil

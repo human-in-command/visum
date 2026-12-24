@@ -1,11 +1,8 @@
-// The first half of the schema Visum 0.3.2 shipped (migration 23, BASE): its first tables, from personne to
-// note. The text is the Python one byte for byte (assistant/noyau/schema.py, MIGRATIONS[BASE]): a byte changed
-// here changes its fingerprint, and the tests refuse it. Never edit it; a change of schema is a new migration.
+// Python's migration 23 text byte for byte: a byte changed here changes its fingerprint, and the tests
+// refuse it. Never edit it; a change of schema is a new migration.
 
 package store
 
-// baseSQLHead is the first half of BaseSQL, up to the blank line after the table note.
-//
 //nolint:misspell // the shared French DDL of the Python schema, byte for byte
 const baseSQLHead = `
 CREATE TABLE personne (

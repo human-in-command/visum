@@ -1,7 +1,3 @@
-// Loading rules (ported from `charger`, `affichage`, `source_parole` and `_nom` of
-// `assistant/services_rule.py`): every rule, removed ones included, oldest first, with its targets
-// and their readable names, and the display line of a rule. Strictly read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -18,22 +14,14 @@ import (
 )
 
 var (
-	// ErrRuleNotFound refuses a rule id that is not there (`introuvable` on rule).
-	ErrRuleNotFound = errors.New("rule not found")
-	// ErrStyleNotFound refuses a style id that is not there.
-	ErrStyleNotFound = errors.New("style not found")
-	// ErrTopicNotFound refuses a topic reference that resolves to nobody.
-	ErrTopicNotFound = errors.New("topic not found")
-	// ErrStyleChannelNotFound refuses a channel reference that resolves to no channel.
-	ErrStyleChannelNotFound = errors.New("channel not found")
-	// ErrStyleChannelAmbiguous refuses a channel title that several channels carry.
-	ErrStyleChannelAmbiguous = errors.New("ambiguous channel")
-	// ErrStyleChannelTypeMismatch refuses a channel whose type is not the one given.
+	ErrRuleNotFound             = errors.New("rule not found")
+	ErrStyleNotFound            = errors.New("style not found")
+	ErrTopicNotFound            = errors.New("topic not found")
+	ErrStyleChannelNotFound     = errors.New("channel not found")
+	ErrStyleChannelAmbiguous    = errors.New("ambiguous channel")
 	ErrStyleChannelTypeMismatch = errors.New("channel type does not match")
-	// ErrInvalidStyleStatus refuses a style status outside the closed list.
-	ErrInvalidStyleStatus = errors.New("unknown style status")
-	// ErrUnknownLearningFamily refuses a learning family outside the closed list.
-	ErrUnknownLearningFamily = errors.New("unknown learning family")
+	ErrInvalidStyleStatus       = errors.New("unknown style status")
+	ErrUnknownLearningFamily    = errors.New("unknown learning family")
 )
 
 const ruleParoleColumns = "pa.source AS parole_source, pa.canal_fil AS parole_fil, pa.canal_msg AS parole_msg, " +
@@ -45,8 +33,7 @@ const ruleTargetsQuery = `SELECT t.*, p.nom AS n_personne, g.nom AS n_groupe, s.
 	LEFT JOIN sujet s ON s.id=t.sujet_id LEFT JOIN canal c ON c.id=t.canal_id LEFT JOIN compte k ON k.id=t.compte_id
 	LEFT JOIN espace e ON e.id=t.espace_id LEFT JOIN dossier d ON d.id=t.dossier_id ORDER BY t.id`
 
-// loadedRule is one rule row as the loader reads it: the pure rule plus the approval fields the
-// display needs, which the pure core does not carry.
+// Adds the approval fields the display needs, which the pure rule does not carry.
 type loadedRule struct {
 	rule             core.StoredRule
 	approvalID       int64
@@ -63,7 +50,6 @@ type loadedRule struct {
 	axisOrder        []string // the axes in the order their first target row appears, as Python's dict keeps them
 }
 
-// loadRulesOnConn is `charger`: every rule oldest first, targets and names filled.
 func loadRulesOnConn(ctx context.Context, c *sql.Conn) ([]loadedRule, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT r.*, "+ruleParoleColumns+" FROM rule r LEFT JOIN parole pa ON pa.id=r.parole_id ORDER BY r.id")
@@ -106,7 +92,6 @@ func loadRulesOnConn(ctx context.Context, c *sql.Conn) ([]loadedRule, error) {
 	return loaded, nil
 }
 
-// loadedRuleFromRow reads one rule row (the `r.*` of the loader query).
 func loadedRuleFromRow(row map[string]any) (loadedRule, error) {
 	id := mustInt(row, "id")
 	momentsText := rowString(row, "moments")
@@ -139,8 +124,6 @@ func loadedRuleFromRow(row map[string]any) (loadedRule, error) {
 	}, nil
 }
 
-// appendRuleTarget adds the one filled axis of a target row to a loaded rule (`charger` target walk):
-// the id to the targets, the readable name to the names.
 func appendRuleTarget(entry *loadedRule, target map[string]any) {
 	rule := &entry.rule
 	addName := func(axis, name string) {
@@ -187,7 +170,6 @@ func appendRuleTarget(entry *loadedRule, target map[string]any) {
 	}
 }
 
-// ruleTargetName is `_nom`: the collapsed name with the id, or the id alone.
 func ruleTargetName(axis, value string, name *string) string {
 	if axis == "type_discussion" {
 		return value
@@ -201,8 +183,7 @@ func ruleTargetName(axis, value string, name *string) string {
 	return "#" + value
 }
 
-// ruleApprovalLabel is `source_parole`: the reference of the owner's word behind a rule, with the
-// not-verified note when it is not verified — a declared approval says so in its own wording.
+// An unverified approval carries a note; a declared one says so in its own wording.
 func ruleApprovalLabel(entry loadedRule, tr *core.Translator) *string {
 	if entry.approvalID == 0 {
 		return nil
@@ -256,7 +237,7 @@ func ruleTranslator(tr *core.Translator) *core.Translator {
 	return fallback
 }
 
-// RuleLine is one rule as shown (`affichage`): the empty fields are left out, as the Python dict does.
+// Empty fields are left out of the output, as the Python dict does.
 type RuleLine struct {
 	ID           int64               `json:"id"`
 	Text         string              `json:"text"`
@@ -277,7 +258,6 @@ type RuleLine struct {
 	History      *string             `json:"history,omitempty"`
 }
 
-// ruleLineOf is `affichage`, with its one-line version history marker when given.
 func ruleLineOf(entry loadedRule, loc *time.Location, tr *core.Translator, historyMarker *string) RuleLine {
 	rule := entry.rule
 	line := RuleLine{ID: rule.ID, Text: rule.Text, Source: rule.Source}
@@ -288,8 +268,7 @@ func ruleLineOf(entry loadedRule, loc *time.Location, tr *core.Translator, histo
 		line.Moments = rule.Moments
 	}
 	if len(rule.Names) > 0 {
-		// The shown target axes use their English names (the `keys` of names.json); the loader
-		// keeps the stored axis names on the pure rule.
+		// Shown axes take the English names of names.json; the pure rule keeps the stored ones.
 		line.Targets = make(map[string][]string, len(rule.Names))
 		for axis, names := range rule.Names {
 			line.Targets[ruleTargetAxisEnglish(axis)] = names
@@ -313,7 +292,6 @@ func ruleLineOf(entry loadedRule, loc *time.Location, tr *core.Translator, histo
 	return line
 }
 
-// ruleLinesOf is `afficher`: the shown rules, each with its marker from the third version on.
 func ruleLinesOf(entries []loadedRule, all []loadedRule, loc *time.Location, tr *core.Translator) []RuleLine {
 	replacedBy := map[int64]int64{}
 	texts := map[int64]string{}
@@ -353,7 +331,6 @@ func loadedRulesByID(entries []loadedRule) map[int64]loadedRule {
 	return byID
 }
 
-// ruleTargetAxisEnglish is the English name of a stored target axis (the `keys` of names.json).
 func ruleTargetAxisEnglish(axis string) string {
 	switch axis {
 	case "discussion":

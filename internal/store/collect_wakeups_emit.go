@@ -1,7 +1,3 @@
-// Wake-up plan emission, postponement tracking, unacknowledged re-signaling and post-commit
-// wake-up notification (ported from `_noter_reportes`, `_liberer_reportes`, `_emettre_plan`,
-// `_resigner` and `_signer` of `assistant/collecte.py`).
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -16,7 +12,6 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// WakeupReportLine summarizes one wake-up emitted or re-signaled during a pass.
 type WakeupReportLine struct {
 	WakeupID       int64
 	Reason         string
@@ -26,7 +21,7 @@ type WakeupReportLine struct {
 	SignalStatus   string
 }
 
-// PostponedSummary summarizes one conversation postponed during a pass (counts/timestamps only).
+// Counts and timestamps only.
 type PostponedSummary struct {
 	ChannelID      int64
 	Messages       int
@@ -34,13 +29,12 @@ type PostponedSummary struct {
 	LastReceivedAt string
 }
 
-// SignalOutcome records one post-commit wake-up notification delivery attempt.
 type SignalOutcome struct {
 	WakeupID int64
 	OK       bool
 }
 
-// WakeupSignal identifies one wake-up to notify after the pass transaction commits.
+// Notified only after the pass transaction commits.
 type WakeupSignal struct {
 	ID     int64
 	Reason string
@@ -108,17 +102,16 @@ func signalHistoryOnConn(ctx context.Context, c *sql.Conn, wakeupID int64) (stri
 	return rowString(rows[0], "le"), fails, nil
 }
 
-// wakeupEmission is what the emission of a pass shares between its paths.
 type wakeupEmission struct {
 	Now, Family, Point string
-	PointFamily        string // what its point is recorded under, "" for Family
+	PointFamily        string // "" means Family
 	PassID             int64
 	Sign               bool
 	ReadingIDs         []int64
 }
 
-// emitWakeupPathsOnConn writes the wake-ups of each path, each into its own open wake-up. The groups to read of a
-// checkpoint are recorded once, whatever the number of paths it goes to: they were shown at one checkpoint.
+// The groups to read of a checkpoint are recorded once, however many paths: they were shown at one
+// checkpoint.
 func (d *DB) emitWakeupPathsOnConn(ctx context.Context, c *sql.Conn, paths []core.WakeupPathPlan,
 	open map[int64]pathOpenWakeups, em wakeupEmission, tr *core.Translator) (emitPlanOutcome, error) {
 	out := emitPlanOutcome{Lines: []WakeupReportLine{}}
@@ -261,7 +254,6 @@ func (d *DB) upsertOneWakeupOnConn(ctx context.Context, c *sql.Conn, item core.P
 	return rid, merged, false, nil
 }
 
-// joinCheckpointDetailOnConn names a checkpoint in the detail of the wake-up it joins.
 func (d *DB) joinCheckpointDetailOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, checkpoint string,
 	tr *core.Translator) error {
 	row, err := oneRow(ctx, c, "SELECT detail FROM reveil WHERE id=?", wakeupID)
@@ -273,7 +265,6 @@ func (d *DB) joinCheckpointDetailOnConn(ctx context.Context, c *sql.Conn, wakeup
 	return err
 }
 
-// insertWakeupOnConn creates a wake-up of one path: the main one leaves the key empty.
 func (d *DB) insertWakeupOnConn(ctx context.Context, c *sql.Conn, keyID int64, reason, detail, nowISO string) (int64, error) {
 	fields := []Field{
 		{Name: "le", Value: nowISO}, {Name: "agent", Value: "assistant"},
@@ -426,7 +417,6 @@ func (d *DB) recordRepeatedWarningHistoryOnConn(ctx context.Context, c *sql.Conn
 	return nil
 }
 
-// selectResignsOnConn selects what one path is told again, each path within its own limit per pass.
 func selectResignsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, keyID int64,
 	alreadySignaled map[int64]bool, tr *core.Translator) ([]WakeupReportLine, []WakeupSignal, error) {
 	since := core.ToUTCISO(in.NowTime.Add(-time.Duration(core.ResignWindowDays) * 24 * time.Hour))

@@ -1,8 +1,3 @@
-// The group writes (ported from `cmd_ajouter` and `cmd_membre` of `assistant/services_groupe.py`):
-// creating a group with its first members, and putting people in or taking them out of a group.
-// The pure rules live in internal/core (memory_groups_writes.go); this file holds the SQL. Every
-// membership change leaves its line in the history journal.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -16,11 +11,9 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// ErrGroupSlugTaken refuses a new group whose slug is already there (`cmd_ajouter`).
 var ErrGroupSlugTaken = errors.New("the group slug is already taken")
 
-// GroupAddInput is one `group add`: the compressed name, its slug (normalized by the caller), the
-// resolved people (already refused by the caller when one is not there) and the clock.
+// The caller normalizes the slug and refuses a person who is not there.
 type GroupAddInput struct {
 	Name      string
 	Slug      string
@@ -30,8 +23,6 @@ type GroupAddInput struct {
 	Loc       *time.Location
 }
 
-// GroupAdd creates a group (`cmd_ajouter`): the group traced, its members joined, and the card of
-// the group as it answers.
 func (d *DB) GroupAdd(ctx context.Context, in GroupAddInput) (GroupProfile, error) {
 	var out GroupProfile
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -62,8 +53,7 @@ func (d *DB) GroupAdd(ctx context.Context, in GroupAddInput) (GroupProfile, erro
 	return out, err
 }
 
-// GroupContext is what `group member` reads before it gates: the group, its current members
-// (person id to membership line id) and the mode-matrix lines that use it.
+// Members maps a person id to its membership line id.
 type GroupContext struct {
 	ID      int64
 	Name    string
@@ -73,8 +63,6 @@ type GroupContext struct {
 	Shown []GroupUsageLine
 }
 
-// GroupContext reads a group and what a membership change would touch (`cmd_membre` before its
-// transaction): the current member lines and the usages that decide the approval.
 func (d *DB) GroupContext(ctx context.Context, ref, nowISO string) (GroupContext, error) {
 	var out GroupContext
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -102,8 +90,7 @@ func (d *DB) GroupContext(ctx context.Context, ref, nowISO string) (GroupContext
 	return out, err
 }
 
-// GroupMemberInput is one `group member`: the group reference, the resolved people, whether they
-// are taken out, the approval id (0 for none) and the clock.
+// An approval id of 0 is none.
 type GroupMemberInput struct {
 	GroupRef  string
 	PeopleIDs []int64
@@ -114,16 +101,11 @@ type GroupMemberInput struct {
 	Loc       *time.Location
 }
 
-// GroupMemberResult is what `group member` answers: the card of the group and whether a membership
-// really changed.
 type GroupMemberResult struct {
 	Profile GroupProfile
 	Changed bool
 }
 
-// GroupMember puts people in a group or takes them out (`cmd_membre`): a membership that already
-// matches the intent changes nothing; each real change closes or joins a membership line and
-// journals it. The card answers, without the trace `group show` adds.
 func (d *DB) GroupMember(ctx context.Context, in GroupMemberInput) (GroupMemberResult, error) {
 	var out GroupMemberResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
@@ -157,7 +139,7 @@ func (d *DB) GroupMember(ctx context.Context, in GroupMemberInput) (GroupMemberR
 	return out, err
 }
 
-// groupLinksOnConn reads the current membership links of a group: person id to link id.
+// Person id to membership link id.
 func groupLinksOnConn(ctx context.Context, c *sql.Conn, groupID int64) (map[int64]int64, error) {
 	rows, err := rowMap(ctx, c,
 		"SELECT id, personne_id FROM groupe_membre WHERE groupe_id=? AND valide_au IS NULL", groupID)
@@ -171,8 +153,6 @@ func groupLinksOnConn(ctx context.Context, c *sql.Conn, groupID int64) (map[int6
 	return links, nil
 }
 
-// groupMembershipOnConn applies one membership change: the line is closed and journaled when the
-// person leaves, joined and journaled when they arrive.
 func (d *DB) groupMembershipOnConn(ctx context.Context, c *sql.Conn, groupID int64, links map[int64]int64,
 	personID int64, remove bool, paroleID int64, by, now string) error {
 	if !remove {
@@ -185,8 +165,6 @@ func (d *DB) groupMembershipOnConn(ctx context.Context, c *sql.Conn, groupID int
 	return d.historizeOnConn(ctx, c, "groupe_membre", lienID, "membre", personID, nil, by, paroleID)
 }
 
-// groupMemberAddOnConn joins one person to a group (`_ajouter_membre`): the current membership
-// line and its history.
 func (d *DB) groupMemberAddOnConn(ctx context.Context, c *sql.Conn, groupID, personID, paroleID int64, by, now string) error {
 	lienID, err := d.insertTracedOnConn(ctx, c, "groupe_membre", by, paroleID, false,
 		Field{Name: "groupe_id", Value: groupID},

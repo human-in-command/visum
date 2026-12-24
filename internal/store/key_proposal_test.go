@@ -1,5 +1,3 @@
-// What `proposal show` gives a key of the mandates of another (#797). Pure: the card is given, no database is opened.
-
 package store
 
 import "testing"

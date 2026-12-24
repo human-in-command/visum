@@ -1,7 +1,6 @@
-// Which proposals and pre-flights a key with a reach does not find (#914 reviews). In a conversation a sealed person
-// takes part in, or for a row that names them by card or address, the key finds only what it wrote itself since the
-// seal: their name and address are stored as text in the other rows, which the cut of the tables cannot take out.
-// Everything starts from the sealed persons and their conversations: with nobody sealed no row is read.
+// In a conversation a sealed person takes part in, or for a row naming them, a key with a reach finds only what
+// it wrote since the seal (#914): their name and address are text in other rows, which the table cut cannot
+// take out.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -12,13 +11,10 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// sealedSinceSQL selects the sealed persons and the cards merged into them, each with the instant of the seal.
 const sealedSinceSQL = "WITH RECURSIVE merged(id, le) AS (SELECT id, datetime(scelle_le) FROM main.personne " +
 	"WHERE scelle_le IS NOT NULL UNION SELECT p.id, merged.le FROM main.personne p " +
 	"JOIN merged ON merged.id=p.fusionnee_dans_id) SELECT id, le FROM merged"
 
-// sealedTableStatements fill the tables of the sealed cards, of their addresses, and of the conversations they take
-// part in, each with the instant of the seal. Pure.
 func sealedTableStatements() []string {
 	cards := " FROM temp." + reachSealedTable + " s CROSS JOIN "
 	addresses := " FROM temp." + reachSealedAddressTable + " s CROSS JOIN "
@@ -46,31 +42,25 @@ func sealedTableStatements() []string {
 	}
 }
 
-// ifAnySealed is the FROM of a statement that reads table only when somebody is sealed: CROSS JOIN keeps the order.
+// CROSS JOIN keeps the order: table is read only when somebody is sealed.
 func ifAnySealed(table string) string {
 	return " FROM (SELECT 1 FROM temp." + reachSealedTable + " LIMIT 1) g CROSS JOIN main." + table + " f"
 }
 
-// own is true for a row f the calling key wrote.
 func own() string {
 	return "COALESCE(f.client_key_id,0) IN (SELECT id FROM temp." + reachKeyTable + ")"
 }
 
-// inSealedConversation is true for a row f of a conversation a sealed person takes part in, unless the calling key
-// wrote it since their seal.
 func inSealedConversation(channel string) string {
 	return "EXISTS (SELECT 1 FROM temp." + reachSealedMemberTable + " x WHERE x.canal_id=" + channel +
 		" AND NOT (" + own() + " AND datetime(f.cree_le)>x.le))"
 }
 
-// hiddenProposalsSQL selects the proposals a key with a reach does not find.
 func hiddenProposalsSQL() string {
 	return "SELECT f.id" + ifAnySealed("proposition") + " WHERE " +
 		inSealedConversation("COALESCE(f.canal_id,(SELECT canal_id FROM main.message WHERE id=f.message_id))")
 }
 
-// hiddenPreflightsSQL selects the pre-flights a key with a reach does not find: besides, those that name a sealed
-// person by card or by address.
 func hiddenPreflightsSQL() string {
 	named := "EXISTS (SELECT 1 FROM json_each(f.destinataires) j CROSS JOIN temp." + reachSealedTable +
 		" s ON s.id=json_extract(j.value,'$.personne_id') WHERE NOT (" + own() + " AND datetime(f.cree_le)>s.le))"

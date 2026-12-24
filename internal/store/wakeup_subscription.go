@@ -1,7 +1,5 @@
-// The wake-up subscriptions of the client keys (visum#433): the rows of `wake_subscription` (migration 61), one per
-// target a key subscribed to, their change by the owner, and the return of a key's open wake-ups to the main path when
-// it no longer receives any (revoked, or its last subscription removed), so that nothing it held is lost. What a
-// subscription wakes is decided by the pure core (core.RouteWakeups).
+// A key that no longer receives wake-ups (revoked, or no subscription left) returns its open ones to the
+// main path, so that nothing it held is lost (visum#433).
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -15,23 +13,19 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// WakeSubscriptionRow is one subscription of a key as the answers show it: Name is the slug of the account, space or
-// topic (its id when the row is gone), or the stored reason.
+// Name is the slug of the account, space or topic (its id when the row is gone), or the stored reason.
 type WakeSubscriptionRow struct {
 	core.WakeupSubscription
 	Name string
 }
 
-// SubscriptionChange is what a change of a key's subscriptions came to: the rows it added or removed, and how many
-// open wake-ups went back to the main path.
 type SubscriptionChange struct {
 	Key      ClientKeyRecord
 	Changed  []core.WakeupSubscription
 	Returned int64
-	Shared   *CheckpointReturn // the shared checkpoint moved back with the cursor of the key
+	Shared   *CheckpointReturn
 }
 
-// WakeSubscriptions answers the subscriptions of every key, keyed by key id, with the names the listing shows.
 func (d *DB) WakeSubscriptions(ctx context.Context) (map[int64][]WakeSubscriptionRow, error) {
 	out := map[int64][]WakeSubscriptionRow{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -57,7 +51,7 @@ func (d *DB) WakeSubscriptions(ctx context.Context) (map[int64][]WakeSubscriptio
 	return out, nil
 }
 
-// wakeSubscriptionsOnConn reads the subscriptions of one key, or of every key when keyID is 0.
+// A keyID of 0 reads every key.
 func wakeSubscriptionsOnConn(ctx context.Context, c *sql.Conn, keyID int64) ([]core.WakeupSubscription, error) {
 	rows, err := rowMap(ctx, c, "SELECT client_key_id, axis, value FROM main.wake_subscription "+
 		"WHERE ?=0 OR client_key_id=? ORDER BY client_key_id, axis, value", keyID, keyID)
@@ -73,8 +67,6 @@ func wakeSubscriptionsOnConn(ctx context.Context, c *sql.Conn, keyID int64) ([]c
 	return out, nil
 }
 
-// SubscribeClientKey adds subscriptions to an active key. sql.ErrNoRows when the key does not exist,
-// ErrClientKeyRevoked when it is revoked.
 func (d *DB) SubscribeClientKey(ctx context.Context, keyID int64, asked []core.WakeupSubscription,
 	actor string) (SubscriptionChange, error) {
 	var out SubscriptionChange
@@ -108,8 +100,6 @@ func (d *DB) SubscribeClientKey(ctx context.Context, keyID int64, asked []core.W
 	return out, nil
 }
 
-// UnsubscribeClientKey removes subscriptions of a key, every one of them when all is set. A key left with none goes
-// back to the behaviour of a key that never subscribed: its open wake-ups return to the main path.
 func (d *DB) UnsubscribeClientKey(ctx context.Context, keyID int64, asked []core.WakeupSubscription, all bool,
 	actor string) (SubscriptionChange, error) {
 	var out SubscriptionChange
@@ -154,9 +144,6 @@ func (d *DB) UnsubscribeClientKey(ctx context.Context, keyID int64, asked []core
 	return out, nil
 }
 
-// dropWakeSubscriptionsOnConn ends what a revoked key received, inside the revocation: its subscriptions and its wake
-// command go, its open wake-ups return to the main path, and its checkpoint cursor to
-// the shared one.
 func (d *DB) dropWakeSubscriptionsOnConn(ctx context.Context, c *sql.Conn, rec *ClientKeyRecord,
 	actor string) (*CheckpointReturn, error) {
 	have, err := wakeSubscriptionsOnConn(ctx, c, rec.ID)
@@ -182,8 +169,7 @@ func (d *DB) dropWakeSubscriptionsOnConn(ctx context.Context, c *sql.Conn, rec *
 		"unsubscribe", actor)
 }
 
-// returnWakeupsToMainOnConn gives the wake-ups a key has not closed back to the main path. One nobody took yet is
-// marked as never announced: the main path was not told of it, and the next pass tells it.
+// A wake-up nobody took is marked never announced, so that the next pass tells the main path.
 func returnWakeupsToMainOnConn(ctx context.Context, c *sql.Conn, keyID int64) (int64, error) {
 	res, err := c.ExecContext(ctx, "UPDATE main.reveil SET client_key_id=NULL, "+
 		"notify_ok=CASE WHEN pris_en_compte_le IS NULL THEN NULL ELSE notify_ok END, "+
@@ -199,7 +185,6 @@ func returnWakeupsToMainOnConn(ctx context.Context, c *sql.Conn, keyID int64) (i
 	return returned, nil
 }
 
-// journalSubscriptionsOnConn writes the journal line of a change, nothing when it changed nothing.
 func (d *DB) journalSubscriptionsOnConn(ctx context.Context, c *sql.Conn, change SubscriptionChange, field,
 	actor string) error {
 	if len(change.Changed) == 0 && change.Returned == 0 {

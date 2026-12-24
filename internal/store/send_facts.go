@@ -1,7 +1,4 @@
-// What a send reads before its guardrails (ported from `cmd_envoyer` of `assistant/services_envoi.py`, up to the
-// reservation): the proposal or the message it answers, the owner's answer and approval, the mode it is locked in, the
-// guards of the conversation, the mandate, the attachments, and the owner. The due mandates expire first, as `_mode`
-// does: that is the one write of this step, and it stays even when a refusal follows.
+// The due mandates expire first: the one write of this step, and it stays even when a refusal follows.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -14,8 +11,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// SendTarget is what a send answers: a proposal (nil when the send names a message), its message and conversation,
-// and the owner's latest answer to the proposal with its approval (nil when there is none).
+// Proposal is nil when the send names a message; the answer and approval are nil when there is none.
 type SendTarget struct {
 	Proposal map[string]any
 	Message  map[string]any
@@ -24,7 +20,6 @@ type SendTarget struct {
 	Approval map[string]any
 }
 
-// SendProposalOf reads a proposal by its id (`_proposition`). An unknown one is ErrProposalNotFound.
 func (d *DB) SendProposalOf(ctx context.Context, id int64) (map[string]any, error) {
 	var proposal map[string]any
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -40,7 +35,7 @@ func (d *DB) SendProposalOf(ctx context.Context, id int64) (map[string]any, erro
 	return proposal, err
 }
 
-// SendAnswerOf reads the owner's latest answer to a proposal and the approval it rests on; both are nil when none.
+// Both are nil when there is none.
 func (d *DB) SendAnswerOf(ctx context.Context, proposalID int64) (answer, approval map[string]any, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		if answer, err = oneRow(ctx, c, "SELECT * FROM reponse_titulaire WHERE proposition_id=? ORDER BY id DESC LIMIT 1",
@@ -57,7 +52,6 @@ func (d *DB) SendAnswerOf(ctx context.Context, proposalID int64) (answer, approv
 	return answer, approval, err
 }
 
-// SendFactsInput is a send whose mode is to lock: its target, the topic its pre-flight declared, and the instant.
 type SendFactsInput struct {
 	Target      SendTarget
 	Declared    core.SendDeclaredTopic
@@ -66,8 +60,8 @@ type SendFactsInput struct {
 	Translator  *core.Translator
 }
 
-// SendFacts are what the guardrails of a send read. GuardMembers are the exact members of the guard, or else the
-// expected members of the conversation that have an address (`_garde`). Mandate is nil when the mode names none.
+// GuardMembers are the guard's exact members, or else the expected members of the conversation that
+// have an address. Mandate is nil when the mode names none.
 type SendFacts struct {
 	Mode               core.SendMode
 	Interlocutors      []core.SendInterlocutor
@@ -77,7 +71,7 @@ type SendFacts struct {
 	ForbiddenTerms     []string
 	KnownNoAddress     []core.KnownMemberAccount
 	Mandate            *core.MandateEvidence
-	MandateSupervision string // how the automatic sends of the mandate are reported, "" without a mandate
+	MandateSupervision string // "" without a mandate
 	MandateTitle       string
 	CommitmentMandate  bool
 	AutoSuspended      bool
@@ -87,8 +81,7 @@ type SendFacts struct {
 	UncertainSend      *int64 // a first message only: the send of the conversation whose outcome is unknown
 }
 
-// SendFactsOf locks the mode of the message a send answers and reads every fact its guardrails weigh, in one
-// transaction.
+// The mode is locked and every guardrail fact read in one transaction.
 func (d *DB) SendFactsOf(ctx context.Context, in SendFactsInput) (SendFacts, error) {
 	var facts SendFacts
 	message, channel := in.Target.Message, in.Target.Channel
@@ -115,8 +108,6 @@ func (d *DB) SendFactsOf(ctx context.Context, in SendFactsInput) (SendFacts, err
 	return facts, err
 }
 
-// sendGuardsOf reads the guards of a conversation (`_types_garde`, `_garde`) and its members without an address
-// (`comptes_des_membres`).
 func sendGuardsOf(ctx context.Context, c *sql.Conn, channelID int64, facts *SendFacts) error {
 	guards, err := rowMap(ctx, c, "SELECT type, valeur FROM canal_garde WHERE canal_id=? AND valide_au IS NULL", channelID)
 	if err != nil {
@@ -157,7 +148,6 @@ func sendGuardsOf(ctx context.Context, c *sql.Conn, channelID int64, facts *Send
 	return nil
 }
 
-// containsText reports whether a list holds a text.
 func containsText(list []string, text string) bool {
 	for _, item := range list {
 		if item == text {
@@ -167,8 +157,7 @@ func containsText(list []string, text string) bool {
 	return false
 }
 
-// sendMandateOf reads the mandate the mode names, with the approval behind it, and whether a mandate allows
-// commitments in this context (`engagement_du_mandat`: never in the mode never).
+// No commitment mandate applies in the mode never.
 func (d *DB) sendMandateOf(ctx context.Context, c *sql.Conn, facts *SendFacts) error {
 	if id := facts.Mode.MandateID; id != nil {
 		row, err := d.mandateOnConn(ctx, c, *id)
@@ -191,8 +180,6 @@ func (d *DB) sendMandateOf(ctx context.Context, c *sql.Conn, facts *SendFacts) e
 	return err
 }
 
-// sendOwnerFactsOf reads the kill switch, whether the owner wrote the message answered, its unread attachments, and who
-// the owner is.
 func (d *DB) sendOwnerFactsOf(ctx context.Context, c *sql.Conn, message map[string]any, facts *SendFacts) error {
 	suspended, err := d.autoSuspendedOnConn(ctx, c)
 	if err != nil {
@@ -227,8 +214,7 @@ func (d *DB) sendOwnerFactsOf(ctx context.Context, c *sql.Conn, message map[stri
 	return nil
 }
 
-// OwnerMessagesFrom reads the messages the owner wrote in a conversation from an instant on, cut to the second
-// (`reponses_du_titulaire`, the database half).
+// The instant `from` is cut to the second.
 func (d *DB) OwnerMessagesFrom(ctx context.Context, channelID int64, from string) ([]core.RereadMessage, error) {
 	if len(from) > 19 {
 		from = from[:19]

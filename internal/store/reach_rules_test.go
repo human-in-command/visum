@@ -1,6 +1,3 @@
-// Pure tests of the cut of the rules and notes under a reach (#910): what a rule's target rows show, and the objects
-// a note may be about. No database is opened.
-//
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 

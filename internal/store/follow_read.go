@@ -1,7 +1,3 @@
-// Reading follow-up rules (ported from `lister` and `_affichage` of
-// `assistant/services_suivi.py`): `follow list`, active rules by default, the removed ones too on
-// demand. Strictly read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -18,7 +14,6 @@ const followRulesQuery = `SELECT f.*, p.nom AS personne, c.titre AS canal, s.slu
 	LEFT JOIN personne p ON p.id=f.personne_id LEFT JOIN canal c ON c.id=f.canal_id
 	LEFT JOIN sujet s ON s.id=f.sujet_id LEFT JOIN compte k ON k.id=f.compte_id`
 
-// FollowLine is one follow-up rule as shown (`_affichage`): id, axis, target named, level, since.
 type FollowLine struct {
 	ID            int64   `json:"id"`
 	Axis          string  `json:"axis"`
@@ -32,19 +27,16 @@ type FollowLine struct {
 	// ToConfirm marks a converted rule nobody has confirmed or claimed yet (visum#960).
 	ToConfirm bool `json:"to_confirm,omitempty"`
 	// Key is the label of the client key the rule belongs to, nil for a rule common to every agent (visum#961).
-	Key *string `json:"key,omitempty"`
-	// Rule is the line with its conditions, what its one-line text is written from.
+	Key  *string                  `json:"key,omitempty"`
 	Rule core.FollowConditionRule `json:"-"`
 }
 
-// FollowListResult is the answer of `follow list`.
 type FollowListResult struct {
 	Rules []FollowLine `json:"rules"`
 	Total int          `json:"total"`
 }
 
-// followTargetOf is the `_affichage` target: the stored target, replaced by the named person,
-// channel, topic or account when the rule carries that id — "#<id>" alone when the name is gone.
+// "#<id>" alone when the named object is gone.
 func followTargetOf(row map[string]any) *string {
 	target := textPtr(row, "cible")
 	for _, axis := range []struct{ idKey, nameKey string }{
@@ -71,7 +63,6 @@ func followLineOf(row map[string]any) FollowLine {
 	}
 }
 
-// FollowList is `follow list` (cmd_suivi_lister).
 func (d *DB) FollowList(ctx context.Context, all bool) (FollowListResult, error) {
 	result := FollowListResult{Rules: []FollowLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {

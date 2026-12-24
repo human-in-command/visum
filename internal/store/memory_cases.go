@@ -1,5 +1,4 @@
-// Reading cases (ported from the read side of `assistant/services_memoire.py`): the listing
-// of open cases and the full case card. Strictly read-only, cut by the shared list cutoff.
+// Strictly read-only.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -12,7 +11,6 @@ import (
 	"time"
 )
 
-// CaseSummaryLine is one case of the listing (`resume_dossier`).
 type CaseSummaryLine struct {
 	ID         int64   `json:"id"`
 	Title      string  `json:"title"`
@@ -23,7 +21,6 @@ type CaseSummaryLine struct {
 	ClosedAt   *string `json:"closed_at"`
 }
 
-// CaseListOptions is the read of `case list`.
 type CaseListOptions struct {
 	State    string // one stored state, "" for the open ones
 	All      bool   // include the closed cases when State is ""
@@ -32,7 +29,6 @@ type CaseListOptions struct {
 	Warn     func(string)
 }
 
-// CaseListResult is the answer of `case list`, with its cutoff summary.
 type CaseListResult struct {
 	Cases     []CaseSummaryLine `json:"cases"`
 	Total     int               `json:"total"`
@@ -49,8 +45,7 @@ func caseSummaryLine(row map[string]any, loc *time.Location) CaseSummaryLine {
 	}
 }
 
-// caseListWhere builds the WHERE part of `case list` (state filter and sealed-only
-// exclusion); sealed-only cases stay hidden, shared multi-party cases remain visible.
+// Sealed-only cases stay hidden; shared multi-party cases remain visible.
 func caseListWhere(state string, all bool) (string, []any) {
 	conds := []string{unsealedCaseCondition("dossier")}
 	args := []any{}
@@ -63,7 +58,6 @@ func caseListWhere(state string, all bool) (string, []any) {
 	return "WHERE " + strings.Join(conds, " AND ") + " ", args
 }
 
-// CaseList is `case list` (dossier_lister).
 func (d *DB) CaseList(ctx context.Context, opts CaseListOptions) (CaseListResult, error) {
 	where, args := caseListWhere(opts.State, opts.All)
 	limit := listLimitValue(opts.Limit, 50)
@@ -91,7 +85,6 @@ func (d *DB) CaseList(ctx context.Context, opts CaseListOptions) (CaseListResult
 	return result, nil
 }
 
-// CaseStateLine is one line of the state journal of a case.
 type CaseStateLine struct {
 	State  string  `json:"state"`
 	At     *string `json:"at"`
@@ -99,7 +92,6 @@ type CaseStateLine struct {
 	Reason *string `json:"reason"`
 }
 
-// CasePersonLine is one person of a case.
 type CasePersonLine struct {
 	ID   int64   `json:"id"`
 	Slug string  `json:"slug"`
@@ -107,7 +99,6 @@ type CasePersonLine struct {
 	Role *string `json:"role"`
 }
 
-// CaseLinkLine is one external link of a case.
 type CaseLinkLine struct {
 	ID      int64   `json:"id"`
 	System  string  `json:"system"`
@@ -116,7 +107,6 @@ type CaseLinkLine struct {
 	Caption *string `json:"caption"`
 }
 
-// CaseMessageLine is one recent message of a case.
 type CaseMessageLine struct {
 	ID         int64   `json:"id"`
 	ReceivedAt *string `json:"received_at_local"`
@@ -125,21 +115,18 @@ type CaseMessageLine struct {
 	Status     string  `json:"status"`
 }
 
-// CaseNoteLine is one note of a case.
 type CaseNoteLine struct {
 	Text   string  `json:"text"`
 	Author string  `json:"author"`
 	From   *string `json:"from"`
 }
 
-// CaseTopicBrief is the topic of a case.
 type CaseTopicBrief struct {
 	Slug    string `json:"slug"`
 	Caption string `json:"caption"`
 	Scope   string `json:"scope"`
 }
 
-// CaseProfile is the full card of a case (`case show`, fiche_dossier).
 type CaseProfile struct {
 	ID         int64             `json:"id"`
 	Title      string            `json:"title"`
@@ -156,7 +143,6 @@ type CaseProfile struct {
 	Notes      []CaseNoteLine    `json:"notes"`
 }
 
-// CaseShow is `case show` (dossier_voir).
 func (d *DB) CaseShow(ctx context.Context, caseID int64, loc *time.Location) (CaseProfile, error) {
 	var profile CaseProfile
 	err := d.readConn(ctx, func(c *sql.Conn) error {

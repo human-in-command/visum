@@ -1,7 +1,3 @@
-// Unit tests of the message reads: `message show` at the source (full body, proven quote cut,
-// attachments, recipients, journals), `message search`, `channel list` and `channel reactive`, and
-// the local mail search and thread. Every read leaves the history journal unchanged.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -308,7 +304,6 @@ func TestMessageShowExposesEditedAt(t *testing.T) {
 	db := openTestDB(t)
 	fx := seedMessagesFixture(t, db)
 	loc := parisLoc(t)
-	// give the chat message an edited_at
 	execState(t, db, "UPDATE message SET edited_at='2026-10-20T09:00:00Z' WHERE id=?", fx.chatMsg)
 	shown, err := db.MessageShow(context.Background(), fx.chatMsg, MessageShowOptions{Location: loc, Now: messagesTestNow})
 	if err != nil {
@@ -317,7 +312,6 @@ func TestMessageShowExposesEditedAt(t *testing.T) {
 	if shown.EditedLocal == nil || *shown.EditedLocal != "2026-10-20T11:00+02:00" {
 		t.Fatalf("edited_at: got %v, want 2026-10-20T11:00+02:00", shown.EditedLocal)
 	}
-	// without edited_at, the field is absent
 	shown2, err := db.MessageShow(context.Background(), fx.mailMsg, MessageShowOptions{Location: loc, Now: messagesTestNow})
 	if err != nil {
 		t.Fatalf("show mail: %v", err)

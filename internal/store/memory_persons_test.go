@@ -1,7 +1,3 @@
-// Unit tests of the person reads (ported from the `services_memoire` person cases): search
-// scoring and limits, resolution by id, slug, slug-of-name and fuzzy unique, the ambiguous
-// refusal, the full card, the version markers, and the read-only guarantee on every answer.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -42,8 +38,6 @@ func seedPerson(t *testing.T, db *DB, id int64, slug, name string) int64 {
 	return id
 }
 
-// seedCardPerson builds one rich card: alias, identity, facts in two versions, a trust chain
-// of three, a relation, a topic link and a note.
 func seedCardPerson(t *testing.T, db *DB) {
 	t.Helper()
 	ctx := context.Background()
@@ -117,11 +111,10 @@ func TestPersonSearchScoresAndGuards(t *testing.T) {
 	if len(result.Results) != 1 || result.Results[0].ID != 1 || result.Results[0].Score < 0.9 {
 		t.Fatalf("one strong hit: %+v", result.Results)
 	}
-	result, err = db.PersonSearch(context.Background(), "Exampel", nil, loc) // a dictated typo
+	result, err = db.PersonSearch(context.Background(), "Exampel", nil, loc)
 	if err != nil || len(result.Results) != 1 || result.Results[0].ID != 1 {
 		t.Fatalf("a typo still finds the person: %+v err=%v", result.Results, err)
 	}
-	// alias scoring: « M. Example » is the alias of acc-1
 	result, err = db.PersonSearch(context.Background(), "Example", nil, loc)
 	if err != nil || len(result.Results) == 0 || result.Results[0].ID != 1 {
 		t.Fatalf("the shared word finds acc-1 first: %+v err=%v", result.Results, err)
@@ -138,22 +131,18 @@ func TestPersonShowResolutions(t *testing.T) {
 	loc := parisLoc(t)
 	before := historiqueRows(t, db)
 
-	// by numeric id
 	byID, err := db.PersonShow(context.Background(), "1", loc)
 	if err != nil || byID.Profile.Slug != "acc-1" || byID.ResolutionNote != "" {
 		t.Fatalf("by id: %+v err=%v", byID.Profile, err)
 	}
-	// by exact slug
 	bySlug, err := db.PersonShow(context.Background(), "acc-1", loc)
 	if err != nil || bySlug.Profile.ID != 1 {
 		t.Fatalf("by slug: %+v err=%v", bySlug.Profile, err)
 	}
-	// by the slug of the dictated exact name, carried by one person only
 	byName, err := db.PersonShow(context.Background(), "Alex Example", loc)
 	if err != nil || byName.Profile.ID != 1 {
 		t.Fatalf("by name: %+v err=%v", byName.Profile, err)
 	}
-	// fuzzy unique: a typo resolves with a note
 	fuzzy, err := db.PersonShow(context.Background(), "Alex Exampel", loc)
 	if err != nil || fuzzy.Profile.ID != 1 || fuzzy.ResolutionNote == "" {
 		t.Fatalf("fuzzy resolution with its note: %+v err=%v", fuzzy, err)
@@ -177,7 +166,6 @@ func TestPersonShowAmbiguousRefuses(t *testing.T) {
 	if !errors.Is(err, ErrAmbiguousPerson) {
 		t.Fatalf("two Alex Example refuse: %v", err)
 	}
-	// …but the exact name of one of them through its slug still answers
 	one, err := db.PersonShow(context.Background(), "acc-3", nil)
 	if err != nil || one.Profile.ID != 3 {
 		t.Fatalf("the slug disambiguates: %+v err=%v", one.Profile, err)
@@ -215,7 +203,6 @@ func TestPersonShowCardContents(t *testing.T) {
 	if len(p.Notes) != 1 || p.Notes[0].Text != "Prefers short answers." {
 		t.Fatalf("notes: %+v", p.Notes)
 	}
-	// local rendering: 08:00 UTC is 09:00 in winter Paris time
 	if p.Notes[0].From == nil || *p.Notes[0].From != "2026-01-05T09:00+01:00" {
 		t.Fatalf("the note date renders locally: %v", p.Notes[0].From)
 	}
@@ -232,19 +219,16 @@ func TestPersonHistoryMarkers(t *testing.T) {
 		t.Fatalf("markers: %v", err)
 	}
 	got := markers[1]
-	// trust values name in English; the fact value stays as stored
 	if got["trust"] != "v3 (n-1: medium, n-2: to_qualify)" {
 		t.Fatalf("trust marker: %q", got["trust"])
 	}
 	if got["function"] != "v3 (n-1: Lead, n-2: Analyst)" {
 		t.Fatalf("function marker: %q", got["function"])
 	}
-	// restricted to another attribute: no fact marker
 	only, err := db.PersonHistoryMarkers(context.Background(), []int64{1}, []string{"organisation"})
 	if err != nil || only[1]["function"] != "" || only[1]["trust"] == "" {
 		t.Fatalf("filtered markers: %v err=%v", only, err)
 	}
-	// an empty attribute list reads trust only, as in Python
 	none, err := db.PersonHistoryMarkers(context.Background(), []int64{1}, []string{})
 	if err != nil || none[1]["function"] != "" {
 		t.Fatalf("no fact read: %v err=%v", none, err)

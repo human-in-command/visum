@@ -1,6 +1,3 @@
-// The people and the forgotten-things parts of the `to_know` block of `wakeup show` (ported from `_personnes`,
-// `_oublis` and `_sujets_connus` in `services_brief.py`). Read-only.
-
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
@@ -11,8 +8,7 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-// toKnowPeople is `_personnes`: the cards of the first people of the situation, and the line saying how many
-// were left out ("" when none).
+// The line is "" when nobody was left out.
 func (d *DB) toKnowPeople(ctx context.Context, people []int64, tr *core.Translator) ([]core.Value, string, error) {
 	shown, left := core.CutList(people, core.ToKnowMaxPeople)
 	cut := ""
@@ -39,7 +35,7 @@ func (d *DB) toKnowPeople(ctx context.Context, people []int64, tr *core.Translat
 	return cards, cut, err
 }
 
-// toKnowPersonCard reads one card; false for an unknown person or the owner.
+// false for an unknown person or the owner.
 func toKnowPersonCard(ctx context.Context, c *sql.Conn, pid int64, markers map[string]string,
 	tr *core.Translator) (core.ToKnowPerson, bool, error) {
 	people, err := rowMap(ctx, c, "SELECT * FROM personne WHERE id=?", pid)
@@ -86,8 +82,6 @@ func toKnowPersonCard(ctx context.Context, c *sql.Conn, pid int64, markers map[s
 	return card, true, nil
 }
 
-// toKnowForgottenOnConn is `_oublis`: the topic, the unread files, the unlisted attachments and the missing
-// ticket of the last message of the situation.
 func (d *DB) toKnowForgottenOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, tr *core.Translator) ([]string, error) {
 	m := sit.Message
 	opts := core.ForgottenOptions{}
@@ -123,8 +117,6 @@ func (d *DB) toKnowForgottenOnConn(ctx context.Context, c *sql.Conn, sit ToKnowS
 	return core.ForgottenNotes(tr, opts), nil
 }
 
-// toKnowTopicSlugs is `_sujets_connus`: the topics already seen in the conversation, then those of the first
-// people, each once.
 func (d *DB) toKnowTopicSlugs(ctx context.Context, c *sql.Conn, sit ToKnowSituation) ([]string, error) {
 	slugs, seen := []string{}, map[string]bool{}
 	take := func(rows []map[string]any) {
