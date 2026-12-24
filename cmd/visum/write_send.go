@@ -285,7 +285,7 @@ func (r *sendRun) chooseSource(ctx context.Context) (int, bool) {
 	if err := r.openSendConnectors(ctx); err != nil {
 		return r.fail(err), true
 	}
-	if err := requireSendLevel(r.native, r.source.Provider, cmdRowString(r.target.Channel, "type")); err != nil {
+	if err := requireSendLevel(r.native, r.source.Account, r.source.Provider, cmdRowString(r.target.Channel, "type")); err != nil {
 		return r.fail(err), true
 	}
 	var err error

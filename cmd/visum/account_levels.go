@@ -14,26 +14,36 @@ import (
 	"github.com/human-in-command/visum/internal/platform"
 )
 
-// requireLevel refuses a write above the level chosen for the accounts of a connector.
-func requireLevel(native nativeRead, provider string, part core.Part, need core.PartLevel) error {
-	return core.RequireLevel(native.conf, provider, part, need, native.rt.tr, native.db.Reach() != nil)
+// requireLevel refuses a write above the level chosen for the accounts of a connector, or for the account it goes
+// through.
+func requireLevel(native nativeRead, account *core.Compte, provider string, part core.Part, need core.PartLevel) error {
+	return core.RequireLevel(native.conf, provider, accountSlug(account), part, need, native.rt.tr,
+		native.db.Reach() != nil)
+}
+
+// accountSlug is the slug of the account a call goes through, "" without one.
+func accountSlug(account *core.Compte) string {
+	if account == nil {
+		return ""
+	}
+	return account.Slug
 }
 
 // requireMailLevel is requireLevel for a mail: a draft needs less than a send.
-func requireMailLevel(native nativeRead, provider string, draft bool) error {
+func requireMailLevel(native nativeRead, account *core.Compte, provider string, draft bool) error {
 	need := core.LevelSend
 	if draft {
 		need = core.LevelDraft
 	}
-	return requireLevel(native, provider, core.PartMail, need)
+	return requireLevel(native, account, provider, core.PartMail, need)
 }
 
 // requireSendLevel is requireLevel for `send`, which writes a mail to the owner or a message in a chat.
-func requireSendLevel(native nativeRead, provider, channelType string) error {
+func requireSendLevel(native nativeRead, account *core.Compte, provider, channelType string) error {
 	if core.SendTargetKind(channelType, false) == core.TargetMail {
-		return requireMailLevel(native, provider, false)
+		return requireMailLevel(native, account, provider, false)
 	}
-	return requireLevel(native, provider, core.PartChat, core.LevelSend)
+	return requireLevel(native, account, provider, core.PartChat, core.LevelSend)
 }
 
 // historyWithin leaves out the history of a part that is off: its backfill and its gap fills read nothing.
@@ -66,7 +76,7 @@ func (c *agendaWriteCall) requireCalendarBeforeReread(ctx context.Context, event
 	if err := requireRoutedAccount(ctx, c.native, account); err != nil {
 		return err
 	}
-	return requireLevel(c.native, system, core.PartCalendar, core.LevelWrite)
+	return requireLevel(c.native, account, system, core.PartCalendar, core.LevelWrite)
 }
 
 // levelWarnings are what the owner is told of the levels, by `state`, `health` and `connection` alone. They name

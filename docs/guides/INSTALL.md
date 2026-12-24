@@ -325,7 +325,7 @@ chat = off
 | `chat` | `off`, `read`, `send` | `read`: `Chat.Read ChannelMessage.Read.All Channel.ReadBasic.All Team.ReadBasic.All Presence.Read User.ReadBasic.All Files.Read.All Sites.Read.All`; `send` adds `Chat.ReadWrite` |
 
 - **Without any of the three keys, nothing changes.** Once one is set, a part without a key stays whole, and `Contacts.Read`, `People.Read`, `Tasks.Read` and `Notes.Read` are no longer asked: nothing reads them.
-- **All Microsoft 365 accounts of an instance share one connection**: the narrowest level of each part holds for all of them, and `visum state` and `visum connection` say so when they differ. A paused account (`actif = 0`, or its space) no longer counts while another one is in use.
+- **All Microsoft 365 accounts of an instance share one connection**: the narrowest level of each part holds for all of them, and `visum state` and `visum connection` say so when they differ. A paused account (`actif = 0`, or its space) no longer limits the others while another one is in use; a write made through it still follows its own keys.
 - A value that cannot be read, or one of these keys on an account that is not `m365`, stops the writes of that connector alone; `visum state` and `visum health` name the key.
 - A part that is `off` is not collected, and is reported neither as stale by `health` nor as a gap by `collection state`.
 - A write above a level is refused before any call (exit 3, `part_level`), and the `fix` names the key. With `mail = draft`, `mail reply`, `mail forward` and `mail create` take `--draft` and leave a draft in Outlook. Below `draft`, no mail is marked.

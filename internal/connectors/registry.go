@@ -24,6 +24,7 @@ const DefaultConnector = core.LegacyConnector
 // or the network takes it from here: it reads no environment variable, no file and no clock of its own.
 type Environment struct {
 	Account    string // the slug of the account, "" for the default one; Secrets is already scoped to it
+	Through    string // the slug of the account the call goes through, "" without one: its own limits hold for writes
 	Config     core.Config
 	Secrets    core.SecretStore
 	Tokens     core.TokenStore // scoped as Secrets; nil when the connector has no renewable token

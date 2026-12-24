@@ -363,7 +363,7 @@ chat = off
 | `chat` | `off`, `read`, `send` | `read` : `Chat.Read ChannelMessage.Read.All Channel.ReadBasic.All Team.ReadBasic.All Presence.Read User.ReadBasic.All Files.Read.All Sites.Read.All` ; `send` ajoute `Chat.ReadWrite` |
 
 - **Sans aucune des trois clés, rien ne change.** Dès que l'une est posée, une brique sans clé reste entière, et `Contacts.Read`, `People.Read`, `Tasks.Read` et `Notes.Read` ne sont plus demandés : rien ne les lit.
-- **Tous les comptes Microsoft 365 d'une instance partagent une connexion** : le niveau le plus étroit de chaque brique vaut pour tous, et `visum state` et `visum connection` le disent quand ils diffèrent. Un compte en pause (`actif = 0`, ou son espace) ne compte plus tant qu'un autre est en service.
+- **Tous les comptes Microsoft 365 d'une instance partagent une connexion** : le niveau le plus étroit de chaque brique vaut pour tous, et `visum state` et `visum connection` le disent quand ils diffèrent. Un compte en pause (`actif = 0`, ou son espace) ne limite plus les autres tant qu'un autre est en service ; une écriture faite depuis lui suit toujours ses propres clés.
 - Une valeur illisible, ou l'une de ces clés sur un compte qui n'est pas `m365`, arrête les écritures de ce seul connecteur ; `visum state` et `visum health` nomment la clé.
 - Une brique à `off` n'est pas collectée, et n'est signalée ni en retard par `health` ni comme trou par `collection state`.
 - Une écriture au-dessus d'un niveau est refusée avant tout appel (sortie 3, `part_level`), et le `fix` nomme la clé. Avec `mail = draft`, `mail reply`, `mail forward` et `mail create` prennent `--draft` et laissent un brouillon dans Outlook. Sous `draft`, aucun mail n'est marqué.

@@ -12,7 +12,7 @@ import (
 
 func TestRequireLevelNamesTheKeyAndTheWayOut(t *testing.T) {
 	f := partsFile(t, "[compte.alpha]\nprovider = m365\nmail = draft\n")
-	err := RequireLevel(f, "m365", PartMail, LevelSend, englishTranslator(t), false)
+	err := RequireLevel(f, "m365", "", PartMail, LevelSend, englishTranslator(t), false)
 	var refusal *AppError
 	if !errors.As(err, &refusal) || refusal.Code != CodePartLevel || refusal.Exit() != ExitGuardrail {
 		t.Fatalf("got %v", err)
@@ -20,10 +20,10 @@ func TestRequireLevelNamesTheKeyAndTheWayOut(t *testing.T) {
 	if !strings.Contains(refusal.Fix, "[compte.alpha] mail") || !strings.Contains(refusal.Fix, "--draft") {
 		t.Errorf("fix %q", refusal.Fix)
 	}
-	if err := RequireLevel(f, "m365", PartMail, LevelDraft, englishTranslator(t), false); err != nil {
+	if err := RequireLevel(f, "m365", "", PartMail, LevelDraft, englishTranslator(t), false); err != nil {
 		t.Errorf("a draft is allowed: %v", err)
 	}
-	if err := RequireLevel(f, "gmail", PartMail, LevelSend, englishTranslator(t), false); err != nil {
+	if err := RequireLevel(f, "gmail", "", PartMail, LevelSend, englishTranslator(t), false); err != nil {
 		t.Errorf("no level holds for gmail: %v", err)
 	}
 }
@@ -64,7 +64,7 @@ func TestARefusalUnderAReachNamesNoAccount(t *testing.T) {
 		"[compte.alpha]\nprovider = m365\nmail = draft\n",
 		"[compte.alpha]\nprovider = m365\nmail = drfat\n",
 	} {
-		err := RequireLevel(partsFile(t, ini), "m365", PartMail, LevelSend, englishTranslator(t), true)
+		err := RequireLevel(partsFile(t, ini), "m365", "", PartMail, LevelSend, englishTranslator(t), true)
 		var refusal *AppError
 		if !errors.As(err, &refusal) {
 			t.Fatalf("got %v", err)
@@ -90,5 +90,20 @@ func TestAPausedAccountLimitsNoOtherAndABadKeyStopsItsConnectorAlone(t *testing.
 	paused := partsFile(t, "[compte.alpha]\nprovider = m365\nmail = read\nactif = 0\n")
 	if got, err := ProviderParts(paused, "m365"); err != nil || got.Mail != LevelRead {
 		t.Errorf("pausing everything lifts no limit: %+v %v", got, err)
+	}
+}
+
+func TestAWriteThroughAPausedAccountKeepsItsOwnKeys(t *testing.T) {
+	f := partsFile(t, "[compte.alpha]\nprovider = m365\nmail = send\n"+
+		"[compte.beta]\nprovider = m365\nmail = read\nactif = 0\n")
+	err := RequireLevel(f, "m365", "beta", PartMail, LevelSend, englishTranslator(t), false)
+	var refusal *AppError
+	if !errors.As(err, &refusal) || !strings.Contains(refusal.Fix, "[compte.beta] mail") {
+		t.Fatalf("got %v", err)
+	}
+	for _, account := range []string{"alpha", ""} {
+		if err := RequireLevel(f, "m365", account, PartMail, LevelSend, englishTranslator(t), false); err != nil {
+			t.Errorf("%q: the paused account limits no other: %v", account, err)
+		}
 	}
 }

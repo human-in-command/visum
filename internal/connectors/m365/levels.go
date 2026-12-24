@@ -25,7 +25,7 @@ func (c *Connector) configFile() *core.INIFile {
 
 // require refuses a use of a part that needs more than the chosen level.
 func (c *Connector) require(part core.Part, need core.PartLevel) error {
-	return core.RequireLevel(c.configFile(), Name, part, need, c.environment.Translator, c.environment.Reached)
+	return core.RequireLevel(c.configFile(), Name, c.environment.Through, part, need, c.environment.Translator, c.environment.Reached)
 }
 
 // requestNeed is the part a request of Graph touches and the level it needs. known is false for an address this
@@ -91,7 +91,7 @@ func draftChange(method, path string) bool {
 
 // permitRequest refuses a request above the chosen levels.
 func (c *Connector) permitRequest(method, address string) error {
-	parts, err := c.parts()
+	parts, err := core.PartsFor(c.configFile(), Name, c.environment.Through)
 	if err != nil {
 		return c.require(core.PartMail, core.LevelRead) // words the refusal for the caller
 	}

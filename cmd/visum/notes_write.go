@@ -78,7 +78,7 @@ func (n notesWriter) SendNotes(ctx context.Context, text, nature string) (core.N
 	if !found {
 		return core.NotesResult{Reason: tr.T("msg.notification.notes_chat_unknown", core.StringParam("ref", ref))}, nil
 	}
-	if err := requireLevel(n.native, target.channel.System, core.PartChat, core.LevelSend); err != nil {
+	if err := requireLevel(n.native, target.account, target.channel.System, core.PartChat, core.LevelSend); err != nil {
 		// A line above the chosen level is a line not sent, never a failure of the pass or of the wake-up.
 		return core.NotesResult{Reason: err.Error()}, nil //nolint:nilerr // told as the reason of a line not sent
 	}

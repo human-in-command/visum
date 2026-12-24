@@ -131,7 +131,7 @@ func (r *mailWriteRun) execute(ctx context.Context) int {
 	if done {
 		return code
 	}
-	if err := requireMailLevel(r.native, plan.provider, r.v.flag("brouillon")); err != nil { //nolint:misspell // internal dest name
+	if err := requireMailLevel(r.native, plan.accountCfg, plan.provider, r.v.flag("brouillon")); err != nil { //nolint:misspell // internal dest name
 		return r.fail(err)
 	}
 	if err := r.sealedGate(ctx, plan); err != nil {

@@ -154,6 +154,29 @@ func ProviderParts(f *INIFile, provider string) (AccountParts, error) {
 	return out, nil
 }
 
+// PartsFor are the levels that hold for a write made through one account: those of the connector, narrowed by the
+// account's own keys, in use or paused. account is its slug, "" when the call goes through none.
+func PartsFor(f *INIFile, provider, account string) (AccountParts, error) {
+	out, err := ProviderParts(f, provider)
+	if err != nil || f == nil || account == "" {
+		return out, err
+	}
+	spaces, err := ReadSpaces(f)
+	if err != nil {
+		return AccountParts{}, err
+	}
+	for _, own := range spaces.Accounts {
+		if own.Slug != account || own.Provider != provider {
+			continue
+		}
+		if own.PartsError != nil {
+			return AccountParts{}, own.PartsError
+		}
+		out = out.narrowest(own.Parts)
+	}
+	return out, nil
+}
+
 // levelAccounts are the accounts of a connector whose keys count: those in use, neither paused nor in a paused space.
 // With none in use they all count: pausing everything never lifts a limit.
 func levelAccounts(spaces SpaceAccounts, provider string) []Compte {
@@ -231,8 +254,8 @@ const CodePartLevel = "part_level"
 // the keys that say so. bare is for a caller whose key has a reach: it is told the part and the level, never an account
 // nor a section it may not know of. It reads the configuration alone, never the rights of a token: a token may hold more than what
 // was chosen. A configuration that cannot be read refuses.
-func RequireLevel(f *INIFile, provider string, part Part, need PartLevel, tr *Translator, bare bool) error {
-	holds, err := ProviderParts(f, provider)
+func RequireLevel(f *INIFile, provider, account string, part Part, need PartLevel, tr *Translator, bare bool) error {
+	holds, err := PartsFor(f, provider, account)
 	if err != nil {
 		if bare {
 			return &AppError{Code: CodeConfigInvalid, Reason: tr.T("msg.levels.unreadable_bare")}
@@ -247,9 +270,17 @@ func RequireLevel(f *INIFile, provider string, part Part, need PartLevel, tr *Tr
 		return &AppError{Code: CodeConfigInvalid, Reason: err.Error()}
 	}
 	keys := []string{}
-	for _, account := range levelAccounts(spaces, provider) {
-		if !account.Parts.Allows(part, need) {
-			keys = append(keys, "[compte."+account.Slug+"] "+string(part))
+	counted := levelAccounts(spaces, provider)
+	if !slices.ContainsFunc(counted, func(one Compte) bool { return one.Slug == account }) {
+		for _, one := range spaces.Accounts {
+			if one.Slug == account && one.Provider == provider {
+				counted = append(counted, one) // paused, its own keys still hold for its writes
+			}
+		}
+	}
+	for _, one := range counted {
+		if !one.Parts.Allows(part, need) {
+			keys = append(keys, "[compte."+one.Slug+"] "+string(part))
 		}
 	}
 	fix := "msg.levels.fix"
