@@ -136,6 +136,17 @@ func (r *Reach) HoldsSource(account *Compte) bool {
 	return r == nil || (account != nil && r.AccountSlugs[account.Slug])
 }
 
+// HoldsTrialSource is HoldsSource for a trial database, whose configuration names no account and whose reads all go
+// to the demo connector: the account the read names decides, and naming none, or that connector, asks for any account
+// the reach holds.
+func (r *Reach) HoldsTrialSource(asked, connector string) bool {
+	if r == nil {
+		return true
+	}
+	asked = strings.TrimSpace(asked)
+	return len(r.AccountSlugs) > 0 && (asked == "" || asked == connector || r.AccountSlugs[asked])
+}
+
 // SourceTargetsInReach keeps the source-read targets whose account the reach holds; a nil reach keeps them all.
 func (r *Reach) SourceTargetsInReach(targets []ConnectionTarget) []ConnectionTarget {
 	if r == nil {
@@ -145,6 +156,21 @@ func (r *Reach) SourceTargetsInReach(targets []ConnectionTarget) []ConnectionTar
 	for _, t := range targets {
 		if r.HoldsSource(t.Account) {
 			kept = append(kept, t)
+		}
+	}
+	return kept
+}
+
+// AccountsInReach keeps the configured accounts the reach holds, so that choosing one for a write never sees, counts
+// or names another (#931); a nil reach keeps them all.
+func (r *Reach) AccountsInReach(accounts []Compte) []Compte {
+	if r == nil {
+		return accounts
+	}
+	kept := []Compte{}
+	for i := range accounts {
+		if r.HoldsSource(&accounts[i]) {
+			kept = append(kept, accounts[i])
 		}
 	}
 	return kept

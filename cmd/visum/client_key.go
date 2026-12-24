@@ -124,7 +124,7 @@ func clientKeyRevokeVerb(native nativeRead, v *leafValues, internal string, want
 		return clientKeyRuleFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	return succeed(native, internal, clientKeyRevokeData(rec, changed, native.rt.loc),
-		checkpointReturnWarnings(native, rec.Shared), wantJSON, stdout, stderr)
+		revocationWarnings(native, rec), wantJSON, stdout, stderr)
 }
 
 // clientKeyRoleDecl is the native `client-key role <id> <role>` (#795).
@@ -234,5 +234,16 @@ func clientKeyRevokeData(rec store.ClientKeyRecord, changed bool, loc *time.Loca
 		fld("prefix", core.StringValue(rec.Prefix)),
 		fld("revoked_at", localTextValue(rec.RevokedAt, loc)),
 		fld("changed", core.BoolValue(changed)),
+		fld("wakeups_returned", core.IntValue(rec.Returned)),
 	)
+}
+
+// revocationWarnings says what a revocation moved: the checkpoint cursor, and the open wake-ups with where to read them.
+func revocationWarnings(native nativeRead, rec store.ClientKeyRecord) []string {
+	warnings := checkpointReturnWarnings(native, rec.Shared)
+	if rec.Returned > 0 {
+		warnings = append(warnings, native.rt.tr.T("msg.client_key.wakeups_returned",
+			core.IntParam("n", rec.Returned), core.StringParam("prog", native.rt.prog)))
+	}
+	return warnings
 }

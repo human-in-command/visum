@@ -154,6 +154,9 @@ func (d *DB) applicableMandates(ctx context.Context, opts ContextOptions, query 
 	}
 	out := []ApplicableMandateLine{}
 	for _, rule := range chosen {
+		if rule.Hidden {
+			continue
+		}
 		line := ApplicableMandateLine{
 			RuleID: rule.ID, Send: rule.Send, Mark: rule.Mark, MandateID: rule.MandateID,
 			MandateTitle: rule.MandateTitle, SystemDefault: rule.SystemDefault,

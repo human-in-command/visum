@@ -169,6 +169,10 @@ func wakeupCloseObject(res store.WakeupCloseResult, native nativeRead) core.Valu
 	if res.ClosedCheckpoint != nil {
 		obj.Set("point_clos", closeCheckpointObject(*res.ClosedCheckpoint, native.rt.loc, native.rt.tr)) //nolint:misspell // internal key, translated at the boundary
 	}
+	if res.OpenCheckpoint != "" {
+		obj.Set("checkpoint_still_open", core.StringValue(res.OpenCheckpoint))
+		obj.Set("close_command", core.StringValue(native.rt.prog+" checkpoint close --checkpoint "+res.OpenCheckpoint))
+	}
 	if res.MemoryPrompts != nil {
 		obj.Set("memory_prompts", core.ObjectValue(*res.MemoryPrompts))
 	}

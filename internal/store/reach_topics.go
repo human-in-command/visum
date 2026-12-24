@@ -74,3 +74,16 @@ func (d *DB) cutTopicsOnConn(ctx context.Context, c *sql.Conn) error {
 	}
 	return nil
 }
+
+// hiddenTopicsOnConn are the topics the key may not name, none without a reach.
+func (d *DB) hiddenTopicsOnConn(ctx context.Context, c *sql.Conn) ([]int64, error) {
+	if d.reach == nil {
+		return nil, nil
+	}
+	rows, err := rowMap(ctx, c, "SELECT id FROM sujet WHERE NOT ("+d.reachTopicCondition("sujet")+")")
+	ids := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, mustInt(row, "id"))
+	}
+	return ids, err
+}

@@ -164,3 +164,32 @@ func TestOutsideReachErrorIsAnAuthRefusal(t *testing.T) {
 		t.Errorf("outside_reach: %+v exit %d", err, err.Exit())
 	}
 }
+
+func TestHoldsTrialSource(t *testing.T) {
+	var none *Reach
+	if !none.HoldsTrialSource("anything", "demo") {
+		t.Error("no reach: every read goes")
+	}
+	work := &Reach{AccountSlugs: map[string]bool{"work": true}}
+	for asked, want := range map[string]bool{"": true, "demo": true, "work": true, " work ": true, "home": false,
+		"nowhere": false} {
+		if got := work.HoldsTrialSource(asked, "demo"); got != want {
+			t.Errorf("%q: got %v, want %v", asked, got, want)
+		}
+	}
+	if (&Reach{AccountSlugs: map[string]bool{}}).HoldsTrialSource("", "demo") {
+		t.Error("a reach without an account reads at no source")
+	}
+}
+
+func TestAccountsInReach(t *testing.T) {
+	accounts := []Compte{{Slug: "work"}, {Slug: "home"}}
+	held := (&Reach{AccountSlugs: map[string]bool{"home": true}}).AccountsInReach(accounts)
+	if len(held) != 1 || held[0].Slug != "home" {
+		t.Errorf("got %v, want the held account alone", held)
+	}
+	var none *Reach
+	if len(none.AccountsInReach(accounts)) != 2 {
+		t.Error("no reach keeps every account")
+	}
+}

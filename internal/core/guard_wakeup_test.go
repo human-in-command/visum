@@ -252,7 +252,7 @@ func TestCheckpointWakeup(t *testing.T) {
 		}
 	}
 	wakeup := checkpointWakeup(WakeupState{Checkpoint: "8h", Backlog: CheckpointBacklog{NotUrgent: 3, Reports: 1}}, mustTranslator(t, "en"))
-	if wakeup == nil || !strings.Contains(wakeup.Detail, "non_urgents=3, comptes_rendus=1") { //nolint:misspell // names shared with Python
+	if wakeup == nil || !strings.Contains(wakeup.Detail, "non_urgent=3, auto_send_reports=1") { //nolint:misspell // names shared with Python
 		t.Errorf("checkpoint = %+v", wakeup)
 	}
 }

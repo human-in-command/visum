@@ -21,7 +21,7 @@ func readMailSpaces(native nativeRead, isTrial bool) (*core.INIFile, core.SpaceA
 	var spaces core.SpaceAccounts
 	if native.conf != nil {
 		var err error
-		spaces, err = core.ReadSpaces(native.conf)
+		spaces, err = readHeldSpaces(native, native.conf)
 		if err != nil {
 			return nil, core.SpaceAccounts{}, &core.AppError{Code: "config_invalide", Reason: err.Error()} //nolint:misspell // internal error code
 		}
@@ -33,7 +33,7 @@ func readMailSpaces(native nativeRead, isTrial bool) (*core.INIFile, core.SpaceA
 			tz = conf.Opt("general", "fuseau")
 		}
 		conf = core.DemoINI(native.rt.lang, tz)
-		spaces, _ = core.ReadSpaces(conf)
+		spaces, _ = readHeldSpaces(native, conf)
 	}
 	return conf, spaces, nil
 }

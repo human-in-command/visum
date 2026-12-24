@@ -37,7 +37,7 @@ Sur l'installation réelle, liste d'abord les espaces et les comptes : `visum sp
 |---|---|---|---|
 | agent pro | `sender` | espace `larkspur` | son espace, ses points, et ce que le titulaire écrit dans le chat de notes |
 | agent perso | `sender` | espace `home` | son espace |
-| lecteur | `reader` | tout | rien : il lit quand on le lui demande |
+| lecteur | `reader` | tout | ses points |
 
 Donne le plus petit rôle qui suffit. Un lecteur sans portée lit tout : donne-lui une portée s'il ne doit pas.
 
@@ -141,9 +141,12 @@ De retour sur le terminal du titulaire :
 ```bash
 visum client-key subscribe 2 --space larkspur --reason owner --reason checkpoint
 visum client-key subscribe 3 --space home
+visum client-key subscribe 4 --reason checkpoint       # le lecteur, pour qu'il ferme ce qui le réveille
 visum client-key wake 3 --command "echo woken" --detach            # ici, la commande de votre agent
 visum client-key list
 ```
+
+`--space`, `--account` et `--topic` réveillent une clé pour ce qui les concerne. `--reason` la réveille pour une cause, quel que soit le compte : `owner` (le titulaire écrit dans la conversation de notes), `auto_channel` (un message couvert par un de ses mandats), `urgent`, `incoming_message`, `topic_to_scope` (un sujet nouveau à cadrer), `checkpoint` (le point programmé) et `health` (la collecte va mal). Répète-le pour en donner plusieurs. Abonne chaque agent qui doit fermer un réveil, le lecteur compris.
 
 - Une clé abonnée ne voit plus **que ses propres** réveils, à partir de là. Ceux déjà ouverts restent sur le chemin principal : sur la base d'essai, les deux réveils de la démo ne se montrent donc plus aux deux agents.
 - Une clé limitée, ou un lecteur, ne ferme un réveil qu'une fois abonné, et un point (`checkpoint close`) qu'une fois abonné à `checkpoint`. Chacun ne ferme que les siens.
@@ -155,7 +158,7 @@ Sur la base d'essai, fais arriver un message (`work` ou `home` ; `--text` en fix
 ```bash
 visum demo --receive home                                    # message 203, pour l'agent perso
 visum wakeup list --client-key "$HOME_KEY"                   # lis-y le numéro du réveil
-WAKEUP=4   # ici 4 ; 3 quand aucun point n'était dû pour l'agent pro
+WAKEUP=4   # ici 4 ; 3 quand aucun point n'était dû
 visum wakeup show "$WAKEUP" --client-key "$HOME_KEY"
 visum wakeup close "$WAKEUP" --follow-up nothing --client-key "$HOME_KEY"
 visum wakeup list --client-key "$WORK_KEY"                   # aucun message de l'agent perso : au plus son propre point
@@ -254,7 +257,7 @@ visum client-key scope 3 --space home        # change ce qu'une clé atteint (te
 visum client-key revoke 3                    # cet agent est dehors, à son prochain appel
 ```
 
-Révoquer une clé supprime ses abonnements et sa commande de réveil, et rend ses réveils ouverts au chemin principal.
+**Pour remplacer un agent, garde sa clé** et donne-la au nouveau. Révoquer une clé supprime ses abonnements et sa commande de réveil, et rend ses réveils ouverts au chemin principal, où une nouvelle clé ne les trouve pas (la réponse les compte : `wakeups_returned`). Révoque une clé qui a fuité ou que personne ne remplace.
 
 ## 10. Revenir à un seul agent
 

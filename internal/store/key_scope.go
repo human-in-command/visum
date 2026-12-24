@@ -34,7 +34,8 @@ func (d *DB) modeRulesOnConn(ctx context.Context, c *sql.Conn, now string) ([]co
 	if err != nil {
 		return nil, err
 	}
-	return core.ScopeSendRules(rules, d.keyCaller), nil
+	hidden, err := d.hiddenTopicsOnConn(ctx, c)
+	return core.HideTopicRules(core.ScopeSendRules(rules, d.keyCaller), hidden), err
 }
 
 // collectionModeRulesOnConn reads the mode lines the collection looks at, whatever the key that collects.

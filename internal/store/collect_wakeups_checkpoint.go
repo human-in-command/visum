@@ -143,49 +143,19 @@ func (d *DB) populateCheckpointBacklogOnConn(ctx context.Context, c *sql.Conn, i
 	if !in.CheckpointOpen || point == "" || containsString(emitted, point) {
 		return nil, nil
 	}
-	days, _, _, err := ingestSettingsOnConn(ctx, c)
+	claims, err := in.Paths.claimsOnConn(ctx, c)
 	if err != nil {
 		return nil, err
 	}
-	allPairs, err := triageReadOnConn(ctx, c, days, triageOpenWhere("m"), triageOpenWhere("o"), nil, nil)
+	window, err := checkpointWindowOnConn(ctx, c, in, in.Family, point)
 	if err != nil {
 		return nil, err
 	}
-	accountSchedules, err := accountSchedulesOnConn(ctx, c, in.Schedules)
-	if err != nil {
-		return nil, err
-	}
-	meta := make([]core.CheckpointPairMeta, len(allPairs))
-	for i, p := range allPairs {
-		meta[i] = core.CheckpointPairMeta{AccountID: p.Message.AccountID, ChannelAccountID: p.Message.ChannelAccount}
-	}
-	defSched := core.DefaultSchedule()
-	if in.Schedules != nil {
-		defSched = in.Schedules.ResolveSchedule("", "")
-	}
-	keptIdx := core.FilterIndicesForCheckpoint(meta, point, in.NowTime, in.Zone, accountSchedules, defSched)
-	filtered := make([]TriagePair, len(keptIdx))
-	for i, idx := range keptIdx {
-		filtered[i] = allPairs[idx]
-	}
-	taken, err := in.Paths.takenChannelsOnConn(ctx, c)
-	if err != nil {
-		return nil, err
-	}
-	var keep func(*int64) bool
-	if len(taken) > 0 {
-		keep = func(channel *int64) bool { return channel == nil || !taken[*channel] }
-		filtered = slices.DeleteFunc(filtered, func(p TriagePair) bool { return !keep(p.Message.ChannelID) })
-	}
-	backlog, err := computeCheckpointBacklogOnConn(ctx, c, in, point, filtered, keep)
+	backlog, readingIDs, err := pointBacklogOnConn(ctx, c, in, point, keptByClaims(core.MainWakeupKey, claims), window)
 	if err != nil {
 		return nil, err
 	}
 	state.Backlog = backlog
-	readingIDs, err := readingIDsToShowOnConn(ctx, c, filtered)
-	if err != nil {
-		return nil, err
-	}
 	if !containsString(examined, point) {
 		if _, err := d.insertOnConn(ctx, c, "historique", "code", 0, false,
 			Field{Name: "table_nom", Value: "passe"},
@@ -200,6 +170,48 @@ func (d *DB) populateCheckpointBacklogOnConn(ctx context.Context, c *sql.Conn, i
 		}
 	}
 	return readingIDs, nil
+}
+
+// pointBacklogOnConn is what waits at point for the path keep cuts to, and the groups to read it is shown.
+func pointBacklogOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, point string,
+	keep func(*int64) bool, window *checkpointWindow) (core.CheckpointBacklog, []int64, error) {
+	var none core.CheckpointBacklog
+	days, _, _, err := ingestSettingsOnConn(ctx, c)
+	if err != nil {
+		return none, nil, err
+	}
+	allPairs, err := triageReadOnConn(ctx, c, days, triageOpenWhere("m"), triageOpenWhere("o"), nil, nil)
+	if err != nil {
+		return none, nil, err
+	}
+	accountSchedules, err := accountSchedulesOnConn(ctx, c, in.Schedules)
+	if err != nil {
+		return none, nil, err
+	}
+	meta := make([]core.CheckpointPairMeta, len(allPairs))
+	for i, p := range allPairs {
+		meta[i] = core.CheckpointPairMeta{AccountID: p.Message.AccountID, ChannelAccountID: p.Message.ChannelAccount}
+	}
+	defSched := core.DefaultSchedule()
+	if in.Schedules != nil {
+		defSched = in.Schedules.ResolveSchedule("", "")
+	}
+	keptIdx := core.FilterIndicesForCheckpoint(meta, point, in.NowTime, in.Zone, accountSchedules, defSched)
+	filtered := make([]TriagePair, 0, len(keptIdx))
+	for _, idx := range keptIdx {
+		if keep == nil || keep(allPairs[idx].Message.ChannelID) {
+			filtered = append(filtered, allPairs[idx])
+		}
+	}
+	backlog, err := computeCheckpointBacklogOnConn(ctx, c, in, point, filtered, keep)
+	if err != nil {
+		return none, nil, err
+	}
+	if backlog.New, err = window.newsOnConn(ctx, c, in, filtered, keep, backlog); err != nil {
+		return none, nil, err
+	}
+	readingIDs, err := readingIDsToShowOnConn(ctx, c, filtered)
+	return backlog, readingIDs, err
 }
 
 func accountSchedulesOnConn(ctx context.Context, c *sql.Conn, table *core.ScheduleTable) (map[int64]core.Schedule, error) {
@@ -227,11 +239,11 @@ func computeCheckpointBacklogOnConn(ctx context.Context, c *sql.Conn, in wakeupC
 	if err != nil {
 		return core.CheckpointBacklog{}, err
 	}
-	dueFU, err := checkpointFollowUpsDueOnConn(ctx, c, in.Now, keep)
+	dueFU, err := checkpointFollowUpsDueOnConn(ctx, c, in.Now, keep, nil)
 	if err != nil {
 		return core.CheckpointBacklog{}, err
 	}
-	suites, err := checkpointNextStepsOnConn(ctx, c, in, keep)
+	suites, err := checkpointNextStepsOnConn(ctx, c, in, keep, nil)
 	if err != nil {
 		return core.CheckpointBacklog{}, err
 	}
@@ -276,7 +288,7 @@ func checkpointNotUrgentCountOnConn(ctx context.Context, c *sql.Conn, family str
 }
 
 func checkpointFollowUpsDueOnConn(ctx context.Context, c *sql.Conn, nowISO string,
-	keep func(*int64) bool) (int64, error) {
+	keep func(*int64) bool, window *checkpointWindow) (int64, error) {
 	fuRows, err := rowMap(ctx, c,
 		"SELECT m.id, m.canal_id, m.statut, m.echeance_relance, COALESCE(d.ne_jamais_relancer,0) AS ne_jamais_relancer "+
 			"FROM message m LEFT JOIN dossier d ON d.id=m.dossier_id "+
@@ -284,7 +296,9 @@ func checkpointFollowUpsDueOnConn(ctx context.Context, c *sql.Conn, nowISO strin
 	if err != nil {
 		return 0, err
 	}
-	fuRows = keptRows(fuRows, keep)
+	fuRows = slices.DeleteFunc(keptRows(fuRows, keep), func(r map[string]any) bool {
+		return !window.holds(rowString(r, "echeance_relance"))
+	})
 	fuMsgs := make([]core.FollowUpMessage, len(fuRows))
 	for i, r := range fuRows {
 		fuMsgs[i] = core.FollowUpMessage{
@@ -312,11 +326,18 @@ func checkpointCasesDueOnConn(ctx context.Context, c *sql.Conn, nowISO string, k
 		if err != nil {
 			return 0, err
 		}
-		cases := map[int64]bool{}
+		// a case with no message has no conversation: keep says who counts it
+		holds, cases := map[int64]bool{}, map[int64]bool{}
+		for _, row := range held {
+			holds[mustInt(row, "dossier_id")] = true
+		}
 		for _, row := range keptRows(held, keep) {
 			cases[mustInt(row, "dossier_id")] = true
 		}
-		caseRows = slices.DeleteFunc(caseRows, func(r map[string]any) bool { return !cases[mustInt(r, "id")] })
+		caseRows = slices.DeleteFunc(caseRows, func(r map[string]any) bool {
+			id := mustInt(r, "id")
+			return !cases[id] && (holds[id] || !keep(nil))
+		})
 	}
 	cases := make([]core.CaseRow, len(caseRows))
 	for i, r := range caseRows {
@@ -352,18 +373,18 @@ func keptRows(rows []map[string]any, keep func(*int64) bool) []map[string]any {
 
 // checkpointNextStepsOnConn counts the follow-ups whose day is due, of the kept conversations.
 func checkpointNextStepsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput,
-	keep func(*int64) bool) (int64, error) {
+	keep func(*int64) bool, window *checkpointWindow) (int64, error) {
 	suites, err := suitesVue(ctx, c, in.Now, in.Zone, defaultPassTranslator(), nil)
-	if err != nil || keep == nil {
+	if err != nil || (keep == nil && window == nil) {
 		return int64(len(suites)), err
 	}
-	rows, err := rowMap(ctx, c, "SELECT id, canal_id FROM message WHERE echeance_relance IS NOT NULL")
+	rows, err := rowMap(ctx, c, "SELECT id, canal_id, echeance_relance FROM message WHERE echeance_relance IS NOT NULL")
 	if err != nil {
 		return 0, err
 	}
 	kept := map[int64]bool{}
 	for _, row := range keptRows(rows, keep) {
-		kept[mustInt(row, "id")] = true
+		kept[mustInt(row, "id")] = window.holds(rowString(row, "echeance_relance"))
 	}
 	var n int64
 	for _, suite := range suites {

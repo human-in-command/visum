@@ -144,8 +144,8 @@ func ProposePersonModeRefusal(mode SendMode, names string, tr *Translator) []Ref
 		return nil
 	}
 	id := "None"
-	if mode.RuleID != nil {
-		id = strconv.FormatInt(*mode.RuleID, 10)
+	if shown := mode.ShownRuleID(); shown != nil {
+		id = strconv.FormatInt(*shown, 10)
 	}
 	return []Refusal{{
 		Code:   codeModeNeverPropose,

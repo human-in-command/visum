@@ -36,3 +36,19 @@ func QualifyTopicCommand(tr *Translator, messageID int64, slug string) string {
 func QualifyTopicFix(tr *Translator, messageID int64, slug string) string {
 	return tr.T("regles.proposition_absente_fix_sujet", StringParam("commande", QualifyTopicCommand(tr, messageID, slug)))
 }
+
+// AnnouncedMode is the mode a pre-flight of an answer says, from the one read with the topic of the message, which the
+// send obeys, and the one read with the topic declared: the stricter of the two, so that a "never" on either is told.
+// The mark stays the one of the send, and a commitment needs a mandate on both sides. declared reports that the
+// declared topic decided, its explanation with it.
+func AnnouncedMode(obeyed, asked SendMode) (out SendMode, declared bool) {
+	out = obeyed
+	if declared = sendRank(asked.Send) < sendRank(obeyed.Send); declared {
+		out = asked
+		out.Mark, out.MarkedText = obeyed.Mark, obeyed.MarkedText
+	}
+	if obeyed.CommitmentMandateID == nil || asked.CommitmentMandateID == nil {
+		out.CommitmentMandateID = nil
+	}
+	return out, declared
+}

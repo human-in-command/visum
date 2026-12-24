@@ -68,7 +68,7 @@ func defaultChatSystem(conf *core.INIFile) string {
 }
 
 func loadChatAccounts(ctx context.Context, native nativeRead) ([]chatAccountEntry, []core.Compte, string, bool, error) {
-	spaces, err := core.ReadSpaces(native.conf)
+	spaces, err := readHeldSpaces(native, native.conf)
 	if err != nil {
 		return nil, nil, "", false, nil //nolint:nilerr // unreadable config delegates cleanly to Python
 	}
@@ -140,7 +140,7 @@ func loadChatAccountsStrict(ctx context.Context, native nativeRead) ([]chatAccou
 	if err != nil {
 		return nil, nil, "", err
 	}
-	spaces, err := core.ReadSpaces(native.conf)
+	spaces, err := readHeldSpaces(native, native.conf)
 	if err != nil {
 		return nil, nil, "", &core.AppError{Code: core.CodeConfigInvalid, Reason: err.Error()}
 	}

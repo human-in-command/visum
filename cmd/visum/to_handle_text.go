@@ -146,6 +146,14 @@ func toHandleScreenLine(entry store.ToHandleConversation, section string, native
 			note = mark
 		}
 	}
+	if len(entry.TakenBy) > 0 {
+		taken := tr.T("msg.services_etat.th_taken_by", core.StringParam("agents", strings.Join(entry.TakenBy, ", "))) //nolint:misspell // message key, shared with Python
+		if note != "" {
+			note += " · " + taken
+		} else {
+			note = taken
+		}
+	}
 	mark := " "
 	if entry.Urgency == "immediate" {
 		mark = "!"
