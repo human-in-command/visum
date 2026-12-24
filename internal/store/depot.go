@@ -134,6 +134,9 @@ func openDepotBusy(ctx context.Context, path string, busyMs int) (*DB, error) {
 		}
 		return &DB{db: db}, nil
 	}
+	if err := refuseInstalled(ctx, path, busyMs); err != nil {
+		return nil, err
+	}
 	if err := ensureDepotFolder(filepath.Dir(path)); err != nil {
 		return nil, err
 	}
