@@ -86,6 +86,7 @@ type SendRule struct {
 	AccountID         *int64
 	SpaceID           *int64
 	Tool              *string
+	Hidden            bool // about a topic the caller may not name (#929)
 }
 
 // SendInterlocutor is one contact a context is resolved for, with the groups they belong to.
@@ -117,6 +118,7 @@ type SendMode struct {
 	CommitmentRuleID    *int64   `json:"commitment_mode_rule_id"`
 	CommitmentMandateID *int64   `json:"commitment_mandate_id"`
 	Explanation         []string `json:"explanation"`
+	HiddenRule          bool     `json:"-"` // the deciding line is a hidden one
 }
 
 // sendRank is how conservative a send mode is: lower is more conservative.
@@ -402,6 +404,9 @@ func commitmentForMode(rules []SendRule, ctx SendContext, send, defaultMark stri
 		}
 	}
 	g := rules[carriers[bestPos]]
+	if g.Hidden {
+		return carriers[bestPos], "commitment allowed by a mandate of the owner"
+	}
 	line := fmt.Sprintf("commitment allowed: rule %d (mandate #%d", g.ID, *g.MandateID)
 	if g.MandateTitle != nil && *g.MandateTitle != "" {
 		line += fmt.Sprintf(" (%s)", *g.MandateTitle)
@@ -461,7 +466,7 @@ func resolveInternal(rules []SendRule, ctx SendContext, defaultMark string) Send
 		if g.Mark == MarkMarquee {
 			mode.MarkedText = cloneStringPtr(g.MarkedText)
 		}
-		mode.RuleID = cloneInt64Ptr(&g.ID)
+		mode.RuleID, mode.HiddenRule = cloneInt64Ptr(&g.ID), g.Hidden
 		mode.MandateID = cloneInt64Ptr(g.MandateID)
 		mode.TopicID = cloneInt64Ptr(g.TopicID)
 		for _, w := range winners {

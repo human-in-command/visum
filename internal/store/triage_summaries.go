@@ -302,7 +302,7 @@ func summaryMode(ctx context.Context, c *sql.Conn, sc summaryContext, row Triage
 		}
 	}
 	summary := &TriageSummaryMode{
-		Send: mode.Send, Mark: mode.Mark, MandateID: mode.MandateID, ModeRuleID: mode.RuleID,
+		Send: mode.Send, Mark: mode.Mark, MandateID: mode.MandateID, ModeRuleID: mode.ShownRuleID(),
 	}
 	if mode.MandateID != nil {
 		if approvalID := sc.mandateApproval[*mode.MandateID]; approvalID != nil && *approvalID != 0 {

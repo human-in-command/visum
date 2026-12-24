@@ -91,8 +91,11 @@ type ActionRequest struct {
 
 // modeRuleName names the matrix rule that decided, or the default of the matrix.
 func modeRuleName(tr *Translator, mode SendMode, defaultKey string) string {
-	if mode.RuleID != nil && *mode.RuleID != 0 {
-		return tr.T("rule_label.mode_rule", IntParam("id", *mode.RuleID))
+	if id := mode.ShownRuleID(); id != nil && *id != 0 {
+		return tr.T("rule_label.mode_rule", IntParam("id", *id))
+	}
+	if mode.HiddenRule {
+		return tr.T("msg.services_preflight.hidden_rule")
 	}
 	return tr.T(defaultKey)
 }

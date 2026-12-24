@@ -64,7 +64,7 @@ func AutoTopicsIfQualified(rules []SendRule, ctx SendContext, presumedTopicID *i
 		tid := topicID
 		next.TopicID = &tid
 		mode := ResolveSendMode(rules, next, defaultMark)
-		if mode.Send == SendAuto && mode.MandateID != nil {
+		if mode.Send == SendAuto && mode.MandateID != nil && !mode.HiddenRule {
 			out = append(out, QualifiedAutoTopic{TopicID: topicID, Send: mode.Send, Mark: mode.Mark,
 				MandateID: cloneInt64Ptr(mode.MandateID), RuleID: cloneInt64Ptr(mode.RuleID)})
 		}

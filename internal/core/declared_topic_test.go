@@ -47,3 +47,27 @@ func TestQualifyTopicFixNamesTheCommand(t *testing.T) {
 		t.Fatalf("fix %q", fix)
 	}
 }
+
+func TestAnnouncedModeKeepsTheStricterTopic(t *testing.T) {
+	mandate := int64(4)
+	proposal := SendMode{Send: SendProposal, Mark: MarkNinja, CommitmentMandateID: &mandate}
+	never := SendMode{Send: SendNever, Mark: MarkMarquee}
+	for _, c := range []struct {
+		obeyed, asked SendMode
+		send          string
+		declared      bool
+	}{
+		{proposal, never, SendNever, true},
+		{never, proposal, SendNever, false},
+		{SendMode{Send: SendAuto}, proposal, SendProposal, true},
+		{proposal, proposal, SendProposal, false},
+	} {
+		got, declared := AnnouncedMode(c.obeyed, c.asked)
+		if got.Send != c.send || declared != c.declared || got.Mark != c.obeyed.Mark {
+			t.Errorf("%s / %s: %+v, declared %v", c.obeyed.Send, c.asked.Send, got, declared)
+		}
+		if both := c.obeyed.CommitmentMandateID != nil && c.asked.CommitmentMandateID != nil; both != (got.CommitmentMandateID != nil) {
+			t.Errorf("%s / %s: a commitment needs a mandate on both sides", c.obeyed.Send, c.asked.Send)
+		}
+	}
+}

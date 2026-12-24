@@ -178,7 +178,9 @@ func (d *DB) sendMandateOf(ctx context.Context, c *sql.Conn, facts *SendFacts) e
 		if row != nil {
 			facts.Mandate = mandateEvidenceFrom(row)
 			facts.MandateSupervision = rowString(row, "supervision")
-			facts.MandateTitle = rowString(row, "titre")
+			if !facts.Mode.HiddenRule {
+				facts.MandateTitle = rowString(row, "titre")
+			}
 		}
 	}
 	if facts.Mode.Send == core.SendNever {

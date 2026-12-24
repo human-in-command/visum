@@ -51,6 +51,9 @@ func channelTypeEnglish(channelType string) string {
 
 // describeRule renders one rule in a line, as the explanation of a resolution does.
 func describeRule(r SendRule) string {
+	if r.Hidden {
+		return fmt.Sprintf("a rule of the owner -> %s/%s", sendEnglish(r.Send), markEnglish(r.Mark))
+	}
 	pieces := []string{}
 	if r.ChannelID != nil {
 		pieces = append(pieces, fmt.Sprintf("channel %d", *r.ChannelID))

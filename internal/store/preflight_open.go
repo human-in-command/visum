@@ -1,13 +1,13 @@
 // Opening a pre-flight in SQLite — entity resolution, send mode and writes (ported from `trouver_canal`,
 // `trouver_sujet`, `_mode`, `_mandat`, `cmd_ouvrir` of `assistant/services_preflight.py`, plus
 // `services_qualification.enregistrer_ouverture` and `usages_precedents_contact`). Read helpers stay
-// side-effect-free; `InsertPreflightOpen` writes in one transaction and `TracePreflightRules` records
-// `rule_shown` separately, never blocking the command.
+// side-effect-free; `InsertPreflightOpen` writes in one transaction, `TracePreflightRules` records `rule_shown` apart.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
@@ -192,8 +192,7 @@ func (d *DB) FindPreflightTopic(ctx context.Context, ref string) (*PreflightTopi
 	return nil, text, nil
 }
 
-// ResolvePersonExact resolves a person strictly (`resoudre_personne(..., exact=True)`): never accepts a fuzzy score
-// below 1.0.
+// ResolvePersonExact resolves a person strictly (`resoudre_personne(..., exact=True)`), never on a fuzzy score.
 func (d *DB) ResolvePersonExact(ctx context.Context, ref string, tr *core.Translator) (*PreflightPersonRow, error) {
 	ref = strings.TrimSpace(ref)
 	var out *PreflightPersonRow
@@ -315,12 +314,15 @@ func (d *DB) PreflightModeFor(ctx context.Context, channel PreflightChannelFull,
 		return PreflightModeResult{}, err
 	}
 	cid, ctype := channel.ID, channel.Type
-	sendCtx := core.SendContext{ChannelID: &cid, ChannelType: &ctype, TopicID: topicID, Interlocutors: inter}
-	mode := core.ResolveSendMode(filtered, sendCtx, defaultMark)
-	if held != nil {
-		sendCtx.Interlocutors = held
-		mode = core.HeldByUnseen(mode, core.ResolveSendMode(filtered, sendCtx, defaultMark))
-	}
+	mode, byMessage := announcedMode(func(topic *int64) core.SendMode {
+		sendCtx := core.SendContext{ChannelID: &cid, ChannelType: &ctype, TopicID: topic, Interlocutors: inter}
+		mode := core.ResolveSendMode(filtered, sendCtx, defaultMark)
+		if held != nil {
+			sendCtx.Interlocutors = held
+			mode = core.HeldByUnseen(mode, core.ResolveSendMode(filtered, sendCtx, defaultMark))
+		}
+		return mode
+	}, topicID, msg)
 	if isMail || channel.Type == core.ChannelMail {
 		mode = core.WithoutMailMark(mode)
 	}
@@ -330,7 +332,7 @@ func (d *DB) PreflightModeFor(ctx context.Context, channel PreflightChannelFull,
 		mode.Explanation = append(mode.Explanation, tr.T("msg.services_preflight.notes_tag_enforced",
 			core.StringParam("marque", core.DefaultMarkText)))
 	}
-	if topicID != nil {
+	if cmp.Or(obeyedTopic(msg), topicID) != nil {
 		mode.Explanation = append(mode.Explanation, tr.M("msg.services_preflight.topic_declared_note"))
 	}
 	if action == core.PreflightActionMessage && mode.Send == core.SendAuto {
@@ -350,9 +352,19 @@ func (d *DB) PreflightModeFor(ctx context.Context, channel PreflightChannelFull,
 		}
 	}
 	mandateVal := core.NullValue()
-	if mode.MandateID != nil {
+	if mode.MandateID != nil && !mode.HiddenRule {
 		if mandateVal, err = d.preflightMandateValue(ctx, *mode.MandateID, loc); err != nil {
 			return PreflightModeResult{}, err
+		}
+	}
+	hidden, err := d.HiddenMessageTopic(ctx, msg)
+	if err != nil {
+		return PreflightModeResult{}, err
+	}
+	if hidden != nil && byMessage {
+		var onTopic bool
+		if mode, onTopic = core.WithoutHiddenTopic(mode, hidden.ID, tr.T("msg.services_preflight.hidden_topic_mode")); onTopic {
+			mandateVal = core.NullValue()
 		}
 	}
 	return PreflightModeResult{Mode: mode, CommitmentMandate: commitMandate, MandateValue: mandateVal}, nil
