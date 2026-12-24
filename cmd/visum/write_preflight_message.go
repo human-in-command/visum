@@ -50,9 +50,8 @@ func (r *messageRun) failStore(err error) int {
 func (r *messageRun) confirm() int {
 	tr := r.native.rt.tr
 	reference := core.FormatPreflightReference(r.facts.ID)
-	if refusals := core.EvaluatePreflightConfirmation(core.PreflightConfirmation{Reference: reference,
-		State: r.facts.State, ExpiresAt: r.facts.ExpiresAt, Action: r.facts.Action, Commitment: r.facts.Commitment,
-		Send: r.mode.Send, CommitmentMandate: r.mandate, Alerts: r.alerts, Now: nowISO(r.native)}, tr); len(refusals) > 0 {
+	confirmation := confirmationOf(r.facts, r.mode, r.mandate, r.alerts, nowISO(r.native))
+	if refusals := core.EvaluatePreflightConfirmation(confirmation, tr); len(refusals) > 0 {
 		return r.fail(core.NewRefusals(refusals...))
 	}
 	text, code, done := r.prepareText(reference)
@@ -483,6 +482,12 @@ func (r *messageRun) bind(text string, body confirmedBody, tone store.ToneResult
 	}
 	fields, next := r.buildResultFields(text, seal, body, tone, toneFound, members, membersConfirmed)
 	fields = append(fields, fld("suite", core.StringValue(next))) //nolint:misspell // internal key, translated at the boundary
+	// a mail is confirmed without the agreement its send asks for: the confirmation says so
+	if body.mail != nil && !r.mandate {
+		if awaited := core.AwaitedAgreement(r.alerts); awaited != "" {
+			r.warnings = append(r.warnings, awaited)
+		}
+	}
 	if body.rendering.Warning != "" {
 		r.warnings = append(r.warnings, body.rendering.Warning)
 	}

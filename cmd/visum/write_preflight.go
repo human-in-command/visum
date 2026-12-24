@@ -312,6 +312,14 @@ func cmpOr(a, b string) string {
 	return b
 }
 
+// confirmationOf is a stored pre-flight as its confirmation is judged.
+func confirmationOf(facts store.PreflightFacts, mode core.PreflightModeFacts, mandate bool,
+	alerts []core.PreflightAlert, now string) core.PreflightConfirmation {
+	return core.PreflightConfirmation{Reference: core.FormatPreflightReference(facts.ID), State: facts.State,
+		ExpiresAt: facts.ExpiresAt, Action: facts.Action, Commitment: facts.Commitment, Send: mode.Send,
+		MailOperation: facts.MailOperation, CommitmentMandate: mandate, Alerts: alerts, Now: now}
+}
+
 // calendarConfirmation binds the text of a calendar pre-flight (the calendar half of `cmd_confirmer`) and answers
 // the data of the confirmation, or the error that refused it. The text is read once the pre-flight is known to be
 // usable, so that a pre-flight that is over is refused before its text is looked at.
@@ -322,9 +330,7 @@ func calendarConfirmation(native nativeRead, facts store.PreflightFacts, mode co
 	now := nowISO(native)
 	tr := native.rt.tr
 	reference := core.FormatPreflightReference(facts.ID)
-	confirmation := core.PreflightConfirmation{Reference: reference, State: facts.State, ExpiresAt: facts.ExpiresAt,
-		Action: facts.Action, Commitment: facts.Commitment, Send: mode.Send, CommitmentMandate: mandate,
-		Alerts: alerts, Now: now}
+	confirmation := confirmationOf(facts, mode, mandate, alerts, now)
 	if refusals := core.EvaluatePreflightConfirmation(confirmation, tr); len(refusals) > 0 {
 		return core.Value{}, core.NewRefusals(refusals...)
 	}
