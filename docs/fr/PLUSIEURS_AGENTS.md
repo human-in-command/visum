@@ -188,9 +188,9 @@ Un mail se lie de la même façon :
 ```bash
 visum preflight open --action mail --mail-operation reply --message 202 \
   --to omar.said@harbour-lettings.example --topic flat-lease --commitment no --client-key "$HOME_KEY"   # PF-2
-visum preflight confirm PF-2 --text "Hello Omar, I will confirm by Monday." \
+visum preflight confirm PF-2 --text "Hello Omar, thank you, I have received it." \
   --subject "Re: Flat lease renewal" --client-key "$HOME_KEY"
-visum mail reply --message 202 --preflight PF-2 --text "Hello Omar, I will confirm by Monday." \
+visum mail reply --message 202 --preflight PF-2 --text "Hello Omar, thank you, I have received it." \
   --approval "said in the kitchen, 24/12" --client-key "$HOME_KEY"
 ```
 

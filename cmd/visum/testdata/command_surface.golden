@@ -1593,7 +1593,7 @@ options:
   -h, --help            show this help message and exit
 $ visum demo --help
 [exit 0]
-usage: visum demo [-h] [--dir DIR] [--force]
+usage: visum demo [-h] [--dir DIR] [--force] [--two-spaces] [--receive ACCOUNT] [--text TEXT]
 
 create a fictional trial database in a separate folder (no account needed, nothing can be sent)
 
@@ -1601,6 +1601,11 @@ options:
   -h, --help            show this help message and exit
   --dir DIR             folder for demo.db (default: ./visum-demo)
   --force               recreate an existing trial database
+  --two-spaces          add a home space and a second account, with one open wake-up in each space,
+                        to try limited client keys
+  --receive ACCOUNT     deliver a fictional message to that account (work or home) of an existing
+                        two-spaces trial database
+  --text TEXT           the text of the message --receive delivers
 $ visum exchanges --help
 [exit 0]
 usage: visum exchanges [-h] --person PERSON [--n N] [--since SINCE] [--channel CHANNEL]

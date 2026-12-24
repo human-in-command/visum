@@ -186,7 +186,7 @@ func demoCommandDecl() commandDecl {
 		{flag: "--dir", dest: "dir", kind: optText, help: "arg.demo.dir"},
 		{flag: "--force", dest: "force", kind: optFlag, help: "arg.demo.force"},
 		{flag: "--two-spaces", dest: "two_spaces", kind: optFlag, help: "arg.demo.two_spaces"},
-		{flag: "--receive", dest: "receive", kind: optText, help: "arg.demo.receive"},
+		{flag: "--receive", dest: "receive", kind: optText, help: "arg.demo.receive", metavar: "ACCOUNT"},
 		{flag: "--text", dest: "text", kind: optText, help: "arg.demo.text"},
 	}}
 }
