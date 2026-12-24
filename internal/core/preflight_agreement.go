@@ -166,3 +166,13 @@ func AgreementAlert(mail *DeclaredMail, tr *Translator) PreflightAlert {
 	}
 	return alert
 }
+
+// AwaitedAgreement is what the pre-flight said of the owner's agreement it waits for, "" when it waits for none.
+func AwaitedAgreement(alerts []PreflightAlert) string {
+	for _, alert := range alerts {
+		if alert.Code == alertCodeEngagementAccordRequis {
+			return alert.Text
+		}
+	}
+	return ""
+}
