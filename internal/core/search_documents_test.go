@@ -277,6 +277,15 @@ func TestSearchTextHelpers(t *testing.T) {
 	if got := CleanSearchText("  a \n\n b\tc "); got != "a b c" {
 		t.Errorf("clean: got %q", got)
 	}
+	// the hash of a head rests on it: byte for byte, invalid bytes and Unicode spaces included
+	for text, want := range map[string]string{
+		"": "", " \n ": "", "a b": "a b", "a b ": "a b", " a": "a", "a  b": "a b", "\u00e9\u00a0\u2003b": "\u00e9 b",
+		"a\x1cb": "a b", "a\xff\xfe b": "a\ufffd\ufffd b", "\xff": "\ufffd", "a\u200b b": "a\u200b b",
+	} {
+		if got := CleanSearchText(text); got != want {
+			t.Errorf("clean %q: got %q, want %q", text, got, want)
+		}
+	}
 	if got := ReadableSearchText("caf&eacute; &#65;"); got != "café A" { //nolint:misspell // case shared with Python
 		t.Errorf("readable: got %q", got)
 	}
