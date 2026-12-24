@@ -70,7 +70,8 @@ func (d *DB) ToKnowBlock(ctx context.Context, sit ToKnowSituation, opts ToKnowBl
 
 // toKnowCheck is `_a_verifier`: the line of upkeep about a rule just shown, and its key; "" when none.
 func (d *DB) toKnowCheck(ctx context.Context, trace []ruleTraceEntry, opts ToKnowBlockOptions, tr *core.Translator) (string, string, error) {
-	if len(trace) == 0 {
+	// the upkeep of the rules is the owner's, and its counts weigh what a reach does not show
+	if len(trace) == 0 || d.reach != nil {
 		return "", "", nil
 	}
 	shown := make([]int64, 0, len(trace))

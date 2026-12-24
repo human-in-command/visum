@@ -61,6 +61,10 @@ func ruleListVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
 	sink := &warnSink{}
+	// said whether or not a rule was left out: saying it only then would tell that a hidden one matches the filters
+	if native.db.Reach() != nil {
+		sink.add(native.rt.tr.T("msg.services_rule.reach_cut")) //nolint:misspell // internal message key
+	}
 	result, err := native.db.RuleList(ctx, store.RuleListOptions{
 		NowISO:     nowISO(native),
 		All:        v.flag("toutes"),  //nolint:misspell // internal dest name

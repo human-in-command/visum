@@ -33,7 +33,7 @@ func IntParam(key string, value int64) Param { return Param{Key: key, Value: val
 // (missing param, positional or attributed field, format spec, bad conversion, lone brace) the template is
 // returned unchanged: the catalogues use only simple `{key}` and `{key!r}` fields, and those are supported.
 func (tr *Translator) Format(template string, params ...Param) string {
-	return formatMessage(template, tr.progOrDefault(), params)
+	return formatMessage(template, tr.progOrDefault(), tr.namedParams(params))
 }
 
 func formatMessage(template, prog string, params []Param) string {

@@ -24,9 +24,13 @@ func sourceReadTargets(ctx context.Context, native nativeRead, filter core.Accou
 		return nil, err
 	}
 	targets, err := core.SelectSourceTargets(native.conf, filter, native.rt.tr)
-	if err == nil && native.db.Reach() != nil {
-		// a key with a reach reads at the source only through the accounts it holds (#721)
-		if targets = native.db.Reach().SourceTargetsInReach(targets); len(targets) == 0 {
+	if err != nil && filter == (core.AccountFilter{}) {
+		return nil, err
+	}
+	if native.db.Reach() != nil {
+		// a key with a reach reads at the source only through the accounts it holds (#721), and is told the same of a
+		// filter that names an account outside them and of one that names nothing
+		if targets = native.db.Reach().SourceTargetsInReach(targets); len(targets) == 0 || err != nil {
 			return nil, core.OutsideReachError("no account this read would go through is in the client key's reach")
 		}
 		return targets, nil

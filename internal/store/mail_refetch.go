@@ -136,12 +136,13 @@ type MailThreadRow struct {
 	HasAttachments  bool
 }
 
-// MailThreadMessage reads one message with the checks of `_message_mail`: the row must exist and
+// MailThreadMessage reads one message with the checks of `_message_mail`: the row must exist, unsealed, and
 // be a mail with a remote id. The channel checks are the caller's.
 func (d *DB) MailThreadMessage(ctx context.Context, id int64) (MailThreadRow, error) {
 	var out MailThreadRow
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT id, canal_id, ref_message, ref_conversation, a_pieces FROM message WHERE id=?", id)
+		row, err := oneRow(ctx, c, "SELECT id, canal_id, ref_message, ref_conversation, a_pieces FROM message WHERE id=? AND "+
+			unsealedMessageCondition("message"), id)
 		if err != nil {
 			return err
 		}

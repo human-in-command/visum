@@ -50,6 +50,10 @@ func noteListVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	stdout, stderr io.Writer) int {
 	sink := &warnSink{}
 	on := v.text("sur") //nolint:misspell // internal dest name
+	// said whether or not a note was left out: saying it only then would tell that a hidden object has notes
+	if native.db.Reach() != nil {
+		sink.add(native.rt.tr.T("msg.services_memoire.notes_reach_cut")) //nolint:misspell // internal message key
+	}
 	result, err := native.db.NoteList(context.Background(), store.NoteListOptions{
 		On:       on,
 		All:      v.flag("tous"),       //nolint:misspell // internal dest name

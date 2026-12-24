@@ -218,6 +218,12 @@ func (d *DB) RuleShow(ctx context.Context, id int64, loc *time.Location, tr *cor
 			}
 			result.Replaced = lines
 		}
+		// the history of a rule may name targets and rules a reach does not show: a key with one reads the rule alone
+		if d.reach != nil {
+			result.Origin = nil
+			dropRuleOrigins(result.Replaced)
+			return nil
+		}
 		traceRows, err := rowMap(ctx, c,
 			"SELECT le, champ, avant, apres, par FROM historique WHERE table_nom='rule' AND ligne_id=? "+
 				"AND (champ IN ('rattachement','retiree') OR (champ='source' AND avant IS NOT NULL)) ORDER BY id", id)
@@ -248,4 +254,12 @@ func (d *DB) RuleShow(ctx context.Context, id int64, loc *time.Location, tr *cor
 		return RuleShowResult{}, err
 	}
 	return result, nil
+}
+
+// dropRuleOrigins removes the origin of every replaced rule.
+func dropRuleOrigins(lines []RuleAncestryLine) {
+	for i := range lines {
+		lines[i].Origin = nil
+		dropRuleOrigins(lines[i].Replaced)
+	}
 }

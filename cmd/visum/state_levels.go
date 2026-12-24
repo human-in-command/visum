@@ -16,6 +16,9 @@ import (
 func withLevelsBlock(data core.Value, native nativeRead, warnings *[]string) core.Value {
 	tr := native.rt.tr
 	*warnings = append(*warnings, levelWarnings(native)...)
+	if native.db.Reach() != nil {
+		return data // the levels and rights are those of every account of the connector, beyond the reach
+	}
 	parts, err := core.ProviderParts(native.conf, m365.Name)
 	if err != nil || !parts.Chosen() || data.Kind != core.ValueObject {
 		return data // a level that cannot be read is told by the warnings above and refused by the writes

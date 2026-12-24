@@ -89,7 +89,7 @@ func (v reachView) create() string {
 
 // installedReachViews are the views the cut of this call puts in place. Pure.
 func installedReachViews(memory bool) []reachView {
-	views := append(append([]reachView(nil), reachViews...), reachPeopleViews...)
+	views := append(append(append([]reachView(nil), reachViews...), reachPeopleViews...), reachRuleViews()...)
 	if memory {
 		views = append(views, reachMemoryViews...)
 	}
@@ -99,7 +99,7 @@ func installedReachViews(memory bool) []reachView {
 // reachStatements are the statements that cut one connection to a reach, the rest of the owner's memory included when
 // memory holds. Pure.
 func reachStatements(r *core.Reach, memory bool) []string {
-	stmts := append(reachInstallStatements(r), reachPeopleStatements()...)
+	stmts := append(append(reachInstallStatements(r), reachPeopleStatements()...), reachRuleStatements()...)
 	if memory {
 		stmts = append(stmts, reachMemoryStatements()...)
 	}
