@@ -78,6 +78,23 @@ func enforceClientKeyGate(ctx context.Context, db *store.DB, confFile *core.INIF
 	return &rec, nil
 }
 
+// unappliedReachWarning says, when the gate asked no key, that the reach of the key presented cuts nothing: outside
+// protected mode the call reads everything. Empty for no key, a key that does not verify, or one without a reach.
+func unappliedReachWarning(ctx context.Context, db *store.DB, rt runtimeConfig, presented string) string {
+	if presented == "" || rt.tr == nil {
+		return ""
+	}
+	rec, _, found, err := db.LookupClientKeyByHash(ctx, core.HashClientKey(presented))
+	if err != nil || !found || rec.RevokedAt != nil {
+		return ""
+	}
+	reach, err := db.ResolveClientKeyReach(ctx, rec.ID)
+	if err != nil || reach == nil {
+		return ""
+	}
+	return rt.tr.T("msg.client_keys.reach_not_applied", core.StringParam("label", rec.Label))
+}
+
 // refuseOutsideConsole refuses a console leaf (core.ClassConsole) that opens the owner's database to a call through the
 // socket or with a client key, before the gate: asking for a key, or naming a role, would promise what no key gets.
 func refuseOutsideConsole(rt runtimeConfig, leaf, presentedKey string, servedBySocket bool) error {

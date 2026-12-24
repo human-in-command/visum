@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -124,12 +125,24 @@ func personPlaceVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	}
 	counted := "ranges" //nolint:misspell // internal key, translated at the boundary
 	var placed, left int
+	var warnings []string
 	var err error
 	if clearing {
 		counted = "retires" //nolint:misspell // internal key, translated at the boundary
 		placed, left, err = native.db.ClearPlaced(context.Background(), personID)
 	} else {
-		placed, left, err = native.db.PlaceElements(context.Background(), personID, spaceID)
+		var done store.Placing
+		done, err = native.db.PlaceElements(context.Background(), personID, spaceID)
+		placed, left = done.Placed, done.Left
+		if done.Elsewhere > 0 {
+			target := ref
+			if all {
+				target = "--all"
+			}
+			warnings = append(warnings, native.rt.tr.T("msg.origin.already_placed",
+				core.IntParam("count", int64(done.Elsewhere)), core.StringParam("where", strings.Join(done.Where, ", ")),
+				core.StringParam("target", target)))
+		}
 	}
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
@@ -137,7 +150,7 @@ func personPlaceVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	return succeed(native, internal, objectOf(
 		fld(counted, core.IntValue(int64(placed))),
 		fld("restants", core.IntValue(int64(left))), //nolint:misspell // internal key, translated at the boundary
-	), nil, wantJSON, stdout, stderr)
+	), warnings, wantJSON, stdout, stderr)
 }
 
 // failElementWrite answers the failure of a write on a card: the refusal to replace what the key does not read has

@@ -104,7 +104,11 @@ func mergeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 		fields = append(fields, fld("rejeu", core.StringValue(
 			native.rt.tr.T("msg.services_fusion.replay_refused", core.IntParam("id", *result.FusionID))))) //nolint:misspell // internal message key
 	}
-	return succeed(native, internal, objectOf(fields...), nil, wantJSON, stdout, stderr)
+	var warnings []string
+	if result.NameCrossesSpaces {
+		warnings = append(warnings, native.rt.tr.T("msg.services_fusion.name_crosses_spaces"))
+	}
+	return succeed(native, internal, objectOf(fields...), warnings, wantJSON, stdout, stderr)
 }
 
 // mergePreviewVerb answers `person merge-preview`.
