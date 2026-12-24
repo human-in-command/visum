@@ -106,7 +106,7 @@ Et voici ce que lit votre agent pour « Qu'est-ce qu'il me reste ? » (raccourci
      #46 Hannah Becker, 10/12 12:30 : Alex, please send me your delivery forecast for Q3 by Thursday. Numbers only, I will consolidate.
 ```
 
-`visum demo --dir` choisit un autre dossier ; `visum demo --force` recommence la démo.
+`visum demo --dir` choisit un autre dossier ; `visum demo --force` recommence la démo. Pour essayer plusieurs agents avec leurs clés, `visum demo --two-spaces` ajoute un espace personnel et un second compte : voir [PLUSIEURS_AGENTS.md](PLUSIEURS_AGENTS.md).
 
 ## Jour 1
 

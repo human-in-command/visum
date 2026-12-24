@@ -100,7 +100,7 @@ And this is what your agent reads for "What do I have left?" (shortened; dates f
      #46 Hannah Becker, 10/12 12:30 : Alex, please send me your delivery forecast for Q3 by Thursday. Numbers only, I will consolidate.
 ```
 
-`visum demo --dir` chooses another folder; `visum demo --force` starts the demo again.
+`visum demo --dir` chooses another folder; `visum demo --force` starts the demo again. To try several agents with their own keys, `visum demo --two-spaces` adds a home space and a second account: see [SEVERAL_AGENTS.md](SEVERAL_AGENTS.md).
 
 ## Day 1
 

@@ -95,11 +95,11 @@ func (r *mailWriteRun) authorizeMail(d *mailDelivery) (core.WriteAuthorization, 
 	return core.AuthorizeWrite(&sealed, write, nowISO(r.native), r.native.rt.tr)
 }
 
-// mailWriter is the write port of the connector. A trial database has none: nothing ever leaves it.
+// mailWriter is the write port of the connector. A trial database records the mail as simulated: nothing leaves it.
 func (r *mailWriteRun) mailWriter(d *mailDelivery) (core.ConnectorMailWrite, error) {
 	tr := r.native.rt.tr
 	if d.plan.provider == demo.Name {
-		return nil, &core.ConnectorError{Code: core.CodeExternal, Reason: tr.T("msg.demo.nothing_sent")}
+		return demo.NewWrites(tr), nil
 	}
 	return connectors.Ability[core.ConnectorMailWrite](d.conn, "repondre_mail", tr)
 }
@@ -153,7 +153,8 @@ func (r *mailWriteRun) deliverDraft(ctx context.Context, d *mailDelivery) int {
 	}
 	value := core.MailDraftValue(renderMailDryRun(r.native, d.summary), receipt.DraftRef, d.approval, receipt.Verified,
 		r.native.rt.tr)
-	return succeed(r.native, r.internal, value, r.warnings, r.wantJSON, r.stdout, r.stderr)
+	return succeed(r.native, r.internal, demoSimulatedAnswer(d.plan.provider, value), r.warnings, r.wantJSON,
+		r.stdout, r.stderr)
 }
 
 // deliverSend reserves the send, writes it once, and settles the reservation by the outcome of the write.
@@ -209,7 +210,7 @@ func (r *mailWriteRun) mailWriteFailed(ctx context.Context, d *mailDelivery, sen
 // warning: the database records the send.
 func (r *mailWriteRun) journalMail(d *mailDelivery, kind string) string {
 	path := journalPathFor(r.native)
-	line, err := core.SendJournalLine(nowISO(r.native), kind, core.MailJournalTarget(d.messageID()), d.approval, d.text)
+	line, err := core.SendJournalLine(nowISO(r.native), demoJournalKind(d.plan.provider, kind), core.MailJournalTarget(d.messageID()), d.approval, d.text)
 	if err == nil {
 		err = appendJournalLine(path, line)
 	}
@@ -251,7 +252,8 @@ func (r *mailWriteRun) completeMail(ctx context.Context, d *mailDelivery, sendID
 	}
 	answer.MemoryPrompts = r.mailMemoryPrompts(ctx, d, done.Deferred)
 	value := core.MailSentValue(renderMailDryRun(r.native, d.summary), answer, tr)
-	return succeed(r.native, r.internal, value, r.warnings, r.wantJSON, r.stdout, r.stderr)
+	return succeed(r.native, r.internal, demoSimulatedAnswer(d.plan.provider, value), r.warnings, r.wantJSON,
+		r.stdout, r.stderr)
 }
 
 // mailMemoryPrompts is the trailing block of the send, nil when nothing is prompted. A failure is a warning: it never

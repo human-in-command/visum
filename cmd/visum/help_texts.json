@@ -2925,6 +2925,32 @@
      "help": {
       "key": "arg.demo.force"
      }
+    },
+    {
+     "flags": [
+      "--two-spaces"
+     ],
+     "help": {
+      "key": "arg.demo.two_spaces"
+     }
+    },
+    {
+     "flags": [
+      "--receive"
+     ],
+     "help": {
+      "key": "arg.demo.receive"
+     },
+     "metavar": "ACCOUNT"
+    },
+    {
+     "flags": [
+      "--text"
+     ],
+     "help": {
+      "key": "arg.demo.text"
+     },
+     "metavar": "TEXT"
     }
    ]
   },
