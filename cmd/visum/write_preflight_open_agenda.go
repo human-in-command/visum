@@ -386,6 +386,9 @@ func routeAgendaFromEvent(ctx context.Context, native nativeRead, accounts []cor
 }
 
 func executeAgendaOpen(ctx context.Context, native nativeRead, plan agendaOpenPlan) (agendaOpenOutcome, error) {
+	if err := refuseSealedCalendar(ctx, native, plan.operation, plan.event, plan.invitees); err != nil {
+		return agendaOpenOutcome{}, err
+	}
 	tr := native.rt.tr
 	now := nowISO(native)
 	if err := requireRoutedAccount(ctx, native, plan.accountCfg); err != nil {
@@ -420,7 +423,7 @@ func executeAgendaOpen(ctx context.Context, native nativeRead, plan agendaOpenPl
 	}
 	alertWrite := core.CalendarWrite{Operation: plan.operation, Answer: plan.answer, Fields: alertFields}
 	alerts, toAsk := core.CalendarAlerts(core.CalendarContext{
-		Write: alertWrite, Event: plan.event, Attendees: data.Attendees,
+		Write: alertWrite, Event: plan.event, Attendees: data.Shown,
 		Committed: committed, Lifted: lifted, Decision: decision, Commitment: commitment,
 		LinkedBlock: data.LinkedBlock, LinkedInvitations: data.LinkedInvitations, Outside: plan.outside,
 	}, native.rt.loc, tr)
@@ -436,7 +439,7 @@ func executeAgendaOpen(ctx context.Context, native nativeRead, plan agendaOpenPl
 	prep := core.AgendaOpenPrepared{
 		Operation: plan.operation, Answer: plan.answer, Event: plan.event, Fields: plan.fields,
 		IsMeeting: plan.isMeeting, Invitees: plan.invitees, InviteeDetails: plan.inviteeDetails,
-		OwnerDomains: plan.ownerDomains, Outside: plan.outside, Attendees: data.Attendees,
+		OwnerDomains: plan.ownerDomains, Outside: plan.outside, Attendees: data.Shown,
 		Decision: decision, Commitment: commitment, Committed: committed, Lifted: lifted,
 		LinkedBlock: data.LinkedBlock, Alerts: alerts, ToAsk: toAsk,
 		ModePIDs:          core.AgendaModePIDs(data.Attendees),
@@ -479,7 +482,7 @@ func resolveAgendaTargetChannel(ctx context.Context, native nativeRead, plan age
 // given no number of a person it does not see: the sealed-person refusal reads who the write reaches from the event.
 func shownRecipients(ctx context.Context, db *store.DB, data store.AgendaAnalysisStoreData) ([]string, error) {
 	var shown []core.AgendaAttendee
-	for _, attendee := range data.Attendees {
+	for _, attendee := range data.Shown {
 		if attendee.PersonID != nil {
 			hidden, err := db.ReachHidesPerson(ctx, *attendee.PersonID)
 			if err != nil {

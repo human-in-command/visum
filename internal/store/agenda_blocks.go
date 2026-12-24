@@ -136,16 +136,29 @@ func renderAgendaBlock(ctx context.Context, c *sql.Conn, block core.AgendaEvent,
 		var invitation core.AgendaEvent
 		if invitationRow != nil {
 			invitation = eventOfRow(invitationRow)
+			if invitation.Subject, err = shownEventSubject(ctx, c, invitationID, invitation.Subject); err != nil {
+				return line, err
+			}
 		}
 		toPropose, remark := core.AgendaBlockToProposeForRemoval(
 			textPtr(linkRow, "retire_le") != nil, textPtr(linkRow, "retrait_propose_le") != nil,
 			invitation.Cancelled, invitation.OwnerAnswer, block.Cancelled)
 		propose = propose || toPropose
+		reason := textPtr(linkRow, "raison")
+		seal, err := agendaSealOnConn(ctx, c)
+		if err != nil {
+			return line, err
+		}
+		if closed, err := seal.closesOnConn(ctx, c, invitationID); err != nil {
+			return line, err
+		} else if closed {
+			reason = nil
+		}
 		line.Links = append(line.Links, AgendaBlockLinkLine{
 			Link: mustInt(linkRow, "id"), Status: rowString(linkRow, "statut"),
 			RemovalProposedAt: localPtr(rowString(linkRow, "retrait_propose_le"), loc),
 			RemovedAt:         localPtr(rowString(linkRow, "retire_le"), loc),
-			Reason:            textPtr(linkRow, "raison"),
+			Reason:            reason,
 			Invitation: AgendaBlockInvitationRef{
 				ID: invitationID, Subject: invitation.Subject,
 				StartLocal: localPtr(invitation.StartISO, loc), OwnerAnswer: invitation.OwnerAnswer,

@@ -137,6 +137,7 @@ type PreflightShowResult struct {
 	TextSHA256      *string         `json:"text_sha256"`
 	ConfirmedText   *string         `json:"confirmed_text"`
 	RenderedContext json.RawMessage `json:"rendered_context"`
+	ContextWithheld bool            // the context is older than a seal and is not read any more
 }
 
 // PreflightShowOptions is the read of `preflight show`.
@@ -165,6 +166,13 @@ func (d *DB) PreflightShow(ctx context.Context, reference string, opts Preflight
 		if err != nil {
 			return err
 		}
+		since, err := sealSinceOnConn(ctx, c, rowString(row, "cree_le"))
+		if err != nil {
+			return err
+		}
+		if since != "" && d.reach != nil {
+			return fmt.Errorf("%w: %s", ErrPreflightNotFound, reference)
+		}
 		sees, err := d.mandateSightOnConn(ctx, c)
 		if err != nil {
 			return err
@@ -186,6 +194,9 @@ func (d *DB) PreflightShow(ctx context.Context, reference string, opts Preflight
 			TextSHA256:       textPtr(row, "texte_sha256"),
 			ConfirmedText:    textPtr(row, "texte_confirme"),
 			RenderedContext:  rendered,
+		}
+		if since != "" {
+			result.RenderedContext, result.ContextWithheld = nil, true
 		}
 		return nil
 	})

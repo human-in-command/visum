@@ -91,9 +91,16 @@ func renderPendingInvitations(ctx context.Context, c *sql.Conn, pending []core.A
 	if err != nil {
 		return nil, err
 	}
+	seal, err := agendaSealOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	if err := seal.loadOnConn(ctx, c); err != nil {
+		return nil, err
+	}
 	out := []PendingInvitationLine{}
 	for _, ev := range pending {
-		attendees, err := agendaAttendees(ctx, c, ev, infos)
+		attendees, err := shownAgendaAttendees(ctx, c, ev, infos)
 		if err != nil {
 			return nil, err
 		}
@@ -129,8 +136,12 @@ func renderPendingInvitations(ctx context.Context, c *sql.Conn, pending []core.A
 			})
 		}
 		for _, row := range blockRows {
+			subject, err := seal.shownSubject(ctx, c, mustInt(row, "id"), textPtr(row, "sujet"))
+			if err != nil {
+				return nil, err
+			}
 			line.LinkedBlocks = append(line.LinkedBlocks, LinkedBlockRef{
-				ID: mustInt(row, "id"), Subject: textPtr(row, "sujet"),
+				ID: mustInt(row, "id"), Subject: subject,
 				StartLocal: localPtr(rowString(row, "debut"), loc),
 			})
 		}

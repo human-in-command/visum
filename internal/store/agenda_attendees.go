@@ -23,6 +23,8 @@ type agendaPersonInfo struct {
 
 // agendaPeopleInfo caches person records and the owner's addresses for one command read.
 type agendaPeopleInfo struct {
+	seal       *agendaSeal // for shownAgendaAttendees
+	sealRead   bool
 	cache      map[int64]agendaPersonInfo
 	ownerAddrs map[string]bool
 	nameIndex  map[string][]int64
