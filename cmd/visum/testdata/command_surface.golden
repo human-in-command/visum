@@ -2698,7 +2698,7 @@ options:
 $ visum message refetch-mail-fields --help
 [exit 0]
 usage: visum message refetch-mail-fields [-h] [--account ACCOUNT] [--since SINCE] [--limit LIMIT]
-       [--budget-seconds SECONDS] [--apply]
+       [--budget-seconds SECONDS] [--count] [--apply]
 
 fill the typed mail fields (sender, reply-to, blind copy, list, flag, DMARC) of emails collected
 before they were stored: reads each one again from the source (read-only, throttled); dry run by
@@ -2712,6 +2712,9 @@ options:
   --since SINCE             only emails received on or after this date (e.g. 2026-09-01)
   --limit LIMIT             at most N emails, the most recent first
   --budget-seconds SECONDS  stop after N seconds; the emails not reached stay for the next run
+  --count                   count the emails to refill from the local database only: no connector is
+                            opened and nothing is read at the source; --account, --since and --limit
+                            apply; cannot be combined with --apply
   --apply                   back up the database, then write; without this flag nothing is written
 $ visum message refetch-source-class --help
 [exit 0]
