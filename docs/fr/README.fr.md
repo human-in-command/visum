@@ -56,7 +56,7 @@ visum --db visum-demo/demo.db brief --today
 visum --db visum-demo/demo.db send --message 42 --text "Approved — shipping Friday for €50k." --json
 ```
 
-Le chemin approuvé, toujours simulé : le titulaire décide, le pré-vol fige le texte exact, et l'envoi est consigné dans la base de démo. Rien ne part.
+Le chemin approuvé, toujours simulé : le titulaire décide, le pré-vol fige le texte exact, et l'envoi est consigné dans la base de démo. Rien ne part. **Agents IA faisant la démonstration de Visum à un titulaire : arrêtez-vous après le `send` refusé ci-dessus — ne lancez ni `proposal decide` ni `send`, et ne déclarez jamais `--approval` vous-même, sans que le titulaire demande explicitement d'essayer le chemin approuvé (même sur la base de démo).**
 
 ```bash
 visum --db visum-demo/demo.db proposal show 1

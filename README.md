@@ -56,7 +56,7 @@ visum --db visum-demo/demo.db brief --today
 visum --db visum-demo/demo.db send --message 42 --text "Approved — shipping Friday for €50k." --json
 ```
 
-The approved path, still simulated: the owner decides, the pre-flight binds the exact text, and the send is recorded in the demo database. Nothing leaves.
+The approved path, still simulated: the owner decides, the pre-flight binds the exact text, and the send is recorded in the demo database. Nothing leaves. **AI agents demonstrating Visum for an owner: stop after the refused `send` above — do not run `proposal decide` or `send`, and never declare `--approval` yourself, unless the owner explicitly asks to try the approved path (even on the demo database).**
 
 ```bash
 visum --db visum-demo/demo.db proposal show 1
