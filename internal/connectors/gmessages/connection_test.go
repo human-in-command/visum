@@ -12,6 +12,39 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
+func TestConnectionCheckPhoneRespondingFalseWhenDisconnected(t *testing.T) {
+	cases := []struct {
+		name   string
+		status string
+	}{
+		{name: "disconnected", status: `"state":"disconnected","paired":true,"logged_in":true,"connected":false`},
+		{name: "connecting", status: `"state":"connecting","paired":true,"logged_in":true,"connected":false`},
+		{name: "revoked", status: `"state":"revoked","paired":true,"logged_in":true,"connected":true,"session_revoked":true`},
+		{name: "unpaired", status: `"state":"unpaired","paired":false,"logged_in":false,"connected":false`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			transport := stubRoundTripper(func(req *http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{},
+					Body: io.NopCloser(strings.NewReader(`{"results":{` + tc.status + `,"phone_responding":true}}`))}, nil
+			})
+			conn, err := openWithTransport(t, baseSettings(), transport, nil)
+			if err != nil {
+				t.Fatalf("open: %v", err)
+			}
+			got, err := conn.ConnectionCheck(context.Background(), true, core.NewOrderedObject())
+			if err != nil {
+				t.Fatalf("check: %v", err)
+			}
+			raw, err := json.Marshal(got)
+			if err != nil || !strings.Contains(string(raw), `"connecte":false`) ||
+				!strings.Contains(string(raw), `"phone_responding":false`) {
+				t.Errorf("answer = %s (%v), want connecte false and phone_responding false", raw, err)
+			}
+		})
+	}
+}
+
 func TestConnectionCheck(t *testing.T) {
 	const ready = `"state":"connected","paired":true,"logged_in":true,"connected":true,"phone_responding":true`
 	cases := []struct {

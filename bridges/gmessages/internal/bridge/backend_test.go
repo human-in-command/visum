@@ -284,3 +284,12 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusPhoneRespondingFalseWhenNotConnected(t *testing.T) {
+	// No client: the bridge is not connected to Google Messages, so the cached phone flag must not leak out.
+	b := &LiveBackend{paired: true, phoneResponding: true}
+	got := b.Status()
+	if got.Connected || got.PhoneResponding {
+		t.Fatalf("connected = %v, phone_responding = %v; want both false", got.Connected, got.PhoneResponding)
+	}
+}
