@@ -1917,7 +1917,7 @@ set a follow-up rule, at one of five levels: one axis and --level, or a JSON rul
   },
   "person": {
    "type": "array",
-   "description": "axis sender: a person (id, slug, name or email)",
+   "description": "axis sender: a person (id, slug, name or email; repeatable)",
    "items": {
     "type": "string"
    }

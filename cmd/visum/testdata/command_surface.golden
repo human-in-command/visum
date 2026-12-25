@@ -1757,7 +1757,8 @@ set a follow-up rule, at one of five levels: one axis and --level, or a JSON rul
 
 options:
   -h, --help                                  show this help message and exit
-  --person PERSON                             axis sender: a person (id, slug, name or email)
+  --person PERSON                             axis sender: a person (id, slug, name or email;
+                                              repeatable)
   --event-change EVENT_CHANGE                 axis event_change: cancelled, modified or any
   --conversation CONVERSATION                 axis conversation: a channel (id, title or external
                                               ref)
