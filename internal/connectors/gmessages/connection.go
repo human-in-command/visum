@@ -30,7 +30,6 @@ func (c *Connector) ConnectionCheck(ctx context.Context, stateOnly bool, rights 
 	revoked := wire.Bool(status["session_revoked"]) || state == stateRevoked
 	bridgeConnected := paired && wire.Bool(status["logged_in"]) && wire.Bool(status["connected"]) &&
 		state == stateConnected && !revoked
-	// A bridge that is not connected cannot observe the phone, so it cannot report it responding.
 	responding := bridgeConnected && wire.Bool(status["phone_responding"])
 	connected := bridgeConnected && responding
 

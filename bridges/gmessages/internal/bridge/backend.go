@@ -395,7 +395,6 @@ func (b *LiveBackend) Status() StatusResult {
 
 	loggedIn := b.cli != nil && !b.revoked && b.cli.IsLoggedIn()
 	connected := loggedIn && !b.tempDisconnected && !b.browserInactive && b.cli.IsConnected()
-	// The phone's responsiveness is only observable while the bridge is connected to Google Messages.
 	phoneResponding := connected && b.phoneResponding
 	isGoogle := b.cli != nil && b.cli.AuthData != nil && b.cli.AuthData.IsGoogleAccount()
 
