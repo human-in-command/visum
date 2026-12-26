@@ -25,6 +25,5 @@ Closes #
 - [ ] The pull request title follows the normalized format (`feat:`/`fix:`/`perf:` with `(#N)`, or `refactor:`/`docs:`/`ci:`/`chore:`/`test:`).
 - [ ] Breaking change? The title uses `!` (`feat!:`/`fix!:`/`perf!:`), a `## Breaking` section above explains what callers must do, and no compatibility alias was added.
 - [ ] Docs are updated when behavior changes.
-- [ ] AI or agent tools used (if any): ___. A human reviews and understands the change (see [AI_POLICY.md](https://github.com/human-in-command/.github/blob/main/AI_POLICY.md)).
 - [ ] No secrets, tokens, machine paths or personal data in code, tests, commits or this description.
 - [ ] An agent never merges its own pull request.
