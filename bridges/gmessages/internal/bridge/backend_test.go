@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/rs/zerolog"
 	"go.mau.fi/mautrix-gmessages/pkg/libgm"
 	"go.mau.fi/mautrix-gmessages/pkg/libgm/events"
 	"go.mau.fi/mautrix-gmessages/pkg/libgm/gmproto"
@@ -282,5 +283,41 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 		if strings.Contains(logText, secret) {
 			t.Errorf("LiveBackend logs leaked sensitive value %q:\n%s", secret, logText)
 		}
+	}
+}
+
+func TestStatusPhoneRespondingFalseWhenNotConnected(t *testing.T) {
+	b := &LiveBackend{paired: true, phoneResponding: true}
+	got := b.Status()
+	if got.Connected || got.PhoneResponding {
+		t.Fatalf("connected = %v, phone_responding = %v; want both false", got.Connected, got.PhoneResponding)
+	}
+}
+
+func TestStatusPhoneRespondingFalseWhenDisconnectedState(t *testing.T) {
+	cases := []struct {
+		name     string
+		temp     bool
+		inactive bool
+	}{
+		{name: "temp_disconnected", temp: true},
+		{name: "browser_inactive", inactive: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cli := libgm.NewClient(makeCompleteGaiaAuthData(), nil, zerolog.Nop(), NewLibGMHTTPSettings())
+			b := &LiveBackend{
+				paired:           true,
+				cli:              cli,
+				phoneResponding:  true,
+				tempDisconnected: tc.temp,
+				browserInactive:  tc.inactive,
+			}
+			got := b.Status()
+			if got.State != "disconnected" || got.Connected || got.PhoneResponding {
+				t.Fatalf("state = %q, connected = %v, phone_responding = %v; want disconnected, false, false",
+					got.State, got.Connected, got.PhoneResponding)
+			}
+		})
 	}
 }

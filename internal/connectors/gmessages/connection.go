@@ -27,10 +27,11 @@ func (c *Connector) ConnectionCheck(ctx context.Context, stateOnly bool, rights 
 		state = "unknown"
 	}
 	paired := wire.Bool(status["paired"])
-	responding := wire.Bool(status["phone_responding"])
 	revoked := wire.Bool(status["session_revoked"]) || state == stateRevoked
-	connected := paired && wire.Bool(status["logged_in"]) && wire.Bool(status["connected"]) && responding &&
+	bridgeConnected := paired && wire.Bool(status["logged_in"]) && wire.Bool(status["connected"]) &&
 		state == stateConnected && !revoked
+	responding := bridgeConnected && wire.Bool(status["phone_responding"])
+	connected := bridgeConnected && responding
 
 	out := core.NewOrderedObject(
 		core.Field{Key: "connecte", Value: core.BoolValue(connected)},

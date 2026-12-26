@@ -395,6 +395,7 @@ func (b *LiveBackend) Status() StatusResult {
 
 	loggedIn := b.cli != nil && !b.revoked && b.cli.IsLoggedIn()
 	connected := loggedIn && !b.tempDisconnected && !b.browserInactive && b.cli.IsConnected()
+	phoneResponding := connected && b.phoneResponding
 	isGoogle := b.cli != nil && b.cli.AuthData != nil && b.cli.AuthData.IsGoogleAccount()
 
 	state := "connected"
@@ -409,7 +410,7 @@ func (b *LiveBackend) Status() StatusResult {
 		state = "disconnected"
 	case !connected:
 		state = "connecting"
-	case !b.phoneResponding:
+	case !phoneResponding:
 		state = "phone_unreachable"
 	}
 
@@ -428,7 +429,7 @@ func (b *LiveBackend) Status() StatusResult {
 		Paired:          b.paired,
 		LoggedIn:        loggedIn,
 		Connected:       connected,
-		PhoneResponding: b.phoneResponding,
+		PhoneResponding: phoneResponding,
 		State:           state,
 		IsGoogleAccount: isGoogle,
 		SessionRevoked:  b.revoked,
