@@ -20,6 +20,10 @@ Optional, standalone loopback REST daemon that bridges "Google Messages for web"
 - **Explicit read-marking only:** no `GET` endpoint ever marks conversations or messages as read; read-marking happens only on explicit `POST /chats/{conversation_id}/read`.
 - **Optional read-only mode:** start with `--read-only` to refuse all write endpoints (`POST /send`, `POST /chats/{id}/read`) at the bridge level.
 
+## Phone Battery
+
+The inbox list is answered from memory, followed by the live events, and read from the phone only at start, after a gap, and once an hour; the protocol ping is sent every 15 minutes (see [API.md](API.md)). After updating the sources, **rebuild and reinstall this binary, then restart `serve`**: updating Visum does not update the bridge.
+
 ## Compile From Source
 
 ```bash

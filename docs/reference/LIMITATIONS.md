@@ -63,7 +63,7 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
 - **IMAP / SMTP has not been tried on a hosted provider mailbox yet**: tried end-to-end against a local Dovecot + Postfix server only. It starts in draft mode ([docs/guides/IMAP_CONNECTOR.md](../guides/IMAP_CONNECTOR.md)).
 - **SMS (`sms_gateway`)**: classic SMS only (turn RCS chats off on the phone), and SMS typed by hand on the phone are not collected ([docs/guides/SMS_CONNECTOR.md](../guides/SMS_CONNECTOR.md)).
 - **WhatsApp (`whatsapp`)**: GOWA is an unofficial client, outside Meta's terms, so a paired number may be restricted. History reaches only what GOWA has stored ([docs/guides/WHATSAPP_CONNECTOR.md](../guides/WHATSAPP_CONNECTOR.md)).
-- **Google Messages (`gmessages`)**: the bridge is an unofficial client of Google Messages for web; Google can change the protocol or revoke the pairing. History reaches only what the paired session gives the bridge ([docs/guides/GMESSAGES_CONNECTOR.md](../guides/GMESSAGES_CONNECTOR.md)).
+- **Google Messages (`gmessages`)**: the bridge is an unofficial client of Google Messages for web; Google can change the protocol or revoke the pairing. History reaches only what the paired session gives the bridge; a read state changed on the phone can show up to an hour late, and a phone that stops answering takes up to about 23 minutes to be reported ([docs/guides/GMESSAGES_CONNECTOR.md](../guides/GMESSAGES_CONNECTOR.md)).
 
 ## Maturity
 

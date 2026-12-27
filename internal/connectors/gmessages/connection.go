@@ -42,6 +42,9 @@ func (c *Connector) ConnectionCheck(ctx context.Context, stateOnly bool, rights 
 		core.Field{Key: "sims", Value: core.ListValue(c.simPhones(status["sims"]))},
 		core.Field{Key: "droits", Value: core.ObjectValue(rights)},
 	)
+	if version := wire.String(status["version"]); version != "" {
+		out.Set("bridge_version", core.StringValue(version))
+	}
 	if smsApp := status["is_default_sms_app"]; smsApp != nil {
 		out.Set("default_sms_app", core.BoolValue(wire.Bool(smsApp)))
 	}

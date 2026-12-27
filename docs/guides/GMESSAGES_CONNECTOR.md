@@ -111,7 +111,7 @@ Messages newer than or equal to the live collection cursor are left to regular c
 
 ## How collection, read state, and sending behave
 
-- **Collection** lists inbox conversations (`GET /chats?folder=inbox`, cursor-paginated and bounded), then fetches messages (`GET /chats/{conversation_id}/messages`, cursor-paginated with `since`) for new or changed conversations. The first pass is closed bootstrap (`sections_initiales = ["chats"]`), never waking anyone for old messages. Deleted, spam, blocked, and trash conversations, as well as tombstones and deleted messages, are skipped. One failing conversation warns and freezes only its own cursor; all others continue.
+- **Collection** lists inbox conversations (`GET /chats?folder=inbox`, cursor-paginated and bounded) and stops at the first page that ends on a conversation that did not change, unless a conversation due for a new read, or a change the bridge reports, lies lower; the first pass, then one pass an hour, lists everything, and so does every pass while the messages of a conversation fail to read. It then fetches messages (`GET /chats/{conversation_id}/messages`, cursor-paginated with `since`) for new or changed conversations. The first pass is closed bootstrap (`sections_initiales = ["chats"]`), never waking anyone for old messages. Deleted, spam, blocked, and trash conversations, as well as tombstones and deleted messages, are skipped. One failing conversation warns and freezes only its own cursor; all others continue.
 - **Read/unread state (`source_read` / `source_unread`)** is collected without ever marking conversations read on the phone (no `GET` route calls `POST /chats/{id}/read`). When the owner reads a conversation on the phone or marks it unread, Visum records the updated state (visible in `visum to-handle`, `visum wakeup show N`, `visum context message ID`, and `visum message show ID --json`) without closing the message automatically: reading a text is a fact, not a reply.
 - **Messages sent from the phone** (`is_from_me`) are collected as the owner's (`de_titulaire = 1`, `emetteur = "titulaire"`), closed as owner messages without waking the agent, and recognized as owner replies covering preceding incoming messages.
 - **Sender attribution and contact names** match on the identifier, never on display names: an E.164 phone number when the sender has one (`internal/core/memory_phone.go`), else the cleaned identifier itself as a messaging id (`gm:<id>`). No sender is sorted by its shape ([#355](https://github.com/human-in-command/visum/issues/355)): a short code, an alphanumeric sender or a toll-free number gets a contact record created `human` like any other; the agent proposes which records look like services and you decide (see below). When a contact display name is known by the phone (`participants[].name` / `first_name`, or `chat.name` on a 1-on-1 conversation when not a raw phone number), it is used to name the record while identity matching stays strictly on the identifier.
@@ -121,6 +121,21 @@ Messages newer than or equal to the live collection cursor are left to regular c
   - `202 Accepted` (`pending: true`, `message_id: null`), `5xx`, timeouts, or network cuts raise `ErreurEnvoiIncertain` (`write_uncertain`, exit `4`), locking the send reservation so Visum never double-sends; check on the phone and settle with `visum delivery uncertain` / `visum delivery resolve`.
   - `4xx` responses are certain failures (`401` -> exit `7`, `429` -> exit `8`).
 - **Not supported**, refused in a classed way: mail operations, reactions, inline images, and creating new group conversations. Existing MMS/RCS groups are collected and can be replied to like any other chat.
+
+## Phone battery: what wakes the phone
+
+Every request the bridge sends to the phone wakes it. Bridge `0.2.0` or later keeps the inbox list in memory, follows it with the live events of the paired session, and answers `GET /chats` from that memory. It reads the list from the phone again at start, when events may have been missed (connection lost or recovered, phone silent or back, browser presence taken by another session, end of a phone database sync), and at least once an hour. It never serves the older list when that read fails: the request fails, and the next tries are spaced 1, 2, 4, 8 then 15 minutes until the phone or the connection shows a sign of life. The liveness ping of the protocol goes from one a minute to one every 15 minutes.
+
+**Rebuild and reinstall the bridge to get this**: it is built and installed separately from Visum, so updating Visum does not update it.
+
+```bash
+cd bridges/gmessages
+CGO_ENABLED=0 go build -o visum-gmessages-bridge ./cmd/visum-gmessages-bridge
+```
+
+Replace the installed binary, restart `visum-gmessages-bridge serve` (no new pairing), and check that `bridge_version` in `visum connection` is `0.2.0` or later; bridge `0.1.0` reports none.
+
+The two halves can be updated in either order. A current Visum with bridge `0.1.0` already asks the phone for one page a minute instead of five. An older Visum with a current bridge is answered from memory.
 
 ## Phone identities & routing
 
@@ -163,4 +178,6 @@ visum person merge <new-slug> <raw-number-ref>
 
 ## Known limits
 
+- **Read state seen late:** the protocol library drops the conversation events replayed when its listening stream reopens. A conversation read or marked unread on the phone in that short moment shows at the next list read, within an hour. With bridge `0.1.0`, or beyond the 200 most recent conversations, the same delay applies to a read state changed on an old conversation.
+- **Phone switched off:** with the 15-minute ping, the bridge can take about 23 minutes to report a phone that stopped answering (about 8 before). Until then it answers with the list it had.
 - **Late messages:** each read of a conversation starts 72 hours before its cursor, for a message delivered late; what is already stored is not added twice. A conversation the list calls unchanged is still read: once an hour while its last message is under 24 hours old, so its late message arrives within about an hour; once a day while it is under 72 hours old; an older conversation gets it with its next message. **Lost for good:** a message more than 72 hours late, and one stamped before the first pass or before the update that added this margin.

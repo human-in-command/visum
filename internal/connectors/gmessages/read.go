@@ -59,7 +59,7 @@ func (c *Connector) ChatMembers(ctx context.Context, chatRef string) ([]core.Sou
 	if !ok {
 		return nil, c.invalidTarget(chatRef)
 	}
-	page, _, err := c.paginate(ctx, "/chats/"+wire.QuotePath(convID)+"/participants", url.Values{}, 1, "")
+	page, _, err := c.paginate(ctx, "/chats/"+wire.QuotePath(convID)+"/participants", url.Values{}, 1, nil)
 	if err != nil {
 		return nil, err
 	}

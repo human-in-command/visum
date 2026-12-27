@@ -106,7 +106,7 @@ Lightweight liveness probe (no Google RPC). Still requires `Authorization: Beare
   "ok": true,
   "results": {
     "service": "visum-gmessages-bridge",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "status": "ready"
   }
 }
@@ -147,7 +147,8 @@ Read-only session and connection status for `visum connection --state` (no Googl
     ],
     "is_default_sms_app": true,
     "started_at": "2026-12-14T21:00:00Z",
-    "last_event_at": "2026-12-14T21:25:00Z"
+    "last_event_at": "2026-12-14T21:25:00Z",
+    "version": "0.2.0"
   }
 }
 ```
@@ -161,7 +162,7 @@ Read-only session and connection status for `visum connection --state` (no Googl
 - `"disconnected"`: transient long-poll disconnect; bridge is reconnecting.
 - `"revoked"`: phone unpaired, Gaia logged out, or credentials rejected; owner must re-pair.
 
-`is_default_sms_app` is omitted when the phone has not sent settings yet. `last_event_at` is omitted until an event is received.
+`is_default_sms_app` is omitted when the phone has not sent settings yet. `last_event_at` is omitted until an event is received. `version` is the bridge version (from `0.2.0`; absent before).
 
 ---
 
@@ -169,10 +170,14 @@ Read-only session and connection status for `visum connection --state` (no Googl
 
 Lists conversations from Google Messages, newest activity first.
 
+**Freshness (`inbox`).** Every request to the phone wakes it, so the inbox is answered from memory: one read of up to 200 conversations, then kept true by the live conversation events. The phone is read again at start; after anything that can mean a missed event (connection error or recovery, phone silent or back, `browser_inactive` or `browser_active`, end of a phone database sync, account change, a timed-out read); when a message is newer than its conversation; and at least once an hour. A read that fails is an error, never the older list, and the next ones are spaced 1, 2, 4, 8 then 15 minutes, answering the same error, until a sign of life. `archive`, `spam_blocked`, and pages under what the memory holds are read from the phone each time. The memory is never written to disk or logs. The bridge pings the phone every 15 minutes.
+
 **Query parameters:**
 - `folder` (optional): `inbox` (default), `archive`, or `spam_blocked`. Any other value returns `400 invalid_request`.
 - `limit` (optional): integer `1..200`, default `50`.
 - `cursor` (optional): opaque cursor returned by a previous page's `results.pagination.next_cursor`.
+
+`pagination.changed_below` (from `0.2.0`, omitted when false) says a conversation below this page changed in the last 10 minutes, or may have since a gap: a caller that stops at unchanged conversations should read on.
 
 **Response `200 OK`:**
 

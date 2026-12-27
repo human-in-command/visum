@@ -303,6 +303,7 @@ func (s *Server) handleHealth(rt *responseTracker) {
 func (s *Server) handleStatus(rt *responseTracker) {
 	st := s.backend.Status()
 	st.ReadOnlyMode = s.readOnly
+	st.Version = Version
 	if s.phoneSilent.Load() {
 		st.PhoneResponding = false
 	}
@@ -386,6 +387,9 @@ func (s *Server) writeReadError(rt *responseTracker, err error) {
 		rt.writeError(http.StatusServiceUnavailable, "bridge_disconnected", "Bridge is not currently connected to Google Messages.", true, 0)
 	case errors.Is(err, libgm.ErrPhoneNotResponding), errors.Is(err, context.DeadlineExceeded):
 		s.phoneSilent.Store(true)
+		if mirror := s.backend.ChatMirror(); mirror != nil {
+			mirror.Invalidate()
+		}
 		rt.writeError(http.StatusGatewayTimeout, "phone_timeout", "Timed out waiting for the paired phone.", true, 0)
 	default:
 		var httpErr events.HTTPError

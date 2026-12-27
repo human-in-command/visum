@@ -1,6 +1,6 @@
 package bridge
 
-const Version = "0.1.0"
+const Version = "0.2.0"
 
 const ServiceName = "visum-gmessages-bridge"
 
@@ -60,14 +60,16 @@ type StatusResult struct {
 	IsDefaultSMSApp *bool     `json:"is_default_sms_app,omitempty"`
 	StartedAt       string    `json:"started_at"`
 	LastEventAt     string    `json:"last_event_at,omitempty"`
+	Version         string    `json:"version"`
 }
 
 type Pagination struct {
-	Limit      int    `json:"limit"`
-	Count      int    `json:"count"`
-	Total      *int64 `json:"total,omitempty"`
-	HasMore    bool   `json:"has_more"`
-	NextCursor string `json:"next_cursor"`
+	Limit        int    `json:"limit"`
+	Count        int    `json:"count"`
+	Total        *int64 `json:"total,omitempty"`
+	HasMore      bool   `json:"has_more"`
+	NextCursor   string `json:"next_cursor"`
+	ChangedBelow bool   `json:"changed_below,omitempty"`
 }
 
 type ChatsListResult struct {
