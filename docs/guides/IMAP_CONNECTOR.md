@@ -2,7 +2,7 @@
 
 # IMAP / SMTP Connector: Activation Guide
 
-> **Not tested on a real mailbox yet.** This connector passes its automated tests against simulated servers only. Start with draft mode and check the result in your mail client.
+> **Tried on a local Dovecot + Postfix server, not on a hosted mailbox yet.** Connection (IMAPS/SMTPS and STARTTLS), DMARC via `IMAP_AUTHSERV_ID`, read-only collection, reading, search, attachments, drafts, direct send, and non-Latin messages were tried end-to-end against local Dovecot + Postfix; hosted providers (Fastmail, Proton Mail Bridge, iCloud, Infomaniak, OVH) have not been tried yet. Start with draft mode and check the result in your mail client.
 
 Accesses any standard mailbox over **IMAP** and **SMTP** using only the Go standard library — designed for Fastmail, Proton Mail Bridge, iCloud Mail, Infomaniak, OVH, Postfix/Dovecot, and any RFC-5322 compliant mail provider.
 

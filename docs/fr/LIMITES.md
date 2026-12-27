@@ -60,7 +60,7 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
 ## Connecteurs
 
 - **Microsoft 365 ne lit aucun verdict DMARC, et IMAP n'en lit un qu'une fois `IMAP_AUTHSERV_ID` nommant le serveur de son fournisseur** : sans lui, les champs du courriel posés par l'expéditeur (identifiant de liste, envoi automatique, importance…) y sont aussi ignorés, dans `message show` comme dans les règles de suivi ([Champs typés d'un courriel](REFERENCE.fr.md#champs-typés-dun-courriel) ; [réglage IMAP](CONNECTEUR_IMAP.md#nommer-le-serveur-qui-contrôle-dmarc)). Pour Microsoft 365, jusqu'à vérification sur un tenant de test.
-- **IMAP / SMTP n’est pas encore testé sur une vraie boîte** : seulement contre des serveurs simulés. Il démarre en mode brouillon ([CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md)).
+- **IMAP / SMTP n’a pas encore été essayé sur une boîte hébergée** : essayé de bout en bout contre un serveur local Dovecot + Postfix seulement. Il démarre en mode brouillon ([CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md)).
 - **SMS (`sms_gateway`)** : SMS classiques seulement (désactivez les chats RCS sur le téléphone), et les SMS tapés à la main sur le téléphone ne remontent pas ([CONNECTEUR_SMS.md](CONNECTEUR_SMS.md)).
 - **WhatsApp (`whatsapp`)** : GOWA est un client non officiel, hors des conditions de Meta ; un numéro appairé peut donc être restreint. L’historique ne va pas plus loin que ce que GOWA a stocké ([CONNECTEUR_WHATSAPP.md](CONNECTEUR_WHATSAPP.md)).
 - **Google Messages (`gmessages`)** : le pont est un client non officiel de Google Messages pour le web ; Google peut changer le protocole ou révoquer l’appairage. L’historique ne va pas plus loin que ce que la session appairée donne au pont ([CONNECTEUR_GMESSAGES.md](CONNECTEUR_GMESSAGES.md)).

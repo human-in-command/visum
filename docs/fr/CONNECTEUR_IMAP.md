@@ -2,7 +2,7 @@
 
 # Connecteur IMAP / SMTP : activation
 
-> **Pas encore testé sur une vraie boîte.** Ce connecteur n'a passé que des tests automatiques, sur des serveurs simulés. Commencez en mode brouillon et vérifiez le résultat dans votre client mail.
+> **Essayé sur un serveur local Dovecot + Postfix, pas encore sur une boîte hébergée.** La connexion (IMAPS/SMTPS et STARTTLS), le verdict DMARC via `IMAP_AUTHSERV_ID`, la collecte en lecture seule, la lecture, la recherche, les pièces jointes, les brouillons, l'envoi direct et les messages non latins ont été essayés de bout en bout sur Dovecot + Postfix local ; aucun fournisseur hébergé (Fastmail, Proton Mail Bridge, iCloud, Infomaniak, OVH) n'a encore été essayé. Commencez en mode brouillon et vérifiez le résultat dans votre client mail.
 
 Accède à toute boîte mail standard via **IMAP** et **SMTP**, avec la seule bibliothèque standard Go — prévu pour Fastmail, Proton Mail Bridge, iCloud Mail, Infomaniak, OVH, Postfix/Dovecot et tout fournisseur conforme RFC-5322.
 
