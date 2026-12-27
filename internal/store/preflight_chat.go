@@ -82,29 +82,7 @@ func chatKnownMembersOnConn(ctx context.Context, c *sql.Conn, channelID int64) (
 }
 
 func ownerAddressesInDBOnConn(ctx context.Context, c *sql.Conn) (map[string]bool, error) {
-	addrs := map[string]bool{}
-	rows, err := rowMap(ctx, c,
-		"SELECT i.valeur FROM identite i JOIN personne p ON p.id=i.personne_id "+
-			"WHERE p.est_titulaire=1 AND i.type='mail' AND i.valide_au IS NULL")
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range rows {
-		if v := strings.ToLower(rowString(r, "valeur")); v != "" {
-			addrs[v] = true
-		}
-	}
-	msgRows, err := rowMap(ctx, c,
-		"SELECT DISTINCT auteur_mail FROM message WHERE emetteur='titulaire' AND auteur_mail IS NOT NULL")
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range msgRows {
-		if v := strings.ToLower(rowString(r, "auteur_mail")); v != "" {
-			addrs[v] = true
-		}
-	}
-	return addrs, nil
+	return ownerMailSetOnConn(ctx, c)
 }
 
 func hasUnknownMemberOnConn(ctx context.Context, c *sql.Conn, channelID int64, ownerMails map[string]bool) (bool, error) {

@@ -5,33 +5,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 )
 
 func ownerAddresses(ctx context.Context, c *sql.Conn) (map[string]bool, error) {
-	addresses := map[string]bool{}
-	rows, err := rowMap(ctx, c,
-		"SELECT i.valeur FROM identite i JOIN personne p ON p.id=i.personne_id WHERE p.est_titulaire=1 AND i.type='mail' AND i.valide_au IS NULL")
-	if err != nil {
-		return nil, err
-	}
-	for _, row := range rows {
-		if value, ok := mapText(row, "valeur"); ok {
-			addresses[strings.ToLower(value)] = true
-		}
-	}
-	rows, err = rowMap(ctx, c, "SELECT DISTINCT auteur_mail FROM message WHERE emetteur='titulaire' AND auteur_mail IS NOT NULL")
-	if err != nil {
-		return nil, err
-	}
-	for _, row := range rows {
-		if value, ok := mapText(row, "auteur_mail"); ok {
-			addresses[strings.ToLower(value)] = true
-		}
-	}
-	return addresses, nil
+	return ownerMailSetOnConn(ctx, c)
 }
 
 func readUnattachedMembers(ctx context.Context, c *sql.Conn) ([]core.UnattachedMember, error) {

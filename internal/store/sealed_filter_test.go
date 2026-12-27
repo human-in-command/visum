@@ -30,6 +30,28 @@ func TestSealedMessageConditionUsesAlias(t *testing.T) {
 	}
 }
 
+func TestOwnerMailsSQL(t *testing.T) {
+	for _, fragment := range []string{
+		"main.identite",
+		"main.personne",
+		"main.message",
+		"main.compte",
+		"main.reglage",
+		"WITH RECURSIVE",
+		"op.est_titulaire=1",
+		"om.de_titulaire=1 OR om.emetteur='titulaire'",
+		"instr(oc.identifiant,'@')>0",
+		"cle='adresses_titulaire'",
+	} {
+		if !strings.Contains(ownerMailsSQL, fragment) {
+			t.Errorf("ownerMailsSQL lacks %q: %s", fragment, ownerMailsSQL)
+		}
+	}
+	if strings.ContainsAny(ownerMailsSQL, "?%") {
+		t.Errorf("ownerMailsSQL holds a parameter or a verb: %s", ownerMailsSQL)
+	}
+}
+
 func TestDropsSealedMessage(t *testing.T) {
 	owner := sealedParticipant{Owner: true}
 	sealed := sealedParticipant{Sealed: true}

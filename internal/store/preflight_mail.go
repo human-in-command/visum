@@ -54,18 +54,15 @@ func (d *DB) EnsureNewMailChannel(ctx context.Context, system string, accountID,
 func (d *DB) OwnerMailAddressesInDB(ctx context.Context) ([]string, error) {
 	var out []string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c,
-			"SELECT i.valeur FROM identite i JOIN personne pe ON pe.id=i.personne_id "+
-				"WHERE pe.est_titulaire=1 AND i.type='mail' AND i.valide_au IS NULL")
+		addrs, err := ownerMailSetOnConn(ctx, c)
 		if err != nil {
 			return err
 		}
-		out = make([]string, 0, len(rows))
-		for _, r := range rows {
-			if v := strings.ToLower(rowString(r, "valeur")); v != "" {
-				out = append(out, v)
-			}
+		out = make([]string, 0, len(addrs))
+		for addr := range addrs {
+			out = append(out, addr)
 		}
+		slices.Sort(out)
 		return nil
 	})
 	return out, err

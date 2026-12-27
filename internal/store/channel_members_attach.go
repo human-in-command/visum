@@ -256,25 +256,7 @@ func attachLinkingsValue(linkings map[string]int64) core.OrderedObject {
 }
 
 func ownerAddressesOnConn(ctx context.Context, c *sql.Conn) (map[string]bool, error) {
-	identities, err := rowMap(ctx, c,
-		"SELECT i.valeur FROM identite i JOIN personne p ON p.id=i.personne_id "+
-			"WHERE p.est_titulaire=1 AND i.type='mail' AND i.valide_au IS NULL")
-	if err != nil {
-		return nil, err
-	}
-	mails, err := rowMap(ctx, c,
-		"SELECT DISTINCT auteur_mail FROM message WHERE emetteur='titulaire' AND auteur_mail IS NOT NULL")
-	if err != nil {
-		return nil, err
-	}
-	addresses := make(map[string]bool, len(identities)+len(mails))
-	for _, row := range identities {
-		addresses[strings.ToLower(rowString(row, "valeur"))] = true
-	}
-	for _, row := range mails {
-		addresses[strings.ToLower(rowString(row, "auteur_mail"))] = true
-	}
-	return addresses, nil
+	return ownerMailSetOnConn(ctx, c)
 }
 
 func channelAttachCountsOnConn(ctx context.Context, c *sql.Conn, ownerAddresses map[string]bool) (core.OrderedObject, error) {

@@ -4,6 +4,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -132,17 +133,34 @@ func (d *DB) AnyoneSealed(ctx context.Context) (bool, error) {
 	return d.countsSome(ctx, "SELECT COUNT(*) FROM ("+sealedPersonIDsSQL+")")
 }
 
+func ownerMailSetOnConn(ctx context.Context, c *sql.Conn) (map[string]bool, error) {
+	addrs := map[string]bool{}
+	err := eachRow(ctx, c, ownerMailsSQL, func(scan scanFunc) error {
+		var address string
+		if err := scan(&address); err != nil {
+			return err
+		}
+		if key := addressKey(address); key != "" {
+			addrs[key] = true
+		}
+		return nil
+	})
+	return addrs, err
+}
+
 func (d *DB) OwnerAddresses(ctx context.Context) ([]string, error) {
 	out := []string{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		return eachRow(ctx, c, ownerMailsSQL, func(scan scanFunc) error {
-			var address string
-			if err := scan(&address); err != nil {
-				return err
-			}
-			out = append(out, address)
-			return nil
-		})
+		addrs, err := ownerMailSetOnConn(ctx, c)
+		if err != nil {
+			return err
+		}
+		out = make([]string, 0, len(addrs))
+		for addr := range addrs {
+			out = append(out, addr)
+		}
+		slices.Sort(out)
+		return nil
 	})
 	return out, err
 }

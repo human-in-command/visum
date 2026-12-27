@@ -16,9 +16,18 @@ func sealClosesDraftSQL(created string) string {
 }
 
 // ownerMailsSQL selects the addresses known to be the owner's, to tell the owner among the unresolved participants.
-const ownerMailsSQL = "SELECT lower(oi.valeur) FROM main.identite oi JOIN main.personne op ON op.id=oi.personne_id " +
-	"WHERE op.est_titulaire=1 AND oi.type='mail' " +
-	"UNION SELECT lower(om.auteur_mail) FROM main.message om WHERE om.de_titulaire=1 AND om.auteur_mail IS NOT NULL"
+const ownerMailsSQL = "WITH RECURSIVE owner_setting_addrs(addr, rest) AS (" +
+	"SELECT '', COALESCE((SELECT valeur FROM main.reglage WHERE cle='adresses_titulaire'), '') || ',' " +
+	"UNION ALL " +
+	"SELECT trim(substr(rest, 1, instr(rest, ',') - 1)), substr(rest, instr(rest, ',') + 1) " +
+	"FROM owner_setting_addrs WHERE instr(rest, ',') > 0) " +
+	"SELECT lower(trim(oi.valeur)) FROM main.identite oi JOIN main.personne op ON op.id=oi.personne_id " +
+	"WHERE op.est_titulaire=1 AND oi.type='mail' AND trim(COALESCE(oi.valeur,''))<>'' " +
+	"UNION SELECT lower(trim(om.auteur_mail)) FROM main.message om " +
+	"WHERE (om.de_titulaire=1 OR om.emetteur='titulaire') AND trim(COALESCE(om.auteur_mail,''))<>'' " +
+	"UNION SELECT lower(trim(oc.identifiant)) FROM main.compte oc " +
+	"WHERE instr(oc.identifiant,'@')>0 AND trim(COALESCE(oc.identifiant,''))<>'' " +
+	"UNION SELECT lower(addr) FROM owner_setting_addrs WHERE addr<>''"
 
 // channelParticipantsSQL selects who takes part in the channels whose id is in the given set: the members (departed
 // ones included), the authors of the messages that are not the owner's, and the recipients of the mails.
