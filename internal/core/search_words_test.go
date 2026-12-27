@@ -117,6 +117,89 @@ func TestCompositeNamePatterns(t *testing.T) {
 	if patterns[0].MatchString("first second") {
 		t.Error("pattern reads another name")
 	}
+	nonLatin := CompositeNamePatterns("Анна-Мария Иванова")
+	if len(nonLatin) != 1 {
+		t.Fatalf("non-latin patterns: got %d", len(nonLatin))
+	}
+	for _, text := range []string{"анна-мария", "анна мария", "аннамария"} {
+		if !nonLatin[0].MatchString(text) {
+			t.Errorf("non-latin pattern does not match %q", text)
+		}
+	}
+	if nonLatin[0].MatchString("другое имя") || nonLatin[0].MatchString("поданна-мария") {
+		t.Error("non-latin pattern matched inside another word")
+	}
+}
+
+func TestWeightedWordsPartUnicode(t *testing.T) {
+	cyrillic := WithoutAccent("Отчёт")
+	arabic := WithoutAccent("الاجتماع")
+	greek := WithoutAccent("Αναφορά")
+	hebrew := WithoutAccent("פגישה")
+	shortCyrillic := WithoutAccent("мир")
+
+	weights := map[string]float64{
+		cyrillic:      1.0,
+		arabic:        1.0,
+		greek:         1.0,
+		hebrew:        1.0,
+		shortCyrillic: 1.0,
+	}
+
+	prefixWords := NewWeightedWords(weights, false)
+	if got := prefixWords.Part("Отчёт по проекту"); got == 0 {
+		t.Errorf("cyrillic exact match failed: got %v", got)
+	}
+	if got := prefixWords.Part("Отчёты за неделю"); got == 0 {
+		t.Errorf("cyrillic prefix match failed: got %v", got)
+	}
+	if got := prefixWords.Part("подотчётный документ"); got != 0 {
+		t.Errorf("cyrillic substring inside another word matched: got %v", got)
+	}
+	if got := prefixWords.Part("мир и согласие"); got == 0 {
+		t.Errorf("short cyrillic exact match failed: got %v", got)
+	}
+	if got := prefixWords.Part("мирный договор"); got != 0 {
+		t.Errorf("short cyrillic prefix matched: got %v", got)
+	}
+
+	if got := prefixWords.Part("تقرير الاجتماع الأسبوعي"); got == 0 {
+		t.Errorf("arabic exact match failed: got %v", got)
+	}
+	if got := prefixWords.Part("جدول الاجتماعات"); got == 0 {
+		t.Errorf("arabic prefix match failed: got %v", got)
+	}
+	if got := prefixWords.Part("نبدأ بالاجتماع"); got != 0 {
+		t.Errorf("arabic substring inside another word matched: got %v", got)
+	}
+
+	if got := prefixWords.Part("Αναφορά προόδου"); got == 0 {
+		t.Errorf("greek exact match failed: got %v", got)
+	}
+	if got := prefixWords.Part("αναφοράς έργου"); got == 0 {
+		t.Errorf("greek prefix match failed: got %v", got)
+	}
+	if got := prefixWords.Part("παραναφορά"); got != 0 {
+		t.Errorf("greek substring inside another word matched: got %v", got)
+	}
+
+	if got := prefixWords.Part("סיכום פגישה"); got == 0 {
+		t.Errorf("hebrew exact match failed: got %v", got)
+	}
+	if got := prefixWords.Part("הפגישה נדחתה"); got != 0 {
+		t.Errorf("hebrew substring inside another word matched: got %v", got)
+	}
+
+	wholeWords := NewWeightedWords(weights, true)
+	if got := wholeWords.Part("Отчёт и الاجتماع ו-פגישה"); got == 0 {
+		t.Errorf("wholeWords exact match failed: got %v", got)
+	}
+	if got := wholeWords.Part("Отчёты за неделю"); got != 0 {
+		t.Errorf("wholeWords matched prefix: got %v", got)
+	}
+	if got := wholeWords.Part("جدول الاجتماعات"); got != 0 {
+		t.Errorf("wholeWords matched arabic prefix: got %v", got)
+	}
 }
 
 func TestWithoutAccent(t *testing.T) {

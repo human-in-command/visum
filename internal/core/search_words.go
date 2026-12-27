@@ -8,7 +8,11 @@ import (
 	"unicode"
 )
 
-const MaxUsefulWords = 24
+const (
+	MaxUsefulWords  = 24
+	searchWordStart = `(?:^|[^\p{L}\p{N}\p{Mn}\p{Mc}_])`
+	searchWordEnd   = `(?:$|[^\p{L}\p{N}\p{Mn}\p{Mc}_])`
+)
 
 var searchStopWordsText = "avec dans pour dont plus sont cette cela nous vous elle leur mais que qui quoi les des une est pas sur par aux ces ses mes nos son ont ete etait avait avoir etre fait faire moi toi lui eux tout tous toute toutes alors donc ils elles on je tu il le la un de du et ou en au se sa ma ta ne si ce comment quand quel quelle quels quelles the and for that this with from have will your about what when where who which was were are is it of to in on at by an as be do does did has had not" //nolint:misspell // function words in both languages, shared with Python
 
@@ -167,13 +171,13 @@ func NewWeightedWordsOrdered(order []string, weights map[string]float64, wholeWo
 		fin := ""
 		switch {
 		case wholeWords:
-			fin = `(?:s|x|es)?\b`
+			fin = `(?:s|x|es)?` + searchWordEnd
 		case wholeWordSearch(word):
-			fin = `\b`
+			fin = searchWordEnd
 		}
 		out.entries = append(out.entries, weightedWord{
 			word:    word,
-			pattern: regexp.MustCompile(`\b` + regexp.QuoteMeta(word) + fin),
+			pattern: regexp.MustCompile(searchWordStart + regexp.QuoteMeta(word) + fin),
 			weight:  weight,
 		})
 		out.total += weight
@@ -226,7 +230,7 @@ func CompositeNamePatterns(text string) []*regexp.Regexp {
 				quoted[index] = regexp.QuoteMeta(part)
 			}
 			patterns = append(patterns,
-				regexp.MustCompile(`\b`+strings.Join(quoted, `[-\s]?`)+`(?:s|x|es)?\b`))
+				regexp.MustCompile(searchWordStart+strings.Join(quoted, `[-\s]?`)+`(?:s|x|es)?`+searchWordEnd))
 		}
 		i = k
 	}
