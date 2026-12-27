@@ -72,12 +72,57 @@ func briefRulesLines(lines []store.BriefRuleLine) []string {
 	return out
 }
 
+func briefCollectedSources(lines []store.BriefSourceLine) []string {
+	type folded struct {
+		connector string
+		atLocal   *string
+	}
+	order := []folded{}
+	index := map[string]int{}
+	for _, line := range lines {
+		conn := core.ConnectorOfPassLabel(line.Connector)
+		pos, seen := index[conn]
+		if !seen {
+			index[conn] = len(order)
+			var at *string
+			if line.AtLocal != nil && *line.AtLocal != "" {
+				v := *line.AtLocal
+				at = &v
+			}
+			order = append(order, folded{connector: conn, atLocal: at})
+			continue
+		}
+		if order[pos].atLocal == nil {
+			continue
+		}
+		if line.AtLocal == nil || *line.AtLocal == "" {
+			order[pos].atLocal = nil
+			continue
+		}
+		if briefTimeBefore(*line.AtLocal, *order[pos].atLocal) {
+			v := *line.AtLocal
+			order[pos].atLocal = &v
+		}
+	}
+	out := make([]string, len(order))
+	for i, item := range order {
+		out[i] = fmt.Sprintf("%s %s", item.connector, briefCourtPtr(item.atLocal))
+	}
+	return out
+}
+
+func briefTimeBefore(a, b string) bool {
+	ta, errA := time.Parse(time.RFC3339, a)
+	tb, errB := time.Parse(time.RFC3339, b)
+	if errA == nil && errB == nil {
+		return ta.Before(tb)
+	}
+	return a < b
+}
+
 func briefDayScreen(result store.BriefDayResult, native nativeRead) []string {
 	tr := native.rt.tr
-	sources := []string{}
-	for _, line := range result.LastCollected {
-		sources = append(sources, fmt.Sprintf("%s %s", line.Connector, briefCourtPtr(line.AtLocal)))
-	}
+	sources := briefCollectedSources(result.LastCollected)
 	lines := []string{
 		briefDateLine(textValue(result.NowLocal), tr),
 		result.Instruction,
