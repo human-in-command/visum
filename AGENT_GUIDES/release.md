@@ -12,8 +12,16 @@ How changes are recorded, how a version is cut, and what the GitHub Actions rele
 
 Two release channels share the same pipeline (`.github/workflows/release.yml`):
 
-- **Test (`vX.Y.Z-rc.N`)**: cut from green `main` as soon as a batch is ready. GitHub marks it a Pre-release and the container image is pushed as `:rc` only (never `:latest` or `:X.Y`). The source carries no release number (the pipeline injects the tag); the Git tag uses SemVer (`vX.Y.Z-rc.N`).
+- **Test (`vX.Y.Z-rc.N`)**: cut from the green release branch as soon as a batch is ready (see [Release Branches](#release-branches)). GitHub marks it a Pre-release and the container image is pushed as `:rc` only (never `:latest` or `:X.Y`). The source carries no release number (the pipeline injects the tag); the Git tag uses SemVer (`vX.Y.Z-rc.N`).
 - **Stable (`vX.Y.Z`)**: at most one per week, after at least three days of real use without a serious problem (an urgent `vX.Y.Z+1` may ship sooner for a severe bug). The GitHub release notes and `changelog.json` cover everything since the previous stable. Upgrading from a test version to the matching stable loses no data. Every [agent trial](agent-trials.md) has passed on the test version (an urgent fix plays fewer: see that guide), and their table is part of the request to publish.
+
+### Release Branches
+
+`main` always carries the next version. Each minor version has one short-lived branch, `release/X.Y` (without `v`):
+
+- It is cut from green `main` when the version is frozen for its first test version. The test versions, the stable `vX.Y.0` and any urgent `vX.Y.Z+1` are tagged on it, while `main` moves on. `release/1.5` is the exception: it was cut at the commit of `v1.5.0`.
+- A fix lands on `main` first, then reaches the release branch through a short pull request that targets `release/X.Y`, with the same title form and the same checks. Never push a cherry-pick directly: the release notes and `changelog.json` only see merged pull requests.
+- The branch is deleted once `vX.(Y+1).0` is published. Its tags stay.
 
 ### Milestones and Notifications
 
@@ -35,11 +43,12 @@ Release history lives in [GitHub Releases](https://github.com/human-in-command/v
 ## Cutting a Release (Maintainers)
 
 1. If new SQLite migrations were added in `internal/store/` since the previous release, test the upgrade on a copy of a populated database first.
-2. Pull the updated `main`, create the tag `v<version>`, and push the tag (respecting any publication window defined in `AGENT.local.md`):
+2. For the first test version of a minor, cut `release/X.Y` from green `main` and push it. Then update that branch, create the tag `v<version>` on it, and push the tag (respecting any publication window defined in `AGENT.local.md`):
 
    ```bash
-   git fetch origin && git switch main && git merge --ff-only origin/main
-   git tag v<version>
+   git fetch origin
+   git push origin origin/main:refs/heads/release/X.Y   # first test version of X.Y only
+   git fetch origin && git tag v<version> origin/release/X.Y
    git push origin v<version>
    ```
 

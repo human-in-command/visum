@@ -38,7 +38,7 @@ How a change moves from an issue to `main` and then to GitHub. External contribu
 
 ## Branch, Pull Request, and CI (Trunk-Based)
 
-`main` is the trunk and only moves through a pull request. This replaces the former "local merge, evening push" routine for agent batches.
+`main` is the trunk and only moves through a pull request. A short-lived `release/X.Y` branch carries each version from its freeze ([release](release.md#release-branches)): a pull request targets it only to bring over a fix already on `main`. This replaces the former "local merge, evening push" routine for agent batches.
 
 1. **Branch**: one issue, one branch, one worktree (see above).
 2. **Commit and push**: commit on the branch with the `#N:` prefix, then `git push -u origin <topic>`. The `pre-push` leak gate runs on every push.
