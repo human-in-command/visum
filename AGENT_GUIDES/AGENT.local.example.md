@@ -26,6 +26,11 @@ Copy this file to `AGENT.local.md` at the root of your main checkout (it is giti
 - For isolated CLI trials, use `visum demo` or a temporary `--db` path under a throwaway directory.
 - Never paste database content, message excerpts, or real contact names into public issues, commits, or pull requests.
 
+## Shared Host
+
+- Cap the Go tools when this machine runs other services: `GOMAXPROCS=2` and `-p 2` on `go build`, `go vet` and `go test`, `--concurrency=2` on `golangci-lint` ([testing](testing.md)).
+- Where heavy builds and full test runs go instead: `<CI, or another machine>`.
+
 ## Local Tooling
 
 - Extra local leak-gate terms: `~/.config/assistant/leak-gate.txt` (never versioned).

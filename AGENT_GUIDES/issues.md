@@ -13,9 +13,10 @@ Bugs, features, and tasks are tracked in [GitHub Issues](https://github.com/huma
 - Every issue belongs on the [Visum project](https://github.com/orgs/human-in-command/projects/3). Nothing is added to it automatically: from the CLI, pass the project explicitly (`gh issue create --project Visum …`). Closing an issue moves it to *Done* on its own.
 - A study carries the `study` label: it measures and reports, and opens no branch and no pull request until the owner decides.
 - **Contributor labels (`good first issue` / `help wanted`)**: do not manufacture artificial starter tasks, and fix right away what maintainers can handle immediately. When a simple issue is deferred to the backlog, offer it to contributors at creation time:
-  - `good first issue`: bounded to one clear spot, little context needed.
-  - `help wanted`: doable from the outside with moderate context.
-  - No contributor label: complex or architectural work, urgent items, or anything touching security, access control, outbound guardrails, or sensitive data (kept by maintainers).
+  - `good first issue`: deferred issues of level `level:basic` or `level:standard`.
+  - `help wanted`: deferred issues above that: `level:advanced`, `level:expert`, a whole epic. The issue asks for the plan to be discussed there before a large pull request.
+  - No contributor label: urgent items; security and vulnerabilities, access control, outbound guardrails (approvals and pre-flight included) and sensitive data; a breaking change kept for the next major version; a command or JSON contract that is not settled yet.
+  - Remove the label as soon as an external pull request exists for the issue, and put it back if that pull request is abandoned.
   - Every labeled issue must be self-contained: state the problem, the exact files to look at, the expected result, and how to verify it.
 
 ## Taking an issue

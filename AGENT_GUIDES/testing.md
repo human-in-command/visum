@@ -17,6 +17,14 @@ CGO_ENABLED=0 go test ./...
 go test -race ./...         # the race detector needs cgo
 ```
 
+By default the Go tools use every core. On a machine that also runs other services, cap them, and check only the packages you touched; CI covers the rest:
+
+```bash
+GOMAXPROCS=2 go vet -p 2 ./internal/core
+GOMAXPROCS=2 golangci-lint run --concurrency=2 ./internal/core
+GOMAXPROCS=2 go test -p 2 -parallel 2 ./internal/core
+```
+
 A run can be isolated without the real installation: `ASSISTANT_DB` + `ASSISTANT_CONF` + `ASSISTANT_PIECES` are enough: the write journal then sits in the database's folder (set `ASSISTANT_ECRITURES_LOG` to put it elsewhere).
 
 Built-in guards that run inside the suite (fix failures at the root, never silence them):
