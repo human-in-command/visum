@@ -2,13 +2,13 @@ name: Gmessages Bridge CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
     tags: ["v*"]
     paths:
       - "bridges/gmessages/**"
       - ".github/workflows/gmessages-bridge.yml"
   pull_request:
-    branches: [main]
+    branches: [main, "release/*"]
     paths:
       - "bridges/gmessages/**"
       - ".github/workflows/gmessages-bridge.yml"
