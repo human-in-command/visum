@@ -1327,7 +1327,7 @@ close a checkpoint (a configured time such as 13:00, or current, the default): a
   },
   "read-at": {
    "type": "string",
-   "description": "UTC instant the checkpoint was read (`read_at`); default: now"
+   "description": "UTC instant the checkpoint was read (`read_at`); default: the noted read of `to-handle --checkpoint`, else now"
   }
  },
  "additionalProperties": false
@@ -5960,7 +5960,7 @@ conversations that need the owner, one line each, in sections (to handle, first 
   },
   "checkpoint": {
    "type": "string",
-   "description": "checkpoint summary: a configured time (13:00) or current (no value); read-only, `checkpoint close` closes it"
+   "description": "checkpoint summary: a configured time (13:00) or current (no value); notes the read instant for `checkpoint close` and `wakeup close` (never closes a message)"
   },
   "limit": {
    "type": "integer",

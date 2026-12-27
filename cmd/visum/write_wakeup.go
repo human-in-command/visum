@@ -86,6 +86,9 @@ func wakeupCloseVerb(native nativeRead, v *leafValues, internal string, wantJSON
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
 	warnings := res.Warnings
+	if res.ClosedCheckpoint != nil {
+		warnings = append(warnings, checkpointCloseWarnings(*res.ClosedCheckpoint, native.rt.tr)...)
+	}
 	if res.UnshownMessages > 0 {
 		warnings = append(warnings, native.rt.tr.T("msg.services_etat.wakeup_unshown",
 			core.IntParam("n", int64(res.UnshownMessages)),

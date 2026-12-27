@@ -331,6 +331,37 @@ func ParseReadAt(text string, now time.Time, previous *string) (time.Time, error
 	return at, nil
 }
 
+func NextNotedReadAt(current, previous *string, nowISO string) string {
+	if current == nil {
+		return nowISO
+	}
+	now, err := ParseUTC(nowISO)
+	if err != nil {
+		return nowISO
+	}
+	at, err := ParseReadAt(*current, now, previous)
+	if err != nil {
+		return nowISO
+	}
+	return ToUTCISO(at)
+}
+
+func ResolveCheckpointCloseRead(explicitReadAt string, notedReadAt *string, now time.Time, previous *string) (time.Time, bool, error) {
+	if explicitReadAt != "" {
+		at, err := ParseReadAt(explicitReadAt, now, previous)
+		if err != nil {
+			return time.Time{}, false, err
+		}
+		return at, false, nil
+	}
+	if notedReadAt != nil {
+		if at, err := ParseReadAt(*notedReadAt, now, previous); err == nil {
+			return at, false, nil
+		}
+	}
+	return now, true, nil
+}
+
 func ArrivedSince(created, bound time.Time, first bool) bool {
 	if first {
 		return !created.Before(bound)

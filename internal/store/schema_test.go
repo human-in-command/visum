@@ -612,3 +612,31 @@ func TestMigration47AddsHistoriqueAppelantColumn(t *testing.T) {
 		t.Error("par still refuses an actor outside the closed list")
 	}
 }
+
+func TestMigration72AddsCheckpointReadAtColumn(t *testing.T) {
+	db := databaseAt(t, 71)
+	migrateForTest(t, db)
+	if got := queryInt(t, db, "PRAGMA user_version"); got != LatestVersion {
+		t.Errorf("user_version after migration 72: got %d, want %d", got, LatestVersion)
+	}
+	found := false
+	for _, c := range names(t, db, "SELECT name FROM pragma_table_info('client_key_checkpoint') ORDER BY cid") {
+		if c == "read_at" {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("read_at column missing on client_key_checkpoint after migration 72")
+	}
+	mustExec(t, db, "INSERT INTO client_key (label, key_hash, prefix, role, created_at) "+
+		"VALUES ('agent-72', 'hash-72', '12345678', 'drafter', '2026-12-27T10:00:00Z')")
+	kid := queryInt(t, db, "SELECT MAX(id) FROM client_key")
+	mustExec(t, db, "INSERT INTO client_key_checkpoint (client_key_id, previous_at, closed) VALUES (?, NULL, NULL)", kid)
+	if got := queryInt(t, db, "SELECT count(*) FROM client_key_checkpoint WHERE client_key_id=? AND read_at IS NULL", kid); got != 1 {
+		t.Errorf("read_at nullable: got %d rows with NULL read_at, want 1", got)
+	}
+	mustExec(t, db, "UPDATE client_key_checkpoint SET read_at='2026-12-27T10:05:00Z' WHERE client_key_id=?", kid)
+	if got := names(t, db, "SELECT read_at FROM client_key_checkpoint WHERE client_key_id=?", kid); strings.Join(got, ",") != "2026-12-27T10:05:00Z" {
+		t.Errorf("read_at value: got %v", got)
+	}
+}

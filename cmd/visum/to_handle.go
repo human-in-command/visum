@@ -1,4 +1,4 @@
-// Strictly read-only in every form: nothing is marked or advanced by reading.
+// Read-only except `--checkpoint`, which notes the read instant for `checkpoint close` and `wakeup close`.
 package main
 
 import (
@@ -163,8 +163,12 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 		if err != nil {
 			return fail(err.Error())
 		}
+		var noteWarn string
+		if label != "" {
+			noteWarn = noteCheckpointRead(ctx, native, parsed.spaceSet, opts.NowISO)
+		}
 		data := toHandleMessagesData(result, native)
-		return writeToHandle(native, data, nil, result.OnboardingWarn, wantJSON, stdout, stderr)
+		return writeToHandle(native, data, nonEmptyWarnings(result.OnboardingWarn, noteWarn), wantJSON, stdout, stderr)
 	}
 	var result store.ToHandleResult
 	var err error
@@ -186,22 +190,44 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 			result.Checkpoint.AutoReports[i].Simulated = result.Checkpoint.AutoReports[i].Simulated || trial
 		}
 	}
+	var noteWarn string
+	if label != "" {
+		noteWarn = noteCheckpointRead(ctx, native, parsed.spaceSet, opts.NowISO)
+	}
+	warnings := nonEmptyWarnings(result.OnboardingWarn, noteWarn)
 	data := toHandleData(result, native)
 	if wantJSON {
-		return writeToHandle(native, data, nil, result.OnboardingWarn, wantJSON, stdout, stderr)
+		return writeToHandle(native, data, warnings, wantJSON, stdout, stderr)
 	}
 	lines := toHandleScreen(result, native)
 	if result.Checkpoint != nil { // what the checkpoint asks comes first: closing it marks the sends as reported
 		lines = append(checkpointScreen(result.Checkpoint, native), lines...)
 	}
-	return writeScreenLines(native, lines, result.OnboardingWarn, stdout, stderr)
+	return writeScreenLinesWithWarnings(native, lines, warnings, stdout, stderr)
+}
+
+func nonEmptyWarnings(items ...string) []string {
+	out := []string{}
+	for _, item := range items {
+		if item != "" {
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 func writeScreenLines(native nativeRead, lines []string, warning string, stdout, stderr io.Writer) int {
+	return writeScreenLinesWithWarnings(native, lines, nonEmptyWarnings(warning), stdout, stderr)
+}
+
+func writeScreenLinesWithWarnings(native nativeRead, lines, warnings []string, stdout, stderr io.Writer) int {
 	if err := writeScreenText(stdout, strings.Join(lines, "\n")+"\n"); err != nil {
 		return exitCrash
 	}
-	if warning != "" {
+	for _, warning := range warnings {
+		if warning == "" {
+			continue
+		}
 		if err := writeScreenText(stderr, "! "+warning+"\n"); err != nil {
 			return exitCrash
 		}
@@ -209,10 +235,9 @@ func writeScreenLines(native nativeRead, lines []string, warning string, stdout,
 	return exitOK
 }
 
-func writeToHandle(native nativeRead, data core.Value, _ []string, warning string, wantJSON bool, stdout, stderr io.Writer) int {
-	warnings := []string{}
-	if warning != "" {
-		warnings = append(warnings, warning)
+func writeToHandle(native nativeRead, data core.Value, warnings []string, wantJSON bool, stdout, stderr io.Writer) int {
+	if warnings == nil {
+		warnings = []string{}
 	}
 	return writeSuccess("a-traiter", core.Translate(data, native.rt.tr), warnings, native.now, //nolint:misspell // internal command name, translated at the boundary
 		native.rt.loc, native.rt.tr, native.rt.lang, wantJSON, stdout, stderr)
@@ -237,7 +262,7 @@ func toHandleWhy(native nativeRead, ctx context.Context, ids []int64, opts store
 	data := core.ObjectValue(core.NewOrderedObject(
 		core.Field{Key: "pourquoi", Value: core.ListValue(values)}, //nolint:misspell // internal key, translated at the boundary
 	))
-	return writeToHandle(native, data, nil, "", wantJSON, stdout, stderr)
+	return writeToHandle(native, data, nil, wantJSON, stdout, stderr)
 }
 
 // A missing message keeps the key order of the reference.
@@ -323,7 +348,7 @@ func toHandleAwaiting(native nativeRead, ctx context.Context, parsed leafParse, 
 		core.Field{Key: "dossiers", Value: core.ListValue(cases)},          //nolint:misspell // internal key, translated at the boundary
 	))
 	if wantJSON {
-		return writeToHandle(native, data, nil, "", wantJSON, stdout, stderr)
+		return writeToHandle(native, data, nil, wantJSON, stdout, stderr)
 	}
 	return writeScreenLines(native, awaitingScreen(result, native), "", stdout, stderr)
 }

@@ -118,7 +118,15 @@ func checkpointCloseVerb(native nativeRead, v *leafValues, internal string, want
 	if err != nil {
 		return failUsage(native, internal, readAtReason(native, v.text("read_at"), err), wantJSON, stdout, stderr)
 	}
-	return succeed(native, internal, closeCheckpointObject(res, native.rt.loc, native.rt.tr), nil, wantJSON, stdout, stderr)
+	return succeed(native, internal, closeCheckpointObject(res, native.rt.loc, native.rt.tr),
+		checkpointCloseWarnings(res, native.rt.tr), wantJSON, stdout, stderr)
+}
+
+func checkpointCloseWarnings(res store.CloseCheckpointResult, tr *core.Translator) []string {
+	if res.UsedCurrentTime && !res.AlreadyClosed {
+		return []string{tr.M("msg.points.close_used_current_time")}
+	}
+	return nil
 }
 
 func emptyReadAt(v *leafValues) bool {

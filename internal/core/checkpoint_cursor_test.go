@@ -68,6 +68,38 @@ func TestReleasedCheckpointCursor(t *testing.T) {
 	}
 }
 
+func TestReleasedNotedReadAt(t *testing.T) {
+	prev := "2026-01-05T07:00:00Z"
+	stale := "2026-01-05T06:59:59Z"
+	early := "2026-01-05T07:30:00Z"
+	late := "2026-01-05T08:00:00Z"
+	junk := "not-a-date"
+
+	cases := []struct {
+		name                  string
+		shared, own, previous *string
+		want                  *string
+	}{
+		{"both valid shared older", &early, &late, &prev, &early},
+		{"both valid own older", &late, &early, &prev, &early},
+		{"only shared valid", &late, nil, &prev, &late},
+		{"only own valid", nil, &early, &prev, &early},
+		{"shared stale own nil cleans up", &stale, nil, &prev, nil},
+		{"shared stale own valid keeps own", &stale, &early, &prev, &early},
+		{"own stale shared valid keeps shared", &late, &stale, &prev, &late},
+		{"both stale cleans up", &stale, &junk, &prev, nil},
+		{"rewound to nil keeps older", &late, &early, nil, &early},
+		{"equal to previous stays valid", &prev, nil, &prev, &prev},
+		{"neither set", nil, nil, &prev, nil},
+	}
+	for _, c := range cases {
+		got := ReleasedNotedReadAt(c.shared, c.own, c.previous)
+		if (got == nil) != (c.want == nil) || (got != nil && *got != *c.want) {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
 func TestScheduleInReachNamesNoOtherTime(t *testing.T) {
 	table := &ScheduleTable{
 		Default: DefaultSchedule(),

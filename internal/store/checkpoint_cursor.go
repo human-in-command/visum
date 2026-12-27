@@ -11,9 +11,12 @@ import (
 
 // Key 0 is the shared cursor.
 type checkpointCursor struct {
-	keyID            int64
-	previous, closed *string
+	keyID                    int64
+	previous, closed, readAt *string
 }
+
+const sharedCursorReadAtSQL = "(SELECT valeur FROM main.curseur WHERE systeme='assistant' AND compte_id=0 " +
+	"AND cle='point_lu_le')"
 
 func cursorHoldersOnConn(ctx context.Context, c *sql.Conn) (core.CursorHolders, error) {
 	rows, err := rowMap(ctx, c, "SELECT client_key_id FROM main.client_key_checkpoint")
@@ -31,13 +34,13 @@ func cursorHoldersOnConn(ctx context.Context, c *sql.Conn) (core.CursorHolders, 
 }
 
 func checkpointCursorOnConn(ctx context.Context, c *sql.Conn, keyID int64) (checkpointCursor, error) {
-	query, args := "SELECT "+sharedCursorSQL+" LIMIT 1", []any{}
+	query, args := "SELECT "+sharedCursorSQL+", "+sharedCursorReadAtSQL+" LIMIT 1", []any{}
 	if keyID != core.MainWakeupKey {
-		query, args = "SELECT previous_at, closed FROM main.client_key_checkpoint WHERE client_key_id=?", []any{keyID}
+		query, args = "SELECT previous_at, closed, read_at FROM main.client_key_checkpoint WHERE client_key_id=?", []any{keyID}
 	}
 	out := checkpointCursor{keyID: keyID}
-	var previous, closed sql.NullString
-	if err := c.QueryRowContext(ctx, query, args...).Scan(&previous, &closed); err != nil {
+	var previous, closed, readAt sql.NullString
+	if err := c.QueryRowContext(ctx, query, args...).Scan(&previous, &closed, &readAt); err != nil {
 		return out, fmt.Errorf("read the checkpoint cursor: %w", err)
 	}
 	if previous.Valid {
@@ -45,6 +48,9 @@ func checkpointCursorOnConn(ctx context.Context, c *sql.Conn, keyID int64) (chec
 	}
 	if closed.Valid {
 		out.closed = &closed.String
+	}
+	if readAt.Valid {
+		out.readAt = &readAt.String
 	}
 	return out, nil
 }
@@ -67,14 +73,42 @@ func (d *DB) HoldsCheckpointCursor(ctx context.Context) (bool, error) {
 	return holds, err
 }
 
+func (d *DB) NoteCheckpointRead(ctx context.Context, nowISO string) error {
+	return d.tx(ctx, func(c *sql.Conn) error {
+		cursor, err := d.callerCursorOnConn(ctx, c)
+		if err != nil {
+			return err
+		}
+		next := core.NextNotedReadAt(cursor.readAt, cursor.previous, nowISO)
+		if cursor.readAt != nil && *cursor.readAt == next {
+			return nil
+		}
+		if cursor.keyID == core.MainWakeupKey {
+			return setCursorOnConn(ctx, c, "assistant", "point_lu_le", next, 0, nowISO)
+		}
+		if _, err := c.ExecContext(ctx, "UPDATE main.client_key_checkpoint SET read_at=? WHERE client_key_id=?",
+			next, cursor.keyID); err != nil {
+			return fmt.Errorf("note the checkpoint read of the client key #%d: %w", cursor.keyID, err)
+		}
+		return nil
+	})
+}
+
 func moveCheckpointCursorOnConn(ctx context.Context, c *sql.Conn, keyID int64, closedKey, nowISO string) error {
 	if keyID == core.MainWakeupKey {
 		if err := setCursorOnConn(ctx, c, "assistant", "point_precedent", nowISO, 0, nowISO); err != nil {
 			return err
 		}
-		return setCursorOnConn(ctx, c, "assistant", "point_clos", closedKey, 0, nowISO)
+		if err := setCursorOnConn(ctx, c, "assistant", "point_clos", closedKey, 0, nowISO); err != nil {
+			return err
+		}
+		if _, err := c.ExecContext(ctx, "DELETE FROM main.curseur WHERE systeme='assistant' AND compte_id=0 "+
+			"AND cle='point_lu_le'"); err != nil {
+			return fmt.Errorf("clear the noted checkpoint read: %w", err)
+		}
+		return nil
 	}
-	if _, err := c.ExecContext(ctx, "UPDATE main.client_key_checkpoint SET previous_at=?, closed=? WHERE client_key_id=?",
+	if _, err := c.ExecContext(ctx, "UPDATE main.client_key_checkpoint SET previous_at=?, closed=?, read_at=NULL WHERE client_key_id=?",
 		nowISO, closedKey, keyID); err != nil {
 		return fmt.Errorf("move the checkpoint cursor of the client key #%d: %w", keyID, err)
 	}
@@ -112,7 +146,8 @@ func releaseCheckpointCursorOnConn(ctx context.Context, c *sql.Conn, keyID int64
 		return nil, err
 	}
 	var moved *CheckpointReturn
-	if previous, rewound := core.ReleasedCheckpointCursor(shared.previous, own.previous); rewound {
+	previous, rewound := core.ReleasedCheckpointCursor(shared.previous, own.previous)
+	if rewound {
 		moved = &CheckpointReturn{At: previous}
 		if _, err := c.ExecContext(ctx, "DELETE FROM main.curseur WHERE systeme='assistant' AND compte_id=0 "+
 			"AND cle IN ('point_precedent','point_clos')"); err != nil {
@@ -124,10 +159,31 @@ func releaseCheckpointCursorOnConn(ctx context.Context, c *sql.Conn, keyID int64
 			}
 		}
 	}
+	noted := core.ReleasedNotedReadAt(shared.readAt, own.readAt, previous)
+	if err := syncReleasedNotedReadOnConn(ctx, c, shared.readAt, noted); err != nil {
+		return nil, err
+	}
 	if _, err := c.ExecContext(ctx, "DELETE FROM main.client_key_checkpoint WHERE client_key_id=?", keyID); err != nil {
 		return nil, fmt.Errorf("remove the checkpoint cursor of the client key #%d: %w", keyID, err)
 	}
 	return moved, nil
+}
+
+func syncReleasedNotedReadOnConn(ctx context.Context, c *sql.Conn, current, next *string) error {
+	if next == nil {
+		if current == nil {
+			return nil
+		}
+		if _, err := c.ExecContext(ctx, "DELETE FROM main.curseur WHERE systeme='assistant' AND compte_id=0 "+
+			"AND cle='point_lu_le'"); err != nil {
+			return fmt.Errorf("clear the noted checkpoint read: %w", err)
+		}
+		return nil
+	}
+	if current != nil && *current == *next {
+		return nil
+	}
+	return setCursorOnConn(ctx, c, "assistant", "point_lu_le", *next, 0, *next)
 }
 
 // Only sends the call may use (ownDeliveries), and of its own cursor.

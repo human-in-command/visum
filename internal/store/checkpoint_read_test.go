@@ -25,7 +25,7 @@ func sharedCheckpointCursor(t *testing.T, db *DB) checkpointCursor {
 }
 
 func sameCursor(a, b checkpointCursor) bool {
-	return sameOptional(a.previous, b.previous) && sameOptional(a.closed, b.closed)
+	return sameOptional(a.previous, b.previous) && sameOptional(a.closed, b.closed) && sameOptional(a.readAt, b.readAt)
 }
 
 func sameOptional(a, b *string) bool {

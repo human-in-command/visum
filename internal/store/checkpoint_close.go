@@ -10,12 +10,13 @@ import (
 )
 
 type CloseCheckpointResult struct {
-	Point         string
-	Key           string
-	AlreadyClosed bool
-	CursorBefore  *string // UTC ISO, nil when absent
-	CursorAfter   string  // UTC ISO
-	ReportedSends []int64
+	Point           string
+	Key             string
+	AlreadyClosed   bool
+	UsedCurrentTime bool
+	CursorBefore    *string // UTC ISO, nil when absent
+	CursorAfter     string  // UTC ISO
+	ReportedSends   []int64
 }
 
 func closeReportsSQL(unsealedOnly bool) string {
@@ -52,17 +53,16 @@ func (d *DB) CloseCheckpointRead(ctx context.Context, point string, at, now time
 		if err != nil {
 			return err
 		}
-		read := now
-		if readAt != "" {
-			if read, err = core.ParseReadAt(readAt, now, cursor.previous); err != nil {
-				return err
-			}
+		read, usedCurrent, err := core.ResolveCheckpointCloseRead(readAt, cursor.readAt, now, cursor.previous)
+		if err != nil {
+			return err
 		}
 		readISO := core.ToUTCISO(read)
 		if cursor.closed != nil && *cursor.closed == res.Key {
 			res.AlreadyClosed = true
 			return nil
 		}
+		res.UsedCurrentTime = usedCurrent
 		holders, err := cursorHoldersOnConn(ctx, c)
 		if err != nil {
 			return err

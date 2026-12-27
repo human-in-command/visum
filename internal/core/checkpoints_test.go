@@ -340,3 +340,89 @@ func TestArrivedSinceKeepsTheSecondOfTheBaseOnlyOnTheFirstPoint(t *testing.T) {
 		t.Error("a message after the bound is news of every point")
 	}
 }
+
+func TestNextNotedReadAtKeepsOldestValidRead(t *testing.T) {
+	prev := "2026-12-24T09:00:00Z"
+	first := "2026-12-24T10:00:00Z"
+	second := "2026-12-24T10:05:00Z"
+	stale := "2026-12-24T08:59:59Z"
+	future := "2026-12-24T10:05:01Z"
+	junk := "not-a-date"
+
+	cases := []struct {
+		name              string
+		current, previous *string
+		nowISO            string
+		want              string
+	}{
+		{"no noted read yet", nil, &prev, second, second},
+		{"no noted read and no previous", nil, nil, first, first},
+		{"second read keeps older valid", &first, &prev, second, first},
+		{"second read without previous keeps older", &first, nil, second, first},
+		{"current equal to previous stays valid", &prev, &prev, second, prev},
+		{"current equal to now stays valid", &second, &prev, second, second},
+		{"stale current before previous is replaced", &stale, &prev, second, second},
+		{"future current after now is replaced", &future, &prev, second, second},
+		{"unparseable current is replaced", &junk, &prev, second, second},
+		{"unparseable previous falls back to now", &first, &junk, second, second},
+		{"unparseable now returns now unchanged", &first, &prev, junk, junk},
+	}
+	for _, c := range cases {
+		if got := NextNotedReadAt(c.current, c.previous, c.nowISO); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestResolveCheckpointCloseRead(t *testing.T) {
+	prev := "2026-12-24T09:00:00Z"
+	noted := "2026-12-24T10:00:00Z"
+	explicit := "2026-12-24T10:02:00Z"
+	now := mustParseUTC(t, "2026-12-24T10:05:00Z")
+	nowISO := ToUTCISO(now)
+	stale := "2026-12-24T08:59:59Z"
+	future := "2026-12-24T10:05:01Z"
+	junk := "junk"
+
+	cases := []struct {
+		name            string
+		explicit        string
+		noted           *string
+		previous        *string
+		wantISO         string
+		wantUsedCurrent bool
+		wantErr         error
+	}{
+		{"explicit wins over valid noted", explicit, &noted, &prev, explicit, false, nil},
+		{"explicit wins over invalid noted", explicit, &junk, &prev, explicit, false, nil},
+		{"explicit invalid is refused", "bad", &noted, &prev, "", false, ErrReadAtInvalid},
+		{"explicit future is refused", future, &noted, &prev, "", false, ErrReadAtFuture},
+		{"explicit before previous is refused", stale, &noted, &prev, "", false, ErrReadAtBeforePrevious},
+		{"noted used when no explicit", "", &noted, &prev, noted, false, nil},
+		{"noted without previous", "", &noted, nil, noted, false, nil},
+		{"noted equal to previous", "", &prev, &prev, prev, false, nil},
+		{"noted equal to now", "", &nowISO, &prev, nowISO, false, nil},
+		{"no noted falls back to now", "", nil, &prev, nowISO, true, nil},
+		{"no noted and no previous falls back to now", "", nil, nil, nowISO, true, nil},
+		{"stale noted falls back to now", "", &stale, &prev, nowISO, true, nil},
+		{"future noted falls back to now", "", &future, &prev, nowISO, true, nil},
+		{"corrupt noted falls back to now", "", &junk, &prev, nowISO, true, nil},
+	}
+	for _, c := range cases {
+		got, usedCurrent, err := ResolveCheckpointCloseRead(c.explicit, c.noted, now, c.previous)
+		if c.wantErr != nil {
+			if !errors.Is(err, c.wantErr) {
+				t.Errorf("%s: err %v, want %v", c.name, err, c.wantErr)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("%s: unexpected err %v", c.name, err)
+			continue
+		}
+		if ToUTCISO(got) != c.wantISO || usedCurrent != c.wantUsedCurrent {
+			t.Errorf("%s: got (%s, usedCurrent=%v), want (%s, usedCurrent=%v)",
+				c.name, ToUTCISO(got), usedCurrent, c.wantISO, c.wantUsedCurrent)
+		}
+	}
+}

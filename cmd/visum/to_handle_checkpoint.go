@@ -1,9 +1,32 @@
 package main
 
 import (
+	"context"
+
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
+
+func noteCheckpointRead(ctx context.Context, native nativeRead, spaceSet bool, readAtISO string) string {
+	if spaceSet {
+		return ""
+	}
+	if native.db.Reach() != nil || readerKey(native) {
+		holds, err := native.db.HoldsCheckpointCursor(ctx)
+		if err != nil {
+			return native.rt.tr.M("msg.points.read_at_note_failed",
+				core.StringParam("error", err.Error()), core.StringParam("read_at", readAtISO))
+		}
+		if !holds {
+			return ""
+		}
+	}
+	if err := native.db.NoteCheckpointRead(ctx, readAtISO); err != nil {
+		return native.rt.tr.M("msg.points.read_at_note_failed",
+			core.StringParam("error", err.Error()), core.StringParam("read_at", readAtISO))
+	}
+	return ""
+}
 
 // The append order is the reference order.
 func appendCheckpointBlocks(obj *core.OrderedObject, extras *store.CheckpointExtras, native nativeRead) {

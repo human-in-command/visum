@@ -190,7 +190,7 @@ Structured JSON interface for AI agents (see also [skills/visum/SKILL.md](../../
 | Phase | Command | Guarantee |
 |---|---|---|
 | **Session bootstrap** | `visum welcome --json` | Loads role state, active mandates, pending wake-ups, rules, open pre-flights, and `new_since` after an upgrade (records the last welcomed version once; `--short` is pure read). |
-| **Inspect inbox** | `visum to-handle --json` · `visum exchanges --person <person> --json` | Pure read — never mutates database state or marks messages read remotely. |
+| **Inspect inbox** | `visum to-handle --json` · `visum exchanges --person <person> --json` | Pure read — never mutates database state or marks messages read remotely (`to-handle --checkpoint` notes only the read instant for closing, never closes a message). |
 | **Hybrid search** | `visum search "<query>" --json` | Pure read — fuses SQLite FTS5 + local ONNX vectors across memory and exchanges. |
 | **Propose to owner** | `visum propose <message-id> --text "..." --json` | Freezes mode, transitions message to `propose`, awaits the owner's approval. |
 | **Pre-flight & send** | `visum preflight open` → `preflight confirm PF-N` → `send --preflight PF-N [--approval "..."]` | Mandatory SHA-256 binding (text, attachments, calendar), 20-min single-use TTL, live thread & member re-checks. |

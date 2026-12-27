@@ -1079,7 +1079,8 @@ close a checkpoint (a configured time such as 13:00, or current, the default): a
 options:
   -h, --help                  show this help message and exit
   --checkpoint HH:MM|current  checkpoint to close (its id)
-  --read-at ISO               UTC instant the checkpoint was read (`read_at`); default: now
+  --read-at ISO               UTC instant the checkpoint was read (`read_at`); default: the noted
+                              read of `to-handle --checkpoint`, else now
 $ visum checkpoint list --help
 [exit 0]
 usage: visum checkpoint list [-h]
@@ -4588,7 +4589,8 @@ yours or the assistant's; --checkpoint adds the check-in summary
 options:
   -h, --help                    show this help message and exit
   --checkpoint [HH:MM|current]  checkpoint summary: a configured time (13:00) or current (no value);
-                                read-only, `checkpoint close` closes it
+                                notes the read instant for `checkpoint close` and `wakeup close`
+                                (never closes a message)
   --limit LIMIT                 maximum number of results
   --all                         include closed or obsolete items
   --why ID ...                  explain the derived state of these messages (open or not)

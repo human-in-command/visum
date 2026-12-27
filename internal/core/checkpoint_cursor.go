@@ -48,6 +48,40 @@ func ReleasedCheckpointCursor(shared, own *string) (*string, bool) {
 	}
 }
 
+func ReleasedNotedReadAt(shared, own, previous *string) *string {
+	valid := func(v *string) (string, bool) {
+		if v == nil {
+			return "", false
+		}
+		at, err := ParseUTC(*v)
+		if err != nil {
+			return "", false
+		}
+		if previous != nil {
+			before, err := ParseUTC(*previous)
+			if err != nil || at.Before(before) {
+				return "", false
+			}
+		}
+		return ToUTCISO(at), true
+	}
+	s, okS := valid(shared)
+	o, okO := valid(own)
+	switch {
+	case okS && okO:
+		if o < s {
+			return &o
+		}
+		return &s
+	case okS:
+		return &s
+	case okO:
+		return &o
+	default:
+		return nil
+	}
+}
+
 // Point is "" when none is due.
 type OwnCheckpoint struct {
 	Point   string
