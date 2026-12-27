@@ -236,6 +236,19 @@ def main_build_precheck(dirty, head, target):
     return True, None
 
 
+DEFAULT_GO_JOBS = 2
+
+
+def go_jobs(env=None):
+    """Positive GOMAXPROCS from the environment, or DEFAULT_GO_JOBS (2). Pure."""
+    raw = (os.environ if env is None else env).get("GOMAXPROCS", "").strip()
+    try:
+        value = int(raw)
+    except ValueError:
+        return DEFAULT_GO_JOBS
+    return value if value > 0 else DEFAULT_GO_JOBS
+
+
 def binary_plan(source, target, artifact, install_path, installed, wait, locked=True):
     """The ordered steps of a binary update, as sentences ("would ..."), for --dry-run.
 
@@ -247,7 +260,7 @@ def binary_plan(source, target, artifact, install_path, installed, wait, locked=
                   f"would verify the SHA-256 of {artifact} against {SUMS_NAME} "
                   "(refused on a missing entry, a malformed line or a mismatch)"]
     else:
-        steps.append("would build the binary with `go build -trimpath ./cmd/visum` into a temporary file")
+        steps.append(f"would build the binary with `go build -trimpath -p {go_jobs()} ./cmd/visum` into a temporary file")
     steps.append("would run: visum backup" if installed else "would skip the backup (no installed binary yet)")
     steps.append(f"would keep collection passes out (waits {wait} s at most)" if locked
                  else "would not keep collection passes out (no runtime checkout holds the lock files)")
@@ -515,9 +528,11 @@ def update_binary(args, report):
     with tempfile.TemporaryDirectory(prefix="visum-update-") as work:
         if args.main:
             candidate = os.path.join(work, artifact)
-            env = dict(os.environ, CGO_ENABLED="0")
-            code, _, err = run(["go", "build", "-trimpath", "-ldflags", f"-s -w -X main.version=main-{sha[:12]}",
-                                "-o", candidate, "./cmd/visum"], root, env)
+            jobs = go_jobs()
+            env = dict(os.environ, CGO_ENABLED="0", GOMAXPROCS=str(jobs))
+            code, _, err = run(["go", "build", "-trimpath", "-p", str(jobs), "-ldflags",
+                                f"-s -w -X main.version=main-{sha[:12]}", "-o", candidate, "./cmd/visum"],
+                               root, env)
             if code != 0:
                 raise StepFailed(f"go build failed ({code}): {err.strip()[:500]}")
             report["steps"].append("built from the checkout")

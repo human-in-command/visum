@@ -3,8 +3,10 @@
 Pure: only the decision functions are called; no git, no network, no file, no subprocess.
 """
 import importlib.util
+import os
 import unittest
 from pathlib import Path
+from unittest import mock
 
 CHEMIN = Path(__file__).resolve().parent.parent / "tools" / "update_runtime.py"
 _spec = importlib.util.spec_from_file_location("update_runtime", CHEMIN)
@@ -229,10 +231,56 @@ class TestBinaryPlan(unittest.TestCase):
             self.assertTrue(step.startswith("would "))
 
     def test_main_plan_builds_instead_of_downloading(self):
-        text = "\n".join(ur.binary_plan("main", "origin/main", "visum-linux-x86_64", "/b/visum", True, 90))
-        self.assertIn("go build -trimpath", text)
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("GOMAXPROCS", None)
+            text = "\n".join(ur.binary_plan("main", "origin/main", "visum-linux-x86_64", "/b/visum", True, 90))
+        self.assertIn("go build -trimpath -p 2 ./cmd/visum", text)
         self.assertNotIn("download", text)
         self.assertNotIn("SHA-256", text)
+
+        with mock.patch.dict(os.environ, {"GOMAXPROCS": "4"}):
+            text = "\n".join(ur.binary_plan("main", "origin/main", "visum-linux-x86_64", "/b/visum", True, 90))
+        self.assertIn("go build -trimpath -p 4 ./cmd/visum", text)
+
+    def test_go_jobs_defaults_to_two_and_respects_positive_gomaxprocs(self):
+        self.assertEqual(ur.go_jobs({}), 2)
+        for bad in ("", "0", "-3", "abc"):
+            self.assertEqual(ur.go_jobs({"GOMAXPROCS": bad}), 2)
+        self.assertEqual(ur.go_jobs({"GOMAXPROCS": "4"}), 4)
+
+    def test_update_binary_main_caps_p_and_gomaxprocs(self):
+        args = ur.argparse.Namespace(
+            main=True, binary=True, checkout=".", remote="origin", repo="o/r", tag=None,
+            install_path="/b/visum", visum=None, dry_run=False, wait=0, ignore_check=[],
+        )
+        seen = []
+
+        def fake_run(cmd, cwd, env=None):
+            seen.append((cmd, env))
+            return 0, "", ""
+
+        with mock.patch.object(ur, "select_artifact", return_value=("visum-linux-x86_64", None)), \
+             mock.patch.object(ur, "git", side_effect=["/repo", "", "", "abc123456789", "abc123456789"]), \
+             mock.patch.object(ur, "read_ci", return_value=(True, None)), \
+             mock.patch.object(ur, "lock_root", return_value=None), \
+             mock.patch.object(ur, "run", side_effect=fake_run), \
+             mock.patch.object(ur, "must", return_value=""), \
+             mock.patch.object(ur, "stage_and_swap", return_value=False), \
+             mock.patch.object(ur, "binary_version", return_value="1.0.0"), \
+             mock.patch.object(ur.os.path, "isfile", return_value=False):
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("GOMAXPROCS", None)
+                report = {"steps": []}
+                self.assertEqual(ur.update_binary(args, report), 0)
+            self.assertEqual(seen[-1][0][:5], ["go", "build", "-trimpath", "-p", "2"])
+            self.assertEqual(seen[-1][1]["GOMAXPROCS"], "2")
+
+            with mock.patch.object(ur, "git", side_effect=["/repo", "", "", "abc123456789", "abc123456789"]):
+                with mock.patch.dict(os.environ, {"GOMAXPROCS": "4"}):
+                    report = {"steps": []}
+                    self.assertEqual(ur.update_binary(args, report), 0)
+            self.assertEqual(seen[-1][0][:5], ["go", "build", "-trimpath", "-p", "4"])
+            self.assertEqual(seen[-1][1]["GOMAXPROCS"], "4")
 
     def test_first_install_skips_backup_and_previous(self):
         text = "\n".join(ur.binary_plan("release", "v1.0.0", "visum-linux-x86_64", "/b/visum", False, 90, locked=False))

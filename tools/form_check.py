@@ -23,6 +23,7 @@ LIMITS_CONFIG = ".github/golangci-limits.yml"
 MAX_FILE_LINES = 600  # maxFileLines of internal/architecture_test.go
 CORE_DIR = "internal/core/"
 LINT_TIMEOUT = 50  # seconds: the whole check stays under a minute
+DEFAULT_GO_JOBS = 2
 
 ADVICE = {
     "funlen": "split the function: move a step of it into a function of its own",
@@ -103,6 +104,16 @@ def in_root_module(root, path):
     return True
 
 
+def go_jobs(env=None):
+    """Positive GOMAXPROCS from the environment, or DEFAULT_GO_JOBS (2). Pure."""
+    raw = (os.environ if env is None else env).get("GOMAXPROCS", "").strip()
+    try:
+        value = int(raw)
+    except ValueError:
+        return DEFAULT_GO_JOBS
+    return value if value > 0 else DEFAULT_GO_JOBS
+
+
 def lint(root, base, changed, say, which=find_tool, run=subprocess.run):
     """The function limits on the changed packages; [] with one line said when golangci-lint cannot tell."""
     changed = [p for p in changed if in_root_module(root, p)]
@@ -112,13 +123,16 @@ def lint(root, base, changed, say, which=find_tool, run=subprocess.run):
     if not binary:
         say("form check: golangci-lint is not installed, function limits not checked (CI checks them)")
         return []
+    jobs = go_jobs()
     packages = sorted({"./" + os.path.dirname(p) for p in changed})
-    command = [binary, "run", "--color=never", "--allow-parallel-runners", "-c", LIMITS_CONFIG,
+    command = [binary, "run", "--color=never", "--allow-parallel-runners",
+               "--concurrency=" + str(jobs), "-c", LIMITS_CONFIG,
                "--new-from-rev=" + base] + packages
     try:
         # As CI builds: what compiles only elsewhere is not checked there either.
-        done = run(command, cwd=root, env=dict(os.environ, GOOS="linux", CGO_ENABLED="0"), capture_output=True,
-                   encoding="utf-8", errors="replace", timeout=LINT_TIMEOUT)
+        done = run(command, cwd=root,
+                   env=dict(os.environ, GOOS="linux", CGO_ENABLED="0", GOMAXPROCS=str(jobs)),
+                   capture_output=True, encoding="utf-8", errors="replace", timeout=LINT_TIMEOUT)
     except subprocess.TimeoutExpired:
         say("form check: golangci-lint passed %d s, function limits not checked (CI checks them)" % LINT_TIMEOUT)
         return []

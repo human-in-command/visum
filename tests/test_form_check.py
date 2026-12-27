@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("form_check", ROOT / "tools" / "form_check.py")
@@ -110,6 +111,32 @@ class TestCheck(unittest.TestCase):
         self.assertEqual(self.check(which=lambda _: "lint", run=run), 1)
         self.assertIn("--new-from-rev=" + self.base, calls[0])
         self.assertEqual(calls[0][-1], "./internal/core")
+
+    def test_go_jobs_defaults_to_two_and_respects_positive_gomaxprocs(self):
+        self.assertEqual(fc.go_jobs({}), 2)
+        for bad in ("", "0", "-3", "abc"):
+            self.assertEqual(fc.go_jobs({"GOMAXPROCS": bad}), 2)
+        self.assertEqual(fc.go_jobs({"GOMAXPROCS": "4"}), 4)
+
+    def test_lint_caps_concurrency_and_gomaxprocs(self):
+        self.write("internal/core/new.go", "package core\n")
+        self.commit()
+        seen = []
+
+        def run(command, **kwargs):
+            seen.append((command, kwargs["env"]["GOMAXPROCS"]))
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("GOMAXPROCS", None)
+            self.assertEqual(self.check(which=lambda _: "lint", run=run), 0)
+        self.assertIn("--concurrency=2", seen[-1][0])
+        self.assertEqual(seen[-1][1], "2")
+
+        with mock.patch.dict(os.environ, {"GOMAXPROCS": "4"}):
+            self.assertEqual(self.check(which=lambda _: "lint", run=run), 0)
+        self.assertIn("--concurrency=4", seen[-1][0])
+        self.assertEqual(seen[-1][1], "4")
 
     def test_a_folder_with_its_own_go_module_is_left_out_of_the_limits(self):
         self.write("bridges/x/go.mod", "module x\n")
