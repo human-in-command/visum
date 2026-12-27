@@ -25,11 +25,12 @@ const (
 const healthDetailChars = 100
 
 type HealthAlertItem struct {
-	Key     string
-	Account string
-	Reasons []string
-	Fix     string
-	Detail  string
+	Key       string
+	Account   string
+	Reasons   []string
+	Fix       string
+	ErrorCode string
+	Detail    string
 }
 
 type HealthAlertPlan struct {
@@ -60,7 +61,7 @@ func PlanHealthAlerts(report HealthReport, marks map[string]string, now time.Tim
 			continue
 		}
 		if alertDue(marks[a.Account], now) {
-			plan.Send = append(plan.Send, HealthAlertItem{Key: a.Account, Account: a.Account, Reasons: a.Reasons, Fix: a.Fix})
+			plan.Send = append(plan.Send, HealthAlertItem{Key: a.Account, Account: a.Account, Reasons: a.Reasons, Fix: a.Fix, ErrorCode: a.ErrorCode})
 		}
 	}
 	seen[HealthSignalKey] = true
@@ -129,8 +130,12 @@ func healthClause(item HealthAlertItem, tr *Translator) string {
 	for _, reason := range item.Reasons {
 		reasons = append(reasons, tr.T("msg.health.reason."+reason))
 	}
+	fix := item.Fix
+	if IsPhoneCode(item.ErrorCode) {
+		fix = tr.T("msg.health.fix_" + item.ErrorCode)
+	}
 	return tr.T("msg.health.account", StringParam("account", item.Account),
-		StringParam("reasons", strings.Join(reasons, ", ")), StringParam("fix", item.Fix))
+		StringParam("reasons", strings.Join(reasons, ", ")), StringParam("fix", fix))
 }
 
 // Budget in runes; a single clause too long is cut, so the line never exceeds it.
@@ -145,8 +150,32 @@ func healthIncidents(clauses []string, more func(int) string, sep string, budget
 			return text
 		}
 		if n == 1 {
-			return searchRunesPrefix(text, budget)
+			if len(clauses) > 1 {
+				tail := sep + more(len(clauses)-1)
+				if headBudget := budget - utf8.RuneCountInString(tail); headBudget >= 2 {
+					return truncateAlertClause(clauses[0], headBudget) + tail
+				}
+				return truncateAlertClause(more(len(clauses)), budget)
+			}
+			return truncateAlertClause(text, budget)
 		}
 	}
-	return searchRunesPrefix(more(len(clauses)), budget)
+	return truncateAlertClause(more(len(clauses)), budget)
+}
+
+func truncateAlertClause(text string, budget int) string {
+	if budget <= 0 {
+		return ""
+	}
+	if budget == 1 {
+		return "…"
+	}
+	if utf8.RuneCountInString(text) <= budget {
+		return text
+	}
+	prefix := searchRunesPrefix(text, budget-1)
+	if idx := strings.LastIndexAny(prefix, " \t"); idx > 0 {
+		prefix = strings.TrimRight(prefix[:idx], " \t")
+	}
+	return prefix + "…"
 }

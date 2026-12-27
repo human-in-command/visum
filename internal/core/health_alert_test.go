@@ -154,4 +154,46 @@ func TestUnreadableAlertIsDueOnceADay(t *testing.T) {
 	}
 }
 
+func TestHealthAlertTextLocalizesPhoneAlertsAndFitsWithinBudget(t *testing.T) {
+	for _, lang := range []string{"en", "fr"} {
+		tr := mustTranslator(t, lang)
+		for _, code := range []string{"phone_unreachable", "phone_timeout"} {
+			item := HealthAlertItem{
+				Key:       "gmessages-main",
+				Account:   "gmessages-main",
+				Reasons:   []string{HealthReasonFailing},
+				Fix:       "keep the paired phone switched on, connected to the internet, with Google Messages open on it",
+				ErrorCode: code,
+			}
+			text := HealthAlertText([]HealthAlertItem{item}, tr)
+			if n := utf8RuneCount(text); n > wakeupSignalChars {
+				t.Fatalf("%s/%s: alert of %d runes, want <= %d: %q", lang, code, n, wakeupSignalChars, text)
+			}
+			if strings.HasSuffix(text, "…") {
+				t.Fatalf("%s/%s: single phone alert should not be truncated: %q", lang, code, text)
+			}
+			if lang == "fr" && strings.Contains(text, "paired phone") {
+				t.Fatalf("fr/%s: English fix leaked into French alert: %q", code, text)
+			}
+		}
+	}
+}
+
+func TestHealthAlertTextTruncatesOverlongSingleClauseCleanly(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	longSlug := "gmessages-" + strings.Repeat("word ", 50)
+	text := HealthAlertText([]HealthAlertItem{{
+		Key:     longSlug,
+		Account: longSlug,
+		Reasons: []string{HealthReasonFailing},
+		Fix:     "visum connection --state",
+	}}, tr)
+	if n := utf8RuneCount(text); n > wakeupSignalChars {
+		t.Fatalf("alert of %d runes, want <= %d: %q", n, wakeupSignalChars, text)
+	}
+	if !strings.HasSuffix(text, "…") || strings.Contains(text, "wor…") {
+		t.Fatalf("overlong alert must end cleanly with ellipsis: %q", text)
+	}
+}
+
 func utf8RuneCount(s string) int { return len([]rune(s)) }

@@ -898,6 +898,8 @@
   "msg.health.reason.stale": "dernière passe réussie trop ancienne",
   "msg.health.reason.never_collected": "jamais collecté",
   "msg.health.reason.token_invalid": "jeton invalide",
+  "msg.health.fix_phone_unreachable": "vérifier le téléphone et Google Messages",
+  "msg.health.fix_phone_timeout": "vérifier le téléphone et Google Messages, puis réessayer",
   "msg.gap_fill.detail": "messages en retard d'un trou de {channel}, du {from} au {to} (heure locale)",
   "msg.regles.notes_marked_or_sent_by_app": "ce message porte la marque de l'assistant ou a été envoyé par l'application : ce n'est pas le titulaire",
   "msg.regles.notes_no_such_message": "aucun message de ce numéro en base (ni id Graph, ni id de ligne)",
