@@ -3,12 +3,16 @@ package bridge
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"go.mau.fi/mautrix-gmessages/pkg/libgm/gmproto"
 )
 
 func (s *Server) handleListChats(rt *responseTracker, r *http.Request) {
@@ -26,7 +30,7 @@ func (s *Server) handleListChats(rt *responseTracker, r *http.Request) {
 		rt.writeError(http.StatusBadRequest, "invalid_request", err.Error(), true, 0)
 		return
 	}
-	cursor, err := DecodeCursor(q.Get("cursor"))
+	cursor, mirrored, err := decodeListCursor(q.Get("cursor"))
 	if err != nil {
 		rt.writeError(http.StatusBadRequest, "invalid_request", "Invalid pagination cursor.", true, 0)
 		return
@@ -34,34 +38,75 @@ func (s *Server) handleListChats(rt *responseTracker, r *http.Request) {
 
 	ctx, cancel := s.rpcContext(r.Context())
 	defer cancel()
-	resp, err := s.backend.ListConversations(ctx, folder, int64(limit), cursor)
+	var page chatPage
+	mirror := s.backend.ChatMirror()
+	if mirror != nil && folder == gmproto.ListConversationsRequest_INBOX && (cursor == nil || mirrored) {
+		page, err = s.mirroredChats(ctx, mirror, limit, cursor)
+	} else {
+		page, err = s.phoneChats(ctx, folder, limit, cursor)
+	}
 	if err != nil {
 		s.writeReadError(rt, err)
 		return
 	}
-	convs := resp.GetConversations()
-	chats := make([]Chat, 0, len(convs))
-	for _, conv := range convs {
+	chats := make([]Chat, 0, len(page.convs))
+	for _, conv := range page.convs {
 		if conv == nil {
 			continue
 		}
 		s.backend.CacheConversation(conv)
 		chats = append(chats, MapConversation(conv))
 	}
-	nextCursor := EncodeCursor(resp.GetCursor())
 	if len(chats) == 0 {
-		nextCursor = ""
+		page.next, page.changedBelow = "", false
 	}
-	s.phoneSilent.Store(false)
 	rt.writeOK(http.StatusOK, ChatsListResult{
 		Data: chats,
 		Pagination: Pagination{
-			Limit:      limit,
-			Count:      len(chats),
-			HasMore:    nextCursor != "",
-			NextCursor: nextCursor,
+			Limit:        limit,
+			Count:        len(chats),
+			HasMore:      page.next != "",
+			NextCursor:   page.next,
+			ChangedBelow: page.changedBelow,
 		},
 	})
+}
+
+func (s *Server) phoneChats(
+	ctx context.Context, folder gmproto.ListConversationsRequest_Folder, limit int, cursor *gmproto.Cursor,
+) (chatPage, error) {
+	resp, err := s.backend.ListConversations(ctx, folder, int64(limit), cursor)
+	if err != nil {
+		return chatPage{}, err
+	}
+	s.phoneSilent.Store(false)
+	return chatPage{convs: resp.GetConversations(), next: EncodeCursor(resp.GetCursor())}, nil
+}
+
+func (s *Server) mirroredChats(ctx context.Context, mirror *ChatMirror, limit int, after *gmproto.Cursor) (chatPage, error) {
+	mirror.reading.Lock()
+	defer mirror.reading.Unlock()
+	page, state := mirror.page(s.now(), limit, after, false)
+	if state == mirrorStale {
+		if err := mirror.waiting(s.now()); err != nil {
+			return chatPage{}, err
+		}
+		ticket := mirror.begin()
+		resp, err := s.backend.ListConversations(ctx, gmproto.ListConversationsRequest_INBOX, maxListLimit, nil)
+		if err != nil {
+			if !errors.Is(err, context.Canceled) {
+				mirror.readFailed(s.now(), err)
+			}
+			return chatPage{}, err
+		}
+		s.phoneSilent.Store(false)
+		mirror.store(ticket, s.now(), resp)
+		page, state = mirror.page(s.now(), limit, after, true)
+	}
+	if state == mirrorBeyond {
+		return s.phoneChats(ctx, gmproto.ListConversationsRequest_INBOX, limit, mirror.resumeCursor())
+	}
+	return page, nil
 }
 
 func (s *Server) handleGetChat(rt *responseTracker, r *http.Request, convID string) {

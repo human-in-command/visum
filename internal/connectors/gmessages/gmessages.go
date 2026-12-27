@@ -137,7 +137,7 @@ func (c *Connector) getObject(ctx context.Context, apiPath string) (map[string]a
 }
 
 func (c *Connector) paginate(
-	ctx context.Context, apiPath string, base url.Values, maxPages int, stopBefore string,
+	ctx context.Context, apiPath string, base url.Values, maxPages int, stop func(listPage) bool,
 ) (items []map[string]any, truncated bool, err error) {
 	seen := map[string]bool{}
 	cursor := ""
@@ -154,7 +154,7 @@ func (c *Connector) paginate(
 			return nil, false, pageErr
 		}
 		items = append(items, page.items...)
-		if len(page.items) == 0 || pagePassedCutoff(page.items, stopBefore) || !page.hasMore || page.nextCursor == "" || seen[page.nextCursor] {
+		if len(page.items) == 0 || (stop != nil && stop(page)) || !page.hasMore || page.nextCursor == "" || seen[page.nextCursor] {
 			return items, false, nil
 		}
 		if pageNo+1 >= maxPages {
@@ -175,7 +175,13 @@ func pagePassedCutoff(items []map[string]any, stopBefore string) bool {
 }
 
 func (c *Connector) listChats(ctx context.Context, folder string, maxPages int) ([]map[string]any, bool, error) {
-	return c.paginate(ctx, "/chats", url.Values{"folder": {folder}, "limit": {strconv.Itoa(pageSize)}}, maxPages, "")
+	return c.listChatsUntil(ctx, folder, maxPages, nil)
+}
+
+func (c *Connector) listChatsUntil(
+	ctx context.Context, folder string, maxPages int, stop func(listPage) bool,
+) ([]map[string]any, bool, error) {
+	return c.paginate(ctx, "/chats", url.Values{"folder": {folder}, "limit": {strconv.Itoa(pageSize)}}, maxPages, stop)
 }
 
 func (c *Connector) listMessages(
@@ -186,7 +192,9 @@ func (c *Connector) listMessages(
 	if since != "" {
 		base.Set("since", since)
 	}
-	return c.paginate(ctx, "/chats/"+wire.QuotePath(convID)+"/messages", base, maxPages, stopBefore)
+	return c.paginate(ctx, "/chats/"+wire.QuotePath(convID)+"/messages", base, maxPages, func(page listPage) bool {
+		return pagePassedCutoff(page.items, stopBefore)
+	})
 }
 
 // Best effort: a token or limit failure is still the caller's.

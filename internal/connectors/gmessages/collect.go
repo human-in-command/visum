@@ -5,6 +5,7 @@ package gmessages
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -31,6 +32,7 @@ type collectState struct {
 	unknownThreshold string
 	hot              map[string]bool
 	channels         map[string]core.SourceChannel
+	failed           bool
 	order            []string
 	out              core.Collection
 }
@@ -55,13 +57,19 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	for _, ref := range request.HotChats {
 		state.hot[RefPrefix+":"+withoutPrefix(ref)] = true
 	}
-	rawChats, _, err := c.listChats(ctx, "inbox", maxChatPages)
+	full := initial || fullListDue(request.Now, request.Cursors)
+	due := state.dueChats()
+	floor := earliest(due)
+	rawChats, _, err := c.listChatsUntil(ctx, "inbox", maxChatPages, func(page listPage) bool {
+		return !full && reachedKnown(page, prev, floor)
+	})
 	if err != nil {
 		return core.Collection{}, err
 	}
 	if err := c.collectChats(ctx, rawChats, state); err != nil {
 		return core.Collection{}, err
 	}
+	state.settleAbsent(rawChats, due)
 	slices.SortStableFunc(state.out.Messages, func(a, b core.SourceMessage) int {
 		if c := strings.Compare(a.ReceivedAt, b.ReceivedAt); c != 0 {
 			return c
@@ -74,6 +82,12 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	cursors, err := wire.SetChatCursors(request.Cursors, state.next)
 	if err != nil {
 		return core.Collection{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "encode gmessages cursors"}
+	}
+	switch {
+	case state.failed:
+		cursors[fullListKey] = json.RawMessage(`""`)
+	case full:
+		cursors[fullListKey], _ = json.Marshal(request.Now)
 	}
 	state.out.Cursors = cursors
 	if initial {
@@ -173,6 +187,7 @@ func (c *Connector) collectChat(ctx context.Context, raw map[string]any, facts c
 			return err
 		}
 		state.out.Warnings = append(state.out.Warnings, "gmessages "+facts.id+" : "+err.Error())
+		state.failed = true
 		return nil // the cursor of this chat stays where it was; the other chats are still read
 	}
 	if changed {

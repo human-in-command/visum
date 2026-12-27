@@ -14,9 +14,10 @@ import (
 )
 
 type listPage struct {
-	items      []map[string]any
-	hasMore    bool
-	nextCursor string
+	items        []map[string]any
+	hasMore      bool
+	nextCursor   string
+	changedBelow bool
 }
 
 // ok is false for anything else: an unexpected answer is never an empty list.
@@ -59,6 +60,7 @@ func listFromData(data, pagination any, container map[string]any) (listPage, boo
 	if pag, ok := pagination.(map[string]any); ok {
 		page.hasMore = wire.Bool(pag["has_more"])
 		page.nextCursor = wire.String(pag["next_cursor"])
+		page.changedBelow = wire.Bool(pag["changed_below"])
 	}
 	return page, true
 }

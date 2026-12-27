@@ -111,7 +111,7 @@ Les messages plus récents que le curseur de collecte courante sont laissés à 
 
 ## Comportement de la collecte, du lu/non lu et des envois
 
-- **Collecte** : liste les conversations de la boîte de réception (`GET /chats?folder=inbox`, pagination par curseur bornée), puis lit les messages (`GET /chats/{conversation_id}/messages`, pagination par curseur avec `since`) pour les conversations nouvelles ou modifiées. La première passe est un amorçage clos (`sections_initiales = ["chats"]`), sans réveil pour les anciens messages. Les conversations supprimées, indésirables, bloquées ou en corbeille, ainsi que les événements système (tombstones) et messages supprimés, sont écartés. Une conversation en échec avertit et gèle uniquement son propre curseur ; les autres continuent.
+- **Collecte** : liste les conversations de la boîte de réception (`GET /chats?folder=inbox`, pagination par curseur bornée) et s'arrête à la première page qui finit sur une conversation inchangée, sauf si une conversation à relire, ou un changement signalé par le pont, se trouve plus bas ; la première passe, puis une passe par heure, liste tout, de même que chaque passe tant que les messages d'une conversation échouent à la lecture. Elle lit ensuite les messages (`GET /chats/{conversation_id}/messages`, pagination par curseur avec `since`) pour les conversations nouvelles ou modifiées. La première passe est un amorçage clos (`sections_initiales = ["chats"]`), sans réveil pour les anciens messages. Les conversations supprimées, indésirables, bloquées ou en corbeille, ainsi que les événements système (tombstones) et messages supprimés, sont écartés. Une conversation en échec avertit et gèle uniquement son propre curseur ; les autres continuent.
 - **État lu/non lu (`source_read` / `source_unread`)** : collecté sans jamais marquer les conversations comme lues sur le téléphone (aucune route `GET` n’appelle `POST /chats/{id}/read`). Quand le titulaire lit une conversation sur le téléphone ou la marque non lue, Visum met à jour cet état (visible dans `visum to-handle`, `visum wakeup show N`, `visum context message ID` et `visum message show ID --json`) sans clore le message automatiquement : avoir lu un message est un fait, pas une réponse.
 - **Messages envoyés depuis le téléphone** (`is_from_me`) : collectés comme ceux du titulaire (`de_titulaire = 1`, `emetteur = "titulaire"`), clos comme messages du titulaire sans réveiller l’agent, et reconnus comme réponses couvrant les messages entrants précédents.
 - **Attribution des auteurs et noms de contacts** : par identifiant, jamais par nom affiché : le numéro E.164 quand l’expéditeur en a un (`internal/core/memory_phone.go`), sinon l’identifiant nettoyé lui-même comme identifiant de messagerie (`gm:<id>`). Aucun expéditeur n’est trié d’après sa forme ([#355](https://github.com/human-in-command/visum/issues/355)) : un numéro court, un expéditeur alphanumérique ou un numéro vert reçoit une fiche créée `human` comme les autres ; l’agent propose les fiches qui ressemblent à des services et vous décidez (voir plus bas). Quand le téléphone connaît le nom du contact (`participants[].name` / `first_name`, ou `chat.name` sur un chat 1-à-1 s’il ne s’agit pas d’un numéro brut), ce nom est repris sur la fiche tandis que le rattachement d’identité reste strictement sur l’identifiant.
@@ -121,6 +121,21 @@ Les messages plus récents que le curseur de collecte courante sont laissés à 
   - `202 Accepted` (`pending: true`, `message_id: null`), `5xx`, délai dépassé ou coupure réseau lèvent `ErreurEnvoiIncertain` (`write_uncertain`, sortie `4`), verrouillant la réservation pour empêcher tout double envoi ; vérifier sur le téléphone puis trancher avec `visum delivery uncertain` / `visum delivery resolve`.
   - Les réponses `4xx` sont des échecs certains (`401` -> sortie `7`, `429` -> sortie `8`).
 - **Non pris en charge**, refusé de façon classée : opérations mail, réactions, images en ligne et création de nouveaux groupes. Les groupes MMS/RCS existants sont collectés et acceptent les réponses comme n’importe quel autre chat.
+
+## Batterie du téléphone : ce qui le réveille
+
+Chaque demande du pont au téléphone le réveille. Le pont `0.2.0` ou plus récent garde la liste de la boîte de réception en mémoire, la tient à jour avec les événements en direct de la session appairée, et répond à `GET /chats` depuis cette mémoire. Il relit la liste sur le téléphone au démarrage, quand des événements ont pu être manqués (liaison perdue ou rétablie, téléphone muet ou revenu, présence navigateur prise par une autre session, fin d'une synchronisation de la base du téléphone), et au moins une fois par heure. Il ne sert jamais l'ancienne liste quand cette relecture échoue : la demande échoue, et les essais suivants sont espacés de 1, 2, 4, 8 puis 15 minutes tant que ni le téléphone ni la liaison ne donnent signe de vie. Le signal de liaison du protocole passe d'un par minute à un toutes les 15 minutes.
+
+**Recompiler et réinstaller le pont pour en profiter** : il se compile et s'installe à part de Visum, donc mettre Visum à jour ne le met pas à jour.
+
+```bash
+cd bridges/gmessages
+CGO_ENABLED=0 go build -o visum-gmessages-bridge ./cmd/visum-gmessages-bridge
+```
+
+Remplacer le binaire installé, relancer `visum-gmessages-bridge serve` (sans nouvel appairage), et vérifier que `bridge_version` dans `visum connection` vaut `0.2.0` ou plus ; le pont `0.1.0` n'en annonce aucune.
+
+Les deux moitiés se mettent à jour dans l'ordre qu'on veut. Un Visum à jour avec un pont `0.1.0` demande déjà au téléphone une page par minute au lieu de cinq. Un Visum plus ancien avec un pont à jour reçoit ses réponses depuis la mémoire.
 
 ## Numéros & routage
 
@@ -163,4 +178,6 @@ visum person merge <new-slug> <raw-number-ref>
 
 ## Limites connues
 
+- **Lu/non lu vu en retard** : la bibliothèque du protocole jette les événements de conversation rejoués quand son flux d'écoute se rouvre. Une conversation lue ou marquée non lue sur le téléphone dans ce court instant apparaît à la relecture suivante de la liste, en une heure au plus. Avec le pont `0.1.0`, ou au-delà des 200 conversations les plus récentes, le même délai vaut pour un lu/non lu changé sur une ancienne conversation.
+- **Téléphone éteint** : avec le signal toutes les 15 minutes, le pont peut mettre environ 23 minutes à signaler un téléphone qui ne répond plus (environ 8 auparavant). D'ici là, il répond avec la liste qu'il avait.
 - **Messages en retard** : chaque lecture d'une conversation repart 72 heures avant son curseur, pour un message livré en retard ; ce qui est déjà en base n'est pas ajouté deux fois. Une conversation que la liste dit inchangée est quand même relue : toutes les heures tant que son dernier message a moins de 24 heures, pour qu'un message en retard arrive en une heure environ ; une fois par jour tant qu'il a moins de 72 heures ; une conversation plus ancienne le reçoit avec son message suivant. **Définitivement perdu** : un message en retard de plus de 72 heures, et un message daté avant la première passe ou avant la mise à jour qui a ajouté cette marge.

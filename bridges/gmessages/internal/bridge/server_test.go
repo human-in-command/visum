@@ -33,6 +33,7 @@ type fakeBackend struct {
 	downloadMediaFn func(context.Context, string, []byte) (io.ReadCloser, error)
 	fullImageFn     func(context.Context, string, string) (*gmproto.Message, error)
 
+	mirror        *ChatMirror
 	sendCalls     int
 	markReadCalls int
 	lastSendReq   *gmproto.SendMessageRequest
@@ -84,6 +85,8 @@ func (f *fakeBackend) Status() StatusResult {
 	defer f.mu.Unlock()
 	return f.status
 }
+
+func (f *fakeBackend) ChatMirror() *ChatMirror { return f.mirror }
 
 func (f *fakeBackend) ListConversations(ctx context.Context, folder gmproto.ListConversationsRequest_Folder, limit int64, cursor *gmproto.Cursor) (*gmproto.ListConversationsResponse, error) {
 	if f.listConvsFn != nil {

@@ -76,6 +76,7 @@ type Backend interface {
 	CacheConversation(conv *gmproto.Conversation)
 	RememberMedia(descriptors []MediaDescriptor)
 	LookupMedia(key MediaKey) (MediaDescriptor, bool)
+	ChatMirror() *ChatMirror
 	RegisterEchoWaiter(tmpID string) (<-chan *gmproto.Message, func())
 }
 
@@ -145,6 +146,8 @@ type LiveBackend struct {
 
 	echoMu      sync.Mutex
 	echoWaiters map[string]chan *gmproto.Message
+
+	chats *ChatMirror
 }
 
 // A missing session file starts the bridge unpaired: GET /status says paired=false, data routes answer 401 session_unpaired.
@@ -159,6 +162,7 @@ func NewLiveBackend(sessionPath string, readOnly bool, logger *SafeLogger) (*Liv
 		convCache:       make(map[string]*gmproto.Conversation),
 		mediaCache:      make(map[MediaKey]MediaDescriptor),
 		echoWaiters:     make(map[string]chan *gmproto.Message),
+		chats:           NewChatMirror(),
 	}
 	if sessionPath == "" {
 		return b, nil
@@ -184,6 +188,7 @@ func NewLiveBackend(sessionPath string, readOnly bool, logger *SafeLogger) (*Liv
 	// zerolog.Nop(): libgm never logs message content, phone numbers, cookies or keys.
 	cli := libgm.NewClient(ad, nil, zerolog.Nop(), NewLibGMHTTPSettings())
 	cli.SetEventHandler(b.handleEvent)
+	cli.SetPingInterval(phonePingInterval)
 	b.cli = cli
 	b.paired = true
 	logger.Event("session_loaded", "")

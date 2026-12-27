@@ -3,6 +3,7 @@ package bridge
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -125,8 +126,48 @@ func (b *LiveBackend) handleUserAlert(evt *gmproto.UserAlertEvent, now time.Time
 	}
 }
 
+var alertsAfterGap = []gmproto.AlertType{
+	gmproto.AlertType_BROWSER_ACTIVE,
+	gmproto.AlertType_BROWSER_INACTIVE,
+	gmproto.AlertType_BROWSER_INACTIVE_FROM_TIMEOUT,
+	gmproto.AlertType_BROWSER_INACTIVE_FROM_INACTIVITY,
+	gmproto.AlertType_MOBILE_DATABASE_SYNC_COMPLETE,
+	gmproto.AlertType_MOBILE_DATABASE_PARTIAL_SYNC_COMPLETED,
+	gmproto.AlertType_BR_MESSAGE_RESTORE_COMPLETED,
+}
+
+func leavesGap(rawEvt any) bool {
+	switch evt := rawEvt.(type) {
+	case *events.ListenFatalError, *events.ListenTemporaryError, *events.ListenRecovered,
+		*events.PhoneNotResponding, *events.PhoneRespondingAgain, *events.NoDataReceived,
+		*events.HackySetActiveMayFail, *events.PingFailed, *events.AccountChange:
+		return true
+	case *gmproto.UserAlertEvent:
+		return slices.Contains(alertsAfterGap, evt.GetAlertType())
+	default:
+		return false
+	}
+}
+
+func provesReachable(rawEvt any) bool {
+	switch evt := rawEvt.(type) {
+	case *events.ListenRecovered, *events.PhoneRespondingAgain:
+		return true
+	case *gmproto.UserAlertEvent:
+		return evt.GetAlertType() == gmproto.AlertType_BROWSER_ACTIVE
+	default:
+		return false
+	}
+}
+
 func (b *LiveBackend) handleEvent(rawEvt any) {
 	now := time.Now().UTC()
+	if leavesGap(rawEvt) {
+		b.chats.Invalidate()
+	}
+	if provesReachable(rawEvt) {
+		b.chats.Reachable()
+	}
 	switch evt := rawEvt.(type) {
 	case *events.AuthTokenRefreshed:
 		b.mu.Lock()
@@ -224,12 +265,14 @@ func (b *LiveBackend) handleEvent(rawEvt any) {
 		b.mu.Lock()
 		b.lastEventAt = now
 		b.mu.Unlock()
+		b.chats.ApplyConversation(evt, now)
 		b.CacheConversation(evt)
 	case *libgm.WrappedMessage:
 		b.mu.Lock()
 		b.lastEventAt = now
 		b.mu.Unlock()
 		if evt != nil && evt.Message != nil {
+			b.chats.ApplyMessage(evt.GetConversationID(), evt.GetMessageID(), evt.GetTimestamp())
 			b.deliverEcho(evt.Message)
 		}
 	}

@@ -161,6 +161,8 @@ func (b *LiveBackend) ResolveSIMPayload(conv *gmproto.Conversation) *gmproto.SIM
 	return nil
 }
 
+func (b *LiveBackend) ChatMirror() *ChatMirror { return b.chats }
+
 func (b *LiveBackend) CacheConversation(conv *gmproto.Conversation) {
 	if conv == nil {
 		return

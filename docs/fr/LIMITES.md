@@ -63,7 +63,7 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
 - **IMAP / SMTP n’a pas encore été essayé sur une boîte hébergée** : essayé de bout en bout contre un serveur local Dovecot + Postfix seulement. Il démarre en mode brouillon ([CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md)).
 - **SMS (`sms_gateway`)** : SMS classiques seulement (désactivez les chats RCS sur le téléphone), et les SMS tapés à la main sur le téléphone ne remontent pas ([CONNECTEUR_SMS.md](CONNECTEUR_SMS.md)).
 - **WhatsApp (`whatsapp`)** : GOWA est un client non officiel, hors des conditions de Meta ; un numéro appairé peut donc être restreint. L’historique ne va pas plus loin que ce que GOWA a stocké ([CONNECTEUR_WHATSAPP.md](CONNECTEUR_WHATSAPP.md)).
-- **Google Messages (`gmessages`)** : le pont est un client non officiel de Google Messages pour le web ; Google peut changer le protocole ou révoquer l’appairage. L’historique ne va pas plus loin que ce que la session appairée donne au pont ([CONNECTEUR_GMESSAGES.md](CONNECTEUR_GMESSAGES.md)).
+- **Google Messages (`gmessages`)** : le pont est un client non officiel de Google Messages pour le web ; Google peut changer le protocole ou révoquer l’appairage. L’historique ne va pas plus loin que ce que la session appairée donne au pont ; un lu/non lu changé sur le téléphone peut apparaître avec une heure de retard, et un téléphone qui ne répond plus met jusqu’à environ 23 minutes à être signalé ([CONNECTEUR_GMESSAGES.md](CONNECTEUR_GMESSAGES.md)).
 
 ## Maturité
 
