@@ -271,10 +271,9 @@ func searchVerb(native nativeRead, v *leafValues, internal string, wantJSON bool
 	rankingSeconds := math.Round(time.Since(started).Seconds()*100) / 100
 	warnings := q.warnings
 	if answer.Semantic == "unavailable" {
-		reason := searchSemanticReason(native, settings, answer, engineInitErr)
+		reason, warning := searchSemanticNotice(native, settings, answer, engineInitErr)
 		answer.SemanticReason = &reason
-		warnings = append(warnings, native.rt.tr.T("msg.services_recherche.lexical_only", //nolint:misspell // internal message key
-			core.StringParam("raison", reason)))
+		warnings = append(warnings, warning)
 	}
 	echoes, err := searchEchoesForResults(ctx, native.db, answer.Results)
 	if err != nil {
@@ -414,22 +413,27 @@ func parseSlashDate(text string) (int, int, int, bool) {
 	return values[0], values[1], year, true
 }
 
-func searchSemanticReason(native nativeRead, settings onnx.Settings, answer store.SearchAnswer, initErr error) string {
-	tr := native.rt.tr
-	count, err := native.db.SearchEmbeddingCount(context.Background(), settings.Model)
-	if err == nil && count == 0 {
-		return tr.T("msg.services_recherche.empty_index") //nolint:misspell // internal message key
-	}
-	if missing := onnx.MissingFiles(settings); len(missing) > 0 {
-		return tr.T("msg.embeddings.not_installed_missing", core.StringParam("missing", strings.Join(missing, "; "))) //nolint:misspell // internal message key and param name
+func searchSemanticNotice(native nativeRead, settings onnx.Settings, answer store.SearchAnswer, initErr error) (string, string) {
+	count, countErr := native.db.SearchEmbeddingCount(context.Background(), settings.Model)
+	return searchSemanticFallback(native.rt.tr, onnx.MissingFiles(settings), count, countErr, answer.SemanticReason, initErr)
+}
+
+func searchSemanticFallback(tr *core.Translator, missing []string, count int64, countErr error, answerReason *string, initErr error) (reason, warning string) {
+	if len(missing) > 0 {
+		return tr.T("msg.embeddings.not_installed"), tr.T("msg.services_recherche.lexical_optional") //nolint:misspell // internal message key
 	}
 	if initErr != nil {
-		return initErr.Error()
+		reason = initErr.Error()
+		return reason, tr.T("msg.services_recherche.lexical_only", core.StringParam("raison", reason)) //nolint:misspell // internal message key
 	}
-	if answer.SemanticReason != nil {
-		return *answer.SemanticReason
+	if countErr == nil && count == 0 {
+		return tr.T("msg.services_recherche.empty_index"), tr.T("msg.services_recherche.lexical_not_indexed") //nolint:misspell // internal message key
 	}
-	return tr.T("msg.embeddings.not_installed") //nolint:misspell // internal message key
+	if answerReason != nil && *answerReason != "" {
+		reason = *answerReason
+		return reason, tr.T("msg.services_recherche.lexical_only", core.StringParam("raison", reason)) //nolint:misspell // internal message key
+	}
+	return tr.T("msg.embeddings.not_installed"), tr.T("msg.services_recherche.lexical_optional") //nolint:misspell // internal message key
 }
 
 func searchFailure(native nativeRead, internal string, err error, wantJSON bool, stdout, stderr io.Writer) int {

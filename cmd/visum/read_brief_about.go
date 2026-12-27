@@ -44,9 +44,8 @@ func briefAboutVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	}
 	warnings := []string{}
 	if result.SemanticOff {
-		reason := searchSemanticReason(native, settings, store.SearchAnswer{SemanticReason: result.SemanticReason}, initErr)
-		warnings = append(warnings, native.rt.tr.T("msg.services_recherche.lexical_only", //nolint:misspell // internal message key
-			core.StringParam("raison", reason)))
+		_, warning := searchSemanticNotice(native, settings, store.SearchAnswer{SemanticReason: result.SemanticReason}, initErr)
+		warnings = append(warnings, warning)
 	}
 	if wantJSON {
 		return succeed(native, internal, briefAboutValue(result, space == nil, native), warnings, wantJSON, stdout, stderr)

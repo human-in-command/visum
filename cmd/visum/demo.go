@@ -111,14 +111,7 @@ func createDemo(rt runtimeConfig, folder string, force, twoSpaces bool) (core.Va
 
 	usage := rt.tr.T("msg.demo.usage",
 		core.StringParam("prog", rt.prog), core.StringParam("db", target))
-	tries := []string{
-		fmt.Sprintf("%s --db %s to-handle", rt.prog, target),
-		fmt.Sprintf("%s --db %s context message %d", rt.prog, target, demoRequestMessageID),
-		fmt.Sprintf("%s --db %s proposal show %d", rt.prog, target, proposalID),
-	}
-	if twoSpaces {
-		tries = append(tries, demoKeyCommands(rt.prog, target)...)
-	}
+	tries := demoTryCommands(rt.prog, target, proposalID, twoSpaces)
 	tryItems := make([]core.Value, len(tries))
 	for i, line := range tries {
 		tryItems[i] = core.StringValue(line)
@@ -180,4 +173,16 @@ func demoCommandDecl() commandDecl {
 		{flag: "--receive", dest: "receive", kind: optText, help: "arg.demo.receive", metavar: "ACCOUNT"},
 		{flag: "--text", dest: "text", kind: optText, help: "arg.demo.text"},
 	}}
+}
+
+func demoTryCommands(prog, target string, proposalID int64, twoSpaces bool) []string {
+	tries := []string{
+		fmt.Sprintf("%s --db %s brief --today", prog, target),
+		fmt.Sprintf("%s --db %s context message %d", prog, target, demoRequestMessageID),
+		fmt.Sprintf("%s --db %s proposal show %d", prog, target, proposalID),
+	}
+	if twoSpaces {
+		tries = append(tries, demoKeyCommands(prog, target)...)
+	}
+	return tries
 }

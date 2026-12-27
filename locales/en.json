@@ -2106,6 +2106,8 @@
   "regle.envoi_unique": "single send",
   "msg.services_recherche.nothing_found": "nothing found: a search reads the text of what was collected; to find a person by name, `{prog} person search NAME`",
   "msg.services_recherche.lexical_only": "semantic search unavailable ({raison}): exact-word results only (FTS5)",
+  "msg.services_recherche.lexical_optional": "exact-word search used (optional semantic search not installed; `{prog} search install` to add it)",
+  "msg.services_recherche.lexical_not_indexed": "exact-word search used (semantic index not built yet; `{prog} search index`)",
   "msg.coffre.file_imported": "{fichier} moved into the database and renamed {cible}; delete that copy once everything works",
   "msg.coffre.file_imported_not_renamed": "{fichier} moved into the database but could not be renamed: delete it by hand",
   "msg.coffre.settings_prompt": "Type KEY=VALUE lines (hidden), then an empty line to finish.",

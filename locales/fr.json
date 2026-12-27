@@ -2106,6 +2106,8 @@
   "regle.envoi_unique": "envoi unique",
   "msg.services_recherche.nothing_found": "rien trouvé : une recherche lit le texte de ce qui a été collecté ; pour trouver une personne par son nom, `{prog} person search NAME`",
   "msg.services_recherche.lexical_only": "recherche sémantique indisponible ({raison}) : résultats par mots exacts seulement (FTS5)",
+  "msg.services_recherche.lexical_optional": "recherche par mots exacts utilisée (recherche sémantique optionnelle non installée ; `{prog} search install` pour l'ajouter)",
+  "msg.services_recherche.lexical_not_indexed": "recherche par mots exacts utilisée (index sémantique pas encore construit ; `{prog} search index`)",
   "msg.coffre.file_imported": "{fichier} versé dans la base et renommé {cible} ; supprimer cette copie une fois tout vérifié",
   "msg.coffre.file_imported_not_renamed": "{fichier} versé dans la base mais impossible à renommer : le supprimer à la main",
   "msg.coffre.settings_prompt": "Saisir des lignes CLE=VALEUR (masquées), puis une ligne vide pour finir.",
