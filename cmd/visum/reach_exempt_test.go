@@ -45,6 +45,9 @@ var reachExempt = map[string][]string{
 		"client-key subscribe", "client-key unsubscribe", "client-key wake", "connection", "health", "setting list", "setting reset", "setting set", "wakeup test",
 	},
 	"opens no data of the owner itself: the calls it carries pass the gate": {"demo", "help", "mcp", "serve"},
+	"welcome review items belong to the whole installation and are not shown to scoped client keys": {
+		"review ignore", "review reset",
+	},
 }
 
 func TestEveryLeafHonoursAReachOrIsExemptWithAReason(t *testing.T) {

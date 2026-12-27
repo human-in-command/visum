@@ -7706,6 +7706,59 @@
     }
    ]
   },
+  "review": {
+   "description": {
+    "key": "grp.revoir"
+   },
+   "kind": "group",
+   "verbs": {
+    "ignore": {
+     "key": "cmd.revoir ignorer"
+    },
+    "reset": {
+     "key": "cmd.revoir reinitialiser"
+    }
+   }
+  },
+  "review ignore": {
+   "description": {
+    "key": "cmd.revoir ignorer"
+   },
+   "kind": "leaf",
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.revoir ignorer.kind"
+     },
+     "name": "kind",
+     "required": true
+    }
+   ]
+  },
+  "review reset": {
+   "description": {
+    "key": "cmd.revoir reinitialiser"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--all"
+     ],
+     "help": {
+      "key": "arg.revoir reinitialiser.tous"
+     }
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.revoir reinitialiser.kind"
+     },
+     "name": "kind"
+    }
+   ]
+  },
   "route": {
    "description": {
     "key": "cmd.router"

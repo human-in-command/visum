@@ -47,9 +47,6 @@ func welcomeNews(result store.WelcomeResult, native nativeRead, short bool) (cor
 		return core.StringValue(line), true
 	}
 	section, present := core.NewsSection(tr, seen, installed, titles, hasTitles, "", core.NewsLineLimit)
-	if present {
-		attachWelcomeReview(&section, result, native)
-	}
 	return section, present
 }
 
@@ -85,17 +82,17 @@ func welcomeMissingCommands(conf core.Config) []core.ReviewCommand {
 	return missing
 }
 
-func attachWelcomeReview(section *core.Value, result store.WelcomeResult, native nativeRead) {
-	if native.db.Reach() != nil || section.Kind != core.ValueObject {
-		return
+func welcomeReviewBlock(result store.WelcomeResult, native nativeRead, short bool) (core.Value, bool) {
+	if short || native.db.Reach() != nil {
+		return core.Value{}, false
 	}
 	facts := result.Review
 	facts.MissingCommands = welcomeMissingCommands(native.conf)
-	items := core.WelcomeReviewList(native.rt.tr, facts)
+	items := core.WelcomeReviewListFiltered(native.rt.tr, facts, core.NormalizeVersion(version), result.ReviewDismissed)
 	if len(items) == 0 {
-		return
+		return core.Value{}, false
 	}
-	section.Object.Set("a_revoir", core.ListValue(items)) //nolint:misspell // internal key, translated at the boundary
+	return core.ListValue(items), true
 }
 
 func welcomeGitTitles(seen, installed string) ([]string, bool) {

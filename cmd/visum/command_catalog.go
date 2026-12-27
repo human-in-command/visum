@@ -291,6 +291,8 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "repo show", verb: repoShowLeaf, class: core.ClassRead, effect: effectRead},
 
 		{path: "report deliveries", verb: reportDeliveriesLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "review ignore", verb: reviewIgnoreLeaf, class: core.ClassDraft, effect: effectLocal},
+		{path: "review reset", verb: reviewResetLeaf, class: core.ClassDraft, effect: effectLocal},
 		{path: "route", verb: routeLeaf, class: core.ClassRead, effect: effectRead},
 
 		{path: "routing coverage", verb: routingCoverageLeaf, class: core.ClassRead, effect: effectRead},

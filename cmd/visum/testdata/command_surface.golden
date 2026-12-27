@@ -23,6 +23,7 @@ Objects, in the order of a day (`visum <object> --help` lists the verbs of one):
 
 Start here:
   welcome               what a new session reads first: role, mandates, wake-ups, rules
+  review                set aside or restore upgrade review items shown in welcome
   to-handle             the conversations that need the owner, in sections
   brief                 the briefing: what is left to do, where a client or topic stands
   state                 application status: collection, auto mode, phase, database
@@ -92,7 +93,7 @@ Setup and tools:
   report                reports to the owner on what was sent automatically
 $ visum nope
 [exit 2]
-visum: error: argument <object> [verb]: invalid choice: 'nope' (choose from agenda, approval, attachment, auto, backup, brief, candidates, case, channel, checkpoint, client-key, collect, collection, connection, context, delivery, demo, exchanges, follow, group, health, help, learning, link, log, mail, mandate, mcp, message, mode, note, person, phase, preflight, proposal, propose, react, reading, register, repo, report, route, routing, rule, search, send, serve, setting, space, state, style, to-handle, topic, wakeup, watch, welcome)
+visum: error: argument <object> [verb]: invalid choice: 'nope' (choose from agenda, approval, attachment, auto, backup, brief, candidates, case, channel, checkpoint, client-key, collect, collection, connection, context, delivery, demo, exchanges, follow, group, health, help, learning, link, log, mail, mandate, mcp, message, mode, note, person, phase, preflight, proposal, propose, react, reading, register, repo, report, review, route, routing, rule, search, send, serve, setting, space, state, style, to-handle, topic, wakeup, watch, welcome)
   fix: `visum --help`, `visum <object> <verb> --help`
 $ visum --nope
 [exit 2]
@@ -108,7 +109,7 @@ $ visum --json nope
   "exit": 2,
   "family": "usage",
   "message": "Invalid arguments or command.",
-  "reason": "argument <object> [verb]: invalid choice: 'nope' (choose from agenda, approval, attachment, auto, backup, brief, candidates, case, channel, checkpoint, client-key, collect, collection, connection, context, delivery, demo, exchanges, follow, group, health, help, learning, link, log, mail, mandate, mcp, message, mode, note, person, phase, preflight, proposal, propose, react, reading, register, repo, report, route, routing, rule, search, send, serve, setting, space, state, style, to-handle, topic, wakeup, watch, welcome)",
+  "reason": "argument <object> [verb]: invalid choice: 'nope' (choose from agenda, approval, attachment, auto, backup, brief, candidates, case, channel, checkpoint, client-key, collect, collection, connection, context, delivery, demo, exchanges, follow, group, health, help, learning, link, log, mail, mandate, mcp, message, mode, note, person, phase, preflight, proposal, propose, react, reading, register, repo, report, review, route, routing, rule, search, send, serve, setting, space, state, style, to-handle, topic, wakeup, watch, welcome)",
   "fix": "`visum --help`, `visum <object> <verb> --help`"
  }
 }
@@ -3993,6 +3994,68 @@ automatic sends not yet reported to the owner, marked as reported (daily check-i
 options:
   -h, --help            show this help message and exit
   --reading             do not mark them as reported
+$ visum review --help
+[exit 0]
+usage: visum review [-h] <verb> ...
+
+set aside or restore upgrade review items shown in welcome
+
+positional arguments:
+  <verb>
+  ignore                set aside a welcome review item until the next version
+  reset                 show a dismissed welcome review item again (or all of them with --all)
+
+options:
+  -h, --help            show this help message and exit
+$ visum review
+[exit 2]
+visum: error: the following arguments are required: <verb>
+  fix: `visum --help`, `visum <object> <verb> --help`
+Verbs of `review`:
+  ignore                set aside a welcome review item until the next version
+  reset                 show a dismissed welcome review item again (or all of them with --all)
+$ visum review nope
+[exit 2]
+visum: error: argument <verb>: invalid choice: 'nope' (choose from ignore, reset)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json review nope
+[exit 2]
+{
+ "ok": false,
+ "command": "review",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from ignore, reset)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum review ignore --help
+[exit 0]
+usage: visum review ignore [-h] kind
+
+set aside a welcome review item until the next version
+
+positional arguments:
+  kind                  review kind (follow_to_confirm, mail_fields_missing, mandate_to_verify,
+                        command_missing)
+
+options:
+  -h, --help            show this help message and exit
+$ visum review reset --help
+[exit 0]
+usage: visum review reset [-h] [--all] [kind]
+
+show a dismissed welcome review item again (or all of them with --all)
+
+positional arguments:
+  kind                  review kind to show again
+
+options:
+  -h, --help            show this help message and exit
+  --all                 reset all dismissed review items
 $ visum route --help
 [exit 0]
 usage: visum route [-h] [--person PERSON] [--topic TOPIC] [--message MESSAGE] [--text TEXT]

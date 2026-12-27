@@ -3062,5 +3062,17 @@
   "arg.demo.dir": "dossier de demo.db (par défaut : ./visum-demo)",
   "arg.watch.force": "exécute même hors des heures actives",
   "warn.config.levels_differ": "{chemin} : les comptes {accounts} partagent une connexion {connector} et ne disent pas les mêmes niveaux : le plus étroit vaut pour tous ({levels})",
-  "warn.config.provider_absent": "[compte.{compte}] sans provider dans {chemin} : lu comme Microsoft 365 (lecture héritée) ; ajoutez provider = m365 pour le dire"
+  "warn.config.provider_absent": "[compte.{compte}] sans provider dans {chemin} : lu comme Microsoft 365 (lecture héritée) ; ajoutez provider = m365 pour le dire",
+  "grp.revoir": "écarter ou réafficher les points de revue de version dans welcome",
+  "cmd.revoir ignorer": "Écarte un point de revue dans welcome jusqu'à la prochaine version.",
+  "cmd.revoir reinitialiser": "Réaffiche un point de revue écarté dans welcome (ou tous avec --all).",
+  "arg.revoir ignorer.kind": "type de revue (follow_to_confirm, mail_fields_missing, mandate_to_verify, command_missing)",
+  "arg.revoir reinitialiser.kind": "type de revue à réafficher",
+  "arg.revoir reinitialiser.tous": "réinitialiser tous les points de revue écartés",
+  "msg.revue.invalid_kind": "type de revue inconnu « {kind} » (attendu : {kinds})",
+  "msg.revue.reset_scope": "indiquer soit un type de revue soit --all (ni les deux ni aucun)",
+  "msg.revue.ignored": "« {kind} » écarté jusqu'à la prochaine version après {version} ; lancer `{reset}` pour le revoir",
+  "msg.revue.reset_one": "« {kind} » sera réaffiché dans `{prog} welcome` s'il reste applicable",
+  "msg.revue.reset_none": "« {kind} » n'était pas écarté",
+  "msg.revue.reset_all": "{n} point(s) de revue réaffiché(s)"
 }

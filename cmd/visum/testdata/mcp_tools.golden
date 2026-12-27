@@ -5033,6 +5033,40 @@ automatic sends not yet reported to the owner, marked as reported (daily check-i
  },
  "additionalProperties": false
 }
+review_ignore: visum review ignore [review ignore]
+set aside a welcome review item until the next version
+ kind flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "kind": {
+   "type": "string",
+   "description": "review kind (follow_to_confirm, mail_fields_missing, mandate_to_verify, command_missing)"
+  }
+ },
+ "required": [
+  "kind"
+ ],
+ "additionalProperties": false
+}
+review_reset: visum review reset [review reset]
+show a dismissed welcome review item again (or all of them with --all)
+ all flag="--all" kind=0 variadic=false optional=false required=false
+ kind flag="" kind=2 variadic=false optional=false required=false
+{
+ "type": "object",
+ "properties": {
+  "all": {
+   "type": "boolean",
+   "description": "reset all dismissed review items"
+  },
+  "kind": {
+   "type": "string",
+   "description": "review kind to show again"
+  }
+ },
+ "additionalProperties": false
+}
 route: visum route [route]
 who handles a topic, person, message or text: repository, machines, agent (DATA only, never a launch command)
  person flag="--person" kind=2 variadic=false optional=false required=false

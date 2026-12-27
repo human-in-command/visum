@@ -38,7 +38,7 @@ type objectRow struct {
 
 // the order here is the order shown within a group
 var objectOverview = []objectRow{
-	{"welcome", useStart, "obj.welcome"}, {"to-handle", useStart, "obj.to-handle"}, {"brief", useStart, "obj.brief"},
+	{"welcome", useStart, "obj.welcome"}, {"review", useStart, ""}, {"to-handle", useStart, "obj.to-handle"}, {"brief", useStart, "obj.brief"},
 	{"state", useStart, "obj.state"}, {"health", useStart, "obj.health"},
 
 	{"search", useRead, "obj.search"}, {"message", useRead, ""}, {"context", useRead, ""},

@@ -5,8 +5,14 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
+)
+
+const (
+	welcomeReviewSystem       = "accueil_revue"
+	welcomeReviewIgnorePrefix = "ignore:"
 )
 
 var mailFieldsMissingSQL = "SELECT COUNT(*) AS n FROM message m JOIN canal c ON c.id=m.canal_id " +
@@ -41,6 +47,74 @@ func (d *DB) welcomeReview(ctx context.Context, opts WelcomeOptions, result *Wel
 		for _, row := range mandates {
 			result.Review.MandatesToVerify = append(result.Review.MandatesToVerify, mustInt(row, "id"))
 		}
+		dismissed, err := d.reviewDismissalsOnConn(ctx, c)
+		if err != nil {
+			return err
+		}
+		result.ReviewDismissed = dismissed
 		return nil
 	})
+}
+
+func (d *DB) reviewDismissalsOnConn(ctx context.Context, c *sql.Conn) (map[string]string, error) {
+	rows, err := rowMap(ctx, c,
+		"SELECT cle, valeur FROM curseur WHERE systeme=? AND compte_id=0 AND cle LIKE ?",
+		welcomeReviewSystem, welcomeReviewIgnorePrefix+"%")
+	if err != nil {
+		return nil, fmt.Errorf("read the welcome review dismissals: %w", err)
+	}
+	out := make(map[string]string, len(rows))
+	for _, row := range rows {
+		kind := strings.TrimPrefix(rowString(row, "cle"), welcomeReviewIgnorePrefix)
+		if kind != "" {
+			out[kind] = rowString(row, "valeur")
+		}
+	}
+	return out, nil
+}
+
+func (d *DB) ReviewDismissals(ctx context.Context) (map[string]string, error) {
+	var out map[string]string
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		var err error
+		out, err = d.reviewDismissalsOnConn(ctx, c)
+		return err
+	})
+	return out, err
+}
+
+func (d *DB) IgnoreWelcomeReview(ctx context.Context, kind, version, nowISO string) error {
+	return d.tx(ctx, func(c *sql.Conn) error {
+		return setCursorOnConn(ctx, c, welcomeReviewSystem, welcomeReviewIgnorePrefix+kind,
+			core.NormalizeVersion(version), 0, nowISO)
+	})
+}
+
+func (d *DB) ResetWelcomeReview(ctx context.Context, kind string, all bool) (int64, error) {
+	var cleared int64
+	err := d.tx(ctx, func(c *sql.Conn) error {
+		var (
+			res sql.Result
+			err error
+		)
+		if all {
+			res, err = c.ExecContext(ctx,
+				"DELETE FROM curseur WHERE systeme=? AND compte_id=0 AND cle LIKE ?",
+				welcomeReviewSystem, welcomeReviewIgnorePrefix+"%")
+		} else {
+			res, err = c.ExecContext(ctx,
+				"DELETE FROM curseur WHERE systeme=? AND compte_id=0 AND cle=?",
+				welcomeReviewSystem, welcomeReviewIgnorePrefix+kind)
+		}
+		if err != nil {
+			return fmt.Errorf("reset the welcome review dismissals: %w", err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("count the cleared welcome review dismissals: %w", err)
+		}
+		cleared = n
+		return nil
+	})
+	return cleared, err
 }

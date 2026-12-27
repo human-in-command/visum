@@ -108,6 +108,7 @@ type WelcomeResult struct {
 	LearningLastISO string
 	Gaps            []core.RecordedGap
 	Review          core.ReviewFacts
+	ReviewDismissed map[string]string
 }
 
 func (d *DB) Welcome(ctx context.Context, opts WelcomeOptions) (WelcomeResult, error) {

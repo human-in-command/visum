@@ -22,7 +22,10 @@
   styles à valider, envois incertains, mode d'emploi du pre-flight). Après une mise à jour, lire la section
   `new_since` (Nouveautés : liens de comparaison et note de version, plus titres des PR récentes dans un clone git)
   pour prendre en compte les nouvelles commandes et comportements ; `visum welcome --short` affiche une ligne de rappel
-  sans mettre à jour la version vue.
+  sans mettre à jour la version vue. Quand des points restent à vérifier (`follow_to_confirm`, `mail_fields_missing`,
+  `mandate_to_verify`, `command_missing`), une liste `to_review` de premier niveau reste visible à chaque `welcome`
+  complet jusqu'à ce que chaque point soit traité ou écarté par `visum review ignore <kind>` (jusqu'à la version
+  suivante ; réafficher avec `visum review reset <kind>` ou `--all`).
 - `visum state` : version installée et dernière version accueillie, droits réels du jeton, état de la collecte, interrupteur.
 - **Hors ligne, depuis le binaire** : `visum help role` donne l'essentiel de ce guide, `visum help write` le chemin d'une écriture (pre-flight, modes d'envoi, proposition, accord, mandat), `visum help errors` chaque code d'erreur avec son remède, `visum help json` l'enveloppe, `visum help mcp` le serveur MCP. Ils font référence quand ni sources ni réseau ne sont à portée ; ce guide donne le détail.
 - `visum to-handle` : ce qui attend le titulaire, **une ligne par conversation**, en sections. Les lire dans l'ordre :

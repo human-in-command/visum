@@ -22,7 +22,7 @@ func commandGroups() map[string]catalogueText {
 		"mail": "grp.mail", "mandate": "grp.mandat", "message": "grp.message", "mode": "grp.mode",
 		"person": "grp.personne", "phase": "grp.phase", "preflight": "grp.preflight", "proposal": "grp.proposition",
 		"reading": "grp.lecture", "register": "grp.registre", "repo": "grp.depot", "report": "grp.compte-rendu",
-		"routing": "grp.routage", "rule": "grp.rule", "setting": "grp.reglage", "space": "grp.espace",
+		"review": "grp.revoir", "routing": "grp.routage", "rule": "grp.rule", "setting": "grp.reglage", "space": "grp.espace",
 		"style": "grp.style", "topic": "grp.sujet", "wakeup": "grp.reveil", "wakeup pace": "grp.reveil rythme",
 	}
 	groups := map[string]catalogueText{}

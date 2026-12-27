@@ -113,6 +113,9 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 	if fresh, present := welcomeNews(result, native, short); present {
 		obj.Set("nouveautes", fresh) //nolint:misspell // internal key, translated at the boundary
 	}
+	if review, present := welcomeReviewBlock(result, native, short); present {
+		obj.Set("a_revoir", review) //nolint:misspell // internal key, translated at the boundary
+	}
 	if result.Onboarding != nil {
 		obj.Set("mise_en_service", onboardingValue(*result.Onboarding, native)) //nolint:misspell // internal key, translated at the boundary
 	}

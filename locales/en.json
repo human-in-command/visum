@@ -3062,5 +3062,17 @@
   "arg.demo.dir": "folder for demo.db (default: ./visum-demo)",
   "arg.watch.force": "run even outside active hours",
   "warn.config.levels_differ": "{chemin}: the accounts {accounts} share one {connector} connection and do not say the same levels: the narrowest holds for all of them ({levels})",
-  "warn.config.provider_absent": "[compte.{compte}] names no provider in {chemin}: read as Microsoft 365 (legacy reading); add provider = m365 to say so"
+  "warn.config.provider_absent": "[compte.{compte}] names no provider in {chemin}: read as Microsoft 365 (legacy reading); add provider = m365 to say so",
+  "grp.revoir": "set aside or restore upgrade review items shown in welcome",
+  "cmd.revoir ignorer": "set aside a welcome review item until the next version",
+  "cmd.revoir reinitialiser": "show a dismissed welcome review item again (or all of them with --all)",
+  "arg.revoir ignorer.kind": "review kind (follow_to_confirm, mail_fields_missing, mandate_to_verify, command_missing)",
+  "arg.revoir reinitialiser.kind": "review kind to show again",
+  "arg.revoir reinitialiser.tous": "reset all dismissed review items",
+  "msg.revue.invalid_kind": "unknown review kind `{kind}` (expected: {kinds})",
+  "msg.revue.reset_scope": "pass either a review kind or --all (not both, not neither)",
+  "msg.revue.ignored": "`{kind}` set aside until the next version after {version}; run `{reset}` to show it again",
+  "msg.revue.reset_one": "`{kind}` will be shown again in `{prog} welcome` when still applicable",
+  "msg.revue.reset_none": "`{kind}` was not set aside",
+  "msg.revue.reset_all": "cleared {n} dismissed review item(s)"
 }

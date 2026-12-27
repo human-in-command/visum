@@ -132,3 +132,72 @@ func TestWelcomeReviewListZeroCountsAreOmitted(t *testing.T) {
 		t.Fatalf("zero counts must not be listed, got %d items", len(items))
 	}
 }
+
+func TestIsReviewKind(t *testing.T) {
+	for _, kind := range ReviewKinds {
+		if !IsReviewKind(kind) {
+			t.Errorf("IsReviewKind(%q) = false, want true", kind)
+		}
+	}
+	for _, bad := range []string{"", "unknown", "follow"} {
+		if IsReviewKind(bad) {
+			t.Errorf("IsReviewKind(%q) = true, want false", bad)
+		}
+	}
+}
+
+func TestReviewDismissalActive(t *testing.T) {
+	cases := []struct {
+		installed string
+		dismissed string
+		want      bool
+	}{
+		{"1.6.0", "1.6.0", true},
+		{"v1.6.0", "1.6.0", true},
+		{"1.5.0", "1.6.0", true},
+		{"1.6.1", "1.6.0", false},
+		{"1.6.0", "", false},
+		{"1.6.0", "bad", false},
+		{"dev", "dev", true},
+		{"dev", "1.6.0", false},
+		{"dev", "", false},
+		{"", "", false},
+	}
+	for _, tc := range cases {
+		if got := ReviewDismissalActive(tc.installed, tc.dismissed); got != tc.want {
+			t.Errorf("ReviewDismissalActive(%q, %q) = %v, want %v", tc.installed, tc.dismissed, got, tc.want)
+		}
+	}
+}
+
+func TestWelcomeReviewListFilteredAndIgnoreField(t *testing.T) {
+	facts := ReviewFacts{
+		FollowToConfirm:   2,
+		MailFieldsMissing: 5,
+		MandatesToVerify:  []int64{3},
+		MissingCommands: []ReviewCommand{
+			{Setting: "[bridge] cmd", Program: "bridge-a"},
+			{Setting: "[routage] commande", Program: "router-b"},
+		},
+	}
+	items := WelcomeReviewListFiltered(testTranslator(t), facts, "1.6.0", map[string]string{
+		"follow_to_confirm": "1.6.0",
+		"command_missing":   "1.6.0",
+		"mandate_to_verify": "1.5.0",
+	})
+	if len(items) != 2 {
+		t.Fatalf("expected 2 items after filtering, got %d", len(items))
+	}
+	if got := reviewField(t, items[0], "kind").Text; got != "mail_fields_missing" {
+		t.Errorf("first kind = %q", got)
+	}
+	if got := reviewField(t, items[0], "ignorer").Text; got != "visum review ignore mail_fields_missing" {
+		t.Errorf("ignorer = %q", got)
+	}
+	if got := reviewField(t, items[1], "kind").Text; got != "mandate_to_verify" {
+		t.Errorf("second kind = %q", got)
+	}
+	if got := reviewField(t, items[1], "ignorer").Text; got != "visum review ignore mandate_to_verify" {
+		t.Errorf("ignorer = %q", got)
+	}
+}
