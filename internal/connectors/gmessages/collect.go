@@ -85,7 +85,7 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	}
 	switch {
 	case state.failed:
-		delete(cursors, fullListKey)
+		cursors[fullListKey] = json.RawMessage(`""`)
 	case full:
 		cursors[fullListKey], _ = json.Marshal(request.Now)
 	}

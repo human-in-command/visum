@@ -106,3 +106,49 @@ func TestCollectPagesOnlyAsFarAsNeeded(t *testing.T) {
 	changedBelow = true
 	collect("2026-01-15T09:30:00Z", 2)
 }
+
+func TestFullListStampSurvivesTheStoreMerge(t *testing.T) {
+	const at, now = "2026-01-15T09:00:00Z", "2026-01-15T10:00:00Z"
+	pages, failing := 0, false
+	conn, err := openWithTransport(t, baseSettings(), stubRoundTripper(func(req *http.Request) (*http.Response, error) {
+		if req.URL.EscapedPath() != "/chats" {
+			if failing {
+				return jsonResponse(500, map[string]any{"ok": false}), nil
+			}
+			return jsonResponse(200, listBody(nil, false, "")), nil
+		}
+		pages++
+		id, next := "a", "next"
+		if req.URL.Query().Get("cursor") != "" {
+			id, next = "b", ""
+		}
+		listed := at
+		if failing && id == "a" {
+			listed = "2026-01-15T09:30:00Z"
+		}
+		return jsonResponse(200, listBody([]map[string]any{passChat(id, listed, false)}, next != "", next)), nil
+	}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{core.PassKindChats, core.PassKindComplete} {
+		stored := core.ConnectorCursors{}
+		pass := func(want int) {
+			t.Helper()
+			pages = 0
+			col, err := conn.Collect(context.Background(), core.CollectRequest{Now: now, Cursors: stored})
+			if err != nil || pages != want {
+				t.Fatalf("%s pass: pages = %d, want %d (%v)", kind, pages, want, err)
+			}
+			stored = core.MergeCursors(stored, col.Cursors, core.CursorSectionsForPass(kind))
+		}
+		failing = false
+		pass(2)
+		pass(1)
+		failing = true
+		pass(2)
+		failing = false
+		pass(2)
+		pass(1)
+	}
+}

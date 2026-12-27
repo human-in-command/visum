@@ -49,7 +49,7 @@ func CursorSectionsForPass(kind string) []string {
 	case PassKindChats:
 		return []string{
 			"chats", "canaux_equipe", "canaux_equipe_le", "canaux_equipe_incomplet",
-			"canaux_equipe_pause_jusqu_a", "canaux_equipe_reprise_depuis", "notes",
+			"canaux_equipe_pause_jusqu_a", "canaux_equipe_reprise_depuis", "notes", "chats_full_at",
 		}
 	case PassKindNotes:
 		return []string{"notes"}
@@ -57,7 +57,7 @@ func CursorSectionsForPass(kind string) []string {
 		return []string{
 			"mails_vus", "mails_reprise", "mails_indesirables", "agenda", //nolint:misspell // cursor keys shared with Python
 			"chats", "canaux_equipe", "canaux_equipe_le", "canaux_equipe_incomplet",
-			"canaux_equipe_pause_jusqu_a", "canaux_equipe_reprise_depuis", "notes",
+			"canaux_equipe_pause_jusqu_a", "canaux_equipe_reprise_depuis", "notes", "chats_full_at",
 		}
 	}
 }
