@@ -3,6 +3,23 @@
 </p>
 
 <p align="center">
+  <sub>
+    <a href="https://human-in-command.github.io/visum/?lang=en">English</a> ·
+    <a href="https://human-in-command.github.io/visum/fr/">Français</a> ·
+    <a href="https://human-in-command.github.io/visum/zh-Hans/">简体中文</a> ·
+    <a href="https://human-in-command.github.io/visum/zh-Hant/">繁體中文</a> ·
+    <a href="https://human-in-command.github.io/visum/es/">Español</a> ·
+    <a href="https://human-in-command.github.io/visum/pt-BR/">Português (Brasil)</a> ·
+    <a href="https://human-in-command.github.io/visum/de/">Deutsch</a> ·
+    <a href="https://human-in-command.github.io/visum/ja/">日本語</a> ·
+    <a href="https://human-in-command.github.io/visum/ko/">한국어</a> ·
+    <a href="https://human-in-command.github.io/visum/ru/">Русский</a> ·
+    <a href="https://human-in-command.github.io/visum/uk/">Українська</a> ·
+    <a href="https://human-in-command.github.io/visum/tr/">Türkçe</a>
+  </sub>
+</p>
+
+<p align="center">
   <a href="https://github.com/human-in-command/visum/actions/workflows/go.yml"><img src="https://img.shields.io/github/actions/workflow/status/human-in-command/visum/go.yml?branch=main&label=CI&style=flat-square&color=8f6f33" alt="CI status"></a>
   <a href="docs/reference/LIMITATIONS.md"><img src="https://img.shields.io/badge/release-1.4-141618?style=flat-square" alt="Visum 1.4"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8f6f33?style=flat-square" alt="AGPL-3.0 License"></a>
@@ -17,7 +34,7 @@
 </p>
 
 <p align="center">
-  <a href="https://human-in-command.github.io/visum/"><strong>Showcase (EN / FR)</strong></a> ·
+  <a href="https://human-in-command.github.io/visum/"><strong>Showcase (12 languages)</strong></a> ·
   <a href="docs/reference/REFERENCE.md">Reference</a> ·
   <a href="docs/fr/README.fr.md">Documentation (FR)</a>
 </p>
@@ -120,7 +137,7 @@ Architecture, SQLite memory, hybrid FTS5 + local ONNX search, and earned autonom
 
 | Document | Description |
 |---|---|
-| [Showcase (EN / FR)](https://human-in-command.github.io/visum/) | A morning with Visum, in three questions |
+| [Showcase (12 languages)](https://human-in-command.github.io/visum/) | A morning with Visum, in three questions |
 | [docs/guides/GETTING_STARTED.md](docs/guides/GETTING_STARTED.md) | Demo walkthrough, Day-1 onboarding, adoption phase, and earned autonomy |
 | [docs/guides/INSTALL.md](docs/guides/INSTALL.md) | Binary, Docker, source build, M365 / Gmail / IMAP setup, schedulers, and upgrading |
 | [docs/guides/SEVERAL_AGENTS.md](docs/guides/SEVERAL_AGENTS.md) | Several agents on one install, each on its own part, with a demo to try it |

@@ -3,6 +3,23 @@
 </p>
 
 <p align="center">
+  <sub>
+    <a href="https://human-in-command.github.io/visum/?lang=en">English</a> ·
+    <a href="https://human-in-command.github.io/visum/fr/">Français</a> ·
+    <a href="https://human-in-command.github.io/visum/zh-Hans/">简体中文</a> ·
+    <a href="https://human-in-command.github.io/visum/zh-Hant/">繁體中文</a> ·
+    <a href="https://human-in-command.github.io/visum/es/">Español</a> ·
+    <a href="https://human-in-command.github.io/visum/pt-BR/">Português (Brasil)</a> ·
+    <a href="https://human-in-command.github.io/visum/de/">Deutsch</a> ·
+    <a href="https://human-in-command.github.io/visum/ja/">日本語</a> ·
+    <a href="https://human-in-command.github.io/visum/ko/">한국어</a> ·
+    <a href="https://human-in-command.github.io/visum/ru/">Русский</a> ·
+    <a href="https://human-in-command.github.io/visum/uk/">Українська</a> ·
+    <a href="https://human-in-command.github.io/visum/tr/">Türkçe</a>
+  </sub>
+</p>
+
+<p align="center">
   <a href="https://github.com/human-in-command/visum/actions/workflows/go.yml"><img src="https://img.shields.io/github/actions/workflow/status/human-in-command/visum/go.yml?branch=main&label=CI&style=flat-square&color=8f6f33" alt="État de la CI"></a>
   <a href="LIMITES.md"><img src="https://img.shields.io/badge/release-1.4-141618?style=flat-square" alt="Visum 1.4"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8f6f33?style=flat-square" alt="Licence AGPL-3.0"></a>
@@ -17,7 +34,7 @@
 </p>
 
 <p align="center">
-  <a href="https://human-in-command.github.io/visum/"><strong>Vitrine (EN / FR)</strong></a> ·
+  <a href="https://human-in-command.github.io/visum/"><strong>Vitrine (12 langues)</strong></a> ·
   <a href="REFERENCE.fr.md">Référence</a> ·
   <a href="../../README.md">English version</a>
 </p>
@@ -120,7 +137,7 @@ Architecture, mémoire SQLite, recherche hybride FTS5 + ONNX local et autonomie 
 
 | Document | Description |
 |---|---|
-| [Vitrine (EN / FR)](https://human-in-command.github.io/visum/) | Une matinée avec Visum, en trois questions |
+| [Vitrine (12 langues)](https://human-in-command.github.io/visum/) | Une matinée avec Visum, en trois questions |
 | [DEMARRER.md](DEMARRER.md) | Démo complète, premier jour, phase d'adoption et autonomie progressive |
 | [INSTALLER.md](INSTALLER.md) | Binaire, Docker, compilation, M365 / Gmail / IMAP, planificateurs et mise à jour |
 | [PLUSIEURS_AGENTS.md](PLUSIEURS_AGENTS.md) | Plusieurs agents sur une installation, chacun sur sa part, avec une démo pour l'essayer |
