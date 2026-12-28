@@ -38,14 +38,24 @@ Vérifie toujours la somme de contrôle avant de lancer le fichier.
   sha256sum -c SHA256SUMS.txt --ignore-missing   # macOS : shasum -a 256 -c SHA256SUMS.txt --ignore-missing
   chmod +x visum-macos-arm64
   mkdir -p ~/.local/bin
-  mv visum-macos-arm64 ~/.local/bin/visum       # ~/.local/bin doit être dans le PATH
-  visum --version
+  mv visum-macos-arm64 ~/.local/bin/visum
+  ~/.local/bin/visum --version
+  ```
+  Si `visum --version` seul répond « command not found », `~/.local/bin` n'est pas encore dans le `PATH`. Lance une fois la ligne de ton système, puis ouvre un nouveau terminal :
+  ```bash
+  echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile   # macOS (zsh)
+  echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc     # Linux (bash)
   ```
 - **Windows** (PowerShell) : compare l'empreinte à la ligne de `SHA256SUMS.txt`, puis range le fichier là où l'installateur des tâches le cherche, et ajoute ce dossier au `PATH` de l'utilisateur.
   ```powershell
   Get-FileHash .\visum-windows-x86_64.exe -Algorithm SHA256
   New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\visum"
   Move-Item .\visum-windows-x86_64.exe "$env:LOCALAPPDATA\visum\visum.exe"
+  # ajoute le dossier au PATH de l'utilisateur, une fois ; sans droit d'administrateur
+  $dir = "$env:LOCALAPPDATA\visum"
+  $path = [Environment]::GetEnvironmentVariable('Path', 'User')
+  if (($path -split ';') -notcontains $dir) { [Environment]::SetEnvironmentVariable('Path', (@($path, $dir) -ne '' -join ';'), 'User') }
+  visum --version   # dans un nouveau terminal
   ```
 
 Sous Linux, le fichier publié est lié dynamiquement à la bibliothèque C du système (`ldd` affiche `libc.so.6`) : le binaire est compilé avec `CGO_ENABLED=0`, mais son chargeur facultatif de recherche sémantique (`purego`) demande l'éditeur de liens dynamique. Les distributions fondées sur glibc (Debian, Ubuntu, Fedora, Arch…) l'ont, et rien d'autre n'est nécessaire. Sur un système musl comme Alpine, prenez l'image Docker.

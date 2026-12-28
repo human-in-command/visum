@@ -37,14 +37,24 @@ Always check the checksum before running the file.
   sha256sum -c SHA256SUMS.txt --ignore-missing   # macOS: shasum -a 256 -c SHA256SUMS.txt --ignore-missing
   chmod +x visum-macos-arm64
   mkdir -p ~/.local/bin
-  mv visum-macos-arm64 ~/.local/bin/visum       # ~/.local/bin must be in PATH
-  visum --version
+  mv visum-macos-arm64 ~/.local/bin/visum
+  ~/.local/bin/visum --version
+  ```
+  If `visum --version` alone answers "command not found", `~/.local/bin` is not in the `PATH` yet. Run the line for your system once, then open a new terminal:
+  ```bash
+  echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile   # macOS (zsh)
+  echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc     # Linux (bash)
   ```
 - **Windows** (PowerShell): compare the hash with the line of `SHA256SUMS.txt`, then put the file where the scheduler installer looks for it and add that folder to the user `PATH`.
   ```powershell
   Get-FileHash .\visum-windows-x86_64.exe -Algorithm SHA256
   New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\visum"
   Move-Item .\visum-windows-x86_64.exe "$env:LOCALAPPDATA\visum\visum.exe"
+  # add the folder to the user PATH, once; no administrator right needed
+  $dir = "$env:LOCALAPPDATA\visum"
+  $path = [Environment]::GetEnvironmentVariable('Path', 'User')
+  if (($path -split ';') -notcontains $dir) { [Environment]::SetEnvironmentVariable('Path', (@($path, $dir) -ne '' -join ';'), 'User') }
+  visum --version   # in a new terminal
   ```
 
 On Linux, the release file is dynamically linked against the system C library (`ldd` lists `libc.so.6`): the binary is built with `CGO_ENABLED=0`, but its optional semantic-search loader (`purego`) needs the dynamic loader. Distributions built on glibc (Debian, Ubuntu, Fedora, Arch…) have it, and nothing else is needed. On a musl system such as Alpine, use the Docker image.
