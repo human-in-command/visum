@@ -363,6 +363,9 @@ func piecesDirectory() (string, error) {
 	directory := os.Getenv("ASSISTANT_PIECES")
 	if directory == "" {
 		directory = core.PiecesPath(core.GoSystem(runtime.GOOS), environmentMap(), platform.HomeDir())
+		if directory == "" {
+			return "", errors.New("cannot determine the default attachments directory: set ASSISTANT_PIECES or the user profile directory")
+		}
 	}
 	absDirectory, err := filepath.Abs(directory)
 	if err != nil {

@@ -345,6 +345,10 @@ var defaultSections = []defaultEntries{
 
 // Under Windows the semantic search is cut: it runs a child process only on Linux and macOS.
 func DefaultINI(system System) *INIFile {
+	return DefaultINIWithEnv(system, nil, "")
+}
+
+func DefaultINIWithEnv(system System, env map[string]string, home string) *INIFile {
 	f := NewINI()
 	for _, d := range defaultSections {
 		s := f.ensureSection(d.section)
@@ -353,7 +357,11 @@ func DefaultINI(system System) *INIFile {
 		}
 	}
 	base := f.ensureSection("base")
-	_ = base.setOrdered("chemin", BaseINIDefault(system, nil, ""))
+	chemin := "~/.local/state/assistant/assistant.db"
+	if system == SystemWindows {
+		chemin = DatabasePath(system, env, home)
+	}
+	_ = base.setOrdered("chemin", chemin)
 	if system == SystemWindows {
 		recherche := f.section("recherche")
 		_ = recherche.setOrdered("actif", "0")

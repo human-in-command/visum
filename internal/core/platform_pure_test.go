@@ -217,3 +217,33 @@ func TestCleanPathAndSamePath(t *testing.T) {
 		t.Errorf("dirOf linux: %q", got)
 	}
 }
+
+func TestEmptyOrRelativeEnvYieldsNoDefaultPath(t *testing.T) {
+	for _, sys := range []System{SystemWindows, SystemLinux, SystemMacOS} {
+		d := Dirs(sys, nil, "")
+		if d != (Directories{}) {
+			t.Errorf("%v with empty env/home: got %+v, want empty", sys, d)
+		}
+		if got := ConfigPath(sys, nil, ""); got != "" {
+			t.Errorf("%v config path: %q", sys, got)
+		}
+		if got := DatabasePath(sys, nil, ""); got != "" {
+			t.Errorf("%v database path: %q", sys, got)
+		}
+		if got := WritesLogPath(sys, nil, ""); got != "" {
+			t.Errorf("%v writes log path: %q", sys, got)
+		}
+		if got := AttachmentsDir(sys, nil, ""); got != "" {
+			t.Errorf("%v attachments dir: %q", sys, got)
+		}
+		if got := PiecesPath(sys, nil, ""); got != "" {
+			t.Errorf("%v pieces path: %q", sys, got)
+		}
+	}
+	if got := BaseINIDefault(SystemWindows, nil, ""); got != "" {
+		t.Errorf("windows BaseINIDefault with empty env: %q", got)
+	}
+	if got := ResolveJournalPath(SystemWindows, nil, "", `D:\tmp\assistant.db`); got != `D:\tmp\ecritures.log` {
+		t.Errorf("journal beside explicit db when default is unknown: %q", got)
+	}
+}

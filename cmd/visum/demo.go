@@ -139,7 +139,10 @@ func demoDBPath(folder string) string {
 }
 
 func refusedRealDatabase(rt runtimeConfig, target string) bool {
-	candidates := []string{absolutePath(core.DatabasePath(core.GoSystem(runtime.GOOS), environMap(), platform.HomeDir()))}
+	candidates := []string{}
+	if def := core.DatabasePath(core.GoSystem(runtime.GOOS), environMap(), platform.HomeDir()); def != "" {
+		candidates = append(candidates, absolutePath(def))
+	}
 	if configured := rt.conf.Opt("base", "chemin"); strings.TrimSpace(configured) != "" {
 		candidates = append(candidates, absolutePath(expandUser(configured)))
 	}

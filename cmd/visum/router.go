@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -107,14 +108,26 @@ func environMap() map[string]string {
 	return out
 }
 
-func resolveDBPath(conf *core.INIFile, opts globalOpts) string {
-	if opts.db != "" {
-		return opts.db
+func regularFileExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
+}
+
+func resolveDBPath(conf *core.INIFile, opts globalOpts, tr *core.Translator) (string, error) {
+	sys := core.GoSystem(runtime.GOOS)
+	resolved, err := core.ResolveDatabasePath(sys, environMap(), platform.HomeDir(), conf, opts.db, expandUser, tr)
+	if err != nil {
+		return "", err
 	}
-	if fromEnv := os.Getenv("ASSISTANT_DB"); fromEnv != "" {
-		return fromEnv
+	if resolved.IsDefault && sys == core.SystemWindows {
+		if _, statErr := os.Stat(resolved.Path); errors.Is(statErr, os.ErrNotExist) {
+			found := core.FindWindowsLegacyDatabases(sys, resolved.Path, platform.FixedDrives(), regularFileExists)
+			if legacyErr := core.WindowsLegacyDatabaseError(resolved.Path, found, tr); legacyErr != nil {
+				return "", legacyErr
+			}
+		}
 	}
-	return expandUser(conf.Opt("base", "chemin"))
+	return resolved.Path, nil
 }
 
 type runtimeConfig struct {

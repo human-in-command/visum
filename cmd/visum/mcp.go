@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/mcp"
@@ -98,7 +99,11 @@ func readMCPListing(ctx context.Context, argv []string, prog0, dbPath, presented
 	if !ok {
 		return mcpListing{}, nil, errors.New("the configuration could not be read")
 	}
-	db, err := store.OpenDepot(ctx, resolveDBPath(rt.conf, globalOpts{db: dbPath}))
+	resolvedDB, err := resolveDBPath(rt.conf, globalOpts{db: dbPath}, rt.tr)
+	if err != nil {
+		return mcpListing{}, nil, err
+	}
+	db, err := store.OpenDepot(ctx, resolvedDB)
 	if err != nil {
 		return mcpListing{}, nil, err
 	}
@@ -161,6 +166,10 @@ func runMCP(argv []string, req request, prog0 string, stdout, stderr io.Writer) 
 	listing, keyRefusal, err := readMCPListing(context.Background(), argv, prog0, dbPath,
 		resolvePresentedClientKey(before.clientKey, os.Getenv), stderr)
 	if err != nil {
+		var failure core.Failure
+		if errors.As(err, &failure) {
+			return writeFailure("mcp", failure, time.Now(), time.Local, tr, wantsJSON(argv), stdout, stderr)
+		}
 		return writeBlockFailure(argv, core.CodeExternal,
 			tr.TOr("msg.mcp.failed", "visum mcp stopped: {detail}", core.StringParam("detail", err.Error())),
 			stdout, stderr)

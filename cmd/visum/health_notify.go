@@ -49,8 +49,11 @@ func readHealthForAlert(ctx context.Context, rt runtimeConfig, argv []string, gl
 	open := func(c context.Context, path string) (*store.DB, error) {
 		return store.OpenDepotBusy(c, path, healthNotifyBusyMs)
 	}
-	dbPath := resolveDBPath(rt.conf, globals)
-	markPath := unreadableMarkPath(dbPath)
+	dbPath, pathErr := resolveDBPath(rt.conf, globals, rt.tr)
+	markPath := ""
+	if pathErr == nil {
+		markPath = unreadableMarkPath(dbPath)
+	}
 	native, err := openNativeOn(rt, healthCommand, argv, globals, open)
 	var refused *core.AppError
 	if errors.As(err, &refused) && refused.Code == core.CodeOutsideReach {
