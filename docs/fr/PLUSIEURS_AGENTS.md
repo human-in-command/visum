@@ -39,7 +39,7 @@ La réponse donne le chemin de la copie et les premières commandes : ajoute `--
 
 **Elle contient toujours les vrais messages**, personnes, mémoire, règles et adresses de comptes. Garde-la aussi privée que la base et supprime le dossier `essais/` après l'essai. Ce n'est pas une sauvegarde.
 
-Laissé de côté : les jetons et réglages de connexion stockés, les clés elles-mêmes (leurs lignes restent, révoquées, avec libellé et portée), les commandes de réveil et les abonnements, les curseurs de collecte des connecteurs, les chemins enregistrés des pièces jointes, les réservations et les textes d'erreur des passes et des réveils passés. La copie est marquée base d'essai : les comptes, espaces, horaires, pont, routage et notifications du fichier de configuration ne sont pas lus.
+Laissé de côté : les jetons et réglages de connexion stockés, les clés elles-mêmes (leurs lignes restent, révoquées, avec libellé et portée), les commandes de réveil et les abonnements, les curseurs de collecte des connecteurs, les chemins enregistrés des pièces jointes, les réservations, les textes d'erreur des passes passées et ce que disait chaque réveil passé (son motif et ses messages restent). La copie est marquée base d'essai : les comptes, espaces, horaires, pont, routage et notifications du fichier de configuration ne sont pas lus.
 
 | On peut répéter | On ne peut pas |
 |---|---|

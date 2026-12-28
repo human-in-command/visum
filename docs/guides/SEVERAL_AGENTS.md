@@ -39,7 +39,7 @@ The answer gives the path of the copy and the first commands: add `--db <copy>` 
 
 **It still holds the real messages**, people, memory, rules and account addresses. Keep it as private as the database and delete the `essais/` folder after the trial. It is not a backup.
 
-Left out: stored tokens and connection settings, the keys themselves (their rows stay, revoked, with label and reach), wake commands and subscriptions, the connectors' collection cursors, recorded attachment file paths, claims, and the error texts of past passes and wake-ups. The copy is marked as a trial database, so the configuration file's accounts, spaces, hours, bridge, routing and notification settings are not read.
+Left out: stored tokens and connection settings, the keys themselves (their rows stay, revoked, with label and reach), wake commands and subscriptions, the connectors' collection cursors, recorded attachment file paths, claims, the error texts of past passes, and what each past wake-up said (its reason and messages stay). The copy is marked as a trial database, so the configuration file's accounts, spaces, hours, bridge, routing and notification settings are not read.
 
 | You can rehearse | You cannot |
 |---|---|

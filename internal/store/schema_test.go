@@ -364,12 +364,20 @@ func TestEveryTableHasARuleForTheTrialCopy(t *testing.T) {
 			}
 		}
 	}
+	mustExec(t, db, "INSERT INTO reveil (id, le, agent, motif, detail, notify_detail) VALUES "+
+		"(1, 'x', 'a', 'point', 'raw error', 'raw output'), (2, 'x', 'a', 'sante', 'ombre', NULL)")
+	mustExec(t, db, "INSERT INTO historique (table_nom, ligne_id, champ, apres, le) VALUES "+
+		"('reveil', 1, 'avertissement', 'raw error', 'x'), ('reveil', 1, 'point', '8h', 'x')")
 	if _, err := scrubTrialCopy(context.Background(), db, "2026-12-14T09:00:00Z"); err != nil {
 		t.Fatalf("scrub a migrated database: %v", err)
 	}
 	if got := queryInt(t, db, "SELECT count(*) FROM reglage WHERE cle='demo' AND valeur='1'"); got != 1 {
 		t.Errorf("the trial mark: got %d rows, want 1", got)
 	}
+	assertNames(t, "wake-up texts left", names(t, db, "SELECT COALESCE(detail,'')||'|'||COALESCE(notify_detail,'') "+
+		"FROM reveil ORDER BY id"), []string{"|", "ombre|"})
+	assertNames(t, "wake-up history left", names(t, db, "SELECT champ FROM historique WHERE table_nom='reveil'"),
+		[]string{"point"})
 }
 
 func TestMigratePopulated032Database(t *testing.T) {

@@ -152,8 +152,8 @@ func scrubTrialCopy(ctx context.Context, memory *sql.DB, nowISO string) (TrialCo
 		{"UPDATE curseur SET valeur=json_remove(valeur, '$.suite') WHERE systeme=?", []any{core.HistorySystem}},
 		{"UPDATE client_key SET key_hash='removed-' || id, prefix='', revoked_at=COALESCE(revoked_at, ?)",
 			[]any{nowISO}},
-		{"DELETE FROM historique WHERE table_nom='client_key'", nil},
-		{"UPDATE reveil SET notify_detail=NULL", nil},
+		{"DELETE FROM historique WHERE table_nom='client_key' OR (table_nom='reveil' AND champ='avertissement')", nil},
+		{"UPDATE reveil SET notify_detail=NULL, detail=CASE WHEN detail='ombre' THEN detail END", nil},
 		{"UPDATE mail_mark SET detail=NULL", nil},
 		{"UPDATE passe SET erreurs=CASE WHEN erreurs LIKE 'ECHEC%' THEN 'ECHEC' END WHERE erreurs IS NOT NULL", nil},
 		{"INSERT INTO reglage (cle, valeur, maj_le) VALUES (?, '1', ?) " +

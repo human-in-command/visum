@@ -3090,6 +3090,6 @@
   "msg.trial_copy.client_keys": "client keys made unusable: {n}; their labels and reach stay",
   "msg.trial_copy.wake": "wake commands of client keys removed: {n}, with their subscriptions",
   "msg.trial_copy.cursors": "collection cursors of the connectors removed: {n}",
-  "msg.trial_copy.outputs": "also removed: the recorded paths of attachment files, message claims, and the error texts of past passes and wake-ups",
+  "msg.trial_copy.outputs": "also removed: the recorded paths of attachment files, message claims, the error texts of past passes, and what each past wake-up said (its reason and messages stay)",
   "msg.trial_copy.usage": "add --db {db} to every command. The copy is marked as a trial database: it does not read the connections, accounts, spaces, hours or commands of your configuration file, collects from no real account and sends nothing"
 }

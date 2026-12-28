@@ -3090,6 +3090,6 @@
   "msg.trial_copy.client_keys": "clés client rendues inutilisables : {n} ; leurs libellés et leur portée restent",
   "msg.trial_copy.wake": "commandes de réveil des clés retirées : {n}, avec leurs abonnements",
   "msg.trial_copy.cursors": "curseurs de collecte des connecteurs retirés : {n}",
-  "msg.trial_copy.outputs": "retirés aussi : les chemins enregistrés des pièces jointes, les réservations de messages, et les textes d'erreur des passes et des réveils passés",
+  "msg.trial_copy.outputs": "retirés aussi : les chemins enregistrés des pièces jointes, les réservations de messages, les textes d'erreur des passes passées, et ce que disait chaque réveil passé (son motif et ses messages restent)",
   "msg.trial_copy.usage": "ajoutez --db {db} à chaque commande. La copie est marquée base d'essai : elle ne lit ni les connexions, ni les comptes, ni les espaces, ni les horaires, ni les commandes de votre fichier de configuration, ne collecte sur aucun compte réel et n'envoie rien"
 }

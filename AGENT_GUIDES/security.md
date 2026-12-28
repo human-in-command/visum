@@ -37,7 +37,7 @@ A mandate, a cap or a suspension of one key never widens another, and the global
 
 ## The Trial Copy Without Secrets (#913)
 
-`backup --without-secrets` promises that no token, connection setting or usable client key is in the file. Every table has a rule in `internal/core/trial_copy.go` (kept, emptied or scrubbed): a migration that adds a table adds its rule, and `schema_test.go` fails without it. A new column that holds a secret, a provider's page token, a program to run, a path Visum may delete or the raw error of a provider needs a scrub statement in `internal/store/trial_copy.go`, even in a kept table. Strip in memory only: nothing to remove may reach a file before `VACUUM INTO`.
+`backup --without-secrets` promises that no token, connection setting or usable client key is in the file. Every table has a rule in `internal/core/trial_copy.go` (kept, emptied or scrubbed): a migration that adds a table adds its rule, and `schema_test.go` fails without it. A new column that holds a secret, a provider's page token, a program to run, a path Visum may delete or the raw error of a provider, or a copy of one (a wake-up detail, a history line), needs a scrub statement in `internal/store/trial_copy.go`, even in a kept table. Strip in memory only: nothing to remove may reach a file before `VACUUM INTO`.
 
 ## Everyday Hygiene
 
