@@ -88,6 +88,13 @@ func welcomeReviewBlock(result store.WelcomeResult, native nativeRead, short boo
 	}
 	facts := result.Review
 	facts.MissingCommands = welcomeMissingCommands(native.conf)
+	keyed, role := native.clientKey != nil, ""
+	if keyed {
+		role = native.clientKey.Role
+	}
+	if mail, _ := commandOf("message refetch-mail-fields"); !core.ReviewCommandVisible(keyed, role, mail.gateClass()) {
+		facts.MailFieldsMissing = 0
+	}
 	items := core.WelcomeReviewListFiltered(native.rt.tr, facts, core.NormalizeVersion(version), result.ReviewDismissed)
 	if len(items) == 0 {
 		return core.Value{}, false

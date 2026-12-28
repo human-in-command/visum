@@ -62,6 +62,10 @@ func WelcomeReviewListFiltered(tr *Translator, facts ReviewFacts, installed stri
 	return items
 }
 
+func ReviewCommandVisible(keyed bool, role string, class CommandClass) bool {
+	return !keyed || RoleAllows(role, class)
+}
+
 func reviewDismissed(installed string, dismissed map[string]string, kind string) bool {
 	if len(dismissed) == 0 {
 		return false

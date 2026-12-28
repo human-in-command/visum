@@ -201,3 +201,23 @@ func TestWelcomeReviewListFilteredAndIgnoreField(t *testing.T) {
 		t.Errorf("ignorer = %q", got)
 	}
 }
+
+func TestReviewCommandVisible(t *testing.T) {
+	cases := []struct {
+		name  string
+		keyed bool
+		role  string
+		class CommandClass
+		want  bool
+	}{
+		{"no key sees a draft command", false, "", ClassDraft, true},
+		{"reader does not see a draft command", true, RoleReader, ClassDraft, false},
+		{"drafter sees a draft command", true, RoleDrafter, ClassDraft, true},
+		{"reader sees a read command", true, RoleReader, ClassRead, true},
+	}
+	for _, c := range cases {
+		if got := ReviewCommandVisible(c.keyed, c.role, c.class); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}
