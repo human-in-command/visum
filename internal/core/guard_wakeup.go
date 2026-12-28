@@ -193,7 +193,7 @@ type wakeupSorting struct {
 
 // The owner's exchange wake-up (visum#416).
 func isOwnerExchange(m WakeupMessage) bool {
-	return m.Owner || m.Answered
+	return m.Owner || m.Answered || m.ReactedAfterSend
 }
 
 // Outside working hours only the urgent messages of open spaces leave; the owner's notes always leave.
@@ -223,7 +223,7 @@ func sortWakeupMessages(state WakeupState) wakeupSorting {
 			sorting.exchange.add(m)
 			continue
 		}
-		if m.Answered {
+		if m.Answered || m.ReactedAfterSend {
 			if WakeupReasonOf(m) == "" {
 				continue // answered but silent on its own: a muted or observed conversation stays silent (visum#416 review)
 			}
@@ -431,7 +431,7 @@ func decideExchanges(state WakeupState, sorting wakeupSorting) ([]*conversationG
 // The owner's exchange (visum#416) leaves as message_entrant: the stored reason set is fixed.
 // It joins the pass's message_entrant wake-up, so a pass holds one item per reason.
 func exchangeWakeup(groups []*conversationGroup, mergeInto *int64, tr *Translator) (PlannedWakeup, error) {
-	messages, channels, answered := []WakeupMessage{}, map[int64]bool{}, int64(0)
+	messages, channels, answered, reacted := []WakeupMessage{}, map[int64]bool{}, int64(0), int64(0)
 	for _, group := range groups {
 		channels[group.channelID] = true
 		messages = append(messages, group.messages...)
@@ -440,6 +440,9 @@ func exchangeWakeup(groups []*conversationGroup, mergeInto *int64, tr *Translato
 	for i, m := range messages {
 		if m.Answered {
 			answered++
+		}
+		if m.ReactedAfterSend {
+			reacted++
 		}
 		parsed, err := ParseUTC(m.ReceivedAt)
 		if err != nil {
@@ -463,6 +466,9 @@ func exchangeWakeup(groups []*conversationGroup, mergeInto *int64, tr *Translato
 		IntParam("canaux", int64(len(channels)))) //nolint:misspell // catalogue parameter shared with Python
 	if answered > 0 {
 		detail += tr.T("msg.regles.wakeup_echange_answered", IntParam("n", answered)) //nolint:misspell // catalogue parameter shared with Python
+	}
+	if reacted > 0 {
+		detail += tr.T("msg.regles.wakeup_echange_reacted", IntParam("n", reacted)) //nolint:misspell // catalogue parameter shared with Python
 	}
 	return PlannedWakeup{Reason: WakeupIncoming, MessageIDs: ids, MergeInto: cloneInt64Ptr(mergeInto), Detail: detail}, nil
 }

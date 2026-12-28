@@ -270,9 +270,14 @@ func (d *DB) ingestCollectionOnConn(ctx context.Context, c *sql.Conn,
 		return IngestResult{}, err
 	}
 	var reacCounts ReactionIngestCounts
+	var reactedAfterSend map[int64]bool
 	if rerr := batch.underSavepoint(ctx, c, "reac", func() error {
 		var err error
 		reacCounts, err = batch.ingestReactions(ctx, c, collection)
+		if err != nil {
+			return err
+		}
+		reactedAfterSend, err = settlePostponedByReactionOnConn(ctx, c, reacCounts.Closed)
 		return err
 	}); rerr != nil {
 		if isFatalIngestError(ctx, rerr) {
@@ -282,7 +287,7 @@ func (d *DB) ingestCollectionOnConn(ctx context.Context, c *sql.Conn,
 			core.StringParam("erreur", "store error")))
 	} else {
 		res.Reactions = reacCounts
-		res.Messages = filterSettledWakeups(res.Messages, reacCounts.Closed)
+		res.Messages = settleWakeupsByReaction(res.Messages, reacCounts.Closed, reactedAfterSend)
 	}
 	if len(collection.ReadStates) > 0 {
 		if rerr := batch.underSavepoint(ctx, c, "lu", func() error {

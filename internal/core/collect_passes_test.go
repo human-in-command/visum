@@ -215,6 +215,7 @@ func TestPassHealthWarningsAndLockPath(t *testing.T) {
 		{ID: 2, Owner: false},
 		{ID: 3, Owner: true, OwnerNotes: false},
 		{ID: 4, Owner: true, OwnerNotes: true},
+		{ID: 5, Owner: false, ReactedAfterSend: true},
 	}
 	MarkAnsweredWakeups(msgs, map[int64]bool{2: true})
 	if got := CountNewToHandle(msgs); got != 2 {

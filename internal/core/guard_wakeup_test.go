@@ -40,6 +40,13 @@ func answeredMsg(id int64, seconds int, changes ...func(*WakeupMessage)) WakeupM
 	}
 	return m
 }
+func reactedAfterSendMsg(id int64, seconds int, changes ...func(*WakeupMessage)) WakeupMessage {
+	m := WakeupMessage{ID: id, ChannelID: 1, ChannelType: ChannelTypeChat1a1, Incoming: true, ReactedAfterSend: true, ReceivedAt: wakeAt(seconds)}
+	for _, change := range changes {
+		change(&m)
+	}
+	return m
+}
 func unnamedInGroup(m *WakeupMessage) {
 	m.ChannelType, m.MentionsOwner = ChannelTypeGroupChat, ptr(false)
 }
@@ -119,6 +126,13 @@ func TestPlanWakeups(t *testing.T) {
 		{"reactive frees the owner's exchange", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 390)}, ReactiveUntil: map[int64]string{1: wakeAt(1800)}}, []string{"message_entrant [1]"}},                                //nolint:misspell // stored reason
 		{"a pace never holds the owner's exchange", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0)}, Paces: map[int64]ConversationPace{1: {Minutes: 120, LastWakeupAt: wakeAt(0)}}}, []string{"message_entrant [1]"}}, //nolint:misspell // stored reason
 		{"the owner's notes stay immediate", WakeupState{Now: wakeAt(0), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0, ownerNotes)}}, []string{"titulaire [1]"}},                                                                                   //nolint:misspell // stored reason
+		{"reacted after send wakes at quiet", WakeupState{Now: wakeAt(400), CalmMinutes: 2, PostponedMessages: []WakeupMessage{reactedAfterSendMsg(1, 0, postponedAt(10))}}, []string{"message_entrant [1]"}},                                                    //nolint:misspell // stored reason
+		{"reacted after send waits while moving", WakeupState{Now: wakeAt(100), CalmMinutes: 2, NewMessages: []WakeupMessage{reactedAfterSendMsg(1, 50)}}, []string{"wait 1 [1]"}},
+		{"reacted after send burst wakes once", WakeupState{Now: wakeAt(400), CalmMinutes: 2, PostponedMessages: []WakeupMessage{reactedAfterSendMsg(1, 0, postponedAt(10)), reactedAfterSendMsg(2, 20, postponedAt(10))}}, []string{"message_entrant [1 2]"}}, //nolint:misspell // stored reason
+		{"reacted after send without reason stays silent", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{reactedAfterSendMsg(1, 0, withoutReason)}}, []string{}},
+		{"reacted after send outside hours stays silent", WakeupState{Now: wakeAt(400), CalmMinutes: 2, OutsideHours: true, NewMessages: []WakeupMessage{reactedAfterSendMsg(1, 0)}}, []string{}},
+		{"reacted after send ignores pace", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{reactedAfterSendMsg(1, 0)}, Paces: map[int64]ConversationPace{1: {Minutes: 120, LastWakeupAt: wakeAt(0)}}}, []string{"message_entrant [1]"}}, //nolint:misspell // stored reason
+		{"reacted after send freed by reactive", WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{reactedAfterSendMsg(1, 390)}, ReactiveUntil: map[int64]string{1: wakeAt(1800)}}, []string{"message_entrant [1]"}},                       //nolint:misspell // stored reason
 
 		{"reactive, still moving", WakeupState{Now: wakeAt(100), CalmMinutes: 2, NewMessages: three, Bursts: burst, ReactiveUntil: map[int64]string{1: wakeAt(1800)}}, []string{"message_entrant [1 2 3]"}}, //nolint:misspell // stored reason
 		{"reactive, over", WakeupState{Now: wakeAt(100), CalmMinutes: 2, NewMessages: three, Bursts: burst, ReactiveUntil: map[int64]string{1: wakeAt(100)}}, []string{"wait 1 [1 2 3]"}},
@@ -210,8 +224,44 @@ func TestWakeupDetail(t *testing.T) {
 		t.Errorf("exchange detail: %v, %q", ids, detail)
 	}
 	state = WakeupState{Now: wakeAt(400), CalmMinutes: 2, NewMessages: []WakeupMessage{ownerMsg(1, 0)}}
-	if detail, _ := detailOf(state); strings.Contains(detail, tr.T("msg.regles.wakeup_echange_answered", IntParam("n", 1))) { //nolint:misspell // catalogue parameter shared with Python
-		t.Errorf("an exchange nobody answered is not told as answered: %q", detail)
+	if detail, _ := detailOf(state); strings.Contains(detail, tr.T("msg.regles.wakeup_echange_answered", IntParam("n", 1))) || //nolint:misspell // catalogue parameter shared with Python
+		strings.Contains(detail, tr.T("msg.regles.wakeup_echange_reacted", IntParam("n", 1))) { //nolint:misspell // catalogue parameter shared with Python
+		t.Errorf("an exchange nobody answered or reacted to must not carry those suffixes: %q", detail)
+	}
+	state = WakeupState{Now: wakeAt(400), CalmMinutes: 2, PostponedMessages: []WakeupMessage{reactedAfterSendMsg(1, 0, postponedAt(10))}}
+	detail, ids = detailOf(state)
+	if !reflect.DeepEqual(ids, []int64{1}) ||
+		!strings.HasPrefix(detail, tr.T("msg.regles.wakeup_echange", IntParam("n", 1), IntParam("canaux", 1))) || //nolint:misspell // catalogue parameter shared with Python
+		!strings.HasSuffix(detail, tr.T("msg.regles.wakeup_echange_reacted", IntParam("n", 1))) || //nolint:misspell // catalogue parameter shared with Python
+		strings.Contains(detail, tr.T("msg.regles.wakeup_echange_answered", IntParam("n", 1))) { //nolint:misspell // catalogue parameter shared with Python
+		t.Errorf("reacted after send detail: %v, %q", ids, detail)
+	}
+}
+
+func TestFollowsAgentSendAndAgentSendReplyIDs(t *testing.T) {
+	sends := map[int64][]string{
+		1: {"not-a-date", "2026-10-16T08:00:00Z"},
+		2: {"2026-10-16T08:00:00Z"},
+	}
+	msgs := []TimedChannelMessage{
+		{ID: 1, ChannelID: 1, ReceivedAt: "2026-10-16T08:00:30Z"},
+		{ID: 2, ChannelID: 1, ReceivedAt: "2026-10-17T07:59:59Z"},
+		{ID: 3, ChannelID: 1, ReceivedAt: "2026-10-17T08:00:00Z"},
+		{ID: 4, ChannelID: 1, ReceivedAt: "2026-10-17T09:00:00Z"},
+		{ID: 5, ChannelID: 1, ReceivedAt: "2026-10-16T08:00:00Z"},
+		{ID: 6, ChannelID: 1, ReceivedAt: "2026-10-16T07:59:59Z"},
+		{ID: 7, ChannelID: 3, ReceivedAt: "2026-10-16T08:01:00Z"},
+	}
+	got, err := AgentSendReplyIDs(msgs, sends)
+	if err != nil {
+		t.Fatalf("AgentSendReplyIDs: %v", err)
+	}
+	want := map[int64]bool{1: true, 2: true}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("AgentSendReplyIDs = %+v, want %+v", got, want)
+	}
+	if _, err := FollowsAgentSend("not-a-date", []string{"2026-10-16T08:00:00Z"}); err == nil {
+		t.Error("unreadable receivedAt must return an error")
 	}
 }
 

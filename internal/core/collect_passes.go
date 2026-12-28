@@ -349,7 +349,7 @@ func MarkAnsweredWakeups(messages []WakeupMessage, answeredIDs map[int64]bool) {
 func CountNewToHandle(messages []WakeupMessage) int {
 	n := 0
 	for _, m := range messages {
-		if m.Answered || (m.Owner && !m.OwnerNotes) {
+		if m.Answered || m.ReactedAfterSend || (m.Owner && !m.OwnerNotes) {
 			continue
 		}
 		n++

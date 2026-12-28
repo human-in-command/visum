@@ -154,6 +154,11 @@ func collectReactionInputs(collection core.Collection) ([]reactionMessageInput, 
 }
 
 func filterSettledWakeups(messages []core.WakeupMessage, closedIDs []int64) []core.WakeupMessage {
+	return settleWakeupsByReaction(messages, closedIDs, nil)
+}
+
+func settleWakeupsByReaction(messages []core.WakeupMessage, closedIDs []int64,
+	reactedAfterSend map[int64]bool) []core.WakeupMessage {
 	if len(closedIDs) == 0 || len(messages) == 0 {
 		return messages
 	}
@@ -165,9 +170,120 @@ func filterSettledWakeups(messages []core.WakeupMessage, closedIDs []int64) []co
 	for _, m := range messages {
 		if !closed[m.ID] {
 			out = append(out, m)
+			continue
+		}
+		if reactedAfterSend[m.ID] {
+			m.ReactedAfterSend = true
+			out = append(out, m)
 		}
 	}
 	return out
+}
+
+func settlePostponedByReactionOnConn(ctx context.Context, c *sql.Conn, closedIDs []int64) (map[int64]bool, error) {
+	unique := uniqueInt64s(closedIDs)
+	if len(unique) == 0 {
+		return nil, nil
+	}
+	args := make([]any, len(unique))
+	for i, id := range unique {
+		args[i] = id
+	}
+	rows, err := rowMap(ctx, c,
+		"SELECT id, canal_id, recu_le, reveil_reporte_le, reveil_reporte_info FROM message "+
+			"WHERE id IN ("+placeHolders(len(unique))+")", args...)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	timed := make([]core.TimedChannelMessage, 0, len(rows))
+	channelIDs := make([]int64, 0, len(rows))
+	for _, r := range rows {
+		cid := mustInt(r, "canal_id")
+		channelIDs = append(channelIDs, cid)
+		timed = append(timed, core.TimedChannelMessage{
+			ID:         mustInt(r, "id"),
+			ChannelID:  cid,
+			ReceivedAt: rowString(r, "recu_le"),
+		})
+	}
+	sends, err := agentSendsByChannelOnConn(ctx, c, uniqueInt64s(channelIDs))
+	if err != nil {
+		return nil, err
+	}
+	followed, err := core.AgentSendReplyIDs(timed, sends)
+	if err != nil {
+		return nil, err
+	}
+	if err := updatePostponedByReactionOnConn(ctx, c, rows, followed); err != nil {
+		return nil, err
+	}
+	return followed, nil
+}
+
+func agentSendsByChannelOnConn(ctx context.Context, c *sql.Conn, channelIDs []int64) (map[int64][]string, error) {
+	out := map[int64][]string{}
+	if len(channelIDs) == 0 {
+		return out, nil
+	}
+	args := make([]any, len(channelIDs))
+	for i, cid := range channelIDs {
+		args[i] = cid
+	}
+	ph := placeHolders(len(channelIDs))
+	sendRows, err := rowMap(ctx, c,
+		"SELECT canal_id, le FROM envoi WHERE canal_id IN ("+ph+") "+
+			"AND simule=0 AND type IN ('message','mail') "+
+			"AND (ref_message IS NOT NULL OR (http>=200 AND http<300))", args...)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range sendRows {
+		if at := rowString(r, "le"); at != "" {
+			cid := mustInt(r, "canal_id")
+			out[cid] = append(out[cid], at)
+		}
+	}
+	msgRows, err := rowMap(ctx, c,
+		"SELECT canal_id, recu_le FROM message WHERE canal_id IN ("+ph+") AND emetteur='assistant'", args...)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range msgRows {
+		if at := rowString(r, "recu_le"); at != "" {
+			cid := mustInt(r, "canal_id")
+			out[cid] = append(out[cid], at)
+		}
+	}
+	return out, nil
+}
+
+func updatePostponedByReactionOnConn(ctx context.Context, c *sql.Conn,
+	rows []map[string]any, followed map[int64]bool) error {
+	for _, r := range rows {
+		if r["reveil_reporte_info"] == nil {
+			continue
+		}
+		id := mustInt(r, "id")
+		if !followed[id] {
+			if _, err := c.ExecContext(ctx, "UPDATE message SET reveil_reporte_info=NULL WHERE id=?", id); err != nil {
+				return fmt.Errorf("clear reacted postponed message #%d: %w", id, err)
+			}
+			continue
+		}
+		msg, err := core.DecodePostponedMessage(rowString(r, "reveil_reporte_info"), id, rowString(r, "reveil_reporte_le"))
+		if err != nil {
+			return err
+		}
+		msg.ReactedAfterSend = true
+		encoded, err := core.EncodePostponedMessage(msg)
+		if err != nil {
+			return err
+		}
+		if _, err := c.ExecContext(ctx, "UPDATE message SET reveil_reporte_info=? WHERE id=?", encoded, id); err != nil {
+			return fmt.Errorf("mark reacted postponed message #%d: %w", id, err)
+		}
+	}
+	return nil
 }
 
 // Shared reread cursors use compte_id = 0 (visum#35). Only the owner's own reaction closes a message,

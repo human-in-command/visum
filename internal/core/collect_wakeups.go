@@ -269,18 +269,19 @@ func InitialSectionsForPass(col Collection, seed bool) map[string]bool {
 
 // Must match the JSON that Python stores in `message.reveil_reporte_info`.
 type postponedPayload struct {
-	ChannelID       int64   `json:"canal_id"`
-	ChannelType     string  `json:"canal_type"`
-	Urgency         string  `json:"urgence"`
-	ReceivedAt      string  `json:"recu_le"`
-	FromOwner       anyBool `json:"de_titulaire"`
-	Nature          string  `json:"nature,omitempty"`
-	Incoming        anyBool `json:"message_entrant"`
-	MentionsOwner   *bool   `json:"mentionne_titulaire"`
-	AutoMandate     anyBool `json:"couvert_par_mandat_auto"`
-	TopicsToQualify []int64 `json:"sujets_a_qualifier"`
-	ToScope         anyBool `json:"sujet_a_cadrer"`
-	Answered        anyBool `json:"deja_repondu"`
+	ChannelID        int64   `json:"canal_id"`
+	ChannelType      string  `json:"canal_type"`
+	Urgency          string  `json:"urgence"`
+	ReceivedAt       string  `json:"recu_le"`
+	FromOwner        anyBool `json:"de_titulaire"`
+	Nature           string  `json:"nature,omitempty"`
+	Incoming         anyBool `json:"message_entrant"`
+	MentionsOwner    *bool   `json:"mentionne_titulaire"`
+	AutoMandate      anyBool `json:"couvert_par_mandat_auto"`
+	TopicsToQualify  []int64 `json:"sujets_a_qualifier"`
+	ToScope          anyBool `json:"sujet_a_cadrer"`
+	Answered         anyBool `json:"deja_repondu"`
+	ReactedAfterSend anyBool `json:"reagi_apres_envoi,omitempty"` //nolint:misspell // stored postponed field
 }
 
 // null decodes as false; SQLite-style 0/1 numbers decode too.
@@ -311,17 +312,18 @@ func EncodePostponedMessage(m WakeupMessage) (string, error) {
 		topics = []int64{}
 	}
 	payload := postponedPayload{
-		ChannelID:       m.ChannelID,
-		ChannelType:     m.ChannelType,
-		Urgency:         m.Urgency,
-		ReceivedAt:      m.ReceivedAt,
-		FromOwner:       anyBool(m.Owner),
-		Incoming:        anyBool(m.Incoming),
-		MentionsOwner:   m.MentionsOwner,
-		AutoMandate:     anyBool(m.AutoMandate),
-		TopicsToQualify: topics,
-		ToScope:         anyBool(m.ToScope),
-		Answered:        anyBool(m.Answered),
+		ChannelID:        m.ChannelID,
+		ChannelType:      m.ChannelType,
+		Urgency:          m.Urgency,
+		ReceivedAt:       m.ReceivedAt,
+		FromOwner:        anyBool(m.Owner),
+		Incoming:         anyBool(m.Incoming),
+		MentionsOwner:    m.MentionsOwner,
+		AutoMandate:      anyBool(m.AutoMandate),
+		TopicsToQualify:  topics,
+		ToScope:          anyBool(m.ToScope),
+		Answered:         anyBool(m.Answered),
+		ReactedAfterSend: anyBool(m.ReactedAfterSend),
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -338,19 +340,20 @@ func DecodePostponedMessage(raw string, id int64, postponedAt string) (WakeupMes
 		return WakeupMessage{}, fmt.Errorf("decode postponed message #%d: %w", id, err)
 	}
 	return WakeupMessage{
-		ID:              id,
-		ChannelID:       p.ChannelID,
-		ChannelType:     p.ChannelType,
-		ReceivedAt:      p.ReceivedAt,
-		PostponedAt:     postponedAt,
-		Owner:           bool(p.FromOwner),
-		Answered:        bool(p.Answered),
-		Urgency:         p.Urgency,
-		AutoMandate:     bool(p.AutoMandate),
-		Incoming:        bool(p.Incoming),
-		ToScope:         bool(p.ToScope),
-		MentionsOwner:   p.MentionsOwner,
-		TopicsToQualify: p.TopicsToQualify,
+		ID:               id,
+		ChannelID:        p.ChannelID,
+		ChannelType:      p.ChannelType,
+		ReceivedAt:       p.ReceivedAt,
+		PostponedAt:      postponedAt,
+		Owner:            bool(p.FromOwner),
+		Answered:         bool(p.Answered),
+		ReactedAfterSend: bool(p.ReactedAfterSend),
+		Urgency:          p.Urgency,
+		AutoMandate:      bool(p.AutoMandate),
+		Incoming:         bool(p.Incoming),
+		ToScope:          bool(p.ToScope),
+		MentionsOwner:    p.MentionsOwner,
+		TopicsToQualify:  p.TopicsToQualify,
 	}, nil
 }
 

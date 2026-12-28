@@ -179,6 +179,10 @@ func TestCollectReactionInputsAndFilterSettledWakeups(t *testing.T) {
 	if len(filtered) != 2 || filtered[0].ID != 10 || filtered[1].ID != 12 {
 		t.Fatalf("filterSettledWakeups: got %+v, want [10, 12]", filtered)
 	}
+	kept := settleWakeupsByReaction(wakeups, []int64{10, 11}, map[int64]bool{10: true})
+	if len(kept) != 2 || kept[0].ID != 10 || !kept[0].ReactedAfterSend || kept[1].ID != 12 || kept[1].ReactedAfterSend {
+		t.Fatalf("settleWakeupsByReaction: got %+v, want [10(reacted), 12]", kept)
+	}
 }
 
 func TestParseReportedLimitsAndSelectEventsToReread(t *testing.T) {

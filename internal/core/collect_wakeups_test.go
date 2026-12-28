@@ -125,19 +125,20 @@ func TestInitialSectionsAndPostponedRoundTrip(t *testing.T) {
 
 	mentions := true
 	orig := WakeupMessage{
-		ID:              42,
-		ChannelID:       7,
-		ChannelType:     ChannelTypeGroupChat,
-		ReceivedAt:      "2026-10-16T10:00:00Z",
-		PostponedAt:     "2026-10-16T10:01:00Z",
-		Owner:           false,
-		Answered:        true,
-		Urgency:         "immediate",
-		AutoMandate:     true,
-		Incoming:        true,
-		ToScope:         false,
-		MentionsOwner:   &mentions,
-		TopicsToQualify: []int64{3, 9},
+		ID:               42,
+		ChannelID:        7,
+		ChannelType:      ChannelTypeGroupChat,
+		ReceivedAt:       "2026-10-16T10:00:00Z",
+		PostponedAt:      "2026-10-16T10:01:00Z",
+		Owner:            false,
+		Answered:         true,
+		ReactedAfterSend: true,
+		Urgency:          "immediate",
+		AutoMandate:      true,
+		Incoming:         true,
+		ToScope:          false,
+		MentionsOwner:    &mentions,
+		TopicsToQualify:  []int64{3, 9},
 	}
 	encoded, err := EncodePostponedMessage(orig)
 	if err != nil {
@@ -156,7 +157,7 @@ func TestInitialSectionsAndPostponedRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodePostponedMessage Python JSON: %v", err)
 	}
-	if !fromPy.Owner || !fromPy.Answered || fromPy.ChannelID != 9 {
+	if !fromPy.Owner || !fromPy.Answered || fromPy.ReactedAfterSend || fromPy.ChannelID != 9 {
 		t.Errorf("decoded Python payload unexpected: %+v", fromPy)
 	}
 }

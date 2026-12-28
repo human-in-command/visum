@@ -3,6 +3,7 @@ package core
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -162,5 +163,57 @@ func TestMessageDeliveredToEveryPathStopsWaiting(t *testing.T) {
 	plan := planByKey(t, state, map[int64]WakeupPathState{1: {Delivered: map[int64]bool{1: true}}}, routing)
 	if !slices.Equal(plan.Done, []int64{1}) || len(pathIDs(plan)) != 0 {
 		t.Errorf("already delivered: done %v, planned %v", plan.Done, pathIDs(plan))
+	}
+}
+
+func TestReactedAfterSendRoutedToLimitedKeyAndMutedByKeyFollow(t *testing.T) {
+	tr, err := NewTranslator("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reacted := WakeupMessage{ID: 1, ChannelID: 10, ChannelType: ChannelTypeChat1a1,
+		ReceivedAt: wakeAt(0), PostponedAt: wakeAt(10), Incoming: true, ReactedAfterSend: true}
+	other := WakeupMessage{ID: 2, ChannelID: 20, ChannelType: ChannelTypeChat1a1,
+		ReceivedAt: wakeAt(0), Incoming: true}
+	routing := WakeupRouting{
+		Keys:          []WakeupKey{{ID: 1, Reach: &Reach{Channels: map[int64]bool{10: true}}}},
+		Subscriptions: []WakeupSubscription{onSpace(1, 1000)},
+		Messages: map[int64]WakeupRouteMessage{
+			1: placed(reacted, 100, 1000),
+			2: placed(other, 200, 2000),
+		},
+	}
+	state := WakeupState{Now: wakeAt(400), CalmMinutes: 2,
+		PostponedMessages: []WakeupMessage{reacted}, NewMessages: []WakeupMessage{other}}
+	plan := planByKey(t, state, nil, routing)
+	if got := pathIDs(plan); !reflect.DeepEqual(got, map[int64][]int64{MainWakeupKey: {2}, 1: {1}}) {
+		t.Fatalf("routed ids = %v, want main:[2] key1:[1]", got)
+	}
+	wantSuffix := tr.T("msg.regles.wakeup_echange_reacted", IntParam("n", 1)) //nolint:misspell // catalogue parameter shared with Python
+	for _, p := range plan.Paths {
+		for _, w := range p.Wakeups {
+			if p.KeyID == 1 && !strings.Contains(w.Detail, wantSuffix) {
+				t.Errorf("key 1 detail must keep reacted suffix: %q", w.Detail)
+			}
+			if p.KeyID == MainWakeupKey && strings.Contains(w.Detail, wantSuffix) {
+				t.Errorf("main path detail must not carry key 1 reacted suffix: %q", w.Detail)
+			}
+		}
+	}
+
+	mutedOwn := map[int64]WakeupPathState{1: {Follows: map[int64]KeyFollow{1: {Silent: true}}}}
+	mutedPlan := planByKey(t, state, mutedOwn, routing)
+	if got := pathIDs(mutedPlan); !reflect.DeepEqual(got, map[int64][]int64{MainWakeupKey: {2, 1}}) {
+		t.Errorf("muted key 1 must not receive reacted wake-up: %v", got)
+	}
+
+	outOfReach := WakeupRouting{
+		Keys:          []WakeupKey{{ID: 1, Reach: &Reach{Channels: map[int64]bool{99: true}}}},
+		Subscriptions: []WakeupSubscription{onSpace(1, 1000)},
+		Messages:      map[int64]WakeupRouteMessage{1: placed(reacted, 100, 1000)},
+	}
+	outPlan := planByKey(t, WakeupState{Now: wakeAt(400), CalmMinutes: 2, PostponedMessages: []WakeupMessage{reacted}}, nil, outOfReach)
+	if got := pathIDs(outPlan); !reflect.DeepEqual(got, map[int64][]int64{MainWakeupKey: {1}}) {
+		t.Errorf("channel outside key reach must stay on main path: %v", got)
 	}
 }

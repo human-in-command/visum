@@ -9,8 +9,9 @@ import (
 
 // Calm rule and maximum wait, in minutes.
 const (
-	CalmMinutes        = 2
-	MaxPostponeMinutes = 4
+	CalmMinutes          = 2
+	MaxPostponeMinutes   = 4
+	AgentSendReplyWindow = 24 * time.Hour
 )
 
 // The reactive window of a conversation, in minutes: beyond two hours it is a lasting setting, not a quick one.
@@ -102,20 +103,21 @@ func extendedEnd(current, nowISO string, minutes int) (string, error) {
 // MentionsOwner is nil when nobody knows; PostponedAt is "" for a new one.
 // An answered message no longer wakes on its own.
 type WakeupMessage struct {
-	ID              int64
-	ChannelID       int64
-	ChannelType     string
-	ReceivedAt      string
-	PostponedAt     string
-	OwnerNotes      bool
-	Owner           bool
-	Answered        bool
-	Urgency         string
-	AutoMandate     bool // covered by an automatic mandate AND the follow level wakes (visum#432, as assistant/collecte.py)
-	Incoming        bool
-	ToScope         bool
-	MentionsOwner   *bool
-	TopicsToQualify []int64
+	ID               int64
+	ChannelID        int64
+	ChannelType      string
+	ReceivedAt       string
+	PostponedAt      string
+	OwnerNotes       bool
+	Owner            bool
+	Answered         bool
+	ReactedAfterSend bool
+	Urgency          string
+	AutoMandate      bool // covered by an automatic mandate AND the follow level wakes (visum#432, as assistant/collecte.py)
+	Incoming         bool
+	ToScope          bool
+	MentionsOwner    *bool
+	TopicsToQualify  []int64
 }
 
 // Wakes whatever the pace: outside a group, urgent, naming the owner, or when nobody knows.
@@ -192,4 +194,45 @@ func IncomingMessageWakes(m IncomingMessage) bool {
 func WakeupSignalLine(number int64, reason string, tr *Translator) string {
 	line := tr.T("msg.regles.wakeup_signal", IntParam("numero", number), StringParam("motif", tr.Value(reason))) //nolint:misspell // catalogue parameters shared with Python
 	return searchRunesPrefix(line, wakeupSignalChars)
+}
+
+type TimedChannelMessage struct {
+	ID         int64
+	ChannelID  int64
+	ReceivedAt string
+}
+
+func FollowsAgentSend(receivedAt string, agentSendInstants []string) (bool, error) {
+	if len(agentSendInstants) == 0 {
+		return false, nil
+	}
+	msgAt, err := ParseUTC(receivedAt)
+	if err != nil {
+		return false, fmt.Errorf("agent send reply window: %w", err)
+	}
+	for _, raw := range agentSendInstants {
+		sendAt, err := ParseUTC(raw)
+		if err != nil {
+			continue
+		}
+		delta := msgAt.Sub(sendAt)
+		if delta > 0 && delta < AgentSendReplyWindow {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func AgentSendReplyIDs(messages []TimedChannelMessage, agentSendsByChannel map[int64][]string) (map[int64]bool, error) {
+	out := map[int64]bool{}
+	for _, m := range messages {
+		ok, err := FollowsAgentSend(m.ReceivedAt, agentSendsByChannel[m.ChannelID])
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out[m.ID] = true
+		}
+	}
+	return out, nil
 }

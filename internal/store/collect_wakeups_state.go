@@ -326,9 +326,10 @@ func openWakeupOnConn(ctx context.Context, c *sql.Conn, now time.Time, family, r
 
 func loadPostponedMessagesOnConn(ctx context.Context, c *sql.Conn) ([]core.WakeupMessage, error) {
 	rows, err := rowMap(ctx, c,
-		"SELECT id, reveil_reporte_le, reveil_reporte_info FROM message "+
+		"SELECT id, statut, de_titulaire, reveil_reporte_le, reveil_reporte_info FROM message "+
 			"WHERE reveil_reporte_info IS NOT NULL "+
-			"AND (statut IN ('nouveau','a_lire','a_repondre') OR de_titulaire=1) "+
+			"AND (statut IN ('nouveau','a_lire','a_repondre') OR de_titulaire=1 "+
+			"OR (statut='clos' AND json_extract(reveil_reporte_info, '$.reagi_apres_envoi')=1)) "+
 			"ORDER BY recu_le, id")
 	if err != nil {
 		return nil, err
@@ -338,6 +339,9 @@ func loadPostponedMessagesOnConn(ctx context.Context, c *sql.Conn) ([]core.Wakeu
 		msg, err := core.DecodePostponedMessage(rowString(r, "reveil_reporte_info"), mustInt(r, "id"), rowString(r, "reveil_reporte_le"))
 		if err != nil {
 			return nil, err
+		}
+		if rowString(r, "statut") == "clos" && !rowBool(r, "de_titulaire") && !msg.ReactedAfterSend {
+			continue
 		}
 		out = append(out, msg)
 	}
