@@ -45,3 +45,11 @@ What the help of a leaf needs, the texts going in `locales/en.json` and `locales
 - `metavar` only when the default is wrong (the choices, else the flag name in capitals), `optionalValue` when the value may be left out, `public` when a positional is shown under another name than the internal one;
 - on a shared option list, `withHelp` for the options a command words its own way;
 - for a new group, one entry in `commandGroups` (`cmd/visum/help_generate.go`).
+
+## Command Catalog in the Reference Pages
+
+`docs/reference/REFERENCE.md` and `docs/fr/REFERENCE.fr.md` list every command between `<!-- BEGIN GENERATED: command-catalog -->` and `<!-- END GENERATED: command-catalog -->`. That part is the render of `commandTable()`, its groups (`commandGroups()`), the usage groups of `objectOverview` in `cmd/visum/help_objects.go`, and the locale texts, by `renderCatalogBlock` in `cmd/visum/command_catalog_doc.go`. Never edit the text between the markers: regenerate it.
+
+- Regenerate both pages: `VISUM_UPDATE_REFERENCE=1 go test ./cmd/visum -run CommandCatalog`. It rewrites only the text between the markers.
+- `TestCommandCatalogPagesAreTheRender` fails when a page differs from its render; `TestCommandCatalogRendersEveryCommand` and `TestCommandCatalogFailsOnAnObjectInNoUsage` fail when a command of the table is missing from the render, or when its object belongs to no usage of `objectOverview`.
+- The table below the markers is written by hand: what the list does not say (defaults, aliases, read-only promises, pointers). The English and the French tables describe the same areas; change both.
