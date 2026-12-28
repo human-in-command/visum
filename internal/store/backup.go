@@ -93,17 +93,11 @@ func (d *DB) Backup(ctx context.Context, folder string, now time.Time, keep int)
 	}
 	final := pythonJoin(folder, name)
 	tmp := final + ".tmp"
-	for _, leftover := range []string{tmp, tmp + "-wal", tmp + "-shm", tmp + "-journal"} {
-		if err := os.Remove(leftover); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return BackupResult{}, fmt.Errorf("remove the leftover %s: %w", leftover, err)
-		}
+	if err := removeCopyFiles(tmp); err != nil {
+		return BackupResult{}, err
 	}
-	file, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		return BackupResult{}, fmt.Errorf("create the backup copy: %w", err)
-	}
-	if err := file.Close(); err != nil {
-		return BackupResult{}, fmt.Errorf("create the backup copy: %w", err)
+	if err := createOwnerOnly(tmp); err != nil {
+		return BackupResult{}, err
 	}
 	if err := d.copyOnline(ctx, tmp); err != nil {
 		return BackupResult{}, err
@@ -141,6 +135,26 @@ func (d *DB) Backup(ctx context.Context, folder string, now time.Time, keep int)
 		}
 	}
 	return BackupResult{Path: final, Size: info.Size(), Kept: kept, Deleted: deleted}, nil
+}
+
+func removeCopyFiles(tmp string) error {
+	for _, leftover := range []string{tmp, tmp + "-wal", tmp + "-shm", tmp + "-journal"} {
+		if err := os.Remove(leftover); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("remove the leftover %s: %w", leftover, err)
+		}
+	}
+	return nil
+}
+
+func createOwnerOnly(path string) error {
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("create the backup copy: %w", err)
+	}
+	if err := file.Close(); err != nil {
+		return fmt.Errorf("create the backup copy: %w", err)
+	}
+	return nil
 }
 
 func (d *DB) copyOnline(ctx context.Context, path string) error {

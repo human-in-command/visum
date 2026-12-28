@@ -35,6 +35,10 @@ A key with a reach is cut by TEMP views over the conversation tables. A guard re
 
 A mandate, a cap or a suspension of one key never widens another, and the global suspension stays above them all. The rules are pure (`internal/core/key_scope.go`), and the store has one door for each: `modeRulesOnConn` for the mode lines, `mandateOnConn` for a mandate read by its id, `autoSuspendedOnConn` for the switches, `scopedCapsOnConn` for the caps. Never read `v_matrice` or weigh a mandate with a query of your own: it would count the mandate of another key.
 
+## The Trial Copy Without Secrets (#913)
+
+`backup --without-secrets` promises that no token, connection setting or usable client key is in the file. Every table has a rule in `internal/core/trial_copy.go` (kept, emptied or scrubbed): a migration that adds a table adds its rule, and `schema_test.go` fails without it. A new column that holds a secret, a provider's page token, a program to run, a path Visum may delete or the raw error of a provider needs a scrub statement in `internal/store/trial_copy.go`, even in a kept table. Strip in memory only: nothing to remove may reach a file before `VACUUM INTO`.
+
 ## Everyday Hygiene
 
 - Never commit real names, email addresses, private domains, tenant/client IDs, tokens, databases, or logs; use synthetic fixtures everywhere.

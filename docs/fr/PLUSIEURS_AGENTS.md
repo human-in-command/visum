@@ -29,6 +29,27 @@ Elle contient deux espaces, `larkspur` (pro, compte `work`) et `home` (compte `h
 
 Sur l'installation réelle, liste d'abord les espaces et les comptes : `visum space list`. Sauvegarde : `visum backup`.
 
+### Puis répéter sur une copie des vraies données
+
+```bash
+visum backup --without-secrets
+```
+
+La réponse donne le chemin de la copie et les premières commandes : ajoute `--db <copie>` à chacune. En mode protégé, une clé de rôle `owner` ou `admin` peut faire la copie, comme pour `backup` ; la copie reste protégée et ne contient aucune clé utilisable : crée d'abord dessus une nouvelle clé `owner`, sur le terminal du titulaire, sans `VISUM_CLIENT_KEY`.
+
+**Elle contient toujours les vrais messages**, personnes, mémoire, règles et adresses de comptes. Garde-la aussi privée que la base et supprime le dossier `essais/` après l'essai. Ce n'est pas une sauvegarde.
+
+Laissé de côté : les jetons et réglages de connexion stockés, les clés elles-mêmes (leurs lignes restent, révoquées, avec libellé et portée), les commandes de réveil et les abonnements, les curseurs de collecte des connecteurs, les chemins enregistrés des pièces jointes, les réservations et les textes d'erreur des passes et des réveils passés. La copie est marquée base d'essai : les comptes, espaces, horaires, pont, routage et notifications du fichier de configuration ne sont pas lus.
+
+| On peut répéter | On ne peut pas |
+|---|---|
+| clés, rôles, portées, mode protégé | un envoi sur une vraie conversation : le pre-flight s'ouvre et se confirme, puis `send` est refusé (`unsupported_channel`) |
+| lire : `brief`, `to-handle`, `message show`, `exchanges` | écrire un mail ou connecter un compte : le connecteur est refusé |
+| `propose`, `proposal decide`, les pre-flights | collecter : aucun nouveau vrai message n'arrive |
+| règles, mandats, abonnements | ce qui dépend des comptes, espaces ou horaires écrits dans le fichier de configuration |
+
+Une commande de réveil que tu poses toi-même sur la copie s'exécute bien.
+
 ## 1. S'accorder sur le plan
 
 **→ demander au titulaire** de confirmer un tableau comme celui-ci, une ligne par agent.

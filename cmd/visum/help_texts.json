@@ -1346,6 +1346,14 @@
       "key": "arg.sauvegarder.garder"
      },
      "metavar": "KEEP"
+    },
+    {
+     "flags": [
+      "--without-secrets"
+     ],
+     "help": {
+      "key": "arg.backup.without_secrets"
+     }
     }
    ]
   },

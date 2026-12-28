@@ -29,6 +29,27 @@ It holds two spaces, `larkspur` (work, account `work`) and `home` (account `home
 
 On the real install, list the spaces and accounts first: `visum space list`. Back up: `visum backup`.
 
+### Then Rehearse on a Copy of the Real Data
+
+```bash
+visum backup --without-secrets
+```
+
+The answer gives the path of the copy and the first commands: add `--db <copy>` to each. In protected mode, a call with a key of the role `owner` or `admin` may make the copy, as for `backup`; the copy stays protected and holds no usable key, so create a new `owner` key on it first, on the owner's terminal with no `VISUM_CLIENT_KEY` set.
+
+**It still holds the real messages**, people, memory, rules and account addresses. Keep it as private as the database and delete the `essais/` folder after the trial. It is not a backup.
+
+Left out: stored tokens and connection settings, the keys themselves (their rows stay, revoked, with label and reach), wake commands and subscriptions, the connectors' collection cursors, recorded attachment file paths, claims, and the error texts of past passes and wake-ups. The copy is marked as a trial database, so the configuration file's accounts, spaces, hours, bridge, routing and notification settings are not read.
+
+| You can rehearse | You cannot |
+|---|---|
+| keys, roles, reaches, protected mode | a send on a real conversation: the pre-flight opens and is confirmed, then `send` is refused (`unsupported_channel`) |
+| reading: `brief`, `to-handle`, `message show`, `exchanges` | writing a mail or connecting an account: the connector is refused |
+| `propose`, `proposal decide`, pre-flights | collecting: no new real message arrives |
+| rules, mandates, subscriptions | anything that depends on the accounts, spaces or hours written in the configuration file |
+
+A wake command you set on the copy yourself does run.
+
 ## 1. Agree the Plan
 
 **→ ask the owner** to confirm a table like this one, one row per agent.

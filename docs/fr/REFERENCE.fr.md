@@ -1043,6 +1043,8 @@ est sûre parce que :
 Un échec certain (refus 4xx) annule le pre-flight et ne garde rien ; un échec incertain garde la réservation
 (`delivery resolve`), comme pour tout envoi.
 
+**Copie d'essai** (`visum backup --without-secrets`) : `visum-trial-AAAAMMJJ-HHMM.db` dans `essais/` à côté de la base (ou `--dir`), hors rotation (`--keep` est refusé), même droit que `backup`, refusée par la socket. La copie est faite en mémoire, épurée là, puis reconstruite sur disque par `VACUUM INTO` : ce qui est retiré n'atteint jamais un fichier. `secret`, commandes et abonnements de réveil, repères de point des clés, réservations et chemins des pièces jointes sont vidés ; les clés client perdent empreinte et préfixe et sont révoquées (libellés et portée restent) ; curseurs des connecteurs, lignes d'historique des clés et textes d'erreur passés sont retirés. Elle est marquée base d'essai et garde le mode d'accès. **Messages, personnes, mémoire et adresses de comptes restent.** Une table sans règle dans `internal/core/trial_copy.go` fait refuser la copie. Voir [Plusieurs agents](PLUSIEURS_AGENTS.md#puis-répéter-sur-une-copie-des-vraies-données).
+
 **Sauvegarde** : copie cohérente (API backup de SQLite, `visum backup`) vers `~/.local/state/assistant/sauvegardes/`, 5 copies
 gardées ; sous Linux, `assistant-sauvegarde.timer` la fait chaque jour à 01:30 UTC (la première copie
 de chacun des 7 derniers jours est gardée en plus : les copies manuelles ou de mise à jour ne la chassent pas ; une seconde copie dans la même minute a son propre nom, `…_02.db`). À faire reprendre par la sauvegarde du poste.
