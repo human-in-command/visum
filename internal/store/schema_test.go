@@ -375,7 +375,7 @@ func TestEveryTableHasARuleForTheTrialCopy(t *testing.T) {
 		t.Errorf("the trial mark: got %d rows, want 1", got)
 	}
 	assertNames(t, "wake-up texts left", names(t, db, "SELECT COALESCE(detail,'')||'|'||COALESCE(notify_detail,'') "+
-		"FROM reveil ORDER BY id"), []string{"|", "ombre|"})
+		"FROM reveil ORDER BY 1"), []string{"|", "ombre|"})
 	assertNames(t, "wake-up history left", names(t, db, "SELECT champ FROM historique WHERE table_nom='reveil'"),
 		[]string{"point"})
 }
