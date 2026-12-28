@@ -892,19 +892,24 @@ stop all automatic sending (global kill switch)
  "additionalProperties": false
 }
 backup: visum backup [backup]
-consistent database backup (keeps the last 5 backups, and the first one of each of the last 7 days)
+consistent database backup (keeps the last 5 backups, and the first one of each of the last 7 days); --without-secrets writes a trial copy instead
  dir flag="--dir" kind=2 variadic=false optional=false required=false
  keep flag="--keep" kind=1 variadic=false optional=false required=false
+ without-secrets flag="--without-secrets" kind=0 variadic=false optional=false required=false
 {
  "type": "object",
  "properties": {
   "dir": {
    "type": "string",
-   "description": "default: the `sauvegardes/` folder next to the database"
+   "description": "default: the `sauvegardes/` folder next to the database (`essais/` with --without-secrets)"
   },
   "keep": {
    "type": "integer",
    "description": "number of most recent copies kept (the daily ones come on top)"
+  },
+  "without-secrets": {
+   "type": "boolean",
+   "description": "write a trial copy instead of a backup: no token, no connection setting, no usable client key; your real messages stay in it"
   }
  },
  "additionalProperties": false

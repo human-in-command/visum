@@ -732,14 +732,18 @@ options:
                         list`); without it, those of every key
 $ visum backup --help
 [exit 0]
-usage: visum backup [-h] [--dir DIR] [--keep KEEP]
+usage: visum backup [-h] [--dir DIR] [--keep KEEP] [--without-secrets]
 
-consistent database backup (keeps the last 5 backups, and the first one of each of the last 7 days)
+consistent database backup (keeps the last 5 backups, and the first one of each of the last 7 days);
+--without-secrets writes a trial copy instead
 
 options:
   -h, --help            show this help message and exit
-  --dir DIR             default: the `sauvegardes/` folder next to the database
+  --dir DIR             default: the `sauvegardes/` folder next to the database (`essais/` with
+                        --without-secrets)
   --keep KEEP           number of most recent copies kept (the daily ones come on top)
+  --without-secrets     write a trial copy instead of a backup: no token, no connection setting, no
+                        usable client key; your real messages stay in it
 $ visum brief --help
 [exit 0]
 usage: visum brief [-h] [--today] [--meeting MEETING] [--about ABOUT ...] [--message MESSAGE]

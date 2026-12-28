@@ -165,7 +165,7 @@ func scrubTrialCopy(ctx context.Context, memory *sql.DB, nowISO string) (TrialCo
 		}
 	}
 	for _, table := range core.TrialTables(core.TrialTableEmptied) {
-		if _, err := memory.ExecContext(ctx, "DELETE FROM "+table); err != nil { // #nosec G202 -- a closed list
+		if _, err := memory.ExecContext(ctx, "DELETE FROM "+table); err != nil {
 			return result, fmt.Errorf("empty %s in the trial copy: %w", table, err)
 		}
 	}
