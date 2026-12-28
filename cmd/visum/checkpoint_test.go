@@ -135,3 +135,22 @@ func TestToHandleCheckpointBlockCarriesReadAt(t *testing.T) {
 		t.Errorf("read_at in the checkpoint block: %+v (present %v)", readAt, ok)
 	}
 }
+
+func TestCloseCheckpointObjectNote(t *testing.T) {
+	tr, err := core.NewTranslator("en")
+	if err != nil {
+		t.Fatalf("translator: %v", err)
+	}
+	same := closeCheckpointObject(store.CloseCheckpointResult{
+		Point: "8h", Key: "2026-01-06 8h", AlreadyClosed: true, ReportedSends: []int64{},
+	}, time.UTC, tr)
+	if note, ok := same.Object.Get("note"); !ok || !strings.Contains(note.Text, "already closed") {
+		t.Errorf("same checkpoint note: %+v (present %v)", note, ok)
+	}
+	superseded := closeCheckpointObject(store.CloseCheckpointResult{
+		Point: "8h", Key: "2026-01-06 8h", AlreadyClosed: true, SupersededBy: "2026-01-06 13h", ReportedSends: []int64{},
+	}, time.UTC, tr)
+	if note, ok := superseded.Object.Get("note"); !ok || !strings.Contains(note.Text, "2026-01-06 13h") {
+		t.Errorf("superseded checkpoint note: %+v (present %v)", note, ok)
+	}
+}

@@ -1684,6 +1684,7 @@
   "msg.services_etat.attachment_no_graph_id": "attachment #{id} has no Graph identifier: cannot download it",
   "msg.services_etat.bytes": "{n} B",
   "msg.services_etat.checkpoint_already_closed": "checkpoint already closed: no effect",
+  "msg.services_etat.checkpoint_superseded": "earlier checkpoint already passed (last closed: {last}): cursor unchanged",
   "msg.services_etat.db_permissions": "the database is readable by others than the owner (permissions {permissions}, expected 600)",
   "msg.services_etat.delete_after_reading": "delete the file after reading: `rm '{chemin}'`",
   "msg.services_etat.folder_protection": "folder {dossier}: {probleme}; run plateforme\\windows\\installer.ps1 again",

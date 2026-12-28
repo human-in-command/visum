@@ -1684,6 +1684,7 @@
   "msg.services_etat.attachment_no_graph_id": "pièce #{id} sans identifiant Graph : téléchargement impossible",
   "msg.services_etat.bytes": "{n} o",
   "msg.services_etat.checkpoint_already_closed": "point déjà clos : aucun effet",
+  "msg.services_etat.checkpoint_superseded": "point antérieur déjà dépassé (dernier clos : {last}) : curseur inchangé",
   "msg.services_etat.db_permissions": "la base est lisible par d'autres que le titulaire (permissions {permissions}, attendu 600)",
   "msg.services_etat.delete_after_reading": "efface le fichier après lecture : `rm '{chemin}'`",
   "msg.services_etat.folder_protection": "dossier {dossier} : {probleme} ; relancer plateforme\\windows\\installer.ps1",

@@ -13,6 +13,7 @@ type CloseCheckpointResult struct {
 	Point           string
 	Key             string
 	AlreadyClosed   bool
+	SupersededBy    string
 	UsedCurrentTime bool
 	CursorBefore    *string // UTC ISO, nil when absent
 	CursorAfter     string  // UTC ISO
@@ -53,15 +54,18 @@ func (d *DB) CloseCheckpointRead(ctx context.Context, point string, at, now time
 		if err != nil {
 			return err
 		}
+		if cursor.closed != nil && core.CheckpointKeyCovered(*cursor.closed, res.Key) {
+			res.AlreadyClosed = true
+			if core.LaterCheckpointKey(*cursor.closed, res.Key) != res.Key {
+				res.SupersededBy = *cursor.closed
+			}
+			return nil
+		}
 		read, usedCurrent, err := core.ResolveCheckpointCloseRead(readAt, cursor.readAt, now, cursor.previous)
 		if err != nil {
 			return err
 		}
 		readISO := core.ToUTCISO(read)
-		if cursor.closed != nil && *cursor.closed == res.Key {
-			res.AlreadyClosed = true
-			return nil
-		}
 		res.UsedCurrentTime = usedCurrent
 		holders, err := cursorHoldersOnConn(ctx, c)
 		if err != nil {

@@ -26,3 +26,30 @@ func TestLaterCheckpointKey(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckpointKeyCovered(t *testing.T) {
+	cases := []struct {
+		name      string
+		closed    string
+		candidate string
+		want      bool
+	}{
+		{"empty closed", "", "2026-01-06 8h", false},
+		{"both empty", "", "", false},
+		{"identical", "2026-01-06 13h", "2026-01-06 13h", true},
+		{"same time mixed format", "2026-01-06 8h", "2026-01-06 08:00", true},
+		{"same time reverse format", "2026-01-06 08:00", "2026-01-06 8h", true},
+		{"earlier same day", "2026-01-06 13h", "2026-01-06 8h", true},
+		{"earlier previous day", "2026-01-06 8h", "2026-01-05 17h", true},
+		{"later same day", "2026-01-06 8h", "2026-01-06 13h", false},
+		{"later next day", "2026-01-05 17h", "2026-01-06 8h", false},
+		{"unreadable closed", "junk", "2026-01-06 8h", false},
+		{"unreadable candidate", "2026-01-06 13h", "junk", false},
+		{"missing day", " 13h", "2026-01-06 8h", false},
+	}
+	for _, c := range cases {
+		if got := CheckpointKeyCovered(c.closed, c.candidate); got != c.want {
+			t.Errorf("%s (%q vs %q): got %v, want %v", c.name, c.closed, c.candidate, got, c.want)
+		}
+	}
+}

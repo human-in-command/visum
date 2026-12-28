@@ -184,12 +184,16 @@ func scheduleInReach(native nativeRead, table *core.ScheduleTable) (*core.Schedu
 
 func closeCheckpointObject(res store.CloseCheckpointResult, loc *time.Location, tr *core.Translator) core.Value {
 	if res.AlreadyClosed {
+		note := tr.M("msg.services_etat.checkpoint_already_closed")
+		if res.SupersededBy != "" {
+			note = tr.M("msg.services_etat.checkpoint_superseded", core.StringParam("last", res.SupersededBy))
+		}
 		return objectOf(
 			fld("point", core.StringValue(res.Point)),
 			fld("cle", core.StringValue(res.Key)),                      //nolint:misspell // internal key, translated at the boundary
 			fld("deja_clos", core.BoolValue(true)),                     //nolint:misspell // internal key, translated at the boundary
 			fld("envois_rapportes", int64ListValue(res.ReportedSends)), //nolint:misspell // internal key, translated at the boundary
-			fld("note", core.StringValue(tr.M("msg.services_etat.checkpoint_already_closed"))),
+			fld("note", core.StringValue(note)),
 		)
 	}
 	return objectOf(

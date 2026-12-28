@@ -186,19 +186,41 @@ func NamedCheckpointMoment(point string, now time.Time, loc *time.Location) time
 	return local.AddDate(0, 0, -1)
 }
 
+func checkpointKeyOrder(key string) (string, bool) {
+	day, label, found := strings.Cut(key, " ")
+	if !found || day == "" {
+		return "", false
+	}
+	if _, err := time.Parse("2006-01-02", day); err != nil {
+		return "", false
+	}
+	tod, ok := ParseCheckpointLabel(label)
+	if !ok {
+		return "", false
+	}
+	return fmt.Sprintf("%s %04d", day, tod.Minutes()), true
+}
+
 // Closing an earlier checkpoint never takes the mark back; next wins over an unreadable one.
 func LaterCheckpointKey(previous, next string) string {
-	moment := func(key string) (string, bool) {
-		day, label, _ := strings.Cut(key, " ")
-		tod, ok := ParseCheckpointLabel(label)
-		return fmt.Sprintf("%s %04d", day, tod.Minutes()), ok
-	}
-	before, okBefore := moment(previous)
-	after, okAfter := moment(next)
+	before, okBefore := checkpointKeyOrder(previous)
+	after, okAfter := checkpointKeyOrder(next)
 	if okBefore && okAfter && before > after {
 		return previous
 	}
 	return next
+}
+
+func CheckpointKeyCovered(closedKey, candidateKey string) bool {
+	if closedKey == "" {
+		return false
+	}
+	if closedKey == candidateKey {
+		return true
+	}
+	closedOrder, okClosed := checkpointKeyOrder(closedKey)
+	candidateOrder, okCandidate := checkpointKeyOrder(candidateKey)
+	return okClosed && okCandidate && closedOrder >= candidateOrder
 }
 
 // The latest due today, however long ago; "" when none.
