@@ -110,3 +110,13 @@ func TestProtectDirectoryTree(t *testing.T) {
 		t.Errorf("the files go 600: %v", info.Mode().Perm())
 	}
 }
+
+func TestLoadConfigFromEmptyPathReturnsDefaults(t *testing.T) {
+	f, err := LoadConfigFrom("")
+	if err != nil {
+		t.Fatalf("empty config path should return defaults: %v", err)
+	}
+	if v := f.Opt("general", "langue"); v != "en" {
+		t.Errorf("default language: %q", v)
+	}
+}

@@ -147,7 +147,12 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 			now, rt.loc, rt.tr, wantJSON, stdout, stderr)
 	}
 	ctx := context.Background()
-	db, err := store.OpenDepot(ctx, resolveDBPath(rt.conf, parsed.globals))
+	dbPath, err := resolveDBPath(rt.conf, parsed.globals, rt.tr)
+	if err != nil {
+		sayConfWarnings(internal, rt.confWarnings, stderr)
+		return writeFailure(internal, nativeFailure(err), now, rt.loc, rt.tr, wantJSON, stdout, stderr)
+	}
+	db, err := store.OpenDepot(ctx, dbPath)
 	if err != nil {
 		sayConfWarnings(internal, rt.confWarnings, stderr)
 		return fail(err.Error())

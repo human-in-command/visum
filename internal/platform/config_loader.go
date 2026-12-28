@@ -63,7 +63,11 @@ func LoadConfig() (*core.INIFile, error) {
 }
 
 func LoadConfigFrom(path string) (*core.INIFile, error) {
-	merged := core.DefaultINI(runtimeSystem())
+	merged := core.DefaultINIWithEnv(runtimeSystem(), environ(), HomeDir())
+	if path == "" {
+		core.ApplyAccountDefaults(merged)
+		return merged, nil
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {

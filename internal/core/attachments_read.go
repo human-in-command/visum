@@ -35,5 +35,5 @@ func AttachmentFilePath(dir, name string) string {
 
 // The environment override is read by the platform layer, not here.
 func PiecesPath(system System, env map[string]string, home string) string {
-	return joinPath(system, Dirs(system, env, home).Etat, "pieces")
+	return AttachmentsDir(system, env, home)
 }

@@ -115,8 +115,19 @@ func TestDefaultINIPerSystem(t *testing.T) {
 	if v := windows.Opt("recherche", "actif"); v != "0" {
 		t.Errorf("semantic search is cut under Windows: %q", v)
 	}
+	if v := windows.Opt("base", "chemin"); v != "" {
+		t.Errorf("windows base path without env is empty, never drive-relative: %q", v)
+	}
 	if v := windows.Opt(CollectSection, "heure_debut"); v != "8" {
 		t.Errorf("collection defaults: %q", v)
+	}
+	winWithEnv := DefaultINIWithEnv(SystemWindows, map[string]string{"LOCALAPPDATA": `C:\Users\100%\AppData\Local`}, "")
+	if v := winWithEnv.Opt("base", "chemin"); v != `C:\Users\100%\AppData\Local\assistant\assistant.db` {
+		t.Errorf("windows base path with env: %q", v)
+	}
+	winFallback := DefaultINIWithEnv(SystemWindows, map[string]string{"USERPROFILE": `D:\Users\dana`}, "")
+	if v := winFallback.Opt("base", "chemin"); v != `D:\Users\dana\AppData\Local\assistant\assistant.db` {
+		t.Errorf("windows base path with USERPROFILE fallback: %q", v)
 	}
 }
 

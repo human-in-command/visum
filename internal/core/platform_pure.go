@@ -61,39 +61,118 @@ type Directories struct {
 	EtatM365 string
 }
 
+func envValue(system System, env map[string]string, key string) string {
+	if len(env) == 0 {
+		return ""
+	}
+	if v := env[key]; v != "" {
+		return v
+	}
+	if system != SystemWindows {
+		return ""
+	}
+	var keys []string
+	for k := range env {
+		if strings.EqualFold(k, key) {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if v := env[k]; v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func isASCIIAlpha(b byte) bool {
+	return (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z')
+}
+
+func IsAbsolutePath(system System, p string) bool {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		return false
+	}
+	if system == SystemWindows {
+		if len(p) >= 3 && isASCIIAlpha(p[0]) && p[1] == ':' && (p[2] == '\\' || p[2] == '/') {
+			return true
+		}
+		return len(p) >= 3 && ((p[0] == '\\' && p[1] == '\\' && p[2] != '\\') || (p[0] == '/' && p[1] == '/' && p[2] != '/'))
+	}
+	return strings.HasPrefix(p, "/")
+}
+
+func normalizeDirBase(system System, p string) string {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		return ""
+	}
+	if system == SystemWindows {
+		p = strings.ReplaceAll(p, "/", `\`)
+		for len(p) > 3 && p[len(p)-1] == '\\' {
+			p = p[:len(p)-1]
+		}
+		return p
+	}
+	for len(p) > 1 && p[len(p)-1] == '/' {
+		p = p[:len(p)-1]
+	}
+	return p
+}
+
 func Dirs(system System, env map[string]string, home string) Directories {
 	var d Directories
 	if system == SystemWindows {
-		h := home
+		h := normalizeDirBase(system, home)
 		if h == "" {
-			h = env["USERPROFILE"]
+			h = normalizeDirBase(system, envValue(system, env, "USERPROFILE"))
 		}
-		roaming := env["APPDATA"]
-		if roaming == "" {
+		roaming := normalizeDirBase(system, envValue(system, env, "APPDATA"))
+		if roaming == "" && h != "" {
 			roaming = joinPath(system, h, "AppData", "Roaming")
 		}
-		local := env["LOCALAPPDATA"]
-		if local == "" {
+		local := normalizeDirBase(system, envValue(system, env, "LOCALAPPDATA"))
+		if local == "" && h != "" {
 			local = joinPath(system, h, "AppData", "Local")
 		}
-		d.Conf, d.Etat = joinPath(system, roaming, "assistant"), joinPath(system, local, "assistant")
-		d.ConfM365, d.EtatM365 = joinPath(system, roaming, "m365"), joinPath(system, local, "m365")
+		if IsAbsolutePath(system, roaming) {
+			d.Conf, d.ConfM365 = joinPath(system, roaming, "assistant"), joinPath(system, roaming, "m365")
+		}
+		if IsAbsolutePath(system, local) {
+			d.Etat, d.EtatM365 = joinPath(system, local, "assistant"), joinPath(system, local, "m365")
+		}
 	} else {
-		d.Conf = joinPath(system, home, ".config", "assistant")
-		d.Etat = joinPath(system, home, ".local", "state", "assistant")
-		d.ConfM365 = joinPath(system, home, ".config", "m365")
-		d.EtatM365 = joinPath(system, home, ".local", "state", "m365")
+		h := normalizeDirBase(system, home)
+		if h == "" {
+			h = normalizeDirBase(system, envValue(system, env, "HOME"))
+		}
+		if IsAbsolutePath(system, h) {
+			d.Conf = joinPath(system, h, ".config", "assistant")
+			d.Etat = joinPath(system, h, ".local", "state", "assistant")
+			d.ConfM365 = joinPath(system, h, ".config", "m365")
+			d.EtatM365 = joinPath(system, h, ".local", "state", "m365")
+		}
 	}
 	return d
 }
 
 // The path of assistant.ini, which holds no secret.
 func ConfigPath(system System, env map[string]string, home string) string {
-	return joinPath(system, Dirs(system, env, home).Conf, "assistant.ini")
+	dir := Dirs(system, env, home).Conf
+	if dir == "" {
+		return ""
+	}
+	return joinPath(system, dir, "assistant.ini")
 }
 
 func DatabasePath(system System, env map[string]string, home string) string {
-	return joinPath(system, Dirs(system, env, home).Etat, "assistant.db")
+	dir := Dirs(system, env, home).Etat
+	if dir == "" {
+		return ""
+	}
+	return joinPath(system, dir, "assistant.db")
 }
 
 // Holds app.env and token.json (secrets), kept only for the takeover into the database.
@@ -102,11 +181,19 @@ func OldM365ConfDir(system System, env map[string]string, home string) string {
 }
 
 func WritesLogPath(system System, env map[string]string, home string) string {
-	return joinPath(system, Dirs(system, env, home).EtatM365, "ecritures.log")
+	dir := Dirs(system, env, home).EtatM365
+	if dir == "" {
+		return ""
+	}
+	return joinPath(system, dir, "ecritures.log")
 }
 
 func AttachmentsDir(system System, env map[string]string, home string) string {
-	return joinPath(system, Dirs(system, env, home).Etat, "pieces")
+	dir := Dirs(system, env, home).Etat
+	if dir == "" {
+		return ""
+	}
+	return joinPath(system, dir, "pieces")
 }
 
 // Under Windows the path has its % doubled: configparser reads a bare % as interpolation.
@@ -114,7 +201,11 @@ func BaseINIDefault(system System, env map[string]string, home string) string {
 	if system != SystemWindows {
 		return "~/.local/state/assistant/assistant.db"
 	}
-	return strings.ReplaceAll(DatabasePath(system, env, home), "%", "%%")
+	db := DatabasePath(system, env, home)
+	if db == "" {
+		return ""
+	}
+	return strings.ReplaceAll(db, "%", "%%")
 }
 
 // Alert when group or other bits are set; "" when only the owner holds rights. Expected: 700 dir, 600 file.
@@ -222,11 +313,11 @@ func dirOf(system System, p string) string {
 }
 
 func ResolveJournalPath(system System, env map[string]string, home string, dbPath string) string {
-	if v := env["ASSISTANT_ECRITURES_LOG"]; v != "" {
+	if v := envValue(system, env, "ASSISTANT_ECRITURES_LOG"); v != "" {
 		return v
 	}
 	defaultDb := DatabasePath(system, env, home)
-	if samePath(system, dbPath, defaultDb, home) {
+	if defaultDb != "" && samePath(system, dbPath, defaultDb, home) {
 		return WritesLogPath(system, env, home)
 	}
 	cleaned := cleanPath(system, dbPath, home)

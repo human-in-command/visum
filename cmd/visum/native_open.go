@@ -21,7 +21,11 @@ func openNativeOn(rt runtimeConfig, internal string, argv []string, globals glob
 	if err := refuseOutsideConsole(rt, catalogueLeafOf(internal), presented, servedBySocket); err != nil {
 		return nativeRead{}, err
 	}
-	db, err := open(ctx, resolveDBPath(rt.conf, globals))
+	dbPath, err := resolveDBPath(rt.conf, globals, rt.tr)
+	if err != nil {
+		return nativeRead{}, err
+	}
+	db, err := open(ctx, dbPath)
 	if err != nil {
 		return nativeRead{}, err
 	}
