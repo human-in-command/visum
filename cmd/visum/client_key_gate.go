@@ -158,11 +158,8 @@ func ownerTerminalKeyFix(rt runtimeConfig, failure core.Failure) core.Failure {
 	if block.Code != "client_key_required" {
 		return failure
 	}
-	fix := rt.tr.T("msg.client_key.owner_recovery_fix", core.StringParam("prog", rt.prog))
-	if block.Fix != nil {
-		fix = *block.Fix + "; " + fix
-	}
-	return &core.AppError{Code: block.Code, Reason: block.Reason, Fix: fix}
+	return &core.AppError{Code: block.Code, Reason: block.Reason,
+		Fix: rt.tr.T("msg.client_key.owner_recovery_fix", core.StringParam("prog", rt.prog))}
 }
 
 // For historique.appelant: the key and its hash never appear.
