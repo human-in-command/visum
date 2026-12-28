@@ -1,0 +1,341 @@
+{
+  "meta": {
+    "title": "Visum — Rien ne part sans vous",
+    "description": "Visum est le visa de vos échanges. Avant d’écrire, votre agent IA lui demande qui sont les gens et ce qui s’est dit. Avant d’envoyer, il lui faut votre accord.",
+    "ogImageAlt": "Visum connaît vos échanges. Rien ne part sans vous. Visum répond, prévient, retient."
+  },
+  "nav": {
+    "skip": "Aller au contenu",
+    "aria": "Page",
+    "chooseLang": "Choisir la langue",
+    "langMenuAria": "Langues",
+    "messages": "Vos messages",
+    "day": "Au quotidien",
+    "voice": "Votre ton",
+    "autonomy": "L’autonomie",
+    "demo": "Essayer la démo"
+  },
+  "hero": {
+    "h1": "Visum connaît vos échanges.",
+    "h1Em": "Rien ne part sans vous."
+  },
+  "rings": {
+    "1": {
+      "agent": "L’agent demande.",
+      "visum": "Visum répond.",
+      "question": "« C’est qui, Daniel ? »",
+      "answer": "Votre client. Vous le vouvoyez."
+    },
+    "2": {
+      "agent": "L’agent oublie.",
+      "visum": "Visum prévient.",
+      "line1": "Daniel vous a écrit.",
+      "line2": "Vous lui devez un point."
+    },
+    "3": {
+      "agent": "L’agent se précipite.",
+      "visum": "Visum retient.",
+      "draft": "« {s}On livre vendredi.{/s} »",
+      "you1": "Vous : « pas de date »",
+      "redraft": "« Je reviens vers vous pour la date. »",
+      "you2": "Vous : « vu, vas-y »"
+    }
+  },
+  "bar": {
+    "notAi": "Visum n’est pas une IA : c’est la vôtre qui travaille, sous vos règles.",
+    "agents": "Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe ou modèles locaux (Ollama, vLLM).",
+    "channels": "Microsoft 365, Gmail, IMAP, SMS, WhatsApp, Google Messages.",
+    "connectors": "D’autres connecteurs peuvent s’écrire.",
+    "local": "Logiciel libre, installé sur votre machine, avec une base locale."
+  },
+  "film": {
+    "skip": "Passer",
+    "again": "Revoir"
+  },
+  "flow": {
+    "h2Line1": "Qui fait quoi.",
+    "h2Line2": "Votre agent écrit, vous décidez.",
+    "lead": "Visum travaille pour votre agent.",
+    "aria": "Ce que fait Visum",
+    "visumThenAgent": "Visum, puis votre agent",
+    "youThenVisum": "Vous, puis Visum",
+    "1": {
+      "title": "va chercher vos messages",
+      "body": "Sur les comptes que vous branchez, seulement."
+    },
+    "2": {
+      "title": "garde vos échanges, chez vous",
+      "body": "Les gens, ce qui s’est dit, vos promesses."
+    },
+    "3": {
+      "title": "réveille votre agent",
+      "body": "Quand un message compte, selon vos règles."
+    },
+    "4": {
+      "title": "envoie, après votre oui",
+      "body": "Ou en brouillon. Seul, si vous l’avez permis."
+    },
+    "5": {
+      "title": "apprend vos règles et votre ton",
+      "body": "Vous validez chaque mandat, chaque ton."
+    }
+  },
+  "cases": {
+    "intro": "Trois cas ordinaires, inventés pour cette page",
+    "youAsk": "Vous demandez",
+    "visumBrings": "Visum apporte",
+    "yourAgent": "Votre agent",
+    "1": {
+      "channels": "Mail, SMS, WhatsApp",
+      "question": "« Où en est la commande des nouvelles chaises ? »",
+      "brings": "Le mail du fournisseur, le SMS du transporteur « jeudi, 14 h-18 h », un collègue sur WhatsApp.",
+      "agent": "donne le créneau au collègue."
+    },
+    "2": {
+      "channels": "Mail, Teams",
+      "question": "« Un client nous relance. Qu’avions-nous promis ? »",
+      "brings": "Votre promesse sur Teams d’une date « d’ici vendredi », passée.",
+      "agent": "rédige le point, sans inventer de date."
+    },
+    "3": {
+      "channels": "Mail, SMS",
+      "question": "« Quand arrive la livraison ? »",
+      "brings": "Le mail dit le 12, le SMS « plutôt le 15 ».",
+      "agent": "relève l’écart et demande lequel est juste."
+    }
+  },
+  "fates": {
+    "h2Line1": "Un message arrive.",
+    "h2Line2": "Quatre suites possibles.",
+    "lead": "Visum sait qui vous écrit, ce qui s’est dit et ce que vous permettez. Votre agent suit vos règles.",
+    "quiet": {
+      "from": "Mail, une boutique",
+      "message": "« Soldes d’hiver : derniers jours »",
+      "title": "se taire",
+      "body": "Vous avez coupé cet expéditeur. Gardé, sans vous déranger."
+    },
+    "reply": {
+      "from": "Teams, Priya, collègue",
+      "message": "« Le point de 10 h tient toujours ? »",
+      "answer": "Oui, à 10 h.",
+      "title": "répondre",
+      "body": "Le sujet est permis. Votre agent répond seul, sur Teams."
+    },
+    "ask": {
+      "from": "Teams, Daniel, client",
+      "message": "« Vous nous livrez vendredi ? »",
+      "answer": "Brouillon prêt.",
+      "title": "vous demander",
+      "body": "Cela vous engage. Vous lisez, vous dites oui."
+    },
+    "hand": {
+      "from": "Mail, Elena, cliente",
+      "message": "« La clause 4 nous pose question. »",
+      "answer": "Pour Hannah.",
+      "title": "passer la main",
+      "body": "Quelqu’un s’en occupe déjà. Votre agent prépare le relais, vous dites oui."
+    }
+  },
+  "architecture": {
+    "h2Line1": "Sur votre machine,",
+    "h2Line2": "sous vos règles.",
+    "lead": "Votre agent IA appelle {code}. Visum et son fichier SQLite restent en local — aucun port ouvert, aucun modèle de langage dedans, aucun SaaS mail tiers.",
+    "alt": "Votre agent IA lance Visum. Visum et son fichier SQLite sont sur votre machine ; Visum lit Microsoft 365, Gmail, vos boîtes IMAP et votre téléphone (SMS, WhatsApp, Google Messages), et envoie avec votre visa."
+  },
+  "day": {
+    "h2Line1": "Demandez à votre agent",
+    "h2Line2": "où vous en êtes.",
+    "lead": "Visum retrouve ce qui s’est dit. Votre agent vous répond.",
+    "tabsAria": "Trois questions à poser",
+    "agentAnswers": "Votre agent répond",
+    "gave": "Ce que Visum lui a donné",
+    "q1": {
+      "question": "« Qu’est-ce qu’il me reste ? »",
+      "big": "Quatre choses. Commencez par Daniel.",
+      "item1": "{b}Daniel{/b} veut un point sur le tableau de bord avant vendredi. Un brouillon vous attend.",
+      "item2": "{b}Hannah{/b} attend vos prévisions du T3 pour jeudi.",
+      "item3": "{b}Elena{/b} vous demande de vérifier la page 4 du contrat.",
+      "item4": "{b}Réunion Brightwater{/b}, demain à 9 h 30 : vous n’avez pas dit si vous venez.",
+      "slip1": "{b}Teams{/b} Daniel Okafor, 1 brouillon en attente",
+      "slip2": "{b}Mail{/b} Budget du T3, Hannah Becker",
+      "slip3": "{b}Mail{/b} Renouvellement du contrat, Elena Petrova",
+      "slip4": "{b}Agenda{/b} Invitation sans réponse"
+    },
+    "q2": {
+      "question": "« Où on en est avec Brightwater ? »",
+      "big": "Le tableau de bord avance. Le contrat vous attend.",
+      "item1": "{b}Tableau de bord :{/b} Daniel trouve la première version prometteuse. Le chargement de cette nuit s’est bien passé.",
+      "item2": "{b}Contrat :{/b} Elena a envoyé le renouvellement. Il reste à confirmer les niveaux de service.",
+      "item3": "{b}À ne pas rater :{/b} Kofi a dit à Daniel que vous confirmeriez la date de renouvellement.",
+      "end": "Vous les voyez demain à 9 h 30.",
+      "slip1": "{b}Teams{/b} Daniel : « Merci Alex, c’est prometteur. »",
+      "slip2": "{b}Équipe{/b} Kofi : « J’ai dit qu’Alex confirmerait. »",
+      "slip3": "{b}Mail{/b} Elena : « Pouvez-vous confirmer les niveaux de service, page 4 ? »"
+    },
+    "q3": {
+      "question": "« Prépare ma réunion. »",
+      "big": "Daniel et Marcus seront là. Attendez-vous à parler de la date de renouvellement.",
+      "intro": "J’ai aussi réécrit votre réponse à Daniel, avec votre ton :",
+      "message": "Bonjour Daniel, la première version est prête et le chargement de cette nuit s’est fait sans erreur. Les nouvelles couleurs sont en place. Bien à vous, Alex",
+      "approve": "Vu, vas-y",
+      "waiting": "En attente. Rien n’est parti.",
+      "sent": "Envoyé une fois, tel quel.",
+      "slip1": "{b}Agenda{/b} Marcus Chen a accepté, vous n’avez pas répondu",
+      "slip2": "{b}Teams{/b} La question de Daniel est ouverte",
+      "slip3": "{b}Votre ton{/b} Soutenu, court, sans emoji, « Bonjour Daniel »"
+    }
+  },
+  "wakes": {
+    "h2Line1": "Visum réveille votre agent",
+    "h2Line2": "quand ça compte.",
+    "lead": "Vous dites qui compte. Visum surveille vos messages.",
+    "aside": "Quelqu’un de trop bavard, ou à ne jamais manquer ? Dites-le une fois à votre agent. Visum l’applique.",
+    "on": "réveil",
+    "waits": "attend",
+    "silent": "silence",
+    "1": {
+      "title": "Un client vous écrit",
+      "body": "Une fois sa série de messages terminée."
+    },
+    "2": {
+      "title": "La réunion de demain est déplacée",
+      "body": "Avec l’ancienne heure et la nouvelle."
+    },
+    "3": {
+      "title": "Un inconnu vous envoie un mail",
+      "body": "Vous le voyez à votre prochain point."
+    },
+    "4": {
+      "title": "Vous êtes en copie",
+      "body": "Il rejoint un résumé à lire."
+    },
+    "5": {
+      "title": "Une lettre d’information que vous avez coupée",
+      "body": "Comptée, gardée, retrouvée si vous cherchez."
+    }
+  },
+  "voice": {
+    "h2Line1": "Votre agent écrit comme vous,",
+    "h2Line2": "à chacun.",
+    "lead": "Visum retient votre ton avec chaque contact. Votre agent le lit avant d’écrire.",
+    "remembers": "Visum retient :",
+    "drafts": "Votre agent rédige",
+    "daniel": {
+      "role": "Client, directeur des opérations",
+      "tone": "soutenu et court. Sans emoji. Commence par « Bonjour Daniel », finit par « Bien à vous, Alex ».",
+      "draft": "Bonjour Daniel,{br}Les nouveaux graphiques sont prêts à relire.{br}Bien à vous, Alex"
+    },
+    "tomas": {
+      "role": "Collègue, designer produit",
+      "tone": "familier. Une ligne. Ni bonjour, ni signature.",
+      "draft": "Top, les nouvelles couleurs. Je les envoie à Daniel."
+    },
+    "rule": "Quand vous corrigez un brouillon, votre agent peut proposer une règle. Vous l’approuvez, Visum la garde.",
+    "flagTitle": "Et quand un brouillon ne vous {em}ressemble pas{/em}, Visum le signale.",
+    "flagBody": "Avant qu’il ne vous arrive, Visum compare sa forme — puces, titres, gras, longueur — à vos propres messages passés, pour garder votre ton habituel (sans chercher à cacher l’outil : dans les discussions, Visum signale par défaut que le message vient de l’assistant). Tout se calcule en local, sans aucune IA en plus."
+  },
+  "visa": {
+    "h2Line1": "Ce qui est scellé",
+    "h2Line2": "est ce qui part.",
+    "lead": "En latin, {i}visum{/i} veut dire « cela a été vu ». Entre votre accord et l’envoi, Visum vérifie encore.",
+    "words": {
+      "title": "Les mots sont verrouillés",
+      "body": "Si un caractère change une fois le texte scellé, Visum refuse."
+    },
+    "people": {
+      "title": "Quelqu’un a rejoint la discussion ?",
+      "body": "Visum vérifie qui va lire. Une personne imprévue arrête le message."
+    },
+    "moved": {
+      "title": "On vous a répondu entre-temps ?",
+      "body": "Visum relit la conversation. Si elle a avancé, votre agent doit la relire aussi."
+    },
+    "trap": {
+      "h3Line1": "Un mail piégé ?",
+      "h3Line2": "Un barrage de plus.",
+      "body": "Si une consigne cachée pousse l’agent à joindre un fichier que son nom ou son dossier signale comme sensible (clé SSH, fichier d’environnement), ou à envoyer un texte avec un champ non rempli, Visum refuse."
+    },
+    "guard": {
+      "h3Line1": "Un garde-fou local,",
+      "h3Line2": "à deux niveaux.",
+      "body": "Par défaut, Visum protège des erreurs et dérives courantes de l’agent. En activant la vérification externe, il contrôle directement votre « oui » sans croire l’agent sur parole — tout en restant un garde-fou, pas un coffre-fort face à un agent hostile ayant tous les droits sur la machine.",
+      "multi": "Plusieurs agents sur une même installation ? Le mode protégé donne à chacun sa clé, son rôle et ses espaces. Il reste désactivé tant que vous ne l’activez pas.",
+      "link": "Modèle de menace et limites →"
+    }
+  },
+  "autonomy": {
+    "h2Line1": "Plus de liberté,",
+    "h2Line2": "un contact à la fois.",
+    "lead": "Au début, chaque message vous attend. Ensuite, vous choisissez à qui votre agent peut répondre seul, et sur quoi.",
+    "aside": "L’automatique ne répond qu’aux contacts et sujets que vous avez ouverts — jamais de premier message seul, jamais de mail, jamais d’engagement sans mandat. Et une commande coupe aussitôt tous les envois automatiques.",
+    "colWith": "Avec",
+    "colAbout": "Sujet",
+    "colAgent": "Votre agent",
+    "1": {
+      "who": "Priya, collègue",
+      "what": "Points d’avancement sur Teams",
+      "does": "répond"
+    },
+    "2": {
+      "who": "Daniel, client",
+      "what": "Suivi du tableau de bord",
+      "does": "demande"
+    },
+    "3": {
+      "who": "Les recruteurs",
+      "what": "Offres d’emploi",
+      "does": "jamais"
+    },
+    "thesis": {
+      "h3Line1": "Pas un énième pack de skills",
+      "h3Line2": "qui alourdit vos prompts.",
+      "body": "Votre agent reste concentré sur son objectif métier au lieu de mémoriser ce qu’il a le droit de faire. {strong}C’est la plateforme qui borne ses actions{/strong} — configurable par vous (mandats, règles, espaces), en plus de contrôles toujours présents."
+    }
+  },
+  "install": {
+    "h2Line1": "Commencez par",
+    "h2Line2": "une matinée inventée.",
+    "lead": "La démo ne demande aucun compte. Ce sont les personnes de cette page, en anglais, et rien ne peut en partir.",
+    "demoTitle": "Essayez la démo",
+    "comment1": "# un seul fichier : télécharger, vérifier le SHA-256",
+    "comment2": "# créer la démo, puis demander ce qu’il reste",
+    "download": "Téléchargez {link}le fichier unique pour Linux, macOS ou Windows{/link} : rien d’autre à installer. Une image Docker existe aussi.",
+    "accountsTitle": "Branchez vos comptes",
+    "accountsBody": "Comptes de travail et comptes personnels, chacun dans son espace.",
+    "guideM365": "Guide Microsoft 365",
+    "guideGmail": "Guide Gmail",
+    "also": "Aussi {imap}, {sms}, {whatsapp}, {gmessages}",
+    "agentTitle": "Prévenez votre agent",
+    "agentBody": "Un fichier lui apprend à se servir de Visum.",
+    "agentLink": "Instructions pour votre agent"
+  },
+  "thanks": {
+    "title": "Merci à",
+    "sqlite": "Le fichier où Visum garde vos échanges.",
+    "onnx": "La recherche par le sens, sur votre machine.",
+    "smsGateway": "L’application qui permet à Visum de lire et d’envoyer les SMS de votre téléphone.",
+    "gowa": "Le pont WhatsApp auquel parle le connecteur WhatsApp.",
+    "mautrix": "Le travail sur le protocole Google Messages sur lequel repose notre pont.",
+    "odea": "Le lieu où nos agents se parlent."
+  },
+  "footer": {
+    "licence": "Visum, logiciel libre, GNU AGPL-3.0",
+    "reference": "Référence",
+    "errors": "Codes d’erreur",
+    "limits": "Limites",
+    "marks": "Microsoft 365, Teams, Gmail, WhatsApp et Google Messages sont des marques de leurs propriétaires respectifs. Visum n’est affilié à aucun d’eux."
+  },
+  "diagram": {
+    "agent": "Votre agent IA",
+    "runs": "lance {code}",
+    "machine": "Sur votre machine",
+    "visumBody": "Vos règles, le sceau, les contrôles. Aucun port ouvert, aucun modèle de langage dedans.",
+    "fileTitle": "Un fichier SQLite",
+    "fileBody": "Les gens, le ton, les messages, les promesses. La recherche se fait ici aussi.",
+    "sends": "lit, et envoie avec votre visa",
+    "m365Body": "Teams, Outlook, agenda",
+    "gmailBody": "Mail, Google Agenda",
+    "imapBody": "Autres boîtes mail",
+    "phoneTitle": "Votre téléphone"
+  }
+}

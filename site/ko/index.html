@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Visum — 당신 없이는 아무것도 안 나가요</title>
+<meta name="description" content="Visum은 당신이 주고받는 메시지의 비자예요. 쓰기 전에 AI 에이전트가 Visum에게 상대가 누구인지, 무슨 말이 오갔는지 물어요. 보내기 전에는 당신의 승인이 필요해요.">
+<link rel="canonical" href="https://human-in-command.github.io/visum/ko/">
+<link rel="alternate" hreflang="en" href="https://human-in-command.github.io/visum/">
+<link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/visum/fr/">
+<link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/visum/zh-Hans/">
+<link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/visum/zh-Hant/">
+<link rel="alternate" hreflang="es" href="https://human-in-command.github.io/visum/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/visum/pt-BR/">
+<link rel="alternate" hreflang="de" href="https://human-in-command.github.io/visum/de/">
+<link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/visum/ja/">
+<link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/visum/ko/">
+<link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/visum/ru/">
+<link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/visum/uk/">
+<link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/visum/tr/">
+<link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/visum/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Visum">
+<meta property="og:title" content="Visum — 당신 없이는 아무것도 안 나가요">
+<meta property="og:description" content="Visum은 당신이 주고받는 메시지의 비자예요. 쓰기 전에 AI 에이전트가 Visum에게 상대가 누구인지, 무슨 말이 오갔는지 물어요. 보내기 전에는 당신의 승인이 필요해요.">
+<meta property="og:url" content="https://human-in-command.github.io/visum/ko/">
+<meta property="og:image" content="https://human-in-command.github.io/visum/assets/share-ko.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Visum은 당신의 대화를 알아요. 당신 없이는 아무것도 나가지 않아요. Visum은 답하고, 알려 주고, 붙잡아요.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Visum — 당신 없이는 아무것도 안 나가요">
+<meta name="twitter:description" content="Visum은 당신이 주고받는 메시지의 비자예요. 쓰기 전에 AI 에이전트가 Visum에게 상대가 누구인지, 무슨 말이 오갔는지 물어요. 보내기 전에는 당신의 승인이 필요해요.">
+<meta name="twitter:image" content="https://human-in-command.github.io/visum/assets/share-ko.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Visum",
+  "url": "https://human-in-command.github.io/visum/ko/",
+  "description": "Visum은 당신이 주고받는 메시지의 비자예요. 쓰기 전에 AI 에이전트가 Visum에게 상대가 누구인지, 무슨 말이 오갔는지 물어요. 보내기 전에는 당신의 승인이 필요해요.",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Linux, macOS, Windows",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "isAccessibleForFree": true,
+  "image": "https://human-in-command.github.io/visum/assets/share-ko.png",
+  "sameAs": "https://github.com/human-in-command/visum",
+  "author": {"@type": "Organization", "name": "Human in Command", "url": "https://human-in-command.github.io/"}
+}
+</script>
+<script>
+document.documentElement.classList.add('js');
+if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentElement.classList.add('film');
+</script>
+<link rel="icon" href="../assets/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/ring.webp" as="image" type="image/webp">
+<link rel="preload" href="../assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../assets/fonts/fonts-cjk.css">
+<script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#top">본문으로 가기</a>
+<svg class="defs" aria-hidden="true" focusable="false"><defs>
+  <symbol id="v" viewBox="-124 -124 248 248"><g fill="none" stroke="currentColor"><circle r="112" stroke-width="11"/><circle r="91" stroke-width="4"/></g><path fill="currentColor" d="M-41.1 -40.7 -51.1 -43.9V-46H-5.1V-43.9L-16.2 -40.9L15 28.4L11.2 30L36 -40.9L24.8 -43.9V-46H51.1V-43.9L41.3 -40.7L10 46H-1.5Z"/></symbol>
+  <symbol id="visa" viewBox="-124 -124 248 248"><g fill="none" stroke="currentColor"><circle r="114" stroke-width="7"/><circle r="97" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 10.16"/><circle r="84" stroke-width="3"/></g><path fill="currentColor" transform="scale(1.06)" d="M-41.1 -40.7 -51.1 -43.9V-46H-5.1V-43.9L-16.2 -40.9L15 28.4L11.2 30L36 -40.9L24.8 -43.9V-46H51.1V-43.9L41.3 -40.7L10 46H-1.5Z"/></symbol>
+</defs></svg>
+
+<header class="org"><div class="wrap"><img src="../assets/hic.png" alt="" width="20" height="20"><b>Human in Command</b><span class="sp"></span><a href="https://human-in-command.github.io/odea/ko/">Odea</a><a class="on" href="./" aria-current="page">Visum</a><a href="https://github.com/human-in-command/visum">GitHub</a></div></header>
+<nav class="nav" aria-label="페이지"><div class="wrap">
+  <a class="brand" href="#top"><svg width="38" height="38" aria-hidden="true"><use href="#v"/></svg>Visum</a>
+  <a class="l" href="#messages">내 메시지</a><a class="l" href="#day">매일 쓰기</a><a class="l" href="#voice">내 말투</a><a class="l" href="#autonomy">자율 범위</a>
+  <span class="sp"></span><details class="lang-pick" id="lang">
+    <summary aria-label="언어 선택" title="언어 선택"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3z"/></svg><span>KO</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <ul aria-label="언어">
+      <li><a href="../" hreflang="en" lang="en">English</a></li>
+      <li><a href="../fr/" hreflang="fr" lang="fr">Français</a></li>
+      <li><a href="../zh-Hans/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></li>
+      <li><a href="../zh-Hant/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a></li>
+      <li><a href="../es/" hreflang="es" lang="es">Español</a></li>
+      <li><a href="../pt-BR/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li>
+      <li><a href="../de/" hreflang="de" lang="de">Deutsch</a></li>
+      <li><a href="../ja/" hreflang="ja" lang="ja">日本語</a></li>
+      <li><a href="../ko/" hreflang="ko" lang="ko" aria-current="page">한국어</a></li>
+      <li><a href="../ru/" hreflang="ru" lang="ru">Русский</a></li>
+      <li><a href="../uk/" hreflang="uk" lang="uk">Українська</a></li>
+      <li><a href="../tr/" hreflang="tr" lang="tr">Türkçe</a></li>
+    </ul>
+  </details><a class="btn" href="#install">데모 써 보기</a>
+</div></nav>
+
+<main>
+<header class="hero" id="top"><div class="wrap">
+  <h1><span>Visum은 당신의 대화를 알아요.</span> <em>당신 없인 나가지 않아요.</em></h1>
+</div>
+<div class="scene" id="scene" data-ring="../assets/ring.webp"><canvas id="thread" aria-hidden="true"></canvas><div class="wrap"><ol class="rings">
+    <li><h2><span data-at="0.9">에이전트가 물어요.</span> <b data-at="2.3">Visum이 답해요.</b></h2><div class="say"><p class="ag" data-at="1.7">“Daniel이 누구야?”</p><p data-at="2.5">고객이에요. 존댓말 쓰세요.</p></div><i class="ring" aria-hidden="true"></i></li>
+    <li><h2><span data-at="4.6">에이전트는 잊어요.</span> <b data-at="5.4">Visum이 알려요.</b></h2><div class="say"><p class="you" data-at="5.5">Daniel이 메시지를 보냈어요.</p><p class="you" data-at="5.5">진행 상황을 알려야 해요.</p></div><i class="ring" aria-hidden="true"></i></li>
+    <li><h2><span data-at="8.2">에이전트가 서둘러요.</span> <b data-at="9.3">Visum이 붙잡아요.</b></h2><div class="say"><p class="ag" data-at="8.5">“<s class="cut" data-at="10.7">금요일에 납품합니다.</s>”</p><p class="you it" data-at="10.2">나: “날짜는 빼”</p><p class="ag" data-at="11.5">“날짜는 다시 말씀드리겠습니다.”</p><p class="you it" data-at="12.8">나: “봤어, 보내”</p></div><i class="ring" aria-hidden="true"><svg><use href="#v"/></svg></i></li>
+</ol></div></div>
+<div class="bar"><div class="wrap"><b>Visum은 AI가 아니에요. 일하는 건 당신의 AI, 규칙도 당신 것이에요.</b><span>Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe 또는 로컬 모델(Ollama, vLLM).</span><span>Microsoft 365, Gmail, IMAP, SMS, WhatsApp, Google Messages. 커넥터는 더 만들 수 있어요. 내 컴퓨터에 설치하는 자유 소프트웨어, 데이터베이스도 로컬이에요.</span><button type="button" id="film" data-skip="건너뛰기" data-again="다시 보기" hidden></button></div></div>
+</header>
+
+<section class="dark" id="flow"><div class="wrap">
+  <div class="sh"><h2>누가 무엇을 맡나요. <em>에이전트가 쓰고 당신이 결정해요.</em></h2><p>Visum은 당신의 에이전트를 위해 일해요.</p></div>
+  <ol class="flow" aria-label="Visum이 하는 일"><li class=""><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10M7.5 8.5 12 13l4.5-4.5"/><path d="M4 13v6h16v-6"/></svg></i><small>Visum</small><h3>메시지를 가져와요</h3><p>연결한 계정에서만요.</p></li><li class=""><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></i><small>Visum</small><h3>대화를 내 곁에 보관해요</h3><p>사람들, 오간 말, 내가 한 약속.</p></li><li class="ag"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></i><small>Visum, 그다음 에이전트</small><h3>에이전트를 깨워요</h3><p>중요한 메시지가 오면, 내 규칙대로.</p></li><li class="you"><i class="node"><svg class="vv" aria-hidden="true"><use href="#v"/></svg></i><small>나, 그다음 Visum</small><h3>승인 후 보내요</h3><p>또는 초안으로. 허용했을 때만 알아서.</p></li><li class="you"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M17.5 3.5v4h-4"/></svg></i><small>나, 그다음 Visum</small><h3>내 규칙과 말투를 익혀요</h3><p>위임과 말투 하나하나를 직접 승인해요.</p></li></ol>
+  <p class="cl">이 페이지를 위해 지어낸 평범한 사례 세 가지</p>
+  <ul class="cases"><li><small>메일, SMS, WhatsApp</small><dl><dt>내가 묻기</dt><dd class="q">“새 의자 주문은 어디까지 왔어?”</dd><dt>Visum이 가져옴</dt><dd>공급업체 메일, 배송업체 문자 “목요일 14:00–18:00”, WhatsApp으로 온 동료의 메시지.</dd><dt>내 에이전트</dt><dd>동료에게 도착 시간대를 알려 줘요.</dd></dl></li><li><small>메일, Teams</small><dl><dt>내가 묻기</dt><dd class="q">“고객이 다시 연락했어. 우리가 뭘 약속했지?”</dd><dt>Visum이 가져옴</dt><dd>Teams에서 “금요일까지”라고 약속한 날짜가 지났어요.</dd><dt>내 에이전트</dt><dd>날짜를 지어내지 않고 진행 상황 초안을 써요.</dd></dl></li><li><small>메일, SMS</small><dl><dt>내가 묻기</dt><dd class="q">“배송은 언제 와?”</dd><dt>Visum이 가져옴</dt><dd>메일에는 12일, 문자에는 “15일쯤”.</dd><dt>내 에이전트</dt><dd>차이를 짚고 어느 쪽이 맞는지 물어요.</dd></dl></li></ul>
+</div></section>
+
+<section class="dark" id="messages"><div class="wrap">
+  <h2>메시지가 도착해요. <em>네 가지 갈래.</em></h2>
+  <p class="lead">Visum은 누가 보냈는지, 무슨 말이 오갔는지, 무엇을 허용했는지 알아요. 에이전트는 당신의 규칙을 따라요.</p>
+  <ul class="fates">
+    <li class="quiet"><div class="let"><small>메일, 어느 쇼핑몰</small><p>“겨울 세일: 마지막 며칠”</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V92"/><image href="../assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><path class="th" pathLength="1" d="M150 0V58"/><circle class="dot" cx="150" cy="92" r="5"/></svg><h3>조용히 두기</h3><p>음소거한 발신자예요. 방해하지 않고 보관해요.</p></li>
+    <li class="ag"><div class="let"><small>Teams, Priya, 동료</small><p>“10시 일정 그대로죠?”</p><p class="r">네, 10시에 봬요.</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V60C150 84 160 92 184 92H300"/><image href="../assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><path class="th" pathLength="1" d="M150 0V60"/><circle class="dot" cx="300" cy="92" r="4.5"/></svg><h3>답장하기</h3><p>허용한 주제라서 에이전트가 Teams에서 알아서 답해요.</p></li>
+    <li class="you"><div class="let"><small>Teams, Daniel, 고객</small><p>“금요일에 납품해 주시나요?”</p><p class="r">초안이 준비됐어요.</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V44C150 56 141 62 133 74"/><image href="../assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><path class="th" pathLength="1" d="M150 0V44C150 56 141 62 133 74"/><path class="th vv" pathLength="1" d="M133 73L150 115L167 73"/></svg><h3>내게 묻기</h3><p>약속이 되는 답이에요. 읽고 승인하는 건 당신이에요.</p></li>
+    <li class="ag"><div class="let"><small>메일, Elena, 고객</small><p>“4조에 관해 여쭤볼 것이 있습니다.”</p><p class="r">Hannah 담당이에요.</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V60C150 84 160 92 184 92H272"/><image href="../assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><image href="../assets/ring.webp" x="242" y="62" width="60" height="60"/><path class="th" pathLength="1" d="M150 0V60"/><circle class="dot" cx="272" cy="92" r="4.5"/></svg><h3>넘겨주기</h3><p>이미 누가 맡고 있어요. 에이전트가 인계를 준비하고, 당신이 승인해요.</p></li>
+  </ul>
+</div></section>
+
+<section class="dark" id="architecture"><div class="wrap">
+  <div class="sh"><h2>내 컴퓨터에서, <em>내 규칙대로.</em></h2><p>AI 에이전트가 <code>visum --json</code>를 호출해요. Visum과 SQLite 파일은 로컬에 남아요. 열린 포트도, 내장된 언어 모델도, 외부 메일 SaaS도 없어요.</p></div>
+  <div class="arch" role="img" aria-label="AI 에이전트가 Visum을 실행해요. Visum과 SQLite 파일은 내 컴퓨터에 있어요. Visum은 Microsoft 365, Gmail, IMAP 메일함, 휴대전화(SMS, WhatsApp, Google Messages)를 읽고, 내 비자를 받아 보내요."><div class="map">
+    <div class="m-agent"><p class="m-t">내 AI 에이전트</p><p>Claude Code, Codex, Gemini, Cursor, GitHub Copilot</p><p class="m-run"><code>visum --json</code> 실행</p></div>
+    <div class="m-box"><p class="m-tag">내 컴퓨터에서</p>
+      <div class="m-ring"><i class="node"><svg class="vv" aria-hidden="true"><use href="#v"/></svg></i><div><p class="m-t">Visum</p><p>내 규칙, 봉인, 검사. 열린 포트도, 내장된 언어 모델도 없어요.</p></div></div>
+      <div class="m-ring"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></i><div><p class="m-t">SQLite 파일 하나</p><p>사람, 말투, 메시지, 약속. 검색도 여기서 해요.</p></div></div>
+    </div>
+    <p class="m-send">읽고, 내 비자를 받아 보내요</p>
+    <ul class="m-out">
+      <li><p class="m-t">Microsoft 365</p><p>Teams, Outlook, 일정</p></li>
+      <li><p class="m-t">Gmail</p><p>메일, Google 캘린더</p></li>
+      <li><p class="m-t">IMAP</p><p>다른 메일함</p></li>
+      <li><p class="m-t">내 휴대전화</p><p>SMS, WhatsApp, Google Messages</p></li>
+    </ul>
+  </div></div>
+</div></section>
+
+<div class="fade d2l" aria-hidden="true"></div>
+
+<section id="day"><div class="wrap">
+  <div class="sh"><h2>에이전트에게 물어보세요, <em>지금 어디까지 왔는지.</em></h2><p>Visum이 오간 말을 찾고, 에이전트가 답해요.</p></div>
+  <div class="day">
+    <div class="qs" role="tablist" aria-label="물어볼 수 있는 질문 세 가지">
+      <button type="button" role="tab" id="t1" aria-controls="q1">“나 뭐 남았어?”</button>
+      <button type="button" role="tab" id="t2" aria-controls="q2">“Brightwater 건은 어디까지 됐어?”</button>
+      <button type="button" role="tab" id="t3" aria-controls="q3">“회의 준비해 줘.”</button>
+    </div>
+    <div class="ans">
+      <div class="panel on" id="q1"><p class="alone">“나 뭐 남았어?”</p>
+        <div class="sheet"><p class="who">에이전트의 답</p><p class="big">네 가지예요. Daniel부터 시작하세요.</p><ul>
+          <li><b>Daniel</b>님이 금요일 전에 대시보드 진행 상황을 원해요. 초안이 기다리고 있어요.</li>
+          <li><b>Hannah</b>님이 목요일까지 3분기 전망을 기다려요.</li>
+          <li><b>Elena</b>님이 계약서 4쪽 확인을 요청했어요.</li>
+          <li><b>Brightwater 회의</b>, 내일 9:30: 참석 여부를 아직 안 알렸어요.</li>
+        </ul></div>
+        <div class="slips"><h3>Visum이 건넨 자료</h3><ul>
+          <li><b>Teams</b> Daniel Okafor, 대기 중인 초안 1건</li>
+          <li><b>메일</b> 3분기 예산, Hannah Becker</li>
+          <li><b>메일</b> 계약 갱신, Elena Petrova</li>
+          <li><b>일정</b> 답하지 않은 초대</li>
+        </ul></div>
+      </div>
+      <div class="panel" id="q2"><p class="alone">“Brightwater 건은 어디까지 됐어?”</p>
+        <div class="sheet"><p class="who">에이전트의 답</p><p class="big">대시보드는 진행 중이에요. 계약은 당신을 기다려요.</p><ul>
+          <li><b>대시보드:</b> Daniel님은 첫 버전이 유망하다고 봤어요. 어젯밤 데이터 적재도 잘 끝났어요.</li>
+          <li><b>계약:</b> Elena님이 갱신안을 보냈어요. 서비스 수준 확인이 남았어요.</li>
+          <li><b>놓치기 쉬운 것:</b> Kofi님이 Daniel님에게 갱신 날짜를 당신이 확인해 줄 거라고 했어요.</li>
+        </ul><p>내일 9:30에 만나요.</p></div>
+        <div class="slips"><h3>Visum이 건넨 자료</h3><ul>
+          <li><b>Teams</b> Daniel: “고마워요 Alex, 유망해 보여요.”</li>
+          <li><b>팀 채팅</b> Kofi: “Alex가 확인해 줄 거라고 했어요.”</li>
+          <li><b>메일</b> Elena: “4쪽의 서비스 수준을 확인해 주시겠어요?”</li>
+        </ul></div>
+      </div>
+      <div class="panel" id="q3"><p class="alone">“회의 준비해 줘.”</p>
+        <div class="sheet"><p class="who">에이전트의 답</p><p class="big">Daniel과 Marcus가 참석해요. 갱신 날짜 얘기가 나올 거예요.</p><p>Daniel님에게 보낼 답장도 당신의 말투로 다시 썼어요.</p><p class="msg">Daniel님, 안녕하세요. 첫 버전이 준비되었고 어젯밤 데이터 적재도 오류 없이 끝났습니다. 새 색상도 반영했습니다. 감사합니다. Alex 드림</p>
+          <div class="go"><button type="button" class="btn" id="go" aria-pressed="false">봤어, 보내</button><span id="said" role="status" data-no="승인 대기. 아직 아무것도 안 나갔어요." data-yes="그대로 한 번 보냈어요.">승인 대기. 아직 아무것도 안 나갔어요.</span></div>
+          <svg class="stamp" aria-hidden="true"><use href="#visa"/></svg></div>
+        <div class="slips"><h3>Visum이 건넨 자료</h3><ul>
+          <li><b>일정</b> Marcus Chen은 수락, 아직 미응답</li>
+          <li><b>Teams</b> Daniel의 질문이 아직 열려 있어요</li>
+          <li><b>내 말투</b> 격식, 짧게, 이모지 없이, “Daniel님, 안녕하세요”</li>
+        </ul></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="wakes" class="tint"><div class="wrap two">
+  <div><h2>Visum이 에이전트를 깨워요, <em>중요할 때.</em></h2><p class="lead">누가 중요한지는 당신이 말해요. Visum이 메시지를 지켜봐요.</p><p class="aside">말이 너무 많은 사람, 절대 놓치면 안 되는 사람이 있나요? 에이전트에게 한 번만 말하세요. Visum이 적용해요.</p></div>
+  <ul class="wake">
+    <li><b>고객이 메시지를 보내요</b><span class="lv on">깨움</span><span>연달아 보내기가 끝난 뒤에요.</span></li>
+    <li><b>내일 회의가 옮겨졌어요</b><span class="lv on">깨움</span><span>이전 시간과 새 시간을 함께.</span></li>
+    <li><b>모르는 사람이 메일을 보내요</b><span class="lv ">대기</span><span>다음에 현황을 볼 때 보여요.</span></li>
+    <li><b>참조로 받았어요</b><span class="lv ">대기</span><span>읽을 요약에 담겨요.</span></li>
+    <li><b>음소거한 뉴스레터</b><span class="lv off">조용</span><span>세어 두고 보관해요. 검색하면 나와요.</span></li>
+  </ul>
+</div></section>
+
+<section id="voice"><div class="wrap">
+  <div class="sh"><h2>에이전트가 당신처럼 써요, <em>상대마다 다르게.</em></h2><p>Visum은 연락처마다 당신의 말투를 기억해요. 에이전트는 쓰기 전에 그걸 읽어요.</p></div>
+  <div class="voices">
+    <article class="sheet"><div class="hd"><h3>Daniel Okafor</h3><span>고객, 운영 이사</span></div><p class="keeps"><b>Visum의 기억:</b> 격식 있고 짧게. 이모지 없음. “Daniel님, 안녕하세요”로 시작하고 “감사합니다. Alex 드림”으로 끝나요.</p><blockquote><small>에이전트의 초안</small>Daniel님, 안녕하세요.<br>새 차트가 검토 준비되었습니다.<br>감사합니다. Alex 드림</blockquote></article>
+    <article class="sheet"><div class="hd"><h3>Tomás Ibarra</h3><span>동료, 제품 디자이너</span></div><p class="keeps"><b>Visum의 기억:</b> 편한 말투. 한 줄. 인사도 서명도 없음.</p><blockquote><small>에이전트의 초안</small>새 색 진짜 좋다. Daniel한테 보낼게.</blockquote></article>
+  </div>
+  <div class="voice-foot">
+    <p class="aside">초안을 고치면 에이전트가 규칙을 제안할 수 있어요. 당신이 승인하면 Visum이 보관해요.</p>
+    <div>
+      <h3>그리고 초안이 <em>당신답지 않으면</em> Visum이 알려 줘요.</h3>
+      <p>초안이 당신에게 오기 전에 Visum은 형식(글머리표, 제목, 굵은 글씨, 길이)을 당신의 지난 메시지와 비교해 평소 말투를 지켜요(도구를 숨기려는 게 아니에요. 채팅에서는 어시스턴트가 보낸 메시지라고 Visum이 기본으로 표시해요). 모두 로컬에서 계산하고, 추가 AI는 없어요.</p>
+    </div>
+  </div>
+</div></section>
+
+<div class="fade l2d" aria-hidden="true"></div>
+
+<section id="visa" class="dark"><div class="wrap">
+  <div class="sh"><h2>봉인한 그대로, <em>그대로 나가요.</em></h2><p>라틴어로 <i lang="la">visum</i>은 “확인됨”이라는 뜻이에요. 당신의 승인과 발송 사이에 Visum이 한 번 더 확인해요.</p></div>
+  <ul class="checks">
+    <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d1"><path class="iris" d="M170.0 84.0L87.6 122.1M169.5 91.1L82.5 117.1M168.0 98.1L78.2 111.5M165.5 104.8L74.7 105.2M162.1 111.0L72.2 98.6M157.8 116.7L70.6 91.6M152.7 121.8L70.0 84.5M147.0 126.1L70.4 77.4M140.8 129.5L71.9 70.4M134.1 132.0L74.3 63.7M127.1 133.5L77.7 57.4M120.0 134.0L81.9 51.6M112.9 133.5L86.9 46.5M105.9 132.0L92.5 42.2M99.2 129.5L98.8 38.7M93.0 126.1L105.4 36.2M87.3 121.8L112.4 34.6M82.2 116.7L119.5 34.0M77.9 111.0L126.6 34.4M74.5 104.8L133.6 35.9M72.0 98.1L140.3 38.3M70.5 91.1L146.6 41.7M70.0 84.0L152.4 45.9M70.5 76.9L157.5 50.9M72.0 69.9L161.8 56.5M74.5 63.2L165.3 62.8M77.9 57.0L167.8 69.4M82.2 51.3L169.4 76.4M87.3 46.2L170.0 83.5M93.0 41.9L169.6 90.6M99.2 38.5L168.1 97.6M105.9 36.0L165.7 104.3M112.9 34.5L162.3 110.6M120.0 34.0L158.1 116.4M127.1 34.5L153.1 121.5M134.1 36.0L147.5 125.8M140.8 38.5L141.2 129.3M147.0 41.9L134.6 131.8M152.7 46.2L127.6 133.4M157.8 51.3L120.5 134.0M162.1 57.0L113.4 133.6M165.5 63.2L106.4 132.1M168.0 69.9L99.7 129.7M169.5 76.9L93.4 126.3"/><image href="../assets/ring.webp" x="50" y="14" width="140" height="140"/><g transform="translate(120 85) scale(.33)"><path class="hit" fill="#f0cf85" d="M-41.1 -40.7 -51.1 -43.9V-46H-5.1V-43.9L-16.2 -40.9L15 28.4L11.2 30L36 -40.9L24.8 -43.9V-46H51.1V-43.9L41.3 -40.7L10 46H-1.5Z"/></g></svg><h3>문구는 잠겨요</h3><p>봉인한 뒤 글자 하나라도 바뀌면 Visum이 거부해요.</p></li>
+    <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d2"><image href="../assets/ring.webp" x="50" y="14" width="140" height="140"/><g class="ol"><g><circle cx="103" cy="74" r="8"/><path d="M89 102a14 14 0 0 1 28 0"/></g><g><circle cx="137" cy="74" r="8"/><path d="M123 102a14 14 0 0 1 28 0"/></g></g><g class="ol bad hit"><g><circle cx="216" cy="74" r="8"/><path d="M202 102a14 14 0 0 1 28 0"/></g></g></svg><h3>누가 대화에 들어왔나요?</h3><p>Visum이 누가 읽게 될지 확인해요. 예상 밖의 사람이 있으면 메시지를 멈춰요.</p></li>
+    <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d3"><image href="../assets/ring.webp" x="50" y="14" width="140" height="140"/><g class="ol"><rect x="90" y="62" width="60" height="38" rx="8"/><path d="M101 76h38M101 87h24M102 100v12l12-12"/></g><g class="ol gold hit"><rect x="160" y="98" width="72" height="42" rx="8"/><path d="M172 113h48M172 125h30M220 140v12l-13-12"/></g></svg><h3>그사이 답이 왔나요?</h3><p>Visum이 대화를 다시 읽어요. 대화가 진행됐다면 에이전트도 다시 읽어야 해요.</p></li>
+  </ul>
+  <div class="visa-foot">
+    <div>
+      <h3>함정을 심은 메일? <em>장벽 하나 더.</em></h3>
+      <p>숨은 지시가 에이전트에게 이름이나 폴더상 민감하다고 표시되는 파일(SSH 키, 환경 파일)을 첨부하게 하거나, 빈칸이 남은 글을 보내게 하면 Visum이 거부해요.</p>
+    </div>
+    <div>
+      <h3>로컬 가드레일, <em>두 단계로.</em></h3>
+      <p>기본적으로 Visum은 에이전트의 흔한 실수와 이탈을 막아요. 외부 검증을 켜면 에이전트의 말을 그대로 믿지 않고 당신의 “네”를 직접 확인해요. 그래도 가드레일일 뿐, 컴퓨터의 모든 권한을 가진 적대적 에이전트를 막는 금고는 아니에요.</p>
+      <p>한 설치에 에이전트가 여럿인가요? 보호 모드는 각자에게 고유한 키, 역할, 공간을 줘요. 직접 켜기 전까지는 꺼져 있어요.</p>
+      <p class="more"><a href="https://github.com/human-in-command/visum/blob/main/.github/SECURITY.md">위협 모델과 한계 →</a></p>
+    </div>
+  </div>
+</div></section>
+
+<div class="fade d2l" aria-hidden="true"></div>
+
+<section id="autonomy"><div class="wrap">
+  <div class="two">
+    <div><h2>더 많은 자율, <em>연락처 하나씩.</em></h2><p class="lead">처음에는 모든 메시지가 당신을 기다려요. 그다음 에이전트가 누구에게, 무엇에 대해 알아서 답할지 골라요.</p><p class="aside">자동 모드는 당신이 열어 둔 연락처와 주제에만 답해요. 첫 메시지를 알아서 보내지 않고, 메일은 보내지 않고, 위임 없이는 약속하지 않아요. 그리고 명령 하나로 모든 자동 발송이 바로 멈춰요.</p></div>
+    <table class="auto"><thead><tr><th scope="col">상대</th><th scope="col">주제</th><th scope="col">에이전트</th></tr></thead><tbody>
+      <tr><th scope="row">Priya, 동료</th><td>Teams의 진행 상황</td><td><span class="lv on">답장</span></td></tr>
+      <tr><th scope="row">Daniel, 고객</th><td>대시보드 현황</td><td><span class="lv ">물어봄</span></td></tr>
+      <tr><th scope="row">채용 담당자</th><td>채용 제안</td><td><span class="lv off">안 함</span></td></tr>
+    </tbody></table>
+  </div>
+  <div class="thesis">
+    <h3>흔한 스킬 팩이 아니에요, <em>프롬프트만 무겁게 하는.</em></h3>
+    <p>에이전트는 무엇이 허용되는지 외우는 대신 본래 일에 집중해요. <strong>행동의 경계는 플랫폼이 지켜요</strong>. 위임, 규칙, 공간으로 직접 설정하고, 항상 켜져 있는 검사도 더해져요.</p>
+  </div>
+</div></section>
+
+<section id="install" class="tint"><div class="wrap">
+  <div class="sh"><h2>시작은 <em>지어낸 아침으로.</em></h2><p>데모에는 계정이 필요 없어요. 이 페이지의 인물들이 영어로 나오고, 여기서는 아무것도 보낼 수 없어요.</p></div>
+  <div class="inst">
+    <div class="term"><h3>데모 써 보기</h3>
+<pre tabindex="0"><code><span># 파일 하나: 내려받고 SHA-256 확인</span>
+chmod +x visum-linux-x86_64
+mv visum-linux-x86_64 ~/.local/bin/visum
+<span># 데모를 만들고 남은 일을 물어보기</span>
+visum demo
+visum --db visum-demo/demo.db brief --today</code></pre>
+      <p><a href="https://github.com/human-in-command/visum/releases/latest">Linux, macOS, Windows용 단일 파일</a>을 내려받으세요. 따로 설치할 것은 없어요. Docker 이미지도 있어요.</p></div>
+    <div><h3>계정 연결</h3><p>업무 계정과 개인 계정을 각자의 공간에.<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md">Microsoft 365 안내서</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMAIL_CONNECTOR.md">Gmail 안내서</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/IMAP_CONNECTOR.md">IMAP</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SMS_CONNECTOR.md">SMS</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WHATSAPP_CONNECTOR.md">WhatsApp</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMESSAGES_CONNECTOR.md">Google&nbsp;Messages</a>도 지원</p></div>
+    <div><h3>에이전트에게 알려 주세요</h3><p>파일 하나로 Visum 사용법을 익혀요.<br><a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">에이전트용 지침</a></p></div>
+  </div>
+</div></section>
+
+<section id="thanks"><div class="wrap">
+  <h2>고마운 프로젝트</h2>
+  <ul class="thanks">
+          <li><b><a href="https://sqlite.org/">SQLite</a></b> Visum이 대화를 보관하는 파일이에요.</li>
+          <li><b><a href="https://onnxruntime.ai/">ONNX Runtime</a></b> 내 컴퓨터에서 의미로 찾는 검색이에요.</li>
+          <li><b><a href="https://github.com/capcom6/android-sms-gateway">SMS Gateway for Android</a></b> Visum이 휴대전화 문자를 읽고 보낼 수 있게 해 주는 앱이에요.</li>
+          <li><b><a href="https://github.com/aldinokemal/go-whatsapp-web-multidevice">GOWA</a></b> WhatsApp 커넥터가 연결하는 WhatsApp 브리지예요.</li>
+          <li><b><a href="https://github.com/mautrix/gmessages">mautrix-gmessages</a></b> 우리 브리지의 토대가 된 Google Messages 프로토콜 작업이에요.</li>
+          <li><b><a href="https://human-in-command.github.io/odea/ko/">Odea</a></b> 우리 에이전트들이 서로 이야기하는 곳이에요.</li>
+        </ul>
+</div></section>
+</main>
+
+<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum, 자유 소프트웨어, GNU AGPL-3.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/REFERENCE.md">레퍼런스</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md">오류 코드</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/LIMITATIONS.md">한계</a><a href="https://github.com/human-in-command">Human in Command</a><p class="marks">Microsoft 365, Teams, Gmail, WhatsApp, Google Messages는 각 소유자의 상표예요. Visum은 이들 중 어느 곳과도 제휴 관계가 없어요.</p></div></footer>
+</body>
+</html>

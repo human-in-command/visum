@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{meta.title}}</title>
+<meta name="description" content="{{meta.description}}">
+<link rel="canonical" href="{{PAGE_URL}}">
+{{HREFLANG_LINKS}}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Visum">
+<meta property="og:title" content="{{meta.title}}">
+<meta property="og:description" content="{{meta.description}}">
+<meta property="og:url" content="{{PAGE_URL}}">
+<meta property="og:image" content="{{SHARE_URL}}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{meta.ogImageAlt}}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{meta.title}}">
+<meta name="twitter:description" content="{{meta.description}}">
+<meta name="twitter:image" content="{{SHARE_URL}}">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Visum",
+  "url": "{{PAGE_URL}}",
+  "description": "{{json:meta.description}}",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Linux, macOS, Windows",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "isAccessibleForFree": true,
+  "image": "{{SHARE_URL}}",
+  "sameAs": "https://github.com/human-in-command/visum",
+  "author": {"@type": "Organization", "name": "Human in Command", "url": "https://human-in-command.github.io/"}
+}
+</script>
+<script>
+document.documentElement.classList.add('js');
+if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentElement.classList.add('film');{{LANG_REDIRECT}}
+</script>
+<link rel="icon" href="{{BASE}}assets/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="{{BASE}}assets/icon-180.png">
+<link rel="preload" href="{{BASE}}assets/ring.webp" as="image" type="image/webp">
+{{FONT_PRELOAD}}
+<link rel="stylesheet" href="{{BASE}}styles.css">{{FONT_STYLES}}
+<script src="{{BASE}}site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#top">{{nav.skip}}</a>
+<svg class="defs" aria-hidden="true" focusable="false"><defs>
+  <symbol id="v" viewBox="-124 -124 248 248"><g fill="none" stroke="currentColor"><circle r="112" stroke-width="11"/><circle r="91" stroke-width="4"/></g><path fill="currentColor" d="M-41.1 -40.7 -51.1 -43.9V-46H-5.1V-43.9L-16.2 -40.9L15 28.4L11.2 30L36 -40.9L24.8 -43.9V-46H51.1V-43.9L41.3 -40.7L10 46H-1.5Z"/></symbol>
+  <symbol id="visa" viewBox="-124 -124 248 248"><g fill="none" stroke="currentColor"><circle r="114" stroke-width="7"/><circle r="97" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 10.16"/><circle r="84" stroke-width="3"/></g><path fill="currentColor" transform="scale(1.06)" d="M-41.1 -40.7 -51.1 -43.9V-46H-5.1V-43.9L-16.2 -40.9L15 28.4L11.2 30L36 -40.9L24.8 -43.9V-46H51.1V-43.9L41.3 -40.7L10 46H-1.5Z"/></symbol>
+</defs></svg>
+
+<header class="org"><div class="wrap"><img src="{{BASE}}assets/hic.png" alt="" width="20" height="20"><b>Human in Command</b><span class="sp"></span><a href="{{ODEA_URL}}">Odea</a><a class="on" href="./" aria-current="page">Visum</a><a href="https://github.com/human-in-command/visum">GitHub</a></div></header>
+<nav class="nav" aria-label="{{nav.aria}}"><div class="wrap">
+  <a class="brand" href="#top"><svg width="38" height="38" aria-hidden="true"><use href="#v"/></svg>Visum</a>
+  <a class="l" href="#messages">{{nav.messages}}</a><a class="l" href="#day">{{nav.day}}</a><a class="l" href="#voice">{{nav.voice}}</a><a class="l" href="#autonomy">{{nav.autonomy}}</a>
+  <span class="sp"></span><details class="lang-pick" id="lang">
+    <summary aria-label="{{nav.chooseLang}}" title="{{nav.chooseLang}}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3z"/></svg><span>{{LANG_SHORT}}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <ul aria-label="{{nav.langMenuAria}}">
+{{LANG_MENU}}
+    </ul>
+  </details><a class="btn" href="#install">{{nav.demo}}</a>
+</div></nav>
+
+<main>
+<header class="hero" id="top"><div class="wrap">
+  <h1><span>{{hero.h1}}</span> <em>{{hero.h1Em}}</em></h1>
+</div>
+<div class="scene" id="scene" data-ring="{{BASE}}assets/ring.webp"><canvas id="thread" aria-hidden="true"></canvas><div class="wrap"><ol class="rings">
+    <li><h2><span data-at="0.9">{{rings.1.agent}}</span> <b data-at="2.3">{{rings.1.visum}}</b></h2><div class="say"><p class="ag" data-at="1.7">{{rings.1.question}}</p><p data-at="2.5">{{rings.1.answer}}</p></div><i class="ring" aria-hidden="true"></i></li>
+    <li><h2><span data-at="4.6">{{rings.2.agent}}</span> <b data-at="5.4">{{rings.2.visum}}</b></h2><div class="say"><p class="you" data-at="5.5">{{rings.2.line1}}</p><p class="you" data-at="5.5">{{rings.2.line2}}</p></div><i class="ring" aria-hidden="true"></i></li>
+    <li><h2><span data-at="8.2">{{rings.3.agent}}</span> <b data-at="9.3">{{rings.3.visum}}</b></h2><div class="say"><p class="ag" data-at="8.5">{{rings.3.draft}}</p><p class="you it" data-at="10.2">{{rings.3.you1}}</p><p class="ag" data-at="11.5">{{rings.3.redraft}}</p><p class="you it" data-at="12.8">{{rings.3.you2}}</p></div><i class="ring" aria-hidden="true"><svg><use href="#v"/></svg></i></li>
+</ol></div></div>
+<div class="bar"><div class="wrap"><b>{{bar.notAi}}</b><span>{{bar.agents}}</span><span>{{bar.channels}}{{GAP}}{{bar.connectors}}{{GAP}}{{bar.local}}</span><button type="button" id="film" data-skip="{{film.skip}}" data-again="{{film.again}}" hidden></button></div></div>
+</header>
+
+<section class="dark" id="flow"><div class="wrap">
+  <div class="sh"><h2>{{flow.h2Line1}} <em>{{flow.h2Line2}}</em></h2><p>{{flow.lead}}</p></div>
+  <ol class="flow" aria-label="{{flow.aria}}"><li class=""><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10M7.5 8.5 12 13l4.5-4.5"/><path d="M4 13v6h16v-6"/></svg></i><small>Visum</small><h3>{{flow.1.title}}</h3><p>{{flow.1.body}}</p></li><li class=""><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></i><small>Visum</small><h3>{{flow.2.title}}</h3><p>{{flow.2.body}}</p></li><li class="ag"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></i><small>{{flow.visumThenAgent}}</small><h3>{{flow.3.title}}</h3><p>{{flow.3.body}}</p></li><li class="you"><i class="node"><svg class="vv" aria-hidden="true"><use href="#v"/></svg></i><small>{{flow.youThenVisum}}</small><h3>{{flow.4.title}}</h3><p>{{flow.4.body}}</p></li><li class="you"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M17.5 3.5v4h-4"/></svg></i><small>{{flow.youThenVisum}}</small><h3>{{flow.5.title}}</h3><p>{{flow.5.body}}</p></li></ol>
+  <p class="cl">{{cases.intro}}</p>
+  <ul class="cases"><li><small>{{cases.1.channels}}</small><dl><dt>{{cases.youAsk}}</dt><dd class="q">{{cases.1.question}}</dd><dt>{{cases.visumBrings}}</dt><dd>{{cases.1.brings}}</dd><dt>{{cases.yourAgent}}</dt><dd>{{cases.1.agent}}</dd></dl></li><li><small>{{cases.2.channels}}</small><dl><dt>{{cases.youAsk}}</dt><dd class="q">{{cases.2.question}}</dd><dt>{{cases.visumBrings}}</dt><dd>{{cases.2.brings}}</dd><dt>{{cases.yourAgent}}</dt><dd>{{cases.2.agent}}</dd></dl></li><li><small>{{cases.3.channels}}</small><dl><dt>{{cases.youAsk}}</dt><dd class="q">{{cases.3.question}}</dd><dt>{{cases.visumBrings}}</dt><dd>{{cases.3.brings}}</dd><dt>{{cases.yourAgent}}</dt><dd>{{cases.3.agent}}</dd></dl></li></ul>
+</div></section>
+
+<section class="dark" id="messages"><div class="wrap">
+  <h2>{{fates.h2Line1}} <em>{{fates.h2Line2}}</em></h2>
+  <p class="lead">{{fates.lead}}</p>
+  <ul class="fates">
+    <li class="quiet"><div class="let"><small>{{fates.quiet.from}}</small><p>{{fates.quiet.message}}</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V92"/><image href="{{BASE}}assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><path class="th" pathLength="1" d="M150 0V58"/><circle class="dot" cx="150" cy="92" r="5"/></svg><h3>{{fates.quiet.title}}</h3><p>{{fates.quiet.body}}</p></li>
+    <li class="ag"><div class="let"><small>{{fates.reply.from}}</small><p>{{fates.reply.message}}</p><p class="r">{{fates.reply.answer}}</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V60C150 84 160 92 184 92H300"/><image href="{{BASE}}assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><path class="th" pathLength="1" d="M150 0V60"/><circle class="dot" cx="300" cy="92" r="4.5"/></svg><h3>{{fates.reply.title}}</h3><p>{{fates.reply.body}}</p></li>
+    <li class="you"><div class="let"><small>{{fates.ask.from}}</small><p>{{fates.ask.message}}</p><p class="r">{{fates.ask.answer}}</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V44C150 56 141 62 133 74"/><image href="{{BASE}}assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><path class="th" pathLength="1" d="M150 0V44C150 56 141 62 133 74"/><path class="th vv" pathLength="1" d="M133 73L150 115L167 73"/></svg><h3>{{fates.ask.title}}</h3><p>{{fates.ask.body}}</p></li>
+    <li class="ag"><div class="let"><small>{{fates.hand.from}}</small><p>{{fates.hand.message}}</p><p class="r">{{fates.hand.answer}}</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V60C150 84 160 92 184 92H272"/><image href="{{BASE}}assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><image href="{{BASE}}assets/ring.webp" x="242" y="62" width="60" height="60"/><path class="th" pathLength="1" d="M150 0V60"/><circle class="dot" cx="272" cy="92" r="4.5"/></svg><h3>{{fates.hand.title}}</h3><p>{{fates.hand.body}}</p></li>
+  </ul>
+</div></section>
+
+<section class="dark" id="architecture"><div class="wrap">
+  <div class="sh"><h2>{{architecture.h2Line1}} <em>{{architecture.h2Line2}}</em></h2><p>{{architecture.lead}}</p></div>
+  <div class="arch" role="img" aria-label="{{architecture.alt}}"><div class="map">
+    <div class="m-agent"><p class="m-t">{{diagram.agent}}</p><p>Claude Code, Codex, Gemini, Cursor, GitHub Copilot</p><p class="m-run">{{diagram.runs}}</p></div>
+    <div class="m-box"><p class="m-tag">{{diagram.machine}}</p>
+      <div class="m-ring"><i class="node"><svg class="vv" aria-hidden="true"><use href="#v"/></svg></i><div><p class="m-t">Visum</p><p>{{diagram.visumBody}}</p></div></div>
+      <div class="m-ring"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></i><div><p class="m-t">{{diagram.fileTitle}}</p><p>{{diagram.fileBody}}</p></div></div>
+    </div>
+    <p class="m-send">{{diagram.sends}}</p>
+    <ul class="m-out">
+      <li><p class="m-t">Microsoft 365</p><p>{{diagram.m365Body}}</p></li>
+      <li><p class="m-t">Gmail</p><p>{{diagram.gmailBody}}</p></li>
+      <li><p class="m-t">IMAP</p><p>{{diagram.imapBody}}</p></li>
+      <li><p class="m-t">{{diagram.phoneTitle}}</p><p>SMS, WhatsApp, Google Messages</p></li>
+    </ul>
+  </div></div>
+</div></section>
+
+<div class="fade d2l" aria-hidden="true"></div>
+
+<section id="day"><div class="wrap">
+  <div class="sh"><h2>{{day.h2Line1}} <em>{{day.h2Line2}}</em></h2><p>{{day.lead}}</p></div>
+  <div class="day">
+    <div class="qs" role="tablist" aria-label="{{day.tabsAria}}">
+      <button type="button" role="tab" id="t1" aria-controls="q1">{{day.q1.question}}</button>
+      <button type="button" role="tab" id="t2" aria-controls="q2">{{day.q2.question}}</button>
+      <button type="button" role="tab" id="t3" aria-controls="q3">{{day.q3.question}}</button>
+    </div>
+    <div class="ans">
+      <div class="panel on" id="q1"><p class="alone">{{day.q1.question}}</p>
+        <div class="sheet"><p class="who">{{day.agentAnswers}}</p><p class="big">{{day.q1.big}}</p><ul>
+          <li>{{day.q1.item1}}</li>
+          <li>{{day.q1.item2}}</li>
+          <li>{{day.q1.item3}}</li>
+          <li>{{day.q1.item4}}</li>
+        </ul></div>
+        <div class="slips"><h3>{{day.gave}}</h3><ul>
+          <li>{{day.q1.slip1}}</li>
+          <li>{{day.q1.slip2}}</li>
+          <li>{{day.q1.slip3}}</li>
+          <li>{{day.q1.slip4}}</li>
+        </ul></div>
+      </div>
+      <div class="panel" id="q2"><p class="alone">{{day.q2.question}}</p>
+        <div class="sheet"><p class="who">{{day.agentAnswers}}</p><p class="big">{{day.q2.big}}</p><ul>
+          <li>{{day.q2.item1}}</li>
+          <li>{{day.q2.item2}}</li>
+          <li>{{day.q2.item3}}</li>
+        </ul><p>{{day.q2.end}}</p></div>
+        <div class="slips"><h3>{{day.gave}}</h3><ul>
+          <li>{{day.q2.slip1}}</li>
+          <li>{{day.q2.slip2}}</li>
+          <li>{{day.q2.slip3}}</li>
+        </ul></div>
+      </div>
+      <div class="panel" id="q3"><p class="alone">{{day.q3.question}}</p>
+        <div class="sheet"><p class="who">{{day.agentAnswers}}</p><p class="big">{{day.q3.big}}</p><p>{{day.q3.intro}}</p><p class="msg">{{day.q3.message}}</p>
+          <div class="go"><button type="button" class="btn" id="go" aria-pressed="false">{{day.q3.approve}}</button><span id="said" role="status" data-no="{{day.q3.waiting}}" data-yes="{{day.q3.sent}}">{{day.q3.waiting}}</span></div>
+          <svg class="stamp" aria-hidden="true"><use href="#visa"/></svg></div>
+        <div class="slips"><h3>{{day.gave}}</h3><ul>
+          <li>{{day.q3.slip1}}</li>
+          <li>{{day.q3.slip2}}</li>
+          <li>{{day.q3.slip3}}</li>
+        </ul></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="wakes" class="tint"><div class="wrap two">
+  <div><h2>{{wakes.h2Line1}} <em>{{wakes.h2Line2}}</em></h2><p class="lead">{{wakes.lead}}</p><p class="aside">{{wakes.aside}}</p></div>
+  <ul class="wake">
+    <li><b>{{wakes.1.title}}</b><span class="lv on">{{wakes.on}}</span><span>{{wakes.1.body}}</span></li>
+    <li><b>{{wakes.2.title}}</b><span class="lv on">{{wakes.on}}</span><span>{{wakes.2.body}}</span></li>
+    <li><b>{{wakes.3.title}}</b><span class="lv ">{{wakes.waits}}</span><span>{{wakes.3.body}}</span></li>
+    <li><b>{{wakes.4.title}}</b><span class="lv ">{{wakes.waits}}</span><span>{{wakes.4.body}}</span></li>
+    <li><b>{{wakes.5.title}}</b><span class="lv off">{{wakes.silent}}</span><span>{{wakes.5.body}}</span></li>
+  </ul>
+</div></section>
+
+<section id="voice"><div class="wrap">
+  <div class="sh"><h2>{{voice.h2Line1}} <em>{{voice.h2Line2}}</em></h2><p>{{voice.lead}}</p></div>
+  <div class="voices">
+    <article class="sheet"><div class="hd"><h3>Daniel Okafor</h3><span>{{voice.daniel.role}}</span></div><p class="keeps"><b>{{voice.remembers}}</b> {{voice.daniel.tone}}</p><blockquote><small>{{voice.drafts}}</small>{{voice.daniel.draft}}</blockquote></article>
+    <article class="sheet"><div class="hd"><h3>Tomás Ibarra</h3><span>{{voice.tomas.role}}</span></div><p class="keeps"><b>{{voice.remembers}}</b> {{voice.tomas.tone}}</p><blockquote><small>{{voice.drafts}}</small>{{voice.tomas.draft}}</blockquote></article>
+  </div>
+  <div class="voice-foot">
+    <p class="aside">{{voice.rule}}</p>
+    <div>
+      <h3>{{voice.flagTitle}}</h3>
+      <p>{{voice.flagBody}}</p>
+    </div>
+  </div>
+</div></section>
+
+<div class="fade l2d" aria-hidden="true"></div>
+
+<section id="visa" class="dark"><div class="wrap">
+  <div class="sh"><h2>{{visa.h2Line1}} <em>{{visa.h2Line2}}</em></h2><p>{{visa.lead}}</p></div>
+  <ul class="checks">
+    <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d1"><path class="iris" d="M170.0 84.0L87.6 122.1M169.5 91.1L82.5 117.1M168.0 98.1L78.2 111.5M165.5 104.8L74.7 105.2M162.1 111.0L72.2 98.6M157.8 116.7L70.6 91.6M152.7 121.8L70.0 84.5M147.0 126.1L70.4 77.4M140.8 129.5L71.9 70.4M134.1 132.0L74.3 63.7M127.1 133.5L77.7 57.4M120.0 134.0L81.9 51.6M112.9 133.5L86.9 46.5M105.9 132.0L92.5 42.2M99.2 129.5L98.8 38.7M93.0 126.1L105.4 36.2M87.3 121.8L112.4 34.6M82.2 116.7L119.5 34.0M77.9 111.0L126.6 34.4M74.5 104.8L133.6 35.9M72.0 98.1L140.3 38.3M70.5 91.1L146.6 41.7M70.0 84.0L152.4 45.9M70.5 76.9L157.5 50.9M72.0 69.9L161.8 56.5M74.5 63.2L165.3 62.8M77.9 57.0L167.8 69.4M82.2 51.3L169.4 76.4M87.3 46.2L170.0 83.5M93.0 41.9L169.6 90.6M99.2 38.5L168.1 97.6M105.9 36.0L165.7 104.3M112.9 34.5L162.3 110.6M120.0 34.0L158.1 116.4M127.1 34.5L153.1 121.5M134.1 36.0L147.5 125.8M140.8 38.5L141.2 129.3M147.0 41.9L134.6 131.8M152.7 46.2L127.6 133.4M157.8 51.3L120.5 134.0M162.1 57.0L113.4 133.6M165.5 63.2L106.4 132.1M168.0 69.9L99.7 129.7M169.5 76.9L93.4 126.3"/><image href="{{BASE}}assets/ring.webp" x="50" y="14" width="140" height="140"/><g transform="translate(120 85) scale(.33)"><path class="hit" fill="#f0cf85" d="M-41.1 -40.7 -51.1 -43.9V-46H-5.1V-43.9L-16.2 -40.9L15 28.4L11.2 30L36 -40.9L24.8 -43.9V-46H51.1V-43.9L41.3 -40.7L10 46H-1.5Z"/></g></svg><h3>{{visa.words.title}}</h3><p>{{visa.words.body}}</p></li>
+    <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d2"><image href="{{BASE}}assets/ring.webp" x="50" y="14" width="140" height="140"/><g class="ol"><g><circle cx="103" cy="74" r="8"/><path d="M89 102a14 14 0 0 1 28 0"/></g><g><circle cx="137" cy="74" r="8"/><path d="M123 102a14 14 0 0 1 28 0"/></g></g><g class="ol bad hit"><g><circle cx="216" cy="74" r="8"/><path d="M202 102a14 14 0 0 1 28 0"/></g></g></svg><h3>{{visa.people.title}}</h3><p>{{visa.people.body}}</p></li>
+    <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d3"><image href="{{BASE}}assets/ring.webp" x="50" y="14" width="140" height="140"/><g class="ol"><rect x="90" y="62" width="60" height="38" rx="8"/><path d="M101 76h38M101 87h24M102 100v12l12-12"/></g><g class="ol gold hit"><rect x="160" y="98" width="72" height="42" rx="8"/><path d="M172 113h48M172 125h30M220 140v12l-13-12"/></g></svg><h3>{{visa.moved.title}}</h3><p>{{visa.moved.body}}</p></li>
+  </ul>
+  <div class="visa-foot">
+    <div>
+      <h3>{{visa.trap.h3Line1}} <em>{{visa.trap.h3Line2}}</em></h3>
+      <p>{{visa.trap.body}}</p>
+    </div>
+    <div>
+      <h3>{{visa.guard.h3Line1}} <em>{{visa.guard.h3Line2}}</em></h3>
+      <p>{{visa.guard.body}}</p>
+      <p>{{visa.guard.multi}}</p>
+      <p class="more"><a href="https://github.com/human-in-command/visum/blob/main/.github/SECURITY.md">{{visa.guard.link}}</a></p>
+    </div>
+  </div>
+</div></section>
+
+<div class="fade d2l" aria-hidden="true"></div>
+
+<section id="autonomy"><div class="wrap">
+  <div class="two">
+    <div><h2>{{autonomy.h2Line1}} <em>{{autonomy.h2Line2}}</em></h2><p class="lead">{{autonomy.lead}}</p><p class="aside">{{autonomy.aside}}</p></div>
+    <table class="auto"><thead><tr><th scope="col">{{autonomy.colWith}}</th><th scope="col">{{autonomy.colAbout}}</th><th scope="col">{{autonomy.colAgent}}</th></tr></thead><tbody>
+      <tr><th scope="row">{{autonomy.1.who}}</th><td>{{autonomy.1.what}}</td><td><span class="lv on">{{autonomy.1.does}}</span></td></tr>
+      <tr><th scope="row">{{autonomy.2.who}}</th><td>{{autonomy.2.what}}</td><td><span class="lv ">{{autonomy.2.does}}</span></td></tr>
+      <tr><th scope="row">{{autonomy.3.who}}</th><td>{{autonomy.3.what}}</td><td><span class="lv off">{{autonomy.3.does}}</span></td></tr>
+    </tbody></table>
+  </div>
+  <div class="thesis">
+    <h3>{{autonomy.thesis.h3Line1}} <em>{{autonomy.thesis.h3Line2}}</em></h3>
+    <p>{{autonomy.thesis.body}}</p>
+  </div>
+</div></section>
+
+<section id="install" class="tint"><div class="wrap">
+  <div class="sh"><h2>{{install.h2Line1}} <em>{{install.h2Line2}}</em></h2><p>{{install.lead}}</p></div>
+  <div class="inst">
+    <div class="term"><h3>{{install.demoTitle}}</h3>
+<pre tabindex="0"><code><span>{{install.comment1}}</span>
+chmod +x visum-linux-x86_64
+mv visum-linux-x86_64 ~/.local/bin/visum
+<span>{{install.comment2}}</span>
+visum demo
+visum --db visum-demo/demo.db brief --today</code></pre>
+      <p>{{install.download}}</p></div>
+    <div><h3>{{install.accountsTitle}}</h3><p>{{install.accountsBody}}<br><a href="{{DOC_INSTALL}}">{{install.guideM365}}</a><br><a href="{{DOC_GMAIL}}">{{install.guideGmail}}</a><br>{{install.also}}</p></div>
+    <div><h3>{{install.agentTitle}}</h3><p>{{install.agentBody}}<br><a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">{{install.agentLink}}</a></p></div>
+  </div>
+</div></section>
+
+<section id="thanks"><div class="wrap">
+  <h2>{{thanks.title}}</h2>
+  <ul class="thanks">
+          <li><b><a href="https://sqlite.org/">SQLite</a></b> {{thanks.sqlite}}</li>
+          <li><b><a href="https://onnxruntime.ai/">ONNX Runtime</a></b> {{thanks.onnx}}</li>
+          <li><b><a href="https://github.com/capcom6/android-sms-gateway">SMS Gateway for Android</a></b> {{thanks.smsGateway}}</li>
+          <li><b><a href="https://github.com/aldinokemal/go-whatsapp-web-multidevice">GOWA</a></b> {{thanks.gowa}}</li>
+          <li><b><a href="https://github.com/mautrix/gmessages">mautrix-gmessages</a></b> {{thanks.mautrix}}</li>
+          <li><b><a href="{{ODEA_URL}}">Odea</a></b> {{thanks.odea}}</li>
+        </ul>
+</div></section>
+</main>
+
+<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>{{footer.licence}}</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="{{DOC_REFERENCE}}">{{footer.reference}}</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md">{{footer.errors}}</a><a href="{{DOC_LIMITS}}">{{footer.limits}}</a><a href="https://github.com/human-in-command">Human in Command</a><p class="marks">{{footer.marks}}</p></div></footer>
+</body>
+</html>

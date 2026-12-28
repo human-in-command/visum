@@ -32,8 +32,24 @@
     go.setAttribute('aria-pressed', on);
     said.textContent = on ? said.dataset.yes : said.dataset.no;
   });
-  $('.lang').addEventListener('click', e => {
-    try { localStorage.setItem('visum.site.lang', e.currentTarget.hreflang); } catch { /* storage may be blocked */ }
+
+  // the language menu opens without this file; this adds the remembered choice and the ways to close it
+  const menu = $('#lang');
+  const remember = a => { try { localStorage.setItem('visum.site.lang', a.hreflang); } catch { /* storage may be blocked */ } };
+  menu.querySelectorAll('a').forEach(a => {
+    a.addEventListener('auxclick', () => remember(a));
+    a.addEventListener('click', e => {
+      remember(a);
+      if (a.getAttribute('aria-current')) { e.preventDefault(); menu.open = false; }
+      else a.hash = location.hash;
+    });
+  });
+  addEventListener('click', e => { if (!menu.contains(e.target)) menu.open = false; });
+  menu.addEventListener('focusout', e => { if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false; });
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !menu.open) return;
+    menu.open = false;
+    menu.querySelector('summary').focus();
   });
 
   // the first screen: one thread, three rings. `draw(t)` paints second t of the film; its last second is the still picture.

@@ -1,0 +1,341 @@
+{
+  "meta": {
+    "title": "Visum — 不经你同意，什么都不发出",
+    "description": "Visum 是你往来消息的签证。动笔之前，你的 AI 智能体先问它：对方是谁，之前说过什么。发送之前，必须先得到你的同意。",
+    "ogImageAlt": "Visum 了解你的往来消息。不经你同意，什么都不发出。Visum 会回答、会提醒、会拦下。"
+  },
+  "nav": {
+    "skip": "跳到正文",
+    "aria": "页面",
+    "chooseLang": "选择语言",
+    "langMenuAria": "语言",
+    "messages": "你的消息",
+    "day": "日常使用",
+    "voice": "你的语气",
+    "autonomy": "自主权",
+    "demo": "试用演示"
+  },
+  "hero": {
+    "h1": "Visum 了解你的往来消息。",
+    "h1Em": "不经你同意，什么都不发出。"
+  },
+  "rings": {
+    "1": {
+      "agent": "智能体提问。",
+      "visum": "Visum 回答。",
+      "question": "“Daniel 是谁？”",
+      "answer": "你的客户。请用“您”。"
+    },
+    "2": {
+      "agent": "智能体忘了。",
+      "visum": "Visum 提醒。",
+      "line1": "Daniel 给你发了消息。",
+      "line2": "你还欠他一个进展。"
+    },
+    "3": {
+      "agent": "智能体太心急。",
+      "visum": "Visum 拦下。",
+      "draft": "“{s}我们周五交付。{/s}”",
+      "you1": "你：“别写日期”",
+      "redraft": "“交付日期我再回复您。”",
+      "you2": "你：“看过了，发吧”"
+    }
+  },
+  "bar": {
+    "notAi": "Visum 不是 AI：干活的是你自己的 AI，按你的规则。",
+    "agents": "Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe，或本地模型（Ollama、vLLM）。",
+    "channels": "Microsoft 365、Gmail、IMAP、SMS、WhatsApp、Google Messages。",
+    "connectors": "还可以编写更多连接器。",
+    "local": "自由软件，装在你自己的电脑上，数据库在本地。"
+  },
+  "film": {
+    "skip": "跳过",
+    "again": "重看"
+  },
+  "flow": {
+    "h2Line1": "谁做什么。",
+    "h2Line2": "智能体来写，你来决定。",
+    "lead": "Visum 为你的智能体服务。",
+    "aria": "Visum 做什么",
+    "visumThenAgent": "先 Visum，后智能体",
+    "youThenVisum": "先你，后 Visum",
+    "1": {
+      "title": "收取你的消息",
+      "body": "只从你接入的账户收取。"
+    },
+    "2": {
+      "title": "把往来消息留在你这里",
+      "body": "相关的人、说过的话、你的承诺。"
+    },
+    "3": {
+      "title": "唤醒你的智能体",
+      "body": "当消息重要时，按你的规则。"
+    },
+    "4": {
+      "title": "你点头后发送",
+      "body": "或存为草稿。仅在你允许时自行发送。"
+    },
+    "5": {
+      "title": "学习你的规则和语气",
+      "body": "每项授权、每种语气，都由你批准。"
+    }
+  },
+  "cases": {
+    "intro": "三个日常场景，为本页虚构",
+    "youAsk": "你问",
+    "visumBrings": "Visum 提供",
+    "yourAgent": "你的智能体",
+    "1": {
+      "channels": "邮件、短信、WhatsApp",
+      "question": "“新椅子的订单到哪一步了？”",
+      "brings": "供应商的邮件、承运方的短信“周四 14:00–18:00”、同事在 WhatsApp 上的消息。",
+      "agent": "把送达时段告诉同事。"
+    },
+    "2": {
+      "channels": "邮件、Teams",
+      "question": "“客户又来催了。我们当时答应了什么？”",
+      "brings": "你在 Teams 上承诺“周五前”，期限已过。",
+      "agent": "起草进展说明，不编造日期。"
+    },
+    "3": {
+      "channels": "邮件、短信",
+      "question": "“货什么时候到？”",
+      "brings": "邮件说 12 号，短信说“更可能 15 号”。",
+      "agent": "指出两者不一致，问你哪个准确。"
+    }
+  },
+  "fates": {
+    "h2Line1": "来了一条消息。",
+    "h2Line2": "四种处理方式。",
+    "lead": "Visum 知道谁在给你写信、之前说过什么、你允许什么。你的智能体遵守你的规则。",
+    "quiet": {
+      "from": "邮件，某商店",
+      "message": "“冬季大促：最后几天”",
+      "title": "不打扰",
+      "body": "你已静音该发件人。消息照常保存，不打扰你。"
+    },
+    "reply": {
+      "from": "Teams，Priya，同事",
+      "message": "“10 点的会照旧吗？”",
+      "answer": "照旧，10 点见。",
+      "title": "回复",
+      "body": "这个话题已获允许。智能体在 Teams 上自行回复。"
+    },
+    "ask": {
+      "from": "Teams，Daniel，客户",
+      "message": "“周五能给我们交付吗？”",
+      "answer": "草稿已备好。",
+      "title": "问你",
+      "body": "这会让你做出承诺。你看过，你点头。"
+    },
+    "hand": {
+      "from": "邮件，Elena，客户",
+      "message": "“第 4 条我们有个疑问。”",
+      "answer": "交给 Hannah。",
+      "title": "转交他人",
+      "body": "已有人在处理。智能体备好交接说明，由你点头。"
+    }
+  },
+  "architecture": {
+    "h2Line1": "在你的电脑上，",
+    "h2Line2": "按你的规则。",
+    "lead": "你的 AI 智能体调用 {code}。Visum 及其 SQLite 文件都留在本地：不开放任何端口，内部没有任何语言模型，不经第三方邮件 SaaS。",
+    "alt": "你的 AI 智能体运行 Visum。Visum 及其 SQLite 文件在你的电脑上；Visum 读取 Microsoft 365、Gmail、你的 IMAP 邮箱和手机（短信、WhatsApp、Google Messages），并凭你的签证发送。"
+  },
+  "day": {
+    "h2Line1": "问问你的智能体，",
+    "h2Line2": "事情到哪一步了。",
+    "lead": "Visum 找出说过的话。智能体回答你。",
+    "tabsAria": "可以问的三个问题",
+    "agentAnswers": "智能体回答",
+    "gave": "Visum 给它的资料",
+    "q1": {
+      "question": "“我还有什么没做？”",
+      "big": "四件事。先处理 Daniel 的。",
+      "item1": "{b}Daniel{/b} 希望周五前了解仪表板进展。草稿等你过目。",
+      "item2": "{b}Hannah{/b} 周四前需要你的第三季度预测。",
+      "item3": "{b}Elena{/b} 请你核对合同第 4 页。",
+      "item4": "{b}Brightwater 会议{/b}，明天 9:30：你还没回复是否参加。",
+      "slip1": "{b}Teams{/b} Daniel Okafor，1 份草稿待处理",
+      "slip2": "{b}邮件{/b} 第三季度预算，Hannah Becker",
+      "slip3": "{b}邮件{/b} 合同续签，Elena Petrova",
+      "slip4": "{b}日历{/b} 邀请尚未回复"
+    },
+    "q2": {
+      "question": "“Brightwater 那边进展如何？”",
+      "big": "仪表板在推进。合同等你处理。",
+      "item1": "{b}仪表板：{/b}Daniel 认为初版很有前景。昨晚的数据加载很顺利。",
+      "item2": "{b}合同：{/b}Elena 发来了续签文本。服务级别还有待确认。",
+      "item3": "{b}别漏了：{/b}Kofi 跟 Daniel 说过，你会确认续签日期。",
+      "end": "你们明天 9:30 见面。",
+      "slip1": "{b}Teams{/b} Daniel：“谢谢 Alex，看起来很有前景。”",
+      "slip2": "{b}团队聊天{/b} Kofi：“我说过 Alex 会确认。”",
+      "slip3": "{b}邮件{/b} Elena：“能否确认第 4 页的服务级别？”"
+    },
+    "q3": {
+      "question": "“帮我准备会议。”",
+      "big": "Daniel 和 Marcus 会到场。预计会谈到续签日期。",
+      "intro": "我还按你的语气重写了给 Daniel 的回复：",
+      "message": "Daniel，您好：初版已经完成，昨晚的数据加载没有出错。新配色也已用上。顺祝商祺，Alex",
+      "approve": "看过了，发吧",
+      "waiting": "等你确认。尚未发出任何内容。",
+      "sent": "已发送一次，原文照发。",
+      "slip1": "{b}日历{/b} Marcus Chen 已接受，你尚未回复",
+      "slip2": "{b}Teams{/b} Daniel 的问题还没答复",
+      "slip3": "{b}你的语气{/b} 正式、简短、不用表情符号，“Daniel，您好”"
+    }
+  },
+  "wakes": {
+    "h2Line1": "Visum 唤醒你的智能体，",
+    "h2Line2": "在要紧的时候。",
+    "lead": "谁重要，由你说。Visum 盯着你的消息。",
+    "aside": "有人话太多，或者绝不能错过？跟智能体说一次，Visum 照办。",
+    "on": "唤醒",
+    "waits": "等待",
+    "silent": "静默",
+    "1": {
+      "title": "客户给你发消息",
+      "body": "等对方连发完毕之后。"
+    },
+    "2": {
+      "title": "明天的会议改期",
+      "body": "附上原时间和新时间。"
+    },
+    "3": {
+      "title": "陌生人给你发邮件",
+      "body": "下次盘点时你会看到。"
+    },
+    "4": {
+      "title": "你被抄送",
+      "body": "归入待读摘要。"
+    },
+    "5": {
+      "title": "你静音过的订阅邮件",
+      "body": "计数、保存，搜索时能找到。"
+    }
+  },
+  "voice": {
+    "h2Line1": "你的智能体像你一样写，",
+    "h2Line2": "对每个人各有分寸。",
+    "lead": "Visum 记住你对每位联系人的语气。智能体动笔前先读。",
+    "remembers": "Visum 记得：",
+    "drafts": "智能体起草",
+    "daniel": {
+      "role": "客户，运营总监",
+      "tone": "正式、简短。不用表情符号。以“Daniel，您好”开头，以“顺祝商祺，Alex”结尾。",
+      "draft": "Daniel，您好：{br}新图表已备好，请您审阅。{br}顺祝商祺，Alex"
+    },
+    "tomas": {
+      "role": "同事，产品设计师",
+      "tone": "随意。一行话。不打招呼，不署名。",
+      "draft": "新配色很赞。我发给 Daniel 了啊。"
+    },
+    "rule": "你修改草稿时，智能体可以提议一条规则。你批准，Visum 保存。",
+    "flagTitle": "当草稿{em}不像你的口吻{/em}时，Visum 会提示。",
+    "flagBody": "草稿到你手上之前，Visum 会把它的格式（项目符号、标题、加粗、长度）与你过去的消息比对，以保持你一贯的语气（并非为了掩盖工具：在聊天中，Visum 默认标明消息来自助手）。全部在本地计算，不额外调用任何 AI。"
+  },
+  "visa": {
+    "h2Line1": "封存了什么，",
+    "h2Line2": "发出的就是什么。",
+    "lead": "拉丁语中，{i}visum{/i} 意为“已过目”。在你同意与实际发送之间，Visum 会再核查一次。",
+    "words": {
+      "title": "文字已锁定",
+      "body": "文本封存后哪怕改动一个字符，Visum 就拒绝发送。"
+    },
+    "people": {
+      "title": "有人加入了对话？",
+      "body": "Visum 核对谁会看到。出现预料之外的人，消息就会停下。"
+    },
+    "moved": {
+      "title": "其间对方回复了？",
+      "body": "Visum 重新读取对话。如果对话有新进展，你的智能体也必须重读。"
+    },
+    "trap": {
+      "h3Line1": "遇到投毒邮件？",
+      "h3Line2": "再多一道关卡。",
+      "body": "如果隐藏指令诱使智能体附上一个按文件名或文件夹标示为敏感的文件（SSH 密钥、环境变量文件），或发送一段有字段未填写的文字，Visum 会拒绝。"
+    },
+    "guard": {
+      "h3Line1": "一道本地护栏，",
+      "h3Line2": "分两级。",
+      "body": "默认情况下，Visum 防范智能体常见的失误和偏差。启用外部验证后，它直接核实你的“同意”，不只听智能体一面之词——但它仍然只是护栏，面对在本机拥有全部权限的恶意智能体，它并不是保险库。",
+      "multi": "同一套安装上有多个智能体？保护模式为每个智能体分配各自的密钥、角色和空间。在你启用之前，它保持关闭。",
+      "link": "威胁模型与局限 →"
+    }
+  },
+  "autonomy": {
+    "h2Line1": "更多自由，",
+    "h2Line2": "一个联系人一个联系人地放开。",
+    "lead": "起初，每条消息都等你处理。之后，由你选择智能体可以对谁、就什么事自行回复。",
+    "aside": "自动模式只回复你已开放的联系人和话题：绝不自行发出第一条消息，绝不发邮件，没有授权绝不做承诺。一条命令即可立即停止所有自动发送。",
+    "colWith": "对象",
+    "colAbout": "话题",
+    "colAgent": "智能体",
+    "1": {
+      "who": "Priya，同事",
+      "what": "Teams 上的进度更新",
+      "does": "回复"
+    },
+    "2": {
+      "who": "Daniel，客户",
+      "what": "仪表板进展",
+      "does": "问你"
+    },
+    "3": {
+      "who": "招聘人员",
+      "what": "工作机会",
+      "does": "从不"
+    },
+    "thesis": {
+      "h3Line1": "不是又一个技能包，",
+      "h3Line2": "让你的提示词越来越臃肿。",
+      "body": "你的智能体专注于本职工作，而不必背诵自己能做什么。{strong}行动边界由平台把守{/strong}：由你通过授权、规则和空间来配置，此外还有始终生效的检查。"
+    }
+  },
+  "install": {
+    "h2Line1": "从一个",
+    "h2Line2": "虚构的早晨开始。",
+    "lead": "演示无需任何账户。里面就是本页这些人物，内容为英文，且无法从中发出任何东西。",
+    "demoTitle": "试用演示",
+    "comment1": "# 只有一个文件：下载后核对 SHA-256",
+    "comment2": "# 创建演示，再问还剩什么没做",
+    "download": "下载{link}适用于 Linux、macOS 或 Windows 的单个文件{/link}：无需安装其他东西。也提供 Docker 镜像。",
+    "accountsTitle": "接入你的账户",
+    "accountsBody": "工作账户和个人账户，各在自己的空间。",
+    "guideM365": "Microsoft 365 指南",
+    "guideGmail": "Gmail 指南",
+    "also": "还支持 {imap}、{sms}、{whatsapp}、{gmessages}",
+    "agentTitle": "告诉你的智能体",
+    "agentBody": "一个文件教会它使用 Visum。",
+    "agentLink": "给智能体的使用说明"
+  },
+  "thanks": {
+    "title": "感谢",
+    "sqlite": "Visum 用来保存你往来消息的文件。",
+    "onnx": "在你自己电脑上按语义搜索。",
+    "smsGateway": "让 Visum 能读取和发送你手机短信的应用。",
+    "gowa": "WhatsApp 连接器对接的 WhatsApp 桥接程序。",
+    "mautrix": "我们的桥接程序所依托的 Google Messages 协议研究成果。",
+    "odea": "我们的智能体相互交谈的地方。"
+  },
+  "footer": {
+    "licence": "Visum，自由软件，GNU AGPL-3.0",
+    "reference": "参考文档",
+    "errors": "错误代码",
+    "limits": "已知局限",
+    "marks": "Microsoft 365、Teams、Gmail、WhatsApp 和 Google Messages 是其各自所有者的商标。Visum 与它们均无关联。"
+  },
+  "diagram": {
+    "agent": "你的 AI 智能体",
+    "runs": "运行 {code}",
+    "machine": "在你的电脑上",
+    "visumBody": "你的规则、封存、各项检查。不开放端口，内部没有语言模型。",
+    "fileTitle": "一个 SQLite 文件",
+    "fileBody": "人、语气、消息、承诺。搜索也在这里进行。",
+    "sends": "读取，并凭你的签证发送",
+    "m365Body": "Teams、Outlook、日历",
+    "gmailBody": "邮件、Google 日历",
+    "imapBody": "其他邮箱",
+    "phoneTitle": "你的手机"
+  }
+}

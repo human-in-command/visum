@@ -1,0 +1,9 @@
+/* Noto subsets (OFL) for Russian, Ukrainian and Turkish: only these pages load them. */
+@font-face{font-family:"Noto Serif LatCyr";src:url(NotoSerif-LatCyr.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Noto Serif LatCyr";src:url(NotoSerif-LatCyr-Italic.woff2) format("woff2");font-weight:100 900;font-style:italic;font-display:swap}
+@font-face{font-family:"Noto Sans LatCyr";src:url(NotoSans-LatCyr.woff2) format("woff2");font-weight:100 549;font-display:swap}
+@font-face{font-family:"Noto Sans LatCyr";src:url(NotoSans-LatCyr-Bold.woff2) format("woff2");font-weight:550 900;font-display:swap}
+@font-face{font-family:"Noto Sans Mono LatCyr";src:url(NotoSansMono-LatCyr.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--serif:"Noto Serif LatCyr",Georgia,serif;--sans:"Noto Sans LatCyr",system-ui,sans-serif;--mono:"Noto Sans Mono LatCyr",ui-monospace,monospace}
+.brand{font-family:Newsreader,Georgia,serif}
+h1,h2{line-height:1.08}

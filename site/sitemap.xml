@@ -1,9 +1,195 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://human-in-command.github.io/visum/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/visum/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/visum/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/visum/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/visum/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/visum/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/visum/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/visum/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/visum/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/visum/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/visum/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/visum/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/visum/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/visum/"/>
   </url>
   <url>
     <loc>https://human-in-command.github.io/visum/fr/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/visum/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/visum/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/visum/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/visum/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/visum/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/visum/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/visum/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/visum/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/visum/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/visum/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/visum/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/visum/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/visum/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/visum/zh-Hans/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/visum/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/visum/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/visum/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/visum/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/visum/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/visum/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/visum/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/visum/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/visum/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/visum/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/visum/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/visum/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/visum/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/visum/zh-Hant/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/visum/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/visum/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/visum/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/visum/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/visum/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/visum/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/visum/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/visum/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/visum/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/visum/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/visum/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/visum/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/visum/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/visum/es/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/visum/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/visum/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/visum/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/visum/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/visum/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/visum/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/visum/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/visum/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/visum/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/visum/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/visum/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/visum/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/visum/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/visum/pt-BR/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/visum/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/visum/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/visum/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/visum/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/visum/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/visum/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/visum/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/visum/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/visum/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/visum/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/visum/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/visum/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/visum/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/visum/de/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/visum/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/visum/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/visum/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/visum/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/visum/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/visum/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/visum/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/visum/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/visum/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/visum/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/visum/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/visum/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/visum/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/visum/ja/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/visum/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/visum/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/visum/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/visum/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/visum/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/visum/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/visum/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/visum/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/visum/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/visum/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/visum/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/visum/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/visum/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/visum/ko/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/visum/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/visum/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/visum/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/visum/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/visum/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/visum/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/visum/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/visum/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/visum/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/visum/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/visum/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/visum/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/visum/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/visum/ru/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/visum/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/visum/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/visum/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/visum/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/visum/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/visum/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/visum/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/visum/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/visum/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/visum/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/visum/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/visum/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/visum/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/visum/uk/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/visum/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/visum/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/visum/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/visum/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/visum/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/visum/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/visum/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/visum/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/visum/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/visum/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/visum/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/visum/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/visum/"/>
+  </url>
+  <url>
+    <loc>https://human-in-command.github.io/visum/tr/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://human-in-command.github.io/visum/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/visum/fr/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/visum/zh-Hans/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/visum/zh-Hant/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://human-in-command.github.io/visum/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/visum/pt-BR/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://human-in-command.github.io/visum/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/visum/ja/"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/visum/ko/"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/visum/ru/"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/visum/uk/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/visum/tr/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/visum/"/>
   </url>
 </urlset>

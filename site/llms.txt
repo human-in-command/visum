@@ -2,8 +2,8 @@
 
 > Visum knows who said what. Nothing leaves without you. It is a local command-line tool (`visum --json`) that links an AI agent to its owner's mail, Teams and calendar. Before writing, the agent asks Visum who people are, what was said and how the owner writes to them. Before sending, the agent needs the owner's OK, or a mandate the owner has granted for replies to one contact on one topic. Emails always need an OK. By default the agent declares that OK; Visum can be set to check it against a message the owner wrote.
 
-- Zero embedded AI, zero open port, zero third-party mail SaaS: your agent reads and drafts; Visum remembers in one local SQLite file and enforces boundaries in code (`exit 3`) inside the configurable platform rather than in prompts.
-- Local zero-LLM voice/style-consistency check compares each draft's structure against your own sent messages before it reaches you, to keep your usual voice (a marked signature stays the default).
+- No embedded language model, zero open port, zero third-party mail SaaS: your agent reads and drafts; Visum remembers in one local SQLite file and enforces boundaries in code (`exit 3`) inside the configurable platform rather than in prompts.
+- Local zero-LLM voice/style-consistency check compares each draft's structure against your own sent messages before it reaches you, to keep your usual voice (chat messages are marked as coming from the assistant by default).
 - Answers three everyday questions: "What do I have left?" (`visum brief --today`), "Where are we with this client?" (`visum brief --about NAME`), "Get me ready for the meeting" (`visum brief --meeting ID`).
 - Wakes the agent when a message matters, by the rules the owner has set.
 - Several agents can share one installation: protected mode, off by default, gives each its own key, role and spaces.
@@ -13,7 +13,7 @@
 
 ## Links
 
-- [Home page](https://human-in-command.github.io/visum/): what it does, in pictures ([in French](https://human-in-command.github.io/visum/fr/))
+- [Home page](https://human-in-command.github.io/visum/): what it does, in pictures. Also in [French](https://human-in-command.github.io/visum/fr/), [Simplified Chinese](https://human-in-command.github.io/visum/zh-Hans/), [Traditional Chinese](https://human-in-command.github.io/visum/zh-Hant/), [Spanish](https://human-in-command.github.io/visum/es/), [Brazilian Portuguese](https://human-in-command.github.io/visum/pt-BR/), [German](https://human-in-command.github.io/visum/de/), [Japanese](https://human-in-command.github.io/visum/ja/), [Korean](https://human-in-command.github.io/visum/ko/), [Russian](https://human-in-command.github.io/visum/ru/), [Ukrainian](https://human-in-command.github.io/visum/uk/), [Turkish](https://human-in-command.github.io/visum/tr/)
 - [Source and issues](https://github.com/human-in-command/visum)
 - [README](https://github.com/human-in-command/visum/blob/main/README.md): overview, 30-second demo, and code-enforced guardrails
 - [Install](https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md): static binaries, Docker, source build, and account setup

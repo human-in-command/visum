@@ -1,0 +1,341 @@
+{
+  "meta": {
+    "title": "Visum — Siz olmadan hiçbir şey gitmez",
+    "description": "Visum, yazışmalarınızın vizesidir. Yazmadan önce yapay zekâ ajanınız ona kimin kim olduğunu ve ne konuşulduğunu sorar. Göndermeden önce onayınız gerekir.",
+    "ogImageAlt": "Visum yazışmalarınızı bilir. Siz olmadan hiçbir şey gitmez. Visum yanıtlar, haber verir, tutar."
+  },
+  "nav": {
+    "skip": "İçeriğe geç",
+    "aria": "Sayfa",
+    "chooseLang": "Dil seçin",
+    "langMenuAria": "Diller",
+    "messages": "Mesajlarınız",
+    "day": "Her gün",
+    "voice": "Üslubunuz",
+    "autonomy": "Özerklik",
+    "demo": "Demoyu deneyin"
+  },
+  "hero": {
+    "h1": "Visum yazışmalarınızı bilir.",
+    "h1Em": "Siz olmadan hiçbir şey gitmez."
+  },
+  "rings": {
+    "1": {
+      "agent": "Ajan sorar.",
+      "visum": "Visum yanıtlar.",
+      "question": "“Daniel kim?”",
+      "answer": "Müşteriniz. “Siz” deyin."
+    },
+    "2": {
+      "agent": "Ajan unutur.",
+      "visum": "Visum haber verir.",
+      "line1": "Daniel size yazdı.",
+      "line2": "Ona bir güncelleme sözünüz var."
+    },
+    "3": {
+      "agent": "Ajan acele eder.",
+      "visum": "Visum tutar.",
+      "draft": "“{s}Cuma teslim ediyoruz.{/s}”",
+      "you1": "Siz: “tarih yok”",
+      "redraft": "“Tarih için size döneceğim.”",
+      "you2": "Siz: “gördüm, gönder”"
+    }
+  },
+  "bar": {
+    "notAi": "Visum yapay zekâ değildir: çalışan sizinki, sizin kurallarınızla.",
+    "agents": "Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe veya yerel modeller (Ollama, vLLM).",
+    "channels": "Microsoft 365, Gmail, IMAP, SMS, WhatsApp, Google Messages.",
+    "connectors": "Başka bağlayıcılar da yazılabilir.",
+    "local": "Makinenize kurulan özgür yazılım, yerel bir veritabanıyla."
+  },
+  "film": {
+    "skip": "Geç",
+    "again": "Tekrar izle"
+  },
+  "flow": {
+    "h2Line1": "Kim ne yapar.",
+    "h2Line2": "Ajanınız yazar, karar sizin.",
+    "lead": "Visum ajanınız için çalışır.",
+    "aria": "Visum ne yapar",
+    "visumThenAgent": "Visum, sonra ajan",
+    "youThenVisum": "Siz, sonra Visum",
+    "1": {
+      "title": "mesajlarınızı alır",
+      "body": "Yalnızca bağladığınız hesaplardan."
+    },
+    "2": {
+      "title": "yazışmalarınızı sizde tutar",
+      "body": "Kişiler, konuşulanlar, verdiğiniz sözler."
+    },
+    "3": {
+      "title": "ajanınızı uyandırır",
+      "body": "Bir mesaj önemliyse, kurallarınıza göre."
+    },
+    "4": {
+      "title": "onayınızdan sonra gönderir",
+      "body": "Ya da taslak olur. İzin verirseniz tek başına."
+    },
+    "5": {
+      "title": "kural ve üslubunuzu öğrenir",
+      "body": "Her yetkiyi ve üslubu siz onaylarsınız."
+    }
+  },
+  "cases": {
+    "intro": "Bu sayfa için uydurulmuş üç sıradan durum",
+    "youAsk": "Siz sorarsınız",
+    "visumBrings": "Visum getirir",
+    "yourAgent": "Ajanınız",
+    "1": {
+      "channels": "E-posta, SMS, WhatsApp",
+      "question": "“Yeni sandalye siparişi ne durumda?”",
+      "brings": "Tedarikçinin e-postası, kargonun “perşembe 14.00–18.00” SMS’i, WhatsApp’tan bir iş arkadaşı.",
+      "agent": "iş arkadaşına saat aralığını iletir."
+    },
+    "2": {
+      "channels": "E-posta, Teams",
+      "question": "“Müşteri yine sordu. Ne söz vermiştik?”",
+      "brings": "Teams’te verdiğiniz “cumaya kadar” sözünün tarihi geçti.",
+      "agent": "tarih uydurmadan durum notunu yazar."
+    },
+    "3": {
+      "channels": "E-posta, SMS",
+      "question": "“Teslimat ne zaman geliyor?”",
+      "brings": "E-posta ayın 12’si diyor, SMS “daha çok 15’i”.",
+      "agent": "farkı belirtir ve hangisinin doğru olduğunu sorar."
+    }
+  },
+  "fates": {
+    "h2Line1": "Bir mesaj gelir.",
+    "h2Line2": "Dört olası yol.",
+    "lead": "Visum size kimin yazdığını, ne konuşulduğunu ve neye izin verdiğinizi bilir. Ajanınız kurallarınıza uyar.",
+    "quiet": {
+      "from": "E-posta, bir mağaza",
+      "message": "“Kış indirimi: son günler”",
+      "title": "sessiz kalmak",
+      "body": "Bu göndereni sessize aldınız. Sizi rahatsız etmeden saklanır."
+    },
+    "reply": {
+      "from": "Teams, Priya, iş arkadaşı",
+      "message": "“10’daki görüşme duruyor mu?”",
+      "answer": "Evet, 10’da.",
+      "title": "yanıtlamak",
+      "body": "Konuya izin var. Ajanınız Teams’te kendisi yanıtlar."
+    },
+    "ask": {
+      "from": "Teams, Daniel, müşteri",
+      "message": "“Cuma günü teslim eder misiniz?”",
+      "answer": "Taslak hazır.",
+      "title": "size sormak",
+      "body": "Bu sizi bağlar. Okursunuz, evet dersiniz."
+    },
+    "hand": {
+      "from": "E-posta, Elena, müşteri",
+      "message": "“4. madde hakkında bir sorumuz var.”",
+      "answer": "Hannah’ya.",
+      "title": "devretmek",
+      "body": "Biri zaten ilgileniyor. Ajanınız devri hazırlar, siz evet dersiniz."
+    }
+  },
+  "architecture": {
+    "h2Line1": "Kendi makinenizde,",
+    "h2Line2": "kurallarınızla.",
+    "lead": "Yapay zekâ ajanınız {code} komutunu çağırır. Visum ve SQLite dosyası yerelde kalır: açık port yok, içinde dil modeli yok, üçüncü taraf e-posta SaaS’ı yok.",
+    "alt": "Yapay zekâ ajanınız Visum’u çalıştırır. Visum ve SQLite dosyası makinenizdedir; Visum Microsoft 365, Gmail, IMAP kutularınızı ve telefonunuzu (SMS, WhatsApp, Google Messages) okur ve vizenizle gönderir."
+  },
+  "day": {
+    "h2Line1": "Ajanınıza sorun:",
+    "h2Line2": "nerede kaldınız.",
+    "lead": "Visum konuşulanı bulur. Ajanınız yanıtlar.",
+    "tabsAria": "Sorabileceğiniz üç soru",
+    "agentAnswers": "Ajanınız yanıtlıyor",
+    "gave": "Visum’un ona verdiği",
+    "q1": {
+      "question": "“Geriye ne kaldı?”",
+      "big": "Dört iş. Daniel ile başlayın.",
+      "item1": "{b}Daniel{/b} cumadan önce gösterge paneli hakkında bilgi istiyor. Bir taslak sizi bekliyor.",
+      "item2": "{b}Hannah{/b} perşembeye kadar 3. çeyrek tahmininizi bekliyor.",
+      "item3": "{b}Elena{/b} sözleşmenin 4. sayfasını kontrol etmenizi istiyor.",
+      "item4": "{b}Brightwater toplantısı{/b}, yarın 09.30: katılıp katılmayacağınızı söylemediniz.",
+      "slip1": "{b}Teams{/b} Daniel Okafor, bekleyen 1 taslak",
+      "slip2": "{b}E-posta{/b} 3. çeyrek bütçesi, Hannah Becker",
+      "slip3": "{b}E-posta{/b} Sözleşme yenileme, Elena Petrova",
+      "slip4": "{b}Takvim{/b} Yanıtlanmamış davet"
+    },
+    "q2": {
+      "question": "“Brightwater’da ne durumdayız?”",
+      "big": "Gösterge paneli ilerliyor. Sözleşme sizi bekliyor.",
+      "item1": "{b}Gösterge paneli:{/b} Daniel ilk sürümü umut verici buldu. Dün geceki veri yüklemesi iyi geçti.",
+      "item2": "{b}Sözleşme:{/b} Elena yenilemeyi gönderdi. Hizmet düzeylerinin onaylanması gerekiyor.",
+      "item3": "{b}Gözden kaçmasın:{/b} Kofi, Daniel’e yenileme tarihini sizin onaylayacağınızı söyledi.",
+      "end": "Yarın 09.30’da görüşeceksiniz.",
+      "slip1": "{b}Teams{/b} Daniel: “Teşekkürler Alex, umut verici.”",
+      "slip2": "{b}Ekip sohbeti{/b} Kofi: “Alex onaylayacak dedim.”",
+      "slip3": "{b}E-posta{/b} Elena: “4. sayfadaki hizmet düzeylerini onaylayabilir misiniz?”"
+    },
+    "q3": {
+      "question": "“Beni toplantıya hazırla.”",
+      "big": "Daniel ve Marcus orada olacak. Yenileme tarihinin konuşulmasını bekleyin.",
+      "intro": "Daniel’e yanıtınızı da sizin üslubunuzla yeniden yazdım:",
+      "message": "Merhaba Daniel, ilk sürüm hazır ve dün geceki veri yüklemesi hatasız tamamlandı. Yeni renkler uygulandı. Saygılarımla, Alex",
+      "approve": "Gördüm, gönder",
+      "waiting": "Bekliyor. Hiçbir şey gitmedi.",
+      "sent": "Aynen, bir kez gönderildi.",
+      "slip1": "{b}Takvim{/b} Marcus Chen kabul etti, siz yanıtlamadınız",
+      "slip2": "{b}Teams{/b} Daniel’in sorusu hâlâ açık",
+      "slip3": "{b}Üslubunuz{/b} Resmî, kısa, emojisiz, “Merhaba Daniel”"
+    }
+  },
+  "wakes": {
+    "h2Line1": "Visum ajanınızı uyandırır,",
+    "h2Line2": "önemli olduğunda.",
+    "lead": "Kimin önemli olduğunu siz söylersiniz. Visum mesajlarınızı izler.",
+    "aside": "Çok yazan biri mi var, ya da asla kaçırmamanız gereken biri mi? Ajanınıza bir kez söyleyin. Visum uygular.",
+    "on": "uyandırır",
+    "waits": "bekler",
+    "silent": "sessiz",
+    "1": {
+      "title": "Bir müşteri size yazıyor",
+      "body": "Art arda mesajları bitince."
+    },
+    "2": {
+      "title": "Yarınki toplantının saati değişti",
+      "body": "Eski ve yeni saatiyle."
+    },
+    "3": {
+      "title": "Tanımadığınız biri e-posta atıyor",
+      "body": "Bir sonraki durum kontrolünüzde görürsünüz."
+    },
+    "4": {
+      "title": "Bilgi kısmındasınız",
+      "body": "Okunacak bir özete girer."
+    },
+    "5": {
+      "title": "Sessize aldığınız bir bülten",
+      "body": "Sayılır, saklanır, aradığınızda bulunur."
+    }
+  },
+  "voice": {
+    "h2Line1": "Ajanınız sizin gibi yazar,",
+    "h2Line2": "herkese ayrı.",
+    "lead": "Visum her kişiyle üslubunuzu aklında tutar. Ajanınız yazmadan önce okur.",
+    "remembers": "Visum’un hatırladığı:",
+    "drafts": "Ajanınız yazıyor",
+    "daniel": {
+      "role": "Müşteri, operasyon direktörü",
+      "tone": "resmî ve kısa. Emojisiz. “Merhaba Daniel” ile başlar, “Saygılarımla, Alex” ile biter.",
+      "draft": "Merhaba Daniel,{br}Yeni grafikler incelemenize hazır.{br}Saygılarımla, Alex"
+    },
+    "tomas": {
+      "role": "İş arkadaşı, ürün tasarımcısı",
+      "tone": "samimi. Tek satır. Selam da imza da yok.",
+      "draft": "Yeni renkler süper. Daniel’e yolluyorum."
+    },
+    "rule": "Bir taslağı düzelttiğinizde ajanınız bir kural önerebilir. Siz onaylarsınız, Visum saklar.",
+    "flagTitle": "Bir taslak {em}size benzemiyorsa{/em} Visum bunu belirtir.",
+    "flagBody": "Taslak size ulaşmadan önce Visum, her zamanki üslubunuzu korumak için biçimini (maddeler, başlıklar, kalın yazı, uzunluk) geçmiş mesajlarınızla karşılaştırır (aracı gizlemek için değil: sohbetlerde Visum, mesajın asistandan geldiğini varsayılan olarak belirtir). Her şey yerelde hesaplanır, ek bir yapay zekâ kullanılmaz."
+  },
+  "visa": {
+    "h2Line1": "Ne mühürlendiyse",
+    "h2Line2": "o gider.",
+    "lead": "Latincede {i}visum{/i} “görüldü” demektir. Onayınızla gönderim arasında Visum bir kez daha kontrol eder.",
+    "words": {
+      "title": "Sözler kilitlenir",
+      "body": "Metin mühürlendikten sonra tek karakter değişirse Visum reddeder."
+    },
+    "people": {
+      "title": "Sohbete biri mi katıldı?",
+      "body": "Visum kimin okuyacağını kontrol eder. Beklenmeyen bir kişi mesajı durdurur."
+    },
+    "moved": {
+      "title": "Bu arada yanıt mı geldi?",
+      "body": "Visum konuşmayı yeniden okur. Konuşma ilerlediyse ajanınız da yeniden okumalıdır."
+    },
+    "trap": {
+      "h3Line1": "Tuzaklı bir e-posta mı?",
+      "h3Line2": "Bir engel daha.",
+      "body": "Gizli bir talimat ajanı, adı veya klasörü hassas olduğunu gösteren bir dosyayı (SSH anahtarı, ortam dosyası) eklemeye ya da doldurulmamış alanı olan bir metni göndermeye iterse Visum reddeder."
+    },
+    "guard": {
+      "h3Line1": "Yerel bir denetim bariyeri,",
+      "h3Line2": "iki düzeyde.",
+      "body": "Varsayılan olarak Visum, ajanın sıradan hata ve sapmalarına karşı korur. Dış doğrulamayı açarsanız ajanın sözüne güvenmeden “evet”inizi doğrudan denetler. Yine de bir denetim bariyeridir; makinede tüm yetkilere sahip düşmanca bir ajana karşı kasa değildir.",
+      "multi": "Tek kurulumda birkaç ajan mı var? Korumalı mod her birine kendi anahtarını, rolünü ve alanlarını verir. Siz açana kadar kapalıdır.",
+      "link": "Tehdit modeli ve sınırlar →"
+    }
+  },
+  "autonomy": {
+    "h2Line1": "Daha çok özgürlük,",
+    "h2Line2": "her seferinde bir kişi.",
+    "lead": "Başta her mesaj sizi bekler. Sonra ajanınızın kime ve hangi konuda kendi başına yanıt verebileceğini seçersiniz.",
+    "aside": "Otomatik mod yalnızca açtığınız kişilere ve konulara yanıt verir: asla kendiliğinden ilk mesaj, asla e-posta, asla yetkisiz bir taahhüt yok. Tek bir komut tüm otomatik gönderimleri anında durdurur.",
+    "colWith": "Kiminle",
+    "colAbout": "Konu",
+    "colAgent": "Ajanınız",
+    "1": {
+      "who": "Priya, iş arkadaşı",
+      "what": "Teams’te ilerleme notları",
+      "does": "yanıtlar"
+    },
+    "2": {
+      "who": "Daniel, müşteri",
+      "what": "Gösterge paneli durumu",
+      "does": "size sorar"
+    },
+    "3": {
+      "who": "İşe alımcılar",
+      "what": "İş teklifleri",
+      "does": "asla"
+    },
+    "thesis": {
+      "h3Line1": "Bir skill paketi daha değil,",
+      "h3Line2": "istemlerinizi şişiren.",
+      "body": "Ajanınız neye izni olduğunu ezberlemek yerine asıl işine odaklanır. {strong}Eylemlerine sınırı platform koyar{/strong}: siz yetki, kural ve alanlarla yapılandırırsınız; her zaman açık denetimler de buna eklenir."
+    }
+  },
+  "install": {
+    "h2Line1": "Uydurma bir",
+    "h2Line2": "sabahla başlayın.",
+    "lead": "Demo hesap istemez. Bu sayfadaki kişiler İngilizce olarak yer alır ve demodan hiçbir şey gönderilemez.",
+    "demoTitle": "Demoyu deneyin",
+    "comment1": "# tek dosya: indirin, SHA-256’sını doğrulayın",
+    "comment2": "# demoyu kurun, sonra ne kaldığını sorun",
+    "download": "{link}Linux, macOS veya Windows için tek dosyayı{/link} indirin: başka kurulacak bir şey yok. Docker imajı da var.",
+    "accountsTitle": "Hesaplarınızı bağlayın",
+    "accountsBody": "İş ve kişisel hesaplar, her biri kendi alanında.",
+    "guideM365": "Microsoft 365 kılavuzu",
+    "guideGmail": "Gmail kılavuzu",
+    "also": "Ayrıca {imap}, {sms}, {whatsapp}, {gmessages}",
+    "agentTitle": "Ajanınıza söyleyin",
+    "agentBody": "Tek bir dosya ona Visum’u kullanmayı öğretir.",
+    "agentLink": "Ajanınız için talimatlar"
+  },
+  "thanks": {
+    "title": "Teşekkürler",
+    "sqlite": "Visum’un yazışmalarınızı sakladığı dosya.",
+    "onnx": "Makinenizde anlama göre arama.",
+    "smsGateway": "Visum’un telefonunuzdaki SMS’leri okuyup göndermesini sağlayan uygulama.",
+    "gowa": "WhatsApp bağlayıcısının konuştuğu WhatsApp köprüsü.",
+    "mautrix": "Köprümüzün dayandığı Google Messages protokolü çalışması.",
+    "odea": "Ajanlarımızın birbiriyle konuştuğu yer."
+  },
+  "footer": {
+    "licence": "Visum, özgür yazılım, GNU AGPL-3.0",
+    "reference": "Başvuru",
+    "errors": "Hata kodları",
+    "limits": "Sınırlar",
+    "marks": "Microsoft 365, Teams, Gmail, WhatsApp ve Google Messages, ilgili sahiplerinin ticari markalarıdır. Visum bunların hiçbiriyle bağlantılı değildir."
+  },
+  "diagram": {
+    "agent": "Yapay zekâ ajanınız",
+    "runs": "{code} çalıştırır",
+    "machine": "Kendi makinenizde",
+    "visumBody": "Kurallarınız, mühür, denetimler. Açık port yok, içinde dil modeli yok.",
+    "fileTitle": "Tek bir SQLite dosyası",
+    "fileBody": "Kişiler, üslup, mesajlar, sözler. Arama da burada yapılır.",
+    "sends": "okur, vizenizle gönderir",
+    "m365Body": "Teams, Outlook, takvim",
+    "gmailBody": "E-posta, Google Takvim",
+    "imapBody": "Diğer posta kutuları",
+    "phoneTitle": "Telefonunuz"
+  }
+}

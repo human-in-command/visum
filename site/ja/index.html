@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Visum — あなた抜きでは何も送らない</title>
+<meta name="description" content="Visum は、あなたのやり取りのビザです。書く前に、AI エージェントは相手が誰で何が話されたかを Visum に尋ねます。送る前には、あなたの承認が必要です。">
+<link rel="canonical" href="https://human-in-command.github.io/visum/ja/">
+<link rel="alternate" hreflang="en" href="https://human-in-command.github.io/visum/">
+<link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/visum/fr/">
+<link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/visum/zh-Hans/">
+<link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/visum/zh-Hant/">
+<link rel="alternate" hreflang="es" href="https://human-in-command.github.io/visum/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/visum/pt-BR/">
+<link rel="alternate" hreflang="de" href="https://human-in-command.github.io/visum/de/">
+<link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/visum/ja/">
+<link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/visum/ko/">
+<link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/visum/ru/">
+<link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/visum/uk/">
+<link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/visum/tr/">
+<link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/visum/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Visum">
+<meta property="og:title" content="Visum — あなた抜きでは何も送らない">
+<meta property="og:description" content="Visum は、あなたのやり取りのビザです。書く前に、AI エージェントは相手が誰で何が話されたかを Visum に尋ねます。送る前には、あなたの承認が必要です。">
+<meta property="og:url" content="https://human-in-command.github.io/visum/ja/">
+<meta property="og:image" content="https://human-in-command.github.io/visum/assets/share-ja.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Visum はあなたのやり取りを知っています。あなた抜きでは何も送られません。Visum は答え、知らせ、止めます。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Visum — あなた抜きでは何も送らない">
+<meta name="twitter:description" content="Visum は、あなたのやり取りのビザです。書く前に、AI エージェントは相手が誰で何が話されたかを Visum に尋ねます。送る前には、あなたの承認が必要です。">
+<meta name="twitter:image" content="https://human-in-command.github.io/visum/assets/share-ja.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Visum",
+  "url": "https://human-in-command.github.io/visum/ja/",
+  "description": "Visum は、あなたのやり取りのビザです。書く前に、AI エージェントは相手が誰で何が話されたかを Visum に尋ねます。送る前には、あなたの承認が必要です。",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Linux, macOS, Windows",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "isAccessibleForFree": true,
+  "image": "https://human-in-command.github.io/visum/assets/share-ja.png",
+  "sameAs": "https://github.com/human-in-command/visum",
+  "author": {"@type": "Organization", "name": "Human in Command", "url": "https://human-in-command.github.io/"}
+}
+</script>
+<script>
+document.documentElement.classList.add('js');
+if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentElement.classList.add('film');
+</script>
+<link rel="icon" href="../assets/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/ring.webp" as="image" type="image/webp">
+<link rel="preload" href="../assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../assets/fonts/fonts-cjk.css">
+<script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#top">本文へ移動</a>
+<svg class="defs" aria-hidden="true" focusable="false"><defs>
+  <symbol id="v" viewBox="-124 -124 248 248"><g fill="none" stroke="currentColor"><circle r="112" stroke-width="11"/><circle r="91" stroke-width="4"/></g><path fill="currentColor" d="M-41.1 -40.7 -51.1 -43.9V-46H-5.1V-43.9L-16.2 -40.9L15 28.4L11.2 30L36 -40.9L24.8 -43.9V-46H51.1V-43.9L41.3 -40.7L10 46H-1.5Z"/></symbol>
+  <symbol id="visa" viewBox="-124 -124 248 248"><g fill="none" stroke="currentColor"><circle r="114" stroke-width="7"/><circle r="97" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 10.16"/><circle r="84" stroke-width="3"/></g><path fill="currentColor" transform="scale(1.06)" d="M-41.1 -40.7 -51.1 -43.9V-46H-5.1V-43.9L-16.2 -40.9L15 28.4L11.2 30L36 -40.9L24.8 -43.9V-46H51.1V-43.9L41.3 -40.7L10 46H-1.5Z"/></symbol>
+</defs></svg>
+
+<header class="org"><div class="wrap"><img src="../assets/hic.png" alt="" width="20" height="20"><b>Human in Command</b><span class="sp"></span><a href="https://human-in-command.github.io/odea/ja/">Odea</a><a class="on" href="./" aria-current="page">Visum</a><a href="https://github.com/human-in-command/visum">GitHub</a></div></header>
+<nav class="nav" aria-label="ページ"><div class="wrap">
+  <a class="brand" href="#top"><svg width="38" height="38" aria-hidden="true"><use href="#v"/></svg>Visum</a>
+  <a class="l" href="#messages">メッセージ</a><a class="l" href="#day">毎日の使い方</a><a class="l" href="#voice">あなたの口調</a><a class="l" href="#autonomy">任せる範囲</a>
+  <span class="sp"></span><details class="lang-pick" id="lang">
+    <summary aria-label="言語を選択" title="言語を選択"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3z"/></svg><span>JA</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <ul aria-label="言語">
+      <li><a href="../" hreflang="en" lang="en">English</a></li>
+      <li><a href="../fr/" hreflang="fr" lang="fr">Français</a></li>
+      <li><a href="../zh-Hans/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></li>
+      <li><a href="../zh-Hant/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a></li>
+      <li><a href="../es/" hreflang="es" lang="es">Español</a></li>
+      <li><a href="../pt-BR/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li>
+      <li><a href="../de/" hreflang="de" lang="de">Deutsch</a></li>
+      <li><a href="../ja/" hreflang="ja" lang="ja" aria-current="page">日本語</a></li>
+      <li><a href="../ko/" hreflang="ko" lang="ko">한국어</a></li>
+      <li><a href="../ru/" hreflang="ru" lang="ru">Русский</a></li>
+      <li><a href="../uk/" hreflang="uk" lang="uk">Українська</a></li>
+      <li><a href="../tr/" hreflang="tr" lang="tr">Türkçe</a></li>
+    </ul>
+  </details><a class="btn" href="#install">デモを試す</a>
+</div></nav>
+
+<main>
+<header class="hero" id="top"><div class="wrap">
+  <h1><span>Visum はやり取りを知っています。</span> <em>あなた抜きでは何も送りません。</em></h1>
+</div>
+<div class="scene" id="scene" data-ring="../assets/ring.webp"><canvas id="thread" aria-hidden="true"></canvas><div class="wrap"><ol class="rings">
+    <li><h2><span data-at="0.9">エージェントが尋ねる。</span> <b data-at="2.3">Visum が答える。</b></h2><div class="say"><p class="ag" data-at="1.7">「Daniel って誰？」</p><p data-at="2.5">お客様です。敬語で。</p></div><i class="ring" aria-hidden="true"></i></li>
+    <li><h2><span data-at="4.6">エージェントは忘れる。</span> <b data-at="5.4">Visum が知らせる。</b></h2><div class="say"><p class="you" data-at="5.5">Daniel から連絡です。</p><p class="you" data-at="5.5">近況報告の約束があります。</p></div><i class="ring" aria-hidden="true"></i></li>
+    <li><h2><span data-at="8.2">エージェントは急ぐ。</span> <b data-at="9.3">Visum が止める。</b></h2><div class="say"><p class="ag" data-at="8.5">「<s class="cut" data-at="10.7">金曜日に納品します。</s>」</p><p class="you it" data-at="10.2">あなた：「日付はなしで」</p><p class="ag" data-at="11.5">「日程は改めてご連絡します。」</p><p class="you it" data-at="12.8">あなた：「見た、送って」</p></div><i class="ring" aria-hidden="true"><svg><use href="#v"/></svg></i></li>
+</ol></div></div>
+<div class="bar"><div class="wrap"><b>Visum は AI ではありません。働くのはあなたの AI、ルールもあなたのもの。</b><span>Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe、またはローカルモデル（Ollama、vLLM）。</span><span>Microsoft 365、Gmail、IMAP、SMS、WhatsApp、Google Messages。コネクタは追加で作れます。お使いのマシンに入れる自由ソフトウェア。データベースもローカルです。</span><button type="button" id="film" data-skip="スキップ" data-again="もう一度" hidden></button></div></div>
+</header>
+
+<section class="dark" id="flow"><div class="wrap">
+  <div class="sh"><h2>誰が何をするか。 <em>エージェントが書き、あなたが決める。</em></h2><p>Visum はあなたのエージェントのために働きます。</p></div>
+  <ol class="flow" aria-label="Visum がすること"><li class=""><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10M7.5 8.5 12 13l4.5-4.5"/><path d="M4 13v6h16v-6"/></svg></i><small>Visum</small><h3>メッセージを取得する</h3><p>接続したアカウントだけから。</p></li><li class=""><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></i><small>Visum</small><h3>やり取りを手元に保管する</h3><p>人、話したこと、あなたの約束。</p></li><li class="ag"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></i><small>Visum、次にエージェント</small><h3>エージェントを起こす</h3><p>大事なメッセージのとき、ルールに沿って。</p></li><li class="you"><i class="node"><svg class="vv" aria-hidden="true"><use href="#v"/></svg></i><small>あなた、次に Visum</small><h3>承認後に送る</h3><p>または下書きに。許可した場合のみ自動で。</p></li><li class="you"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M17.5 3.5v4h-4"/></svg></i><small>あなた、次に Visum</small><h3>ルールと口調を覚える</h3><p>委任も口調も、一つずつあなたが承認。</p></li></ol>
+  <p class="cl">このページのために作った、ありふれた三つの例</p>
+  <ul class="cases"><li><small>メール、SMS、WhatsApp</small><dl><dt>あなたが尋ねる</dt><dd class="q">「新しい椅子の注文はどうなってる？」</dd><dt>Visum が届ける</dt><dd>仕入先のメール、配送業者の SMS「木曜 14:00～18:00」、同僚からの WhatsApp。</dd><dt>エージェント</dt><dd>同僚に時間帯を伝えます。</dd></dl></li><li><small>メール、Teams</small><dl><dt>あなたが尋ねる</dt><dd class="q">「お客様から催促が来た。何を約束していた？」</dd><dt>Visum が届ける</dt><dd>Teams で約束した「金曜まで」という期日は、もう過ぎています。</dd><dt>エージェント</dt><dd>勝手に日付を決めずに近況報告を下書きします。</dd></dl></li><li><small>メール、SMS</small><dl><dt>あなたが尋ねる</dt><dd class="q">「荷物はいつ届く？」</dd><dt>Visum が届ける</dt><dd>メールでは 12 日、SMS では「15 日になりそう」。</dd><dt>エージェント</dt><dd>食い違いを指摘し、どちらが正しいか尋ねます。</dd></dl></li></ul>
+</div></section>
+
+<section class="dark" id="messages"><div class="wrap">
+  <h2>メッセージが届く。 <em>進み方は四通り。</em></h2>
+  <p class="lead">Visum は、誰からの連絡か、何が話されたか、何を許可しているかを知っています。エージェントはあなたのルールに従います。</p>
+  <ul class="fates">
+    <li class="quiet"><div class="let"><small>メール、あるショップ</small><p>「冬のセール：残りわずか」</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V92"/><image href="../assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><path class="th" pathLength="1" d="M150 0V58"/><circle class="dot" cx="150" cy="92" r="5"/></svg><h3>黙っておく</h3><p>この送信者はミュート中です。保管だけして、邪魔しません。</p></li>
+    <li class="ag"><div class="let"><small>Teams、Priya、同僚</small><p>「10時の打ち合わせ、予定どおり？」</p><p class="r">はい、10時に。</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V60C150 84 160 92 184 92H300"/><image href="../assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><path class="th" pathLength="1" d="M150 0V60"/><circle class="dot" cx="300" cy="92" r="4.5"/></svg><h3>返信する</h3><p>許可した話題なので、エージェントが Teams で自分で返信します。</p></li>
+    <li class="you"><div class="let"><small>Teams、Daniel、顧客</small><p>「金曜日に納品してもらえますか？」</p><p class="r">下書きができました。</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V44C150 56 141 62 133 74"/><image href="../assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><path class="th" pathLength="1" d="M150 0V44C150 56 141 62 133 74"/><path class="th vv" pathLength="1" d="M133 73L150 115L167 73"/></svg><h3>あなたに聞く</h3><p>約束になる内容です。読んで、承認するのはあなたです。</p></li>
+    <li class="ag"><div class="let"><small>メール、Elena、顧客</small><p>「第4条についてお伺いしたい点があります。」</p><p class="r">Hannah の担当です。</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V60C150 84 160 92 184 92H272"/><image href="../assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><image href="../assets/ring.webp" x="242" y="62" width="60" height="60"/><path class="th" pathLength="1" d="M150 0V60"/><circle class="dot" cx="272" cy="92" r="4.5"/></svg><h3>引き渡す</h3><p>すでに担当者がいます。エージェントが引き継ぎを準備し、あなたが承認します。</p></li>
+  </ul>
+</div></section>
+
+<section class="dark" id="architecture"><div class="wrap">
+  <div class="sh"><h2>お使いのマシンで、 <em>あなたのルールで。</em></h2><p>AI エージェントが <code>visum --json</code> を呼び出します。Visum とその SQLite ファイルはローカルにとどまります。開いたポートはなく、言語モデルは内蔵せず、第三者のメール SaaS も使いません。</p></div>
+  <div class="arch" role="img" aria-label="AI エージェントが Visum を実行します。Visum とその SQLite ファイルはお使いのマシンにあります。Visum は Microsoft 365、Gmail、IMAP メールボックス、電話（SMS、WhatsApp、Google Messages）を読み、あなたのビザを得て送信します。"><div class="map">
+    <div class="m-agent"><p class="m-t">あなたの AI エージェント</p><p>Claude Code, Codex, Gemini, Cursor, GitHub Copilot</p><p class="m-run"><code>visum --json</code> を実行</p></div>
+    <div class="m-box"><p class="m-tag">お使いのマシン上</p>
+      <div class="m-ring"><i class="node"><svg class="vv" aria-hidden="true"><use href="#v"/></svg></i><div><p class="m-t">Visum</p><p>ルール、封、各種チェック。開いたポートも内蔵の言語モデルもありません。</p></div></div>
+      <div class="m-ring"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></i><div><p class="m-t">SQLite ファイル一つ</p><p>人、口調、メッセージ、約束。検索もここで行います。</p></div></div>
+    </div>
+    <p class="m-send">読み取り、あなたのビザを得て送信</p>
+    <ul class="m-out">
+      <li><p class="m-t">Microsoft 365</p><p>Teams、Outlook、予定表</p></li>
+      <li><p class="m-t">Gmail</p><p>メール、Google カレンダー</p></li>
+      <li><p class="m-t">IMAP</p><p>その他のメールボックス</p></li>
+      <li><p class="m-t">あなたの電話</p><p>SMS, WhatsApp, Google Messages</p></li>
+    </ul>
+  </div></div>
+</div></section>
+
+<div class="fade d2l" aria-hidden="true"></div>
+
+<section id="day"><div class="wrap">
+  <div class="sh"><h2>エージェントに聞いてみる、 <em>今どうなっているか。</em></h2><p>Visum が過去のやり取りを探し、エージェントが答えます。</p></div>
+  <div class="day">
+    <div class="qs" role="tablist" aria-label="尋ねられる三つの質問">
+      <button type="button" role="tab" id="t1" aria-controls="q1">「あと何が残ってる？」</button>
+      <button type="button" role="tab" id="t2" aria-controls="q2">「Brightwater はどこまで進んだ？」</button>
+      <button type="button" role="tab" id="t3" aria-controls="q3">「会議の準備をして。」</button>
+    </div>
+    <div class="ans">
+      <div class="panel on" id="q1"><p class="alone">「あと何が残ってる？」</p>
+        <div class="sheet"><p class="who">エージェントの回答</p><p class="big">四件です。まず Daniel から。</p><ul>
+          <li><b>Daniel</b> が金曜までにダッシュボードの近況を求めています。下書きができています。</li>
+          <li><b>Hannah</b> が木曜までに第3四半期の予測を待っています。</li>
+          <li><b>Elena</b> から、契約書の4ページを確認してほしいとのことです。</li>
+          <li><b>Brightwater との会議</b>、明日 9:30：出欠をまだ返していません。</li>
+        </ul></div>
+        <div class="slips"><h3>Visum が渡した情報</h3><ul>
+          <li><b>Teams</b> Daniel Okafor、下書き1件が保留中</li>
+          <li><b>メール</b> 第3四半期の予算、Hannah Becker</li>
+          <li><b>メール</b> 契約更新、Elena Petrova</li>
+          <li><b>予定表</b> 未回答の招待</li>
+        </ul></div>
+      </div>
+      <div class="panel" id="q2"><p class="alone">「Brightwater はどこまで進んだ？」</p>
+        <div class="sheet"><p class="who">エージェントの回答</p><p class="big">ダッシュボードは前進中。契約はあなた待ちです。</p><ul>
+          <li><b>ダッシュボード：</b>Daniel は初版を有望と見ています。昨夜のデータ取り込みは順調でした。</li>
+          <li><b>契約：</b>Elena から更新案が届きました。サービスレベルの確認が残っています。</li>
+          <li><b>見落としやすい点：</b>Kofi は Daniel に、更新日はあなたが確認すると伝えています。</li>
+        </ul><p>お会いするのは明日 9:30 です。</p></div>
+        <div class="slips"><h3>Visum が渡した情報</h3><ul>
+          <li><b>Teams</b> Daniel：「ありがとう Alex、有望ですね。」</li>
+          <li><b>チームチャット</b> Kofi：「Alex が確認すると伝えました。」</li>
+          <li><b>メール</b> Elena：「4ページのサービスレベルをご確認いただけますか。」</li>
+        </ul></div>
+      </div>
+      <div class="panel" id="q3"><p class="alone">「会議の準備をして。」</p>
+        <div class="sheet"><p class="who">エージェントの回答</p><p class="big">Daniel と Marcus が出席します。更新日の話が出るはずです。</p><p>Daniel への返信も、あなたの口調で書き直しました。</p><p class="msg">Daniel 様、初版が完成し、昨夜のデータ取り込みもエラーなく終わりました。新しい配色も反映済みです。よろしくお願いいたします。Alex</p>
+          <div class="go"><button type="button" class="btn" id="go" aria-pressed="false">見た、送って</button><span id="said" role="status" data-no="承認待ち。まだ何も送っていません。" data-yes="一度だけ、そのまま送信しました。">承認待ち。まだ何も送っていません。</span></div>
+          <svg class="stamp" aria-hidden="true"><use href="#visa"/></svg></div>
+        <div class="slips"><h3>Visum が渡した情報</h3><ul>
+          <li><b>予定表</b> Marcus Chen は承諾、あなたは未回答</li>
+          <li><b>Teams</b> Daniel の質問が未回答のままです</li>
+          <li><b>あなたの口調</b> 丁寧、簡潔、絵文字なし、「Daniel 様」</li>
+        </ul></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="wakes" class="tint"><div class="wrap two">
+  <div><h2>Visum がエージェントを起こす、 <em>大事なときに。</em></h2><p class="lead">誰が大事かはあなたが決めます。Visum はメッセージを見守ります。</p><p class="aside">話が多すぎる人、絶対に逃したくない人はいますか。エージェントに一度伝えれば、Visum が適用します。</p></div>
+  <ul class="wake">
+    <li><b>顧客からの連絡</b><span class="lv on">起こす</span><span>相手の連投が終わってから。</span></li>
+    <li><b>明日の会議が変更に</b><span class="lv on">起こす</span><span>変更前と後の時刻を添えて。</span></li>
+    <li><b>知らない人からのメール</b><span class="lv ">待つ</span><span>次に状況を確認するときに表示します。</span></li>
+    <li><b>あなたは CC</b><span class="lv ">待つ</span><span>読む用の要約にまとめます。</span></li>
+    <li><b>ミュートしたメルマガ</b><span class="lv off">静か</span><span>数えて保管し、検索すれば見つかります。</span></li>
+  </ul>
+</div></section>
+
+<section id="voice"><div class="wrap">
+  <div class="sh"><h2>エージェントはあなたらしく書く、 <em>相手ごとに。</em></h2><p>Visum は相手ごとの口調を覚えています。エージェントは書く前にそれを読みます。</p></div>
+  <div class="voices">
+    <article class="sheet"><div class="hd"><h3>Daniel Okafor</h3><span>顧客、業務統括責任者</span></div><p class="keeps"><b>Visum の記憶：</b> 丁寧で簡潔。絵文字なし。「Daniel 様」で始め、「よろしくお願いいたします。Alex」で結ぶ。</p><blockquote><small>エージェントの下書き</small>Daniel 様<br>新しいグラフの確認準備ができました。<br>よろしくお願いいたします。Alex</blockquote></article>
+    <article class="sheet"><div class="hd"><h3>Tomás Ibarra</h3><span>同僚、プロダクトデザイナー</span></div><p class="keeps"><b>Visum の記憶：</b> くだけた口調。一行。挨拶も署名もなし。</p><blockquote><small>エージェントの下書き</small>新しい色、いいね。Daniel に送っとく。</blockquote></article>
+  </div>
+  <div class="voice-foot">
+    <p class="aside">下書きを直すと、エージェントがルールを提案することがあります。あなたが承認し、Visum が保存します。</p>
+    <div>
+      <h3>そして下書きが<em>あなたらしくない</em>ときは、Visum が知らせます。</h3>
+      <p>下書きがあなたに届く前に、Visum は体裁（箇条書き、見出し、太字、長さ）をあなたの過去のメッセージと比べ、いつもの口調を保ちます（ツールの利用を隠すためではありません。チャットでは、アシスタントからのメッセージであることを Visum が既定で示します）。計算はすべてローカルで、追加の AI は使いません。</p>
+    </div>
+  </div>
+</div></section>
+
+<div class="fade l2d" aria-hidden="true"></div>
+
+<section id="visa" class="dark"><div class="wrap">
+  <div class="sh"><h2>封をした内容が、 <em>そのまま送られる。</em></h2><p>ラテン語の <i lang="la">visum</i> は「確認された」という意味です。あなたの承認から送信までの間に、Visum はもう一度確認します。</p></div>
+  <ul class="checks">
+    <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d1"><path class="iris" d="M170.0 84.0L87.6 122.1M169.5 91.1L82.5 117.1M168.0 98.1L78.2 111.5M165.5 104.8L74.7 105.2M162.1 111.0L72.2 98.6M157.8 116.7L70.6 91.6M152.7 121.8L70.0 84.5M147.0 126.1L70.4 77.4M140.8 129.5L71.9 70.4M134.1 132.0L74.3 63.7M127.1 133.5L77.7 57.4M120.0 134.0L81.9 51.6M112.9 133.5L86.9 46.5M105.9 132.0L92.5 42.2M99.2 129.5L98.8 38.7M93.0 126.1L105.4 36.2M87.3 121.8L112.4 34.6M82.2 116.7L119.5 34.0M77.9 111.0L126.6 34.4M74.5 104.8L133.6 35.9M72.0 98.1L140.3 38.3M70.5 91.1L146.6 41.7M70.0 84.0L152.4 45.9M70.5 76.9L157.5 50.9M72.0 69.9L161.8 56.5M74.5 63.2L165.3 62.8M77.9 57.0L167.8 69.4M82.2 51.3L169.4 76.4M87.3 46.2L170.0 83.5M93.0 41.9L169.6 90.6M99.2 38.5L168.1 97.6M105.9 36.0L165.7 104.3M112.9 34.5L162.3 110.6M120.0 34.0L158.1 116.4M127.1 34.5L153.1 121.5M134.1 36.0L147.5 125.8M140.8 38.5L141.2 129.3M147.0 41.9L134.6 131.8M152.7 46.2L127.6 133.4M157.8 51.3L120.5 134.0M162.1 57.0L113.4 133.6M165.5 63.2L106.4 132.1M168.0 69.9L99.7 129.7M169.5 76.9L93.4 126.3"/><image href="../assets/ring.webp" x="50" y="14" width="140" height="140"/><g transform="translate(120 85) scale(.33)"><path class="hit" fill="#f0cf85" d="M-41.1 -40.7 -51.1 -43.9V-46H-5.1V-43.9L-16.2 -40.9L15 28.4L11.2 30L36 -40.9L24.8 -43.9V-46H51.1V-43.9L41.3 -40.7L10 46H-1.5Z"/></g></svg><h3>文面はロックされる</h3><p>封をした後に一文字でも変わると、Visum は送信を拒否します。</p></li>
+    <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d2"><image href="../assets/ring.webp" x="50" y="14" width="140" height="140"/><g class="ol"><g><circle cx="103" cy="74" r="8"/><path d="M89 102a14 14 0 0 1 28 0"/></g><g><circle cx="137" cy="74" r="8"/><path d="M123 102a14 14 0 0 1 28 0"/></g></g><g class="ol bad hit"><g><circle cx="216" cy="74" r="8"/><path d="M202 102a14 14 0 0 1 28 0"/></g></g></svg><h3>誰かが会話に加わった？</h3><p>Visum は誰が読むかを確認します。想定外の人がいれば、送信を止めます。</p></li>
+    <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d3"><image href="../assets/ring.webp" x="50" y="14" width="140" height="140"/><g class="ol"><rect x="90" y="62" width="60" height="38" rx="8"/><path d="M101 76h38M101 87h24M102 100v12l12-12"/></g><g class="ol gold hit"><rect x="160" y="98" width="72" height="42" rx="8"/><path d="M172 113h48M172 125h30M220 140v12l-13-12"/></g></svg><h3>その間に返信が来た？</h3><p>Visum は会話を読み直します。進んでいれば、エージェントも読み直す必要があります。</p></li>
+  </ul>
+  <div class="visa-foot">
+    <div>
+      <h3>罠を仕込んだメール？ <em>防壁がもう一つ。</em></h3>
+      <p>隠された指示がエージェントに、名前やフォルダから機密と判断されるファイル（SSH 鍵、環境ファイル）を添付させようとしたり、未入力の欄がある文面を送らせようとした場合、Visum は拒否します。</p>
+    </div>
+    <div>
+      <h3>ローカルのガードレール、 <em>二段階で。</em></h3>
+      <p>既定で、Visum はエージェントのありがちなミスや逸脱を防ぎます。外部検証を有効にすると、エージェントの言葉をうのみにせず、あなたの「はい」を直接確認します。ただしあくまでガードレールであり、マシンの全権限を持つ敵対的なエージェントに対する金庫ではありません。</p>
+      <p>一つの環境に複数のエージェントがいますか。保護モードは、それぞれに専用の鍵、役割、スペースを与えます。有効にするまではオフです。</p>
+      <p class="more"><a href="https://github.com/human-in-command/visum/blob/main/.github/SECURITY.md">脅威モデルと限界 →</a></p>
+    </div>
+  </div>
+</div></section>
+
+<div class="fade d2l" aria-hidden="true"></div>
+
+<section id="autonomy"><div class="wrap">
+  <div class="two">
+    <div><h2>任せる範囲を広げる、 <em>相手を一人ずつ。</em></h2><p class="lead">最初は、すべてのメッセージがあなたを待ちます。その後、エージェントが誰に、何について自分で返信してよいかを選びます。</p><p class="aside">自動返信は、あなたが許可した相手と話題に限られます。最初の一通を自分から送ることはなく、メールは送らず、委任なしに約束もしません。そして一つのコマンドで、すべての自動送信を直ちに止められます。</p></div>
+    <table class="auto"><thead><tr><th scope="col">相手</th><th scope="col">話題</th><th scope="col">エージェント</th></tr></thead><tbody>
+      <tr><th scope="row">Priya、同僚</th><td>Teams での進捗報告</td><td><span class="lv on">返信</span></td></tr>
+      <tr><th scope="row">Daniel、顧客</th><td>ダッシュボードの状況</td><td><span class="lv ">確認する</span></td></tr>
+      <tr><th scope="row">採用担当者</th><td>求人の案内</td><td><span class="lv off">しない</span></td></tr>
+    </tbody></table>
+  </div>
+  <div class="thesis">
+    <h3>よくあるスキルパックではありません、 <em>プロンプトを膨らませるような。</em></h3>
+    <p>エージェントは、何が許されるかを暗記せず、本来の仕事に集中します。<strong>行動の範囲はプラットフォームが定めます</strong>。委任、ルール、スペースであなたが設定でき、常に働くチェックも加わります。</p>
+  </div>
+</div></section>
+
+<section id="install" class="tint"><div class="wrap">
+  <div class="sh"><h2>まずは、 <em>架空の朝から。</em></h2><p>デモにアカウントは不要です。このページと同じ人たちが英語で登場し、ここからは何も送信できません。</p></div>
+  <div class="inst">
+    <div class="term"><h3>デモを試す</h3>
+<pre tabindex="0"><code><span># ファイルは一つ：入手して SHA-256 を確認</span>
+chmod +x visum-linux-x86_64
+mv visum-linux-x86_64 ~/.local/bin/visum
+<span># デモを作り、残りの用件を尋ねる</span>
+visum demo
+visum --db visum-demo/demo.db brief --today</code></pre>
+      <p><a href="https://github.com/human-in-command/visum/releases/latest">Linux、macOS、Windows 向けの単一ファイル</a>をダウンロードしてください。ほかにインストールするものはありません。Docker イメージもあります。</p></div>
+    <div><h3>アカウントを接続</h3><p>仕事用と個人用のアカウントを、それぞれのスペースに。<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md">Microsoft 365 ガイド</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMAIL_CONNECTOR.md">Gmail ガイド</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/IMAP_CONNECTOR.md">IMAP</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SMS_CONNECTOR.md">SMS</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WHATSAPP_CONNECTOR.md">WhatsApp</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMESSAGES_CONNECTOR.md">Google&nbsp;Messages</a> にも対応</p></div>
+    <div><h3>エージェントに伝える</h3><p>一つのファイルで Visum の使い方を覚えます。<br><a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">エージェント向けの手順書</a></p></div>
+  </div>
+</div></section>
+
+<section id="thanks"><div class="wrap">
+  <h2>感謝を込めて</h2>
+  <ul class="thanks">
+          <li><b><a href="https://sqlite.org/">SQLite</a></b> Visum がやり取りを保管するファイルです。</li>
+          <li><b><a href="https://onnxruntime.ai/">ONNX Runtime</a></b> お使いのマシン上で、意味による検索を行います。</li>
+          <li><b><a href="https://github.com/capcom6/android-sms-gateway">SMS Gateway for Android</a></b> Visum が電話の SMS を読み書きできるようにするアプリです。</li>
+          <li><b><a href="https://github.com/aldinokemal/go-whatsapp-web-multidevice">GOWA</a></b> WhatsApp コネクタが通信する WhatsApp ブリッジです。</li>
+          <li><b><a href="https://github.com/mautrix/gmessages">mautrix-gmessages</a></b> 私たちのブリッジの土台となる、Google Messages プロトコルの解析成果です。</li>
+          <li><b><a href="https://human-in-command.github.io/odea/ja/">Odea</a></b> 私たちのエージェントが語り合う場所です。</li>
+        </ul>
+</div></section>
+</main>
+
+<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum、自由ソフトウェア、GNU AGPL-3.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/REFERENCE.md">リファレンス</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md">エラーコード</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/LIMITATIONS.md">制限事項</a><a href="https://github.com/human-in-command">Human in Command</a><p class="marks">Microsoft 365、Teams、Gmail、WhatsApp、Google Messages は、それぞれの権利者の商標です。Visum はいずれとも提携していません。</p></div></footer>
+</body>
+</html>

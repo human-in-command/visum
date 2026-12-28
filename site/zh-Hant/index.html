@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Visum — 未經你同意，什麼都不送出</title>
+<meta name="description" content="Visum 是你往來訊息的簽證。動筆之前，你的 AI 代理先問它：對方是誰，之前說過什麼。傳送之前，必須先取得你的同意。">
+<link rel="canonical" href="https://human-in-command.github.io/visum/zh-Hant/">
+<link rel="alternate" hreflang="en" href="https://human-in-command.github.io/visum/">
+<link rel="alternate" hreflang="fr" href="https://human-in-command.github.io/visum/fr/">
+<link rel="alternate" hreflang="zh-Hans" href="https://human-in-command.github.io/visum/zh-Hans/">
+<link rel="alternate" hreflang="zh-Hant" href="https://human-in-command.github.io/visum/zh-Hant/">
+<link rel="alternate" hreflang="es" href="https://human-in-command.github.io/visum/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://human-in-command.github.io/visum/pt-BR/">
+<link rel="alternate" hreflang="de" href="https://human-in-command.github.io/visum/de/">
+<link rel="alternate" hreflang="ja" href="https://human-in-command.github.io/visum/ja/">
+<link rel="alternate" hreflang="ko" href="https://human-in-command.github.io/visum/ko/">
+<link rel="alternate" hreflang="ru" href="https://human-in-command.github.io/visum/ru/">
+<link rel="alternate" hreflang="uk" href="https://human-in-command.github.io/visum/uk/">
+<link rel="alternate" hreflang="tr" href="https://human-in-command.github.io/visum/tr/">
+<link rel="alternate" hreflang="x-default" href="https://human-in-command.github.io/visum/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Visum">
+<meta property="og:title" content="Visum — 未經你同意，什麼都不送出">
+<meta property="og:description" content="Visum 是你往來訊息的簽證。動筆之前，你的 AI 代理先問它：對方是誰，之前說過什麼。傳送之前，必須先取得你的同意。">
+<meta property="og:url" content="https://human-in-command.github.io/visum/zh-Hant/">
+<meta property="og:image" content="https://human-in-command.github.io/visum/assets/share-zh-Hant.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Visum 了解你的往來訊息。未經你同意，什麼都不送出。Visum 會回答、會提醒、會攔下。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Visum — 未經你同意，什麼都不送出">
+<meta name="twitter:description" content="Visum 是你往來訊息的簽證。動筆之前，你的 AI 代理先問它：對方是誰，之前說過什麼。傳送之前，必須先取得你的同意。">
+<meta name="twitter:image" content="https://human-in-command.github.io/visum/assets/share-zh-Hant.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Visum",
+  "url": "https://human-in-command.github.io/visum/zh-Hant/",
+  "description": "Visum 是你往來訊息的簽證。動筆之前，你的 AI 代理先問它：對方是誰，之前說過什麼。傳送之前，必須先取得你的同意。",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Linux, macOS, Windows",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "isAccessibleForFree": true,
+  "image": "https://human-in-command.github.io/visum/assets/share-zh-Hant.png",
+  "sameAs": "https://github.com/human-in-command/visum",
+  "author": {"@type": "Organization", "name": "Human in Command", "url": "https://human-in-command.github.io/"}
+}
+</script>
+<script>
+document.documentElement.classList.add('js');
+if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentElement.classList.add('film');
+</script>
+<link rel="icon" href="../assets/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
+<link rel="preload" href="../assets/ring.webp" as="image" type="image/webp">
+<link rel="preload" href="../assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../assets/fonts/fonts-cjk.css">
+<script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#top">跳至內容</a>
+<svg class="defs" aria-hidden="true" focusable="false"><defs>
+  <symbol id="v" viewBox="-124 -124 248 248"><g fill="none" stroke="currentColor"><circle r="112" stroke-width="11"/><circle r="91" stroke-width="4"/></g><path fill="currentColor" d="M-41.1 -40.7 -51.1 -43.9V-46H-5.1V-43.9L-16.2 -40.9L15 28.4L11.2 30L36 -40.9L24.8 -43.9V-46H51.1V-43.9L41.3 -40.7L10 46H-1.5Z"/></symbol>
+  <symbol id="visa" viewBox="-124 -124 248 248"><g fill="none" stroke="currentColor"><circle r="114" stroke-width="7"/><circle r="97" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 10.16"/><circle r="84" stroke-width="3"/></g><path fill="currentColor" transform="scale(1.06)" d="M-41.1 -40.7 -51.1 -43.9V-46H-5.1V-43.9L-16.2 -40.9L15 28.4L11.2 30L36 -40.9L24.8 -43.9V-46H51.1V-43.9L41.3 -40.7L10 46H-1.5Z"/></symbol>
+</defs></svg>
+
+<header class="org"><div class="wrap"><img src="../assets/hic.png" alt="" width="20" height="20"><b>Human in Command</b><span class="sp"></span><a href="https://human-in-command.github.io/odea/zh-Hant/">Odea</a><a class="on" href="./" aria-current="page">Visum</a><a href="https://github.com/human-in-command/visum">GitHub</a></div></header>
+<nav class="nav" aria-label="頁面"><div class="wrap">
+  <a class="brand" href="#top"><svg width="38" height="38" aria-hidden="true"><use href="#v"/></svg>Visum</a>
+  <a class="l" href="#messages">你的訊息</a><a class="l" href="#day">日常使用</a><a class="l" href="#voice">你的語氣</a><a class="l" href="#autonomy">自主權</a>
+  <span class="sp"></span><details class="lang-pick" id="lang">
+    <summary aria-label="選擇語言" title="選擇語言"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3z"/></svg><span>繁中</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <ul aria-label="語言">
+      <li><a href="../" hreflang="en" lang="en">English</a></li>
+      <li><a href="../fr/" hreflang="fr" lang="fr">Français</a></li>
+      <li><a href="../zh-Hans/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></li>
+      <li><a href="../zh-Hant/" hreflang="zh-Hant" lang="zh-Hant" aria-current="page">繁體中文</a></li>
+      <li><a href="../es/" hreflang="es" lang="es">Español</a></li>
+      <li><a href="../pt-BR/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li>
+      <li><a href="../de/" hreflang="de" lang="de">Deutsch</a></li>
+      <li><a href="../ja/" hreflang="ja" lang="ja">日本語</a></li>
+      <li><a href="../ko/" hreflang="ko" lang="ko">한국어</a></li>
+      <li><a href="../ru/" hreflang="ru" lang="ru">Русский</a></li>
+      <li><a href="../uk/" hreflang="uk" lang="uk">Українська</a></li>
+      <li><a href="../tr/" hreflang="tr" lang="tr">Türkçe</a></li>
+    </ul>
+  </details><a class="btn" href="#install">試用示範</a>
+</div></nav>
+
+<main>
+<header class="hero" id="top"><div class="wrap">
+  <h1><span>Visum 了解你的往來訊息。</span> <em>未經你同意，什麼都不送出。</em></h1>
+</div>
+<div class="scene" id="scene" data-ring="../assets/ring.webp"><canvas id="thread" aria-hidden="true"></canvas><div class="wrap"><ol class="rings">
+    <li><h2><span data-at="0.9">代理提問。</span> <b data-at="2.3">Visum 回答。</b></h2><div class="say"><p class="ag" data-at="1.7">「Daniel 是誰？」</p><p data-at="2.5">你的客戶。請用「您」。</p></div><i class="ring" aria-hidden="true"></i></li>
+    <li><h2><span data-at="4.6">代理忘了。</span> <b data-at="5.4">Visum 提醒。</b></h2><div class="say"><p class="you" data-at="5.5">Daniel 傳訊息給你了。</p><p class="you" data-at="5.5">你還欠他一個進度。</p></div><i class="ring" aria-hidden="true"></i></li>
+    <li><h2><span data-at="8.2">代理太心急。</span> <b data-at="9.3">Visum 攔下。</b></h2><div class="say"><p class="ag" data-at="8.5">「<s class="cut" data-at="10.7">我們週五交付。</s>」</p><p class="you it" data-at="10.2">你：「別寫日期」</p><p class="ag" data-at="11.5">「交付日期我再回覆您。」</p><p class="you it" data-at="12.8">你：「看過了，送出吧」</p></div><i class="ring" aria-hidden="true"><svg><use href="#v"/></svg></i></li>
+</ol></div></div>
+<div class="bar"><div class="wrap"><b>Visum 不是 AI：做事的是你自己的 AI，照你的規則。</b><span>Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe，或本機模型（Ollama、vLLM）。</span><span>Microsoft 365、Gmail、IMAP、SMS、WhatsApp、Google Messages。還可以撰寫更多連接器。自由軟體，安裝在你自己的電腦上，資料庫在本機。</span><button type="button" id="film" data-skip="略過" data-again="重看" hidden></button></div></div>
+</header>
+
+<section class="dark" id="flow"><div class="wrap">
+  <div class="sh"><h2>誰做什麼。 <em>代理來寫，你來決定。</em></h2><p>Visum 為你的代理服務。</p></div>
+  <ol class="flow" aria-label="Visum 做什麼"><li class=""><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10M7.5 8.5 12 13l4.5-4.5"/><path d="M4 13v6h16v-6"/></svg></i><small>Visum</small><h3>收取你的訊息</h3><p>只從你連接的帳號收取。</p></li><li class=""><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></i><small>Visum</small><h3>把往來訊息<wbr>留在你這裡</h3><p>相關的人、說過的話、你的承諾。</p></li><li class="ag"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></i><small>先 Visum，後代理</small><h3>喚醒<wbr>你的代理</h3><p>當訊息重要時，照你的規則。</p></li><li class="you"><i class="node"><svg class="vv" aria-hidden="true"><use href="#v"/></svg></i><small>先你，後 Visum</small><h3>你點頭後傳送</h3><p>或存成草稿。僅在你允許時自行傳送。</p></li><li class="you"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M17.5 3.5v4h-4"/></svg></i><small>先你，後 Visum</small><h3>學習你的規則<wbr>和語氣</h3><p>每項授權、每種語氣，都由你核准。</p></li></ol>
+  <p class="cl">三個日常情境，為本頁虛構</p>
+  <ul class="cases"><li><small>郵件、簡訊、WhatsApp</small><dl><dt>你問</dt><dd class="q">「新椅子的訂單到哪一步了？」</dd><dt>Visum 提供</dt><dd>供應商的郵件、貨運公司的簡訊「週四 14:00–18:00」、同事在 WhatsApp 上的訊息。</dd><dt>你的代理</dt><dd>把送達時段告訴同事。</dd></dl></li><li><small>郵件、Teams</small><dl><dt>你問</dt><dd class="q">「客戶又來催了。我們當時答應了什麼？」</dd><dt>Visum 提供</dt><dd>你在 Teams 上承諾「週五前」，期限已過。</dd><dt>你的代理</dt><dd>草擬進度說明，不捏造日期。</dd></dl></li><li><small>郵件、簡訊</small><dl><dt>你問</dt><dd class="q">「貨什麼時候到？」</dd><dt>Visum 提供</dt><dd>郵件說 12 號，簡訊說「比較可能 15 號」。</dd><dt>你的代理</dt><dd>指出兩者不一致，問你哪個正確。</dd></dl></li></ul>
+</div></section>
+
+<section class="dark" id="messages"><div class="wrap">
+  <h2>來了一則訊息。 <em>四種處理方式。</em></h2>
+  <p class="lead">Visum 知道誰寫信給你、之前說過什麼、你允許什麼。你的代理遵守你的規則。</p>
+  <ul class="fates">
+    <li class="quiet"><div class="let"><small>郵件，某商店</small><p>「冬季特賣：最後幾天」</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V92"/><image href="../assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><path class="th" pathLength="1" d="M150 0V58"/><circle class="dot" cx="150" cy="92" r="5"/></svg><h3>不打擾</h3><p>你已將此寄件者靜音。訊息照常保存，不打擾你。</p></li>
+    <li class="ag"><div class="let"><small>Teams，Priya，同事</small><p>「10 點的會照舊嗎？」</p><p class="r">照舊，10 點見。</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V60C150 84 160 92 184 92H300"/><image href="../assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><path class="th" pathLength="1" d="M150 0V60"/><circle class="dot" cx="300" cy="92" r="4.5"/></svg><h3>回覆</h3><p>這個主題已獲允許。代理在 Teams 上自行回覆。</p></li>
+    <li class="you"><div class="let"><small>Teams，Daniel，客戶</small><p>「週五能交付給我們嗎？」</p><p class="r">草稿已備妥。</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V44C150 56 141 62 133 74"/><image href="../assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><path class="th" pathLength="1" d="M150 0V44C150 56 141 62 133 74"/><path class="th vv" pathLength="1" d="M133 73L150 115L167 73"/></svg><h3>問你</h3><p>這會讓你做出承諾。你看過，你點頭。</p></li>
+    <li class="ag"><div class="let"><small>郵件，Elena，客戶</small><p>「第 4 條我們有個疑問。」</p><p class="r">交給 Hannah。</p></div><svg viewBox="0 0 300 160" aria-hidden="true"><path class="th" pathLength="1" d="M150 0V60C150 84 160 92 184 92H272"/><image href="../assets/ring.webp" x="92.5" y="34.5" width="115" height="115"/><image href="../assets/ring.webp" x="242" y="62" width="60" height="60"/><path class="th" pathLength="1" d="M150 0V60"/><circle class="dot" cx="272" cy="92" r="4.5"/></svg><h3>轉交他人</h3><p>已經有人在處理。代理備好交接說明，由你點頭。</p></li>
+  </ul>
+</div></section>
+
+<section class="dark" id="architecture"><div class="wrap">
+  <div class="sh"><h2>在你的電腦上， <em>照你的規則。</em></h2><p>你的 AI 代理呼叫 <code>visum --json</code>。Visum 及其 SQLite 檔案都留在本機：不開放任何連接埠，內部沒有任何語言模型，不經第三方郵件 SaaS。</p></div>
+  <div class="arch" role="img" aria-label="你的 AI 代理執行 Visum。Visum 及其 SQLite 檔案在你的電腦上；Visum 讀取 Microsoft 365、Gmail、你的 IMAP 信箱和手機（簡訊、WhatsApp、Google Messages），並憑你的簽證傳送。"><div class="map">
+    <div class="m-agent"><p class="m-t">你的 AI 代理</p><p>Claude Code, Codex, Gemini, Cursor, GitHub Copilot</p><p class="m-run">執行 <code>visum --json</code></p></div>
+    <div class="m-box"><p class="m-tag">在你的電腦上</p>
+      <div class="m-ring"><i class="node"><svg class="vv" aria-hidden="true"><use href="#v"/></svg></i><div><p class="m-t">Visum</p><p>你的規則、封存、各項檢查。不開放連接埠，內部沒有語言模型。</p></div></div>
+      <div class="m-ring"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></i><div><p class="m-t">一個 SQLite 檔案</p><p>人、語氣、訊息、承諾。搜尋也在這裡進行。</p></div></div>
+    </div>
+    <p class="m-send">讀取，並憑你的簽證傳送</p>
+    <ul class="m-out">
+      <li><p class="m-t">Microsoft 365</p><p>Teams、Outlook、行事曆</p></li>
+      <li><p class="m-t">Gmail</p><p>郵件、Google 日曆</p></li>
+      <li><p class="m-t">IMAP</p><p>其他信箱</p></li>
+      <li><p class="m-t">你的手機</p><p>SMS, WhatsApp, Google Messages</p></li>
+    </ul>
+  </div></div>
+</div></section>
+
+<div class="fade d2l" aria-hidden="true"></div>
+
+<section id="day"><div class="wrap">
+  <div class="sh"><h2>問問<wbr>你的代理， <em>事情到哪一步了。</em></h2><p>Visum 找出說過的話。代理回答你。</p></div>
+  <div class="day">
+    <div class="qs" role="tablist" aria-label="可以問的三個問題">
+      <button type="button" role="tab" id="t1" aria-controls="q1">「我還有什麼沒做？」</button>
+      <button type="button" role="tab" id="t2" aria-controls="q2">「Brightwater 那邊進展如何？」</button>
+      <button type="button" role="tab" id="t3" aria-controls="q3">「幫我準備會議。」</button>
+    </div>
+    <div class="ans">
+      <div class="panel on" id="q1"><p class="alone">「我還有什麼沒做？」</p>
+        <div class="sheet"><p class="who">代理回答</p><p class="big">四件事。先處理 Daniel 的。</p><ul>
+          <li><b>Daniel</b> 希望週五前了解儀表板進度。草稿等你過目。</li>
+          <li><b>Hannah</b> 週四前需要你的第三季預測。</li>
+          <li><b>Elena</b> 請你核對合約第 4 頁。</li>
+          <li><b>Brightwater 會議</b>，明天 9:30：你還沒回覆是否出席。</li>
+        </ul></div>
+        <div class="slips"><h3>Visum 給它的資料</h3><ul>
+          <li><b>Teams</b> Daniel Okafor，1 份草稿待處理</li>
+          <li><b>郵件</b> 第三季預算，Hannah Becker</li>
+          <li><b>郵件</b> 合約續約，Elena Petrova</li>
+          <li><b>行事曆</b> 邀請尚未回覆</li>
+        </ul></div>
+      </div>
+      <div class="panel" id="q2"><p class="alone">「Brightwater 那邊進展如何？」</p>
+        <div class="sheet"><p class="who">代理回答</p><p class="big">儀表板有進展。合約等你處理。</p><ul>
+          <li><b>儀表板：</b>Daniel 認為初版很有潛力。昨晚的資料載入很順利。</li>
+          <li><b>合約：</b>Elena 寄來了續約文件。服務等級還有待確認。</li>
+          <li><b>別漏了：</b>Kofi 跟 Daniel 說過，你會確認續約日期。</li>
+        </ul><p>你們明天 9:30 見面。</p></div>
+        <div class="slips"><h3>Visum 給它的資料</h3><ul>
+          <li><b>Teams</b> Daniel：「謝謝 Alex，看起來很有潛力。」</li>
+          <li><b>團隊聊天</b> Kofi：「我說過 Alex 會確認。」</li>
+          <li><b>郵件</b> Elena：「能否確認第 4 頁的服務等級？」</li>
+        </ul></div>
+      </div>
+      <div class="panel" id="q3"><p class="alone">「幫我準備會議。」</p>
+        <div class="sheet"><p class="who">代理回答</p><p class="big">Daniel 和 Marcus 會出席。預期會談到續約日期。</p><p>我也照你的語氣重寫了給 Daniel 的回覆：</p><p class="msg">Daniel，您好：初版已經完成，昨晚的資料載入沒有出錯。新配色也已套用。敬祝順心，Alex</p>
+          <div class="go"><button type="button" class="btn" id="go" aria-pressed="false">看過了，送出吧</button><span id="said" role="status" data-no="等你確認。尚未送出任何內容。" data-yes="已傳送一次，原文照送。">等你確認。尚未送出任何內容。</span></div>
+          <svg class="stamp" aria-hidden="true"><use href="#visa"/></svg></div>
+        <div class="slips"><h3>Visum 給它的資料</h3><ul>
+          <li><b>行事曆</b> Marcus Chen 已接受，你尚未回覆</li>
+          <li><b>Teams</b> Daniel 的問題還沒答覆</li>
+          <li><b>你的語氣</b> 正式、簡短、不用表情符號，「Daniel，您好」</li>
+        </ul></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="wakes" class="tint"><div class="wrap two">
+  <div><h2>Visum 喚醒<wbr>你的代理， <em>在要緊的時候。</em></h2><p class="lead">誰重要，由你說。Visum 盯著你的訊息。</p><p class="aside">有人話太多，或者絕不能錯過？跟代理說一次，Visum 照辦。</p></div>
+  <ul class="wake">
+    <li><b>客戶傳訊息給你</b><span class="lv on">喚醒</span><span>等對方連續訊息傳完之後。</span></li>
+    <li><b>明天的會議改期</b><span class="lv on">喚醒</span><span>附上原時間和新時間。</span></li>
+    <li><b>陌生人寄郵件給你</b><span class="lv ">等待</span><span>下次盤點時你會看到。</span></li>
+    <li><b>你被列為副本收件者</b><span class="lv ">等待</span><span>歸入待讀摘要。</span></li>
+    <li><b>你靜音過的電子報</b><span class="lv off">靜默</span><span>列入計數、妥善保存，搜尋時找得到。</span></li>
+  </ul>
+</div></section>
+
+<section id="voice"><div class="wrap">
+  <div class="sh"><h2>你的代理<wbr>像你一樣寫， <em>對每個人各有分寸。</em></h2><p>Visum 記住你對每位聯絡人的語氣。代理動筆前先讀。</p></div>
+  <div class="voices">
+    <article class="sheet"><div class="hd"><h3>Daniel Okafor</h3><span>客戶，營運總監</span></div><p class="keeps"><b>Visum 記得：</b> 正式、簡短。不用表情符號。以「Daniel，您好」開頭，以「敬祝順心，Alex」結尾。</p><blockquote><small>代理草擬</small>Daniel，您好：<br>新圖表已備妥，請您過目。<br>敬祝順心，Alex</blockquote></article>
+    <article class="sheet"><div class="hd"><h3>Tomás Ibarra</h3><span>同事，產品設計師</span></div><p class="keeps"><b>Visum 記得：</b> 隨興。一行話。不打招呼，不署名。</p><blockquote><small>代理草擬</small>新配色超讚。我傳給 Daniel 喔。</blockquote></article>
+  </div>
+  <div class="voice-foot">
+    <p class="aside">你修改草稿時，代理可以提議一條規則。你核准，Visum 保存。</p>
+    <div>
+      <h3>當草稿<em>不<wbr>像你的口吻</em>時，Visum 會提醒。</h3>
+      <p>草稿到你手上之前，Visum 會把它的格式（項目符號、標題、粗體、長度）與你過去的訊息比對，以維持你一貫的語氣（並非為了掩飾工具：在聊天中，Visum 預設標明訊息來自助理）。全部在本機計算，不額外呼叫任何 AI。</p>
+    </div>
+  </div>
+</div></section>
+
+<div class="fade l2d" aria-hidden="true"></div>
+
+<section id="visa" class="dark"><div class="wrap">
+  <div class="sh"><h2>封存了什麼， <em>送出的就是什麼。</em></h2><p>拉丁文的 <i lang="la">visum</i> 意為「已過目」。在你同意與實際傳送之間，Visum 會再查核一次。</p></div>
+  <ul class="checks">
+    <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d1"><path class="iris" d="M170.0 84.0L87.6 122.1M169.5 91.1L82.5 117.1M168.0 98.1L78.2 111.5M165.5 104.8L74.7 105.2M162.1 111.0L72.2 98.6M157.8 116.7L70.6 91.6M152.7 121.8L70.0 84.5M147.0 126.1L70.4 77.4M140.8 129.5L71.9 70.4M134.1 132.0L74.3 63.7M127.1 133.5L77.7 57.4M120.0 134.0L81.9 51.6M112.9 133.5L86.9 46.5M105.9 132.0L92.5 42.2M99.2 129.5L98.8 38.7M93.0 126.1L105.4 36.2M87.3 121.8L112.4 34.6M82.2 116.7L119.5 34.0M77.9 111.0L126.6 34.4M74.5 104.8L133.6 35.9M72.0 98.1L140.3 38.3M70.5 91.1L146.6 41.7M70.0 84.0L152.4 45.9M70.5 76.9L157.5 50.9M72.0 69.9L161.8 56.5M74.5 63.2L165.3 62.8M77.9 57.0L167.8 69.4M82.2 51.3L169.4 76.4M87.3 46.2L170.0 83.5M93.0 41.9L169.6 90.6M99.2 38.5L168.1 97.6M105.9 36.0L165.7 104.3M112.9 34.5L162.3 110.6M120.0 34.0L158.1 116.4M127.1 34.5L153.1 121.5M134.1 36.0L147.5 125.8M140.8 38.5L141.2 129.3M147.0 41.9L134.6 131.8M152.7 46.2L127.6 133.4M157.8 51.3L120.5 134.0M162.1 57.0L113.4 133.6M165.5 63.2L106.4 132.1M168.0 69.9L99.7 129.7M169.5 76.9L93.4 126.3"/><image href="../assets/ring.webp" x="50" y="14" width="140" height="140"/><g transform="translate(120 85) scale(.33)"><path class="hit" fill="#f0cf85" d="M-41.1 -40.7 -51.1 -43.9V-46H-5.1V-43.9L-16.2 -40.9L15 28.4L11.2 30L36 -40.9L24.8 -43.9V-46H51.1V-43.9L41.3 -40.7L10 46H-1.5Z"/></g></svg><h3>文字已鎖定</h3><p>文字封存後即使只改一個字元，Visum 也會拒絕傳送。</p></li>
+    <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d2"><image href="../assets/ring.webp" x="50" y="14" width="140" height="140"/><g class="ol"><g><circle cx="103" cy="74" r="8"/><path d="M89 102a14 14 0 0 1 28 0"/></g><g><circle cx="137" cy="74" r="8"/><path d="M123 102a14 14 0 0 1 28 0"/></g></g><g class="ol bad hit"><g><circle cx="216" cy="74" r="8"/><path d="M202 102a14 14 0 0 1 28 0"/></g></g></svg><h3>有人加入了對話？</h3><p>Visum 核對誰會看到。出現預料之外的人，訊息就會停下。</p></li>
+    <li><svg viewBox="50 8 190 156" aria-hidden="true" class="d3"><image href="../assets/ring.webp" x="50" y="14" width="140" height="140"/><g class="ol"><rect x="90" y="62" width="60" height="38" rx="8"/><path d="M101 76h38M101 87h24M102 100v12l12-12"/></g><g class="ol gold hit"><rect x="160" y="98" width="72" height="42" rx="8"/><path d="M172 113h48M172 125h30M220 140v12l-13-12"/></g></svg><h3>這段期間對方回覆了？</h3><p>Visum 重新讀取對話。如果對話有新進展，你的代理也必須重讀。</p></li>
+  </ul>
+  <div class="visa-foot">
+    <div>
+      <h3>遇到陷阱郵件？ <em>再多一道關卡。</em></h3>
+      <p>如果隱藏指令誘使代理附上一個依檔名或資料夾標示為敏感的檔案（SSH 金鑰、環境變數檔案），或傳送一段有欄位未填寫的文字，Visum 會拒絕。</p>
+    </div>
+    <div>
+      <h3>一道本機防護欄， <em>分兩級。</em></h3>
+      <p>預設情況下，Visum 防範代理常見的失誤和偏差。啟用外部驗證後，它直接查驗你的「同意」，不只聽代理片面之詞——但它仍然只是防護欄，面對在本機擁有完整權限的惡意代理，它並不是保險庫。</p>
+      <p>同一套安裝上有多個代理？保護模式為每個代理分配各自的金鑰、角色和空間。在你啟用之前，它保持關閉。</p>
+      <p class="more"><a href="https://github.com/human-in-command/visum/blob/main/.github/SECURITY.md">威脅模型與限制 →</a></p>
+    </div>
+  </div>
+</div></section>
+
+<div class="fade d2l" aria-hidden="true"></div>
+
+<section id="autonomy"><div class="wrap">
+  <div class="two">
+    <div><h2>更多自由， <em>一次放開<wbr>一位聯絡人。</em></h2><p class="lead">起初，每則訊息都等你處理。之後，由你選擇代理可以對誰、就什麼事自行回覆。</p><p class="aside">自動模式只回覆你已開放的聯絡人和主題：絕不自行傳出第一則訊息，絕不寄郵件，沒有授權絕不做出承諾。一道指令即可立即停止所有自動傳送。</p></div>
+    <table class="auto"><thead><tr><th scope="col">對象</th><th scope="col">主題</th><th scope="col">代理</th></tr></thead><tbody>
+      <tr><th scope="row">Priya，同事</th><td>Teams 上的進度更新</td><td><span class="lv on">回覆</span></td></tr>
+      <tr><th scope="row">Daniel，客戶</th><td>儀表板進度</td><td><span class="lv ">問你</span></td></tr>
+      <tr><th scope="row">招募人員</th><td>工作機會</td><td><span class="lv off">從不</span></td></tr>
+    </tbody></table>
+  </div>
+  <div class="thesis">
+    <h3>不是又一個技能包， <em>讓你的提示詞越來越臃腫。</em></h3>
+    <p>你的代理專注於本業，不必背誦自己能做什麼。<strong>行動界線由平台把關</strong>：由你透過授權、規則和空間來設定，此外還有永遠生效的檢查。</p>
+  </div>
+</div></section>
+
+<section id="install" class="tint"><div class="wrap">
+  <div class="sh"><h2>從一個 <em>虛構的早晨開始。</em></h2><p>示範版不需要任何帳號。裡面就是本頁這些人物，內容為英文，而且無法從中送出任何東西。</p></div>
+  <div class="inst">
+    <div class="term"><h3>試用示範版</h3>
+<pre tabindex="0"><code><span># 只有一個檔案：下載後核對 SHA-256</span>
+chmod +x visum-linux-x86_64
+mv visum-linux-x86_64 ~/.local/bin/visum
+<span># 建立示範，再問還剩什麼沒做</span>
+visum demo
+visum --db visum-demo/demo.db brief --today</code></pre>
+      <p>下載<a href="https://github.com/human-in-command/visum/releases/latest">適用於 Linux、macOS 或 Windows 的單一檔案</a>：不必安裝其他東西。也提供 Docker 映像檔。</p></div>
+    <div><h3>連接你的帳號</h3><p>工作帳號和個人帳號，各在自己的空間。<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md">Microsoft 365 指南</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMAIL_CONNECTOR.md">Gmail 指南</a><br>也支援 <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/IMAP_CONNECTOR.md">IMAP</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SMS_CONNECTOR.md">SMS</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WHATSAPP_CONNECTOR.md">WhatsApp</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMESSAGES_CONNECTOR.md">Google&nbsp;Messages</a></p></div>
+    <div><h3>告訴<wbr>你的代理</h3><p>一個檔案教會它使用 Visum。<br><a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">給代理的使用說明</a></p></div>
+  </div>
+</div></section>
+
+<section id="thanks"><div class="wrap">
+  <h2>感謝</h2>
+  <ul class="thanks">
+          <li><b><a href="https://sqlite.org/">SQLite</a></b> Visum 用來保存你往來訊息的檔案。</li>
+          <li><b><a href="https://onnxruntime.ai/">ONNX Runtime</a></b> 在你自己電腦上依語意搜尋。</li>
+          <li><b><a href="https://github.com/capcom6/android-sms-gateway">SMS Gateway for Android</a></b> 讓 Visum 能讀取和傳送你手機簡訊的應用程式。</li>
+          <li><b><a href="https://github.com/aldinokemal/go-whatsapp-web-multidevice">GOWA</a></b> WhatsApp 連接器對接的 WhatsApp 橋接程式。</li>
+          <li><b><a href="https://github.com/mautrix/gmessages">mautrix-gmessages</a></b> 我們的橋接程式所依據的 Google Messages 通訊協定研究成果。</li>
+          <li><b><a href="https://human-in-command.github.io/odea/zh-Hant/">Odea</a></b> 我們的代理彼此交談的地方。</li>
+        </ul>
+</div></section>
+</main>
+
+<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum，自由軟體，GNU AGPL-3.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/REFERENCE.md">參考文件</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md">錯誤代碼</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/LIMITATIONS.md">已知限制</a><a href="https://github.com/human-in-command">Human in Command</a><p class="marks">Microsoft 365、Teams、Gmail、WhatsApp 和 Google Messages 是其各自擁有者的商標。Visum 與它們均無關聯。</p></div></footer>
+</body>
+</html>
