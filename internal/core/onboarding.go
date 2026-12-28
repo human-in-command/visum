@@ -67,36 +67,59 @@ func SourceInOnboarding(source OnboardingSource, now time.Time, windowDays int) 
 	return source.PeopleToQualify > 0 || source.GroupsToDecide > 0
 }
 
-func onboardingSourceLines(tr *Translator, source OnboardingSource) []string {
-	le := ""
-	if len(source.CommissionedAt) >= 10 {
-		le = source.CommissionedAt[:10]
-	} else {
-		le = source.CommissionedAt
+func onboardingHeaderLine(tr *Translator, source OnboardingSource) string {
+	le := source.CommissionedAt
+	if len(le) >= 10 {
+		le = le[:10]
 	}
 	age := source.AgeDays
 	if age < 0 {
 		age = 0
 	}
 	if source.Passes == 0 {
-		return []string{tr.T("msg.mise_en_service.entete_sans_collecte", //nolint:misspell // message parameter names, shared with Python
+		return tr.T("msg.mise_en_service.entete_sans_collecte", //nolint:misspell // message parameter names, shared with Python
 			StringParam("compte", source.Account), StringParam("connecteur", source.Connector),
-			StringParam("le", le), IntParam("age", int64(age)))}
+			StringParam("le", le), IntParam("age", int64(age)))
 	}
-	lines := []string{tr.T("msg.mise_en_service.entete", //nolint:misspell // message parameter names, shared with Python
+	return tr.T("msg.mise_en_service.entete", //nolint:misspell // message parameter names, shared with Python
 		StringParam("compte", source.Account), StringParam("connecteur", source.Connector),
 		StringParam("le", le), IntParam("age", int64(age)),
-		IntParam("messages", int64(source.Messages)), IntParam("historique", int64(source.InitialHistory)))}
-	if source.Messages > 0 {
-		lines = append(lines, tr.T("msg.mise_en_service.etape_historique", StringParam("prog", tr.Prog))) //nolint:misspell // message parameter names, shared with Python
+		IntParam("messages", int64(source.Messages)), IntParam("historique", int64(source.InitialHistory)))
+}
+
+func onboardingStepLines(tr *Translator, pending []OnboardingSource) []string {
+	var historyAccounts, qualifyAccounts, groupAccounts []string
+	peopleTotal, groupsTotal := 0, 0
+	for _, source := range pending {
+		if source.Passes == 0 {
+			continue
+		}
+		if source.Messages > 0 {
+			historyAccounts = append(historyAccounts, source.Account)
+		}
+		if source.PeopleToQualify > 0 {
+			qualifyAccounts = append(qualifyAccounts, source.Account)
+			peopleTotal += source.PeopleToQualify
+		}
+		if source.GroupsToDecide > 0 {
+			groupAccounts = append(groupAccounts, source.Account)
+			groupsTotal += source.GroupsToDecide
+		}
 	}
-	if source.PeopleToQualify > 0 {
+	lines := []string{}
+	if len(historyAccounts) > 0 {
+		lines = append(lines, tr.T("msg.mise_en_service.etape_historique", //nolint:misspell // message parameter names, shared with Python
+			StringParam("prog", tr.Prog), StringParam("comptes", strings.Join(historyAccounts, ", ")))) //nolint:misspell // message parameter names, shared with Python
+	}
+	if peopleTotal > 0 {
 		lines = append(lines, tr.T("msg.mise_en_service.etape_qualifier", //nolint:misspell // message parameter names, shared with Python
-			StringParam("prog", tr.Prog), IntParam("n", int64(source.PeopleToQualify))))
+			StringParam("prog", tr.Prog), IntParam("n", int64(peopleTotal)),
+			StringParam("comptes", strings.Join(qualifyAccounts, ", ")))) //nolint:misspell // message parameter names, shared with Python
 	}
-	if source.GroupsToDecide > 0 {
+	if groupsTotal > 0 {
 		lines = append(lines, tr.T("msg.mise_en_service.etape_groupes", //nolint:misspell // message parameter names, shared with Python
-			StringParam("prog", tr.Prog), IntParam("n", int64(source.GroupsToDecide))))
+			StringParam("prog", tr.Prog), IntParam("n", int64(groupsTotal)),
+			StringParam("comptes", strings.Join(groupAccounts, ", ")))) //nolint:misspell // message parameter names, shared with Python
 	}
 	return lines
 }
@@ -123,10 +146,11 @@ func EvaluateOnboarding(tr *Translator, sources []OnboardingSource, now time.Tim
 	if len(pending) == 0 && !virgin {
 		return nil
 	}
-	lines := []string{}
+	lines := make([]string, 0, len(pending)+3)
 	for _, source := range pending {
-		lines = append(lines, onboardingSourceLines(tr, source)...)
+		lines = append(lines, onboardingHeaderLine(tr, source))
 	}
+	lines = append(lines, onboardingStepLines(tr, pending)...)
 	if virgin {
 		lines = []string{
 			tr.T("msg.mise_en_service.vierge_entete"),                              //nolint:misspell // message key, shared with Python

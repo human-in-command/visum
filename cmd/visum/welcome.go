@@ -110,6 +110,9 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 	tr := native.rt.tr
 	obj := core.NewOrderedObject()
 	obj.Set("titulaire", core.StringValue(result.Owner)) //nolint:misspell // internal key, translated at the boundary
+	if !short {
+		obj.Set("shorter_forms", core.StringValue(tr.T("accueil.shorter_forms")))
+	}
 	if fresh, present := welcomeNews(result, native, short); present {
 		obj.Set("nouveautes", fresh) //nolint:misspell // internal key, translated at the boundary
 	}
@@ -144,45 +147,8 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 		obj.Set(core.SettingAccessMode, core.StringValue(core.AccessModeProtected))
 	}
 	obj.Set("verification_accord", core.StringValue(tr.T("accueil.accord."+approvalMode))) //nolint:misspell // internal key, translated at the boundary
-	mandates := make([]core.Value, len(result.Mandates))
-	for i, mandate := range result.Mandates {
-		mandates[i] = core.ObjectValue(core.NewOrderedObject(
-			core.Field{Key: "id", Value: core.IntValue(mandate.ID)},
-			core.Field{Key: "titre", Value: nullableTextValue(mandate.Title)},               //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "texte", Value: nullableTextValue(mandate.Text)},                //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "origine", Value: nullableTextValue(mandate.Origin)},            //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "supervision", Value: nullableTextValue(mandate.Supervision)},   //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "engagement", Value: core.StringValue(mandate.Commitment)},      //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "expire_paris", Value: nullableTextValue(mandate.ExpiresLocal)}, //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "regles", Value: strListValue(mandate.Rules)},                   //nolint:misspell // internal key, translated at the boundary
-		))
-	}
-	obj.Set("mandats_actifs", core.ListValue(mandates)) //nolint:misspell // internal key, translated at the boundary
-	wakeups := make([]core.Value, len(result.OpenWakeups))
-	for i, wake := range result.OpenWakeups {
-		wakeups[i] = core.ObjectValue(core.NewOrderedObject(
-			core.Field{Key: "id", Value: core.IntValue(wake.ID)},
-			core.Field{Key: "motif", Value: core.StringValue(wake.Cause)},               //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "le", Value: nullableTextValue(wake.AtLocal)},               //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "pris_en_compte", Value: core.BoolValue(wake.Acknowledged)}, //nolint:misspell // internal key, translated at the boundary
-		))
-	}
-	obj.Set("reveils_ouverts", core.ListValue(wakeups)) //nolint:misspell // internal key, translated at the boundary
-	if len(result.FailedWakeups) > 0 {
-		failed := make([]core.Value, len(result.FailedWakeups))
-		for i, wake := range result.FailedWakeups {
-			failed[i] = core.ObjectValue(core.NewOrderedObject(
-				core.Field{Key: "id", Value: core.IntValue(wake.ID)},
-				core.Field{Key: "motif", Value: core.StringValue(wake.Cause)}, //nolint:misspell // internal key, translated at the boundary
-				core.Field{Key: "le", Value: nullableTextValue(wake.AtLocal)}, //nolint:misspell // internal key, translated at the boundary
-				core.Field{Key: "voir", Value: core.StringValue(wake.Show)},   //nolint:misspell // internal key, translated at the boundary
-			))
-		}
-		obj.Set("reveils_rates", core.ListValue(failed)) //nolint:misspell // internal key, translated at the boundary
-	}
-	if result.NoWakeChannel {
-		obj.Set("reveil_aucun", core.StringValue(tr.T("accueil.reveil_aucun"))) //nolint:misspell // internal key, translated at the boundary
-	}
+	obj.Set("mandats_actifs", welcomeMandatesValue(result.Mandates))                       //nolint:misspell // internal key, translated at the boundary
+	appendWelcomeWakeups(&obj, result, tr)
 	obj.Set("a_traiter", welcomeToHandleValue(result.ToHandle, tr)) //nolint:misspell // internal key, translated at the boundary
 	if result.Duplicates > 0 {
 		obj.Set("fiches_a_rapprocher", core.StringValue( //nolint:misspell // internal key, translated at the boundary
@@ -200,17 +166,7 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 		obj.Set("rythmes_reveil", core.ListValue(paces)) //nolint:misspell // internal key, translated at the boundary
 	}
 	obj.Set("styles_a_valider", core.IntValue(int64(result.StylesToValidate))) //nolint:misspell // internal key, translated at the boundary
-	uncertain := make([]core.Value, len(result.Uncertain))
-	for i, send := range result.Uncertain {
-		uncertain[i] = core.ObjectValue(core.NewOrderedObject(
-			core.Field{Key: "envoi", Value: core.IntValue(send.ID)}, //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "type", Value: core.StringValue(send.Type)},
-			core.Field{Key: "le", Value: nullableTextValue(send.AtLocal)},  //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "canal", Value: ptrIntValue(send.ChannelID)},   //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "message", Value: ptrIntValue(send.MessageID)}, //nolint:misspell // internal key, translated at the boundary
-		))
-	}
-	obj.Set("envois_incertains", core.ListValue(uncertain)) //nolint:misspell // internal key, translated at the boundary
+	obj.Set("envois_incertains", welcomeUncertainValue(result.Uncertain))      //nolint:misspell // internal key, translated at the boundary
 	obj.Set("recherche", core.StringValue(searchLineOf(native, tr)))
 	obj.Set("apprentissage", welcomeLearningValue(result.Learning, short))
 	preflight := make([]core.Value, 0, 8)
@@ -219,35 +175,7 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 	}
 	obj.Set("preflight", core.ListValue(preflight))
 	obj.Set("rappel_engagement", core.StringValue(tr.T("msg.preflight.commitment_reminder"))) //nolint:misspell // internal key, translated at the boundary
-	if short {
-		obj.Set("regles", core.IntValue(int64(len(result.Rules))))             //nolint:misspell // internal key, translated at the boundary
-		obj.Set("regles_a_trier", core.IntValue(int64(result.RulesToSort)))    //nolint:misspell // internal key, translated at the boundary
-		obj.Set("regles_suivi", core.IntValue(int64(len(result.FollowRules)))) //nolint:misspell // internal key, translated at the boundary
-		obj.Set("personnes_cles", core.IntValue(int64(result.KeyPeopleCount))) //nolint:misspell // internal key, translated at the boundary
-		obj.Set("suite", core.StringValue(tr.T("accueil.suite")))              //nolint:misspell // internal key, translated at the boundary
-		return core.ObjectValue(obj)
-	}
-	rules := make([]core.Value, len(result.Rules))
-	for i, rule := range result.Rules {
-		rules[i] = ruleLineValue(rule)
-	}
-	obj.Set("regles", core.ListValue(rules))                            //nolint:misspell // internal key, translated at the boundary
-	obj.Set("regles_a_trier", core.IntValue(int64(result.RulesToSort))) //nolint:misspell // internal key, translated at the boundary
-	people := make([]core.Value, len(result.KeyPeople))
-	for i, person := range result.KeyPeople {
-		people[i] = keyPersonValue(person)
-	}
-	obj.Set("personnes_cles", core.ListValue(people)) //nolint:misspell // internal key, translated at the boundary
-	follows := make([]core.Value, len(result.FollowRules))
-	for i, rule := range result.FollowRules {
-		follows[i] = core.ObjectValue(core.NewOrderedObject(
-			core.Field{Key: "id", Value: core.IntValue(rule.ID)},
-			core.Field{Key: "axe", Value: core.StringValue(rule.Axis)},      //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "cible", Value: nullableTextValue(rule.Target)}, //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "niveau", Value: core.StringValue(rule.Level)},  //nolint:misspell // internal key, translated at the boundary
-		))
-	}
-	obj.Set("regles_suivi", core.ListValue(follows)) //nolint:misspell // internal key, translated at the boundary
+	appendWelcomeDetails(&obj, result, short, tr)
 	return core.ObjectValue(obj)
 }
 

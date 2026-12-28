@@ -50,6 +50,11 @@ type WelcomeWakeup struct {
 	Acknowledged bool
 }
 
+type WelcomeOldWakeups struct {
+	Count       int
+	OldestLocal string
+}
+
 type WelcomeFailedWakeup struct {
 	ID      int64
 	Cause   string
@@ -89,6 +94,7 @@ type WelcomeResult struct {
 	AutoSuspended    bool
 	Mandates         []WelcomeMandate
 	OpenWakeups      []WelcomeWakeup
+	OldWakeups       *WelcomeOldWakeups
 	FailedWakeups    []WelcomeFailedWakeup
 	NoWakeChannel    bool
 	ToHandle         WelcomeToHandle
@@ -176,7 +182,7 @@ func (d *DB) welcomeCore(ctx context.Context, opts WelcomeOptions, tr *core.Tran
 		}
 		result.Mandates = mandates
 		result.NoWakeChannel = opts.NoWakeChannel
-		if err := d.welcomeWakeups(ctx, c, opts.Location, tr, result); err != nil {
+		if err := d.welcomeWakeups(ctx, c, opts.NowISO, opts.Location, tr, result); err != nil {
 			return err
 		}
 		styles, err := countWhere(ctx, c, welcomeStylesToValidateSQL)
@@ -323,7 +329,7 @@ var welcomeStylesToValidateSQL = "SELECT COUNT(*) AS n FROM style_titulaire WHER
 var welcomeUncertainSendsSQL = "SELECT id, type, le, canal_id, message_id FROM envoi WHERE simule=0 AND http IS NULL AND " +
 	"ref_message IS NULL AND " + unsealedSendCondition("envoi") + " ORDER BY id"
 
-func (d *DB) welcomeWakeups(ctx context.Context, c *sql.Conn, loc *time.Location, tr *core.Translator, result *WelcomeResult) error {
+func (d *DB) welcomeWakeups(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator, result *WelcomeResult) error {
 	rows, err := rowMap(ctx, c, welcomeOpenWakeupsSQL+" AND "+d.wakeupView.waiting("reveil")+" ORDER BY id")
 	if err != nil {
 		return err
@@ -331,13 +337,17 @@ func (d *DB) welcomeWakeups(ctx context.Context, c *sql.Conn, loc *time.Location
 	if err := d.showWakeupsOnConn(ctx, c, rows...); err != nil {
 		return err
 	}
+	keep, old := partitionWelcomeWakeupRows(rows, nowISO, loc)
+	result.OldWakeups = old
 	for _, row := range rows {
 		wake := WelcomeWakeup{
 			ID: mustInt(row, "id"), Cause: rowString(row, "motif"),
 			AtLocal:      localPtr(rowString(row, "le"), loc),
 			Acknowledged: textPtr(row, "pris_en_compte_le") != nil,
 		}
-		result.OpenWakeups = append(result.OpenWakeups, wake)
+		if keep[wake.ID] {
+			result.OpenWakeups = append(result.OpenWakeups, wake)
+		}
 		detail := ""
 		if text := textPtr(row, "detail"); text != nil {
 			detail = *text
@@ -350,6 +360,33 @@ func (d *DB) welcomeWakeups(ctx context.Context, c *sql.Conn, loc *time.Location
 		}
 	}
 	return nil
+}
+
+func partitionWelcomeWakeupRows(rows []map[string]any, nowISO string, loc *time.Location) (map[int64]bool, *WelcomeOldWakeups) {
+	candidates := make([]core.WelcomeWakeupCandidate, len(rows))
+	for i, row := range rows {
+		candidates[i] = core.WelcomeWakeupCandidate{
+			ID: mustInt(row, "id"), AtUTC: rowString(row, "le"),
+			AcknowledgedAt: rowString(row, "pris_en_compte_le"),
+		}
+	}
+	now, _ := core.ParseUTC(nowISO)
+	keptIDs, old := core.PartitionWelcomeWakeups(candidates, now)
+	keep := make(map[int64]bool, len(keptIDs))
+	for _, id := range keptIDs {
+		keep[id] = true
+	}
+	if old == nil {
+		return keep, nil
+	}
+	oldest := ""
+	if local := localPtr(old.OldestAt, loc); local != nil {
+		oldest = *local
+		if len(oldest) >= 10 {
+			oldest = oldest[:10]
+		}
+	}
+	return keep, &WelcomeOldWakeups{Count: old.Count, OldestLocal: oldest}
 }
 
 // signalFailed says whether a wake-up's signal failed. With no wake channel nothing is ever signalled, so only an

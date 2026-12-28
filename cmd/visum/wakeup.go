@@ -136,6 +136,7 @@ func wakeupList(native nativeRead, ctx context.Context, internal string, all boo
 	}
 	truncated := int64(len(items)) < total
 	values := make([]core.Value, len(items))
+	waitingToClose := 0
 	for i, item := range items {
 		entry := core.NewOrderedObject(
 			core.Field{Key: "id", Value: core.IntValue(item.Wakeup.ID)},
@@ -146,16 +147,25 @@ func wakeupList(native nativeRead, ctx context.Context, internal string, all boo
 			core.Field{Key: "suite", Value: nullableTextValue(item.Wakeup.FollowUp)},
 			core.Field{Key: "messages", Value: core.IntValue(item.Messages)},
 		)
+		if item.Wakeup.AcknowledgedAt != nil && item.Wakeup.FollowUp == nil {
+			entry.Set("waiting_to_close", core.BoolValue(true))
+			waitingToClose++
+		}
 		if item.Wakeup.ClientKey != nil {
 			entry.Set("client_key", core.StringValue(*item.Wakeup.ClientKey))
 		}
 		values[i] = core.ObjectValue(entry)
 	}
-	data := core.ObjectValue(core.NewOrderedObject(
+	obj := core.NewOrderedObject(
 		core.Field{Key: "reveils", Value: core.ListValue(values)},
 		core.Field{Key: "total", Value: core.IntValue(total)},
 		core.Field{Key: "tronque", Value: core.BoolValue(truncated)},
-	))
+	)
+	if waitingToClose > 0 {
+		obj.Set("waiting_to_close_note", core.StringValue(native.rt.tr.T("msg.services_etat.wakeup_list_to_close",
+			core.IntParam("n", int64(waitingToClose)))))
+	}
+	data := core.ObjectValue(obj)
 	warnings := []string{}
 	if truncated {
 		warnings = append(warnings, native.rt.tr.T("msg.coupure.list_truncated",

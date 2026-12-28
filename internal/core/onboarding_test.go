@@ -76,3 +76,51 @@ func TestEvaluateOnboardingVirginDatabase(t *testing.T) {
 		t.Fatal("an old virgin database prompts nothing")
 	}
 }
+
+func TestEvaluateOnboardingDeduplicatesStepsAcrossAccounts(t *testing.T) {
+	sources := []OnboardingSource{
+		{
+			Account: "acct-a", Connector: "m365", CommissionedAt: "2026-10-18T10:00:00Z",
+			Passes: 3, Messages: 20, InitialHistory: 10, PeopleToQualify: 5, GroupsToDecide: 2,
+		},
+		{
+			Account: "acct-b", Connector: "gmail", CommissionedAt: "2026-10-19T10:00:00Z",
+			Passes: 1, Messages: 10, InitialHistory: 5, PeopleToQualify: 3, GroupsToDecide: 0,
+		},
+		{
+			Account: "acct-c", Connector: "imap", CommissionedAt: "2026-10-19T12:00:00Z",
+			Passes: 0,
+		},
+	}
+	for _, lang := range []string{"en", "fr"} {
+		tr, err := NewTranslator(lang)
+		if err != nil {
+			t.Fatal(err)
+		}
+		block := EvaluateOnboarding(tr, sources, onboardingNow, "", OnboardingWindowDays)
+		if block == nil || len(block.Sources) != 3 {
+			t.Fatalf("%s: expected 3 pending sources, got %+v", lang, block)
+		}
+		if len(block.Lines) != 6 {
+			t.Fatalf("%s: expected 3 headers + 3 deduplicated steps, got %d:\n%s",
+				lang, len(block.Lines), strings.Join(block.Lines, "\n"))
+		}
+		joined := strings.Join(block.Lines, "\n")
+		for _, cmd := range []string{"message show ID", "person trust", "follow set"} {
+			if got := strings.Count(joined, cmd); got != 1 {
+				t.Errorf("%s: expected %q once, got %d:\n%s", lang, cmd, got, joined)
+			}
+		}
+		if !strings.Contains(block.Lines[3], "acct-a, acct-b") || strings.Contains(block.Lines[3], "acct-c") {
+			t.Errorf("%s: history step accounts: %q", lang, block.Lines[3])
+		}
+		if !strings.Contains(block.Lines[4], "8") || !strings.Contains(block.Lines[4], "acct-a, acct-b") ||
+			!strings.Contains(block.Lines[4], "person nature") {
+			t.Errorf("%s: qualify step: %q", lang, block.Lines[4])
+		}
+		if !strings.Contains(block.Lines[5], "2") || !strings.Contains(block.Lines[5], "acct-a") ||
+			strings.Contains(block.Lines[5], "acct-b") {
+			t.Errorf("%s: groups step: %q", lang, block.Lines[5])
+		}
+	}
+}
