@@ -66,7 +66,11 @@ func (d *DB) MessageSenderBackfill(ctx context.Context, in SenderBackfillInput) 
 				ChannelTitle: rowString(row, "titre"), FromOwner: mustInt(row, "de_titulaire") != 0,
 			})
 		}
-		plan, changes := core.SenderBackfillPlan(coreLines, sentRefs, in.Writes, "")
+		writes, err := unexplainedWriteJournalOnConn(ctx, c, in.Writes)
+		if err != nil {
+			return err
+		}
+		plan, changes := core.SenderBackfillPlan(coreLines, sentRefs, writes, "")
 		for _, change := range plan {
 			if _, err := d.updateOnConn(ctx, c, "message", change.ID, in.By, 0,
 				Field{Name: "emetteur", Value: change.Sender}); err != nil {
@@ -114,6 +118,44 @@ func sentRefsOnConn(ctx context.Context, c *sql.Conn) (map[string]bool, error) {
 		refs[rowString(row, "ref_message")] = true
 	}
 	return refs, nil
+}
+
+func unexplainedWriteJournalOnConn(ctx context.Context, c *sql.Conn, entries []core.WriteLogEntry) ([]core.WriteLogEntry, error) {
+	if len(entries) == 0 {
+		return entries, nil
+	}
+	tracedSends, err := loadTracedSendsOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return core.UnexplainedWriteJournal(entries, tracedSends), nil
+}
+
+func loadTracedSendsOnConn(ctx context.Context, c *sql.Conn) ([]core.TracedSend, error) {
+	rows, err := rowMap(ctx, c,
+		"SELECT e.le, COALESCE(e.ref_message, '') AS ref_message, "+
+			"COALESCE(c.titre, '') AS titre, COALESCE(c.ref_externe, '') AS ref_externe, "+
+			"COALESCE(c.systeme, '') AS systeme "+
+			"FROM envoi e JOIN canal c ON c.id=e.canal_id "+
+			"WHERE e.simule=0 AND e.type='message' AND COALESCE(c.systeme, '') IN ('m365', 'graph', '')")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]core.TracedSend, 0, len(rows))
+	for _, row := range rows {
+		at, err := core.ParseUTC(rowString(row, "le"))
+		if err != nil {
+			continue
+		}
+		out = append(out, core.TracedSend{
+			Instant:      at,
+			ChannelTitle: rowString(row, "titre"),
+			ChannelRef:   rowString(row, "ref_externe"),
+			Ref:          rowString(row, "ref_message"),
+			System:       rowString(row, "systeme"),
+		})
+	}
+	return out, nil
 }
 
 func senderCountsOnConn(ctx context.Context, c *sql.Conn) (core.OrderedObject, error) {

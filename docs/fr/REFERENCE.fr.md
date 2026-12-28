@@ -477,7 +477,7 @@ configurable via `[general] marque_defaut = marquee|ninja`), et chaque règle se
 titulaire. Une portée (`--channel`, `--channel-type`, `--person`, `--group`, `--topic`) ou une marque sans `--send` est refusée,
 jamais ignorée ; avec `--line`, elles s'écrivent dans la ligne.
 
-**Limite de `sender`** : Graph ne distingue pas l'auteur réel (tout message posté avec le jeton du titulaire est signé le nom du titulaire, agent compris). L'application ne reconnaît que ses propres envois (id Graph dans `send`), la marque « 🤖 Assistant » et, en présumé, les écritures listées dans `ecritures.log` ; un agent qui écrit sans trace ni marque reste vu comme `owner`.
+**Limite de `sender`** : Graph ne distingue pas l'auteur réel (tout message posté avec le jeton du titulaire est signé le nom du titulaire, agent compris). L'application ne reconnaît que ses propres envois (id Graph dans `send`), la marque « 🤖 Assistant » et, en présumé, les écritures non expliquées de `ecritures.log` (une ligne expliquée par un envoi tracé dont la référence est connue ne couvre que cet envoi et ne jette plus de doute sur les messages voisins du titulaire ; le doute demeure pour une ligne sans envoi tracé ou un envoi sans référence connue) ; un agent qui écrit sans trace ni marque reste vu comme `owner`.
 
 ### Mode socket (`visum serve`)
 

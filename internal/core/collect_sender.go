@@ -1,8 +1,10 @@
 package core
 
 import (
+	"cmp"
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -15,7 +17,8 @@ const (
 	AttachCreate     = "creer"    //nolint:misspell // attachment decision shared with Python
 	AttachUnknown    = "inconnu"  //nolint:misspell // attachment decision shared with Python
 
-	WriteJournalWindowSeconds = 180
+	WriteJournalWindowSeconds    = 180
+	WriteJournalSendMatchSeconds = 30
 )
 
 var (
@@ -27,6 +30,152 @@ type WriteLogEntry struct {
 	Instant time.Time
 	Type    string
 	Target  string
+}
+
+type TracedSend struct {
+	Instant      time.Time
+	ChannelTitle string
+	ChannelRef   string
+	Ref          string
+	System       string
+}
+
+func hasKnownSendRef(ref string) bool {
+	return ref != "" && ref != ManualSentReference
+}
+
+func isTeamsSendSystem(system string) bool {
+	return system == "" || system == m365Connector || system == "graph"
+}
+
+func normalizedWords(text string) map[string]bool {
+	words := map[string]bool{}
+	for _, w := range strings.Fields(NormalizeName(text)) {
+		if len(w) < 2 {
+			continue
+		}
+		words[w] = true
+	}
+	return words
+}
+
+func sameNormalizedWords(a, b string) bool {
+	wa, wb := normalizedWords(a), normalizedWords(b)
+	if len(wa) == 0 || len(wa) != len(wb) {
+		return false
+	}
+	for w := range wa {
+		if !wb[w] {
+			return false
+		}
+	}
+	return true
+}
+
+func writeEntryMatchesSend(entry WriteLogEntry, send TracedSend) bool {
+	if !isTeamsSendSystem(send.System) {
+		return false
+	}
+	target := strings.TrimSpace(entry.Target)
+	if send.ChannelRef != "" && target == strings.TrimSpace(send.ChannelRef) {
+		return true
+	}
+	title := strings.TrimSpace(send.ChannelTitle)
+	if title == "" {
+		return false
+	}
+	if target == title {
+		return true
+	}
+	return sameNormalizedWords(target, title)
+}
+
+type writeSendMatch struct {
+	entryIdx int
+	sendIdx  int
+	delta    float64
+}
+
+func partitionTracedSends(sends []TracedSend) (known, unknown []TracedSend) {
+	known = make([]TracedSend, 0, len(sends))
+	for _, s := range sends {
+		if !isTeamsSendSystem(s.System) || s.Instant.IsZero() {
+			continue
+		}
+		if hasKnownSendRef(s.Ref) {
+			known = append(known, s)
+		} else {
+			unknown = append(unknown, s)
+		}
+	}
+	return known, unknown
+}
+
+func blockedJournalEntries(entries []WriteLogEntry, unknown []TracedSend, limit float64) []bool {
+	blocked := make([]bool, len(entries))
+	for i, e := range entries {
+		for _, s := range unknown {
+			if math.Abs(e.Instant.Sub(s.Instant).Seconds()) <= limit && writeEntryMatchesSend(e, s) {
+				blocked[i] = true
+				break
+			}
+		}
+	}
+	return blocked
+}
+
+func matchKnownJournalEntries(entries []WriteLogEntry, known []TracedSend, blocked []bool, limit float64) []bool {
+	pairs := []writeSendMatch{}
+	for i, e := range entries {
+		if blocked[i] {
+			continue
+		}
+		for j, s := range known {
+			delta := math.Abs(e.Instant.Sub(s.Instant).Seconds())
+			if delta <= limit && writeEntryMatchesSend(e, s) {
+				pairs = append(pairs, writeSendMatch{entryIdx: i, sendIdx: j, delta: delta})
+			}
+		}
+	}
+	slices.SortFunc(pairs, func(a, b writeSendMatch) int {
+		if c := cmp.Compare(a.delta, b.delta); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(a.entryIdx, b.entryIdx); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.sendIdx, b.sendIdx)
+	})
+	explained := make([]bool, len(entries))
+	usedSend := make([]bool, len(known))
+	for _, p := range pairs {
+		if explained[p.entryIdx] || usedSend[p.sendIdx] {
+			continue
+		}
+		explained[p.entryIdx] = true
+		usedSend[p.sendIdx] = true
+	}
+	return explained
+}
+
+func UnexplainedWriteJournal(entries []WriteLogEntry, sends []TracedSend) []WriteLogEntry {
+	if len(entries) == 0 || len(sends) == 0 {
+		return entries
+	}
+	known, unknown := partitionTracedSends(sends)
+	if len(known) == 0 {
+		return entries
+	}
+	limit := float64(WriteJournalSendMatchSeconds)
+	blocked := blockedJournalEntries(entries, unknown, limit)
+	explained := matchKnownJournalEntries(entries, known, blocked, limit)
+	out := make([]WriteLogEntry, 0, len(entries))
+	for i, e := range entries {
+		if !explained[i] {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // Unreadable lines are skipped on purpose, so one bad line never fails the collection.

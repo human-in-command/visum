@@ -3,6 +3,7 @@ package core
 import (
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestParseWriteJournalAndDecideMessageSender(t *testing.T) {
@@ -231,5 +232,97 @@ func TestMatchChannelMember(t *testing.T) {
 	}
 	if m := MatchChannelMember(rows, SourcePerson{Name: "No Mail", Mail: "other@example.com"}); m != nil {
 		t.Fatalf("mail-bearing member must not match name-only row: got %+v", m)
+	}
+}
+
+func TestUnexplainedWriteJournalAndDecideMessageSender(t *testing.T) {
+	t0 := time.Date(2026, 10, 16, 9, 58, 0, 0, time.UTC)
+	entryAlpha := ParseWriteJournal("2026-10-16 09:58:00Z\tteams-chat\tProject Alpha\n")
+	ownerAfter := SourceMessage{Ref: "m-owner", FromOwner: true, Body: "quick follow-up", ReceivedAt: "2026-10-16T09:59:30Z"}
+	sentMsg := SourceMessage{Ref: "m-sent", FromOwner: true, Body: "agent reply", ReceivedAt: "2026-10-16T09:58:00Z"}
+	sentRefs := map[string]bool{"m-sent": true}
+
+	knownAlpha := TracedSend{Instant: t0, ChannelTitle: "Project Alpha", Ref: "m-sent", System: "m365"}
+	if unexplained := UnexplainedWriteJournal(entryAlpha, []TracedSend{knownAlpha}); len(unexplained) != 0 {
+		t.Fatalf("known send must explain its journal line, got %+v", unexplained)
+	} else {
+		if got := DecideMessageSender(sentMsg, sentRefs, "", unexplained, "Project Alpha"); got != SenderAgent {
+			t.Errorf("traced sent message: got %q, want %q", got, SenderAgent)
+		}
+		if got := DecideMessageSender(ownerAfter, sentRefs, "", unexplained, "Project Alpha"); got != SenderOwner {
+			t.Errorf("owner message after known send: got %q, want %q", got, SenderOwner)
+		}
+	}
+
+	if unexplained := UnexplainedWriteJournal(entryAlpha, nil); len(unexplained) != 1 {
+		t.Fatalf("journal line without send must stay unexplained, got %+v", unexplained)
+	} else if got := DecideMessageSender(ownerAfter, sentRefs, "", unexplained, "Project Alpha"); got != SenderPresumedAgent {
+		t.Errorf("owner message after external write: got %q, want %q", got, SenderPresumedAgent)
+	}
+
+	for _, tc := range []struct {
+		name string
+		send TracedSend
+	}{
+		{"empty ref", TracedSend{Instant: t0, ChannelTitle: "Project Alpha", Ref: "", System: "m365"}},
+		{"manual ref", TracedSend{Instant: t0, ChannelTitle: "Project Alpha", Ref: ManualSentReference, System: "m365"}},
+		{"other connector", TracedSend{Instant: t0, ChannelTitle: "Project Alpha", Ref: "m-sent", System: "whatsapp"}},
+		{"partial longer title", TracedSend{Instant: t0, ChannelTitle: "Sync Project Alpha", Ref: "m-sent", System: "m365"}},
+		{"outside 30s window", TracedSend{Instant: t0.Add(31 * time.Second), ChannelTitle: "Project Alpha", Ref: "m-sent", System: "m365"}},
+	} {
+		if unexplained := UnexplainedWriteJournal(entryAlpha, []TracedSend{tc.send}); len(unexplained) != 1 {
+			t.Errorf("%s: journal line must remain unexplained, got %+v", tc.name, unexplained)
+		}
+	}
+
+	atBoundary := TracedSend{Instant: t0.Add(30 * time.Second), ChannelTitle: "Project Alpha", Ref: "m-sent", System: "m365"}
+	if unexplained := UnexplainedWriteJournal(entryAlpha, []TracedSend{atBoundary}); len(unexplained) != 0 {
+		t.Errorf("send at 30s boundary must explain journal line, got %+v", unexplained)
+	}
+
+	twoLines := ParseWriteJournal("" +
+		"2026-10-16 09:58:00Z\tteams-chat\tProject Alpha\n" +
+		"2026-10-16 09:58:10Z\tteams-chat\tProject Alpha\n")
+	if unexplained := UnexplainedWriteJournal(twoLines, []TracedSend{knownAlpha}); len(unexplained) != 1 || !unexplained[0].Instant.Equal(t0.Add(10*time.Second)) {
+		t.Errorf("one known send must explain only one of two close lines, got %+v", unexplained)
+	}
+	twoKnown := []TracedSend{knownAlpha, {Instant: t0.Add(10 * time.Second), ChannelTitle: "Project Alpha", Ref: "m-sent-2", System: "m365"}}
+	if unexplained := UnexplainedWriteJournal(twoLines, twoKnown); len(unexplained) != 0 {
+		t.Errorf("two known sends must explain two matching lines, got %+v", unexplained)
+	}
+
+	midLine := ParseWriteJournal("2026-10-16 09:58:05Z\tteams-chat\tProject Alpha\n")
+	mixedSends := []TracedSend{
+		knownAlpha,
+		{Instant: t0.Add(10 * time.Second), ChannelTitle: "Project Alpha", Ref: "", System: "m365"},
+	}
+	if unexplained := UnexplainedWriteJournal(midLine, mixedSends); len(unexplained) != 1 {
+		t.Errorf("unknown send in window must preserve doubt even alongside a known send, got %+v", unexplained)
+	}
+
+	reordered := ParseWriteJournal("2026-10-16 09:58:00Z\tteams-chat\tAlice Martin, Bob Smith\n")
+	if unexplained := UnexplainedWriteJournal(reordered, []TracedSend{
+		{Instant: t0, ChannelTitle: "Bob Smith, Alice Martin", Ref: "m-1", System: "m365"},
+	}); len(unexplained) != 0 {
+		t.Errorf("reordered participant names must match, got %+v", unexplained)
+	}
+
+	byRef := ParseWriteJournal("2026-10-16 09:58:00Z\tteams-chat\t19:chat-abc@thread.v2\n")
+	if unexplained := UnexplainedWriteJournal(byRef, []TracedSend{
+		{Instant: t0, ChannelRef: "19:chat-abc@thread.v2", Ref: "m-1", System: "m365"},
+	}); len(unexplained) != 0 {
+		t.Errorf("exact channel ref must match untitled chat, got %+v", unexplained)
+	}
+
+	autoOps := ParseWriteJournal("2026-10-16 09:58:00Z\tteams-canal-auto\tCanal automatique — Ops\n") //nolint:misspell // legacy French prefix tested intentionally
+	if unexplained := UnexplainedWriteJournal(autoOps, []TracedSend{
+		{Instant: t0, ChannelTitle: "Canal automatique — Ops", Ref: "m-auto", System: "m365"}, //nolint:misspell // legacy French prefix tested intentionally
+	}); len(unexplained) != 0 {
+		t.Errorf("matching teams-canal-auto send must explain its line, got %+v", unexplained)
+	}
+	if unexplained := UnexplainedWriteJournal(autoOps, []TracedSend{
+		{Instant: t0, ChannelTitle: "Canal automatique — Finance", Ref: "m-other-auto", System: "m365"}, //nolint:misspell // legacy French prefix tested intentionally
+	}); len(unexplained) != 1 {
+		t.Errorf("different teams-canal-auto channel must not explain another auto channel line, got %+v", unexplained)
 	}
 }

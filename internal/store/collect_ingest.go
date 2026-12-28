@@ -334,6 +334,10 @@ func (d *DB) newIngestBatch(ctx context.Context, c *sql.Conn,
 	if err != nil {
 		return nil, err
 	}
+	writeJournal, err := unexplainedWriteJournalOnConn(ctx, c, opts.WriteJournal)
+	if err != nil {
+		return nil, err
+	}
 	ownerAddrs, ownerAddrSet := normalizeOwnerAddresses(opts.OwnerAddresses)
 	ownerPhoneSet := normalizeOwnerPhones(opts.OwnerPhones, opts.DefaultCountryCode)
 	sealed, err := loadSealedPersonsOnConn(ctx, c)
@@ -361,7 +365,7 @@ func (d *DB) newIngestBatch(ctx context.Context, c *sql.Conn,
 		socialNetwork:      opts.SocialNetwork,
 		defaultCountryCode: opts.DefaultCountryCode,
 		defaultMark:        opts.DefaultMark,
-		writeJournal:       opts.WriteJournal,
+		writeJournal:       writeJournal,
 		loc:                loc,
 		workingDays:        opts.WorkingDays,
 		tr:                 ruleTranslator(opts.Translator),

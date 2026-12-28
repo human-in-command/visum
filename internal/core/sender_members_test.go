@@ -3,6 +3,7 @@ package core
 import (
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestSenderBackfillPlanSetsTheUnsetAndCorrectsTheSent(t *testing.T) {
@@ -104,5 +105,42 @@ func TestMemberFallbackReasonsCoverEveryFallbackRefusal(t *testing.T) {
 	}
 	if len(MemberFallbackReasons) != len(reasons) {
 		t.Fatalf("MemberFallbackReasons: unknown extra codes: %+v", MemberFallbackReasons)
+	}
+}
+
+func TestSenderBackfillPlanWithUnexplainedWriteJournal(t *testing.T) {
+	t0 := time.Date(2026, 10, 16, 9, 58, 0, 0, time.UTC)
+	rawWrites := ParseWriteJournal("" +
+		"2026-10-16 09:58:00Z\tteams-chat\tProject Alpha\n" +
+		"2026-10-16 09:58:00Z\tteams-chat\tProject Beta\n")
+	sends := []TracedSend{
+		{Instant: t0, ChannelTitle: "Project Alpha", Ref: "m-sent", System: "m365"},
+		{Instant: t0, ChannelTitle: "Project Beta", Ref: "", System: "m365"},
+	}
+	writes := UnexplainedWriteJournal(rawWrites, sends)
+	sent := map[string]bool{"m-sent": true}
+	lines := []SenderBackfillLine{
+		{ID: 1, Ref: "m-alpha-owner", Sender: "", SenderSet: false, Body: "Owner note after known send.",
+			ReceivedAt: "2026-10-16T09:58:30Z", ChannelTitle: "Project Alpha", FromOwner: true},
+		{ID: 2, Ref: "m-beta-doubt", Sender: "", SenderSet: false, Body: "Owner note after unknown-ref send.",
+			ReceivedAt: "2026-10-16T09:58:30Z", ChannelTitle: "Project Beta", FromOwner: true},
+		{ID: 3, Ref: "m-already-presumed", Sender: SenderPresumedAgent, SenderSet: true, Body: "Already stored.",
+			ReceivedAt: "2026-10-16T09:58:40Z", ChannelTitle: "Project Alpha", FromOwner: true},
+		{ID: 4, Ref: "m-hand-owner", Sender: SenderOwner, SenderSet: true, Body: "Set by hand.",
+			ReceivedAt: "2026-10-16T09:58:45Z", ChannelTitle: "Project Beta", FromOwner: true},
+	}
+	plan, changes := SenderBackfillPlan(lines, sent, writes, "")
+	wantPlan := []SenderBackfillChange{
+		{ID: 1, Sender: SenderOwner},
+		{ID: 2, Sender: SenderPresumedAgent},
+	}
+	if !reflect.DeepEqual(plan, wantPlan) {
+		t.Fatalf("SenderBackfillPlan plan: got %+v, want %+v", plan, wantPlan)
+	}
+	wantChanges := map[string]int64{
+		SenderOwner: 1, SenderAgent: 0, SenderPresumedAgent: 1, SenderOther: 0,
+	}
+	if !reflect.DeepEqual(changes, wantChanges) {
+		t.Fatalf("SenderBackfillPlan changes: got %+v, want %+v", changes, wantChanges)
 	}
 }
