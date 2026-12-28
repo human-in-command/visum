@@ -39,12 +39,14 @@ func (d *DB) welcomeReview(ctx context.Context, opts WelcomeOptions, result *Wel
 			result.Review.MailFieldsMissing = int(mustInt(mails[0], "n"))
 		}
 		mandates, err := rowMap(ctx, c,
-			"SELECT id FROM mandat WHERE etat='actif' AND (expire_le IS NULL OR expire_le<=?) ORDER BY id", opts.NowISO)
+			"SELECT id, client_key_id FROM mandat WHERE etat='actif' AND (expire_le IS NULL OR expire_le<=?) ORDER BY id",
+			opts.NowISO)
 		if err != nil {
 			return fmt.Errorf("read the mandates to review: %w", err)
 		}
-		result.Review.MandatesToVerify = make([]int64, 0, len(mandates))
-		for _, row := range mandates {
+		seen := d.seenMandates(mandates)
+		result.Review.MandatesToVerify = make([]int64, 0, len(seen))
+		for _, row := range seen {
 			result.Review.MandatesToVerify = append(result.Review.MandatesToVerify, mustInt(row, "id"))
 		}
 		dismissed, err := d.reviewDismissalsOnConn(ctx, c)
