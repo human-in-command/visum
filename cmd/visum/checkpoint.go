@@ -161,7 +161,12 @@ func refuseSharedCursor(native nativeRead) error {
 	if native.db.Reach() == nil {
 		return requireClass(native.rt, native.clientKey, "checkpoint close (shared)", core.ClassDraft)
 	}
-	return core.OutsideReachError(native.rt.tr.T("msg.client_key.checkpoint_own_only"))
+	refusal := core.OutsideReachError(native.rt.tr.T("msg.client_key.checkpoint_own_only"))
+	if native.clientKey != nil {
+		refusal.Fix = native.rt.tr.T("msg.client_key.checkpoint_subscribe_fix",
+			core.IntParam("id", native.clientKey.ID), core.StringParam("prog", native.rt.prog))
+	}
+	return refusal
 }
 
 // A key with a reach sees the schedules of its reach only.

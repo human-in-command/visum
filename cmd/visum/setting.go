@@ -154,15 +154,19 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	}
 	defer func() { _ = db.Close() }()
 	servedBySocket, peerUID := servedIdentity(os.Getenv)
-	keyRec, gerr := enforceClientKeyGate(ctx, db, rt.conf, "setting",
-		resolvePresentedClientKey(parsed.globals.clientKey, os.Getenv), servedBySocket)
+	presentedKey := resolvePresentedClientKey(parsed.globals.clientKey, os.Getenv)
+	keyRec, gerr := enforceClientKeyGate(ctx, db, rt.conf, "setting", presentedKey, servedBySocket)
 	if gerr == nil {
 		gerr = authorizeClientKey(ctx, db, rt, keyRec, public) // no setting leaf is reach-aware
 	}
 	sayConfWarnings(internal, confWarningsAfterGate(rt.confWarnings, gerr), stderr)
 	if gerr != nil {
 		// client_key_required, client_key_invalid, outside_reach and role_refused keep their code and exit code
-		return writeFailure(internal, nativeFailure(gerr), now, rt.loc, rt.tr, wantJSON, stdout, stderr)
+		failure := nativeFailure(gerr)
+		if !servedBySocket && presentedKey == "" {
+			failure = ownerTerminalKeyFix(rt, failure)
+		}
+		return writeFailure(internal, failure, now, rt.loc, rt.tr, wantJSON, stdout, stderr)
 	}
 	db.SetCaller(auditCallerOf(keyRec, peerUID))
 

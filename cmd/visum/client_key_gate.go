@@ -153,6 +153,18 @@ func requireClass(rt runtimeConfig, rec *store.ClientKeyRecord, shown string, cl
 	})
 }
 
+func ownerTerminalKeyFix(rt runtimeConfig, failure core.Failure) core.Failure {
+	block := failure.Block()
+	if block.Code != "client_key_required" {
+		return failure
+	}
+	fix := rt.tr.T("msg.client_key.owner_recovery_fix", core.StringParam("prog", rt.prog))
+	if block.Fix != nil {
+		fix = *block.Fix + "; " + fix
+	}
+	return &core.AppError{Code: block.Code, Reason: block.Reason, Fix: fix}
+}
+
 // For historique.appelant: the key and its hash never appear.
 func auditCallerOf(rec *store.ClientKeyRecord, peerUID string) string {
 	label, prefix := "", ""
