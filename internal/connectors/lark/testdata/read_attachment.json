@@ -1,0 +1,34 @@
+[
+  {
+    "method": "GET",
+    "url": "https://open.larksuite.com/open-apis/im/v1/messages/om_file_1",
+    "status": 200,
+    "header": {"Content-Type": "application/json"},
+    "json": {
+      "code": 0,
+      "msg": "success",
+      "data": {
+        "items": [
+          {
+            "message_id": "om_file_1",
+            "chat_id": "oc_chat_p2p_1",
+            "msg_type": "file",
+            "create_time": "1768468200000",
+            "sender": {"id": "ou_nadia_1", "id_type": "open_id", "sender_type": "user"},
+            "body": {"content": "{\"file_key\":\"file_v3_1\",\"file_name\":\"report.pdf\"}"}
+          }
+        ]
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://open.larksuite.com/open-apis/im/v1/messages/om_file_1/resources/file_v3_1?type=file",
+    "status": 200,
+    "header": {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": "attachment; filename=\"report.pdf\""
+    },
+    "text": "synthetic-pdf-bytes"
+  }
+]

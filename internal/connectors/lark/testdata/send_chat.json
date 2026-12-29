@@ -1,0 +1,22 @@
+[
+  {
+    "method": "POST",
+    "url": "https://open.larksuite.com/open-apis/im/v1/messages?receive_id_type=chat_id",
+    "request_json": {
+      "receive_id": "oc_chat_p2p_1",
+      "msg_type": "text",
+      "content": "{\"text\":\"Hello from Visum\"}",
+      "uuid": "visum-PF-1-a23d4b44f5ccef1345be"
+    },
+    "status": 200,
+    "header": {"Content-Type": "application/json"},
+    "json": {
+      "code": 0,
+      "msg": "success",
+      "data": {
+        "message_id": "om_sent_1"
+      }
+    },
+    "commits": true
+  }
+]

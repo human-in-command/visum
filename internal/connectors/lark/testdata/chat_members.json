@@ -1,0 +1,20 @@
+[
+  {
+    "method": "GET",
+    "url": "https://open.larksuite.com/open-apis/im/v1/chats/oc_chat_grp_1/members?member_id_type=open_id&page_size=100",
+    "status": 200,
+    "header": {"Content-Type": "application/json"},
+    "json": {
+      "code": 0,
+      "msg": "success",
+      "data": {
+        "items": [
+          {"member_id": "ou_owner_1", "member_id_type": "open_id", "name": "Camille Demo"},
+          {"member_id": "ou_alex_1", "member_id_type": "open_id", "name": "Alex Essai"}
+        ],
+        "page_token": "",
+        "has_more": false
+      }
+    }
+  }
+]

@@ -1,0 +1,20 @@
+[
+  {
+    "method": "GET",
+    "url": "https://open.larksuite.com/open-apis/im/v1/chats?page_size=100",
+    "status": 200,
+    "header": {"Content-Type": "application/json"},
+    "json": {
+      "code": 0,
+      "msg": "success",
+      "data": {
+        "items": [
+          {"chat_id": "oc_chat_p2p_1", "name": "Nadia Essai", "chat_mode": "p2p"},
+          {"chat_id": "oc_chat_grp_1", "name": "Project Alpha", "chat_mode": "group"}
+        ],
+        "page_token": "",
+        "has_more": false
+      }
+    }
+  }
+]

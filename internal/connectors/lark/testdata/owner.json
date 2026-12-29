@@ -1,0 +1,18 @@
+[
+  {
+    "method": "GET",
+    "url": "https://open.larksuite.com/open-apis/authen/v1/user_info",
+    "status": 200,
+    "header": {"Content-Type": "application/json"},
+    "json": {
+      "code": 0,
+      "msg": "success",
+      "data": {
+        "name": "Camille Demo",
+        "en_name": "Camille Demo",
+        "open_id": "ou_owner_1",
+        "email": "camille.demo@example.test"
+      }
+    }
+  }
+]

@@ -1,0 +1,102 @@
+[
+  {
+    "method": "GET",
+    "url": "https://open.larksuite.com/open-apis/authen/v1/user_info",
+    "status": 200,
+    "header": {"Content-Type": "application/json"},
+    "json": {
+      "code": 0,
+      "msg": "success",
+      "data": {
+        "name": "Camille Demo",
+        "open_id": "ou_owner_1",
+        "email": "camille.demo@example.test"
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://open.larksuite.com/open-apis/im/v1/chats?page_size=100",
+    "status": 200,
+    "header": {"Content-Type": "application/json"},
+    "json": {
+      "code": 0,
+      "msg": "success",
+      "data": {
+        "items": [
+          {
+            "chat_id": "oc_chat_p2p_1",
+            "name": "Nadia Essai",
+            "chat_mode": "p2p"
+          },
+          {
+            "chat_id": "oc_chat_grp_1",
+            "name": "Project Alpha",
+            "chat_mode": "group"
+          }
+        ],
+        "page_token": "",
+        "has_more": false
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://open.larksuite.com/open-apis/im/v1/messages?container_id=oc_chat_p2p_1&container_id_type=chat&page_size=50&sort_type=ByCreateTimeDesc",
+    "status": 200,
+    "header": {"Content-Type": "application/json"},
+    "json": {
+      "code": 0,
+      "msg": "success",
+      "data": {
+        "items": [
+          {
+            "message_id": "om_p2p_2",
+            "chat_id": "oc_chat_p2p_1",
+            "msg_type": "text",
+            "create_time": "1768468200000",
+            "sender": {"id": "ou_owner_1", "id_type": "open_id", "sender_type": "user"},
+            "body": {"content": "{\"text\":\"Sounds good\"}"}
+          },
+          {
+            "message_id": "om_p2p_1",
+            "chat_id": "oc_chat_p2p_1",
+            "msg_type": "text",
+            "create_time": "1768467600000",
+            "sender": {"id": "ou_nadia_1", "id_type": "open_id", "sender_type": "user"},
+            "body": {"content": "{\"text\":\"Ready for review?\"}"}
+          }
+        ],
+        "page_token": "",
+        "has_more": false
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://open.larksuite.com/open-apis/im/v1/messages?container_id=oc_chat_grp_1&container_id_type=chat&page_size=50&sort_type=ByCreateTimeDesc",
+    "status": 200,
+    "header": {"Content-Type": "application/json"},
+    "json": {
+      "code": 0,
+      "msg": "success",
+      "data": {
+        "items": [
+          {
+            "message_id": "om_grp_1",
+            "chat_id": "oc_chat_grp_1",
+            "msg_type": "text",
+            "create_time": "1768467900000",
+            "sender": {"id": "ou_alex_1", "id_type": "open_id", "sender_type": "user"},
+            "body": {"content": "{\"text\":\"@_user_1 please check the spec\"}"},
+            "mentions": [
+              {"key": "@_user_1", "id": "ou_owner_1", "id_type": "open_id", "name": "Camille Demo"}
+            ]
+          }
+        ],
+        "page_token": "",
+        "has_more": false
+      }
+    }
+  }
+]

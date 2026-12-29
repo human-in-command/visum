@@ -1,0 +1,64 @@
+[
+  {
+    "method": "GET",
+    "url": "https://open.larksuite.com/open-apis/authen/v1/user_info",
+    "status": 200,
+    "header": {"Content-Type": "application/json"},
+    "json": {
+      "code": 0,
+      "msg": "success",
+      "data": {
+        "name": "Camille Demo",
+        "open_id": "ou_owner_1",
+        "email": "camille.demo@example.test"
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://open.larksuite.com/open-apis/im/v1/chats/oc_chat_grp_1",
+    "status": 200,
+    "header": {"Content-Type": "application/json"},
+    "json": {
+      "code": 0,
+      "msg": "success",
+      "data": {
+        "chat_id": "oc_chat_grp_1",
+        "name": "Project Alpha",
+        "chat_mode": "group"
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://open.larksuite.com/open-apis/im/v1/messages?container_id=oc_chat_grp_1&container_id_type=chat&end_time=1768467600&page_size=50&sort_type=ByCreateTimeDesc",
+    "status": 200,
+    "header": {"Content-Type": "application/json"},
+    "json": {
+      "code": 0,
+      "msg": "success",
+      "data": {
+        "items": [
+          {
+            "message_id": "om_hist_2",
+            "chat_id": "oc_chat_grp_1",
+            "msg_type": "text",
+            "create_time": "1768465800000",
+            "sender": {"id": "ou_alex_1", "id_type": "open_id", "sender_type": "user"},
+            "body": {"content": "{\"text\":\"Earlier update\"}"}
+          },
+          {
+            "message_id": "om_hist_1",
+            "chat_id": "oc_chat_grp_1",
+            "msg_type": "text",
+            "create_time": "1768464000000",
+            "sender": {"id": "ou_owner_1", "id_type": "open_id", "sender_type": "user"},
+            "body": {"content": "{\"text\":\"Kickoff note\"}"}
+          }
+        ],
+        "page_token": "tok_hist_2",
+        "has_more": true
+      }
+    }
+  }
+]

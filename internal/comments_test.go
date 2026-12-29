@@ -26,6 +26,7 @@ var commentCeilings = map[string]int{
 	"internal/connectors/gmail":                    36,
 	"internal/connectors/gmessages":                35,
 	"internal/connectors/imap":                     53,
+	"internal/connectors/lark":                     14,
 	"internal/connectors/m365":                     208,
 	"internal/connectors/notifier":                 15,
 	"internal/connectors/router":                   12,
