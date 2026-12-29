@@ -16,6 +16,7 @@ A test keeps this table equal to the connector table of the code.
 | `sms_gateway` | SMS gateway | [SMS](../docs/guides/SMS_CONNECTOR.md) |
 | `whatsapp` | WhatsApp (GOWA) | [WhatsApp](../docs/guides/WHATSAPP_CONNECTOR.md) |
 | `gmessages` | Google Messages | [Google Messages](../docs/guides/GMESSAGES_CONNECTOR.md) |
+| `lark` | Lark (Feishu) | [Lark (Feishu)](../docs/guides/LARK_CONNECTOR.md) |
 | `demo` | demo | `visum demo`: calls nothing, sends nothing, stores no secret |
 
 ## Rules

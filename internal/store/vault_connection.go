@@ -96,6 +96,8 @@ func (d *DB) ConnectionState(ctx context.Context, provider, account, defaultCoun
 		return d.m365ConnectionState(ctx, account, now, tr, loc)
 	case core.StateGmail:
 		return d.gmailConnectionState(ctx, account, now, tr, loc)
+	case core.StateLark:
+		return d.larkConnectionState(ctx, account, now, tr, loc)
 	case core.StateIMAP:
 		return d.imapConnectionState(ctx, account, tr)
 	case core.StateSMS:
@@ -155,6 +157,31 @@ func (d *DB) gmailConnectionState(ctx context.Context, account string, now time.
 		Err:           rights.Err,
 		Send:          send,
 		Settings:      MaskedKeys(appRaw),
+	}, nil
+}
+
+func (d *DB) larkConnectionState(ctx context.Context, account string, now time.Time,
+	tr *core.Translator, loc *time.Location) (*ConnectionStateResult, error) {
+	rights, _, _ := d.tokenRightsForAccount(ctx, "lark", account, now, tr, loc)
+	appRaw, err := NewVault(d, account).Read(ctx, "lark", "app")
+	if err != nil {
+		return nil, err
+	}
+	settings, _ := normalizeAppSettings(appRaw)
+	send := "brouillon" //nolint:misspell // stored internal send mode, shared with Python
+	if strings.EqualFold(strings.TrimSpace(settings["ENVOI"]), "direct") {
+		send = "direct"
+	}
+	valid := rights.Valid != nil && *rights.Valid
+	return &ConnectionStateResult{
+		Provider:  "lark",
+		Kind:      "lark",
+		Valid:     valid,
+		ExpiresAt: rights.ExpiresAt,
+		Scopes:    rights.Scopes,
+		Err:       rights.Err,
+		Send:      send,
+		Settings:  MaskedKeys(appRaw),
 	}, nil
 }
 

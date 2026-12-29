@@ -9,6 +9,7 @@ import (
 	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/gmessages"
 	"github.com/human-in-command/visum/internal/connectors/imap"
+	"github.com/human-in-command/visum/internal/connectors/lark"
 	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/connectors/smsgateway"
 	"github.com/human-in-command/visum/internal/connectors/whatsapp"
@@ -16,7 +17,7 @@ import (
 )
 
 func TestRoutedSendConnectorsMatchPythonSendByChannel(t *testing.T) {
-	want := []string{gmessages.Name, smsgateway.Name, whatsapp.Name}
+	want := []string{gmessages.Name, lark.Name, smsgateway.Name, whatsapp.Name}
 	if !slices.Equal(routedSendConnectors, want) {
 		t.Fatalf("routedSendConnectors = %v, want %v", routedSendConnectors, want)
 	}

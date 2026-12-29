@@ -85,8 +85,11 @@ func (d *DB) tokenRightsForAccount(ctx context.Context, provider, account string
 	}
 	if token == nil {
 		key := "msg.m365_auth.not_connected"
-		if provider == "gmail" {
+		switch provider {
+		case "gmail":
 			key = "msg.gmail_auth.not_connected"
+		case "lark":
+			key = "msg.lark.not_connected"
 		}
 		text := tr.M(key)
 		valid := false
@@ -117,8 +120,11 @@ func (d *DB) tokenRightsForAccount(ctx context.Context, provider, account string
 		if access != "" {
 			key = "msg.m365_auth.token_expired"
 		}
-		if provider == "gmail" {
+		switch provider {
+		case "gmail":
 			key = "msg.gmail_auth.expired_no_refresh"
+		case "lark":
+			key = "msg.lark.expired_no_refresh"
 		}
 		text := tr.T(key)
 		rights.Err = &text
@@ -238,7 +244,7 @@ func (d *DB) ConnectorRights(ctx context.Context, provider string, now time.Time
 	case core.StateDemo:
 		valid := true
 		return ConnectorRights{Valid: &valid, Scopes: []string{}}, false
-	case core.StateM365, core.StateGmail:
+	case core.StateM365, core.StateGmail, core.StateLark:
 		return d.tokenRights(ctx, provider, now, tr, loc)
 	case core.StateIMAP, core.StateSMS, core.StateBridge:
 		return d.appRights(ctx, provider, tr)

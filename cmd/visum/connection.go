@@ -11,6 +11,7 @@ import (
 
 	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/connectors/gmail"
+	"github.com/human-in-command/visum/internal/connectors/lark"
 	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/platform"
@@ -210,6 +211,8 @@ func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leaf
 		switch provider {
 		case gmail.Name:
 			return connectionGmailSignIn(ctx, native, internal, target, wantJSON, stdout, stderr)
+		case lark.Name:
+			return connectionLarkSignIn(ctx, native, internal, target, wantJSON, stdout, stderr)
 		case m365.Name:
 			return connectionM365SignIn(ctx, native, internal, target, wantJSON, stdout, stderr)
 		}
@@ -244,7 +247,7 @@ func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leaf
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
 }
 
-type gmailSignInConnector interface {
+type pasteSignInConnector interface {
 	SignInWithPaste(ctx context.Context, show func(line string), pasted <-chan string) (core.ConnectorRights, error)
 }
 
@@ -255,7 +258,7 @@ func connectionGmailSignIn(ctx context.Context, native nativeRead, internal stri
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	signer, ok := conn.(gmailSignInConnector)
+	signer, ok := conn.(pasteSignInConnector)
 	if !ok {
 		return writeAppFailure(native, internal, capabilityMissingError(native.rt.tr, gmail.Name, "connexion"), //nolint:misspell // capability key
 			wantJSON, stdout, stderr)
@@ -277,6 +280,26 @@ func connectionGmailSignIn(ctx context.Context, native nativeRead, internal stri
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	return finishNativeSignIn(ctx, native, internal, gmail.Name, target, gmailConnectionRights, true, wantJSON, stdout, stderr)
+}
+
+func connectionLarkSignIn(ctx context.Context, native nativeRead, internal string,
+	target core.ConnectionTarget, wantJSON bool, stdout, stderr io.Writer) int {
+	conn, err := openNamedConnector(native, lark.Name, target.Account)
+	if err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	signer, ok := conn.(pasteSignInConnector)
+	if !ok {
+		return writeAppFailure(native, internal, capabilityMissingError(native.rt.tr, lark.Name, "connexion"), //nolint:misspell // capability key
+			wantJSON, stdout, stderr)
+	}
+	show := func(line string) {
+		_ = writeScreenText(stderr, line+"\n")
+	}
+	if _, err := signer.SignInWithPaste(ctx, show, readSignInPaste()); err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	return finishNativeSignIn(ctx, native, internal, lark.Name, target, m365ConnectionRights, true, wantJSON, stdout, stderr)
 }
 
 var m365SignInEnvironment = func(native nativeRead) connectors.Environment {
@@ -377,6 +400,11 @@ func renderConnectionState(res *store.ConnectionStateResult) core.Value {
 		return core.ObjectValue(obj)
 	case "gmail":
 		obj := gmailConnectionRights(res)
+		obj.Set("envoi", core.StringValue(res.Send))
+		obj.Set("reglages", stringListValue(res.Settings)) //nolint:misspell // internal key, translated at the boundary
+		return core.ObjectValue(obj)
+	case "lark":
+		obj := m365ConnectionRights(res)
 		obj.Set("envoi", core.StringValue(res.Send))
 		obj.Set("reglages", stringListValue(res.Settings)) //nolint:misspell // internal key, translated at the boundary
 		return core.ObjectValue(obj)

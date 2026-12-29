@@ -13,6 +13,7 @@ const (
 	StateDemo   ConnectorStateKind = "demo"
 	StateM365   ConnectorStateKind = "m365"
 	StateGmail  ConnectorStateKind = "gmail"
+	StateLark   ConnectorStateKind = "lark"
 	StateIMAP   ConnectorStateKind = "imap"
 	StateSMS    ConnectorStateKind = "sms"
 	StateBridge ConnectorStateKind = "bridge"
@@ -82,6 +83,9 @@ var ConnectorCatalog = []ConnectorDescriptor{
 	{Name: "gmessages", Tools: sameTool("gmessages"), ReadBack: true, Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 4096, Label: "Google Messages", State: StateBridge, Chats: true, ChatPrefix: "gm", InVault: true,
 		AppKeys:       []string{"GMESSAGES_URL", "GMESSAGES_TOKEN", "GMESSAGES_PHONE", "ENVOI"},
 		SendClosedKey: "msg.gmessages.send_disabled"},
+	{Name: "lark", Tools: sameTool("lark"), ReadBack: true, Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 4096, Label: "Lark (Feishu)", State: StateLark, Chats: true, ChatPrefix: "lk", Mentions: true, InVault: true,
+		AppKeys:       []string{"CLIENT_ID", "CLIENT_SECRET", "LARK_DOMAIN", "LARK_REDIRECT_URI", "ENVOI"},
+		SendClosedKey: "msg.lark.send_disabled"},
 	{Name: "demo", Tools: sameTool("demo"), Marks: []MarkKind{MarkFlag}, ReactionNames: true, Label: "demo", State: StateDemo, Chats: true, CanCreateGroup: true},
 }
 
