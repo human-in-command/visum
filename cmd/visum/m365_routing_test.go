@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/human-in-command/visum/internal/connectors/gmessages"
+	"github.com/human-in-command/visum/internal/connectors/imap"
 	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/connectors/smsgateway"
 	"github.com/human-in-command/visum/internal/connectors/whatsapp"
@@ -63,13 +64,35 @@ func TestM365ConnectionRightsRendering(t *testing.T) {
 }
 
 func TestStaleIDDetailForM365(t *testing.T) {
-	tr, err := core.NewTranslator("en")
+	trEN, err := core.NewTranslator("en")
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := staleIDDetailFor(m365.Name, tr)
-	if want := tr.T("msg.m365_analyse.graph_id_stale"); got != want || got == "" {
-		t.Fatalf("staleIDDetailFor(m365) = %q, want %q", got, want)
+	trFR, err := core.NewTranslator("fr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name     string
+		provider string
+		tr       *core.Translator
+		want     string
+	}{
+		{"m365 en", m365.Name, trEN, trEN.T("msg.m365_analyse.graph_id_stale")},
+		{"m365 fr", m365.Name, trFR, trFR.T("msg.m365_analyse.graph_id_stale")},
+		{"m365 nil", m365.Name, nil, "mail not found under this Graph id: it has probably moved to another folder; the next collection will update the id"},
+		{"imap en", imap.Name, trEN, trEN.T("msg.services_mail.imap_uid_stale")},
+		{"imap fr", imap.Name, trFR, trFR.T("msg.services_mail.imap_uid_stale")},
+		{"imap nil", imap.Name, nil, "mail not found under this IMAP UID (deleted or moved?)"},
+		{"gmail en", "gmail", trEN, trEN.T("msg.services_mail.remote_id_stale")},
+		{"gmail fr", "gmail", trFR, trFR.T("msg.services_mail.remote_id_stale")},
+		{"gmail nil", "gmail", nil, "mail not found"},
+	}
+	for _, tc := range tests {
+		got := staleIDDetailFor(tc.provider, tc.tr)
+		if got != tc.want || got == "" {
+			t.Fatalf("%s: staleIDDetailFor(%q) = %q, want %q", tc.name, tc.provider, got, tc.want)
+		}
 	}
 }
 

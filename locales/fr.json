@@ -1218,6 +1218,8 @@
   "msg.services_mail.rule_draft_reread_before_send": "relecture du brouillon avant l'envoi",
   "msg.services_mail.rule_explicit_recipients": "destinataires explicites",
   "msg.services_mail.rule_single_send": "envoi unique",
+  "msg.services_mail.imap_uid_stale": "mail introuvable sous cet UID IMAP (supprimé ou déplacé ?)",
+  "msg.services_mail.remote_id_stale": "mail introuvable",
   "msg.services_mail.stale_id_check": "{detail} : à vérifier avant l'envoi",
   "msg.services_mail.stale_id_no_forward": "{detail} : aucun transfert",
   "msg.services_mail.stale_id_no_internet_id": "mail #{id} : id distant périmé sans internet message id en base : le mail déplacé ne peut pas être retrouvé",

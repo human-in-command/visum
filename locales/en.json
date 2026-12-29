@@ -1218,6 +1218,8 @@
   "msg.services_mail.rule_draft_reread_before_send": "draft read-back before sending",
   "msg.services_mail.rule_explicit_recipients": "explicit recipients",
   "msg.services_mail.rule_single_send": "single send",
+  "msg.services_mail.imap_uid_stale": "mail not found under this IMAP UID (deleted or moved?)",
+  "msg.services_mail.remote_id_stale": "mail not found",
   "msg.services_mail.stale_id_check": "{detail}: to be checked before sending",
   "msg.services_mail.stale_id_no_forward": "{detail}: no forward",
   "msg.services_mail.stale_id_no_internet_id": "mail #{id}: stale remote id and no internet message id in the database: the moved email cannot be found",

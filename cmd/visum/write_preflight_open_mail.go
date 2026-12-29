@@ -483,8 +483,14 @@ func staleIDDetailFor(provider string, tr *core.Translator) string {
 		}
 		return "mail not found under this Graph id: it has probably moved to another folder; the next collection will update the id"
 	case imap.Name:
+		if tr != nil {
+			return tr.T("msg.services_mail.imap_uid_stale")
+		}
 		return "mail not found under this IMAP UID (deleted or moved?)"
 	default:
+		if tr != nil {
+			return tr.T("msg.services_mail.remote_id_stale")
+		}
 		return "mail not found"
 	}
 }
