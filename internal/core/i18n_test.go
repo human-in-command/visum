@@ -429,3 +429,42 @@ func TestNewTranslatorRefusesUnknownLanguage(t *testing.T) {
 		t.Errorf("a POSIX language: got %+v, %v; want fr", tr, err)
 	}
 }
+
+// These messages run for every connector (Gmail, IMAP/SMTP, CalDAV,
+// WhatsApp, Google Messages, Microsoft 365), so none of them may name
+// Microsoft Graph in either language. The key names keep "graph" for
+// history; only the texts are provider-neutral.
+func TestMultiProviderMessagesDoNotNameGraph(t *testing.T) {
+	keys := []string{
+		"msg.services_agenda.window_read",
+		"msg.services_etat.no_graph_id",
+		"msg.services_etat.not_found_in_graph",
+		"msg.services_etat.attachment_no_graph_id",
+		"msg.services_mail.account_address_not_read",
+		"msg.services_mail.not_read_from_graph",
+		"msg.services_mail.original_attachments_not_read_check",
+		"msg.services_mail.original_attachments_not_read_no_forward",
+		"msg.services_mail.no_id_for_found_mail",
+		"msg.services_mail.stale_id_no_internet_id",
+		"msg.services_mail.dedupe_applied",
+		"msg.collecte.graph_id_updated",
+	}
+	for _, lang := range []string{"en", "fr"} {
+		t.Run(lang, func(t *testing.T) {
+			catalog, ok := mustTranslator(t, lang).Catalog(lang)
+			if !ok {
+				t.Fatalf("no %s catalogue", lang)
+			}
+			for _, key := range keys {
+				text, ok := catalog[key]
+				if !ok {
+					t.Errorf("%s: missing from the %s catalogue", key, lang)
+					continue
+				}
+				if strings.Contains(text, "Graph") {
+					t.Errorf("%s (%s) still names Graph: %q", key, lang, text)
+				}
+			}
+		})
+	}
+}
