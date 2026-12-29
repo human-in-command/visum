@@ -98,7 +98,7 @@ visum connection --state --connector lark
 
 ## Sécurité d’envoi et ouverture de l’envoi direct
 
-L’envoi direct est **fermé par défaut**. Tant qu’il est fermé, `visum send` refuse avec `msg.lark.send_disabled`.
+L’envoi direct est **fermé par défaut**. Tant qu’il est fermé, `visum send` refuse sans aucun appel HTTP tant que le titulaire n’a pas ouvert l’envoi direct.
 
 Seul le titulaire peut l’ouvrir :
 

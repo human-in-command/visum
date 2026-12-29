@@ -98,7 +98,7 @@ visum connection --state --connector lark
 
 ## Write safety and opening direct send
 
-Direct sending is **closed by default**. When closed, `visum send` refuses with `msg.lark.send_disabled`.
+Direct sending is **closed by default**. When closed, `visum send` refuses with zero HTTP calls until the owner enables direct sending.
 
 Only the owner can open direct sending:
 
@@ -112,7 +112,7 @@ Even with `ENVOI=direct`, every outbound message goes through `visum preflight o
 - **Chats**: 1-on-1 (`chat_1a1`) and group chats (`chat_groupe`), with `lk:` message and chat references.
 - **Mentions**: `MentionsOwner` is set per message from Lark's mention metadata (`@_all` does not count as a personal mention).
 - **Text**: plain text only, up to `4096` runes.
-- **Attachments**: read and download supported up to `25 MiB` (`defaultAttachmentMaxBytes`).
+- **Attachments**: read and download supported up to `25 MiB`.
 - **History backfill**: paginated historical collection (`visum collection history --connector lark`) is supported.
 - **Not supported**: email (`ReadMail`, `SendOwnerMail`), calendar, reactions, opening new chats (`OpenChat`), inline images.
 - **Unspaced Chinese text search**: Visum's current FTS5 lexical word search (`unicode61` tokenizer and 2-rune filtering) does not match words inside unspaced Chinese sentences. Optional ONNX semantic search handles unspaced Chinese; CJK-aware lexical search will be addressed in a follow-up.
