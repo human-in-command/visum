@@ -18,18 +18,22 @@ var windows1252Extra = [32]rune{
 
 // An unknown one is read as UTF-8; what is not valid is replaced.
 func DecodeCharset(raw []byte, charset string) string {
-	cs := strings.ToLower(strings.TrimSpace(charset))
+	cs := strings.TrimSpace(charset)
+	if len(cs) >= 2 && (cs[0] == '"' || cs[0] == '\'') && cs[len(cs)-1] == cs[0] {
+		cs = strings.TrimSpace(cs[1 : len(cs)-1])
+	}
+	cs = strings.ReplaceAll(strings.ToLower(cs), "_", "-")
 	switch cs {
-	case "", "utf-8", "utf8", "us-ascii", "ascii":
+	case "", "utf-8", "utf8", "us-ascii", "ascii", "ansi-x3.4-1968":
 		return strings.ToValidUTF8(string(raw), "\uFFFD")
-	case "iso-8859-1", "latin1", "latin-1":
+	case "iso-8859-1", "iso8859-1", "iso88591", "latin1", "latin-1":
 		var b strings.Builder
 		b.Grow(len(raw))
 		for _, ch := range raw {
 			b.WriteRune(rune(ch))
 		}
 		return b.String()
-	case "iso-8859-15", "latin9", "latin-9":
+	case "iso-8859-15", "iso8859-15", "iso885915", "latin9", "latin-9":
 		var b strings.Builder
 		b.Grow(len(raw))
 		for _, ch := range raw {
@@ -55,7 +59,7 @@ func DecodeCharset(raw []byte, charset string) string {
 			}
 		}
 		return b.String()
-	case "windows-1252", "cp1252":
+	case "windows-1252", "windows1252", "win-1252", "cp-1252", "cp1252":
 		var b strings.Builder
 		b.Grow(len(raw))
 		for _, ch := range raw {
