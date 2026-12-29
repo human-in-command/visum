@@ -116,8 +116,8 @@ func reactCapabilityFailure(native nativeRead, internal, system string, wantJSON
 	return failCode(native, internal, core.CodeUnsupportedCapability, reason, wantJSON, stdout, stderr)
 }
 
-// reactionNamesSystem says whether a shipped connector validates a reaction name: the trial connector and
-// Microsoft 365 today. Every other shipped connector refuses the name check first, as Python's capability does,
+// reactionNamesSystem says whether a shipped connector validates a reaction name (demo, Microsoft 365, and
+// WhatsApp today). Every other shipped connector refuses the name check first, as Python's capability does,
 // whether or not Go could open it.
 func reactionNamesSystem(system string) bool {
 	descriptor, _ := core.ConnectorDescriptorOf(system)

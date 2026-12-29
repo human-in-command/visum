@@ -52,3 +52,16 @@ func TestChooseReactionRoute(t *testing.T) {
 		})
 	}
 }
+
+func TestReactionNamesSystem(t *testing.T) {
+	for _, system := range []string{"whatsapp", "m365", "demo"} {
+		if !reactionNamesSystem(system) {
+			t.Errorf("reactionNamesSystem(%q) = false, want true", system)
+		}
+	}
+	for _, system := range []string{"gmessages", "gmail"} {
+		if reactionNamesSystem(system) {
+			t.Errorf("reactionNamesSystem(%q) = true, want false", system)
+		}
+	}
+}
