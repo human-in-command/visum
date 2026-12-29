@@ -230,7 +230,7 @@ func assertShape(t *testing.T, db *sql.DB) {
 	cjkShadows := names(t, db, "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'message_cjk_fts_%' "+
 		"ORDER BY name")
 	assertNames(t, "CJK FTS5 shadow tables", cjkShadows,
-		[]string{"message_cjk_fts_config", "message_cjk_fts_data", "message_cjk_fts_docsize", "message_cjk_fts_idx"})
+		[]string{"message_cjk_fts_config", "message_cjk_fts_content", "message_cjk_fts_data", "message_cjk_fts_docsize", "message_cjk_fts_idx"})
 	assertNames(t, "indexes", names(t, db, "SELECT name FROM sqlite_master WHERE type='index' "+
 		"AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name"), wantIndexes)
 	assertNames(t, "views", names(t, db, "SELECT name FROM sqlite_master WHERE type='view' ORDER BY name"), wantViews)
