@@ -25,47 +25,62 @@ func parseCommandArgs(tokens []string, before globalOpts, decl commandDecl) leaf
 			}
 			continue
 		}
-		switch {
-		case token == "--":
+		if token == "--" {
 			afterDash = true
-		case token == "-h" || token == "--help":
-			parsed.help = true
+			continue
+		}
+		if !parsed.parseCommandToken(token, tokens, &i, byFlag, decl) {
 			return parsed
-		case token == "--json":
-			parsed.globals.json = true
-		case token == "--db" || token == "--as" || token == "--client-key":
-			value, consumed := optionValue(tokens, i)
-			if !consumed {
-				parsed.missingOpt = token
-				return parsed
-			}
-			i++
-			parsed.applyGlobal(token, value)
-		case strings.HasPrefix(token, "--db="):
-			parsed.globals.db = strings.TrimPrefix(token, "--db=")
-		case strings.HasPrefix(token, "--as="):
-			parsed.applyGlobal("--as", strings.TrimPrefix(token, "--as="))
-		case strings.HasPrefix(token, "--client-key="):
-			parsed.applyGlobal("--client-key", strings.TrimPrefix(token, "--client-key="))
-		default:
-			name, inline, hasInline := splitOption(token)
-			if opt, known := byFlag[name]; known {
-				if !parsed.applyOption(opt, tokens, &i, inline, hasInline) {
-					return parsed
-				}
-				continue
-			}
-			if looksLikeOption(token) {
-				parsed.unknown = append(parsed.unknown, token)
-				continue
-			}
-			if !parsed.addPositional(token, decl) {
-				return parsed
-			}
 		}
 	}
 	parsed.checkRequired(decl)
 	return parsed
+}
+
+func (v *leafValues) parseCommandToken(token string, tokens []string, i *int, byFlag map[string]optDecl, decl commandDecl) bool {
+	if v.parseGlobalToken(token, tokens, i) {
+		return v.missingOpt == "" && !v.help
+	}
+	name, inline, hasInline := splitOption(token)
+	if opt, known := byFlag[name]; known {
+		return v.applyOption(opt, tokens, i, inline, hasInline)
+	}
+	if looksLikeOption(token) {
+		v.unknown = append(v.unknown, token)
+		return true
+	}
+	return v.addPositional(token, decl)
+}
+
+func (v *leafValues) parseGlobalToken(token string, tokens []string, i *int) bool {
+	switch {
+	case token == "-h" || token == "--help":
+		v.help = true
+		return true
+	case token == "--json":
+		v.globals.json = true
+		return true
+	case token == "--db" || token == "--as" || token == "--client-key":
+		value, consumed := optionValue(tokens, *i)
+		if !consumed {
+			v.missingOpt = token
+			return true
+		}
+		*i++
+		v.applyGlobal(token, value)
+		return true
+	case strings.HasPrefix(token, "--db="):
+		v.globals.db = strings.TrimPrefix(token, "--db=")
+		return true
+	case strings.HasPrefix(token, "--as="):
+		v.applyGlobal("--as", strings.TrimPrefix(token, "--as="))
+		return true
+	case strings.HasPrefix(token, "--client-key="):
+		v.applyGlobal("--client-key", strings.TrimPrefix(token, "--client-key="))
+		return true
+	default:
+		return false
+	}
 }
 
 func splitOption(token string) (string, string, bool) {
