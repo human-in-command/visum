@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -165,7 +166,7 @@ func (a *Adapter) parseFetched(ref string, mail fetchedMail) (core.SourceMessage
 		return msg, err
 	}
 	notice := a.cutNotice(mail.size)
-	body := truncateRunes(msg.Body, core.SourceBodyMaxRunes-len([]rune(notice))-2)
+	body := wire.TruncateRunes(msg.Body, core.SourceBodyMaxRunes-len([]rune(notice))-2)
 	msg.Body = strings.TrimSpace(body + "\n\n" + notice)
 	for i := range msg.Attachments {
 		msg.Attachments[i].Size = 0

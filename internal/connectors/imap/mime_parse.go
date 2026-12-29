@@ -13,7 +13,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
@@ -152,7 +151,7 @@ type mimeAccumulator struct {
 func extractMIMEParts(contentType, disposition, encoding string, body []byte, cut bool) extractedMIME {
 	acc := &mimeAccumulator{cut: cut, out: extractedMIME{payloads: map[string][]byte{}}}
 	acc.walkPart(contentType, disposition, encoding, body)
-	acc.out.body = truncateRunes(acc.buildBody(), core.SourceBodyMaxRunes)
+	acc.out.body = wire.TruncateRunes(acc.buildBody(), core.SourceBodyMaxRunes)
 	return acc.out
 }
 
@@ -261,20 +260,6 @@ func (a *mimeAccumulator) buildBody() string {
 		}
 	}
 	return strings.Join(nonEmptyHTMLs, "\n\n")
-}
-
-func truncateRunes(s string, maxRunes int) string {
-	if maxRunes <= 0 || utf8.RuneCountInString(s) <= maxRunes {
-		return s
-	}
-	count := 0
-	for idx := range s {
-		if count == maxRunes {
-			return s[:idx]
-		}
-		count++
-	}
-	return s
 }
 
 func parseDateUTC(raw string, fallback time.Time) string {
