@@ -51,16 +51,6 @@ func (d *DB) BriefCanalOf(ctx context.Context, id int64) (map[string]any, error)
 	return row, err
 }
 
-func (d *DB) BriefChannelsAll(ctx context.Context) ([]map[string]any, error) {
-	var rows []map[string]any
-	err := d.readConn(ctx, func(c *sql.Conn) error {
-		var rerr error
-		rows, rerr = rowMap(ctx, c, "SELECT * FROM canal")
-		return rerr
-	})
-	return rows, err
-}
-
 func (d *DB) BriefInterlocuteurs(ctx context.Context, canal map[string]any,
 	message map[string]any) ([]int64, error) {
 	var authorID *int64
@@ -89,7 +79,3 @@ func (d *DB) BriefInterlocuteurs(ctx context.Context, canal map[string]any,
 func BriefRowInt(row map[string]any, key string) int64 { return mustInt(row, key) }
 
 func BriefRowInt64Ptr(row map[string]any, key string) *int64 { return intPtr(row, key) }
-
-func BriefRowString(row map[string]any, key string) string { return rowString(row, key) }
-
-func BriefRowTextPtr(row map[string]any, key string) *string { return textPtr(row, key) }
