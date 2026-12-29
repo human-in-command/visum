@@ -430,10 +430,6 @@ func TestNewTranslatorRefusesUnknownLanguage(t *testing.T) {
 	}
 }
 
-// These messages run for every connector (Gmail, IMAP/SMTP, CalDAV,
-// WhatsApp, Google Messages, Microsoft 365), so none of them may name
-// Microsoft Graph in either language. The key names keep "graph" for
-// history; only the texts are provider-neutral.
 func TestMultiProviderMessagesDoNotNameGraph(t *testing.T) {
 	keys := []string{
 		"msg.services_agenda.window_read",
