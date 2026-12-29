@@ -77,7 +77,7 @@ var ConnectorCatalog = []ConnectorDescriptor{
 	{Name: "sms_gateway", Tools: sameTool("sms_gateway"), Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 1600, Label: "SMS gateway", State: StateSMS, Chats: true, ChatPrefix: "sms", InVault: true,
 		AppKeys:       []string{"SMS_GATEWAY_URL", "SMS_GATEWAY_USER", "SMS_GATEWAY_PASSWORD", "SMS_GATEWAY_PHONE", "ENVOI"},
 		SendClosedKey: "msg.sms_gateway.send_disabled"},
-	{Name: "whatsapp", Tools: sameTool("whatsapp"), ReadBack: true, Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 4096, Label: "WhatsApp (GOWA)", State: StateBridge, Chats: true, ChatPrefix: "wa", InVault: true,
+	{Name: "whatsapp", Tools: sameTool("whatsapp"), ReadBack: true, Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 4096, ReactionNames: true, Label: "WhatsApp (GOWA)", State: StateBridge, Chats: true, ChatPrefix: "wa", InVault: true,
 		AppKeys:       []string{"WHATSAPP_URL", "WHATSAPP_USER", "WHATSAPP_PASSWORD", "WHATSAPP_DEVICE", "WHATSAPP_PHONE", "ENVOI"},
 		SendClosedKey: "msg.whatsapp.send_disabled"},
 	{Name: "gmessages", Tools: sameTool("gmessages"), ReadBack: true, Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 4096, Label: "Google Messages", State: StateBridge, Chats: true, ChatPrefix: "gm", InVault: true,

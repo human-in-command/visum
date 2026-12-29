@@ -44,8 +44,8 @@ func TestMailAndReactCapabilityFailuresUseUnsupportedCapability(t *testing.T) {
 
 	out.Reset()
 	errs.Reset()
-	code = reactCapabilityFailure(native, "react", "whatsapp", true, &out, &errs)
-	assertUnsupportedEnvelope(t, out.String(), errs.String(), code, "connector “whatsapp” does not support reactions")
+	code = reactCapabilityFailure(native, "react", "gmessages", true, &out, &errs)
+	assertUnsupportedEnvelope(t, out.String(), errs.String(), code, "connector “gmessages” does not support reactions")
 }
 
 func TestConnectionProbeAndAgendaLocalCapabilityRefusals(t *testing.T) {

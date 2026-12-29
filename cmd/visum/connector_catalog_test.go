@@ -189,6 +189,44 @@ func TestReadBackMatchesTheHistoryPorts(t *testing.T) {
 	}
 }
 
+func TestReactionNamesMatchesTheReactionPorts(t *testing.T) {
+	normalizePort := regexp.MustCompile(`func \([^)]*\) NormalizeReaction\(`)
+	reactPort := regexp.MustCompile(`func \([^)]*\) React\(`)
+	for _, d := range core.ConnectorCatalog {
+		dir, ok := readBackPackages[d.Name]
+		if !ok {
+			t.Errorf("connector %q has no package in readBackPackages (cmd/visum/connector_catalog_test.go): add it", d.Name)
+			continue
+		}
+		files, err := filepath.Glob(filepath.Join("..", "..", "internal", "connectors", dir, "*.go"))
+		if err != nil || len(files) == 0 {
+			t.Fatalf("package of connector %q not found: %v", d.Name, err)
+		}
+		hasNormalize, hasReact := false, false
+		for _, file := range files {
+			if strings.HasSuffix(file, "_test.go") {
+				continue
+			}
+			raw, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if normalizePort.Match(raw) {
+				hasNormalize = true
+			}
+			if reactPort.Match(raw) {
+				hasReact = true
+			}
+		}
+		if hasNormalize != d.ReactionNames {
+			t.Errorf("connector %q: core.ConnectorCatalog says ReactionNames=%v, but its package has NormalizeReaction=%v", d.Name, d.ReactionNames, hasNormalize)
+		}
+		if d.Name != "demo" && hasReact != d.ReactionNames {
+			t.Errorf("connector %q: core.ConnectorCatalog says ReactionNames=%v, but its package has React=%v", d.Name, d.ReactionNames, hasReact)
+		}
+	}
+}
+
 func functionBody(t *testing.T, source, name string) string {
 	t.Helper()
 	at := strings.Index(source, "func "+name+"(")
