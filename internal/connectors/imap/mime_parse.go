@@ -37,8 +37,6 @@ var (
 	reAnyTag        = regexp.MustCompile(`<[^>]+>`)
 	reBlankRuns     = regexp.MustCompile(`\n{3,}`)
 	reSubjectPrefix = regexp.MustCompile(`(?i)^\s*(?:(?:re|fwd|fw|tr|aw|sv)\s*:\s*)+`)
-	reLineFold      = regexp.MustCompile(`\r?\n[ \t]`)
-	reLineBreak     = regexp.MustCompile(`\r\n|\n|\r`)
 )
 
 func InternalDomain(address string) string {
@@ -101,56 +99,6 @@ func ThreadRef(headers mail.Header, subject string) string {
 	}
 	sum := sha256.Sum256([]byte(key))
 	return "thread:" + hex.EncodeToString(sum[:])[:16]
-}
-
-func ExtractICal(ics string) (uid, meetingType string) {
-	if ics == "" {
-		return "", ""
-	}
-	unfolded := reLineFold.ReplaceAllString(ics, "")
-	inEvent, inAlarm := false, false
-	for _, rawLine := range reLineBreak.Split(unfolded, -1) {
-		line := strings.TrimSpace(rawLine)
-		upper := strings.ToUpper(line)
-		switch upper {
-		case "BEGIN:VEVENT":
-			inEvent, inAlarm = true, false
-			continue
-		case "END:VEVENT":
-			inEvent, inAlarm = false, false
-			continue
-		case "BEGIN:VALARM":
-			inAlarm = inEvent
-			continue
-		case "END:VALARM":
-			inAlarm = false
-			continue
-		}
-		if inAlarm {
-			continue
-		}
-		colon := strings.IndexByte(line, ':')
-		if colon < 0 {
-			continue
-		}
-		propPart := line[:colon]
-		if semi := strings.IndexByte(propPart, ';'); semi >= 0 {
-			propPart = propPart[:semi]
-		}
-		prop := strings.ToUpper(strings.TrimSpace(propPart))
-		val := strings.TrimSpace(line[colon+1:])
-		if prop == "METHOD" && meetingType == "" {
-			switch strings.ToUpper(val) {
-			case "REQUEST":
-				meetingType = "request"
-			case "CANCEL":
-				meetingType = "cancel"
-			}
-		} else if prop == "UID" && inEvent && uid == "" && val != "" {
-			uid = val
-		}
-	}
-	return uid, meetingType
 }
 
 func parseAddressList(raw string) []core.SourceRecipient {
@@ -285,7 +233,7 @@ func (a *mimeAccumulator) recordCalendar(ics string) {
 	if a.out.icalUID != "" {
 		return
 	}
-	uid, mtype := ExtractICal(ics)
+	uid, mtype := wire.ExtractICal(ics)
 	if uid != "" {
 		a.out.icalUID = uid
 		a.out.meetingType = mtype

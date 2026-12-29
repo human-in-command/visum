@@ -35,8 +35,6 @@ var (
 	lineEdgesRe    = regexp.MustCompile(` *\n *`)
 	emptyLinesRe   = regexp.MustCompile(`\n[ \t\n\r\f\v]*\n+`)
 	charsetParamRe = regexp.MustCompile(`(?i)charset\s*=\s*"?([\w.:-]+)`)
-	icalFoldRe     = regexp.MustCompile(`\r?\n[ \t]`)
-	icalBreakRe    = regexp.MustCompile(`\r\n|\n|\r`)
 )
 
 type gmailMessage struct {
@@ -468,58 +466,12 @@ func inlineICal(payload *gmailPart) (uid, meetingType string) {
 		if err != nil {
 			continue
 		}
-		u, m := extractICal(wire.DecodeCharset(raw, partCharset(part)))
+		u, m := wire.ExtractICal(wire.DecodeCharset(raw, partCharset(part)))
 		if u != "" {
 			return u, m
 		}
 		if uid == "" && meetingType == "" {
 			uid, meetingType = u, m
-		}
-	}
-	return uid, meetingType
-}
-
-func extractICal(ics string) (uid, meetingType string) {
-	if ics == "" {
-		return "", ""
-	}
-	unfolded := icalFoldRe.ReplaceAllString(ics, "")
-	inEvent, inAlarm := false, false
-	for _, rawLine := range icalBreakRe.Split(unfolded, -1) {
-		line := strings.TrimSpace(rawLine)
-		switch strings.ToUpper(line) {
-		case "BEGIN:VEVENT":
-			inEvent, inAlarm = true, false
-			continue
-		case "END:VEVENT":
-			inEvent, inAlarm = false, false
-			continue
-		case "BEGIN:VALARM":
-			inAlarm = inEvent
-			continue
-		case "END:VALARM":
-			inAlarm = false
-			continue
-		}
-		if inAlarm {
-			continue
-		}
-		propPart, val, found := strings.Cut(line, ":")
-		if !found {
-			continue
-		}
-		prop, _, _ := strings.Cut(propPart, ";")
-		prop = strings.ToUpper(strings.TrimSpace(prop))
-		val = strings.TrimSpace(val)
-		if prop == "METHOD" && meetingType == "" {
-			switch strings.ToUpper(val) {
-			case "REQUEST":
-				meetingType = "request"
-			case "CANCEL":
-				meetingType = "cancel"
-			}
-		} else if prop == "UID" && inEvent && uid == "" && val != "" {
-			uid = val
 		}
 	}
 	return uid, meetingType
