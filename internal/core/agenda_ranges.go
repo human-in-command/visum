@@ -286,21 +286,6 @@ func AbsentKnownEvents(known []AgendaEvent, readRefs map[string]bool, windowStar
 	return out, nil
 }
 
-func ClearRange(startISO, endISO string, loc *time.Location) string {
-	start, serr := ParseUTC(startISO)
-	end, eerr := ParseUTC(endISO)
-	if serr != nil || eerr != nil {
-		return startISO + "-" + endISO
-	}
-	s := ToLocal(start, loc)
-	e := ToLocal(end, loc)
-	left := fmt.Sprintf("%04d-%02d-%02d %02d:%02d", s.Year(), int(s.Month()), s.Day(), s.Hour(), s.Minute())
-	if s.Year() == e.Year() && s.Month() == e.Month() && s.Day() == e.Day() {
-		return fmt.Sprintf("%s-%02d:%02d", left, e.Hour(), e.Minute())
-	}
-	return fmt.Sprintf("%s-%04d-%02d-%02d %02d:%02d", left, e.Year(), int(e.Month()), e.Day(), e.Hour(), e.Minute())
-}
-
 func CalendarDaysBetween(startISO, endISO string) (int, error) {
 	start, err := ParseUTC(startISO)
 	if err != nil {

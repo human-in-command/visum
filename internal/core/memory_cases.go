@@ -33,23 +33,6 @@ const CaseClosedReasonCode = "case_closed"
 
 var caseClosedReasonPattern = regexp.MustCompile(`^` + CaseClosedReasonCode + `\s+#([0-9]+)\b`)
 
-func CaseStateEnglish(state string) string {
-	switch state {
-	case CaseStateOpen:
-		return "open"
-	case CaseStateWaitingOwner:
-		return "waiting_owner"
-	case CaseStateWaitingThirdParty:
-		return "waiting_third_party"
-	case CaseStateClosed:
-		return "closed"
-	case CaseStateAbandoned:
-		return "abandoned"
-	default:
-		return state
-	}
-}
-
 type CaseMessage struct {
 	ID        int64
 	Received  string // recu_le, UTC ISO; "" sorts first, as the Python "" fallback

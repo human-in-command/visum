@@ -4,7 +4,6 @@ package core
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 )
 
@@ -96,18 +95,4 @@ func ResetSetting(store SettingStore, f *INIFile, name, space, by string) error 
 		return fmt.Errorf("drop the value: %w", err)
 	}
 	return nil
-}
-
-func SortedSpots(set map[SettingSpot]string) []SettingSpot {
-	out := make([]SettingSpot, 0, len(set))
-	for spot := range set {
-		out = append(out, spot)
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Name != out[j].Name {
-			return out[i].Name < out[j].Name
-		}
-		return out[i].Space < out[j].Space
-	})
-	return out
 }

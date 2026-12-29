@@ -263,7 +263,3 @@ func FollowOwnerParticipates(lastWrittenISO, receivedISO string, days int) bool 
 	bound := received.AddDate(0, 0, -days)
 	return !lastWritten.Before(bound)
 }
-
-func FollowOwnerParticipatesDefault(lastWrittenISO, receivedISO string) bool {
-	return FollowOwnerParticipates(lastWrittenISO, receivedISO, DefaultFollowParticipationDays)
-}

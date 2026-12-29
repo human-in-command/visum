@@ -117,30 +117,6 @@ func NewInventoryEntry() *InventoryEntry {
 	}
 }
 
-func (e *InventoryEntry) ReceivedIn(family string) int {
-	switch family {
-	case FamilyMail:
-		return e.ReceivedMail
-	case FamilyChat1a1:
-		return e.ReceivedChat
-	case FamilyGroup:
-		return e.ReceivedGroup
-	default:
-		return 0
-	}
-}
-
-func (e *InventoryEntry) SentIn(family string) int {
-	switch family {
-	case FamilyMail:
-		return e.SentMail
-	case FamilyChat1a1:
-		return e.SentChat
-	default:
-		return 0
-	}
-}
-
 func (e *InventoryEntry) ReceivedTotal() int {
 	return e.ReceivedMail + e.ReceivedChat + e.ReceivedGroup
 }
