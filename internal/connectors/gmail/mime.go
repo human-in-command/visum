@@ -2,7 +2,6 @@ package gmail
 
 import (
 	"bytes"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"html"
@@ -10,7 +9,6 @@ import (
 	"maps"
 	"mime"
 	"mime/multipart"
-	"mime/quotedprintable"
 	"net/mail"
 	"net/textproto"
 	"regexp"
@@ -94,12 +92,12 @@ func buildOutgoingMIME(in outgoingMIMEInput, tr *core.Translator) ([]byte, error
 		if err := altWriter.Close(); err != nil {
 			return nil, err
 		}
-		return normalizeCRLF(buf.Bytes()), nil
+		return wire.NormalizeCRLF(buf.Bytes()), nil
 	}
 	if err := writeMixedMIME(&buf, plainText, in.HTMLBody, inlineImages, attachments); err != nil {
 		return nil, err
 	}
-	return normalizeCRLF(buf.Bytes()), nil
+	return wire.NormalizeCRLF(buf.Bytes()), nil
 }
 
 func validateMIMEHeaders(in outgoingMIMEInput, tr *core.Translator) error {
@@ -237,7 +235,7 @@ func writeAlternativePart(w *multipart.Writer, plainText, htmlBody string, image
 }
 
 func writeTextPart(w *multipart.Writer, mediaType, content string) error {
-	encoded, err := encodeQuotedPrintable(content)
+	encoded, err := wire.EncodeQuotedPrintable(content)
 	if err != nil {
 		return err
 	}
@@ -270,7 +268,7 @@ func writeInlineImageMIME(w *multipart.Writer, img core.OutgoingFile) error {
 	if err != nil {
 		return err
 	}
-	return writeWrappedBase64(part, img.Content)
+	return wire.WriteWrappedBase64(part, img.Content)
 }
 
 func writeAttachmentMIME(w *multipart.Writer, att core.OutgoingFile) error {
@@ -288,7 +286,7 @@ func writeAttachmentMIME(w *multipart.Writer, att core.OutgoingFile) error {
 	if err != nil {
 		return err
 	}
-	return writeWrappedBase64(part, att.Content)
+	return wire.WriteWrappedBase64(part, att.Content)
 }
 
 func encodeMIMEFilename(name string) string {
@@ -301,42 +299,6 @@ func noLineBreaks(r rune) rune {
 		return ' '
 	}
 	return r
-}
-
-func encodeQuotedPrintable(text string) ([]byte, error) {
-	var buf bytes.Buffer
-	qw := quotedprintable.NewWriter(&buf)
-	if _, err := io.WriteString(qw, text); err != nil {
-		return nil, err
-	}
-	if err := qw.Close(); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
-}
-
-func writeWrappedBase64(w io.Writer, data []byte) error {
-	encoded := base64.StdEncoding.EncodeToString(data)
-	for i := 0; i < len(encoded); i += 76 {
-		end := min(i+76, len(encoded))
-		if _, err := io.WriteString(w, encoded[i:end]+"\r\n"); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func normalizeCRLF(raw []byte) []byte {
-	var out bytes.Buffer
-	out.Grow(len(raw) + 64)
-	for i, b := range raw {
-		if b == '\n' && (i == 0 || raw[i-1] != '\r') {
-			out.WriteString("\r\n")
-			continue
-		}
-		out.WriteByte(b)
-	}
-	return out.Bytes()
 }
 
 func parseDraftMIME(raw []byte) (parsedDraftMIME, error) {

@@ -2,14 +2,12 @@ package imap
 
 import (
 	"bytes"
-	"encoding/base64"
 	"fmt"
 	"html"
 	"io"
 	"maps"
 	"mime"
 	"mime/multipart"
-	"mime/quotedprintable"
 	"net/mail"
 	"net/textproto"
 	"regexp"
@@ -74,20 +72,8 @@ func writeHeader(buf *bytes.Buffer, key, value string) {
 	buf.WriteString("\r\n")
 }
 
-func encodeQuotedPrintable(text string) ([]byte, error) {
-	var buf bytes.Buffer
-	qw := quotedprintable.NewWriter(&buf)
-	if _, err := io.WriteString(qw, text); err != nil {
-		return nil, err
-	}
-	if err := qw.Close(); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
-}
-
 func writeAlternativeBody(w *multipart.Writer, plainText, htmlBody string) error {
-	plainBytes, err := encodeQuotedPrintable(plainText)
+	plainBytes, err := wire.EncodeQuotedPrintable(plainText)
 	if err != nil {
 		return err
 	}
@@ -103,7 +89,7 @@ func writeAlternativeBody(w *multipart.Writer, plainText, htmlBody string) error
 		return err
 	}
 	if htmlBody != "" {
-		htmlBytes, err := encodeQuotedPrintable(htmlBody)
+		htmlBytes, err := wire.EncodeQuotedPrintable(htmlBody)
 		if err != nil {
 			return err
 		}
@@ -116,17 +102,6 @@ func writeAlternativeBody(w *multipart.Writer, plainText, htmlBody string) error
 			return err
 		}
 		if _, err := htmlPart.Write(htmlBytes); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func writeWrappedBase64(w io.Writer, data []byte) error {
-	encoded := base64.StdEncoding.EncodeToString(data)
-	for i := 0; i < len(encoded); i += 76 {
-		end := min(i+76, len(encoded))
-		if _, err := io.WriteString(w, encoded[i:end]+"\r\n"); err != nil {
 			return err
 		}
 	}
@@ -159,12 +134,12 @@ func BuildMIME(in BuildMIMEInput) ([]byte, error) {
 		if err := writeAlternativeOnly(&buf, plainText, in.HTMLBody); err != nil {
 			return nil, err
 		}
-		return normalizeCRLF(buf.Bytes()), nil
+		return wire.NormalizeCRLF(buf.Bytes()), nil
 	}
 	if err := writeMixedBody(&buf, plainText, in.HTMLBody, in.Files); err != nil {
 		return nil, err
 	}
-	return normalizeCRLF(buf.Bytes()), nil
+	return wire.NormalizeCRLF(buf.Bytes()), nil
 }
 
 func writeMIMEHeaders(buf *bytes.Buffer, in BuildMIMEInput) {
@@ -239,20 +214,7 @@ func writeAttachmentPart(mixedWriter *multipart.Writer, file core.OutgoingFile) 
 	if err != nil {
 		return err
 	}
-	return writeWrappedBase64(filePart, file.Content)
-}
-
-func normalizeCRLF(raw []byte) []byte {
-	var out bytes.Buffer
-	out.Grow(len(raw) + 64)
-	for i := 0; i < len(raw); i++ {
-		if raw[i] == '\n' && (i == 0 || raw[i-1] != '\r') {
-			out.WriteString("\r\n")
-			continue
-		}
-		out.WriteByte(raw[i])
-	}
-	return out.Bytes()
+	return wire.WriteWrappedBase64(filePart, file.Content)
 }
 
 func StripBccHeader(raw []byte) []byte {
