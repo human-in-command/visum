@@ -149,6 +149,11 @@ func purgeSteps() []purgeStep {
 			apply: []string{"INSERT INTO message_fts (message_fts, rowid, objet, corps_texte) " +
 				"SELECT 'delete', id, objet, corps_texte FROM message WHERE id IN " + purgedMessages,
 				"INSERT INTO message_fts (message_fts) VALUES ('optimize')"}},
+		deleteStep(nil, "message_cjk_dirty", ofMessage),
+		purgeStep{apply: []string{
+			"DELETE FROM message_cjk_fts WHERE rowid IN " + purgedMessages,
+			"INSERT INTO message_cjk_fts (message_cjk_fts) VALUES ('optimize')",
+		}},
 		deleteStep(func(c *core.SealPurgeCounts) *int64 { return &c.Messages }, "message", "id IN "+purgedMessages),
 	)
 	steps = append(steps, purgeDerivedCaseSteps()...)

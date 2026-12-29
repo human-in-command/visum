@@ -159,11 +159,15 @@ func TestPurgeStepsOrder(t *testing.T) {
 	mustPrecede("UPDATE style_titulaire SET remplace_id=NULL", "DELETE FROM style_titulaire")
 
 	for _, earlier := range []string{
-		"fts", "DELETE FROM message_statut", "DELETE FROM message_destinataire",
+		"fts", "DELETE FROM message_cjk_dirty", "DELETE FROM message_cjk_fts",
+		"DELETE FROM message_statut", "DELETE FROM message_destinataire",
 		"DELETE FROM message_reaction", "DELETE FROM message_claim", "UPDATE envoi SET message_id=NULL",
 		"UPDATE message SET repond_a_id=NULL",
 	} {
 		mustPrecede(earlier, "DELETE FROM message")
+	}
+	if _, ok := position["INSERT INTO message_cjk_fts (message_cjk_fts) VALUES ('optimize')"]; !ok {
+		t.Error("message_cjk_fts optimize step missing from purgeSteps")
 	}
 	for _, earlier := range []string{
 		"DELETE FROM lien", "DELETE FROM embedding", "DELETE FROM embedding_passage", "DELETE FROM embedding_objet",

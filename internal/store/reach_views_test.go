@@ -118,6 +118,9 @@ func TestReachReadsChangeNothingWithoutAReach(t *testing.T) {
 	if got := open.messageFTS(); got != "message_fts" {
 		t.Errorf("FTS without a reach: %q", got)
 	}
+	if got := open.messageCJKFTS(); got != "message_cjk_fts" {
+		t.Errorf("CJK FTS without a reach: %q", got)
+	}
 	if got := open.reachEmbeddingExclusionSQL([]string{"message"}); got != "" {
 		t.Errorf("vectors without a reach: %q", got)
 	}
@@ -175,6 +178,9 @@ func TestReachCutsTheReadsAroundTheMessageView(t *testing.T) {
 	cut := &DB{reach: &core.Reach{}}
 	if got := cut.messageFTS(); got != "message_fts JOIN message reach_m ON reach_m.id=message_fts.rowid" {
 		t.Errorf("FTS under a reach: %q", got)
+	}
+	if got := cut.messageCJKFTS(); got != "message_cjk_fts JOIN message reach_m ON reach_m.id=message_cjk_fts.rowid" {
+		t.Errorf("CJK FTS under a reach: %q", got)
 	}
 	got := cut.reachEmbeddingExclusionSQL([]string{"message", "personne", "proposition"})
 	want := " AND NOT ((objet_table='message' AND objet_id NOT IN (SELECT id FROM message)) OR " +

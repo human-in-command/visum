@@ -114,11 +114,7 @@ func (d *DB) SearchMessageTotal(ctx context.Context) (int64, error) {
 func (d *DB) CountSearchWord(ctx context.Context, word string) (int64, error) {
 	var count int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		if scanErr := c.QueryRowContext(ctx,
-			"SELECT COUNT(*) FROM "+d.messageFTS()+" WHERE message_fts MATCH ?",
-			core.LexicalQuery([]string{word})).Scan(&count); scanErr != nil {
-			count = 0
-		}
+		count = d.countSearchWordOnConn(ctx, c, word)
 		return nil
 	})
 	if err != nil {
@@ -138,22 +134,9 @@ func (d *DB) SearchLexical(ctx context.Context, query string, limit int) ([]core
 	}
 	out := []core.SearchKey{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, qerr := c.QueryContext(ctx,
-			"SELECT message_fts.rowid FROM "+d.messageFTS()+" WHERE message_fts MATCH ? "+
-				"ORDER BY bm25(message_fts) LIMIT ?",
-			core.LexicalQuery(words), limit)
-		if qerr == nil {
-			defer func() { _ = rows.Close() }()
-			for rows.Next() {
-				var id int64
-				if serr := rows.Scan(&id); serr != nil {
-					return fmt.Errorf("read a lexical candidate: %w", serr)
-				}
-				out = append(out, core.SearchKey{Table: "message", ID: id})
-			}
-			return rows.Err()
-		}
-		return nil
+		var qerr error
+		out, qerr = d.searchLexicalOnConn(ctx, c, words, limit)
+		return qerr
 	})
 	if err != nil {
 		return nil, fmt.Errorf("search the messages by words: %w", err)

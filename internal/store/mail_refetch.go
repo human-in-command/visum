@@ -47,9 +47,15 @@ func (d *DB) RewriteMailBodies(ctx context.Context, batch []core.RefetchBodyBatc
 	}
 	return d.tx(ctx, func(c *sql.Conn) error {
 		for _, row := range batch {
-			if _, err := c.ExecContext(ctx,
-				"UPDATE message SET corps_texte=? WHERE id=? AND corps_texte=?", row.Body, row.ID, row.Previous); err != nil {
+			res, err := c.ExecContext(ctx,
+				"UPDATE message SET corps_texte=? WHERE id=? AND corps_texte=?", row.Body, row.ID, row.Previous)
+			if err != nil {
 				return fmt.Errorf("rewrite the body of the message #%d: %w", row.ID, err)
+			}
+			if n, err := res.RowsAffected(); err == nil && n > 0 {
+				if err := syncMessageCJKByIDOnConn(ctx, c, row.ID); err != nil {
+					return err
+				}
 			}
 		}
 		return nil

@@ -68,6 +68,13 @@ func (d *DB) messageFTS() string {
 	return "message_fts JOIN message reach_m ON reach_m.id=message_fts.rowid"
 }
 
+func (d *DB) messageCJKFTS() string {
+	if d.reach == nil {
+		return "message_cjk_fts"
+	}
+	return "message_cjk_fts JOIN message reach_m ON reach_m.id=message_cjk_fts.rowid"
+}
+
 // Vectors out of reach never take a place among the semantic candidates. "" without a reach or when no asked
 // table is cut.
 func (d *DB) reachEmbeddingExclusionSQL(tables []string) string {

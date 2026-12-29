@@ -79,6 +79,11 @@ func (d *DB) insertOnConn(ctx context.Context, c *sql.Conn, table, by string, pa
 			return 0, err
 		}
 	}
+	if table == "message" {
+		if err := syncInsertedMessageCJKOnConn(ctx, c, id, values); err != nil {
+			return 0, err
+		}
+	}
 	if trace {
 		for _, f := range values {
 			if err := d.historizeOnConn(ctx, c, table, id, f.Name, nil, f.Value, by, paroleID); err != nil {
@@ -139,6 +144,11 @@ func (d *DB) updateOnConn(ctx context.Context, c *sql.Conn, table string, lineID
 	if _, err := c.ExecContext(ctx, fmt.Sprintf("UPDATE %s SET %s WHERE id=?",
 		d.writeTarget(table), strings.Join(sets, ",")), args...); err != nil {
 		return nil, fmt.Errorf("update %s #%d: %w", table, lineID, err)
+	}
+	if table == "message" {
+		if err := syncUpdatedMessageCJKOnConn(ctx, c, lineID, before, changedFields); err != nil {
+			return nil, err
+		}
 	}
 	for _, f := range changedFields {
 		if err := d.historizeOnConn(ctx, c, table, lineID, f.Name,

@@ -91,13 +91,7 @@ func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, erro
 		}
 		wordCounts = map[string]int64{}
 		for _, word := range words {
-			var count int64
-			if qerr := c.QueryRowContext(ctx,
-				"SELECT COUNT(*) FROM "+d.messageFTS()+" WHERE message_fts MATCH ?",
-				core.LexicalQuery([]string{word})).Scan(&count); qerr != nil {
-				count = 0
-			}
-			wordCounts[word] = count
+			wordCounts[word] = d.countSearchWordOnConn(ctx, c, word)
 		}
 		return nil
 	})

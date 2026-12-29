@@ -41,10 +41,7 @@ func (d *DB) MailSearchLocal(ctx context.Context, query string, max int) (MailSe
 	}
 	result := MailSearchResult{Query: query, Results: []MailSearchHit{}}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c,
-			"SELECT m.* FROM message_fts JOIN message m ON m.id=message_fts.rowid "+
-				"JOIN canal c ON c.id=m.canal_id WHERE c.type='conversation_mail' AND message_fts MATCH ? AND "+unsealedMessageCondition("m")+" "+
-				"ORDER BY m.recu_le DESC LIMIT ?", ftsQuery, max) //nolint:misspell // stored channel type, shared with Python
+		rows, err := d.mailSearchLocalOnConn(ctx, c, query, ftsQuery, max)
 		if err != nil {
 			return err
 		}

@@ -86,7 +86,7 @@ func (b *ingestBatch) ingestMessage(ctx context.Context, c *sql.Conn, m core.Sou
 	if drop, err := b.sealedMessage(ctx, c, m, channelID, channelType); err != nil || drop {
 		return err
 	}
-	known, err := oneRow(ctx, c, "SELECT id, edited_at, corps_texte FROM message WHERE ref_message=?", m.Ref)
+	known, err := oneRow(ctx, c, "SELECT id, edited_at, objet, corps_texte FROM message WHERE ref_message=?", m.Ref)
 	if err != nil {
 		return err
 	}
@@ -97,6 +97,9 @@ func (b *ingestBatch) ingestMessage(ctx context.Context, c *sql.Conn, m core.Sou
 			if _, err := c.ExecContext(ctx,
 				"UPDATE message SET corps_texte=?, edited_at=?, mentionne_titulaire=COALESCE(?, mentionne_titulaire) WHERE id=?",
 				nullString(m.Body), m.EditedAt, boolPtrOrNil(m.MentionsOwner), mustInt(known, "id")); err != nil {
+				return err
+			}
+			if err := syncMessageCJKOnConn(ctx, c, mustInt(known, "id"), rowString(known, "objet"), m.Body); err != nil {
 				return err
 			}
 		}

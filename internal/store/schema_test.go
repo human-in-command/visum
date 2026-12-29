@@ -46,6 +46,7 @@ var (
 		"element_origine_note_ad", "element_origine_personne_ad", "element_origine_personne_alias_ad",
 		"element_origine_personne_sujet_ad", "element_origine_relation_ad", "lecon_lecture_seule_delete",
 		"lecon_lecture_seule_insert", "lecon_lecture_seule_update", "message_ai", "message_au",
+		"message_cjk_ad", "message_cjk_ai", "message_cjk_au",
 		"regle_urgence_lecture_seule_delete", "regle_urgence_lecture_seule_insert",
 		"regle_urgence_lecture_seule_update"}
 	tablesAddedAfter032 = []string{"secret", "depot_poste", "depot_agent", "sujet_depot", "follow_rule",
@@ -53,7 +54,7 @@ var (
 		"qualification_differee", "client_key", "piece_fichier", "parole_usage",
 		"client_key_reach", "mail_mark", "message_claim", "wake_subscription", "client_key_wake",
 		"client_key_checkpoint", "sujet_espace",
-		"element_origine", "message_key_follow"}
+		"element_origine", "message_key_follow", "message_cjk_fts", "message_cjk_dirty"}
 )
 
 func fixedNow() time.Time { return time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC) }
@@ -113,7 +114,7 @@ func masterDump(t *testing.T, db *sql.DB) string {
 		if text.Valid {
 			body = text.String
 		}
-		if strings.HasPrefix(name, "message_fts_") {
+		if strings.HasPrefix(name, "message_fts_") || strings.HasPrefix(name, "message_cjk_fts_") {
 			body = "<fts5 shadow>"
 		}
 		fmt.Fprintf(&b, "%s|%s|%s\n%s\n", kind, name, table, body)
@@ -151,7 +152,8 @@ func rowsDump(t *testing.T, db *sql.DB) string {
 	tables := names(t, db, "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
 	var b strings.Builder
 	for _, table := range tables {
-		if strings.HasPrefix(table, "sqlite_") || strings.HasPrefix(table, "message_fts") {
+		if strings.HasPrefix(table, "sqlite_") || strings.HasPrefix(table, "message_fts") ||
+			strings.HasPrefix(table, "message_cjk_fts") {
 			continue
 		}
 		fmt.Fprintf(&b, "== %s\n", table)
@@ -225,13 +227,17 @@ func assertShape(t *testing.T, db *sql.DB) {
 		"ORDER BY name")
 	assertNames(t, "FTS5 shadow tables", shadows,
 		[]string{"message_fts_config", "message_fts_data", "message_fts_docsize", "message_fts_idx"})
+	cjkShadows := names(t, db, "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'message_cjk_fts_%' "+
+		"ORDER BY name")
+	assertNames(t, "CJK FTS5 shadow tables", cjkShadows,
+		[]string{"message_cjk_fts_config", "message_cjk_fts_data", "message_cjk_fts_docsize", "message_cjk_fts_idx"})
 	assertNames(t, "indexes", names(t, db, "SELECT name FROM sqlite_master WHERE type='index' "+
 		"AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name"), wantIndexes)
 	assertNames(t, "views", names(t, db, "SELECT name FROM sqlite_master WHERE type='view' ORDER BY name"), wantViews)
 	assertNames(t, "triggers", names(t, db, "SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY name"),
 		wantTriggers)
-	if len(wantIndexes) != 60 || len(wantViews) != 6 || len(wantTriggers) != 19 {
-		t.Errorf("expected shape: %d indexes, %d views, %d triggers; want 60, 6, 19", len(wantIndexes),
+	if len(wantIndexes) != 60 || len(wantViews) != 6 || len(wantTriggers) != 22 {
+		t.Errorf("expected shape: %d indexes, %d views, %d triggers; want 60, 6, 22", len(wantIndexes),
 			len(wantViews), len(wantTriggers))
 	}
 	if got := queryInt(t, db, "PRAGMA foreign_keys"); got != 1 {
@@ -671,5 +677,74 @@ func TestMigration72AddsCheckpointReadAtColumn(t *testing.T) {
 	mustExec(t, db, "UPDATE client_key_checkpoint SET read_at='2026-12-27T10:05:00Z' WHERE client_key_id=?", kid)
 	if got := names(t, db, "SELECT read_at FROM client_key_checkpoint WHERE client_key_id=?", kid); strings.Join(got, ",") != "2026-12-27T10:05:00Z" {
 		t.Errorf("read_at value: got %v", got)
+	}
+}
+
+func TestMigration73AddsMessageCJKFTS(t *testing.T) {
+	db := databaseAt(t, 72)
+	mustExec(t, db, "INSERT INTO canal (systeme, type, ref_externe, titre) VALUES ('lark','chat_1a1','ch-73','Canal 73')")
+	cid := queryInt(t, db, "SELECT MAX(id) FROM canal")
+	mustExec(t, db, "INSERT INTO message (canal_id, ref_message, recu_le, objet, corps_texte, statut) VALUES "+
+		"(?, 'cjk-zh', '2026-12-28T08:00:00Z', '项目预算', '明天下午讨论项目预算审批', 'nouveau'),"+
+		"(?, 'cjk-mix', '2026-12-28T09:00:00Z', '飞书通知', '请看飞书API文档和Q3预算', 'nouveau'),"+
+		"(?, 'cjk-ja', '2026-12-28T10:00:00Z', '会議メモ', 'カタカナとひらがなの確認', 'nouveau'),"+
+		"(?, 'latin-fr', '2026-12-28T11:00:00Z', 'Budget trimestriel', 'Bonjour, review the quarterly budget', 'nouveau')",
+		cid, cid, cid, cid)
+	zhID := queryInt(t, db, "SELECT id FROM message WHERE ref_message='cjk-zh'")
+	mixID := queryInt(t, db, "SELECT id FROM message WHERE ref_message='cjk-mix'")
+	jaID := queryInt(t, db, "SELECT id FROM message WHERE ref_message='cjk-ja'")
+
+	migrateForTest(t, db)
+	assertShape(t, db)
+
+	if got := queryInt(t, db, "SELECT count(*) FROM message_cjk_fts"); got != 3 {
+		t.Errorf("backfilled CJK rows: got %d, want 3", got)
+	}
+	if got := queryInt(t, db, "SELECT count(*) FROM message_cjk_dirty"); got != 0 {
+		t.Errorf("dirty rows after backfill: got %d, want 0", got)
+	}
+	wantBudget := fmt.Sprintf("%d,%d", zhID, mixID)
+	if got := names(t, db, "SELECT CAST(rowid AS TEXT) FROM message_cjk_fts WHERE message_cjk_fts MATCH ? ORDER BY rowid", `"预 算"`); strings.Join(got, ",") != wantBudget {
+		t.Errorf("CJK MATCH budget: got %v, want [%s]", got, wantBudget)
+	}
+	if got := queryInt(t, db, "SELECT count(*) FROM message_cjk_fts WHERE message_cjk_fts MATCH ? AND bm25(message_cjk_fts) < 0", `"预 算"`); got != 2 {
+		t.Errorf("CJK bm25 ranked matches: got %d, want 2", got)
+	}
+	if got := names(t, db, "SELECT CAST(rowid AS TEXT) FROM message_cjk_fts WHERE message_cjk_fts MATCH ? ORDER BY rowid", `"项 目 预 算"`); strings.Join(got, ",") != fmt.Sprintf("%d", zhID) {
+		t.Errorf("CJK MATCH phrase: got %v, want [%d]", got, zhID)
+	}
+	if got := names(t, db, "SELECT CAST(rowid AS TEXT) FROM message_cjk_fts WHERE message_cjk_fts MATCH ? ORDER BY rowid", `"api"`); strings.Join(got, ",") != fmt.Sprintf("%d", mixID) {
+		t.Errorf("CJK MATCH mixed latin: got %v, want [%d]", got, mixID)
+	}
+	if got := names(t, db, "SELECT CAST(rowid AS TEXT) FROM message_cjk_fts WHERE message_cjk_fts MATCH ? ORDER BY rowid", `"カ タ カ ナ"`); strings.Join(got, ",") != fmt.Sprintf("%d", jaID) {
+		t.Errorf("CJK MATCH japanese: got %v, want [%d]", got, jaID)
+	}
+
+	mustExec(t, db, "INSERT INTO message (canal_id, ref_message, recu_le, objet, corps_texte, statut) VALUES (?, 'raw-latin', '2026-12-28T12:00:00Z', 'Plain', 'English only text', 'nouveau')", cid)
+	if got := queryInt(t, db, "SELECT count(*) FROM message_cjk_dirty"); got != 0 {
+		t.Errorf("non-CJK raw insert marked dirty: got %d", got)
+	}
+	mustExec(t, db, "INSERT INTO message (canal_id, ref_message, recu_le, objet, corps_texte, statut) VALUES (?, 'raw-cjk', '2026-12-28T12:05:00Z', '新合同', '请确认新合同条款', 'nouveau')", cid)
+	rawID := queryInt(t, db, "SELECT id FROM message WHERE ref_message='raw-cjk'")
+	if got := names(t, db, "SELECT CAST(message_id AS TEXT) FROM message_cjk_dirty ORDER BY message_id"); strings.Join(got, ",") != fmt.Sprintf("%d", rawID) {
+		t.Errorf("CJK raw insert dirty ids: got %v, want [%d]", got, rawID)
+	}
+	mustExec(t, db, "UPDATE message SET corps_texte='更新后的项目进度' WHERE id=?", zhID)
+	if got := queryInt(t, db, "SELECT count(*) FROM message_cjk_fts WHERE rowid=?", zhID); got != 0 {
+		t.Errorf("raw CJK update left stale FTS row: got %d", got)
+	}
+	if got := queryInt(t, db, "SELECT count(*) FROM message_cjk_dirty WHERE message_id=?", zhID); got != 1 {
+		t.Errorf("raw CJK update did not mark dirty: got %d", got)
+	}
+	mustExec(t, db, "UPDATE message SET objet='English now', corps_texte='No more CJK' WHERE id=?", zhID)
+	if got := queryInt(t, db, "SELECT count(*) FROM message_cjk_dirty WHERE message_id=?", zhID); got != 0 {
+		t.Errorf("raw update removing CJK left dirty row: got %d", got)
+	}
+	mustExec(t, db, "DELETE FROM message WHERE id IN (?,?)", mixID, rawID)
+	if got := queryInt(t, db, "SELECT count(*) FROM message_cjk_fts WHERE rowid=?", mixID); got != 0 {
+		t.Errorf("raw delete left FTS row: got %d", got)
+	}
+	if got := queryInt(t, db, "SELECT count(*) FROM message_cjk_dirty WHERE message_id=?", rawID); got != 0 {
+		t.Errorf("raw delete left dirty row: got %d", got)
 	}
 }
