@@ -229,7 +229,7 @@ func TestParseMessageAndChannelFromMessage(t *testing.T) {
 				{Name: "From", Value: "Alice <alice@example.com>"},
 				{Name: "To", Value: "Bob <bob@example.com>, Alice <alice@example.com>"},
 				{Name: "Subject", Value: "=?UTF-8?Q?Hello_Caf=C3=A9?="},
-				{Name: "Message-ID", Value: " <msg1@example.com> "},
+				{Name: "Message-ID", Value: " <m1@example.test> "},
 			},
 			Body: &gmailBody{Data: ""},
 		},
@@ -246,7 +246,7 @@ func TestParseMessageAndChannelFromMessage(t *testing.T) {
 	if msg.SourceClass != core.SourceClassOther {
 		t.Errorf("SourceClass = %q, want other", msg.SourceClass)
 	}
-	if msg.Subject != "Hello Café" || msg.InternetMessageID != "<msg1@example.com>" {
+	if msg.Subject != "Hello Café" || msg.InternetMessageID != "<m1@example.test>" {
 		t.Errorf("subject=%q messageID=%q", msg.Subject, msg.InternetMessageID)
 	}
 
