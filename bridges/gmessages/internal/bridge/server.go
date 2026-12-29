@@ -306,6 +306,9 @@ func (s *Server) handleStatus(rt *responseTracker) {
 	st.Version = Version
 	if s.phoneSilent.Load() {
 		st.PhoneResponding = false
+		if st.Connected {
+			st.PhoneState = "unreachable"
+		}
 	}
 	if st.SIMs == nil {
 		st.SIMs = []SIMInfo{}

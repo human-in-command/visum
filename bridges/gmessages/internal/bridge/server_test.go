@@ -63,6 +63,7 @@ func newConnectedFakeBackend() *fakeBackend {
 			LoggedIn:        true,
 			Connected:       true,
 			PhoneResponding: true,
+			PhoneState:      "responding",
 			State:           "connected",
 			IsGoogleAccount: true,
 			SIMs: []SIMInfo{{
@@ -773,5 +774,44 @@ func TestDNSRebindingBrowserOriginPathTraversalAndPanicIsolation(t *testing.T) {
 	}
 	if strings.Contains(rec.Body.String(), "CANARY_PANIC_SECRET_VALUE") || strings.Contains(logs.String(), "CANARY_PANIC_SECRET_VALUE") {
 		t.Errorf("panic value leaked into response or logs")
+	}
+}
+
+func TestHandleStatusPhoneSilentAndDisconnected(t *testing.T) {
+	fb := newConnectedFakeBackend()
+	srv := newTestServer(t, fb, false, &bytes.Buffer{})
+	srv.phoneSilent.Store(true)
+	auth := "Bearer " + testAuthToken
+
+	rec := doReq(srv, http.MethodGet, "/status", auth, nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /status connected+silent -> %d", rec.Code)
+	}
+	var env struct {
+		OK      bool         `json:"ok"`
+		Results StatusResult `json:"results"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode status: %v", err)
+	}
+	if !env.Results.Connected || env.Results.PhoneResponding || env.Results.PhoneState != "unreachable" {
+		t.Fatalf("connected+silent status = %+v, want connected=true phone_responding=false phone_state=unreachable", env.Results)
+	}
+
+	fb.mu.Lock()
+	fb.status.Connected = false
+	fb.status.State = "disconnected"
+	fb.status.PhoneState = "unknown"
+	fb.mu.Unlock()
+
+	rec = doReq(srv, http.MethodGet, "/status", auth, nil, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /status disconnected+silent -> %d", rec.Code)
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode disconnected status: %v", err)
+	}
+	if env.Results.Connected || env.Results.PhoneResponding || env.Results.PhoneState != "unknown" {
+		t.Fatalf("disconnected+silent status = %+v, want connected=false phone_responding=false phone_state=unknown", env.Results)
 	}
 }

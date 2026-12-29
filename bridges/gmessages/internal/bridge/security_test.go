@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestValidateLoopbackAddr(t *testing.T) {
@@ -274,6 +275,22 @@ func TestNoRetryWriteTransportAbortsServerErrorOnSend(t *testing.T) {
 	settings := NewLibGMHTTPSettings()
 	if settings.DialTimeout <= 0 || settings.TLSHandshakeTimeout <= 0 || settings.ResponseHeaderTimeout <= 0 || settings.GlobalTimeout <= 0 {
 		t.Fatalf("expected non-zero HTTP timeouts, got %+v", settings)
+	}
+	for _, client := range []*http.Client{
+		settings.Compile(),
+		settings.WithGlobalTimeout(30 * time.Minute).Compile(),
+	} {
+		nr, ok := client.Transport.(*noRetryWriteTransport)
+		if !ok {
+			t.Fatalf("client.Transport = %T, want *noRetryWriteTransport", client.Transport)
+		}
+		base, ok := nr.base.(*http.Transport)
+		if !ok || base.HTTP2 == nil {
+			t.Fatalf("noRetryWriteTransport.base = %T (HTTP2=%v), want *http.Transport with HTTP2", nr.base, base)
+		}
+		if base.HTTP2.SendPingTimeout != 30*time.Second || base.HTTP2.PingTimeout != 15*time.Second {
+			t.Fatalf("HTTP2 = %+v, want SendPingTimeout=30s PingTimeout=15s", base.HTTP2)
+		}
 	}
 
 	body500 := &trackingBody{Reader: strings.NewReader("server error")}

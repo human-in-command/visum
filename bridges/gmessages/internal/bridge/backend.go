@@ -22,6 +22,8 @@ const (
 	maxCachedConversations = 1024
 	maxCachedMedia         = 4096
 	configFetchTimeout     = 20 * time.Second
+	http2SendPingTimeout   = 30 * time.Second
+	http2PingTimeout       = 15 * time.Second
 )
 
 var ErrNotPaired = errors.New("google messages session is not paired")
@@ -51,14 +53,26 @@ func (t *noRetryWriteTransport) RoundTrip(req *http.Request) (*http.Response, er
 	return res, nil
 }
 
+func newLibGMHTTPSettings(onTransport func(*http.Transport)) exhttp.ClientSettings {
+	settings := exhttp.SensibleClientSettings.WithGlobalTimeout(60 * time.Second)
+	settings.TransportOverride = func(cs exhttp.ClientSettings) http.RoundTripper {
+		tr := cs.Configure(&http.Transport{})
+		tr.HTTP2 = &http.HTTP2Config{
+			SendPingTimeout: http2SendPingTimeout,
+			PingTimeout:     http2PingTimeout,
+		}
+		if onTransport != nil {
+			onTransport(tr)
+		}
+		return &noRetryWriteTransport{base: tr}
+	}
+	return settings
+}
+
 // NewLibGMHTTPSettings returns bounded HTTP settings for libgm with a transport that aborts HTTP 5xx
 // immediately on outbound send contexts so libgm's internal 3x retry loop can never replay a send.
 func NewLibGMHTTPSettings() exhttp.ClientSettings {
-	settings := exhttp.SensibleClientSettings.WithGlobalTimeout(60 * time.Second)
-	settings.TransportOverride = func(cs exhttp.ClientSettings) http.RoundTripper {
-		return &noRetryWriteTransport{base: cs.Configure(&http.Transport{})}
-	}
-	return settings
+	return newLibGMHTTPSettings(nil)
 }
 
 type Backend interface {
@@ -117,6 +131,7 @@ type LiveBackend struct {
 
 	mu               sync.RWMutex
 	cli              *libgm.Client
+	httpTransports   []*http.Transport
 	paired           bool
 	revoked          bool
 	tempDisconnected bool
@@ -185,11 +200,16 @@ func NewLiveBackend(sessionPath string, readOnly bool, logger *SafeLogger) (*Liv
 		b.lastSavedHash = sha256.Sum256(canon)
 		b.hasSavedHash = true
 	}
+	var transports []*http.Transport
+	httpSettings := newLibGMHTTPSettings(func(tr *http.Transport) {
+		transports = append(transports, tr)
+	})
 	// zerolog.Nop(): libgm never logs message content, phone numbers, cookies or keys.
-	cli := libgm.NewClient(ad, nil, zerolog.Nop(), NewLibGMHTTPSettings())
+	cli := libgm.NewClient(ad, nil, zerolog.Nop(), httpSettings)
 	cli.SetEventHandler(b.handleEvent)
 	cli.SetPingInterval(phonePingInterval)
 	b.cli = cli
+	b.httpTransports = transports
 	b.paired = true
 	logger.Event("session_loaded", "")
 	return b, nil
@@ -245,6 +265,7 @@ func (b *LiveBackend) Close() {
 	b.bgMu.Unlock()
 
 	b.disconnectClient(cli)
+	b.closeIdleHTTPConnections()
 	b.bgWG.Wait()
 
 	b.mu.RLock()
@@ -260,6 +281,14 @@ func (b *LiveBackend) Close() {
 		close(ch)
 	}
 	b.echoMu.Unlock()
+}
+
+func (b *LiveBackend) closeIdleHTTPConnections() {
+	for _, tr := range b.httpTransports {
+		if tr != nil {
+			tr.CloseIdleConnections()
+		}
+	}
 }
 
 func (b *LiveBackend) disconnectClient(cli *libgm.Client) {
@@ -401,6 +430,14 @@ func (b *LiveBackend) Status() StatusResult {
 	loggedIn := b.cli != nil && !b.revoked && b.cli.IsLoggedIn()
 	connected := loggedIn && !b.tempDisconnected && !b.browserInactive && b.cli.IsConnected()
 	phoneResponding := connected && b.phoneResponding
+	phoneState := "unknown"
+	if connected {
+		if phoneResponding {
+			phoneState = "responding"
+		} else {
+			phoneState = "unreachable"
+		}
+	}
 	isGoogle := b.cli != nil && b.cli.AuthData != nil && b.cli.AuthData.IsGoogleAccount()
 
 	state := "connected"
@@ -435,6 +472,7 @@ func (b *LiveBackend) Status() StatusResult {
 		LoggedIn:        loggedIn,
 		Connected:       connected,
 		PhoneResponding: phoneResponding,
+		PhoneState:      phoneState,
 		State:           state,
 		IsGoogleAccount: isGoogle,
 		SessionRevoked:  b.revoked,

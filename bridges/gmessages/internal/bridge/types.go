@@ -51,6 +51,7 @@ type StatusResult struct {
 	LoggedIn        bool      `json:"logged_in"`
 	Connected       bool      `json:"connected"`
 	PhoneResponding bool      `json:"phone_responding"`
+	PhoneState      string    `json:"phone_state"`
 	State           string    `json:"state"`
 	IsGoogleAccount bool      `json:"is_google_account"`
 	SessionRevoked  bool      `json:"session_revoked"`

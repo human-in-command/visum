@@ -130,6 +130,7 @@ Read-only session and connection status for `visum connection --state` (no Googl
     "logged_in": true,
     "connected": true,
     "phone_responding": true,
+    "phone_state": "responding",
     "state": "connected",
     "is_google_account": true,
     "session_revoked": false,
@@ -159,6 +160,7 @@ Read-only session and connection status for `visum connection --state` (no Googl
 - `"connected"`: logged in, long-poll active, phone responding.
 - `"phone_unreachable"`: logged in, long-poll active, phone stopped responding to pings.
 - `phone_responding` is `false` also while the last read timed out waiting for the phone (`504` `phone_timeout`); the next read that succeeds sets it back to the phone's own state. The state stays `"connected"` then, and reads keep being tried.
+- `phone_state`: `"responding"` (connected and phone responding), `"unreachable"` (connected and phone not responding or last read timed out), or `"unknown"` (bridge not connected to Google, so phone reachability cannot be observed; `phone_responding` stays `false`).
 - `"disconnected"`: transient long-poll disconnect; bridge is reconnecting.
 - `"revoked"`: phone unpaired, Gaia logged out, or credentials rejected; owner must re-pair.
 

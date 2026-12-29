@@ -189,6 +189,7 @@ func (b *LiveBackend) handleEvent(rawEvt any) {
 		b.tempDisconnected = true
 		b.lastErrorCode = "bridge_disconnected"
 		b.mu.Unlock()
+		b.closeIdleHTTPConnections()
 		b.logger.Event("listen_fatal_error", "bridge_disconnected")
 	case *events.PingFailed:
 		if evt == nil {
@@ -211,6 +212,7 @@ func (b *LiveBackend) handleEvent(rawEvt any) {
 		b.tempDisconnected = true
 		b.lastErrorCode = "bridge_disconnected"
 		b.mu.Unlock()
+		b.closeIdleHTTPConnections()
 		b.logger.Event("listen_temporary_error", "bridge_disconnected")
 	case *events.ListenRecovered:
 		b.mu.Lock()

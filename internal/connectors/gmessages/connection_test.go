@@ -38,8 +38,9 @@ func TestConnectionCheckPhoneRespondingFalseWhenDisconnected(t *testing.T) {
 			}
 			raw, err := json.Marshal(got)
 			if err != nil || !strings.Contains(string(raw), `"connecte":false`) ||
-				!strings.Contains(string(raw), `"phone_responding":false`) {
-				t.Errorf("answer = %s (%v), want connecte false and phone_responding false", raw, err)
+				!strings.Contains(string(raw), `"phone_responding":false`) ||
+				!strings.Contains(string(raw), `"phone_state":"unknown"`) {
+				t.Errorf("answer = %s (%v), want connecte false, phone_responding false, phone_state unknown", raw, err)
 			}
 		})
 	}
@@ -55,14 +56,20 @@ func TestConnectionCheck(t *testing.T) {
 		want      string
 	}{
 		{name: "connected", status: `{` + ready + `,"sims":[{"phone_number":"` + testOwnerTel + `"}],"is_default_sms_app":false}`,
-			want: `"connecte":true,"bridge_state":"connected","paired":true,"phone_responding":true,` +
+			want: `"connecte":true,"bridge_state":"connected","paired":true,"phone_responding":true,"phone_state":"responding",` +
 				`"bridge_read_only":false,"sims":["` + testOwnerTel + `"],"droits":{},"default_sms_app":false}`},
+		{name: "connected with explicit phone_state", status: `{` + ready + `,"phone_state":"responding"}`,
+			want: `"connecte":true,"bridge_state":"connected","paired":true,"phone_responding":true,"phone_state":"responding"`},
 		{name: "unpaired", status: `{"state":"unpaired"}`, code: core.CodeAuthRequired},
 		{name: "revoked", status: `{` + ready + `,"session_revoked":true}`, code: core.CodeAuthRequired},
 		{name: "phone unreachable", status: `{"state":"connected","paired":true,"logged_in":true,"connected":true}`,
 			code: core.CodeExternal},
+		{name: "phone unreachable state", status: `{"state":"connected","paired":true,"logged_in":true,"connected":true,"phone_state":"unreachable"}`,
+			stateOnly: true, want: `"connecte":false,"bridge_state":"connected","paired":true,"phone_responding":false,"phone_state":"unreachable"`},
+		{name: "contradictory phone_state from bridge", status: `{"state":"connected","paired":true,"logged_in":true,"connected":true,"phone_responding":false,"phone_state":"responding"}`,
+			stateOnly: true, want: `"connecte":false,"bridge_state":"connected","paired":true,"phone_responding":false,"phone_state":"unreachable"`},
 		{name: "state of an unpaired bridge", status: `{"state":"unpaired"}`, stateOnly: true,
-			want: `"connecte":false,"bridge_state":"unpaired"`},
+			want: `"connecte":false,"bridge_state":"unpaired","paired":false,"phone_responding":false,"phone_state":"unknown"`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

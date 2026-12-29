@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rs/zerolog"
 	"go.mau.fi/mautrix-gmessages/pkg/libgm"
@@ -289,8 +290,9 @@ func TestLiveBackendRotationPersistenceEventsAndRPCRevocation(t *testing.T) {
 func TestStatusPhoneRespondingFalseWhenNotConnected(t *testing.T) {
 	b := &LiveBackend{paired: true, phoneResponding: true}
 	got := b.Status()
-	if got.Connected || got.PhoneResponding {
-		t.Fatalf("connected = %v, phone_responding = %v; want both false", got.Connected, got.PhoneResponding)
+	if got.Connected || got.PhoneResponding || got.PhoneState != "unknown" {
+		t.Fatalf("connected = %v, phone_responding = %v, phone_state = %q; want false, false, unknown",
+			got.Connected, got.PhoneResponding, got.PhoneState)
 	}
 }
 
@@ -314,10 +316,52 @@ func TestStatusPhoneRespondingFalseWhenDisconnectedState(t *testing.T) {
 				browserInactive:  tc.inactive,
 			}
 			got := b.Status()
-			if got.State != "disconnected" || got.Connected || got.PhoneResponding {
-				t.Fatalf("state = %q, connected = %v, phone_responding = %v; want disconnected, false, false",
-					got.State, got.Connected, got.PhoneResponding)
+			if got.State != "disconnected" || got.Connected || got.PhoneResponding || got.PhoneState != "unknown" {
+				t.Fatalf("state = %q, connected = %v, phone_responding = %v, phone_state = %q; want disconnected, false, false, unknown",
+					got.State, got.Connected, got.PhoneResponding, got.PhoneState)
 			}
 		})
+	}
+}
+
+func TestNewLiveBackendConfiguresBothHTTPClientsAndRecovery(t *testing.T) {
+	sessPath := filepath.Join(t.TempDir(), "session.json")
+	if err := SaveSession(sessPath, makeCompleteGaiaAuthData()); err != nil {
+		t.Fatalf("SaveSession: %v", err)
+	}
+	b, err := NewLiveBackend(sessPath, false, NewSafeLogger(&bytes.Buffer{}))
+	if err != nil {
+		t.Fatalf("NewLiveBackend: %v", err)
+	}
+	defer b.Close()
+
+	if len(b.httpTransports) != 2 {
+		t.Fatalf("captured %d HTTP transports, want 2 (http + lphttp)", len(b.httpTransports))
+	}
+	for i, tr := range b.httpTransports {
+		if tr == nil || tr.HTTP2 == nil {
+			t.Fatalf("transport[%d] missing HTTP2 config", i)
+		}
+		if tr.HTTP2.SendPingTimeout != 30*time.Second || tr.HTTP2.PingTimeout != 15*time.Second {
+			t.Fatalf("transport[%d] HTTP2 = %+v, want SendPingTimeout=30s PingTimeout=15s", i, tr.HTTP2)
+		}
+	}
+
+	b.chats.readAt = time.Now().UTC()
+	b.chats.readEpoch = b.chats.epoch
+	if !b.chats.fresh(time.Now().UTC()) {
+		t.Fatal("ChatMirror must be fresh before ListenTemporaryError")
+	}
+	b.handleEvent(&events.ListenTemporaryError{Error: errors.New("network changed")})
+	if st := b.Status(); st.State != "disconnected" || st.PhoneState != "unknown" {
+		t.Fatalf("after ListenTemporaryError status = %+v, want disconnected/unknown", st)
+	}
+	if b.chats.fresh(time.Now().UTC()) {
+		t.Fatal("ChatMirror must be invalidated on ListenTemporaryError")
+	}
+	b.handleEvent(&events.ListenRecovered{})
+	b.bgWG.Wait()
+	if st := b.Status(); st.LastErrorCode != "" {
+		t.Fatalf("after ListenRecovered last_error_code = %q, want empty", st.LastErrorCode)
 	}
 }

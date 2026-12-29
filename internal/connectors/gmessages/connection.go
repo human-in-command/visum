@@ -31,6 +31,7 @@ func (c *Connector) ConnectionCheck(ctx context.Context, stateOnly bool, rights 
 	bridgeConnected := paired && wire.Bool(status["logged_in"]) && wire.Bool(status["connected"]) &&
 		state == stateConnected && !revoked
 	responding := bridgeConnected && wire.Bool(status["phone_responding"])
+	phoneState := derivePhoneState(bridgeConnected, responding)
 	connected := bridgeConnected && responding
 
 	out := core.NewOrderedObject(
@@ -38,6 +39,7 @@ func (c *Connector) ConnectionCheck(ctx context.Context, stateOnly bool, rights 
 		core.Field{Key: "bridge_state", Value: core.StringValue(state)},
 		core.Field{Key: "paired", Value: core.BoolValue(paired)},
 		core.Field{Key: "phone_responding", Value: core.BoolValue(responding)},
+		core.Field{Key: "phone_state", Value: core.StringValue(phoneState)},
 		core.Field{Key: "bridge_read_only", Value: core.BoolValue(wire.Bool(status["read_only_mode"]))},
 		core.Field{Key: "sims", Value: core.ListValue(c.simPhones(status["sims"]))},
 		core.Field{Key: "droits", Value: core.ObjectValue(rights)},
@@ -58,6 +60,16 @@ func (c *Connector) ConnectionCheck(ctx context.Context, stateOnly bool, rights 
 		return core.OrderedObject{}, &core.ConnectorError{Code: core.CodeExternal,
 			Reason: c.tr.T("msg.gmessages.bridge_unavailable", core.StringParam("state", state))}
 	}
+}
+
+func derivePhoneState(bridgeConnected, responding bool) string {
+	if !bridgeConnected {
+		return "unknown"
+	}
+	if responding {
+		return "responding"
+	}
+	return "unreachable"
 }
 
 func (c *Connector) status(ctx context.Context) (map[string]any, error) {
