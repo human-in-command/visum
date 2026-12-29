@@ -192,19 +192,14 @@ func TestFollowWhyText(t *testing.T) {
 	en := mustTranslator(t, "en")
 	fr := mustTranslator(t, "fr")
 	id1, id2, id3 := int64(1), int64(2), int64(3)
+	names := map[FollowFact]string{
+		FactPerson:       "Alice",
+		FactConversation: "Sprint",
+		FactTopic:        "Launch",
+		FactAccount:      "Work",
+	}
 	resolver := func(fact FollowFact, id int64) string {
-		switch fact {
-		case FactPerson:
-			return "Alice"
-		case FactConversation:
-			return "Sprint"
-		case FactTopic:
-			return "Launch"
-		case FactAccount:
-			return "Work"
-		default:
-			return ""
-		}
+		return names[fact]
 	}
 
 	for _, tc := range []struct {
