@@ -10,8 +10,6 @@ var (
 	icalBreakRe = regexp.MustCompile(`\r\n|\n|\r`)
 )
 
-// ExtractICal reads the UID and METHOD (REQUEST or CANCEL) of an iCalendar
-// VEVENT. A UID inside a VALARM block, or outside any VEVENT, is ignored.
 func ExtractICal(ics string) (uid, meetingType string) {
 	if ics == "" {
 		return "", ""
