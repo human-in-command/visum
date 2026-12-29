@@ -220,3 +220,103 @@ func TestWithoutAccent(t *testing.T) {
 		t.Error("fold keeps a marked letter")
 	}
 }
+
+func TestCJKDetectionAndSegmentation(t *testing.T) {
+	for _, s := range []string{"预算", "请看飞书API文档", "ひらがな", "カタカナ"} {
+		if !ContainsCJK(s) {
+			t.Errorf("ContainsCJK(%q) = false, want true", s)
+		}
+	}
+	for _, s := range []string{"", "Quebec budget", "한국어 테스트", "Отчёт", "الاجتماع"} {
+		if ContainsCJK(s) {
+			t.Errorf("ContainsCJK(%q) = true, want false", s)
+		}
+		if got := SegmentCJKForFTS(s); got != s {
+			t.Errorf("SegmentCJKForFTS(%q) = %q, want unchanged", s, got)
+		}
+	}
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"税", "税"},
+		{"预算", "预 算"},
+		{"项目 预算", "项 目 预 算"},
+		{"请看飞书API文档", "请 看 飞 书 API 文 档"},
+		{"Q3预算报告", "Q3 预 算 报 告"},
+		{"API文档", "API 文 档"},
+		{"カタカナとひらがな", "カ タ カ ナ と ひ ら が な"},
+	}
+	for _, c := range cases {
+		if got := SegmentCJKForFTS(c.in); got != c.want {
+			t.Errorf("SegmentCJKForFTS(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+func TestCJKTokensUsefulWordsAndLexicalQuery(t *testing.T) {
+	if got := searchWordTokens("飞书API文档"); !equalWords(got, []string{"飞书", "API", "文档"}) {
+		t.Errorf("searchWordTokens mixed: got %q", got)
+	}
+	if got := searchWordTokens("Q3预算报告"); !equalWords(got, []string{"Q3", "预算报告"}) {
+		t.Errorf("searchWordTokens Q3: got %q", got)
+	}
+	cases := []struct {
+		text string
+		want []string
+	}{
+		{"税", []string{"税"}},
+		{"预算", []string{"预算"}},
+		{"讨论项目预算", []string{"讨论", "论项", "项目", "目预", "预算"}},
+		{"预算预算", []string{"预算", "算预"}},
+		{"飞书IT文档", []string{"飞书", "it", "文档"}},
+		{"Q3预算", []string{"q3", "预算"}},
+		{"请看飞书API文档", []string{"请看", "看飞", "飞书", "api", "文档"}},
+		{"IT DOCUMENTS", []string{"document"}},
+	}
+	for _, c := range cases {
+		if got := UsefulWords(c.text); !equalWords(got, c.want) {
+			t.Errorf("UsefulWords(%q) = %q, want %q", c.text, got, c.want)
+		}
+	}
+	if got := usefulWordsWithMax("讨论项目预算审批流程", 3); !equalWords(got, []string{"讨论", "论项", "项目"}) {
+		t.Errorf("usefulWordsWithMax cap: got %q", got)
+	}
+	if got := LexicalQuery([]string{"预算", "api", "quebec"}); got != `"预 算" OR "api" OR "quebec"*` {
+		t.Errorf("LexicalQuery mixed: got %q", got)
+	}
+	if got := LexicalQuery([]string{"税"}); got != `"税"` {
+		t.Errorf("LexicalQuery single CJK: got %q", got)
+	}
+}
+
+func TestWeightedWordsAndCompositePatternsWithCJK(t *testing.T) {
+	weights := map[string]float64{"预算": 1.0, "api": 1.0}
+	ww := NewWeightedWords(weights, false)
+	if got := ww.Part("明天讨论项目预算"); got <= 0 || got >= 1 {
+		t.Errorf("CJK substring weight: got %v, want 0.5", got)
+	}
+	if got := ww.Part("请看飞书API文档和预算"); got < 0.999 {
+		t.Errorf("mixed CJK+Latin both match: got %v", got)
+	}
+	if got := ww.Part("rapid response"); got != 0 {
+		t.Errorf("latin substring inside word matched: got %v", got)
+	}
+	if got := ww.Part("明天讨论项目"); got != 0 {
+		t.Errorf("missing CJK term matched: got %v", got)
+	}
+	whole := NewWeightedWords(map[string]float64{"api": 1.0, "预算": 1.0}, true)
+	if got := whole.Part("请看飞书API文档"); got <= 0 {
+		t.Errorf("wholeWords latin adjacent to CJK failed: got %v", got)
+	}
+	if got := whole.Part("rapid"); got != 0 {
+		t.Errorf("wholeWords latin inside word matched: got %v", got)
+	}
+	patterns := CompositeNamePatterns("Jean-Luc Picard") //nolint:misspell // case shared with Python
+	if len(patterns) != 1 {
+		t.Fatalf("patterns: got %d", len(patterns))
+	}
+	if !patterns[0].MatchString(WithoutAccent("请看Jean-Luc的报告")) {
+		t.Error("composite name adjacent to CJK did not match")
+	}
+}

@@ -292,4 +292,25 @@ func TestSearchTextHelpers(t *testing.T) {
 	if got := FullDocumentText(IndexedDocument{Text: "head", Title: "T", Body: "B"}); got != "T B" {
 		t.Errorf("full text: got %q", got)
 	}
+	if got := UsefulSearchChars("合同已签"); got != 8 {
+		t.Errorf("UsefulSearchChars 4 Han: got %d, want 8", got)
+	}
+	if got := UsefulSearchChars("预算审批已通过"); got != 14 {
+		t.Errorf("UsefulSearchChars 7 Han: got %d, want 14", got)
+	}
+	if got := UsefulSearchChars("收到"); got != 4 {
+		t.Errorf("UsefulSearchChars 2 Han: got %d, want 4", got)
+	}
+	if _, ok := MessageDocument(10, "", "合同已签"); !ok {
+		t.Error("4-char Chinese message not indexed")
+	}
+	if _, ok := MessageDocument(11, "", "预算审批已通过"); !ok {
+		t.Error("7-char Chinese message not indexed")
+	}
+	if _, ok := MessageDocument(12, "", "好"); ok {
+		t.Error("1-char Chinese message indexed")
+	}
+	if _, ok := MessageDocument(13, "", "收到"); ok {
+		t.Error("2-char Chinese message indexed")
+	}
 }

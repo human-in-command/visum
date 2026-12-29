@@ -70,3 +70,21 @@ func TestSplitPassagesShortPiecesJoin(t *testing.T) {
 		t.Fatalf("empty text: got %q", got)
 	}
 }
+
+func TestSplitPassagesCJKSentenceTerminators(t *testing.T) {
+	sentence := "这是一段用于测试中文分句功能的完整句子，用来确认标点切分不会切断句子。"
+	text := strings.Repeat(sentence, 15)
+	passages := SplitPassages(text)
+	if len(passages) <= 1 {
+		t.Fatalf("long CJK text not split: %d passages", len(passages))
+	}
+	for _, passage := range passages {
+		if !strings.HasSuffix(passage, "。") || countSearchRunes(passage) > PassageMaxChars {
+			t.Errorf("CJK passage shape: len=%d text=%q", countSearchRunes(passage), passage)
+		}
+	}
+	parts := splitPassageSentences("第一句。第二句！第三句？第四句；结尾")
+	if len(parts) != 5 || parts[0] != "第一句。" || parts[1] != "第二句！" || parts[2] != "第三句？" || parts[3] != "第四句；" || parts[4] != "结尾" {
+		t.Errorf("splitPassageSentences CJK: got %q", parts)
+	}
+}

@@ -118,7 +118,9 @@ func truncateCleanText(cleaned string, limit int) string {
 func UsefulSearchChars(text string) int {
 	n := 0
 	for _, r := range text {
-		if unicode.IsLetter(r) || unicode.IsNumber(r) {
+		if isCJKChar(r) {
+			n += 2
+		} else if unicode.IsLetter(r) || unicode.IsNumber(r) {
 			n++
 		}
 	}

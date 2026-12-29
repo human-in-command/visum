@@ -292,3 +292,47 @@ func TestMailReadHelpers(t *testing.T) {
 		t.Fatal("the inline mark")
 	}
 }
+
+func TestFTSQueryAndExcerptCJK(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"税", `"税"`},
+		{"项目预算", `"项 目 预 算"`},
+		{"飞书API文档", `"飞 书" "API" "文 档"`},
+		{"Q3预算", `"Q3" "预 算"`},
+		{"renewal; contract 2026", `"renewal" "contract" "2026"`},
+	}
+	for _, c := range cases {
+		got, err := FTSQuery(c.in)
+		if err != nil || got != c.want {
+			t.Errorf("FTSQuery(%q) = (%q, %v), want (%q, nil)", c.in, got, err, c.want)
+		}
+	}
+	if !MatchesAllFTSWords("项目通知", "请看飞书API文档和预算", "飞书API文档") {
+		t.Error("MatchesAllFTSWords mixed query failed")
+	}
+	if MatchesAllFTSWords("", "rapid飞书文档", "API 飞书") {
+		t.Error("MatchesAllFTSWords matched latin substring inside another word")
+	}
+	if got := MessageSearchExcerpt("请看飞书API文档", "飞书"); got != "请看[飞书]API文档" {
+		t.Errorf("MessageSearchExcerpt highlight: got %q", got)
+	}
+	if got := MessageSearchExcerpt("请看飞书API文档", "api"); got != "请看飞书[API]文档" {
+		t.Errorf("MessageSearchExcerpt case-insensitive latin: got %q", got)
+	}
+	secretVal := "Tr0ub4" + "dor&3"
+	secretExcerpt := MessageSearchExcerpt("password: "+secretVal+" 明天讨论项目预算", "项目预算")
+	if strings.Contains(secretExcerpt, secretVal) || !strings.Contains(secretExcerpt, SecretMask) || !strings.Contains(secretExcerpt, "[项目预算]") {
+		t.Errorf("MessageSearchExcerpt secret masking: got %q", secretExcerpt)
+	}
+	longBody := strings.Repeat("前", 60) + "项目预算" + strings.Repeat("后", 80)
+	windowed := MessageSearchExcerpt(longBody, "项目预算")
+	if !strings.HasPrefix(windowed, "…") || !strings.HasSuffix(windowed, "…") || !strings.Contains(windowed, "[项目预算]") {
+		t.Errorf("MessageSearchExcerpt windowing: got %q", windowed)
+	}
+	if got := MessageSearchExcerpt("", "预算"); got != "" {
+		t.Errorf("MessageSearchExcerpt empty: got %q", got)
+	}
+}

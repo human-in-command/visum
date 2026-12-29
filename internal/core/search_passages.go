@@ -100,6 +100,14 @@ func isPassageSentenceEnd(r rune) bool {
 	return false
 }
 
+func isCJKSentenceEnd(r rune) bool {
+	switch r {
+	case '。', '！', '？', '；':
+		return true
+	}
+	return false
+}
+
 func splitPassageSentences(block string) []string {
 	runes := passageRunes(block)
 	var parts []string
@@ -109,6 +117,16 @@ func splitPassageSentences(block string) []string {
 			parts = append(parts, string(runes[start:i]))
 			i++
 			start = i
+			continue
+		}
+		if isCJKSentenceEnd(runes[i]) {
+			j := i + 1
+			for j < len(runes) && searchSpace(runes[j]) {
+				j++
+			}
+			parts = append(parts, string(runes[start:i+1]))
+			start = j
+			i = j
 			continue
 		}
 		if isPassageSentenceEnd(runes[i]) {
