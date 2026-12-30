@@ -133,7 +133,7 @@ cd bridges/gmessages
 CGO_ENABLED=0 go build -o visum-gmessages-bridge ./cmd/visum-gmessages-bridge
 ```
 
-Replace the installed binary, restart `visum-gmessages-bridge serve` (no new pairing), and check that `bridge_version` in `visum connection` is `0.2.0` or later; bridge `0.1.0` reports none.
+Replace the installed binary, restart `visum-gmessages-bridge serve` (no new pairing), and check that `bridge_version` in `visum --json connection --state --account <slug>` is `0.2.0` or later; bridge `0.1.0` reports none.
 
 The two halves can be updated in either order. A current Visum with bridge `0.1.0` already asks the phone for one page a minute instead of five. An older Visum with a current bridge is answered from memory.
 
