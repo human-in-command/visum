@@ -19,11 +19,12 @@ import (
 )
 
 const (
-	defaultListLimit  = 50
-	maxListLimit      = 200
-	defaultEchoWait   = 5 * time.Second
-	defaultRPCTimeout = 30 * time.Second
-	maxAttachmentScan = 50
+	defaultListLimit       = 50
+	maxListLimit           = 200
+	defaultEchoWait        = 5 * time.Second
+	defaultRPCTimeout      = 30 * time.Second
+	maxAttachmentScan      = 50
+	maxAttachmentScanPages = 10
 )
 
 type ServerConfig struct {

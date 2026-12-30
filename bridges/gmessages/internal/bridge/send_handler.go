@@ -243,43 +243,7 @@ func (s *Server) handleSend(rt *responseTracker, r *http.Request) {
 
 	switch resp.GetStatus() {
 	case gmproto.SendMessageResponse_SUCCESS:
-		echoed := s.waitForEcho(r.Context(), convID, tmpID, echoCh)
-		if echoed != nil && echoed.GetMessageID() != "" {
-			id := echoed.GetMessageID()
-			ts := FormatMicrosUTC(echoed.GetTimestamp())
-			if ts == "" {
-				ts = s.now().UTC().Format(time.RFC3339)
-			}
-			msgStatus := echoed.GetMessageStatus().GetStatus().String()
-			if msgStatus == "" || msgStatus == gmproto.MessageStatusType_STATUS_UNKNOWN.String() {
-				msgStatus = gmproto.MessageStatusType_OUTGOING_COMPLETE.String()
-			}
-			res := SendResult{
-				ConversationID:   convID,
-				MessageID:        &id,
-				TmpID:            tmpID,
-				Status:           "sent",
-				MessageStatus:    msgStatus,
-				Timestamp:        ts,
-				Pending:          false,
-				IdempotentReplay: false,
-			}
-			_ = s.idempotency.CompleteSuccess(idemKey, http.StatusOK, res)
-			rt.writeOK(http.StatusOK, res)
-			return
-		}
-		res := SendResult{
-			ConversationID:   convID,
-			MessageID:        nil,
-			TmpID:            tmpID,
-			Status:           "pending",
-			MessageStatus:    gmproto.MessageStatusType_OUTGOING_SENDING.String(),
-			Timestamp:        s.now().UTC().Format(time.RFC3339),
-			Pending:          true,
-			IdempotentReplay: false,
-		}
-		_ = s.idempotency.CompleteSuccess(idemKey, http.StatusAccepted, res)
-		rt.writeOK(http.StatusAccepted, res)
+		s.finishAcceptedSend(rt, r, idemKey, convID, tmpID, echoCh, failUncertain)
 	case gmproto.SendMessageResponse_FAILURE_4:
 		failCertain(http.StatusUnprocessableEntity, "not_default_sms_app", "Phone reports Google Messages is not the default SMS app.", 0)
 	case gmproto.SendMessageResponse_UNKNOWN:
@@ -293,6 +257,63 @@ func (s *Server) handleSend(rt *responseTracker, r *http.Request) {
 	default:
 		failUncertain(http.StatusBadGateway, "send_uncertain", "Phone returned an unrecognized send status; do not replay blindly.")
 	}
+}
+
+func (s *Server) finishAcceptedSend(
+	rt *responseTracker,
+	r *http.Request,
+	idemKey, convID, tmpID string,
+	echoCh <-chan *gmproto.Message,
+	failUncertain func(status int, code, msg string),
+) {
+	echoed := s.waitForEcho(r.Context(), convID, tmpID, echoCh)
+	if echoed == nil || echoed.GetMessageID() == "" {
+		res := SendResult{
+			ConversationID:   convID,
+			MessageID:        nil,
+			TmpID:            tmpID,
+			Status:           "pending",
+			MessageStatus:    gmproto.MessageStatusType_OUTGOING_SENDING.String(),
+			Timestamp:        s.now().UTC().Format(time.RFC3339),
+			Pending:          true,
+			IdempotentReplay: false,
+		}
+		_ = s.idempotency.CompleteSuccess(idemKey, http.StatusAccepted, res)
+		rt.writeOK(http.StatusAccepted, res)
+		return
+	}
+	status := echoed.GetMessageStatus().GetStatus()
+	if isOutgoingFailureStatus(status) {
+		failUncertain(http.StatusBadGateway, "send_uncertain",
+			"Phone reported the outgoing message as "+status.String()+"; check the conversation before retrying.")
+		return
+	}
+	id := echoed.GetMessageID()
+	ts := FormatMicrosUTC(echoed.GetTimestamp())
+	if ts == "" {
+		ts = s.now().UTC().Format(time.RFC3339)
+	}
+	msgStatus := status.String()
+	if msgStatus == "" || msgStatus == gmproto.MessageStatusType_STATUS_UNKNOWN.String() {
+		msgStatus = gmproto.MessageStatusType_OUTGOING_COMPLETE.String()
+	}
+	res := SendResult{
+		ConversationID:   convID,
+		MessageID:        &id,
+		TmpID:            tmpID,
+		Status:           "sent",
+		MessageStatus:    msgStatus,
+		Timestamp:        ts,
+		Pending:          false,
+		IdempotentReplay: false,
+	}
+	_ = s.idempotency.CompleteSuccess(idemKey, http.StatusOK, res)
+	rt.writeOK(http.StatusOK, res)
+}
+
+func isOutgoingFailureStatus(status gmproto.MessageStatusType) bool {
+	return status == gmproto.MessageStatusType_OUTGOING_CANCELED ||
+		strings.Contains(status.String(), "OUTGOING_FAILED_")
 }
 
 func (s *Server) handleSendRPCError(

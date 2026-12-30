@@ -230,26 +230,14 @@ func (s *Server) handleDownloadAttachment(rt *responseTracker, r *http.Request, 
 	defer cancel()
 
 	key := MediaKey{ConversationID: convID, MessageID: msgID, PartID: partID}
-	desc, found := s.backend.LookupMedia(key)
+	desc, found, err := s.findAttachment(ctx, key)
+	if err != nil {
+		s.writeReadError(rt, err)
+		return
+	}
 	if !found {
-		resp, err := s.backend.FetchMessages(ctx, convID, maxAttachmentScan, nil)
-		if err != nil {
-			s.writeReadError(rt, err)
-			return
-		}
-		conv := s.backend.CachedConversation(convID)
-		for _, m := range resp.GetMessages() {
-			if m == nil {
-				continue
-			}
-			_, descs := MapMessage(m, convID, conv)
-			s.backend.RememberMedia(descs)
-		}
-		desc, found = s.backend.LookupMedia(key)
-		if !found {
-			rt.writeError(http.StatusNotFound, "not_found", "Attachment part not found.", true, 0)
-			return
-		}
+		rt.writeError(http.StatusNotFound, "not_found", "Attachment part not found.", true, 0)
+		return
 	}
 
 	if desc.Size > MaxAttachmentBytes {
@@ -267,10 +255,7 @@ func (s *Server) handleDownloadAttachment(rt *responseTracker, r *http.Request, 
 		}
 	}
 
-	var (
-		rc  io.ReadCloser
-		err error
-	)
+	var rc io.ReadCloser
 	switch {
 	case desc.MediaID != "":
 		rc, err = s.backend.DownloadMedia(ctx, desc.MediaID, desc.DecryptionKey)
@@ -298,6 +283,10 @@ func (s *Server) handleDownloadAttachment(rt *responseTracker, r *http.Request, 
 		return
 	}
 
+	writeAttachment(rt, desc, data)
+}
+
+func writeAttachment(rt *responseTracker, desc MediaDescriptor, data []byte) {
 	mimeType := desc.MimeType
 	if mimeType == "" {
 		mimeType = "application/octet-stream"
@@ -313,4 +302,42 @@ func (s *Server) handleDownloadAttachment(rt *responseTracker, r *http.Request, 
 	rt.w.Header().Set("Cache-Control", "no-store")
 	rt.w.WriteHeader(http.StatusOK)
 	_, _ = rt.w.Write(data)
+}
+
+func (s *Server) findAttachment(ctx context.Context, key MediaKey) (MediaDescriptor, bool, error) {
+	if desc, found := s.backend.LookupMedia(key); found {
+		return desc, true, nil
+	}
+	var cursor *gmproto.Cursor
+	for range maxAttachmentScanPages {
+		resp, err := s.backend.FetchMessages(ctx, key.ConversationID, maxAttachmentScan, cursor)
+		if err != nil {
+			return MediaDescriptor{}, false, err
+		}
+		s.rememberPageMedia(key.ConversationID, resp.GetMessages())
+		if desc, found := s.backend.LookupMedia(key); found {
+			return desc, true, nil
+		}
+		next := resp.GetCursor()
+		if len(resp.GetMessages()) == 0 || next.GetLastItemID() == "" || sameCursor(cursor, next) {
+			break
+		}
+		cursor = next
+	}
+	return MediaDescriptor{}, false, nil
+}
+
+func (s *Server) rememberPageMedia(convID string, msgs []*gmproto.Message) {
+	conv := s.backend.CachedConversation(convID)
+	for _, m := range msgs {
+		if m == nil {
+			continue
+		}
+		_, descs := MapMessage(m, convID, conv)
+		s.backend.RememberMedia(descs)
+	}
+}
+
+func sameCursor(a, b *gmproto.Cursor) bool {
+	return a.GetLastItemID() == b.GetLastItemID() && a.GetLastItemTimestamp() == b.GetLastItemTimestamp()
 }
