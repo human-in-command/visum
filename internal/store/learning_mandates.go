@@ -387,94 +387,34 @@ func learningRuleSignalsOnConn(ctx context.Context, c *sql.Conn, nowISO, embeddi
 		return core.ToUTCISO(now.AddDate(0, 0, -days))
 	}
 	refus := "rt.reponse IN ('corrige','refuse') AND rt.cree_le>=?"
-	correctionRows, err := rowMap(ctx, c, learningCorrectionRowsSQL(refus), sinceDays(core.RuleSignalCorrectionDays))
+	corrections, err := learningCorrectionsOnConn(ctx, c, refus, sinceDays(core.RuleSignalCorrectionDays))
 	if err != nil {
 		return nil, err
 	}
-	corrections := []core.RuleCorrection{}
-	for _, row := range correctionRows {
-		canalID := mustInt(row, "canal_id")
-		memberRows, err := rowMap(ctx, c,
-			"SELECT personne_id FROM canal_membre WHERE canal_id=? AND parti_le IS NULL AND personne_id IS NOT NULL", canalID)
-		if err != nil {
-			return nil, err
-		}
-		context := core.RuleTargetSet{Discussion: []int64{canalID}}
-		for _, member := range memberRows {
-			if pid, ok := mapInt(member, "personne_id"); ok {
-				context.Person = append(context.Person, pid)
-			}
-		}
-		if auteur, ok := mapInt(row, "auteur"); ok {
-			context.Person = append(context.Person, auteur)
-		}
-		if topicID, ok := mapInt(row, "sujet_id"); ok {
-			context.Topic = []int64{topicID}
-		}
-		corrections = append(corrections, core.RuleCorrection{ID: mustInt(row, "id"), At: rowString(row, "le"), Context: context})
-	}
-	written := []core.RuleWritten{}
-	for _, entry := range loaded {
-		written = append(written, core.RuleWritten{At: entry.rule.CreatedAt, Targets: entry.rule.Targets})
-	}
-	for _, table := range []string{"fait_personne", "style_titulaire"} {
-		rows, err := rowMap(ctx, c, learningWrittenSQL(table), sinceDays(core.RuleSignalCorrectionDays))
-		if err != nil {
-			return nil, err
-		}
-		for _, row := range rows {
-			item := core.RuleWritten{At: rowString(row, "cree_le")}
-			if pid, ok := mapInt(row, "personne_id"); ok {
-				item.Targets.Person = []int64{pid}
-			}
-			written = append(written, item)
-		}
-	}
-	spanRows, err := rowMap(ctx, c,
-		"SELECT rule_id, moment, MIN(cree_le) AS debut, MAX(cree_le) AS fin FROM rule_shown GROUP BY rule_id, moment")
+	written, err := learningWrittenOnConn(ctx, c, loaded, sinceDays(core.RuleSignalCorrectionDays))
 	if err != nil {
 		return nil, err
 	}
-	spans := []core.RuleShownSpan{}
-	for _, row := range spanRows {
-		spans = append(spans, core.RuleShownSpan{
-			RuleID: mustInt(row, "rule_id"), Moment: rowString(row, "moment"),
-			Start: rowString(row, "debut"), End: rowString(row, "fin"),
-		})
-	}
-	attachRows, err := rowMap(ctx, c,
-		"SELECT ligne_id, MAX(le) AS le FROM historique WHERE table_nom='rule' AND champ='rattachement' GROUP BY ligne_id")
+	spans, err := learningShownSpansOnConn(ctx, c)
 	if err != nil {
 		return nil, err
 	}
-	attachedAt := map[int64]string{}
-	for _, row := range attachRows {
-		attachedAt[mustInt(row, "ligne_id")] = rowString(row, "le")
-	}
-	archivedRows, err := rowMap(ctx, c, "SELECT id FROM personne WHERE archive_le IS NOT NULL")
+	attachedAt, err := learningAttachedAtOnConn(ctx, c)
 	if err != nil {
 		return nil, err
 	}
-	archived := []int64{}
-	for _, row := range archivedRows {
-		archived = append(archived, mustInt(row, "id"))
+	archived, err := learningIDsOnConn(ctx, c, "SELECT id FROM personne WHERE archive_le IS NOT NULL")
+	if err != nil {
+		return nil, err
 	}
 	dormantSince := sinceDays(core.RuleSignalDormantDays)
-	dormantRows, err := rowMap(ctx, c, learningDormantSQL(), dormantSince, dormantSince, dormantSince)
+	dormant, err := learningIDsOnConn(ctx, c, learningDormantSQL(), dormantSince, dormantSince, dormantSince)
 	if err != nil {
 		return nil, err
 	}
-	dormant := []int64{}
-	for _, row := range dormantRows {
-		dormant = append(dormant, mustInt(row, "id"))
-	}
-	misfollowedRows, err := rowMap(ctx, c, learningMisfollowedSQL(refus), sinceDays(core.RuleSignalMisfollowedDays))
+	misfollowed, err := learningMisfollowedOnConn(ctx, c, refus, sinceDays(core.RuleSignalMisfollowedDays))
 	if err != nil {
 		return nil, err
-	}
-	misfollowed := map[int64]int{}
-	for _, row := range misfollowedRows {
-		misfollowed[mustInt(row, "rule_id")] = int(mustInt(row, "n"))
 	}
 	pairs := []core.RuleDuplicatePair{}
 	if embeddingModel != "" {

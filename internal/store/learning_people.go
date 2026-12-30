@@ -74,54 +74,100 @@ func learningCasesSQL() string {
 }
 
 func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]core.LearningPerson, error) {
+	titulaireID, err := learningOwnerIDOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	activity, err := learningActivityOnConn(ctx, c, sinceISO, titulaireID)
+	if err != nil {
+		return nil, err
+	}
+	preflights, err := learningPreflightCountsOnConn(ctx, c, sinceISO, titulaireID)
+	if err != nil {
+		return nil, err
+	}
+	trusts, err := learningTrustsOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	factCounts, assumedFacts, err := learningFactsOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	validatedStyles, proposedStyles, err := learningStylesOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	signals := learningPeopleSignals{
+		activity: activity, preflights: preflights, trusts: trusts, factCounts: factCounts,
+		assumedFacts: assumedFacts, validatedStyles: validatedStyles, proposedStyles: proposedStyles,
+	}
+	peopleRows, err := rowMap(ctx, c, learningPeopleRowsSQL())
+	if err != nil {
+		return nil, err
+	}
+	people := []core.LearningPerson{}
+	for _, row := range peopleRows {
+		if person, ok := signals.personOf(row); ok {
+			people = append(people, person)
+		}
+	}
+	return people, nil
+}
+
+func learningOwnerIDOnConn(ctx context.Context, c *sql.Conn) (int64, error) {
 	titulaireRow, err := oneRow(ctx, c, "SELECT id FROM personne WHERE est_titulaire=1 ORDER BY id LIMIT 1")
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-	titulaireID := int64(-1)
-	if titulaireRow != nil {
-		titulaireID = mustInt(titulaireRow, "id")
+	if titulaireRow == nil {
+		return -1, nil
 	}
-	received := map[int64]int{}
-	sent := map[int64]int{}
-	days := map[int64]map[string]bool{}
-	addDays := func(pid int64, day string) {
-		if days[pid] == nil {
-			days[pid] = map[string]bool{}
+	return mustInt(titulaireRow, "id"), nil
+}
+
+type learningActivity struct {
+	received map[int64]int
+	sent     map[int64]int
+	days     map[int64]map[string]bool
+}
+
+func (a learningActivity) addRows(counts map[int64]int, rows []map[string]any) {
+	for _, row := range rows {
+		pid, _ := mapInt(row, "pid")
+		counts[pid]++
+		if a.days[pid] == nil {
+			a.days[pid] = map[string]bool{}
 		}
-		if day != "" {
-			days[pid][day] = true
+		if day := rowString(row, "j"); day != "" {
+			a.days[pid][day] = true
 		}
 	}
-	rows, err := rowMap(ctx, c, learningReceivedSQL(), sinceISO, titulaireID)
-	if err != nil {
-		return nil, err
+}
+
+func learningActivityOnConn(ctx context.Context, c *sql.Conn, sinceISO string, titulaireID int64) (learningActivity, error) {
+	activity := learningActivity{received: map[int64]int{}, sent: map[int64]int{}, days: map[int64]map[string]bool{}}
+	sources := []struct {
+		query  string
+		counts map[int64]int
+	}{
+		{learningReceivedSQL(), activity.received},
+		{learningSentMailsSQL(), activity.sent},
+		{learningSentChatsSQL(), activity.sent},
 	}
-	for _, row := range rows {
-		pid, _ := mapInt(row, "pid")
-		received[pid]++
-		addDays(pid, rowString(row, "j"))
+	for _, source := range sources {
+		rows, err := rowMap(ctx, c, source.query, sinceISO, titulaireID)
+		if err != nil {
+			return learningActivity{}, err
+		}
+		activity.addRows(source.counts, rows)
 	}
-	rows, err = rowMap(ctx, c, learningSentMailsSQL(), sinceISO, titulaireID)
-	if err != nil {
-		return nil, err
-	}
-	for _, row := range rows {
-		pid, _ := mapInt(row, "pid")
-		sent[pid]++
-		addDays(pid, rowString(row, "j"))
-	}
-	rows, err = rowMap(ctx, c, learningSentChatsSQL(), sinceISO, titulaireID)
-	if err != nil {
-		return nil, err
-	}
-	for _, row := range rows {
-		pid, _ := mapInt(row, "pid")
-		sent[pid]++
-		addDays(pid, rowString(row, "j"))
-	}
+	return activity, nil
+}
+
+func learningPreflightCountsOnConn(ctx context.Context, c *sql.Conn, sinceISO string, titulaireID int64) (map[int64]int, error) {
 	preflights := map[int64]int{}
-	rows, err = rowMap(ctx, c, learningPreflightRecipientsSQL(), sinceISO)
+	rows, err := rowMap(ctx, c, learningPreflightRecipientsSQL(), sinceISO)
 	if err != nil {
 		return nil, err
 	}
@@ -142,8 +188,12 @@ func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 			}
 		}
 	}
+	return preflights, nil
+}
+
+func learningTrustsOnConn(ctx context.Context, c *sql.Conn) (map[int64]string, error) {
 	trusts := map[int64]string{}
-	rows, err = rowMap(ctx, c, "SELECT personne_id, niveau FROM confiance WHERE valide_au IS NULL")
+	rows, err := rowMap(ctx, c, "SELECT personne_id, niveau FROM confiance WHERE valide_au IS NULL")
 	if err != nil {
 		return nil, err
 	}
@@ -152,11 +202,15 @@ func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 			trusts[pid] = rowString(row, "niveau")
 		}
 	}
-	factCounts := map[int64]int{}
-	assumedFacts := map[int64][]string{}
-	rows, err = rowMap(ctx, c, "SELECT personne_id, attribut, source FROM fait_personne WHERE valide_au IS NULL ORDER BY attribut")
+	return trusts, nil
+}
+
+func learningFactsOnConn(ctx context.Context, c *sql.Conn) (factCounts map[int64]int, assumedFacts map[int64][]string, err error) {
+	factCounts = map[int64]int{}
+	assumedFacts = map[int64][]string{}
+	rows, err := rowMap(ctx, c, "SELECT personne_id, attribut, source FROM fait_personne WHERE valide_au IS NULL ORDER BY attribut")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, row := range rows {
 		pid, _ := mapInt(row, "personne_id")
@@ -166,59 +220,69 @@ func learningPeopleOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]
 			assumedFacts[pid] = append(assumedFacts[pid], rowString(row, "attribut"))
 		}
 	}
-	validatedStyles := map[int64]bool{}
-	proposedStyles := map[int64][]int64{}
-	rows, err = rowMap(ctx, c, learningPersonStylesSQL())
+	return factCounts, assumedFacts, nil
+}
+
+func learningStylesOnConn(ctx context.Context, c *sql.Conn) (validated map[int64]bool, proposed map[int64][]int64, err error) {
+	validated = map[int64]bool{}
+	proposed = map[int64][]int64{}
+	rows, err := rowMap(ctx, c, learningPersonStylesSQL())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, row := range rows {
 		pid, _ := mapInt(row, "personne_id")
 		switch rowString(row, "statut") {
 		case core.StyleStatusValidated:
-			validatedStyles[pid] = true
+			validated[pid] = true
 		case core.StyleStatusProposed:
-			proposedStyles[pid] = append(proposedStyles[pid], mustInt(row, "id"))
+			proposed[pid] = append(proposed[pid], mustInt(row, "id"))
 		}
 	}
-	peopleRows, err := rowMap(ctx, c, learningPeopleRowsSQL())
-	if err != nil {
-		return nil, err
+	return validated, proposed, nil
+}
+
+type learningPeopleSignals struct {
+	activity        learningActivity
+	preflights      map[int64]int
+	trusts          map[int64]string
+	factCounts      map[int64]int
+	assumedFacts    map[int64][]string
+	validatedStyles map[int64]bool
+	proposedStyles  map[int64][]int64
+}
+
+func (s learningPeopleSignals) personOf(row map[string]any) (core.LearningPerson, bool) {
+	pid := mustInt(row, "id")
+	messages := s.activity.received[pid] + s.activity.sent[pid]
+	pfCount := s.preflights[pid]
+	if messages == 0 && pfCount == 0 {
+		return core.LearningPerson{}, false
 	}
-	people := []core.LearningPerson{}
-	for _, row := range peopleRows {
-		pid := mustInt(row, "id")
-		messages := received[pid] + sent[pid]
-		pfCount := preflights[pid]
-		if messages == 0 && pfCount == 0 {
-			continue
-		}
-		styleStatus := core.StyleValidationNone
-		if validatedStyles[pid] {
-			styleStatus = core.StyleStatusValidated
-		} else if len(proposedStyles[pid]) > 0 {
-			styleStatus = core.StyleStatusProposed
-		}
-		var trust *string
-		if value, ok := trusts[pid]; ok {
-			trust = &value
-		}
-		assumed := assumedFacts[pid]
-		if assumed == nil {
-			assumed = []string{}
-		}
-		styleIDs := proposedStyles[pid]
-		if styleIDs == nil {
-			styleIDs = []int64{}
-		}
-		people = append(people, core.LearningPerson{
-			ID: pid, Slug: rowString(row, "slug"), Name: rowString(row, "nom"),
-			Messages: messages, Preflights: pfCount, Days: len(days[pid]),
-			Trust: trust, FactCount: factCounts[pid], AssumedFacts: assumed,
-			StyleStatus: styleStatus, StyleIDs: styleIDs,
-		})
+	styleStatus := core.StyleValidationNone
+	if s.validatedStyles[pid] {
+		styleStatus = core.StyleStatusValidated
+	} else if len(s.proposedStyles[pid]) > 0 {
+		styleStatus = core.StyleStatusProposed
 	}
-	return people, nil
+	var trust *string
+	if value, ok := s.trusts[pid]; ok {
+		trust = &value
+	}
+	assumed := s.assumedFacts[pid]
+	if assumed == nil {
+		assumed = []string{}
+	}
+	styleIDs := s.proposedStyles[pid]
+	if styleIDs == nil {
+		styleIDs = []int64{}
+	}
+	return core.LearningPerson{
+		ID: pid, Slug: rowString(row, "slug"), Name: rowString(row, "nom"),
+		Messages: messages, Preflights: pfCount, Days: len(s.activity.days[pid]),
+		Trust: trust, FactCount: s.factCounts[pid], AssumedFacts: assumed,
+		StyleStatus: styleStatus, StyleIDs: styleIDs,
+	}, true
 }
 
 func learningTopicsOnConn(ctx context.Context, c *sql.Conn, sinceISO string) ([]core.LearningFreeTopic, []string, error) {
