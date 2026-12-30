@@ -264,6 +264,9 @@ visum_ensure_rc_path() {
     # shellcheck disable=SC2016
     visum_line='export PATH="$HOME/.local/bin:$PATH" # added by visum installer'
     if [ ! -f "$visum_rc" ] || ! grep -qs '\.local/bin' "$visum_rc"; then
+        if [ -n "$(tail -c 1 "$visum_rc" 2>/dev/null)" ]; then
+            printf '\n' >> "$visum_rc"
+        fi
         printf '%s\n' "$visum_line" >> "$visum_rc"
     fi
 }
@@ -277,6 +280,12 @@ visum_add_path() {
     else
         visum_ensure_rc_path ".bashrc"
         visum_ensure_rc_path ".profile"
+        # A login bash reads only the first of these that exists, and .profile comes last.
+        if [ -f "${HOME}/.bash_profile" ]; then
+            visum_ensure_rc_path ".bash_profile"
+        elif [ -f "${HOME}/.bash_login" ]; then
+            visum_ensure_rc_path ".bash_login"
+        fi
         visum_shell="${SHELL:-}"
         if [ -f "${HOME}/.zprofile" ] || [ "${visum_shell##*/}" = "zsh" ]; then
             visum_ensure_rc_path ".zprofile"
@@ -293,7 +302,7 @@ visum_do_uninstall() {
         printf 'Visum is not installed at %s.\n' "$visum_bin"
     fi
 
-    for visum_rc in "${HOME}/.zprofile" "${HOME}/.bashrc" "${HOME}/.profile" "${HOME}/.bash_profile"; do
+    for visum_rc in "${HOME}/.zprofile" "${HOME}/.bashrc" "${HOME}/.profile" "${HOME}/.bash_profile" "${HOME}/.bash_login"; do
         if [ -f "$visum_rc" ] && grep -qs '# added by visum installer' "$visum_rc"; then
             visum_rc_tmp=$(mktemp)
             awk '!/# added by visum installer/' "$visum_rc" > "$visum_rc_tmp"

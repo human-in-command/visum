@@ -64,6 +64,27 @@ function Resolve-VisumDbPath {
     return (Join-Path $env:LOCALAPPDATA 'assistant\assistant.db')
 }
 
+# Before 1.6.0, the default database could be written at <DRIVE>:\AppData\Local\assistant.
+function Find-VisumDatabases {
+    $dbPath = Resolve-VisumDbPath
+    $found = @()
+    if (Test-Path -LiteralPath $dbPath) {
+        $found += $dbPath
+    }
+    if ($dbPath -ieq (Join-Path $env:LOCALAPPDATA 'assistant\assistant.db')) {
+        foreach ($drive in [IO.DriveInfo]::GetDrives()) {
+            if ($drive.DriveType -ne [IO.DriveType]::Fixed -or -not $drive.IsReady) {
+                continue
+            }
+            $candidate = $drive.Name + 'AppData\Local\assistant\assistant.db'
+            if (($candidate -ine $dbPath) -and (Test-Path -LiteralPath $candidate)) {
+                $found += $candidate
+            }
+        }
+    }
+    return $found
+}
+
 function Send-VisumEnvChanged {
     try {
         if (-not ('VisumWin32.NativeMethods' -as [type])) {
@@ -322,16 +343,17 @@ function Invoke-VisumInstall {
         }
 
         if ($installedVer) {
-            $dbPath = Resolve-VisumDbPath
-            if (Test-Path -LiteralPath $dbPath) {
-                Write-Host 'Backing up existing database before updating...'
-                $bkp = Invoke-VisumNative -Exe $target -ExeArgs @('backup')
+            $databases = @(Find-VisumDatabases)
+            foreach ($db in $databases) {
+                Write-Host "Backing up existing database before updating: $db"
+                $bkp = Invoke-VisumNative -Exe $target -ExeArgs @('--db', $db, 'backup')
                 if ($bkp.ExitCode -ne 0) {
-                    Write-Host 'Error: database backup failed. Visum was not replaced.' -ForegroundColor Red
+                    Write-Host "Error: backup of $db failed. Visum was not replaced." -ForegroundColor Red
                     return
                 }
-            } else {
-                Write-Host "No database found at ${dbPath}: nothing to back up."
+            }
+            if ($databases.Count -eq 0) {
+                Write-Host "No database found at $(Resolve-VisumDbPath): nothing to back up."
             }
         }
 
