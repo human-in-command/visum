@@ -17,6 +17,7 @@ const (
 	attachmentFields         = "id,name,contentType,size,isInline,contentId"
 	defaultConversationLimit = 30
 	maxConversationLimit     = 50
+	maxConversationPages     = 20
 	maxFoundMails            = 10
 )
 
@@ -144,10 +145,14 @@ func (c *Connector) rawAttachments(ctx context.Context, messageRef string) ([]gr
 
 func (c *Connector) ReadConversation(ctx context.Context, query core.ChatQuery) ([]core.SourceMessage, error) {
 	limit := min(max(cmp.Or(query.Limit, defaultConversationLimit), 1), maxConversationLimit)
-	mails, _, err := getPage[graphMail](ctx, c.graph, fmt.Sprintf("/me/messages?$filter=%s&$top=%d&$select=%s",
-		equalFilter("conversationId", query.Ref), limit, mailFields), nil)
+	mails, truncated, err := getPages[graphMail](ctx, c.graph, fmt.Sprintf("/me/messages?$filter=%s&$top=%d&$select=%s",
+		equalFilter("conversationId", query.Ref), limit, mailFields), maxConversationPages, nil)
 	if err != nil {
 		return nil, err
+	}
+	if truncated {
+		return nil, &core.ConnectorError{Code: core.CodeExternal,
+			Reason: fmt.Sprintf("m365: conversation %s exceeded %d pages", query.Ref, maxConversationPages)}
 	}
 	owner, err := c.Owner(ctx)
 	if err != nil {
