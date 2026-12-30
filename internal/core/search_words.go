@@ -10,8 +10,8 @@ import (
 
 const (
 	MaxUsefulWords  = 24
-	searchWordStart = `(?:^|[^\p{L}\p{N}\p{Mn}\p{Mc}_]|[\p{Han}\p{Hiragana}\p{Katakana}])`
-	searchWordEnd   = `(?:$|[^\p{L}\p{N}\p{Mn}\p{Mc}_]|[\p{Han}\p{Hiragana}\p{Katakana}])`
+	searchWordStart = `(?:^|[^\p{L}\p{N}\p{Mn}\p{Mc}_]|[\p{Han}\p{Hiragana}\p{Katakana}\x{30fc}\x{ff70}\x{ff9e}\x{ff9f}])`
+	searchWordEnd   = `(?:$|[^\p{L}\p{N}\p{Mn}\p{Mc}_]|[\p{Han}\p{Hiragana}\p{Katakana}\x{30fc}\x{ff70}\x{ff9e}\x{ff9f}])`
 )
 
 var searchStopWordsText = "avec dans pour dont plus sont cette cela nous vous elle leur mais que qui quoi les des une est pas sur par aux ces ses mes nos son ont ete etait avait avoir etre fait faire moi toi lui eux tout tous toute toutes alors donc ils elles on je tu il le la un de du et ou en au se sa ma ta ne si ce comment quand quel quelle quels quelles the and for that this with from have will your about what when where who which was were are is it of to in on at by an as be do does did has had not" //nolint:misspell // function words in both languages, shared with Python
@@ -28,7 +28,8 @@ func isCJKChar(r rune) bool {
 	if r < 0x80 {
 		return false
 	}
-	return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana)
+	return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana) ||
+		r == '\u30fc' || r == '\uff70' || r == '\uff9e' || r == '\uff9f'
 }
 
 func ContainsCJK(text string) bool {

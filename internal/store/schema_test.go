@@ -748,3 +748,27 @@ func TestMigration73AddsMessageCJKFTS(t *testing.T) {
 		t.Errorf("raw delete left dirty row: got %d", got)
 	}
 }
+
+func TestMigration73TriggersQueueHalfWidthKatakanaAndIterationMark(t *testing.T) {
+	db := databaseAt(t, 72)
+	mustExec(t, db, "INSERT INTO canal (systeme, type, ref_externe, titre) VALUES ('lark','chat_1a1','ch-73-ja','Canal 73 ja')")
+	cid := queryInt(t, db, "SELECT MAX(id) FROM canal")
+	migrateForTest(t, db)
+
+	for _, text := range []string{"ｶﾀｶﾅ", "々"} {
+		insert := "INSERT INTO message (canal_id, ref_message, recu_le, objet, corps_texte, statut) " +
+			"VALUES (?, ?, '2026-12-28T12:00:00Z', 'Plain', ?, 'nouveau')"
+		mustExec(t, db, insert, cid, "ai-"+text, text)
+		inserted := queryInt(t, db, "SELECT id FROM message WHERE ref_message=?", "ai-"+text)
+		if got := queryInt(t, db, "SELECT count(*) FROM message_cjk_dirty WHERE message_id=?", inserted); got != 1 {
+			t.Errorf("message_cjk_ai on %q: got %d dirty rows, want 1", text, got)
+		}
+
+		mustExec(t, db, insert, cid, "au-"+text, "English only")
+		updated := queryInt(t, db, "SELECT id FROM message WHERE ref_message=?", "au-"+text)
+		mustExec(t, db, "UPDATE message SET corps_texte=? WHERE id=?", text, updated)
+		if got := queryInt(t, db, "SELECT count(*) FROM message_cjk_dirty WHERE message_id=?", updated); got != 1 {
+			t.Errorf("message_cjk_au on %q: got %d dirty rows, want 1", text, got)
+		}
+	}
+}

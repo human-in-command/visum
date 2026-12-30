@@ -320,3 +320,46 @@ func TestWeightedWordsAndCompositePatternsWithCJK(t *testing.T) {
 		t.Error("composite name adjacent to CJK did not match")
 	}
 }
+
+func TestCJKJapaneseMarksAndHalfWidthKatakana(t *testing.T) {
+	cases := []struct {
+		text      string
+		segmented string
+		words     []string
+		lexical   string
+	}{
+		{"サーバー", "サ ー バ ー", []string{"サー", "ーバ", "バー"}, `"サ ー" OR "ー バ" OR "バ ー"`},
+		{"データ", "デ ー タ", []string{"デー", "ータ"}, `"デ ー" OR "ー タ"`},
+		{"ｶﾀｶﾅ", "ｶ ﾀ ｶ ﾅ", []string{"ｶﾀ", "ﾀｶ", "ｶﾅ"}, `"ｶ ﾀ" OR "ﾀ ｶ" OR "ｶ ﾅ"`},
+		{"ｻｰﾊﾞｰ", "ｻ ｰ ﾊ ﾞ ｰ", []string{"ｻｰ", "ｰﾊ", "ﾊﾞ", "ﾞｰ"}, `"ｻ ｰ" OR "ｰ ﾊ" OR "ﾊ ﾞ" OR "ﾞ ｰ"`},
+		{"ﾊﾟﾝ", "ﾊ ﾟ ﾝ", []string{"ﾊﾟ", "ﾟﾝ"}, `"ﾊ ﾟ" OR "ﾟ ﾝ"`},
+		{"日々", "日 々", []string{"日々"}, `"日 々"`},
+	}
+	for _, c := range cases {
+		if !ContainsCJK(c.text) {
+			t.Errorf("ContainsCJK(%q) = false, want true", c.text)
+		}
+		if got := SegmentCJKForFTS(c.text); got != c.segmented {
+			t.Errorf("SegmentCJKForFTS(%q) = %q, want %q", c.text, got, c.segmented)
+		}
+		words := UsefulWords(c.text)
+		if !equalWords(words, c.words) {
+			t.Errorf("UsefulWords(%q) = %q, want %q", c.text, words, c.words)
+		}
+		if got := LexicalQuery(words); got != c.lexical {
+			t.Errorf("LexicalQuery(%q) = %q, want %q", words, got, c.lexical)
+		}
+		if got, err := FTSQuery(c.text); err != nil || got != `"`+c.segmented+`"` {
+			t.Errorf("FTSQuery(%q) = %q, %v, want %q", c.text, got, err, `"`+c.segmented+`"`)
+		}
+	}
+}
+
+func TestWeightedWordsLatinNextToJapaneseMarks(t *testing.T) {
+	words := NewWeightedWords(map[string]float64{"api": 1.0}, false)
+	for _, text := range []string{"サーバーapi", "apiー", "ｻｰapi", "apiｰ", "ﾊﾞapi", "apiﾞ", "ﾊﾟapi", "apiﾟ"} {
+		if got := words.Part(text); got < 0.999 {
+			t.Errorf("Part(%q) = %v, want a match", text, got)
+		}
+	}
+}

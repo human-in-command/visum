@@ -15,7 +15,7 @@ import (
 
 func init() { registerMigration(73, migrate73MessageCJKFTS) }
 
-const sqlMessageCJKGlob = "*[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\U00020000-\U000323af]*"
+const sqlMessageCJKGlob = "*[\u3005-\u3007\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9f\U00020000-\U000323af]*"
 
 const sqlMessageCJKNewHasCJK = "(COALESCE(new.objet,'') GLOB '" + sqlMessageCJKGlob +
 	"' OR COALESCE(new.corps_texte,'') GLOB '" + sqlMessageCJKGlob + "')"
