@@ -179,6 +179,48 @@ func TestReactFailures(t *testing.T) {
 	}
 }
 
+func TestReactReplyReadability(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		status    int
+		body      string
+		uncertain bool
+	}{
+		{name: "html page", status: http.StatusOK, body: "<html>login</html>", uncertain: true},
+		{name: "truncated json", status: http.StatusOK, body: "{", uncertain: true},
+		{name: "empty body", status: http.StatusOK},
+		{name: "blank body", status: http.StatusOK, body: " \r\n\t"},
+		{name: "no content", status: http.StatusNoContent},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			respond := func(*http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: test.status,
+					Header:     http.Header{},
+					Body:       io.NopCloser(strings.NewReader(test.body)),
+				}, nil
+			}
+			connector, err := openWithTransport(t, baseSettings(), stubRoundTripper(respond), nil)
+			if err != nil {
+				t.Fatalf("open: %v", err)
+			}
+			receipt, err := connector.React(context.Background(), reactionAuth(t), core.ReactionWrite{
+				ChatRef: "wa:" + testNadiaJID, MessageRef: "wa:WAMSG101", Reaction: "like",
+			})
+			if !test.uncertain {
+				if err != nil || receipt.Status != test.status || receipt.MessageRef != "wa:WAMSG101" {
+					t.Fatalf("expected success, got %+v %v", receipt, err)
+				}
+				return
+			}
+			var ce *core.ConnectorError
+			if !errors.As(err, &ce) || ce.Code != core.CodeWriteUncertain || !core.WriteMayHaveLeft(err) {
+				t.Fatalf("expected %s, got %v", core.CodeWriteUncertain, err)
+			}
+		})
+	}
+}
+
 func TestReactNormalizeReaction(t *testing.T) {
 	connector, err := openWithTransport(t, baseSettings(), contracttest.NewTape(), nil)
 	if err != nil {

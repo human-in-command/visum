@@ -78,8 +78,11 @@ func (c *Connector) React(ctx context.Context, authorization core.WriteAuthoriza
 	}
 	headers := http.Header{}
 	headers.Set("Idempotency-Key", wire.IdempotencyKey(authorization.PreflightID(), reaction.ChatRef, false))
-	_, resp, err := c.doPostWrite(ctx, "/message/"+wire.QuotePath(msgID)+"/reaction", payload, headers)
+	req, resp, err := c.doPostWrite(ctx, "/message/"+wire.QuotePath(msgID)+"/reaction", payload, headers)
 	if err != nil {
+		return core.WriteReceipt{}, err
+	}
+	if err := c.readable(req, resp); err != nil {
 		return core.WriteReceipt{}, err
 	}
 	return core.WriteReceipt{Status: resp.Status, MessageRef: RefPrefix + ":" + msgID}, nil
