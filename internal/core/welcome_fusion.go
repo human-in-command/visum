@@ -124,8 +124,13 @@ func FusionCommonMembers(members []FusionMember, identities []FusionIdentity) []
 	return out
 }
 
-func FusionCandidates(people []FusionPerson, aliases []FusionAlias, identities []FusionIdentity,
-	distincts, commons [][2]int64) []FusionCandidate {
+type fusionCollector struct {
+	byID      map[int64]FusionPerson
+	dismissed map[[2]int64]bool
+	reasons   map[[2]int64][]string
+}
+
+func newFusionCollector(people []FusionPerson, distincts [][2]int64) *fusionCollector {
 	byID := map[int64]FusionPerson{}
 	for _, person := range people {
 		if !person.IsOwner {
@@ -136,33 +141,42 @@ func FusionCandidates(people []FusionPerson, aliases []FusionAlias, identities [
 	for _, pair := range distincts {
 		dismissed[[2]int64{min(pair[0], pair[1]), max(pair[0], pair[1])}] = true
 	}
-	reasons := map[[2]int64][]string{}
-	note := func(i, j int64, reason string) {
-		if i == j {
-			return
-		}
-		if _, ok := byID[i]; !ok {
-			return
-		}
-		if _, ok := byID[j]; !ok {
-			return
-		}
-		key := [2]int64{min(i, j), max(i, j)}
-		if dismissed[key] {
-			return
-		}
-		if !containsString(reasons[key], reason) {
-			reasons[key] = append(reasons[key], reason)
+	return &fusionCollector{
+		byID:      byID,
+		dismissed: dismissed,
+		reasons:   map[[2]int64][]string{},
+	}
+}
+
+func (c *fusionCollector) note(i, j int64, reason string) {
+	if i == j {
+		return
+	}
+	if _, ok := c.byID[i]; !ok {
+		return
+	}
+	if _, ok := c.byID[j]; !ok {
+		return
+	}
+	key := [2]int64{min(i, j), max(i, j)}
+	if c.dismissed[key] {
+		return
+	}
+	if !containsString(c.reasons[key], reason) {
+		c.reasons[key] = append(c.reasons[key], reason)
+	}
+}
+
+func (c *fusionCollector) notePair(ids []int64, label func(a, b int64) string) {
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	for x := 0; x < len(ids); x++ {
+		for y := x + 1; y < len(ids); y++ {
+			c.note(ids[x], ids[y], label(ids[x], ids[y]))
 		}
 	}
-	notePair := func(ids []int64, label func(a, b int64) string) {
-		sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-		for x := 0; x < len(ids); x++ {
-			for y := x + 1; y < len(ids); y++ {
-				note(ids[x], ids[y], label(ids[x], ids[y]))
-			}
-		}
-	}
+}
+
+func (c *fusionCollector) noteNameAndAliasMatches(aliases []FusionAlias) {
 	index := map[string]map[int64]string{}
 	addIndex := func(key string, id int64, kind string) {
 		if index[key] == nil {
@@ -172,16 +186,15 @@ func FusionCandidates(people []FusionPerson, aliases []FusionAlias, identities [
 			index[key][id] = kind
 		}
 	}
-	for _, person := range byID {
+	for _, person := range c.byID {
 		addIndex(NormalizeName(person.Name), person.ID, "nom")
 	}
 	for _, alias := range aliases {
-		if _, ok := byID[alias.PersonID]; ok {
+		if _, ok := c.byID[alias.PersonID]; ok {
 			addIndex(alias.Normalized, alias.PersonID, "alias")
 		}
 	}
-	indexKeys := sortedKeysOf(index)
-	for _, key := range indexKeys {
+	for _, key := range sortedKeysOf(index) {
 		idsByKind := index[key]
 		if key == "" || len(idsByKind) < 2 {
 			continue
@@ -190,16 +203,30 @@ func FusionCandidates(people []FusionPerson, aliases []FusionAlias, identities [
 		for id := range idsByKind {
 			ids = append(ids, id)
 		}
-		notePair(ids, func(a, b int64) string {
+		c.notePair(ids, func(a, b int64) string {
 			if idsByKind[a] == "nom" && idsByKind[b] == "nom" {
 				return "nom_identique: " + key
 			}
 			return "alias_partage: " + key
 		})
 	}
+}
+
+func (c *fusionCollector) noteSlugMatches() {
+	tokensOf, byToken := c.indexSlugTokens()
+	seenPairs := map[[2]int64]bool{}
+	for _, ids := range byToken {
+		if len(ids) > 40 {
+			continue
+		}
+		c.noteSlugBucket(ids, tokensOf, seenPairs)
+	}
+}
+
+func (c *fusionCollector) indexSlugTokens() (map[int64]map[string]bool, map[string][]int64) {
 	tokensOf := map[int64]map[string]bool{}
 	byToken := map[string][]int64{}
-	for id, person := range byID {
+	for id, person := range c.byID {
 		tokens := map[string]bool{}
 		for _, token := range strings.Split(person.Slug, "-") {
 			if token != "" {
@@ -211,31 +238,32 @@ func FusionCandidates(people []FusionPerson, aliases []FusionAlias, identities [
 			byToken[token] = append(byToken[token], id)
 		}
 	}
-	seenPairs := map[[2]int64]bool{}
-	for _, ids := range byToken {
-		if len(ids) > 40 {
-			continue
-		}
-		for _, i := range ids {
-			for _, j := range ids {
-				if i >= j {
-					continue
-				}
-				key := [2]int64{i, j}
-				if seenPairs[key] {
-					continue
-				}
-				seenPairs[key] = true
-				a, b := tokensOf[i], tokensOf[j]
-				if sameTokenSet(a, b) || (minTokenCount(a, b) >= 2 && (tokenSubset(a, b) || tokenSubset(b, a))) {
-					note(i, j, "slug_proche: "+byID[i].Slug+" / "+byID[j].Slug)
-				}
+	return tokensOf, byToken
+}
+
+func (c *fusionCollector) noteSlugBucket(ids []int64, tokensOf map[int64]map[string]bool, seenPairs map[[2]int64]bool) {
+	for _, i := range ids {
+		for _, j := range ids {
+			if i >= j {
+				continue
+			}
+			key := [2]int64{i, j}
+			if seenPairs[key] {
+				continue
+			}
+			seenPairs[key] = true
+			a, b := tokensOf[i], tokensOf[j]
+			if sameTokenSet(a, b) || (minTokenCount(a, b) >= 2 && (tokenSubset(a, b) || tokenSubset(b, a))) {
+				c.note(i, j, "slug_proche: "+c.byID[i].Slug+" / "+c.byID[j].Slug)
 			}
 		}
 	}
+}
+
+func (c *fusionCollector) noteIdentityMatches(identities []FusionIdentity) {
 	byValue := map[[2]string][]int64{}
 	for _, identity := range identities {
-		if _, ok := byID[identity.PersonID]; !ok {
+		if _, ok := c.byID[identity.PersonID]; !ok {
 			continue
 		}
 		key := [2]string{identity.Type, strings.ToLower(identity.Value)}
@@ -243,19 +271,17 @@ func FusionCandidates(people []FusionPerson, aliases []FusionAlias, identities [
 			byValue[key] = append(byValue[key], identity.PersonID)
 		}
 	}
-	valueKeys := sortedPairKeysOf(byValue)
-	for _, key := range valueKeys {
-		ids := byValue[key]
-		notePair(ids, func(a, b int64) string {
+	for _, key := range sortedPairKeysOf(byValue) {
+		c.notePair(byValue[key], func(a, b int64) string {
 			return "identite_partagee: " + key[0] + " " + key[1]
 		})
 	}
-	for _, pair := range commons {
-		note(pair[0], pair[1], "membre_commun")
-	}
-	out := make([]FusionCandidate, 0, len(reasons))
-	for key, pairReasons := range reasons {
-		a, b := byID[key[0]], byID[key[1]]
+}
+
+func (c *fusionCollector) build() []FusionCandidate {
+	out := make([]FusionCandidate, 0, len(c.reasons))
+	for key, pairReasons := range c.reasons {
+		a, b := c.byID[key[0]], c.byID[key[1]]
 		out = append(out, FusionCandidate{
 			A: a, B: b, Reasons: pairReasons, SameNature: a.Nature == b.Nature,
 		})
@@ -270,6 +296,18 @@ func FusionCandidates(people []FusionPerson, aliases []FusionAlias, identities [
 		return out[i].B.ID < out[j].B.ID
 	})
 	return out
+}
+
+func FusionCandidates(people []FusionPerson, aliases []FusionAlias, identities []FusionIdentity,
+	distincts, commons [][2]int64) []FusionCandidate {
+	collector := newFusionCollector(people, distincts)
+	collector.noteNameAndAliasMatches(aliases)
+	collector.noteSlugMatches()
+	collector.noteIdentityMatches(identities)
+	for _, pair := range commons {
+		collector.note(pair[0], pair[1], "membre_commun")
+	}
+	return collector.build()
 }
 
 func sameTokenSet(a, b map[string]bool) bool {
