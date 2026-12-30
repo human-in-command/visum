@@ -153,7 +153,7 @@ func (d *DB) fusionArchiveOnConn(ctx context.Context, c *sql.Conn, plan core.Fus
 		return err
 	}
 	return d.historizeOnConn(ctx, c, "personne", in.AbsorbeID, "fusionnee_dans", nil,
-		in.GardeID, in.By, 0)
+		in.GardeID, in.By, in.ParoleID)
 }
 
 // Answers nil on a dry run, which stores no record.

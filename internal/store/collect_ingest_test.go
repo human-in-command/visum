@@ -396,3 +396,24 @@ func TestIngestEditPreservesStatut(t *testing.T) {
 		t.Fatalf("statut-preserving edit: body=%q edited=%q, want %q %q", body, edited, "edited body", "2026-10-20T11:00:00Z")
 	}
 }
+
+func TestIngestNotesAttributesToTheOwnerOnlyTheirAccount(t *testing.T) {
+	db := openTestDB(t)
+	message := func(ref string, fromOwner bool) core.SourceMessage {
+		return core.SourceMessage{ChannelRef: "notes-ref", Ref: ref, FromOwner: fromOwner,
+			Author: core.SourcePerson{Name: "Alex Sample"}, ReceivedAt: "2026-10-20T09:00:00Z", Body: "a note"}
+	}
+	_, err := db.IngestCollection(context.Background(), core.Collection{
+		Channels: []core.SourceChannel{{Ref: "notes-ref", Type: core.ChannelNotes}},
+		Messages: []core.SourceMessage{message("from-owner", true), message("from-other", false)},
+	}, IngestOptions{System: "demo", Now: "2026-10-20T10:00:00Z", Location: time.UTC})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for ref, want := range map[string]int64{"from-owner": 1, "from-other": 0} {
+		row := storeOne(t, db, "SELECT de_titulaire FROM message WHERE ref_message=?", ref)
+		if row == nil || row["de_titulaire"] != want {
+			t.Errorf("%s: owner flag %v, want %d", ref, row, want)
+		}
+	}
+}

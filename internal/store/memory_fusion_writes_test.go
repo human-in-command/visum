@@ -357,3 +357,51 @@ func TestPersonDuplicatesSuggestsAndOrdersTheGestures(t *testing.T) {
 		t.Errorf("a zero limit means the default: %+v", defaulted)
 	}
 }
+
+func TestMergePersonCoveredByAModeAsksForApproval(t *testing.T) {
+	cases := map[string]func(t *testing.T, db *DB){
+		"person line": func(t *testing.T, db *DB) {
+			insertRow(t, db, "regle_mode", Field{Name: "personne_id", Value: int64(2)},
+				Field{Name: "envoi", Value: "auto"})
+		},
+		"group line": func(t *testing.T, db *DB) {
+			insertRow(t, db, "groupe", Field{Name: "id", Value: int64(50)},
+				Field{Name: "slug", Value: "team"}, Field{Name: "nom", Value: "Team"})
+			insertRow(t, db, "groupe_membre", Field{Name: "groupe_id", Value: int64(50)},
+				Field{Name: "personne_id", Value: int64(1)}, Field{Name: "valide_du", Value: "2026-10-01T10:00:00Z"})
+			insertRow(t, db, "regle_mode", Field{Name: "groupe_id", Value: int64(50)},
+				Field{Name: "envoi", Value: "proposition"})
+		},
+	}
+	for name, seed := range cases {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			db := openTestDB(t)
+			seedMergePerson(t, db, 1, 2)
+			seed(t, db)
+			tr := fusionTestTranslator(t)
+			in := MergePersonInput{GardeID: 1, AbsorbeID: 2, By: "titulaire", Now: "2026-12-17T10:00:00Z"}
+
+			_, err := db.MergePerson(ctx, in, tr)
+			var refused *core.RefusalsError
+			if !errors.As(err, &refused) || refused.Refusals[0].Code != "parole_absente" {
+				t.Fatalf("an approval is asked: %v", err)
+			}
+			if row := storeOne(t, db, "SELECT * FROM personne WHERE id=2"); row["fusionnee_dans_id"] != nil {
+				t.Errorf("nothing merged: %+v", row)
+			}
+			dry := in
+			dry.DryRun = true
+			if _, err := db.MergePerson(ctx, dry, tr); err != nil {
+				t.Errorf("a dry run asks nothing: %v", err)
+			}
+			in.ParoleID, err = db.DeclareApproval(ctx, "agreed in the test")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.MergePerson(ctx, in, tr); err != nil {
+				t.Errorf("with the approval: %v", err)
+			}
+		})
+	}
+}

@@ -315,6 +315,7 @@ type MergePersonInput struct {
 	DryRun    bool
 	By        string
 	Now       string
+	ParoleID  int64
 }
 
 type MergeBrief struct {
@@ -350,6 +351,9 @@ func (d *DB) MergePerson(ctx context.Context, in MergePersonInput, tr *core.Tran
 	}
 	var out MergePersonResult
 	err = d.tx(ctx, func(c *sql.Conn) error {
+		if err := fusionApprovalOnConn(ctx, c, in, tr); err != nil {
+			return err
+		}
 		before, err := d.fusionCountsOnConn(ctx, c, in.GardeID, in.AbsorbeID)
 		if err != nil {
 			return err
@@ -414,6 +418,24 @@ func (d *DB) MergePerson(ctx context.Context, in MergePersonInput, tr *core.Tran
 		return out, nil
 	}
 	return out, err
+}
+
+func fusionApprovalOnConn(ctx context.Context, c *sql.Conn, in MergePersonInput, tr *core.Translator) error {
+	if in.DryRun || in.ParoleID != 0 {
+		return nil
+	}
+	row, err := oneRow(ctx, c,
+		"SELECT r.id FROM main.regle_mode r LEFT JOIN main.mandat m ON m.id=r.mandat_id "+
+			"WHERE (r.personne_id IN (?1,?2) OR r.groupe_id IN "+
+			"(SELECT groupe_id FROM main.groupe_membre WHERE personne_id IN (?1,?2) AND valide_au IS NULL)) "+
+			"AND (r.mandat_id IS NULL OR (m.etat IN ('actif','propose') AND (m.expire_le IS NULL OR m.expire_le>?3))) "+
+			"LIMIT 1",
+		in.GardeID, in.AbsorbeID, in.Now)
+	if err != nil || row == nil {
+		return err
+	}
+	return core.NewRefusals(core.Refusal{Code: "parole_absente",
+		Reason: tr.T("msg.services_fusion.approval_required"), Rule: tr.T("regle.parole_titulaire")}) //nolint:misspell // internal rule key
 }
 
 func fusionBriefOf(row map[string]any) MergeBrief {

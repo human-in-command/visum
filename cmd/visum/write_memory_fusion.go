@@ -16,6 +16,7 @@ func mergeDecl() commandDecl {
 		options: []optDecl{
 			{flag: "--dry-run", dest: "a_sec", kind: optFlag, help: "arg.simuler"},                                       //nolint:misspell // internal dest name
 			{flag: "--force-nature", dest: "forcer_nature", kind: optFlag, help: "arg.personne fusionner.forcer-nature"}, //nolint:misspell // internal dest name
+			approvalOptionAs(false, "arg.personne fusionner.parole"),
 		},
 	}
 }
@@ -65,18 +66,30 @@ func mergeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 		return writeFailure(internal, core.NewRefusals(refusals...), native.now, native.rt.loc,
 			native.rt.tr, wantJSON, stdout, stderr)
 	}
+	dryRun := v.flag("a_sec") //nolint:misspell // internal dest name
+	var paroleID int64
+	if !dryRun {
+		paroleID, code, ok = memoryApproval(native, v, internal, false, wantJSON, stdout, stderr)
+		if !ok {
+			return code
+		}
+	}
 	result, err := native.db.MergePerson(context.Background(), store.MergePersonInput{
-		GardeID: garde.ID, AbsorbeID: absorbe.ID,
-		DryRun: v.flag("a_sec"), //nolint:misspell // internal dest name
-		By:     v.globals.actor, Now: nowISO(native),
+		GardeID: garde.ID, AbsorbeID: absorbe.ID, DryRun: dryRun, ParoleID: paroleID,
+		By: v.globals.actor, Now: nowISO(native),
 	}, native.rt.tr)
 	if err != nil {
+		var refused *core.RefusalsError
+		if errors.As(err, &refused) {
+			return writeFailure(internal, refused, native.now, native.rt.loc, native.rt.tr, wantJSON, stdout, stderr)
+		}
 		var coverage *store.FusionCoverageError
 		if errors.As(err, &coverage) {
 			return fusionCoverageFailure(native, internal, coverage.Columns, rule, wantJSON, stdout, stderr)
 		}
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
+	native.db.KeepApproval(paroleID)
 	fields := []core.Field{
 		fld("fusion", fusionIDValue(result.FusionID)),
 		fld("a_sec", core.BoolValue(result.DryRun)),
