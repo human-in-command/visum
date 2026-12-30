@@ -144,9 +144,10 @@ Les notifications de code et les promotions lisent des champs de courriel posés
   intégral (sauf la fin citée d'un mail déjà en base : `quoted` dit où la lire). Ne jamais répondre sur un aperçu ou un résumé : c'est ainsi qu'on rate une langue, un lieu, une date.
   Un réveil porte les nouveaux messages ; `earlier_open_messages` compte ceux déjà vus encore ouverts dans la même
   discussion (`visum to-handle` les liste).
+- **« Que reste-t-il à faire ? »** : `visum brief --today`, et aucune autre liste de Visum : tout ce qu'il sait y est, à la date de la dernière collecte. Ne pas lancer `state`, `to-handle` ni `case list` après lui ; n'ouvrir un message que pour un doute précis. **« Où en est-on avec X ? »** (un client, un sujet, une personne) : `visum brief --about X`, ce que disent les textes qui parlent de X, par date ; ce qu'il signale à vérifier peut concerner autre chose. **Avant une réunion** : `visum brief --meeting ID`, puis la discussion directe avec l'organisateur : l'agenda ne sait pas toujours qu'une réunion est annulée.
 - **Avant de rédiger** : `visum brief --message ID` suffit avant de répondre : une lecture courte, ce que le titulaire a dit de ces personnes, les règles, si quelqu'un a déjà répondu, ce qui a pu être oublié. Donner un sujet au message qui n'en a pas : sans lui, les règles d'un sujet ne sortent pas.
 - **Creuser seulement si le brief laisse une question** : `visum context message ID` (discussion, fiche, dossier, mandats,
-  réponses passées ; pas les règles), `visum attachment read ID`. « Pièces non listées » sur un mail ancien ne veut pas dire aucune : `visum attachment list MESSAGE`, puis les lire. Une réponse complète est creusée, pas longue.
+  réponses passées ; pas les règles), `visum attachment read ID` (puis dire ce qu'elle contient pour la retrouver : `visum note add attachment:ID "…"`). « Pièces non listées » sur un mail ancien ne veut pas dire aucune : `visum attachment list MESSAGE`, puis les lire. Une réponse complète est creusée, pas longue.
 - Les extraits de `search` et du pre-flight sont **indicatifs** : se confronter à `message show` avant de citer.
 - **Plusieurs agents sur un Visum** : `message claim ID` avant d'agir sur un message ; sur `message_claimed`, le laisser à son détenteur ; `--release` quand on l'abandonne.
 - Les commandes locales `search` et `exchanges` ne couvrent que l'historique collecté (`covered_since` dans `collection state`, ou le bloc `coverage`) : avant cette date, interroger la source (`visum mail search`).
@@ -223,10 +224,24 @@ Les notifications de code et les promotions lisent des champs de courriel posés
 ## Pre-flight : toute écriture
 
 1. `visum preflight open` : canal, destinataires, sujet, engagement (et l'action : `message`, `reaction`, `mail`, `agenda`).
-2. Lire ce qu'il rend : règles d'usage, style, ce qu'il faut savoir (`to_know` : personnes, règles, état), alertes, questions à poser.
+2. Lire ce qu'il rend : règles d'usage, style, ce qu'il faut savoir (`to_know` : personnes, règles, état), alertes, questions à poser. Chaque alerte porte un `code` anglais public et une `severity` (`blocking`, `attention`, `info`) ; les codes sont listés dans [ALERTS.md](../reference/ALERTS.md).
    Pour chaque personne, lis d'abord `instructions` : les consignes que le titulaire a données sur cette personne, mot pour mot (par exemple un sujet à ne jamais traiter sans lui). Elles s'imposent à ton brouillon. `stated_facts` est le reste de ce qu'il a dit, en bref ; `uncertain_facts` est ce que Visum a seulement supposé ou déduit. `visum brief` donne la même chose avant de rédiger.
 3. `visum preflight confirm PF-N --text …` : lie le texte exact.
 4. Envoyer avec `--preflight PF-N` (valable 20 minutes, une seule fois). `--dry-run` d'abord au moindre doute.
+
+**Chemin court : taper le texte une seule fois.** Visum réutilise ce qu'il a déjà en base :
+
+```bash
+visum propose 12 --text "…"                                  # proposer
+visum proposal decide …                                      # le titulaire décide (valider ou corriger)
+visum preflight open --proposal 7 --commitment no            # lie le texte final, celui corrigé s'il l'a été
+visum preflight confirm PF-3                                 # scelle le texte, sans --text
+visum send --preflight PF-3                                  # envoie le texte scellé
+```
+
+- `preflight open --proposal ID` reprend le message, son expéditeur et son sujet qualifié depuis la proposition ; une proposition ouverte ou refusée est refusée (`proposal_not_validated`).
+- Sans proposition, `preflight open --message ID` reprend tout de même les destinataires et le sujet qualifié. Le destinataire est l'expéditeur du message ; dans une discussion de groupe, ce sont les membres actuels du groupe ayant une fiche contact, hors titulaire, tous listés dans la réponse ; les membres sans fiche contact, ou masqués par la portée de la clé, reçoivent tout de même la réponse et sont nommés dans un avertissement (ou comptés, sans noms). Un groupe sans aucun membre connu demande `--recipient`. Un message sans sujet qualifié est refusé (`topic_missing`) : `visum message qualify ID --topic SLUG`, ou passer `--topic`.
+- `--text` reste accepté sur `confirm` et `send` ; un texte qui diffère de celui scellé est refusé (`preflight_text_different`).
 
 - Jamais d'appel direct à Graph ni au connecteur, même en lecture « pour voir ».
 - Un résultat incertain ne se rejoue jamais : vérifier dans Teams ou Outlook, puis `visum delivery resolve`.

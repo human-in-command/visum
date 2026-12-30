@@ -16,3 +16,5 @@ Il se souvient, il conseille et il fait respecter ce qui a été décidé. Il ne
 ## À quoi sert cette page
 
 Quand un choix de conception hésite, ces principes tranchent. Un changement qui contredit l'un d'eux se discute d'abord ; un comportement qui contredit l'un d'eux est un défaut.
+
+Un choix tranché qu'ils imposent : Visum ne trie jamais les expéditeurs automatiquement. Chaque nouveau numéro ou adresse reçoit une fiche contact, créée `human` ; l'agent propose quelles fiches ressemblent à des services (`person inventory --nature human`) ; le titulaire seul décide, avec `person nature REF --nature … --approval "…"`, et les collectes suivantes conservent cette décision sur la fiche.

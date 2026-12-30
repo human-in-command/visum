@@ -144,7 +144,8 @@ New databases start in `adoption` phase (`visum phase show`).
   - Unvalidated styles remain hypotheses until approved.
 - **Set follow-up rules**: who or what warrants an immediate wake-up vs. waiting for the scheduled digest.
   - **→ ask the owner**: confirm the rules;
-  - `visum follow set --person X|--event-change any --level urgent|checkpoint|mute --approval "notes <id>"`.
+  - `visum follow set --person X|--event-change any --level urgent|checkpoint|mute --approval "notes <id>"`;
+  - `visum follow list` to review them.
 
 ## Month 1+: Earned Autonomy
 
