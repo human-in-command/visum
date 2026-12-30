@@ -49,6 +49,7 @@ jobs:
             test -n "$VERSION"
           fi
           VERSION="${VERSION#v}"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.]+)?$ ]] || { echo "Invalid version format" >&2; exit 1; }
           mkdir -p go-dist
           for target in \
             "linux amd64 visum-linux-x86_64" \
@@ -272,6 +273,7 @@ jobs:
             test -n "$VERSION"
           fi
           VERSION="${VERSION#v}"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.]+)?$ ]] || { echo "Invalid version format" >&2; exit 1; }
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Build and push multi-arch image
@@ -300,8 +302,10 @@ jobs:
 
       - name: Smoke-test container image (static binary, zero Python, non-root)
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          test "$(docker run --rm visum:smoke --version)" = "visum ${{ steps.version.outputs.version }}"
+          test "$(docker run --rm visum:smoke --version)" = "visum $VERSION"
           docker run --rm visum:smoke --help > /dev/null
           docker run --rm visum:smoke --json state > /dev/null
           docker run --rm --entrypoint sh visum:smoke -c 'test "$(id -u)" = "1000" && ! command -v python3 >/dev/null 2>&1 && ! command -v python >/dev/null 2>&1'
