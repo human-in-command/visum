@@ -315,91 +315,14 @@ func (d *DB) newIngestBatch(ctx context.Context, c *sql.Conn,
 	if now == "" {
 		now = d.nowISO()
 	}
-	followRules, _, err := triageFollowRules(ctx, c)
-	if err != nil {
-		return nil, fmt.Errorf("load follow rules: %w", err)
-	}
-	keyFollows, err := loadKeyFollowSets(ctx, c)
-	if err != nil {
+	batch := d.emptyIngestBatch(collection, opts, now)
+	if err := batch.loadRules(ctx, c); err != nil {
 		return nil, err
 	}
-	matrix, err := collectionModeRulesOnConn(ctx, c, now)
-	if err != nil {
-		return nil, fmt.Errorf("load send matrix: %w", err)
-	}
-	incomingActive, err := incomingWakeupActiveOnConn(ctx, c)
-	if err != nil {
+	if err := batch.loadHistory(ctx, c, collection, opts.WriteJournal); err != nil {
 		return nil, err
 	}
-	groupDays, replyDays, meetingDays, err := ingestSettingsOnConn(ctx, c)
-	if err != nil {
-		return nil, err
-	}
-	sentRefs, err := loadSentRefsOnConn(ctx, c)
-	if err != nil {
-		return nil, err
-	}
-	writeJournal, err := unexplainedWriteJournalOnConn(ctx, c, opts.WriteJournal)
-	if err != nil {
-		return nil, err
-	}
-	ownerAddrs, ownerAddrSet := normalizeOwnerAddresses(opts.OwnerAddresses)
-	ownerPhoneSet := normalizeOwnerPhones(opts.OwnerPhones, opts.DefaultCountryCode)
-	sealed, err := loadSealedPersonsOnConn(ctx, c)
-	if err != nil {
-		return nil, err
-	}
-	passRefs := map[string]bool{}
-	for _, m := range collection.Messages {
-		if m.Ref != "" {
-			passRefs[m.Ref] = true
-		}
-	}
-	loc := opts.Location
-	if loc == nil {
-		loc = time.UTC
-	}
-	return &ingestBatch{
-		db:                 d,
-		system:             opts.System,
-		accountID:          opts.AccountID,
-		spaceID:            opts.SpaceID,
-		passID:             opts.PassID,
-		now:                now,
-		seedReason:         opts.SeedReason,
-		socialNetwork:      opts.SocialNetwork,
-		defaultCountryCode: opts.DefaultCountryCode,
-		defaultMark:        opts.DefaultMark,
-		writeJournal:       writeJournal,
-		loc:                loc,
-		workingDays:        opts.WorkingDays,
-		tr:                 ruleTranslator(opts.Translator),
-		ownerAddresses:     ownerAddrs,
-		ownerAddrSet:       ownerAddrSet,
-		ownerPhoneSet:      ownerPhoneSet,
-		followRules:        followRules,
-		keyFollows:         keyFollows,
-		keyFollowsOf:       map[int64][]keyFollowSet{},
-		matrix:             matrix,
-		incomingActive:     incomingActive,
-		groupActiveDays:    groupDays,
-		replyLateDays:      replyDays,
-		meetingChangeDays:  meetingDays,
-		sentRefs:           sentRefs,
-		passRefs:           passRefs,
-		sealedIngest:       newSealedIngest(sealed, collection),
-		initialSections:    resolveInitialSections(collection, opts.InitialSections),
-		origins:            map[int64]channelOrigin{},
-		followChannels:     map[int64]followChannelMeta{},
-		authors:            map[string]int64{},
-		created:            map[int64]bool{},
-		groups:             map[int64][]int64{},
-		channels:           map[string]channelRefEntry{},
-		channelTitles:      map[int64]string{},
-		attachments:        map[int64]channelAttachment{},
-		unattached:         map[int64]bool{},
-		agendaSeries:       map[string]bool{},
-	}, nil
+	return batch, nil
 }
 
 // A failed SAVEPOINT, ROLLBACK TO or RELEASE, or a cancellation, wraps errIngestAborted: the batch must abort

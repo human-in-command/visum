@@ -91,28 +91,9 @@ func (b *ingestBatch) ingestMessage(ctx context.Context, c *sql.Conn, m core.Sou
 		return err
 	}
 	if known != nil {
-		storedEdited := rowString(known, "edited_at")
-		storedBody := rowString(known, "corps_texte")
-		if m.EditedAt != "" && (storedEdited == "" || m.EditedAt > storedEdited || (m.EditedAt == storedEdited && storedBody != m.Body)) {
-			if _, err := c.ExecContext(ctx,
-				"UPDATE message SET corps_texte=?, edited_at=?, mentionne_titulaire=COALESCE(?, mentionne_titulaire) WHERE id=?",
-				nullString(m.Body), m.EditedAt, boolPtrOrNil(m.MentionsOwner), mustInt(known, "id")); err != nil {
-				return err
-			}
-			if err := syncMessageCJKOnConn(ctx, c, mustInt(known, "id"), rowString(known, "objet"), m.Body); err != nil {
-				return err
-			}
-		}
-		counts.AlreadyKnown++
-		return b.recordMailFacts(ctx, c, mustInt(known, "id"), m.MailFacts)
+		return b.refreshKnownMessage(ctx, c, m, known, counts)
 	}
-	if moved, err := b.tryMoveMail(ctx, c, m, channelID); err != nil || moved {
-		if moved {
-			counts.Moved++
-			if err == nil {
-				err = b.recordStoredMailFacts(ctx, c, m)
-			}
-		}
+	if moved, err := b.ingestMovedMail(ctx, c, m, channelID, counts); err != nil || moved {
 		return err
 	}
 	title, err := b.channelTitleFor(ctx, c, channelID)
@@ -121,14 +102,7 @@ func (b *ingestBatch) ingestMessage(ctx context.Context, c *sql.Conn, m core.Sou
 	}
 	sender := core.DecideMessageSender(m, b.sentRefs, "", b.writeJournal, title)
 	notes := channelType == core.ChannelNotes
-	fromOwner, authorName := m.FromOwner, m.Author.Name
-	if notes {
-		byAgent := core.NotesMessageAuthor(m.Body, b.sentRefs[m.Ref]) != core.SenderOwner
-		fromOwner = m.FromOwner && !byAgent
-		if byAgent {
-			authorName = core.SenderAgent
-		}
-	}
+	fromOwner, authorName := b.messageAuthorship(m, notes)
 	pid, created, nature, err := b.resolveMessageAuthor(ctx, c, m, channelID, fromOwner, notes)
 	if err != nil {
 		return err
@@ -151,25 +125,12 @@ func (b *ingestBatch) ingestMessage(ctx context.Context, c *sql.Conn, m core.Sou
 		return err
 	}
 	counts.Inserted++
-	if closeReason != "" {
-		return b.handleClosedMessage(ctx, c, m, mid, channelID, channelType, fromOwner, notes,
-			seeding, bare, sender, att.topicID, closeReason, wakeups, counts)
-	}
-	if notes {
-		*wakeups = append(*wakeups, core.WakeupMessage{
-			ID: mid, ChannelID: channelID, ChannelType: channelType,
-			ReceivedAt: m.ReceivedAt, Owner: true, OwnerNotes: true, Urgency: "aucune",
-		})
-		return nil
-	}
-	if bare {
-		return nil
-	}
-	if dup, err := b.handleMeetingInviteDedup(ctx, c, m, mid); err != nil || dup {
-		return err
-	}
-	return b.appendIncomingWakeup(ctx, c, m, mid, channelID, channelType, pid, created, nature,
-		sender, urgency, att, followRes, hasLevel, wakeups)
+	return b.routeInsertedMessage(ctx, c, m, insertedMessage{
+		id: mid, channelID: channelID, channelType: channelType,
+		pid: pid, created: created, nature: nature, sender: sender, urgency: urgency,
+		att: att, followRes: followRes, hasLevel: hasLevel,
+		fromOwner: fromOwner, notes: notes, seeding: seeding, bare: bare, closeReason: closeReason,
+	}, wakeups, counts)
 }
 
 func (b *ingestBatch) resolveMessageAuthor(ctx context.Context, c *sql.Conn, m core.SourceMessage,
