@@ -235,18 +235,23 @@ func OrderScores(scores map[SearchKey]float64, limit int, factor func(SearchKey)
 
 // hasRank is false when no passage rank stands.
 func ScoreObject(cosines map[int]float64, texts map[int]string, words *WeightedWords, scale CosineScale) (float64, int, bool) {
+	notes := passageNotes(cosines, texts, words, scale)
+	if len(notes) == 0 {
+		return 0, SearchHeadRank, false
+	}
+	best := math.Inf(-1)
+	for _, note := range notes {
+		if note > best {
+			best = note
+		}
+	}
+	bestRank, hasRank := bestPassageRank(notes)
+	return best, bestRank, hasRank
+}
+
+func passageNotes(cosines map[int]float64, texts map[int]string, words *WeightedWords, scale CosineScale) map[int]float64 {
 	notes := map[int]float64{}
-	hasPassage := false
-	for rank := range cosines {
-		if rank != SearchHeadRank {
-			hasPassage = true
-		}
-	}
-	for rank := range texts {
-		if rank != SearchHeadRank {
-			hasPassage = true
-		}
-	}
+	hasPassage := hasPassageRank(cosines) || hasPassageRank(texts)
 	collect := func(rank int) {
 		cosine, ok := cosines[rank]
 		if !ok {
@@ -270,15 +275,19 @@ func ScoreObject(cosines map[int]float64, texts map[int]string, words *WeightedW
 			collect(rank)
 		}
 	}
-	if len(notes) == 0 {
-		return 0, SearchHeadRank, false
-	}
-	best := math.Inf(-1)
-	for _, note := range notes {
-		if note > best {
-			best = note
+	return notes
+}
+
+func hasPassageRank[T any](byRank map[int]T) bool {
+	for rank := range byRank {
+		if rank != SearchHeadRank {
+			return true
 		}
 	}
+	return false
+}
+
+func bestPassageRank(notes map[int]float64) (int, bool) {
 	bestRank := SearchHeadRank
 	hasRank := false
 	for rank, note := range notes {
@@ -290,7 +299,7 @@ func ScoreObject(cosines map[int]float64, texts map[int]string, words *WeightedW
 			hasRank = true
 		}
 	}
-	return best, bestRank, hasRank
+	return bestRank, hasRank
 }
 
 // A nil instant means no message is stored.

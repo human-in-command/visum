@@ -162,35 +162,35 @@ func usefulWordsWithMax(text string, maximum int) []string {
 	out := []string{}
 	wholeUpper := isAllUpperSearch(text) && !ContainsCJK(text)
 	for _, token := range searchWordTokens(text) {
-		if ContainsCJK(token) {
-			for _, term := range cjkUsefulTerms(token) {
-				out = appendUniqueWord(out, term)
-				if len(out) >= maximum {
-					return out
-				}
+		for _, word := range usefulTermsOf(token, wholeUpper) {
+			out = appendUniqueWord(out, word)
+			if len(out) >= maximum {
+				return out
 			}
-			continue
-		}
-		word := WithoutAccent(token)
-		// An acronym is kept as written: "IT" is not the English pronoun.
-		acronym := countSearchRunes(token) > 1 && isAllUpperSearch(token) && !wholeUpper
-		if countSearchRunes(word) < 2 {
-			continue
-		}
-		if !acronym && (searchStopWords[word] || (countSearchRunes(word) == 2 && !isAllDigitsSearch(token))) {
-			continue
-		}
-		if countSearchRunes(word) > 4 {
-			if last := []rune(word)[countSearchRunes(word)-1]; last == 's' || last == 'x' {
-				word = string([]rune(word)[:countSearchRunes(word)-1])
-			}
-		}
-		out = appendUniqueWord(out, word)
-		if len(out) >= maximum {
-			break
 		}
 	}
 	return out
+}
+
+func usefulTermsOf(token string, wholeUpper bool) []string {
+	if ContainsCJK(token) {
+		return cjkUsefulTerms(token)
+	}
+	word := WithoutAccent(token)
+	// An acronym is kept as written: "IT" is not the English pronoun.
+	acronym := countSearchRunes(token) > 1 && isAllUpperSearch(token) && !wholeUpper
+	if countSearchRunes(word) < 2 {
+		return nil
+	}
+	if !acronym && (searchStopWords[word] || (countSearchRunes(word) == 2 && !isAllDigitsSearch(token))) {
+		return nil
+	}
+	if countSearchRunes(word) > 4 {
+		if last := []rune(word)[countSearchRunes(word)-1]; last == 's' || last == 'x' {
+			word = string([]rune(word)[:countSearchRunes(word)-1])
+		}
+	}
+	return []string{word}
 }
 
 func UsefulWords(text string) []string { return usefulWordsWithMax(text, MaxUsefulWords) }

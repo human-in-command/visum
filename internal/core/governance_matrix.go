@@ -335,64 +335,95 @@ func commitmentForMode(rules []SendRule, ctx SendContext, send, defaultMark stri
 	if send == SendNever {
 		return -1, ""
 	}
-	inter := ctx.Interlocutors
-	if len(inter) == 0 {
-		inter = []SendInterlocutor{{PersonID: nil, Groups: nil}}
-	}
 	carriers := []int{}
-	for _, who := range inter {
-		best := -1
-		for i, r := range rules {
-			if !ruleCarriesCommitment(r) || !ruleMatches(r, ctx, who) {
-				continue
-			}
-			if best < 0 || ruleSortLess(rules, i, best) {
-				best = i
-			}
-		}
+	for _, who := range interlocutorsOrUnknown(ctx) {
+		best := commitmentCarrier(rules, ctx, who)
 		if best < 0 {
 			return -1, ""
 		}
 		carriers = append(carriers, best)
 	}
+	carrier := mostPrudentCarrier(rules, carriers, defaultMark)
+	return carrier, commitmentExplanation(rules[carrier])
+}
+
+func interlocutorsOrUnknown(ctx SendContext) []SendInterlocutor {
+	if len(ctx.Interlocutors) == 0 {
+		return []SendInterlocutor{{PersonID: nil, Groups: nil}}
+	}
+	return ctx.Interlocutors
+}
+
+func commitmentCarrier(rules []SendRule, ctx SendContext, who SendInterlocutor) int {
+	best := -1
+	for i, r := range rules {
+		if !ruleCarriesCommitment(r) || !ruleMatches(r, ctx, who) {
+			continue
+		}
+		if best < 0 || ruleSortLess(rules, i, best) {
+			best = i
+		}
+	}
+	return best
+}
+
+func mostPrudentCarrier(rules []SendRule, carriers []int, defaultMark string) int {
 	unknownMarkRank := markRank(effectiveDefaultMark(defaultMark))
+	rankOf := func(m string) int {
+		switch m {
+		case MarkMarquee, MarkNinja:
+			return markRank(m)
+		default:
+			return unknownMarkRank
+		}
+	}
 	bestPos := 0
 	for pos := 1; pos < len(carriers); pos++ {
 		r, cur := rules[carriers[pos]], rules[carriers[bestPos]]
-		rankOf := func(m string) int {
-			switch m {
-			case MarkMarquee, MarkNinja:
-				return markRank(m)
-			default:
-				return unknownMarkRank
-			}
-		}
 		if sendRank(r.Send) < sendRank(cur.Send) ||
 			(sendRank(r.Send) == sendRank(cur.Send) && rankOf(r.Mark) < rankOf(cur.Mark)) {
 			bestPos = pos
 		}
 	}
-	g := rules[carriers[bestPos]]
+	return carriers[bestPos]
+}
+
+func commitmentExplanation(g SendRule) string {
 	if g.Hidden {
-		return carriers[bestPos], "commitment allowed by a mandate of the owner"
+		return "commitment allowed by a mandate of the owner"
 	}
 	line := fmt.Sprintf("commitment allowed: rule %d (mandate #%d", g.ID, *g.MandateID)
 	if g.MandateTitle != nil && *g.MandateTitle != "" {
 		line += fmt.Sprintf(" (%s)", *g.MandateTitle)
 	}
 	line += ")"
-	return carriers[bestPos], line
+	return line
 }
 
 func resolveInternal(rules []SendRule, ctx SendContext, defaultMark string) SendMode {
 	defMark := effectiveDefaultMark(defaultMark)
-	inter := ctx.Interlocutors
-	if len(inter) == 0 {
-		inter = []SendInterlocutor{{PersonID: nil, Groups: nil}}
+	winners, explanation := resolveEachContact(rules, ctx, defMark)
+	best := mostPrudentWinner(rules, winners, defMark)
+	if len(winners) > 1 {
+		explanation = append(explanation, fmt.Sprintf("multiple contacts: most conservative rule applies (contact #%d)", best+1))
 	}
+	mode := modeOfWinner(rules, winners, winners[best], defMark)
+	mode.Explanation = explanation
+	if carrier, line := commitmentForMode(rules, ctx, mode.Send, defMark); carrier >= 0 {
+		g := rules[carrier]
+		mode.CommitmentRuleID = cloneInt64Ptr(&g.ID)
+		mode.CommitmentMandateID = cloneInt64Ptr(g.MandateID)
+		if line != "" {
+			mode.Explanation = append(mode.Explanation, line)
+		}
+	}
+	return mode
+}
+
+func resolveEachContact(rules []SendRule, ctx SendContext, defMark string) ([]int, []string) {
 	explanation := []string{}
 	winners := []int{}
-	for _, who := range inter {
+	for _, who := range interlocutorsOrUnknown(ctx) {
 		label := "unidentified contact"
 		if who.PersonID != nil {
 			label = fmt.Sprintf("contact %d", *who.PersonID)
@@ -407,6 +438,10 @@ func resolveInternal(rules []SendRule, ctx SendContext, defaultMark string) Send
 			explanation = append(explanation, lines[1:]...)
 		}
 	}
+	return winners, explanation
+}
+
+func mostPrudentWinner(rules []SendRule, winners []int, defMark string) int {
 	prudenceOf := func(w int) [2]int {
 		if w < 0 {
 			return [2]int{sendRank(SendProposal), markRank(defMark)}
@@ -420,36 +455,25 @@ func resolveInternal(rules []SendRule, ctx SendContext, defaultMark string) Send
 			best = i
 		}
 	}
-	if len(winners) > 1 {
-		explanation = append(explanation, fmt.Sprintf("multiple contacts: most conservative rule applies (contact #%d)", best+1))
+	return best
+}
+
+func modeOfWinner(rules []SendRule, winners []int, winner int, defMark string) SendMode {
+	if winner < 0 {
+		return SendMode{Send: SendProposal, Mark: defMark}
 	}
-	mode := SendMode{Explanation: explanation}
-	if winners[best] < 0 {
-		mode.Send = SendProposal
-		mode.Mark = defMark
-	} else {
-		g := rules[winners[best]]
-		mode.Send = g.Send
-		mode.Mark = g.Mark
-		if g.Mark == MarkMarquee {
-			mode.MarkedText = cloneStringPtr(g.MarkedText)
-		}
-		mode.RuleID, mode.HiddenRule = cloneInt64Ptr(&g.ID), g.Hidden
-		mode.MandateID = cloneInt64Ptr(g.MandateID)
-		mode.TopicID = cloneInt64Ptr(g.TopicID)
-		for _, w := range winners {
-			if w >= 0 && rules[w].TopicID == nil {
-				mode.WithoutTopic = true
-				break
-			}
-		}
+	g := rules[winner]
+	mode := SendMode{Send: g.Send, Mark: g.Mark}
+	if g.Mark == MarkMarquee {
+		mode.MarkedText = cloneStringPtr(g.MarkedText)
 	}
-	if carrier, line := commitmentForMode(rules, ctx, mode.Send, defMark); carrier >= 0 {
-		g := rules[carrier]
-		mode.CommitmentRuleID = cloneInt64Ptr(&g.ID)
-		mode.CommitmentMandateID = cloneInt64Ptr(g.MandateID)
-		if line != "" {
-			mode.Explanation = append(mode.Explanation, line)
+	mode.RuleID, mode.HiddenRule = cloneInt64Ptr(&g.ID), g.Hidden
+	mode.MandateID = cloneInt64Ptr(g.MandateID)
+	mode.TopicID = cloneInt64Ptr(g.TopicID)
+	for _, w := range winners {
+		if w >= 0 && rules[w].TopicID == nil {
+			mode.WithoutTopic = true
+			break
 		}
 	}
 	return mode

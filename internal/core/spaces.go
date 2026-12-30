@@ -359,11 +359,7 @@ type AccountFilter struct {
 }
 
 func FilterAccounts(accounts []Compte, spacesBySlug map[string]Espace, filter AccountFilter, activeOnly bool) []Compte {
-	fSpace := strings.ToLower(strings.TrimSpace(filter.Space))
-	fCat := strings.ToLower(strings.TrimSpace(filter.Category))
-	fCpt := strings.ToLower(strings.TrimSpace(filter.Account))
-	fTool := strings.ToLower(strings.TrimSpace(filter.Tool))
-	fCon := strings.ToLower(strings.TrimSpace(filter.Connector))
+	wanted := filter.normalized()
 	out := []Compte{}
 	for _, c := range accounts {
 		esp, known := spacesBySlug[c.Space]
@@ -373,30 +369,41 @@ func FilterAccounts(accounts []Compte, spacesBySlug map[string]Espace, filter Ac
 		if activeOnly && (!c.Active || !esp.Active) {
 			continue
 		}
-		if fSpace != "" && !strings.EqualFold(c.Space, fSpace) && !strings.EqualFold(esp.Name, fSpace) {
-			continue
+		if wanted.holds(c, esp) {
+			out = append(out, c)
 		}
-		if fCat != "" && !strings.EqualFold(esp.Category, fCat) {
-			continue
-		}
-		if fCpt != "" && !strings.EqualFold(c.Slug, fCpt) && !strings.EqualFold(c.Identity, fCpt) {
-			continue
-		}
-		if fCon != "" && !strings.EqualFold(c.Provider, fCon) && !strings.EqualFold(c.Slug, fCon) {
-			continue
-		}
-		if fTool != "" {
-			tools, known := ToolsByProvider[strings.ToLower(c.Provider)]
-			if !known {
-				tools = []string{strings.ToLower(c.Provider)}
-			}
-			if !containsString(tools, fTool) {
-				continue
-			}
-		}
-		out = append(out, c)
 	}
 	return out
+}
+
+func (f AccountFilter) normalized() AccountFilter {
+	fold := func(value string) string { return strings.ToLower(strings.TrimSpace(value)) }
+	return AccountFilter{Space: fold(f.Space), Category: fold(f.Category), Account: fold(f.Account),
+		Tool: fold(f.Tool), Connector: fold(f.Connector)}
+}
+
+func (f AccountFilter) holds(c Compte, esp Espace) bool {
+	if f.Space != "" && !strings.EqualFold(c.Space, f.Space) && !strings.EqualFold(esp.Name, f.Space) {
+		return false
+	}
+	if f.Category != "" && !strings.EqualFold(esp.Category, f.Category) {
+		return false
+	}
+	if f.Account != "" && !strings.EqualFold(c.Slug, f.Account) && !strings.EqualFold(c.Identity, f.Account) {
+		return false
+	}
+	if f.Connector != "" && !strings.EqualFold(c.Provider, f.Connector) && !strings.EqualFold(c.Slug, f.Connector) {
+		return false
+	}
+	return f.Tool == "" || providerHasTool(c.Provider, f.Tool)
+}
+
+func providerHasTool(provider, tool string) bool {
+	tools, known := ToolsByProvider[strings.ToLower(provider)]
+	if !known {
+		tools = []string{strings.ToLower(provider)}
+	}
+	return containsString(tools, tool)
 }
 
 type SpaceRecord struct {

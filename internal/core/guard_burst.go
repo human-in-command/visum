@@ -310,8 +310,36 @@ func firstID(ids ...int64) int64 {
 	return 0
 }
 
+type burstPlan struct {
+	byID              map[int64]ProposalRecord
+	latest            map[int64]latestProposal
+	proposals         []ProposalRecord
+	messagesByChannel map[int64][]TriageMessage
+	rows              []ProposedStatus
+	planned           map[int64]bool
+	closures          []BurstClosure
+}
+
 // Plans at most one closing per message, the latest send first.
 func PlanBurstClosures(sends []SendRecord, proposals []ProposalRecord, messagesByChannel map[int64][]TriageMessage, rows []ProposedStatus) ([]BurstClosure, error) {
+	plan := burstPlan{byID: proposalsByID(proposals), latest: latestProposals(rows), proposals: proposals,
+		messagesByChannel: messagesByChannel, rows: rows, planned: map[int64]bool{}, closures: []BurstClosure{}}
+	for _, send := range completedLatestFirst(sends) {
+		if err := plan.add(send); err != nil {
+			return nil, err
+		}
+	}
+	closures := plan.closures
+	sort.SliceStable(closures, func(i, j int) bool {
+		if closures[i].SendID != closures[j].SendID {
+			return closures[i].SendID < closures[j].SendID
+		}
+		return closures[i].MessageID < closures[j].MessageID
+	})
+	return closures, nil
+}
+
+func completedLatestFirst(sends []SendRecord) []SendRecord {
 	completed := []SendRecord{}
 	for _, send := range sends {
 		if SendCompleted(send) {
@@ -324,52 +352,52 @@ func PlanBurstClosures(sends []SendRecord, proposals []ProposalRecord, messagesB
 		}
 		return completed[i].ID > completed[j].ID
 	})
-	byID := proposalsByID(proposals)
-	latest := latestProposals(rows)
-	planned := map[int64]bool{}
-	closures := []BurstClosure{}
-	for _, send := range completed {
-		proposal := byID[send.ProposalID]
-		targetID := firstID(send.MessageID, proposal.MessageID)
-		channelID := firstID(send.ChannelID, proposal.ChannelID)
-		if targetID == 0 || channelID == 0 {
+	return completed
+}
+
+func (p *burstPlan) add(send SendRecord) error {
+	proposal := p.byID[send.ProposalID]
+	targetID := firstID(send.MessageID, proposal.MessageID)
+	channelID := firstID(send.ChannelID, proposal.ChannelID)
+	if targetID == 0 || channelID == 0 {
+		return nil
+	}
+	proposalIDs, err := p.proposalsBehind(send, targetID)
+	if err != nil {
+		return err
+	}
+	ids, err := MessagesClosedBySend(SentBurst{TargetID: targetID, Messages: p.messagesByChannel[channelID],
+		ProposalIDs: proposalIDs, ProposedRows: p.rows, Proposals: p.proposals, SentAt: send.SentAt, IncludeTarget: true})
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if p.planned[id] {
 			continue
 		}
-		proposalIDs := []int64{}
-		if send.ProposalID != 0 {
-			proposalIDs = append(proposalIDs, send.ProposalID)
+		p.planned[id] = true
+		p.closures = append(p.closures, BurstClosure{MessageID: id, ChannelID: channelID, SendID: send.ID,
+			ProposalID: firstID(p.latest[id].proposalID, send.ProposalID), Reason: BurstSendReason(send.ID)})
+	}
+	return nil
+}
+
+func (p *burstPlan) proposalsBehind(send SendRecord, targetID int64) ([]int64, error) {
+	proposalIDs := []int64{}
+	if send.ProposalID != 0 {
+		proposalIDs = append(proposalIDs, send.ProposalID)
+	}
+	for _, other := range p.byID {
+		if other.MessageID != targetID || other.ID == send.ProposalID {
+			continue
 		}
-		for _, other := range byID {
-			if other.MessageID != targetID || other.ID == send.ProposalID {
-				continue
-			}
-			later, err := ProposalCreatedAfter(other, send.SentAt)
-			if err != nil {
-				return nil, fmt.Errorf("plan the closing of bursts: proposal %d: %w", other.ID, err)
-			}
-			if !later {
-				proposalIDs = append(proposalIDs, other.ID)
-			}
-		}
-		ids, err := MessagesClosedBySend(SentBurst{TargetID: targetID, Messages: messagesByChannel[channelID],
-			ProposalIDs: proposalIDs, ProposedRows: rows, Proposals: proposals, SentAt: send.SentAt, IncludeTarget: true})
+		later, err := ProposalCreatedAfter(other, send.SentAt)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("plan the closing of bursts: proposal %d: %w", other.ID, err)
 		}
-		for _, id := range ids {
-			if planned[id] {
-				continue
-			}
-			planned[id] = true
-			closures = append(closures, BurstClosure{MessageID: id, ChannelID: channelID, SendID: send.ID,
-				ProposalID: firstID(latest[id].proposalID, send.ProposalID), Reason: BurstSendReason(send.ID)})
+		if !later {
+			proposalIDs = append(proposalIDs, other.ID)
 		}
 	}
-	sort.SliceStable(closures, func(i, j int) bool {
-		if closures[i].SendID != closures[j].SendID {
-			return closures[i].SendID < closures[j].SendID
-		}
-		return closures[i].MessageID < closures[j].MessageID
-	})
-	return closures, nil
+	return proposalIDs, nil
 }

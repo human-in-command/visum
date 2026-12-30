@@ -203,44 +203,53 @@ func sortWakeupMessages(state WakeupState) wakeupSorting {
 		sorting.buckets[reason] = &reasonBucket{}
 	}
 	for _, m := range append(append([]WakeupMessage{}, state.NewMessages...), state.PostponedMessages...) {
-		if m.OwnerNotes {
-			sorting.buckets[WakeupOwner].add(m.ChannelID, []int64{m.ID}, m.TopicsToQualify)
-			continue
-		}
-		if state.OutsideHours {
-			if isOwnerExchange(m) {
-				continue // the owner's exchange waits for the window (visum#416)
-			}
-			if state.OpenChannels == nil || m.Urgency != urgencyImmediate {
-				continue
-			}
-			if !state.OpenChannels[m.ChannelID] {
-				sorting.closed.add(m)
-				continue
-			}
-		}
-		if m.Owner {
-			sorting.exchange.add(m)
-			continue
-		}
-		if m.Answered || m.ReactedAfterSend {
-			if WakeupReasonOf(m) == "" {
-				continue // answered but silent on its own: a muted or observed conversation stays silent (visum#416 review)
-			}
-			sorting.exchange.add(m)
-			continue
-		}
-		reason := WakeupReasonOf(m)
-		if reason == "" {
-			continue
-		}
-		if _, paced := state.Paces[m.ChannelID]; paced || state.CalmMinutes > 0 {
-			sorting.waiting.add(m)
-			continue
-		}
-		sorting.buckets[reason].add(m.ChannelID, []int64{m.ID}, m.TopicsToQualify)
+		sorting.place(state, m)
 	}
 	return sorting
+}
+
+func (s *wakeupSorting) place(state WakeupState, m WakeupMessage) {
+	if m.OwnerNotes {
+		s.buckets[WakeupOwner].add(m.ChannelID, []int64{m.ID}, m.TopicsToQualify)
+		return
+	}
+	if state.OutsideHours && s.heldOutsideHours(state, m) {
+		return
+	}
+	if m.Owner {
+		s.exchange.add(m)
+		return
+	}
+	if m.Answered || m.ReactedAfterSend {
+		if WakeupReasonOf(m) == "" {
+			return // answered but silent on its own: a muted or observed conversation stays silent (visum#416 review)
+		}
+		s.exchange.add(m)
+		return
+	}
+	reason := WakeupReasonOf(m)
+	if reason == "" {
+		return
+	}
+	if _, paced := state.Paces[m.ChannelID]; paced || state.CalmMinutes > 0 {
+		s.waiting.add(m)
+		return
+	}
+	s.buckets[reason].add(m.ChannelID, []int64{m.ID}, m.TopicsToQualify)
+}
+
+func (s *wakeupSorting) heldOutsideHours(state WakeupState, m WakeupMessage) bool {
+	if isOwnerExchange(m) {
+		return true // the owner's exchange waits for the window (visum#416)
+	}
+	if state.OpenChannels == nil || m.Urgency != urgencyImmediate {
+		return true
+	}
+	if !state.OpenChannels[m.ChannelID] {
+		s.closed.add(m)
+		return true
+	}
+	return false
 }
 
 func conversationWaits(state WakeupState, group *conversationGroup, first, last string) (waits, freed bool, err error) {

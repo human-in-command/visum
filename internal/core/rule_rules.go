@@ -282,16 +282,7 @@ func RulesToShow(rules []StoredRule, moments []string, context RuleTargetSet, no
 	chosenMoment := map[int64]string{}
 	generalByMoment := map[string][]StoredRule{}
 	for _, moment := range moments {
-		found := FilterRulesForMoment(rules, moment, context, nowISO)
-		attached := []StoredRule{}
-		general := []StoredRule{}
-		for _, rule := range found {
-			if RuleIsGeneral(rule) {
-				general = append(general, rule)
-			} else {
-				attached = append(attached, rule)
-			}
-		}
+		attached, general := partitionGeneralRules(FilterRulesForMoment(rules, moment, context, nowISO))
 		generalByMoment[moment] = general
 		limit := maxGeneral
 		if len(general) < limit {
@@ -304,6 +295,23 @@ func RulesToShow(rules []StoredRule, moments []string, context RuleTargetSet, no
 			}
 		}
 	}
+	return pairChosenRules(rules, chosenMoment), countLeftOutRules(moments, generalByMoment, chosenMoment)
+}
+
+func partitionGeneralRules(rules []StoredRule) (attached, general []StoredRule) {
+	attached = []StoredRule{}
+	general = []StoredRule{}
+	for _, rule := range rules {
+		if RuleIsGeneral(rule) {
+			general = append(general, rule)
+		} else {
+			attached = append(attached, rule)
+		}
+	}
+	return attached, general
+}
+
+func pairChosenRules(rules []StoredRule, chosenMoment map[int64]string) []RuleMoment {
 	chosen := []StoredRule{}
 	for _, rule := range rules {
 		if _, ok := chosenMoment[rule.ID]; ok {
@@ -315,6 +323,10 @@ func RulesToShow(rules []StoredRule, moments []string, context RuleTargetSet, no
 	for _, rule := range ordered {
 		pairs = append(pairs, RuleMoment{Rule: rule, Moment: chosenMoment[rule.ID]})
 	}
+	return pairs
+}
+
+func countLeftOutRules(moments []string, generalByMoment map[string][]StoredRule, chosenMoment map[int64]string) map[string]int {
 	leftOut := map[string]int{}
 	for _, moment := range moments {
 		count := 0
@@ -327,7 +339,7 @@ func RulesToShow(rules []StoredRule, moments []string, context RuleTargetSet, no
 			leftOut[moment] = count
 		}
 	}
-	return pairs, leftOut
+	return leftOut
 }
 
 func RulesToSortForWriting(rules []StoredRule, context RuleTargetSet, nowISO string) ([]StoredRule, int) {

@@ -221,46 +221,13 @@ func ruleSignalsOfOne(rule StoredRule, nowISO string, facts RuleSignalFacts, tr 
 	signals := []LearningSignal{}
 	rid := rule.ID
 	target := LearningSignalTarget{RuleID: &rid}
-	if !RuleIsGeneral(rule) {
-		if count := facts.Misfollowed[rid]; count >= RuleSignalMisfollowedMinimum {
-			signal := ruleSignalOf("misfollowed", fmt.Sprintf("%d", rid), &rid, count, target)
-			ruleSignalTexts(&signal, "misfollowed", tr,
-				IntParam("id", rid), IntParam("n", int64(count)), IntParam("jours", int64(RuleSignalMisfollowedDays)))
-			signals = append(signals, signal)
-		}
+	if count := facts.Misfollowed[rid]; !RuleIsGeneral(rule) && count >= RuleSignalMisfollowedMinimum {
+		signal := ruleSignalOf("misfollowed", fmt.Sprintf("%d", rid), &rid, count, target)
+		ruleSignalTexts(&signal, "misfollowed", tr,
+			IntParam("id", rid), IntParam("n", int64(count)), IntParam("jours", int64(RuleSignalMisfollowedDays)))
+		signals = append(signals, signal)
 	}
-	archived := map[int64]bool{}
-	for _, id := range facts.ArchivedPeople {
-		archived[id] = true
-	}
-	dormant := map[int64]bool{}
-	for _, id := range facts.DormantTopics {
-		dormant[id] = true
-	}
-	pointless := false
-	if len(rule.Targets.Person) > 0 {
-		allArchived := true
-		for _, id := range rule.Targets.Person {
-			if !archived[id] {
-				allArchived = false
-			}
-		}
-		if allArchived {
-			pointless = true
-		}
-	}
-	if len(rule.Targets.Topic) > 0 {
-		allDormant := true
-		for _, id := range rule.Targets.Topic {
-			if !dormant[id] {
-				allDormant = false
-			}
-		}
-		if allDormant {
-			pointless = true
-		}
-	}
-	if pointless {
+	if ruleIsPointless(rule, facts) {
 		signal := ruleSignalOf("pointless", fmt.Sprintf("%d", rid), &rid, 0, target)
 		ruleSignalTexts(&signal, "pointless", tr,
 			IntParam("id", rid), IntParam("jours", int64(RuleSignalDormantDays)))
@@ -271,34 +238,56 @@ func ruleSignalsOfOne(rule StoredRule, nowISO string, facts RuleSignalFacts, tr 
 		ruleSignalTexts(&signal, "unconfirmed", tr, IntParam("id", rid))
 		signals = append(signals, signal)
 	}
+	if ruleNeverShown(rule, nowISO, facts) {
+		signal := ruleSignalOf("unused", fmt.Sprintf("%d", rid), &rid, 0, target)
+		ruleSignalTexts(&signal, "unused", tr,
+			IntParam("id", rid), IntParam("jours", int64(RuleSignalNeverShownDays)))
+		signals = append(signals, signal)
+	}
+	return signals
+}
+
+func ruleIsPointless(rule StoredRule, facts RuleSignalFacts) bool {
+	return allListedIn(rule.Targets.Person, facts.ArchivedPeople) || allListedIn(rule.Targets.Topic, facts.DormantTopics)
+}
+
+func allListedIn(targets, listed []int64) bool {
+	set := map[int64]bool{}
+	for _, id := range listed {
+		set[id] = true
+	}
+	for _, id := range targets {
+		if !set[id] {
+			return false
+		}
+	}
+	return len(targets) > 0
+}
+
+func ruleNeverShown(rule StoredRule, nowISO string, facts RuleSignalFacts) bool {
 	since := rule.CreatedAt
-	if attached := facts.AttachedAt[rid]; attached > since {
+	if attached := facts.AttachedAt[rule.ID]; attached > since {
 		since = attached
 	}
 	limit, err := learningBefore(nowISO, time.Duration(RuleSignalNeverShownDays)*24*time.Hour)
-	if err == nil && since <= limit {
-		oldSpan := false
-		shown := false
-		momentCameUp := false
-		for _, span := range facts.Spans {
-			if span.Start <= limit {
-				oldSpan = true
-			}
-			if span.RuleID == rid {
-				shown = true
-			}
-			if containsString(rule.Moments, span.Moment) && span.End >= since {
-				momentCameUp = true
-			}
+	if err != nil || since > limit {
+		return false
+	}
+	oldSpan := false
+	shown := false
+	momentCameUp := false
+	for _, span := range facts.Spans {
+		if span.Start <= limit {
+			oldSpan = true
 		}
-		if oldSpan && !shown && momentCameUp {
-			signal := ruleSignalOf("unused", fmt.Sprintf("%d", rid), &rid, 0, target)
-			ruleSignalTexts(&signal, "unused", tr,
-				IntParam("id", rid), IntParam("jours", int64(RuleSignalNeverShownDays)))
-			signals = append(signals, signal)
+		if span.RuleID == rule.ID {
+			shown = true
+		}
+		if containsString(rule.Moments, span.Moment) && span.End >= since {
+			momentCameUp = true
 		}
 	}
-	return signals
+	return oldSpan && !shown && momentCameUp
 }
 
 func CorrectionsWithoutFollowUp(corrections []RuleCorrection, written []RuleWritten, nowISO string) []RuleCorrection {

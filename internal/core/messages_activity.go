@@ -103,30 +103,32 @@ func MatchReasons(m ActivityCandidate, personIDs, topicIDs []int64, channelID *i
 	topics := idSet(topicIDs)
 	reasons := []string{}
 	otherChannel := channelID == nil || m.ChannelID == nil || *m.ChannelID != *channelID
-	if len(people) > 0 && otherChannel {
-		authorOK := m.AuthorPersonID != nil && people[*m.AuthorPersonID]
-		destOK := false
-		for _, id := range m.RecipientPersonIDs {
-			if people[id] {
-				destOK = true
-			}
-		}
-		memberOK := false
-		if m.ChannelType == "chat_1a1" { //nolint:misspell // stored channel type, shared with Python
-			for _, id := range m.OneToOneMemberIDs {
-				if people[id] {
-					memberOK = true
-				}
-			}
-		}
-		if authorOK || destOK || memberOK {
-			reasons = append(reasons, ActivityReasonSamePerson)
-		}
+	if len(people) > 0 && otherChannel && involvesAnyPerson(m, people) {
+		reasons = append(reasons, ActivityReasonSamePerson)
 	}
 	if len(topics) > 0 && m.TopicID != nil && topics[*m.TopicID] {
 		reasons = append(reasons, ActivityReasonSameTopic)
 	}
 	return reasons
+}
+
+func involvesAnyPerson(m ActivityCandidate, people map[int64]bool) bool {
+	if m.AuthorPersonID != nil && people[*m.AuthorPersonID] {
+		return true
+	}
+	if anyIDIn(m.RecipientPersonIDs, people) {
+		return true
+	}
+	return m.ChannelType == "chat_1a1" && anyIDIn(m.OneToOneMemberIDs, people) //nolint:misspell // stored channel type, shared with Python
+}
+
+func anyIDIn(ids []int64, set map[int64]bool) bool {
+	for _, id := range ids {
+		if set[id] {
+			return true
+		}
+	}
+	return false
 }
 
 type activityFilter struct {

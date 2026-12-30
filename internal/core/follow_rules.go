@@ -147,31 +147,34 @@ func UrgencyActive(m TriageMessage, level string, rules []FollowRule) string {
 	if level == "urgent" || (level == "checkpoint" && urgency == "point") {
 		return urgency
 	}
-	inForce := false
+	if urgencyInForce(m, urgency, rules) {
+		return urgency
+	}
+	return "aucune" //nolint:misspell // stored urgency value, shared with Python
+}
+
+func urgencyInForce(m TriageMessage, urgency string, rules []FollowRule) bool {
 	switch {
 	case m.FollowRuleID != nil && m.ChannelType == "agenda":
 		for _, r := range rules {
 			if ruleCarriesUrgency(r, *m.FollowRuleID, urgency) {
-				inForce = true
+				return true
 			}
 		}
 	case m.UrgencyRuleID != nil:
 		for _, r := range rules {
 			if r.UrgencyRuleID != nil && *r.UrgencyRuleID == *m.UrgencyRuleID {
-				inForce = true
+				return true
 			}
 		}
 	default:
 		if m.ChannelType == "agenda" {
 			for _, r := range rules {
 				if r.Axis == "event_change" && FollowUrgency(r.Level, true) == urgency {
-					inForce = true
+					return true
 				}
 			}
 		}
 	}
-	if inForce {
-		return urgency
-	}
-	return "aucune" //nolint:misspell // stored urgency value, shared with Python
+	return false
 }

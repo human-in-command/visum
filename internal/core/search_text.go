@@ -152,19 +152,7 @@ func StripBanner(text string) string {
 		for wordStart > 0 && isSearchWordRune(runes[wordStart-1]) {
 			wordStart--
 		}
-		endMark := at + len("BannerStart")
-		word := string(runes[wordStart:at])
-		removed := -1
-		if len([]rune(word)) >= 6 && (endMark >= len(runes) || !isSearchWordRune(runes[endMark])) {
-			if closeAt := indexRunesFrom(runes, word+"BannerEnd", endMark); closeAt >= 0 {
-				after := closeAt + len([]rune(word)) + len("BannerEnd")
-				if closeAt == endMark || !isSearchWordRune(runes[closeAt-1]) {
-					if after >= len(runes) || !isSearchWordRune(runes[after]) {
-						removed = after
-					}
-				}
-			}
-		}
+		removed := bannerEndAfter(runes, wordStart, at)
 		if removed < 0 {
 			i = at + len("BannerStart")
 			continue
@@ -175,6 +163,23 @@ func StripBanner(text string) string {
 	}
 	out.WriteString(string(runes[start:]))
 	return out.String()
+}
+
+func bannerEndAfter(runes []rune, wordStart, at int) int {
+	endMark := at + len("BannerStart")
+	word := string(runes[wordStart:at])
+	if len([]rune(word)) < 6 || (endMark < len(runes) && isSearchWordRune(runes[endMark])) {
+		return -1
+	}
+	closeAt := indexRunesFrom(runes, word+"BannerEnd", endMark)
+	if closeAt < 0 || (closeAt != endMark && isSearchWordRune(runes[closeAt-1])) {
+		return -1
+	}
+	after := closeAt + len([]rune(word)) + len("BannerEnd")
+	if after < len(runes) && isSearchWordRune(runes[after]) {
+		return -1
+	}
+	return after
 }
 
 func indexRunesFrom(runes []rune, needle string, from int) int {

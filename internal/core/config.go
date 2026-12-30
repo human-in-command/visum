@@ -182,61 +182,82 @@ func (f *INIFile) Overlay(other *INIFile) {
 	}
 }
 
+type iniParser struct {
+	file    *INIFile
+	current *iniSection
+	lastKey string
+}
+
 // A repeated section or option is refused, never merged; an option before any header is an error.
 func ParseINI(data []byte) (*INIFile, error) {
-	f := NewINI()
-	current := (*iniSection)(nil)
-	lastKey := ""
+	p := iniParser{file: NewINI()}
 	for i, raw := range strings.Split(string(data), "\n") {
-		lineNo := i + 1
-		line := strings.TrimRight(raw, "\r")
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, ";") {
-			continue
+		if err := p.readLine(i+1, strings.TrimRight(raw, "\r")); err != nil {
+			return nil, err
 		}
-		if strings.HasPrefix(trimmed, "[") {
-			if !strings.HasSuffix(trimmed, "]") {
-				return nil, fmt.Errorf("line %d: unterminated section header %q", lineNo, trimmed)
-			}
-			name := strings.TrimSpace(trimmed[1 : len(trimmed)-1])
-			if name == "" {
-				return nil, fmt.Errorf("line %d: empty section name", lineNo)
-			}
-			if f.HasSection(name) {
-				return nil, fmt.Errorf("line %d: section %q is declared twice", lineNo, name)
-			}
-			current = f.ensureSection(name)
-			lastKey = ""
-			continue
-		}
-		if line[0] == ' ' || line[0] == '\t' {
-			if current == nil || lastKey == "" {
-				return nil, fmt.Errorf("line %d: continuation outside any option", lineNo)
-			}
-			prev, _ := current.options[lastKey]
-			_ = current.setOrdered(lastKey, prev+"\n"+trimmed)
-			continue
-		}
-		if current == nil {
-			return nil, fmt.Errorf("line %d: option %q before any section header", lineNo, trimmed)
-		}
-		// The first `=` or `:` delimits the key: a value may hold the other sign.
-		cut := strings.IndexAny(trimmed, "=:")
-		if cut < 0 {
-			return nil, fmt.Errorf("line %d: %q is neither an option nor a section header", lineNo, trimmed)
-		}
-		key, value := trimmed[:cut], trimmed[cut+1:]
-		key = strings.ToLower(strings.TrimSpace(key))
-		if key == "" {
-			return nil, fmt.Errorf("line %d: empty option name", lineNo)
-		}
-		if _, exists := current.options[key]; exists {
-			return nil, fmt.Errorf("line %d: option %q is declared twice in this section", lineNo, key)
-		}
-		_ = current.setOrdered(key, strings.TrimSpace(value))
-		lastKey = key
 	}
-	return f, nil
+	return p.file, nil
+}
+
+func (p *iniParser) readLine(lineNo int, line string) error {
+	trimmed := strings.TrimSpace(line)
+	if trimmed == "" || strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, ";") {
+		return nil
+	}
+	if strings.HasPrefix(trimmed, "[") {
+		return p.readSectionHeader(lineNo, trimmed)
+	}
+	if line[0] == ' ' || line[0] == '\t' {
+		return p.readContinuation(lineNo, trimmed)
+	}
+	return p.readOption(lineNo, trimmed)
+}
+
+func (p *iniParser) readSectionHeader(lineNo int, trimmed string) error {
+	if !strings.HasSuffix(trimmed, "]") {
+		return fmt.Errorf("line %d: unterminated section header %q", lineNo, trimmed)
+	}
+	name := strings.TrimSpace(trimmed[1 : len(trimmed)-1])
+	if name == "" {
+		return fmt.Errorf("line %d: empty section name", lineNo)
+	}
+	if p.file.HasSection(name) {
+		return fmt.Errorf("line %d: section %q is declared twice", lineNo, name)
+	}
+	p.current = p.file.ensureSection(name)
+	p.lastKey = ""
+	return nil
+}
+
+func (p *iniParser) readContinuation(lineNo int, trimmed string) error {
+	if p.current == nil || p.lastKey == "" {
+		return fmt.Errorf("line %d: continuation outside any option", lineNo)
+	}
+	prev, _ := p.current.options[p.lastKey]
+	_ = p.current.setOrdered(p.lastKey, prev+"\n"+trimmed)
+	return nil
+}
+
+func (p *iniParser) readOption(lineNo int, trimmed string) error {
+	if p.current == nil {
+		return fmt.Errorf("line %d: option %q before any section header", lineNo, trimmed)
+	}
+	// The first `=` or `:` delimits the key: a value may hold the other sign.
+	cut := strings.IndexAny(trimmed, "=:")
+	if cut < 0 {
+		return fmt.Errorf("line %d: %q is neither an option nor a section header", lineNo, trimmed)
+	}
+	key, value := trimmed[:cut], trimmed[cut+1:]
+	key = strings.ToLower(strings.TrimSpace(key))
+	if key == "" {
+		return fmt.Errorf("line %d: empty option name", lineNo)
+	}
+	if _, exists := p.current.options[key]; exists {
+		return fmt.Errorf("line %d: option %q is declared twice in this section", lineNo, key)
+	}
+	_ = p.current.setOrdered(key, strings.TrimSpace(value))
+	p.lastKey = key
+	return nil
 }
 
 // A setting removed before 1.0 (visum#123): a file that still holds it is refused, never read or ignored.
