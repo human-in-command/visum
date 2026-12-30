@@ -257,12 +257,8 @@ func terminalState(m TriageMessage, ctx TriageContext) ProcessingState {
 }
 
 func expectedState(m TriageMessage, ctx TriageContext) ProcessingState {
-	explicit := m.StatusBy != nil && *m.StatusBy != "code"
-	if explicit && m.Status == "a_repondre" { //nolint:misspell // stored status values, shared with Python
-		return ProcessingState{State: StateToHandle, Cause: "explicit_to_reply"}
-	}
-	if explicit && m.Status == "a_lire" { //nolint:misspell // stored status values, shared with Python
-		return ProcessingState{State: StateToRead, Cause: "explicit_to_read"}
+	if out, ok := explicitState(m); ok {
+		return out
 	}
 	if m.CaseID != nil && containsString(ActiveCaseStates, m.CaseState) {
 		return ProcessingState{State: StateToHandle, Cause: "case", CaseID: m.CaseID, CaseState: m.CaseState}
@@ -281,68 +277,92 @@ func expectedState(m TriageMessage, ctx TriageContext) ProcessingState {
 		rule, level = nil, ""
 	}
 	if m.Urgency == "immediate" || m.Urgency == "point" || level == "urgent" {
-		lvl, lbl := level, rule
-		if level != "urgent" {
-			lvl = "checkpoint"
-			if m.Urgency == "immediate" {
-				lvl = "urgent"
-			}
-			lbl = ctx.UrgencyRule
-		}
-		if lvl == "" {
-			return ProcessingState{State: StateToHandle, Cause: "urgent"}
-		}
-		return ProcessingState{State: StateToHandle, Cause: "urgent", Level: lvl, HasLevel: true, Rule: lbl}
+		return urgentState(m.Urgency, level, rule, ctx.UrgencyRule)
 	}
 	if mapped, ok := followLevelState[level]; ok {
-		out := ProcessingState{State: mapped[0], Cause: mapped[1]}
-		if level != "" {
-			out.Level, out.HasLevel, out.Rule = level, true, rule
-		}
-		return out
+		return followedState(mapped[0], mapped[1], level, rule)
 	}
+	return defaultState(m, ctx, answer)
+}
+
+func explicitState(m TriageMessage) (ProcessingState, bool) {
+	explicit := m.StatusBy != nil && *m.StatusBy != "code"
+	if explicit && m.Status == "a_repondre" { //nolint:misspell // stored status values, shared with Python
+		return ProcessingState{State: StateToHandle, Cause: "explicit_to_reply"}, true
+	}
+	if explicit && m.Status == "a_lire" { //nolint:misspell // stored status values, shared with Python
+		return ProcessingState{State: StateToRead, Cause: "explicit_to_read"}, true
+	}
+	return ProcessingState{}, false
+}
+
+func urgentState(urgency, level string, rule, urgencyRule *TriageRuleLabel) ProcessingState {
+	lvl, lbl := level, rule
+	if level != "urgent" {
+		lvl = "checkpoint"
+		if urgency == "immediate" {
+			lvl = "urgent"
+		}
+		lbl = urgencyRule
+	}
+	if lvl == "" {
+		return ProcessingState{State: StateToHandle, Cause: "urgent"}
+	}
+	return ProcessingState{State: StateToHandle, Cause: "urgent", Level: lvl, HasLevel: true, Rule: lbl}
+}
+
+func followedState(state, cause, level string, rule *TriageRuleLabel) ProcessingState {
+	out := ProcessingState{State: state, Cause: cause}
+	if level != "" {
+		out.Level, out.HasLevel, out.Rule = level, true, rule
+	}
+	return out
+}
+
+func fallbackState(state, cause, niveau string) ProcessingState {
+	lvl := niveau
+	if lvl == "" {
+		if cause == "first_contact" {
+			lvl = "checkpoint"
+		} else {
+			lvl = followDefaultLevel[state]
+		}
+	}
+	return ProcessingState{State: state, Cause: cause, Level: lvl, HasLevel: true}
+}
+
+func defaultState(m TriageMessage, ctx TriageContext, answer bool) ProcessingState {
 	known := m.AuthorPersonID != nil && ctx.Known[*m.AuthorPersonID]
 	groupSilent := containsString(GroupChannelTypes, ctx.ChannelType) && !ctx.OwnerParticipates
 	copie := m.OwnerRole == "cc"
-	fallback := func(state, cause, niveau string) ProcessingState {
-		lvl := niveau
-		if lvl == "" {
-			if cause == "first_contact" {
-				lvl = "checkpoint"
-			} else {
-				lvl = followDefaultLevel[state]
-			}
-		}
-		return ProcessingState{State: state, Cause: cause, Level: lvl, HasLevel: true}
-	}
 	switch {
 	case ctx.ChannelType == "agenda" && m.Status == "nouveau": //nolint:misspell // stored status value, shared with Python
-		return fallback(StateToHandle, "meeting_change", "")
+		return fallbackState(StateToHandle, "meeting_change", "")
 	case answer:
-		return fallback(StateToHandle, "meeting_response", "checkpoint")
+		return fallbackState(StateToHandle, "meeting_response", "checkpoint")
 	// visum#960: nothing is mute without a rule; these only label and place.
 	case containsString(AutomatedPersonNatures, m.AuthorNature): // visum#687: declared nature only, never the address
-		return fallback(StateToRead, "automated_sender", "")
+		return fallbackState(StateToRead, "automated_sender", "")
 	case !known && ctx.SourceClass == "other":
-		return fallback(StateToHandle, "first_contact", "checkpoint")
+		return fallbackState(StateToHandle, "first_contact", "checkpoint")
 	case !known && copie:
-		return fallback(StateToRead, "copy_unknown_sender", "")
+		return fallbackState(StateToRead, "copy_unknown_sender", "")
 	case !known && groupSilent:
-		return fallback(StateToRead, "group_unknown_sender", "")
+		return fallbackState(StateToRead, "group_unknown_sender", "")
 	case copie:
-		return fallback(StateToRead, "copy", "")
+		return fallbackState(StateToRead, "copy", "")
 	case groupSilent:
-		return fallback(StateToRead, "group_owner_silent", "")
+		return fallbackState(StateToRead, "group_owner_silent", "")
 	case m.Status == "a_lire": //nolint:misspell // stored status value, shared with Python
-		return fallback(StateToRead, "to_read", "")
+		return fallbackState(StateToRead, "to_read", "")
 	case known:
-		return fallback(StateToHandle, "known_sender", "")
+		return fallbackState(StateToHandle, "known_sender", "")
 	default:
 		lvl := DefaultFollowLevel(FollowFeatures{
 			ChannelType: ctx.ChannelType, OwnerParticipates: ctx.OwnerParticipates,
 			SocialNetwork: ctx.SocialNetwork,
 		})
-		return fallback(StateToHandle, "first_contact", lvl)
+		return fallbackState(StateToHandle, "first_contact", lvl)
 	}
 }
 

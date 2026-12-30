@@ -95,22 +95,34 @@ func learningLocalDayOrRange(iso string, loc *time.Location) string {
 
 func DetectRuleSignals(rules []StoredRule, nowISO string, facts RuleSignalFacts, loc *time.Location, tr *Translator) []LearningSignal {
 	tr = translatorOrEnglish(tr)
-	sorted := []StoredRule{}
+	sorted, active := sortedAndActiveRules(rules, nowISO)
+	signals := []LearningSignal{}
+	for _, rule := range active {
+		signals = append(signals, ruleSignalsOfOne(rule, nowISO, facts, tr)...)
+	}
+	signals = append(signals, endedRuleSignals(sorted, nowISO, loc, tr)...)
+	signals = append(signals, tooManyRuleSignals(active, tr)...)
+	signals = append(signals, correctionRuleSignals(facts, nowISO, loc, tr)...)
+	signals = append(signals, duplicateRuleSignals(active, facts.DuplicatePairs, tr)...)
+	return append(signals, toSortRuleSignals(rules, nowISO, tr)...)
+}
+
+func sortedAndActiveRules(rules []StoredRule, nowISO string) (sorted, active []StoredRule) {
 	for _, rule := range rules {
 		if !rule.ToSort {
 			sorted = append(sorted, rule)
 		}
 	}
-	active := []StoredRule{}
 	for _, rule := range sorted {
 		if RuleIsActive(rule, nowISO) {
 			active = append(active, rule)
 		}
 	}
+	return sorted, active
+}
+
+func endedRuleSignals(sorted []StoredRule, nowISO string, loc *time.Location, tr *Translator) []LearningSignal {
 	signals := []LearningSignal{}
-	for _, rule := range active {
-		signals = append(signals, ruleSignalsOfOne(rule, nowISO, facts, tr)...)
-	}
 	for _, rule := range sorted {
 		if rule.WithdrawnAt == "" && !RuleIsActive(rule, nowISO) {
 			rid := rule.ID
@@ -121,6 +133,11 @@ func DetectRuleSignals(rules []StoredRule, nowISO string, facts RuleSignalFacts,
 			signals = append(signals, signal)
 		}
 	}
+	return signals
+}
+
+func tooManyRuleSignals(active []StoredRule, tr *Translator) []LearningSignal {
+	signals := []LearningSignal{}
 	for _, moment := range RuleMoments {
 		count := 0
 		for _, rule := range active {
@@ -135,29 +152,33 @@ func DetectRuleSignals(rules []StoredRule, nowISO string, facts RuleSignalFacts,
 			signals = append(signals, signal)
 		}
 	}
+	return signals
+}
+
+func correctionRuleSignals(facts RuleSignalFacts, nowISO string, loc *time.Location, tr *Translator) []LearningSignal {
+	signals := []LearningSignal{}
 	for _, correction := range CorrectionsWithoutFollowUp(facts.Corrections, facts.Written, nowISO) {
 		signal := ruleSignalOf("correction", fmt.Sprintf("%d", correction.ID), nil, 0, LearningSignalTarget{})
 		ruleSignalTexts(&signal, "correction", tr,
 			IntParam("id", correction.ID), StringParam("jour", learningLocalDayOrRange(correction.At, loc)))
 		signals = append(signals, signal)
 	}
+	return signals
+}
+
+func duplicateRuleSignals(active []StoredRule, pairs []RuleDuplicatePair, tr *Translator) []LearningSignal {
 	activeByID := map[int64]StoredRule{}
 	for _, rule := range active {
 		activeByID[rule.ID] = rule
 	}
-	for _, pair := range facts.DuplicatePairs {
+	signals := []LearningSignal{}
+	for _, pair := range pairs {
 		ruleA, okA := activeByID[pair.A]
 		ruleB, okB := activeByID[pair.B]
 		if !okA || !okB || pair.Similarity < RuleSignalDuplicateThreshold {
 			continue
 		}
-		common := false
-		for _, moment := range ruleA.Moments {
-			if containsString(ruleB.Moments, moment) {
-				common = true
-			}
-		}
-		if !common {
+		if !shareRuleMoment(ruleA, ruleB) {
 			continue
 		}
 		low, high := pair.A, pair.B
@@ -169,18 +190,31 @@ func DetectRuleSignals(rules []StoredRule, nowISO string, facts RuleSignalFacts,
 		ruleSignalTexts(&signal, "duplicate", tr, IntParam("id", low), IntParam("autre", high))
 		signals = append(signals, signal)
 	}
-	toSortCount := 0
-	for _, rule := range rules {
-		if rule.ToSort && RuleIsActive(rule, nowISO) {
-			toSortCount++
+	return signals
+}
+
+func shareRuleMoment(a, b StoredRule) bool {
+	for _, moment := range a.Moments {
+		if containsString(b.Moments, moment) {
+			return true
 		}
 	}
-	if toSortCount > 0 {
-		signal := ruleSignalOf("to_sort", "all", nil, 0, LearningSignalTarget{})
-		ruleSignalTexts(&signal, "to_sort", tr, IntParam("n", int64(toSortCount)))
-		signals = append(signals, signal)
+	return false
+}
+
+func toSortRuleSignals(rules []StoredRule, nowISO string, tr *Translator) []LearningSignal {
+	count := 0
+	for _, rule := range rules {
+		if rule.ToSort && RuleIsActive(rule, nowISO) {
+			count++
+		}
 	}
-	return signals
+	if count == 0 {
+		return nil
+	}
+	signal := ruleSignalOf("to_sort", "all", nil, 0, LearningSignalTarget{})
+	ruleSignalTexts(&signal, "to_sort", tr, IntParam("n", int64(count)))
+	return []LearningSignal{signal}
 }
 
 func ruleSignalsOfOne(rule StoredRule, nowISO string, facts RuleSignalFacts, tr *Translator) []LearningSignal {

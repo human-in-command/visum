@@ -435,68 +435,85 @@ type LastWordEntry struct {
 func LastWordEntries(last []LastWordInput, sinceISO, nowISO string, loc *time.Location, deadlines map[int64]CaseDeadline) []LastWordEntry {
 	out := []LastWordEntry{}
 	for _, d := range last {
-		if d.MeetingResponse {
+		entry, waiting := lastWordEntryOf(d, sinceISO, nowISO, loc)
+		if !waiting {
 			continue
-		}
-		if d.Sender == nil {
-			continue
-		}
-		word := ""
-		switch *d.Sender {
-		case "titulaire": //nolint:misspell // stored sender value, shared with Python
-			word = "owner"
-		case "assistant", "assistant_presume": //nolint:misspell // stored sender values, shared with Python
-			word = "assistant"
-		default:
-			continue
-		}
-		if containsString(ConversationNoWaitTypes, d.ChannelType) {
-			continue
-		}
-		received := ""
-		if d.ReceivedAt != nil {
-			received = *d.ReceivedAt
-		}
-		if sinceISO != "" && received < sinceISO {
-			continue
-		}
-		entry := LastWordEntry{
-			Conversation: d.ChannelID, Title: d.Title, ChannelType: d.ChannelType,
-			LastWord: word, LastAt: d.ReceivedAt,
-		}
-		if word == "assistant" {
-			entry.Mode = d.Mode
-		}
-		if received != "" {
-			if days, err := WorkingDaysBetween(received, nowISO, loc); err == nil {
-				entry.SinceDays = &days
-			}
 		}
 		if link, ok := deadlines[d.ChannelID]; ok {
-			entry.CaseID = link.CaseID
-			entry.CaseDeadline = link.Deadline
-			if link.Deadline != nil && *link.Deadline != "" {
-				if days, err := WorkingDaysBetween(nowISO, *link.Deadline, loc); err == nil {
-					entry.WorkingDays = &days
-				}
-			}
+			attachCaseDeadline(&entry, link, nowISO, loc)
 		}
 		out = append(out, entry)
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		li, lj := "", ""
-		if out[i].LastAt != nil {
-			li = *out[i].LastAt
+	sortLastWordEntries(out)
+	return out
+}
+
+func lastWordSpeaker(d LastWordInput) (string, bool) {
+	if d.MeetingResponse || d.Sender == nil {
+		return "", false
+	}
+	switch *d.Sender {
+	case "titulaire": //nolint:misspell // stored sender value, shared with Python
+		return "owner", true
+	case "assistant", "assistant_presume": //nolint:misspell // stored sender values, shared with Python
+		return "assistant", true
+	default:
+		return "", false
+	}
+}
+
+func lastWordEntryOf(d LastWordInput, sinceISO, nowISO string, loc *time.Location) (LastWordEntry, bool) {
+	word, spoken := lastWordSpeaker(d)
+	if !spoken || containsString(ConversationNoWaitTypes, d.ChannelType) {
+		return LastWordEntry{}, false
+	}
+	received := ""
+	if d.ReceivedAt != nil {
+		received = *d.ReceivedAt
+	}
+	if sinceISO != "" && received < sinceISO {
+		return LastWordEntry{}, false
+	}
+	entry := LastWordEntry{
+		Conversation: d.ChannelID, Title: d.Title, ChannelType: d.ChannelType,
+		LastWord: word, LastAt: d.ReceivedAt,
+	}
+	if word == "assistant" {
+		entry.Mode = d.Mode
+	}
+	if received != "" {
+		if days, err := WorkingDaysBetween(received, nowISO, loc); err == nil {
+			entry.SinceDays = &days
 		}
-		if out[j].LastAt != nil {
-			lj = *out[j].LastAt
+	}
+	return entry, true
+}
+
+func attachCaseDeadline(entry *LastWordEntry, link CaseDeadline, nowISO string, loc *time.Location) {
+	entry.CaseID = link.CaseID
+	entry.CaseDeadline = link.Deadline
+	if link.Deadline == nil || *link.Deadline == "" {
+		return
+	}
+	if days, err := WorkingDaysBetween(nowISO, *link.Deadline, loc); err == nil {
+		entry.WorkingDays = &days
+	}
+}
+
+func sortLastWordEntries(entries []LastWordEntry) {
+	sort.SliceStable(entries, func(i, j int) bool {
+		li, lj := "", ""
+		if entries[i].LastAt != nil {
+			li = *entries[i].LastAt
+		}
+		if entries[j].LastAt != nil {
+			lj = *entries[j].LastAt
 		}
 		if li != lj {
 			return li < lj
 		}
-		return out[i].Conversation < out[j].Conversation
+		return entries[i].Conversation < entries[j].Conversation
 	})
-	return out
 }
 
 // The first result is the unit of n: "min" under an hour, "h" under a day, else "d".
