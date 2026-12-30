@@ -18,19 +18,22 @@ func isCollect(argv []string) bool {
 }
 
 func discoveredInstallDirs() (string, string, bool) {
-	var starts []string
-	if exe, err := os.Executable(); err == nil {
-		starts = append(starts, filepath.Dir(exe))
+	exe, err := os.Executable()
+	if err != nil {
+		return "", "", false
 	}
-	if cwd, err := os.Getwd(); err == nil {
-		starts = append(starts, cwd)
+	return discoveredInstallDirsFrom(exe)
+}
+
+func discoveredInstallDirsFrom(exePath string) (string, string, bool) {
+	if exePath == "" {
+		return "", "", false
 	}
-	for _, start := range starts {
-		if root, ok := installRoot(start); ok {
-			return filepath.Join(root, "tools"), root, true
-		}
+	root, ok := installRoot(filepath.Dir(exePath))
+	if !ok {
+		return "", "", false
 	}
-	return "", "", false
+	return filepath.Join(root, "tools"), root, true
 }
 
 func installRoot(start string) (string, bool) {
