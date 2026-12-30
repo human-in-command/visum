@@ -214,6 +214,7 @@ Structured JSON interface for AI agents (see also [skills/visum/SKILL.md](../../
 | [docs/guides/GMAIL_CONNECTOR.md](../guides/GMAIL_CONNECTOR.md) | Gmail & Google Calendar setup, OAuth scopes, draft-first mode, and limits |
 | [docs/guides/IMAP_CONNECTOR.md](../guides/IMAP_CONNECTOR.md) | Standard IMAP / SMTP setup, TLS/STARTTLS presets, draft-first mode, and limits |
 | [docs/guides/SMS_CONNECTOR.md](../guides/SMS_CONNECTOR.md), [docs/guides/WHATSAPP_CONNECTOR.md](../guides/WHATSAPP_CONNECTOR.md), [docs/guides/GMESSAGES_CONNECTOR.md](../guides/GMESSAGES_CONNECTOR.md) | SMS, WhatsApp, and Google Messages setup through self-hosted bridges, risks, and limits |
+| [docs/guides/JMAP_CONNECTOR.md](../guides/JMAP_CONNECTOR.md), [docs/guides/CALDAV_CONNECTOR.md](../guides/CALDAV_CONNECTOR.md), [docs/guides/LARK_CONNECTOR.md](../guides/LARK_CONNECTOR.md), [docs/guides/MATTERMOST_CONNECTOR.md](../guides/MATTERMOST_CONNECTOR.md), [docs/guides/BLUESKY_CONNECTOR.md](../guides/BLUESKY_CONNECTOR.md), [docs/guides/SLACK_CONNECTOR.md](../guides/SLACK_CONNECTOR.md) | JMAP mail, CalDAV calendar, Lark, Mattermost, Bluesky, and Slack setup and limits (verified offline only) |
 | [LIMITATIONS.md](LIMITATIONS.md) & [ROADMAP.md](ROADMAP.md) | What is not done yet, and what is planned |
 | [PLATFORMS.md](PLATFORMS.md) | Linux, macOS, and Windows paths, user-only ACLs, and schedulers |
 | [.github/ACCESSIBILITY.md](../../.github/ACCESSIBILITY.md) | Accessibility commitments, supported environments, and barrier reporting |

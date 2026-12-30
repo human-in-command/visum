@@ -64,6 +64,12 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
 - **SMS (`sms_gateway`)**: classic SMS only (turn RCS chats off on the phone), and SMS typed by hand on the phone are not collected ([docs/guides/SMS_CONNECTOR.md](../guides/SMS_CONNECTOR.md)).
 - **WhatsApp (`whatsapp`)**: GOWA is an unofficial client, outside Meta's terms, so a paired number may be restricted. History reaches only what GOWA has stored ([docs/guides/WHATSAPP_CONNECTOR.md](../guides/WHATSAPP_CONNECTOR.md)).
 - **Google Messages (`gmessages`)**: the bridge is an unofficial client of Google Messages for web; Google can change the protocol or revoke the pairing. History reaches only what the paired session gives the bridge; a read state changed on the phone can show up to an hour late, and a phone that stops answering takes up to about 23 minutes to be reported ([docs/guides/GMESSAGES_CONNECTOR.md](../guides/GMESSAGES_CONNECTOR.md)).
+- **JMAP (`jmap`)**: not tested on a real account yet; it starts in draft mode (`ENVOI=brouillon`) ([docs/guides/JMAP_CONNECTOR.md](../guides/JMAP_CONNECTOR.md)).
+- **CalDAV (`caldav`)**: not tested on a real server yet; direct writing stays closed until `ENVOI=direct` ([docs/guides/CALDAV_CONNECTOR.md](../guides/CALDAV_CONNECTOR.md)).
+- **Lark / Feishu (`lark`)**: not tested on a real account yet; direct sending stays closed until `ENVOI=direct` ([docs/guides/LARK_CONNECTOR.md](../guides/LARK_CONNECTOR.md)).
+- **Mattermost (`mattermost`)**: not tested on a real server yet; direct sending stays closed until `ENVOI=direct`, and `visum send` posts at the root of the channel ([docs/guides/MATTERMOST_CONNECTOR.md](../guides/MATTERMOST_CONNECTOR.md)).
+- **Bluesky (`bluesky`)**: not tested on a real account yet; direct messages only (`SocialNetwork`), and direct sending stays closed until `ENVOI=direct` ([docs/guides/BLUESKY_CONNECTOR.md](../guides/BLUESKY_CONNECTOR.md)).
+- **Slack (`slack`)**: not tested on a real workspace or sandbox yet; direct sending stays closed until `ENVOI=direct`, and `visum send` posts at the root of the conversation. Polling misses replies in old threads, and edits made after the cursor has passed ([docs/guides/SLACK_CONNECTOR.md](../guides/SLACK_CONNECTOR.md)).
 
 ## Maturity
 

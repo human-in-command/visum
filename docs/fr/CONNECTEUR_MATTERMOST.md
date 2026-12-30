@@ -1,4 +1,4 @@
-> [English version](../guides/MATTERMOST_CONNECTOR.md)
+> 🇬🇧 [English version](../guides/MATTERMOST_CONNECTOR.md)
 
 # Connecteur Mattermost (`mattermost`)
 
@@ -68,7 +68,7 @@ L'envoi direct est **fermé par défaut**. Tant qu'il est fermé, `visum send` r
 
 Même avec `ENVOI=direct`, chaque message sortant passe par `visum preflight open`, `visum preflight confirm` et `visum send --proposal ID --preflight PF-N`, et `ReadChat` relit le canal à la source avant l'envoi.
 
-Pour répondre dans un fil Mattermost existant (`root_id`), utiliser la cible `mm:<channel_id>:<root_id>`. Le texte brut est plafonné à `4000` caractères.
+**Les réponses arrivent à la racine du canal.** `visum send` passe au connecteur la référence de la conversation (`mm:<channel_id>`) : répondre à un message qui se trouve dans un fil Mattermost ne publie donc pas dans ce fil. Le connecteur sait recevoir une cible `mm:<channel_id>:<root_id>` (`root_id`), mais aucune commande Visum n'en passe aujourd'hui. Le texte brut est plafonné à `4000` caractères.
 
 ## Capacités exactes et limites actuelles
 

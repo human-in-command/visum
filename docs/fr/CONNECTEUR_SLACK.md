@@ -1,4 +1,4 @@
-> [English version](../guides/SLACK_CONNECTOR.md)
+> 🇬🇧 [English version](../guides/SLACK_CONNECTOR.md)
 
 # Connecteur Slack (`slack`)
 

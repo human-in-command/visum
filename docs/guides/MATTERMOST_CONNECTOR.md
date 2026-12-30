@@ -68,7 +68,7 @@ Direct sending is **closed by default**. When closed, `visum send` refuses with 
 
 Even with `ENVOI=direct`, every outbound message goes through `visum preflight open`, `visum preflight confirm`, and `visum send --proposal ID --preflight PF-N`, and `ReadChat` re-reads the channel live before sending.
 
-To reply inside an existing Mattermost thread (`root_id`), pass the target `mm:<channel_id>:<root_id>`. Plain text is capped at `4000` runes.
+**Replies land at the root of the channel.** `visum send` passes the conversation reference (`mm:<channel_id>`) to the connector, so answering a message that sits in a Mattermost thread does not post into that thread. The connector itself accepts a `mm:<channel_id>:<root_id>` target (`root_id`), but no Visum command passes one today. Plain text is capped at `4000` runes.
 
 ## Exact capabilities and current limits
 

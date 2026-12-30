@@ -72,7 +72,7 @@ Direct sending is **closed by default**. When closed, `visum send` refuses with 
 
 Even with `ENVOI=direct`, every outbound message goes through `visum preflight open`, `visum preflight confirm`, and `visum send --proposal ID --preflight PF-N`, and `ReadChat` re-reads the conversation live before sending.
 
-To reply to a specific message inside a conversation, pass the target `bsky:<convoId>:<replyToMessageId>`. Plain text is capped at `1000` runes and `10000` bytes.
+**Replies are not attached to a specific message.** `visum send` passes only the conversation reference (`bsky:<convoId>`) to the connector, so an answer arrives in the conversation without a `replyTo` target. The connector itself accepts a `bsky:<convoId>:<replyToMessageId>` target, but no Visum command passes one today. Plain text is capped at `1000` runes and `10000` bytes.
 
 ## Exact capabilities and current limits
 

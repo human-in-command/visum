@@ -14,6 +14,12 @@ Examples to read beside this guide, from the smallest chat connector to the larg
 | WhatsApp (bridge) | `internal/connectors/whatsapp/` | [WHATSAPP_CONNECTOR.md](WHATSAPP_CONNECTOR.md) |
 | Google Messages (bridge) | `internal/connectors/gmessages/` | [GMESSAGES_CONNECTOR.md](GMESSAGES_CONNECTOR.md) |
 | Mail: IMAP, Gmail | `internal/connectors/imap/`, `gmail/` | [IMAP_CONNECTOR.md](IMAP_CONNECTOR.md), [GMAIL_CONNECTOR.md](GMAIL_CONNECTOR.md) |
+| Mail: JMAP | `internal/connectors/jmap/` | [JMAP_CONNECTOR.md](JMAP_CONNECTOR.md) |
+| Calendar: CalDAV | `internal/connectors/caldav/` | [CALDAV_CONNECTOR.md](CALDAV_CONNECTOR.md) |
+| Lark (Feishu) | `internal/connectors/lark/` | [LARK_CONNECTOR.md](LARK_CONNECTOR.md) |
+| Mattermost | `internal/connectors/mattermost/` | [MATTERMOST_CONNECTOR.md](MATTERMOST_CONNECTOR.md) |
+| Bluesky direct messages | `internal/connectors/bluesky/` | [BLUESKY_CONNECTOR.md](BLUESKY_CONNECTOR.md) |
+| Slack | `internal/connectors/slack/` | [SLACK_CONNECTOR.md](SLACK_CONNECTOR.md) |
 
 ## 0. Rules that never bend
 

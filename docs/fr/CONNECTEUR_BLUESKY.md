@@ -1,4 +1,4 @@
-> [English version](../guides/BLUESKY_CONNECTOR.md)
+> 🇬🇧 [English version](../guides/BLUESKY_CONNECTOR.md)
 
 # Connecteur Bluesky (`bluesky`)
 
@@ -72,7 +72,7 @@ L'envoi direct est **fermé par défaut**. Tant qu'il est fermé, `visum send` r
 
 Même avec `ENVOI=direct`, chaque message sortant passe par `visum preflight open`, `visum preflight confirm` et `visum send --proposal ID --preflight PF-N`, et `ReadChat` relit la conversation à la source avant l'envoi.
 
-Pour répondre à un message précis dans une conversation, utiliser la cible `bsky:<convoId>:<replyToMessageId>`. Le texte brut est plafonné à `1000` runes et `10000` octets.
+**Les réponses ne sont pas rattachées à un message précis.** `visum send` passe au connecteur la seule référence de la conversation (`bsky:<convoId>`) : la réponse arrive dans la conversation sans cible `replyTo`. Le connecteur sait recevoir une cible `bsky:<convoId>:<replyToMessageId>`, mais aucune commande Visum n'en passe aujourd'hui. Le texte brut est plafonné à `1000` runes et `10000` octets.
 
 ## Capacités exactes et limites actuelles
 

@@ -2,11 +2,12 @@
 
 # Feuille de route
 
-Ce qui est prévu, sans date. Chaque point est une issue ouverte ; ce qui n’est pas encore fait est listé dans [LIMITES.md](LIMITES.md).
+Ce qui est prévu, sans date. Chaque point renvoie à ses issues ; ce qui n’est pas encore fait est listé dans [LIMITES.md](LIMITES.md).
 
 - **Des clés de configuration en anglais**, avec une commande qui migre le fichier, en 2.0 ([#832](https://github.com/human-in-command/visum/issues/832)).
-- **Une copie d’essai sûre de votre base**, sans jeton ni clé client ([#913](https://github.com/human-in-command/visum/issues/913)).
-- **Des connecteurs Lark (Feishu) et DingTalk** ([#997](https://github.com/human-in-command/visum/issues/997)), et **Slack** après la 1.x ([#820](https://github.com/human-in-command/visum/issues/820)).
+- **La vérification réelle des connecteurs 1.7.0 et 1.8.0** : Lark ([#997](https://github.com/human-in-command/visum/issues/997)), JMAP ([#1078](https://github.com/human-in-command/visum/issues/1078)), CalDAV ([#1081](https://github.com/human-in-command/visum/issues/1081)), Mattermost ([#1080](https://github.com/human-in-command/visum/issues/1080)), Bluesky ([#1079](https://github.com/human-in-command/visum/issues/1079)) et Slack ([#820](https://github.com/human-in-command/visum/issues/820)) sont implémentés sur `main` et vérifiés hors ligne seulement ; ils attendent un essai sur des comptes ou des sandboxes réels.
+- **Un connecteur DingTalk** ([#997](https://github.com/human-in-command/visum/issues/997)), en attente d’un testeur sur une organisation réelle.
+- **Une étude** : séparer les règles de Visum du texte externe, et propager la provenance de la mémoire ([#1187](https://github.com/human-in-command/visum/issues/1187)).
 
 Fait en 1.5.0 : clôture d’un point sans perdre les messages arrivés pendant la lecture ([#979](https://github.com/human-in-command/visum/issues/979)) ; liste mesurée de ce qu’il faut relire après une mise à jour dans `welcome` ([#978](https://github.com/human-in-command/visum/issues/978)) ; règles de suivi posées pour plusieurs personnes d’un coup, accord affiché dans `follow list`, expéditeurs nommés par `follow test` ([#976](https://github.com/human-in-command/visum/issues/976)) ; comptage des anciens mails à compléter sans appeler le serveur ([#977](https://github.com/human-in-command/visum/issues/977)).
 

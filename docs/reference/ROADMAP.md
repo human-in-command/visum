@@ -2,11 +2,12 @@
 
 # Roadmap
 
-What is planned, without dates. Each item is an open issue; what is not done yet is listed in [LIMITATIONS.md](LIMITATIONS.md).
+What is planned, without dates. Each item links to its issues; what is not done yet is listed in [LIMITATIONS.md](LIMITATIONS.md).
 
 - **English configuration keys**, with a command that migrates the file, in 2.0 ([#832](https://github.com/human-in-command/visum/issues/832)).
-- **A safe trial copy of your database**, which holds no token and no client key ([#913](https://github.com/human-in-command/visum/issues/913)).
-- **Lark (Feishu) and DingTalk connectors** ([#997](https://github.com/human-in-command/visum/issues/997)), and **Slack** after 1.x ([#820](https://github.com/human-in-command/visum/issues/820)).
+- **Live verification of the 1.7.0 and 1.8.0 connectors**: Lark ([#997](https://github.com/human-in-command/visum/issues/997)), JMAP ([#1078](https://github.com/human-in-command/visum/issues/1078)), CalDAV ([#1081](https://github.com/human-in-command/visum/issues/1081)), Mattermost ([#1080](https://github.com/human-in-command/visum/issues/1080)), Bluesky ([#1079](https://github.com/human-in-command/visum/issues/1079)) and Slack ([#820](https://github.com/human-in-command/visum/issues/820)) are implemented on `main` and verified offline only; they await a test on real accounts or sandboxes.
+- **A DingTalk connector** ([#997](https://github.com/human-in-command/visum/issues/997)), which awaits a tester on a real organization.
+- **A study**: separating Visum rules from external text, and propagating provenance on memory ([#1187](https://github.com/human-in-command/visum/issues/1187)).
 
 Done in 1.5.0: checkpoint closure without losing messages that arrived while reading ([#979](https://github.com/human-in-command/visum/issues/979)); measured post-upgrade review list in `welcome` ([#978](https://github.com/human-in-command/visum/issues/978)); follow-up rules set for several people at once, approval shown on `follow list`, and senders named by `follow test` ([#976](https://github.com/human-in-command/visum/issues/976)); counting older mails to complete without calling the server ([#977](https://github.com/human-in-command/visum/issues/977)).
 
