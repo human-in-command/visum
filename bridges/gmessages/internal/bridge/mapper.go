@@ -3,7 +3,6 @@ package bridge
 
 import (
 	"fmt"
-	"net/url"
 	"path"
 	"sort"
 	"strings"
@@ -286,149 +285,18 @@ func MapMessage(msg *gmproto.Message, fallbackConvID string, conv *gmproto.Conve
 	if msg == nil {
 		return Message{Attachments: []Attachment{}, Reactions: []Reaction{}}, nil
 	}
-	msgID := msg.GetMessageID()
-	if msgID == "" {
-		msgID = msg.GetAnotherMessageID().GetMessageID()
-	}
-	convID := msg.GetConversationID()
-	if convID == "" {
-		convID = msg.GetSomeKindOfGroupID().GetConversationID()
-	}
-	if convID == "" {
-		convID = fallbackConvID
-	}
+	msgID, convID := messageIDs(msg, fallbackConvID)
 
 	statusEnum := msg.GetMessageStatus().GetStatus()
 	statusName := statusEnum.String()
-	direction := "unknown"
-	var isFromMe, isTombstone, isDeleted bool
-	switch {
-	case statusEnum >= 1 && statusEnum < 100:
-		direction = "outgoing"
-		isFromMe = true
-	case statusEnum >= 100 && statusEnum < 200:
-		direction = "incoming"
-	case statusEnum >= 200 && statusEnum < 300:
-		direction = "system"
-		isTombstone = true
-	case statusEnum == gmproto.MessageStatusType_MESSAGE_DELETED:
-		direction = "deleted"
-		isDeleted = true
+	dir := classifyDirection(statusEnum)
+
+	sender := mapSender(msg, conv)
+	if dir.name == "unknown" && sender.isMe {
+		dir.isFromMe = true
 	}
 
-	sender := resolveSenderParticipant(msg, conv)
-	senderPID := msg.GetParticipantID()
-	var senderNum, senderFmt, senderType, senderName string
-	if sender != nil {
-		if senderPID == "" {
-			senderPID = sender.GetID().GetParticipantID()
-		}
-		senderNum = sender.GetID().GetNumber()
-		senderFmt = sender.GetFormattedNumber()
-		if sender.GetID() != nil {
-			senderType = strings.ToLower(sender.GetID().GetType().String())
-		}
-		senderName = strings.TrimSpace(sender.GetFullName())
-		if senderName == "" {
-			senderName = strings.TrimSpace(sender.GetFirstName())
-		}
-		if direction == "unknown" && sender.GetIsMe() {
-			isFromMe = true
-		}
-	}
-
-	var textParts []string
-	attachments := make([]Attachment, 0)
-	var descriptors []MediaDescriptor
-
-	addMedia := func(mc *gmproto.MediaContent, actionID string, idx int) {
-		if mc == nil {
-			return
-		}
-		partID := safePartID(actionID, msgID, idx)
-		mimeType := resolveMediaMIME(mc)
-		filename := resolveMediaFilename(mc, idx)
-		available := mc.GetMediaID() != "" || mc.GetThumbnailMediaID() != "" || len(mc.GetMediaData()) > 0
-		thumbOnly := mc.GetMediaID() == "" && mc.GetThumbnailMediaID() != ""
-		downloadPath := fmt.Sprintf("/chats/%s/messages/%s/attachments/%s",
-			url.PathEscape(convID), url.PathEscape(msgID), url.PathEscape(partID))
-		att := Attachment{
-			ID:              partID,
-			Filename:        filename,
-			MimeType:        mimeType,
-			Size:            mc.GetSize(),
-			Available:       available,
-			IsThumbnailOnly: thumbOnly,
-			DownloadPath:    downloadPath,
-		}
-		if dims := mc.GetDimensions(); dims != nil {
-			att.Width = dims.GetWidth()
-			att.Height = dims.GetHeight()
-		}
-		attachments = append(attachments, att)
-		descriptors = append(descriptors, MediaDescriptor{
-			ConversationID:         convID,
-			MessageID:              msgID,
-			PartID:                 partID,
-			ActionMessageID:        strings.TrimSpace(actionID),
-			MediaID:                mc.GetMediaID(),
-			DecryptionKey:          append([]byte(nil), mc.GetDecryptionKey()...),
-			ThumbnailMediaID:       mc.GetThumbnailMediaID(),
-			ThumbnailDecryptionKey: append([]byte(nil), mc.GetThumbnailDecryptionKey()...),
-			InlineData:             append([]byte(nil), mc.GetMediaData()...),
-			Filename:               filename,
-			MimeType:               mimeType,
-			Size:                   mc.GetSize(),
-		})
-	}
-
-	for idx, info := range msg.GetMessageInfo() {
-		if info == nil {
-			continue
-		}
-		switch data := info.GetData().(type) {
-		case *gmproto.MessageInfo_MessageContent:
-			if t := data.MessageContent.GetContent(); t != "" {
-				textParts = append(textParts, t)
-			}
-		case *gmproto.MessageInfo_MediaContent:
-			addMedia(data.MediaContent, info.GetActionMessageID(), idx)
-		case *gmproto.MessageInfo_LocationContent:
-			if t := data.LocationContent.GetMessageContent().GetContent(); t != "" {
-				textParts = append(textParts, t)
-			}
-			if mc := data.LocationContent.GetMediaContent(); mc != nil {
-				addMedia(mc, info.GetActionMessageID(), idx)
-			}
-		}
-	}
-
-	reactions := make([]Reaction, 0, len(msg.GetReactions()))
-	for _, r := range msg.GetReactions() {
-		if r == nil {
-			continue
-		}
-		emoji := strings.TrimSpace(r.GetData().GetUnicode())
-		if emoji == "" && r.GetData().GetType() != gmproto.EmojiType_REACTION_TYPE_UNSPECIFIED {
-			emoji = strings.ToLower(r.GetData().GetType().String())
-		}
-		pids := make([]string, len(r.GetParticipantIDs()))
-		copy(pids, r.GetParticipantIDs())
-		reactions = append(reactions, Reaction{
-			Emoji:          emoji,
-			ParticipantIDs: pids,
-		})
-	}
-
-	var lp *LinkPreview
-	if rawLP := msg.GetLinkPreview(); rawLP != nil && rawLP.GetURL() != "" {
-		lp = &LinkPreview{
-			URL:         rawLP.GetURL(),
-			Title:       rawLP.GetTitle(),
-			Description: rawLP.GetDescription(),
-			Domain:      rawLP.GetDomain(),
-		}
-	}
+	content := collectMessageContent(msg, convID, msgID)
 
 	tsUS := msg.GetTimestamp()
 	return Message{
@@ -438,23 +306,23 @@ func MapMessage(msg *gmproto.Message, fallbackConvID string, conv *gmproto.Conve
 		Timestamp:             FormatMicrosUTC(tsUS),
 		TimestampUS:           tsUS,
 		Protocol:              MessageProtocolString(msg.GetType()),
-		Direction:             direction,
-		IsFromMe:              isFromMe,
-		IsTombstone:           isTombstone,
-		IsDeleted:             isDeleted,
+		Direction:             dir.name,
+		IsFromMe:              dir.isFromMe,
+		IsTombstone:           dir.isTombstone,
+		IsDeleted:             dir.isDeleted,
 		Status:                statusName,
-		SenderParticipantID:   senderPID,
-		SenderNumber:          senderNum,
-		SenderFormattedNumber: senderFmt,
-		SenderIdentifierType:  senderType,
-		SenderName:            senderName,
+		SenderParticipantID:   sender.participantID,
+		SenderNumber:          sender.number,
+		SenderFormattedNumber: sender.formattedNumber,
+		SenderIdentifierType:  sender.identifierType,
+		SenderName:            sender.name,
 		Subject:               msg.GetSubject(),
-		Text:                  strings.Join(textParts, "\n"),
+		Text:                  strings.Join(content.textParts, "\n"),
 		ReplyToID:             msg.GetReplyMessage().GetMessageID(),
-		Attachments:           attachments,
-		Reactions:             reactions,
-		LinkPreview:           lp,
-	}, descriptors
+		Attachments:           content.attachments,
+		Reactions:             mapReactions(msg),
+		LinkPreview:           mapLinkPreview(msg),
+	}, content.descriptors
 }
 
 func MapSettings(s *gmproto.Settings) ([]SIMInfo, *bool) {

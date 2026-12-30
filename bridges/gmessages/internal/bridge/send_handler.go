@@ -93,44 +93,15 @@ func (s *Server) handleSend(rt *responseTracker, r *http.Request) {
 		rt.writeError(http.StatusBadRequest, "idempotency_key_required", "A valid Idempotency-Key header is required on POST /send.", true, 0)
 		return
 	}
-	var req SendRequest
-	if st, code, msg := decodeStrictJSON(r, &req); st != 0 {
-		rt.writeError(st, code, msg, true, 0)
-		return
-	}
-	req.ConversationID = strings.TrimSpace(req.ConversationID)
-	req.Phone = strings.TrimSpace(req.Phone)
-	req.ReplyToID = strings.TrimSpace(req.ReplyToID)
-
-	if (req.ConversationID == "") == (req.Phone == "") {
-		rt.writeError(http.StatusBadRequest, "invalid_request", "Provide exactly one of conversation_id or phone.", true, 0)
-		return
-	}
-	if req.Phone != "" && !ValidateE164(req.Phone) {
-		rt.writeError(http.StatusBadRequest, "invalid_request", "Phone must be a valid E.164 number.", true, 0)
-		return
-	}
-	if strings.TrimSpace(req.Text) == "" {
-		rt.writeError(http.StatusBadRequest, "invalid_request", "Message text must not be empty.", true, 0)
-		return
-	}
-	if utf8.RuneCountInString(req.Text) > MaxTextRunes {
-		rt.writeError(http.StatusBadRequest, "invalid_request", "Message text exceeds maximum length.", true, 0)
+	req, ok := decodeSendRequest(rt, r)
+	if !ok {
 		return
 	}
 
 	payloadHash := HashSendPayload(req)
 	// A known key is resolved before the connectivity check: a sent or uncertain send is never masked as a certain 412.
 	if existingOutcome, existingRec, found := s.idempotency.Lookup(idemKey, payloadHash); found {
-		switch existingOutcome {
-		case BeginConflict:
-			rt.writeError(http.StatusConflict, "idempotency_conflict", "Idempotency-Key was already used with a different payload.", true, 0)
-		case BeginInFlight:
-			rt.writeError(http.StatusConflict, "idempotency_in_flight", "A send with this Idempotency-Key is already in progress.", true, 0)
-		case BeginReplay:
-			s.writeIdempotentReplay(rt, existingRec)
-		case BeginAcquired:
-		}
+		s.writeKnownSend(rt, existingOutcome, existingRec)
 		return
 	}
 
@@ -143,17 +114,8 @@ func (s *Server) handleSend(rt *responseTracker, r *http.Request) {
 		rt.writeError(http.StatusPreconditionFailed, "bridge_not_connected", "Failed to persist idempotency record before send.", true, 0)
 		return
 	}
-	switch outcome {
-	case BeginConflict:
-		rt.writeError(http.StatusConflict, "idempotency_conflict", "Idempotency-Key was already used with a different payload.", true, 0)
+	if s.writeKnownSend(rt, outcome, rec) {
 		return
-	case BeginInFlight:
-		rt.writeError(http.StatusConflict, "idempotency_in_flight", "A send with this Idempotency-Key is already in progress.", true, 0)
-		return
-	case BeginReplay:
-		s.writeIdempotentReplay(rt, rec)
-		return
-	case BeginAcquired:
 	}
 
 	failCertain := func(status int, code, msg string, retryAfter int) {
@@ -170,34 +132,9 @@ func (s *Server) handleSend(rt *responseTracker, r *http.Request) {
 	ctx, cancel := s.rpcContext(r.Context())
 	defer cancel()
 
-	var conv *gmproto.Conversation
-	if req.ConversationID != "" {
-		conv = s.backend.CachedConversation(req.ConversationID)
-		if conv == nil || conv.GetDefaultOutgoingID() == "" {
-			var lookupErr error
-			conv, lookupErr = s.backend.GetConversation(ctx, req.ConversationID)
-			if lookupErr != nil {
-				st, code, msg, ra := classifyPreSendError(lookupErr)
-				failCertain(st, code, msg, ra)
-				return
-			}
-		}
-		if conv == nil || (conv.GetConversationID() == "" && conv.GetSomeKindOfGroupID().GetConversationID() == "") {
-			failCertain(http.StatusNotFound, "not_found", "Target conversation not found.", 0)
-			return
-		}
-	} else {
-		var lookupErr error
-		conv, lookupErr = s.backend.GetOrCreateConversation(ctx, req.Phone)
-		if lookupErr != nil {
-			st, code, msg, ra := classifyPreSendError(lookupErr)
-			failCertain(st, code, msg, ra)
-			return
-		}
-		if conv == nil || (conv.GetConversationID() == "" && conv.GetSomeKindOfGroupID().GetConversationID() == "") {
-			failCertain(http.StatusUnprocessableEntity, "upstream_rejected", "Could not resolve conversation for phone number.", 0)
-			return
-		}
+	conv, ok := s.resolveSendConversation(ctx, req, failCertain)
+	if !ok {
+		return
 	}
 	s.backend.CacheConversation(conv)
 
@@ -206,11 +143,110 @@ func (s *Server) handleSend(rt *responseTracker, r *http.Request) {
 		return
 	}
 
-	convID := conv.GetConversationID()
-	if convID == "" {
-		convID = conv.GetSomeKindOfGroupID().GetConversationID()
-	}
+	convID := sendConversationID(conv)
 	tmpID := rec.TmpID
+	gmReq := s.buildSendMessageRequest(conv, req, tmpID)
+
+	echoCh, cancelEcho := s.backend.RegisterEchoWaiter(tmpID)
+	defer cancelEcho()
+
+	// Single attempt only: never retry SendMessage inside the bridge.
+	resp, sendErr := s.backend.SendMessage(ctx, gmReq)
+	if sendErr != nil {
+		s.handleSendRPCError(sendErr, failCertain, failUncertain)
+		return
+	}
+
+	if resp.GetStatus() == gmproto.SendMessageResponse_SUCCESS {
+		s.finishAcceptedSend(rt, r, idemKey, convID, tmpID, echoCh, failUncertain)
+		return
+	}
+	failRefusedSend(resp, failCertain, failUncertain)
+}
+
+func decodeSendRequest(rt *responseTracker, r *http.Request) (SendRequest, bool) {
+	var req SendRequest
+	if st, code, msg := decodeStrictJSON(r, &req); st != 0 {
+		rt.writeError(st, code, msg, true, 0)
+		return req, false
+	}
+	req.ConversationID = strings.TrimSpace(req.ConversationID)
+	req.Phone = strings.TrimSpace(req.Phone)
+	req.ReplyToID = strings.TrimSpace(req.ReplyToID)
+
+	if (req.ConversationID == "") == (req.Phone == "") {
+		rt.writeError(http.StatusBadRequest, "invalid_request", "Provide exactly one of conversation_id or phone.", true, 0)
+		return req, false
+	}
+	if req.Phone != "" && !ValidateE164(req.Phone) {
+		rt.writeError(http.StatusBadRequest, "invalid_request", "Phone must be a valid E.164 number.", true, 0)
+		return req, false
+	}
+	if strings.TrimSpace(req.Text) == "" {
+		rt.writeError(http.StatusBadRequest, "invalid_request", "Message text must not be empty.", true, 0)
+		return req, false
+	}
+	if utf8.RuneCountInString(req.Text) > MaxTextRunes {
+		rt.writeError(http.StatusBadRequest, "invalid_request", "Message text exceeds maximum length.", true, 0)
+		return req, false
+	}
+	return req, true
+}
+
+func (s *Server) writeKnownSend(rt *responseTracker, outcome BeginOutcome, rec *IdempotencyRecord) bool {
+	switch outcome {
+	case BeginConflict:
+		rt.writeError(http.StatusConflict, "idempotency_conflict", "Idempotency-Key was already used with a different payload.", true, 0)
+	case BeginInFlight:
+		rt.writeError(http.StatusConflict, "idempotency_in_flight", "A send with this Idempotency-Key is already in progress.", true, 0)
+	case BeginReplay:
+		s.writeIdempotentReplay(rt, rec)
+	case BeginAcquired:
+		return false
+	}
+	return true
+}
+
+func sendConversationID(conv *gmproto.Conversation) string {
+	if id := conv.GetConversationID(); id != "" {
+		return id
+	}
+	return conv.GetSomeKindOfGroupID().GetConversationID()
+}
+
+func (s *Server) resolveSendConversation(
+	ctx context.Context,
+	req SendRequest,
+	failCertain func(status int, code, msg string, retryAfter int),
+) (*gmproto.Conversation, bool) {
+	var conv *gmproto.Conversation
+	var lookupErr error
+	if req.ConversationID != "" {
+		conv = s.backend.CachedConversation(req.ConversationID)
+		if conv == nil || conv.GetDefaultOutgoingID() == "" {
+			conv, lookupErr = s.backend.GetConversation(ctx, req.ConversationID)
+		}
+	} else {
+		conv, lookupErr = s.backend.GetOrCreateConversation(ctx, req.Phone)
+	}
+	if lookupErr != nil {
+		st, code, msg, ra := classifyPreSendError(lookupErr)
+		failCertain(st, code, msg, ra)
+		return nil, false
+	}
+	if conv == nil || sendConversationID(conv) == "" {
+		if req.ConversationID != "" {
+			failCertain(http.StatusNotFound, "not_found", "Target conversation not found.", 0)
+		} else {
+			failCertain(http.StatusUnprocessableEntity, "upstream_rejected", "Could not resolve conversation for phone number.", 0)
+		}
+		return nil, false
+	}
+	return conv, true
+}
+
+func (s *Server) buildSendMessageRequest(conv *gmproto.Conversation, req SendRequest, tmpID string) *gmproto.SendMessageRequest {
+	convID := sendConversationID(conv)
 	gmReq := &gmproto.SendMessageRequest{
 		ConversationID: convID,
 		MessagePayload: &gmproto.MessagePayload{
@@ -230,20 +266,15 @@ func (s *Server) handleSend(rt *responseTracker, r *http.Request) {
 	if req.ReplyToID != "" {
 		gmReq.Reply = &gmproto.ReplyPayload{MessageID: req.ReplyToID}
 	}
+	return gmReq
+}
 
-	echoCh, cancelEcho := s.backend.RegisterEchoWaiter(tmpID)
-	defer cancelEcho()
-
-	// Single attempt only: never retry SendMessage inside the bridge.
-	resp, sendErr := s.backend.SendMessage(ctx, gmReq)
-	if sendErr != nil {
-		s.handleSendRPCError(sendErr, failCertain, failUncertain)
-		return
-	}
-
+func failRefusedSend(
+	resp *gmproto.SendMessageResponse,
+	failCertain func(status int, code, msg string, retryAfter int),
+	failUncertain func(status int, code, msg string),
+) {
 	switch resp.GetStatus() {
-	case gmproto.SendMessageResponse_SUCCESS:
-		s.finishAcceptedSend(rt, r, idemKey, convID, tmpID, echoCh, failUncertain)
 	case gmproto.SendMessageResponse_FAILURE_4:
 		failCertain(http.StatusUnprocessableEntity, "not_default_sms_app", "Phone reports Google Messages is not the default SMS app.", 0)
 	case gmproto.SendMessageResponse_UNKNOWN:
@@ -254,6 +285,7 @@ func (s *Server) handleSend(rt *responseTracker, r *http.Request) {
 		failUncertain(http.StatusBadGateway, "send_uncertain", "Phone returned an ambiguous send status; do not replay blindly.")
 	case gmproto.SendMessageResponse_FAILURE_2, gmproto.SendMessageResponse_FAILURE_3:
 		failUncertain(http.StatusBadGateway, "send_uncertain", "Phone reported an ambiguous send failure; do not replay blindly.")
+	case gmproto.SendMessageResponse_SUCCESS:
 	default:
 		failUncertain(http.StatusBadGateway, "send_uncertain", "Phone returned an unrecognized send status; do not replay blindly.")
 	}

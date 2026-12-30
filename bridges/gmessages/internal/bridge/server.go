@@ -157,6 +157,61 @@ func splitEscapedPath(escaped string) ([]string, bool) {
 	return out, true
 }
 
+type requestRefusal struct {
+	routePattern string
+	status       int
+	code         string
+	message      string
+}
+
+func (s *Server) refuseRequest(r *http.Request) *requestRefusal {
+	if !IsLoopbackHostHeader(r.Host) {
+		return &requestRefusal{"/forbidden", http.StatusForbidden, "forbidden_host", "Non-loopback Host header is refused."}
+	}
+	if strings.TrimSpace(r.Header.Get("Origin")) != "" {
+		return &requestRefusal{"/forbidden", http.StatusForbidden, "forbidden_origin", "Browser Origin requests are refused."}
+	}
+	if sfs := strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")); sfs != "" && !strings.EqualFold(sfs, "none") {
+		return &requestRefusal{"/forbidden", http.StatusForbidden, "forbidden_origin", "Browser fetch requests are refused."}
+	}
+	if !VerifyBearerHeader(r.Header.Get("Authorization"), s.authToken) {
+		return &requestRefusal{"/auth", http.StatusUnauthorized, "unauthorized", "Valid Bearer authentication token is required."}
+	}
+	return nil
+}
+
+type route struct {
+	pattern string
+	method  string
+	serve   func()
+}
+
+func (s *Server) matchRoute(rt *responseTracker, r *http.Request, parts []string) (route, bool) {
+	switch {
+	case len(parts) == 1 && parts[0] == "health":
+		return route{"/health", http.MethodGet, func() { s.handleHealth(rt) }}, true
+	case len(parts) == 1 && parts[0] == "status":
+		return route{"/status", http.MethodGet, func() { s.handleStatus(rt) }}, true
+	case len(parts) == 1 && parts[0] == "chats":
+		return route{"/chats", http.MethodGet, func() { s.handleListChats(rt, r) }}, true
+	case len(parts) == 1 && parts[0] == "send":
+		return route{"/send", http.MethodPost, func() { s.handleSend(rt, r) }}, true
+	case len(parts) == 2 && parts[0] == "chats":
+		return route{"/chats/{conversation_id}", http.MethodGet, func() { s.handleGetChat(rt, r, parts[1]) }}, true
+	case len(parts) == 3 && parts[0] == "chats" && parts[2] == "participants":
+		return route{"/chats/{conversation_id}/participants", http.MethodGet, func() { s.handleGetParticipants(rt, r, parts[1]) }}, true
+	case len(parts) == 3 && parts[0] == "chats" && parts[2] == "messages":
+		return route{"/chats/{conversation_id}/messages", http.MethodGet, func() { s.handleListMessages(rt, r, parts[1]) }}, true
+	case len(parts) == 3 && parts[0] == "chats" && parts[2] == "read":
+		return route{"/chats/{conversation_id}/read", http.MethodPost, func() { s.handleMarkRead(rt, r, parts[1]) }}, true
+	case len(parts) == 6 && parts[0] == "chats" && parts[2] == "messages" && parts[4] == "attachments":
+		return route{"/chats/{conversation_id}/messages/{message_id}/attachments/{part_id}", http.MethodGet,
+			func() { s.handleDownloadAttachment(rt, r, parts[1], parts[3], parts[5]) }}, true
+	default:
+		return route{}, false
+	}
+}
+
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	start := s.now()
 	rt := &responseTracker{w: w, status: http.StatusOK}
@@ -176,26 +231,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.logger.HTTPRequest(r.Method, routePattern, rt.status, durMS, rt.errorCode)
 	}()
 
-	if !IsLoopbackHostHeader(r.Host) {
-		routePattern = "/forbidden"
-		rt.writeError(http.StatusForbidden, "forbidden_host", "Non-loopback Host header is refused.", true, 0)
-		return
-	}
-	if strings.TrimSpace(r.Header.Get("Origin")) != "" {
-		routePattern = "/forbidden"
-		rt.writeError(http.StatusForbidden, "forbidden_origin", "Browser Origin requests are refused.", true, 0)
-		return
-	}
-	if sfs := strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")); sfs != "" && !strings.EqualFold(sfs, "none") {
-		routePattern = "/forbidden"
-		rt.writeError(http.StatusForbidden, "forbidden_origin", "Browser fetch requests are refused.", true, 0)
-		return
-	}
-
-	if !VerifyBearerHeader(r.Header.Get("Authorization"), s.authToken) {
-		routePattern = "/auth"
-		w.Header().Set("WWW-Authenticate", "Bearer")
-		rt.writeError(http.StatusUnauthorized, "unauthorized", "Valid Bearer authentication token is required.", true, 0)
+	if refusal := s.refuseRequest(r); refusal != nil {
+		routePattern = refusal.routePattern
+		if refusal.status == http.StatusUnauthorized {
+			w.Header().Set("WWW-Authenticate", "Bearer")
+		}
+		rt.writeError(refusal.status, refusal.code, refusal.message, true, 0)
 		return
 	}
 
@@ -205,73 +246,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	switch {
-	case len(parts) == 1 && parts[0] == "health":
-		routePattern = "/health"
-		if r.Method != http.MethodGet {
-			s.writeMethodNotAllowed(rt, http.MethodGet)
-			return
-		}
-		s.handleHealth(rt)
-	case len(parts) == 1 && parts[0] == "status":
-		routePattern = "/status"
-		if r.Method != http.MethodGet {
-			s.writeMethodNotAllowed(rt, http.MethodGet)
-			return
-		}
-		s.handleStatus(rt)
-	case len(parts) == 1 && parts[0] == "chats":
-		routePattern = "/chats"
-		if r.Method != http.MethodGet {
-			s.writeMethodNotAllowed(rt, http.MethodGet)
-			return
-		}
-		s.handleListChats(rt, r)
-	case len(parts) == 1 && parts[0] == "send":
-		routePattern = "/send"
-		if r.Method != http.MethodPost {
-			s.writeMethodNotAllowed(rt, http.MethodPost)
-			return
-		}
-		s.handleSend(rt, r)
-	case len(parts) == 2 && parts[0] == "chats":
-		routePattern = "/chats/{conversation_id}"
-		if r.Method != http.MethodGet {
-			s.writeMethodNotAllowed(rt, http.MethodGet)
-			return
-		}
-		s.handleGetChat(rt, r, parts[1])
-	case len(parts) == 3 && parts[0] == "chats" && parts[2] == "participants":
-		routePattern = "/chats/{conversation_id}/participants"
-		if r.Method != http.MethodGet {
-			s.writeMethodNotAllowed(rt, http.MethodGet)
-			return
-		}
-		s.handleGetParticipants(rt, r, parts[1])
-	case len(parts) == 3 && parts[0] == "chats" && parts[2] == "messages":
-		routePattern = "/chats/{conversation_id}/messages"
-		if r.Method != http.MethodGet {
-			s.writeMethodNotAllowed(rt, http.MethodGet)
-			return
-		}
-		s.handleListMessages(rt, r, parts[1])
-	case len(parts) == 3 && parts[0] == "chats" && parts[2] == "read":
-		routePattern = "/chats/{conversation_id}/read"
-		if r.Method != http.MethodPost {
-			s.writeMethodNotAllowed(rt, http.MethodPost)
-			return
-		}
-		s.handleMarkRead(rt, r, parts[1])
-	case len(parts) == 6 && parts[0] == "chats" && parts[2] == "messages" && parts[4] == "attachments":
-		routePattern = "/chats/{conversation_id}/messages/{message_id}/attachments/{part_id}"
-		if r.Method != http.MethodGet {
-			s.writeMethodNotAllowed(rt, http.MethodGet)
-			return
-		}
-		s.handleDownloadAttachment(rt, r, parts[1], parts[3], parts[5])
-	default:
+	matched, found := s.matchRoute(rt, r, parts)
+	if !found {
 		rt.writeError(http.StatusNotFound, "not_found", "Endpoint not found.", true, 0)
+		return
 	}
+	routePattern = matched.pattern
+	if r.Method != matched.method {
+		s.writeMethodNotAllowed(rt, matched.method)
+		return
+	}
+	matched.serve()
 }
 
 func (s *Server) writeMethodNotAllowed(rt *responseTracker, allow string) {

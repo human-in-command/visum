@@ -170,112 +170,156 @@ func (b *LiveBackend) handleEvent(rawEvt any) {
 	}
 	switch evt := rawEvt.(type) {
 	case *events.AuthTokenRefreshed:
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.mu.Unlock()
-		b.logger.Event("auth_token_refreshed", "")
-		b.persistSessionAsync()
+		b.handleAuthTokenRefreshed(now)
 	case *events.ListenFatalError:
-		var fatalErr error
-		if evt != nil {
-			fatalErr = evt.Error
-		}
-		if isFatalListenCredentialError(fatalErr) {
-			b.markRevoked("listen_fatal_error")
-			return
-		}
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.tempDisconnected = true
-		b.lastErrorCode = "bridge_disconnected"
-		b.mu.Unlock()
-		b.closeIdleHTTPConnections()
-		b.logger.Event("listen_fatal_error", "bridge_disconnected")
+		b.handleListenFatal(evt, now)
 	case *events.PingFailed:
-		if evt == nil {
-			return
-		}
-		if isLibGMCredentialError(evt.Error) {
-			b.markRevoked("ping_failed_revoked")
-			return
-		}
-		if evt.ErrorCount > 1 {
-			b.mu.Lock()
-			b.lastEventAt = now
-			b.lastErrorCode = "bridge_disconnected"
-			b.mu.Unlock()
-			b.logger.Event("ping_failed", "bridge_disconnected")
-		}
+		b.handlePingFailed(evt, now)
 	case *events.ListenTemporaryError:
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.tempDisconnected = true
-		b.lastErrorCode = "bridge_disconnected"
-		b.mu.Unlock()
-		b.closeIdleHTTPConnections()
-		b.logger.Event("listen_temporary_error", "bridge_disconnected")
+		b.handleListenTemporaryError(now)
 	case *events.ListenRecovered:
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.tempDisconnected = false
-		if !b.browserInactive && b.lastErrorCode == "bridge_disconnected" {
-			b.lastErrorCode = ""
-		}
-		b.mu.Unlock()
-		b.logger.Event("listen_recovered", "")
-		b.persistSessionAsync()
+		b.handleListenRecovered(now)
 	case *events.PhoneNotResponding:
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.phoneResponding = false
-		b.lastErrorCode = "phone_unreachable"
-		b.mu.Unlock()
-		b.logger.Event("phone_not_responding", "phone_unreachable")
+		b.handlePhoneNotResponding(now)
 	case *events.PhoneRespondingAgain:
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.phoneResponding = true
-		if b.lastErrorCode == "phone_unreachable" || (!b.tempDisconnected && !b.browserInactive && b.lastErrorCode == "bridge_disconnected") {
-			b.lastErrorCode = ""
-		}
-		b.mu.Unlock()
-		b.logger.Event("phone_responding", "")
+		b.handlePhoneRespondingAgain(now)
 	case *events.GaiaLoggedOut, *gmproto.RevokePairData:
 		b.markRevoked("session_revoked")
 	case *gmproto.UserAlertEvent:
 		b.handleUserAlert(evt, now)
 	case *events.AccountChange:
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.lastErrorCode = "account_switch_required"
-		b.mu.Unlock()
-		b.logger.Event("account_change", "account_switch_required")
+		b.handleAccountChange(now)
 	case *gmproto.Settings:
-		sims, isDefault := MapSettings(evt)
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.sims = sims
-		b.simCards = append([]*gmproto.SIMCard(nil), evt.GetSIMCards()...)
-		if isDefault != nil {
-			v := *isDefault
-			b.isDefaultSMSApp = &v
-		}
-		b.mu.Unlock()
-		b.logger.Event("settings_updated", "")
-		b.persistSessionAsync()
+		b.handleSettings(evt, now)
 	case *gmproto.Conversation:
-		b.mu.Lock()
-		b.lastEventAt = now
-		b.mu.Unlock()
-		b.chats.ApplyConversation(evt, now)
-		b.CacheConversation(evt)
+		b.handleConversation(evt, now)
 	case *libgm.WrappedMessage:
+		b.handleWrappedMessage(evt, now)
+	}
+}
+
+func (b *LiveBackend) handleAuthTokenRefreshed(now time.Time) {
+	b.mu.Lock()
+	b.lastEventAt = now
+	b.mu.Unlock()
+	b.logger.Event("auth_token_refreshed", "")
+	b.persistSessionAsync()
+}
+
+func (b *LiveBackend) handleListenFatal(evt *events.ListenFatalError, now time.Time) {
+	var fatalErr error
+	if evt != nil {
+		fatalErr = evt.Error
+	}
+	if isFatalListenCredentialError(fatalErr) {
+		b.markRevoked("listen_fatal_error")
+		return
+	}
+	b.mu.Lock()
+	b.lastEventAt = now
+	b.tempDisconnected = true
+	b.lastErrorCode = "bridge_disconnected"
+	b.mu.Unlock()
+	b.closeIdleHTTPConnections()
+	b.logger.Event("listen_fatal_error", "bridge_disconnected")
+}
+
+func (b *LiveBackend) handlePingFailed(evt *events.PingFailed, now time.Time) {
+	if evt == nil {
+		return
+	}
+	if isLibGMCredentialError(evt.Error) {
+		b.markRevoked("ping_failed_revoked")
+		return
+	}
+	if evt.ErrorCount > 1 {
 		b.mu.Lock()
 		b.lastEventAt = now
+		b.lastErrorCode = "bridge_disconnected"
 		b.mu.Unlock()
-		if evt != nil && evt.Message != nil {
-			b.chats.ApplyMessage(evt.GetConversationID(), evt.GetMessageID(), evt.GetTimestamp())
-			b.deliverEcho(evt.Message)
-		}
+		b.logger.Event("ping_failed", "bridge_disconnected")
+	}
+}
+
+func (b *LiveBackend) handleListenTemporaryError(now time.Time) {
+	b.mu.Lock()
+	b.lastEventAt = now
+	b.tempDisconnected = true
+	b.lastErrorCode = "bridge_disconnected"
+	b.mu.Unlock()
+	b.closeIdleHTTPConnections()
+	b.logger.Event("listen_temporary_error", "bridge_disconnected")
+}
+
+func (b *LiveBackend) handleListenRecovered(now time.Time) {
+	b.mu.Lock()
+	b.lastEventAt = now
+	b.tempDisconnected = false
+	if !b.browserInactive && b.lastErrorCode == "bridge_disconnected" {
+		b.lastErrorCode = ""
+	}
+	b.mu.Unlock()
+	b.logger.Event("listen_recovered", "")
+	b.persistSessionAsync()
+}
+
+func (b *LiveBackend) handlePhoneNotResponding(now time.Time) {
+	b.mu.Lock()
+	b.lastEventAt = now
+	b.phoneResponding = false
+	b.lastErrorCode = "phone_unreachable"
+	b.mu.Unlock()
+	b.logger.Event("phone_not_responding", "phone_unreachable")
+}
+
+func (b *LiveBackend) handlePhoneRespondingAgain(now time.Time) {
+	b.mu.Lock()
+	b.lastEventAt = now
+	b.phoneResponding = true
+	if b.lastErrorCode == "phone_unreachable" || (!b.tempDisconnected && !b.browserInactive && b.lastErrorCode == "bridge_disconnected") {
+		b.lastErrorCode = ""
+	}
+	b.mu.Unlock()
+	b.logger.Event("phone_responding", "")
+}
+
+func (b *LiveBackend) handleAccountChange(now time.Time) {
+	b.mu.Lock()
+	b.lastEventAt = now
+	b.lastErrorCode = "account_switch_required"
+	b.mu.Unlock()
+	b.logger.Event("account_change", "account_switch_required")
+}
+
+func (b *LiveBackend) handleSettings(evt *gmproto.Settings, now time.Time) {
+	sims, isDefault := MapSettings(evt)
+	b.mu.Lock()
+	b.lastEventAt = now
+	b.sims = sims
+	b.simCards = append([]*gmproto.SIMCard(nil), evt.GetSIMCards()...)
+	if isDefault != nil {
+		v := *isDefault
+		b.isDefaultSMSApp = &v
+	}
+	b.mu.Unlock()
+	b.logger.Event("settings_updated", "")
+	b.persistSessionAsync()
+}
+
+func (b *LiveBackend) handleConversation(evt *gmproto.Conversation, now time.Time) {
+	b.mu.Lock()
+	b.lastEventAt = now
+	b.mu.Unlock()
+	b.chats.ApplyConversation(evt, now)
+	b.CacheConversation(evt)
+}
+
+func (b *LiveBackend) handleWrappedMessage(evt *libgm.WrappedMessage, now time.Time) {
+	b.mu.Lock()
+	b.lastEventAt = now
+	b.mu.Unlock()
+	if evt != nil && evt.Message != nil {
+		b.chats.ApplyMessage(evt.GetConversationID(), evt.GetMessageID(), evt.GetTimestamp())
+		b.deliverEcho(evt.Message)
 	}
 }

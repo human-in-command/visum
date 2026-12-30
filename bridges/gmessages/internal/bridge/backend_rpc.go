@@ -122,6 +122,16 @@ func (b *LiveBackend) ResolveSIMPayload(conv *gmproto.Conversation) *gmproto.SIM
 	b.mu.RLock()
 	cards := b.simCards
 	b.mu.RUnlock()
+	if sp := cardSIMPayload(cards, outgoingID); sp != nil {
+		return sp
+	}
+	if conv != nil {
+		return participantSIMPayload(conv, outgoingID)
+	}
+	return nil
+}
+
+func cardSIMPayload(cards []*gmproto.SIMCard, outgoingID string) *gmproto.SIMPayload {
 	var fallback *gmproto.SIMPayload
 	for _, card := range cards {
 		if card == nil {
@@ -140,25 +150,23 @@ func (b *LiveBackend) ResolveSIMPayload(conv *gmproto.Conversation) *gmproto.SIM
 			fallback = sp
 		}
 	}
-	if fallback != nil {
-		return fallback
-	}
-	if conv != nil {
-		var anyMe *gmproto.SIMPayload
-		for _, p := range conv.GetParticipants() {
-			if p == nil || !p.GetIsMe() || p.GetSimPayload() == nil {
-				continue
-			}
-			if outgoingID != "" && p.GetID().GetParticipantID() == outgoingID {
-				return p.GetSimPayload()
-			}
-			if anyMe == nil {
-				anyMe = p.GetSimPayload()
-			}
+	return fallback
+}
+
+func participantSIMPayload(conv *gmproto.Conversation, outgoingID string) *gmproto.SIMPayload {
+	var anyMe *gmproto.SIMPayload
+	for _, p := range conv.GetParticipants() {
+		if p == nil || !p.GetIsMe() || p.GetSimPayload() == nil {
+			continue
 		}
-		return anyMe
+		if outgoingID != "" && p.GetID().GetParticipantID() == outgoingID {
+			return p.GetSimPayload()
+		}
+		if anyMe == nil {
+			anyMe = p.GetSimPayload()
+		}
 	}
-	return nil
+	return anyMe
 }
 
 func (b *LiveBackend) ChatMirror() *ChatMirror { return b.chats }
