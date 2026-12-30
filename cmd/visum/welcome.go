@@ -102,7 +102,7 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	if warn := recordWelcomedVersion(native, result.SeenVersion, parsed.globals.actor, parsed.short); warn != "" {
 		warnings = append(warnings, warn)
 	}
-	return writeSuccess(internal, core.Translate(data, tr), warnings, native.now,
+	return writeSuccess(internal, core.Translate(data, tr), withGateWarnings(native, warnings), native.now,
 		native.rt.loc, tr, native.rt.lang, wantJSON, stdout, stderr)
 }
 

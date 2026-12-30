@@ -224,7 +224,7 @@ func writeScreenLinesWithWarnings(native nativeRead, lines, warnings []string, s
 	if err := writeScreenText(stdout, strings.Join(lines, "\n")+"\n"); err != nil {
 		return exitCrash
 	}
-	for _, warning := range warnings {
+	for _, warning := range withGateWarnings(native, warnings) {
 		if warning == "" {
 			continue
 		}
@@ -239,7 +239,7 @@ func writeToHandle(native nativeRead, data core.Value, warnings []string, wantJS
 	if warnings == nil {
 		warnings = []string{}
 	}
-	return writeSuccess("a-traiter", core.Translate(data, native.rt.tr), warnings, native.now, //nolint:misspell // internal command name, translated at the boundary
+	return writeSuccess("a-traiter", core.Translate(data, native.rt.tr), withGateWarnings(native, warnings), native.now, //nolint:misspell // internal command name, translated at the boundary
 		native.rt.loc, native.rt.tr, native.rt.lang, wantJSON, stdout, stderr)
 }
 

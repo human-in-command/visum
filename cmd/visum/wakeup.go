@@ -171,7 +171,7 @@ func wakeupList(native nativeRead, ctx context.Context, internal string, all boo
 		warnings = append(warnings, native.rt.tr.T("msg.coupure.list_truncated",
 			core.IntParam("shown", int64(len(items))), core.IntParam("total", total)))
 	}
-	return writeSuccess(internal, core.Translate(data, native.rt.tr), warnings, native.now,
+	return writeSuccess(internal, core.Translate(data, native.rt.tr), withGateWarnings(native, warnings), native.now,
 		native.rt.loc, native.rt.tr, native.rt.lang, wantJSON, stdout, stderr)
 }
 

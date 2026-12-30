@@ -285,11 +285,22 @@ func int64PtrValue(raw *int64) core.Value {
 
 func nowISO(native nativeRead) string { return core.ToUTCISO(native.now) }
 
+func withGateWarnings(native nativeRead, warnings []string) []string {
+	if native.gateWarnings == nil || len(native.gateWarnings.lines) == 0 {
+		return warnings
+	}
+	out := append([]string{}, native.gateWarnings.lines...)
+	for _, warning := range warnings {
+		if !slices.Contains(native.gateWarnings.lines, warning) {
+			out = append(out, warning)
+		}
+	}
+	return out
+}
+
 func succeed(native nativeRead, internal string, data core.Value, warnings []string, wantJSON bool,
 	stdout, stderr io.Writer) int {
-	if native.gateWarnings != nil && len(native.gateWarnings.lines) > 0 {
-		warnings = append(append([]string{}, native.gateWarnings.lines...), warnings...)
-	}
+	warnings = withGateWarnings(native, warnings)
 	data = withSimulationNote(data, native.rt.tr)
 	return writeSuccess(internal, core.Translate(data, native.rt.tr), warnings, native.now,
 		native.rt.loc, native.rt.tr, native.rt.lang, wantJSON, stdout, stderr)

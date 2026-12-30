@@ -98,11 +98,14 @@ func ruleAttachVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		return code
 	}
 	result, err := native.db.RuleAttach(context.Background(), store.RuleAttachInput{
-		ID: id, Plan: plan, Axes: axes, Before: view.Before, ParoleID: paroleID,
+		ID: id, Plan: plan, Axes: axes, Before: view.Before, Seen: view.Rule, ParoleID: paroleID,
 		By: v.globals.actor, Now: nowISO(native), Loc: native.rt.loc, Tr: native.rt.tr,
 	})
 	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		if errors.Is(err, store.ErrRuleNotFound) {
+			err = core.RuleNotFound(id, native.rt.tr)
+		}
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	data := objectOf(
 		fld("regle", ruleLineValue(result.Rule)),      //nolint:misspell // internal key, translated at the boundary

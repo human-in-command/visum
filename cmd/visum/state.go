@@ -253,7 +253,7 @@ func runState(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	data = withHealthBlock(data, native, &warnings)
 	data = withTrustPosture(data, native, safety, &warnings)
 	translated := core.Translate(data, tr)
-	return writeSuccess("etat", translated, warnings, native.now, native.rt.loc, tr, native.rt.lang,
+	return writeSuccess("etat", translated, withGateWarnings(native, warnings), native.now, native.rt.loc, tr, native.rt.lang,
 		wantJSON, stdout, stderr)
 }
 

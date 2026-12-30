@@ -13,6 +13,7 @@ import (
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/ipc"
+	"github.com/human-in-command/visum/internal/platform"
 )
 
 // A served call may not name a file of this machine: the server would open it with its own rights (confused deputy).
@@ -128,6 +129,9 @@ func (c childRunner) run(_ context.Context, req ipc.Request, stdout, stderr io.W
 	}
 	if scan(req.Args).command == "demo" {
 		return writeBlockFailure(req.Args, "usage", tr.T("msg.demo.served"), stdout, stderr)
+	}
+	if _, err := platform.LoadConfig(); err != nil {
+		_, _ = fmt.Fprintf(c.log, "visum serve: %v\n", err)
 	}
 	// No context: a call under way finishes when the server is asked to stop, instead of being cut in half.
 	cmd := exec.Command(c.exe, req.Args...) //nolint:gosec // the binary is the server's own, the arguments are checked above

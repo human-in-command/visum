@@ -1,7 +1,11 @@
 //nolint:misspell // the error codes and message keys are shared with Python, byte for byte
 package core
 
-import "time"
+import (
+	"reflect"
+	"slices"
+	"time"
+)
 
 func RuleNotFound(id int64, tr *Translator) error {
 	return &AppError{
@@ -31,6 +35,21 @@ func CheckRuleConfirmable(rule StoredRule, tr *Translator) error {
 		}
 	}
 	return nil
+}
+
+func CheckRuleUnchanged(seen, current StoredRule, seenLine, currentLine string, tr *Translator) error {
+	if err := CheckRuleInPlace(current, tr); err != nil {
+		return err
+	}
+	if seenLine == currentLine && seen.Source == current.Source && seen.EndsAt == current.EndsAt &&
+		seen.ToSort == current.ToSort && slices.Equal(seen.Moments, current.Moments) &&
+		reflect.DeepEqual(seen.Rank, current.Rank) && reflect.DeepEqual(seen.Targets, current.Targets) {
+		return nil
+	}
+	return &AppError{
+		Code:   codeStateConflict,
+		Reason: tr.T("msg.services_rule.changed_meanwhile", IntParam("id", current.ID)),
+	}
 }
 
 // A dash when no reason is given.

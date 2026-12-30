@@ -144,6 +144,7 @@ type runtimeConfig struct {
 func loadRuntime(prog0 string, commandInternal string, argv []string, wantJSON bool,
 	stdout, stderr io.Writer) (runtimeConfig, int, bool) {
 	conf, err := platform.LoadConfig()
+	servedBySocket, _ := servedIdentity(os.Getenv)
 	if err != nil {
 		tr, _ := core.NewTranslator(core.DefaultLanguage)
 		if lang, lerr := core.ResolveLanguage(os.Getenv(core.EnvVisumLang), os.Getenv(core.EnvAssistantLang), ""); lerr == nil {
@@ -152,7 +153,11 @@ func loadRuntime(prog0 string, commandInternal string, argv []string, wantJSON b
 			}
 		}
 		tr.Prog = core.ProgramName(prog0)
-		code := writeFailure(commandInternal, &core.AppError{Code: "config_invalide", Reason: err.Error()},
+		reason := err.Error()
+		if servedBySocket {
+			reason = tr.T("erreur.config.served")
+		}
+		code := writeFailure(commandInternal, &core.AppError{Code: "config_invalide", Reason: reason},
 			time.Now(), time.Local, tr, wantJSON, stdout, stderr)
 		return runtimeConfig{}, code, false
 	}
@@ -162,6 +167,10 @@ func loadRuntime(prog0 string, commandInternal string, argv []string, wantJSON b
 		tr, _ := core.NewTranslator(core.DefaultLanguage)
 		tr.Prog = core.ProgramName(prog0)
 		reason := tr.T("erreur.config.langue", core.StringParam("detail", err.Error()))
+		_, envErr := core.ResolveLanguage(os.Getenv(core.EnvVisumLang), os.Getenv(core.EnvAssistantLang), "")
+		if servedBySocket && envErr == nil {
+			reason = tr.T("erreur.config.served")
+		}
 		code := writeFailure(commandInternal, &core.AppError{Code: "config_invalide", Reason: reason},
 			time.Now(), time.Local, tr, wantJSON, stdout, stderr)
 		return runtimeConfig{}, code, false
@@ -174,6 +183,9 @@ func loadRuntime(prog0 string, commandInternal string, argv []string, wantJSON b
 	loc, err := core.LoadLocation(conf.Opt("general", "fuseau"))
 	if err != nil {
 		reason := tr.T("erreur.config.fuseau", core.StringParam("detail", err.Error()))
+		if servedBySocket {
+			reason = tr.T("erreur.config.served")
+		}
 		code := writeFailure(commandInternal, &core.AppError{Code: "config_invalide", Reason: reason},
 			time.Now(), time.Local, tr, wantJSON, stdout, stderr)
 		return runtimeConfig{}, code, false

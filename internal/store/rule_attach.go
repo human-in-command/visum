@@ -23,6 +23,7 @@ type RuleAttachInput struct {
 	Plan     core.RuleAttachPlan
 	Axes     []core.RuleAxis
 	Before   string
+	Seen     core.StoredRule
 	ParoleID int64
 	By       string
 	Now      string
@@ -125,6 +126,17 @@ func (d *DB) RuleAttach(ctx context.Context, in RuleAttachInput) (RuleAttachResu
 		return out, err
 	}
 	err = d.txKeeping(ctx, in.ParoleID, func(c *sql.Conn) error {
+		current, err := loadRulesOnConn(ctx, c)
+		if err != nil {
+			return err
+		}
+		stored, ok := loadedRulesByID(current)[in.ID]
+		if !ok {
+			return fmt.Errorf("%w: #%d", ErrRuleNotFound, in.ID)
+		}
+		if err := core.CheckRuleUnchanged(in.Seen, stored.rule, in.Before, ruleAttachmentOf(stored, in.Loc), in.Tr); err != nil {
+			return err
+		}
 		var ends, rank any
 		if in.Plan.EndsAt != "" {
 			ends = in.Plan.EndsAt
