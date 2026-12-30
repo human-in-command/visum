@@ -6,8 +6,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
-	"fmt"
 	"strconv"
 	"time"
 
@@ -109,111 +107,25 @@ type ContextCaseResult struct {
 }
 
 func (d *DB) ContextMessage(ctx context.Context, id int64, opts ContextOptions) (ContextMessageResult, error) {
-	var channelRow, summaryRowValue map[string]any
-	var authorPersonID, caseID, topicID *int64
+	var summaryRowValue, channelRow map[string]any
 	result := ContextMessageResult{RecentConversation: []RecentMessageLine{}, RecentLog: []ContextLogLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, readableMessageByIDSQL(), id)
-		if err != nil {
-			return err
-		}
-		if row == nil {
-			return fmt.Errorf("%w: #%d", ErrMessageNotFound, id)
-		}
-		summaryRowValue = row
-		channelID, _ := mapInt(row, "canal_id")
-		channelRow, err = oneRow(ctx, c, "SELECT * FROM canal WHERE id=?", channelID)
-		if err != nil {
-			return err
-		}
-		var channelTitle, channelType *string
-		isMail := false
-		if channelRow != nil {
-			channelTitle = textPtr(channelRow, "titre")
-			channelType = textPtr(channelRow, "type")
-			isMail = channelType != nil && *channelType == "conversation_mail" //nolint:misspell // stored channel type, shared with Python
-		}
-		line := ContextMessageLine{MessageSummaryLine: messageSummaryFromRow(row, channelTitle, channelType, opts.Location)}
-		body := rowString(row, "corps_texte")
-		if isMail && body != "" {
-			precedentRows, err := rowMap(ctx, c, quotedPrecedentsSQL(), channelID, id, rowString(row, "recu_le"))
-			if err != nil {
-				return err
-			}
-			precedents := make([]core.QuotedPrecedent, 0, len(precedentRows))
-			for _, precedent := range precedentRows {
-				precedents = append(precedents, core.QuotedPrecedent{
-					ID: mustInt(precedent, "source_id"), Subject: rowString(precedent, "objet"), Body: rowString(precedent, "corps_texte"),
-				})
-			}
-			line.BodyText, line.QuotedCut = readableBody(body, rowString(row, "objet"), precedents)
-		} else {
-			line.BodyText = body
-		}
-		if mustInt(row, "a_pieces") != 0 {
-			var anyPiece int64
-			err := c.QueryRowContext(ctx, "SELECT 1 FROM piece WHERE message_id=? LIMIT 1", id).Scan(&anyPiece)
-			if errors.Is(err, sql.ErrNoRows) {
-				line.AttachmentsNotListed = true
-			} else if err != nil {
-				return fmt.Errorf("read the attachments of message %d: %w", id, err)
-			}
-		}
-		result.Message = line
-		authorPersonID = intPtr(row, "auteur_personne_id")
-		caseID = intPtr(row, "dossier_id")
-		topicID = intPtr(row, "sujet_id")
-		recentRows, err := rowMap(ctx, c,
-			"SELECT * FROM message WHERE canal_id=? AND id<>? AND "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC LIMIT 10", channelID, id)
-		if err != nil {
-			return err
-		}
-		for i := len(recentRows) - 1; i >= 0; i-- {
-			recent := recentRows[i]
-			author := textPtr(recent, "auteur_nom")
-			if author == nil {
-				author = textPtr(recent, "auteur_mail")
-			}
-			result.RecentConversation = append(result.RecentConversation, RecentMessageLine{
-				ID: mustInt(recent, "id"), Author: author, Sender: textPtr(recent, "emetteur"),
-				ReceivedLocal: localPtr(rowString(recent, "recu_le"), opts.Location),
-				Preview:       core.PreviewText(rowString(recent, "corps_texte"), 200), Status: rowString(recent, "statut"),
-			})
-		}
-		return nil
+		var err error
+		summaryRowValue, channelRow, err = loadContextMessage(ctx, c, id, opts, &result)
+		return err
 	})
 	if err != nil {
 		return ContextMessageResult{}, err
 	}
-	enrichedRow := map[string]any{}
-	for key, value := range summaryRowValue {
-		enrichedRow[key] = value
+	authorPersonID := intPtr(summaryRowValue, "auteur_personne_id")
+	caseID := intPtr(summaryRowValue, "dossier_id")
+	topicID := intPtr(summaryRowValue, "sujet_id")
+	if err := d.summarizeContextMessage(ctx, summaryRowValue, channelRow, opts, &result); err != nil {
+		return ContextMessageResult{}, err
 	}
-	if channelRow != nil {
-		enrichedRow["canal_titre"] = channelRow["titre"]
-		enrichedRow["canal_type"] = channelRow["type"]
-	}
-	summaries, serr := d.summarizeMessages(ctx, []map[string]any{enrichedRow}, opts)
-	if serr != nil {
-		return ContextMessageResult{}, serr
-	}
-	if len(summaries) == 1 {
-		result.Message.MessageSummaryLine = summaries[0]
-	}
-	var personIDs []int64
-	if authorPersonID != nil && *authorPersonID != 0 {
-		personIDs = []int64{*authorPersonID}
-		shown, err := d.PersonShow(ctx, strconv.FormatInt(*authorPersonID, 10), opts.Location)
-		if err != nil {
-			return ContextMessageResult{}, err
-		}
-		profile := shown.Profile
-		profile.FactHistory = []FactLine{}
-		profile.TrustHistory = []TrustLine{}
-		if len(profile.Notes) > 1 {
-			profile.Notes = profile.Notes[:1]
-		}
-		result.Person = &profile
+	personIDs, err := d.fillContextAuthor(ctx, authorPersonID, opts, &result)
+	if err != nil {
+		return ContextMessageResult{}, err
 	}
 	if caseID != nil && *caseID != 0 {
 		profile, err := d.CaseShow(ctx, *caseID, opts.Location)
@@ -222,57 +134,14 @@ func (d *DB) ContextMessage(ctx context.Context, id int64, opts ContextOptions) 
 		}
 		result.Case = &profile
 	}
-	if topicID != nil && *topicID != 0 {
-		var topicRow map[string]any
-		err := d.readConn(ctx, func(c *sql.Conn) error {
-			var err error
-			topicRow, err = oneRow(ctx, c, "SELECT slug, libelle, perimetre FROM sujet WHERE id=?", *topicID)
-			return err
-		})
-		if err != nil {
-			return ContextMessageResult{}, err
-		}
-		if topicRow != nil {
-			result.Topic = &CaseTopicBrief{Slug: rowString(topicRow, "slug"), Caption: rowString(topicRow, "libelle"), Scope: rowString(topicRow, "perimetre")}
-		}
+	if result.Topic, err = d.contextTopic(ctx, topicID); err != nil {
+		return ContextMessageResult{}, err
 	}
-	var channelIDPtr *int64
-	var channelTypeText *string
-	if channelRow != nil {
-		idValue := mustInt(channelRow, "id")
-		channelIDPtr = &idValue
-		channelTypeText = textPtr(channelRow, "type")
-	}
-	mandates, err := d.applicableMandates(ctx, opts, core.ApplicableMandateQuery{
-		ChannelID: channelIDPtr, ChannelType: channelTypeText, PersonIDs: personIDs, TopicID: topicID,
-	})
+	result.ApplicableMandates, err = d.contextMessageMandates(ctx, channelRow, personIDs, topicID, opts)
 	if err != nil {
 		return ContextMessageResult{}, err
 	}
-	result.ApplicableMandates = mandates
-	err = d.readConn(ctx, func(c *sql.Conn) error {
-		channelID := int64(0)
-		if channelRow != nil {
-			channelID = mustInt(channelRow, "id")
-		}
-		history, err := sendHistoryOnConn(ctx, c, []int64{channelID}, []int64{id}, 3, opts.Location)
-		if err != nil {
-			return err
-		}
-		result.ReplyHistory = history
-		if authorPersonID != nil && *authorPersonID != 0 {
-			lines, err := recentLogOnConn(ctx, c, authorPersonID, nil, 3, opts.Location)
-			if err != nil {
-				return err
-			}
-			result.RecentLog = lines
-			for i := range result.RecentLog {
-				result.RecentLog[i].Text = core.PreviewText(result.RecentLog[i].Text, 200)
-			}
-		}
-		return nil
-	})
-	if err != nil {
+	if err := d.fillContextMessageHistory(ctx, id, channelRow, authorPersonID, opts, &result); err != nil {
 		return ContextMessageResult{}, err
 	}
 	return result, nil
@@ -292,80 +161,27 @@ func (d *DB) ContextPerson(ctx context.Context, ref string, opts ContextOptions)
 		Person: shown.Profile, RecentMessages: []MessageSummaryLine{}, OpenCases: []CaseSummaryLine{},
 		Rules: []RuleLine{}, RecentLog: []ContextLogLine{}, ResolutionNote: note,
 	}
-	var messageRows, caseRows []map[string]any
-	err = d.readConn(ctx, func(c *sql.Conn) error {
-		var err error
-		messageRows, err = rowMap(ctx, c,
-			"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type FROM message m JOIN canal c ON c.id=m.canal_id "+
-				"WHERE m.auteur_personne_id=? AND "+unsealedMessageCondition("m")+" ORDER BY m.recu_le DESC LIMIT 10", personID)
-		if err != nil {
-			return err
-		}
-		caseRows, err = rowMap(ctx, c,
-			"SELECT d.* FROM dossier_personne dp JOIN dossier d ON d.id=dp.dossier_id "+
-				"WHERE dp.personne_id=? AND d.etat NOT IN ('clos','abandonne') AND "+unsealedCaseCondition("d"), personID)
-		if err == nil {
-			for _, row := range caseRows {
-				result.OpenCases = append(result.OpenCases, caseSummaryLine(row, opts.Location))
-			}
-		}
-		return err
-	})
+	messageRows, caseRows, err := d.contextPersonRows(ctx, personID, opts, &result)
 	if err != nil {
 		return ContextPersonResult{}, err
 	}
-	summaries, err := d.summarizeMessages(ctx, messageRows, opts)
+	result.RecentMessages, err = d.summarizeMessages(ctx, messageRows, opts)
 	if err != nil {
 		return ContextPersonResult{}, err
 	}
-	result.RecentMessages = summaries
 	caseIDs := []int64{}
-	channelIDs := map[int64]bool{}
-	messageIDs := []int64{}
 	for _, row := range caseRows {
 		caseIDs = append(caseIDs, mustInt(row, "id"))
 	}
-	for _, row := range messageRows {
-		channelIDs[mustInt(row, "canal_id")] = true
-		messageIDs = append(messageIDs, mustInt(row, "id"))
-	}
-	err = d.readConn(ctx, func(c *sql.Conn) error {
-		channelList := []int64{}
-		for id := range channelIDs {
-			channelList = append(channelList, id)
-		}
-		history, err := sendHistoryOnConn(ctx, c, channelList, messageIDs, 10, opts.Location)
-		if err != nil {
-			return err
-		}
-		result.ReplyHistory = history
-		lines, err := recentLogOnConn(ctx, c, &personID, nil, 10, opts.Location)
-		if err != nil {
-			return err
-		}
-		result.RecentLog = lines
-		return nil
-	})
+	result.ReplyHistory, result.RecentLog, err = d.contextActivity(ctx, messageRows, &personID, nil, opts)
 	if err != nil {
 		return ContextPersonResult{}, err
 	}
 	ruleSet := core.RuleTargetSet{Person: []int64{personID}, Case: caseIDs}
-	err = d.readConn(ctx, func(c *sql.Conn) error {
-		groups, err := groupsOfPeople(ctx, c, []int64{personID})
-		if err != nil {
-			return err
-		}
-		ruleSet.Group = groups
-		return nil
-	})
+	result.Rules, err = d.contextRulesWithGroups(ctx, ruleSet, []int64{personID}, opts)
 	if err != nil {
 		return ContextPersonResult{}, err
 	}
-	rules, err := d.contextRules(ctx, ruleSet, opts)
-	if err != nil {
-		return ContextPersonResult{}, err
-	}
-	result.Rules = rules
 	mandates, err := d.applicableMandates(ctx, opts, core.ApplicableMandateQuery{PersonIDs: []int64{personID}})
 	if err != nil {
 		return ContextPersonResult{}, err
@@ -383,75 +199,22 @@ func (d *DB) ContextCase(ctx context.Context, caseID int64, opts ContextOptions)
 		Case: profile, People: []PersonProfile{}, RecentMessages: []MessageSummaryLine{},
 		Rules: []RuleLine{}, RecentLog: []ContextLogLine{},
 	}
-	var messageRows []map[string]any
-	var personIDs []int64
-	var topicID *int64
-	err = d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT sujet_id FROM dossier WHERE id=?", caseID)
-		if err != nil {
-			return err
-		}
-		if row != nil {
-			topicID = intPtr(row, "sujet_id")
-		}
-		messageRows, err = rowMap(ctx, c,
-			"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type FROM message m JOIN canal c ON c.id=m.canal_id "+
-				"WHERE m.dossier_id=? AND "+unsealedMessageCondition("m")+" ORDER BY m.recu_le DESC LIMIT 10", caseID)
-		if err != nil {
-			return err
-		}
-		personRows, err := rowMap(ctx, c, "SELECT personne_id FROM dossier_personne WHERE dossier_id=?", caseID)
-		if err != nil {
-			return err
-		}
-		for _, person := range personRows {
-			if pid, ok := mapInt(person, "personne_id"); ok {
-				personIDs = append(personIDs, pid)
-			}
-		}
-		return nil
-	})
+	messageRows, personIDs, topicID, err := d.contextCaseRows(ctx, caseID)
 	if err != nil {
 		return ContextCaseResult{}, err
 	}
 	for _, pid := range personIDs {
-		shown, err := d.PersonShow(ctx, strconv.FormatInt(pid, 10), opts.Location)
+		profile, err := d.contextPersonProfile(ctx, pid, opts)
 		if err != nil {
 			return ContextCaseResult{}, err
 		}
-		profile := shown.Profile
-		profile.FactHistory = []FactLine{}
-		profile.TrustHistory = []TrustLine{}
 		result.People = append(result.People, profile)
 	}
-	summaries, err := d.summarizeMessages(ctx, messageRows, opts)
+	result.RecentMessages, err = d.summarizeMessages(ctx, messageRows, opts)
 	if err != nil {
 		return ContextCaseResult{}, err
 	}
-	result.RecentMessages = summaries
-	channelIDs := map[int64]bool{}
-	messageIDs := []int64{}
-	for _, row := range messageRows {
-		channelIDs[mustInt(row, "canal_id")] = true
-		messageIDs = append(messageIDs, mustInt(row, "id"))
-	}
-	err = d.readConn(ctx, func(c *sql.Conn) error {
-		channelList := []int64{}
-		for id := range channelIDs {
-			channelList = append(channelList, id)
-		}
-		history, err := sendHistoryOnConn(ctx, c, channelList, messageIDs, 10, opts.Location)
-		if err != nil {
-			return err
-		}
-		result.ReplyHistory = history
-		lines, err := recentLogOnConn(ctx, c, nil, &caseID, 10, opts.Location)
-		if err != nil {
-			return err
-		}
-		result.RecentLog = lines
-		return nil
-	})
+	result.ReplyHistory, result.RecentLog, err = d.contextActivity(ctx, messageRows, nil, &caseID, opts)
 	if err != nil {
 		return ContextCaseResult{}, err
 	}
@@ -459,22 +222,10 @@ func (d *DB) ContextCase(ctx context.Context, caseID int64, opts ContextOptions)
 	if topicID != nil && *topicID != 0 {
 		ruleSet.Topic = []int64{*topicID}
 	}
-	err = d.readConn(ctx, func(c *sql.Conn) error {
-		groups, err := groupsOfPeople(ctx, c, personIDs)
-		if err != nil {
-			return err
-		}
-		ruleSet.Group = groups
-		return nil
-	})
+	result.Rules, err = d.contextRulesWithGroups(ctx, ruleSet, personIDs, opts)
 	if err != nil {
 		return ContextCaseResult{}, err
 	}
-	rules, err := d.contextRules(ctx, ruleSet, opts)
-	if err != nil {
-		return ContextCaseResult{}, err
-	}
-	result.Rules = rules
 	mandates, err := d.applicableMandates(ctx, opts, core.ApplicableMandateQuery{PersonIDs: personIDs, TopicID: topicID})
 	if err != nil {
 		return ContextCaseResult{}, err
