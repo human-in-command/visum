@@ -188,7 +188,7 @@ Code notifications and promotions read sender-set mail fields, so they decide on
 **Short path: type the text once.** Visum reuses what it already holds:
 
 ```bash
-visum propose --message 12 --text "…"                        # propose
+visum propose 12 --text "…"                                  # propose
 visum proposal decide …                                      # the owner decides (approve, or correct)
 visum preflight open --proposal 7 --commitment no            # binds the final text, the corrected one if corrected
 visum preflight confirm PF-3                                 # seals it, no --text

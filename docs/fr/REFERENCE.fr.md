@@ -88,7 +88,7 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
    Visum ne voit pas non plus un engagement déclaré `--commitment no` : sous un mandat automatique, ce message part ;
    répondre, préciser, aider reste libre. Pas de détection automatique d'engagement (aucune n'est fiable) :
    la déclaration est celle de l'agent, revérifiée à l'envoi contre le mandat ou l'accord.
-   **Qualification à chaud (`qualification_required`)** : lorsqu'un `preflight open` vise un interlocuteur inconnu ou non qualifié (confiance absente / `to_qualify` ou aucun fait de rôle/lien) ou un sujet nouveau non cadré, Visum déduit et pré-remplit des propositions à partir des indices déjà en base (domaine interne/externe, même nom de famille, `tu`/`vous` observé dans les échanges, espace `pro`/`personal`) et rend `qualification_required` (propositions, questions concises et commandes prêtes). Avec `[preflight] qualification_a_chaud = 1` (ou par espace sous `[espace.<slug>]`), `preflight open` bloque en code de sortie `3` (`code: "qualification_requise"`) jusqu'à confirmation — sauf soupape d'urgence `--qualify-later`. Ce qui est différé est conservé : dès le premier envoi de ce pre-flight, la réponse se termine par un rappel et les commandes (`deferred_qualification`), `brief --today` et `to-handle` le listent jusqu'à ce que le contact soit qualifié ou le sujet cadré, et un second report sur le même contact est signalé `repeated`.
+   **Qualification à chaud (`qualification_required`)** : lorsqu'un `preflight open` vise un interlocuteur inconnu ou non qualifié (confiance absente / `to_qualify` ou aucun fait de rôle/lien) ou un sujet nouveau non cadré, Visum déduit et pré-remplit des propositions à partir des indices déjà en base (domaine interne/externe, même nom de famille, `tu`/`vous` observé dans les échanges, espace `pro`/`personal`) et rend `qualification_required` (propositions, questions concises et commandes prêtes). Avec `[preflight] qualification_a_chaud = 1` (ou par espace sous `[espace.<slug>]`), `preflight open` bloque en code de sortie `3` (`code: "qualification_required"`) jusqu'à confirmation — sauf soupape d'urgence `--qualify-later`. Ce qui est différé est conservé : dès le premier envoi de ce pre-flight, la réponse se termine par un rappel et les commandes (`deferred_qualification`), `brief --today` et `to-handle` le listent jusqu'à ce que le contact soit qualifié ou le sujet cadré, et un second report sur le même contact est signalé `repeated`.
    **Repère de versions (`history`)** : champ facultatif sur une seule ligne (`v3 (n-1: …, n-2: …)`, valeurs précédentes tronquées à 50 caractères), affiché seulement à partir de 3 versions via les liens natifs de remplacement (`remplace_id` ; lien inverse `remplacee_par_id` pour les règles, où un regroupement compte pour un seul pas). Présent dans `preflight open` (confiance et tous les faits de la personne cible, style résolu, règles) et dans `welcome` (règles, personnes clés : confiance, fonction, organisation) ; rien n'est ajouté à `welcome --short`, les champs énumérés tels que `trust` restent intacts et les mandats en sont exclus. Le détail complet reste dans `person show`, `rule show` et `style show`. Module pur : `internal/core/versions.go`.
    **Alerte de ton d'un brouillon (`tone_check`)** : contrôle de forme non bloquant et indépendant de la langue, exécuté à `preflight confirm` (actions `message` et `mail`, hors `notes`) et à `propose`. Mesure les traits structurels et typographiques (puces, `:` suivi d'une liste, gras, titres, `;`, `!`, émojis, longueur relative) par rapport aux messages du titulaire (`sender = owner`) dans le même type de discussion, avec un repli bayésien quand l'historique est mince et les règles `style_titulaire` validées. Un message passé de plus de `FLATTENED_MIN_LENGTH` (200 caractères) sans retour à la ligne a une structure inconnue (les corps Microsoft 365 étaient stockés aplatis avant #67) : il sort des taux de puces, de liste après `:` et de titres, mais compte pour la longueur et les autres traits. Rend `tone_check` (`score`, `threshold`, `alert`, `features`, `contributions`, `sample_size`), émet un avertissement d'une ligne si `alert` vaut `true` et stocke le JSON sur `proposition.tone_check` (migration 27) afin que les issues de proposition permettent de calibrer le seuil (`ALERT_THRESHOLD`). Module pur : `internal/core/tone_check.go`.
    **Ce que le titulaire a dit d'un destinataire (`instructions`, `stated_facts`)** : sur chaque personne d'un bloc `to_know` (`brief`, `propose`, `preflight open`, `wakeup show` ; pas le titulaire), les faits de source `stated_by_owner` non rendus ailleurs. `instructions` porte, mot pour mot et sans coupe, la valeur de chaque fait courant d'attribut `instruction` (`consigne`) ou `assistant_rules` (`regles_assistant`) : une consigne se reconnaît à son attribut, jamais à ses mots. `stated_facts` porte les autres faits dits en bref (`attribut: valeur`, coupé par `…` à 300 caractères, 8 montrés ; au-delà, une dernière ligne donne le total et la commande qui lit tout, `person show`), sans ce que la fiche et `style` rendent déjà (fonction, organisation, `style_tutoiement`, `style_ton`, `style_moment`). Distinct de `uncertain_facts` (supposés ou déduits). Lecture seule, sans migration. Règle pure : `faits_dits` dans `internal/core/preflight_*.go`.
@@ -460,7 +460,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 - `message show ID --fresh` : sur un id Graph périmé seulement, la remise à jour de l'id décrite ci-dessus écrit en base ;
 - `report deliveries` **sans** `--reading` : marque les envois rapportés (avec `--reading` : lecture pure) ;
 - la première ouverture d'une base d'un schéma plus ancien applique les migrations (`PRAGMA user_version`), une fois. La migration 33 renomme en `projet_tracker` la colonne du projet de suivi de `sujet` quand une base plus ancienne la porte sous un autre nom `projet_*`, valeurs gardées. La migration 35 ajoute la règle de suivi qui a rendu un message urgent (vide pour les anciens messages). La migration 36 ajoute les rythmes de réveil (`wake_pace`). La migration 34 note le compte de chaque identifiant, rempli pour les anciens quand leurs messages n'en désignent qu'un.
-- **Réglages retirés** (visum#123) : un fichier de configuration qui contient encore `[general] lang` (utiliser `[general] langue`), `[notification] bridge_cmd` (utiliser `[bridge] cmd`) ou `[notification] mode = commande` (utiliser `command`) est refusé avec `config_invalide`, en nommant le nouveau réglage ; rien n'est lu sous l'ancien nom.
+- **Réglages retirés** (visum#123) : un fichier de configuration qui contient encore `[general] lang` (utiliser `[general] langue`), `[notification] bridge_cmd` (utiliser `[bridge] cmd`) ou `[notification] mode = commande` (utiliser `command`) est refusé avec `config_invalid`, en nommant le nouveau réglage ; rien n'est lu sous l'ancien nom.
 
 Gestes d'écriture explicites qui remplacent les écritures cachées : `checkpoint close [--checkpoint HH:MM|current]` (défaut : le point courant ; `checkpoint list` montre l'horaire par portée)
 avance le curseur `point_precedent` et marque rapportés les envois automatiques listés par `to-handle --checkpoint` (lien
@@ -727,10 +727,10 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
   membre sans adresse s'écrit « nom (sans adresse) [id de compte] », un membre d'une autre organisation « adresse
   (unverified address) [id de compte] » : son adresse seule ne satisfait aucun contrôle (`membres_chat` + `members_fingerprint`, colonne JSON existante,
   aucune migration). À l'`send` / `react` (membres relus comme toujours) : attendus = membres confirmés + le
-  titulaire. Refus : **`membre_inattendu`** (membre apparu depuis la confirmation ; libellé de règle « pre-flight :
-  membres confirmés », pas celui de la garde), **`preflight_membres_differents`** (empreinte différente à
+  titulaire. Refus : **`unexpected_member`** (membre apparu depuis la confirmation ; libellé de règle « pre-flight :
+  membres confirmés », pas celui de la garde), **`preflight_members_different`** (empreinte différente à
   la consommation : composition figée le temps du pre-flight, un ajout OU un départ force à reconfirmer),
-  **`membres_non_confirmes`** (pre-flight sans empreinte, p. ex. membres illisibles :
+  **`unconfirmed_members`** (pre-flight sans empreinte, p. ex. membres illisibles :
   rouvrir le pre-flight). Journal `ecritures.log` : type **`teams-groupe`** pour ces discussions (le Canal
   automatique garde `teams-canal-auto`, les chats à deux `teams-chat`). Le canal À garde garde son chemin strict,
   **inchangé**. Fonctions pures : `internal/core/preflight_*.go` (`membres_normalises`, `members_fingerprint`, `confirmed_members`),
@@ -786,18 +786,18 @@ proposition validée ou mandat actif, marque, engagement, interrupteur, pre-flig
   destinataire) : si un chat 1-à-1 avec P est connu en base (P seul membre connu hors titulaire, ou autrice d'un message), il est
   **réutilisé** (avertissement) ; sinon un canal **pseudo** est créé en base (type `one_on_one_chat`, référence `chat-nouveau:<id>`, titre
   « Nouveau chat : P »), et le bloc `new_chat` dit qui sera invité (`account_id` d'abord ; à défaut l'adresse mail, supposée être son
-  compte, avec avertissement ; aucune identité : refus `nouveau_chat_impossible`). **Aucun appel Graph au pre-flight.**
+  compte, avec avertissement ; aucune identité : refus `cannot_create_chat`). **Aucun appel Graph au pre-flight.**
 - `propose --person P --text … --judgment … --reason …` : proposition **sans message d'origine** (`message_id` NULL, canal = le
   chat connu ou le pseudo, qui doit exister : le pre-flight le prépare) ; aucune carte posée au titulaire (l'agent lui demande
   sur son propre canal, puis `proposal decide`), `send --proposal ID --preflight PF-N` (`--dry-run` montre les appels prévus). Un premier message ne
   répond à personne : il ne part jamais seul, même sous mandat.
 - **À l'envoi, chat pseudo** (`connecteur.envoyer_nouveau_chat`) : `POST /chats` oneOnOne (titulaire + P ; Graph rend le chat
   existant s'il y en a déjà un : **jamais de doublon**), le chat rendu doit être `oneOnOne`, membres relus (`GET /chats/{id}/members`) :
-  exactement le titulaire et P, sinon **rien ne part** (`membre_inattendu`, réservation libérée) ; puis `POST /chats/{id}/messages`.
+  exactement le titulaire et P, sinon **rien ne part** (`unexpected_member`, réservation libérée) ; puis `POST /chats/{id}/messages`.
   Un échec ou un délai de la création est certain pour le message (rien n'est posté, réservation libérée) ; un délai sur le message est
   incertain (réservation gardée, `delivery resolve`), et le chat est quand même rattaché. Ensuite le canal pseudo prend l'id réel et le
   nom de P (ou, si ce chat est déjà connu sous un autre canal, l'envoi et la proposition y sont rattachés) ; membres relus enregistrés
-  dans `channel_member` ; la collecte le suit comme tout chat. Un envoi d'issue incertaine dans ce chat bloque tout nouvel envoi (`envoi_incertain`).
+  dans `channel_member` ; la collecte le suit comme tout chat. Un envoi d'issue incertaine dans ce chat bloque tout nouvel envoi (`send_uncertain`).
 - Traces : ligne `send` (`message_id` NULL), `ecritures.log` de type `teams-chat` (cible : le nom de P), lien `graph/message`.
 - Limites : la matrice n'a pas de sujet (pas de message qualifié) ; `v_registre` n'a pas de `person_id` pour ces propositions (pas de
   message auteur). Règles pures : `internal/core/chat_write_target.go` ; commandes `cmd/visum/write_send*.go`.
@@ -813,7 +813,7 @@ interrupteur, pre-flight consommé une fois, réservation avant l'écriture, auc
   **sans `--channel` ni `--message`**, 2 destinataires ou plus (le titulaire, toujours membre, est retiré s'il est cité) : canal
   **pseudo** créé en base (type `group_chat`, référence `chat-groupe-nouveau:<ids triés>`, titre « Nouvelle discussion : A, B »).
   Le bloc `new_chat` liste **exactement** les membres invités (titulaire, puis chacun par `account_id`, à défaut son adresse, avec
-  avertissement) ; une identité manquante ou ambiguë, ou deux destinataires sur le même compte : refus `nouveau_chat_impossible`.
+  avertissement) ; une identité manquante ou ambiguë, ou deux destinataires sur le même compte : refus `cannot_create_chat`.
   Un groupe déjà connu avec exactement ces membres est signalé, **jamais réutilisé** (pour y écrire : `--channel ID`).
   `--conversation-title` (le `topic` Teams) est lié au pre-flight : l'envoi prend celui-là, jamais un autre.
 - `propose --person A --person B --text|--file … --judgment … --reason …`, `proposal decide`, puis
@@ -821,7 +821,7 @@ interrupteur, pre-flight consommé une fois, réservation avant l'écriture, auc
 - **À l'envoi** (`connecteur.envoyer_nouveau_groupe`) : `POST /chats` group (titulaire et destinataires, tous `owner`, `topic` si
   donné) ; le chat rendu doit être `group` ; membres relus (`GET /chats/{id}/members`) : **exactement** le titulaire et chaque
   destinataire, une fois chacun, personne d'autre (règle pure `noyau.chat.ecart_membres_groupe`), sinon **rien ne part**
-  (`membre_inattendu`) ; puis `POST /chats/{id}/messages`.
+  (`unexpected_member`) ; puis `POST /chats/{id}/messages`.
 - ⚠️ **Graph ne réutilise pas un groupe** (contrairement au oneOnOne) : chaque `POST /chats` en crée un nouveau. Donc :
   - création d'issue inconnue (délai, 5xx, réponse sans identifiant) = **incertain** : réservation gardée, aucun rejeu ; vérifier
     Teams (un groupe vide a peut-être été créé), puis `delivery resolve N --outcome not_sent` ;
@@ -856,8 +856,8 @@ pas proposer une réponse inutile.
   (#416, ci-dessous), en indiquant qu'il répond à un envoi et que le titulaire a réagi. Une réaction lue plus tard sur un message
   déjà montré dans un réveil ne réveille plus, et une réaction posée par l'agent ne réveille rien. Rien n'est rouvert si la
   réaction est retirée. Un message `propose` n'est pas clos (sa proposition reste au titulaire).
-- **Lecture par l'agent** : `message show` rend `reactions` ; `propose` refuse `reaction_du_titulaire` (« pris en compte, une
-  réponse est-elle utile ? ») sauf `--despite-reaction` ; `preflight open --message` ajoute l'alerte `reaction_du_titulaire`
+- **Lecture par l'agent** : `message show` rend `reactions` ; `propose` refuse `owner_reaction` (« pris en compte, une
+  réponse est-elle utile ? ») sauf `--despite-reaction` ; `preflight open --message` ajoute l'alerte `owner_reaction`
   (attention). Règles pures : `internal/core/reaction_*.go`.
 
 ## Messages couverts par une réponse du titulaire
@@ -1077,7 +1077,7 @@ Principale (Promotions, Réseaux sociaux, Notifications, Forums) ou un `inferenc
 - **Ce qui reste du texte** : les listes numérotées `1.`, le code. Pas d'interligne en trop autour d'une liste ou d'un bloc.
 - **Taille** : Teams refuse un message au-delà d'**environ 28 Ko** (limite approximative, tout le corps HTML compte : « Request Entity
   Too Large »). L'outil mesure le HTML qui partira (`html_size_bytes`, marque comprise) : au-delà de 28 000 octets, refus
-  `message_trop_long` dès `preflight confirm` et à `send` (rien n'est tronqué : découper en plusieurs messages) ; au-delà de
+  `message_too_long` dès `preflight confirm` et à `send` (rien n'est tronqué : découper en plusieurs messages) ; au-delà de
   24 000, un avertissement. Ordre de grandeur : un texte de 17 335 octets (titres, 3 tableaux, listes imbriquées) fait 21 067 octets
   de HTML marqué.
 - **Voir avant d'envoyer** : `preflight confirm` rend `html_teams` et `send --dry-run` rend `html_teams` (le HTML exact, marque comprise). `preflight confirm` rend aussi ce HTML sous la clé `html` ; `html_teams`, l'ancien nom, a la même valeur et sera retiré à la prochaine version majeure (`send --dry-run` ne rend que `html_teams`).
@@ -1086,8 +1086,8 @@ Principale (Promotions, Réseaux sociaux, Notifications, Forums) ou un `inferenc
 
 **Règle** : sur proposition validée par le titulaire (ou sa parole, `--approval`) **l'outil écrit à qui il faut** ;
 seul le **mode automatique** garde ses limites (aucun mandat n'ouvre l'envoi automatique d'un mail : la matrice dit `never`
-pour un mail non validé, et un mode `auto` est refusé `mail_auto_interdit`). L'ancien `send --subject` (mail au titulaire seul) continue
-de marcher pour le titulaire ; pour tout autre destinataire il renvoie `mail_hors_titulaire` et oriente vers `visum mail …`.
+pour un mail non validé, et un mode `auto` est refusé `auto_mail_forbidden`). L'ancien `send --subject` (mail au titulaire seul) continue
+de marcher pour le titulaire ; pour tout autre destinataire il renvoie `mail_without_owner` et oriente vers `visum mail …`.
 
 | Opération | Appel Graph (par la `authorization` du pre-flight) |
 |---|---|
@@ -1103,19 +1103,19 @@ de marcher pour le titulaire ; pour tout autre destinataire il renvoie `mail_hor
 - `--to` / `--cc` / `--bcc` : une adresse, ou une personne (son identité mail ; sans adresse connue c'est une erreur, jamais
   devinée) ;
 - la copie cachée est scellée comme le reste (objet, to/cc, pièces) : ajoutée, retirée ou changée après la confirmation, l'envoi est
-  refusé (`preflight_destinataires_differents`) ; elle passe la même liste noire, les mêmes alertes de domaine, les mêmes règles de
+  refusé (`preflight_recipients_different`) ; elle passe la même liste noire, les mêmes alertes de domaine, les mêmes règles de
   mode et la même qualification que `--to` et `--cc` ; Microsoft 365 (`bccRecipients`), Gmail (en-tête `Bcc` du brouillon) et
   IMAP (enveloppe SMTP seulement, jamais dans le mail remis) la savent ; tout autre connecteur la refuse (`blind_copy`) ;
 - le pre-flight affiche la liste EXACTE (`mail.partiront_a`) ; un destinataire **hors du domaine du titulaire** est un avertissement
   (`recipient_warnings`), pas un blocage ; la liste noire `[mail] jamais_ecrire` (assistant.ini, adresses ou domaines,
-  vide par défaut) est un refus dur (`destinataire_interdit`) au pre-flight, à la confirmation, à l'envoi et dans le connecteur ;
+  vide par défaut) est un refus dur (`recipient_forbidden`) au pre-flight, à la confirmation, à l'envoi et dans le connecteur ;
 - **le brouillon Graph est relu avant `send`** (destinataires, puis pièces) et comparé à la déclaration (adresses normalisées, casse
   ignorée) : tout écart (en trop, en moins, copie cachée) ou relecture impossible = AUCUN envoi, brouillon supprimé, réservation
-  libérée, refus `destinataires_ecart` (les deux listes) ou `pieces_ecart`.
+  libérée, refus `recipients_mismatch` (les deux listes) ou `attachments_mismatch`.
 
 **Liaison à la confirmation** : `preflight confirm` lie le texte, l'objet (`--subject`, modifiable y compris sur une réponse),
 les listes to/cc et les pièces (nom, taille, sha256 relu à cet instant) ; changer l'un d'eux ensuite est refusé
-(`preflight_texte_different`, `preflight_objet_different`, `preflight_destinataires_differents`, `preflight_pieces_differentes`, y compris
+(`preflight_text_different`, `preflight_subject_different`, `preflight_recipients_different`, `preflight_attachments_different`, y compris
 un fichier dont le contenu change à chemin identique). Texte en **Markdown simple** (paragraphes, listes `- `, `**gras**`, `*italique*`,
 `[texte](http…)`), converti en HTML échappé (`<script>` neutralisé, seuls http, https et mailto font un lien). **Marque : jamais sur un mail** : le mode est toujours `ninja`, quelle que soit la règle ou le mandat ; la marque « 🤖 Assistant »
 ne vaut que pour Teams. Seule la marque change, le mode d'envoi reste celui de la matrice ; `computed_mark` le dit.
@@ -1124,7 +1124,7 @@ ne vaut que pour Teams. Seule la marque change, le mode d'envoi reste celui de l
 `--inline graphe.png=/chemin/du/graphe.png` (répétable) à `preflight open` (ou `preflight confirm`) et à la commande `mail`. Le corps part
 en HTML, le repère remplacé par `<img src="cid:…">`. Microsoft 365 : une `fileAttachment` en ligne (`isInline`, `contentId`) sur le même
 brouillon, relu avant l'envoi. Gmail : une partie `multipart/related` (le HTML et l'image, `Content-ID`, disposition `inline`), relue dans le
-brouillon. **Refus avant tout appel** (`image_refusee`) : un repère sans son `--inline`, un `--inline` sans son repère, un `NOM=CHEMIN` mal
+brouillon. **Refus avant tout appel** (`inline_image_refused`) : un repère sans son `--inline`, un `--inline` sans son repère, un `NOM=CHEMIN` mal
 formé, un nom donné deux fois. **PNG, JPEG et GIF seulement**, reconnus à leurs premiers octets (pas à l'extension), **3 Mo au plus par
 image** ; les contrôles de chemin des pièces jointes s'appliquent aussi. Un autre connecteur refuse une image dans le corps. **Scellé** : la
 confirmation lie chaque image (nom, taille, sha256, `cid`) dans `mail_sha256`, à côté de l'empreinte du texte ; une image changée après
@@ -1135,7 +1135,7 @@ validation est refusée à l'envoi. Sans image, l'empreinte est celle d'avant. L
 (répétable), à `preflight open --action message` (ou `preflight confirm`) et à `send` (chat à deux, chat de groupe, réponse à un message,
 premier message par `--person`). Graph : le corps du message est en HTML et chaque image part dans `hostedContents` du même
 `POST /chats/{id}/messages` (`@microsoft.graph.temporaryId` `1`, `2`…, `contentBytes` en base64, `contentType`), appelée au repère par
-`<img src="../hostedContents/N/$value">`. Pas de OneDrive. **Mêmes contrôles qu'un mail** : refus avant tout appel (`image_refusee`) d'un
+`<img src="../hostedContents/N/$value">`. Pas de OneDrive. **Mêmes contrôles qu'un mail** : refus avant tout appel (`inline_image_refused`) d'un
 repère sans son `--inline` ou l'inverse ; PNG, JPEG et GIF seulement, à leurs premiers octets, 3 Mo au plus chacune ; les contrôles de chemin
 des pièces jointes s'appliquent. Un autre connecteur que Microsoft 365 refuse une image dans un message Teams. **Scellé** : `preflight confirm`
 relit chaque image et lie son nom, sa taille et son sha256 à la confirmation (colonne `pieces_jointes`) ; à `send`, une image ajoutée, retirée
@@ -1150,7 +1150,7 @@ pièce (Graph) et 150 Mo au total, au-delà refus « à joindre à la main » ; 
 (`avertissement_pieces`) au-delà de 20 Mo au total, car la limite d'envoi du tenant (souvent 25 à 35 Mo) ou la boîte du destinataire peut
 refuser le mail. Garde-fous inchangés : sha256 lié à la confirmation, brouillon relu (noms, tailles) avant l'envoi, aucun envoi sur écart ;
 refus dur
-`piece_interdite` sous `~/.config`, `~/.ssh`, `~/.gnupg`, `~/.local/state/m365*`, `~/.local/state/assistant`, pour un nom évoquant un secret
+`attachment_forbidden` sous `~/.config`, `~/.ssh`, `~/.gnupg`, `~/.local/state/m365*`, `~/.local/state/assistant`, pour un nom évoquant un secret
 (`token`, `.env`, `id_rsa`, `*.key`, `*.pem`, `credentials`…) et pour les extensions de `[mail] extensions_interdites` (exécutables). Une archive
 chiffrée n'est pas détectée.
 
@@ -1294,7 +1294,7 @@ plafond_heure = 20      ; modes notes et commande : écritures au plus par heure
 | Réveil de l'agent (collecte) | action `wake` du pont | une ligne « 🤖 Assistant » dans le chat de notes | `commande_reveil … "<ligne de réveil>"` |
 | Proposition (`propose`) | aucune carte posée (`bridge: null`) : l'agent demande au titulaire sur son propre canal puis consigne la réponse avec `proposal decide` | idem | idem |
 | Compte rendu d'un envoi automatique | action `post` du pont, au fil du titulaire | dans le chat de notes | relayé dans la réponse de l'envoi (`report.relay: true`, `report.text`) ; aucun chat n'est tenté |
-| Parole du titulaire | « fil N msg M » ou « notes <id> » | « notes <id> » seulement ; « fil N msg M » refusé (`parole_hors_mode`) | « notes <id> » seulement |
+| Parole du titulaire | « fil N msg M » ou « notes <id> » | « notes <id> » seulement ; « fil N msg M » refusé (`approval_outside_mode`) | « notes <id> » seulement |
 | `route`, `repo …`, `routing coverage`, `topic repo` | disponibles | disponibles | disponibles |
 | Réglages `[bridge]` | exigés | non exigés | non exigés |
 
