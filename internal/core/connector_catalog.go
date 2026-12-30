@@ -15,6 +15,7 @@ const (
 	StateGmail  ConnectorStateKind = "gmail"
 	StateLark   ConnectorStateKind = "lark"
 	StateIMAP   ConnectorStateKind = "imap"
+	StateJMAP   ConnectorStateKind = "jmap"
 	StateSMS    ConnectorStateKind = "sms"
 	StateBridge ConnectorStateKind = "bridge"
 )
@@ -74,6 +75,9 @@ var ConnectorCatalog = []ConnectorDescriptor{
 			"FROM_EMAIL", "IMAP_AUTHSERV_ID", "IMAP_CA_CERT", "SMTP_CA_CERT", "ENVOI",
 		},
 		SendClosedKey: "msg.imap_connecteur.draft_mode"},
+	{Name: "jmap", Mails: true, Tools: sameTool("jmap"), Label: "JMAP (Fastmail)", State: StateJMAP, InVault: true, Marks: []MarkKind{MarkFlag},
+		AppKeys:       []string{"JMAP_TOKEN", "JMAP_SESSION_URL", "FROM_EMAIL", "ENVOI"},
+		SendClosedKey: "msg.jmap.draft_mode"},
 	{Name: "sms_gateway", Tools: sameTool("sms_gateway"), Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 1600, Label: "SMS gateway", State: StateSMS, Chats: true, ChatPrefix: "sms", InVault: true,
 		AppKeys:       []string{"SMS_GATEWAY_URL", "SMS_GATEWAY_USER", "SMS_GATEWAY_PASSWORD", "SMS_GATEWAY_PHONE", "ENVOI"},
 		SendClosedKey: "msg.sms_gateway.send_disabled"},

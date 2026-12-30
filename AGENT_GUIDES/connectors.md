@@ -13,6 +13,7 @@ A test keeps this table equal to the connector table of the code.
 | `m365` | Graph | [Install guide](../docs/guides/INSTALL.md), [Graph gotchas](../docs/reference/GRAPH_GOTCHAS.md) |
 | `gmail` | Gmail | [Gmail](../docs/guides/GMAIL_CONNECTOR.md) |
 | `imap` | IMAP/SMTP | [IMAP and SMTP](../docs/guides/IMAP_CONNECTOR.md) |
+| `jmap` | JMAP (Fastmail) | [JMAP (Fastmail)](../docs/guides/JMAP_CONNECTOR.md) |
 | `sms_gateway` | SMS gateway | [SMS](../docs/guides/SMS_CONNECTOR.md) |
 | `whatsapp` | WhatsApp (GOWA) | [WhatsApp](../docs/guides/WHATSAPP_CONNECTOR.md) |
 | `gmessages` | Google Messages | [Google Messages](../docs/guides/GMESSAGES_CONNECTOR.md) |

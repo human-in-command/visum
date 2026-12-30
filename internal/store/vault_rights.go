@@ -188,6 +188,16 @@ func (d *DB) appRights(ctx context.Context, provider string, tr *core.Translator
 		}
 		valid := true
 		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+	case "jmap":
+		if !present || strings.TrimSpace(settings["JMAP_TOKEN"]) == "" {
+			return fail(tr.M("msg.jmap.settings_missing", core.StringParam("cles", "JMAP_TOKEN")))
+		}
+		scopes := []string{"jmap:read", "jmap:drafts"}
+		if direct {
+			scopes = append(scopes, "jmap:send")
+		}
+		valid := true
+		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
 	case "sms_gateway":
 		required := []string{"SMS_GATEWAY_URL", "SMS_GATEWAY_USER", "SMS_GATEWAY_PASSWORD"}
 		missing := missingSettings(settings, present, required)
@@ -246,7 +256,7 @@ func (d *DB) ConnectorRights(ctx context.Context, provider string, now time.Time
 		return ConnectorRights{Valid: &valid, Scopes: []string{}}, false
 	case core.StateM365, core.StateGmail, core.StateLark:
 		return d.tokenRights(ctx, provider, now, tr, loc)
-	case core.StateIMAP, core.StateSMS, core.StateBridge:
+	case core.StateIMAP, core.StateSMS, core.StateBridge, core.StateJMAP:
 		return d.appRights(ctx, provider, tr)
 	default:
 		return rightsUnreadable(tr, "ErreurUsage")

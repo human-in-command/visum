@@ -100,6 +100,8 @@ func (d *DB) ConnectionState(ctx context.Context, provider, account, defaultCoun
 		return d.larkConnectionState(ctx, account, now, tr, loc)
 	case core.StateIMAP:
 		return d.imapConnectionState(ctx, account, tr)
+	case core.StateJMAP:
+		return d.jmapConnectionState(ctx, account, checkURL, tr)
 	case core.StateSMS:
 		return d.smsConnectionState(ctx, account, defaultCountryCode, checkURL, tr)
 	case core.StateBridge:
@@ -236,6 +238,50 @@ func (d *DB) imapConnectionState(ctx context.Context, account string, tr *core.T
 	res.Connected = true
 	res.Scopes = scopes
 	res.Account = strings.ToLower(fromEmail)
+	res.Send = send
+	return res, nil
+}
+
+func (d *DB) jmapConnectionState(ctx context.Context, account string, checkURL func(string) error,
+	tr *core.Translator) (*ConnectionStateResult, error) {
+	appRaw, err := NewVault(d, account).Read(ctx, "jmap", "app")
+	if err != nil {
+		return nil, err
+	}
+	dbPath, err := d.DatabaseListPath(ctx)
+	if err != nil {
+		return nil, err
+	}
+	settings, present := normalizeAppSettings(appRaw)
+	res := &ConnectionStateResult{
+		Provider: "jmap",
+		Kind:     "jmap",
+		Scopes:   []string{},
+		StoredIn: dbPath,
+		Settings: MaskedKeys(appRaw),
+	}
+	if !present || strings.TrimSpace(settings["JMAP_TOKEN"]) == "" {
+		msg := tr.M("msg.jmap.settings_missing", core.StringParam("cles", "JMAP_TOKEN")) //nolint:misspell // locale parameter name
+		res.Err = &msg
+		return res, nil
+	}
+	if rawURL := strings.TrimSpace(settings["JMAP_SESSION_URL"]); rawURL != "" {
+		if !validateConnectionURL(res, checkURL, rawURL) {
+			return res, nil
+		}
+	}
+	send := strings.ToLower(strings.TrimSpace(settings["ENVOI"]))
+	if send == "" {
+		send = "brouillon" //nolint:misspell // stored internal send mode, shared with Python
+	}
+	scopes := []string{"jmap:read", "jmap:drafts"}
+	if send == "direct" {
+		scopes = append(scopes, "jmap:send")
+	}
+	res.Valid = true
+	res.Connected = true
+	res.Scopes = scopes
+	res.Account = strings.ToLower(strings.TrimSpace(settings["FROM_EMAIL"]))
 	res.Send = send
 	return res, nil
 }
