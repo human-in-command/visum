@@ -17,6 +17,8 @@ type BridgeApprovalRequest struct {
 	Thread  int64
 	Message int64
 	Now     string
+
+	RequireChannel bool
 	// Asked only when the bridge must be read: a missing setting is its failure.
 	ExpectedAuthor func() (string, error)
 	Read           func(ctx context.Context) (*core.BridgeMessage, error)
@@ -40,7 +42,7 @@ func (d *DB) CheckBridgeApproval(ctx context.Context, req BridgeApprovalRequest)
 	if err != nil {
 		return ApprovalRecord{}, err
 	}
-	check := core.VerifyBridgeApproval(message, strconv.FormatInt(req.Thread, 10), author)
+	check := core.VerifyBridgeApprovalStrict(message, strconv.FormatInt(req.Thread, 10), author, req.RequireChannel)
 	if check.Status == core.ApprovalStatusVerified {
 		if err := d.RequireBridgeDesignations(ctx, req, message); err != nil {
 			return ApprovalRecord{}, err
@@ -79,7 +81,7 @@ func (d *DB) CheckBridgeApprovalDryRun(ctx context.Context, req BridgeApprovalRe
 	if err != nil {
 		return ApprovalRecord{}, err
 	}
-	check := core.VerifyBridgeApproval(message, strconv.FormatInt(req.Thread, 10), author)
+	check := core.VerifyBridgeApprovalStrict(message, strconv.FormatInt(req.Thread, 10), author, req.RequireChannel)
 	if check.Status == core.ApprovalStatusVerified {
 		if err := d.RequireBridgeDesignations(ctx, req, message); err != nil {
 			return ApprovalRecord{}, err

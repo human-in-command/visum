@@ -8,13 +8,18 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
 )
 
 const wakeLogMaxBytes = 5 << 20
+
+var callerEnvNames = []string{"VISUM_CLIENT_KEY", "VISUM_SERVED_BY_SOCKET", "VISUM_SERVED_PEER_UID"}
 
 var errWakeLock = errors.New("cannot take the wake lock")
 
@@ -33,6 +38,11 @@ func (h *WakeHost) LogPath() string { return filepath.Join(h.dir, "wake"+h.suffi
 func (h *WakeHost) runPath() string { return filepath.Join(h.dir, "wake-run"+h.suffix+".json") }
 
 func (h *WakeHost) Exclusive(fn func() error) error {
+	if h.dir != "" && h.dir != "." {
+		if err := os.MkdirAll(h.dir, 0o700); err != nil {
+			return fmt.Errorf("%w in %s: %w", errWakeLock, h.dir, err)
+		}
+	}
 	lock := NewFileLock(filepath.Join(h.dir, "wake-run"+h.suffix+".lock"), true)
 	if !lock.Acquire() {
 		return fmt.Errorf("%w in %s", errWakeLock, h.dir)
@@ -74,7 +84,7 @@ func (h *WakeHost) Start(argv []string) (core.WakeRun, error) {
 	defer func() { _ = log.Close() }()
 	now := time.Now().UTC().Format(time.RFC3339)
 	_, _ = fmt.Fprintf(log, "--- %s %q\n", now, argv)
-	pid, scope, err := startDetached(argv, log)
+	pid, scope, err := startDetached(argv, h.env(os.Environ()), log)
 	if err != nil {
 		_, _ = fmt.Fprintf(log, "--- not started: %v\n", err)
 		return core.WakeRun{}, err
@@ -82,6 +92,22 @@ func (h *WakeHost) Start(argv []string) (core.WakeRun, error) {
 	// A process already gone has no identity: the marker then holds no run.
 	identity, _ := processIdentity(pid)
 	return core.WakeRun{PID: pid, Identity: identity, StartedAt: now, Scope: scope}, nil
+}
+
+func KeyWakeEnv(environ []string) []string {
+	return slices.DeleteFunc(slices.Clone(environ), func(entry string) bool {
+		name, _, _ := strings.Cut(entry, "=")
+		return slices.ContainsFunc(callerEnvNames, func(n string) bool {
+			return n == name || runtime.GOOS == "windows" && strings.EqualFold(n, name)
+		})
+	})
+}
+
+func (h *WakeHost) env(environ []string) []string {
+	if h.suffix == "" {
+		return nil
+	}
+	return KeyWakeEnv(environ)
 }
 
 func (h *WakeHost) openLog() (*os.File, error) {

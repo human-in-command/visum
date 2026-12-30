@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -128,7 +129,10 @@ func tellHealthAlert(ctx context.Context, rt runtimeConfig, c healthCheck, items
 	text := core.HealthAlertText(items, rt.tr)
 	conf := rt.conf
 	var notes core.NotesSender
-	host := platform.NewWakeHost(filepath.Dir(c.markPath)) // a database that cannot be read: beside it, as its mark
+	var host core.WakeHost
+	if dir := wakeHostDir(c.markPath); dir != "" {
+		host = platform.NewWakeHost(dir) // a database that cannot be read: beside it, as its mark
+	}
 	if c.readable {
 		conf = c.native.conf
 		host = wakeHost(c.native)
@@ -146,6 +150,21 @@ func tellHealthAlert(ctx context.Context, rt runtimeConfig, c healthCheck, items
 		return alertOutcome{text: text, why: err.Error()}
 	}
 	return alertOutcome{text: text, sent: sent, why: detail}
+}
+
+func wakeHostDir(markPath string) string {
+	path := markPath
+	if path == "" {
+		path = core.WritesLogPath(core.GoSystem(runtime.GOOS), environMap(), platform.HomeDir())
+		if !filepath.IsAbs(path) {
+			return ""
+		}
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return ""
+	}
+	return filepath.Dir(abs)
 }
 
 // An unreadable database's mark is written only once the alert went. A write that fails is a warning: the

@@ -30,7 +30,7 @@ func processIdentity(pid int) (string, bool) {
 // wakeScopePrefix is empty: no service manager kills what a pass leaves behind in another session.
 func wakeScopePrefix() []string { return nil }
 
-func startDetached(argv []string, log *os.File) (int, bool, error) {
-	pid, _, err := startSession(argv, log)
+func startDetached(argv, env []string, log *os.File) (int, bool, error) {
+	pid, _, err := startSession(argv, env, log)
 	return pid, false, err
 }

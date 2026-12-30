@@ -43,17 +43,17 @@ func wakeScopePrefix() []string {
 	return []string{"systemd-run", "--user", "--scope", "--quiet", "--collect", "--"}
 }
 
-func startDetached(argv []string, log *os.File) (int, bool, error) {
+func startDetached(argv, env []string, log *os.File) (int, bool, error) {
 	prefix := wakeScopePrefix()
 	if prefix == nil {
-		pid, _, err := startSession(argv, log)
+		pid, _, err := startSession(argv, env, log)
 		return pid, false, err
 	}
 	prefix, err := probeScope(prefix)
 	if err != nil {
 		return 0, false, err
 	}
-	pid, done, err := startSession(append(prefix, argv...), log)
+	pid, done, err := startSession(append(prefix, argv...), env, log)
 	if err != nil {
 		return 0, false, err
 	}

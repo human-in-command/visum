@@ -353,6 +353,10 @@ func checkBridgeApprovalReadOnly(ctx context.Context, native nativeRead, thread,
 		return core.ApprovalEvidence{Present: true, CheckStatus: cached.CheckStatus, Source: cached.Source},
 			&core.MailApproval{Source: cached.Source, Thread: &th, OwnerThread: ownerThread, AlreadyUsed: used}, nil, nil
 	}
+	owner, err := bridgeSetting(native, "owner_channel", "owner_author")
+	if err != nil {
+		return core.ApprovalEvidence{}, nil, nil, err
+	}
 	expectedAuthor, err := bridgeSetting(native, "owner_author")
 	if err != nil {
 		return core.ApprovalEvidence{}, nil, nil, err
@@ -365,7 +369,8 @@ func checkBridgeApprovalReadOnly(ctx context.Context, native nativeRead, thread,
 		}
 		return core.ApprovalEvidence{}, nil, nil, err
 	}
-	check := core.VerifyBridgeApproval(msg, strconv.FormatInt(thread, 10), expectedAuthor)
+	_, outside := core.OutsideOwnerThreadWarning(thread, owner, tr)
+	check := core.VerifyBridgeApprovalStrict(msg, strconv.FormatInt(thread, 10), expectedAuthor, outside)
 	if refusal := core.BridgeApprovalRefusal(check, thread, message, expectedAuthor, tr); refusal != nil {
 		var refErr *core.RefusalsError
 		if errors.As(refusal, &refErr) {
