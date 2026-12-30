@@ -83,3 +83,14 @@ func TestWalkRefetchBodiesOverTheConnector(t *testing.T) {
 		t.Errorf("written %+v", written)
 	}
 }
+
+func TestReadMailBodyRefusesAReplyWithoutABody(t *testing.T) {
+	for _, payload := range []string{`{"id":"msg-1"}`, `{"id":"msg-1","body":null}`} {
+		token := stored(time.Hour)
+		provider := &microsoft{answers: []reply{answer(http.StatusOK, payload)}}
+		_, err := openAccount(t, provider, &token, nil).ReadMailBody(context.Background(), "msg-1")
+		if failureOf(t, err).Status != http.StatusOK {
+			t.Errorf("%s: got %+v", payload, err)
+		}
+	}
+}

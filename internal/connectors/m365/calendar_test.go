@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/connectors/contracttest"
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -286,5 +287,29 @@ func TestReadEvent(t *testing.T) {
 		if events, err := opened.ReadEvent(context.Background(), ref, ""); err != nil || len(events) != 0 || len(provider.asked) != asked {
 			t.Errorf("%q: %d events, %d requests, %v", ref, len(events), len(provider.asked)-asked, err)
 		}
+	}
+}
+
+func TestAllDayEventInTheMachineZone(t *testing.T) {
+	machine := time.Local
+	time.Local = time.FixedZone("Local", 3600)
+	t.Cleanup(func() { time.Local = machine })
+	tr, err := core.NewTranslator("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	connector := &Connector{environment: connectors.Environment{Translator: tr}}
+	midnight := time.Date(2026, 1, 15, 0, 0, 0, 0, time.Local)
+
+	t.Setenv("TZ", "Europe/Paris")
+	got, err := connector.eventTime(midnight, true)
+	if err != nil || got != (graphTime{DateTime: "2026-01-15T00:00:00", Zone: "Romance Standard Time"}) {
+		t.Errorf("got %+v, %v", got, err)
+	}
+
+	t.Setenv("TZ", "Nowhere")
+	if _, err := connector.eventTime(midnight, true); err == nil ||
+		!strings.Contains(err.Error(), tr.T("msg.m365_analyse.all_day_no_timezone")) {
+		t.Errorf("got %v", err)
 	}
 }

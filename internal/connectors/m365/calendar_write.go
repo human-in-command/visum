@@ -263,11 +263,11 @@ func (c *Connector) eventTime(at time.Time, allDay bool) (graphTime, error) {
 	if local.Hour() != 0 || local.Minute() != 0 || local.Second() != 0 {
 		return graphTime{}, c.refusal("msg.m365_analyse.all_day_not_midnight", core.StringParam("time", local.Format("15:04")))
 	}
-	name := local.Location().String()
-	switch name {
-	case "Local", "": // the zone of the machine: Go does not tell its name
+	name := ianaZoneName(local.Location())
+	if name == "" {
 		return graphTime{}, c.refusal("msg.m365_analyse.all_day_no_timezone")
-	case "Etc/UTC":
+	}
+	if name == "Etc/UTC" {
 		name = "UTC"
 	}
 	for windows, iana := range windowsZones {

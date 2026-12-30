@@ -60,6 +60,11 @@ func (c *Connector) ReadMailBody(ctx context.Context, messageRef string) (core.M
 	if err != nil {
 		return core.MailBody{}, err
 	}
+	if mail.Body == nil {
+		path, _ := c.mailPath(messageRef)
+		return core.MailBody{}, c.graph.http.UnreadableReply(
+			connectors.Request{Method: http.MethodGet, URL: graphRoot + path + "?$select=id,body"}, http.StatusOK)
+	}
 	return core.MailBody{ContentType: mail.Body.ContentType, Content: mail.Body.Content}, nil
 }
 

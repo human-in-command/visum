@@ -30,7 +30,7 @@ var commentCeilings = map[string]int{
 	"internal/connectors/imap":                     53,
 	"internal/connectors/jmap":                     11,
 	"internal/connectors/lark":                     14,
-	"internal/connectors/m365":                     208,
+	"internal/connectors/m365":                     207,
 	"internal/connectors/mattermost":               9,
 	"internal/connectors/notifier":                 15,
 	"internal/connectors/router":                   12,
