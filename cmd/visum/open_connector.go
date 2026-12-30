@@ -17,6 +17,7 @@ import (
 	"github.com/human-in-command/visum/internal/connectors/lark"
 	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/connectors/mattermost"
+	"github.com/human-in-command/visum/internal/connectors/slack"
 	"github.com/human-in-command/visum/internal/connectors/smsgateway"
 	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
@@ -28,7 +29,7 @@ import (
 func newConnectorRegistry(tr *core.Translator, trial bool) (*connectors.Registry, error) {
 	registry := connectors.NewRegistry()
 	for _, register := range []func(*connectors.Registry, *core.Translator) error{
-		bluesky.Register, caldav.Register, demo.Register, gmail.Register, gmessages.Register, imap.Register, jmap.Register, lark.Register, m365.Register, mattermost.Register, smsgateway.Register, whatsapp.Register,
+		bluesky.Register, caldav.Register, demo.Register, gmail.Register, gmessages.Register, imap.Register, jmap.Register, lark.Register, m365.Register, mattermost.Register, slack.Register, smsgateway.Register, whatsapp.Register,
 	} {
 		if err := register(registry, tr); err != nil {
 			return nil, err

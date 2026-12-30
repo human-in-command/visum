@@ -71,7 +71,7 @@ func TestReadEnvText(t *testing.T) {
 func TestVaultUnknownKeyRefused(t *testing.T) {
 	db := openTestDB(t)
 	v := NewVault(db, "")
-	for _, key := range [][2]string{{"slack", "jeton"}, {"m365", "password"}} {
+	for _, key := range [][2]string{{"bogus", "jeton"}, {"m365", "password"}} {
 		if _, err := v.Read(context.Background(), key[0], key[1]); !errors.Is(err, ErrVaultUnknownKey) {
 			t.Fatalf("got %v", err)
 		}

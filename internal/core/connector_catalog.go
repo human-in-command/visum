@@ -21,6 +21,7 @@ const (
 	StateBridge     ConnectorStateKind = "bridge"
 	StateMattermost ConnectorStateKind = "mattermost"
 	StateBluesky    ConnectorStateKind = "bluesky"
+	StateSlack      ConnectorStateKind = "slack"
 )
 
 // The names are stored values: never rename them.
@@ -104,6 +105,9 @@ var ConnectorCatalog = []ConnectorDescriptor{
 	{Name: "bluesky", Tools: sameTool("bluesky"), ReadBack: true, Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 1000, Label: "Bluesky", State: StateBluesky, Chats: true, ChatPrefix: "bsky", SocialNetwork: true, InVault: true,
 		AppKeys:       []string{"BLUESKY_HANDLE", "BLUESKY_APP_PASSWORD", "BLUESKY_PDS_URL", "ENVOI"},
 		SendClosedKey: "msg.bluesky.send_disabled"},
+	{Name: "slack", Tools: sameTool("slack"), ReadBack: true, Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 4000, Label: "Slack", State: StateSlack, Chats: true, ChatPrefix: "sl", Mentions: true, InVault: true,
+		AppKeys:       []string{"SLACK_TOKEN", "SLACK_API_URL", "ENVOI"},
+		SendClosedKey: "msg.slack.send_disabled"},
 	{Name: "demo", Tools: sameTool("demo"), Marks: []MarkKind{MarkFlag}, ReactionNames: true, Label: "demo", State: StateDemo, Chats: true, CanCreateGroup: true},
 }
 

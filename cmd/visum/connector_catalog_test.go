@@ -42,7 +42,7 @@ func TestCatalogDescriptorsAreComplete(t *testing.T) {
 			t.Errorf("connector %q: core.ConnectorCatalog has no Label", d.Name)
 		}
 		switch d.State {
-		case core.StateDemo, core.StateM365, core.StateGmail, core.StateLark, core.StateIMAP, core.StateJMAP, core.StateCalDAV, core.StateSMS, core.StateBridge, core.StateMattermost, core.StateBluesky:
+		case core.StateDemo, core.StateM365, core.StateGmail, core.StateLark, core.StateIMAP, core.StateJMAP, core.StateCalDAV, core.StateSMS, core.StateBridge, core.StateMattermost, core.StateBluesky, core.StateSlack:
 		default:
 			t.Errorf("connector %q: core.ConnectorCatalog State %q is not one the connection state and the rights dispatch on", d.Name, d.State)
 		}
@@ -102,13 +102,13 @@ var handWritten = []struct {
 	states               []core.ConnectorStateKind
 }{
 	{"../../internal/store/vault_rights.go", "appRights", "appRights (store.ConnectorRights)",
-		[]core.ConnectorStateKind{core.StateIMAP, core.StateJMAP, core.StateCalDAV, core.StateSMS, core.StateBridge, core.StateMattermost, core.StateBluesky}},
+		[]core.ConnectorStateKind{core.StateIMAP, core.StateJMAP, core.StateCalDAV, core.StateSMS, core.StateBridge, core.StateMattermost, core.StateBluesky, core.StateSlack}},
 	{"../../internal/store/vault_connection.go", "bridgeConnectionState", "bridgeConnectionState (store.ConnectionState)",
 		[]core.ConnectorStateKind{core.StateBridge}},
 	{"connection.go", "renderConnectionState", "renderConnectionState (visum connection)",
-		[]core.ConnectorStateKind{core.StateDemo, core.StateM365, core.StateGmail, core.StateLark, core.StateIMAP, core.StateJMAP, core.StateCalDAV, core.StateSMS, core.StateMattermost, core.StateBluesky}},
+		[]core.ConnectorStateKind{core.StateDemo, core.StateM365, core.StateGmail, core.StateLark, core.StateIMAP, core.StateJMAP, core.StateCalDAV, core.StateSMS, core.StateMattermost, core.StateBluesky, core.StateSlack}},
 	{"connection.go", "settingsConnectionRights", "settingsConnectionRights (visum connection)",
-		[]core.ConnectorStateKind{core.StateIMAP, core.StateJMAP, core.StateCalDAV, core.StateSMS, core.StateMattermost, core.StateBluesky}},
+		[]core.ConnectorStateKind{core.StateIMAP, core.StateJMAP, core.StateCalDAV, core.StateSMS, core.StateMattermost, core.StateBluesky, core.StateSlack}},
 }
 
 func TestHandWrittenSwitchesNameTheirConnectors(t *testing.T) {
@@ -141,7 +141,7 @@ func TestLocalesCarryTheConnectorKeys(t *testing.T) {
 		}
 		for _, d := range core.ConnectorCatalog {
 			wanted := []string{d.SendClosedKey}
-			if d.State == core.StateSMS || d.State == core.StateBridge || d.State == core.StateLark || d.State == core.StateJMAP || d.State == core.StateCalDAV || d.State == core.StateMattermost || d.State == core.StateBluesky {
+			if d.State == core.StateSMS || d.State == core.StateBridge || d.State == core.StateLark || d.State == core.StateJMAP || d.State == core.StateCalDAV || d.State == core.StateMattermost || d.State == core.StateBluesky || d.State == core.StateSlack {
 				wanted = append(wanted, "msg."+d.Name+".settings_missing")
 			}
 			for _, key := range wanted {
@@ -157,7 +157,7 @@ func TestLocalesCarryTheConnectorKeys(t *testing.T) {
 }
 
 var readBackPackages = map[string]string{"m365": "m365", "imap": "imap", "jmap": "jmap", "caldav": "caldav", "whatsapp": "whatsapp", "gmessages": "gmessages",
-	"sms_gateway": "smsgateway", "gmail": "gmail", "lark": "lark", "mattermost": "mattermost", "bluesky": "bluesky", "demo": "demo"}
+	"sms_gateway": "smsgateway", "gmail": "gmail", "lark": "lark", "mattermost": "mattermost", "bluesky": "bluesky", "slack": "slack", "demo": "demo"}
 
 func TestReadBackMatchesTheHistoryPorts(t *testing.T) {
 	port := regexp.MustCompile(`func \([^)]*\) PageHistory(Chat|Window)\(`)

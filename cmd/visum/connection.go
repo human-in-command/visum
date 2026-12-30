@@ -408,7 +408,7 @@ func renderConnectionState(res *store.ConnectionStateResult) core.Value {
 		obj.Set("envoi", core.StringValue(res.Send))
 		obj.Set("reglages", stringListValue(res.Settings)) //nolint:misspell // internal key, translated at the boundary
 		return core.ObjectValue(obj)
-	case "imap", "jmap", "caldav", "mattermost", "bluesky":
+	case "imap", "jmap", "caldav", "mattermost", "bluesky", "slack":
 		return objectOf(
 			fld("connecte", core.BoolValue(res.Connected)),
 			fld("droits", core.ObjectValue(settingsConnectionRights(res))),
@@ -458,6 +458,8 @@ func settingsConnectionRights(res *store.ConnectionStateResult) core.OrderedObje
 	case "mattermost":
 		rights.Set("envoi", core.StringValue(res.Send))
 	case "bluesky":
+		rights.Set("envoi", core.StringValue(res.Send))
+	case "slack":
 		rights.Set("envoi", core.StringValue(res.Send))
 	case "sms_gateway":
 		rights.Set("envoi", core.StringValue(res.Send))

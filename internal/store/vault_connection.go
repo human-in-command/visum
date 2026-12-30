@@ -114,6 +114,8 @@ func (d *DB) ConnectionState(ctx context.Context, provider, account, defaultCoun
 		return d.mattermostConnectionState(ctx, account, checkURL, tr)
 	case core.StateBluesky:
 		return d.blueskyConnectionState(ctx, account, checkURL, tr)
+	case core.StateSlack:
+		return d.slackConnectionState(ctx, account, checkURL, tr)
 	default:
 		return nil, fmt.Errorf("unsupported connector %q", provider)
 	}

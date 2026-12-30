@@ -18,7 +18,7 @@ func testTranslator(t *testing.T) *Translator {
 }
 
 func TestVaultListsAndAppKeys(t *testing.T) {
-	if !IsKnownVaultProvider("m365") || IsKnownVaultProvider("slack") {
+	if !IsKnownVaultProvider("m365") || !IsKnownVaultProvider("slack") || IsKnownVaultProvider("bogus") {
 		t.Fatal("IsKnownVaultProvider mismatch")
 	}
 	if !IsKnownVaultNature("jeton") || !IsKnownVaultNature("app") || IsKnownVaultNature("password") {

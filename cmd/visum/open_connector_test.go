@@ -26,7 +26,7 @@ func testRegistry(t *testing.T, trial bool) *connectors.Registry {
 
 func TestConnectorRegistryNames(t *testing.T) {
 	registry := testRegistry(t, false)
-	want := []string{"bluesky", "caldav", "demo", "gmail", "gmessages", "imap", "jmap", "lark", m365.Name, "mattermost", smsgateway.Name, "whatsapp"}
+	want := []string{"bluesky", "caldav", "demo", "gmail", "gmessages", "imap", "jmap", "lark", m365.Name, "mattermost", "slack", smsgateway.Name, "whatsapp"}
 	if got := registry.Names(); !slices.Equal(got, want) {
 		t.Fatalf("ported connectors = %v, want %v", got, want)
 	}
@@ -55,6 +55,7 @@ func TestConnectorSupportsChatsPredicate(t *testing.T) {
 	}
 	for provider, want := range map[string]bool{
 		"bluesky":       true,
+		"slack":         true,
 		"caldav":        false,
 		"gmail":         false,
 		imap.Name:       false,

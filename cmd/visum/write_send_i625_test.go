@@ -15,13 +15,14 @@ import (
 	"github.com/human-in-command/visum/internal/connectors/lark"
 	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/connectors/mattermost"
+	"github.com/human-in-command/visum/internal/connectors/slack"
 	"github.com/human-in-command/visum/internal/connectors/smsgateway"
 	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
 )
 
 func TestRoutedSendConnectorsMatchPythonSendByChannel(t *testing.T) {
-	want := []string{bluesky.Name, gmessages.Name, lark.Name, mattermost.Name, smsgateway.Name, whatsapp.Name}
+	want := []string{bluesky.Name, gmessages.Name, lark.Name, mattermost.Name, slack.Name, smsgateway.Name, whatsapp.Name}
 	if !slices.Equal(routedSendConnectors, want) {
 		t.Fatalf("routedSendConnectors = %v, want %v", routedSendConnectors, want)
 	}
