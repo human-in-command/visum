@@ -341,11 +341,11 @@ func parseDateUTC(raw string, fallback time.Time) string {
 
 // Only the authserv-id's Authentication-Results decide DMARC; "" when none is named.
 func ParseMessage(ref string, raw []byte, flags, ownerAddrs []string, authServID string, fallbackNow time.Time) (core.SourceMessage, error) {
-	return parseMessage(ref, raw, flags, ownerAddrs, authServID, fallbackNow, false)
+	return parseMessage(ref, raw, flags, ownerAddrs, authServID, fallbackNow, false, false)
 }
 
 func parseMessage(ref string, raw []byte, flags, ownerAddrs []string, authServID string, fallbackNow time.Time,
-	cut bool) (core.SourceMessage, error) {
+	cut, inSentFolder bool) (core.SourceMessage, error) {
 	msg, err := mail.ReadMessage(bytes.NewReader(raw))
 	if err != nil {
 		return core.SourceMessage{}, fmt.Errorf("read rfc5322 message: %w", err)
@@ -360,10 +360,10 @@ func parseMessage(ref string, raw []byte, flags, ownerAddrs []string, authServID
 	if len(fromList) > 0 {
 		authorName, authorMail = fromList[0].Name, fromList[0].Mail
 	}
-	fromOwner := false
+	ownerAuthor := false
 	for _, owner := range ownerAddrs {
 		if addr := strings.TrimSpace(strings.ToLower(owner)); addr != "" && addr == authorMail {
-			fromOwner = true
+			ownerAuthor = true
 			break
 		}
 	}
@@ -387,7 +387,7 @@ func parseMessage(ref string, raw []byte, flags, ownerAddrs []string, authServID
 	convRef := ThreadRef(msg.Header, subject)
 	messageID := strings.TrimSpace(msg.Header.Get("Message-ID"))
 	replyTo := strings.TrimSpace(msg.Header.Get("In-Reply-To"))
-	facts := mailFacts(msg.Header, flags, fromOwner, extracted.meetingType != "", authServID)
+	facts, fromOwner := mailFacts(msg.Header, flags, ownerAuthor, inSentFolder, extracted.meetingType != "", authServID)
 
 	return core.SourceMessage{
 		ChannelRef:        convRef,

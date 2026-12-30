@@ -1280,9 +1280,14 @@ register a known conversation (e.g. the owner's notes chat, by its external id)
  type flag="--type" kind=2 variadic=false optional=false required=true
  title flag="--title" kind=2 variadic=false optional=false required=false
  system flag="--system" kind=2 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
 {
  "type": "object",
  "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said it (required with --type notes)"
+  },
   "ref": {
    "type": "string",
    "description": "external reference of the channel"
@@ -3817,6 +3822,7 @@ person_merge: visum person merge [person merge]
 transfer everything from the absorbed person to the kept one, archive the absorbed person (--dry-run = dry run)
  dry-run flag="--dry-run" kind=0 variadic=false optional=false required=false
  force-nature flag="--force-nature" kind=0 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
  keep flag="" kind=2 variadic=false optional=false required=true
  absorbed flag="" kind=2 variadic=false optional=false required=true
 {
@@ -3825,6 +3831,10 @@ transfer everything from the absorbed person to the kept one, archive the absorb
   "absorbed": {
    "type": "string",
    "description": "person absorbed (archived)"
+  },
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said it (required when a mode or a mandate covers either person)"
   },
   "dry-run": {
    "type": "boolean",

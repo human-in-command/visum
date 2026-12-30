@@ -20,6 +20,7 @@ func channelSetDecl() verbDecl {
 				{flag: "--type", dest: "type", kind: optChoice, choices: store.ChannelTypes, required: true, help: "arg.channel set.type"},
 				{flag: "--title", dest: "titre", kind: optText, help: "arg.channel set.title"},      //nolint:misspell // internal dest name
 				{flag: "--system", dest: "systeme", kind: optText, help: "arg.canal poser.systeme"}, //nolint:misspell // internal dest name
+				approvalOptionAs(false, "arg.channel set.approval"),
 			},
 		},
 		native: channelSetVerb,
@@ -51,9 +52,14 @@ func channelSetVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		value := v.text("titre")
 		title = &value
 	}
+	paroleID, code, ok := memoryApproval(native, v, internal, v.choice("type") == core.ChannelNotes,
+		wantJSON, stdout, stderr)
+	if !ok {
+		return code
+	}
 	result, err := native.db.ChannelSet(context.Background(), store.ChannelSetInput{
 		System: system, Type: v.choice("type"), Ref: ref, Title: title,
-		By: v.globals.actor,
+		By: v.globals.actor, ParoleID: paroleID,
 	})
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)

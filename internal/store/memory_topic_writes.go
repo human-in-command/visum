@@ -147,7 +147,7 @@ type TopicRepoSetResult struct {
 // A link the owner stated (`dit_titulaire`) is kept against any weaker source.
 func (d *DB) TopicRepoSet(ctx context.Context, in TopicRepoSetInput) (TopicRepoSetResult, error) {
 	var out TopicRepoSetResult
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, in.ParoleID, func(c *sql.Conn) error {
 		sujet, err := topicResolveOnConn(ctx, c, in.TopicRef)
 		if err != nil {
 			return err

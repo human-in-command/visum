@@ -396,7 +396,7 @@ func internalDateUTC(rawMillis string) string {
 	return core.ToUTCISO(time.UnixMilli(ms).UTC())
 }
 
-func parseMessage(raw gmailMessage, ownerAddresses []string, fetch partFetcher) (core.SourceMessage, error) {
+func parseMessage(raw gmailMessage, _ []string, fetch partFetcher) (core.SourceMessage, error) {
 	headers := headerMap(raw.Payload)
 	var author core.SourcePerson
 	if from := parseAddresses(headers["from"]); len(from) > 0 {
@@ -414,8 +414,7 @@ func parseMessage(raw gmailMessage, ownerAddresses []string, fetch partFetcher) 
 	body = wire.TruncateRunes(body, core.SourceBodyMaxRunes)
 	icalUID, meetingType := inlineICal(raw.Payload)
 	facts := mailFacts(raw, meetingType)
-	fromOwner := slices.Contains(raw.LabelIDs, "SENT") ||
-		(author.Mail != "" && slices.Contains(ownerAddresses, author.Mail))
+	fromOwner := slices.Contains(raw.LabelIDs, "SENT")
 
 	return core.SourceMessage{
 		ChannelRef:        cmp.Or(raw.ThreadID, raw.ID),

@@ -27,7 +27,7 @@ func topicSpacesOnConn(ctx context.Context, c *sql.Conn) (map[int64][]string, er
 // No space makes the topic shared again.
 func (d *DB) TopicScopeSet(ctx context.Context, topicID int64, spaceIDs []int64, by string, paroleID int64) (
 	before, after []string, err error) {
-	err = d.tx(ctx, func(c *sql.Conn) error {
+	err = d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		spaces, err := topicSpacesOnConn(ctx, c)
 		if err != nil {
 			return err

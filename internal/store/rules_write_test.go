@@ -52,6 +52,14 @@ func TestMandateWritesCheckTheStoredState(t *testing.T) {
 	if err != nil || state != core.MandateStateRefused {
 		t.Fatalf("state: %q %v", state, err)
 	}
+	history = historyCount(t, db)
+	_, err = db.MandateAddTopics(ctx, id, []int64{1}, "assistant", MandateApproval{})
+	if !errors.As(err, &conflict) || conflict.Current != core.MandateStateRefused {
+		t.Fatalf("topics on a refused mandate: %v", err)
+	}
+	if historyCount(t, db) != history {
+		t.Fatal("a conflicting call wrote")
+	}
 }
 
 func TestMandateWritesUnknownID(t *testing.T) {
@@ -64,5 +72,9 @@ func TestMandateWritesUnknownID(t *testing.T) {
 	if _, err := db.MandateReview(ctx, 999, "review", "assistant", MandateApproval{},
 		mandateFixtureNow); !errors.Is(err, ErrMandateNotFound) {
 		t.Errorf("review: %v", err)
+	}
+	if _, err := db.MandateAddTopics(ctx, 999, []int64{1}, "assistant",
+		MandateApproval{}); !errors.Is(err, ErrMandateNotFound) {
+		t.Errorf("topics: %v", err)
 	}
 }

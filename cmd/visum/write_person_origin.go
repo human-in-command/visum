@@ -113,7 +113,7 @@ func personPlaceVerb(native nativeRead, v *leafValues, internal string, wantJSON
 		}
 		spaceID = id
 	}
-	_, outcome := requireApproval(native, v, internal, textOptPtr(v, "parole"), wantJSON, stdout, stderr) //nolint:misspell // internal dest name
+	approval, outcome := requireApproval(native, v, internal, textOptPtr(v, "parole"), wantJSON, stdout, stderr) //nolint:misspell // internal dest name
 	if outcome != nil {
 		return outcome.code
 	}
@@ -141,6 +141,7 @@ func personPlaceVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
+	native.db.KeepApproval(approval.ID)
 	return succeed(native, internal, objectOf(
 		fld(counted, core.IntValue(int64(placed))),
 		fld("restants", core.IntValue(int64(left))), //nolint:misspell // internal key, translated at the boundary

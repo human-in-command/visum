@@ -124,7 +124,7 @@ func (d *DB) RuleAttach(ctx context.Context, in RuleAttachInput) (RuleAttachResu
 	if err != nil {
 		return out, err
 	}
-	err = d.tx(ctx, func(c *sql.Conn) error {
+	err = d.txKeeping(ctx, in.ParoleID, func(c *sql.Conn) error {
 		var ends, rank any
 		if in.Plan.EndsAt != "" {
 			ends = in.Plan.EndsAt

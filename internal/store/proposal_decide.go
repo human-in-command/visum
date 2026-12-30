@@ -93,7 +93,7 @@ type ProposalDecisionResult struct {
 // One transaction. A proposal that is no longer open writes nothing.
 func (d *DB) DecideProposal(ctx context.Context, in ProposalDecisionInput) (ProposalDecisionResult, error) {
 	var out ProposalDecisionResult
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, in.ApprovalID, func(c *sql.Conn) error {
 		row, err := oneRow(ctx, c, "SELECT * FROM proposition WHERE id=?", in.ProposalID)
 		if err != nil {
 			return err

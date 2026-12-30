@@ -55,7 +55,7 @@ func ruleStatedAtOnConn(ctx context.Context, c *sql.Conn, paroleID int64, now st
 
 // Nothing is deleted: the rule is marked removed.
 func (d *DB) RuleRemove(ctx context.Context, id int64, reason string, paroleID int64, by, now string) error {
-	return d.tx(ctx, func(c *sql.Conn) error {
+	return d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		if _, err := c.ExecContext(ctx, "UPDATE rule SET retiree_le=? WHERE id=?", now, id); err != nil {
 			return fmt.Errorf("remove rule #%d: %w", id, err)
 		}
@@ -67,7 +67,7 @@ func (d *DB) RuleRemove(ctx context.Context, id int64, reason string, paroleID i
 func (d *DB) RuleConfirm(ctx context.Context, id, paroleID int64, by, now string, loc *time.Location,
 	tr *core.Translator) (RuleLine, error) {
 	var out RuleLine
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		stated, err := ruleStatedAtOnConn(ctx, c, paroleID, now)
 		if err != nil {
 			return err
@@ -119,7 +119,7 @@ func (d *DB) RuleAdd(ctx context.Context, in RuleAddInput) (RuleAddResult, error
 	if err != nil {
 		return out, err
 	}
-	err = d.tx(ctx, func(c *sql.Conn) error {
+	err = d.txKeeping(ctx, in.ParoleID, func(c *sql.Conn) error {
 		fields, err := d.ruleAddFieldsOnConn(ctx, c, in, moments)
 		if err != nil {
 			return err

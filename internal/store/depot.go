@@ -439,7 +439,7 @@ func rowText(v any) (string, error) {
 
 // A zero paroleID writes NULL.
 func (d *DB) SetSetting(ctx context.Context, key, value, by string, paroleID int64) error {
-	return d.tx(ctx, func(c *sql.Conn) error {
+	return d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		return d.setSettingOnConn(ctx, c, key, value, by, paroleID)
 	})
 }
@@ -465,7 +465,7 @@ func (d *DB) DeleteSetting(ctx context.Context, key, by string) (bool, error) {
 
 func (d *DB) DeleteSettingWithApproval(ctx context.Context, key, by string, paroleID int64) (bool, error) {
 	removed := false
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		before, err := settingOnConn(ctx, c, key)
 		if err != nil {
 			return err

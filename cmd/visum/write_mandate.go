@@ -256,7 +256,9 @@ func mandateTopicsVerb(native nativeRead, v *leafValues, internal string, wantJS
 	}
 	outside, err := native.db.MandateAddTopics(ctx, id, topicIDs, v.globals.actor, approval)
 	if err != nil {
-		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+		return writeAppFailure(native, internal, mandateWriteError(native, id, err, func(current string) error {
+			return core.MandateStateError(id, current, allowed, native.rt.tr)
+		}), wantJSON, stdout, stderr)
 	}
 	return mandateAnswer(native, internal, id, nil, notesWarning(native, id, approval, outside),
 		wantJSON, stdout, stderr)

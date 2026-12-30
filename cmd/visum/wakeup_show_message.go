@@ -37,12 +37,18 @@ func wakeupShownMessageValue(m store.WakeupShownMessage, native nativeRead) core
 	return core.ObjectValue(obj)
 }
 
+func quotedCutText(quote store.MessageQuoteCut, id int64, native nativeRead) string {
+	words, message := core.IntParam("n", int64(quote.WordsRemoved)), core.IntParam("id", id)
+	if quote.SourceID == 0 {
+		return native.rt.tr.T("msg.services_etat.quoted_unnamed", words, message) //nolint:misspell // internal message key
+	}
+	return native.rt.tr.T("msg.services_etat.quoted", words, core.IntParam("source", quote.SourceID), message) //nolint:misspell // internal message key
+}
+
 func setReadableBody(obj *core.OrderedObject, body *string, quote *store.MessageQuoteCut, id int64, native nativeRead) {
 	obj.Set("corps_texte", nullableTextValue(body)) //nolint:misspell // internal key, translated at the boundary
 	if quote != nil {
-		obj.Set("cite", core.StringValue(native.rt.tr.T("msg.services_etat.quoted", //nolint:misspell // internal key and message key
-			core.IntParam("n", int64(quote.WordsRemoved)), core.IntParam("source", quote.SourceID),
-			core.IntParam("id", id))))
+		obj.Set("cite", core.StringValue(quotedCutText(*quote, id, native))) //nolint:misspell // internal key
 	}
 }
 

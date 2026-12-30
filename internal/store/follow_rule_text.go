@@ -141,7 +141,7 @@ func (d *DB) FollowRefNames(ctx context.Context) (core.FollowRefName, error) {
 func (d *DB) FollowSetPriority(ctx context.Context, id int64, priority *int64,
 	paroleID int64, by, now string) (FollowLine, error) {
 	var out FollowLine
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		row, err := oneRow(ctx, c, "SELECT priorite FROM follow_rule WHERE id=?", id)
 		if err != nil {
 			return err

@@ -173,7 +173,7 @@ type PersonAliasAddResult struct {
 func (d *DB) PersonAliasAdd(ctx context.Context, in PersonAliasAddInput) (PersonAliasAddResult, error) {
 	var out PersonAliasAddResult
 	normalized := core.NormalizeName(in.Alias)
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, in.ParoleID, func(c *sql.Conn) error {
 		existing, err := oneRow(ctx, c,
 			"SELECT id FROM personne_alias WHERE personne_id=? AND alias_normalise=?", in.PersonID, normalized)
 		if err != nil {
@@ -316,7 +316,7 @@ type PersonTopicLinkResult struct {
 
 func (d *DB) PersonTopicLink(ctx context.Context, in PersonTopicLinkInput) (PersonTopicLinkResult, error) {
 	var out PersonTopicLinkResult
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, in.ParoleID, func(c *sql.Conn) error {
 		current, err := oneRow(ctx, c,
 			"SELECT * FROM personne_sujet WHERE personne_id=? AND sujet_id=? AND valide_au IS NULL "+
 				"ORDER BY id DESC LIMIT 1", in.PersonID, in.TopicID)

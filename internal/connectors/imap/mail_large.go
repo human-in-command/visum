@@ -160,7 +160,11 @@ func (a *Adapter) parseFetched(ref string, mail fetchedMail) (core.SourceMessage
 	if len(bytes.TrimSpace(mail.raw)) == 0 {
 		return core.SourceMessage{}, errMailUnreadable
 	}
-	msg, err := parseMessage(ref, mail.raw, mail.flags, []string{a.cfg.fromEmail}, a.cfg.authServID, a.clock.Now(), mail.cut)
+	prefix, _ := SplitRef(ref, a.cfg.imapFolder)
+	folder, _ := SplitFolderVersion(prefix)
+	inSentFolder := a.cfg.imapSent != "" && folder == a.cfg.imapSent
+	msg, err := parseMessage(ref, mail.raw, mail.flags, []string{a.cfg.fromEmail}, a.cfg.authServID, a.clock.Now(),
+		mail.cut, inSentFolder)
 	if err != nil || !mail.cut {
 		return msg, err
 	}

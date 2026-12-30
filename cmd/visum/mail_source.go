@@ -183,13 +183,21 @@ func mailThreadVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
+	return mailThreadAnswer(ctx, native, internal, id, channel.System, read, wantJSON, stdout, stderr)
+}
+
+func mailThreadAnswer(ctx context.Context, native nativeRead, internal string, id int64, system string,
+	read []core.SourceMessage, wantJSON bool, stdout, stderr io.Writer) int {
 	read, sealed, err := unsealedSourceMails(ctx, native, read)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	var warnings []string
+	read, warnings, err := shownSourceRecipients(ctx, native, read)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
 	if sealed {
-		warnings = []string{native.rt.tr.T("msg.services_mail.sealed_left_out")} //nolint:misspell // message key
+		warnings = append([]string{native.rt.tr.T("msg.services_mail.sealed_left_out")}, warnings...) //nolint:misspell // message key
 	}
 	messages := make([]core.Value, len(read))
 	for i := range read {
@@ -197,7 +205,7 @@ func mailThreadVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	}
 	data := objectOf(
 		fld("message", core.IntValue(id)),
-		fld("connecteur", core.StringValue(channel.System)),
+		fld("connecteur", core.StringValue(system)),
 		fld("messages", core.ListValue(messages)),
 	)
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)

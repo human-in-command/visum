@@ -80,7 +80,7 @@ func (d *DB) SetClientKeySuspended(ctx context.Context, id int64, suspended bool
 
 func (d *DB) updateClientKey(ctx context.Context, id int64, actor string, approvalID int64,
 	change func(*ClientKeyRecord) ([]Field, error)) (rec ClientKeyRecord, changed bool, err error) {
-	err = d.tx(ctx, func(c *sql.Conn) error {
+	err = d.txKeeping(ctx, approvalID, func(c *sql.Conn) error {
 		if rec, err = activeClientKeyOnConn(ctx, c, id); err != nil {
 			return err
 		}

@@ -12,7 +12,8 @@ import (
 )
 
 // Without an authserv-id, Authentication-Results is never parsed: the topmost one may be the sender's, so DMARC reads absent. Every use goes through SourceMailFacts.Trusted.
-func mailFacts(header mail.Header, flags []string, fromOwner, invitation bool, authServID string) *core.SourceMailFacts {
+func mailFacts(header mail.Header, flags []string, ownerAuthor, inSentFolder, invitation bool,
+	authServID string) (*core.SourceMailFacts, bool) {
 	list := []wire.Header{}
 	for name, values := range header {
 		if authServID == "" && strings.EqualFold(name, "Authentication-Results") {
@@ -24,13 +25,14 @@ func mailFacts(header mail.Header, flags []string, fromOwner, invitation bool, a
 	}
 	facts := wire.ParseMailFacts(list, wire.MailFactsOptions{AuthServID: authServID, Invitation: invitation})
 	facts.Flagged = slices.ContainsFunc(flags, func(flag string) bool { return strings.EqualFold(flag, `\Flagged`) })
+	fromOwner := ownerAuthor && (inSentFolder || facts.DMARC == core.MailDMARCPass)
 	// The Bcc header is kept on the owner's sent copy only: on a received mail it is the sender's word.
 	if !fromOwner {
 		facts.Addresses = slices.DeleteFunc(facts.Addresses, func(r core.SourceRecipient) bool {
 			return r.Role == core.MailRoleBcc
 		})
 	}
-	return &facts
+	return &facts, fromOwner
 }
 
 func flagsOf(line string) []string {

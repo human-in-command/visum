@@ -1884,6 +1884,15 @@
       "key": "arg.canal poser.systeme"
      },
      "metavar": "SYSTEM"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.channel set.approval"
+     },
+     "metavar": "APPROVAL"
     }
    ]
   },
@@ -6065,6 +6074,15 @@
      "help": {
       "key": "arg.personne fusionner.forcer-nature"
      }
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.personne fusionner.parole"
+     },
+     "metavar": "APPROVAL"
     }
    ],
    "positionals": [

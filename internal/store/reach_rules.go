@@ -67,8 +67,7 @@ func (d *DB) reachSeenTargetsOnConn(ctx context.Context, c *sql.Conn) (core.Rule
 	}{
 		{&seen.Discussion, "SELECT id FROM temp." + reachChannelTable},
 		{&seen.Person, "SELECT id FROM temp." + reachPersonTable},
-		{&seen.Group, "SELECT DISTINCT groupe_id FROM main.groupe_membre WHERE valide_au IS NULL AND personne_id IN " +
-			reachPeople + " AND personne_id NOT IN (SELECT id FROM main.personne WHERE est_titulaire=1)"},
+		{&seen.Group, "SELECT id FROM main.groupe WHERE id IN " + reachGroups},
 		{&seen.Topic, "SELECT id FROM temp." + reachSubjectTable + " WHERE propre=1"},
 		// each case a rule names is looked up on its own, which stops at the first message in reach
 		{&seen.Case, "SELECT t.dossier_id FROM (SELECT DISTINCT dossier_id FROM main.rule_target WHERE dossier_id " +
@@ -157,7 +156,5 @@ func (d *DB) ReachNamesGroup(ctx context.Context, groupID int64) (bool, error) {
 	if d.reach == nil {
 		return true, nil
 	}
-	return d.countsSome(ctx, "SELECT COUNT(*) FROM groupe_membre WHERE groupe_id=? AND valide_au IS NULL AND "+
-		"personne_id IN "+reachPeople+" AND personne_id NOT IN "+
-		"(SELECT id FROM main.personne WHERE est_titulaire=1)", groupID)
+	return d.countsSome(ctx, "SELECT COUNT(*) FROM main.groupe WHERE id=? AND id IN "+reachGroups, groupID)
 }

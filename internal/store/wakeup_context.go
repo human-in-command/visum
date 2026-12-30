@@ -55,7 +55,7 @@ func (d *DB) WakeupContext(ctx context.Context, wakeupID int64, messages []Wakeu
 		if out.SeenOpen, err = seenOpenOnConn(ctx, c, wakeupID, channels, own); err != nil {
 			return err
 		}
-		out.MergeHints, err = mergeHintsOnConn(ctx, c, tr)
+		out.MergeHints, err = d.mergeHintsOnConn(ctx, c, tr)
 		return err
 	})
 	if err != nil {
@@ -202,16 +202,16 @@ var mergeSuggestionKeys = map[string]string{
 	"identite_partagee": "msg.fusion.suggest_identity", "membre_commun": "msg.fusion.suggest_member",
 }
 
-func mergeHintsOnConn(ctx context.Context, c *sql.Conn, tr *core.Translator) (map[int64][]MergeHint, error) {
-	active, trust, err := duplicatesPeople(ctx, c)
+func (d *DB) mergeHintsOnConn(ctx context.Context, c *sql.Conn, tr *core.Translator) (map[int64][]MergeHint, error) {
+	active, trust, err := d.duplicatesPeople(ctx, c)
 	if err != nil {
 		return nil, err
 	}
-	aliases, err := duplicatesAliases(ctx, c)
+	aliases, err := d.duplicatesAliases(ctx, c)
 	if err != nil {
 		return nil, err
 	}
-	identities, err := duplicatesIdentities(ctx, c)
+	identities, err := d.duplicatesIdentities(ctx, c)
 	if err != nil {
 		return nil, err
 	}

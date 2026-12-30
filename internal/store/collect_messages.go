@@ -120,8 +120,9 @@ func (b *ingestBatch) ingestMessage(ctx context.Context, c *sql.Conn, m core.Sou
 	notes := channelType == core.ChannelNotes
 	fromOwner, authorName := m.FromOwner, m.Author.Name
 	if notes {
-		fromOwner = core.NotesMessageAuthor(m.Body, b.sentRefs[m.Ref]) == core.SenderOwner
-		if !fromOwner {
+		byAgent := core.NotesMessageAuthor(m.Body, b.sentRefs[m.Ref]) != core.SenderOwner
+		fromOwner = m.FromOwner && !byAgent
+		if byAgent {
 			authorName = core.SenderAgent
 		}
 	}

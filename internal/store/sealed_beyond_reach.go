@@ -6,6 +6,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"fmt"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -45,4 +47,39 @@ func (d *DB) HidesSealedParticipant(ctx context.Context, messageID int64) (bool,
 		return false, nil
 	}
 	return d.countsSome(ctx, hiddenParticipantSQL, messageID, messageID, messageID)
+}
+
+const sealedParticipantAddressesSQL = sealedAddressesOfCardsSQL +
+	" UNION SELECT lower(mail) FROM main.message_destinataire WHERE mail IS NOT NULL AND personne_id IN (" + sealedCardsSQL + ")"
+
+const sealedParticipantNamesSQL = "SELECT nom FROM main.personne WHERE nom IS NOT NULL AND id IN (" + sealedCardsSQL +
+	") UNION SELECT alias FROM main.personne_alias WHERE alias IS NOT NULL AND personne_id IN (" + sealedCardsSQL + ")"
+
+func (d *DB) ShownSourceRecipients(ctx context.Context, recipients []core.SourceRecipient) ([]core.SourceRecipient, error) {
+	if d.reach == nil || len(recipients) == 0 {
+		return recipients, nil
+	}
+	addresses, names := []string{}, []string{}
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		for _, read := range []struct {
+			into  *[]string
+			query string
+		}{{&addresses, sealedParticipantAddressesSQL}, {&names, sealedParticipantNamesSQL}} {
+			if err := eachRow(ctx, c, read.query, func(scan scanFunc) error {
+				var text string
+				if err := scan(&text); err != nil {
+					return err
+				}
+				*read.into = append(*read.into, text)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read who the recipients of a mail are: %w", err)
+	}
+	return core.LeaveOutSealedRecipients(recipients, addresses, names), nil
 }

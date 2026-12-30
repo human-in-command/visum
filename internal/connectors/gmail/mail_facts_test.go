@@ -159,3 +159,23 @@ func TestBccIsReadOnlyOnTheSentCopy(t *testing.T) {
 		t.Errorf("a received mail's Bcc is read: %+v", received.Addresses)
 	}
 }
+
+func TestFromOwnerFollowsTheSentLabel(t *testing.T) {
+	const owner = "camille@example.test"
+	for _, c := range []struct {
+		label string
+		want  bool
+	}{{"INBOX", false}, {"SENT", true}} {
+		msg, err := parseMessage(gmailMessage{
+			ID:       "m1",
+			LabelIDs: []string{c.label},
+			Payload:  &gmailPart{Headers: []gmailHeader{{Name: "From", Value: "Camille <" + owner + ">"}}},
+		}, []string{owner}, nil)
+		if err != nil {
+			t.Fatalf("parseMessage: %v", err)
+		}
+		if msg.FromOwner != c.want {
+			t.Errorf("%s: FromOwner=%v, want %v", c.label, msg.FromOwner, c.want)
+		}
+	}
+}

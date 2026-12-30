@@ -1018,7 +1018,7 @@ $ visum channel set --help
 [exit 0]
 usage: visum channel set [-h] --ref REF
        --type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}
-       [--title TITLE] [--system SYSTEM]
+       [--title TITLE] [--system SYSTEM] [--approval APPROVAL]
 
 register a known conversation (e.g. the owner's notes chat, by its external id)
 
@@ -1029,6 +1029,8 @@ options:
                                               channel type
   --title TITLE                               channel title
   --system SYSTEM                             default: the active connector
+  --approval APPROVAL                         the owner's approval: where and when they said it
+                                              (required with --type notes)
 $ visum checkpoint --help
 [exit 0]
 usage: visum checkpoint [-h] <verb> ...
@@ -3165,7 +3167,7 @@ options:
   --brief                                     counts by status only
 $ visum person merge --help
 [exit 0]
-usage: visum person merge [-h] [--dry-run] [--force-nature] keep absorbed
+usage: visum person merge [-h] [--dry-run] [--force-nature] [--approval APPROVAL] keep absorbed
 
 transfer everything from the absorbed person to the kept one, archive the absorbed person (--dry-run
 = dry run)
@@ -3178,6 +3180,8 @@ options:
   -h, --help            show this help message and exit
   --dry-run             dry run: check all rules without sending or consuming
   --force-nature        allow machine/list <-> human
+  --approval APPROVAL   the owner's approval: where and when they said it (required when a mode or a
+                        mandate covers either person)
 $ visum person merge-preview --help
 [exit 0]
 usage: visum person merge-preview [-h] [--ids] id

@@ -32,3 +32,21 @@ func unsealedSourceMails(ctx context.Context, native nativeRead, mails []core.So
 	}
 	return core.LeaveOutSealedMails(mails, sealed, owner, stored), true, nil
 }
+
+func shownSourceRecipients(ctx context.Context, native nativeRead, mails []core.SourceMessage) (
+	[]core.SourceMessage, []string, error) {
+	out := make([]core.SourceMessage, len(mails))
+	var warnings []string
+	for i, mail := range mails {
+		shown, err := native.db.ShownSourceRecipients(ctx, mail.Recipients)
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(shown) < len(mail.Recipients) {
+			warnings = []string{native.rt.tr.T("msg.sealed.participant_not_shown")}
+		}
+		mail.Recipients = shown
+		out[i] = mail
+	}
+	return out, warnings, nil
+}

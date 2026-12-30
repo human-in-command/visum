@@ -13,11 +13,12 @@ import (
 )
 
 type ChannelSetInput struct {
-	System string
-	Type   string
-	Ref    string
-	Title  *string //nolint:misspell // stored column name, shared with Python
-	By     string
+	System   string
+	Type     string
+	Ref      string
+	Title    *string //nolint:misspell // stored column name, shared with Python
+	By       string
+	ParoleID int64
 }
 
 type ChannelSetResult struct {
@@ -38,7 +39,7 @@ func (d *DB) ChannelSet(ctx context.Context, in ChannelSetInput) (ChannelSetResu
 			out.ID = mustInt(existing, "id")
 			return nil
 		}
-		id, err := d.insertOnConn(ctx, c, "canal", in.By, 0, true,
+		id, err := d.insertOnConn(ctx, c, "canal", in.By, in.ParoleID, true,
 			Field{Name: "systeme", Value: in.System}, //nolint:misspell // stored column name, shared with Python
 			Field{Name: "type", Value: in.Type},
 			Field{Name: "ref_externe", Value: in.Ref},           //nolint:misspell // stored column name, shared with Python
@@ -51,6 +52,9 @@ func (d *DB) ChannelSet(ctx context.Context, in ChannelSetInput) (ChannelSetResu
 		out.Created = true
 		return nil
 	})
+	if err == nil && out.Created {
+		d.KeepApproval(in.ParoleID)
+	}
 	return out, err
 }
 

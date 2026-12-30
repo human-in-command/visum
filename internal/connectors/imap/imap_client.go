@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -142,7 +143,22 @@ func classifyNetworkError(ctx context.Context, err error, writeUncertain bool) *
 	return &core.ConnectorError{Code: code, Reason: "mail server exchange failed: " + kind}
 }
 
+func checkClearHost(cfg config, tr *core.Translator) error {
+	if cfg.imapTLS != tlsModePlain || isLocalHost(cfg.imapHost) {
+		return nil
+	}
+	address := "http://" + net.JoinHostPort(cfg.imapHost, strconv.Itoa(cfg.imapPort))
+	if _, err := connectors.CheckURL(address, tr); err != nil {
+		return &core.ConnectorError{Code: core.CodeConfigInvalid,
+			Reason: tr.T("msg.imap_auth.tls_required", core.StringParam("host", cfg.imapHost))}
+	}
+	return nil
+}
+
 func openIMAP(ctx context.Context, cfg config, opts adapterOptions, tr *core.Translator) (*imapClient, error) {
+	if err := checkClearHost(cfg, tr); err != nil {
+		return nil, err
+	}
 	opts.stats.countIMAP()
 	conn, _, err := dialAndWrapTLS(ctx, cfg.imapHost, cfg.imapPort, cfg.imapTLS, opts.timeout, opts.dial, opts.tlsConfig)
 	if err != nil {

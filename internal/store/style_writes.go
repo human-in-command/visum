@@ -210,7 +210,7 @@ const styleActiveValidatedQuery = `SELECT * FROM style_titulaire
 func (d *DB) StyleValidate(ctx context.Context, in StyleValidateInput) (StyleLineView, error) {
 	var view StyleLineView
 	line := in.Row.Line
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, in.ApprovalID, func(c *sql.Conn) error {
 		ancienne, err := oneRow(ctx, c, styleActiveValidatedQuery,
 			optionalInt(line.PersonID), optionalInt(line.GroupID), nullString(line.ChannelType),
 			optionalInt(line.ChannelID), optionalInt(line.TopicID), line.ID)
@@ -287,7 +287,7 @@ func styleValidateInsertFields(line core.StyleLine, values core.StyleProposalVal
 }
 
 func (d *DB) StyleRefuse(ctx context.Context, id, approvalID int64, by, now string) error {
-	return d.tx(ctx, func(c *sql.Conn) error {
+	return d.txKeeping(ctx, approvalID, func(c *sql.Conn) error {
 		_, err := d.updateTracedOnConn(ctx, c, "style_titulaire", id, by, approvalID,
 			Field{Name: "statut", Value: core.StyleStatusRefused},
 			Field{Name: "parole_id", Value: approvalID},

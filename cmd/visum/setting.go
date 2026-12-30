@@ -364,9 +364,9 @@ func checkSettingWriteApproval(ctx context.Context, rt runtimeConfig, db *store.
 }
 
 // failReleasingApproval answers a failed setting write and drops the claim its approval got at the gate (#742): the
-// owner's approval is not spent on a write that did not happen. A declared approval was never claimed: nothing to drop.
+// owner's approval is not spent on a write that did not happen. A kept or declared approval has no claim to drop.
 func failReleasingApproval(ctx context.Context, db *store.DB, approvalID int64, fail func(string) int, err error) int {
-	if approvalID != 0 {
+	if slices.Contains(db.CallClaims(), approvalID) {
 		_ = db.ReleaseApproval(ctx, approvalID)
 	}
 	return fail(err.Error())

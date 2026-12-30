@@ -54,6 +54,9 @@ func (d *DB) PersonSeal(ctx context.Context, personID int64, writingAllowed bool
 			Field{Name: "scelle_ecriture", Value: column})
 		return err
 	})
+	if err == nil && out.Changed {
+		d.KeepApproval(paroleID)
+	}
 	return out, err
 }
 
@@ -70,6 +73,9 @@ func (d *DB) PersonUnseal(ctx context.Context, personID int64, by string, parole
 			Field{Name: "scelle_ecriture", Value: int64(0)})
 		return err
 	})
+	if err == nil && out.Changed {
+		d.KeepApproval(paroleID)
+	}
 	return out, err
 }
 
@@ -123,6 +129,7 @@ func (d *DB) PersonPurge(ctx context.Context, personID int64, by string, paroleI
 		return PurgeResult{}, err
 	}
 	if apply {
+		d.KeepApproval(paroleID)
 		// Best effort: the write-ahead log still holds the old pages until it is truncated.
 		_ = d.readConn(ctx, func(c *sql.Conn) error {
 			_, err := c.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)")
