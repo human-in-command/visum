@@ -166,6 +166,9 @@ func (a *Adapter) parseFetched(ref string, mail fetchedMail) (core.SourceMessage
 	inSentFolder := a.cfg.imapSent != "" && folder == a.cfg.imapSent
 	msg, err := parseMessage(ref, mail.raw, mail.flags, []string{a.cfg.fromEmail}, a.cfg.authServID, a.clock.Now(),
 		mail.cut, inSentFolder)
+	if at, dateErr := time.Parse(internalDateLayout, mail.internal); err == nil && dateErr == nil {
+		msg.ReceivedAt = core.ToUTCISO(at)
+	}
 	if err != nil || !mail.cut {
 		return msg, err
 	}

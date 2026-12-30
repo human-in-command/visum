@@ -76,7 +76,7 @@ func (a *Adapter) readFlagged(ctx context.Context, cli *imapClient, folder, vers
 
 // A failure once the STORE may have left is uncertain.
 func (a *Adapter) storeFlagged(ctx context.Context, cli *imapClient, folder, version, uid string, remove bool) error {
-	status, lines, err := cli.run(ctx, rawArg("SELECT"), stringArg(folder))
+	status, lines, err := cli.run(ctx, rawArg("SELECT"), mailboxArg(folder))
 	if err != nil {
 		return err
 	}

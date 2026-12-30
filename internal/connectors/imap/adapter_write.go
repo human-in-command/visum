@@ -311,17 +311,28 @@ func (a *Adapter) sendCheckedSMTP(
 	if err != nil {
 		return core.MailReceipt{}, err
 	}
-	if a.cfg.imapSent != "" {
-		if cli, openErr := openIMAP(ctx, a.cfg, a.opts, a.tr); openErr == nil {
-			_ = cli.appendMessage(ctx, a.cfg.imapSent, `\Seen`, a.clock.Now(), mimeBytes)
-			cli.logout(ctx)
-		}
+	var warnings []string
+	if err := a.copyToSent(ctx, mimeBytes); err != nil {
+		warnings = append(warnings, a.tr.T("msg.imap_connecteur.sent_copy_failed", core.StringParam("folder", a.cfg.imapSent))) //nolint:misspell // catalogue key shared with Python
 	}
 	return core.MailReceipt{
 		WriteReceipt:      core.WriteReceipt{Status: 200, MessageRef: parsedMessageID(mimeBytes)},
 		Verified:          verified,
 		RefusedRecipients: refused,
+		Warnings:          warnings,
 	}, nil
+}
+
+func (a *Adapter) copyToSent(ctx context.Context, mimeBytes []byte) error {
+	if a.cfg.imapSent == "" {
+		return nil
+	}
+	cli, err := openIMAP(ctx, a.cfg, a.opts, a.tr)
+	if err != nil {
+		return err
+	}
+	defer cli.logout(ctx)
+	return cli.appendMessage(ctx, a.cfg.imapSent, `\Seen`, a.clock.Now(), mimeBytes)
 }
 
 func parsedMessageID(mimeBytes []byte) string {

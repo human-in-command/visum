@@ -71,6 +71,7 @@ type MailReceipt struct {
 	DraftRef          string
 	Verified          MailContent
 	RefusedRecipients []string
+	Warnings          []string
 }
 
 type CalendarReceipt struct {

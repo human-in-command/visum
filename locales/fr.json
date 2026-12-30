@@ -1519,6 +1519,7 @@
   "msg.imap_connecteur.no_reaction": "le connecteur IMAP/SMTP ne dispose pas de réaction",
   "msg.imap_connecteur.original_attachments_differ": "pièces d'origine différentes de celles annoncées : AUCUN envoi",
   "msg.imap_connecteur.recipients_differ": "destinataires du message différents de la déclaration : AUCUN envoi ({gaps})",
+  "msg.imap_connecteur.sent_copy_failed": "mail parti, mais sa copie dans {folder} n'est pas confirmée : vérifie ce dossier, et ne renvoie pas le mail",
   "msg.imap_connecteur.several_mails": "{n} mails portent cet internet message id : aucun n'est choisi",
   "msg.imap_connecteur.sim_attachment": "{name} ({size} octets)",
   "msg.imap_connecteur.sim_drafts_or_smtp": "Drafts ou SMTP",

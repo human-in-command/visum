@@ -1519,6 +1519,7 @@
   "msg.imap_connecteur.no_reaction": "the IMAP/SMTP connector has no reactions",
   "msg.imap_connecteur.original_attachments_differ": "original attachments differ from the announced ones: NOTHING sent",
   "msg.imap_connecteur.recipients_differ": "message recipients differ from the declaration: NOTHING sent ({gaps})",
+  "msg.imap_connecteur.sent_copy_failed": "mail sent, but its copy in {folder} could not be confirmed: check that folder, and do not send the mail again",
   "msg.imap_connecteur.several_mails": "{n} mails have this internet message id: none is chosen",
   "msg.imap_connecteur.sim_attachment": "{name} ({size} bytes)",
   "msg.imap_connecteur.sim_drafts_or_smtp": "Drafts or SMTP",

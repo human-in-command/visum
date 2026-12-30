@@ -226,6 +226,7 @@ func (r *mailWriteRun) completeMail(ctx context.Context, d *mailDelivery, sendID
 	if len(receipt.RefusedRecipients) > 0 {
 		r.warnings = append(r.warnings, core.PartialRefusalWarning(sendID, receipt.RefusedRecipients, tr))
 	}
+	r.warnings = append(r.warnings, receipt.Warnings...)
 	if done.Deferred != nil {
 		r.warnings = append(r.warnings, done.Deferred.Reminder)
 	}

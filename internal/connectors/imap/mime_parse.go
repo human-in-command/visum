@@ -143,7 +143,7 @@ type extractedMIME struct {
 }
 
 type mimeAccumulator struct {
-	cut     bool // the mail was read cut: a part its end broke off keeps what it holds
+	cut     bool // the mail was read cut: its parts lose an unfinished transfer group
 	out     extractedMIME
 	htmls   []string
 	unnamed []unnamedPart
@@ -190,13 +190,13 @@ func (a *mimeAccumulator) walkMultipart(mediaType, boundary string, raw []byte, 
 	var children []mimeText
 	reader := multipart.NewReader(bytes.NewReader(raw), boundary)
 	for {
-		part, nextErr := reader.NextPart()
+		part, nextErr := reader.NextRawPart()
 		if nextErr != nil {
 			return combineTexts(mediaType, children)
 		}
 		partBytes, readErr := io.ReadAll(part)
 		_ = part.Close()
-		if readErr != nil && (!a.cut || !errors.Is(readErr, io.ErrUnexpectedEOF)) {
+		if readErr != nil && !errors.Is(readErr, io.ErrUnexpectedEOF) {
 			continue
 		}
 		partCT := part.Header.Get("Content-Type")

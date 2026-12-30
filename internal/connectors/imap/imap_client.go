@@ -18,7 +18,10 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-const maxIMAPLiteralBytes = 25 << 20
+const (
+	maxIMAPLiteralBytes = 25 << 20
+	imapWriteChunkBytes = 64 << 10
+)
 
 type imapClient struct {
 	conn        net.Conn
@@ -304,9 +307,13 @@ func quoteIMAPString(s string) string {
 }
 
 func (c *imapClient) writeBytes(ctx context.Context, data []byte) error {
-	c.setDeadline()
-	if _, err := c.conn.Write(data); err != nil {
-		return classifyNetworkError(ctx, err, false)
+	for len(data) > 0 {
+		chunk := data[:min(len(data), imapWriteChunkBytes)]
+		c.setDeadline()
+		if _, err := c.conn.Write(chunk); err != nil {
+			return classifyNetworkError(ctx, err, false)
+		}
+		data = data[len(chunk):]
 	}
 	return nil
 }
@@ -412,7 +419,7 @@ func (c *imapClient) login(ctx context.Context, user, password string, tr *core.
 
 // EXAMINE: no \Seen flag is set by a fetch.
 func examineArgs(folder string) []imapArg {
-	return []imapArg{rawArg("EXAMINE"), stringArg(folder)}
+	return []imapArg{rawArg("EXAMINE"), mailboxArg(folder)}
 }
 
 func (c *imapClient) examine(ctx context.Context, folder string) (string, error) {
@@ -501,23 +508,7 @@ func (c *imapClient) appendMessage(ctx context.Context, folder, flag string, whe
 	var header bytes.Buffer
 	header.WriteString(tag)
 	header.WriteString(" APPEND ")
-	if isPrintableASCII(folder) {
-		header.WriteString(quoteIMAPString(folder))
-	} else {
-		fmt.Fprintf(&header, "{%d}\r\n", len(folder))
-		if err := c.writeBytes(ctx, header.Bytes()); err != nil {
-			return err
-		}
-		header.Reset()
-		cont, err := c.readLine(ctx)
-		if err != nil {
-			return err
-		}
-		if !strings.HasPrefix(cont, "+") {
-			return errAppendRefused
-		}
-		header.WriteString(folder)
-	}
+	header.WriteString(quoteIMAPString(encodeMailboxName(folder)))
 	fmt.Fprintf(&header, " (%s) %q {%d}\r\n", flag, dateStr, len(raw))
 	if err := c.writeBytes(ctx, header.Bytes()); err != nil {
 		return err
