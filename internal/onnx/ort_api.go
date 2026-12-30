@@ -4,6 +4,7 @@ package onnx
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"runtime"
 	"strconv"
@@ -33,6 +34,7 @@ const (
 	slotCreateTensorWithDataAsOrtValue = 49
 	slotGetTensorMutableData           = 51
 	slotCastTypeInfoToTensorInfo       = 55
+	slotGetTensorElementType           = 60
 	slotGetDimensionsCount             = 61
 	slotGetDimensions                  = 62
 	slotGetTensorTypeAndShape          = 65
@@ -55,6 +57,8 @@ const (
 	ortArenaAllocator    = 1
 	ortMemTypeDefault    = 0
 	onnxTensorTypeInt64  = 7
+	onnxTensorTypeFloat  = 1
+	maxHiddenDim         = 65536
 )
 
 type ortFuncs struct {
@@ -74,6 +78,7 @@ type ortFuncs struct {
 	createTensorWithDataAsOrtValue func(memInfo uintptr, data unsafe.Pointer, dataLen uintptr, shape unsafe.Pointer, shapeLen uintptr, elemType int32, out *uintptr) uintptr
 	getTensorMutableData           func(val uintptr, out *unsafe.Pointer) uintptr
 	castTypeInfoToTensorInfo       func(typeInfo uintptr, out *uintptr) uintptr
+	getTensorElementType           func(info uintptr, out *int32) uintptr
 	getDimensionsCount             func(info uintptr, out *uintptr) uintptr
 	getDimensions                  func(info uintptr, dims unsafe.Pointer, count uintptr) uintptr
 	getTensorTypeAndShape          func(val uintptr, out *uintptr) uintptr
@@ -108,6 +113,7 @@ func bindOrtFuncs(vtable *[ortVtableSize]uintptr) ortFuncs {
 	purego.RegisterFunc(&f.createTensorWithDataAsOrtValue, vtable[slotCreateTensorWithDataAsOrtValue])
 	purego.RegisterFunc(&f.getTensorMutableData, vtable[slotGetTensorMutableData])
 	purego.RegisterFunc(&f.castTypeInfoToTensorInfo, vtable[slotCastTypeInfoToTensorInfo])
+	purego.RegisterFunc(&f.getTensorElementType, vtable[slotGetTensorElementType])
 	purego.RegisterFunc(&f.getDimensionsCount, vtable[slotGetDimensionsCount])
 	purego.RegisterFunc(&f.getDimensions, vtable[slotGetDimensions])
 	purego.RegisterFunc(&f.getTensorTypeAndShape, vtable[slotGetTensorTypeAndShape])
@@ -413,11 +419,14 @@ func (s *Session) extractFloatOutput(outValue uintptr, batchSize, seqLen int) ([
 	if err := s.fn.checkStatus(s.fn.getDimensions(shapeInfo, unsafe.Pointer(&dims[0]), rank), "GetDimensions"); err != nil {
 		return nil, 0, err
 	}
-	if int(dims[0]) != batchSize || int(dims[1]) != seqLen || dims[2] <= 0 {
-		return nil, 0, fmt.Errorf("onnxruntime: unexpected output shape %v for (%d, %d)", dims, batchSize, seqLen)
+	var elemType int32
+	if err := s.fn.checkStatus(s.fn.getTensorElementType(shapeInfo, &elemType), "GetTensorElementType"); err != nil {
+		return nil, 0, err
 	}
-	hiddenDim := int(dims[2])
-	total := batchSize * seqLen * hiddenDim
+	hiddenDim, total, err := validateFloatOutput(elemType, dims, batchSize, seqLen)
+	if err != nil {
+		return nil, 0, err
+	}
 	var dataPtr unsafe.Pointer
 	if err := s.fn.checkStatus(s.fn.getTensorMutableData(outValue, &dataPtr), "GetTensorMutableData"); err != nil {
 		return nil, 0, err
@@ -429,6 +438,22 @@ func (s *Session) extractFloatOutput(outValue uintptr, batchSize, seqLen int) ([
 	out := make([]float32, total)
 	copy(out, src)
 	return out, hiddenDim, nil
+}
+
+func validateFloatOutput(elemType int32, dims []int64, batchSize, seqLen int) (hiddenDim, total int, err error) {
+	if elemType != onnxTensorTypeFloat {
+		return 0, 0, fmt.Errorf("onnxruntime: expected float32 output tensor, got element type %d", elemType)
+	}
+	if len(dims) != 3 || batchSize <= 0 || seqLen <= 0 ||
+		dims[0] != int64(batchSize) || dims[1] != int64(seqLen) || dims[2] <= 0 || dims[2] > maxHiddenDim {
+		return 0, 0, fmt.Errorf("onnxruntime: unexpected output shape %v for (%d, %d)", dims, batchSize, seqLen)
+	}
+	hiddenDim = int(dims[2])
+	const maxFloats = math.MaxInt / 4
+	if batchSize > maxFloats/hiddenDim/seqLen {
+		return 0, 0, fmt.Errorf("onnxruntime: output tensor too large %v", dims)
+	}
+	return hiddenDim, batchSize * seqLen * hiddenDim, nil
 }
 
 func (s *Session) Close() error {
