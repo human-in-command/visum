@@ -34,6 +34,24 @@ func (a *settingStoreAdapter) DeleteSetting(key, by string) (bool, error) {
 	return a.db.DeleteSettingWithApproval(a.ctx, key, by, a.approvalID)
 }
 
+type settingRun struct {
+	ctx            context.Context
+	rt             runtimeConfig
+	db             *store.DB
+	confFile       *core.INIFile
+	adapter        *settingStoreAdapter
+	parsed         leafParse
+	now            time.Time
+	internal       string
+	wantJSON       bool
+	stdout, stderr io.Writer
+}
+
+func (run *settingRun) fail(reason string) int {
+	return writeFailure(run.internal, &core.AppError{Code: "usage", Reason: reason},
+		run.now, run.rt.loc, run.rt.tr, run.wantJSON, run.stdout, run.stderr)
+}
+
 func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
@@ -41,62 +59,11 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	}
 	rest := argv[req.index+1:]
 
-	globals := before
-	unknownBefore := []string{}
-	verb := ""
-	verbAt := -1
-	afterDash := false
-	for i := 0; i < len(rest); i++ {
-		token := rest[i]
-		if !afterDash && token == "--" {
-			afterDash = true
-			continue
-		}
-		if !afterDash && (token == "-h" || token == "--help") {
-			return writeHelp(argv, "setting", stdout, stderr)
-		}
-		if !afterDash && isSettingGlobal(token, rest, i) {
-			value, consumed, missing := settingGlobalValue(token, rest, i)
-			if missing != "" {
-				return writeUsage(argv, stringPointer("setting"),
-					"argument "+missing+": expected one argument", stdout, stderr)
-			}
-			if consumed {
-				i++
-			}
-			applySettingGlobal(&globals, token, value)
-			// An invalid --as before the verb is a group-parser failure, like Python.
-			if token == "--as" || strings.HasPrefix(token, "--as=") {
-				candidate := value
-				if strings.HasPrefix(token, "--as=") {
-					candidate = strings.TrimPrefix(token, "--as=")
-				}
-				if _, ok := actorByEnglish[candidate]; !ok {
-					return writeUsage(argv, stringPointer("setting"), invalidActorReason(candidate), stdout, stderr)
-				}
-			}
-			continue
-		}
-		if !afterDash && looksLikeOption(token) {
-			unknownBefore = append(unknownBefore, token)
-			continue
-		}
-		verb = token
-		verbAt = i
-		break
+	scan, code, done := scanSettingVerb(argv, rest, before, stdout, stderr)
+	if done {
+		return code
 	}
-	if verb == "" {
-		if len(unknownBefore) > 0 {
-			return writeUsage(argv, nil, unrecognizedReason(unknownBefore), stdout, stderr)
-		}
-		return writeVerbsRequired(argv, "setting", stdout, stderr)
-	}
-	if !slices.Contains(verbsOf("setting"), verb) {
-		return writeUsage(argv, stringPointer("setting"),
-			"argument <verb>: invalid choice: "+core.PythonRepr(verb)+" (choose from list, reset, set)",
-			stdout, stderr)
-	}
-
+	verb := scan.verb
 	internal := map[string]string{
 		"list":  "reglage lister",        //nolint:misspell // internal command name, translated at the boundary
 		"set":   "reglage poser",         //nolint:misspell // internal command name, translated at the boundary
@@ -104,17 +71,64 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	}[verb]
 	public := "setting " + verb
 
+	parsed, code, done := parseSettingLeaf(argv, rest, public, scan, stdout, stderr)
+	if done {
+		return code
+	}
+
+	wantJSON := parsed.globals.json
+	rt, code, ok := loadRuntime(prog0, internal, argv, wantJSON, stdout, stderr)
+	if !ok {
+		return code
+	}
+	run := &settingRun{ctx: context.Background(), rt: rt, parsed: parsed, now: time.Now(),
+		internal: internal, wantJSON: wantJSON, stdout: stdout, stderr: stderr}
+	dbPath, err := resolveDBPath(rt.conf, parsed.globals, rt.tr)
+	if err != nil {
+		sayConfWarnings(internal, rt.confWarnings, stderr)
+		return writeFailure(internal, nativeFailure(err), run.now, rt.loc, rt.tr, wantJSON, stdout, stderr)
+	}
+	db, err := store.OpenDepot(run.ctx, dbPath)
+	if err != nil {
+		sayConfWarnings(internal, rt.confWarnings, stderr)
+		return run.fail(err.Error())
+	}
+	defer func() { _ = db.Close() }()
+	run.db = db
+	if code, refused := run.admit(public); refused {
+		return code
+	}
+
+	run.confFile = rt.conf
+	if isTrial, _, derr := db.Setting(run.ctx, "demo"); derr != nil {
+		return run.fail(derr.Error())
+	} else if isTrial == "1" {
+		run.confFile = core.DemoINI(rt.lang, rt.conf.Opt("general", "fuseau"))
+	}
+	run.adapter = &settingStoreAdapter{db: db, ctx: run.ctx}
+
+	lines, warnings, code := run.apply(verb)
+	if code != 0 {
+		return code
+	}
+	return writeSuccess(internal, settingsData(lines, rt.tr), warnings, run.now, rt.loc, rt.tr, rt.lang,
+		wantJSON, stdout, stderr)
+}
+
+func parseSettingLeaf(argv, rest []string, public string, scan settingScan,
+	stdout, stderr io.Writer) (leafParse, int, bool) {
+	verb, verbAt, globals, unknownBefore := scan.verb, scan.verbAt, scan.globals, scan.unknownBefore
 	spec := leafSpec{allowSpace: verb != "list", allowApproval: verb != "list"}
 	parsed := parseLeaf(rest[verbAt+1:], globals, spec)
 	if parsed.help {
-		return writeHelp(argv, public, stdout, stderr)
+		return parsed, writeHelp(argv, public, stdout, stderr), true
 	}
 	if parsed.missingOpt != "" {
-		return writeUsage(argv, stringPointer(public),
-			"argument "+parsed.missingOpt+": expected one argument", stdout, stderr)
+		return parsed, writeUsage(argv, stringPointer(public),
+			"argument "+parsed.missingOpt+": expected one argument", stdout, stderr), true
 	}
 	if parsed.invalidAs != "" {
-		return writeUsage(argv, stringPointer(public), invalidActorReason(parsed.invalidAs), stdout, stderr)
+		return parsed, writeUsage(argv, stringPointer(public), invalidActorReason(parsed.invalidAs), stdout, stderr), true
 	}
 	expected := map[string]int{"list": 0, "set": 2, "reset": 1}[verb]
 	names := map[string][]string{
@@ -128,142 +142,142 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	}
 	unrecognized := append(append(append([]string{}, unknownBefore...), parsed.unknown...), extras...)
 	if len(unrecognized) > 0 {
-		return writeUsage(argv, nil, unrecognizedReason(unrecognized), stdout, stderr)
+		return parsed, writeUsage(argv, nil, unrecognizedReason(unrecognized), stdout, stderr), true
 	}
 	if len(parsed.positionals) < expected {
-		return writeUsage(argv, stringPointer(public),
+		return parsed, writeUsage(argv, stringPointer(public),
 			"the following arguments are required: "+strings.Join(names[len(parsed.positionals):], ", "),
-			stdout, stderr)
+			stdout, stderr), true
 	}
+	return parsed, 0, false
+}
 
-	wantJSON := parsed.globals.json
-	rt, code, ok := loadRuntime(prog0, internal, argv, wantJSON, stdout, stderr)
-	if !ok {
-		return code
-	}
-	now := time.Now()
-	fail := func(reason string) int {
-		return writeFailure(internal, &core.AppError{Code: "usage", Reason: reason},
-			now, rt.loc, rt.tr, wantJSON, stdout, stderr)
-	}
-	ctx := context.Background()
-	dbPath, err := resolveDBPath(rt.conf, parsed.globals, rt.tr)
-	if err != nil {
-		sayConfWarnings(internal, rt.confWarnings, stderr)
-		return writeFailure(internal, nativeFailure(err), now, rt.loc, rt.tr, wantJSON, stdout, stderr)
-	}
-	db, err := store.OpenDepot(ctx, dbPath)
-	if err != nil {
-		sayConfWarnings(internal, rt.confWarnings, stderr)
-		return fail(err.Error())
-	}
-	defer func() { _ = db.Close() }()
+func (run *settingRun) admit(public string) (int, bool) {
 	servedBySocket, peerUID := servedIdentity(os.Getenv)
-	presentedKey := resolvePresentedClientKey(parsed.globals.clientKey, os.Getenv)
-	keyRec, gerr := enforceClientKeyGate(ctx, db, rt.conf, "setting", presentedKey, servedBySocket)
+	presentedKey := resolvePresentedClientKey(run.parsed.globals.clientKey, os.Getenv)
+	keyRec, gerr := enforceClientKeyGate(run.ctx, run.db, run.rt.conf, "setting", presentedKey, servedBySocket)
 	if gerr == nil {
-		gerr = authorizeClientKey(ctx, db, rt, keyRec, public) // no setting leaf is reach-aware
+		gerr = authorizeClientKey(run.ctx, run.db, run.rt, keyRec, public) // no setting leaf is reach-aware
 	}
-	sayConfWarnings(internal, confWarningsAfterGate(rt.confWarnings, gerr), stderr)
+	sayConfWarnings(run.internal, confWarningsAfterGate(run.rt.confWarnings, gerr), run.stderr)
 	if gerr != nil {
 		// client_key_required, client_key_invalid, outside_reach and role_refused keep their code and exit code
 		failure := nativeFailure(gerr)
 		if !servedBySocket && presentedKey == "" {
-			failure = ownerTerminalKeyFix(rt, failure)
+			failure = ownerTerminalKeyFix(run.rt, failure)
 		}
-		return writeFailure(internal, failure, now, rt.loc, rt.tr, wantJSON, stdout, stderr)
+		return writeFailure(run.internal, failure, run.now, run.rt.loc, run.rt.tr, run.wantJSON, run.stdout, run.stderr), true
 	}
-	db.SetCaller(auditCallerOf(keyRec, peerUID))
+	run.db.SetCaller(auditCallerOf(keyRec, peerUID))
+	return 0, false
+}
 
-	confFile := rt.conf
-	if isTrial, _, derr := db.Setting(ctx, "demo"); derr != nil {
-		return fail(derr.Error())
-	} else if isTrial == "1" {
-		confFile = core.DemoINI(rt.lang, rt.conf.Opt("general", "fuseau"))
-	}
-	adapter := &settingStoreAdapter{db: db, ctx: ctx}
-
-	var lines []core.SettingLine
-	var warnings []string
+func (run *settingRun) apply(verb string) ([]core.SettingLine, []string, int) {
 	switch verb {
-	case "list":
-		lines, err = core.ListSettings(adapter, confFile, "")
-		if err != nil {
-			return fail(err.Error())
-		}
 	case "set":
-		name, value, space := parsed.positionals[0], parsed.positionals[1], parsed.space
-		if reason, refused := settingRefusal(rt, confFile, name, space, &value, true); refused {
-			return fail(reason)
-		}
-		if name == core.SettingAccessMode {
-			s, _ := core.SettingByName(name)
-			normalized, nerr := core.AnalyzeSetting(s, value)
-			enabling := nerr == nil && normalized == core.AccessModeProtected
-			if enabling {
-				// no key, no protected mode: the owner would lock every caller out, themselves included
-				count, cerr := db.CountActiveClientKeys(ctx)
-				if cerr != nil {
-					return fail(cerr.Error())
-				}
-				if count == 0 {
-					return fail(rt.tr.T("msg.reglages.access_mode_no_key"))
-				}
-			}
-		}
-		if settingIsGuarded(name) {
-			approvalID, gateWarnings, code, gated := checkSettingWriteApproval(ctx, rt, db, confFile, now,
-				internal, name, value, true, parsed, wantJSON, stdout, stderr)
-			if gated {
-				return code
-			}
-			adapter.approvalID = approvalID
-			warnings = append(warnings, gateWarnings...)
-		}
-		wasMarking := false
-		if name == core.SettingMarking {
-			if wasMarking, _, err = db.MarkingSetting(ctx); err != nil {
-				return failReleasingApproval(ctx, db, adapter.approvalID, fail, err)
-			}
-		}
-		lines, err = core.SetSetting(adapter, confFile, name, value, space, parsed.globals.actor)
-		if err != nil {
-			return failReleasingApproval(ctx, db, adapter.approvalID, fail, err)
-		}
-		// Only the mails collected from the turn-on are marked: a backlog is never flagged at once.
-		if name == core.SettingMarking && !wasMarking {
-			err = db.SetSetting(ctx, core.MarkingSinceKey, core.ToUTCISO(now), parsed.globals.actor, adapter.approvalID)
-			if err != nil {
-				return fail(err.Error())
-			}
-			if reconnect := gmailMarkReconnect(ctx, rt, db, now); reconnect != "" {
-				warnings = append(warnings, reconnect)
-			}
-		}
+		return run.set()
 	case "reset":
-		name, space := parsed.positionals[0], parsed.space
-		if reason, refused := settingRefusal(rt, confFile, name, space, nil, false); refused {
-			return fail(reason)
-		}
-		if settingIsGuarded(name) {
-			approvalID, gateWarnings, code, gated := checkSettingWriteApproval(ctx, rt, db, confFile, now,
-				internal, name, "", false, parsed, wantJSON, stdout, stderr)
-			if gated {
-				return code
-			}
-			adapter.approvalID = approvalID
-			warnings = append(warnings, gateWarnings...)
-		}
-		if err = core.ResetSetting(adapter, confFile, name, space, parsed.globals.actor); err != nil {
-			return failReleasingApproval(ctx, db, adapter.approvalID, fail, err)
-		}
-		lines, err = core.ListSettings(adapter, confFile, name)
-		if err != nil {
-			return fail(err.Error())
+		return run.reset()
+	}
+	lines, err := core.ListSettings(run.adapter, run.confFile, "")
+	if err != nil {
+		return nil, nil, run.fail(err.Error())
+	}
+	return lines, nil, 0
+}
+
+func (run *settingRun) set() ([]core.SettingLine, []string, int) {
+	var warnings []string
+	name, value, space := run.parsed.positionals[0], run.parsed.positionals[1], run.parsed.space
+	if reason, refused := settingRefusal(run.rt, run.confFile, name, space, &value, true); refused {
+		return nil, nil, run.fail(reason)
+	}
+	if name == core.SettingAccessMode {
+		if reason, refused := run.accessModeRefusal(name, value); refused {
+			return nil, nil, run.fail(reason)
 		}
 	}
-	return writeSuccess(internal, settingsData(lines, rt.tr), warnings, now, rt.loc, rt.tr, rt.lang,
-		wantJSON, stdout, stderr)
+	if settingIsGuarded(name) {
+		approvalID, gateWarnings, code, gated := checkSettingWriteApproval(run.ctx, run.rt, run.db, run.confFile, run.now,
+			run.internal, name, value, true, run.parsed, run.wantJSON, run.stdout, run.stderr)
+		if gated {
+			return nil, nil, code
+		}
+		run.adapter.approvalID = approvalID
+		warnings = append(warnings, gateWarnings...)
+	}
+	wasMarking := false
+	if name == core.SettingMarking {
+		var err error
+		if wasMarking, _, err = run.db.MarkingSetting(run.ctx); err != nil {
+			return nil, nil, failReleasingApproval(run.ctx, run.db, run.adapter.approvalID, run.fail, err)
+		}
+	}
+	lines, err := core.SetSetting(run.adapter, run.confFile, name, value, space, run.parsed.globals.actor)
+	if err != nil {
+		return nil, nil, failReleasingApproval(run.ctx, run.db, run.adapter.approvalID, run.fail, err)
+	}
+	if name == core.SettingMarking && !wasMarking {
+		reconnect, err := run.startMarking()
+		if err != nil {
+			return nil, nil, run.fail(err.Error())
+		}
+		if reconnect != "" {
+			warnings = append(warnings, reconnect)
+		}
+	}
+	return lines, warnings, 0
+}
+
+func (run *settingRun) accessModeRefusal(name, value string) (string, bool) {
+	s, _ := core.SettingByName(name)
+	normalized, nerr := core.AnalyzeSetting(s, value)
+	enabling := nerr == nil && normalized == core.AccessModeProtected
+	if enabling {
+		// no key, no protected mode: the owner would lock every caller out, themselves included
+		count, cerr := run.db.CountActiveClientKeys(run.ctx)
+		if cerr != nil {
+			return cerr.Error(), true
+		}
+		if count == 0 {
+			return run.rt.tr.T("msg.reglages.access_mode_no_key"), true
+		}
+	}
+	return "", false
+}
+
+func (run *settingRun) startMarking() (string, error) {
+	// Only the mails collected from the turn-on are marked: a backlog is never flagged at once.
+	err := run.db.SetSetting(run.ctx, core.MarkingSinceKey, core.ToUTCISO(run.now), run.parsed.globals.actor, run.adapter.approvalID)
+	if err != nil {
+		return "", err
+	}
+	return gmailMarkReconnect(run.ctx, run.rt, run.db, run.now), nil
+}
+
+func (run *settingRun) reset() ([]core.SettingLine, []string, int) {
+	var warnings []string
+	name, space := run.parsed.positionals[0], run.parsed.space
+	if reason, refused := settingRefusal(run.rt, run.confFile, name, space, nil, false); refused {
+		return nil, nil, run.fail(reason)
+	}
+	if settingIsGuarded(name) {
+		approvalID, gateWarnings, code, gated := checkSettingWriteApproval(run.ctx, run.rt, run.db, run.confFile, run.now,
+			run.internal, name, "", false, run.parsed, run.wantJSON, run.stdout, run.stderr)
+		if gated {
+			return nil, nil, code
+		}
+		run.adapter.approvalID = approvalID
+		warnings = append(warnings, gateWarnings...)
+	}
+	if err := core.ResetSetting(run.adapter, run.confFile, name, space, run.parsed.globals.actor); err != nil {
+		return nil, nil, failReleasingApproval(run.ctx, run.db, run.adapter.approvalID, run.fail, err)
+	}
+	lines, err := core.ListSettings(run.adapter, run.confFile, name)
+	if err != nil {
+		return nil, nil, run.fail(err.Error())
+	}
+	return lines, warnings, 0
 }
 
 // gmailMarkReconnect is what turning marking on says when a connected Gmail account lacks the right a star needs;
@@ -374,50 +388,6 @@ func failReleasingApproval(ctx context.Context, db *store.DB, approvalID int64, 
 		_ = db.ReleaseApproval(ctx, approvalID)
 	}
 	return fail(err.Error())
-}
-
-func isSettingGlobal(token string, _ []string, _ int) bool {
-	switch token {
-	case "--json", "--db", "--as", "--client-key":
-		return true
-	}
-	return strings.HasPrefix(token, "--db=") || strings.HasPrefix(token, "--as=") ||
-		strings.HasPrefix(token, "--client-key=")
-}
-
-func settingGlobalValue(token string, tokens []string, i int) (string, bool, string) {
-	if strings.HasPrefix(token, "--db=") {
-		return strings.TrimPrefix(token, "--db="), false, ""
-	}
-	if strings.HasPrefix(token, "--as=") {
-		return strings.TrimPrefix(token, "--as="), false, ""
-	}
-	if strings.HasPrefix(token, "--client-key=") {
-		return strings.TrimPrefix(token, "--client-key="), false, ""
-	}
-	if token == "--json" {
-		return "", false, ""
-	}
-	value, ok := optionValue(tokens, i)
-	if !ok {
-		return "", false, token
-	}
-	return value, true, ""
-}
-
-func applySettingGlobal(opts *globalOpts, token, value string) {
-	switch {
-	case token == "--json":
-		opts.json = true
-	case token == "--db" || strings.HasPrefix(token, "--db="):
-		opts.db = value
-	case token == "--as" || strings.HasPrefix(token, "--as="):
-		if internal, ok := actorByEnglish[value]; ok {
-			opts.actor = internal
-		}
-	case token == "--client-key" || strings.HasPrefix(token, "--client-key="):
-		opts.clientKey = value
-	}
 }
 
 // value, when asked (set), is normalized in place through the pointer: the caller re-reads its own variable.

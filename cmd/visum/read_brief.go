@@ -93,123 +93,117 @@ func briefDayValue(result store.BriefDayResult, native nativeRead) core.Value {
 	if result.Onboarding != nil {
 		obj.Set("mise_en_service", onboardingValue(*result.Onboarding, native)) //nolint:misspell // internal key, translated at the boundary
 	}
-	obj.Set("maintenant", nullableTextValue(result.NowLocal)) //nolint:misspell // internal key, translated at the boundary
-	collected := make([]core.Value, len(result.LastCollected))
-	for i, line := range result.LastCollected {
-		collected[i] = objectOf(
-			fld("connecteur", core.StringValue(line.Connector)), //nolint:misspell // internal key, translated at the boundary
-			fld("le", nullableTextValue(line.AtLocal)),          //nolint:misspell // internal key, translated at the boundary
-		)
-	}
-	obj.Set("derniere_collecte", core.ListValue(collected)) //nolint:misspell // internal key, translated at the boundary
+	obj.Set("maintenant", nullableTextValue(result.NowLocal))                               //nolint:misspell // internal key, translated at the boundary
+	obj.Set("derniere_collecte", briefListValue(result.LastCollected, briefCollectedValue)) //nolint:misspell // internal key, translated at the boundary
+	setBriefDayAgenda(&obj, result)
+	setBriefDayPoints(&obj, result)
+	setBriefDayFollowing(&obj, result)
+	setBriefDayPending(&obj, result)
+	obj.Set("regles", briefRulesValue(result.Rules))      //nolint:misspell // internal key, translated at the boundary
+	setBriefMore(&obj, "regles_autres", result.MoreRules) //nolint:misspell // internal key, translated at the boundary
+	obj.Set("en_entier", core.StringValue(result.InFull)) //nolint:misspell // internal key, translated at the boundary
+	return core.ObjectValue(obj)
+}
+
+func setBriefDayAgenda(obj *core.OrderedObject, result store.BriefDayResult) {
 	if len(result.Urgencies) > 0 {
 		obj.Set("urgences", strListValue(result.Urgencies)) //nolint:misspell // internal key, translated at the boundary
 	}
-	if result.MoreUrgencies != nil {
-		obj.Set("urgences_autres", core.StringValue(*result.MoreUrgencies)) //nolint:misspell // internal key, translated at the boundary
-	}
+	setBriefMore(obj, "urgences_autres", result.MoreUrgencies) //nolint:misspell // internal key, translated at the boundary
 	if len(result.Agenda) > 0 {
-		agenda := make([]core.Value, len(result.Agenda))
-		for i, line := range result.Agenda {
-			agenda[i] = briefAgendaLineValue(line)
-		}
-		obj.Set("agenda", core.ListValue(agenda))
+		obj.Set("agenda", briefListValue(result.Agenda, briefAgendaLineValue))
 	}
-	if result.MoreMeetings != nil {
-		obj.Set("agenda_autres", core.StringValue(*result.MoreMeetings)) //nolint:misspell // internal key, translated at the boundary
-	}
-	obj.Set("points_total", core.IntValue(int64(result.OpenTotal))) //nolint:misspell // internal key, translated at the boundary
-	points := make([]core.Value, len(result.OpenPoints))
-	for i, point := range result.OpenPoints {
-		points[i] = briefPointValue(point)
-	}
-	obj.Set("points", core.ListValue(points)) //nolint:misspell // internal key, translated at the boundary
-	if result.MoreOpenPoints != nil {
-		obj.Set("points_autres", core.StringValue(*result.MoreOpenPoints)) //nolint:misspell // internal key, translated at the boundary
-	}
+	setBriefMore(obj, "agenda_autres", result.MoreMeetings) //nolint:misspell // internal key, translated at the boundary
+}
+
+func setBriefDayPoints(obj *core.OrderedObject, result store.BriefDayResult) {
+	obj.Set("points_total", core.IntValue(int64(result.OpenTotal)))       //nolint:misspell // internal key, translated at the boundary
+	obj.Set("points", briefListValue(result.OpenPoints, briefPointValue)) //nolint:misspell // internal key, translated at the boundary
+	setBriefMore(obj, "points_autres", result.MoreOpenPoints)             //nolint:misspell // internal key, translated at the boundary
 	if result.DeferredQualification != nil {
 		obj.Set("qualification_differee", deferredValue(*result.DeferredQualification)) //nolint:misspell // internal key, translated at the boundary
 	}
+}
+
+func setBriefDayFollowing(obj *core.OrderedObject, result store.BriefDayResult) {
 	if len(result.Cases) > 0 {
-		cases := make([]core.Value, len(result.Cases))
-		for i, line := range result.Cases {
-			cases[i] = objectOf(
-				fld("dossier", core.IntValue(line.CaseID)),   //nolint:misspell // internal key, translated at the boundary
-				fld("titre", core.StringValue(line.Title)),   //nolint:misspell // internal key, translated at the boundary
-				fld("raison", core.StringValue(line.Reason)), //nolint:misspell // internal key, translated at the boundary
-			)
-		}
-		obj.Set("dossiers", core.ListValue(cases)) //nolint:misspell // internal key, translated at the boundary
+		obj.Set("dossiers", briefListValue(result.Cases, briefCaseValue)) //nolint:misspell // internal key, translated at the boundary
 	}
-	if result.MoreCases != nil {
-		obj.Set("dossiers_autres", core.StringValue(*result.MoreCases)) //nolint:misspell // internal key, translated at the boundary
-	}
+	setBriefMore(obj, "dossiers_autres", result.MoreCases) //nolint:misspell // internal key, translated at the boundary
 	if len(result.FollowUps) > 0 {
-		values := make([]core.Value, len(result.FollowUps))
-		for i, suite := range result.FollowUps {
-			values[i] = suiteValue(suite)
-		}
-		obj.Set("suites", core.ListValue(values)) //nolint:misspell // internal key, translated at the boundary
+		obj.Set("suites", briefListValue(result.FollowUps, suiteValue)) //nolint:misspell // internal key, translated at the boundary
 	}
-	if result.MoreFollowUps != nil {
-		obj.Set("suites_autres", core.StringValue(*result.MoreFollowUps)) //nolint:misspell // internal key, translated at the boundary
-	}
+	setBriefMore(obj, "suites_autres", result.MoreFollowUps) //nolint:misspell // internal key, translated at the boundary
 	if len(result.ClosedNoReply) > 0 {
-		values := make([]core.Value, len(result.ClosedNoReply))
-		for i, entry := range result.ClosedNoReply {
-			values[i] = noReplyValue(entry)
-		}
-		obj.Set("clos_sans_reponse", core.ListValue(values)) //nolint:misspell // internal key, translated at the boundary
+		obj.Set("clos_sans_reponse", briefListValue(result.ClosedNoReply, noReplyValue)) //nolint:misspell // internal key, translated at the boundary
 	}
-	if result.MoreClosedNoReply != nil {
-		obj.Set("clos_autres", core.StringValue(*result.MoreClosedNoReply)) //nolint:misspell // internal key, translated at the boundary
-	}
+	setBriefMore(obj, "clos_autres", result.MoreClosedNoReply) //nolint:misspell // internal key, translated at the boundary
+}
+
+func setBriefDayPending(obj *core.OrderedObject, result store.BriefDayResult) {
 	if len(result.Awaiting) > 0 {
-		values := make([]core.Value, len(result.Awaiting))
-		for i, entry := range result.Awaiting {
-			values[i] = objectOf(
-				fld("conversation", ptrIntValue(entry.Conversation)),
-				fld("titre", nullableTextValue(entry.Title)), //nolint:misspell // internal key, translated at the boundary
-				fld("le", nullableTextValue(entry.AtLocal)),  //nolint:misspell // internal key, translated at the boundary
-			)
-		}
-		obj.Set("attente", core.ListValue(values)) //nolint:misspell // internal key, translated at the boundary
+		obj.Set("attente", briefListValue(result.Awaiting, briefAwaitingValue)) //nolint:misspell // internal key, translated at the boundary
 	}
-	if result.MoreAwaiting != nil {
-		obj.Set("attente_autres", core.StringValue(*result.MoreAwaiting)) //nolint:misspell // internal key, translated at the boundary
-	}
+	setBriefMore(obj, "attente_autres", result.MoreAwaiting) //nolint:misspell // internal key, translated at the boundary
 	if len(result.ToRead) > 0 {
-		values := make([]core.Value, len(result.ToRead))
-		for i, entry := range result.ToRead {
-			values[i] = objectOf(
-				fld("conversation", ptrIntValue(entry.Conversation)),
-				fld("titre", nullableTextValue(entry.Title)), //nolint:misspell // internal key, translated at the boundary
-			)
-		}
-		obj.Set("a_lire", core.ListValue(values)) //nolint:misspell // internal key, translated at the boundary
+		obj.Set("a_lire", briefListValue(result.ToRead, briefToReadValue)) //nolint:misspell // internal key, translated at the boundary
 	}
-	if result.MoreToRead != nil {
-		obj.Set("a_lire_autres", core.StringValue(*result.MoreToRead)) //nolint:misspell // internal key, translated at the boundary
-	}
+	setBriefMore(obj, "a_lire_autres", result.MoreToRead) //nolint:misspell // internal key, translated at the boundary
 	if len(result.Drafts) > 0 {
-		values := make([]core.Value, len(result.Drafts))
-		for i, draft := range result.Drafts {
-			values[i] = objectOf(
-				fld("proposition", core.IntValue(draft.Proposal)),         //nolint:misspell // internal key, translated at the boundary
-				fld("destinataires", nullableTextValue(draft.Recipients)), //nolint:misspell // internal key, translated at the boundary
-			)
-		}
-		obj.Set("brouillons", core.ListValue(values)) //nolint:misspell // internal key, translated at the boundary
+		obj.Set("brouillons", briefListValue(result.Drafts, briefDraftValue)) //nolint:misspell // internal key, translated at the boundary
 	}
-	if result.MoreDrafts != nil {
-		obj.Set("brouillons_autres", core.StringValue(*result.MoreDrafts)) //nolint:misspell // internal key, translated at the boundary
+	setBriefMore(obj, "brouillons_autres", result.MoreDrafts) //nolint:misspell // internal key, translated at the boundary
+}
+
+func briefListValue[T any](items []T, value func(T) core.Value) core.Value {
+	values := make([]core.Value, len(items))
+	for i, item := range items {
+		values[i] = value(item)
 	}
-	obj.Set("regles", briefRulesValue(result.Rules)) //nolint:misspell // internal key, translated at the boundary
-	if result.MoreRules != nil {
-		obj.Set("regles_autres", core.StringValue(*result.MoreRules)) //nolint:misspell // internal key, translated at the boundary
+	return core.ListValue(values)
+}
+
+func setBriefMore(obj *core.OrderedObject, key string, more *string) {
+	if more != nil {
+		obj.Set(key, core.StringValue(*more))
 	}
-	obj.Set("en_entier", core.StringValue(result.InFull)) //nolint:misspell // internal key, translated at the boundary
-	return core.ObjectValue(obj)
+}
+
+func briefCollectedValue(line store.BriefSourceLine) core.Value {
+	return objectOf(
+		fld("connecteur", core.StringValue(line.Connector)), //nolint:misspell // internal key, translated at the boundary
+		fld("le", nullableTextValue(line.AtLocal)),          //nolint:misspell // internal key, translated at the boundary
+	)
+}
+
+func briefCaseValue(line store.BriefCaseDayLine) core.Value {
+	return objectOf(
+		fld("dossier", core.IntValue(line.CaseID)),   //nolint:misspell // internal key, translated at the boundary
+		fld("titre", core.StringValue(line.Title)),   //nolint:misspell // internal key, translated at the boundary
+		fld("raison", core.StringValue(line.Reason)), //nolint:misspell // internal key, translated at the boundary
+	)
+}
+
+func briefAwaitingValue(entry store.BriefAwaitingLine) core.Value {
+	return objectOf(
+		fld("conversation", ptrIntValue(entry.Conversation)),
+		fld("titre", nullableTextValue(entry.Title)), //nolint:misspell // internal key, translated at the boundary
+		fld("le", nullableTextValue(entry.AtLocal)),  //nolint:misspell // internal key, translated at the boundary
+	)
+}
+
+func briefToReadValue(entry store.BriefToReadLine) core.Value {
+	return objectOf(
+		fld("conversation", ptrIntValue(entry.Conversation)),
+		fld("titre", nullableTextValue(entry.Title)), //nolint:misspell // internal key, translated at the boundary
+	)
+}
+
+func briefDraftValue(draft store.BriefDraftLine) core.Value {
+	return objectOf(
+		fld("proposition", core.IntValue(draft.Proposal)),         //nolint:misspell // internal key, translated at the boundary
+		fld("destinataires", nullableTextValue(draft.Recipients)), //nolint:misspell // internal key, translated at the boundary
+	)
 }
 
 func briefAgendaLineValue(line store.BriefAgendaLine) core.Value {
