@@ -56,17 +56,27 @@ func (v *Vault) LockToken(ctx context.Context, connector string) (func(), error)
 		return nil, err
 	}
 	lock := platform.NewFileLock(path, true)
-	acquired := make(chan bool, 1)
-	go func() { acquired <- lock.Acquire() }()
+	type attempt struct {
+		held bool
+		err  error
+	}
+	acquired := make(chan attempt, 1)
+	go func() {
+		held, err := lock.Acquire()
+		acquired <- attempt{held, err}
+	}()
 	select {
-	case held := <-acquired:
-		if !held {
+	case got := <-acquired:
+		if got.err != nil {
+			return nil, fmt.Errorf("take the renewal lock of the %s token: %w", connector, got.err)
+		}
+		if !got.held {
 			return nil, fmt.Errorf("take the renewal lock of the %s token", connector)
 		}
 		return lock.Release, nil
 	case <-ctx.Done():
 		go func() {
-			if <-acquired {
+			if (<-acquired).held {
 				lock.Release()
 			}
 		}()

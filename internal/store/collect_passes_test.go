@@ -71,7 +71,7 @@ func TestNewCollectionLockInMemoryIsNoOp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewCollectionLock: %v", err)
 	}
-	if !lock.Acquire() {
+	if held, err := lock.Acquire(); err != nil || !held {
 		t.Fatal("in-memory DB collection lock must always acquire without touching disk")
 	}
 	lock.Release()

@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"time"
 
@@ -84,7 +85,11 @@ func (c *seedCall) execute(ctx context.Context) int {
 	if err != nil {
 		return c.fail(err.Error())
 	}
-	if !lock.Acquire() {
+	held, err := lock.Acquire()
+	if err != nil {
+		return c.failure(fmt.Errorf("take the collection lock: %w", err))
+	}
+	if !held {
 		data := objectOf(fld("fait", core.BoolValue(false)), //nolint:misspell // internal key, translated at the boundary
 			fld("raison", core.StringValue(c.native.rt.tr.T("msg.services_collecte.already_running")))) //nolint:misspell // internal key, translated at the boundary
 		return c.succeed(data)

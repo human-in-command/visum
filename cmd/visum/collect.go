@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"time"
 
@@ -214,7 +215,11 @@ func (c *collectCall) execute(ctx context.Context, plan core.CollectPlan) int {
 	if err != nil {
 		return c.failUsage(err.Error())
 	}
-	if !lock.Acquire() {
+	held, err := lock.Acquire()
+	if err != nil {
+		return c.appFailure(fmt.Errorf("take the collection lock: %w", err))
+	}
+	if !held {
 		busy := core.CollectPlan{NothingKey: core.CollectNothingBusy, Genre: plan.Genre}
 		return c.answerNothing(busy, 0)
 	}

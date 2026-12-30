@@ -1386,6 +1386,7 @@
   "msg.notification.wake_command_unreadable": "setting [notification] commande_reveil unreadable ({erreur})",
   "msg.notification.wake_held": "the previous wake command still runs (process {pid}, started {since})",
   "msg.notification.wake_held_count": "(+{n} wake-up(s) waiting: `visum wakeup list`)",
+  "msg.notification.wake_marker_not_written": "run marker not written, a later wake-up may start a second run: {erreur}",
   "msg.notification.wake_started": "started {since}, process {pid}, output in {log}",
   "msg.notification.wake_test_other_mode": "[notification] mode is {mode}: a real wake-up does not run this command; set mode = command",
   "msg.notification.wake_test_scope_note": "launched_through is what this process would use: from a systemd service (the scheduled passes), the command goes through `systemd-run --user --scope`",

@@ -44,8 +44,12 @@ func (h *WakeHost) Exclusive(fn func() error) error {
 		}
 	}
 	lock := NewFileLock(filepath.Join(h.dir, "wake-run"+h.suffix+".lock"), true)
-	if !lock.Acquire() {
-		return fmt.Errorf("%w in %s", errWakeLock, h.dir)
+	held, err := lock.Acquire()
+	if err != nil {
+		return fmt.Errorf("%w in %s: %w", errWakeLock, h.dir, err)
+	}
+	if !held {
+		return fmt.Errorf("%w in %s: held by another process", errWakeLock, h.dir)
 	}
 	defer lock.Release()
 	return fn()
@@ -60,8 +64,34 @@ func (h *WakeHost) ReadRun() ([]byte, error) {
 	return raw, err
 }
 
-func (h *WakeHost) WriteRun(raw []byte) error {
-	return os.WriteFile(h.runPath(), raw, 0o600)
+func (h *WakeHost) WriteRun(raw []byte) (err error) {
+	dir := filepath.Dir(h.runPath())
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("wake run folder: %w", err)
+	}
+	f, err := os.CreateTemp(dir, "wake-run-*.tmp")
+	if err != nil {
+		return fmt.Errorf("wake run temporary file: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			_ = f.Close()
+			_ = os.Remove(f.Name())
+		}
+	}()
+	if _, err := f.Write(raw); err != nil {
+		return fmt.Errorf("write wake run: %w", err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("close wake run: %w", err)
+	}
+	if err := os.Chmod(f.Name(), 0o600); err != nil {
+		return fmt.Errorf("protect wake run: %w", err)
+	}
+	if err := os.Rename(f.Name(), h.runPath()); err != nil {
+		return fmt.Errorf("replace wake run: %w", err)
+	}
+	return nil
 }
 
 // Same pid and same identity: a reused pid is not the same process.

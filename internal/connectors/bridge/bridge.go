@@ -293,6 +293,7 @@ func runReal(ctx context.Context, argv []string, input string, timeout time.Dura
 	bounded, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(bounded, argv[0], argv[1:]...)
+	ConfigureProcessGroup(cmd)
 	cmd.Stdin = strings.NewReader(input)
 	var stdoutBuf, stderrBuf bytes.Buffer
 	cmd.Stdout = &stdoutBuf

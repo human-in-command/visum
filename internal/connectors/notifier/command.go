@@ -125,6 +125,7 @@ func runIn(ctx context.Context, env, argv []string, timeout time.Duration) (Comm
 	bounded, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(bounded, argv[0], argv[1:]...) // #nosec G204 -- configured by the owner, no shell
+	bridge.ConfigureProcessGroup(cmd)
 	cmd.Env = env
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

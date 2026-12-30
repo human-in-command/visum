@@ -1386,6 +1386,7 @@
   "msg.notification.wake_command_unreadable": "réglage [notification] commande_reveil illisible ({erreur})",
   "msg.notification.wake_held": "la commande de réveil précédente tourne encore (processus {pid}, lancée le {since})",
   "msg.notification.wake_held_count": "(+{n} réveil(s) en attente : `visum wakeup list`)",
+  "msg.notification.wake_marker_not_written": "marqueur de lancement non écrit, un prochain réveil peut lancer une seconde exécution : {erreur}",
   "msg.notification.wake_started": "lancée le {since}, processus {pid}, sortie dans {log}",
   "msg.notification.wake_test_other_mode": "[notification] mode vaut {mode} : un vrai réveil ne lance pas cette commande ; mettre mode = command",
   "msg.notification.wake_test_scope_note": "launched_through est ce que ce processus utiliserait : depuis un service systemd (les passes planifiées), la commande passe par `systemd-run --user --scope`",

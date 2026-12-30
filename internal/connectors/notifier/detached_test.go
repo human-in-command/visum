@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,15 +15,23 @@ type fakeWakeHost struct {
 	marker   []byte
 	alive    bool
 	startErr error
+	writeErr error
 	started  [][]string
 }
 
 func (f *fakeWakeHost) Exclusive(fn func() error) error { return fn() }
 func (f *fakeWakeHost) ReadRun() ([]byte, error)        { return f.marker, nil }
-func (f *fakeWakeHost) WriteRun(raw []byte) error       { f.marker = raw; return nil }
 func (f *fakeWakeHost) Alive(core.WakeRun) bool         { return f.alive }
 func (f *fakeWakeHost) Through() []string               { return nil }
 func (f *fakeWakeHost) LogPath() string                 { return "wake.log" }
+
+func (f *fakeWakeHost) WriteRun(raw []byte) error {
+	if f.writeErr != nil {
+		return f.writeErr
+	}
+	f.marker = raw
+	return nil
+}
 
 func (f *fakeWakeHost) Start(argv []string) (core.WakeRun, error) {
 	if f.startErr != nil {
@@ -62,6 +71,16 @@ func TestDetachedWakeThatDoesNotStartIsNotStarted(t *testing.T) {
 	ok, held, detail, err := n.WakeAfterHeld(context.Background(), "wakeup 1: urgent", 0)
 	if err != nil || ok || held || detail == "" || host.marker != nil {
 		t.Fatalf("failed start = %v, held %v, %q, %v, marker %q", ok, held, detail, err, host.marker)
+	}
+}
+
+func TestDetachedWakeStaysStartedWhenTheMarkerIsNotWritten(t *testing.T) {
+	host := &fakeWakeHost{writeErr: errors.New("disk full")}
+	n := &DetachedNotifier{Conf: conf(t, "notification", "commande_reveil", "my-agent"), Host: host,
+		Tr: translator(t)}
+	ok, held, detail, err := n.WakeAfterHeld(context.Background(), "wakeup 1: urgent", 0)
+	if err != nil || !ok || held || len(host.started) != 1 || !strings.Contains(detail, "disk full") {
+		t.Fatalf("unwritten marker = %v, held %v, %q, %v", ok, held, detail, err)
 	}
 }
 

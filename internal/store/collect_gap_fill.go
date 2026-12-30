@@ -84,7 +84,11 @@ func (d *DB) FillGap(ctx context.Context, fill core.GapFill, run GapFillRun) (Ga
 	if err != nil {
 		return GapFillOutcome{}, err
 	}
-	if !lock.Acquire() {
+	held, err := lock.Acquire()
+	if err != nil {
+		return GapFillOutcome{}, fmt.Errorf("take the history lock: %w", err)
+	}
+	if !held {
 		return GapFillOutcome{Cut: true, Reason: "busy", Report: HistoryReport{Busy: true}}, nil
 	}
 	defer lock.Release()

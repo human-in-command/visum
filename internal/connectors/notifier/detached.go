@@ -70,13 +70,21 @@ func (d *DetachedNotifier) start(line string) (bool, string, error) {
 		return false, d.Tr.T("msg.notification.wake_command_not_started",
 			core.StringParam("erreur", err.Error()+" ("+d.Host.LogPath()+")")), nil
 	}
+	detail := d.Tr.T("msg.notification.wake_started", core.StringParam("since", run.StartedAt),
+		core.IntParam("pid", int64(run.PID)), core.StringParam("log", d.Host.LogPath()))
+	if err := d.writeRun(run); err != nil {
+		detail += "; " + d.Tr.T("msg.notification.wake_marker_not_written", core.StringParam("erreur", err.Error()))
+	}
+	return true, detail, nil
+}
+
+func (d *DetachedNotifier) writeRun(run core.WakeRun) error {
 	raw, err := core.EncodeWakeRun(run)
 	if err != nil {
-		return false, "", err
+		return fmt.Errorf("encode wake run: %w", err)
 	}
 	if err := d.Host.WriteRun(raw); err != nil {
-		return false, "", fmt.Errorf("write wake run: %w", err)
+		return fmt.Errorf("write wake run: %w", err)
 	}
-	return true, d.Tr.T("msg.notification.wake_started", core.StringParam("since", run.StartedAt),
-		core.IntParam("pid", int64(run.PID)), core.StringParam("log", d.Host.LogPath())), nil
+	return nil
 }

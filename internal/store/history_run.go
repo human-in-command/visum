@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -123,7 +124,11 @@ func (d *DB) RunHistory(ctx context.Context, cfg HistoryConfig, abilities core.H
 	if err != nil {
 		return HistoryReport{}, err
 	}
-	if !lock.Acquire() {
+	held, err := lock.Acquire()
+	if err != nil {
+		return HistoryReport{}, fmt.Errorf("take the history lock: %w", err)
+	}
+	if !held {
 		run.report.Busy = true
 		return run.report, nil
 	}

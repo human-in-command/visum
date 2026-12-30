@@ -5,6 +5,7 @@
 package platform
 
 import (
+	"errors"
 	"os"
 	"syscall"
 )
@@ -22,13 +23,13 @@ func NewFileLock(path string, blocking bool) *FileLock {
 }
 
 // The lock file is created when missing and protected 600.
-func (l *FileLock) Acquire() bool {
+func (l *FileLock) Acquire() (bool, error) {
 	if l.path == "" {
-		return true
+		return true, nil
 	}
 	f, err := os.OpenFile(l.path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
-		return false
+		return false, err
 	}
 	_, _ = Protect(l.path)
 	how := syscall.LOCK_EX
@@ -37,10 +38,13 @@ func (l *FileLock) Acquire() bool {
 	}
 	if err := syscall.Flock(int(f.Fd()), how); err != nil {
 		_ = f.Close()
-		return false
+		if errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN) {
+			return false, nil
+		}
+		return false, &os.PathError{Op: "flock", Path: l.path, Err: err}
 	}
 	l.file = f
-	return true
+	return true, nil
 }
 
 func (l *FileLock) Release() {
