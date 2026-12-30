@@ -25,44 +25,13 @@ func SplitCommand(text string) ([]string, error) {
 		switch ch {
 		case ' ', '\t', '\n', '\r':
 			flush()
-		case '\'':
+		case '\'', '"':
 			started = true
-			closed := false
-			for i++; i < len(runes); i++ {
-				if runes[i] == '\'' {
-					closed = true
-					break
-				}
-				current.WriteRune(runes[i])
+			end, err := readQuoted(runes, i, &current)
+			if err != nil {
+				return nil, err
 			}
-			if !closed {
-				return nil, errors.New("no closing quotation")
-			}
-		case '"':
-			started = true
-			closed := false
-			for i++; i < len(runes); i++ {
-				if runes[i] == '"' {
-					closed = true
-					break
-				}
-				if runes[i] == '\\' && i+1 < len(runes) {
-					next := runes[i+1]
-					switch next {
-					case '$', '`', '"', '\\':
-						current.WriteRune(next)
-						i++
-						continue
-					case '\n':
-						i++
-						continue
-					}
-				}
-				current.WriteRune(runes[i])
-			}
-			if !closed {
-				return nil, errors.New("no closing quotation")
-			}
+			i = end
 		case '\\':
 			if i+1 >= len(runes) {
 				return nil, errors.New("no escaped character")
@@ -77,6 +46,28 @@ func SplitCommand(text string) ([]string, error) {
 	}
 	flush()
 	return words, nil
+}
+
+func readQuoted(runes []rune, open int, current *strings.Builder) (int, error) {
+	quote := runes[open]
+	for i := open + 1; i < len(runes); i++ {
+		if runes[i] == quote {
+			return i, nil
+		}
+		if quote == '"' && runes[i] == '\\' && i+1 < len(runes) {
+			switch next := runes[i+1]; next {
+			case '$', '`', '"', '\\':
+				current.WriteRune(next)
+				i++
+				continue
+			case '\n':
+				i++
+				continue
+			}
+		}
+		current.WriteRune(runes[i])
+	}
+	return 0, errors.New("no closing quotation")
 }
 
 func expandUser(path string) string {

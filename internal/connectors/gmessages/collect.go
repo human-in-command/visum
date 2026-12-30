@@ -198,11 +198,7 @@ func (c *Connector) collectChat(ctx context.Context, raw map[string]any, facts c
 	}
 	read := reader.normalizeMessages(rawMsgs, raw, facts.id)
 	if cut && hasPrev {
-		// pages that reached the cursor skipped only what was already read
-		if gap := cutGap(facts.ref, prevCur.TS, read); gap.To == "" || gap.To > prevCur.TS {
-			state.out.Warnings = append(state.out.Warnings, "gmessages "+facts.id+" : older messages were cut after the page limit")
-			state.out.Gaps = append(state.out.Gaps, gap)
-		}
+		state.noteCut(facts, prevCur.TS, read)
 	}
 	retained := filterCollected(read, prevCur, hasPrev, state)
 	if hasPrev {
@@ -236,6 +232,14 @@ func (s *collectState) holdNewChat(ref string) {
 		return
 	}
 	s.next[ref] = chatCursor{TS: s.unknownThreshold, Floor: s.unknownThreshold}
+}
+
+func (s *collectState) noteCut(facts chatFacts, readUpTo string, read []core.SourceMessage) {
+	// pages that reached the cursor skipped only what was already read
+	if gap := cutGap(facts.ref, readUpTo, read); gap.To == "" || gap.To > readUpTo {
+		s.out.Warnings = append(s.out.Warnings, "gmessages "+facts.id+" : older messages were cut after the page limit")
+		s.out.Gaps = append(s.out.Gaps, gap)
+	}
 }
 
 // The cursor moves past it, so the ledger keeps it (#766).
