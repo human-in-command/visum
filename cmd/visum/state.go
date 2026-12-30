@@ -294,97 +294,180 @@ func readAutoSendSafetyState(ctx context.Context, db *store.DB, conf *core.INIFi
 func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateNotesChat,
 	reactive []store.StateReactiveChannel, rights store.ConnectorRights,
 	safety autoSendSafetyState) (core.Value, []string, error) {
-	tr := native.rt.tr
 	ctx := context.Background()
-	warnings := []string{}
+	loc := native.rt.loc
+	audit, auditWarning, err := stateAudit(ctx, native)
+	if err != nil {
+		return core.Value{}, nil, err
+	}
+	base, warnings := stateBase(native, snap.DBPath)
+	if auditWarning != "" {
+		warnings = append(warnings, auditWarning)
+	}
+	marking, err := native.db.MarkingStatus(ctx)
+	if err != nil {
+		return core.Value{}, nil, err
+	}
+	fields := []core.Field{
+		{Key: "version_installee", Value: core.StringValue(core.NormalizeVersion(version))},
+		{Key: "version_vue", Value: stateSeenVersion(snap.SeenVersion)},
+		{Key: "audit_ecritures", Value: audit},
+		{Key: "derniere_passe", Value: statePassValue(snap.LastPass, loc)},
+		{Key: "echecs_recents", Value: stateFailuresValue(snap.RecentFailures, loc)},
+		{Key: "echecs_consecutifs", Value: core.IntValue(int64(snap.ConsecutiveFailures))},
+		{Key: "mode_collecte", Value: nullableTextValue(snap.CollectMode)}, //nolint:misspell // internal key, translated at the boundary
+		{Key: "auto_suspendu", Value: core.BoolValue(snap.AutoSuspended)},
+	}
+	fields = append(fields, callerKeyFields(safety.key, loc)...)
+	fields = appendStateSafetyFields(fields, safety, loc)
+	fields = append(fields,
+		core.Field{Key: "marking", Value: core.MarkingStatusValue(marking)},
+		core.Field{Key: "phase", Value: nullableTextValue(snap.Phase)},
+		core.Field{Key: "mandats_actifs", Value: stateMandatesValue(snap.ActiveMandates, loc)}, //nolint:misspell // internal key, translated at the boundary
+		core.Field{Key: "reveils_ouverts", Value: stateWakeupsValue(snap.OpenWakeups, loc)},
+		core.Field{Key: "chats_notes", Value: stateNotesValue(notes, loc)},
+		core.Field{Key: "canaux_reactifs", Value: stateReactiveValue(reactive, loc)},
+		core.Field{Key: "reveils_titulaire_ouverts", Value: int64ListValue(snap.OwnerOpenWakeupIDs)},
+		core.Field{Key: "droits", Value: stateRightsValue(rights, loc)},
+		core.Field{Key: "base", Value: base},
+	)
+	return core.ObjectValue(core.NewOrderedObject(fields...)), warnings, nil
+}
 
+func appendStateSafetyFields(fields []core.Field, safety autoSendSafetyState, loc *time.Location) []core.Field {
+	if safety.caps.Active() {
+		fields = append(fields, core.Field{Key: "auto_send_caps", Value: core.AutoSendCapsValue(safety.caps, safety.capStatus, loc)})
+	}
+	if safety.blockAttachments {
+		fields = append(fields, core.Field{Key: core.SettingAutoBlockAttachments, Value: core.BoolValue(true)})
+	}
+	if safety.accessMode == core.AccessModeProtected {
+		fields = append(fields, core.Field{Key: core.SettingAccessMode, Value: core.StringValue(core.AccessModeProtected)})
+	}
+	return fields
+}
+
+func stateAudit(ctx context.Context, native nativeRead) (core.Value, string, error) {
 	since := core.ToUTCISO(native.now.Add(-24 * time.Hour))
 	if since < auditSinceFloor {
 		since = auditSinceFloor
 	}
 	journal, sends, err := writeAudit(ctx, native, since)
 	if err != nil {
-		return core.Value{}, nil, err
+		return core.Value{}, "", err
 	}
 	coherent := journal == sends
-	auditWarning := ""
+	warning := ""
 	if !coherent {
-		auditWarning = tr.T("msg.services_etat.write_audit",
+		warning = native.rt.tr.T("msg.services_etat.write_audit",
 			core.IntParam("lignes", journal), core.IntParam("envois", sends),
 			core.StringParam("ecart", fmt.Sprintf("%+d", journal-sends)))
 	}
-	audit := core.ObjectValue(core.NewOrderedObject(
+	obj := core.ObjectValue(core.NewOrderedObject(
 		core.Field{Key: "depuis", Value: core.StringValue(since)}, //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "lignes_journal", Value: core.IntValue(journal)},
 		core.Field{Key: "envois_en_base", Value: core.IntValue(sends)},
 		core.Field{Key: "ecart", Value: core.IntValue(journal - sends)},
 		core.Field{Key: "coherent", Value: core.BoolValue(coherent)},
 	))
+	return obj, warning, nil
+}
 
-	passValue := func(pass *store.StatePass) core.Value {
-		if pass == nil {
-			return core.NullValue()
+func stateSeenVersion(seen *string) core.Value {
+	if seen != nil {
+		if normalized := core.NormalizeVersion(*seen); normalized != "" {
+			return core.StringValue(normalized)
 		}
-		return core.ObjectValue(core.NewOrderedObject(
-			core.Field{Key: "id", Value: core.IntValue(pass.ID)},
-			core.Field{Key: "debut", Value: localTextValue(pass.Start, native.rt.loc)}, //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "fin", Value: localTextValue(pass.End, native.rt.loc)},
-			core.Field{Key: "connecteur", Value: core.StringValue(pass.Connector)},
-			core.Field{Key: "nouveaux", Value: core.IntValue(pass.New)},
-			core.Field{Key: "mode", Value: nullableTextValue(pass.Mode)},
-			core.Field{Key: "erreurs", Value: nullableTextValue(pass.Errors)},
-		))
 	}
-	failures := make([]core.Value, len(snap.RecentFailures))
-	for i := range snap.RecentFailures {
-		failures[i] = passValue(&snap.RecentFailures[i])
+	return core.NullValue()
+}
+
+func statePassValue(pass *store.StatePass, loc *time.Location) core.Value {
+	if pass == nil {
+		return core.NullValue()
 	}
-	mandates := make([]core.Value, len(snap.ActiveMandates))
-	for i, mandate := range snap.ActiveMandates {
-		mandates[i] = core.ObjectValue(core.NewOrderedObject(
+	return core.ObjectValue(core.NewOrderedObject(
+		core.Field{Key: "id", Value: core.IntValue(pass.ID)},
+		core.Field{Key: "debut", Value: localTextValue(pass.Start, loc)}, //nolint:misspell // internal key, translated at the boundary
+		core.Field{Key: "fin", Value: localTextValue(pass.End, loc)},
+		core.Field{Key: "connecteur", Value: core.StringValue(pass.Connector)},
+		core.Field{Key: "nouveaux", Value: core.IntValue(pass.New)},
+		core.Field{Key: "mode", Value: nullableTextValue(pass.Mode)},
+		core.Field{Key: "erreurs", Value: nullableTextValue(pass.Errors)},
+	))
+}
+
+func stateFailuresValue(passes []store.StatePass, loc *time.Location) core.Value {
+	items := make([]core.Value, len(passes))
+	for i := range passes {
+		items[i] = statePassValue(&passes[i], loc)
+	}
+	return core.ListValue(items)
+}
+
+func stateMandatesValue(mandates []store.StateMandate, loc *time.Location) core.Value {
+	items := make([]core.Value, len(mandates))
+	for i, mandate := range mandates {
+		items[i] = core.ObjectValue(core.NewOrderedObject(
 			core.Field{Key: "id", Value: core.IntValue(mandate.ID)},
 			core.Field{Key: "titre", Value: nullableTextValue(mandate.Title)},
 			core.Field{Key: "origine", Value: nullableTextValue(mandate.Origin)},
 			core.Field{Key: "supervision", Value: nullableTextValue(mandate.Supervision)},
-			core.Field{Key: "actif_du", Value: localTextValue(mandate.ActiveFrom, native.rt.loc)},
-			core.Field{Key: "expire_le", Value: localTextValue(mandate.ExpiresAt, native.rt.loc)},
+			core.Field{Key: "actif_du", Value: localTextValue(mandate.ActiveFrom, loc)},
+			core.Field{Key: "expire_le", Value: localTextValue(mandate.ExpiresAt, loc)},
 		))
 	}
-	wakeups := make([]core.Value, len(snap.OpenWakeups))
-	for i, wake := range snap.OpenWakeups {
-		wakeups[i] = core.ObjectValue(core.NewOrderedObject(
+	return core.ListValue(items)
+}
+
+func stateWakeupsValue(wakeups []store.StateWakeup, loc *time.Location) core.Value {
+	items := make([]core.Value, len(wakeups))
+	for i, wake := range wakeups {
+		items[i] = core.ObjectValue(core.NewOrderedObject(
 			core.Field{Key: "id", Value: core.IntValue(wake.ID)},
 			core.Field{Key: "motif", Value: core.StringValue(wake.Reason)},
-			core.Field{Key: "le", Value: localTextValue(wake.At, native.rt.loc)},
+			core.Field{Key: "le", Value: localTextValue(wake.At, loc)},
 			core.Field{Key: "pris_en_compte", Value: core.BoolValue(wake.Acknowledged)},
 		))
 	}
-	notesValues := make([]core.Value, len(notes))
+	return core.ListValue(items)
+}
+
+func stateNotesValue(notes []store.StateNotesChat, loc *time.Location) core.Value {
+	items := make([]core.Value, len(notes))
 	for i, chat := range notes {
 		channel := core.NullValue()
 		if chat.ChannelID != nil {
 			channel = core.IntValue(*chat.ChannelID)
 		}
-		notesValues[i] = core.ObjectValue(core.NewOrderedObject(
+		items[i] = core.ObjectValue(core.NewOrderedObject(
 			core.Field{Key: "ref", Value: core.StringValue(chat.Ref)},
 			core.Field{Key: "canal", Value: channel},
 			core.Field{Key: "canal_type", Value: nullableTextValue(chat.ChannelType)},
 			core.Field{Key: "section_amorcee", Value: core.BoolValue(chat.Seeded)},
 			core.Field{Key: "messages", Value: core.IntValue(chat.Messages)},
-			core.Field{Key: "dernier_message_paris", Value: localTextValue(chat.LastMessageAt, native.rt.loc)},
+			core.Field{Key: "dernier_message_paris", Value: localTextValue(chat.LastMessageAt, loc)},
 			core.Field{Key: "dernier_de", Value: nullableTextValue(chat.LastFrom)},
-			core.Field{Key: "dernier_de_titulaire_paris", Value: localTextValue(chat.LastOwnerAt, native.rt.loc)},
+			core.Field{Key: "dernier_de_titulaire_paris", Value: localTextValue(chat.LastOwnerAt, loc)},
 		))
 	}
-	reactiveValues := make([]core.Value, len(reactive))
+	return core.ListValue(items)
+}
+
+func stateReactiveValue(reactive []store.StateReactiveChannel, loc *time.Location) core.Value {
+	items := make([]core.Value, len(reactive))
 	for i, channel := range reactive {
-		reactiveValues[i] = core.ObjectValue(core.NewOrderedObject(
+		items[i] = core.ObjectValue(core.NewOrderedObject(
 			core.Field{Key: "canal", Value: core.IntValue(channel.ID)},
 			core.Field{Key: "type", Value: core.StringValue(channel.Type)},
 			core.Field{Key: "titre", Value: nullableTextValue(channel.Title)},
-			core.Field{Key: "reactif_jusqu_a", Value: localTextValue(channel.ReactiveUntil, native.rt.loc)},
+			core.Field{Key: "reactif_jusqu_a", Value: localTextValue(channel.ReactiveUntil, loc)},
 		))
 	}
+	return core.ListValue(items)
+}
+
+func stateRightsValue(rights store.ConnectorRights, loc *time.Location) core.Value {
 	valid := core.NullValue()
 	if rights.Valid != nil {
 		valid = core.BoolValue(*rights.Valid)
@@ -395,64 +478,14 @@ func stateData(native nativeRead, snap store.StateSnapshot, notes []store.StateN
 	}
 	expires := core.NullValue()
 	if rights.ExpiresAt != nil {
-		expires = localTextValue(rights.ExpiresAt, native.rt.loc)
+		expires = localTextValue(rights.ExpiresAt, loc)
 	}
-	droits := core.ObjectValue(core.NewOrderedObject(
+	return core.ObjectValue(core.NewOrderedObject(
 		core.Field{Key: "valide", Value: valid},
 		core.Field{Key: "expire_paris", Value: expires},
 		core.Field{Key: "scopes", Value: core.ListValue(scopeItems)},
 		core.Field{Key: "erreur", Value: nullableTextValue(rights.Err)},
 	))
-
-	base, baseWarnings := stateBase(native, snap.DBPath)
-	warnings = append(warnings, baseWarnings...)
-	if auditWarning != "" {
-		warnings = append(warnings, auditWarning)
-	}
-
-	seenVersion := core.NullValue()
-	if snap.SeenVersion != nil {
-		if normalized := core.NormalizeVersion(*snap.SeenVersion); normalized != "" {
-			seenVersion = core.StringValue(normalized)
-		}
-	}
-	fields := []core.Field{
-		{Key: "version_installee", Value: core.StringValue(core.NormalizeVersion(version))},
-		{Key: "version_vue", Value: seenVersion},
-		{Key: "audit_ecritures", Value: audit},
-		{Key: "derniere_passe", Value: passValue(snap.LastPass)},
-		{Key: "echecs_recents", Value: core.ListValue(failures)},
-		{Key: "echecs_consecutifs", Value: core.IntValue(int64(snap.ConsecutiveFailures))},
-		{Key: "mode_collecte", Value: nullableTextValue(snap.CollectMode)}, //nolint:misspell // internal key, translated at the boundary
-		{Key: "auto_suspendu", Value: core.BoolValue(snap.AutoSuspended)},
-	}
-	fields = append(fields, callerKeyFields(safety.key, native.rt.loc)...)
-	if safety.caps.Active() {
-		fields = append(fields, core.Field{Key: "auto_send_caps", Value: core.AutoSendCapsValue(safety.caps, safety.capStatus, native.rt.loc)})
-	}
-	if safety.blockAttachments {
-		fields = append(fields, core.Field{Key: core.SettingAutoBlockAttachments, Value: core.BoolValue(true)})
-	}
-	if safety.accessMode == core.AccessModeProtected {
-		fields = append(fields, core.Field{Key: core.SettingAccessMode, Value: core.StringValue(core.AccessModeProtected)})
-	}
-	marking, err := native.db.MarkingStatus(ctx)
-	if err != nil {
-		return core.Value{}, nil, err
-	}
-	fields = append(fields,
-		core.Field{Key: "marking", Value: core.MarkingStatusValue(marking)},
-		core.Field{Key: "phase", Value: nullableTextValue(snap.Phase)},
-		core.Field{Key: "mandats_actifs", Value: core.ListValue(mandates)}, //nolint:misspell // internal key, translated at the boundary
-		core.Field{Key: "reveils_ouverts", Value: core.ListValue(wakeups)},
-		core.Field{Key: "chats_notes", Value: core.ListValue(notesValues)},
-		core.Field{Key: "canaux_reactifs", Value: core.ListValue(reactiveValues)},
-		core.Field{Key: "reveils_titulaire_ouverts", Value: int64ListValue(snap.OwnerOpenWakeupIDs)},
-		core.Field{Key: "droits", Value: droits},
-		core.Field{Key: "base", Value: base},
-	)
-	data := core.ObjectValue(core.NewOrderedObject(fields...))
-	return data, warnings, nil
 }
 
 func stateBase(native nativeRead, path string) (core.Value, []string) {
