@@ -7,6 +7,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"maps"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -15,97 +16,114 @@ type searchDocAdmitter func(key core.SearchKey) bool
 
 func (d *DB) loadSearchFicheDocuments(ctx context.Context, c *sql.Conn, types []string, admitted searchDocAdmitter) (map[core.SearchKey]core.IndexedDocument, error) {
 	docs := map[core.SearchKey]core.IndexedDocument{}
-	add := func(doc core.IndexedDocument, ok bool) {
-		if !ok {
-			return
-		}
-		key := core.SearchKey{Table: doc.Table, ID: doc.ID}
-		if admitted(key) {
-			docs[key] = doc
-		}
-	}
 	for _, table := range types {
-		switch table {
-		case "personne":
-			if err := d.loadSearchPersonDocuments(ctx, c, admitted, docs); err != nil {
-				return nil, err
-			}
-		case "sujet":
-			rows, err := rowMap(ctx, c, "SELECT id, libelle, mots_cles FROM sujet ORDER BY id")
-			if err != nil {
-				return nil, err
-			}
-			for _, row := range rows {
-				add(core.TopicDocument(rowIntValue(row, "id"), rowTextValue(row, "libelle"), rowTextValue(row, "mots_cles")))
-			}
-		case "dossier":
-			rows, err := rowMap(ctx, c, searchFicheCaseSQL())
-			if err != nil {
-				return nil, err
-			}
-			for _, row := range rows {
-				add(core.CaseDocument(rowIntValue(row, "id"), rowTextValue(row, "titre"), rowTextValue(row, "sujet_libelle")))
-			}
-		case "rule":
-			rows, err := rowMap(ctx, c,
-				"SELECT id, texte FROM rule WHERE retiree_le IS NULL AND (fin_le IS NULL OR fin_le>?) ORDER BY id",
-				d.nowISO())
-			if err != nil {
-				return nil, err
-			}
-			for _, row := range rows {
-				add(core.RuleDocument(rowIntValue(row, "id"), rowTextValue(row, "texte")))
-			}
-		case "note":
-			rows, err := rowMap(ctx, c, searchFicheNoteSQL())
-			if err != nil {
-				return nil, err
-			}
-			for _, row := range rows {
-				add(core.NoteDocument(rowIntValue(row, "id"), rowTextValue(row, "piece"), rowTextValue(row, "texte")))
-			}
-		case "journal":
-			rows, err := rowMap(ctx, c, searchFicheJournalSQL())
-			if err != nil {
-				return nil, err
-			}
-			for _, row := range rows {
-				add(core.LogDocument(rowIntValue(row, "id"), rowTextValue(row, "titre"), rowTextValue(row, "texte")))
-			}
-		case "proposition":
-			docs2, err := d.loadSearchProposalDocuments(ctx, c, admitted)
-			if err != nil {
-				return nil, err
-			}
-			for key, doc := range docs2 {
-				docs[key] = doc
-			}
-		case "evenement":
-			rows, err := rowMap(ctx, c,
-				"SELECT id, sujet, organisateur_nom FROM evenement WHERE annule=0 ORDER BY id")
-			if err != nil {
-				return nil, err
-			}
-			seal, err := agendaSealOnConn(ctx, c)
-			if err != nil {
-				return nil, err
-			}
-			if err := seal.loadOnConn(ctx, c); err != nil {
-				return nil, err
-			}
-			for _, row := range rows {
-				closed, err := seal.closesOnConn(ctx, c, rowIntValue(row, "id"))
-				if err != nil {
-					return nil, err
-				}
-				if closed {
-					continue // a closed event is found by nothing it says
-				}
-				add(core.EventDocument(rowIntValue(row, "id"), rowTextValue(row, "sujet"), rowTextValue(row, "organisateur_nom")))
-			}
+		if err := d.loadSearchFicheType(ctx, c, table, admitted, docs); err != nil {
+			return nil, err
 		}
 	}
 	return docs, nil
+}
+
+func (d *DB) loadSearchFicheType(ctx context.Context, c *sql.Conn, table string, admitted searchDocAdmitter, docs map[core.SearchKey]core.IndexedDocument) error {
+	load := func(build searchDocBuilder, query string, args ...any) error {
+		return loadSearchRowDocuments(ctx, c, admitted, docs, build, query, args...)
+	}
+	switch table {
+	case "personne":
+		return d.loadSearchPersonDocuments(ctx, c, admitted, docs)
+	case "sujet":
+		return load(searchTopicDocument, "SELECT id, libelle, mots_cles FROM sujet ORDER BY id")
+	case "dossier":
+		return load(searchCaseDocument, searchFicheCaseSQL())
+	case "rule":
+		return load(searchRuleDocument,
+			"SELECT id, texte FROM rule WHERE retiree_le IS NULL AND (fin_le IS NULL OR fin_le>?) ORDER BY id",
+			d.nowISO())
+	case "note":
+		return load(searchNoteDocument, searchFicheNoteSQL())
+	case "journal":
+		return load(searchLogDocument, searchFicheJournalSQL())
+	case "proposition":
+		proposals, err := d.loadSearchProposalDocuments(ctx, c, admitted)
+		if err != nil {
+			return err
+		}
+		maps.Copy(docs, proposals)
+	case "evenement":
+		return loadSearchEventDocuments(ctx, c, admitted, docs)
+	}
+	return nil
+}
+
+type searchDocBuilder func(row map[string]any) (core.IndexedDocument, bool)
+
+func addSearchDocument(docs map[core.SearchKey]core.IndexedDocument, admitted searchDocAdmitter, doc core.IndexedDocument, ok bool) {
+	if !ok {
+		return
+	}
+	key := core.SearchKey{Table: doc.Table, ID: doc.ID}
+	if admitted(key) {
+		docs[key] = doc
+	}
+}
+
+func loadSearchRowDocuments(ctx context.Context, c *sql.Conn, admitted searchDocAdmitter, docs map[core.SearchKey]core.IndexedDocument, build searchDocBuilder, query string, args ...any) error {
+	rows, err := rowMap(ctx, c, query, args...)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		doc, ok := build(row)
+		addSearchDocument(docs, admitted, doc, ok)
+	}
+	return nil
+}
+
+func searchTopicDocument(row map[string]any) (core.IndexedDocument, bool) {
+	return core.TopicDocument(rowIntValue(row, "id"), rowTextValue(row, "libelle"), rowTextValue(row, "mots_cles"))
+}
+
+func searchCaseDocument(row map[string]any) (core.IndexedDocument, bool) {
+	return core.CaseDocument(rowIntValue(row, "id"), rowTextValue(row, "titre"), rowTextValue(row, "sujet_libelle"))
+}
+
+func searchRuleDocument(row map[string]any) (core.IndexedDocument, bool) {
+	return core.RuleDocument(rowIntValue(row, "id"), rowTextValue(row, "texte"))
+}
+
+func searchNoteDocument(row map[string]any) (core.IndexedDocument, bool) {
+	return core.NoteDocument(rowIntValue(row, "id"), rowTextValue(row, "piece"), rowTextValue(row, "texte"))
+}
+
+func searchLogDocument(row map[string]any) (core.IndexedDocument, bool) {
+	return core.LogDocument(rowIntValue(row, "id"), rowTextValue(row, "titre"), rowTextValue(row, "texte"))
+}
+
+func loadSearchEventDocuments(ctx context.Context, c *sql.Conn, admitted searchDocAdmitter, docs map[core.SearchKey]core.IndexedDocument) error {
+	rows, err := rowMap(ctx, c,
+		"SELECT id, sujet, organisateur_nom FROM evenement WHERE annule=0 ORDER BY id")
+	if err != nil {
+		return err
+	}
+	seal, err := agendaSealOnConn(ctx, c)
+	if err != nil {
+		return err
+	}
+	if err := seal.loadOnConn(ctx, c); err != nil {
+		return err
+	}
+	for _, row := range rows {
+		closed, err := seal.closesOnConn(ctx, c, rowIntValue(row, "id"))
+		if err != nil {
+			return err
+		}
+		if closed {
+			continue // a closed event is found by nothing it says
+		}
+		doc, ok := core.EventDocument(rowIntValue(row, "id"), rowTextValue(row, "sujet"), rowTextValue(row, "organisateur_nom"))
+		addSearchDocument(docs, admitted, doc, ok)
+	}
+	return nil
 }
 
 // Sealed-only cases are hidden (#695): their titles exist solely for sealed persons.
@@ -172,105 +190,9 @@ func searchProposalVersionsSQL() string {
 }
 
 func (d *DB) loadSearchPersonDocuments(ctx context.Context, c *sql.Conn, admitted searchDocAdmitter, docs map[core.SearchKey]core.IndexedDocument) error {
-	indexRows, err := rowMap(ctx, c, "SELECT personne_id, fonction, organisation, confiance FROM v_index")
+	parts, err := d.loadSearchPersonParts(ctx, c)
 	if err != nil {
 		return err
-	}
-	indexed := map[int64]map[string]any{}
-	for _, row := range indexRows {
-		if id, ok := mapInt(row, "personne_id"); ok {
-			indexed[id] = row
-		}
-	}
-	notes := map[int64][]string{}
-	noteRows, err := rowMap(ctx, c, searchPersonNoteSQL())
-	if err != nil {
-		return err
-	}
-	for _, row := range noteRows {
-		if id, ok := mapInt(row, "objet_id"); ok {
-			notes[id] = append(notes[id], rowTextValue(row, "texte"))
-		}
-	}
-	subjects := map[int64][]core.PersonSubject{}
-	subjectRows, err := rowMap(ctx, c,
-		"SELECT ps.personne_id, s.libelle, s.slug, ps.role FROM personne_sujet ps JOIN sujet s ON s.id=ps.sujet_id "+
-			"WHERE ps.valide_au IS NULL ORDER BY ps.personne_id, ps.id")
-	if err != nil {
-		return err
-	}
-	for _, row := range subjectRows {
-		if id, ok := mapInt(row, "personne_id"); ok {
-			var role string
-			if text := rowTextPtr(row, "role"); text != nil {
-				role = *text
-			}
-			subjects[id] = append(subjects[id], core.PersonSubject{
-				Label: rowTextValue(row, "libelle"), Slug: rowTextValue(row, "slug"), Role: role,
-			})
-		}
-	}
-	relations := map[int64][]string{}
-	relationRows, err := rowMap(ctx, c,
-		"SELECT r.de_personne_id, r.vers_personne_id, r.type, a.nom AS de_nom, b.nom AS vers_nom "+
-			"FROM relation r JOIN personne a ON a.id=r.de_personne_id JOIN personne b ON b.id=r.vers_personne_id "+
-			"WHERE r.valide_au IS NULL ORDER BY r.id")
-	if err != nil {
-		return err
-	}
-	for _, row := range relationRows {
-		fromID := rowIntValue(row, "de_personne_id")
-		toID := rowIntValue(row, "vers_personne_id")
-		relations[toID] = append(relations[toID],
-			core.RelationText(rowTextValue(row, "type"), rowTextValue(row, "de_nom"), false))
-		relations[fromID] = append(relations[fromID],
-			core.RelationText(rowTextValue(row, "type"), rowTextValue(row, "vers_nom"), true))
-	}
-	facts := map[int64][]core.PersonFact{}
-	factRows, err := rowMap(ctx, c,
-		"SELECT personne_id, attribut, valeur FROM fait_personne WHERE valide_au IS NULL ORDER BY personne_id, id")
-	if err != nil {
-		return err
-	}
-	for _, row := range factRows {
-		if id, ok := mapInt(row, "personne_id"); ok {
-			facts[id] = append(facts[id], core.PersonFact{
-				Attribute: rowTextValue(row, "attribut"), Value: rowTextValue(row, "valeur"),
-			})
-		}
-	}
-	aliases := map[int64][]string{}
-	aliasRows, err := rowMap(ctx, c, "SELECT personne_id, alias FROM personne_alias WHERE "+
-		d.shownElement(elementAlias, "id")+" ORDER BY personne_id, id")
-	if err != nil {
-		return err
-	}
-	for _, row := range aliasRows {
-		if id, ok := mapInt(row, "personne_id"); ok {
-			aliases[id] = append(aliases[id], rowTextValue(row, "alias"))
-		}
-	}
-	groups := map[int64][]string{}
-	groupRows, err := rowMap(ctx, c,
-		"SELECT gm.personne_id, g.nom FROM groupe_membre gm JOIN groupe g ON g.id=gm.groupe_id "+
-			"WHERE gm.valide_au IS NULL ORDER BY gm.personne_id, gm.id")
-	if err != nil {
-		return err
-	}
-	for _, row := range groupRows {
-		if id, ok := mapInt(row, "personne_id"); ok {
-			groups[id] = append(groups[id], rowTextValue(row, "nom"))
-		}
-	}
-	cases := map[int64][]string{}
-	caseRows, err := rowMap(ctx, c, searchPersonCaseSQL())
-	if err != nil {
-		return err
-	}
-	for _, row := range caseRows {
-		if id, ok := mapInt(row, "personne_id"); ok {
-			cases[id] = append(cases[id], rowTextValue(row, "titre"))
-		}
 	}
 	people, err := rowMap(ctx, c,
 		"SELECT id, nom, "+d.shownColumn("nature", "id", "'humain'")+" AS nature FROM personne "+
@@ -284,27 +206,143 @@ func (d *DB) loadSearchPersonDocuments(ctx context.Context, c *sql.Conn, admitte
 		if !admitted(key) {
 			continue
 		}
-		view := indexed[id]
-		doc, ok := core.PersonDocument(core.PersonDocumentInput{
-			ID:           id,
-			Name:         rowTextValue(row, "nom"),
-			Nature:       rowTextValue(row, "nature"),
-			Aliases:      aliases[id],
-			Function:     rowTextValue(view, "fonction"),
-			Organisation: rowTextValue(view, "organisation"),
-			Facts:        facts[id],
-			Subjects:     subjects[id],
-			Notes:        notes[id],
-			Relations:    relations[id],
-			Groups:       groups[id],
-			Cases:        cases[id],
-			Confidence:   rowTextValue(view, "confiance"),
-		})
+		doc, ok := core.PersonDocument(parts.input(id, row))
 		if ok {
 			docs[key] = doc
 		}
 	}
 	return nil
+}
+
+type searchPersonParts struct {
+	indexed   map[int64]map[string]any
+	notes     map[int64][]string
+	subjects  map[int64][]core.PersonSubject
+	relations map[int64][]string
+	facts     map[int64][]core.PersonFact
+	aliases   map[int64][]string
+	groups    map[int64][]string
+	cases     map[int64][]string
+}
+
+func (p *searchPersonParts) input(id int64, row map[string]any) core.PersonDocumentInput {
+	view := p.indexed[id]
+	return core.PersonDocumentInput{
+		ID:           id,
+		Name:         rowTextValue(row, "nom"),
+		Nature:       rowTextValue(row, "nature"),
+		Aliases:      p.aliases[id],
+		Function:     rowTextValue(view, "fonction"),
+		Organisation: rowTextValue(view, "organisation"),
+		Facts:        p.facts[id],
+		Subjects:     p.subjects[id],
+		Notes:        p.notes[id],
+		Relations:    p.relations[id],
+		Groups:       p.groups[id],
+		Cases:        p.cases[id],
+		Confidence:   rowTextValue(view, "confiance"),
+	}
+}
+
+func (d *DB) loadSearchPersonParts(ctx context.Context, c *sql.Conn) (*searchPersonParts, error) {
+	p := &searchPersonParts{}
+	var err error
+	if p.indexed, err = loadSearchPersonIndex(ctx, c); err != nil {
+		return nil, err
+	}
+	if p.notes, err = groupSearchRows(ctx, c, "objet_id", searchColumnText("texte"), searchPersonNoteSQL()); err != nil {
+		return nil, err
+	}
+	if p.subjects, err = groupSearchRows(ctx, c, "personne_id", searchPersonSubject,
+		"SELECT ps.personne_id, s.libelle, s.slug, ps.role FROM personne_sujet ps JOIN sujet s ON s.id=ps.sujet_id "+
+			"WHERE ps.valide_au IS NULL ORDER BY ps.personne_id, ps.id"); err != nil {
+		return nil, err
+	}
+	if p.relations, err = loadSearchPersonRelations(ctx, c); err != nil {
+		return nil, err
+	}
+	if p.facts, err = groupSearchRows(ctx, c, "personne_id", searchPersonFact,
+		"SELECT personne_id, attribut, valeur FROM fait_personne WHERE valide_au IS NULL ORDER BY personne_id, id"); err != nil {
+		return nil, err
+	}
+	if p.aliases, err = groupSearchRows(ctx, c, "personne_id", searchColumnText("alias"),
+		"SELECT personne_id, alias FROM personne_alias WHERE "+
+			d.shownElement(elementAlias, "id")+" ORDER BY personne_id, id"); err != nil {
+		return nil, err
+	}
+	if p.groups, err = groupSearchRows(ctx, c, "personne_id", searchColumnText("nom"),
+		"SELECT gm.personne_id, g.nom FROM groupe_membre gm JOIN groupe g ON g.id=gm.groupe_id "+
+			"WHERE gm.valide_au IS NULL ORDER BY gm.personne_id, gm.id"); err != nil {
+		return nil, err
+	}
+	if p.cases, err = groupSearchRows(ctx, c, "personne_id", searchColumnText("titre"), searchPersonCaseSQL()); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+func loadSearchPersonIndex(ctx context.Context, c *sql.Conn) (map[int64]map[string]any, error) {
+	rows, err := rowMap(ctx, c, "SELECT personne_id, fonction, organisation, confiance FROM v_index")
+	if err != nil {
+		return nil, err
+	}
+	indexed := map[int64]map[string]any{}
+	for _, row := range rows {
+		if id, ok := mapInt(row, "personne_id"); ok {
+			indexed[id] = row
+		}
+	}
+	return indexed, nil
+}
+
+func groupSearchRows[T any](ctx context.Context, c *sql.Conn, idColumn string, value func(row map[string]any) T, query string) (map[int64][]T, error) {
+	rows, err := rowMap(ctx, c, query)
+	if err != nil {
+		return nil, err
+	}
+	out := map[int64][]T{}
+	for _, row := range rows {
+		if id, ok := mapInt(row, idColumn); ok {
+			out[id] = append(out[id], value(row))
+		}
+	}
+	return out, nil
+}
+
+func searchColumnText(column string) func(row map[string]any) string {
+	return func(row map[string]any) string { return rowTextValue(row, column) }
+}
+
+func searchPersonSubject(row map[string]any) core.PersonSubject {
+	var role string
+	if text := rowTextPtr(row, "role"); text != nil {
+		role = *text
+	}
+	return core.PersonSubject{Label: rowTextValue(row, "libelle"), Slug: rowTextValue(row, "slug"), Role: role}
+}
+
+func searchPersonFact(row map[string]any) core.PersonFact {
+	return core.PersonFact{Attribute: rowTextValue(row, "attribut"), Value: rowTextValue(row, "valeur")}
+}
+
+func loadSearchPersonRelations(ctx context.Context, c *sql.Conn) (map[int64][]string, error) {
+	rows, err := rowMap(ctx, c,
+		"SELECT r.de_personne_id, r.vers_personne_id, r.type, a.nom AS de_nom, b.nom AS vers_nom "+
+			"FROM relation r JOIN personne a ON a.id=r.de_personne_id JOIN personne b ON b.id=r.vers_personne_id "+
+			"WHERE r.valide_au IS NULL ORDER BY r.id")
+	if err != nil {
+		return nil, err
+	}
+	relations := map[int64][]string{}
+	for _, row := range rows {
+		fromID := rowIntValue(row, "de_personne_id")
+		toID := rowIntValue(row, "vers_personne_id")
+		relations[toID] = append(relations[toID],
+			core.RelationText(rowTextValue(row, "type"), rowTextValue(row, "de_nom"), false))
+		relations[fromID] = append(relations[fromID],
+			core.RelationText(rowTextValue(row, "type"), rowTextValue(row, "vers_nom"), true))
+	}
+	return relations, nil
 }
 
 // Notes on sealed persons are hidden (#695).

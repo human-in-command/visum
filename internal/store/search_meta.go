@@ -123,114 +123,138 @@ func (d *DB) searchMetaOnConn(ctx context.Context, c *sql.Conn, key core.SearchK
 	case "message":
 		return d.searchMessageMeta(ctx, c, key.ID, loc)
 	case "personne":
-		row, err := oneRow(ctx, c, searchMetaPersonSQL, key.ID)
-		if err != nil || row == nil {
-			return nil, err
-		}
-		parts := []string{}
-		for _, column := range []string{"nom", "fonction", "organisation"} {
-			if value := rowTextValue(row, column); value != "" {
-				parts = append(parts, value)
-			}
-		}
-		meta := &SearchMeta{
-			Date:     searchMetaDate(row, "derniere_interaction", loc),
-			Person:   rowTextPtr(row, "nom"),
-			PersonID: &key.ID,
-			Link:     searchLinkText("person show " + strconv.FormatInt(key.ID, 10)),
-		}
-		excerpt := searchExcerpt(strings.Join(parts, " · "))
-		meta.Excerpt = &excerpt
-		return meta, nil
+		return searchPersonMeta(ctx, c, key.ID, loc)
 	case "sujet":
-		row, err := oneRow(ctx, c, "SELECT * FROM sujet WHERE id=?", key.ID)
-		if err != nil || row == nil {
-			return nil, err
-		}
-		excerpt := searchExcerpt(rowTextValue(row, "libelle"))
-		return &SearchMeta{
-			Date:    searchMetaDate(row, "cree_le", loc),
-			Excerpt: &excerpt,
-			Link:    searchLinkText("topic list (slug " + rowTextValue(row, "slug") + ")"),
-		}, nil
+		return searchTopicMeta(ctx, c, key.ID, loc)
 	case "dossier":
-		row, err := oneRow(ctx, c, "SELECT * FROM dossier WHERE id=? AND "+unsealedCaseCondition("dossier"), key.ID)
-		if err != nil || row == nil {
-			return nil, err
-		}
-		excerpt := searchExcerpt(rowTextValue(row, "titre") + " (" + rowTextValue(row, "etat") + ")")
-		return &SearchMeta{
-			Date:    searchMetaDate(row, "cree_le", loc),
-			Excerpt: &excerpt,
-			Link:    searchLinkText("case show " + strconv.FormatInt(key.ID, 10)),
-		}, nil
+		return searchCaseMeta(ctx, c, key.ID, loc)
 	case "rule", "note":
-		row, err := oneRow(ctx, c, searchMetaObjectSQL(key.Table), key.ID)
-		if err != nil || row == nil {
-			return nil, err
-		}
-		if key.Table == "rule" {
-			meta, qerr := d.searchRuleMeta(ctx, c, row, key.ID, loc)
-			return meta, qerr
-		}
-		meta, qerr := d.searchNoteMeta(ctx, c, row, key.ID, loc)
-		return meta, qerr
+		return d.searchObjectMeta(ctx, c, key, loc)
 	case "journal":
-		row, err := oneRow(ctx, c, "SELECT * FROM journal WHERE id=? AND "+unsealedJournalCondition("journal"), key.ID)
-		if err != nil || row == nil {
-			return nil, err
-		}
-		parts := []string{}
-		for _, column := range []string{"titre", "texte"} {
-			if value := rowTextValue(row, column); value != "" {
-				parts = append(parts, value)
-			}
-		}
-		excerpt := searchExcerpt(strings.Join(parts, " · "))
-		return &SearchMeta{
-			Date:     searchMetaDate(row, "le", loc),
-			Excerpt:  &excerpt,
-			Link:     searchLinkText("log list"),
-			PersonID: optIntPtr(row, "personne_id"),
-		}, nil
+		return searchLogMeta(ctx, c, key.ID, loc)
 	case "proposition":
-		row, err := oneRow(ctx, c,
-			"SELECT p.*, (SELECT reponse FROM reponse_titulaire WHERE proposition_id=p.id ORDER BY id DESC LIMIT 1) AS reponse "+ //nolint:misspell // SQL names shared with Python
-				"FROM proposition p WHERE id=? AND "+unsealedProposalCondition("p"), key.ID)
-		if err != nil || row == nil {
-			return nil, err
-		}
-		excerpt := searchExcerpt(rowTextValue(row, "texte"))
-		return &SearchMeta{
-			Date:    searchMetaDate(row, "cree_le", loc),
-			Person:  rowTextPtr(row, "destinataires"),
-			State:   rowTextPtr(row, "etat"),
-			Answer:  rowTextPtr(row, "reponse"), //nolint:misspell // SQL name shared with Python
-			Excerpt: &excerpt,
-			Link:    searchLinkText("proposal show " + strconv.FormatInt(key.ID, 10)),
-		}, nil
+		return searchProposalMeta(ctx, c, key.ID, loc)
 	case "evenement":
-		row, err := oneRow(ctx, c, "SELECT * FROM evenement WHERE id=?", key.ID)
-		if err != nil || row == nil {
-			return nil, err
-		}
-		seal, err := agendaSealOnConn(ctx, c)
-		if err != nil {
-			return nil, err
-		}
-		if closed, err := seal.closesOnConn(ctx, c, key.ID); err != nil || closed {
-			return nil, err
-		}
-		excerpt := searchExcerpt(rowTextValue(row, "sujet"))
-		return &SearchMeta{
-			Date:    searchMetaDate(row, "debut", loc),
-			Person:  rowTextPtr(row, "organisateur_nom"),
-			Excerpt: &excerpt,
-			Link:    searchLinkText("agenda list"),
-		}, nil
+		return searchEventMeta(ctx, c, key.ID, loc)
 	default:
 		return nil, nil
 	}
+}
+
+func searchJoinedExcerpt(row map[string]any, columns ...string) string {
+	parts := []string{}
+	for _, column := range columns {
+		if value := rowTextValue(row, column); value != "" {
+			parts = append(parts, value)
+		}
+	}
+	return searchExcerpt(strings.Join(parts, " · "))
+}
+
+func searchPersonMeta(ctx context.Context, c *sql.Conn, id int64, loc *time.Location) (*SearchMeta, error) {
+	row, err := oneRow(ctx, c, searchMetaPersonSQL, id)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	meta := &SearchMeta{
+		Date:     searchMetaDate(row, "derniere_interaction", loc),
+		Person:   rowTextPtr(row, "nom"),
+		PersonID: &id,
+		Link:     searchLinkText("person show " + strconv.FormatInt(id, 10)),
+	}
+	excerpt := searchJoinedExcerpt(row, "nom", "fonction", "organisation")
+	meta.Excerpt = &excerpt
+	return meta, nil
+}
+
+func searchTopicMeta(ctx context.Context, c *sql.Conn, id int64, loc *time.Location) (*SearchMeta, error) {
+	row, err := oneRow(ctx, c, "SELECT * FROM sujet WHERE id=?", id)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	excerpt := searchExcerpt(rowTextValue(row, "libelle"))
+	return &SearchMeta{
+		Date:    searchMetaDate(row, "cree_le", loc),
+		Excerpt: &excerpt,
+		Link:    searchLinkText("topic list (slug " + rowTextValue(row, "slug") + ")"),
+	}, nil
+}
+
+func searchCaseMeta(ctx context.Context, c *sql.Conn, id int64, loc *time.Location) (*SearchMeta, error) {
+	row, err := oneRow(ctx, c, "SELECT * FROM dossier WHERE id=? AND "+unsealedCaseCondition("dossier"), id)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	excerpt := searchExcerpt(rowTextValue(row, "titre") + " (" + rowTextValue(row, "etat") + ")")
+	return &SearchMeta{
+		Date:    searchMetaDate(row, "cree_le", loc),
+		Excerpt: &excerpt,
+		Link:    searchLinkText("case show " + strconv.FormatInt(id, 10)),
+	}, nil
+}
+
+func (d *DB) searchObjectMeta(ctx context.Context, c *sql.Conn, key core.SearchKey, loc *time.Location) (*SearchMeta, error) {
+	row, err := oneRow(ctx, c, searchMetaObjectSQL(key.Table), key.ID)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	if key.Table == "rule" {
+		return d.searchRuleMeta(ctx, c, row, key.ID, loc)
+	}
+	return d.searchNoteMeta(ctx, c, row, key.ID, loc)
+}
+
+func searchLogMeta(ctx context.Context, c *sql.Conn, id int64, loc *time.Location) (*SearchMeta, error) {
+	row, err := oneRow(ctx, c, "SELECT * FROM journal WHERE id=? AND "+unsealedJournalCondition("journal"), id)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	excerpt := searchJoinedExcerpt(row, "titre", "texte")
+	return &SearchMeta{
+		Date:     searchMetaDate(row, "le", loc),
+		Excerpt:  &excerpt,
+		Link:     searchLinkText("log list"),
+		PersonID: optIntPtr(row, "personne_id"),
+	}, nil
+}
+
+func searchProposalMeta(ctx context.Context, c *sql.Conn, id int64, loc *time.Location) (*SearchMeta, error) {
+	row, err := oneRow(ctx, c,
+		"SELECT p.*, (SELECT reponse FROM reponse_titulaire WHERE proposition_id=p.id ORDER BY id DESC LIMIT 1) AS reponse "+ //nolint:misspell // SQL names shared with Python
+			"FROM proposition p WHERE id=? AND "+unsealedProposalCondition("p"), id)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	excerpt := searchExcerpt(rowTextValue(row, "texte"))
+	return &SearchMeta{
+		Date:    searchMetaDate(row, "cree_le", loc),
+		Person:  rowTextPtr(row, "destinataires"),
+		State:   rowTextPtr(row, "etat"),
+		Answer:  rowTextPtr(row, "reponse"), //nolint:misspell // SQL name shared with Python
+		Excerpt: &excerpt,
+		Link:    searchLinkText("proposal show " + strconv.FormatInt(id, 10)),
+	}, nil
+}
+
+func searchEventMeta(ctx context.Context, c *sql.Conn, id int64, loc *time.Location) (*SearchMeta, error) {
+	row, err := oneRow(ctx, c, "SELECT * FROM evenement WHERE id=?", id)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	seal, err := agendaSealOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	if closed, err := seal.closesOnConn(ctx, c, id); err != nil || closed {
+		return nil, err
+	}
+	excerpt := searchExcerpt(rowTextValue(row, "sujet"))
+	return &SearchMeta{
+		Date:    searchMetaDate(row, "debut", loc),
+		Person:  rowTextPtr(row, "organisateur_nom"),
+		Excerpt: &excerpt,
+		Link:    searchLinkText("agenda list"),
+	}, nil
 }
 
 // The last interaction is read for this person alone: through v_index, SQLite works it out for everybody first.
