@@ -198,6 +198,18 @@ func (d *DB) appRights(ctx context.Context, provider string, tr *core.Translator
 		}
 		valid := true
 		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+	case "caldav":
+		required := []string{"CALDAV_URL", "CALDAV_USER", "CALDAV_PASSWORD"}
+		missing := missingSettings(settings, present, required)
+		if len(missing) > 0 {
+			return fail(tr.M("msg.caldav.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))))
+		}
+		scopes := []string{"caldav:read"}
+		if direct {
+			scopes = append(scopes, "caldav:write")
+		}
+		valid := true
+		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
 	case "sms_gateway":
 		required := []string{"SMS_GATEWAY_URL", "SMS_GATEWAY_USER", "SMS_GATEWAY_PASSWORD"}
 		missing := missingSettings(settings, present, required)
@@ -256,7 +268,7 @@ func (d *DB) ConnectorRights(ctx context.Context, provider string, now time.Time
 		return ConnectorRights{Valid: &valid, Scopes: []string{}}, false
 	case core.StateM365, core.StateGmail, core.StateLark:
 		return d.tokenRights(ctx, provider, now, tr, loc)
-	case core.StateIMAP, core.StateSMS, core.StateBridge, core.StateJMAP:
+	case core.StateIMAP, core.StateSMS, core.StateBridge, core.StateJMAP, core.StateCalDAV:
 		return d.appRights(ctx, provider, tr)
 	default:
 		return rightsUnreadable(tr, "ErreurUsage")

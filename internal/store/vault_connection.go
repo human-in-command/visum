@@ -4,6 +4,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strconv"
@@ -102,6 +103,8 @@ func (d *DB) ConnectionState(ctx context.Context, provider, account, defaultCoun
 		return d.imapConnectionState(ctx, account, tr)
 	case core.StateJMAP:
 		return d.jmapConnectionState(ctx, account, checkURL, tr)
+	case core.StateCalDAV:
+		return d.caldavConnectionState(ctx, account, checkURL, tr)
 	case core.StateSMS:
 		return d.smsConnectionState(ctx, account, defaultCountryCode, checkURL, tr)
 	case core.StateBridge:
@@ -282,6 +285,49 @@ func (d *DB) jmapConnectionState(ctx context.Context, account string, checkURL f
 	res.Connected = true
 	res.Scopes = scopes
 	res.Account = strings.ToLower(strings.TrimSpace(settings["FROM_EMAIL"]))
+	res.Send = send
+	return res, nil
+}
+
+func (d *DB) caldavConnectionState(ctx context.Context, account string, checkURL func(string) error,
+	tr *core.Translator) (*ConnectionStateResult, error) {
+	appRaw, err := NewVault(d, account).Read(ctx, "caldav", "app")
+	if err != nil {
+		return nil, err
+	}
+	dbPath, err := d.DatabaseListPath(ctx)
+	if err != nil {
+		return nil, err
+	}
+	settings, present := normalizeAppSettings(appRaw)
+	res := &ConnectionStateResult{
+		Provider: "caldav",
+		Kind:     "caldav",
+		Scopes:   []string{},
+		StoredIn: dbPath,
+		Settings: MaskedKeys(appRaw),
+	}
+	required := []string{"CALDAV_URL", "CALDAV_USER", "CALDAV_PASSWORD"}
+	if missing := missingSettings(settings, present, required); len(missing) > 0 {
+		msg := tr.M("msg.caldav.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))) //nolint:misspell // locale parameter name
+		res.Err = &msg
+		return res, nil
+	}
+	if !validateConnectionURL(res, checkURL, settings["CALDAV_URL"]) {
+		return res, nil
+	}
+	send := strings.ToLower(strings.TrimSpace(settings["ENVOI"]))
+	if send == "" {
+		send = "brouillon" //nolint:misspell // stored internal send mode, shared with Python
+	}
+	scopes := []string{"caldav:read"}
+	if send == "direct" {
+		scopes = append(scopes, "caldav:write")
+	}
+	res.Valid = true
+	res.Connected = true
+	res.Scopes = scopes
+	res.Account = strings.ToLower(strings.TrimSpace(cmp.Or(settings["CALDAV_EMAIL"], settings["CALDAV_USER"])))
 	res.Send = send
 	return res, nil
 }

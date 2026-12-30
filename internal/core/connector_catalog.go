@@ -16,6 +16,7 @@ const (
 	StateLark   ConnectorStateKind = "lark"
 	StateIMAP   ConnectorStateKind = "imap"
 	StateJMAP   ConnectorStateKind = "jmap"
+	StateCalDAV ConnectorStateKind = "caldav"
 	StateSMS    ConnectorStateKind = "sms"
 	StateBridge ConnectorStateKind = "bridge"
 )
@@ -44,6 +45,7 @@ type ConnectorDescriptor struct {
 	State          ConnectorStateKind
 	Chats          bool
 	Mails          bool // false when it reads only its chats
+	Agendas        bool
 	ReadBack       bool
 	ChatPrefix     string // prefix of its chat references, "" when it has none
 	CanCreateGroup bool
@@ -62,9 +64,9 @@ type ConnectorDescriptor struct {
 }
 
 var ConnectorCatalog = []ConnectorDescriptor{
-	{Name: "m365", Mails: true, Tools: ConnectorTools{Mail: "outlook", Agenda: "outlook_cal", Other: "teams"}, ReadBack: true, DirectSend: true, Routed: true, ReactionNames: true, Label: "Graph", State: StateM365, Chats: true, CanCreateGroup: true, Mentions: true, InVault: true, Marks: []MarkKind{MarkFlag},
+	{Name: "m365", Mails: true, Agendas: true, Tools: ConnectorTools{Mail: "outlook", Agenda: "outlook_cal", Other: "teams"}, ReadBack: true, DirectSend: true, Routed: true, ReactionNames: true, Label: "Graph", State: StateM365, Chats: true, CanCreateGroup: true, Mentions: true, InVault: true, Marks: []MarkKind{MarkFlag},
 		AppKeys: []string{"TENANT_ID", "CLIENT_ID"}, LevelParts: Parts},
-	{Name: "gmail", Mails: true, Tools: ConnectorTools{Mail: "gmail", Agenda: "gcal", Other: "gmail"}, ReadBack: true, Routed: true, Label: "Gmail", State: StateGmail, InVault: true, Marks: []MarkKind{MarkStar},
+	{Name: "gmail", Mails: true, Agendas: true, Tools: ConnectorTools{Mail: "gmail", Agenda: "gcal", Other: "gmail"}, ReadBack: true, Routed: true, Label: "Gmail", State: StateGmail, InVault: true, Marks: []MarkKind{MarkStar},
 		AppKeys:       []string{"CLIENT_ID", "CLIENT_SECRET", "ENVOI"},
 		SendClosedKey: "msg.gmail_connecteur.draft_mode"},
 	{Name: "imap", Mails: true, Tools: ConnectorTools{Mail: "imap", Agenda: "imap", Other: "imap"}, ReadBack: true, Label: "IMAP/SMTP", State: StateIMAP, InVault: true, Marks: []MarkKind{MarkFlag},
@@ -78,6 +80,9 @@ var ConnectorCatalog = []ConnectorDescriptor{
 	{Name: "jmap", Mails: true, Tools: sameTool("jmap"), Label: "JMAP (Fastmail)", State: StateJMAP, InVault: true, Marks: []MarkKind{MarkFlag},
 		AppKeys:       []string{"JMAP_TOKEN", "JMAP_SESSION_URL", "FROM_EMAIL", "ENVOI"},
 		SendClosedKey: "msg.jmap.draft_mode"},
+	{Name: "caldav", Agendas: true, Tools: sameTool("caldav"), Label: "CalDAV", State: StateCalDAV, InVault: true,
+		AppKeys:       []string{"CALDAV_URL", "CALDAV_USER", "CALDAV_PASSWORD", "CALDAV_EMAIL", "CALDAV_CALENDARS", "ENVOI"},
+		SendClosedKey: "msg.caldav.send_disabled"},
 	{Name: "sms_gateway", Tools: sameTool("sms_gateway"), Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 1600, Label: "SMS gateway", State: StateSMS, Chats: true, ChatPrefix: "sms", InVault: true,
 		AppKeys:       []string{"SMS_GATEWAY_URL", "SMS_GATEWAY_USER", "SMS_GATEWAY_PASSWORD", "SMS_GATEWAY_PHONE", "ENVOI"},
 		SendClosedKey: "msg.sms_gateway.send_disabled"},

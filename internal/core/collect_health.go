@@ -135,8 +135,9 @@ func collectsNothing(provider string, parts AccountParts) bool {
 	if !known {
 		return false
 	}
-	reads := desc.Mails && (parts.Allows(PartMail, LevelRead) || parts.Allows(PartCalendar, LevelRead)) ||
-		desc.Chats && parts.Allows(PartChat, LevelRead)
+	reads := (desc.Mails && parts.Allows(PartMail, LevelRead)) ||
+		(desc.Agendas && parts.Allows(PartCalendar, LevelRead)) ||
+		(desc.Chats && parts.Allows(PartChat, LevelRead))
 	return desc.State == StateDemo || !reads
 }
 
@@ -148,7 +149,7 @@ func freshnessStreams(provider string, streams []HealthStream, parts AccountPart
 		return streams
 	}
 	var labels []string
-	if desc.Mails && (parts.Allows(PartMail, LevelRead) || parts.Allows(PartCalendar, LevelRead)) {
+	if (desc.Mails && parts.Allows(PartMail, LevelRead)) || (desc.Agendas && parts.Allows(PartCalendar, LevelRead)) {
 		labels = append(labels, provider)
 	}
 	if desc.Chats && parts.Allows(PartChat, LevelRead) {

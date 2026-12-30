@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/human-in-command/visum/internal/connectors/caldav"
 	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
@@ -124,6 +125,8 @@ func (c *agendaWriteCall) buildPreview() (core.CalendarRequestPreview, int, bool
 		preview, err = m365.PreviewCalendarRequest(c.write, c.native.rt.loc, tr)
 	case c.provider == gmail.Name:
 		preview, err = gmail.PreviewCalendarRequest(c.write, c.native.rt.loc, tr)
+	case c.provider == caldav.Name:
+		preview, err = caldav.PreviewCalendarRequest(c.write, c.native.rt.loc, tr)
 	default:
 		err = core.CalendarCapabilityMissing(c.provider, "requete_agenda", tr) //nolint:misspell // catalogue key
 	}

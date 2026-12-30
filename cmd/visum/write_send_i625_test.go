@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/human-in-command/visum/internal/connectors/caldav"
 	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/gmessages"
@@ -22,7 +23,7 @@ func TestRoutedSendConnectorsMatchPythonSendByChannel(t *testing.T) {
 	if !slices.Equal(routedSendConnectors, want) {
 		t.Fatalf("routedSendConnectors = %v, want %v", routedSendConnectors, want)
 	}
-	for _, unrouted := range []string{demo.Name, m365.Name, gmail.Name, imap.Name, jmap.Name} {
+	for _, unrouted := range []string{caldav.Name, demo.Name, m365.Name, gmail.Name, imap.Name, jmap.Name} {
 		if slices.Contains(routedSendConnectors, unrouted) {
 			t.Fatalf("%q must use active connector routing, not routedSendConnectors", unrouted)
 		}

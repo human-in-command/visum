@@ -208,3 +208,38 @@ func TestDemoAccountHasNothingToCollect(t *testing.T) {
 		t.Fatal("a connector that collects is still judged: never collected")
 	}
 }
+
+func TestCalDAVAgendaHealthTracking(t *testing.T) {
+	now := healthNow(t)
+	fresh := EvaluateAccountHealth(HealthAccountInput{
+		Account:  "cal",
+		Provider: "caldav",
+		Streams:  []HealthStream{{Label: "caldav", Statuses: []string{"", ""}, LastGoodAt: "2026-03-10T09:50:00Z"}},
+	}, now, 60)
+	if fresh.Status != HealthStatusOK || fresh.AgeMinutes == nil || *fresh.AgeMinutes != 10 {
+		t.Fatalf("fresh caldav account: %+v", fresh)
+	}
+
+	never := EvaluateAccountHealth(HealthAccountInput{Account: "cal", Provider: "caldav"}, now, 60)
+	if never.Status != HealthStatusDegraded || !slices.Equal(never.Reasons, []string{HealthReasonNeverCollected}) {
+		t.Fatalf("never collected caldav account: %+v", never)
+	}
+
+	stale := EvaluateAccountHealth(HealthAccountInput{
+		Account:  "cal",
+		Provider: "caldav",
+		Streams:  []HealthStream{{Label: "caldav", Statuses: []string{""}, LastGoodAt: "2026-03-10T07:00:00Z"}},
+	}, now, 60)
+	if stale.Status != HealthStatusDegraded || !slices.Equal(stale.Reasons, []string{HealthReasonStale}) {
+		t.Fatalf("stale caldav account: %+v", stale)
+	}
+
+	off := EvaluateAccountHealth(HealthAccountInput{
+		Account:  "cal",
+		Provider: "caldav",
+		Parts:    AccountParts{Calendar: LevelOff},
+	}, now, 60)
+	if off.Status != HealthStatusOK || len(off.Reasons) != 0 {
+		t.Fatalf("caldav with calendar off should be ignored: %+v", off)
+	}
+}
