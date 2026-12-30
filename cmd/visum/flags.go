@@ -82,47 +82,20 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 	afterDash := false
 	for i := 0; i < len(tokens); i++ {
 		token := tokens[i]
-		if afterDash {
-			parsed.positionals = append(parsed.positionals, token)
-			continue
-		}
 		switch {
+		case afterDash:
+			parsed.positionals = append(parsed.positionals, token)
 		case token == "--":
 			afterDash = true
 		case token == "-h" || token == "--help":
 			parsed.help = true
 			return parsed
-		case token == "--json":
-			parsed.globals.json = true
+		case applySwitchOption(&parsed, token, spec), applyInlineOption(&parsed, token, spec):
 		case spec.allowCheckpoint && token == "--checkpoint":
-			parsed.checkpoint = "current"
-			parsed.checkpointSet = true
-			if value, consumed := optionValue(tokens, i); consumed {
-				parsed.checkpoint = value
-				i++
-			}
+			i = readCheckpointOption(&parsed, tokens, i)
 		case spec.allowWhy && token == "--why":
-			parsed.whyMissing = true
-			for i+1 < len(tokens) && !looksLikeOption(tokens[i+1]) {
-				i++
-				parsed.why = append(parsed.why, tokens[i])
-				parsed.whyMissing = false
-			}
-		case spec.allowMessages && token == "--messages":
-			parsed.messages = true
-		case spec.allowAwaiting && token == "--awaiting-reply":
-			parsed.awaiting = true
-		case spec.allowShort && token == "--short":
-			parsed.short = true
-		case spec.allowNotify && token == "--notify":
-			parsed.notify = true
-		case token == "--db" || token == "--as" || token == "--client-key" ||
-			(spec.allowSpace && token == "--space") ||
-			(spec.allowDir && token == "--dir") ||
-			(spec.allowSince && token == "--since") ||
-			(spec.allowReceive && (token == "--receive" || token == "--text")) ||
-			(spec.allowLimit && token == "--limit") ||
-			(spec.allowApproval && token == "--approval"):
+			i = readWhyOption(&parsed, tokens, i)
+		case takesValue(token, spec):
 			value, consumed := optionValue(tokens, i)
 			if !consumed {
 				parsed.missingOpt = token
@@ -130,39 +103,6 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 			}
 			i++
 			applyValueOption(&parsed, token, value)
-		case strings.HasPrefix(token, "--db="):
-			parsed.globals.db = strings.TrimPrefix(token, "--db=")
-		case strings.HasPrefix(token, "--as="):
-			applyActor(&parsed, strings.TrimPrefix(token, "--as="))
-		case strings.HasPrefix(token, "--client-key="):
-			parsed.globals.clientKey = strings.TrimPrefix(token, "--client-key=")
-		case spec.allowSpace && strings.HasPrefix(token, "--space="):
-			parsed.space, parsed.spaceSet = strings.TrimPrefix(token, "--space="), true
-		case spec.allowDir && strings.HasPrefix(token, "--dir="):
-			parsed.dir = strings.TrimPrefix(token, "--dir=")
-			parsed.dirSet = true
-		case spec.allowForce && token == "--force":
-			parsed.force = true
-		case spec.allowTwoSpaces && token == "--two-spaces":
-			parsed.twoSpaces = true
-		case spec.allowReceive && strings.HasPrefix(token, "--receive="):
-			parsed.receive = strings.TrimPrefix(token, "--receive=")
-		case spec.allowReceive && strings.HasPrefix(token, "--text="):
-			parsed.text = strings.TrimPrefix(token, "--text=")
-		case spec.allowAll && token == "--all":
-			parsed.all = true
-		case spec.allowLimit && strings.HasPrefix(token, "--limit="):
-			parsed.limit = strings.TrimPrefix(token, "--limit=")
-			parsed.limitSet = true
-		case spec.allowCheckpoint && strings.HasPrefix(token, "--checkpoint="):
-			parsed.checkpoint = strings.TrimPrefix(token, "--checkpoint=")
-			parsed.checkpointSet = true
-		case spec.allowSince && strings.HasPrefix(token, "--since="):
-			parsed.since = strings.TrimPrefix(token, "--since=")
-			parsed.sinceSet = true
-		case spec.allowApproval && strings.HasPrefix(token, "--approval="):
-			parsed.approval = strings.TrimPrefix(token, "--approval=")
-			parsed.approvalSet = true
 		case looksLikeOption(token):
 			parsed.unknown = append(parsed.unknown, token)
 		default:
@@ -170,6 +110,80 @@ func parseLeaf(tokens []string, before globalOpts, spec leafSpec) leafParse {
 		}
 	}
 	return parsed
+}
+
+func applySwitchOption(parsed *leafParse, token string, spec leafSpec) bool {
+	switch {
+	case token == "--json":
+		parsed.globals.json = true
+	case spec.allowMessages && token == "--messages":
+		parsed.messages = true
+	case spec.allowAwaiting && token == "--awaiting-reply":
+		parsed.awaiting = true
+	case spec.allowShort && token == "--short":
+		parsed.short = true
+	case spec.allowNotify && token == "--notify":
+		parsed.notify = true
+	case spec.allowForce && token == "--force":
+		parsed.force = true
+	case spec.allowTwoSpaces && token == "--two-spaces":
+		parsed.twoSpaces = true
+	case spec.allowAll && token == "--all":
+		parsed.all = true
+	default:
+		return false
+	}
+	return true
+}
+
+func takesValue(option string, spec leafSpec) bool {
+	switch option {
+	case "--db", "--as", "--client-key":
+		return true
+	case "--space":
+		return spec.allowSpace
+	case "--dir":
+		return spec.allowDir
+	case "--since":
+		return spec.allowSince
+	case "--receive", "--text":
+		return spec.allowReceive
+	case "--limit":
+		return spec.allowLimit
+	case "--approval":
+		return spec.allowApproval
+	}
+	return false
+}
+
+func applyInlineOption(parsed *leafParse, token string, spec leafSpec) bool {
+	option, value, found := strings.Cut(token, "=")
+	known := takesValue(option, spec) || (spec.allowCheckpoint && option == "--checkpoint")
+	if !found || !known {
+		return false
+	}
+	applyValueOption(parsed, option, value)
+	return true
+}
+
+func readCheckpointOption(parsed *leafParse, tokens []string, i int) int {
+	parsed.checkpoint = "current"
+	parsed.checkpointSet = true
+	if value, consumed := optionValue(tokens, i); consumed {
+		parsed.checkpoint = value
+		i++
+	}
+	return i
+}
+
+func readWhyOption(parsed *leafParse, tokens []string, i int) int {
+	parsed.whyMissing = true
+	for i+1 < len(tokens) && !looksLikeOption(tokens[i+1]) {
+		i++
+		parsed.why = append(parsed.why, tokens[i])
+		parsed.whyMissing = false
+	}
+	return i
 }
 
 func optionValue(tokens []string, i int) (string, bool) {
@@ -205,6 +219,9 @@ func applyValueOption(parsed *leafParse, option, value string) {
 	case "--approval":
 		parsed.approval = value
 		parsed.approvalSet = true
+	case "--checkpoint":
+		parsed.checkpoint = value
+		parsed.checkpointSet = true
 	}
 }
 

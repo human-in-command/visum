@@ -46,6 +46,34 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	tr := native.rt.tr
+	mode, refused := welcomeApprovalMode(native)
+	if refused != nil {
+		return writeFailure(internal, refused, native.now, native.rt.loc, tr, wantJSON, stdout, stderr)
+	}
+	opts, notifWarning := welcomeOptions(native, parsed.short)
+	result, err := native.db.Welcome(context.Background(), opts)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	safety, err := readAutoSendSafetyState(context.Background(), native.db, native.conf, native.now)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	complement, warnings := welcomeWarnings(native, result.OnboardingWarn, notifWarning)
+	data := withHealthBlock(welcomeData(result, native, mode, complement, parsed.short, safety), native, &warnings)
+	data = withMarkingBlock(data, native, &warnings)
+	data = withTrustPosture(data, native, safety, &warnings)
+	data = withOtherRules(data, native, result.Rules, &warnings)
+	data = withCollectionGaps(data, core.GapsOfReadParts(native.conf, result.Gaps), native.rt.loc, nowISO(native))
+	if warn := recordWelcomedVersion(native, result.SeenVersion, parsed.globals.actor, parsed.short); warn != "" {
+		warnings = append(warnings, warn)
+	}
+	return writeSuccess(internal, core.Translate(data, tr), withGateWarnings(native, warnings), native.now,
+		native.rt.loc, tr, native.rt.lang, wantJSON, stdout, stderr)
+}
+
+func welcomeApprovalMode(native nativeRead) (string, *core.AppError) {
+	tr := native.rt.tr
 	mode := strings.ToLower(strings.TrimSpace(native.conf.Opt("approval", "verify")))
 	if mode == "" {
 		mode = "none"
@@ -53,14 +81,18 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	switch mode {
 	case "none", "notes", "bridge":
 	default:
-		return writeFailure(internal, &core.AppError{Code: "config_invalide",
+		return "", &core.AppError{Code: "config_invalide",
 			Reason: tr.T("erreur.approval.verify_inconnu",
-				core.StringParam("valeur", mode), core.StringParam("valeurs", "none | notes | bridge"))},
-			native.now, native.rt.loc, tr, wantJSON, stdout, stderr)
+				core.StringParam("valeur", mode), core.StringParam("valeurs", "none | notes | bridge"))}
 	}
+	return mode, nil
+}
+
+func welcomeOptions(native nativeRead, short bool) (store.WelcomeOptions, string) {
+	tr := native.rt.tr
 	opts := store.WelcomeOptions{
 		NowISO: core.ToUTCISO(native.now), Location: native.rt.loc, Translator: tr,
-		Short: parsed.short, DefaultMark: native.rt.conf.Opt("general", "marque_defaut"),
+		Short: short, DefaultMark: native.rt.conf.Opt("general", "marque_defaut"),
 	}
 	opts.LearningWindowDays = confIntValue(native.conf, "apprentissage", "fenetre_jours", core.LearningWindowDays)
 	opts.LearningCap = confIntValue(native.conf, "apprentissage", "plafond", core.LearningDefaultCap)
@@ -75,35 +107,18 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	if notifErr != nil {
 		notifWarning = notifErr.Error()
 	}
-	result, err := native.db.Welcome(context.Background(), opts)
-	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
-	}
-	safety, err := readAutoSendSafetyState(context.Background(), native.db, native.conf, native.now)
-	if err != nil {
-		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
-	}
+	return opts, notifWarning
+}
+
+func welcomeWarnings(native nativeRead, onboardingWarn, notifWarning string) ([]string, []string) {
 	warnings := append([]string{}, native.rt.confWarnings...)
-	complement, complementWarning := welcomeComplement(native, tr)
-	if complementWarning != "" {
-		warnings = append(warnings, complementWarning)
+	complement, complementWarning := welcomeComplement(native, native.rt.tr)
+	for _, warning := range []string{complementWarning, onboardingWarn, notifWarning} {
+		if warning != "" {
+			warnings = append(warnings, warning)
+		}
 	}
-	if result.OnboardingWarn != "" {
-		warnings = append(warnings, result.OnboardingWarn)
-	}
-	if notifWarning != "" {
-		warnings = append(warnings, notifWarning)
-	}
-	data := withHealthBlock(welcomeData(result, native, mode, complement, parsed.short, safety), native, &warnings)
-	data = withMarkingBlock(data, native, &warnings)
-	data = withTrustPosture(data, native, safety, &warnings)
-	data = withOtherRules(data, native, result.Rules, &warnings)
-	data = withCollectionGaps(data, core.GapsOfReadParts(native.conf, result.Gaps), native.rt.loc, nowISO(native))
-	if warn := recordWelcomedVersion(native, result.SeenVersion, parsed.globals.actor, parsed.short); warn != "" {
-		warnings = append(warnings, warn)
-	}
-	return writeSuccess(internal, core.Translate(data, tr), withGateWarnings(native, warnings), native.now,
-		native.rt.loc, tr, native.rt.lang, wantJSON, stdout, stderr)
+	return complement, warnings
 }
 
 func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode string, complement []string,

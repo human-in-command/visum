@@ -62,42 +62,18 @@ func repoQualifyVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	}
 	poste := v.text("poste")
 	adresse := v.text("adresse")
-	if !v.has("poste") && (v.has("ordre") || v.has("chemin") || v.has("nom_annuaire") || v.has("outil") ||
-		v.has("modele") || v.has("coche_annuaire")) {
-		reason := native.rt.tr.T("msg.routage.machine_options_need_machine") //nolint:misspell // internal message key
+	if reason := repoQualifyMisuse(native, v); reason != "" {
 		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
 	}
-	if !v.has("adresse") && (v.has("role") || v.has("fil")) {
-		reason := native.rt.tr.T("msg.routage.agent_options_need_address") //nolint:misspell // internal message key
-		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
-	}
-	if !v.has("poste") && !v.has("adresse") {
-		reason := native.rt.tr.T("msg.routage.nothing_to_qualify") //nolint:misspell // internal message key
-		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
-	}
-	var ordre, fil *int64
-	if v.has("ordre") {
-		n, _ := v.intValue("ordre")
-		ordre = &n
-	}
-	if v.has("fil") {
-		n, _ := v.intValue("fil")
-		fil = &n
-	}
-	var coche *int64
-	if v.has("coche_annuaire") {
-		n, err := strconv.Atoi(strings.TrimSpace(v.choice("coche_annuaire")))
-		if err != nil {
-			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
-		}
-		v64 := int64(n)
-		coche = &v64
+	coche, err := repoDirectoryListed(v)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
 	ctx := context.Background()
 	result, err := native.db.DepotQualify(ctx, store.DepotQualifyInput{
 		DepotRef:  ref,
 		Poste:     poste,
-		Order:     ordre,
+		Order:     givenInt(v, "ordre"),
 		Path:      textOptPtr(v, "chemin"),
 		DirName:   textOptPtr(v, "nom_annuaire"),
 		DirListed: coche,
@@ -106,7 +82,7 @@ func repoQualifyVerb(native nativeRead, v *leafValues, internal string, wantJSON
 		Note:      textOptPtr(v, "note"),
 		Address:   adresse,
 		Role:      textOptPtr(v, "role"),
-		Fil:       fil,
+		Fil:       givenInt(v, "fil"),
 		AgentNote: textOptPtr(v, "note"),
 		Source:    source,
 		ParoleID:  paroleID,
@@ -122,6 +98,44 @@ func repoQualifyVerb(native nativeRead, v *leafValues, internal string, wantJSON
 			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 		}
 	}
+	return succeed(native, internal, repoQualifyValue(result), nil, wantJSON, stdout, stderr)
+}
+
+func repoQualifyMisuse(native nativeRead, v *leafValues) string {
+	if !v.has("poste") && (v.has("ordre") || v.has("chemin") || v.has("nom_annuaire") || v.has("outil") ||
+		v.has("modele") || v.has("coche_annuaire")) {
+		return native.rt.tr.T("msg.routage.machine_options_need_machine") //nolint:misspell // internal message key
+	}
+	if !v.has("adresse") && (v.has("role") || v.has("fil")) {
+		return native.rt.tr.T("msg.routage.agent_options_need_address") //nolint:misspell // internal message key
+	}
+	if !v.has("poste") && !v.has("adresse") {
+		return native.rt.tr.T("msg.routage.nothing_to_qualify") //nolint:misspell // internal message key
+	}
+	return ""
+}
+
+func givenInt(v *leafValues, dest string) *int64 {
+	if !v.has(dest) {
+		return nil
+	}
+	n, _ := v.intValue(dest)
+	return &n
+}
+
+func repoDirectoryListed(v *leafValues) (*int64, error) {
+	if !v.has("coche_annuaire") {
+		return nil, nil
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(v.choice("coche_annuaire")))
+	if err != nil {
+		return nil, err
+	}
+	listed := int64(n)
+	return &listed, nil
+}
+
+func repoQualifyValue(result store.DepotQualifyResult) core.Value {
 	faits := make([]core.Value, len(result.Faits))
 	for i, f := range result.Faits {
 		faits[i] = objectOf(
@@ -129,11 +143,10 @@ func repoQualifyVerb(native nativeRead, v *leafValues, internal string, wantJSON
 			fld("resultat", core.StringValue(f.Resultat)), //nolint:misspell // internal key, translated at the boundary
 		)
 	}
-	data := objectOf(
+	return objectOf(
 		fld("depot", core.StringValue(result.Depot)),                  //nolint:misspell // internal key, translated at the boundary
 		fld("faits", core.ListValue(faits)),                           //nolint:misspell // internal key, translated at the boundary
 		fld("statut_routage", core.StringValue(result.StatutRoutage)), //nolint:misspell // internal key, translated at the boundary
 		fld("manque", strListValue(result.Manque)),                    //nolint:misspell // internal key, translated at the boundary
 	)
-	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }

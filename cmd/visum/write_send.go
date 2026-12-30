@@ -102,67 +102,102 @@ func (r *sendRun) execute(ctx context.Context) int {
 	return r.check(ctx)
 }
 
+type sendRefs struct {
+	proposalID  int64
+	messageID   int64
+	hasProposal bool
+	hasMessage  bool
+	person      bool
+}
+
 func (r *sendRun) readTarget(ctx context.Context) (int, bool) {
 	tr := r.native.rt.tr
-	proposalID, hasProposal := r.optionalID("proposition")
-	messageID, hasMessage := r.optionalID("message")
-	person := len(r.v.all("personne")) > 0
+	refs := sendRefs{person: len(r.v.all("personne")) > 0}
+	refs.proposalID, refs.hasProposal = r.optionalID("proposition")
+	refs.messageID, refs.hasMessage = r.optionalID("message")
 	if r.v.has("preflight") {
-		facts, err := r.native.db.PreflightFactsOf(ctx, r.v.text("preflight"))
-		switch {
-		case err == nil:
-			r.sealed = &facts
-		case !errors.Is(err, store.ErrPreflightNotFound):
+		if err := r.readSealedFacts(ctx, refs); err != nil {
 			return r.failUsage(err.Error()), true
 		}
-		r.fromSeal = !person && !hasProposal && !hasMessage
 	}
 	if r.fromSeal {
-		if r.sealed == nil {
-			return failCode(r.native, r.internal, "preflight_introuvable",
-				preflightNotFoundReason(r.native, r.v.text("preflight")), r.wantJSON, r.stdout, r.stderr), true
+		if code, done := r.refuseSealedTarget(); done {
+			return code, true
 		}
-		if err := r.checkSealedTarget(); err != nil {
-			return r.fail(err), true
-		}
-		delete(r.v.texts, "texte") // the paths below name no text of their own; useSealedBytes puts it back
-		stored, _, _ := core.ParseConfirmContext(r.sealed.Context)
-		switch bound, ok := core.BoundProposalOf(stored); {
-		case ok:
-			proposalID, hasProposal = bound.ID, true
-		case r.sealed.MessageID != nil:
-			messageID, hasMessage = *r.sealed.MessageID, true
-		default:
+		if !r.takeSealedRefs(&refs) {
 			return r.readSealedChannel(ctx)
 		}
 	}
-	if person && hasMessage {
+	if refs.person && refs.hasMessage {
 		return r.failUsage(tr.T("msg.services_envoi.person_or_message")), true
 	}
-	if person && !hasProposal {
+	if refs.person && !refs.hasProposal {
 		return r.readPersonTarget(ctx)
 	}
-	if hasProposal && !hasMessage {
-		proposal, err := r.native.db.SendProposalOf(ctx, proposalID)
+	if refs.hasProposal && !refs.hasMessage {
+		proposal, err := r.native.db.SendProposalOf(ctx, refs.proposalID)
 		if err != nil {
-			return r.lookupFailure(err, proposalID), true
+			return r.lookupFailure(err, refs.proposalID), true
 		}
 		if intField(proposal, "message_id") == nil {
 			return r.readProposalFirst(ctx, proposal)
 		}
 		r.target.Proposal = proposal
 	}
-	if hasProposal == hasMessage || person {
+	if refs.hasProposal == refs.hasMessage || refs.person {
 		id := core.Param{Key: "id"}
 		if given, ok := r.v.intValue("proposition"); ok {
 			id = core.IntParam("id", given)
 		}
 		return r.failUsage(tr.T("msg.services_envoi.send_exactly_one", id)), true
 	}
+	return r.readReplyTarget(ctx, refs)
+}
+
+func (r *sendRun) readSealedFacts(ctx context.Context, refs sendRefs) error {
+	facts, err := r.native.db.PreflightFactsOf(ctx, r.v.text("preflight"))
+	switch {
+	case err == nil:
+		r.sealed = &facts
+	case !errors.Is(err, store.ErrPreflightNotFound):
+		return err
+	}
+	r.fromSeal = !refs.person && !refs.hasProposal && !refs.hasMessage
+	return nil
+}
+
+func (r *sendRun) refuseSealedTarget() (int, bool) {
+	if r.sealed == nil {
+		return failCode(r.native, r.internal, "preflight_introuvable",
+			preflightNotFoundReason(r.native, r.v.text("preflight")), r.wantJSON, r.stdout, r.stderr), true
+	}
+	if err := r.checkSealedTarget(); err != nil {
+		return r.fail(err), true
+	}
+	return 0, false
+}
+
+func (r *sendRun) takeSealedRefs(refs *sendRefs) bool {
+	delete(r.v.texts, "texte") // the paths below name no text of their own; useSealedBytes puts it back
+	stored, _, _ := core.ParseConfirmContext(r.sealed.Context)
+	switch bound, ok := core.BoundProposalOf(stored); {
+	case ok:
+		refs.proposalID, refs.hasProposal = bound.ID, true
+	case r.sealed.MessageID != nil:
+		refs.messageID, refs.hasMessage = *r.sealed.MessageID, true
+	default:
+		return false
+	}
+	return true
+}
+
+func (r *sendRun) readReplyTarget(ctx context.Context, refs sendRefs) (int, bool) {
+	tr := r.native.rt.tr
 	if r.v.text("fichier") != "" {
 		return r.failUsage(tr.T("msg.services_envoi.file_only_with_person")), true
 	}
-	if hasProposal {
+	messageID := refs.messageID
+	if refs.hasProposal {
 		if r.v.text("texte") != "" {
 			return r.failUsage(tr.T("msg.services_envoi.text_only_with_message")), true
 		}
@@ -176,8 +211,8 @@ func (r *sendRun) readTarget(ctx context.Context) (int, bool) {
 	if raw == "" && r.sealed != nil {
 		raw = r.sealed.ConfirmedText
 	}
-	if hasProposal {
-		if r.target.Answer, r.target.Approval, err = r.native.db.SendAnswerOf(ctx, proposalID); err != nil {
+	if refs.hasProposal {
+		if r.target.Answer, r.target.Approval, err = r.native.db.SendAnswerOf(ctx, refs.proposalID); err != nil {
 			return r.failUsage(err.Error()), true
 		}
 		raw = cmdRowString(r.target.Answer, "texte_final")
