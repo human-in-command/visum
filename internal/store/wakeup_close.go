@@ -57,31 +57,12 @@ type ruleTraceEntry struct {
 }
 
 func (d *DB) WakeupClose(ctx context.Context, in WakeupCloseInput) (WakeupCloseResult, error) {
-	wakeup, msgs, shown, err := d.readWakeupForClose(ctx, in.WakeupID, d.shownAgent(in.By))
+	plan, err := d.closeWakeupMessages(ctx, in)
 	if err != nil {
 		return WakeupCloseResult{}, err
 	}
-	if in.NoCheckpoint && wakeup.Reason == core.WakeupCheckpoint {
-		return WakeupCloseResult{}, ErrWakeupMovesCheckpoint
-	}
-	wakeupIDs := make([]int64, len(msgs))
-	for i, m := range msgs {
-		wakeupIDs[i] = m.ID
-	}
-	openMsgs := core.SelectOpenWakeupMessages(msgs, wakeupIDs, true, "")
-	toQualify, err := d.selectMessagesToQualify(ctx, msgs, wakeupIDs, openMsgs, in.MessageStatus)
-	if err != nil {
-		return WakeupCloseResult{}, err
-	}
-	toQualify, _ = core.SplitShownWakeupMessages(toQualify, shown)
-	seen, unshown := core.SplitShownWakeupMessages(openMsgs, shown)
-	keepOpen := core.KeepWakeupOpen(len(unshown), len(shown), in.MessageStatus)
+	wakeup, seen, unshown := plan.wakeup, plan.seen, plan.unshown
 	nowISO := core.ToUTCISO(in.Now)
-	if !in.DryRun {
-		if err := d.applyWakeupCloseTx(ctx, wakeup, keepOpen, toQualify, in.FollowUp, in.MessageStatus, in.By, nowISO); err != nil {
-			return WakeupCloseResult{}, err
-		}
-	}
 	tr := ruleTranslator(in.Translator)
 	res := WakeupCloseResult{
 		WakeupID:          wakeup.ID,
@@ -89,12 +70,12 @@ func (d *DB) WakeupClose(ctx context.Context, in WakeupCloseInput) (WakeupCloseR
 		DryRun:            in.DryRun,
 		OpenMessages:      core.RemainingOpenWakeupCount(len(seen), in.MessageStatus) + len(unshown),
 		MessageStatus:     in.MessageStatus,
-		QualifiedMessages: len(toQualify),
+		QualifiedMessages: len(plan.toQualify),
 	}
 	if in.MessageStatus != "" {
 		res.Reason = core.WakeupClosedReason
 	}
-	if keepOpen {
+	if plan.keepOpen {
 		res.UnshownMessages = len(unshown)
 	}
 	d.populateWakeupBriefParts(ctx, &res, wakeup, in, nowISO, tr)
@@ -117,102 +98,155 @@ func (d *DB) WakeupClose(ctx context.Context, in WakeupCloseInput) (WakeupCloseR
 	return res, nil
 }
 
-func (d *DB) readWakeupForClose(ctx context.Context, wakeupID int64, agent string) (
+type wakeupClosePlan struct {
+	wakeup                   WakeupRow
+	toQualify, seen, unshown []core.WakeupMessageStatus
+	keepOpen                 bool
+}
+
+func (d *DB) closeWakeupMessages(ctx context.Context, in WakeupCloseInput) (wakeupClosePlan, error) {
+	var plan wakeupClosePlan
+	days, err := d.triageParticipationDays(ctx, TriageOptions{})
+	if err != nil {
+		return plan, err
+	}
+	run := d.tx
+	if in.DryRun {
+		run = d.readConn
+	}
+	err = run(ctx, func(c *sql.Conn) error {
+		var err error
+		if plan, err = d.planWakeupCloseOnConn(ctx, c, in, days); err != nil || in.DryRun {
+			return err
+		}
+		return d.applyWakeupCloseOnConn(ctx, c, plan, in)
+	})
+	return plan, err
+}
+
+func (d *DB) planWakeupCloseOnConn(ctx context.Context, c *sql.Conn, in WakeupCloseInput, days int) (wakeupClosePlan, error) {
+	var plan wakeupClosePlan
+	wakeup, msgs, shown, err := d.readWakeupForCloseOnConn(ctx, c, in.WakeupID, d.shownAgent(in.By))
+	if err != nil {
+		return plan, err
+	}
+	if in.NoCheckpoint && wakeup.Reason == core.WakeupCheckpoint {
+		return plan, ErrWakeupMovesCheckpoint
+	}
+	wakeupIDs := make([]int64, len(msgs))
+	for i, m := range msgs {
+		wakeupIDs[i] = m.ID
+	}
+	openMsgs := core.SelectOpenWakeupMessages(msgs, wakeupIDs, true, "")
+	toQualify, err := d.selectMessagesToQualifyOnConn(ctx, c, msgs, openMsgs, in.MessageStatus, days)
+	if err != nil {
+		return plan, err
+	}
+	plan.wakeup = wakeup
+	plan.toQualify, _ = core.SplitShownWakeupMessages(toQualify, shown)
+	plan.seen, plan.unshown = core.SplitShownWakeupMessages(openMsgs, shown)
+	plan.keepOpen = core.KeepWakeupOpen(len(plan.unshown), len(shown), in.MessageStatus)
+	return plan, nil
+}
+
+func (d *DB) readWakeupForCloseOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, agent string) (
 	WakeupRow, []core.WakeupMessageStatus, map[int64]bool, error) {
 	var wakeup WakeupRow
-	var msgs []core.WakeupMessageStatus
-	var shown map[int64]bool
-	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT * FROM reveil WHERE id=? AND "+d.wakeupView.readable("reveil"), wakeupID)
-		if err != nil {
-			return err
-		}
-		if row == nil {
-			return ErrWakeupNotFound
-		}
-		if err := d.showWakeupsOnConn(ctx, c, row); err != nil {
-			return err
-		}
-		wakeup = wakeupFromRow(row)
-		rows, err := rowMap(ctx, c,
-			"SELECT m.id, m.statut FROM reveil_message rm JOIN message m ON m.id=rm.message_id "+
-				"WHERE rm.reveil_id=? AND "+unsealedMessageCondition("m")+" ORDER BY m.recu_le, m.id", wakeupID)
-		if err != nil {
-			return err
-		}
-		msgs = make([]core.WakeupMessageStatus, 0, len(rows))
-		for _, r := range rows {
-			msgs = append(msgs, core.WakeupMessageStatus{
-				ID:     mustInt(r, "id"),
-				Status: rowString(r, "statut"),
-			})
-		}
-		shown, err = shownOnConn(ctx, c, wakeupID, agent)
-		return err
-	})
+	row, err := oneRow(ctx, c, "SELECT * FROM reveil WHERE id=? AND "+d.wakeupView.readable("reveil"), wakeupID)
+	if err != nil {
+		return wakeup, nil, nil, err
+	}
+	if row == nil {
+		return wakeup, nil, nil, ErrWakeupNotFound
+	}
+	if err := d.showWakeupsOnConn(ctx, c, row); err != nil {
+		return wakeup, nil, nil, err
+	}
+	wakeup = wakeupFromRow(row)
+	rows, err := rowMap(ctx, c,
+		"SELECT m.id, m.statut FROM reveil_message rm JOIN message m ON m.id=rm.message_id "+
+			"WHERE rm.reveil_id=? AND "+unsealedMessageCondition("m")+" ORDER BY m.recu_le, m.id", wakeupID)
+	if err != nil {
+		return wakeup, nil, nil, err
+	}
+	msgs := make([]core.WakeupMessageStatus, 0, len(rows))
+	for _, r := range rows {
+		msgs = append(msgs, core.WakeupMessageStatus{
+			ID:     mustInt(r, "id"),
+			Status: rowString(r, "statut"),
+		})
+	}
+	shown, err := shownOnConn(ctx, c, wakeupID, agent)
 	return wakeup, msgs, shown, err
 }
 
-func (d *DB) selectMessagesToQualify(ctx context.Context, msgs []core.WakeupMessageStatus, wakeupIDs []int64,
-	openMsgs []core.WakeupMessageStatus, targetStatus string) ([]core.WakeupMessageStatus, error) {
+func (d *DB) selectMessagesToQualifyOnConn(ctx context.Context, c *sql.Conn, msgs []core.WakeupMessageStatus,
+	openMsgs []core.WakeupMessageStatus, targetStatus string, days int) ([]core.WakeupMessageStatus, error) {
 	if targetStatus == "" {
 		return nil, nil
 	}
-	toQualify := core.SelectOpenWakeupMessages(msgs, wakeupIDs, true, targetStatus)
+	toQualify := core.SelectOpenWakeupMessages(msgs, nil, false, targetStatus)
 	chosen := make(map[int64]bool, len(toQualify))
 	for _, m := range toQualify {
 		chosen[m.ID] = true
 	}
-	remainingIDs := []int64{}
-	remainingByID := map[int64]core.WakeupMessageStatus{}
+	remaining := []core.WakeupMessageStatus{}
+	quoted := []string{}
 	for _, m := range openMsgs {
 		if !chosen[m.ID] {
-			remainingIDs = append(remainingIDs, m.ID)
-			remainingByID[m.ID] = m
+			remaining = append(remaining, m)
+			quoted = append(quoted, fmt.Sprintf("%d", m.ID))
 		}
 	}
-	if len(remainingIDs) == 0 {
+	if len(remaining) == 0 {
 		return toQualify, nil
 	}
-	whys, err := d.TriageWhy(ctx, remainingIDs, TriageOptions{})
+	inList := strings.Join(quoted, ",")
+	pairs, err := triageReadOnConn(ctx, c, d.keyCaller.ID, days, "m.id IN ("+inList+")",
+		"(o.id IN ("+inList+") AND "+triageOpenWhere("o")+")", nil, nil)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read the triage list: %w", err)
 	}
-	for _, entry := range whys {
-		if entry.State != nil && *entry.State == core.StateToConfirm {
-			toQualify = append(toQualify, remainingByID[entry.ID])
+	toConfirm := map[int64]bool{}
+	for _, pair := range pairs {
+		if pair.State.State == core.StateToConfirm {
+			toConfirm[pair.Message.ID] = true
+		}
+	}
+	for _, m := range remaining {
+		if toConfirm[m.ID] {
+			toQualify = append(toQualify, m)
 		}
 	}
 	return toQualify, nil
 }
 
-func (d *DB) applyWakeupCloseTx(ctx context.Context, wakeup WakeupRow, keepOpen bool, toQualify []core.WakeupMessageStatus,
-	followUp, msgStatus, by, nowISO string) error {
+func (d *DB) applyWakeupCloseOnConn(ctx context.Context, c *sql.Conn, plan wakeupClosePlan, in WakeupCloseInput) error {
+	by := in.By
 	if by == "" {
 		by = "assistant"
 	}
-	return d.tx(ctx, func(c *sql.Conn) error {
-		changes := []Field{{Name: "suite", Value: followUp}}
-		if wakeup.AcknowledgedAt == nil {
-			changes = append(changes, Field{Name: "pris_en_compte_le", Value: nowISO})
-		}
-		if keepOpen {
-			// open again, and told again: messages nobody read hang on it
-			changes = []Field{{Name: "pris_en_compte_le", Value: nil}, {Name: "notify_ok", Value: nil}}
-		}
-		if _, err := d.updateTracedOnConn(ctx, c, "reveil", wakeup.ID, by, 0, changes...); err != nil {
+	nowISO := core.ToUTCISO(in.Now)
+	changes := []Field{{Name: "suite", Value: in.FollowUp}}
+	if plan.wakeup.AcknowledgedAt == nil {
+		changes = append(changes, Field{Name: "pris_en_compte_le", Value: nowISO})
+	}
+	if plan.keepOpen {
+		// open again, and told again: messages nobody read hang on it
+		changes = []Field{{Name: "pris_en_compte_le", Value: nil}, {Name: "notify_ok", Value: nil}}
+	}
+	if _, err := d.updateTracedOnConn(ctx, c, "reveil", plan.wakeup.ID, by, 0, changes...); err != nil {
+		return err
+	}
+	if in.MessageStatus == "" {
+		return nil
+	}
+	for _, m := range plan.toQualify {
+		if err := d.AddStateOnConn(ctx, c, "message_statut", m.ID, in.MessageStatus, by, core.WakeupClosedReason, 0, nowISO); err != nil {
 			return err
 		}
-		if msgStatus == "" {
-			return nil
-		}
-		for _, m := range toQualify {
-			if err := d.AddStateOnConn(ctx, c, "message_statut", m.ID, msgStatus, by, core.WakeupClosedReason, 0, nowISO); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	}
+	return nil
 }
 
 func (d *DB) populateWakeupBriefParts(ctx context.Context, res *WakeupCloseResult, wakeup WakeupRow,
