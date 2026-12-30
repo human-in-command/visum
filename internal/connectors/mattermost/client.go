@@ -37,6 +37,29 @@ func (c *Connector) getJSON(ctx context.Context, path string, params url.Values,
 	return nil
 }
 
+func (c *Connector) postJSON(ctx context.Context, path string, payload any, out any) error {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return &core.ConnectorError{
+			Code:   core.CodeExternal,
+			Reason: "the read could not be encoded: nothing was sent",
+		}
+	}
+	req := connectors.Request{
+		Method:      http.MethodPost,
+		URL:         c.endpoint(path, nil),
+		Credential:  c.settings.credential,
+		Body:        body,
+		ContentType: "application/json",
+		ReadOnly:    true,
+	}
+	resp, err := c.http.DoJSON(ctx, req, out)
+	if err != nil {
+		return mapHTTPStatus(err, resp)
+	}
+	return nil
+}
+
 func (c *Connector) postWriteJSON(ctx context.Context, path string, payload any, out any) (int, error) {
 	body, err := json.Marshal(payload)
 	if err != nil {

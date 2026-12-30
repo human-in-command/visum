@@ -52,6 +52,13 @@ func TestHistoryChatsAndPaging(t *testing.T) {
 			JSON:   pageJSON,
 		},
 		contracttest.Exchange{
+			Method:      http.MethodPost,
+			URL:         testBaseURL + "/api/v4/users/ids",
+			RequestJSON: json.RawMessage(`["u_alex"]`),
+			Status:      http.StatusOK,
+			JSON:        json.RawMessage(`[{"id":"u_alex","username":"alex"}]`),
+		},
+		contracttest.Exchange{
 			Method: http.MethodGet,
 			URL:    testBaseURL + "/api/v4/channels/ch_team/posts?before=p_59&per_page=60",
 			Status: http.StatusOK,

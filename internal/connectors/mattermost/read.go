@@ -4,6 +4,7 @@ package mattermost
 import (
 	"context"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -16,6 +17,7 @@ const (
 	maxReadChatLimit     = 200
 	maxMemberPages       = 5
 	memberPageSize       = 100
+	userIDsBatchSize     = 100
 )
 
 func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.SourceMessage, error) {
@@ -52,6 +54,7 @@ func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.
 	if err := c.getJSON(ctx, "/channels/"+wire.QuotePath(channelID)+"/posts", params, &list); err != nil {
 		return nil, err
 	}
+	c.resolveMissingUsers(ctx, list)
 	msgs := parsePostList(list, channelID, chType, owner.rawID, owner.username, c.cachedUser)
 	if after != "" {
 		filtered := msgs[:0]
@@ -99,6 +102,31 @@ func (c *Connector) ChatMembers(ctx context.Context, chatRef string) ([]core.Sou
 		}
 	}
 	return wire.MergePeople(members), nil
+}
+
+func (c *Connector) resolveMissingUsers(ctx context.Context, list mmPostList) {
+	for batch := range slices.Chunk(c.missingUserIDs(list), userIDsBatchSize) {
+		var users []mmUser
+		if err := c.postJSON(ctx, "/users/ids", batch, &users); err != nil {
+			return
+		}
+		c.cacheUsers(users)
+	}
+}
+
+func (c *Connector) missingUserIDs(list mmPostList) []string {
+	missing := []string{}
+	for _, post := range list.Posts {
+		id := strings.TrimSpace(post.UserID)
+		if !isValidID(id) {
+			continue
+		}
+		if _, ok := c.cachedUser(id); !ok {
+			missing = append(missing, id)
+		}
+	}
+	slices.Sort(missing)
+	return slices.Compact(missing)
 }
 
 func (c *Connector) resolveChannelType(ctx context.Context, channelID string) (string, error) {

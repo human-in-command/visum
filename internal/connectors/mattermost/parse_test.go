@@ -96,6 +96,13 @@ func TestParsePostAndMentionsOwner(t *testing.T) {
 		{core.ChannelTypeTeam, "owner", "mail alice@owner.com", false, false},
 		{core.ChannelTypeTeam, "owner", "hi @owner2", false, false},
 		{core.ChannelTypeTeam, "owner", "ping @OWNER!", false, true},
+		{core.ChannelTypeTeam, "owner", "hi @owner.other", false, false},
+		{core.ChannelTypeTeam, "owner", "hi @owner.2", false, false},
+		{core.ChannelTypeTeam, "owner", "hi @owner._x", false, false},
+		{core.ChannelTypeTeam, "owner", "merci @owner.", false, true},
+		{core.ChannelTypeTeam, "owner", "merci @owner. A demain", false, true},
+		{core.ChannelTypeTeam, "owner", "(merci @owner.)", false, true},
+		{core.ChannelTypeTeam, "owner.other", "hi @owner.other.", false, true},
 	}
 	for _, tc := range mentionCases {
 		got := computeMentionsOwner(tc.channelType, tc.username, tc.body)

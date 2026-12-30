@@ -111,6 +111,7 @@ func (c *Connector) collectChannels(ctx context.Context, rawChannels []mmChannel
 		}
 
 		members, _ := c.fetchChannelUsersBestEffort(ctx, id)
+		c.resolveMissingUsers(ctx, list)
 		rawPosts := orderedPosts(list)
 		msgs := parsePostList(list, id, chType, state.owner.rawID, state.owner.username, c.cachedUser)
 		retained := filterCollectedPosts(msgs, rawPosts, prevCur, hasPrev)

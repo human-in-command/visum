@@ -3,7 +3,9 @@ package mattermost
 
 import (
 	"context"
+	"maps"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -61,6 +63,7 @@ func (c *Connector) PageHistoryChat(ctx context.Context, chatRef, suite, _ strin
 	if err := c.getJSON(ctx, "/channels/"+wire.QuotePath(channelID)+"/posts", params, &list); err != nil {
 		return core.HistoryChatPage{}, err
 	}
+	c.resolveMissingUsers(ctx, list)
 	messages := parsePostList(list, channelID, chType, owner.rawID, owner.username, c.cachedUser)
 	oldestID, oldestISO := oldestPost(list)
 	next := ""
@@ -77,7 +80,12 @@ func (c *Connector) PageHistoryChat(ctx context.Context, chatRef, suite, _ strin
 func oldestPost(list mmPostList) (string, string) {
 	var oldestID string
 	var oldestMS int64
-	for _, post := range orderedPosts(list) {
+	pageIDs := list.Order
+	if len(pageIDs) == 0 {
+		pageIDs = slices.Collect(maps.Keys(list.Posts))
+	}
+	for _, key := range pageIDs {
+		post := list.Posts[key]
 		id := strings.TrimSpace(post.ID)
 		if !isValidID(id) || post.CreateAt <= 0 {
 			continue

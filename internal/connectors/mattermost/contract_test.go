@@ -117,6 +117,13 @@ func TestMattermostContract(t *testing.T) {
 						Status: http.StatusOK,
 						JSON:   json.RawMessage(`{"order":["p_2"],"posts":{"p_2":{"id":"p_2","create_at":1768464060000,"update_at":1768464060000,"user_id":"u_alex","channel_id":"ch_1","message":"Update"}}}`),
 					},
+					{
+						Method:      http.MethodPost,
+						URL:         testBaseURL + "/api/v4/users/ids",
+						RequestJSON: json.RawMessage(`["u_alex"]`),
+						Status:      http.StatusOK,
+						JSON:        json.RawMessage(`[{"id":"u_alex","username":"alex","first_name":"Alex","last_name":"Test"}]`),
+					},
 				},
 				Call: func(ctx context.Context, c core.ConnectorRead) (any, error) {
 					return c.ReadChat(ctx, core.ChatQuery{

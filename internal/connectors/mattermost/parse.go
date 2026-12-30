@@ -255,7 +255,14 @@ func validMentionBoundaryAfter(text string, end int) bool {
 		return true
 	}
 	next := firstRune(text[end:])
-	return !unicode.IsLetter(next) && !unicode.IsDigit(next) && next != '_' && next != '-'
+	if next == '.' {
+		next = firstRune(text[end+1:])
+	}
+	return !isUsernameRune(next)
+}
+
+func isUsernameRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '-' || r == '.'
 }
 
 func lastRune(s string) rune {
@@ -296,14 +303,14 @@ func parsePostList(
 	list mmPostList, channelID, channelType, ownerRawID, ownerUsername string, lookupUser func(string) (mmUser, bool),
 ) []core.SourceMessage {
 	raw := orderedPosts(list)
+	slices.SortFunc(raw, func(a, b mmPost) int {
+		return cmp.Or(cmp.Compare(a.CreateAt, b.CreateAt), strings.Compare(a.ID, b.ID))
+	})
 	msgs := make([]core.SourceMessage, 0, len(raw))
 	for _, post := range raw {
 		if msg, ok := parsePost(post, channelID, channelType, ownerRawID, ownerUsername, lookupUser); ok {
 			msgs = append(msgs, msg)
 		}
 	}
-	slices.SortStableFunc(msgs, func(a, b core.SourceMessage) int {
-		return strings.Compare(a.ReceivedAt, b.ReceivedAt)
-	})
 	return msgs
 }
