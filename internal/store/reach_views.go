@@ -95,9 +95,9 @@ func unnamed(column, table string) string {
 //     conversation in reach, and by the learning review, dropped under a reach.
 //   - style_titulaire: read by `preflight open` and `proposal propose` (not reach-aware); `welcome` counts the
 //     styles to validate, dropped under a reach.
-//   - message_fts: external-content FTS5 over `main.message`, so it reads around the view. Its `snippet()` is read
-//     only joined to `message` (`message search`, `mail search`); under a reach the candidates, bm25 order and word
-//     counts of `search` join it to `message` too (messageFTS). The stored vectors (`embedding`,
+//   - message_fts: external-content FTS5 over `main.message`, so it reads around the view. Excerpts never come from
+//     `snippet()`: `core.MessageSearchExcerpt` computes them from `corps_texte` read from `message`; under a reach
+//     the candidates, bm25 order and word counts of `search` join it to `message` too (messageFTS). The stored vectors (`embedding`,
 //     `embedding_passage`) are cut the same way (reachEmbeddingExclusionSQL).
 //   - client_key_checkpoint: the checkpoint cursor of each subscribed key (visum#912), read and moved by id for the
 //     caller; dates and checkpoint names only.

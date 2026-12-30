@@ -496,7 +496,13 @@ func (d *DB) MandateAddTopics(ctx context.Context, id int64, topicIDs []int64, b
 	approval MandateApproval) (int64, error) {
 	var outside int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		var err error
+		current, err := mandateStateOnConn(ctx, c, id)
+		if err != nil {
+			return err
+		}
+		if current != core.MandateStateActive && current != core.MandateStateProposed {
+			return &MandateStateConflictError{Current: current}
+		}
 		if outside, err = d.traceNotesApprovalOnConn(ctx, c, id, by, approval); err != nil {
 			return err
 		}
