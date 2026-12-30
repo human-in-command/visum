@@ -20,6 +20,7 @@ var commentCeilings = map[string]int{
 	"cmd/visum":                                    993,
 	"internal":                                     18,
 	"internal/connectors":                          79,
+	"internal/connectors/bluesky":                  9,
 	"internal/connectors/bridge":                   9,
 	"internal/connectors/caldav":                   8,
 	"internal/connectors/contracttest":             18,
