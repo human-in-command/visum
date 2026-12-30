@@ -18,7 +18,7 @@ const (
 	chatsPath    = "/open-apis/im/v1/chats"
 	messagesPath = "/open-apis/im/v1/messages"
 
-	maxChatPages       = 5
+	maxChatPages       = 20
 	maxMessagePages    = 3
 	chatPageSize       = 100
 	maxMessagePageSize = 50
@@ -73,7 +73,7 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	if err != nil {
 		return core.Collection{}, err
 	}
-	rawChats, _, err := c.listRawChats(ctx, maxChatPages)
+	rawChats, truncated, err := c.listRawChats(ctx, maxChatPages)
 	if err != nil {
 		return core.Collection{}, err
 	}
@@ -90,6 +90,10 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 		ownerPerson:      ownerPersonFromAccount(owner),
 		hasOwner:         ownerID != "",
 		channelsByRef:    map[string]core.SourceChannel{},
+	}
+	if truncated {
+		state.warnings = append(state.warnings,
+			"lark: chat list stopped after "+strconv.Itoa(maxChatPages)+" pages, some groups were not read")
 	}
 	if err := c.collectChats(ctx, rawChats, &state); err != nil {
 		return core.Collection{}, err
@@ -137,8 +141,14 @@ func (c *Connector) collectChats(ctx context.Context, rawChats []rawChat, state 
 			continue
 		}
 
+		withReplies, threadWarnings, err := c.withThreadReplies(ctx, chatID, rawMsgs, from)
+		if err != nil {
+			return err
+		}
+		state.warnings = append(state.warnings, threadWarnings...)
+
 		chType := channelTypeForMode(chat.ChatMode)
-		readMsgs := parseMessages(rawMsgs, chatID, chType, state.ownerID, state.ownerName)
+		readMsgs := parseMessages(withReplies, chatID, chType, state.ownerID, state.ownerName)
 		if cut && !state.initial {
 			state.noteCut(chatID, prevCur.TS, hasPrev, rawMsgs, readMsgs)
 		}
@@ -203,38 +213,19 @@ func (c *Connector) listRawMessages(
 	if pageSize > maxMessagePageSize {
 		pageSize = maxMessagePageSize
 	}
-	startSec := unixSecondsParam(startISO)
-	endSec := unixSecondsParam(endISO)
-
-	all := []rawMessage{}
-	pageToken := ""
-	for range maxPages {
-		params := url.Values{
-			"container_id_type": {"chat"},
-			"container_id":      {chatID},
-			"sort_type":         {"ByCreateTimeDesc"},
-			"page_size":         {strconv.Itoa(pageSize)},
-		}
-		if startSec != "" {
-			params.Set("start_time", startSec)
-		}
-		if endSec != "" {
-			params.Set("end_time", endSec)
-		}
-		if pageToken != "" {
-			params.Set("page_token", pageToken)
-		}
-		var page messageListData
-		if err := c.api.getJSON(ctx, messagesPath, params, &page); err != nil {
-			return nil, false, err
-		}
-		all = append(all, page.Items...)
-		if !page.HasMore || strings.TrimSpace(page.PageToken) == "" {
-			return all, false, nil
-		}
-		pageToken = strings.TrimSpace(page.PageToken)
+	params := url.Values{
+		"container_id_type": {"chat"},
+		"container_id":      {chatID},
+		"sort_type":         {"ByCreateTimeDesc"},
+		"page_size":         {strconv.Itoa(pageSize)},
 	}
-	return all, true, nil
+	if startSec := unixSecondsParam(startISO); startSec != "" {
+		params.Set("start_time", startSec)
+	}
+	if endSec := unixSecondsParam(endISO); endSec != "" {
+		params.Set("end_time", endSec)
+	}
+	return c.listMessagePages(ctx, params, maxPages)
 }
 
 func unixSecondsParam(iso string) string {
@@ -317,9 +308,11 @@ func filterCollectedMessages(
 			seen[ref] = true
 		}
 		from := readFrom(prev)
+		lastRead := cmp.Or(prev.RereadAt, prev.TS)
 		out := make([]core.SourceMessage, 0, len(readMsgs))
 		for _, msg := range readMsgs {
-			if !seen[msg.Ref] && (from == "" || msg.ReceivedAt >= from) {
+			edited := msg.EditedAt != "" && msg.EditedAt > lastRead
+			if (!seen[msg.Ref] || edited) && (from == "" || msg.ReceivedAt >= from) {
 				out = append(out, msg)
 			}
 		}

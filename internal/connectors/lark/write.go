@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -16,6 +17,8 @@ import (
 )
 
 const maxLarkUUIDLen = 50
+
+var mentionTag = regexp.MustCompile(`(?i)<at\b`)
 
 func (c *Connector) SendChat(
 	ctx context.Context, authorization core.WriteAuthorization, message core.ChatMessageWrite,
@@ -36,8 +39,8 @@ func (c *Connector) SendChat(
 	if !ok {
 		return core.WriteReceipt{}, c.invalidTarget(message.ChatRef)
 	}
-	if strings.TrimSpace(message.Body) == "" || utf8.RuneCountInString(message.Body) > MaxTextRunes {
-		return core.WriteReceipt{}, c.invalidTarget(message.ChatRef)
+	if err := c.checkBody(message); err != nil {
+		return core.WriteReceipt{}, err
 	}
 
 	contentBytes, err := json.Marshal(struct {
@@ -77,6 +80,19 @@ func (c *Connector) SendChat(
 		Status:     status,
 		MessageRef: messageRef(chatID, msgID),
 	}, nil
+}
+
+func (c *Connector) checkBody(message core.ChatMessageWrite) error {
+	if strings.TrimSpace(message.Body) == "" || utf8.RuneCountInString(message.Body) > MaxTextRunes {
+		return c.invalidTarget(message.ChatRef)
+	}
+	if mentionTag.MatchString(message.Body) {
+		return &core.ConnectorError{
+			Code:   core.CodeExternal,
+			Reason: "the text contains a Lark <at> mention tag: nothing was sent",
+		}
+	}
+	return nil
 }
 
 func (c *Connector) SendOwnerMail(

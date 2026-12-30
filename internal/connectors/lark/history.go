@@ -65,7 +65,11 @@ func (c *Connector) PageHistoryChat(ctx context.Context, chatRef, suite, before 
 	if err := c.api.getJSON(ctx, messagesPath, params, &page); err != nil {
 		return core.HistoryChatPage{}, err
 	}
-	messages := parseMessages(page.Items, chatID, channelTypeForMode(chatMode), ownerOpenIDFromAccount(owner), owner.Name)
+	withReplies, _, err := c.withThreadReplies(ctx, chatID, page.Items, "")
+	if err != nil {
+		return core.HistoryChatPage{}, err
+	}
+	messages := parseMessages(withReplies, chatID, channelTypeForMode(chatMode), ownerOpenIDFromAccount(owner), owner.Name)
 	next := ""
 	if page.HasMore && strings.TrimSpace(page.PageToken) != "" {
 		next = strings.TrimSpace(page.PageToken)

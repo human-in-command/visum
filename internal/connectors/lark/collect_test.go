@@ -38,7 +38,7 @@ func TestCollectScopeSkipsAndPartialChatWarning(t *testing.T) {
 				return jsonResponse(http.StatusOK, map[string]any{
 					"code": 0,
 					"data": map[string]any{
-						"items":      []map[string]any{{"chat_id": "oc_bad", "name": "Forbidden", "chat_mode": "group"}},
+						"items":      []map[string]any{{"chat_id": "oc_bad", "name": "Forbidden"}},
 						"page_token": "p2",
 						"has_more":   true,
 					},
@@ -47,7 +47,7 @@ func TestCollectScopeSkipsAndPartialChatWarning(t *testing.T) {
 			return jsonResponse(http.StatusOK, map[string]any{
 				"code": 0,
 				"data": map[string]any{
-					"items":    []map[string]any{{"chat_id": "oc_ok", "name": "Open", "chat_mode": "p2p"}},
+					"items":    []map[string]any{{"chat_id": "oc_ok", "name": "Open"}},
 					"has_more": false,
 				},
 			}), nil
@@ -102,7 +102,7 @@ func TestCollectCursorDedupAndOverlap(t *testing.T) {
 			return jsonResponse(http.StatusOK, map[string]any{
 				"code": 0,
 				"data": map[string]any{
-					"items":    []map[string]any{{"chat_id": "oc_1", "name": "Chat 1", "chat_mode": "p2p"}},
+					"items":    []map[string]any{{"chat_id": "oc_1", "name": "Chat 1"}},
 					"has_more": false,
 				},
 			}), nil
@@ -186,8 +186,8 @@ func TestCollectAbortsImmediatelyOnGlobalErrors(t *testing.T) {
 						"code": 0,
 						"data": map[string]any{
 							"items": []map[string]any{
-								{"chat_id": "oc_first", "name": "First", "chat_mode": "p2p"},
-								{"chat_id": "oc_second", "name": "Second", "chat_mode": "p2p"},
+								{"chat_id": "oc_first", "name": "First"},
+								{"chat_id": "oc_second", "name": "Second"},
 							},
 							"has_more": false,
 						},

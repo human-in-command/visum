@@ -157,16 +157,16 @@ func TestLarkContract(t *testing.T) {
 					if len(col.Channels) != 2 || len(col.Messages) != 3 {
 						t.Fatalf("unexpected counts: channels=%d messages=%d", len(col.Channels), len(col.Messages))
 					}
-					if col.Messages[0].Ref != "lk:oc_chat_p2p_1/om_p2p_1" ||
+					if col.Messages[0].Ref != "lk:oc_chat_grp_2/om_beta_1" ||
 						col.Messages[1].Ref != "lk:oc_chat_grp_1/om_grp_1" ||
-						col.Messages[2].Ref != "lk:oc_chat_p2p_1/om_p2p_2" {
+						col.Messages[2].Ref != "lk:oc_chat_grp_2/om_beta_2" {
 						t.Fatalf("unexpected message order: %+v", col.Messages)
 					}
 					if col.Messages[1].MentionsOwner == nil || !*col.Messages[1].MentionsOwner {
 						t.Fatalf("expected group mention of owner: %+v", col.Messages[1])
 					}
-					if !col.Messages[2].FromOwner || col.Messages[2].MentionsOwner != nil {
-						t.Fatalf("unexpected p2p owner message: %+v", col.Messages[2])
+					if !col.Messages[2].FromOwner || col.Messages[2].MentionsOwner == nil || *col.Messages[2].MentionsOwner {
+						t.Fatalf("unexpected owner message: %+v", col.Messages[2])
 					}
 				},
 			},
@@ -261,7 +261,8 @@ func TestLarkContract(t *testing.T) {
 				},
 				Check: func(t *testing.T, value any) {
 					chats := value.([]core.HistoryChat)
-					if len(chats) != 2 || chats[0].Channel.Ref != "lk:oc_chat_p2p_1" {
+					if len(chats) != 2 || chats[0].Channel.Ref != "lk:oc_chat_grp_2" ||
+						chats[0].Channel.Type != core.ChannelTypeGroupChat {
 						t.Fatalf("unexpected history chats: %+v", chats)
 					}
 				},

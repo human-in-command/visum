@@ -25,14 +25,12 @@
       "data": {
         "items": [
           {
-            "chat_id": "oc_chat_p2p_1",
-            "name": "Nadia Essai",
-            "chat_mode": "p2p"
+            "chat_id": "oc_chat_grp_2",
+            "name": "Project Beta"
           },
           {
             "chat_id": "oc_chat_grp_1",
-            "name": "Project Alpha",
-            "chat_mode": "group"
+            "name": "Project Alpha"
           }
         ],
         "page_token": "",
@@ -42,7 +40,7 @@
   },
   {
     "method": "GET",
-    "url": "https://open.larksuite.com/open-apis/im/v1/messages?container_id=oc_chat_p2p_1&container_id_type=chat&page_size=50&sort_type=ByCreateTimeDesc",
+    "url": "https://open.larksuite.com/open-apis/im/v1/messages?container_id=oc_chat_grp_2&container_id_type=chat&page_size=50&sort_type=ByCreateTimeDesc",
     "status": 200,
     "header": {"Content-Type": "application/json"},
     "json": {
@@ -51,16 +49,16 @@
       "data": {
         "items": [
           {
-            "message_id": "om_p2p_2",
-            "chat_id": "oc_chat_p2p_1",
+            "message_id": "om_beta_2",
+            "chat_id": "oc_chat_grp_2",
             "msg_type": "text",
             "create_time": "1768468200000",
             "sender": {"id": "ou_owner_1", "id_type": "open_id", "sender_type": "user"},
             "body": {"content": "{\"text\":\"Sounds good\"}"}
           },
           {
-            "message_id": "om_p2p_1",
-            "chat_id": "oc_chat_p2p_1",
+            "message_id": "om_beta_1",
+            "chat_id": "oc_chat_grp_2",
             "msg_type": "text",
             "create_time": "1768467600000",
             "sender": {"id": "ou_nadia_1", "id_type": "open_id", "sender_type": "user"},

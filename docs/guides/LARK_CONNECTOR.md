@@ -35,7 +35,7 @@ In the Lark Developer Console (or Feishu Open Platform):
 Under **Permissions & Scopes** (user-authorized scopes), enable the read scopes:
 
 - `offline_access` (refresh token)
-- `im:chat:readonly` (list 1-on-1 and group chats)
+- `im:chat:readonly` (list group chats, and read the details of a chat)
 - `im:message:readonly` (read chat messages and history)
 - `im:message.p2p_msg:get_as_user` (read 1-on-1 messages as the user)
 - `im:message.group_msg:get_as_user` (read group messages as the user)
@@ -109,9 +109,12 @@ Even with `ENVOI=direct`, every outbound message goes through `visum preflight o
 
 ## Capabilities and limits
 
-- **Chats**: 1-on-1 (`chat_1a1`) and group chats (`chat_groupe`), with `lk:` message and chat references.
+- **Chats collected on their own**: group chats only (`chat_groupe`), with `lk:` message and chat references. Collection and history backfill cover the chats that Lark lists in `GET /im/v1/chats`, up to `2000` groups; beyond that, the pass warns that some groups were not read.
+- **1-on-1 chats are not collected**: that Lark API never returns direct messages (`p2p`), so they do not enter the local memory and do not wake the agent. Visum recognizes a 1-on-1 chat (`chat_1a1`) only when it reads one directly by its reference.
+- **Threads**: replies are read with the message that opens their thread, up to `250` replies per thread (the newest first). A reply is not seen when the message that opens its thread is older than the window being read (at most three days before the last message collected in that chat). A thread that cannot be read is named in a warning of the collection; a live read (`ReadChat`) and the history backfill leave it out without a warning.
+- **Edits**: a message edited since the last pass is collected again while it is still in that window.
 - **Mentions**: `MentionsOwner` is set per message from Lark's mention metadata (`@_all` does not count as a personal mention).
-- **Text**: plain text only, up to `4096` runes.
+- **Text**: plain text only, up to `4096` runes. A text that contains a Lark mention tag (`<at ...>`) is refused before any HTTP call, because Lark would notify the person or the whole group.
 - **Attachments**: read and download supported up to `25 MiB`.
 - **History backfill**: paginated historical collection (`visum collection history --connector lark`) is supported.
 - **Not supported**: email (`ReadMail`, `SendOwnerMail`), calendar, reactions, opening new chats (`OpenChat`), inline images.

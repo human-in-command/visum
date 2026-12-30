@@ -35,7 +35,7 @@ Dans la console développeur Lark (ou Feishu Open Platform) :
 Dans **Permissions & Scopes** (scopes utilisateur), activer les scopes de lecture :
 
 - `offline_access` (jeton de renouvellement)
-- `im:chat:readonly` (lister les conversations 1-à-1 et groupes)
+- `im:chat:readonly` (lister les groupes, et lire le détail d’une conversation)
 - `im:message:readonly` (lire les messages et l’historique)
 - `im:message.p2p_msg:get_as_user` (lire les messages 1-à-1 en tant qu’utilisateur)
 - `im:message.group_msg:get_as_user` (lire les messages de groupe en tant qu’utilisateur)
@@ -109,9 +109,12 @@ Même avec `ENVOI=direct`, chaque message sortant reste protégé par `visum pre
 
 ## Capacités et limites
 
-- **Conversations** : chats 1-à-1 (`chat_1a1`) et groupes (`chat_groupe`), avec références `lk:`.
+- **Conversations collectées d’elles-mêmes** : les groupes seulement (`chat_groupe`), avec références `lk:`. La collecte et le rattrapage historique couvrent les conversations que Lark liste dans `GET /im/v1/chats`, jusqu’à `2000` groupes ; au-delà, la passe avertit que des groupes n’ont pas été lus.
+- **Les 1-à-1 ne sont pas collectés** : cette API Lark ne renvoie jamais les messages directs (`p2p`) ; ils n’entrent donc pas dans la mémoire locale et ne réveillent pas l’agent. Visum ne reconnaît un 1-à-1 (`chat_1a1`) que lorsqu’il le lit directement par sa référence.
+- **Fils** : les réponses sont lues avec le message qui ouvre leur fil, jusqu’à `250` réponses par fil (les plus récentes d’abord). Une réponse n’est pas vue quand le message qui ouvre son fil est plus ancien que la fenêtre lue (au plus trois jours avant le dernier message collecté dans cette conversation). Un fil illisible est nommé dans un avertissement de la collecte ; une lecture en direct (`ReadChat`) et le rattrapage historique le laissent de côté sans avertissement.
+- **Modifications** : un message modifié depuis la dernière passe est collecté de nouveau tant qu’il reste dans cette fenêtre.
 - **Mentions** : `MentionsOwner` est renseigné par message d’après les métadonnées de mention Lark (`@_all` ne compte pas comme mention personnelle).
-- **Texte** : texte brut uniquement, jusqu’à `4096` caractères.
+- **Texte** : texte brut uniquement, jusqu’à `4096` caractères. Un texte qui contient une balise de mention Lark (`<at ...>`) est refusé avant tout appel HTTP, car Lark notifierait la personne ou tout le groupe.
 - **Pièces jointes** : lecture et téléchargement jusqu’à `25 Mio`.
 - **Rattrapage historique** : collecte historique paginée prise en charge (`visum collection history --connector lark`).
 - **Non pris en charge** : mail (`ReadMail`, `SendOwnerMail`), agenda, réactions, ouverture d’un nouveau fil (`OpenChat`), images en ligne.

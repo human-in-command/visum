@@ -21,7 +21,7 @@ func TestHistoryChatsPaginationAndPageHistoryChat(t *testing.T) {
 				return jsonResponse(http.StatusOK, map[string]any{
 					"code": 0,
 					"data": map[string]any{
-						"items":      []map[string]any{{"chat_id": "oc_1", "name": "Chat 1", "chat_mode": "p2p"}},
+						"items":      []map[string]any{{"chat_id": "oc_1", "name": "Chat 1"}},
 						"page_token": "chat_p2",
 						"has_more":   true,
 					},
@@ -30,9 +30,13 @@ func TestHistoryChatsPaginationAndPageHistoryChat(t *testing.T) {
 			return jsonResponse(http.StatusOK, map[string]any{
 				"code": 0,
 				"data": map[string]any{
-					"items":    []map[string]any{{"chat_id": "oc_2", "name": "Chat 2", "chat_mode": "group"}},
+					"items":    []map[string]any{{"chat_id": "oc_2", "name": "Chat 2"}},
 					"has_more": false,
 				},
+			}), nil
+		case chatsPath + "/oc_2":
+			return jsonResponse(http.StatusOK, map[string]any{
+				"code": 0, "data": map[string]any{"chat_id": "oc_2", "chat_mode": "group"},
 			}), nil
 		case messagesPath:
 			seenQueries = append(seenQueries, req.URL.RawQuery)

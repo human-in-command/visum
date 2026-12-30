@@ -48,7 +48,11 @@ func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.
 	if err != nil {
 		return nil, err
 	}
-	msgs := parseMessages(rawMsgs, chatID, channelTypeForMode(chatMode), ownerOpenIDFromAccount(owner), owner.Name)
+	withReplies, _, err := c.withThreadReplies(ctx, chatID, rawMsgs, after)
+	if err != nil {
+		return nil, err
+	}
+	msgs := parseMessages(withReplies, chatID, channelTypeForMode(chatMode), ownerOpenIDFromAccount(owner), owner.Name)
 	if after != "" {
 		filtered := msgs[:0]
 		for _, msg := range msgs {

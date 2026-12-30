@@ -9,8 +9,8 @@
       "msg": "success",
       "data": {
         "items": [
-          {"chat_id": "oc_chat_p2p_1", "name": "Nadia Essai", "chat_mode": "p2p"},
-          {"chat_id": "oc_chat_grp_1", "name": "Project Alpha", "chat_mode": "group"}
+          {"chat_id": "oc_chat_grp_2", "name": "Project Beta"},
+          {"chat_id": "oc_chat_grp_1", "name": "Project Alpha"}
         ],
         "page_token": "",
         "has_more": false
