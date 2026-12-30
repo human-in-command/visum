@@ -3,7 +3,6 @@ package bluesky
 
 import (
 	"context"
-	"slices"
 	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -43,7 +42,7 @@ func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.
 
 	after := normalizeAfterISO(query.After)
 	msgs := make([]core.SourceMessage, 0, len(resp.Messages))
-	for _, raw := range resp.Messages {
+	for _, raw := range chronological(resp.Messages) {
 		msg, valid := parseMessage(raw, convoID, sess.did, c.cachedProfile)
 		if !valid {
 			continue
@@ -53,9 +52,6 @@ func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.
 		}
 		msgs = append(msgs, msg)
 	}
-	slices.SortStableFunc(msgs, func(a, b core.SourceMessage) int {
-		return strings.Compare(a.ReceivedAt, b.ReceivedAt)
-	})
 	if len(msgs) > limit {
 		msgs = msgs[len(msgs)-limit:]
 	}

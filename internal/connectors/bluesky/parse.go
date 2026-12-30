@@ -3,6 +3,7 @@ package bluesky
 
 import (
 	"cmp"
+	"slices"
 	"strings"
 	"time"
 
@@ -268,13 +269,23 @@ func parseMessage(
 }
 
 func normalizeUTCInstant(raw string) string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return ""
-	}
-	t, err := time.Parse(time.RFC3339Nano, trimmed)
+	t, err := parseInstant(raw)
 	if err != nil {
 		return ""
 	}
 	return core.ToUTCISO(t.UTC())
+}
+
+func parseInstant(raw string) (time.Time, error) {
+	return time.Parse(time.RFC3339Nano, strings.TrimSpace(raw))
+}
+
+func chronological(raw []atMessageView) []atMessageView {
+	sorted := slices.Clone(raw)
+	slices.SortStableFunc(sorted, func(a, b atMessageView) int {
+		at, _ := parseInstant(a.SentAt)
+		bt, _ := parseInstant(b.SentAt)
+		return cmp.Or(at.Compare(bt), strings.Compare(a.ID, b.ID))
+	})
+	return sorted
 }

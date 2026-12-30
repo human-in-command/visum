@@ -116,9 +116,10 @@ func (c *Connector) refreshSession(ctx context.Context, failedAccessJwt string) 
 	var reply sessionReply
 	resp, err := c.http.DoJSON(ctx, req, &reply)
 	if err != nil {
-		c.session = nil
-		mapped := certain(c.mapXRPCError(err, resp, false))
-		mapped.Code = core.CodeAuthRequired
+		mapped := certain(c.mapXRPCError(err, resp, true))
+		if mapped.Code == core.CodeAuthRequired {
+			c.session = nil
+		}
 		return sessionState{}, mapped
 	}
 	next, err := c.sessionFromReply(reply, prev.pdsURL)

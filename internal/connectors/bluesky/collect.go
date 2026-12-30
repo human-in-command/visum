@@ -121,9 +121,30 @@ func newCollectState(ownerDID string, prevSeen []string) *collectState {
 }
 
 func (c *Connector) collectFirstPass(ctx context.Context, state *collectState) (string, error) {
+	logResp, logErr := c.fetchLog(ctx, "")
+	if logErr != nil && isGlobalCollectError(ctx, logErr) {
+		return "", logErr
+	}
+	if err := c.scanConvos(ctx, state); err != nil {
+		return "", err
+	}
+	if logErr != nil {
+		if state.maxRev == "" {
+			return "", logErr
+		}
+		state.warnings = append(state.warnings, "bluesky getLog: "+logErr.Error())
+		return state.maxRev, nil
+	}
+	if cur := strings.TrimSpace(logResp.Cursor); cur != "" {
+		return cur, nil
+	}
+	return state.maxRev, nil
+}
+
+func (c *Connector) scanConvos(ctx context.Context, state *collectState) error {
 	convos, _, err := c.listConvos(ctx, maxListConvoPages)
 	if err != nil {
-		return "", err
+		return err
 	}
 	activeCount := 0
 	var lastErr error
@@ -137,7 +158,7 @@ func (c *Connector) collectFirstPass(ctx context.Context, state *collectState) (
 		resp, err := c.fetchMessages(ctx, id, defaultPageLimit, "")
 		if err != nil {
 			if isGlobalCollectError(ctx, err) {
-				return "", err
+				return err
 			}
 			lastErr = err
 			state.warnings = append(state.warnings, "bluesky "+id+": "+err.Error())
@@ -152,20 +173,9 @@ func (c *Connector) collectFirstPass(ctx context.Context, state *collectState) (
 		}
 	}
 	if activeCount > 0 && len(state.warnings) == activeCount && lastErr != nil {
-		return "", lastErr
+		return lastErr
 	}
-	logResp, err := c.fetchLog(ctx, "")
-	if err != nil {
-		if isGlobalCollectError(ctx, err) || state.maxRev == "" {
-			return "", err
-		}
-		state.warnings = append(state.warnings, "bluesky getLog: "+err.Error())
-		return state.maxRev, nil
-	}
-	if cur := strings.TrimSpace(logResp.Cursor); cur != "" {
-		return cur, nil
-	}
-	return state.maxRev, nil
+	return nil
 }
 
 func (c *Connector) collectIncremental(ctx context.Context, startCursor string, state *collectState) (string, error) {
@@ -204,12 +214,14 @@ func (c *Connector) processLogEntries(ctx context.Context, entries []atLogEntry,
 		if !isValidID(convoID) {
 			continue
 		}
-		if added := state.addMessages([]atMessageView{*entry.Message}, convoID, c.cachedProfile); added == 0 {
+		msgID := strings.TrimSpace(entry.Message.ID)
+		if !isValidID(msgID) || state.seenSet[messageRef(convoID, msgID)] {
 			continue
 		}
 		if err := c.ensureConvoChannel(ctx, convoID, state); err != nil {
 			return err
 		}
+		state.addMessages([]atMessageView{*entry.Message}, convoID, c.cachedProfile)
 	}
 	return nil
 }
@@ -245,7 +257,7 @@ func (c *Connector) ensureConvoChannel(ctx context.Context, convoID string, stat
 
 func (s *collectState) addMessages(raw []atMessageView, convoID string, lookup func(string) (atProfile, bool)) int {
 	added := 0
-	for _, item := range raw {
+	for _, item := range chronological(raw) {
 		s.recordRev(item.Rev)
 		msg, ok := parseMessage(item, convoID, s.ownerDID, lookup)
 		if !ok {

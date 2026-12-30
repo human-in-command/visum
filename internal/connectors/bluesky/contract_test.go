@@ -65,6 +65,12 @@ func TestBlueskyContract(t *testing.T) {
 					sessionExchange(),
 					{
 						Method: http.MethodGet,
+						URL:    testBaseURL + "/xrpc/" + getLogNSID,
+						Status: http.StatusOK,
+						JSON:   json.RawMessage(`{"cursor":"r_1","logs":[]}`),
+					},
+					{
+						Method: http.MethodGet,
 						URL:    testBaseURL + "/xrpc/" + listConvosNSID + "?limit=50",
 						Status: http.StatusOK,
 						JSON:   json.RawMessage(`{"convos":[{"id":"c_1","rev":"r_1","members":[{"did":"` + testOwnerDID + `","handle":"` + testHandle + `"},{"did":"` + testPeerDID + `","handle":"alex.example.test","displayName":"Alex"}]}]}`),
@@ -74,12 +80,6 @@ func TestBlueskyContract(t *testing.T) {
 						URL:    testBaseURL + "/xrpc/" + getMessagesNSID + "?convoId=c_1&limit=50",
 						Status: http.StatusOK,
 						JSON:   json.RawMessage(`{"messages":[{"$type":"` + messageViewType + `","id":"m_1","rev":"r_1","text":"Hello","sentAt":"2026-01-15T08:00:00Z","sender":{"did":"` + testPeerDID + `"}}]}`),
-					},
-					{
-						Method: http.MethodGet,
-						URL:    testBaseURL + "/xrpc/" + getLogNSID,
-						Status: http.StatusOK,
-						JSON:   json.RawMessage(`{"cursor":"r_1","logs":[]}`),
 					},
 				},
 				Call: func(ctx context.Context, c core.ConnectorRead) (any, error) {

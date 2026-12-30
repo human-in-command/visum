@@ -3,7 +3,6 @@ package bluesky
 
 import (
 	"context"
-	"slices"
 	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -58,14 +57,11 @@ func (c *Connector) PageHistoryChat(ctx context.Context, chatRef, suite, _ strin
 	c.cacheProfiles(resp.RelatedProfiles)
 
 	messages := make([]core.SourceMessage, 0, len(resp.Messages))
-	for _, raw := range resp.Messages {
+	for _, raw := range chronological(resp.Messages) {
 		if msg, valid := parseMessage(raw, convoID, sess.did, c.cachedProfile); valid {
 			messages = append(messages, msg)
 		}
 	}
-	slices.SortStableFunc(messages, func(a, b core.SourceMessage) int {
-		return strings.Compare(a.ReceivedAt, b.ReceivedAt)
-	})
 
 	next := strings.TrimSpace(resp.Cursor)
 	if next == cursor {
