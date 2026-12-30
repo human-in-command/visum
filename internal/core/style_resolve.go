@@ -384,8 +384,8 @@ func mergeStyleLines(retained []StyleLine, tr *Translator) (StyleValues, StyleFi
 		}
 		explanation = append(explanation, tr.T("msg.style.line_fields",
 			IntParam("id", line.ID),
-			StringParam("perimetre", DescribeStyleScope(line, tr)), //nolint:misspell // message parameter name, shared with Python
-			StringParam("statut", line.Status),                     //nolint:misspell // message parameter name, shared with Python
+			StringParam("perimetre", DescribeStyleScope(line, tr)),           //nolint:misspell // message parameter name, shared with Python
+			StringParam("statut", line.Status),                               //nolint:misspell // message parameter name, shared with Python
 			StringParam("champs", formatTakenStyleFields(taken, style, tr)))) //nolint:misspell // message parameter name, shared with Python
 	}
 	return style, sources, sourceOrder, contributing, explanation
