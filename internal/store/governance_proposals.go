@@ -240,6 +240,83 @@ func proposalShowRowSQL() string {
 	return "SELECT * FROM proposition WHERE id=? AND " + unsealedProposalCondition("proposition")
 }
 
+func proposalProfileOf(row map[string]any) ProposalProfile {
+	return ProposalProfile{
+		ID: mustInt(row, "id"), CreatedAt: rowString(row, "cree_le"), MessageID: intPtr(row, "message_id"),
+		ChannelID: intPtr(row, "canal_id"), Recipients: textPtr(row, "destinataires"), Text: textPtr(row, "texte"),
+		Options: textPtr(row, "options"), RuleID: intPtr(row, "regle_mode_id"),
+		ComputedSend: textPtr(row, "envoi_calcule"), ComputedMark: textPtr(row, "marque_calculee"),
+		AutoJudgment: textPtr(row, "jugement_auto"), JudgmentReason: textPtr(row, "jugement_raison"),
+		Action: rowString(row, "action"), ChannelThread: intPtr(row, "canal_fil"), ChannelMsg: intPtr(row, "canal_msg"),
+		State: rowString(row, "etat"),
+	}
+}
+
+func toneCheckJSON(tone string, proposalID int64) (json.RawMessage, error) {
+	if json.Valid([]byte(tone)) {
+		return json.RawMessage(tone), nil
+	}
+	encoded, err := json.Marshal(tone)
+	if err != nil {
+		return nil, fmt.Errorf("read the tone check of proposal #%d: %w", proposalID, err)
+	}
+	return encoded, nil
+}
+
+func ownerAnswersOnConn(ctx context.Context, c *sql.Conn, proposalID int64) ([]OwnerAnswer, error) {
+	answers := []OwnerAnswer{}
+	answerRows, err := rowMap(ctx, c, "SELECT * FROM reponse_titulaire WHERE proposition_id=? ORDER BY id", proposalID)
+	if err != nil {
+		return nil, err
+	}
+	for _, answerRow := range answerRows {
+		answers = append(answers, OwnerAnswer{
+			ID: mustInt(answerRow, "id"), CreatedAt: rowString(answerRow, "cree_le"),
+			ProposalID: intPtr(answerRow, "proposition_id"),
+			FinalText:  textPtr(answerRow, "texte_final"), ApprovalID: intPtr(answerRow, "parole_id"),
+			Answer: rowString(answerRow, "reponse"), Verdict: rowString(answerRow, "verdict"),
+			Remark: textPtr(answerRow, "remarque"),
+		})
+	}
+	return answers, nil
+}
+
+func proposalSendsOnConn(ctx context.Context, c *sql.Conn, proposalID int64) ([]ProposalSend, error) {
+	sends := []ProposalSend{}
+	sendRows, err := rowMap(ctx, c, "SELECT * FROM envoi WHERE proposition_id=? ORDER BY id", proposalID)
+	if err != nil {
+		return nil, err
+	}
+	for _, sendRow := range sendRows {
+		sends = append(sends, ProposalSend{
+			ID: mustInt(sendRow, "id"), CreatedAt: rowString(sendRow, "cree_le"),
+			ProposalID: intPtr(sendRow, "proposition_id"), MessageID: intPtr(sendRow, "message_id"),
+			ChannelID: intPtr(sendRow, "canal_id"), MessageRef: textPtr(sendRow, "ref_message"),
+			Mode: rowString(sendRow, "mode"), Mark: textPtr(sendRow, "marque"), MandateID: intPtr(sendRow, "mandat_id"),
+			RuleID: intPtr(sendRow, "regle_mode_id"), ApprovalID: intPtr(sendRow, "parole_id"),
+			Size: intPtr(sendRow, "taille"), Http: intPtr(sendRow, "http"), At: rowString(sendRow, "le"),
+			Simulated: mustInt(sendRow, "simule") != 0, Type: rowString(sendRow, "type"),
+			EventID: intPtr(sendRow, "evenement_id"), Operation: textPtr(sendRow, "operation"),
+			AgendaKey: textPtr(sendRow, "cle_agenda"), MailKey: textPtr(sendRow, "cle_mail"),
+			AccountID: intPtr(sendRow, "compte_id"), SpaceID: intPtr(sendRow, "espace_id"),
+		})
+	}
+	return sends, nil
+}
+
+func proposalMessageOnConn(ctx context.Context, c *sql.Conn, messageID int64) (*ProposalMessageBrief, error) {
+	messageRow, err := oneRow(ctx, c,
+		"SELECT id, canal_id, auteur_nom, recu_le, objet, statut FROM message WHERE id=? AND "+unsealedMessageCondition("message"), messageID)
+	if err != nil || messageRow == nil {
+		return nil, err
+	}
+	return &ProposalMessageBrief{
+		ID: mustInt(messageRow, "id"), ChannelID: intPtr(messageRow, "canal_id"),
+		Author: textPtr(messageRow, "auteur_nom"), ReceivedAt: textPtr(messageRow, "recu_le"),
+		Subject: textPtr(messageRow, "objet"), Status: rowString(messageRow, "statut"),
+	}, nil
+}
+
 func (d *DB) ProposalShow(ctx context.Context, proposalID int64) (ProposalShowResult, error) {
 	result := ProposalShowResult{Answers: []OwnerAnswer{}, Sends: []ProposalSend{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
@@ -250,73 +327,25 @@ func (d *DB) ProposalShow(ctx context.Context, proposalID int64) (ProposalShowRe
 		if row == nil {
 			return fmt.Errorf("%w: #%d", ErrProposalNotFound, proposalID)
 		}
-		profile := ProposalProfile{
-			ID: mustInt(row, "id"), CreatedAt: rowString(row, "cree_le"), MessageID: intPtr(row, "message_id"),
-			ChannelID: intPtr(row, "canal_id"), Recipients: textPtr(row, "destinataires"), Text: textPtr(row, "texte"),
-			Options: textPtr(row, "options"), RuleID: intPtr(row, "regle_mode_id"),
-			ComputedSend: textPtr(row, "envoi_calcule"), ComputedMark: textPtr(row, "marque_calculee"),
-			AutoJudgment: textPtr(row, "jugement_auto"), JudgmentReason: textPtr(row, "jugement_raison"),
-			Action: rowString(row, "action"), ChannelThread: intPtr(row, "canal_fil"), ChannelMsg: intPtr(row, "canal_msg"),
-			State: rowString(row, "etat"),
-		}
+		profile := proposalProfileOf(row)
 		if tone, ok := mapText(row, "tone_check"); ok && tone != "" {
-			if json.Valid([]byte(tone)) {
-				profile.ToneCheck = json.RawMessage(tone)
-			} else {
-				encoded, merr := json.Marshal(tone)
-				if merr != nil {
-					return fmt.Errorf("read the tone check of proposal #%d: %w", proposalID, merr)
-				}
-				profile.ToneCheck = encoded
+			if profile.ToneCheck, err = toneCheckJSON(tone, proposalID); err != nil {
+				return err
 			}
 		}
 		result.Proposal = profile
 		if result.DropReason, err = dropReasonOnConn(ctx, c, proposalID); err != nil {
 			return err
 		}
-		answerRows, err := rowMap(ctx, c, "SELECT * FROM reponse_titulaire WHERE proposition_id=? ORDER BY id", proposalID)
-		if err != nil {
+		if result.Answers, err = ownerAnswersOnConn(ctx, c, proposalID); err != nil {
 			return err
 		}
-		for _, answerRow := range answerRows {
-			result.Answers = append(result.Answers, OwnerAnswer{
-				ID: mustInt(answerRow, "id"), CreatedAt: rowString(answerRow, "cree_le"),
-				ProposalID: intPtr(answerRow, "proposition_id"),
-				FinalText:  textPtr(answerRow, "texte_final"), ApprovalID: intPtr(answerRow, "parole_id"),
-				Answer: rowString(answerRow, "reponse"), Verdict: rowString(answerRow, "verdict"),
-				Remark: textPtr(answerRow, "remarque"),
-			})
-		}
-		sendRows, err := rowMap(ctx, c, "SELECT * FROM envoi WHERE proposition_id=? ORDER BY id", proposalID)
-		if err != nil {
+		if result.Sends, err = proposalSendsOnConn(ctx, c, proposalID); err != nil {
 			return err
-		}
-		for _, sendRow := range sendRows {
-			result.Sends = append(result.Sends, ProposalSend{
-				ID: mustInt(sendRow, "id"), CreatedAt: rowString(sendRow, "cree_le"),
-				ProposalID: intPtr(sendRow, "proposition_id"), MessageID: intPtr(sendRow, "message_id"),
-				ChannelID: intPtr(sendRow, "canal_id"), MessageRef: textPtr(sendRow, "ref_message"),
-				Mode: rowString(sendRow, "mode"), Mark: textPtr(sendRow, "marque"), MandateID: intPtr(sendRow, "mandat_id"),
-				RuleID: intPtr(sendRow, "regle_mode_id"), ApprovalID: intPtr(sendRow, "parole_id"),
-				Size: intPtr(sendRow, "taille"), Http: intPtr(sendRow, "http"), At: rowString(sendRow, "le"),
-				Simulated: mustInt(sendRow, "simule") != 0, Type: rowString(sendRow, "type"),
-				EventID: intPtr(sendRow, "evenement_id"), Operation: textPtr(sendRow, "operation"),
-				AgendaKey: textPtr(sendRow, "cle_agenda"), MailKey: textPtr(sendRow, "cle_mail"),
-				AccountID: intPtr(sendRow, "compte_id"), SpaceID: intPtr(sendRow, "espace_id"),
-			})
 		}
 		if profile.MessageID != nil {
-			messageRow, err := oneRow(ctx, c,
-				"SELECT id, canal_id, auteur_nom, recu_le, objet, statut FROM message WHERE id=? AND "+unsealedMessageCondition("message"), *profile.MessageID)
-			if err != nil {
+			if result.Message, err = proposalMessageOnConn(ctx, c, *profile.MessageID); err != nil {
 				return err
-			}
-			if messageRow != nil {
-				result.Message = &ProposalMessageBrief{
-					ID: mustInt(messageRow, "id"), ChannelID: intPtr(messageRow, "canal_id"),
-					Author: textPtr(messageRow, "auteur_nom"), ReceivedAt: textPtr(messageRow, "recu_le"),
-					Subject: textPtr(messageRow, "objet"), Status: rowString(messageRow, "statut"),
-				}
 			}
 		}
 		return d.cutProposalOnConn(ctx, c, &result)

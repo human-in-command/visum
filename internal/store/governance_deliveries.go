@@ -56,7 +56,7 @@ type RegisterShowResult struct {
 var validRegisterVerdicts = []string{"juste", "a_tort_audacieux", "a_constater"} //nolint:misspell // stored verdicts shared with Python
 var validRegisterActions = []string{"rien", "propose", "envoye"}                 //nolint:misspell // stored actions shared with Python
 
-func (d *DB) RegisterShow(ctx context.Context, opts RegisterShowOptions) (RegisterShowResult, error) {
+func registerShowFilter(opts RegisterShowOptions) (string, []any, error) {
 	cond := []string{}
 	args := []any{}
 	if opts.MessageID != nil {
@@ -65,21 +65,21 @@ func (d *DB) RegisterShow(ctx context.Context, opts RegisterShowOptions) (Regist
 	}
 	if opts.AutoJudgment != "" {
 		if opts.AutoJudgment != "oui" && opts.AutoJudgment != "non" { //nolint:misspell // stored judgment shared with Python
-			return RegisterShowResult{}, fmt.Errorf("%w: %q", ErrInvalidJudgment, opts.AutoJudgment)
+			return "", nil, fmt.Errorf("%w: %q", ErrInvalidJudgment, opts.AutoJudgment)
 		}
 		cond = append(cond, "r.jugement_auto=?")
 		args = append(args, opts.AutoJudgment)
 	}
 	if opts.Verdict != "" {
 		if !containsString(validRegisterVerdicts, opts.Verdict) {
-			return RegisterShowResult{}, fmt.Errorf("%w: verdict %q", ErrInvalidRegisterFilter, opts.Verdict)
+			return "", nil, fmt.Errorf("%w: verdict %q", ErrInvalidRegisterFilter, opts.Verdict)
 		}
 		cond = append(cond, "r.verdict=?")
 		args = append(args, opts.Verdict)
 	}
 	if opts.Action != "" {
 		if !containsString(validRegisterActions, opts.Action) {
-			return RegisterShowResult{}, fmt.Errorf("%w: action %q", ErrInvalidRegisterFilter, opts.Action)
+			return "", nil, fmt.Errorf("%w: action %q", ErrInvalidRegisterFilter, opts.Action)
 		}
 		cond = append(cond, "r.action=?")
 		args = append(args, opts.Action)
@@ -94,9 +94,36 @@ func (d *DB) RegisterShow(ctx context.Context, opts RegisterShowOptions) (Regist
 		}
 		where += " "
 	}
+	return where, args, nil
+}
+
+func registerLineOf(row map[string]any, sees func(int64) bool) RegisterLine {
+	reason := textPtr(row, "jugement_raison")
+	if reason != nil {
+		cut := core.WithoutUnseenMandateNumbers(*reason, sees)
+		reason = &cut
+	}
+	return RegisterLine{
+		ProposalID: mustInt(row, "proposition_id"), CreatedAt: rowString(row, "cree_le"),
+		MessageID: intPtr(row, "message_id"), ChannelID: intPtr(row, "canal_id"),
+		Recipients: textPtr(row, "destinataires"), AutoJudgment: textPtr(row, "jugement_auto"),
+		JudgmentReason: reason, Action: rowString(row, "action"),
+		ComputedSend: textPtr(row, "envoi_calcule"), Answer: textPtr(row, "reponse"),
+		Verdict: textPtr(row, "verdict"), Remark: textPtr(row, "remarque"),
+		ApprovalAnswer: intPtr(row, "parole_reponse"), PersonID: intPtr(row, "personne_id"),
+		TopicID: intPtr(row, "sujet_id"), Person: textPtr(row, "personne"), Topic: textPtr(row, "sujet"),
+		Channel: textPtr(row, "canal"), ProposedText: textPtr(row, "texte_propose"),
+	}
+}
+
+func (d *DB) RegisterShow(ctx context.Context, opts RegisterShowOptions) (RegisterShowResult, error) {
+	where, args, err := registerShowFilter(opts)
+	if err != nil {
+		return RegisterShowResult{}, err
+	}
 	limit := listLimitValue(opts.Limit, 30)
 	result := RegisterShowResult{Lines: []RegisterLine{}}
-	err := d.readConn(ctx, func(c *sql.Conn) error {
+	err = d.readConn(ctx, func(c *sql.Conn) error {
 		rows, err := rowMap(ctx, c, `
 			SELECT r.*, pe.nom AS personne, s.slug AS sujet, c.titre AS canal, pr.texte AS texte_propose
 			FROM v_registre r LEFT JOIN personne pe ON pe.id=r.personne_id LEFT JOIN sujet s ON s.id=r.sujet_id
@@ -110,22 +137,7 @@ func (d *DB) RegisterShow(ctx context.Context, opts RegisterShowOptions) (Regist
 			return err
 		}
 		for _, row := range rows {
-			reason := textPtr(row, "jugement_raison")
-			if reason != nil {
-				cut := core.WithoutUnseenMandateNumbers(*reason, sees)
-				reason = &cut
-			}
-			result.Lines = append(result.Lines, RegisterLine{
-				ProposalID: mustInt(row, "proposition_id"), CreatedAt: rowString(row, "cree_le"),
-				MessageID: intPtr(row, "message_id"), ChannelID: intPtr(row, "canal_id"),
-				Recipients: textPtr(row, "destinataires"), AutoJudgment: textPtr(row, "jugement_auto"),
-				JudgmentReason: reason, Action: rowString(row, "action"),
-				ComputedSend: textPtr(row, "envoi_calcule"), Answer: textPtr(row, "reponse"),
-				Verdict: textPtr(row, "verdict"), Remark: textPtr(row, "remarque"),
-				ApprovalAnswer: intPtr(row, "parole_reponse"), PersonID: intPtr(row, "personne_id"),
-				TopicID: intPtr(row, "sujet_id"), Person: textPtr(row, "personne"), Topic: textPtr(row, "sujet"),
-				Channel: textPtr(row, "canal"), ProposedText: textPtr(row, "texte_propose"),
-			})
+			result.Lines = append(result.Lines, registerLineOf(row, sees))
 		}
 		return nil
 	})
