@@ -11,6 +11,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/mail"
+	"net/textproto"
 	"slices"
 	"strings"
 	"testing"
@@ -459,6 +460,82 @@ func TestBuildAndParseMIMEUTF8AndAttachments(t *testing.T) {
 	}
 	if len(parsed.Images) != 1 || parsed.Images[0].ContentID != "img@1" || parsed.Images[0].Size != 7 {
 		t.Fatalf("unexpected parsed images: %+v", parsed.Images)
+	}
+}
+
+func TestParseDraftMIMEBoundsMultipartDepth(t *testing.T) {
+	var deepBuf bytes.Buffer
+	deepWriter := multipart.NewWriter(&deepBuf)
+	deepPart, err := deepWriter.CreatePart(textproto.MIMEHeader{
+		"Content-Type":        {`text/plain; name="deep.txt"`},
+		"Content-Disposition": {`attachment; filename="deep.txt"`},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := deepPart.Write([]byte("deep")); err != nil {
+		t.Fatal(err)
+	}
+	if err := deepWriter.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	currentCT := "multipart/mixed; boundary=" + deepWriter.Boundary()
+	currentBody := deepBuf.Bytes()
+	for i := 0; i < maxPartDepth+1; i++ {
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		part, err := mw.CreatePart(textproto.MIMEHeader{
+			"Content-Type": {currentCT},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := part.Write(currentBody); err != nil {
+			t.Fatal(err)
+		}
+		if err := mw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		currentCT = "multipart/mixed; boundary=" + mw.Boundary()
+		currentBody = buf.Bytes()
+	}
+
+	var rootBuf bytes.Buffer
+	rootWriter := multipart.NewWriter(&rootBuf)
+	shallowPart, err := rootWriter.CreatePart(textproto.MIMEHeader{
+		"Content-Type":        {`text/plain; name="shallow.txt"`},
+		"Content-Disposition": {`attachment; filename="shallow.txt"`},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := shallowPart.Write([]byte("ok")); err != nil {
+		t.Fatal(err)
+	}
+	nestedPart, err := rootWriter.CreatePart(textproto.MIMEHeader{
+		"Content-Type": {currentCT},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := nestedPart.Write(currentBody); err != nil {
+		t.Fatal(err)
+	}
+	if err := rootWriter.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	raw := append(
+		[]byte("Subject: Deep draft\r\nContent-Type: multipart/mixed; boundary="+rootWriter.Boundary()+"\r\nMIME-Version: 1.0\r\n\r\n"),
+		rootBuf.Bytes()...,
+	)
+	parsed, err := parseDraftMIME(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(parsed.Files) != 1 || parsed.Files[0].Name != "shallow.txt" {
+		t.Fatalf("expected only shallow.txt, got %+v", parsed.Files)
 	}
 }
 

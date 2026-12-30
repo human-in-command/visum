@@ -325,6 +325,7 @@ func parseDraftMIME(raw []byte) (parsedDraftMIME, error) {
 		msg.Header.Get("Content-ID"),
 		body,
 		&out,
+		0,
 	)
 	return out, nil
 }
@@ -362,7 +363,7 @@ func parseDraftAddresses(values []string) []string {
 	return out
 }
 
-func walkDraftParts(ct, cd, cte, contentID string, raw []byte, out *parsedDraftMIME) {
+func walkDraftParts(ct, cd, cte, contentID string, raw []byte, out *parsedDraftMIME, depth int) {
 	mediaType, params, err := mime.ParseMediaType(ct)
 	if (err != nil && !errors.Is(err, mime.ErrInvalidMediaParameter)) || mediaType == "" {
 		mediaType = "text/plain"
@@ -370,6 +371,9 @@ func walkDraftParts(ct, cd, cte, contentID string, raw []byte, out *parsedDraftM
 	}
 	mediaType = strings.ToLower(mediaType)
 	if strings.HasPrefix(mediaType, "multipart/") && params["boundary"] != "" {
+		if depth >= maxPartDepth {
+			return
+		}
 		reader := multipart.NewReader(bytes.NewReader(raw), params["boundary"])
 		for {
 			part, nextErr := reader.NextPart()
@@ -391,6 +395,7 @@ func walkDraftParts(ct, cd, cte, contentID string, raw []byte, out *parsedDraftM
 				part.Header.Get("Content-ID"),
 				partBytes,
 				out,
+				depth+1,
 			)
 		}
 	}
