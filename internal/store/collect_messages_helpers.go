@@ -16,9 +16,15 @@ func (b *ingestBatch) tryMoveMail(ctx context.Context, c *sql.Conn, m core.Sourc
 	if m.InternetMessageID == "" {
 		return false, nil
 	}
+	channel, err := b.followChannelMetaFor(ctx, c, channelID)
+	if err != nil {
+		return false, err
+	}
 	rows, err := rowMap(ctx, c,
-		"SELECT id, canal_id, ref_conversation, ref_message, recu_le, statut "+
-			"FROM message WHERE internet_message_id=?", m.InternetMessageID)
+		"SELECT m.id, m.canal_id, m.ref_conversation, m.ref_message, m.recu_le, m.statut "+
+			"FROM message m JOIN canal c ON c.id=m.canal_id "+
+			"WHERE m.internet_message_id=? AND c.systeme=? AND c.compte_id IS ?",
+		m.InternetMessageID, b.system, int64PtrOrNil(channel.accountID))
 	if err != nil || len(rows) == 0 {
 		return false, err
 	}

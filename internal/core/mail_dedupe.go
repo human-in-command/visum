@@ -12,6 +12,8 @@ type DuplicateLine struct {
 	MessageRef        string
 	ChannelID         int64
 	ConversationRef   string
+	System            string
+	AccountID         string
 }
 
 type DuplicatePair struct {
@@ -20,6 +22,10 @@ type DuplicatePair struct {
 	DuplicateIDs      []int64
 	NewRef            string
 	Movable           bool
+}
+
+type duplicateGroup struct {
+	system, accountID, internetMessageID string
 }
 
 // Cut at 18 characters, with an ellipsis only when it ran longer.
@@ -36,23 +42,24 @@ func ShortGraphID(id string) string {
 // Rows with no internet_message_id, an ignore status or no remote id are never grouped. An unmovable pair
 // (a mail sent to itself: one copy in Sent, one in the Inbox) is listed but never handled by --apply.
 func DuplicatePairs(lines []DuplicateLine) []DuplicatePair {
-	groups := map[string][]DuplicateLine{}
-	order := []string{}
+	groups := map[duplicateGroup][]DuplicateLine{}
+	order := []duplicateGroup{}
 	for _, line := range lines {
 		if line.InternetMessageID == "" || line.Status == "ignore" || line.MessageRef == "" {
 			continue
 		}
-		if _, seen := groups[line.InternetMessageID]; !seen {
-			order = append(order, line.InternetMessageID)
+		key := duplicateGroup{line.System, line.AccountID, line.InternetMessageID}
+		if _, seen := groups[key]; !seen {
+			order = append(order, key)
 		}
-		groups[line.InternetMessageID] = append(groups[line.InternetMessageID], line)
+		groups[key] = append(groups[key], line)
 	}
 	sort.SliceStable(order, func(i, j int) bool {
 		return oldestReceivedAt(groups[order[i]]) < oldestReceivedAt(groups[order[j]])
 	})
 	pairs := []DuplicatePair{}
-	for _, iid := range order {
-		rows := groups[iid]
+	for _, key := range order {
+		rows := groups[key]
 		if len(rows) < 2 {
 			continue
 		}
@@ -60,7 +67,7 @@ func DuplicatePairs(lines []DuplicateLine) []DuplicatePair {
 		keep := rows[0]
 		duplicates := rows[1:]
 		pairs = append(pairs, DuplicatePair{
-			InternetMessageID: iid,
+			InternetMessageID: key.internetMessageID,
 			KeepID:            keep.ID,
 			DuplicateIDs:      duplicateIDs(duplicates),
 			NewRef:            rows[len(rows)-1].MessageRef,

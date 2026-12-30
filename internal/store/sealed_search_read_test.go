@@ -79,6 +79,16 @@ func TestSearchFilterPersonQueriesHideSealed(t *testing.T) {
 	}
 }
 
+func TestSearchFilterPersonQueriesSelectID(t *testing.T) {
+	for table, query := range searchFilterPersonQueries() {
+		selected, _, _ := strings.Cut(query, " FROM ")
+		column := strings.TrimPrefix(selected, "SELECT ")
+		if column != "id" && column != "n.id" && !strings.HasSuffix(column, " AS id") {
+			t.Errorf("%s filter query must return an id column, got %q", table, column)
+		}
+	}
+}
+
 func TestSearchDatedFilterSealedCondition(t *testing.T) {
 	cases := []struct {
 		table string

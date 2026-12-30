@@ -354,10 +354,10 @@ func searchFilterPersonQueries() map[string]string {
 		"note": "SELECT n.id FROM note n WHERE ((n.objet_table='personne' AND n.objet_id=?) OR " +
 			"(n.objet_table='piece' AND n.objet_id IN (SELECT p.id FROM piece p JOIN message m " +
 			"ON m.id=p.message_id WHERE m.auteur_personne_id=?))) AND " + unsealedNoteCondition("n"),
-		"rule": "SELECT rule_id FROM rule_target WHERE personne_id=?",
-		"dossier": "SELECT dp.dossier_id FROM dossier_personne dp JOIN dossier d ON d.id=dp.dossier_id " +
+		"rule": "SELECT rule_id AS id FROM rule_target WHERE personne_id=?",
+		"dossier": "SELECT dp.dossier_id AS id FROM dossier_personne dp JOIN dossier d ON d.id=dp.dossier_id " +
 			"WHERE dp.personne_id=? AND " + unsealedCaseCondition("d"),
-		"sujet": "SELECT sujet_id FROM personne_sujet WHERE personne_id=? AND valide_au IS NULL",
+		"sujet": "SELECT sujet_id AS id FROM personne_sujet WHERE personne_id=? AND valide_au IS NULL",
 	}
 }
 

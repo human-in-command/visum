@@ -24,6 +24,8 @@ type mailDedupeLine struct {
 	proposals       int64
 	sends           int64
 	openWakeups     int64
+	system          string
+	accountID       string
 }
 
 type MailDedupeDuplicate struct {
@@ -67,7 +69,7 @@ func (d *DB) MailDedupe(ctx context.Context, apply bool, by, at string,
 		byID[line.id] = line
 		coreLines[i] = core.DuplicateLine{ID: line.id, ReceivedAt: line.receivedAt, Status: line.status,
 			InternetMessageID: line.internetID, MessageRef: line.ref, ChannelID: line.channelID,
-			ConversationRef: line.conversationRef}
+			ConversationRef: line.conversationRef, System: line.system, AccountID: line.accountID}
 	}
 	pairs := core.DuplicatePairs(coreLines)
 	result := MailDedupeResult{DryRun: !apply, Pairs: make([]MailDedupePair, len(pairs))}
@@ -100,11 +102,12 @@ func (d *DB) mailDedupeLines(ctx context.Context) ([]mailDedupeLine, error) {
 		rows, err := rowMap(ctx, c,
 			"SELECT m.id, m.recu_le, m.statut, m.internet_message_id, m.ref_message, "+
 				"m.canal_id, m.ref_conversation, m.a_pieces, "+
+				"c.systeme, CAST(COALESCE(c.compte_id, '') AS TEXT) AS compte, "+
 				"(SELECT COUNT(*) FROM proposition p WHERE p.message_id=m.id) AS propositions, "+
 				"(SELECT COUNT(*) FROM envoi e WHERE e.message_id=m.id AND e.simule=0) AS envois, "+
 				"(SELECT COUNT(*) FROM reveil_message rm JOIN reveil r ON r.id=rm.reveil_id "+
 				"WHERE rm.message_id=m.id AND r.pris_en_compte_le IS NULL) AS reveils_ouverts "+
-				"FROM message m WHERE m.internet_message_id IS NOT NULL AND m.statut<>'ignore' "+
+				"FROM message m JOIN canal c ON c.id=m.canal_id WHERE m.internet_message_id IS NOT NULL AND m.statut<>'ignore' "+
 				"ORDER BY m.internet_message_id, m.recu_le, m.id")
 		if err != nil {
 			return err
@@ -119,6 +122,7 @@ func (d *DB) mailDedupeLines(ctx context.Context) ([]mailDedupeLine, error) {
 				hasAttachments:  mustInt(row, "a_pieces") != 0,
 				proposals:       mustInt(row, "propositions"), sends: mustInt(row, "envois"),
 				openWakeups: mustInt(row, "reveils_ouverts"),
+				system:      rowString(row, "systeme"), accountID: rowString(row, "compte"),
 			})
 		}
 		return nil

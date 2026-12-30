@@ -38,6 +38,36 @@ func TestDuplicatePairsGroupsAndSkips(t *testing.T) {
 	}
 }
 
+func TestDuplicatePairsScopedPerAccount(t *testing.T) {
+	line := func(id int64, system, account string) DuplicateLine {
+		l := dedupeLine(id, "2026-01-02T10:00:00Z", "nouveau", "iid-a", "r", 7, "")
+		l.System, l.AccountID = system, account
+		return l
+	}
+	tests := []struct {
+		name  string
+		lines []DuplicateLine
+		keeps []int64
+	}{
+		{"two accounts", []DuplicateLine{line(1, "mail", "1"), line(2, "mail", "2")}, []int64{}},
+		{"two systems", []DuplicateLine{line(1, "mail", "1"), line(2, "gmail", "1")}, []int64{}},
+		{"one account", []DuplicateLine{line(1, "mail", "1"), line(2, "mail", "1")}, []int64{1}},
+		{"no account on either", []DuplicateLine{line(1, "", ""), line(2, "", "")}, []int64{1}},
+		{"one pair per account", []DuplicateLine{
+			line(1, "mail", "1"), line(2, "mail", "2"), line(3, "mail", "1"), line(4, "mail", "2"),
+		}, []int64{1, 2}},
+	}
+	for _, tt := range tests {
+		keeps := []int64{}
+		for _, pair := range DuplicatePairs(tt.lines) {
+			keeps = append(keeps, pair.KeepID)
+		}
+		if !reflect.DeepEqual(keeps, tt.keeps) {
+			t.Errorf("%s: kept %v, want %v", tt.name, keeps, tt.keeps)
+		}
+	}
+}
+
 func TestDuplicatePairsKeepsOldest(t *testing.T) {
 	lines := []DuplicateLine{
 		dedupeLine(9, "2026-01-02T10:01:00Z", "nouveau", "iid-a", "r9", 7, ""),
