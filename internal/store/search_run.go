@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"fmt"
 	"math"
-	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -49,7 +48,14 @@ func searchSemanticReason(err error) string {
 	return text
 }
 
-func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, error) {
+type searchRequest struct {
+	model string
+	types []string
+	limit int
+	words []string
+}
+
+func newSearchRequest(opts SearchOptions) (searchRequest, error) {
 	model := opts.Model
 	if model == "" {
 		model = core.DefaultSearchModel
@@ -65,352 +71,182 @@ func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, erro
 		}
 	}
 	if len(filtered) == 0 {
-		return SearchAnswer{}, fmt.Errorf("%w: %s", ErrNoValidSearchType, strings.Join(core.SearchQueryTypes, ","))
+		return searchRequest{}, fmt.Errorf("%w: %s", ErrNoValidSearchType, strings.Join(core.SearchQueryTypes, ","))
 	}
-	types = filtered
 	if core.CleanSearchText(opts.Query) == "" {
-		return SearchAnswer{}, ErrEmptySearchQuery
+		return searchRequest{}, ErrEmptySearchQuery
 	}
 	limit := opts.Limit
 	if limit < 1 {
 		limit = 10
 	}
+	return searchRequest{model: model, types: filtered, limit: limit, words: core.UsefulWords(opts.Query)}, nil
+}
 
-	var admittedSets map[string]map[int64]bool
-	var totalMessages int64
-	var wordCounts map[string]int64
-	words := core.UsefulWords(opts.Query)
+type searchGround struct {
+	admittedSets  map[string]map[int64]bool
+	totalMessages int64
+	wordCounts    map[string]int64
+}
+
+func (d *DB) prepareSearch(ctx context.Context, opts SearchOptions, req searchRequest) (searchGround, error) {
+	var ground searchGround
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		sets, qerr := d.searchFilterSets(ctx, c, types, opts.Since, opts.PersonID)
+		sets, qerr := d.searchFilterSets(ctx, c, req.types, opts.Since, opts.PersonID)
 		if qerr != nil {
 			return qerr
 		}
-		admittedSets = sets
-		if qerr := c.QueryRowContext(ctx, "SELECT COUNT(*) AS n FROM message").Scan(&totalMessages); qerr != nil {
+		ground.admittedSets = sets
+		if qerr := c.QueryRowContext(ctx, "SELECT COUNT(*) AS n FROM message").Scan(&ground.totalMessages); qerr != nil {
 			return fmt.Errorf("count the messages: %w", qerr)
 		}
-		wordCounts = map[string]int64{}
-		for _, word := range words {
-			wordCounts[word] = d.countSearchWordOnConn(ctx, c, word)
+		ground.wordCounts = map[string]int64{}
+		for _, word := range req.words {
+			ground.wordCounts[word] = d.countSearchWordOnConn(ctx, c, word)
 		}
 		return nil
 	})
 	if err != nil {
-		return SearchAnswer{}, fmt.Errorf("prepare the search: %w", err)
+		return searchGround{}, fmt.Errorf("prepare the search: %w", err)
+	}
+	return ground, nil
+}
+
+// An absent or failing embedder, or an empty index, degrades to the lexical answer with its reason:
+// a search never fails for the model.
+func (d *DB) searchQueryVector(ctx context.Context, opts SearchOptions, model string) ([]float32, *string, error) {
+	unavailable := func(reason string) ([]float32, *string, error) {
+		return nil, &reason, nil
+	}
+	if opts.Embedder == nil {
+		return unavailable(fmt.Sprintf("no embedder configured: %v", core.ErrEmbedderUnavailable))
+	}
+	count, err := d.SearchEmbeddingCount(ctx, model)
+	if err != nil {
+		return nil, nil, err
+	}
+	if count == 0 {
+		return unavailable("the search index is empty for this model")
+	}
+	vectors, err := opts.Embedder.Embed(ctx,
+		[]string{searchTextPrefix(opts.Query, core.MaxSearchChars)}, core.EmbedQuery)
+	switch {
+	case err != nil:
+		return unavailable(searchSemanticReason(err))
+	case len(vectors) == 0 || len(vectors[0]) == 0:
+		return unavailable(searchSemanticReason(fmt.Errorf("%w: no vector returned", core.ErrEmbedderFailed)))
+	default:
+		return vectors[0], nil, nil
+	}
+}
+
+type searchSemantics struct {
+	queryVector []float32
+	reason      *string
+	cosines     map[core.SearchKey]map[int]float64
+	best        map[core.SearchKey]float64
+}
+
+func (d *DB) searchSemantics(ctx context.Context, opts SearchOptions, req searchRequest,
+	admitted func(core.SearchKey) bool) (searchSemantics, error) {
+	queryVector, reason, err := d.searchQueryVector(ctx, opts, req.model)
+	if err != nil {
+		return searchSemantics{}, err
+	}
+	out := searchSemantics{
+		queryVector: queryVector,
+		reason:      reason,
+		cosines:     map[core.SearchKey]map[int]float64{},
+		best:        map[core.SearchKey]float64{},
+	}
+	if queryVector == nil {
+		return out, nil
+	}
+	rows, err := d.SearchEmbeddingRows(ctx, req.model, req.types)
+	if err != nil {
+		return searchSemantics{}, err
+	}
+	kept := make([]core.VectorRow, 0, len(rows))
+	for _, row := range rows {
+		if admitted(row.Key) {
+			kept = append(kept, row)
+		}
+	}
+	scores, err := core.CosineScores(queryVector, kept)
+	if err != nil {
+		return searchSemantics{}, err
+	}
+	out.cosines = scores
+	for key, perRank := range scores {
+		top := math.Inf(-1)
+		for _, score := range perRank {
+			if score > top {
+				top = score
+			}
+		}
+		out.best[key] = top
+	}
+	return out, nil
+}
+
+func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, error) {
+	req, err := newSearchRequest(opts)
+	if err != nil {
+		return SearchAnswer{}, err
+	}
+	ground, err := d.prepareSearch(ctx, opts, req)
+	if err != nil {
+		return SearchAnswer{}, err
 	}
 	admitted := func(key core.SearchKey) bool {
 		if opts.Exclude[key] {
 			return false
 		}
-		if len(admittedSets) == 0 {
+		if len(ground.admittedSets) == 0 {
 			return true
 		}
-		return admittedSets[key.Table][key.ID]
+		return ground.admittedSets[key.Table][key.ID]
 	}
-	weighted := core.NewWeightedWordsOrdered(words, core.WordWeights(wordCounts, totalMessages), false)
+	weights := core.WordWeights(ground.wordCounts, ground.totalMessages)
+	weighted := core.NewWeightedWordsOrdered(req.words, weights, false)
 
-	// An absent or failing embedder, or an empty index, degrades to the lexical answer with its reason:
-	// a search never fails for the model.
-	var queryVector []float32
-	var failure string
-	hasFailure := false
-	if opts.Embedder == nil {
-		failure = fmt.Sprintf("no embedder configured: %v", core.ErrEmbedderUnavailable)
-		hasFailure = true
-	} else {
-		count, qerr := d.SearchEmbeddingCount(ctx, model)
-		if qerr != nil {
-			return SearchAnswer{}, qerr
-		}
-		if count == 0 {
-			failure = "the search index is empty for this model"
-			hasFailure = true
-		} else {
-			vectors, qerr := opts.Embedder.Embed(ctx,
-				[]string{searchTextPrefix(opts.Query, core.MaxSearchChars)}, core.EmbedQuery)
-			switch {
-			case qerr != nil:
-				failure = searchSemanticReason(qerr)
-				hasFailure = true
-			case len(vectors) == 0 || len(vectors[0]) == 0:
-				failure = searchSemanticReason(fmt.Errorf("%w: no vector returned", core.ErrEmbedderFailed))
-				hasFailure = true
-			default:
-				queryVector = vectors[0]
-			}
-		}
-	}
-
-	var cosines map[core.SearchKey]map[int]float64
-	best := map[core.SearchKey]float64{}
-	if queryVector != nil {
-		rows, qerr := d.SearchEmbeddingRows(ctx, model, types)
-		if qerr != nil {
-			return SearchAnswer{}, qerr
-		}
-		kept := make([]core.VectorRow, 0, len(rows))
-		for _, row := range rows {
-			if admitted(row.Key) {
-				kept = append(kept, row)
-			}
-		}
-		scores, qerr := core.CosineScores(queryVector, kept)
-		if qerr != nil {
-			return SearchAnswer{}, qerr
-		}
-		cosines = scores
-		for key, perRank := range scores {
-			top := math.Inf(-1)
-			for _, score := range perRank {
-				if score > top {
-					top = score
-				}
-			}
-			best[key] = top
-		}
-	}
-	if cosines == nil {
-		cosines = map[core.SearchKey]map[int]float64{}
-	}
-
-	autoMessages := map[int64]bool{}
-	autoPeople := map[int64]bool{}
-	if !opts.WithAutomated {
-		var qerr error
-		autoMessages, autoPeople, qerr = d.SearchAutomatedIDs(ctx)
-		if qerr != nil {
-			return SearchAnswer{}, qerr
-		}
-	}
-	inAuto := func(key core.SearchKey) bool {
-		if key.Table == "message" {
-			return autoMessages[key.ID]
-		}
-		if key.Table == "personne" {
-			return autoPeople[key.ID]
-		}
-		return false
-	}
-	factor := func(key core.SearchKey) float64 {
-		if inAuto(key) {
-			return core.AutomatedFactor
-		}
-		return 1
-	}
-
-	docs := map[core.SearchKey]core.IndexedDocument{}
-	candidateIDs := map[int64]bool{}
-	messageAsked := containsString(types, "message")
-	if messageAsked && queryVector != nil {
-		orderedMessages := map[core.SearchKey]float64{}
-		for key, score := range best {
-			if key.Table == "message" {
-				orderedMessages[key] = score
-			}
-		}
-		ranked := core.OrderScores(orderedMessages, -1, nil)
-		keptCount := map[bool]int{}
-		for _, scored := range ranked {
-			auto := inAuto(scored.Key)
-			if keptCount[auto] >= searchCandidatesCap {
-				continue
-			}
-			keptCount[auto]++
-			candidateIDs[scored.Key.ID] = true
-		}
-	}
-	if messageAsked {
-		keys, qerr := d.SearchLexical(ctx, opts.Query, searchCandidatesCap*searchLexicalTripleCap)
-		if qerr != nil {
-			return SearchAnswer{}, qerr
-		}
-		for _, key := range keys {
-			if admitted(key) {
-				candidateIDs[key.ID] = true
-			}
-		}
-	}
-	ficheTypes := make([]string, 0, len(types))
-	for _, table := range types {
-		if table != "message" {
-			ficheTypes = append(ficheTypes, table)
-		}
-	}
-	err = d.readConn(ctx, func(c *sql.Conn) error {
-		fiches, qerr := d.loadSearchFicheDocuments(ctx, c, ficheTypes, admitted)
-		if qerr != nil {
-			return qerr
-		}
-		for key, doc := range fiches {
-			docs[key] = doc
-		}
-		if len(candidateIDs) > 0 {
-			messages, qerr := d.loadSearchMessageDocuments(ctx, c, candidateIDs)
-			if qerr != nil {
-				return qerr
-			}
-			for key, doc := range messages {
-				docs[key] = doc
-			}
-		}
-		return nil
-	})
+	semantics, err := d.searchSemantics(ctx, opts, req, admitted)
 	if err != nil {
-		return SearchAnswer{}, fmt.Errorf("read the search documents: %w", err)
+		return SearchAnswer{}, err
+	}
+	auto, err := d.searchAutomatedSet(ctx, opts.WithAutomated)
+	if err != nil {
+		return SearchAnswer{}, err
+	}
+	docs, err := d.searchCandidateDocuments(ctx, opts.Query, req.types, semantics, auto, admitted)
+	if err != nil {
+		return SearchAnswer{}, err
 	}
 
-	scale := core.ScaleOfCosines(bestValues(best))
-	notes := map[core.SearchKey]float64{}
-	ranks := map[core.SearchKey]int{}
-	byWords := map[core.SearchKey]bool{}
-	for key, doc := range docs {
-		var texts map[int]string
-		if weighted.Part(core.FullDocumentText(doc)) > 0 {
-			byWords[key] = true
-			texts = searchDocTexts(doc, cosines[key])
-		}
-		note, rank, _ := core.ScoreObject(cosines[key], texts, weighted, scale)
-		if note > 0 {
-			notes[key] = note
-			ranks[key] = rank
-		}
+	ranking := rankSearchDocuments(docs, semantics, weighted)
+	messageAsked := containsString(req.types, "message")
+	board := newSearchBoard(messageAsked && !opts.Mixed, req.limit)
+	if err := d.fillSearchBoard(ctx, board, ranking, auto, opts.Location); err != nil {
+		return SearchAnswer{}, err
 	}
+	board.fallBack()
 
-	separate := messageAsked && !opts.Mixed
-	results := []SearchResultItem{}
-	records := []SearchResultItem{}
-	automated := []SearchResultItem{}
-	peopleOrder := []int64{}
-	tally := map[int64]*SearchPersonSummary{}
-	credit := func(id int64, name *string, score float64, card bool) {
-		entry, seen := tally[id]
-		if !seen {
-			entry = &SearchPersonSummary{PersonID: id, Name: name}
-			tally[id] = entry
-			peopleOrder = append(peopleOrder, id)
-		}
-		if card {
-			entry.Card = true
-		}
-		if score > entry.BestScore {
-			entry.BestScore = score
-		}
-	}
-	for _, scored := range core.OrderScores(notes, len(notes), factor) {
-		key := scored.Key
-		var list *[]SearchResultItem
-		place := limit
-		switch {
-		case separate && key.Table != "message":
-			list = &records
-			place = searchRecordsCap
-		case separate && inAuto(key):
-			list = &automated
-			place = searchAutomatedCap
-		default:
-			list = &results
-		}
-		if len(*list) >= place {
-			continue
-		}
-		meta, qerr := d.SearchMeta(ctx, key, opts.Location)
-		if qerr != nil {
-			return SearchAnswer{}, qerr
-		}
-		if meta == nil {
-			continue
-		}
-		item := SearchResultItem{
-			Type:       key.Table,
-			ID:         key.ID,
-			Lexical:    byWords[key],
-			Automated:  inAuto(key),
-			Date:       meta.Date,
-			Person:     meta.Person,
-			PersonID:   meta.PersonID,
-			Channel:    meta.Channel,
-			Sender:     meta.Sender,
-			Agent:      meta.Agent,
-			State:      meta.State,
-			Answer:     meta.Answer,
-			Attachment: meta.Attachment,
-			MessageID:  meta.MessageID,
-			Author:     meta.Author,
-			Link:       meta.Link,
-		}
-		var itemScore float64
-		if score, present := best[key]; present {
-			rounded := roundSearchScore(score)
-			item.Score = &rounded
-			itemScore = rounded
-		}
-		// The excerpt is the best passage, secrets hidden.
-		if excerpt := searchPassageExcerpt(docs[key], ranks[key]); excerpt != "" {
-			item.Excerpt = &excerpt
-		} else {
-			item.Excerpt = meta.Excerpt
-		}
-		*list = append(*list, item)
-		if list == &automated {
-			continue
-		}
-		switch key.Table {
-		case "message":
-			for _, who := range meta.interlocutors {
-				entry, seen := tally[who.ID]
-				if !seen {
-					entry = &SearchPersonSummary{PersonID: who.ID, Name: who.Name}
-					tally[who.ID] = entry
-					peopleOrder = append(peopleOrder, who.ID)
-				}
-				entry.Messages++
-				if itemScore > entry.BestScore {
-					entry.BestScore = itemScore
-				}
-			}
-		case "personne":
-			credit(key.ID, meta.Person, itemScore, true)
-		}
-	}
-	if len(results) == 0 {
-		if len(automated) > 0 {
-			results = automated
-			automated = []SearchResultItem{}
-		} else {
-			results = records
-			records = []SearchResultItem{}
-			automated = []SearchResultItem{}
-		}
-	}
-	people := make([]SearchPersonSummary, 0, len(peopleOrder))
-	for _, id := range peopleOrder {
-		people = append(people, *tally[id])
-	}
-	sort.SliceStable(people, func(i, j int) bool {
-		if people[i].Messages != people[j].Messages {
-			return people[i].Messages > people[j].Messages
-		}
-		return people[i].BestScore > people[j].BestScore
-	})
-	if len(people) > 10 {
-		people = people[:10]
-	}
 	demoted := 0
 	if !opts.WithAutomated {
 		if messageAsked {
-			demoted += len(autoMessages)
+			demoted += len(auto.messages)
 		}
-		if containsString(types, "personne") {
-			demoted += len(autoPeople)
+		if containsString(req.types, "personne") {
+			demoted += len(auto.people)
 		}
 	}
 	answer := SearchAnswer{
 		QueryChars: utf8.RuneCountInString(opts.Query),
-		Types:      types,
-		Results:    results,
-		Records:    records,
-		Automated:  automated,
-		People:     people,
+		Types:      req.types,
+		Results:    board.results,
+		Records:    board.records,
+		Automated:  board.automated,
+		People:     board.topPeople(),
 		Measures: SearchMeasures{
 			RankedCandidates:        len(docs),
 			DemotedAutomatedSenders: demoted,
@@ -418,10 +254,9 @@ func (d *DB) Search(ctx context.Context, opts SearchOptions) (SearchAnswer, erro
 		Indicative: true,
 		Semantic:   "available",
 	}
-	if hasFailure {
+	if semantics.reason != nil {
 		answer.Semantic = "unavailable"
-		reason := failure
-		answer.SemanticReason = &reason
+		answer.SemanticReason = semantics.reason
 	}
 	return answer, nil
 }
