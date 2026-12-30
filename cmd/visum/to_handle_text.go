@@ -36,6 +36,16 @@ func toHandleScreen(result store.ToHandleResult, native nativeRead) []string {
 	if result.Hidden != nil {
 		lines = append(lines, *result.Hidden)
 	}
+	lines = append(lines, toHandleSectionLines(result, native, nowISO)...)
+	lines = append(lines, toHandleCaseLines(result, tr)...)
+	lines = append(lines, toHandleTrailingLines(result, tr)...)
+	lines = append(lines, toHandleDeferredLines(result, tr)...)
+	return lines
+}
+
+func toHandleSectionLines(result store.ToHandleResult, native nativeRead, nowISO string) []string {
+	lines := []string{}
+	tr := native.rt.tr
 	for _, section := range screenSectionNames {
 		list := result.Sections[section[1]]
 		if len(list) == 0 {
@@ -49,6 +59,11 @@ func toHandleScreen(result store.ToHandleResult, native nativeRead) []string {
 			}
 		}
 	}
+	return lines
+}
+
+func toHandleCaseLines(result store.ToHandleResult, tr *core.Translator) []string {
+	lines := []string{}
 	if len(result.Cases) > 0 {
 		lines = append(lines, "── "+tr.T("msg.services_etat.th_section_dossiers")) //nolint:misspell // message key, shared with Python
 		for _, entry := range result.Cases {
@@ -61,6 +76,11 @@ func toHandleScreen(result store.ToHandleResult, native nativeRead) []string {
 				deadlineText(entry.WorkingDays, tr), note))
 		}
 	}
+	return lines
+}
+
+func toHandleTrailingLines(result store.ToHandleResult, tr *core.Translator) []string {
+	lines := []string{}
 	for _, section := range []struct {
 		name   string
 		suites []store.SuiteEntry
@@ -84,6 +104,11 @@ func toHandleScreen(result store.ToHandleResult, native nativeRead) []string {
 			lines = append(lines, "     → "+entry.Next)
 		}
 	}
+	return lines
+}
+
+func toHandleDeferredLines(result store.ToHandleResult, tr *core.Translator) []string {
+	lines := []string{}
 	if result.Deferred != nil {
 		lines = append(lines, "── "+tr.T("msg.services_etat.th_section_qualification_differee")) //nolint:misspell // message key, shared with Python
 		names := []string{}

@@ -348,6 +348,17 @@ func briefMeetingScreen(result store.BriefMeetingResult, native nativeRead) []st
 		presentContent = []string{"   " + strings.Join(presentNames, ", ")}
 	}
 	lines = briefScreenSection(lines, "presents", presentContent, result.MoreAttendees, tr) //nolint:misspell // internal section name, shared with Python
+	qui := briefMeetingPeopleLines(result, tr)
+	more := result.MorePeople
+	if more == nil {
+		more = result.NoExchanges
+	}
+	lines = briefScreenSection(lines, "echanges", qui, more, tr)                                     //nolint:misspell // internal section name, shared with Python
+	lines = briefScreenSection(lines, "regles", briefRulesLines(result.Rules), result.MoreRules, tr) //nolint:misspell // internal section name, shared with Python
+	return lines
+}
+
+func briefMeetingPeopleLines(result store.BriefMeetingResult, tr *core.Translator) []string {
 	qui := []string{}
 	for _, person := range result.People {
 		notes := []string{}
@@ -374,11 +385,5 @@ func briefMeetingScreen(result store.BriefMeetingResult, native nativeRead) []st
 			}
 		}
 	}
-	more := result.MorePeople
-	if more == nil {
-		more = result.NoExchanges
-	}
-	lines = briefScreenSection(lines, "echanges", qui, more, tr)                                     //nolint:misspell // internal section name, shared with Python
-	lines = briefScreenSection(lines, "regles", briefRulesLines(result.Rules), result.MoreRules, tr) //nolint:misspell // internal section name, shared with Python
-	return lines
+	return qui
 }

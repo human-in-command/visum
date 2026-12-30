@@ -161,6 +161,59 @@ func agendaDayNeighbours(ctx context.Context, native nativeRead, reader core.Con
 	return tous, nil
 }
 
+type agendaWindowRead struct {
+	reads    core.AccountReads
+	refusal  error
+	warnings []string
+}
+
+func (window *agendaWindowRead) readSource(ctx context.Context, native nativeRead, source agendaSource,
+	span core.TimeSpan, several bool) error {
+	name := source.System
+	if source.Account != nil {
+		name = source.Account.Slug
+	}
+	conn, err := openTrialConnector(ctx, native, source.System, source.Account)
+	if err != nil {
+		window.reads.Fail(name, err)
+		return nil
+	}
+	reader, ok := conn.(core.ConnectorCalendarRead)
+	if !ok {
+		if window.refusal == nil {
+			window.refusal = agendaCalendarRefusal(native, conn)
+		}
+		return nil
+	}
+	events, truncated, err := reader.ReadCalendar(ctx, span,
+		agendaCalendars(conn, source.Account, native))
+	if err != nil {
+		window.reads.Fail(name, agendaExternalError(native, err,
+			"msg.services_agenda.calendar_read_failed")) //nolint:misspell // internal message key
+		return nil
+	}
+	window.reads.Succeed()
+	n := 0
+	if len(events) > 0 {
+		if n, err = agendaImportOnDemand(ctx, native, events, source.System, source.Account); err != nil {
+			return err
+		}
+	}
+	trunc := ""
+	if truncated {
+		trunc = native.rt.tr.T("msg.services_agenda.window_truncated")
+	}
+	switch {
+	case several:
+		window.warnings = append(window.warnings, native.rt.tr.T("msg.services_agenda.window_read_account", //nolint:misspell // internal message key
+			core.StringParam("account", name), core.IntParam("n", int64(n)), core.StringParam("truncated", trunc)))
+	case len(events) > 0:
+		window.warnings = append(window.warnings, native.rt.tr.T("msg.services_agenda.window_read", //nolint:misspell // internal message key
+			core.IntParam("n", int64(n)), core.StringParam("truncated", trunc)))
+	}
+	return nil
+}
+
 func agendaReadSourceWindow(ctx context.Context, native nativeRead, v *leafValues, internal string,
 	start, end string, wantJSON bool, stdout, stderr io.Writer) ([]string, int, bool) {
 	sources, err := agendaSourcesOfArgs(ctx, native, v)
@@ -175,60 +228,19 @@ func agendaReadSourceWindow(ctx context.Context, native nativeRead, v *leafValue
 	if _, err := native.db.SyncSpaceAccounts(ctx, spaces); err != nil {
 		return nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
-	var reads core.AccountReads
-	var refusal error
-	var warnings []string
+	var window agendaWindowRead
 	for _, source := range sources {
-		name := source.System
-		if source.Account != nil {
-			name = source.Account.Slug
-		}
-		conn, err := openTrialConnector(ctx, native, source.System, source.Account)
-		if err != nil {
-			reads.Fail(name, err)
-			continue
-		}
-		reader, ok := conn.(core.ConnectorCalendarRead)
-		if !ok {
-			if refusal == nil {
-				refusal = agendaCalendarRefusal(native, conn)
-			}
-			continue
-		}
-		events, truncated, err := reader.ReadCalendar(ctx, core.TimeSpan{Start: start, End: end},
-			agendaCalendars(conn, source.Account, native))
-		if err != nil {
-			reads.Fail(name, agendaExternalError(native, err,
-				"msg.services_agenda.calendar_read_failed")) //nolint:misspell // internal message key
-			continue
-		}
-		reads.Succeed()
-		n := 0
-		if len(events) > 0 {
-			if n, err = agendaImportOnDemand(ctx, native, events, source.System, source.Account); err != nil {
-				return nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
-			}
-		}
-		trunc := ""
-		if truncated {
-			trunc = native.rt.tr.T("msg.services_agenda.window_truncated")
-		}
-		switch {
-		case len(sources) > 1:
-			warnings = append(warnings, native.rt.tr.T("msg.services_agenda.window_read_account", //nolint:misspell // internal message key
-				core.StringParam("account", name), core.IntParam("n", int64(n)), core.StringParam("truncated", trunc)))
-		case len(events) > 0:
-			warnings = append(warnings, native.rt.tr.T("msg.services_agenda.window_read", //nolint:misspell // internal message key
-				core.IntParam("n", int64(n)), core.StringParam("truncated", trunc)))
+		if err := window.readSource(ctx, native, source, core.TimeSpan{Start: start, End: end}, len(sources) > 1); err != nil {
+			return nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 		}
 	}
-	if reads.NoneCapable() && refusal != nil {
-		return nil, writeAppFailure(native, internal, refusal, wantJSON, stdout, stderr), true
+	if window.reads.NoneCapable() && window.refusal != nil {
+		return nil, writeAppFailure(native, internal, window.refusal, wantJSON, stdout, stderr), true
 	}
-	if err := reads.Failure(native.rt.tr); err != nil {
+	if err := window.reads.Failure(native.rt.tr); err != nil {
 		return nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
-	return append(warnings, accountReadWarnings(native, reads)...), 0, false
+	return append(window.warnings, accountReadWarnings(native, window.reads)...), 0, false
 }
 
 func agendaSourcesOfArgs(ctx context.Context, native nativeRead, v *leafValues) ([]agendaSource, error) {

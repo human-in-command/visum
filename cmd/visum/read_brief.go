@@ -52,21 +52,7 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 		return briefAboutVerb(native, &parsed, internal, wantJSON, stdout, stderr)
 	}
 	if parsed.flag("aujourdhui") { //nolint:misspell // internal dest name
-		scope, code, done := spaceScopeOf(native, parsed.has("espace"), parsed.text("espace"), internal, wantJSON, stdout, stderr) //nolint:misspell // internal dest name
-		if done {
-			return code
-		}
-		if err := seeWakeups(ctx, native, parsed.globals); err != nil {
-			return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
-		}
-		result, err := native.db.BriefDayIn(ctx, nowISO(native), native.rt.loc, native.rt.tr, scope)
-		if err != nil {
-			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
-		}
-		if wantJSON {
-			return succeed(native, internal, briefDayValue(result, native), nil, wantJSON, stdout, stderr)
-		}
-		return writeScreenLines(native, briefDayScreen(result, native), "", stdout, stderr)
+		return briefDayVerb(ctx, native, &parsed, internal, wantJSON, stdout, stderr)
 	}
 	if parsed.has("reunion") { //nolint:misspell // internal dest name
 		result, err := native.db.BriefMeeting(ctx, parsed.text("reunion"), nowISO(native), native.rt.loc, native.rt.tr) //nolint:misspell // internal dest name
@@ -83,6 +69,25 @@ func runBrief(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	}
 	reason := native.rt.tr.T("msg.services_brief.about_what") //nolint:misspell // internal message key
 	return failUsage(native, internal, reason, wantJSON, stdout, stderr)
+}
+
+func briefDayVerb(ctx context.Context, native nativeRead, parsed *leafValues, internal string,
+	wantJSON bool, stdout, stderr io.Writer) int {
+	scope, code, done := spaceScopeOf(native, parsed.has("espace"), parsed.text("espace"), internal, wantJSON, stdout, stderr) //nolint:misspell // internal dest name
+	if done {
+		return code
+	}
+	if err := seeWakeups(ctx, native, parsed.globals); err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	result, err := native.db.BriefDayIn(ctx, nowISO(native), native.rt.loc, native.rt.tr, scope)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	if wantJSON {
+		return succeed(native, internal, briefDayValue(result, native), nil, wantJSON, stdout, stderr)
+	}
+	return writeScreenLines(native, briefDayScreen(result, native), "", stdout, stderr)
 }
 
 func briefDayValue(result store.BriefDayResult, native nativeRead) core.Value {

@@ -305,20 +305,7 @@ func resolveRuleTopic(native nativeRead, ref string) (int64, *ruleTargetRefusal,
 			}
 		}
 	}
-	matches := []store.TopicLine{}
-	for _, topic := range result.Topics {
-		if topic.Slug == trimmed {
-			matches = append(matches, topic)
-		}
-	}
-	if len(matches) == 0 {
-		normalized := core.NormalizeName(trimmed)
-		for _, topic := range result.Topics {
-			if normalized != "" && core.NormalizeName(topic.Caption) == normalized {
-				matches = append(matches, topic)
-			}
-		}
-	}
+	matches := matchRuleTopics(result.Topics, trimmed)
 	if len(matches) == 0 {
 		return 0, entityRefusal(native, "msg.services_regles.kind_topic", ref, nil), nil
 	}
@@ -335,6 +322,24 @@ func resolveRuleTopic(native nativeRead, ref string) (int64, *ruleTargetRefusal,
 		return 0, entityRefusal(native, "msg.services_regles.kind_topic", ref, candidates), nil
 	}
 	return matches[0].ID, nil, nil
+}
+
+func matchRuleTopics(topics []store.TopicLine, trimmed string) []store.TopicLine {
+	matches := []store.TopicLine{}
+	for _, topic := range topics {
+		if topic.Slug == trimmed {
+			matches = append(matches, topic)
+		}
+	}
+	if len(matches) == 0 {
+		normalized := core.NormalizeName(trimmed)
+		for _, topic := range topics {
+			if normalized != "" && core.NormalizeName(topic.Caption) == normalized {
+				matches = append(matches, topic)
+			}
+		}
+	}
+	return matches
 }
 
 func resolveRuleChannel(native nativeRead, ref string) (int64, *ruleTargetRefusal, error) {
@@ -355,24 +360,7 @@ func resolveRuleChannel(native nativeRead, ref string) (int64, *ruleTargetRefusa
 			}
 		}
 	}
-	matches := []store.ChannelLine{}
-	for _, channel := range result.Channels {
-		if channel.ExternalRef == trimmed {
-			matches = append(matches, channel)
-		}
-	}
-	if len(matches) == 0 {
-		normalized := core.NormalizeName(trimmed)
-		for _, channel := range result.Channels {
-			title := ""
-			if channel.Title != nil {
-				title = *channel.Title
-			}
-			if normalized != "" && strings.Contains(core.NormalizeName(title), normalized) {
-				matches = append(matches, channel)
-			}
-		}
-	}
+	matches := matchRuleChannels(result.Channels, trimmed)
 	if len(matches) == 0 {
 		return 0, entityRefusal(native, "msg.services_regles.kind_channel", ref, nil), nil
 	}
@@ -389,6 +377,28 @@ func resolveRuleChannel(native nativeRead, ref string) (int64, *ruleTargetRefusa
 		return 0, entityRefusal(native, "msg.services_regles.kind_channel", ref, candidates), nil
 	}
 	return matches[0].ID, nil, nil
+}
+
+func matchRuleChannels(channels []store.ChannelLine, trimmed string) []store.ChannelLine {
+	matches := []store.ChannelLine{}
+	for _, channel := range channels {
+		if channel.ExternalRef == trimmed {
+			matches = append(matches, channel)
+		}
+	}
+	if len(matches) == 0 {
+		normalized := core.NormalizeName(trimmed)
+		for _, channel := range channels {
+			title := ""
+			if channel.Title != nil {
+				title = *channel.Title
+			}
+			if normalized != "" && strings.Contains(core.NormalizeName(title), normalized) {
+				matches = append(matches, channel)
+			}
+		}
+	}
+	return matches
 }
 
 func isAllDigits(text string) bool {
