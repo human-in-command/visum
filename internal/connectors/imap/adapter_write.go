@@ -65,17 +65,14 @@ func (a *Adapter) WriteMail(ctx context.Context, authorization core.WriteAuthori
 	case core.MailCreate:
 		return a.deliverOrDraft(ctx, mail, mail.Subject, mail.HTMLBody, mail.Files, nil)
 	case core.MailReply:
-		orig, readErr := a.ReadMail(ctx, mail.OriginalRef)
+		orig, header, readErr := a.readMailWithHeader(ctx, mail.OriginalRef)
 		if readErr != nil {
 			return core.MailReceipt{}, readErr
 		}
 		subject := core.FinalMailSubject(core.MailReply, mail.Subject, orig.Subject)
 		var extra map[string]string
 		if orig.InternetMessageID != "" {
-			extra = map[string]string{
-				"In-Reply-To": orig.InternetMessageID,
-				"References":  orig.InternetMessageID,
-			}
+			extra = replyHeaders(header, orig.InternetMessageID)
 		}
 		return a.deliverOrDraft(ctx, mail, subject, mail.HTMLBody, mail.Files, extra)
 	case core.MailForward:

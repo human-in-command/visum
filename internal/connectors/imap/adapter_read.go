@@ -1,9 +1,11 @@
 package imap
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
+	"net/mail"
 	"slices"
 	"strconv"
 	"strings"
@@ -69,25 +71,46 @@ func (a *Adapter) fetchRaw(ctx context.Context, cli *imapClient, folderWithVersi
 }
 
 func (a *Adapter) ReadMail(ctx context.Context, messageRef string) (core.SourceMessage, error) {
+	msg, _, err := a.readMailWithHeader(ctx, messageRef)
+	return msg, err
+}
+
+func (a *Adapter) readMailWithHeader(ctx context.Context, messageRef string) (core.SourceMessage, mail.Header, error) {
 	folder, uid := SplitRef(messageRef, a.cfg.imapFolder)
 	if err := a.checkRef(folder, uid); err != nil {
-		return core.SourceMessage{}, err
+		return core.SourceMessage{}, nil, err
 	}
 	cli, err := openIMAP(ctx, a.cfg, a.opts, a.tr)
 	if err != nil {
-		return core.SourceMessage{}, err
+		return core.SourceMessage{}, nil, err
 	}
 	defer cli.logout(ctx)
 
-	mail, err := a.fetchRaw(ctx, cli, folder, uid)
+	fetched, err := a.fetchRaw(ctx, cli, folder, uid)
 	if err != nil {
-		return core.SourceMessage{}, err
+		return core.SourceMessage{}, nil, err
 	}
-	msg, err := a.parseFetched(folder+":"+uid, mail)
+	msg, err := a.parseFetched(folder+":"+uid, fetched)
 	if err != nil {
-		return core.SourceMessage{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "unreadable RFC-5322 message"}
+		return core.SourceMessage{}, nil, &core.ConnectorError{Code: core.CodeExternal, Reason: "unreadable RFC-5322 message"}
 	}
-	return msg, nil
+	var header mail.Header
+	if parsed, readErr := mail.ReadMessage(bytes.NewReader(fetched.raw)); readErr == nil {
+		header = parsed.Header
+	}
+	return msg, header, nil
+}
+
+func replyHeaders(original mail.Header, messageID string) map[string]string {
+	chain := strings.Fields(original.Get("References"))
+	if len(chain) == 0 {
+		chain = strings.Fields(original.Get("In-Reply-To"))
+	}
+	chain = append(chain, strings.Fields(messageID)...)
+	return map[string]string{
+		"In-Reply-To": messageID,
+		"References":  strings.Join(slices.Compact(chain), " "),
+	}
 }
 
 func (a *Adapter) ReadConversation(ctx context.Context, query core.ChatQuery) ([]core.SourceMessage, error) {

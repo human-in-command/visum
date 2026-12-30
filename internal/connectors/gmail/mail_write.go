@@ -367,7 +367,7 @@ func (c *Connector) createDraft(ctx context.Context, rawMIME []byte, threadID st
 	}
 	resp, err := c.api.writeGmail(ctx, http.MethodPost, "/drafts", map[string]any{"message": msg})
 	if err != nil {
-		failure := certain(err)
+		failure := draftFailure(err)
 		failure.Reason = tr.T(
 			"msg.gmail_connecteur.draft_not_created",
 			core.StringParam("detail", wire.TruncateRunes(failure.Reason, maxErrorDetailRunes)),
@@ -384,6 +384,15 @@ func (c *Connector) createDraft(ctx context.Context, rawMIME []byte, threadID st
 		}
 	}
 	return draftID, resp.Status, nil
+}
+
+func draftFailure(err error) *core.ConnectorError {
+	failure := certain(err)
+	var told *core.ConnectorError
+	if errors.As(err, &told) && told.Code == core.CodeWriteUncertain {
+		failure.Code = core.CodeWriteUncertain
+	}
+	return failure
 }
 
 func (c *Connector) verifyDraft(ctx context.Context, draftID string, spec draftSpec) (core.MailContent, error) {

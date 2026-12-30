@@ -90,13 +90,7 @@ func (a *Adapter) storeFlagged(ctx context.Context, cli *imapClient, folder, ver
 	}
 	status, _, err = cli.run(ctx, rawArg("UID"), rawArg("STORE"), rawArg(uid), rawArg(item), rawArg("("+flaggedFlag+")"))
 	if err != nil {
-		var failure *core.ConnectorError
-		if errors.As(err, &failure) {
-			told := *failure
-			told.Code = core.CodeWriteUncertain
-			return &told
-		}
-		return &core.ConnectorError{Code: core.CodeWriteUncertain, Reason: "mail server exchange failed"}
+		return writeUncertain(err)
 	}
 	if status.kind != "OK" {
 		return &core.ConnectorError{Code: core.CodeExternal, Reason: "IMAP UID STORE refused"}

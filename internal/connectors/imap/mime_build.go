@@ -65,10 +65,16 @@ func makeMessageID(fromAddr string, now time.Time) string {
 	return fmt.Sprintf("<visum.%d.%d@%s>", now.UTC().UnixNano(), seq, domain)
 }
 
+const maxHeaderLineBytes = 998
+
 func writeHeader(buf *bytes.Buffer, key, value string) {
 	buf.WriteString(key)
 	buf.WriteString(": ")
-	buf.WriteString(sanitizeHeaderValue(value))
+	clean := sanitizeHeaderValue(value)
+	if key == "References" && len(key)+2+len(clean) > maxHeaderLineBytes {
+		clean = strings.Join(strings.Fields(clean), "\r\n ")
+	}
+	buf.WriteString(clean)
 	buf.WriteString("\r\n")
 }
 

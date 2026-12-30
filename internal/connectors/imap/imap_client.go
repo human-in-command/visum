@@ -481,7 +481,7 @@ var errUIDStale = errors.New("uid stale")
 
 func (c *imapClient) appendMessage(ctx context.Context, folder, flag string, when time.Time, raw []byte) error {
 	tag := c.nextTag()
-	dateStr := when.UTC().Format(" 2-Jan-2006 15:04:05 -0700")
+	dateStr := when.UTC().Format(internalDateLayout)
 	var header bytes.Buffer
 	header.WriteString(tag)
 	header.WriteString(" APPEND ")
@@ -518,11 +518,11 @@ func (c *imapClient) appendMessage(ctx context.Context, folder, flag string, whe
 	payload.Write(raw)
 	payload.WriteString("\r\n")
 	if err := c.writeBytes(ctx, payload.Bytes()); err != nil {
-		return err
+		return writeUncertain(err)
 	}
 	status, _, err := c.collectUntilTag(ctx, tag)
 	if err != nil {
-		return err
+		return writeUncertain(err)
 	}
 	if status.kind != "OK" {
 		return errAppendRefused
@@ -531,6 +531,16 @@ func (c *imapClient) appendMessage(ctx context.Context, folder, flag string, whe
 }
 
 var errAppendRefused = errors.New("append refused")
+
+func writeUncertain(err error) error {
+	var failure *core.ConnectorError
+	if errors.As(err, &failure) {
+		told := *failure
+		told.Code = core.CodeWriteUncertain
+		return &told
+	}
+	return &core.ConnectorError{Code: core.CodeWriteUncertain, Reason: "mail server exchange failed"}
+}
 
 func (c *imapClient) logout(ctx context.Context) {
 	if c == nil || c.conn == nil {
