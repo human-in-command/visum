@@ -91,7 +91,11 @@ func TestTapeRoundTripProblemsAndAfter(t *testing.T) {
 	}
 
 	req3, _ := http.NewRequest("GET", "https://api.example.test/extra", nil)
-	if _, err := tape.RoundTrip(req3); !errors.Is(err, errOffTape) {
+	resp3, err := tape.RoundTrip(req3)
+	if resp3 != nil {
+		_ = resp3.Body.Close()
+	}
+	if !errors.Is(err, errOffTape) {
 		t.Fatalf("expected errOffTape, got %v", err)
 	}
 	if len(tape.Problems()) != 1 {
@@ -101,6 +105,9 @@ func TestTapeRoundTripProblemsAndAfter(t *testing.T) {
 	tape.after = &Exchange{Status: 204}
 	req4, _ := http.NewRequest("GET", "https://api.example.test/after", nil)
 	resp4, err := tape.RoundTrip(req4)
+	if resp4 != nil {
+		_ = resp4.Body.Close()
+	}
 	if err != nil || resp4.StatusCode != 204 {
 		t.Fatalf("tape.after response: (%v, %v)", resp4, err)
 	}
@@ -122,7 +129,11 @@ func TestExchangeDifferenceAndSameURLAndFailure(t *testing.T) {
 	}
 	badTape := NewTape(Exchange{Method: "GET", URL: "https://api.example.test/a", failure: errSilence})
 	req, _ := http.NewRequest("GET", "https://api.example.test/a", nil)
-	if _, err := badTape.RoundTrip(req); !errors.Is(err, errSilence) {
+	badResp, err := badTape.RoundTrip(req)
+	if badResp != nil {
+		_ = badResp.Body.Close()
+	}
+	if !errors.Is(err, errSilence) {
 		t.Fatalf("expected injected silence error, got %v", err)
 	}
 }
