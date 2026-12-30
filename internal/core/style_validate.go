@@ -120,62 +120,92 @@ func ValidateStyleProposal(prop StyleProposal, tr *Translator) (bool, []string) 
 	if !prop.HasPerson || strings.TrimSpace(prop.Person) == "" {
 		add(tr.T("msg.style.person_required"))
 	}
+	errorsList = append(errorsList, styleEnumErrors(prop, tr)...)
+	errorsList = append(errorsList, styleTextErrors(prop, tr)...)
+	errorsList = append(errorsList, styleChannelErrors(prop, tr)...)
+	errorsList = append(errorsList, styleExampleErrors(prop, tr)...)
+	if len(errorsList) == 0 && !styleProposalHasField(prop) {
+		add(tr.T("msg.style.no_field"))
+	}
+	return len(errorsList) == 0, errorsList
+}
+
+func styleEnumErrors(prop StyleProposal, tr *Translator) []string {
+	var out []string
 	for _, field := range append(append([]string{}, StyleEnumFields...), styleProposalTrustName) {
 		if value := styleProposalEnumOf(prop, field); value != nil {
 			if !containsString(StyleEnumValues[field], *value) {
-				add(tr.T("msg.style.out_of_range",
+				out = append(out, tr.T("msg.style.out_of_range",
 					StringParam("champ", field), StringParam("valeur", *value), //nolint:misspell // message parameter names, shared with Python
 					StringParam("attendus", strings.Join(StyleEnumValues[field], "|")))) //nolint:misspell // message parameter names, shared with Python
 			}
 		}
 	}
+	return out
+}
+
+func styleTextErrors(prop StyleProposal, tr *Translator) []string {
+	var out []string
 	for _, field := range []string{"canal_type", "canal", "sujet", "ouverture", "cloture", "langue", "notes"} { //nolint:misspell // stored field names, shared with Python
 		value := styleProposalTextOf(prop, field)
 		if value == nil {
 			continue
 		}
 		if limit, bounded := StyleTextMax[field]; bounded && len([]rune(*value)) > limit {
-			add(tr.T("msg.style.too_long",
+			out = append(out, tr.T("msg.style.too_long",
 				StringParam("champ", field), IntParam("n", int64(len([]rune(*value)))), //nolint:misspell // message parameter names, shared with Python
 				IntParam("max", int64(limit))))
 		}
 	}
+	return out
+}
+
+func styleChannelErrors(prop StyleProposal, tr *Translator) []string {
+	var out []string
 	if prop.ChannelType != nil && !containsString(StyleChannelTypes, *prop.ChannelType) {
-		add(tr.T("msg.style.out_of_range",
+		out = append(out, tr.T("msg.style.out_of_range",
 			StringParam("champ", "canal_type"), StringParam("valeur", *prop.ChannelType), //nolint:misspell // message parameter names, shared with Python
 			StringParam("attendus", strings.Join(StyleChannelTypes, "|")))) //nolint:misspell // message parameter names, shared with Python
 	}
 	if prop.ChannelType != nil && prop.Channel != nil {
-		add(tr.T("msg.style.channel_and_type"))
+		out = append(out, tr.T("msg.style.channel_and_type"))
 	}
-	if prop.HasExamples {
-		valid := prop.ExamplesValid
-		if valid {
-			for _, example := range prop.Examples {
-				if strings.TrimSpace(example) == "" {
-					valid = false
-				}
-			}
-		}
-		if !valid {
-			add(tr.T("msg.style.examples_list"))
-		} else if len(prop.Examples) > StyleExamplesMax || anyExampleTooLong(prop.Examples) {
-			add(tr.T("msg.style.examples_limits",
-				IntParam("max", int64(StyleExamplesMax)), IntParam("longueur", int64(StyleExampleMaxRunes)))) //nolint:misspell // message parameter names, shared with Python
+	return out
+}
+
+func styleExampleErrors(prop StyleProposal, tr *Translator) []string {
+	if !prop.HasExamples {
+		return nil
+	}
+	if !styleExamplesReadable(prop) {
+		return []string{tr.T("msg.style.examples_list")}
+	}
+	if len(prop.Examples) > StyleExamplesMax || anyExampleTooLong(prop.Examples) {
+		return []string{tr.T("msg.style.examples_limits",
+			IntParam("max", int64(StyleExamplesMax)), IntParam("longueur", int64(StyleExampleMaxRunes)))} //nolint:misspell // message parameter names, shared with Python
+	}
+	return nil
+}
+
+func styleExamplesReadable(prop StyleProposal) bool {
+	if !prop.ExamplesValid {
+		return false
+	}
+	for _, example := range prop.Examples {
+		if strings.TrimSpace(example) == "" {
+			return false
 		}
 	}
-	if len(errorsList) == 0 {
-		informative := false
-		for _, field := range StyleFields {
-			if styleProposalIsInformative(prop, field) {
-				informative = true
-			}
-		}
-		if !informative {
-			add(tr.T("msg.style.no_field"))
+	return true
+}
+
+func styleProposalHasField(prop StyleProposal) bool {
+	for _, field := range StyleFields {
+		if styleProposalIsInformative(prop, field) {
+			return true
 		}
 	}
-	return len(errorsList) == 0, errorsList
+	return false
 }
 
 func anyExampleTooLong(examples []string) bool {
@@ -315,47 +345,62 @@ func ParseStyleCorrections(items []string, tr *Translator) (StyleCorrections, er
 			return StyleCorrections{}, fmt.Errorf("%s", tr.T("msg.services_style.correct_unknown_field",
 				StringParam("champ", field), StringParam("attendus", strings.Join(correctable, ", ")))) //nolint:misspell // message parameter names, shared with Python
 		}
-		switch field {
-		case "tutoiement":
-			out.AddressForm = &value
-		case "registre":
-			out.Register = &value
-		case "longueur":
-			out.Length = &value
-		case "emojis":
-			out.Emojis = &value
-		case styleProposalTrustName:
-			out.Trust = &value
-		case "ouverture":
-			out.Opening = &value
-		case "cloture":
-			out.Closing = &value
-		case "langue":
-			out.Language = &value
-		case "notes":
-			out.Notes = &value
-		case "exemples":
-			out.HasExamples = true
-			if strings.HasPrefix(strings.TrimSpace(value), "[") {
-				var decoded []any
-				if err := json.Unmarshal([]byte(value), &decoded); err != nil {
-					return StyleCorrections{}, fmt.Errorf("%s", tr.T("msg.services_style.correct_bad_json"))
-				}
-				out.Examples = make([]string, 0, len(decoded))
-				for _, entry := range decoded {
-					out.Examples = append(out.Examples, pythonStr(entry))
-				}
-			} else {
-				out.Examples = []string{}
-				for _, part := range strings.Split(value, "|") {
-					if trimmed := strings.TrimSpace(part); trimmed != "" {
-						out.Examples = append(out.Examples, trimmed)
-					}
-				}
-			}
+		if err := setStyleCorrection(&out, field, value, tr); err != nil {
+			return StyleCorrections{}, err
 		}
 	}
 	return out, nil
+}
+
+func setStyleCorrection(out *StyleCorrections, field, value string, tr *Translator) error {
+	switch field {
+	case "tutoiement":
+		out.AddressForm = &value
+	case "registre":
+		out.Register = &value
+	case "longueur":
+		out.Length = &value
+	case "emojis":
+		out.Emojis = &value
+	case styleProposalTrustName:
+		out.Trust = &value
+	case "ouverture":
+		out.Opening = &value
+	case "cloture":
+		out.Closing = &value
+	case "langue":
+		out.Language = &value
+	case "notes":
+		out.Notes = &value
+	case "exemples":
+		examples, err := parseStyleExamples(value, tr)
+		if err != nil {
+			return err
+		}
+		out.HasExamples, out.Examples = true, examples
+	}
+	return nil
+}
+
+func parseStyleExamples(value string, tr *Translator) ([]string, error) {
+	if strings.HasPrefix(strings.TrimSpace(value), "[") {
+		var decoded []any
+		if err := json.Unmarshal([]byte(value), &decoded); err != nil {
+			return nil, fmt.Errorf("%s", tr.T("msg.services_style.correct_bad_json"))
+		}
+		examples := make([]string, 0, len(decoded))
+		for _, entry := range decoded {
+			examples = append(examples, pythonStr(entry))
+		}
+		return examples, nil
+	}
+	examples := []string{}
+	for _, part := range strings.Split(value, "|") {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			examples = append(examples, trimmed)
+		}
+	}
+	return examples, nil
 }
 
 var styleYouPattern = regexp.MustCompile(`\btu(toi\w*)?\b`)
@@ -395,41 +440,8 @@ func StyleValidationText(name, topicLabel string, lines []StyleToValidateLine, t
 	tr = translatorOrEnglish(tr)
 	parts := make([]string, 0, len(lines))
 	for _, line := range lines {
-		champs := []string{}
-		if line.AddressForm != StyleUnknown {
-			address := strings.ReplaceAll(tr.Value(line.AddressForm), "_", " ")
-			champs = append(champs, tr.T("msg.services_style.address", StringParam("valeur", address))) //nolint:misspell // message parameter name, shared with Python
-		}
-		if line.Register != StyleUnknown {
-			champs = append(champs, tr.Value(line.Register))
-		}
-		if line.Length != StyleUnknown {
-			champs = append(champs, tr.T("msg.services_style.replies", StringParam("longueur", tr.Value(line.Length)))) //nolint:misspell // message parameter name, shared with Python
-		}
-		if line.Emojis != StyleUnknown {
-			champs = append(champs, tr.T("msg.services_style.emojis", StringParam("emojis", tr.Value(line.Emojis))))
-		}
-		if line.Opening != nil && *line.Opening != "" {
-			champs = append(champs, tr.T("msg.services_style.opening", StringParam("texte", *line.Opening))) //nolint:misspell // message parameter name, shared with Python
-		}
-		if line.Closing != nil && *line.Closing != "" {
-			champs = append(champs, tr.T("msg.services_style.closing", StringParam("texte", *line.Closing))) //nolint:misspell // message parameter name, shared with Python
-		}
-		if line.Notes != nil && *line.Notes != "" {
-			champs = append(champs, PreviewText(*line.Notes, 120))
-		}
-		examplesText := ""
-		examples := line.Examples
-		if len(examples) > 2 {
-			examples = examples[:2]
-		}
-		if len(examples) > 0 {
-			quoted := make([]string, 0, len(examples))
-			for _, example := range examples {
-				quoted = append(quoted, tr.T("msg.services_style.quoted", StringParam("texte", PreviewText(example, 80)))) //nolint:misspell // message parameter name, shared with Python
-			}
-			examplesText = tr.T("msg.services_style.examples", StringParam("exemples", strings.Join(quoted, " / "))) //nolint:misspell // message parameter names, shared with Python
-		}
+		champs := styleValidationFields(line, tr)
+		examplesText := styleValidationExamples(line.Examples, tr)
 		fieldsText := strings.Join(champs, ", ")
 		if fieldsText == "" {
 			fieldsText = tr.T("msg.services_style.nothing_specific")
@@ -441,4 +453,45 @@ func StyleValidationText(name, topicLabel string, lines []StyleToValidateLine, t
 	}
 	return tr.T("msg.services_style.question",
 		StringParam("nom", name), StringParam("sujet", topicLabel), StringParam("lignes", strings.Join(parts, " | "))) //nolint:misspell // message parameter names, shared with Python
+}
+
+func styleValidationFields(line StyleToValidateLine, tr *Translator) []string {
+	champs := []string{}
+	if line.AddressForm != StyleUnknown {
+		address := strings.ReplaceAll(tr.Value(line.AddressForm), "_", " ")
+		champs = append(champs, tr.T("msg.services_style.address", StringParam("valeur", address))) //nolint:misspell // message parameter name, shared with Python
+	}
+	if line.Register != StyleUnknown {
+		champs = append(champs, tr.Value(line.Register))
+	}
+	if line.Length != StyleUnknown {
+		champs = append(champs, tr.T("msg.services_style.replies", StringParam("longueur", tr.Value(line.Length)))) //nolint:misspell // message parameter name, shared with Python
+	}
+	if line.Emojis != StyleUnknown {
+		champs = append(champs, tr.T("msg.services_style.emojis", StringParam("emojis", tr.Value(line.Emojis))))
+	}
+	if line.Opening != nil && *line.Opening != "" {
+		champs = append(champs, tr.T("msg.services_style.opening", StringParam("texte", *line.Opening))) //nolint:misspell // message parameter name, shared with Python
+	}
+	if line.Closing != nil && *line.Closing != "" {
+		champs = append(champs, tr.T("msg.services_style.closing", StringParam("texte", *line.Closing))) //nolint:misspell // message parameter name, shared with Python
+	}
+	if line.Notes != nil && *line.Notes != "" {
+		champs = append(champs, PreviewText(*line.Notes, 120))
+	}
+	return champs
+}
+
+func styleValidationExamples(examples []string, tr *Translator) string {
+	if len(examples) > 2 {
+		examples = examples[:2]
+	}
+	if len(examples) == 0 {
+		return ""
+	}
+	quoted := make([]string, 0, len(examples))
+	for _, example := range examples {
+		quoted = append(quoted, tr.T("msg.services_style.quoted", StringParam("texte", PreviewText(example, 80)))) //nolint:misspell // message parameter name, shared with Python
+	}
+	return tr.T("msg.services_style.examples", StringParam("exemples", strings.Join(quoted, " / "))) //nolint:misspell // message parameter names, shared with Python
 }

@@ -277,48 +277,62 @@ func mapTrim(values []string) []string {
 func ApplySettings(f *INIFile, set map[SettingSpot]string) *INIFile {
 	out := f.Clone()
 	for i := range Settings {
-		s := &Settings[i]
-		if len(s.SpaceKeys) == 0 {
-			continue
-		}
-		for _, section := range out.Sections() {
-			nature, slug, found := strings.Cut(section, ".")
-			if !found || (nature != "espace" && nature != "compte") {
-				continue
-			}
-			space := slug
-			if nature == "compte" {
-				space = orDefault(strings.TrimSpace(out.Opt(section, "espace")), "defaut")
-			}
-			_, general := set[SettingSpot{Name: s.Name}]
-			_, own := set[SettingSpot{Name: s.Name, Space: space}]
-			if general || own {
-				for _, key := range s.SpaceKeys {
-					out.Delete(section, key)
-				}
-			}
-		}
+		dropOverriddenKeys(out, &Settings[i], set)
 	}
 	for spot, value := range set {
-		s, known := SettingByName(spot.Name)
-		if !known || !s.HasINI {
+		writeSettingSpot(out, spot, value)
+	}
+	return out
+}
+
+func dropOverriddenKeys(out *INIFile, s *Setting, set map[SettingSpot]string) {
+	if len(s.SpaceKeys) == 0 {
+		return
+	}
+	for _, section := range out.Sections() {
+		space, ok := settingSpaceOfSection(out, section)
+		if !ok {
 			continue
 		}
-		section, keys := s.INISection, s.INIKeys
-		if spot.Space != "" {
-			section, keys = spaceSection(spot.Space), s.SpaceKeys
-			if !out.HasSection(section) {
-				continue
-			}
-		}
-		for i, key := range keys {
-			iniValues := SettingToINI(s, value)
-			if i < len(iniValues) {
-				_ = out.Set(section, key, iniValues[i])
+		_, general := set[SettingSpot{Name: s.Name}]
+		_, own := set[SettingSpot{Name: s.Name, Space: space}]
+		if general || own {
+			for _, key := range s.SpaceKeys {
+				out.Delete(section, key)
 			}
 		}
 	}
-	return out
+}
+
+func settingSpaceOfSection(f *INIFile, section string) (string, bool) {
+	nature, slug, found := strings.Cut(section, ".")
+	if !found || (nature != "espace" && nature != "compte") {
+		return "", false
+	}
+	if nature == "compte" {
+		return orDefault(strings.TrimSpace(f.Opt(section, "espace")), "defaut"), true
+	}
+	return slug, true
+}
+
+func writeSettingSpot(out *INIFile, spot SettingSpot, value string) {
+	s, known := SettingByName(spot.Name)
+	if !known || !s.HasINI {
+		return
+	}
+	section, keys := s.INISection, s.INIKeys
+	if spot.Space != "" {
+		section, keys = spaceSection(spot.Space), s.SpaceKeys
+		if !out.HasSection(section) {
+			return
+		}
+	}
+	for i, key := range keys {
+		iniValues := SettingToINI(s, value)
+		if i < len(iniValues) {
+			_ = out.Set(section, key, iniValues[i])
+		}
+	}
 }
 
 const (

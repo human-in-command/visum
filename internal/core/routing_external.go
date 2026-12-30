@@ -227,60 +227,14 @@ func ParseWhoHandles(output string) ([]ExternalMatch, error) {
 		if name == "" {
 			continue
 		}
-		kind := RoutingMatchHandles
-		if text := routingTextOf(obj["match_kind"]); text != nil {
-			kind = *text
-		} else if text := routingTextOf(obj["kind"]); text != nil {
-			kind = *text
-		}
-		if !containsString(RoutingMatchKinds, kind) {
-			kind = RoutingMatchHandles
-		}
-		machines := []ExternalMachine{}
-		if list, ok := obj["machines"].([]any); ok {
-			for _, entry := range list {
-				switch machine := entry.(type) {
-				case map[string]any:
-					label := routingTextOf(machine["machine"])
-					if label == nil {
-						label = routingTextOf(machine["name"])
-					}
-					if label != nil {
-						machines = append(machines, ExternalMachine{Machine: *label, Online: routingBoolOf(machine["online"])})
-					}
-				case string:
-					if text := routingTextOf(machine); text != nil {
-						machines = append(machines, ExternalMachine{Machine: *text})
-					}
-				}
-			}
-		}
-		score := 0.0
-		switch value := obj["score"].(type) {
-		case float64:
-			score = value
-		case int64:
-			score = float64(value)
-		}
-		referredBy := []string{}
-		if list, ok := obj["referred_by"].([]any); ok {
-			for _, entry := range list {
-				if text := routingTextOf(entry); text != nil {
-					referredBy = append(referredBy, *text)
-				}
-			}
-		}
 		id := obj["repository_id"]
 		if id == nil {
 			id = obj["id"]
 		}
-		mission := routingTextOf(obj["mission"])
-		if mission == nil {
-			mission = routingTextOf(obj["summary"])
-		}
 		out = append(out, ExternalMatch{
-			Name: name, ID: id, Title: routingTextOf(obj["title"]), Mission: mission,
-			MatchKind: kind, Score: score, Machines: machines, ReferredBy: referredBy,
+			Name: name, ID: id, Title: routingTextOf(obj["title"]), Mission: routingFirstText(obj["mission"], obj["summary"]),
+			MatchKind: routingMatchKindOf(obj), Score: routingScoreOf(obj["score"]),
+			Machines: routingMachinesOf(obj["machines"]), ReferredBy: routingReferredByOf(obj["referred_by"]),
 		})
 	}
 	return out, nil
@@ -305,53 +259,11 @@ func ParseProjects(output string) ([]ExternalProject, error) {
 		if nested, ok := obj["sheet"].(map[string]any); ok {
 			sheet = nested
 		}
-		presences := []ExternalPresence{}
-		if list, ok := obj["presences"].([]any); ok {
-			for _, entry := range list {
-				presence, ok := entry.(map[string]any)
-				if !ok || presence["archived_at"] != nil {
-					continue
-				}
-				machine := routingTextOf(presence["machine"])
-				if machine == nil {
-					continue
-				}
-				online := routingBoolOf(presence["machine_online"])
-				if online == nil {
-					online = routingBoolOf(presence["online"])
-				}
-				presences = append(presences, ExternalPresence{Machine: *machine, Path: routingTextOf(presence["path"]), Online: online})
-			}
-		}
-		agents := []ExternalProjectAgent{}
-		agentList, ok := obj["active_agents"].([]any)
-		if !ok {
-			agentList, _ = obj["agents"].([]any)
-		}
-		for _, entry := range agentList {
-			agent, ok := entry.(map[string]any)
-			if !ok {
-				continue
-			}
-			handle := routingTextOf(agent["handle"])
-			if handle == nil {
-				continue
-			}
-			agents = append(agents, ExternalProjectAgent{
-				Address: *handle, Name: routingTextOf(agent["name"]),
-				Type: routingTextOf(agent["agent_type"]), Machine: routingTextOf(agent["machine"]),
-			})
-		}
-		title := routingTextOf(obj["title"])
-		if title == nil {
-			title = routingTextOf(sheet["title"])
-		}
-		mission := routingTextOf(obj["mission"])
-		if mission == nil {
-			mission = routingTextOf(sheet["mission"])
-		}
 		out = append(out, ExternalProject{
-			Name: name, ID: obj["id"], Title: title, Mission: mission, Presences: presences, Agents: agents,
+			Name: name, ID: obj["id"],
+			Title:     routingFirstText(obj["title"], sheet["title"]),
+			Mission:   routingFirstText(obj["mission"], sheet["mission"]),
+			Presences: routingPresencesOf(obj["presences"]), Agents: routingAgentsOf(obj),
 		})
 	}
 	return out, nil
