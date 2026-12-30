@@ -174,8 +174,7 @@ func parseICalTime(val string, params map[string]string, defaultLoc *time.Locati
 	if v == "" {
 		return time.Time{}, false, fmt.Errorf("empty iCalendar time")
 	}
-	isDate := strings.EqualFold(params["VALUE"], "DATE") || (len(v) == 8 && !strings.Contains(v, "T"))
-	if isDate && len(v) >= 8 {
+	if isICalDate(v, params) && len(v) >= 8 {
 		isoDate := v[0:4] + "-" + v[4:6] + "-" + v[6:8]
 		parsed, err := core.ParseHuman(isoDate, defaultLoc)
 		if err != nil {
@@ -201,20 +200,30 @@ func parseICalTime(val string, params map[string]string, defaultLoc *time.Locati
 	return t, false, nil
 }
 
+func isICalDate(value string, params map[string]string) bool {
+	return strings.EqualFold(params["VALUE"], "DATE") || (len(value) == 8 && !strings.Contains(value, "T"))
+}
+
 func resolveICalLocation(tzid string, fallback *time.Location) *time.Location {
-	cleaned := strings.TrimSpace(tzid)
-	if cleaned != "" {
-		if mapped, ok := windowsTZMap[cleaned]; ok {
-			cleaned = mapped
-		}
-		if loc, err := time.LoadLocation(cleaned); err == nil {
-			return loc
-		}
+	if loc, ok := knownICalLocation(tzid); ok {
+		return loc
 	}
 	if fallback != nil {
 		return fallback
 	}
 	return time.Local
+}
+
+func knownICalLocation(tzid string) (*time.Location, bool) {
+	cleaned := strings.TrimSpace(tzid)
+	if cleaned == "" {
+		return nil, false
+	}
+	if mapped, ok := windowsTZMap[cleaned]; ok {
+		cleaned = mapped
+	}
+	loc, err := time.LoadLocation(cleaned)
+	return loc, err == nil
 }
 
 func parseICalDuration(raw string) (time.Duration, bool) {
@@ -495,77 +504,4 @@ func formatICalDateProp(propName, isoUTC string, allDay bool, loc *time.Location
 		return propName + ";VALUE=DATE:" + localDate, nil
 	}
 	return propName + ":" + parsed.UTC().Format("20060102T150405Z"), nil
-}
-
-func mutateVCalendarModify(
-	rawICS string,
-	uid string,
-	occID string,
-	fields core.CalendarFields,
-	now time.Time,
-	loc *time.Location,
-	tr *core.Translator,
-) (string, error) {
-	allDay := detectTargetAllDay(rawICS, uid, occID, fields.AllDay, loc)
-	updates := map[string]string{
-		"DTSTAMP": now.UTC().Format("20060102T150405Z"),
-	}
-	if fields.Subject != nil {
-		if s := strings.TrimSpace(*fields.Subject); s != "" {
-			updates["SUMMARY"] = "SUMMARY:" + escapeICalText(s)
-		}
-	}
-	if fields.Start != nil {
-		line, err := formatICalDateProp("DTSTART", *fields.Start, allDay, loc)
-		if err != nil {
-			return "", &core.ConnectorError{Code: core.CodeExternal, Reason: err.Error()}
-		}
-		updates["DTSTART"] = line
-	}
-	if fields.End != nil {
-		line, err := formatICalDateProp("DTEND", *fields.End, allDay, loc)
-		if err != nil {
-			return "", &core.ConnectorError{Code: core.CodeExternal, Reason: err.Error()}
-		}
-		updates["DTEND"] = line
-	}
-	if fields.Body != nil {
-		updates["DESCRIPTION"] = "DESCRIPTION:" + escapeICalText(*fields.Body)
-	}
-	if fields.Location != nil {
-		updates["LOCATION"] = "LOCATION:" + escapeICalText(*fields.Location)
-	}
-	if fields.ShownAs != nil {
-		transp := "OPAQUE"
-		if strings.EqualFold(strings.TrimSpace(*fields.ShownAs), "free") {
-			transp = "TRANSPARENT"
-		}
-		updates["TRANSP"] = "TRANSP:" + transp
-	}
-	if isSet(fields.Private) {
-		updates["CLASS"] = "CLASS:PRIVATE"
-	}
-	if len(updates) == 1 {
-		return "", &core.ConnectorError{Code: core.CodeExternal, Reason: tr.M("msg.caldav.nothing_to_modify")}
-	}
-	updates["DTSTAMP"] = "DTSTAMP:" + updates["DTSTAMP"]
-	return rewriteTargetVEvent(rawICS, uid, occID, updates, nil), nil
-}
-
-func detectTargetAllDay(rawICS, uid, occID string, override *bool, loc *time.Location) bool {
-	if override != nil {
-		return *override
-	}
-	for _, ve := range parseVEvents(rawICS, loc) {
-		if ve.UID != uid {
-			continue
-		}
-		if occID == "" && ve.RecurrenceID == nil {
-			return ve.AllDay
-		}
-		if occID != "" && ve.RecurrenceID != nil && ve.RecurrenceID.UTC().Format("20060102T150405Z") == occID {
-			return ve.AllDay
-		}
-	}
-	return false
 }

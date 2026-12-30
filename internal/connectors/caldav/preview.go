@@ -62,6 +62,13 @@ func PreviewCalendarRequest(write core.CalendarWrite, loc *time.Location, tr *co
 			Body:   body,
 		}, nil
 	case core.CalendarDelete:
+		if _, _, occID := decodeEventRef(strings.TrimSpace(write.EventRef)); occID != "" {
+			return core.CalendarRequestPreview{
+				Method: http.MethodPut,
+				Path:   "/calendars/" + target + "/{uid}.ics",
+				Body:   core.ObjectValue(core.NewOrderedObject(core.Field{Key: "exdate", Value: core.StringValue(occID)})),
+			}, nil
+		}
 		return core.CalendarRequestPreview{
 			Method: http.MethodDelete,
 			Path:   "/calendars/" + target + "/{uid}.ics",

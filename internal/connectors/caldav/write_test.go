@@ -96,11 +96,11 @@ func TestMutatePreservesUnknownPropertiesAndValarm(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewTranslator: %v", err)
 	}
-	out, err := mutateVCalendarModify(ics, "ev-1", "", core.CalendarFields{
+	out, matched, err := mutateVCalendarModify(ics, "ev-1", "", core.CalendarFields{
 		Subject: strPtr("Sync New"),
 	}, contracttest.Now, nil, tr)
-	if err != nil {
-		t.Fatalf("mutateVCalendarModify: %v", err)
+	if err != nil || !matched {
+		t.Fatalf("mutateVCalendarModify: matched=%t err=%v", matched, err)
 	}
 	for _, want := range []string{"SUMMARY:Sync New", "SEQUENCE:3", "RRULE:FREQ=WEEKLY;COUNT=4", "X-CUSTOM:keep-me", "BEGIN:VALARM", "TRIGGER:-PT15M"} {
 		if !strings.Contains(out, want) {
@@ -112,10 +112,10 @@ func TestMutatePreservesUnknownPropertiesAndValarm(t *testing.T) {
 		"DTSTART;VALUE=DATE:20260120\r\nDTEND;VALUE=DATE:20260121\r\nEND:VEVENT\r\n" +
 		"BEGIN:VEVENT\r\nUID:ad-1\r\nRECURRENCE-ID;VALUE=DATE:20260127\r\nSUMMARY:Override\r\n" +
 		"DTSTART;VALUE=DATE:20260127\r\nDTEND;VALUE=DATE:20260128\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
-	outAllDay, err := mutateVCalendarModify(allDayICS, "ad-1", "", core.CalendarFields{
+	outAllDay, matched, err := mutateVCalendarModify(allDayICS, "ad-1", "", core.CalendarFields{
 		Start: strPtr("2026-01-22T00:00:00Z"),
 	}, contracttest.Now, nil, tr)
-	if err != nil || !strings.Contains(outAllDay, "DTSTART;VALUE=DATE:20260122") || !strings.Contains(outAllDay, "SUMMARY:Override") {
+	if err != nil || !matched || !strings.Contains(outAllDay, "DTSTART;VALUE=DATE:20260122") || !strings.Contains(outAllDay, "SUMMARY:Override") {
 		t.Fatalf("all-day / override preservation failed: err=%v\n%s", err, outAllDay)
 	}
 }

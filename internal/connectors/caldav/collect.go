@@ -152,7 +152,7 @@ func (c *Connector) ReadEvent(ctx context.Context, ref, calendars string) ([]cor
 				continue
 			}
 			for _, ev := range parsed {
-				if occID == "" || ev.Ref == trimmed {
+				if ev.ICalUID == uid && (occID == "" || ev.Ref == trimmed) {
 					out = append(out, ev)
 				}
 			}

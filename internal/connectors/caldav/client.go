@@ -65,7 +65,7 @@ func (c *Connector) mapDAVError(err error, resp *connectors.Response) error {
 	var ce *core.ConnectorError
 	if errors.As(err, &ce) {
 		switch ce.Status {
-		case http.StatusForbidden, http.StatusUnauthorized:
+		case http.StatusUnauthorized:
 			copyErr := *ce
 			copyErr.Code = core.CodeAuthRequired
 			return &copyErr
@@ -79,7 +79,7 @@ func (c *Connector) mapDAVError(err error, resp *connectors.Response) error {
 		}
 		return ce
 	}
-	if resp != nil && (resp.Status == http.StatusForbidden || resp.Status == http.StatusUnauthorized) {
+	if resp != nil && resp.Status == http.StatusUnauthorized {
 		return &core.ConnectorError{
 			Code:   core.CodeAuthRequired,
 			Status: resp.Status,

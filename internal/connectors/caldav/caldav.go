@@ -207,15 +207,16 @@ func encodeOccurrenceRef(calID, uid string, startUTC time.Time) string {
 }
 
 func decodeEventRef(ref string) (calID, uid, occID string) {
-	parts := strings.SplitN(ref, "::", 3)
-	switch len(parts) {
-	case 3:
-		return parts[0], parts[1], parts[2]
-	case 2:
-		return parts[0], parts[1], ""
-	default:
+	calID, uid, hasCalendar := strings.Cut(ref, "::")
+	if !hasCalendar {
 		return "", ref, ""
 	}
+	if i := strings.LastIndex(uid, "::"); i >= 0 {
+		if _, err := time.Parse(icalUTCLayout, uid[i+2:]); err == nil {
+			return calID, uid[:i], uid[i+2:]
+		}
+	}
+	return calID, uid, ""
 }
 
 func hashCalendarSignature(
@@ -379,13 +380,7 @@ func expandMaster(
 		return nil, nil
 	}
 
-	exSet := make(map[string]bool, len(master.ExDates))
-	for _, ex := range master.ExDates {
-		exSet[core.ToUTCISO(ex)] = true
-		if master.AllDay {
-			exSet[ex.UTC().Format("2006-01-02")] = true
-		}
-	}
+	excluded := excludedOccurrences(master)
 	dur := master.End.Sub(master.Start)
 	baseStart := master.StartLocal
 	if baseStart.IsZero() {
@@ -397,7 +392,7 @@ func expandMaster(
 		if len(out) >= maxRecurrenceCount {
 			break
 		}
-		if exSet[core.ToUTCISO(occStart)] || (master.AllDay && exSet[occStart.UTC().Format("2006-01-02")]) {
+		if excluded(occStart) {
 			continue
 		}
 		ve := master

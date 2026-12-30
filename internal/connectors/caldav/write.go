@@ -7,14 +7,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"maps"
 	"net/http"
 	"net/url"
-	"slices"
-	"strconv"
 	"strings"
 	"time"
 
+	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -161,21 +159,24 @@ func (c *Connector) modifyEvent(ctx context.Context, eventRef string, fields cor
 		return core.CalendarReceipt{}, err
 	}
 	loc := zone(c.env.Config)
-	updatedICS, err := mutateVCalendarModify(res.CalendarData, uid, occID, fields, c.env.Clock.Now(), loc, c.tr)
+	updatedICS, matched, err := mutateVCalendarModify(res.CalendarData, uid, occID, fields, c.env.Clock.Now(), loc, c.tr)
 	if err != nil {
 		return core.CalendarReceipt{}, err
 	}
-	headers := http.Header{}
-	if res.ETag != "" {
-		headers.Set("If-Match", res.ETag)
+	if !matched {
+		return core.CalendarReceipt{}, c.eventNotFound(eventRef)
 	}
-	resp, err := c.doDAV(ctx, http.MethodPut, res.URL, "", headers, []byte(updatedICS), "text/calendar; charset=utf-8", false)
+	resp, err := c.putEventResource(ctx, res, updatedICS)
 	if err != nil {
 		return core.CalendarReceipt{}, err
+	}
+	updatedRef := encodeEventRef(cal.ID, uid)
+	if occID != "" {
+		updatedRef += "::" + occID
 	}
 	return core.CalendarReceipt{
 		WriteReceipt: core.WriteReceipt{Status: resp.Status},
-		EventRef:     encodeEventRef(cal.ID, uid),
+		EventRef:     updatedRef,
 	}, nil
 }
 
@@ -191,15 +192,14 @@ func (c *Connector) replyEvent(ctx context.Context, write core.CalendarWrite) (c
 	if err != nil {
 		return core.CalendarReceipt{}, err
 	}
-	updatedICS, err := mutateVCalendarReply(res.CalendarData, uid, occID, partstat, c.ownerAddresses(), c.settings.ownerEmail, c.env.Clock.Now(), c.tr)
+	updatedICS, matched, err := mutateVCalendarReply(res.CalendarData, uid, occID, partstat, c.ownerAddresses(), c.env.Clock.Now(), zone(c.env.Config), c.tr)
 	if err != nil {
 		return core.CalendarReceipt{}, err
 	}
-	headers := http.Header{}
-	if res.ETag != "" {
-		headers.Set("If-Match", res.ETag)
+	if !matched {
+		return core.CalendarReceipt{}, c.eventNotFound(write.EventRef)
 	}
-	resp, err := c.doDAV(ctx, http.MethodPut, res.URL, "", headers, []byte(updatedICS), "text/calendar; charset=utf-8", false)
+	resp, err := c.putEventResource(ctx, res, updatedICS)
 	if err != nil {
 		return core.CalendarReceipt{}, err
 	}
@@ -210,15 +210,25 @@ func (c *Connector) replyEvent(ctx context.Context, write core.CalendarWrite) (c
 }
 
 func (c *Connector) deleteEvent(ctx context.Context, eventRef string) (core.CalendarReceipt, error) {
-	_, res, _, _, err := c.locateEventResource(ctx, eventRef, "")
+	_, res, uid, occID, err := c.locateEventResource(ctx, eventRef, "")
 	if err != nil {
 		return core.CalendarReceipt{}, err
 	}
-	headers := http.Header{}
-	if res.ETag != "" {
-		headers.Set("If-Match", res.ETag)
+	removal, updatedICS := removeWholeResource, ""
+	if occID != "" {
+		removal, updatedICS = removeOccurrence(res.CalendarData, uid, occID, c.env.Clock.Now(), zone(c.env.Config))
 	}
-	resp, err := c.doDAV(ctx, http.MethodDelete, res.URL, "", headers, nil, "", false)
+	var resp *connectors.Response
+	switch removal {
+	case removeWholeResource:
+		resp, err = c.doDAV(ctx, http.MethodDelete, res.URL, "", ifMatch(res), nil, "", false)
+	case removeByExdate:
+		resp, err = c.putEventResource(ctx, res, updatedICS)
+	case removeUnsupported:
+		return core.CalendarReceipt{}, c.unsupported()
+	case removeNotFound:
+		return core.CalendarReceipt{}, c.eventNotFound(eventRef)
+	}
 	if err != nil {
 		return core.CalendarReceipt{}, err
 	}
@@ -226,6 +236,27 @@ func (c *Connector) deleteEvent(ctx context.Context, eventRef string) (core.Cale
 		WriteReceipt: core.WriteReceipt{Status: resp.Status},
 		EventRef:     eventRef,
 	}, nil
+}
+
+func ifMatch(res davEventResource) http.Header {
+	headers := http.Header{}
+	if res.ETag != "" {
+		headers.Set("If-Match", res.ETag)
+	}
+	return headers
+}
+
+func (c *Connector) putEventResource(ctx context.Context, res davEventResource, ics string) (*connectors.Response, error) {
+	return c.doDAV(ctx, http.MethodPut, res.URL, "", ifMatch(res), []byte(ics), "text/calendar; charset=utf-8", false)
+}
+
+func (c *Connector) eventNotFound(eventRef string) error {
+	return &core.ConnectorError{
+		Code:           core.CodeExternal,
+		Status:         http.StatusNotFound,
+		StaleReference: true,
+		Reason:         c.tr.T("msg.caldav.event_not_found", core.StringParam("ref", eventRef)),
+	}
 }
 
 func (c *Connector) locateEventResource(ctx context.Context, eventRef, overrideCal string) (caldavCalendar, davEventResource, string, string, error) {
@@ -240,16 +271,11 @@ func (c *Connector) locateEventResource(ctx context.Context, eventRef, overrideC
 		return caldavCalendar{}, davEventResource{}, "", "", certain(err)
 	}
 	for _, res := range resources {
-		if strings.TrimSpace(res.CalendarData) != "" {
+		if containsEventUID(res.CalendarData, uid, zone(c.env.Config)) {
 			return cal, res, uid, occID, nil
 		}
 	}
-	return caldavCalendar{}, davEventResource{}, "", "", &core.ConnectorError{
-		Code:           core.CodeExternal,
-		Status:         http.StatusNotFound,
-		StaleReference: true,
-		Reason:         c.tr.T("msg.caldav.event_not_found", core.StringParam("ref", eventRef)),
-	}
+	return caldavCalendar{}, davEventResource{}, "", "", c.eventNotFound(eventRef)
 }
 
 func joinCalendarResourceURL(calURL, filename string) string {
@@ -275,246 +301,4 @@ func textOf(p *string) string {
 
 func isSet(p *bool) bool {
 	return p != nil && *p
-}
-
-func mutateVCalendarReply(
-	rawICS string,
-	uid string,
-	occID string,
-	partstat string,
-	ownerAddrs []string,
-	ownerEmail string,
-	now time.Time,
-	tr *core.Translator,
-) (string, error) {
-	updates := map[string]string{
-		"DTSTAMP": "DTSTAMP:" + now.UTC().Format("20060102T150405Z"),
-	}
-	updatedOwner := false
-	out := rewriteTargetVEvent(rawICS, uid, occID, updates, func(line string, prop icalProp) (string, bool) {
-		if prop.Name != "ATTENDEE" {
-			return line, false
-		}
-		actor := parseICalActor(prop)
-		if actor.Mail != "" && slices.Contains(ownerAddrs, actor.Mail) {
-			updatedOwner = true
-			return setAttendeePartstat(line, partstat), true
-		}
-		return line, false
-	})
-	if !updatedOwner {
-		if ownerEmail == "" {
-			return "", &core.ConnectorError{Code: core.CodeExternal, Reason: tr.M("msg.caldav.owner_not_invited")}
-		}
-		insertLine := fmt.Sprintf("ATTENDEE;PARTSTAT=%s:mailto:%s", partstat, ownerEmail)
-		out = insertIntoTargetVEvent(out, uid, occID, insertLine)
-	}
-	return out, nil
-}
-
-func setAttendeePartstat(line, partstat string) string {
-	colonIdx := indexOutsideQuotes(line, ':')
-	if colonIdx < 0 {
-		return line
-	}
-	left := line[:colonIdx]
-	val := line[colonIdx+1:]
-	parts := splitOutsideQuotes(left, ';')
-	replaced := false
-	for i := 1; i < len(parts); i++ {
-		k, _, ok := strings.Cut(parts[i], "=")
-		if ok && strings.EqualFold(strings.TrimSpace(k), "PARTSTAT") {
-			parts[i] = "PARTSTAT=" + partstat
-			replaced = true
-		}
-	}
-	if !replaced {
-		parts = append(parts, "PARTSTAT="+partstat)
-	}
-	return strings.Join(parts, ";") + ":" + val
-}
-
-type eventRewriteState struct {
-	seen     map[string]bool
-	seqFound bool
-	updates  map[string]string
-	lineHook func(line string, prop icalProp) (string, bool)
-}
-
-func rewriteTargetVEvent(
-	rawICS string,
-	targetUID string,
-	targetOccID string,
-	updates map[string]string,
-	lineHook func(line string, prop icalProp) (string, bool),
-) string {
-	lines := unfoldICal(rawICS)
-	out := make([]string, 0, len(lines)+len(updates))
-	var block []string
-	depth := 0
-	for _, line := range lines {
-		prop, ok := parseICalLine(line)
-		if ok && prop.Name == "BEGIN" && strings.EqualFold(prop.Value, "VEVENT") && depth == 0 {
-			depth = 1
-			block = []string{line}
-			continue
-		}
-		if depth > 0 {
-			block = append(block, line)
-			if ok && prop.Name == "BEGIN" {
-				depth++
-			} else if ok && prop.Name == "END" {
-				depth--
-				if depth == 0 && strings.EqualFold(prop.Value, "VEVENT") {
-					out = append(out, processVEventBlock(block, targetUID, targetOccID, updates, lineHook)...)
-					block = nil
-				}
-			}
-			continue
-		}
-		out = append(out, line)
-	}
-	return strings.Join(append(out, block...), "\r\n") + "\r\n"
-}
-
-func processVEventBlock(
-	block []string,
-	targetUID, targetOccID string,
-	updates map[string]string,
-	lineHook func(line string, prop icalProp) (string, bool),
-) []string {
-	if !veventMatchesTarget(block, targetUID, targetOccID) {
-		return block
-	}
-	state := &eventRewriteState{
-		seen:     make(map[string]bool, len(updates)),
-		updates:  updates,
-		lineHook: lineHook,
-	}
-	out := make([]string, 0, len(block)+len(updates))
-	depth := 0
-	for _, line := range block {
-		prop, ok := parseICalLine(line)
-		if !ok {
-			out = append(out, line)
-			continue
-		}
-		if prop.Name == "BEGIN" {
-			depth++
-			out = append(out, line)
-			continue
-		}
-		if prop.Name == "END" {
-			depth--
-			if depth == 0 && strings.EqualFold(prop.Value, "VEVENT") {
-				out = append(out, appendMissingUpdates(line, state)...)
-			} else {
-				out = append(out, line)
-			}
-			continue
-		}
-		if depth == 1 {
-			out = append(out, rewriteTopLevelProp(line, prop, state))
-		} else {
-			out = append(out, line)
-		}
-	}
-	return out
-}
-
-func veventMatchesTarget(block []string, targetUID, targetOccID string) bool {
-	var uid, occID string
-	depth := 0
-	for _, line := range block {
-		prop, ok := parseICalLine(line)
-		if !ok {
-			continue
-		}
-		if prop.Name == "BEGIN" {
-			depth++
-			continue
-		}
-		if prop.Name == "END" {
-			depth--
-			continue
-		}
-		if depth != 1 {
-			continue
-		}
-		switch prop.Name {
-		case "UID":
-			uid = strings.TrimSpace(prop.Value)
-		case "RECURRENCE-ID":
-			if t, _, err := parseICalTime(prop.Value, prop.Params, time.UTC); err == nil {
-				occID = t.UTC().Format("20060102T150405Z")
-			}
-		}
-	}
-	return uid == targetUID && occID == targetOccID
-}
-
-func appendMissingUpdates(endLine string, state *eventRewriteState) []string {
-	var extra []string
-	for _, k := range slices.Sorted(maps.Keys(state.updates)) {
-		if !state.seen[k] {
-			extra = append(extra, state.updates[k])
-		}
-	}
-	if !state.seqFound {
-		extra = append(extra, "SEQUENCE:1")
-	}
-	return append(extra, endLine)
-}
-
-func rewriteTopLevelProp(line string, prop icalProp, state *eventRewriteState) string {
-	if prop.Name == "SEQUENCE" {
-		n, _ := strconv.Atoi(strings.TrimSpace(prop.Value))
-		state.seqFound = true
-		return "SEQUENCE:" + strconv.Itoa(n+1)
-	}
-	if repl, handled := state.updates[prop.Name]; handled {
-		state.seen[prop.Name] = true
-		return repl
-	}
-	if state.lineHook != nil {
-		if repl, changed := state.lineHook(line, prop); changed {
-			return repl
-		}
-	}
-	return line
-}
-
-func insertIntoTargetVEvent(rawICS, targetUID, targetOccID, newLine string) string {
-	lines := unfoldICal(rawICS)
-	out := make([]string, 0, len(lines)+1)
-	var block []string
-	depth := 0
-	for _, line := range lines {
-		prop, ok := parseICalLine(line)
-		if ok && prop.Name == "BEGIN" && strings.EqualFold(prop.Value, "VEVENT") && depth == 0 {
-			depth = 1
-			block = []string{line}
-			continue
-		}
-		if depth > 0 {
-			block = append(block, line)
-			if ok && prop.Name == "BEGIN" {
-				depth++
-			} else if ok && prop.Name == "END" {
-				depth--
-				if depth == 0 && strings.EqualFold(prop.Value, "VEVENT") {
-					if veventMatchesTarget(block, targetUID, targetOccID) {
-						out = append(out, block[:len(block)-1]...)
-						out = append(out, newLine, block[len(block)-1])
-					} else {
-						out = append(out, block...)
-					}
-					block = nil
-				}
-			}
-			continue
-		}
-		out = append(out, line)
-	}
-	return strings.Join(append(out, block...), "\r\n") + "\r\n"
 }
