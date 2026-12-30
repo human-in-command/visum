@@ -55,7 +55,7 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 		}
 		// the newest message names the channel: an older one read again must not bring a former name back
 		channelsByRef[msg.ChannelRef] = channelFromMessage(msg)
-		if msg.ReceivedAt > nextChats[msg.ChannelRef] {
+		if msg.ReceivedAt > nextChats[msg.ChannelRef] && (request.Now == "" || msg.ReceivedAt <= request.Now) {
 			nextChats[msg.ChannelRef] = msg.ReceivedAt
 		}
 	}
