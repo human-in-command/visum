@@ -371,24 +371,26 @@ func externalProjectOf(match ExternalMatch, projects []ExternalProject) *Externa
 	return nil
 }
 
-func ExternalCandidates(responses []RoutingQueryAnswer, projects []ExternalProject, routerName string) (ExternalOutcome, []RoutingOutOfScope) {
-	type best struct {
-		rank  int
-		score float64
-		query string
-		match ExternalMatch
+type externalBest struct {
+	rank  int
+	score float64
+	query string
+	match ExternalMatch
+}
+
+func externalMatchRank(kind string) int {
+	for i, known := range RoutingMatchKinds {
+		if kind == known {
+			return i
+		}
 	}
-	bestByKey := map[string]*best{}
+	return 0
+}
+
+func indexExternalResponses(responses []RoutingQueryAnswer) (map[string]*externalBest, map[string]RoutingOutOfScope, []string) {
+	bestByKey := map[string]*externalBest{}
 	outByKey := map[string]RoutingOutOfScope{}
 	outOrder := []string{}
-	matchRank := func(kind string) int {
-		for i, known := range RoutingMatchKinds {
-			if kind == known {
-				return i
-			}
-		}
-		return 0
-	}
 	for _, response := range responses {
 		for _, match := range response.Matches {
 			key := RepoKey(match.Name)
@@ -399,13 +401,17 @@ func ExternalCandidates(responses []RoutingQueryAnswer, projects []ExternalProje
 				}
 				continue
 			}
-			rank := matchRank(match.MatchKind)
+			rank := externalMatchRank(match.MatchKind)
 			current, seen := bestByKey[key]
 			if !seen || rank < current.rank || (rank == current.rank && match.Score > current.score) {
-				bestByKey[key] = &best{rank: rank, score: match.Score, query: response.Query, match: match}
+				bestByKey[key] = &externalBest{rank: rank, score: match.Score, query: response.Query, match: match}
 			}
 		}
 	}
+	return bestByKey, outByKey, outOrder
+}
+
+func sortedExternalKeys(bestByKey map[string]*externalBest) []string {
 	keys := make([]string, 0, len(bestByKey))
 	for key := range bestByKey {
 		keys = append(keys, key)
@@ -417,96 +423,116 @@ func ExternalCandidates(responses []RoutingQueryAnswer, projects []ExternalProje
 		}
 		return a.match.Name < b.match.Name
 	})
+	return keys
+}
+
+func externalMachineNames(presences []ExternalPresence, matchMachines []ExternalMachine) []string {
+	presenceMachines := map[string]bool{}
+	names := []string{}
+	for _, p := range presences {
+		presenceMachines[p.Machine] = true
+		names = append(names, p.Machine)
+	}
+	for _, m := range matchMachines {
+		if !presenceMachines[m.Machine] {
+			names = append(names, m.Machine)
+		}
+	}
+	return names
+}
+
+func buildExternalMachines(match ExternalMatch, presences []ExternalPresence, source string) ([]RoutingMachineOut, *string) {
+	onlineByMachine := map[string]*bool{}
+	for _, m := range match.Machines {
+		onlineByMachine[m.Machine] = m.Online
+	}
+	names := externalMachineNames(presences, match.Machines)
+	machines := []RoutingMachineOut{}
+	var path *string
+	for i, name := range names {
+		var presencePath *string
+		var online *bool
+		for _, p := range presences {
+			if p.Machine == name {
+				presencePath = p.Path
+				online = p.Online
+				break
+			}
+		}
+		if online == nil {
+			online = onlineByMachine[name]
+		}
+		order := int64(i + 1)
+		machines = append(machines, RoutingMachineOut{
+			Machine: name, Order: &order, Path: presencePath, Online: online,
+			DirectoryName: &match.Name, Source: &source,
+		})
+		if path == nil && presencePath != nil && *presencePath != "" {
+			path = presencePath
+		}
+	}
+	return machines, path
+}
+
+func buildExternalNote(path *string, agents []RoutingAgentOut) (bool, *string) {
+	qualified := path != nil && *path != "" && len(agents) > 0
+	if qualified {
+		return true, nil
+	}
+	gaps := []string{}
+	if path == nil || *path == "" {
+		gaps = append(gaps, "no path")
+	}
+	if len(agents) == 0 {
+		gaps = append(gaps, "no agent")
+	}
+	n := RoutingQualifyNote(gaps)
+	return false, &n
+}
+
+func buildExternalCandidate(entry *externalBest, projects []ExternalProject, routerName string) RoutingCandidate {
+	match := entry.match
+	project := externalProjectOf(match, projects)
+	var presences []ExternalPresence
+	var projectAgents []ExternalProjectAgent
+	if project != nil {
+		presences = project.Presences
+		projectAgents = project.Agents
+	}
+	source := RoutingSourceObserved
+	machines, path := buildExternalMachines(match, presences, source)
+	agents := []RoutingAgentOut{}
+	for _, a := range projectAgents {
+		agents = append(agents, RoutingAgentOut{Address: &a.Address, Note: a.Type, Source: &source})
+	}
+	title, mission := match.Title, match.Mission
+	if project != nil {
+		if title == nil {
+			title = project.Title
+		}
+		if mission == nil {
+			mission = project.Mission
+		}
+	}
+	qualified, note := buildExternalNote(path, agents)
+	principal, others := PrincipalAgent(agents)
+	reason := fmt.Sprintf("%s: %s for %q", routerName, match.MatchKind, entry.query)
+	return RoutingCandidate{
+		Repo: match.Name, Title: title, Mission: mission, MatchKind: &match.MatchKind,
+		Score: int(match.Score), Path: path, Reason: reason, Reasons: []string{reason},
+		Machines: machines, Agent: principal, OtherAgents: others, Qualified: qualified, Note: note,
+		ReferredBy: match.ReferredBy,
+	}
+}
+
+func ExternalCandidates(responses []RoutingQueryAnswer, projects []ExternalProject, routerName string) (ExternalOutcome, []RoutingOutOfScope) {
+	bestByKey, outByKey, outOrder := indexExternalResponses(responses)
+	keys := sortedExternalKeys(bestByKey)
 	candidates := []RoutingCandidate{}
 	kept := map[string]bool{}
 	for _, key := range keys {
-		entry := bestByKey[key]
-		match := entry.match
 		kept[key] = true
-		project := externalProjectOf(match, projects)
-		var presences []ExternalPresence
-		var projectAgents []ExternalProjectAgent
-		if project != nil {
-			presences = project.Presences
-			projectAgents = project.Agents
-		}
-		onlineByMachine := map[string]*bool{}
-		for _, m := range match.Machines {
-			onlineByMachine[m.Machine] = m.Online
-		}
-		presenceMachines := map[string]bool{}
-		for _, p := range presences {
-			presenceMachines[p.Machine] = true
-		}
-		names := []string{}
-		for _, p := range presences {
-			names = append(names, p.Machine)
-		}
-		for _, m := range match.Machines {
-			if !presenceMachines[m.Machine] {
-				names = append(names, m.Machine)
-			}
-		}
-		machines := []RoutingMachineOut{}
-		var path *string
-		source := RoutingSourceObserved
-		for i, name := range names {
-			var presencePath *string
-			var online *bool
-			for _, p := range presences {
-				if p.Machine == name {
-					presencePath = p.Path
-					online = p.Online
-					break
-				}
-			}
-			if online == nil {
-				online = onlineByMachine[name]
-			}
-			order := int64(i + 1)
-			machines = append(machines, RoutingMachineOut{
-				Machine: name, Order: &order, Path: presencePath, Online: online,
-				DirectoryName: &match.Name, Source: &source,
-			})
-			if path == nil && presencePath != nil && *presencePath != "" {
-				path = presencePath
-			}
-		}
-		agents := []RoutingAgentOut{}
-		for _, a := range projectAgents {
-			agents = append(agents, RoutingAgentOut{Address: &a.Address, Note: a.Type, Source: &source})
-		}
-		reason := fmt.Sprintf("%s: %s for %q", routerName, match.MatchKind, entry.query)
-		title := match.Title
-		mission := match.Mission
-		if project != nil {
-			if title == nil {
-				title = project.Title
-			}
-			if mission == nil {
-				mission = project.Mission
-			}
-		}
-		qualified := path != nil && *path != "" && len(agents) > 0
-		var note *string
-		if !qualified {
-			gaps := []string{}
-			if path == nil || *path == "" {
-				gaps = append(gaps, "no path")
-			}
-			if len(agents) == 0 {
-				gaps = append(gaps, "no agent")
-			}
-			n := RoutingQualifyNote(gaps)
-			note = &n
-		}
-		principal, others := PrincipalAgent(agents)
-		candidates = append(candidates, RoutingCandidate{
-			Repo: match.Name, Title: title, Mission: mission, MatchKind: &match.MatchKind,
-			Score: int(match.Score), Path: path, Reason: reason, Reasons: []string{reason},
-			Machines: machines, Agent: principal, OtherAgents: others, Qualified: qualified, Note: note,
-			ReferredBy: match.ReferredBy,
-		})
+		candidates = append(candidates, buildExternalCandidate(bestByKey[key], projects, routerName))
 	}
 	outOfScope := []RoutingOutOfScope{}
 	for _, key := range outOrder {

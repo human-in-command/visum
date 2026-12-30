@@ -114,4 +114,44 @@ func TestExternalCandidates(t *testing.T) {
 	}
 }
 
+func TestExternalCandidatesEdgeCases(t *testing.T) {
+	emptyOutcome, emptyOut := ExternalCandidates(nil, nil, "router")
+	if len(emptyOutcome.Candidates) != 0 || len(emptyOut) != 0 || emptyOutcome.RouterName != "router" {
+		t.Fatalf("unexpected empty outcome: %+v %+v", emptyOutcome, emptyOut)
+	}
+
+	mission := "Out of scope mission"
+	outcome, outOfScope := ExternalCandidates([]RoutingQueryAnswer{
+		{
+			Query: "q1",
+			Matches: []ExternalMatch{
+				{Name: "repo-oos", MatchKind: RoutingMatchOutOfScope, Mission: &mission},
+				{Name: "repo-oos", MatchKind: RoutingMatchOutOfScope},
+				{Name: "repo-rank", MatchKind: RoutingMatchReferred, Score: 99},
+				{Name: "repo-rank", MatchKind: RoutingMatchHandles, Score: 10},
+				{Name: "repo-score", MatchKind: RoutingMatchHandles, Score: 5},
+				{Name: "repo-score", MatchKind: RoutingMatchHandles, Score: 25},
+				{Name: "repo-kept", MatchKind: RoutingMatchOutOfScope},
+				{Name: "repo-kept", MatchKind: RoutingMatchHandles, Score: 12},
+			},
+		},
+	}, nil, "ext")
+
+	if len(outOfScope) != 1 || outOfScope[0].Repo != "repo-oos" || outOfScope[0].Mission == nil || *outOfScope[0].Mission != mission {
+		t.Fatalf("expected deduplicated out-of-scope entry, got %+v", outOfScope)
+	}
+	if len(outcome.Candidates) != 3 {
+		t.Fatalf("expected 3 candidates, got %+v", outcome.Candidates)
+	}
+	if outcome.Candidates[0].Repo != "repo-kept" || outcome.Candidates[1].Repo != "repo-rank" || outcome.Candidates[1].Score != 10 {
+		t.Fatalf("rank should beat higher score: %+v", outcome.Candidates)
+	}
+	if outcome.Candidates[2].Repo != "repo-score" || outcome.Candidates[2].Score != 25 {
+		t.Fatalf("higher score should win within same rank: %+v", outcome.Candidates[2])
+	}
+	if outcome.Candidates[0].Qualified || outcome.Candidates[0].Note == nil {
+		t.Fatalf("missing project metadata should leave candidate unqualified with note: %+v", outcome.Candidates[0])
+	}
+}
+
 func boolPtr(b bool) *bool { return &b }
