@@ -105,12 +105,18 @@ func readFollowRefContext(ctx context.Context, c *sql.Conn, fact core.FollowFact
 	return nil
 }
 
-const followRefNamesQuery = `SELECT fc.fact, p.id, p.nom AS name FROM follow_condition fc JOIN personne p ON p.id=fc.personne_id
-	UNION SELECT fc.fact, g.id, g.nom FROM follow_condition fc JOIN groupe g ON g.id=fc.groupe_id
+func (d *DB) followRefNamesSQL() string {
+	groups := ""
+	if d.reach != nil {
+		groups = " WHERE g.id IN " + reachGroups
+	}
+	return `SELECT fc.fact, p.id, p.nom AS name FROM follow_condition fc JOIN personne p ON p.id=fc.personne_id
+	UNION SELECT fc.fact, g.id, g.nom FROM follow_condition fc JOIN groupe g ON g.id=fc.groupe_id` + groups + `
 	UNION SELECT fc.fact, k.id, k.titre FROM follow_condition fc JOIN canal k ON k.id=fc.canal_id
-	UNION SELECT fc.fact, s.id, s.libelle FROM follow_condition fc JOIN sujet s ON s.id=fc.sujet_id
+	UNION SELECT fc.fact, s.id, s.libelle FROM follow_condition fc JOIN sujet s ON s.id=fc.sujet_id WHERE ` + d.reachTopicListed("s") + `
 	UNION SELECT fc.fact, a.id, a.slug FROM follow_condition fc JOIN compte a ON a.id=fc.compte_id
 	UNION SELECT fc.fact, e.id, e.nom FROM follow_condition fc JOIN espace e ON e.id=fc.espace_id`
+}
 
 func (d *DB) FollowRefNames(ctx context.Context) (core.FollowRefName, error) {
 	type ref struct {
@@ -119,7 +125,7 @@ func (d *DB) FollowRefNames(ctx context.Context) (core.FollowRefName, error) {
 	}
 	names := map[ref]string{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c, followRefNamesQuery)
+		rows, err := rowMap(ctx, c, d.followRefNamesSQL())
 		if err != nil {
 			return err
 		}
