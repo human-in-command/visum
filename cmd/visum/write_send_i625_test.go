@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/human-in-command/visum/internal/connectors/bluesky"
 	"github.com/human-in-command/visum/internal/connectors/caldav"
 	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/connectors/gmail"
@@ -20,7 +21,7 @@ import (
 )
 
 func TestRoutedSendConnectorsMatchPythonSendByChannel(t *testing.T) {
-	want := []string{gmessages.Name, lark.Name, mattermost.Name, smsgateway.Name, whatsapp.Name}
+	want := []string{bluesky.Name, gmessages.Name, lark.Name, mattermost.Name, smsgateway.Name, whatsapp.Name}
 	if !slices.Equal(routedSendConnectors, want) {
 		t.Fatalf("routedSendConnectors = %v, want %v", routedSendConnectors, want)
 	}

@@ -20,6 +20,7 @@ A test keeps this table equal to the connector table of the code.
 | `gmessages` | Google Messages | [Google Messages](../docs/guides/GMESSAGES_CONNECTOR.md) |
 | `lark` | Lark (Feishu) | [Lark (Feishu)](../docs/guides/LARK_CONNECTOR.md) |
 | `mattermost` | Mattermost | [Mattermost](../docs/guides/MATTERMOST_CONNECTOR.md) |
+| `bluesky` | Bluesky | [Bluesky](../docs/guides/BLUESKY_CONNECTOR.md) |
 | `demo` | demo | `visum demo`: calls nothing, sends nothing, stores no secret |
 
 ## Rules

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/human-in-command/visum/internal/connectors/bluesky"
 	"github.com/human-in-command/visum/internal/connectors/gmessages"
 	"github.com/human-in-command/visum/internal/connectors/imap"
 	"github.com/human-in-command/visum/internal/connectors/lark"
@@ -26,7 +27,7 @@ func TestM365IsRoutedButNeverPlainText(t *testing.T) {
 	if slices.Contains(plainTextConnectors, m365.Name) {
 		t.Fatal("m365 sends HTML/MIME, it must never be a plain-text connector")
 	}
-	want := []string{gmessages.Name, lark.Name, mattermost.Name, smsgateway.Name, whatsapp.Name}
+	want := []string{bluesky.Name, gmessages.Name, lark.Name, mattermost.Name, smsgateway.Name, whatsapp.Name}
 	if !slices.Equal(plainTextConnectors, want) {
 		t.Fatalf("plain-text connectors = %v, want %v", plainTextConnectors, want)
 	}

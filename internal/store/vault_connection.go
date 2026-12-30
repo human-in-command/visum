@@ -112,6 +112,8 @@ func (d *DB) ConnectionState(ctx context.Context, provider, account, defaultCoun
 		return d.bridgeConnectionState(ctx, provider, account, defaultCountryCode, checkURL, tr)
 	case core.StateMattermost:
 		return d.mattermostConnectionState(ctx, account, checkURL, tr)
+	case core.StateBluesky:
+		return d.blueskyConnectionState(ctx, account, checkURL, tr)
 	default:
 		return nil, fmt.Errorf("unsupported connector %q", provider)
 	}
@@ -386,6 +388,60 @@ func (d *DB) mattermostConnectionState(ctx context.Context, account string, chec
 	scopes := []string{"mattermost:read"}
 	if send == "direct" {
 		scopes = append(scopes, "mattermost:write")
+	}
+	res.Valid = true
+	res.Connected = true
+	res.Scopes = scopes
+	res.Send = send
+	return res, nil
+}
+
+func (d *DB) blueskyConnectionState(ctx context.Context, account string, checkURL func(string) error,
+	tr *core.Translator) (*ConnectionStateResult, error) {
+	appRaw, err := NewVault(d, account).Read(ctx, "bluesky", "app")
+	if err != nil {
+		return nil, err
+	}
+	dbPath, err := d.DatabaseListPath(ctx)
+	if err != nil {
+		return nil, err
+	}
+	settings, present := normalizeAppSettings(appRaw)
+	res := &ConnectionStateResult{
+		Provider: "bluesky",
+		Kind:     "bluesky",
+		Scopes:   []string{},
+		StoredIn: dbPath,
+		Settings: MaskedKeys(appRaw),
+	}
+	required := []string{"BLUESKY_HANDLE", "BLUESKY_APP_PASSWORD"}
+	if missing := missingSettings(settings, present, required); len(missing) > 0 {
+		msg := tr.M("msg.bluesky.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))) //nolint:misspell // locale parameter name
+		res.Err = &msg
+		return res, nil
+	}
+	rawURL := strings.TrimRight(strings.TrimSpace(settings["BLUESKY_PDS_URL"]), "/")
+	if rawURL == "" {
+		rawURL = "https://bsky.social"
+	}
+	if strings.HasSuffix(strings.ToLower(rawURL), "/xrpc") {
+		rawURL = strings.TrimRight(rawURL[:len(rawURL)-len("/xrpc")], "/")
+	}
+	if !validateConnectionURL(res, checkURL, rawURL) {
+		return res, nil
+	}
+	if !validMattermostConnectionURL(rawURL) {
+		msg := tr.M("msg.bluesky.invalid_url")
+		res.Err = &msg
+		return res, nil
+	}
+	send := "brouillon" //nolint:misspell // stored internal send mode, shared with Python
+	if strings.EqualFold(strings.TrimSpace(settings["ENVOI"]), "direct") {
+		send = "direct"
+	}
+	scopes := []string{"bluesky:read"}
+	if send == "direct" {
+		scopes = append(scopes, "bluesky:write")
 	}
 	res.Valid = true
 	res.Connected = true

@@ -256,6 +256,18 @@ func (d *DB) appRights(ctx context.Context, provider string, tr *core.Translator
 		}
 		valid := true
 		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+	case "bluesky":
+		required := []string{"BLUESKY_HANDLE", "BLUESKY_APP_PASSWORD"}
+		missing := missingSettings(settings, present, required)
+		if len(missing) > 0 {
+			return fail(tr.M("msg.bluesky.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))))
+		}
+		scopes := []string{"bluesky:read"}
+		if direct {
+			scopes = append(scopes, "bluesky:write")
+		}
+		valid := true
+		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
 	default:
 		return rightsUnreadable(tr, "ErreurUsage")
 	}
@@ -280,7 +292,7 @@ func (d *DB) ConnectorRights(ctx context.Context, provider string, now time.Time
 		return ConnectorRights{Valid: &valid, Scopes: []string{}}, false
 	case core.StateM365, core.StateGmail, core.StateLark:
 		return d.tokenRights(ctx, provider, now, tr, loc)
-	case core.StateIMAP, core.StateSMS, core.StateBridge, core.StateJMAP, core.StateCalDAV, core.StateMattermost:
+	case core.StateIMAP, core.StateSMS, core.StateBridge, core.StateJMAP, core.StateCalDAV, core.StateMattermost, core.StateBluesky:
 		return d.appRights(ctx, provider, tr)
 	default:
 		return rightsUnreadable(tr, "ErreurUsage")

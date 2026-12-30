@@ -396,8 +396,8 @@ func triageEchoes(ctx context.Context, c *sql.Conn, rows []map[string]any) (map[
 	return out, nil
 }
 
-// No shipped connector declares itself a social network, so the channel type alone decides.
-func socialNetworkOf(system string) bool { return false }
+// Reads the social-network flag from the connector catalog for the given system.
+func socialNetworkOf(system string) bool { return core.IsSocialNetwork(system) }
 
 func triagePairs(rows []map[string]any, common triageCommonContext,
 	conversations map[int64][]core.TriageMessage, recipients map[int64][]core.MessageRecipient,
