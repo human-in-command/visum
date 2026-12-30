@@ -91,85 +91,31 @@ func (d *DB) LinkSearch(ctx context.Context, system, value string, connectorName
 	}
 	result := LinkSearchResult{System: system, Value: value, Links: []LinkHit{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c,
-			`SELECT * FROM lien WHERE systeme=? AND (valeur=? OR valeur LIKE ? ESCAPE '\') AND `+linkUnsealedObjectSQL+` ORDER BY id`,
-			system, value, "%"+escapeLike(value)+"%")
+		found, err := appendLinkHitsOnConn(ctx, c, &result)
 		if err != nil {
 			return err
 		}
-		type rawLink struct {
-			table  string
-			object int64
-			kind   string
-		}
-		raw := []rawLink{}
-		for _, row := range rows {
-			table := rowString(row, "objet_table")
-			objectID := mustInt(row, "objet_id")
-			caption, err := objectCaption(ctx, c, table, objectID)
-			if err != nil {
-				return err
-			}
-			result.Links = append(result.Links, LinkHit{
-				Link: mustInt(row, "id"), Value: rowString(row, "valeur"), Type: rowString(row, "type"),
-				Caption: textPtr(row, "libelle"),
-				Object:  fmt.Sprintf("%s:%d", table, objectID), ObjectCaption: caption,
-			})
-			raw = append(raw, rawLink{table: table, object: objectID, kind: rowString(row, "type")})
-		}
-		for _, link := range raw {
-			if link.table != "dossier" {
-				continue
-			}
-			messageRows, err := rowMap(ctx, c,
-				"SELECT id, recu_le, objet, statut FROM message WHERE dossier_id=? AND "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC LIMIT 10", link.object)
-			if err != nil {
-				return err
-			}
-			for _, row := range messageRows {
-				result.Messages = append(result.Messages, LinkMessageLine{
-					ID: mustInt(row, "id"), ReceivedAt: localPtr(rowString(row, "recu_le"), loc),
-					Subject: textPtr(row, "objet"), Status: rowString(row, "statut"),
-				})
-			}
-			logRows, err := rowMap(ctx, c,
-				"SELECT id, le, titre FROM journal WHERE dossier_id=? AND "+unsealedJournalCondition("journal")+
-					" ORDER BY le DESC LIMIT 10", link.object)
-			if err != nil {
-				return err
-			}
-			for _, row := range logRows {
-				result.Log = append(result.Log, LinkLogLine{
-					ID: mustInt(row, "id"), At: localPtr(rowString(row, "le"), loc), Title: rowString(row, "titre"),
-				})
-			}
-		}
-		hasTicket := false
-		for _, link := range raw {
+		hasTicket, linkedCase := false, false
+		for _, link := range found {
 			if link.kind == "ticket" {
 				hasTicket = true
 			}
-		}
-		if system == "tracker" || hasTicket {
-			logRows, err := rowMap(ctx, c,
-				"SELECT id, le, titre FROM journal WHERE ticket=? AND "+unsealedJournalCondition("journal")+
-					" ORDER BY le DESC LIMIT 10", value)
-			if err != nil {
+			if link.table != "dossier" {
+				continue
+			}
+			linkedCase = true
+			if err := appendCaseTrailOnConn(ctx, c, link.object, loc, &result); err != nil {
 				return err
 			}
-			for _, row := range logRows {
-				result.Log = append(result.Log, LinkLogLine{
-					ID: mustInt(row, "id"), At: localPtr(rowString(row, "le"), loc), Title: rowString(row, "titre"),
-				})
+		}
+		if system == "tracker" || hasTicket {
+			if err := appendLinkLogOnConn(ctx, c, loc, &result,
+				"SELECT id, le, titre FROM journal WHERE ticket=? AND "+unsealedJournalCondition("journal")+
+					" ORDER BY le DESC LIMIT 10", value); err != nil {
+				return err
 			}
 		}
 		// The block stands even empty: the router must tell an empty block from an absent one.
-		linkedCase := false
-		for _, link := range raw {
-			if link.table == "dossier" {
-				linkedCase = true
-			}
-		}
 		if linkedCase && result.Messages == nil {
 			result.Messages = []LinkMessageLine{}
 		}
@@ -182,4 +128,67 @@ func (d *DB) LinkSearch(ctx context.Context, system, value string, connectorName
 		return LinkSearchResult{}, err
 	}
 	return result, nil
+}
+
+type foundLink struct {
+	table  string
+	object int64
+	kind   string
+}
+
+func appendLinkHitsOnConn(ctx context.Context, c *sql.Conn, result *LinkSearchResult) ([]foundLink, error) {
+	rows, err := rowMap(ctx, c,
+		`SELECT * FROM lien WHERE systeme=? AND (valeur=? OR valeur LIKE ? ESCAPE '\') AND `+linkUnsealedObjectSQL+` ORDER BY id`,
+		result.System, result.Value, "%"+escapeLike(result.Value)+"%")
+	if err != nil {
+		return nil, err
+	}
+	found := []foundLink{}
+	for _, row := range rows {
+		table := rowString(row, "objet_table")
+		objectID := mustInt(row, "objet_id")
+		caption, err := objectCaption(ctx, c, table, objectID)
+		if err != nil {
+			return nil, err
+		}
+		result.Links = append(result.Links, LinkHit{
+			Link: mustInt(row, "id"), Value: rowString(row, "valeur"), Type: rowString(row, "type"),
+			Caption: textPtr(row, "libelle"),
+			Object:  fmt.Sprintf("%s:%d", table, objectID), ObjectCaption: caption,
+		})
+		found = append(found, foundLink{table: table, object: objectID, kind: rowString(row, "type")})
+	}
+	return found, nil
+}
+
+func appendCaseTrailOnConn(ctx context.Context, c *sql.Conn, caseID int64, loc *time.Location,
+	result *LinkSearchResult) error {
+	messageRows, err := rowMap(ctx, c,
+		"SELECT id, recu_le, objet, statut FROM message WHERE dossier_id=? AND "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC LIMIT 10", caseID)
+	if err != nil {
+		return err
+	}
+	for _, row := range messageRows {
+		result.Messages = append(result.Messages, LinkMessageLine{
+			ID: mustInt(row, "id"), ReceivedAt: localPtr(rowString(row, "recu_le"), loc),
+			Subject: textPtr(row, "objet"), Status: rowString(row, "statut"),
+		})
+	}
+	return appendLinkLogOnConn(ctx, c, loc, result,
+		"SELECT id, le, titre FROM journal WHERE dossier_id=? AND "+unsealedJournalCondition("journal")+
+			" ORDER BY le DESC LIMIT 10", caseID)
+}
+
+func appendLinkLogOnConn(ctx context.Context, c *sql.Conn, loc *time.Location, result *LinkSearchResult,
+	query string, arg any) error {
+	logRows, err := rowMap(ctx, c, query, arg)
+	if err != nil {
+		return err
+	}
+	for _, row := range logRows {
+		result.Log = append(result.Log, LinkLogLine{
+			ID: mustInt(row, "id"), At: localPtr(rowString(row, "le"), loc), Title: rowString(row, "titre"),
+		})
+	}
+	return nil
 }

@@ -194,19 +194,9 @@ func (d *DB) StyleResolve(ctx context.Context, opts StyleResolveOptions) (StyleR
 		}
 		note = resolutionNote
 		personID := mustInt(person, "id")
-		var channel map[string]any
-		if opts.ChannelRef != "" {
-			channel, err = FindStyleChannelOnConn(ctx, c, opts.ChannelRef, tr)
-			if err != nil {
-				return err
-			}
-			if opts.ChannelType != "" && rowString(channel, "type") != opts.ChannelType {
-				return fmt.Errorf("%w: %s", ErrStyleChannelTypeMismatch,
-					tr.T("msg.services_style.channel_type_mismatch",
-						core.StringParam("canal_type", opts.ChannelType),
-						core.IntParam("id", mustInt(channel, "id")),
-						core.StringParam("type", rowString(channel, "type"))))
-			}
+		channel, err := findResolveChannelOnConn(ctx, c, opts, tr)
+		if err != nil {
+			return err
 		}
 		var topic map[string]any
 		if opts.TopicRef != "" {
@@ -215,71 +205,22 @@ func (d *DB) StyleResolve(ctx context.Context, opts StyleResolveOptions) (StyleR
 				return err
 			}
 		}
-		groupRows, err := rowMap(ctx, c,
-			"SELECT groupe_id FROM groupe_membre WHERE personne_id=? AND valide_au IS NULL", personID)
+		groups, err := styleGroupIDsOnConn(ctx, c, personID)
 		if err != nil {
 			return err
 		}
-		groups := []int64{}
-		for _, row := range groupRows {
-			if gid, ok := mapInt(row, "groupe_id"); ok {
-				groups = append(groups, gid)
-			}
-		}
-		context := core.StyleContext{PersonID: &personID, Groups: groups}
-		if channel != nil {
-			cid := mustInt(channel, "id")
-			context.ChannelID = &cid
-			context.ChannelType = rowString(channel, "type")
-		}
-		if opts.ChannelType != "" {
-			context.ChannelType = opts.ChannelType
-		}
-		if topic != nil {
-			tid := mustInt(topic, "id")
-			context.TopicID = &tid
-		}
-		rows, err := rowMap(ctx, c,
-			"SELECT * FROM style_titulaire WHERE valide_au IS NULL AND statut<>'refuse' AND "+
-				unsealedStyleCondition("style_titulaire")+" ORDER BY id")
+		styleContext := styleContextOf(personID, groups, channel, topic, opts.ChannelType)
+		lines, err := activeStyleLinesOnConn(ctx, c)
 		if err != nil {
 			return err
 		}
-		lines := make([]core.StyleLine, 0, len(rows))
-		for _, row := range rows {
-			lines = append(lines, styleLineOf(row))
-		}
-		resolution := core.ResolveStyle(lines, context, tr)
+		resolution := core.ResolveStyle(lines, styleContext, tr)
 		result = StyleResolveResult{
 			Style: resolution.Style, UsedLines: resolution.UsedLines, Explanation: resolution.Explanation,
 			Validation: resolution.Validation, SourceFields: resolution.SourceFields,
 			SourceFieldOrder: resolution.SourceFieldOrder, Reach: resolution.Reach,
-		}
-		channelType := opts.ChannelType
-		if channelType == "" && channel != nil {
-			channelType = rowString(channel, "type")
-		}
-		resolveContext := StyleResolveContext{
-			Person: textPtr(person, "slug"),
-		}
-		if channel != nil {
-			resolveContext.Channel = textPtr(channel, "titre")
-		}
-		if channelType != "" {
-			resolveContext.ChannelType = &channelType
-		}
-		if topic != nil {
-			resolveContext.Topic = textPtr(topic, "slug")
-		}
-		result.Context = resolveContext
-		if resolution.Validation != core.StyleValidationValidated {
-			var warning string
-			if resolution.Validation == core.StyleValidationProposed {
-				warning = tr.T("msg.services_style.not_validated")
-			} else {
-				warning = tr.T("msg.services_style.no_style")
-			}
-			result.Warning = &warning
+			Context: styleResolveContextOf(person, channel, topic, styleContext.ChannelType),
+			Warning: styleResolveWarning(resolution.Validation, tr),
 		}
 		return nil
 	})
@@ -287,4 +228,98 @@ func (d *DB) StyleResolve(ctx context.Context, opts StyleResolveOptions) (StyleR
 		return StyleResolveResult{}, "", err
 	}
 	return result, note, nil
+}
+
+func findResolveChannelOnConn(ctx context.Context, c *sql.Conn, opts StyleResolveOptions,
+	tr *core.Translator) (map[string]any, error) {
+	if opts.ChannelRef == "" {
+		return nil, nil
+	}
+	channel, err := FindStyleChannelOnConn(ctx, c, opts.ChannelRef, tr)
+	if err != nil {
+		return nil, err
+	}
+	if opts.ChannelType != "" && rowString(channel, "type") != opts.ChannelType {
+		return nil, fmt.Errorf("%w: %s", ErrStyleChannelTypeMismatch,
+			tr.T("msg.services_style.channel_type_mismatch",
+				core.StringParam("canal_type", opts.ChannelType),
+				core.IntParam("id", mustInt(channel, "id")),
+				core.StringParam("type", rowString(channel, "type"))))
+	}
+	return channel, nil
+}
+
+func styleGroupIDsOnConn(ctx context.Context, c *sql.Conn, personID int64) ([]int64, error) {
+	groupRows, err := rowMap(ctx, c,
+		"SELECT groupe_id FROM groupe_membre WHERE personne_id=? AND valide_au IS NULL", personID)
+	if err != nil {
+		return nil, err
+	}
+	groups := []int64{}
+	for _, row := range groupRows {
+		if gid, ok := mapInt(row, "groupe_id"); ok {
+			groups = append(groups, gid)
+		}
+	}
+	return groups, nil
+}
+
+func styleContextOf(personID int64, groups []int64, channel, topic map[string]any, channelType string) core.StyleContext {
+	styleContext := core.StyleContext{PersonID: &personID, Groups: groups}
+	if channel != nil {
+		cid := mustInt(channel, "id")
+		styleContext.ChannelID = &cid
+		styleContext.ChannelType = rowString(channel, "type")
+	}
+	if channelType != "" {
+		styleContext.ChannelType = channelType
+	}
+	if topic != nil {
+		tid := mustInt(topic, "id")
+		styleContext.TopicID = &tid
+	}
+	return styleContext
+}
+
+func activeStyleLinesOnConn(ctx context.Context, c *sql.Conn) ([]core.StyleLine, error) {
+	rows, err := rowMap(ctx, c,
+		"SELECT * FROM style_titulaire WHERE valide_au IS NULL AND statut<>'refuse' AND "+
+			unsealedStyleCondition("style_titulaire")+" ORDER BY id")
+	if err != nil {
+		return nil, err
+	}
+	lines := make([]core.StyleLine, 0, len(rows))
+	for _, row := range rows {
+		lines = append(lines, styleLineOf(row))
+	}
+	return lines, nil
+}
+
+func styleResolveContextOf(person, channel, topic map[string]any, channelType string) StyleResolveContext {
+	resolveContext := StyleResolveContext{
+		Person: textPtr(person, "slug"),
+	}
+	if channel != nil {
+		resolveContext.Channel = textPtr(channel, "titre")
+	}
+	if channelType != "" {
+		resolveContext.ChannelType = &channelType
+	}
+	if topic != nil {
+		resolveContext.Topic = textPtr(topic, "slug")
+	}
+	return resolveContext
+}
+
+func styleResolveWarning(validation string, tr *core.Translator) *string {
+	if validation == core.StyleValidationValidated {
+		return nil
+	}
+	var warning string
+	if validation == core.StyleValidationProposed {
+		warning = tr.T("msg.services_style.not_validated")
+	} else {
+		warning = tr.T("msg.services_style.no_style")
+	}
+	return &warning
 }

@@ -49,77 +49,112 @@ func (d *DB) ModeShow(ctx context.Context, opts ModeShowOptions) (ModeShowResult
 		return ModeShowResult{}, err
 	}
 	now := d.governanceNow(opts.Now)
-	var channelRow, personRow, topicRow map[string]any
-	var interlocutors []core.SendInterlocutor
-	err = d.readConn(ctx, func(c *sql.Conn) error {
-		var err error
-		channelRow, err = findGovernanceChannel(ctx, c, opts.Channel)
-		if err != nil {
-			return err
-		}
-		personRow, err = findGovernancePerson(ctx, c, opts.Person)
-		if err != nil {
-			return err
-		}
-		topicRow, err = findGovernanceTopic(ctx, c, opts.Topic)
-		if err != nil {
-			return err
-		}
-		if err := d.requireModeShowTargetsOnConn(ctx, c, opts, channelRow, personRow, topicRow); err != nil {
-			return err
-		}
-		if personRow != nil {
-			pid := mustInt(personRow, "id")
-			groups, err := governanceGroupIDs(ctx, c, &pid)
-			if err != nil {
-				return err
-			}
-			interlocutors = []core.SendInterlocutor{{PersonID: &pid, Groups: groups}}
-		} else {
-			interlocutors, err = governanceInterlocutors(ctx, c, channelRow, nil)
-			if err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	targets, err := d.readModeShowTargets(ctx, opts)
 	if err != nil {
 		return ModeShowResult{}, err
 	}
-	if channelRow == nil && opts.ChannelType == nil && opts.Warn != nil {
+	if targets.channel == nil && opts.ChannelType == nil && opts.Warn != nil {
 		opts.Warn("no conversation given: only \"any conversation\" rules can match")
 	}
-	var channelID, topicID *int64
-	var channelType *string
-	if channelRow != nil {
-		id := mustInt(channelRow, "id")
-		channelID = &id
-		ctype := rowString(channelRow, "type")
-		channelType = &ctype
-	} else {
-		channelType = opts.ChannelType
-	}
-	if topicRow != nil {
-		id := mustInt(topicRow, "id")
-		topicID = &id
-	}
+	sendCtx := modeShowSendContext(targets, opts.ChannelType)
 	rules, err := d.sendRules(ctx, now)
 	if err != nil {
 		return ModeShowResult{}, err
 	}
-	sendCtx := core.SendContext{ChannelID: channelID, ChannelType: channelType, TopicID: topicID, Interlocutors: interlocutors}
-	mode := core.ResolveSendMode(rules, sendCtx, defMark)
+	mode := withAutoConditions(core.ResolveSendMode(rules, sendCtx, defMark), sendCtx.ChannelType)
+	result := ModeShowResult{
+		Mode: mode,
+		Context: ModeShowContext{ChannelID: sendCtx.ChannelID, ChannelType: sendCtx.ChannelType,
+			TopicID: sendCtx.TopicID, Interlocutors: shownInterlocutors(targets.interlocutors)},
+	}
+	if targets.channel != nil {
+		result.Channel = textPtr(targets.channel, "titre")
+	}
+	if targets.person != nil {
+		result.Person = textPtr(targets.person, "nom")
+	}
+	if targets.topic != nil {
+		result.Topic = textPtr(targets.topic, "slug")
+	}
+	return result, nil
+}
+
+type modeShowTargets struct {
+	channel, person, topic map[string]any
+	interlocutors          []core.SendInterlocutor
+}
+
+func (d *DB) readModeShowTargets(ctx context.Context, opts ModeShowOptions) (modeShowTargets, error) {
+	var targets modeShowTargets
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		var err error
+		targets.channel, err = findGovernanceChannel(ctx, c, opts.Channel)
+		if err != nil {
+			return err
+		}
+		targets.person, err = findGovernancePerson(ctx, c, opts.Person)
+		if err != nil {
+			return err
+		}
+		targets.topic, err = findGovernanceTopic(ctx, c, opts.Topic)
+		if err != nil {
+			return err
+		}
+		if err := d.requireModeShowTargetsOnConn(ctx, c, opts, targets.channel, targets.person, targets.topic); err != nil {
+			return err
+		}
+		targets.interlocutors, err = modeShowInterlocutorsOnConn(ctx, c, targets.channel, targets.person)
+		return err
+	})
+	return targets, err
+}
+
+func modeShowInterlocutorsOnConn(ctx context.Context, c *sql.Conn,
+	channel, person map[string]any) ([]core.SendInterlocutor, error) {
+	if person == nil {
+		return governanceInterlocutors(ctx, c, channel, nil)
+	}
+	pid := mustInt(person, "id")
+	groups, err := governanceGroupIDs(ctx, c, &pid)
+	if err != nil {
+		return nil, err
+	}
+	return []core.SendInterlocutor{{PersonID: &pid, Groups: groups}}, nil
+}
+
+func modeShowSendContext(targets modeShowTargets, requestedType *string) core.SendContext {
+	sendCtx := core.SendContext{Interlocutors: targets.interlocutors}
+	if targets.channel != nil {
+		id := mustInt(targets.channel, "id")
+		sendCtx.ChannelID = &id
+		ctype := rowString(targets.channel, "type")
+		sendCtx.ChannelType = &ctype
+	} else {
+		sendCtx.ChannelType = requestedType
+	}
+	if targets.topic != nil {
+		id := mustInt(targets.topic, "id")
+		sendCtx.TopicID = &id
+	}
+	return sendCtx
+}
+
+func withAutoConditions(mode core.SendMode, channelType *string) core.SendMode {
 	ctypeText := ""
 	if channelType != nil {
 		ctypeText = *channelType
 	}
-	if mode.Send == core.SendAuto && ctypeText != core.ChannelNotes && ctypeText != core.ChannelAgenda {
-		if mode.WithoutTopic {
-			mode = core.OnOwnerAgreement(mode, core.AutoObstacleNoTopic, nil)
-		} else {
-			mode.Explanation = append(mode.Explanation, core.AutoConditionsNote)
-		}
+	if mode.Send != core.SendAuto || ctypeText == core.ChannelNotes || ctypeText == core.ChannelAgenda {
+		return mode
 	}
+	if mode.WithoutTopic {
+		return core.OnOwnerAgreement(mode, core.AutoObstacleNoTopic, nil)
+	}
+	mode.Explanation = append(mode.Explanation, core.AutoConditionsNote)
+	return mode
+}
+
+func shownInterlocutors(interlocutors []core.SendInterlocutor) []ModeShowInterlocutor {
 	shown := make([]ModeShowInterlocutor, 0, len(interlocutors))
 	for _, who := range interlocutors {
 		groups := who.Groups
@@ -128,20 +163,7 @@ func (d *DB) ModeShow(ctx context.Context, opts ModeShowOptions) (ModeShowResult
 		}
 		shown = append(shown, ModeShowInterlocutor{PersonID: who.PersonID, Groups: groups})
 	}
-	result := ModeShowResult{
-		Mode:    mode,
-		Context: ModeShowContext{ChannelID: channelID, ChannelType: channelType, TopicID: topicID, Interlocutors: shown},
-	}
-	if channelRow != nil {
-		result.Channel = textPtr(channelRow, "titre")
-	}
-	if personRow != nil {
-		result.Person = textPtr(personRow, "nom")
-	}
-	if topicRow != nil {
-		result.Topic = textPtr(topicRow, "slug")
-	}
-	return result, nil
+	return shown
 }
 
 // A key with a reach is refused, as unknown, a sealed conversation or person and a topic no message
