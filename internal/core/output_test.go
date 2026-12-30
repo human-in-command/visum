@@ -299,12 +299,15 @@ func inputForNilTranslator() Value {
 func TestCommandName(t *testing.T) {
 	tr := mustTranslator(t, "en")
 	for in, want := range map[string]string{
-		"etat":              "state", //nolint:misspell // French internal catalogue key
-		"envoyer":           "send",  //nolint:misspell // French internal catalogue key
-		"preflight ouvrir":  "preflight open",
-		"  etat   envoyer ": "state send", //nolint:misspell // French internal catalogue key
-		"":                  "",
-		"inconnu":           "inconnu", //nolint:misspell // French internal catalogue key
+		"etat":               "state", //nolint:misspell // French internal catalogue key
+		"envoyer":            "send",  //nolint:misspell // French internal catalogue key
+		"preflight ouvrir":   "preflight open",
+		"  etat   envoyer ":  "state send", //nolint:misspell // French internal catalogue key
+		"":                   "",
+		"inconnu":            "inconnu", //nolint:misspell // French internal catalogue key
+		"cle-client reveil":  "client-key wake",
+		"reveil voir":        "wakeup show",
+		"cle-client abonner": "client-key subscribe",
 	} {
 		if got := CommandName(in, tr); got != want {
 			t.Errorf("command %q: got %q, want %q", in, got, want)

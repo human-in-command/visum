@@ -128,7 +128,13 @@
   "groupe": "group",
   "membre": "member",
   "abandonner": "drop",
-  "sujets": "topics"
+  "sujets": "topics",
+  "abonner": "subscribe",
+  "desabonner": "unsubscribe",
+  "marquer": "mark",
+  "perimetre": "scope",
+  "pouvoir": "can",
+  "cle-client reveil": "client-key wake"
  },
  "enum_keys": {
   "action": "action",

@@ -64,6 +64,11 @@ func translateEnumValue(v Value, tr *Translator) Value {
 }
 
 func CommandName(name string, tr *Translator) string {
+	if tr != nil {
+		if full := tr.Name(CategoryCommands, name); full != name {
+			return full
+		}
+	}
 	words := strings.Fields(name)
 	for i, word := range words {
 		if tr != nil {
