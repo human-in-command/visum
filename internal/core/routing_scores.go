@@ -225,6 +225,23 @@ type routingReason struct {
 }
 
 func CrossCandidates(personTopics []PersonTopic, links []TopicRepoLink, machines []RoutingMachine, agents []RoutingAgent, exactTopicID *int64) []RoutingCandidate {
+	order, byRepo := scoreCrossLinks(personTopics, links, exactTopicID)
+	machinesByRepo := indexRoutingMachines(machines)
+	agentsByRepo := indexRoutingAgents(agents)
+	out := make([]RoutingCandidate, 0, len(order))
+	for _, repoID := range order {
+		out = append(out, buildCrossCandidate(repoID, byRepo[repoID], machinesByRepo[repoID], agentsByRepo[repoID]))
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Score != out[j].Score {
+			return out[i].Score > out[j].Score
+		}
+		return out[i].Repo < out[j].Repo
+	})
+	return out
+}
+
+func scoreCrossLinks(personTopics []PersonTopic, links []TopicRepoLink, exactTopicID *int64) ([]int64, map[int64]*routingScored) {
 	personTopicIDs := map[int64]bool{}
 	for _, t := range personTopics {
 		personTopicIDs[t.TopicID] = true
@@ -254,7 +271,10 @@ func CrossCandidates(personTopics []PersonTopic, links []TopicRepoLink, machines
 				fmt.Sprintf("topic of the person %q (rank %d)", link.Slug, rank))
 		}
 	}
-	machinesByRepo := map[int64][]RoutingMachine{}
+	return order, byRepo
+}
+
+func indexRoutingMachines(machines []RoutingMachine) map[int64][]RoutingMachine {
 	sortedMachines := append([]RoutingMachine{}, machines...)
 	sort.SliceStable(sortedMachines, func(i, j int) bool {
 		oi, oj := int64(99), int64(99)
@@ -269,67 +289,79 @@ func CrossCandidates(personTopics []PersonTopic, links []TopicRepoLink, machines
 		}
 		return sortedMachines[i].Machine < sortedMachines[j].Machine
 	})
+	machinesByRepo := map[int64][]RoutingMachine{}
 	for _, m := range sortedMachines {
 		machinesByRepo[m.RepoID] = append(machinesByRepo[m.RepoID], m)
 	}
+	return machinesByRepo
+}
+
+func indexRoutingAgents(agents []RoutingAgent) map[int64][]RoutingAgent {
 	agentsByRepo := map[int64][]RoutingAgent{}
 	for _, a := range agents {
 		agentsByRepo[a.RepoID] = append(agentsByRepo[a.RepoID], a)
 	}
-	out := []RoutingCandidate{}
-	for _, repoID := range order {
-		entry := byRepo[repoID]
-		link := entry.link
-		best := entry.reasons[0]
-		for _, r := range entry.reasons[1:] {
-			if r.score > best.score {
-				best = r
-			}
-		}
-		reasons := append([]routingReason{}, entry.reasons...)
-		sort.SliceStable(reasons, func(i, j int) bool { return reasons[i].score > reasons[j].score })
-		reasonTexts := make([]string, 0, len(reasons))
-		for _, r := range reasons {
-			reasonTexts = append(reasonTexts, r.reason)
-		}
-		repoMachines := machinesByRepo[repoID]
-		repoAgents := agentsByRepo[repoID]
-		gaps := RoutingGaps(link.Repo, repoMachines, repoAgents)
-		qualified := link.RoutingStatus == RoutingStatusQualified && len(gaps) == 0
-		path := link.Path
-		if path == nil {
-			for _, m := range repoMachines {
-				if m.Path != nil && *m.Path != "" {
-					path = m.Path
-					break
-				}
-			}
-		}
-		machineOuts := make([]RoutingMachineOut, 0, len(repoMachines))
-		for _, m := range repoMachines {
-			machineOuts = append(machineOuts, machineOutOf(m))
-		}
-		agentOuts := make([]RoutingAgentOut, 0, len(repoAgents))
-		for _, a := range repoAgents {
-			agentOuts = append(agentOuts, agentOutOf(a))
-		}
-		principal, others := PrincipalAgent(agentOuts)
-		var noteText *string
-		if !qualified {
-			n := RoutingQualifyNote(gaps)
-			noteText = &n
-		}
-		out = append(out, RoutingCandidate{
-			RepoID: repoID, Repo: link.Repo, Score: best.score + len(entry.reasons) - 1,
-			Path: path, Reason: best.reason, Reasons: reasonTexts, Machines: machineOuts,
-			Agent: principal, OtherAgents: others, Qualified: qualified, Note: noteText,
-		})
+	return agentsByRepo
+}
+
+func buildCrossCandidate(repoID int64, entry *routingScored, repoMachines []RoutingMachine, repoAgents []RoutingAgent) RoutingCandidate {
+	link := entry.link
+	best, reasonTexts := bestAndSortedReasons(entry.reasons)
+	gaps := RoutingGaps(link.Repo, repoMachines, repoAgents)
+	qualified := link.RoutingStatus == RoutingStatusQualified && len(gaps) == 0
+	machineOuts := make([]RoutingMachineOut, 0, len(repoMachines))
+	for _, m := range repoMachines {
+		machineOuts = append(machineOuts, machineOutOf(m))
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Score != out[j].Score {
-			return out[i].Score > out[j].Score
+	agentOuts := make([]RoutingAgentOut, 0, len(repoAgents))
+	for _, a := range repoAgents {
+		agentOuts = append(agentOuts, agentOutOf(a))
+	}
+	principal, others := PrincipalAgent(agentOuts)
+	var noteText *string
+	if !qualified {
+		n := RoutingQualifyNote(gaps)
+		noteText = &n
+	}
+	return RoutingCandidate{
+		RepoID:      repoID,
+		Repo:        link.Repo,
+		Score:       best.score + len(entry.reasons) - 1,
+		Path:        candidatePath(link.Path, repoMachines),
+		Reason:      best.reason,
+		Reasons:     reasonTexts,
+		Machines:    machineOuts,
+		Agent:       principal,
+		OtherAgents: others,
+		Qualified:   qualified,
+		Note:        noteText,
+	}
+}
+
+func bestAndSortedReasons(raw []routingReason) (routingReason, []string) {
+	best := raw[0]
+	for _, r := range raw[1:] {
+		if r.score > best.score {
+			best = r
 		}
-		return out[i].Repo < out[j].Repo
-	})
-	return out
+	}
+	reasons := append([]routingReason{}, raw...)
+	sort.SliceStable(reasons, func(i, j int) bool { return reasons[i].score > reasons[j].score })
+	texts := make([]string, 0, len(reasons))
+	for _, r := range reasons {
+		texts = append(texts, r.reason)
+	}
+	return best, texts
+}
+
+func candidatePath(linkPath *string, machines []RoutingMachine) *string {
+	if linkPath != nil {
+		return linkPath
+	}
+	for _, m := range machines {
+		if m.Path != nil && *m.Path != "" {
+			return m.Path
+		}
+	}
+	return nil
 }

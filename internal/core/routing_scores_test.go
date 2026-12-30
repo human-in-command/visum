@@ -116,3 +116,37 @@ func TestMayOverwriteProtectsOwnerStated(t *testing.T) {
 		t.Fatal("a reference may replace an assumed line")
 	}
 }
+
+func TestCrossCandidatesEdgeCases(t *testing.T) {
+	empty := ""
+	fallback := "/srv/fallback"
+	links := []TopicRepoLink{
+		{TopicID: 1, Slug: "alpha", RepoID: 2, Repo: "repo-z", RoutingStatus: RoutingStatusToQualify, Rank: 0},
+		{TopicID: 1, Slug: "alpha", RepoID: 1, Repo: "repo-a", RoutingStatus: RoutingStatusToQualify, Rank: -3},
+	}
+	machines := []RoutingMachine{
+		{RepoID: 1, Machine: "zeta", Order: nil, Path: &empty, Source: RoutingSourceObserved},
+		{RepoID: 1, Machine: "beta", Order: routingOrderPtr(2), Path: &fallback, Source: RoutingSourceObserved},
+		{RepoID: 1, Machine: "alpha", Order: routingOrderPtr(2), Path: nil, Source: RoutingSourceObserved},
+	}
+	exact := int64(1)
+	got := CrossCandidates(nil, links, machines, nil, &exact)
+	if len(got) != 2 {
+		t.Fatalf("got %d candidates, want 2: %+v", len(got), got)
+	}
+	if got[0].Repo != "repo-a" || got[1].Repo != "repo-z" {
+		t.Fatalf("expected repo tie-break repo-a before repo-z, got %s, %s", got[0].Repo, got[1].Repo)
+	}
+	if got[0].Score != RoutingExactTopicScore || got[0].Reason != `exact topic "alpha" (rank 1)` {
+		t.Fatalf("expected rank < 1 clamped to 1, got score=%d reason=%q", got[0].Score, got[0].Reason)
+	}
+	if got[0].Path == nil || *got[0].Path != fallback {
+		t.Fatalf("expected fallback path %q, got %+v", fallback, got[0].Path)
+	}
+	if len(got[0].Machines) != 3 || got[0].Machines[0].Machine != "alpha" || got[0].Machines[1].Machine != "beta" || got[0].Machines[2].Machine != "zeta" {
+		t.Fatalf("unexpected machine ordering: %+v", got[0].Machines)
+	}
+	if got[0].Qualified || got[0].Note == nil || *got[0].Note != "to qualify (no agent)" {
+		t.Fatalf("unexpected qualification note: qualified=%v note=%v", got[0].Qualified, got[0].Note)
+	}
+}
