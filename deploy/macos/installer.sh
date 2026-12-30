@@ -4,6 +4,7 @@
 #     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.assistant.collecte.plist
 #     (then local.assistant.teams.plist, local.assistant.sauvegarde.plist and local.assistant.sante.plist)
 # Stop: launchctl bootout gui/$(id -u)/local.assistant.collecte (same for teams, sauvegarde, sante).
+# Re-running rewrites the plists (hand-added EnvironmentVariables are lost); a loaded agent needs bootout, then bootstrap.
 # No Python is needed. Binary lookup: VISUM_BIN=/path/to/visum sh installer.sh to force one; otherwise
 # ~/.local/bin/visum, /usr/local/bin/visum, /opt/homebrew/bin/visum, then `visum` in PATH (the first executable one).
 # Install or update the binary with: python3 tools/update_runtime.py --binary
@@ -23,6 +24,11 @@ if [ -z "$visum" ] || [ ! -x "$visum" ]; then
     echo "visum binary not found: install it (python3 tools/update_runtime.py --binary, or a release binary renamed to visum in ~/.local/bin), or give VISUM_BIN=/path/to/visum" >&2
     exit 1
 fi
+# launchd cannot resolve a relative path in ProgramArguments
+case "$visum" in
+    /*) ;;
+    *) echo "visum path must be absolute (starting with /), got: $visum (give VISUM_BIN=/path/to/visum)" >&2; exit 1 ;;
+esac
 
 state="$HOME/.local/state/assistant"
 logs="$state/journaux"
@@ -38,6 +44,16 @@ chmod 700 "$HOME/.config/assistant" "$HOME/.config/m365" "$state" "$logs" "$HOME
 
 target="$HOME/Library/LaunchAgents"
 mkdir -p "$target"
+existing=
+for name in collecte teams sauvegarde sante; do
+    if [ -e "$target/local.assistant.$name.plist" ]; then
+        existing=1
+    fi
+done
+if [ -n "$existing" ]; then
+    echo "warning: existing plists are rewritten: any EnvironmentVariables added by hand (VISUM_CLIENT_KEY for instance) are lost; add them again." >&2
+    echo "warning: a loaded agent keeps its old definition until: launchctl bootout gui/$(id -u) <plist>, then launchctl bootstrap gui/$(id -u) <plist>" >&2
+fi
 for name in collecte teams sauvegarde sante; do
     f="local.assistant.$name.plist"
     sed -e "s|@VISUM@|$visum|g" -e "s|@LOGS@|$logs|g" "$here/$f" > "$target/$f"

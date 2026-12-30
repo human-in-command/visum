@@ -16,3 +16,5 @@ for u in assistant-collecte.service assistant-collecte.timer assistant-teams.ser
 done
 systemctl --user daemon-reload
 echo "units copied and systemd reloaded; nothing enabled or started."
+# Without lingering, user timers stop when the last session closes. Printed only: the owner decides.
+echo 'note: on a server without a permanently open session, run: loginctl enable-linger "$USER"'

@@ -26,10 +26,6 @@ historical default journal is kept; otherwise it sits beside the database
 Clients (agent users, members of the `visum-clients` group) set
 `VISUM_SOCKET=/run/visum/visum.sock`.
 
-`visum serve` ships with the follow-up to #679 (`internal/ipc`); until that
-CLI wiring lands, `ExecStart` will fail with an unknown command — that is
-expected.
-
 ## Install (dry run)
 
 Everything below is printed for review, nothing is run by a script: copy each
@@ -63,9 +59,59 @@ cp visum.socket visum.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now visum.socket
 
-# 4. First connection starts the sandboxed daemon.
+# 4. The first client call on the socket starts the sandboxed daemon.
 systemctl status visum.socket visum.service
 ```
+
+## Set up and sign in, as `visum`
+
+Every command that configures Visum runs as the `visum` user **with the same
+variables as the service**. Without them it uses the default paths under that
+user's home, and the tokens land in another database than the daemon's.
+
+```sh
+sudo -u visum env HOME=/var/lib/visum ASSISTANT_CONF=/etc/visum/assistant.ini ASSISTANT_DB=/var/lib/visum/assistant.db ASSISTANT_PIECES=/var/lib/visum/pieces visum connection --settings
+sudo -u visum env HOME=/var/lib/visum ASSISTANT_CONF=/etc/visum/assistant.ini ASSISTANT_DB=/var/lib/visum/assistant.db ASSISTANT_PIECES=/var/lib/visum/pieces visum connection
+```
+
+Use the same prefix for `collection seed`, `collect`, `state`, and so on. The
+tokens then go to `/var/lib/visum/assistant.db`.
+
+## Schedule collection, backup and health
+
+The daemon only answers requests: it schedules nothing. The user units of
+`../linux-systemd/` can be turned into system units running as `visum`. As
+root, from this directory:
+
+```sh
+for f in ../linux-systemd/assistant-*.service; do
+  sed -e 's|%h/.local/bin/visum|/usr/local/bin/visum|' \
+      -e 's|^\[Service\]$|[Service]\nUser=visum\nGroup=visum\nUMask=0077\nEnvironment=HOME=/var/lib/visum ASSISTANT_CONF=/etc/visum/assistant.ini ASSISTANT_DB=/var/lib/visum/assistant.db ASSISTANT_PIECES=/var/lib/visum/pieces|' \
+      "$f" > "/etc/systemd/system/$(basename "$f")"
+done
+cp ../linux-systemd/assistant-*.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer assistant-sante.timer
+```
+
+These system timers need no `loginctl enable-linger`. Alternatively,
+`visum watch` (same user, same variables) collects in the foreground, but runs
+neither the backup nor the health check.
+
+## Wake-ups
+
+`detach = 1` does not work here: from a service, Visum starts a detached
+command through `systemd-run --user`, and a system account without a login
+session has no user manager, so the wake-up is recorded as failed. Use one of:
+
+- `mode = none`: the agent user reads the open wake-ups on its own schedule
+  (`visum wakeup list` through the socket);
+- `mode = command` **without** `detach`: a short relay that tells a dedicated
+  launcher of the agent user, and returns within `delai_s`;
+- `mode = bridge`: your own adapter.
+
+A wake command or bridge runs as `visum`, with access to the database and the
+tokens: never start the agent itself from it. Give it an absolute path.
 
 ## Verify the isolation
 

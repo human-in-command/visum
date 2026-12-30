@@ -53,6 +53,8 @@ l'activation est la bascule, décidée avec le titulaire.
 `deploy/linux-systemd/installer.sh` copie les unités user, puis
 `systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer assistant-sante.timer`.
 
+Les minuteries utilisateur s'arrêtent à la fermeture de la dernière session. Sur un serveur sans session ouverte en permanence, lancez `loginctl enable-linger <utilisateur>` (l'installateur ne fait qu'afficher cette note). La minuterie de sauvegarde est en `Persistent=true` : une sauvegarde manquée pendant que le poste était éteint part au démarrage suivant.
+
 Le signal d'absence de collecte (`assistant-sante.timer`, toutes les 15 min, `Persistent=true`) lance `visum health --notify`.
 Les unités de collecte et de Teams le désignent par `OnFailure=` : après une passe en échec, la vérification part tout de
 suite, et n'alerte que si un verdict est dégradé.
@@ -104,7 +106,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\installer.ps1
 Il :
 1. trouve `visum.exe` (`-Visum C:\…\visum.exe`, `VISUM_BIN`, le chemin par défaut, puis le `PATH`) ;
 2. crée `%APPDATA%\assistant`, `%APPDATA%\m365`, `%LOCALAPPDATA%\assistant`, `%LOCALAPPDATA%\m365` et y pose l'ACL ;
-3. crée, **désactivées**, les tâches du dossier `\Assistant\` du Planificateur :
+3. crée, **désactivées** quand elles sont nouvelles, les tâches du dossier `\Assistant\` du Planificateur :
 
 | Tâche | Commande | Période | Durée au plus |
 |---|---|---|---|
@@ -120,7 +122,7 @@ Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte     # idem teams
 Disable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte
 ```
 
-L'installateur est rejouable : il repose l'ACL et recrée les tâches, désactivées.
+L'installateur est rejouable : il repose l'ACL et recrée les tâches. Une tâche activée le reste, une tâche nouvelle ou désactivée reste désactivée ; une action personnalisée (script intermédiaire) est remplacée, avec un avertissement.
 
 ## Se connecter à Microsoft 365
 
@@ -177,5 +179,6 @@ Le développement et la CI tournent sous Linux (tests purs avec systèmes simul�
   - le verrou de fichier entre deux passes (une deuxième `collect --teams` lancée pendant la première doit rendre
     « une autre collecte Teams est en cours ») et le verrou bloquant du renouvellement du jeton ;
   - les accents à la console et les tâches planifiées ;
+  - la réexécution d'`icacls /inheritance:r /grant:r "*<SID>:(OI)(CI)F" /T` sur des fichiers déjà présents (ils doivent rester lisibles et modifiables par le titulaire) ;
   - `visum search install` ;
 - **les deux** : `visum connection` contre Microsoft (testé avec un faux client HTTP seulement).

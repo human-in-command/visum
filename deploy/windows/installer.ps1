@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Visum, Windows: folders, ACLs reserved to the current user, scheduled tasks DISABLED, running the standalone visum.exe.
+  Visum, Windows: folders, ACLs reserved to the current user, scheduled tasks (new ones DISABLED) running the standalone visum.exe.
 
 .DESCRIPTION
   1. Finds the standalone `visum.exe` (no Python needed): -Visum, then $env:VISUM_BIN, then
@@ -8,16 +8,18 @@
   2. Creates the configuration folders (%APPDATA%\assistant, %APPDATA%\m365) and state folders (%LOCALAPPDATA%\assistant,
      %LOCALAPPDATA%\m365) and sets an ACL reserved to the current user: inheritance removed, full control for that user
      only, inherited by everything created inside (chmod protects nothing on Windows). `visum state` reports a missing ACL.
-  3. Creates, DISABLED, the tasks of the \Assistant\ Task Scheduler folder, like the systemd units on Linux:
+  3. Creates the tasks of the \Assistant\ Task Scheduler folder, new ones DISABLED, like the systemd units on Linux:
        collecte    every 5 min      visum.exe collect --quiet
        teams       every minute     visum.exe collect --teams --quiet
        sauvegarde  daily at 12:30   visum.exe backup (caught up if the machine was off)
        sante       every 15 min     visum.exe health --notify (the dead-man's switch: alerts when collection stopped)
      Collection runs day and night; the working-hours window (weekdays 08:00-20:00, local time) only decides wake-ups, in the code. Tasks run only while the user is
      signed in. visum.exe is a console program: a console window may flash at each run.
-  ENABLES NOTHING: enabling is a switch decided with the owner. Then:
+  ENABLES NOTHING that was not already enabled: enabling is a switch decided with the owner. Then:
        Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte   (then teams, sauvegarde, sante)
-  Re-runnable: existing folders keep their content, tasks are recreated (disabled).
+  Re-runnable: existing folders keep their content; tasks are recreated, an enabled one stays enabled, a new or
+  disabled one stays DISABLED. A customised action (a wrapper script setting VISUM_CLIENT_KEY, for instance) is
+  replaced, with a warning: set it again on the task afterwards.
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\installer.ps1 -Visum C:\path\to\visum.exe
@@ -62,7 +64,7 @@ foreach ($d in $dossiers) {
     Write-Host "folder protected: $d"
 }
 
-# ------------------------------------------------------------------ 3. Scheduled tasks (disabled)
+# ------------------------------------------------------------------ 3. Scheduled tasks (new ones disabled)
 $chemin = "\Assistant\"
 $compte = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name     # DOMAIN\name, AzureAD\name included
 $principal = New-ScheduledTaskPrincipal -UserId $compte -LogonType Interactive -RunLevel Limited
@@ -84,7 +86,17 @@ $taches = @(
 foreach ($t in $taches) {
     $action = New-ScheduledTaskAction -Execute $Visum -Argument $t.Args
     $rattraper = [bool]$t.Rattraper
-    $reglages = New-ScheduledTaskSettingsSet -Disable -MultipleInstances IgnoreNew `
+    # re-run: only a task that exists and is enabled stays enabled
+    $existante = Get-ScheduledTask -TaskPath $chemin -TaskName $t.Nom -ErrorAction SilentlyContinue
+    $desactiver = -not ($existante -and $existante.Settings.Enabled)
+    if ($existante) {
+        $ancienne = @($existante.Actions)
+        if ($ancienne.Count -ne 1 -or $ancienne[0].Execute -ne $Visum -or $ancienne[0].Arguments -ne $t.Args) {
+            $avant = ($ancienne | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join "; "
+            Write-Warning ("task {0}{1}: its action is replaced (was: {2}); a wrapper script (VISUM_CLIENT_KEY) must be set again." -f $chemin, $t.Nom, $avant)
+        }
+    }
+    $reglages = New-ScheduledTaskSettingsSet -Disable:$desactiver -MultipleInstances IgnoreNew `
         -ExecutionTimeLimit (New-TimeSpan -Minutes $t.Limite) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
         -StartWhenAvailable:$rattraper -Priority 7
     Register-ScheduledTask -TaskPath $chemin -TaskName $t.Nom -Action $action -Trigger $t.Declencheur `
@@ -95,4 +107,4 @@ foreach ($t in $taches) {
 
 Write-Host ""
 Write-Host "visum: $Visum"
-Write-Host "Tasks created and DISABLED; nothing is enabled. Enable: Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte (then teams, sauvegarde, sante)"
+Write-Host "Tasks registered; new ones are DISABLED, enabled ones stay enabled. Enable: Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte (then teams, sauvegarde, sante)"

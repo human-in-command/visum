@@ -39,6 +39,7 @@ detach = 1
 
 - À chaque réveil, Visum exécute `commande_reveil` avec la ligne de réveil (« réveil N : motif », 200 caractères au plus) en **dernier argument**.
 - La commande est découpée comme un shell mais lancée **sans shell** (`shell=False`) : pas de `|`, `&&`, `$VAR`. Pour plus, pointez vers un petit script. La clé garde son nom français : `command` et `wake_command` ne sont pas lus.
+- **Donnez un chemin absolu** pour le programme (`/home/vous/.local/bin/my-agent -p`), et dans vos scripts : sous `launchd` et `systemd`, les passes planifiées tournent avec un `PATH` minimal. `visum wakeup test` lancé d'un terminal utilise le `PATH` du terminal et ne le montre donc pas.
 - Exemples :
   - une CLI d'agent (`claude -p`, `cursor-agent -p`, etc.) qui lit `AGENTS.md` puis lance `visum wakeup show N --json` ;
   - une simple notification du système (macOS `terminal-notifier`, Linux `notify-send`, script PowerShell de toast).

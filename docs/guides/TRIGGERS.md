@@ -38,6 +38,7 @@ detach = 1
 
 - On each wake-up, Visum executes `commande_reveil` with the wake line (`wakeup N: reason`, ≤ 200 chars) as the **final argument**.
 - Parsed with `shlex.split` and launched with **`shell=False`** (no shell injection, no `|`/`&&`; wrap complex logic in a small script). The key keeps its French name: `command` and `wake_command` are not read.
+- **Use an absolute path** for the program (`/home/you/.local/bin/my-agent -p`), and inside your scripts: under `launchd` and `systemd` the scheduled passes run with a minimal `PATH`. `visum wakeup test` from a terminal uses the terminal's `PATH`, so it does not show this.
 - Examples:
   - invoke a headless CLI agent (`claude -p`, `cursor-agent -p`, etc.) that reads `AGENTS.md` and runs `visum wakeup show N --json`;
   - send a desktop notification (macOS `terminal-notifier`, Linux `notify-send`, Windows PowerShell toast).

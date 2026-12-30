@@ -2,9 +2,10 @@
 Description=Visum: daily database backup at 01:30 UTC
 
 [Timer]
-# Pick a time before your machine's own backup so that it carries this copy.
+# Pick a time before your machine's own backup so that it carries this copy. Persistent=true runs a missed backup at the next start
+# (machine powered off overnight).
 OnCalendar=*-*-* 01:30:00 UTC
-Persistent=false
+Persistent=true
 AccuracySec=1s
 
 [Install]

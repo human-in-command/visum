@@ -81,6 +81,7 @@ La langue par défaut est l'anglais (posez `VISUM_LANG=fr` ou `[general] langue 
     -v ~/.local/state/visum:/data \
     ghcr.io/human-in-command/visum:latest --help
   ```
+  Le conteneur écrit dans ces dossiers avec l'uid `1000`. Sous Linux, si votre uid n'est pas `1000` (`id -u`), donnez les dossiers à l'uid `1000` (`sudo chown -R 1000:1000 ~/.config/visum ~/.local/state/visum`), ou lancez le conteneur sous votre identité avec `--user "$(id -u):$(id -g)"`.
 - **Depuis les sources** (Go 1.24+ et `git`) :
   ```bash
   git clone https://github.com/human-in-command/visum.git
@@ -149,6 +150,7 @@ commande_reveil = my-agent -p
 detach = 1
 ```
 
+- Donnez le programme de `commande_reveil` en **chemin absolu** (`/home/vous/.local/bin/my-agent -p`) : sous `launchd` et `systemd`, les passes planifiées tournent avec un `PATH` minimal.
 - `detach = 1` : Visum lance la commande sans l'attendre, une seule à la fois. Détails dans `visum help wake` ; essayez le chemin avec `visum wakeup test --dry-run`, puis `visum wakeup test`.
 - Les autres modes, et les raisons de cet ordre : voir `DECLENCHEMENT.md`. Seul un compte Microsoft 365 a le chat Teams avec soi-même (`mode = notes`, avec `chats_notes = 48:notes`) ; `mode = none` ne réveille rien et laisse les réveils à lire à la demande.
 - Aucune section `[bridge]` n'est nécessaire hors du mode `bridge`.
@@ -212,9 +214,9 @@ le code ; deux passes ne se chevauchent jamais. **Aucun installateur n'active ri
 L'installateur peut aussi se lancer avant le point 3 : il crée et protège les dossiers ; rejoué après, il les reprotège,
 contenu compris.
 
-- **Linux** (unités utilisateur systemd) : `sh deploy/linux-systemd/installer.sh` copie les unités dans `~/.config/systemd/user/` et n'active rien. Les unités lancent `~/.local/bin/visum` : placez le binaire là d'abord. Activation, une fois le titulaire d'accord : `systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer assistant-sante.timer` ; vérification : `systemctl --user list-timers`. La minuterie de santé lance `visum health --notify` toutes les 15 minutes.
+- **Linux** (unités utilisateur systemd) : `sh deploy/linux-systemd/installer.sh` copie les unités dans `~/.config/systemd/user/` et n'active rien. Les unités lancent `~/.local/bin/visum` : placez le binaire là d'abord. Activation, une fois le titulaire d'accord : `systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer assistant-sante.timer` ; vérification : `systemctl --user list-timers`. La minuterie de santé lance `visum health --notify` toutes les 15 minutes. Sur un serveur sans session ouverte en permanence, les minuteries utilisateur s'arrêtent à la déconnexion : **→ demander au titulaire**, puis `loginctl enable-linger <utilisateur>`.
 - **Mac** : `sh deploy/macos/installer.sh` (ou `VISUM_BIN=/chemin/visum sh deploy/macos/installer.sh`)
-  - retient le premier `visum` exécutable parmi `~/.local/bin/visum`, `/usr/local/bin/visum`, `/opt/homebrew/bin/visum` et le `PATH` ;
+  - retient le premier `visum` exécutable parmi `~/.local/bin/visum`, `/usr/local/bin/visum`, `/opt/homebrew/bin/visum` et le `PATH` ; refuse un chemin relatif (`VISUM_BIN` doit commencer par `/`) ;
   - crée `~/.config/assistant`, `~/.config/m365`, `~/.local/state/assistant/journaux` et `~/.local/state/m365` (droits 700) ;
   - copie dans `~/Library/LaunchAgents/` quatre agents (`local.assistant.collecte`, `local.assistant.teams`,
     `local.assistant.sauvegarde`, chaque jour à 12h30, et `local.assistant.sante`, le contrôle de santé, toutes les 15 minutes), qui lancent le binaire retenu ;
@@ -226,10 +228,10 @@ contenu compris.
   - trouve `visum.exe` (`-Visum`, `VISUM_BIN`, `%LOCALAPPDATA%\visum\visum.exe`, puis le `PATH`) ;
   - crée `%APPDATA%\assistant`, `%APPDATA%\m365`, `%LOCALAPPDATA%\assistant`, `%LOCALAPPDATA%\m365` et y pose une ACL
     réservée au titulaire ;
-  - crée, **désactivées**, les tâches `\Assistant\collecte`, `\Assistant\teams`, `\Assistant\sauvegarde` (12h30) et `\Assistant\sante` (contrôle de santé, toutes les 15 minutes) ;
+  - crée, **désactivées** quand elles sont nouvelles, les tâches `\Assistant\collecte`, `\Assistant\teams`, `\Assistant\sauvegarde` (12h30) et `\Assistant\sante` (contrôle de santé, toutes les 15 minutes) ;
     elles lancent `visum.exe …` (une fenêtre de console peut clignoter), session ouverte seulement ;
   - activer : `Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte` (idem `teams`, `sauvegarde`, `sante`) ;
-  - rejouable : il repose l'ACL et recrée les tâches, désactivées.
+  - rejouable : il repose l'ACL et recrée les tâches ; une tâche activée le reste, une tâche nouvelle ou désactivée reste désactivée ; une action personnalisée (script intermédiaire) est remplacée, avec un avertissement.
 - Arrêter (seul si le titulaire le demande ou en cas de problème, en le lui disant) : `launchctl bootout gui/$(id -u)/local.assistant.collecte` (idem les autres) ou
   `Disable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte`. `visum auto suspend` coupe en plus toute
   écriture automatique.
@@ -239,8 +241,8 @@ contenu compris.
 | Quoi | Linux et Mac | Windows |
 |---|---|---|
 | Configuration | `~/.config/assistant/` | `%APPDATA%\assistant\` |
-| Application Microsoft, jeton | `~/.config/m365/` | `%APPDATA%\m365\` |
-| Base, pièces, sauvegardes, journaux | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` |
+| Anciens fichiers Microsoft 365 (`app.env`, `token.json`), versés dans la base à la première commande | `~/.config/m365/` | `%APPDATA%\m365\` |
+| Base (réglages de l'application et jetons compris), pièces, sauvegardes, journaux | `~/.local/state/assistant/` | `%LOCALAPPDATA%\assistant\` |
 | Journal des écritures (`ecritures.log`) | à côté de la base (dans son dossier), ou `~/.local/state/m365/` si la base est celle par défaut | à côté de la base (dans son dossier), ou `%LOCALAPPDATA%\m365\` si la base est celle par défaut |
 | Journaux de la planification | Mac : `~/.local/state/assistant/journaux/` ; Linux : `journalctl --user -u assistant-collecte` (idem pour les autres unités) | aucun (`visum state`, `visum collection state`) |
 | Recherche sémantique (ONNX Runtime, modèle) | `~/.local/share/assistant/` | `.local\share\assistant\` du profil utilisateur |
@@ -420,6 +422,14 @@ Les modèles durcis sont dans [deploy/linux-systemd-separate-user/](../../deploy
 
 Pointe l'agent sur le socket : `VISUM_SOCKET=/run/visum/visum.sock` (ou l'option globale `visum --socket /run/visum/visum.sock state`). Chaque appel est transmis entier et tourne sous l'utilisateur Visum ; le code de sortie revient tel quel.
 
+« En tant qu'utilisateur Visum » veut dire avec les variables du service, sinon les jetons vont dans une autre base que celle du démon :
+
+```sh
+sudo -u visum env HOME=/var/lib/visum ASSISTANT_CONF=/etc/visum/assistant.ini ASSISTANT_DB=/var/lib/visum/assistant.db ASSISTANT_PIECES=/var/lib/visum/pieces visum connection
+```
+
+L'installateur de l'étape 6 ne s'applique pas ici. Planifiez la collecte, la sauvegarde et le contrôle de santé par des unités **système** avec `User=visum` et les mêmes variables, comme le montre le [README](../../deploy/linux-systemd-separate-user/README.md#schedule-collection-backup-and-health). `detach = 1` ne marche pas dans ces unités (il demande `systemd-run --user`, et un compte système n'a pas de session utilisateur) : utilisez `mode = none`, une `command` sans `detach` servant de court relais vers un lanceur dédié, ou un pont. Voir [Wake-ups](../../deploy/linux-systemd-separate-user/README.md#wake-ups).
+
 ### macOS (LaunchDaemon)
 
 Visum n'a pas d'activation de socket par launchd : le démon crée son propre socket. Un LaunchDaemon lance `visum serve` sous l'utilisateur Visum :
@@ -540,6 +550,9 @@ Votre base, votre configuration et vos jetons vivent hors du programme, dans vot
 **Depuis une installation `0.x`** : votre base, vos réglages et vos jetons sont repris. Lancez `visum backup`, retirez l'ancien paquet (ou l'ancien lien vers un clone) avec l'outil qui l'avait installé, installez le binaire, vérifiez que `visum --version` répond bien depuis lui, lancez `visum state`, puis relancez l'installateur de l'étape 6 pour que les planificateurs pointent sur le binaire. Si la recherche sémantique était installée, relancez `visum search install` ; l'ancien dossier `~/.local/share/assistant/venv` peut être supprimé.
 
 Visum ne cherche jamais de mise à jour de lui-même (aucun appel réseau que vous n'avez pas demandé) : suivez les releases du dépôt sur GitHub pour être prévenu. Lisez les notes des [releases GitHub](https://github.com/human-in-command/visum/releases) : elles listent les changements de la ligne de commande et les ruptures. Si les modèles des planificateurs ont changé, relance l'installateur de l'étape 6 : **→ demander au titulaire** d'abord, comme à la première installation.
+
+- **macOS** : l'installateur réécrit les plists, donc les `EnvironmentVariables` ajoutées à la main (`VISUM_CLIENT_KEY` par exemple) sont perdues : notez-les avant, remettez-les après. Un agent chargé garde son ancienne définition tant qu'il n'est pas rechargé : `launchctl bootout gui/$(id -u) <plist>`, puis `launchctl bootstrap gui/$(id -u) <plist>`.
+- **Windows** : les tâches activées le restent, mais l'action de chaque tâche est réécrite pour lancer `visum.exe` directement. Si une tâche lançait un script intermédiaire (pour poser `VISUM_CLIENT_KEY`), remettez cette action.
 
 ## Après l'installation
 

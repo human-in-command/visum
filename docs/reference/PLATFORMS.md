@@ -43,6 +43,8 @@ Schedulers run `collect` every 5 minutes, `collect --teams` every minute, `backu
 systemctl --user enable --now assistant-collecte.timer assistant-teams.timer assistant-sauvegarde.timer assistant-sante.timer
 ```
 
+User timers stop when the last session closes. On a server without a permanently open session, run `loginctl enable-linger <user>` (the installer only prints this note). The backup timer is `Persistent=true`: a backup missed while the machine was off runs at the next start.
+
 The health check (`assistant-sante.timer`, every 15 min, `Persistent=true`) runs `visum health --notify`. The collection and Teams services name it in `OnFailure=`, so the check runs at once after a failed pass; it alerts only if a verdict is degraded. The installer copies the units and enables nothing, as for the others.
 
 Inspect and stop:
@@ -90,7 +92,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\installer.ps1
 It:
 1. finds `visum.exe` (`-Visum C:\…\visum.exe`, `VISUM_BIN`, the default path, then `PATH`);
 2. creates `%APPDATA%\assistant`, `%APPDATA%\m365`, `%LOCALAPPDATA%\assistant`, `%LOCALAPPDATA%\m365` and applies the ACL;
-3. creates, **disabled**, the tasks under `\Assistant\` in Task Scheduler:
+3. creates, **disabled** when new, the tasks under `\Assistant\` in Task Scheduler:
 
 | Task | Command | Interval | Max duration |
 |---|---|---|---|
@@ -106,7 +108,7 @@ Enable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte     # same for t
 Disable-ScheduledTask -TaskPath '\Assistant\' -TaskName collecte
 ```
 
-The installer is idempotent: re-running it reapplies ACLs and recreates the tasks in disabled state.
+The installer is re-runnable: it reapplies ACLs and recreates the tasks. An enabled task stays enabled, a new or disabled one stays disabled; a customised action (wrapper script) is replaced, with a warning.
 
 ## Connecting to Microsoft 365
 
@@ -147,5 +149,6 @@ Development and CI run on Linux (pure unit tests with simulated systems). The re
   - SID-based ACL creation and read-back in `visum state` (`icacls` output under OEM code page, `AzureAD\name` accounts);
   - file locking across concurrent passes (`collect --teams` concurrency and blocking lock during token refresh);
   - accented characters in the console, and the scheduled tasks;
+  - re-running `icacls /inheritance:r /grant:r "*<SID>:(OI)(CI)F" /T` over files already present (they must stay readable and writable by the account holder);
   - `visum search install`.
 - **Both**: live `visum connection` against Microsoft (tested with a fake HTTP client).
