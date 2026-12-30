@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/human-in-command/visum/internal/core"
 
@@ -124,8 +125,13 @@ func splitRouterCommand(text, key string) ([]string, error) {
 
 func (r *CommandRouter) Name() string { return r.name }
 
+func cleanRouterQuery(query string) string {
+	return strings.TrimSpace(strings.TrimLeftFunc(query, func(r rune) bool { return r == '-' || unicode.IsSpace(r) }))
+}
+
 // No shell quoting is involved anywhere.
 func WithQuery(argv []string, query string) []string {
+	query = cleanRouterQuery(query)
 	out := make([]string, len(argv))
 	replaced := false
 	for i, arg := range argv {
@@ -193,7 +199,12 @@ func (r *CommandRouter) WhoHandles(ctx context.Context, request core.RoutingRequ
 		return core.ExternalOutcome{}, &core.AppError{Code: codeExternal,
 			Reason: fmt.Sprintf("router “%s”: [routage] commande is not set", r.name)}
 	}
-	queries := core.RoutingQueries(request)
+	var queries []string
+	for _, query := range core.RoutingQueries(request) {
+		if cleaned := cleanRouterQuery(query); cleaned != "" {
+			queries = append(queries, cleaned)
+		}
+	}
 	if len(queries) == 0 {
 		return core.ExternalOutcome{}, &core.AppError{Code: codeExternal,
 			Reason: fmt.Sprintf("router “%s”: nothing to ask (no topic label, message subject, text or topic of the person)", r.name)}

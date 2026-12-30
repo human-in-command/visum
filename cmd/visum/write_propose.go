@@ -78,7 +78,7 @@ func (r *proposeRun) execute(ctx context.Context, messageID int64) int {
 		}
 		return r.failStore(err)
 	}
-	raw, err := readMailTextArg(r.v, tr)
+	raw, err := readMailTextArg(r.v, r.native)
 	if err != nil {
 		return r.fail(err)
 	}
@@ -107,7 +107,7 @@ func (r *proposeRun) execute(ctx context.Context, messageID int64) int {
 
 func (r *proposeRun) executePerson(ctx context.Context) int {
 	tr := r.native.rt.tr
-	raw, err := readMailTextArg(r.v, tr)
+	raw, err := readMailTextArg(r.v, r.native)
 	if err != nil {
 		return r.fail(err)
 	}

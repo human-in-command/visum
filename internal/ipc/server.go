@@ -20,6 +20,11 @@ const (
 	panicExit     = 1
 )
 
+var (
+	maxConcurrentRequests = 32
+	writeFrameTimeout     = 30 * time.Second
+)
+
 var errResponseClosed = errors.New("ipc: the response is already closed")
 
 // It closes l. Any other failure to accept is returned.
@@ -28,6 +33,7 @@ func Serve(ctx context.Context, l net.Listener, run Runner) error {
 	defer running.Wait()
 	stop := context.AfterFunc(ctx, func() { _ = l.Close() })
 	defer stop()
+	slots := make(chan struct{}, maxConcurrentRequests)
 	for {
 		conn, err := l.Accept()
 		if err != nil {
@@ -37,9 +43,16 @@ func Serve(ctx context.Context, l net.Listener, run Runner) error {
 			_ = l.Close()
 			return fmt.Errorf("ipc: accept: %w", err)
 		}
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+			_ = conn.Close()
+			return nil
+		}
 		running.Add(1)
 		go func() {
 			defer running.Done()
+			defer func() { <-slots }()
 			serveConn(ctx, conn, run)
 		}()
 	}
@@ -51,13 +64,13 @@ func serveConn(ctx context.Context, conn net.Conn, run Runner) {
 	if err := conn.SetReadDeadline(time.Now().Add(requestTimeout)); err != nil {
 		return
 	}
+	response := &response{ctx: ctx, conn: conn}
 	stop := context.AfterFunc(ctx, func() {
 		_ = conn.SetReadDeadline(time.Now())
-		_ = conn.SetWriteDeadline(time.Now().Add(shutdownGrace))
+		response.hasten()
 	})
 	defer stop()
 
-	response := &response{conn: conn}
 	req, err := readRequest(conn)
 	if err != nil {
 		response.refuse(err)
@@ -93,8 +106,53 @@ func runRequest(ctx context.Context, run Runner, req Request, stdout, stderr io.
 // Nothing follows the last frame of an answer.
 type response struct {
 	mu     sync.Mutex
-	conn   io.Writer
+	ctx    context.Context
+	conn   deadlineWriter
 	closed bool
+
+	deadlineMu sync.Mutex
+	deadline   time.Time
+	stopBy     time.Time
+}
+
+type deadlineWriter interface {
+	io.Writer
+	SetWriteDeadline(time.Time) error
+}
+
+func (r *response) arm() error {
+	r.deadlineMu.Lock()
+	defer r.deadlineMu.Unlock()
+	r.deadline = time.Now().Add(writeFrameTimeout)
+	if r.ctx.Err() != nil {
+		r.deadline = earlier(r.deadline, r.stopLimit())
+	}
+	return r.conn.SetWriteDeadline(r.deadline)
+}
+
+func (r *response) hasten() {
+	r.deadlineMu.Lock()
+	defer r.deadlineMu.Unlock()
+	if r.deadline.IsZero() {
+		r.deadline = r.stopLimit()
+	} else {
+		r.deadline = earlier(r.deadline, r.stopLimit())
+	}
+	_ = r.conn.SetWriteDeadline(r.deadline)
+}
+
+func (r *response) stopLimit() time.Time {
+	if r.stopBy.IsZero() {
+		r.stopBy = time.Now().Add(shutdownGrace)
+	}
+	return r.stopBy
+}
+
+func earlier(a, b time.Time) time.Time {
+	if b.Before(a) {
+		return b
+	}
+	return a
 }
 
 func (r *response) send(f Frame, last bool) error {
@@ -107,7 +165,9 @@ func (r *response) send(f Frame, last bool) error {
 	if r.closed {
 		return errResponseClosed
 	}
-	_, err = r.conn.Write(data)
+	if err = r.arm(); err == nil {
+		_, err = r.conn.Write(data)
+	}
 	// A failed write may leave half a frame on the wire: nothing more can be sent after it.
 	r.closed = last || err != nil
 	return err

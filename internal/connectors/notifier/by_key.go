@@ -52,7 +52,7 @@ func WithKeys(main core.WakeupNotifier, conf core.Config, commands []core.KeyWak
 		if c.Detach {
 			out.Keys[c.KeyID] = &DetachedNotifier{Conf: own, Host: hostOf(c.KeyID), Tr: tr}
 		} else {
-			out.Keys[c.KeyID] = &CommandNotifier{Conf: own, Run: run, Tr: tr}
+			out.Keys[c.KeyID] = &CommandNotifier{Conf: own, Run: run, Tr: tr, StripClientEnv: true}
 		}
 	}
 	return out

@@ -153,3 +153,77 @@ func wordRuns(text string) []string {
 	flush()
 	return out
 }
+
+func MessageSearchExcerpt(body, query string) string {
+	masked := CleanSearchText(MaskSecrets(body))
+	if masked == "" {
+		return ""
+	}
+	runes := []rune(masked)
+	start, end, ok := findExcerptTerm(runes, wordRuns(query))
+	if !ok {
+		return PreviewText(masked, 120)
+	}
+	const before = 40
+	const after = 60
+	winStart := max(0, start-before)
+	winEnd := min(len(runes), end+after)
+	var out strings.Builder
+	if winStart > 0 {
+		out.WriteString("…")
+	}
+	out.WriteString(string(runes[winStart:start]))
+	out.WriteByte('[')
+	out.WriteString(string(runes[start:end]))
+	out.WriteByte(']')
+	out.WriteString(string(runes[end:winEnd]))
+	if winEnd < len(runes) {
+		out.WriteString("…")
+	}
+	return out.String()
+}
+
+func findExcerptTerm(bodyRunes []rune, terms []string) (int, int, bool) {
+	if len(terms) == 0 {
+		return 0, 0, false
+	}
+	lowerBody := make([]rune, len(bodyRunes))
+	for i, r := range bodyRunes {
+		lowerBody[i] = unicode.ToLower(r)
+	}
+	bestStart, bestEnd := -1, -1
+	for _, term := range terms {
+		termRunes := []rune(term)
+		if len(termRunes) == 0 || len(termRunes) > len(lowerBody) {
+			continue
+		}
+		for i, r := range termRunes {
+			termRunes[i] = unicode.ToLower(r)
+		}
+		pos := indexRuneSlice(lowerBody, termRunes)
+		if pos >= 0 && (bestStart < 0 || pos < bestStart || (pos == bestStart && pos+len(termRunes) > bestEnd)) {
+			bestStart = pos
+			bestEnd = pos + len(termRunes)
+		}
+	}
+	if bestStart < 0 {
+		return 0, 0, false
+	}
+	return bestStart, bestEnd, true
+}
+
+func indexRuneSlice(haystack, needle []rune) int {
+	for i := 0; i+len(needle) <= len(haystack); i++ {
+		matched := true
+		for j, nr := range needle {
+			if haystack[i+j] != nr {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			return i
+		}
+	}
+	return -1
+}

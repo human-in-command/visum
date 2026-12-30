@@ -46,12 +46,20 @@ type ApprovalCheck struct {
 // A message of another channel is not found; a bridge answering for one channel may leave the channel out (as in Python).
 // An expected author that is not configured verifies nobody.
 func VerifyBridgeApproval(msg *BridgeMessage, expectedChannel, expectedAuthor string) ApprovalCheck {
+	return VerifyBridgeApprovalStrict(msg, expectedChannel, expectedAuthor, false)
+}
+
+func VerifyBridgeApprovalStrict(msg *BridgeMessage, expectedChannel, expectedAuthor string,
+	requireChannel bool) ApprovalCheck {
 	if msg == nil {
 		return ApprovalCheck{Status: ApprovalStatusNotFound}
 	}
 	channel := msg.Channel
 	if channel == nil {
 		channel = msg.ThreadID
+	}
+	if channel == nil && requireChannel {
+		return ApprovalCheck{Status: ApprovalStatusNotFound}
 	}
 	if channel != nil && strings.TrimFunc(*channel, searchSpace) != strings.TrimFunc(expectedChannel, searchSpace) {
 		return ApprovalCheck{Status: ApprovalStatusNotFound}

@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -377,8 +376,7 @@ func (r *preflightOpenRun) checkInlineImages() (int, bool) {
 	if done {
 		return code, true
 	}
-	home, _ := os.UserHomeDir()
-	images, refusals := inspectInlineImages(inlineVals, mailForbiddenExtensions(r.native.conf), home, tr)
+	images, refusals := inspectInlineImages(inlineVals, mailForbiddenExtensions(r.native.conf), attachScopeOf(r.native), tr)
 	if len(images) > 0 && (caps.PlainTextOnly || !caps.ChatImages) {
 		refusals = append(refusals, core.ChatInlineUnsupportedRefusal(cmp.Or(caps.Label, caps.Source), tr))
 	}

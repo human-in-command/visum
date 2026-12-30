@@ -123,6 +123,17 @@ func mandateStateOf(native nativeRead, id int64) (string, error) {
 	return state, err
 }
 
+func mandateWriteError(native nativeRead, id int64, err error, stateError func(current string) error) error {
+	var conflict *store.MandateStateConflictError
+	if errors.As(err, &conflict) {
+		return stateError(conflict.Current)
+	}
+	if errors.Is(err, store.ErrMandateNotFound) {
+		return core.MandateNotFoundError(id, native.rt.tr)
+	}
+	return err
+}
+
 func decideMandate(native nativeRead, v *leafValues, internal string, from []string, to, defaultReasonKey string,
 	wantJSON bool, stdout, stderr io.Writer) int {
 	id := v.posInt(0)
@@ -142,10 +153,12 @@ func decideMandate(native nativeRead, v *leafValues, internal string, from []str
 	if reason == "" {
 		reason = native.rt.tr.T(defaultReasonKey)
 	}
-	outside, err := native.db.MandateDecide(context.Background(), id, to, reason, v.globals.actor, approval,
+	outside, err := native.db.MandateDecide(context.Background(), id, from, to, reason, v.globals.actor, approval,
 		nowISO(native))
 	if err != nil {
-		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+		return writeAppFailure(native, internal, mandateWriteError(native, id, err, func(current string) error {
+			return core.MandateStateError(id, current, from, native.rt.tr)
+		}), wantJSON, stdout, stderr)
 	}
 	return mandateAnswer(native, internal, id, nil, notesWarning(native, id, approval, outside),
 		wantJSON, stdout, stderr)
@@ -192,7 +205,9 @@ func mandateReviewVerb(native nativeRead, v *leafValues, internal string, wantJS
 	reason := core.MandateReviewReason(v.text("remarque"), native.rt.tr) //nolint:misspell // internal dest name
 	outside, err := native.db.MandateReview(context.Background(), id, reason, v.globals.actor, approval, nowISO(native))
 	if err != nil {
-		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+		return writeAppFailure(native, internal, mandateWriteError(native, id, err, func(current string) error {
+			return core.MandateReviewStateError(id, current, native.rt.tr)
+		}), wantJSON, stdout, stderr)
 	}
 	return mandateAnswer(native, internal, id, nil, notesWarning(native, id, approval, outside),
 		wantJSON, stdout, stderr)

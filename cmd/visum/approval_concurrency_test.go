@@ -103,7 +103,8 @@ func dateApprovalAfterTheQuestions(t *testing.T) {
 }
 
 func TestMailSendSpendsAnApprovalOnce(t *testing.T) {
-	dir := approvalTestEnv(t)
+	approvalTestEnv(t)
+	dir := t.TempDir()
 	var sends [2][]string
 	for i, name := range []string{"one", "two"} {
 		body := filepath.Join(dir, name+".txt")

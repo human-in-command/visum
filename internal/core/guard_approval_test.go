@@ -143,3 +143,17 @@ func TestNotesAuthor(t *testing.T) {
 		}
 	}
 }
+
+func TestVerifyBridgeApprovalStrict(t *testing.T) {
+	bare := &BridgeMessage{Author: "owner", Content: "ok", CreatedAt: guardNow}
+	if got := VerifyBridgeApprovalStrict(bare, "10", "owner", false).Status; got != ApprovalStatusVerified {
+		t.Errorf("owner thread, no channel told: %s", got)
+	}
+	if got := VerifyBridgeApprovalStrict(bare, "11", "owner", true); got != (ApprovalCheck{Status: ApprovalStatusNotFound}) {
+		t.Errorf("another thread, no channel told: %+v", got)
+	}
+	named := &BridgeMessage{ThreadID: ptr("11"), Author: "owner", Content: "ok", CreatedAt: guardNow}
+	if got := VerifyBridgeApprovalStrict(named, "11", "owner", true).Status; got != ApprovalStatusVerified {
+		t.Errorf("another thread, channel told: %s", got)
+	}
+}

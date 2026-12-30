@@ -142,7 +142,7 @@ func preflightConfirmVerb(native nativeRead, v *leafValues, internal string, wan
 		return run.confirm()
 	}
 	data, err := calendarConfirmation(native, facts, mode, stored, alerts, mandate,
-		func() (string, error) { return readConfirmText(v, native.rt.tr) }, v.text("vu"), v.all("malgre_contenu"))
+		func() (string, error) { return readConfirmText(v, native) }, v.text("vu"), v.all("malgre_contenu"))
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
@@ -160,7 +160,7 @@ func useBoundText(native nativeRead, v *leafValues, internal string, facts store
 	}
 	text := bound.Text
 	if v.has("texte") || v.text("fichier") != "" { //nolint:misspell // internal dest names
-		given, err := readConfirmText(v, native.rt.tr)
+		given, err := readConfirmText(v, native)
 		if err == nil {
 			err = core.BoundTextRefusal(bound.Text, given, native.rt.tr)
 		}

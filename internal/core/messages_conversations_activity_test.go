@@ -292,3 +292,25 @@ func TestMailReadHelpers(t *testing.T) {
 		t.Fatal("the inline mark")
 	}
 }
+
+func TestMessageSearchExcerpt(t *testing.T) {
+	if got := MessageSearchExcerpt("请看飞书API文档", "飞书"); got != "请看[飞书]API文档" {
+		t.Errorf("MessageSearchExcerpt highlight: got %q", got)
+	}
+	if got := MessageSearchExcerpt("请看飞书API文档", "api"); got != "请看飞书[API]文档" {
+		t.Errorf("MessageSearchExcerpt case-insensitive latin: got %q", got)
+	}
+	secretVal := "Tr0ub4" + "dor&3"
+	secretExcerpt := MessageSearchExcerpt("password: "+secretVal+" 明天讨论项目预算", "项目预算")
+	if strings.Contains(secretExcerpt, secretVal) || !strings.Contains(secretExcerpt, SecretMask) || !strings.Contains(secretExcerpt, "[项目预算]") {
+		t.Errorf("MessageSearchExcerpt secret masking: got %q", secretExcerpt)
+	}
+	longBody := strings.Repeat("前", 60) + "项目预算" + strings.Repeat("后", 80)
+	windowed := MessageSearchExcerpt(longBody, "项目预算")
+	if !strings.HasPrefix(windowed, "…") || !strings.HasSuffix(windowed, "…") || !strings.Contains(windowed, "[项目预算]") {
+		t.Errorf("MessageSearchExcerpt windowing: got %q", windowed)
+	}
+	if got := MessageSearchExcerpt("", "预算"); got != "" {
+		t.Errorf("MessageSearchExcerpt empty: got %q", got)
+	}
+}

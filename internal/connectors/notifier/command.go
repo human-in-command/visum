@@ -14,6 +14,7 @@ import (
 
 	"github.com/human-in-command/visum/internal/connectors/bridge"
 	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/platform"
 )
 
 var (
@@ -35,6 +36,24 @@ type CommandNotifier struct {
 	Conf core.Config
 	Run  CommandRunner
 	Tr   *core.Translator
+
+	StripClientEnv bool
+}
+
+func (c *CommandNotifier) runner() CommandRunner {
+	if c.Run != nil {
+		return c.Run
+	}
+	return func(ctx context.Context, argv []string, timeout time.Duration) (CommandResult, error) {
+		return runIn(ctx, c.env(os.Environ()), argv, timeout)
+	}
+}
+
+func (c *CommandNotifier) env(environ []string) []string {
+	if !c.StripClientEnv {
+		return nil
+	}
+	return platform.KeyWakeEnv(environ)
 }
 
 func WakeArgv(conf core.Config, line string, tr *core.Translator) ([]string, error) {
@@ -79,11 +98,7 @@ func (c *CommandNotifier) Try(ctx context.Context, text string) (CommandOutcome,
 	if err != nil {
 		return CommandOutcome{}, err
 	}
-	run := c.Run
-	if run == nil {
-		run = runReal
-	}
-	res, err := run(ctx, argv, time.Duration(seconds)*time.Second)
+	res, err := c.runner()(ctx, argv, time.Duration(seconds)*time.Second)
 	if err != nil {
 		return CommandOutcome{TimedOut: errors.Is(err, ErrCommandTimeout),
 			Detail: c.failure(err, argv[0], seconds)}, nil
@@ -106,10 +121,11 @@ func (c *CommandNotifier) failure(err error, program string, seconds int) string
 	return c.Tr.T("msg.notification.wake_command_not_started", core.StringParam("erreur", err.Error()))
 }
 
-func runReal(ctx context.Context, argv []string, timeout time.Duration) (CommandResult, error) {
+func runIn(ctx context.Context, env, argv []string, timeout time.Duration) (CommandResult, error) {
 	bounded, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(bounded, argv[0], argv[1:]...) // #nosec G204 -- configured by the owner, no shell
+	cmd.Env = env
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	// A child the command leaves behind keeps the pipes open: without a wait delay, Run would wait for it with

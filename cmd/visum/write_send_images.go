@@ -6,7 +6,6 @@ package main
 
 import (
 	"cmp"
-	"os"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -17,13 +16,13 @@ func (r *sendRun) inspectImages(c *sendCheck) []core.Refusal {
 		return nil
 	}
 	tr := r.native.rt.tr
-	home, _ := os.UserHomeDir()
+	scope := attachScopeOf(r.native)
 	forbidden := mailForbiddenExtensions(r.native.conf)
 	options, refusals := core.ParseInlineOptions(values, tr)
 	images := []core.InspectedAttachment{}
 	contents := map[string][]byte{}
 	for _, option := range options {
-		item, content, failed := inspectLocalAttachment(option.Path, forbidden, false, home, tr)
+		item, content, failed := inspectLocalAttachment(option.Path, forbidden, false, scope, tr)
 		if len(failed) == 0 {
 			failed = core.ImageRefusals(option.Name, content, tr)
 		}

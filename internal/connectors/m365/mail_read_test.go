@@ -109,6 +109,22 @@ func TestReadConversationLeavesOutWhatIsNotCollected(t *testing.T) {
 	}
 }
 
+func TestReadConversationReadsEveryPage(t *testing.T) {
+	box := &mailbox{mails: mailNumbers(1, 4)}
+	messages, err := box.open(t).ReadConversation(context.Background(), core.ChatQuery{Ref: "c", Limit: 2})
+	if err != nil || len(messages) != 3 || messages[0].Ref != "m1" || messages[2].Ref != "m3" {
+		t.Errorf("got %+v, %v", messages, err)
+	}
+}
+
+func TestReadConversationFailsPastThePageBound(t *testing.T) {
+	box := &mailbox{mails: mailNumbers(1, maxConversationPages+2)}
+	messages, err := box.open(t).ReadConversation(context.Background(), core.ChatQuery{Ref: "c", Limit: 1})
+	if failure := failureOf(t, err); !strings.Contains(failure.Reason, "exceeded") || messages != nil {
+		t.Errorf("got %d messages, %v", len(messages), err)
+	}
+}
+
 func TestFindMailNeverGuesses(t *testing.T) {
 	token := stored(time.Hour)
 	provider := &microsoft{answers: []reply{answer(http.StatusOK, `{"value":[{"id":"a"},{"id":"b"},{"id":"c","isDraft":true}]}`)}}

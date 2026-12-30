@@ -3,6 +3,8 @@
 package core
 
 import (
+	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"math"
@@ -35,8 +37,18 @@ var secretNamePattern = ignoreCase(`token|^\.env|id_rsa|id_ed25519|credential|\.
 
 var envNamePattern = ignoreCase(`\.env`)
 
+var databaseFileNames = []string{"assistant.db", "assistant.db-wal", "assistant.db-shm", "assistant.db-journal"}
+
+var databaseTableNames = []string{"regle_urgence", "signal_apprentissage", "mandat_etat", "reveil_message", "reponse_titulaire"} //nolint:misspell // stored table name
+
+func IsVisumDatabaseBytes(data []byte) bool {
+	return bytes.HasPrefix(data, []byte("SQLite format 3\x00")) &&
+		slices.ContainsFunc(databaseTableNames, func(table string) bool { return bytes.Contains(data, []byte(table)) })
+}
+
 func looksLikeSecretName(name string) bool {
-	if secretNamePattern.MatchString(name) {
+	folded := foldCase(name)
+	if secretNamePattern.MatchString(name) || IsBackupName(folded) || slices.Contains(databaseFileNames, folded) {
 		return true
 	}
 	for _, at := range envNamePattern.FindAllStringIndex(name, -1) {
@@ -90,6 +102,31 @@ func ForbiddenFolder(file, home string, system System) string {
 	return ""
 }
 
+func extraForbiddenFolder(file LocalFile, rules LocalFileRules) string {
+	for _, folder := range rules.ExtraForbiddenFolders {
+		base, absolute := foldedPath(folder, rules.System)
+		if !absolute || base == "/" || (rules.System == SystemWindows && strings.HasSuffix(base, ":")) {
+			continue
+		}
+		for _, candidate := range []string{file.Path, file.RealPath} {
+			if target, _ := foldedPath(candidate, rules.System); target == base || strings.HasPrefix(target, base+"/") {
+				return homeRelative(folder, rules)
+			}
+		}
+	}
+	return ""
+}
+
+func homeRelative(folder string, rules LocalFileRules) string {
+	target, _ := foldedPath(folder, rules.System)
+	if home, absolute := foldedPath(rules.Home, rules.System); absolute {
+		if relative, under := strings.CutPrefix(target, home+"/"); under {
+			return relative
+		}
+	}
+	return target
+}
+
 // Trailing blanks and dots are dropped by Windows, so they must not hide the extension.
 func fileExtension(name string) string {
 	name = strings.TrimRightFunc(name, func(r rune) bool { return r == '.' || searchSpace(r) })
@@ -121,14 +158,17 @@ type LocalFile struct {
 	Exists    bool
 	IsRegular bool
 	IsLink    bool
+
+	IsVisumDatabase bool
 }
 
 // An empty extension list means the default one, unless SkipExtensionCheck is set.
 type LocalFileRules struct {
-	Home                string
-	System              System
-	ForbiddenExtensions []string
-	SkipExtensionCheck  bool
+	Home                  string
+	System                System
+	ForbiddenExtensions   []string
+	SkipExtensionCheck    bool
+	ExtraForbiddenFolders []string
 }
 
 func EvaluateAttachment(file LocalFile, rules LocalFileRules, tr *Translator) []Refusal {
@@ -148,14 +188,13 @@ func EvaluateAttachment(file LocalFile, rules LocalFileRules, tr *Translator) []
 	if !file.IsRegular {
 		refuse("msg.mail.not_regular_file")
 	}
-	for _, candidate := range []string{file.Path, file.RealPath} {
-		if folder := ForbiddenFolder(candidate, rules.Home, rules.System); folder != "" {
-			refuse("msg.mail.forbidden_folder", StringParam("dossier", folder))
-			break
-		}
+	folder := cmp.Or(ForbiddenFolder(file.Path, rules.Home, rules.System),
+		ForbiddenFolder(file.RealPath, rules.Home, rules.System), extraForbiddenFolder(file, rules))
+	if folder != "" {
+		refuse("msg.mail.forbidden_folder", StringParam("dossier", folder))
 	}
 	names := []string{file.Name, baseName(file.Path), baseName(file.RealPath)}
-	if slices.ContainsFunc(names, looksLikeSecretName) {
+	if file.IsVisumDatabase || slices.ContainsFunc(names, looksLikeSecretName) {
 		refuse("msg.mail.secret_like_name")
 	}
 	if !rules.SkipExtensionCheck {

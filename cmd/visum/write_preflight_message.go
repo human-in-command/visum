@@ -86,7 +86,7 @@ func (r *messageRun) needsChannelConnector() bool {
 
 func (r *messageRun) prepareText(reference string) (string, int, bool) {
 	tr := r.native.rt.tr
-	raw, err := readConfirmText(r.v, tr)
+	raw, err := readConfirmText(r.v, r.native)
 	if err != nil {
 		return "", r.fail(err), true
 	}

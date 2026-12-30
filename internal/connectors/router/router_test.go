@@ -136,6 +136,36 @@ func TestRouterFailures(t *testing.T) {
 	}
 }
 
+func TestWithQueryDropsLeadingDashes(t *testing.T) {
+	for query, want := range map[string]string{
+		"--config=/x": "config=/x",
+		"-v":          "v",
+		" - - topic":  "topic",
+		"- \t-foo":    "foo",
+		"river-topic": "river-topic",
+	} {
+		if argv := WithQuery([]string{"tool", "{query}"}, query); argv[1] != want {
+			t.Errorf("%q: got %q, want %q", query, argv[1], want)
+		}
+	}
+}
+
+func TestWhoHandlesAsksNothingForDashes(t *testing.T) {
+	fake := &fakeRunner{}
+	router, err := New("outer-tool", "dirtool who", "", WithRunner(fake.run))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := "---"
+	_, err = router.WhoHandles(context.Background(), core.RoutingRequest{FreeText: &text})
+	if err == nil || !strings.Contains(err.Error(), "nothing to ask") {
+		t.Fatalf("got %v", err)
+	}
+	if len(fake.calls) != 0 {
+		t.Fatalf("the command is called: %v", fake.calls)
+	}
+}
+
 func TestWithQueryAndResolve(t *testing.T) {
 	argv := WithQuery([]string{"tool", "{query}", "--json"}, "two words")
 	if len(argv) != 3 || argv[1] != "two words" {

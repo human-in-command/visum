@@ -43,7 +43,7 @@ func registerNoteVerb(native nativeRead, v *leafValues, internal string, wantJSO
 			return registerNoteFailure(native, internal, messageID, err, wantJSON, stdout, stderr)
 		}
 	}
-	text, err := readMailTextArg(v, native.rt.tr)
+	text, err := readMailTextArg(v, native)
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}

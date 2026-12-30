@@ -528,8 +528,7 @@ func (d *DB) MessageSearch(ctx context.Context, text string, limit int, loc *tim
 	result := MessageSearchResult{Query: text, Results: []MessageSearchHit{}}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		rows, err := rowMap(ctx, c,
-			"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type, "+
-				"snippet(message_fts, 1, '[', ']', '…', 12) AS extrait "+
+			"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type "+
 				"FROM message_fts JOIN message m ON m.id=message_fts.rowid "+
 				"LEFT JOIN canal c ON c.id=m.canal_id WHERE message_fts MATCH ? AND "+unsealedMessageCondition("m")+" ORDER BY m.recu_le DESC LIMIT ?",
 			query, limit)
@@ -539,7 +538,7 @@ func (d *DB) MessageSearch(ctx context.Context, text string, limit int, loc *tim
 		for _, row := range rows {
 			hit := MessageSearchHit{
 				MessageSummaryLine: messageSummaryFromRow(row, textPtr(row, "canal_titre"), textPtr(row, "canal_type"), loc),
-				Excerpt:            rowString(row, "extrait"),
+				Excerpt:            core.MessageSearchExcerpt(rowString(row, "corps_texte"), text),
 			}
 			result.Results = append(result.Results, hit)
 		}

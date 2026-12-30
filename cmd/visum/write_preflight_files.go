@@ -20,6 +20,7 @@ import (
 	"github.com/human-in-command/visum/internal/connectors/imap"
 	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/platform"
 	"github.com/human-in-command/visum/internal/store"
 )
 
@@ -128,13 +129,14 @@ func resolveReactionSource(ctx context.Context, native nativeRead) (string, bool
 	return system, slices.Contains(registry.Names(), system), nil
 }
 
-func readConfirmText(v *leafValues, tr *core.Translator) (string, error) {
+func readConfirmText(v *leafValues, native nativeRead) (string, error) {
+	tr := native.rt.tr
 	filePath := v.text("fichier")
 	if err := core.CheckTextFileArgs(v.has("texte"), filePath, tr); err != nil {
 		return "", err
 	}
 	if filePath != "" {
-		return readLocalTextFile(filePath, tr)
+		return readLocalTextFile(filePath, attachScopeOf(native), tr)
 	}
 	return v.text("texte"), nil
 }
@@ -149,16 +151,100 @@ func expandUserAbs(path, home string) (string, error) {
 	return filepath.Abs(path)
 }
 
-func readLocalTextFile(path string, tr *core.Translator) (string, error) {
+type attachScope struct {
+	home    string
+	folders []string
+}
+
+func attachScopeOf(native nativeRead) attachScope {
 	home, _ := os.UserHomeDir()
-	absPath, err := expandUserAbs(path, home)
+	dbPath := ""
+	if native.db != nil {
+		dbPath = native.db.Path()
+	}
+	return attachScope{home: home, folders: extraForbiddenFolders(home, native.conf, dbPath, native.rt.tr)}
+}
+
+func extraForbiddenFolders(home string, conf *core.INIFile, dbPath string, tr *core.Translator) []string {
+	folders := []string{}
+	homes := []string{filepath.Clean(home)}
+	if target, err := filepath.EvalSymlinks(home); err == nil {
+		homes = append(homes, target)
+	}
+	add := func(folder string) {
+		if folder != filepath.Dir(folder) && !slices.Contains(homes, folder) && !slices.Contains(folders, folder) {
+			folders = append(folders, folder)
+		}
+	}
+	addFolder := func(folder string) {
+		if absolute, err := filepath.Abs(folder); err == nil {
+			add(absolute)
+			if target, err := filepath.EvalSymlinks(absolute); err == nil {
+				add(target)
+			}
+		}
+	}
+	addFolderOf := func(file string) {
+		if file == "" {
+			return
+		}
+		addFolder(filepath.Dir(file))
+		if target, err := filepath.EvalSymlinks(file); err == nil {
+			addFolder(filepath.Dir(target))
+		}
+	}
+	if dbPath == "" {
+		if resolved, err := resolveDBPath(conf, globalOpts{}, tr); err == nil {
+			dbPath = resolved
+		}
+	}
+	addFolderOf(dbPath)
+	addFolderOf(os.Getenv("ASSISTANT_DB"))
+	addFolderOf(platform.ConfigPath())
+	for _, variable := range []string{"XDG_CONFIG_HOME", "XDG_STATE_HOME"} {
+		if folder := os.Getenv(variable); filepath.IsAbs(folder) {
+			addFolder(folder)
+		}
+	}
+	if log := os.Getenv("ASSISTANT_ECRITURES_LOG"); filepath.IsAbs(log) {
+		addFolder(filepath.Dir(log))
+	}
+	for _, target := range linkedHomeFolders(home) {
+		add(target)
+	}
+	return folders
+}
+
+func linkedHomeFolders(home string) []string {
+	targets := []string{}
+	if !filepath.IsAbs(home) {
+		return targets
+	}
+	linked := []string{".config", ".ssh", ".gnupg", ".local/state/assistant", ".local/state/m365"}
+	entries, _ := os.ReadDir(filepath.Join(home, ".local", "state"))
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), "m365") {
+			linked = append(linked, ".local/state/"+entry.Name())
+		}
+	}
+	for _, name := range linked {
+		literal := filepath.Join(home, filepath.FromSlash(name))
+		if target, err := filepath.EvalSymlinks(literal); err == nil && target != literal {
+			targets = append(targets, target)
+		}
+	}
+	return targets
+}
+
+func readLocalTextFile(path string, scope attachScope, tr *core.Translator) (string, error) {
+	absPath, err := expandUserAbs(path, scope.home)
 	if err != nil {
 		return core.DecodeTextFile(nil, err, tr)
 	}
 	if _, lerr := os.Lstat(absPath); errors.Is(lerr, os.ErrNotExist) {
 		return core.DecodeTextFile(nil, errors.New(tr.T("msg.mail.file_not_found")), tr)
 	}
-	_, content, refusals := inspectLocalAttachment(absPath, nil, true, home, tr)
+	_, content, refusals := inspectLocalAttachment(absPath, nil, true, scope, tr)
 	if len(refusals) > 0 {
 		return "", core.NewRefusals(refusals...)
 	}
@@ -175,9 +261,9 @@ func guessAttachmentMIME(name string) string {
 	return base
 }
 
-func inspectLocalAttachment(path string, forbiddenExts []string, skipExtCheck bool, home string,
+func inspectLocalAttachment(path string, forbiddenExts []string, skipExtCheck bool, scope attachScope,
 	tr *core.Translator) (core.InspectedAttachment, []byte, []core.Refusal) {
-	absPath, err := expandUserAbs(path, home)
+	absPath, err := expandUserAbs(path, scope.home)
 	if err != nil {
 		absPath = path
 	}
@@ -198,8 +284,8 @@ func inspectLocalAttachment(path string, forbiddenExts []string, skipExtCheck bo
 			}
 		}
 	}
-	rules := core.LocalFileRules{Home: home, System: core.ParseSystem(runtime.GOOS),
-		ForbiddenExtensions: forbiddenExts, SkipExtensionCheck: skipExtCheck}
+	rules := core.LocalFileRules{Home: scope.home, System: core.ParseSystem(runtime.GOOS),
+		ForbiddenExtensions: forbiddenExts, SkipExtensionCheck: skipExtCheck, ExtraForbiddenFolders: scope.folders}
 	lf := core.LocalFile{Path: absPath, RealPath: realPath, Name: filepath.Base(absPath),
 		Size: size, Exists: exists, IsRegular: isRegular, IsLink: isLink}
 	if refusals := core.EvaluateAttachment(lf, rules, tr); len(refusals) > 0 {
@@ -208,6 +294,10 @@ func inspectLocalAttachment(path string, forbiddenExts []string, skipExtCheck bo
 	content, readRefusal := readBoundedFile(absPath, tr)
 	if readRefusal != nil {
 		return core.InspectedAttachment{}, nil, []core.Refusal{*readRefusal}
+	}
+	if core.IsVisumDatabaseBytes(content) {
+		lf.IsVisumDatabase = true
+		return core.InspectedAttachment{}, nil, core.EvaluateAttachment(lf, rules, tr)
 	}
 	item := core.InspectedAttachment{Path: absPath, Name: filepath.Base(absPath), Size: int64(len(content)),
 		Seal: core.SealBytes(content), MIME: guessAttachmentMIME(absPath)}
@@ -235,14 +325,14 @@ func readBoundedFile(absPath string, tr *core.Translator) ([]byte, *core.Refusal
 	return content, nil
 }
 
-func inspectAllAttachments(paths, forbiddenExts []string, home string,
+func inspectAllAttachments(paths, forbiddenExts []string, scope attachScope,
 	tr *core.Translator) ([]core.InspectedAttachment, []core.Refusal) {
 	var items []core.InspectedAttachment
 	var refusals []core.Refusal
 	var sizes []int64
 	seen := map[string]bool{}
 	for _, p := range paths {
-		item, _, r := inspectLocalAttachment(p, forbiddenExts, false, home, tr)
+		item, _, r := inspectLocalAttachment(p, forbiddenExts, false, scope, tr)
 		if len(r) > 0 {
 			refusals = append(refusals, r...)
 			continue
@@ -262,12 +352,12 @@ func inspectAllAttachments(paths, forbiddenExts []string, home string,
 	return items, refusals
 }
 
-func inspectInlineImages(inlineValues, forbiddenExts []string, home string,
+func inspectInlineImages(inlineValues, forbiddenExts []string, scope attachScope,
 	tr *core.Translator) ([]core.InspectedAttachment, []core.Refusal) {
 	options, refusals := core.ParseInlineOptions(inlineValues, tr)
 	var images []core.InspectedAttachment
 	for _, opt := range options {
-		item, content, r := inspectLocalAttachment(opt.Path, forbiddenExts, false, home, tr)
+		item, content, r := inspectLocalAttachment(opt.Path, forbiddenExts, false, scope, tr)
 		if len(r) == 0 {
 			r = core.ImageRefusals(opt.Name, content, tr)
 		}
@@ -307,8 +397,7 @@ func (r *messageRun) prepareChatInlineImages(text string, caps core.ConnectorCap
 	if len(inlineValues) == 0 {
 		return nil, nil, 0, false
 	}
-	home, _ := os.UserHomeDir()
-	images, refusals := inspectInlineImages(inlineValues, mailForbiddenExtensions(r.native.conf), home, tr)
+	images, refusals := inspectInlineImages(inlineValues, mailForbiddenExtensions(r.native.conf), attachScopeOf(r.native), tr)
 	if len(images) > 0 && (caps.PlainTextOnly || !caps.ChatImages) {
 		refusals = append(refusals, core.ChatInlineUnsupportedRefusal(cmp.Or(caps.Label, caps.Source), tr))
 	}
@@ -373,10 +462,10 @@ func (r *messageRun) prepareMailConfirmation(text string) (*mailConfirmOutcome, 
 	if _, err := core.CheckInlineMarkers(text, inlineValues, tr); err != nil {
 		return nil, r.fail(err), true
 	}
-	home, _ := os.UserHomeDir()
+	scope := attachScopeOf(r.native)
 	forbiddenExts := mailForbiddenExtensions(r.native.conf)
-	attachments, refusals := inspectAllAttachments(attachPaths, forbiddenExts, home, tr)
-	inlineImages, inlineRefusals := inspectInlineImages(inlineValues, forbiddenExts, home, tr)
+	attachments, refusals := inspectAllAttachments(attachPaths, forbiddenExts, scope, tr)
+	inlineImages, inlineRefusals := inspectInlineImages(inlineValues, forbiddenExts, scope, tr)
 	refusals = append(refusals, inlineRefusals...)
 	refusals = append(refusals, core.CheckDuplicateAttachmentNames(attachments, inlineImages, tr)...)
 	if len(refusals) > 0 {

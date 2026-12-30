@@ -590,6 +590,7 @@
   "regles.scope_toute_discussion": "toute discussion",
   "regles.scope_type": "type {t}",
   "regles.terme_interdit": "le texte nomme un terme interdit dans cette discussion : {termes}",
+  "warn.auto.parole_non_verifiee_ignoree": "--approval non vérifiée ignorée : couper les envois automatiques n'exige pas la parole du titulaire",
   "warn.auto.parole_vide_ignoree": "--approval vide ignorée : couper les envois automatiques n'exige pas la parole du titulaire",
   "warn.parole.hors_fil": "parole citée au fil {fil}, hors du fil du titulaire ({fil_titulaire}) : seul l'auteur est vérifié",
   "warn.preflight.membres_changes": "la composition de la discussion a changé depuis l'ouverture : membres confirmés à l'instant : {membres}",

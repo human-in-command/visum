@@ -60,12 +60,13 @@ func verifiedBridgeApproval(native nativeRead, thread, message int64) (store.App
 		return store.ApprovalRecord{}, err
 	}
 	tr := native.rt.tr
-	if warning, outside := core.OutsideOwnerThreadWarning(thread, owner, tr); outside {
+	warning, outside := core.OutsideOwnerThreadWarning(thread, owner, tr)
+	if outside {
 		native.gateWarnings.add(warning)
 	}
 	record, err := native.db.CheckBridgeApproval(context.Background(), store.BridgeApprovalRequest{
 		ReadMessage: readBridgeReply(native, thread),
-		Thread:      thread, Message: message, Now: nowISO(native),
+		Thread:      thread, Message: message, Now: nowISO(native), RequireChannel: outside,
 		ExpectedAuthor: func() (string, error) { return bridgeSetting(native, "owner_author") },
 		Read:           readBridgeApproval(native, thread, message),
 	})

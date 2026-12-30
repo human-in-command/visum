@@ -219,7 +219,7 @@ func TestBuildToolArgv(t *testing.T) {
 			name: "repeatable options and choices",
 			tool: "brief",
 			args: `{"about":["budget","q4"],"person":["Alice","Bob"],"moment":["writing","closing"]}`,
-			want: []string{"--json", "brief", "--about", "budget", "q4", "--person", "Alice", "--person", "Bob", "--moment", "writing", "--moment", "closing"},
+			want: []string{"--json", "brief", "--about", "budget", "--about", "q4", "--person", "Alice", "--person", "Bob", "--moment", "writing", "--moment", "closing"},
 		},
 		{
 			name: "path options and repeatable mail recipients",

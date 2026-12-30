@@ -39,12 +39,13 @@ func processIdentity(pid int) (string, bool) {
 func wakeScopePrefix() []string { return nil }
 
 // A job that refuses breakaway keeps the command in the parent's job.
-func startDetached(argv []string, log *os.File) (int, bool, error) {
+func startDetached(argv, env []string, log *os.File) (int, bool, error) {
 	var err error
 	for _, flags := range []uint32{createNewProcessGroup | createNoWindow | createBreakawayFromJob,
 		createNewProcessGroup | createNoWindow} {
 		cmd := exec.Command(argv[0], argv[1:]...) // #nosec G204 -- configured by the owner, no shell
 		cmd.Stdout, cmd.Stderr = log, log
+		cmd.Env = env
 		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: flags}
 		if err = cmd.Start(); err == nil {
 			pid := cmd.Process.Pid

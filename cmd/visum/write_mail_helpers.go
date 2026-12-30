@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -134,12 +133,13 @@ func renderMailBodyHTML(text string, mode core.SendMode, inlItems []core.Inspect
 	return core.EmbedImages(core.MailMarkdownHTML(text, markText), bodyImages)
 }
 
-func readMailTextArg(v *leafValues, tr *core.Translator) (string, error) {
+func readMailTextArg(v *leafValues, native nativeRead) (string, error) {
+	tr := native.rt.tr
 	if v.text("texte") != "" && v.text("fichier") != "" { //nolint:misspell // internal dest names
 		return "", &core.AppError{Reason: tr.T("msg.services_envoi.text_or_file")}
 	}
 	if filePath := v.text("fichier"); filePath != "" { //nolint:misspell // internal dest name
-		raw, err := readLocalTextFile(filePath, tr)
+		raw, err := readLocalTextFile(filePath, attachScopeOf(native), tr)
 		if err != nil {
 			return "", err
 		}
@@ -157,12 +157,13 @@ func originalMailInfo(msg *store.PreflightMessageRow) (*core.OriginalMail, strin
 	}, msg.Subject
 }
 
-func inspectMailWriteFiles(v *leafValues, conf *core.INIFile,
-	tr *core.Translator) ([]core.InspectedAttachment, []core.InspectedAttachment, []core.Refusal) {
-	home, _ := os.UserHomeDir()
-	forbidden := mailForbiddenExtensions(conf)
-	attItems, attRefusals := inspectAllAttachments(v.all("joindre"), forbidden, home, tr) //nolint:misspell // internal dest name
-	inlItems, inlRefusals := inspectInlineImages(v.all("inline"), forbidden, home, tr)
+func inspectMailWriteFiles(v *leafValues,
+	native nativeRead) ([]core.InspectedAttachment, []core.InspectedAttachment, []core.Refusal) {
+	tr := native.rt.tr
+	scope := attachScopeOf(native)
+	forbidden := mailForbiddenExtensions(native.conf)
+	attItems, attRefusals := inspectAllAttachments(v.all("joindre"), forbidden, scope, tr) //nolint:misspell // internal dest name
+	inlItems, inlRefusals := inspectInlineImages(v.all("inline"), forbidden, scope, tr)
 	dupRefusals := core.CheckDuplicateAttachmentNames(attItems, inlItems, tr)
 	return attItems, inlItems, slices.Concat(attRefusals, inlRefusals, dupRefusals)
 }
@@ -353,6 +354,10 @@ func checkBridgeApprovalReadOnly(ctx context.Context, native nativeRead, thread,
 		return core.ApprovalEvidence{Present: true, CheckStatus: cached.CheckStatus, Source: cached.Source},
 			&core.MailApproval{Source: cached.Source, Thread: &th, OwnerThread: ownerThread, AlreadyUsed: used}, nil, nil
 	}
+	owner, err := bridgeSetting(native, "owner_channel", "owner_author")
+	if err != nil {
+		return core.ApprovalEvidence{}, nil, nil, err
+	}
 	expectedAuthor, err := bridgeSetting(native, "owner_author")
 	if err != nil {
 		return core.ApprovalEvidence{}, nil, nil, err
@@ -365,7 +370,8 @@ func checkBridgeApprovalReadOnly(ctx context.Context, native nativeRead, thread,
 		}
 		return core.ApprovalEvidence{}, nil, nil, err
 	}
-	check := core.VerifyBridgeApproval(msg, strconv.FormatInt(thread, 10), expectedAuthor)
+	_, outside := core.OutsideOwnerThreadWarning(thread, owner, tr)
+	check := core.VerifyBridgeApprovalStrict(msg, strconv.FormatInt(thread, 10), expectedAuthor, outside)
 	if refusal := core.BridgeApprovalRefusal(check, thread, message, expectedAuthor, tr); refusal != nil {
 		var refErr *core.RefusalsError
 		if errors.As(refusal, &refErr) {
