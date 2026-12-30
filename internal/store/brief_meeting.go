@@ -213,90 +213,22 @@ func (d *DB) BriefMeeting(ctx context.Context, ref string, nowISO string, loc *t
 		return BriefMeetingResult{}, err
 	}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		ev, err := agendaEventByRefOnConn(ctx, c, ref)
+		ev, line, err := briefMeetingEventOf(ctx, c, ref, loc)
 		if err != nil {
 			return err
 		}
-		if ev == nil {
-			return agendaEventNotFound(ref)
-		}
-		if err := maskAgendaEvent(ctx, c, ev); err != nil {
-			return err
-		}
-		decisions, err := agendaDecisionsOnConn(ctx, c)
+		result.Event = line
+		others, err := briefOtherAttendees(ctx, c, *ev)
 		if err != nil {
 			return err
 		}
-		result.Event = BriefMeetingEventLine{
-			ID: ev.ID, Subject: ev.Subject, StartLocal: localPtr(ev.StartISO, loc),
-			EndLocal: localPtr(ev.EndISO, loc), Cancelled: ev.Cancelled, Organizer: ev.OrganizerName,
-			OwnerAnswer: ev.OwnerAnswer,
-			Decision:    briefMeetingDecisionOf(core.CurrentAgendaDecision(*ev, decisions), loc),
-		}
-		infos, err := newAgendaPeopleInfo(ctx, c)
-		if err != nil {
+		shown, more := briefAttendeeLines(others, tr)
+		result.Attendees = append(result.Attendees, shown...)
+		result.MoreAttendees = more
+		if err := briefMeetingExchanges(ctx, c, &result, *ev, others, pairs, nowISO, loc, tr); err != nil {
 			return err
 		}
-		attendees, err := shownAgendaAttendees(ctx, c, *ev, infos)
-		if err != nil {
-			return err
-		}
-		others := []core.AgendaAttendee{}
-		for _, attendee := range attendees {
-			if !attendee.IsOwner {
-				others = append(others, attendee)
-			}
-		}
-		shownAttendees, leftAttendees := core.CutList(others, core.ViewAttendeesShown)
-		for _, attendee := range shownAttendees {
-			line := BriefAttendeeLine{Name: attendee.Name, Answer: attendee.Answer}
-			role := attendee.Role
-			if role == "organizer" {
-				role = "organisateur" //nolint:misspell // stored participant role, shared with Python
-			}
-			if role != "" && role != "required" && role != "requis" { //nolint:misspell // stored participant role, shared with Python
-				line.Role = &role
-			}
-			result.Attendees = append(result.Attendees, line)
-		}
-		if leftAttendees > 0 {
-			result.MoreAttendees = briefMore(tr, leftAttendees)
-		}
-		spaceRow, err := oneRow(ctx, c, "SELECT COUNT(*) AS n FROM espace WHERE actif=1")
-		if err != nil {
-			return err
-		}
-		activeSpaces := 0
-		if spaceRow != nil {
-			if n, ok := mapInt(spaceRow, "n"); ok {
-				activeSpaces = int(n)
-			}
-		}
-		if ev.SpaceID == nil && activeSpaces > 1 {
-			text := briefNoSpaceText
-			result.NoExchanges = &text
-		} else {
-			ouverts, err := briefOpenWithThem(ctx, c, *ev, others, pairs)
-			if err != nil {
-				return err
-			}
-			people, morePeople, err := briefMeetingPeople(ctx, c, *ev, others, nowISO, loc, tr, ouverts)
-			if err != nil {
-				return err
-			}
-			result.People = people
-			result.MorePeople = morePeople
-		}
-		targetSet := core.RuleTargetSet{}
-		for _, attendee := range others {
-			if attendee.PersonID != nil {
-				targetSet.Person = append(targetSet.Person, *attendee.PersonID)
-			}
-		}
-		if ev.SpaceID != nil {
-			targetSet.Space = []int64{*ev.SpaceID}
-		}
-		rules, moreRules, err := briefRulesFor(ctx, c, "meeting", targetSet, nowISO, loc, tr)
+		rules, moreRules, err := briefRulesFor(ctx, c, "meeting", briefMeetingTargets(*ev, others), nowISO, loc, tr)
 		if err != nil {
 			return err
 		}

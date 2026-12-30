@@ -95,81 +95,19 @@ func passFromRow(row map[string]any) StatePass {
 
 func (d *DB) StateSnapshot(ctx context.Context, nowISO string) (out StateSnapshot, err error) {
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		rows, qerr := rowMap(ctx, c, "SELECT * FROM passe ORDER BY id DESC LIMIT 1")
-		if qerr != nil {
+		if qerr := statePassesOnConn(ctx, c, &out); qerr != nil {
 			return qerr
 		}
-		if len(rows) > 0 {
-			pass := passFromRow(rows[0])
-			out.LastPass = &pass
-		}
-		rows, qerr = rowMap(ctx, c, "SELECT * FROM passe WHERE erreurs IS NOT NULL AND erreurs<>'' ORDER BY id DESC LIMIT 5")
-		if qerr != nil {
+		if qerr := d.stateMandatesOnConn(ctx, c, nowISO, &out); qerr != nil {
 			return qerr
 		}
-		out.RecentFailures = []StatePass{}
-		for _, row := range rows {
-			out.RecentFailures = append(out.RecentFailures, passFromRow(row))
-		}
-		// per account and connector: passes of several accounts interleaved would hide a failing one between healthy ones
-		if out.ConsecutiveFailures, qerr = maxConsecutiveFailuresOnConn(ctx, c); qerr != nil {
-			return qerr
-		}
-		rows, qerr = rowMap(ctx, c,
-			"SELECT * FROM mandat WHERE etat='actif' AND (expire_le IS NULL OR expire_le>?) ORDER BY id", nowISO)
-		if qerr != nil {
-			return qerr
-		}
-		out.ActiveMandates = []StateMandate{}
-		for _, row := range d.heldMandates(rows) {
-			out.ActiveMandates = append(out.ActiveMandates, StateMandate{
-				ID: rowIntValue(row, "id"), Title: rowTextPtr(row, "titre"),
-				Origin: rowTextPtr(row, "origine"), Supervision: rowTextPtr(row, "supervision"),
-				ActiveFrom: rowTextPtr(row, "actif_du"), ExpiresAt: rowTextPtr(row, "expire_le"),
-				KeyID: intPtr(row, creatorKeyColumn),
-			})
-		}
-		rows, qerr = rowMap(ctx, c, "SELECT * FROM reveil WHERE suite IS NULL AND "+unsealedWakeupCondition("reveil")+
-			" AND "+d.wakeupView.waiting("reveil")+" ORDER BY id")
-		if qerr != nil {
-			return qerr
-		}
-		if qerr = d.showWakeupsOnConn(ctx, c, rows...); qerr != nil {
-			return qerr
-		}
-		out.OpenWakeups = []StateWakeup{}
-		out.OwnerOpenWakeupIDs = []int64{}
-		for _, row := range rows {
-			wake := StateWakeup{
-				ID: rowIntValue(row, "id"), Reason: rowTextValue(row, "motif"),
-				At: rowTextPtr(row, "le"), Acknowledged: rowTextPtr(row, "pris_en_compte_le") != nil,
-			}
-			out.OpenWakeups = append(out.OpenWakeups, wake)
-			if wake.Reason == "titulaire" && !wake.Acknowledged { //nolint:misspell // stored wake-up reason, shared with Python
-				out.OwnerOpenWakeupIDs = append(out.OwnerOpenWakeupIDs, wake.ID)
-			}
-		}
-		return nil
+		return d.stateWakeupsOnConn(ctx, c, &out)
 	})
 	if err != nil {
 		return StateSnapshot{}, fmt.Errorf("read the application state: %w", err)
 	}
-	for _, setting := range []struct {
-		key string
-		dst **string
-	}{
-		{"mode_collecte", &out.CollectMode},
-		{"phase", &out.Phase},
-		{core.SeenVersionKey, &out.SeenVersion},
-	} {
-		value, found, serr := d.Setting(ctx, setting.key)
-		if serr != nil {
-			return StateSnapshot{}, serr
-		}
-		if found {
-			text := value
-			*setting.dst = &text
-		}
+	if serr := d.stateSettings(ctx, &out); serr != nil {
+		return StateSnapshot{}, serr
 	}
 	auto, serr := d.AutoSuspended(ctx)
 	if serr != nil {
@@ -182,6 +120,91 @@ func (d *DB) StateSnapshot(ctx context.Context, nowISO string) (out StateSnapsho
 	}
 	out.DBPath = path
 	return d.reachStateSnapshot(out), nil
+}
+
+func statePassesOnConn(ctx context.Context, c *sql.Conn, out *StateSnapshot) error {
+	rows, err := rowMap(ctx, c, "SELECT * FROM passe ORDER BY id DESC LIMIT 1")
+	if err != nil {
+		return err
+	}
+	if len(rows) > 0 {
+		pass := passFromRow(rows[0])
+		out.LastPass = &pass
+	}
+	rows, err = rowMap(ctx, c, "SELECT * FROM passe WHERE erreurs IS NOT NULL AND erreurs<>'' ORDER BY id DESC LIMIT 5")
+	if err != nil {
+		return err
+	}
+	out.RecentFailures = []StatePass{}
+	for _, row := range rows {
+		out.RecentFailures = append(out.RecentFailures, passFromRow(row))
+	}
+	// per account and connector: passes of several accounts interleaved would hide a failing one between healthy ones
+	out.ConsecutiveFailures, err = maxConsecutiveFailuresOnConn(ctx, c)
+	return err
+}
+
+func (d *DB) stateMandatesOnConn(ctx context.Context, c *sql.Conn, nowISO string, out *StateSnapshot) error {
+	rows, err := rowMap(ctx, c,
+		"SELECT * FROM mandat WHERE etat='actif' AND (expire_le IS NULL OR expire_le>?) ORDER BY id", nowISO)
+	if err != nil {
+		return err
+	}
+	out.ActiveMandates = []StateMandate{}
+	for _, row := range d.heldMandates(rows) {
+		out.ActiveMandates = append(out.ActiveMandates, StateMandate{
+			ID: rowIntValue(row, "id"), Title: rowTextPtr(row, "titre"),
+			Origin: rowTextPtr(row, "origine"), Supervision: rowTextPtr(row, "supervision"),
+			ActiveFrom: rowTextPtr(row, "actif_du"), ExpiresAt: rowTextPtr(row, "expire_le"),
+			KeyID: intPtr(row, creatorKeyColumn),
+		})
+	}
+	return nil
+}
+
+func (d *DB) stateWakeupsOnConn(ctx context.Context, c *sql.Conn, out *StateSnapshot) error {
+	rows, err := rowMap(ctx, c, "SELECT * FROM reveil WHERE suite IS NULL AND "+unsealedWakeupCondition("reveil")+
+		" AND "+d.wakeupView.waiting("reveil")+" ORDER BY id")
+	if err != nil {
+		return err
+	}
+	if err := d.showWakeupsOnConn(ctx, c, rows...); err != nil {
+		return err
+	}
+	out.OpenWakeups = []StateWakeup{}
+	out.OwnerOpenWakeupIDs = []int64{}
+	for _, row := range rows {
+		wake := StateWakeup{
+			ID: rowIntValue(row, "id"), Reason: rowTextValue(row, "motif"),
+			At: rowTextPtr(row, "le"), Acknowledged: rowTextPtr(row, "pris_en_compte_le") != nil,
+		}
+		out.OpenWakeups = append(out.OpenWakeups, wake)
+		if wake.Reason == "titulaire" && !wake.Acknowledged { //nolint:misspell // stored wake-up reason, shared with Python
+			out.OwnerOpenWakeupIDs = append(out.OwnerOpenWakeupIDs, wake.ID)
+		}
+	}
+	return nil
+}
+
+func (d *DB) stateSettings(ctx context.Context, out *StateSnapshot) error {
+	for _, setting := range []struct {
+		key string
+		dst **string
+	}{
+		{"mode_collecte", &out.CollectMode},
+		{"phase", &out.Phase},
+		{core.SeenVersionKey, &out.SeenVersion},
+	} {
+		value, found, err := d.Setting(ctx, setting.key)
+		if err != nil {
+			return err
+		}
+		if found {
+			text := value
+			*setting.dst = &text
+		}
+	}
+	return nil
 }
 
 // "" for an in-memory database.

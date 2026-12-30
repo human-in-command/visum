@@ -85,6 +85,36 @@ func onboardingSources(ctx context.Context, c *sql.Conn, nowISO string, loc *tim
 	if err := onboardingGroups(ctx, c, nowISO, counts); err != nil {
 		return nil, err
 	}
+	list := []onboardingMeasured{}
+	for key := range onboardingKeys(passes, channelDates, counts, accounts) {
+		account, hasAccount := accounts[key.accountID]
+		if key.accountID != 0 && (!hasAccount || !account.active) {
+			continue // unknown or disconnected account: never prompt for it
+		}
+		own := hasAccount && key.accountID != 0
+		pass := passes[key]
+		created, name := "", key.system
+		if own {
+			created = account.created
+			if account.slug != "" {
+				name = account.slug
+			}
+		}
+		commissioned := earliestDate(pass.debut, created, channelDates[key])
+		list = append(list, onboardingMeasured{
+			commissionedAt: commissioned,
+			source:         onboardingSourceOf(name, key.system, textValue(localPtr(commissioned, loc)), pass.count, counts[key]),
+		})
+	}
+	return sortedOnboardingSources(list), nil
+}
+
+type onboardingMeasured struct {
+	source         core.OnboardingSource
+	commissionedAt string // UTC ISO, the sort key of the reference
+}
+
+func onboardingKeys(passes map[onboardingSourceKey]onboardingPass, channelDates map[onboardingSourceKey]string, counts map[onboardingSourceKey]*onboardingCounts, accounts map[int64]onboardingAccount) map[onboardingSourceKey]bool {
 	keys := map[onboardingSourceKey]bool{}
 	for key := range passes {
 		keys[key] = true
@@ -103,54 +133,36 @@ func onboardingSources(ctx context.Context, c *sql.Conn, nowISO string, loc *tim
 			keys[key] = true
 		}
 	}
-	type measured struct {
-		source         core.OnboardingSource
-		commissionedAt string // UTC ISO, the sort key of the reference
+	return keys
+}
+
+func earliestDate(candidates ...string) string {
+	earliest := ""
+	for _, date := range candidates {
+		if date != "" && (earliest == "" || date < earliest) {
+			earliest = date
+		}
 	}
-	list := []measured{}
-	for key := range keys {
-		account, hasAccount := accounts[key.accountID]
-		if key.accountID != 0 && (!hasAccount || !account.active) {
-			continue // unknown or disconnected account: never prompt for it
-		}
-		pass := passes[key]
-		dates := []string{}
-		if pass.debut != "" {
-			dates = append(dates, pass.debut)
-		}
-		if hasAccount && key.accountID != 0 && account.created != "" {
-			dates = append(dates, account.created)
-		}
-		if channelDates[key] != "" {
-			dates = append(dates, channelDates[key])
-		}
-		commissioned := ""
-		if len(dates) > 0 {
-			sort.Strings(dates)
-			commissioned = dates[0]
-		}
-		measure := counts[key]
-		if measure == nil {
-			measure = &onboardingCounts{}
-		}
-		name := key.system
-		if hasAccount && key.accountID != 0 && account.slug != "" {
-			name = account.slug
-		}
-		list = append(list, measured{
-			commissionedAt: commissioned,
-			source: core.OnboardingSource{
-				Account: name, Connector: key.system,
-				CommissionedAt:  textValue(localPtr(commissioned, loc)),
-				Passes:          pass.count,
-				Messages:        measure.messages,
-				InitialHistory:  measure.initialHistory,
-				People:          measure.people,
-				PeopleToQualify: measure.peopleToQualify,
-				GroupsToDecide:  measure.groupsToDecide,
-			},
-		})
+	return earliest
+}
+
+func onboardingSourceOf(name, connector, commissionedLocal string, passes int, measure *onboardingCounts) core.OnboardingSource {
+	if measure == nil {
+		measure = &onboardingCounts{}
 	}
+	return core.OnboardingSource{
+		Account: name, Connector: connector,
+		CommissionedAt:  commissionedLocal,
+		Passes:          passes,
+		Messages:        measure.messages,
+		InitialHistory:  measure.initialHistory,
+		People:          measure.people,
+		PeopleToQualify: measure.peopleToQualify,
+		GroupsToDecide:  measure.groupsToDecide,
+	}
+}
+
+func sortedOnboardingSources(list []onboardingMeasured) []core.OnboardingSource {
 	sort.Slice(list, func(i, j int) bool {
 		if list[i].commissionedAt != list[j].commissionedAt {
 			return list[i].commissionedAt < list[j].commissionedAt
@@ -161,7 +173,7 @@ func onboardingSources(ctx context.Context, c *sql.Conn, nowISO string, loc *tim
 	for i, entry := range list {
 		out[i] = entry.source
 	}
-	return out, nil
+	return out
 }
 
 func sourceKeyOf(accountID int64, label string) (onboardingSourceKey, bool) {
