@@ -257,12 +257,42 @@ func parsePort(raw string, fallback int, tr *core.Translator) (int, error) {
 }
 
 func loadConfig(secrets core.SecretStore, tr *core.Translator) (config, error) {
-	raw, err := connectors.LoadSettings(secrets, Name)
+	get, err := loadSettingsReader(secrets, tr)
 	if err != nil {
 		return config{}, err
 	}
+	var cfg config
+	imapPass, err := readIMAPServer(get, tr, &cfg)
+	if err != nil {
+		return config{}, err
+	}
+	smtpPass, err := readSMTPServer(get, tr, imapPass, &cfg)
+	if err != nil {
+		return config{}, err
+	}
+	if err := readFolders(get, &cfg); err != nil {
+		return config{}, err
+	}
+	readMailOptions(get, &cfg)
+
+	imapCACert := strings.TrimSpace(get("IMAP_CA_CERT"))
+	smtpCACert := strings.TrimSpace(get("SMTP_CA_CERT"))
+
+	cfg.imapRootCAs, cfg.smtpRootCAs, err = loadCACerts(imapCACert, smtpCACert, tr)
+	if err != nil {
+		return config{}, err
+	}
+	cfg.passSecrets = core.NewSecretMap(map[string]string{"IMAP_PASSWORD": imapPass, "SMTP_PASSWORD": smtpPass})
+	return cfg, nil
+}
+
+func loadSettingsReader(secrets core.SecretStore, tr *core.Translator) (func(string) string, error) {
+	raw, err := connectors.LoadSettings(secrets, Name)
+	if err != nil {
+		return nil, err
+	}
 	if raw.Len() == 0 {
-		return config{}, &core.ConnectorError{Code: core.CodeAuthRequired, Reason: tr.M("msg.imap_auth.env_file_missing")}
+		return nil, &core.ConnectorError{Code: core.CodeAuthRequired, Reason: tr.M("msg.imap_auth.env_file_missing")}
 	}
 	upperValues := make(map[string]string, raw.Len())
 	for _, key := range raw.Names() {
@@ -270,16 +300,18 @@ func loadConfig(secrets core.SecretStore, tr *core.Translator) (config, error) {
 		upperValues[strings.ToUpper(strings.TrimSpace(key))] = value
 	}
 	normalized := core.NewSecretMap(upperValues)
-	get := func(key string) string {
+	return func(key string) string {
 		v, _ := normalized.Get(key)
 		return v
-	}
+	}, nil
+}
 
+func readIMAPServer(get func(string) string, tr *core.Translator, cfg *config) (string, error) {
 	imapHost := strings.TrimSpace(get("IMAP_HOST"))
 	imapUser := strings.TrimSpace(get("IMAP_USER"))
 	imapPass := get("IMAP_PASSWORD")
 	if imapHost == "" || imapUser == "" || imapPass == "" {
-		return config{}, &core.ConnectorError{Code: core.CodeAuthRequired, Reason: tr.M("msg.imap_auth.required_settings")}
+		return "", &core.ConnectorError{Code: core.CodeAuthRequired, Reason: tr.M("msg.imap_auth.required_settings")}
 	}
 
 	imapTLS := parseTLSMode(get("IMAP_SSL"))
@@ -289,16 +321,20 @@ func loadConfig(secrets core.SecretStore, tr *core.Translator) (config, error) {
 	}
 	imapPort, err := parsePort(get("IMAP_PORT"), defaultIMAPPort, tr)
 	if err != nil {
-		return config{}, err
+		return "", err
 	}
+	cfg.imapHost, cfg.imapPort, cfg.imapUser, cfg.imapTLS = imapHost, imapPort, imapUser, imapTLS
+	return imapPass, nil
+}
 
+func readSMTPServer(get func(string) string, tr *core.Translator, imapPass string, cfg *config) (string, error) {
 	smtpHost := strings.TrimSpace(get("SMTP_HOST"))
 	if smtpHost == "" {
-		smtpHost = imapHost
+		smtpHost = cfg.imapHost
 	}
 	smtpUser := strings.TrimSpace(get("SMTP_USER"))
 	if smtpUser == "" {
-		smtpUser = imapUser
+		smtpUser = cfg.imapUser
 	}
 	smtpPass := get("SMTP_PASSWORD")
 	if smtpPass == "" {
@@ -311,9 +347,13 @@ func loadConfig(secrets core.SecretStore, tr *core.Translator) (config, error) {
 	}
 	smtpPort, err := parsePort(get("SMTP_PORT"), defaultSMTPPort, tr)
 	if err != nil {
-		return config{}, err
+		return "", err
 	}
+	cfg.smtpHost, cfg.smtpPort, cfg.smtpUser, cfg.smtpTLS = smtpHost, smtpPort, smtpUser, smtpTLS
+	return smtpPass, nil
+}
 
+func readFolders(get func(string) string, cfg *config) error {
 	imapFolder := strings.TrimSpace(get("IMAP_FOLDER"))
 	if imapFolder == "" {
 		imapFolder = "INBOX"
@@ -325,12 +365,17 @@ func loadConfig(secrets core.SecretStore, tr *core.Translator) (config, error) {
 	imapSent := strings.TrimSpace(get("IMAP_SENT_FOLDER"))
 	for _, folder := range []string{imapFolder, imapDrafts, imapSent} {
 		if folder != "" && !isSafeFolder(folder) {
-			return config{}, &core.ConnectorError{Code: core.CodeAuthRequired, Reason: "IMAP folder name contains control characters"}
+			return &core.ConnectorError{Code: core.CodeAuthRequired, Reason: "IMAP folder name contains control characters"}
 		}
 	}
+	cfg.imapFolder, cfg.imapDrafts, cfg.imapSent = imapFolder, imapDrafts, imapSent
+	return nil
+}
+
+func readMailOptions(get func(string) string, cfg *config) {
 	fromEmail := strings.ToLower(strings.TrimSpace(get("FROM_EMAIL")))
 	if fromEmail == "" {
-		fromEmail = strings.ToLower(imapUser)
+		fromEmail = strings.ToLower(cfg.imapUser)
 	}
 	sendMode := strings.ToLower(strings.TrimSpace(get("ENVOI")))
 	if sendMode == "" {
@@ -339,32 +384,5 @@ func loadConfig(secrets core.SecretStore, tr *core.Translator) (config, error) {
 	// Not validated: a value no header carries reads DMARC absent, which is the safe answer.
 	// Empty: the first authentication result is read, whatever server wrote it.
 	authServID := strings.ToLower(strings.TrimSpace(get(AuthServIDSetting)))
-
-	imapCACert := strings.TrimSpace(get("IMAP_CA_CERT"))
-	smtpCACert := strings.TrimSpace(get("SMTP_CA_CERT"))
-
-	imapRootCAs, smtpRootCAs, err := loadCACerts(imapCACert, smtpCACert, tr)
-	if err != nil {
-		return config{}, err
-	}
-
-	return config{
-		imapHost:    imapHost,
-		imapPort:    imapPort,
-		imapUser:    imapUser,
-		imapTLS:     imapTLS,
-		imapFolder:  imapFolder,
-		imapDrafts:  imapDrafts,
-		imapSent:    imapSent,
-		smtpHost:    smtpHost,
-		smtpPort:    smtpPort,
-		smtpUser:    smtpUser,
-		smtpTLS:     smtpTLS,
-		fromEmail:   fromEmail,
-		sendMode:    sendMode,
-		authServID:  authServID,
-		passSecrets: core.NewSecretMap(map[string]string{"IMAP_PASSWORD": imapPass, "SMTP_PASSWORD": smtpPass}),
-		imapRootCAs: imapRootCAs,
-		smtpRootCAs: smtpRootCAs,
-	}, nil
+	cfg.fromEmail, cfg.sendMode, cfg.authServID = fromEmail, sendMode, authServID
 }

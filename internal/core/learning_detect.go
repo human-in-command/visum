@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 )
 
 type LearningPerson struct {
@@ -28,6 +29,13 @@ func learningPersonScore(person LearningPerson) int {
 	return person.Messages + 3*person.Preflights
 }
 
+type learningPersonContext struct {
+	activity string
+	score    int
+	metrics  LearningSignalMetrics
+	target   LearningSignalTarget
+}
+
 func DetectLearningPeople(people []LearningPerson, windowDays, messageThreshold, preflightThreshold int, tr *Translator) []LearningSignal {
 	tr = translatorOrEnglish(tr)
 	signals := []LearningSignal{}
@@ -35,89 +43,116 @@ func DetectLearningPeople(people []LearningPerson, windowDays, messageThreshold,
 		if !learningPersonActive(person, messageThreshold, preflightThreshold) {
 			continue
 		}
-		pid := person.ID
-		slug := person.Slug
-		name := person.Name
-		baseScore := learningPersonScore(person)
-		activity := learningActivitySummary(person, windowDays, tr)
-		metrics := LearningSignalMetrics{
-			Messages: learningIntPtr(person.Messages), Preflights: learningIntPtr(person.Preflights), Days: learningIntPtr(person.Days),
+		found := newLearningPersonContext(person, windowDays, tr)
+		if signal, ok := learningTrustSignal(person, found, tr); ok {
+			signals = append(signals, signal)
 		}
-		target := LearningSignalTarget{PersonID: &pid, Slug: &slug, Name: &name}
-		if person.Trust == nil || *person.Trust == "a_qualifier" { //nolint:misspell // stored trust value, shared with Python
-			signals = append(signals, LearningSignal{
-				Key: fmt.Sprintf("confiance:personne:%d", pid), Family: "confiance", Score: baseScore, //nolint:misspell // stored signal key, shared with Python
-				Title:  tr.T("msg.apprentissage.trust_title", StringParam("nom", name)),           //nolint:misspell // message parameter name, shared with Python
-				Reason: tr.T("msg.apprentissage.trust_reason", StringParam("activite", activity)), //nolint:misspell // message parameter name, shared with Python
-				Action: tr.M("msg.apprentissage.trust_action", StringParam("slug", slug)),
-				Target: target, Metrics: metrics,
-			})
+		if signal, ok := learningCardSignal(person, found, tr); ok {
+			signals = append(signals, signal)
 		}
-		assumed := append([]string{}, person.AssumedFacts...)
-		switch {
-		case person.FactCount == 0:
-			factMetrics := metrics
-			factMetrics.FactCount = learningIntPtr(0)
-			factMetrics.AssumedFacts = []string{}
-			signals = append(signals, LearningSignal{
-				Key: fmt.Sprintf("fiche:personne:%d", pid), Family: "fiche", Score: baseScore, //nolint:misspell // stored signal key, shared with Python
-				Title:  tr.T("msg.apprentissage.empty_card_title", StringParam("nom", name)),           //nolint:misspell // message parameter name, shared with Python
-				Reason: tr.T("msg.apprentissage.empty_card_reason", StringParam("activite", activity)), //nolint:misspell // message parameter name, shared with Python
-				Action: tr.M("msg.apprentissage.empty_card_action", StringParam("slug", slug)),
-				Target: target, Metrics: factMetrics,
-			})
-		case len(assumed) > 0:
-			factMetrics := metrics
-			factMetrics.FactCount = learningIntPtr(person.FactCount)
-			factMetrics.AssumedFacts = assumed
-			shownFacts := assumed
-			if len(shownFacts) > 5 {
-				shownFacts = shownFacts[:5]
-			}
-			signals = append(signals, LearningSignal{
-				Key: fmt.Sprintf("fiche:personne:%d", pid), Family: "fiche", Score: baseScore + 10, //nolint:misspell // stored signal key, shared with Python
-				Title: tr.T("msg.apprentissage.facts_title", StringParam("nom", name)), //nolint:misspell // message parameter name, shared with Python
-				Reason: tr.T("msg.apprentissage.facts_reason",
-					StringParam("activite", activity), IntParam("n", int64(len(assumed))), //nolint:misspell // message parameter names, shared with Python
-					StringParam("attributs", strings.Join(shownFacts, ", "))), //nolint:misspell // message parameter name, shared with Python
-				Action: tr.M("msg.apprentissage.facts_action", StringParam("slug", slug)),
-				Target: target, Metrics: factMetrics,
-			})
-		}
-		switch person.StyleStatus {
-		case StyleStatusProposed:
-			styleMetrics := metrics
-			styleMetrics.StyleStatus = learningStringPtr(person.StyleStatus)
-			styleMetrics.StyleIDs = append([]int64{}, person.StyleIDs...)
-			idParts := make([]string, 0, len(person.StyleIDs))
-			for _, id := range person.StyleIDs {
-				idParts = append(idParts, fmt.Sprintf("#%d", id))
-			}
-			idsText := strings.Join(idParts, ", ")
-			if idsText == "" {
-				idsText = StyleStatusProposed
-			}
-			signals = append(signals, LearningSignal{
-				Key: fmt.Sprintf("style:personne:%d", pid), Family: "style", Score: baseScore + 5, //nolint:misspell // stored signal key, shared with Python
-				Title: tr.T("msg.apprentissage.style_proposed_title", StringParam("nom", name)), //nolint:misspell // message parameter name, shared with Python
-				Reason: tr.T("msg.apprentissage.style_proposed_reason",
-					StringParam("activite", activity), StringParam("ids", idsText)), //nolint:misspell // message parameter names, shared with Python
-				Action: tr.M("msg.apprentissage.style_proposed_action"),
-				Target: target, Metrics: styleMetrics,
-			})
-		case StyleValidationNone:
-			styleMetrics := metrics
-			styleMetrics.StyleStatus = learningStringPtr(person.StyleStatus)
-			signals = append(signals, LearningSignal{
-				Key: fmt.Sprintf("style:personne:%d", pid), Family: "style", Score: baseScore, //nolint:misspell // stored signal key, shared with Python
-				Title:  tr.T("msg.apprentissage.no_style_title", StringParam("nom", name)),           //nolint:misspell // message parameter name, shared with Python
-				Reason: tr.T("msg.apprentissage.no_style_reason", StringParam("activite", activity)), //nolint:misspell // message parameter name, shared with Python
-				Action: tr.M("msg.apprentissage.no_style_action", StringParam("slug", slug)),
-				Target: target, Metrics: styleMetrics,
-			})
+		if signal, ok := learningStyleSignal(person, found, tr); ok {
+			signals = append(signals, signal)
 		}
 	}
 	return signals
+}
+
+func newLearningPersonContext(person LearningPerson, windowDays int, tr *Translator) learningPersonContext {
+	pid := person.ID
+	slug := person.Slug
+	name := person.Name
+	return learningPersonContext{
+		activity: learningActivitySummary(person, windowDays, tr),
+		score:    learningPersonScore(person),
+		metrics: LearningSignalMetrics{
+			Messages: learningIntPtr(person.Messages), Preflights: learningIntPtr(person.Preflights), Days: learningIntPtr(person.Days),
+		},
+		target: LearningSignalTarget{PersonID: &pid, Slug: &slug, Name: &name},
+	}
+}
+
+func learningTrustSignal(person LearningPerson, found learningPersonContext, tr *Translator) (LearningSignal, bool) {
+	if person.Trust == nil || *person.Trust == "a_qualifier" { //nolint:misspell // stored trust value, shared with Python
+		return LearningSignal{
+			Key: fmt.Sprintf("confiance:personne:%d", person.ID), Family: "confiance", Score: found.score, //nolint:misspell // stored signal key, shared with Python
+			Title:  tr.T("msg.apprentissage.trust_title", StringParam("nom", person.Name)),          //nolint:misspell // message parameter name, shared with Python
+			Reason: tr.T("msg.apprentissage.trust_reason", StringParam("activite", found.activity)), //nolint:misspell // message parameter name, shared with Python
+			Action: tr.M("msg.apprentissage.trust_action", StringParam("slug", person.Slug)),
+			Target: found.target, Metrics: found.metrics,
+		}, true
+	}
+	return LearningSignal{}, false
+}
+
+func learningCardSignal(person LearningPerson, found learningPersonContext, tr *Translator) (LearningSignal, bool) {
+	assumed := append([]string{}, person.AssumedFacts...)
+	switch {
+	case person.FactCount == 0:
+		factMetrics := found.metrics
+		factMetrics.FactCount = learningIntPtr(0)
+		factMetrics.AssumedFacts = []string{}
+		return LearningSignal{
+			Key: fmt.Sprintf("fiche:personne:%d", person.ID), Family: "fiche", Score: found.score, //nolint:misspell // stored signal key, shared with Python
+			Title:  tr.T("msg.apprentissage.empty_card_title", StringParam("nom", person.Name)),          //nolint:misspell // message parameter name, shared with Python
+			Reason: tr.T("msg.apprentissage.empty_card_reason", StringParam("activite", found.activity)), //nolint:misspell // message parameter name, shared with Python
+			Action: tr.M("msg.apprentissage.empty_card_action", StringParam("slug", person.Slug)),
+			Target: found.target, Metrics: factMetrics,
+		}, true
+	case len(assumed) > 0:
+		factMetrics := found.metrics
+		factMetrics.FactCount = learningIntPtr(person.FactCount)
+		factMetrics.AssumedFacts = assumed
+		shownFacts := assumed
+		if len(shownFacts) > 5 {
+			shownFacts = shownFacts[:5]
+		}
+		return LearningSignal{
+			Key: fmt.Sprintf("fiche:personne:%d", person.ID), Family: "fiche", Score: found.score + 10, //nolint:misspell // stored signal key, shared with Python
+			Title: tr.T("msg.apprentissage.facts_title", StringParam("nom", person.Name)), //nolint:misspell // message parameter name, shared with Python
+			Reason: tr.T("msg.apprentissage.facts_reason",
+				StringParam("activite", found.activity), IntParam("n", int64(len(assumed))), //nolint:misspell // message parameter names, shared with Python
+				StringParam("attributs", strings.Join(shownFacts, ", "))), //nolint:misspell // message parameter name, shared with Python
+			Action: tr.M("msg.apprentissage.facts_action", StringParam("slug", person.Slug)),
+			Target: found.target, Metrics: factMetrics,
+		}, true
+	}
+	return LearningSignal{}, false
+}
+
+func learningStyleSignal(person LearningPerson, found learningPersonContext, tr *Translator) (LearningSignal, bool) {
+	switch person.StyleStatus {
+	case StyleStatusProposed:
+		styleMetrics := found.metrics
+		styleMetrics.StyleStatus = learningStringPtr(person.StyleStatus)
+		styleMetrics.StyleIDs = append([]int64{}, person.StyleIDs...)
+		idParts := make([]string, 0, len(person.StyleIDs))
+		for _, id := range person.StyleIDs {
+			idParts = append(idParts, fmt.Sprintf("#%d", id))
+		}
+		idsText := strings.Join(idParts, ", ")
+		if idsText == "" {
+			idsText = StyleStatusProposed
+		}
+		return LearningSignal{
+			Key: fmt.Sprintf("style:personne:%d", person.ID), Family: "style", Score: found.score + 5, //nolint:misspell // stored signal key, shared with Python
+			Title: tr.T("msg.apprentissage.style_proposed_title", StringParam("nom", person.Name)), //nolint:misspell // message parameter name, shared with Python
+			Reason: tr.T("msg.apprentissage.style_proposed_reason",
+				StringParam("activite", found.activity), StringParam("ids", idsText)), //nolint:misspell // message parameter names, shared with Python
+			Action: tr.M("msg.apprentissage.style_proposed_action"),
+			Target: found.target, Metrics: styleMetrics,
+		}, true
+	case StyleValidationNone:
+		styleMetrics := found.metrics
+		styleMetrics.StyleStatus = learningStringPtr(person.StyleStatus)
+		return LearningSignal{
+			Key: fmt.Sprintf("style:personne:%d", person.ID), Family: "style", Score: found.score, //nolint:misspell // stored signal key, shared with Python
+			Title:  tr.T("msg.apprentissage.no_style_title", StringParam("nom", person.Name)),          //nolint:misspell // message parameter name, shared with Python
+			Reason: tr.T("msg.apprentissage.no_style_reason", StringParam("activite", found.activity)), //nolint:misspell // message parameter name, shared with Python
+			Action: tr.M("msg.apprentissage.no_style_action", StringParam("slug", person.Slug)),
+			Target: found.target, Metrics: styleMetrics,
+		}, true
+	}
+	return LearningSignal{}, false
 }
 
 var learningTechnicalTopicPattern = regexp.MustCompile(`(?i)^\s*agenda\s*:`)
@@ -216,6 +251,13 @@ type LearningCase struct {
 	LastActivity string // "" when nothing was ever recorded
 }
 
+type learningCaseStatus struct {
+	overdue  bool
+	lateDays int
+	inactive bool
+	idleDays *int
+}
+
 // An unreadable stored instant reads as absent, never as due.
 func DetectLearningCases(cases []LearningCase, nowISO string, inactiveDays int, tr *Translator) []LearningSignal {
 	tr = translatorOrEnglish(tr)
@@ -229,85 +271,91 @@ func DetectLearningCases(cases []LearningCase, nowISO string, inactiveDays int, 
 		if item.State == CaseStateClosed || item.State == CaseStateAbandoned {
 			continue
 		}
-		overdue := false
-		lateDays := 0
-		if item.Deadline != "" {
-			if deadline, perr := ParseUTC(item.Deadline); perr == nil && deadline.Before(now) {
-				overdue = true
-				lateDays = int(now.Sub(deadline).Seconds() / 86400)
-				if lateDays < 1 {
-					lateDays = 1
-				}
-			}
-		}
-		inactive := false
-		var inactiveDaysValue *int
-		if item.LastActivity != "" {
-			if activity, perr := ParseUTC(item.LastActivity); perr == nil && !activity.After(limit) {
-				inactive = true
-				days := int(now.Sub(activity).Seconds() / 86400)
-				inactiveDaysValue = &days
-			}
-		} else {
-			inactive = true
-		}
-		if !overdue && !inactive {
+		status := learningCaseStatusAt(item, now, limit)
+		if !status.overdue && !status.inactive {
 			continue
 		}
-		reasons := []string{}
-		if overdue {
-			deadlineText := item.Deadline
-			if len(deadlineText) > 10 {
-				deadlineText = deadlineText[:10]
-			}
-			reasons = append(reasons, tr.T("msg.apprentissage.deadline_passed",
-				StringParam("echeance", deadlineText), IntParam("jours", int64(lateDays)))) //nolint:misspell // message parameter names, shared with Python
-		}
-		if inactive {
-			if inactiveDaysValue != nil {
-				reasons = append(reasons, tr.T("msg.apprentissage.inactive_since", IntParam("jours", int64(*inactiveDaysValue)))) //nolint:misspell // message parameter name, shared with Python
-			} else {
-				reasons = append(reasons, tr.T("msg.apprentissage.no_activity"))
-			}
-		}
-		score := 0
-		if overdue {
-			score = 60 + minInt(30, lateDays)
-		} else {
-			inactiveForScore := inactiveDays
-			if inactiveDaysValue != nil {
-				inactiveForScore = *inactiveDaysValue
-			}
-			score = 25 + minInt(20, inactiveForScore-inactiveDays)
-		}
-		stateText := item.State
-		if stateText == "" {
-			stateText = "ouvert" //nolint:misspell // stored case state, shared with Python
-		}
-		var deadlinePtr *string
-		if item.Deadline != "" {
-			deadlinePtr = &item.Deadline
-		}
-		var statePtr *string
-		if item.State != "" {
-			statePtr = &item.State
-		}
-		title := item.Title
-		caseID := item.ID
-		signals = append(signals, LearningSignal{
-			Key: fmt.Sprintf("dossier:%d", item.ID), Family: "dossier", Score: score, //nolint:misspell // stored signal key, shared with Python
-			Title: tr.T("msg.apprentissage.case_title",
-				IntParam("id", item.ID), StringParam("titre", title)), //nolint:misspell // message parameter names, shared with Python
-			Reason: tr.T("msg.apprentissage.case_reason",
-				StringParam("etat", stateText), StringParam("raisons", strings.Join(reasons, tr.ListSeparator()))), //nolint:misspell // message parameter names, shared with Python
-			Action: tr.M("msg.apprentissage.case_action", IntParam("id", item.ID)),
-			Target: LearningSignalTarget{CaseID: &caseID, Title: &title, State: statePtr},
-			Metrics: LearningSignalMetrics{
-				Deadline: deadlinePtr, LateDays: learningIntPtr(lateDays), InactiveDays: inactiveDaysValue,
-			},
-		})
+		signals = append(signals, learningCaseSignal(item, status, inactiveDays, tr))
 	}
 	return signals
+}
+
+func learningCaseStatusAt(item LearningCase, now, limit time.Time) learningCaseStatus {
+	status := learningCaseStatus{}
+	if item.Deadline != "" {
+		if deadline, perr := ParseUTC(item.Deadline); perr == nil && deadline.Before(now) {
+			status.overdue = true
+			status.lateDays = max(int(now.Sub(deadline).Seconds()/86400), 1)
+		}
+	}
+	if item.LastActivity == "" {
+		status.inactive = true
+	} else if activity, perr := ParseUTC(item.LastActivity); perr == nil && !activity.After(limit) {
+		status.inactive = true
+		days := int(now.Sub(activity).Seconds() / 86400)
+		status.idleDays = &days
+	}
+	return status
+}
+
+func learningCaseReasons(item LearningCase, status learningCaseStatus, tr *Translator) []string {
+	reasons := []string{}
+	if status.overdue {
+		deadlineText := item.Deadline
+		if len(deadlineText) > 10 {
+			deadlineText = deadlineText[:10]
+		}
+		reasons = append(reasons, tr.T("msg.apprentissage.deadline_passed",
+			StringParam("echeance", deadlineText), IntParam("jours", int64(status.lateDays)))) //nolint:misspell // message parameter names, shared with Python
+	}
+	if status.inactive {
+		if status.idleDays != nil {
+			reasons = append(reasons, tr.T("msg.apprentissage.inactive_since", IntParam("jours", int64(*status.idleDays)))) //nolint:misspell // message parameter name, shared with Python
+		} else {
+			reasons = append(reasons, tr.T("msg.apprentissage.no_activity"))
+		}
+	}
+	return reasons
+}
+
+func learningCaseScore(status learningCaseStatus, inactiveDays int) int {
+	if status.overdue {
+		return 60 + minInt(30, status.lateDays)
+	}
+	inactiveForScore := inactiveDays
+	if status.idleDays != nil {
+		inactiveForScore = *status.idleDays
+	}
+	return 25 + minInt(20, inactiveForScore-inactiveDays)
+}
+
+func learningCaseSignal(item LearningCase, status learningCaseStatus, inactiveDays int, tr *Translator) LearningSignal {
+	stateText := item.State
+	if stateText == "" {
+		stateText = "ouvert" //nolint:misspell // stored case state, shared with Python
+	}
+	var deadlinePtr *string
+	if item.Deadline != "" {
+		deadlinePtr = &item.Deadline
+	}
+	var statePtr *string
+	if item.State != "" {
+		statePtr = &item.State
+	}
+	title := item.Title
+	caseID := item.ID
+	return LearningSignal{
+		Key: fmt.Sprintf("dossier:%d", item.ID), Family: "dossier", Score: learningCaseScore(status, inactiveDays), //nolint:misspell // stored signal key, shared with Python
+		Title: tr.T("msg.apprentissage.case_title",
+			IntParam("id", item.ID), StringParam("titre", title)), //nolint:misspell // message parameter names, shared with Python
+		Reason: tr.T("msg.apprentissage.case_reason",
+			StringParam("etat", stateText), StringParam("raisons", strings.Join(learningCaseReasons(item, status, tr), tr.ListSeparator()))), //nolint:misspell // message parameter names, shared with Python
+		Action: tr.M("msg.apprentissage.case_action", IntParam("id", item.ID)),
+		Target: LearningSignalTarget{CaseID: &caseID, Title: &title, State: statePtr},
+		Metrics: LearningSignalMetrics{
+			Deadline: deadlinePtr, LateDays: learningIntPtr(status.lateDays), InactiveDays: status.idleDays,
+		},
+	}
 }
 
 type LearningMandateCandidate struct {

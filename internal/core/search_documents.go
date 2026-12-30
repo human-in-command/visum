@@ -196,9 +196,27 @@ func personSection(label string, items []string, capChars int) string {
 }
 
 func PersonDocument(input PersonDocumentInput) (IndexedDocument, bool) {
-	facts := make([]PersonFact, 0, len(input.Facts))
+	facts, first := usablePersonFacts(input.Facts)
+	identity := personCleanJoin(personIdentity(input, first))
+	rest := orderedPersonFacts(facts)
+	factLines := make([]string, len(rest))
+	for i, fact := range rest {
+		factLines[i] = strings.ReplaceAll(fact.Attribute, "_", " ") + " : " + fact.Value
+	}
+	subjectTexts := make([]string, len(input.Subjects))
+	for i, subject := range input.Subjects {
+		subjectTexts[i] = personSubjectText(subject)
+	}
+	sections := personSections(input, identity, factLines, subjectTexts)
+	body := personBody(identity, factLines, input.Relations, subjectTexts)
+	return NewIndexedDocument("personne", input.ID, sections, MaxPersonDocumentChars,
+		input.Name, body)
+}
+
+func usablePersonFacts(all []PersonFact) ([]PersonFact, map[string]string) {
+	facts := make([]PersonFact, 0, len(all))
 	first := map[string]string{}
-	for _, fact := range input.Facts {
+	for _, fact := range all {
 		if fact.Value == "" || CleanSearchText(fact.Value) == "" {
 			continue
 		}
@@ -207,6 +225,10 @@ func PersonDocument(input PersonDocumentInput) (IndexedDocument, bool) {
 			first[fact.Attribute] = fact.Value
 		}
 	}
+	return facts, first
+}
+
+func personIdentity(input PersonDocumentInput, first map[string]string) []string {
 	identity := []string{input.Name}
 	if input.Nature != "" && input.Nature != "humain" { //nolint:misspell // stored kind value, shared with Python
 		identity = append(identity, "nature "+input.Nature)
@@ -235,46 +257,48 @@ func PersonDocument(input PersonDocumentInput) (IndexedDocument, bool) {
 	if first["entite"] != "" { //nolint:misspell // stored attribute name, shared with Python
 		identity = append(identity, "entité "+first["entite"]) //nolint:misspell // word of the indexed text, shared with Python
 	}
+	return identity
+}
+
+func personFactRank(attribute string) int {
+	for i, known := range personFactOrder {
+		if known == attribute {
+			return i
+		}
+	}
+	return len(personFactOrder)
+}
+
+func orderedPersonFacts(facts []PersonFact) []PersonFact {
 	rest := make([]PersonFact, 0, len(facts))
 	for _, fact := range facts {
 		if !personIdentityFacts[fact.Attribute] {
 			rest = append(rest, fact)
 		}
 	}
-	orderOf := func(attribute string) int {
-		for i, known := range personFactOrder {
-			if known == attribute {
-				return i
-			}
-		}
-		return len(personFactOrder)
-	}
 	sort.SliceStable(rest, func(i, j int) bool {
-		return orderOf(rest[i].Attribute) < orderOf(rest[j].Attribute)
+		return personFactRank(rest[i].Attribute) < personFactRank(rest[j].Attribute)
 	})
-	cleanJoin := func(parts []string) string {
-		kept := make([]string, 0, len(parts))
-		for _, part := range parts {
-			if cleaned := CleanSearchText(part); cleaned != "" {
-				kept = append(kept, cleaned)
-			}
+	return rest
+}
+
+func personCleanJoin(parts []string) string {
+	kept := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if cleaned := CleanSearchText(part); cleaned != "" {
+			kept = append(kept, cleaned)
 		}
-		return strings.Join(kept, " · ")
 	}
-	factLines := make([]string, len(rest))
-	for i, fact := range rest {
-		factLines[i] = strings.ReplaceAll(fact.Attribute, "_", " ") + " : " + fact.Value
-	}
-	subjectTexts := make([]string, len(input.Subjects))
-	for i, subject := range input.Subjects {
-		subjectTexts[i] = personSubjectText(subject)
-	}
+	return strings.Join(kept, " · ")
+}
+
+func personSections(input PersonDocumentInput, identity string, factLines, subjectTexts []string) []string {
 	confidence := ""
 	if input.Confidence != "" {
 		confidence = "confiance " + input.Confidence //nolint:misspell // word of the indexed text, shared with Python
 	}
-	sections := []string{
-		capSearchText(cleanJoin(identity), personIdentityCap) + ".",
+	return []string{
+		capSearchText(identity, personIdentityCap) + ".",
 		personSection("faits", factLines, personFactsCap),        //nolint:misspell // word of the indexed text, shared with Python
 		personSection("sujets", subjectTexts, personSubjectsCap), //nolint:misspell // word of the indexed text, shared with Python
 		personSection("notes", input.Notes, personNotesCap),
@@ -283,9 +307,12 @@ func PersonDocument(input PersonDocumentInput) (IndexedDocument, bool) {
 		personSection("dossiers ouverts", input.Cases, personCasesCap), //nolint:misspell // words of the indexed text, shared with Python
 		confidence,
 	}
-	longParts := []string{cleanJoin(identity)}
+}
+
+func personBody(identity string, factLines, relations, subjectTexts []string) string {
+	longParts := []string{identity}
 	longParts = append(longParts, factLines...)
-	longParts = append(longParts, input.Relations...)
+	longParts = append(longParts, relations...)
 	longParts = append(longParts, subjectTexts...)
 	longs := make([]string, 0, len(longParts))
 	for _, part := range longParts {
@@ -293,8 +320,7 @@ func PersonDocument(input PersonDocumentInput) (IndexedDocument, bool) {
 			longs = append(longs, part)
 		}
 	}
-	return NewIndexedDocument("personne", input.ID, sections, MaxPersonDocumentChars,
-		input.Name, strings.Join(longs, "\n\n"))
+	return strings.Join(longs, "\n\n")
 }
 
 // Empty when the head says it all.
