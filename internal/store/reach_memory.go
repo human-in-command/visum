@@ -19,6 +19,9 @@ const (
 	reachCaseTable   = "visum_reach_dossier"
 )
 
+const reachGroups = "(SELECT groupe_id FROM main.groupe_membre WHERE valide_au IS NULL AND personne_id IN " + reachPeople +
+	" AND personne_id NOT IN (SELECT id FROM main.personne WHERE est_titulaire=1))"
+
 type reachView struct{ table, where string }
 
 var reachPeopleViews = []reachView{
@@ -29,10 +32,11 @@ var reachPeopleViews = []reachView{
 }
 
 var reachMemoryViews = []reachView{
-	// a style written for a person or a conversation out of reach is left out: shown without its target, it would read
+	// a style written for a person, group, topic or conversation out of reach is left out: without its target, it would read
 	// as a style for everyone
 	{"style_titulaire", "(t.personne_id IS NULL OR +t.personne_id IN " + reachPeople + ") AND (t.canal_id IS NULL OR " +
-		"+t.canal_id IN " + reachChannels + ")"},
+		"+t.canal_id IN " + reachChannels + ") AND (t.groupe_id IS NULL OR +t.groupe_id IN " + reachGroups +
+		") AND (t.sujet_id IS NULL OR +t.sujet_id IN " + reachOwnTopics + ")"},
 }
 
 // Runs once the cut views are in place: the people in reach are read from them.

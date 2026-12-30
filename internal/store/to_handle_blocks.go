@@ -189,9 +189,16 @@ type deferredRow struct {
 	sendID     *int64
 }
 
-// A debt naming a sealed person is not filtered here but in deferredPerson (#695).
+// The debts of the pre-flights the call may read, but for those on a person who is sealed or out of its reach (#695).
 func deferredDebtsSQL() string {
-	return "SELECT * FROM qualification_differee WHERE envoi_id IS NOT NULL AND levee_le IS NULL ORDER BY id"
+	unseen := "(" + sealedCardsSQL + " UNION SELECT id FROM main.personne WHERE id NOT IN (SELECT id FROM personne))"
+	return "SELECT q.* FROM qualification_differee q WHERE q.envoi_id IS NOT NULL AND q.levee_le IS NULL " +
+		"AND EXISTS (SELECT 1 FROM preflight p WHERE p.id=q.preflight_id AND " + unsealedPreflightCondition("p") + ") " +
+		"AND (q.type<>'personne' OR (COALESCE(q.personne_id,0) NOT IN " + unseen +
+		" AND lower(q.identifiant) NOT IN (SELECT lower(valeur) FROM main.identite WHERE type='mail' AND " +
+		"valeur IS NOT NULL AND personne_id IN " + unseen + ")" +
+		" AND lower(q.identifiant) NOT IN (SELECT lower(slug) FROM main.personne WHERE id IN " + unseen + "))) " +
+		"ORDER BY q.id"
 }
 
 // A debt naming a sealed person is hidden: neither its contact nor its send count stands (#695).

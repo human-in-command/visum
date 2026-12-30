@@ -12,20 +12,29 @@ import (
 )
 
 func messageFreshRead(ctx context.Context, native nativeRead, v *leafValues, internal string,
-	message store.MessageSourceRow, storedBody string, wantJSON bool, stdout, stderr io.Writer) (core.Value, int, bool) {
+	message store.MessageSourceRow, wantJSON bool, stdout, stderr io.Writer) (*core.SourceMessage, int, bool) {
 	channel, conn, code, done := attachmentSource(ctx, native, v, internal, message.ChannelID, wantJSON, stdout, stderr)
 	if done {
-		return core.NullValue(), code, true
+		return nil, code, true
 	}
 	brut, err := readMessageAtSource(ctx, native, conn, channel, message)
 	if err != nil {
-		return core.NullValue(), writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
+		return nil, writeAppFailure(native, internal, err, wantJSON, stdout, stderr), true
 	}
 	if brut == nil {
-		return core.NullValue(), failCode(native, internal, "message_introuvable", //nolint:misspell // internal error code
+		return nil, failCode(native, internal, "message_introuvable", //nolint:misspell // internal error code
 			native.rt.tr.T("msg.services_etat.not_found_in_graph"), wantJSON, stdout, stderr), true //nolint:misspell // internal message key
 	}
-	return messageFreshValue(*brut, storedBody, native), 0, false
+	return brut, 0, false
+}
+
+func messageFreshShown(ctx context.Context, native nativeRead, brut core.SourceMessage, storedBody string) (
+	core.Value, []string, error) {
+	shown, warnings, err := shownSourceRecipients(ctx, native, []core.SourceMessage{brut})
+	if err != nil {
+		return core.NullValue(), nil, err
+	}
+	return messageFreshValue(shown[0], storedBody, native), warnings, nil
 }
 
 func messageFreshValue(brut core.SourceMessage, storedBody string, native nativeRead) core.Value {

@@ -531,7 +531,8 @@ func (d *DB) previousDeferredUses(ctx context.Context, personID *int64, identifi
 
 func previousDeferredUsesOnConn(ctx context.Context, c *sql.Conn, personID *int64, identifier string) (int64, error) {
 	row, err := oneRow(ctx, c, "SELECT COUNT(DISTINCT envoi_id) AS n FROM qualification_differee "+
-		"WHERE type='personne' AND envoi_id IS NOT NULL AND (personne_id=? OR lower(identifiant)=lower(?))",
+		"WHERE type='personne' AND envoi_id IS NOT NULL AND (personne_id=? OR lower(identifiant)=lower(?)) "+
+		"AND EXISTS (SELECT 1 FROM preflight p WHERE p.id=qualification_differee.preflight_id)",
 		nullInt64Ptr(personID), identifier)
 	if err != nil || row == nil {
 		return 0, err

@@ -149,6 +149,7 @@ func messageShowVerb(native nativeRead, v *leafValues, internal string, wantJSON
 		return messageFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	var frais *core.Value
+	var warnings []string
 	if v.flag("frais") { //nolint:misspell // internal dest name
 		message, err := native.db.MessageForListing(ctx, id)
 		if err != nil {
@@ -157,17 +158,21 @@ func messageShowVerb(native nativeRead, v *leafValues, internal string, wantJSON
 		if message.MessageRef == "" {
 			return failUsage(native, internal, native.rt.tr.T("msg.services_etat.no_graph_id"), wantJSON, stdout, stderr) //nolint:misspell // internal message key
 		}
-		fresh, code, done := messageFreshRead(ctx, native, v, internal, message, result.BodyText, wantJSON, stdout, stderr)
+		brut, code, done := messageFreshRead(ctx, native, v, internal, message, wantJSON, stdout, stderr)
 		if done {
 			return code
 		}
+		fresh, cut, err := messageFreshShown(ctx, native, *brut, result.BodyText)
+		if err != nil {
+			return messageFailure(native, internal, err, wantJSON, stdout, stderr)
+		}
+		warnings = cut
 		frais = &fresh
 	}
 	hidden, err := native.db.HidesSealedParticipant(ctx, id)
 	if err != nil {
 		return messageFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	var warnings []string
 	if hidden {
 		warnings = []string{native.rt.tr.T("msg.sealed.participant_not_shown")}
 	}
