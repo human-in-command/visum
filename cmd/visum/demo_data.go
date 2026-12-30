@@ -83,7 +83,6 @@ func fillDemo(ctx context.Context, db *store.DB, instant time.Time) (demoSummary
 	if err := db.SetSetting(ctx, "titulaire_nom", "Alex Morgan", "code", 0); err != nil {
 		return summary, fmt.Errorf("name the trial owner: %w", err)
 	}
-	day := 24 * time.Hour
 	spaceID, err := insertDemoRow(ctx, db, "espace",
 		field("slug", "larkspur"), field("nom", "Larkspur Analytics"),
 		field("categorie", "pro"), field("actif", int64(1)))
@@ -91,10 +90,57 @@ func fillDemo(ctx context.Context, db *store.DB, instant time.Time) (demoSummary
 		return summary, err
 	}
 
-	ids := map[string]int64{}
-	bySlug := map[string]demoPerson{}
+	ids, err := demoPeopleRows(ctx, db, instant, spaceID)
+	if err != nil {
+		return summary, err
+	}
+	topicIDs, err := demoTopicRows(ctx, db)
+	if err != nil {
+		return summary, err
+	}
+	channels, err := demoChannels(ctx, db, instant, spaceID)
+	if err != nil {
+		return summary, err
+	}
+	summary.chatDanielID = channels.chatDaniel
+	if err := demoChannelMemberRows(ctx, db, instant, ids, channels); err != nil {
+		return summary, err
+	}
+	if err := demoMessages(ctx, db, instant, ids, topicIDs, channels); err != nil {
+		return summary, err
+	}
+	styleMessageID, err := demoStyleMessage(ctx, db, instant, ids, channels.notes)
+	if err != nil {
+		return summary, err
+	}
+	if err := demoTrustAndStyle(ctx, db, instant, ids, styleMessageID); err != nil {
+		return summary, err
+	}
+	if err := demoMeeting(ctx, db, instant, ids, channels.agenda, spaceID); err != nil {
+		return summary, err
+	}
+	if err := demoMandate(ctx, db, instant); err != nil {
+		return summary, err
+	}
+	summary.messages, err = demoMessageCount(ctx, db)
+	if err != nil {
+		return summary, err
+	}
+	return summary, nil
+}
+
+func demoPeopleBySlug() map[string]demoPerson {
+	people := map[string]demoPerson{}
 	for _, person := range demoPeople {
-		bySlug[person.slug] = person
+		people[person.slug] = person
+	}
+	return people
+}
+
+func demoPeopleRows(ctx context.Context, db *store.DB, instant time.Time, spaceID int64) (map[string]int64, error) {
+	day := 24 * time.Hour
+	ids := map[string]int64{}
+	for _, person := range demoPeople {
 		owner := int64(0)
 		if person.category == "titulaire" {
 			owner = 1
@@ -103,13 +149,13 @@ func fillDemo(ctx context.Context, db *store.DB, instant time.Time) (demoSummary
 			field("slug", person.slug), field("nom", person.name),
 			field("categorie", person.category), field("est_titulaire", owner))
 		if err != nil {
-			return summary, err
+			return nil, err
 		}
 		ids[person.slug] = id
 		if _, err := insertDemoRow(ctx, db, "identite",
 			field("personne_id", id), field("systeme", demoSystem), field("type", "mail"),
 			field("valeur", person.mail), field("valide_du", isoAt(instant, -90*day)), field("espace_id", spaceID)); err != nil {
-			return summary, err
+			return nil, err
 		}
 		for _, attr := range []struct{ name, value string }{
 			{"fonction", person.job}, {"organisation", person.organisation},
@@ -117,22 +163,33 @@ func fillDemo(ctx context.Context, db *store.DB, instant time.Time) (demoSummary
 			if _, err := insertDemoRow(ctx, db, "fait_personne",
 				field("personne_id", id), field("attribut", attr.name), field("valeur", attr.value),
 				field("source", "referentiel"), field("valide_du", isoAt(instant, -90*day))); err != nil {
-				return summary, err
+				return nil, err
 			}
 		}
 	}
+	return ids, nil
+}
 
+func demoTopicRows(ctx context.Context, db *store.DB) (map[string]int64, error) {
 	topicIDs := map[string]int64{}
 	for _, topic := range demoTopics {
 		id, err := insertDemoRow(ctx, db, "sujet",
 			field("slug", topic.slug), field("libelle", topic.label),
 			field("perimetre", topic.scope), field("mots_cles", topic.keywords))
 		if err != nil {
-			return summary, err
+			return nil, err
 		}
 		topicIDs[topic.slug] = id
 	}
+	return topicIDs, nil
+}
 
+type demoChannelIDs struct {
+	notes, chatDaniel, chatTeam, mailBudget, mailContract, mailOffer, agenda int64
+}
+
+func demoChannels(ctx context.Context, db *store.DB, instant time.Time, spaceID int64) (demoChannelIDs, error) {
+	day := 24 * time.Hour
 	// Conversations date from the fictional history (identities valid 90 days), so the trial source is not
 	// fresh and no onboarding block asks for a history lookback it would never collect.
 	channel := func(kind, ref, title string) (int64, error) {
@@ -143,48 +200,61 @@ func fillDemo(ctx context.Context, db *store.DB, instant time.Time) (demoSummary
 	}
 	notesID, err := channel("notes", "48:notes", "Notes")
 	if err != nil {
-		return summary, err
+		return demoChannelIDs{}, err
 	}
 	chatDanielID, err := channel("chat_1a1", "chat-daniel", "Daniel Okafor")
 	if err != nil {
-		return summary, err
+		return demoChannelIDs{}, err
 	}
-	summary.chatDanielID = chatDanielID
 	chatTeamID, err := channel("chat_groupe", "chat-delivery", "Delivery team")
 	if err != nil {
-		return summary, err
+		return demoChannelIDs{}, err
 	}
 	mailBudgetID, err := channel("conversation_mail", "conv-budget", "Q3 budget review")
 	if err != nil {
-		return summary, err
+		return demoChannelIDs{}, err
 	}
 	mailContractID, err := channel("conversation_mail", "conv-contract", "Brightwater contract renewal")
 	if err != nil {
-		return summary, err
+		return demoChannelIDs{}, err
 	}
 	mailOfferID, err := channel("conversation_mail", "conv-offer", "An opportunity you might like")
 	if err != nil {
-		return summary, err
+		return demoChannelIDs{}, err
 	}
 	agendaID, err := channel("agenda", "agenda", "Calendar")
 	if err != nil {
-		return summary, err
+		return demoChannelIDs{}, err
 	}
+	return demoChannelIDs{
+		notes: notesID, chatDaniel: chatDanielID, chatTeam: chatTeamID, mailBudget: mailBudgetID,
+		mailContract: mailContractID, mailOffer: mailOfferID, agenda: agendaID,
+	}, nil
+}
+
+func demoChannelMemberRows(ctx context.Context, db *store.DB, instant time.Time, ids map[string]int64, channels demoChannelIDs) error {
+	day := 24 * time.Hour
+	bySlug := demoPeopleBySlug()
 	for _, member := range []struct {
 		channelID int64
 		ref       string
-	}{{chatDanielID, "chat-daniel"}, {chatTeamID, "chat-delivery"}} {
+	}{{channels.chatDaniel, "chat-daniel"}, {channels.chatTeam, "chat-delivery"}} {
 		for _, slug := range demoChatMembers[member.ref] {
 			person := bySlug[slug]
 			if _, err := insertDemoRow(ctx, db, "canal_membre",
 				field("canal_id", member.channelID), field("personne_id", ids[slug]),
 				field("nom", person.name), field("mail", person.mail),
 				field("vu_le", isoAt(instant, -30*day))); err != nil {
-				return summary, err
+				return err
 			}
 		}
 	}
+	return nil
+}
 
+func demoMessages(ctx context.Context, db *store.DB, instant time.Time, ids, topicIDs map[string]int64, channels demoChannelIDs) error {
+	day := 24 * time.Hour
+	bySlug := demoPeopleBySlug()
 	message := func(channelID int64, authorSlug, when, text, subject, status, topicSlug string, fixedID int64) error {
 		person := bySlug[authorSlug]
 		var topic any
@@ -211,82 +281,80 @@ func fillDemo(ctx context.Context, db *store.DB, instant time.Time) (demoSummary
 		_, err := insertDemoRow(ctx, db, "message", fields...)
 		return err
 	}
-	if err := message(chatDanielID, "alex-morgan", isoAt(instant, -6*day),
+	if err := message(channels.chatDaniel, "alex-morgan", isoAt(instant, -6*day),
 		"Hi Daniel, the first dashboard draft is ready for review.", "", "clos", "brightwater-dashboard", 0); err != nil {
-		return summary, err
+		return err
 	}
-	if err := message(chatDanielID, "daniel-okafor", isoAt(instant, -6*day+time.Hour),
+	if err := message(channels.chatDaniel, "daniel-okafor", isoAt(instant, -6*day+time.Hour),
 		"Thanks Alex, looks promising. I'll share it with the team.", "", "clos", "brightwater-dashboard", 0); err != nil {
-		return summary, err
+		return err
 	}
-	if err := message(chatDanielID, "daniel-okafor", isoAt(instant, -2*time.Hour),
+	if err := message(channels.chatDaniel, "daniel-okafor", isoAt(instant, -2*time.Hour),
 		"Hi Alex, could you send me a short status update on the Brightwater dashboard before Friday? "+
 			"Our board meets on Monday.", "", "a_repondre", "brightwater-dashboard", demoRequestMessageID); err != nil {
-		return summary, err
+		return err
 	}
-	if err := message(chatTeamID, "priya-raman", isoAt(instant, -5*time.Hour),
+	if err := message(channels.chatTeam, "priya-raman", isoAt(instant, -5*time.Hour),
 		"The nightly data load for Brightwater finished without errors.", "", "a_lire", "brightwater-dashboard", 0); err != nil {
-		return summary, err
+		return err
 	}
-	if err := message(chatTeamID, "tomas-ibarra", isoAt(instant, -4*time.Hour),
+	if err := message(channels.chatTeam, "tomas-ibarra", isoAt(instant, -4*time.Hour),
 		"I pushed the new chart colours, feedback welcome.", "", "a_lire", "brightwater-dashboard", 0); err != nil {
-		return summary, err
+		return err
 	}
-	if err := message(chatTeamID, "kofi-mensah", isoAt(instant, -3*time.Hour),
+	if err := message(channels.chatTeam, "kofi-mensah", isoAt(instant, -3*time.Hour),
 		"Daniel asked me about the renewal date, I said Alex would confirm.", "", "a_lire", "brightwater-dashboard", 0); err != nil {
-		return summary, err
+		return err
 	}
-	if err := message(mailBudgetID, "hannah-becker", isoAt(instant, -20*time.Hour),
+	if err := message(channels.mailBudget, "hannah-becker", isoAt(instant, -20*time.Hour),
 		"Alex, please send me your delivery forecast for Q3 by Thursday. Numbers only, I will consolidate.",
 		"Q3 budget review", "a_repondre", "quarterly-budget", 0); err != nil {
-		return summary, err
+		return err
 	}
-	if err := message(mailBudgetID, "leila-haddad", isoAt(instant, -18*time.Hour),
+	if err := message(channels.mailBudget, "leila-haddad", isoAt(instant, -18*time.Hour),
 		"Adding the finance template for the forecast.", "RE: Q3 budget review", "a_lire", "quarterly-budget", 0); err != nil {
-		return summary, err
+		return err
 	}
-	if err := message(mailContractID, "elena-petrova", isoAt(instant, -day),
+	if err := message(channels.mailContract, "elena-petrova", isoAt(instant, -day),
 		"Please find the renewal draft attached. Could you confirm the service levels on page 4?",
 		"Brightwater contract renewal", "a_repondre", "", 0); err != nil {
-		return summary, err
+		return err
 	}
-	if err := message(mailOfferID, "sofia-lindqvist", isoAt(instant, -7*time.Hour),
+	if err := message(channels.mailOffer, "sofia-lindqvist", isoAt(instant, -7*time.Hour),
 		"Hello Alex, I have a Head of Data position that might interest you. Would you have 15 minutes this week?",
 		"An opportunity you might like", "nouveau", "recruiting-offers", 0); err != nil {
-		return summary, err
+		return err
 	}
-	if err := message(notesID, "alex-morgan", isoAt(instant, -30*time.Minute),
+	if err := message(channels.notes, "alex-morgan", isoAt(instant, -30*time.Minute),
 		"OK to reply to Daniel: thanks, I will review this tomorrow morning.", "", "clos", "", demoApprovalMessageID); err != nil {
-		return summary, err
+		return err
 	}
-	styleMessageID, err := demoStyleMessage(ctx, db, instant, ids, notesID)
-	if err != nil {
-		return summary, err
-	}
-	if err := demoTrustAndStyle(ctx, db, instant, ids, styleMessageID); err != nil {
-		return summary, err
-	}
-	if err := demoMeeting(ctx, db, instant, ids, agendaID, spaceID); err != nil {
-		return summary, err
-	}
+	return nil
+}
+
+func demoMandate(ctx context.Context, db *store.DB, instant time.Time) error {
+	day := 24 * time.Hour
 	if _, err := insertDemoRow(ctx, db, "mandat",
 		field("titre", "Brightwater dashboard: routine status replies"), field("origine", "titulaire"),
 		field("etat", "actif"), field("actif_du", isoAt(instant, -10*day)), field("supervision", "compte_rendu_chaque"),
 		field("texte", "Routine status replies to Brightwater about the dashboard may be proposed. "+
 			"No dates, prices or commitments without asking me.")); err != nil {
-		return summary, err
+		return err
 	}
-	if err := db.Tx(ctx, func(ops core.StoreOps) error {
+	return nil
+}
+
+func demoMessageCount(ctx context.Context, db *store.DB) (int64, error) {
+	var messages int64
+	err := db.Tx(ctx, func(ops core.StoreOps) error {
 		count, err := ops.QueryInt64(ctx, "SELECT COUNT(*) FROM message")
 		if err != nil {
 			return err
 		}
-		summary.messages = count
+		messages = count
 		return nil
-	}); err != nil {
-		return summary, err
-	}
-	return summary, nil
+	})
+	return messages, err
 }
 
 func nilString(s string) any {
@@ -351,10 +419,7 @@ func demoMeeting(ctx context.Context, db *store.DB, instant time.Time, ids map[s
 	if err != nil {
 		return err
 	}
-	people := map[string]demoPerson{}
-	for _, person := range demoPeople {
-		people[person.slug] = person
-	}
+	people := demoPeopleBySlug()
 	for _, guest := range []struct {
 		slug, answer string
 		hasAnswer    bool

@@ -48,39 +48,95 @@ func learningOptionsOf(native nativeRead, opts *store.ToHandleOptions) {
 	}
 }
 
+const (
+	toHandleInternal = "a-traiter" //nolint:misspell // internal command name, translated at the boundary
+	toHandlePublic   = "to-handle"
+)
+
+type toHandleArgs struct {
+	parsed leafParse
+	whyIDs []int64
+	limit  int
+}
+
 func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Writer) int {
+	args, code, done := parseToHandleArgs(argv, req, stdout, stderr)
+	if done {
+		return code
+	}
+	parsed := args.parsed
+	wantJSON := parsed.globals.json
+	native, code, ok := openNativeRead(prog0, toHandleInternal, argv, parsed.globals, wantJSON, stdout, stderr)
+	if !ok {
+		return code
+	}
+	defer func() { _ = native.db.Close() }()
+	if err := seeWakeups(context.Background(), native, parsed.globals); err != nil {
+		return writeAppFailure(native, toHandleInternal, err, wantJSON, stdout, stderr)
+	}
+	fail := func(reason string) int {
+		return failUsage(native, toHandleInternal, reason, wantJSON, stdout, stderr)
+	}
+	ctx := context.Background()
+	tr := native.rt.tr
+	opts := store.ToHandleOptions{
+		NowISO: core.ToUTCISO(native.now), Location: native.rt.loc, Translator: tr,
+		Limit: args.limit, All: parsed.all, DefaultMark: native.rt.conf.Opt("general", "marque_defaut"),
+	}
+	learningOptionsOf(native, &opts)
+	// --why names its messages: --space cuts the lists only
+	scope, code, done := spaceScopeOf(native, parsed.spaceSet, parsed.space, toHandleInternal, wantJSON, stdout, stderr)
+	if done {
+		return code
+	}
+	opts.Space = scope
+	label, code, done := toHandleCheckpointLabel(native, parsed, &opts, fail, wantJSON, stdout, stderr)
+	if done {
+		return code
+	}
+	if len(parsed.why) > 0 {
+		return toHandleWhy(native, ctx, args.whyIDs, opts, wantJSON, stdout, stderr)
+	}
+	if parsed.awaiting {
+		return toHandleAwaiting(native, ctx, parsed, opts, wantJSON, stdout, stderr)
+	}
+	if parsed.messages {
+		return toHandleMessagesList(native, ctx, parsed, opts, label, fail, wantJSON, stdout, stderr)
+	}
+	return toHandleList(native, ctx, parsed, opts, label, fail, wantJSON, stdout, stderr)
+}
+
+func parseToHandleArgs(argv []string, req request, stdout, stderr io.Writer) (toHandleArgs, int, bool) {
 	before, invalidBefore := parseBeforeGlobals(argv, req.index)
 	if invalidBefore != "" {
-		return writeUsage(argv, nil, invalidActorReason(invalidBefore), stdout, stderr)
+		return toHandleArgs{}, writeUsage(argv, nil, invalidActorReason(invalidBefore), stdout, stderr), true
 	}
-	const internal = "a-traiter" //nolint:misspell // internal command name, translated at the boundary
-	const public = "to-handle"
 	spec := leafSpec{allowAll: true, allowLimit: true, allowCheckpoint: true,
 		allowWhy: true, allowMessages: true, allowAwaiting: true, allowSince: true, allowSpace: true}
 	parsed := parseLeaf(argv[req.index+1:], before, spec)
 	if parsed.help {
-		return writeHelp(argv, "to-handle", stdout, stderr)
+		return toHandleArgs{}, writeHelp(argv, toHandlePublic, stdout, stderr), true
 	}
 	if parsed.missingOpt != "" {
-		return writeUsage(argv, stringPointer(public),
-			"argument "+parsed.missingOpt+": expected one argument", stdout, stderr)
+		return toHandleArgs{}, writeUsage(argv, stringPointer(toHandlePublic),
+			"argument "+parsed.missingOpt+": expected one argument", stdout, stderr), true
 	}
 	if parsed.invalidAs != "" {
-		return writeUsage(argv, stringPointer(public), invalidActorReason(parsed.invalidAs), stdout, stderr)
+		return toHandleArgs{}, writeUsage(argv, stringPointer(toHandlePublic), invalidActorReason(parsed.invalidAs), stdout, stderr), true
 	}
 	if parsed.whyMissing {
-		return writeUsage(argv, stringPointer(public),
-			"argument --why: expected at least one argument", stdout, stderr)
+		return toHandleArgs{}, writeUsage(argv, stringPointer(toHandlePublic),
+			"argument --why: expected at least one argument", stdout, stderr), true
 	}
 	if unrecognized := append(append([]string{}, parsed.unknown...), parsed.positionals...); len(unrecognized) > 0 {
-		return writeUsage(argv, nil, unrecognizedReason(unrecognized), stdout, stderr)
+		return toHandleArgs{}, writeUsage(argv, nil, unrecognizedReason(unrecognized), stdout, stderr), true
 	}
 	whyIDs := make([]int64, 0, len(parsed.why))
 	for _, token := range parsed.why {
 		id, err := strconv.ParseInt(strings.TrimSpace(token), 10, 64)
 		if err != nil {
-			return writeUsage(argv, stringPointer(public),
-				"argument --why: invalid int value: "+core.PythonRepr(token), stdout, stderr)
+			return toHandleArgs{}, writeUsage(argv, stringPointer(toHandlePublic),
+				"argument --why: invalid int value: "+core.PythonRepr(token), stdout, stderr), true
 		}
 		whyIDs = append(whyIDs, id)
 	}
@@ -88,47 +144,27 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 	if parsed.limitSet {
 		n, err := strconv.Atoi(strings.TrimSpace(parsed.limit))
 		if err != nil {
-			return writeUsage(argv, stringPointer(public),
-				"argument --limit: invalid int value: "+core.PythonRepr(parsed.limit), stdout, stderr)
+			return toHandleArgs{}, writeUsage(argv, stringPointer(toHandlePublic),
+				"argument --limit: invalid int value: "+core.PythonRepr(parsed.limit), stdout, stderr), true
 		}
 		if n != 0 {
 			limit = n
 		}
 	}
-	wantJSON := parsed.globals.json
-	native, code, ok := openNativeRead(prog0, internal, argv, parsed.globals, wantJSON, stdout, stderr)
-	if !ok {
-		return code
-	}
-	defer func() { _ = native.db.Close() }()
-	if err := seeWakeups(context.Background(), native, parsed.globals); err != nil {
-		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
-	}
-	fail := func(reason string) int {
-		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
-	}
-	ctx := context.Background()
+	return toHandleArgs{parsed: parsed, whyIDs: whyIDs, limit: limit}, exitOK, false
+}
+
+func toHandleCheckpointLabel(native nativeRead, parsed leafParse, opts *store.ToHandleOptions, fail func(string) int, wantJSON bool, stdout, stderr io.Writer) (string, int, bool) {
 	tr := native.rt.tr
-	opts := store.ToHandleOptions{
-		NowISO: core.ToUTCISO(native.now), Location: native.rt.loc, Translator: tr,
-		Limit: limit, All: parsed.all, DefaultMark: native.rt.conf.Opt("general", "marque_defaut"),
-	}
-	learningOptionsOf(native, &opts)
-	// --why names its messages: --space cuts the lists only
-	scope, code, done := spaceScopeOf(native, parsed.spaceSet, parsed.space, internal, wantJSON, stdout, stderr)
-	if done {
-		return code
-	}
-	opts.Space = scope
 	label := ""
 	if parsed.checkpointSet {
 		table, err := core.ReadScheduleTable(native.conf)
 		if err != nil {
-			return writeFailure(internal, &core.AppError{Code: "config_invalide", Reason: err.Error()},
-				native.now, native.rt.loc, tr, wantJSON, stdout, stderr)
+			return "", writeFailure(toHandleInternal, &core.AppError{Code: "config_invalide", Reason: err.Error()},
+				native.now, native.rt.loc, tr, wantJSON, stdout, stderr), true
 		}
 		if table, err = scheduleInReach(native, table); err != nil {
-			return fail(err.Error())
+			return "", fail(err.Error()), true
 		}
 		accepted := table.AcceptCheckpoint(parsed.checkpoint)
 		if accepted == "" {
@@ -136,8 +172,8 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 			for _, tod := range table.AllCheckpointTimes() {
 				times = append(times, core.FormatCheckpointTime(tod))
 			}
-			return fail(tr.T("msg.points.unknown_checkpoint",
-				core.StringParam("valeur", parsed.checkpoint), core.StringParam("heures", strings.Join(times, ", "))))
+			return "", fail(tr.T("msg.points.unknown_checkpoint",
+				core.StringParam("valeur", parsed.checkpoint), core.StringParam("heures", strings.Join(times, ", ")))), true
 		}
 		opts.Schedule = table
 		if accepted == "courant" {
@@ -146,30 +182,29 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 			label = accepted
 		}
 	}
-	if len(parsed.why) > 0 {
-		return toHandleWhy(native, ctx, whyIDs, opts, wantJSON, stdout, stderr)
+	return label, exitOK, false
+}
+
+func toHandleMessagesList(native nativeRead, ctx context.Context, parsed leafParse, opts store.ToHandleOptions, label string, fail func(string) int, wantJSON bool, stdout, stderr io.Writer) int {
+	var result store.ToHandleMessagesResult
+	var err error
+	if label != "" {
+		result, err = native.db.ToHandleMessagesCheckpoint(ctx, opts, label)
+	} else {
+		result, err = native.db.ToHandleMessages(ctx, opts)
 	}
-	if parsed.awaiting {
-		return toHandleAwaiting(native, ctx, parsed, opts, wantJSON, stdout, stderr)
+	if err != nil {
+		return fail(err.Error())
 	}
-	if parsed.messages {
-		var result store.ToHandleMessagesResult
-		var err error
-		if label != "" {
-			result, err = native.db.ToHandleMessagesCheckpoint(ctx, opts, label)
-		} else {
-			result, err = native.db.ToHandleMessages(ctx, opts)
-		}
-		if err != nil {
-			return fail(err.Error())
-		}
-		var noteWarn string
-		if label != "" {
-			noteWarn = noteCheckpointRead(ctx, native, parsed.spaceSet, opts.NowISO)
-		}
-		data := toHandleMessagesData(result, native)
-		return writeToHandle(native, data, nonEmptyWarnings(result.OnboardingWarn, noteWarn), wantJSON, stdout, stderr)
+	var noteWarn string
+	if label != "" {
+		noteWarn = noteCheckpointRead(ctx, native, parsed.spaceSet, opts.NowISO)
 	}
+	data := toHandleMessagesData(result, native)
+	return writeToHandle(native, data, nonEmptyWarnings(result.OnboardingWarn, noteWarn), wantJSON, stdout, stderr)
+}
+
+func toHandleList(native nativeRead, ctx context.Context, parsed leafParse, opts store.ToHandleOptions, label string, fail func(string) int, wantJSON bool, stdout, stderr io.Writer) int {
 	var result store.ToHandleResult
 	var err error
 	if label != "" {
@@ -184,7 +219,7 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 	if result.Checkpoint != nil {
 		trial, err := trialDatabase(ctx, native)
 		if err != nil {
-			return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
+			return writeAppFailure(native, toHandleInternal, err, wantJSON, stdout, stderr)
 		}
 		for i := range result.Checkpoint.AutoReports {
 			result.Checkpoint.AutoReports[i].Simulated = result.Checkpoint.AutoReports[i].Simulated || trial
