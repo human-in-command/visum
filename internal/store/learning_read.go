@@ -65,16 +65,8 @@ func learningResolvedInterval(opts LearningSignalOptions) int {
 }
 
 func (d *DB) LearningSignals(ctx context.Context, opts LearningSignalOptions) (LearningSignalsResult, error) {
-	if opts.Family != "" {
-		found := false
-		for _, family := range core.LearningFamilies {
-			if family == opts.Family {
-				found = true
-			}
-		}
-		if !found {
-			return LearningSignalsResult{}, fmt.Errorf("%w: %s", ErrUnknownLearningFamily, opts.Family)
-		}
+	if err := checkLearningFamily(opts.Family); err != nil {
+		return LearningSignalsResult{}, err
 	}
 	nowISO := opts.NowISO
 	if nowISO == "" {
@@ -93,52 +85,15 @@ func (d *DB) LearningSignals(ctx context.Context, opts LearningSignalOptions) (L
 	var lastMaintenance string
 	trackingByKey := map[string]core.LearningSignalTracking{}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		people, err := learningPeopleOnConn(ctx, c, sinceISO)
-		if err != nil {
+		var err error
+		if signals, err = d.learningDetectOnConn(ctx, c, opts, nowISO, sinceISO, windowDays, tr); err != nil {
 			return err
 		}
-		signals = append(signals, core.DetectLearningPeople(people, windowDays,
-			core.LearningPersonMessageThreshold, core.LearningPersonPreflightThreshold, tr)...)
-		freeTopics, knownTopics, err := learningTopicsOnConn(ctx, c, sinceISO)
-		if err != nil {
+		if err = learningTrackingOnConn(ctx, c, trackingByKey); err != nil {
 			return err
 		}
-		signals = append(signals, core.DetectLearningTopics(freeTopics, knownTopics, windowDays,
-			core.LearningTopicPreflightThreshold, core.LearningTopicDayThreshold, tr)...)
-		cases, err := learningCasesOnConn(ctx, c)
-		if err != nil {
-			return err
-		}
-		signals = append(signals, core.DetectLearningCases(cases, nowISO, core.LearningCaseInactiveDays, tr)...)
-		candidates, err := d.learningMandateCandidatesOnConn(ctx, c, nowISO)
-		if err != nil {
-			return err
-		}
-		signals = append(signals, core.DetectLearningMandates(candidates, core.LearningMandateValidations, tr)...)
-		ruleSignals, err := learningRuleSignalsOnConn(ctx, c, nowISO, opts.EmbeddingModel, opts.Location, tr)
-		if err != nil {
-			return err
-		}
-		signals = append(signals, ruleSignals...)
-		trackingRows, err := rowMap(ctx, c, "SELECT cle, etat, jusqu_a, raison, emis_le FROM signal_apprentissage")
-		if err != nil {
-			return err
-		}
-		for _, row := range trackingRows {
-			trackingByKey[rowString(row, "cle")] = core.LearningSignalTracking{
-				State: rowString(row, "etat"), Until: textPtr(row, "jusqu_a"),
-				Reason: textPtr(row, "raison"), IssuedAt: textPtr(row, "emis_le"),
-			}
-		}
-		lastRow, err := oneRow(ctx, c,
-			"SELECT valeur FROM curseur WHERE systeme='apprentissage' AND compte_id=0 AND cle='"+"dernier_entre"+"tien'")
-		if err != nil {
-			return err
-		}
-		if lastRow != nil {
-			lastMaintenance = rowString(lastRow, "valeur")
-		}
-		return nil
+		lastMaintenance, err = learningMaintenanceCursorOnConn(ctx, c)
+		return err
 	})
 	if err != nil {
 		return LearningSignalsResult{}, err
@@ -151,6 +106,73 @@ func (d *DB) LearningSignals(ctx context.Context, opts LearningSignalOptions) (L
 		ActiveTotal: len(selection.Active), MaskedTotal: len(selection.Masked),
 		ByFamily: selection.ByFamily, Signals: nonNilSignals(selection.Selection),
 	}, nil
+}
+
+func (d *DB) learningDetectOnConn(ctx context.Context, c *sql.Conn, opts LearningSignalOptions,
+	nowISO, sinceISO string, windowDays int, tr *core.Translator) ([]core.LearningSignal, error) {
+	var signals []core.LearningSignal
+	people, err := learningPeopleOnConn(ctx, c, sinceISO)
+	if err != nil {
+		return nil, err
+	}
+	signals = append(signals, core.DetectLearningPeople(people, windowDays,
+		core.LearningPersonMessageThreshold, core.LearningPersonPreflightThreshold, tr)...)
+	freeTopics, knownTopics, err := learningTopicsOnConn(ctx, c, sinceISO)
+	if err != nil {
+		return nil, err
+	}
+	signals = append(signals, core.DetectLearningTopics(freeTopics, knownTopics, windowDays,
+		core.LearningTopicPreflightThreshold, core.LearningTopicDayThreshold, tr)...)
+	cases, err := learningCasesOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	signals = append(signals, core.DetectLearningCases(cases, nowISO, core.LearningCaseInactiveDays, tr)...)
+	candidates, err := d.learningMandateCandidatesOnConn(ctx, c, nowISO)
+	if err != nil {
+		return nil, err
+	}
+	signals = append(signals, core.DetectLearningMandates(candidates, core.LearningMandateValidations, tr)...)
+	ruleSignals, err := learningRuleSignalsOnConn(ctx, c, nowISO, opts.EmbeddingModel, opts.Location, tr)
+	if err != nil {
+		return nil, err
+	}
+	signals = append(signals, ruleSignals...)
+	return signals, nil
+}
+
+func learningTrackingOnConn(ctx context.Context, c *sql.Conn,
+	trackingByKey map[string]core.LearningSignalTracking) error {
+	trackingRows, err := rowMap(ctx, c, "SELECT cle, etat, jusqu_a, raison, emis_le FROM signal_apprentissage")
+	if err != nil {
+		return err
+	}
+	for _, row := range trackingRows {
+		trackingByKey[rowString(row, "cle")] = core.LearningSignalTracking{
+			State: rowString(row, "etat"), Until: textPtr(row, "jusqu_a"),
+			Reason: textPtr(row, "raison"), IssuedAt: textPtr(row, "emis_le"),
+		}
+	}
+	return nil
+}
+
+func learningMaintenanceCursorOnConn(ctx context.Context, c *sql.Conn) (string, error) {
+	lastRow, err := oneRow(ctx, c,
+		"SELECT valeur FROM curseur WHERE systeme='apprentissage' AND compte_id=0 AND cle='"+"dernier_entre"+"tien'")
+	if err != nil {
+		return "", err
+	}
+	if lastRow == nil {
+		return "", nil
+	}
+	return rowString(lastRow, "valeur"), nil
+}
+
+func checkLearningFamily(family string) error {
+	if family == "" || containsString(core.LearningFamilies, family) {
+		return nil
+	}
+	return fmt.Errorf("%w: %s", ErrUnknownLearningFamily, family)
 }
 
 func nonNilSignals(signals []core.LearningSignal) []core.LearningSignal {

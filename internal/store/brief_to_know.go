@@ -39,11 +39,7 @@ func (d *DB) BriefToKnow(ctx context.Context, sit ToKnowSituation, opts BriefToK
 		out.Warnings = append(out.Warnings, briefPartMissingWarning(tr, part, err))
 	}
 
-	rules, trace, rcuts, rerr := d.briefRules(ctx, sit, opts, moments, tr)
-	if rerr != nil {
-		warn("regles", rerr)
-		rules, trace, rcuts = []BriefRuleLine{}, []ruleTraceEntry{}, []string{}
-	}
+	rules, trace, rcuts := d.briefRulesPart(ctx, sit, opts, moments, tr, warn)
 	cuts = append(cuts, rcuts...)
 	out.Trace = trace
 
@@ -54,25 +50,7 @@ func (d *DB) BriefToKnow(ctx context.Context, sit ToKnowSituation, opts BriefToK
 		cuts = append(cuts, pcut)
 	}
 
-	state := core.NewOrderedObject()
-	spaceUncertain := false
-	if err := d.readConn(ctx, func(c *sql.Conn) error {
-		var serr error
-		if len(sit.People) > 0 {
-			if spaceUncertain, serr = spaceUncertainOnConn(ctx, c, sit); serr != nil {
-				warn("etat", serr)
-				spaceUncertain = false
-			}
-		}
-		state, serr = toKnowStateOnConn(ctx, c, sit, opts.ToKnowOptions, spaceUncertain, tr)
-		if serr != nil {
-			warn("etat", serr)
-			state = core.NewOrderedObject()
-		}
-		return nil
-	}); err != nil {
-		warn("etat", err)
-	}
+	state, spaceUncertain := d.briefState(ctx, sit, opts.ToKnowOptions, tr, warn)
 	if len(sit.People) > 0 && spaceUncertain {
 		cuts = append(cuts, core.WhichSpaceCut(tr))
 	}
@@ -110,6 +88,40 @@ func (d *DB) BriefToKnow(ctx context.Context, sit ToKnowSituation, opts BriefToK
 	}
 	out.Block = core.AssembleToKnow(parts, cuts)
 	return out
+}
+
+func (d *DB) briefState(ctx context.Context, sit ToKnowSituation, opts ToKnowOptions, tr *core.Translator,
+	warn func(string, error)) (core.OrderedObject, bool) {
+	state := core.NewOrderedObject()
+	spaceUncertain := false
+	if err := d.readConn(ctx, func(c *sql.Conn) error {
+		var serr error
+		if len(sit.People) > 0 {
+			if spaceUncertain, serr = spaceUncertainOnConn(ctx, c, sit); serr != nil {
+				warn("etat", serr)
+				spaceUncertain = false
+			}
+		}
+		state, serr = toKnowStateOnConn(ctx, c, sit, opts, spaceUncertain, tr)
+		if serr != nil {
+			warn("etat", serr)
+			state = core.NewOrderedObject()
+		}
+		return nil
+	}); err != nil {
+		warn("etat", err)
+	}
+	return state, spaceUncertain
+}
+
+func (d *DB) briefRulesPart(ctx context.Context, sit ToKnowSituation, opts BriefToKnowOptions, moments []string,
+	tr *core.Translator, warn func(string, error)) ([]BriefRuleLine, []ruleTraceEntry, []string) {
+	rules, trace, cuts, err := d.briefRules(ctx, sit, opts, moments, tr)
+	if err != nil {
+		warn("regles", err)
+		return []BriefRuleLine{}, []ruleTraceEntry{}, []string{}
+	}
+	return rules, trace, cuts
 }
 
 func (d *DB) briefRules(ctx context.Context, sit ToKnowSituation, opts BriefToKnowOptions,

@@ -161,72 +161,111 @@ func (d *DB) CaseShow(ctx context.Context, caseID int64, loc *time.Location) (Ca
 			Messages: []CaseMessageLine{}, Notes: []CaseNoteLine{},
 		}
 		if topicID, ok := mapInt(row, "sujet_id"); ok && topicID != 0 {
-			topic, err := oneRow(ctx, c, "SELECT slug, libelle, perimetre FROM sujet WHERE id=?", topicID)
-			if err != nil {
+			if err := readCaseTopic(ctx, c, topicID, &profile); err != nil {
 				return err
 			}
-			if topic != nil {
-				profile.Topic = &CaseTopicBrief{
-					Slug: rowString(topic, "slug"), Caption: rowString(topic, "libelle"), Scope: rowString(topic, "perimetre"),
-				}
-			}
 		}
-		stateRows, err := rowMap(ctx, c, "SELECT * FROM dossier_etat WHERE dossier_id=? ORDER BY id", caseID)
-		if err != nil {
+		if err := readCaseStates(ctx, c, caseID, loc, &profile); err != nil {
 			return err
 		}
-		for _, state := range stateRows {
-			profile.States = append(profile.States, CaseStateLine{
-				State: rowString(state, "etat"), At: localPtr(rowString(state, "le"), loc),
-				By: rowString(state, "par"), Reason: textPtr(state, "raison"),
-			})
-		}
-		peopleRows, err := rowMap(ctx, c,
-			"SELECT pe.id, pe.slug, pe.nom, dp.role FROM dossier_personne dp JOIN personne pe ON pe.id=dp.personne_id WHERE dp.dossier_id=?", caseID)
-		if err != nil {
+		if err := readCasePeople(ctx, c, caseID, &profile); err != nil {
 			return err
 		}
-		for _, person := range peopleRows {
-			profile.People = append(profile.People, CasePersonLine{
-				ID: mustInt(person, "id"), Slug: rowString(person, "slug"), Name: rowString(person, "nom"), Role: textPtr(person, "role"),
-			})
-		}
-		linkRows, err := rowMap(ctx, c, "SELECT * FROM lien WHERE objet_table='dossier' AND objet_id=? ORDER BY id", caseID)
-		if err != nil {
+		if err := readCaseLinks(ctx, c, caseID, &profile); err != nil {
 			return err
 		}
-		for _, link := range linkRows {
-			profile.Links = append(profile.Links, CaseLinkLine{
-				ID: mustInt(link, "id"), System: rowString(link, "systeme"), Type: rowString(link, "type"),
-				Value: rowString(link, "valeur"), Caption: textPtr(link, "libelle"),
-			})
-		}
-		messageRows, err := rowMap(ctx, c,
-			"SELECT * FROM message WHERE dossier_id=? AND "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC LIMIT 10", caseID)
-		if err != nil {
+		if err := readCaseMessages(ctx, c, caseID, loc, &profile); err != nil {
 			return err
 		}
-		for _, message := range messageRows {
-			profile.Messages = append(profile.Messages, CaseMessageLine{
-				ID: mustInt(message, "id"), ReceivedAt: localPtr(rowString(message, "recu_le"), loc),
-				Author: textPtr(message, "auteur_nom"), Subject: textPtr(message, "objet"), Status: rowString(message, "statut"),
-			})
-		}
-		noteRows, err := rowMap(ctx, c, "SELECT * FROM note WHERE objet_table='dossier' AND objet_id=? AND valide_au IS NULL AND "+
-			unsealedNoteCondition("note")+" ORDER BY id", caseID)
-		if err != nil {
-			return err
-		}
-		for _, note := range noteRows {
-			profile.Notes = append(profile.Notes, CaseNoteLine{
-				Text: rowString(note, "texte"), Author: rowString(note, "auteur"),
-				From: localPtr(rowString(note, "valide_du"), loc),
-			})
-		}
-		return nil
+		return readCaseNotes(ctx, c, caseID, loc, &profile)
 	})
 	if err != nil {
 		return CaseProfile{}, err
 	}
 	return profile, nil
+}
+
+func readCaseTopic(ctx context.Context, c *sql.Conn, topicID int64, profile *CaseProfile) error {
+	topic, err := oneRow(ctx, c, "SELECT slug, libelle, perimetre FROM sujet WHERE id=?", topicID)
+	if err != nil {
+		return err
+	}
+	if topic != nil {
+		profile.Topic = &CaseTopicBrief{
+			Slug: rowString(topic, "slug"), Caption: rowString(topic, "libelle"), Scope: rowString(topic, "perimetre"),
+		}
+	}
+	return nil
+}
+
+func readCaseStates(ctx context.Context, c *sql.Conn, caseID int64, loc *time.Location, profile *CaseProfile) error {
+	stateRows, err := rowMap(ctx, c, "SELECT * FROM dossier_etat WHERE dossier_id=? ORDER BY id", caseID)
+	if err != nil {
+		return err
+	}
+	for _, state := range stateRows {
+		profile.States = append(profile.States, CaseStateLine{
+			State: rowString(state, "etat"), At: localPtr(rowString(state, "le"), loc),
+			By: rowString(state, "par"), Reason: textPtr(state, "raison"),
+		})
+	}
+	return nil
+}
+
+func readCasePeople(ctx context.Context, c *sql.Conn, caseID int64, profile *CaseProfile) error {
+	peopleRows, err := rowMap(ctx, c,
+		"SELECT pe.id, pe.slug, pe.nom, dp.role FROM dossier_personne dp JOIN personne pe ON pe.id=dp.personne_id WHERE dp.dossier_id=?", caseID)
+	if err != nil {
+		return err
+	}
+	for _, person := range peopleRows {
+		profile.People = append(profile.People, CasePersonLine{
+			ID: mustInt(person, "id"), Slug: rowString(person, "slug"), Name: rowString(person, "nom"), Role: textPtr(person, "role"),
+		})
+	}
+	return nil
+}
+
+func readCaseLinks(ctx context.Context, c *sql.Conn, caseID int64, profile *CaseProfile) error {
+	linkRows, err := rowMap(ctx, c, "SELECT * FROM lien WHERE objet_table='dossier' AND objet_id=? ORDER BY id", caseID)
+	if err != nil {
+		return err
+	}
+	for _, link := range linkRows {
+		profile.Links = append(profile.Links, CaseLinkLine{
+			ID: mustInt(link, "id"), System: rowString(link, "systeme"), Type: rowString(link, "type"),
+			Value: rowString(link, "valeur"), Caption: textPtr(link, "libelle"),
+		})
+	}
+	return nil
+}
+
+func readCaseMessages(ctx context.Context, c *sql.Conn, caseID int64, loc *time.Location, profile *CaseProfile) error {
+	messageRows, err := rowMap(ctx, c,
+		"SELECT * FROM message WHERE dossier_id=? AND "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC LIMIT 10", caseID)
+	if err != nil {
+		return err
+	}
+	for _, message := range messageRows {
+		profile.Messages = append(profile.Messages, CaseMessageLine{
+			ID: mustInt(message, "id"), ReceivedAt: localPtr(rowString(message, "recu_le"), loc),
+			Author: textPtr(message, "auteur_nom"), Subject: textPtr(message, "objet"), Status: rowString(message, "statut"),
+		})
+	}
+	return nil
+}
+
+func readCaseNotes(ctx context.Context, c *sql.Conn, caseID int64, loc *time.Location, profile *CaseProfile) error {
+	noteRows, err := rowMap(ctx, c, "SELECT * FROM note WHERE objet_table='dossier' AND objet_id=? AND valide_au IS NULL AND "+
+		unsealedNoteCondition("note")+" ORDER BY id", caseID)
+	if err != nil {
+		return err
+	}
+	for _, note := range noteRows {
+		profile.Notes = append(profile.Notes, CaseNoteLine{
+			Text: rowString(note, "texte"), Author: rowString(note, "auteur"),
+			From: localPtr(rowString(note, "valide_du"), loc),
+		})
+	}
+	return nil
 }

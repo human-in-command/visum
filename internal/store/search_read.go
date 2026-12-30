@@ -261,48 +261,67 @@ func (d *DB) searchFilterSets(ctx context.Context, c *sql.Conn, types []string, 
 		return map[string]map[int64]bool{}, nil
 	}
 	ok := map[string]map[int64]bool{}
-	inTypes := func(table string) bool { return containsString(types, table) }
-	if inTypes("message") {
-		conditions := []string{}
-		params := []any{}
-		if since != nil {
-			conditions = append(conditions, "m.recu_le>=?")
-			params = append(params, *since)
-		}
-		if personID != nil {
-			conditions = append(conditions,
-				"(m.auteur_personne_id=? OR m.id IN (SELECT message_id FROM message_destinataire WHERE "+addressedRoles+" AND personne_id=?) "+
-					"OR m.canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id=?))")
-			params = append(params, *personID, *personID, *personID)
-		}
-		conditions = append(conditions, unsealedMessageCondition("m"))
-		set, err := searchIDSet(ctx, c,
-			"SELECT m.id FROM message m WHERE "+strings.Join(conditions, " AND "), params...)
+	if containsString(types, "message") {
+		set, err := searchFilterMessageSet(ctx, c, since, personID)
 		if err != nil {
 			return nil, err
 		}
 		ok["message"] = set
 	}
 	if personID != nil {
-		pid := *personID
-		queries := searchFilterPersonQueries()
-		for table, query := range queries {
-			if !inTypes(table) {
-				continue
-			}
-			var params []any
-			if table == "note" {
-				params = []any{pid, pid}
-			} else {
-				params = []any{pid}
-			}
-			set, err := searchIDSet(ctx, c, query, params...)
-			if err != nil {
-				return nil, err
-			}
-			ok[table] = set
+		if err := searchFilterPersonSets(ctx, c, types, *personID, ok); err != nil {
+			return nil, err
 		}
 	}
+	if err := searchFilterDatedSets(ctx, c, types, since, personID, ok); err != nil {
+		return nil, err
+	}
+	searchFilterAdmitNobody(types, ok)
+	return ok, nil
+}
+
+func searchFilterMessageSet(ctx context.Context, c *sql.Conn, since *string, personID *int64) (map[int64]bool, error) {
+	conditions := []string{}
+	params := []any{}
+	if since != nil {
+		conditions = append(conditions, "m.recu_le>=?")
+		params = append(params, *since)
+	}
+	if personID != nil {
+		conditions = append(conditions,
+			"(m.auteur_personne_id=? OR m.id IN (SELECT message_id FROM message_destinataire WHERE "+addressedRoles+" AND personne_id=?) "+
+				"OR m.canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id=?))")
+		params = append(params, *personID, *personID, *personID)
+	}
+	conditions = append(conditions, unsealedMessageCondition("m"))
+	return searchIDSet(ctx, c,
+		"SELECT m.id FROM message m WHERE "+strings.Join(conditions, " AND "), params...)
+}
+
+func searchFilterPersonSets(ctx context.Context, c *sql.Conn, types []string, pid int64,
+	ok map[string]map[int64]bool) error {
+	queries := searchFilterPersonQueries()
+	for table, query := range queries {
+		if !containsString(types, table) {
+			continue
+		}
+		var params []any
+		if table == "note" {
+			params = []any{pid, pid}
+		} else {
+			params = []any{pid}
+		}
+		set, err := searchIDSet(ctx, c, query, params...)
+		if err != nil {
+			return err
+		}
+		ok[table] = set
+	}
+	return nil
+}
+
+func searchFilterDatedSets(ctx context.Context, c *sql.Conn, types []string, since *string, personID *int64,
+	ok map[string]map[int64]bool) error {
 	type datedTable struct {
 		table, dateColumn, who string
 	}
@@ -310,7 +329,7 @@ func (d *DB) searchFilterSets(ctx context.Context, c *sql.Conn, types []string, 
 		{"journal", "le", "personne_id=? OR id IN (SELECT journal_id FROM journal_personne WHERE personne_id=?)"},
 		{"proposition", "cree_le", "message_id IN (SELECT id FROM message WHERE auteur_personne_id=?) OR canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id=?)"},
 	} {
-		if !inTypes(dated.table) {
+		if !containsString(types, dated.table) {
 			continue
 		}
 		conditions := []string{}
@@ -329,10 +348,14 @@ func (d *DB) searchFilterSets(ctx context.Context, c *sql.Conn, types []string, 
 		set, err := searchIDSet(ctx, c,
 			"SELECT id FROM "+dated.table+" WHERE "+strings.Join(conditions, " AND "), params...)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		ok[dated.table] = set
 	}
+	return nil
+}
+
+func searchFilterAdmitNobody(types []string, ok map[string]map[int64]bool) {
 	for _, table := range types {
 		if _, done := ok[table]; done {
 			continue
@@ -343,7 +366,6 @@ func (d *DB) searchFilterSets(ctx context.Context, c *sql.Conn, types []string, 
 		// Admits nobody: an undated table under a date bound, or a table the person filter did not write.
 		ok[table] = map[int64]bool{}
 	}
-	return ok, nil
 }
 
 // The notes and cases admitted hide the sealed ones (#695).
