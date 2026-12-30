@@ -199,7 +199,7 @@ func awaitingScreen(result store.ToHandleAwaitingResult, native nativeRead) []st
 		lines = append(lines, "── "+tr.T("msg.services_etat.th_section_dossiers_tiers")) //nolint:misspell // message key, shared with Python
 		for _, entry := range result.Cases {
 			lines = append(lines, fmt.Sprintf("   #%-6d %s %s · %s",
-				entry.CaseID, screenCell(entry.Title, 28), entry.CaseState, deadlineText(entry.WorkingDays, tr)))
+				entry.CaseID, screenCell(entry.Title, 28), tr.Value(entry.CaseState), deadlineText(entry.WorkingDays, tr)))
 		}
 	}
 	return lines

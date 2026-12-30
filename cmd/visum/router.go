@@ -196,7 +196,7 @@ func writeFailure(commandInternal string, failure core.Failure, now time.Time, l
 	block := failure.Block()
 	var refusals *core.RefusalsError
 	if errors.As(failure, &refusals) {
-		code := exitOK
+		code := failure.Exit()
 		for _, refusal := range refusals.Refusals {
 			label := core.PublicCode(refusal.Code)
 			if label == "usage" || label == "external" {
@@ -205,7 +205,6 @@ func writeFailure(commandInternal string, failure core.Failure, now time.Time, l
 			if err := writeScreenText(stderr, label+": "+refusal.Reason+"\n"); err != nil {
 				return exitCrash
 			}
-			code = failure.Exit()
 		}
 		if block.Fix != nil {
 			if err := writeScreenText(stderr, "  fix: "+*block.Fix+"\n"); err != nil {
