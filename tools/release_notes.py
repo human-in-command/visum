@@ -57,6 +57,7 @@ _ZERO_ISSUE_RE = re.compile(r"\(#0+\)$")
 _ONLY_ISSUE_RE = re.compile(r"^\(#\d+\)$")
 _LEGACY_LEAD_ISSUE_RE = re.compile(r"^#([1-9]\d*):\s*(.+)$")
 _TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+_CURRENT_TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(?:-.+)?$")
 _BREAKING_HEADING_RE = re.compile(r"^##\s+breaking(?:\s+changes?)?\s*$", re.IGNORECASE)
 _SECTION_HEADING_RE = re.compile(r"^#{1,2}\s+\S")
 _FENCE_RE = re.compile(r"^\s*(?:```|~~~)")
@@ -202,8 +203,11 @@ def parse_version_tag(tag):
 
 
 def previous_version_tag(tags, current_tag=None):
-    """Highest `vX.Y.Z` tag strictly below `current_tag` (or highest `vX.Y.Z` tag when not semver)."""
-    current_key = parse_version_tag(current_tag) if current_tag else None
+    """Highest `vX.Y.Z` tag strictly below `current_tag` (or highest `vX.Y.Z` tag when not semver).
+
+    A pre-release `current_tag` (`vX.Y.Z-rc.N`) compares as its `X.Y.Z`; candidates are stable tags only."""
+    m = _CURRENT_TAG_RE.match((current_tag or "").strip())
+    current_key = tuple(int(g) for g in m.groups()) if m else None
     best = None
     for raw in tags or ():
         tag = raw.strip()

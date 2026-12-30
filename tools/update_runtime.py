@@ -20,7 +20,7 @@ A runtime checkout is the clone the `visum` launcher and the schedulers run from
 7. report the old and the new revision.
 
 --dry-run fetches and reads CI, then says what it would do: no backup, no move, no migration.
-By default `visum` means this checkout's own code (`python -m visum` with the checkout on PYTHONPATH); --visum
+By default `visum` means the installed Go binary (`visum` on PATH, else the default install path below); --visum
 replaces it with another command line (for example a launcher).
 
 Binary mode (--binary) swaps a standalone Go `visum` executable instead of moving a checkout (the checkout mode above is
@@ -404,23 +404,22 @@ def update(args, report):
         report.update(outcome="refused", reason=reason)
         return 1
     report["steps"].append(f"CI green on {target[:12]} ({repo})")
-    visum = shlex.split(args.visum) if args.visum else [sys.executable, "-m", "visum"]
-    env = dict(os.environ)
-    if not args.visum:
-        env["PYTHONPATH"] = root + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    visum = shlex.split(args.visum) if args.visum else [
+        shutil.which("visum")
+        or default_install_path(platform.system(), str(Path.home()), os.environ.get("LOCALAPPDATA"))]
     if args.dry_run:
         report["steps"] += ["would run: visum backup", f"would run: git merge --ff-only {target[:12]}",
                             "would run: visum state"]
         report.update(outcome="would update")
         return 0
-    must(visum + ["backup"], root, env)
+    must(visum + ["backup"], root)
     report["steps"].append("visum backup done")
     with passes_kept_out(root, args.wait):
         git(root, "merge", "--ff-only", "--quiet", target)
         report.update(new=describe(root, git(root, "rev-parse", "HEAD")))
         report["steps"].append("fast-forwarded")
         try:
-            must(visum + ["state"], root, env)
+            must(visum + ["state"], root)
         except StepFailed as e:
             raise StepFailed(f"{e} (the code moved; to go back, restore the backup taken above together with "
                              f"`git checkout {head[:12]}`, never delete the database)")
@@ -580,7 +579,7 @@ def main(argv=None):
                    help="the runtime checkout (default: the clone holding this script)")
     p.add_argument("--remote", default="origin", help="remote to fetch (default: origin)")
     p.add_argument("--repo", help="GitHub OWNER/NAME (default: read from the remote URL)")
-    p.add_argument("--visum", help="command line that runs visum (default: this checkout's code)")
+    p.add_argument("--visum", help="command line that runs visum (default: the installed binary)")
     p.add_argument("--ignore-check", action="append", metavar="NAME",
                    help="check-run name to ignore (repeatable or comma-separated; default: deploy; pass '' to check all)")
     p.add_argument("--wait", type=int, default=90, metavar="SECONDS",

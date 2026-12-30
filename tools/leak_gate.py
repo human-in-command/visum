@@ -107,19 +107,30 @@ def image_metadata(data):
             i += 12 + length
     elif data.startswith(b"\xff\xd8"):
         i = 2
-        while i + 4 <= len(data) and data[i] == 0xFF:
-            marker = data[i + 1]
+        while i < len(data) and data[i] == 0xFF:
+            while i < len(data) and data[i] == 0xFF:          # the marker prefix, plus any fill bytes
+                i += 1
+            if i >= len(data):
+                break
+            marker = data[i]
+            i += 1
+            if marker == 0x01 or 0xD0 <= marker <= 0xD7:      # standalone markers carry no length
+                continue
             if marker in (0xD9, 0xDA):            # end of image, start of scan: no more metadata segments
                 break
-            length = int.from_bytes(data[i + 2:i + 4], "big")
-            segment = data[i + 4:i + 2 + length]
+            if i + 2 > len(data):
+                break
+            length = int.from_bytes(data[i:i + 2], "big")
+            if length < 2:
+                break
+            segment = data[i + 2:i + length]
             if marker == 0xE1 and segment.startswith(b"Exif"):
                 found.append("jpeg Exif")
             elif marker == 0xE1 and segment.startswith(b"http://ns.adobe.com/xap"):
                 found.append("jpeg XMP")
             elif marker == 0xFE:
                 found.append("jpeg comment")
-            i += 2 + length
+            i += length
     elif data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         i = 12
         while i + 8 <= len(data):
@@ -135,7 +146,7 @@ def check_file_kind(path, data):
     """Findings on what a file is (name, binary, size, image metadata), before its text. Pure."""
     name = path.rsplit("/", 1)[-1]
     ext = os.path.splitext(name)[1].lower()
-    if any(fnmatch.fnmatch(name, p) for p in FORBIDDEN_FILES):
+    if any(fnmatch.fnmatch(name.lower(), p.lower()) for p in FORBIDDEN_FILES):
         return ["forbidden file"], False
     if ext in ASSET_EXTENSIONS:
         if not path.startswith(ASSET_PREFIXES):

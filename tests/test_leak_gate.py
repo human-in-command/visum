@@ -64,7 +64,7 @@ class TestReglesGeneriques(unittest.TestCase):
 
     def test_fichiers(self):
         for chemin in ("data/x.db", "conf/.env.local", "a/app.env", "AGENT.local.md", "CLAUDE.local.md", "k.pem",
-                       "logs/run.log", "token-gmail.json", ".mcp.json"):
+                       "logs/run.log", "token-gmail.json", ".mcp.json", "conf/Settings.INI", "Export.LOG"):
             self.assertEqual(lg.check_file_kind(chemin, b"x"), (["forbidden file"], False), chemin)
         self.assertEqual(lg.check_file_kind("img/x.png", png())[0], ["binary outside docs/assets/ and site/"])
         self.assertEqual(lg.check_file_kind("site/x.png", b"x" * (lg.ASSET_MAX_BYTES + 1))[0][0][:10], "asset over")
@@ -80,6 +80,12 @@ class TestReglesGeneriques(unittest.TestCase):
         self.assertEqual(lg.image_metadata(exif), ["jpeg Exif"])
         nu = b"\xff\xd8" + b"\xff\xe0" + (6).to_bytes(2, "big") + b"JFIF" + b"\xff\xda\x00\x02"
         self.assertEqual(lg.image_metadata(nu), [])
+        fill = b"\xff\xd8" + b"\xff\xff\xe1" + (8).to_bytes(2, "big") + b"Exif\x00\x00" + b"\xff\xda\x00\x02"
+        self.assertEqual(lg.image_metadata(fill), ["jpeg Exif"])
+        alone = b"\xff\xd8" + b"\xff\xd0" + b"\xff\xfe" + (4).to_bytes(2, "big") + b"hi" + b"\xff\xda\x00\x02"
+        self.assertEqual(lg.image_metadata(alone), ["jpeg comment"])
+        for cut in (b"\xff\xff", b"\xff\xe1\x00", b"\xff\xe1\x00\x01"):
+            self.assertEqual(lg.image_metadata(b"\xff\xd8" + cut), [], cut)
         webp = b"RIFF" + (20).to_bytes(4, "little") + b"WEBP" + b"EXIF" + (2).to_bytes(4, "little") + b"MM"
         self.assertEqual(lg.image_metadata(webp), ["webp EXIF"])
 

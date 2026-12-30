@@ -198,6 +198,14 @@ class TestPreviousVersionTag(unittest.TestCase):
         self.assertIsNone(rn.previous_version_tag([], "v0.1.0"))
 
 
+    def test_prerelease_current_tag_compares_as_its_version(self):
+        tags = ["v1.5.0", "v1.6.0"]
+        self.assertEqual(rn.previous_version_tag(tags, "v1.5.1-rc.1"), "v1.5.0")
+        self.assertEqual(rn.previous_version_tag(tags, "v1.6.0-rc.6"), "v1.5.0")
+        self.assertEqual(rn.previous_version_tag(tags, "v1.6.0"), "v1.5.0")
+        self.assertEqual(rn.previous_version_tag(tags + ["v1.5.1-rc.1"], "v1.5.1-rc.2"), "v1.5.0")
+
+
 class TestBuildChangelog(unittest.TestCase):
     def test_builds_structured_changelog_json(self):
         prs = [

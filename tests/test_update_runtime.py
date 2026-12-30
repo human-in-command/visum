@@ -143,6 +143,39 @@ HEX_A = "a" * 64
 HEX_B = "b" * 64
 
 
+class TestDefaultVisumCommand(unittest.TestCase):
+    def commands(self, which, visum=None):
+        args = ur.argparse.Namespace(main=True, checkout=".", remote="origin", repo="o/r", visum=visum,
+                                     dry_run=False, wait=0, ignore_check=[])
+        seen = []
+
+        def fake_git(root, *argv):
+            return {"rev-parse": "/repo" if "--show-toplevel" in argv else "abc123456789"}.get(argv[0], "")
+
+        with mock.patch.object(ur, "git", side_effect=fake_git), \
+             mock.patch.object(ur, "describe", return_value="abc"), \
+             mock.patch.object(ur, "is_ancestor", side_effect=[True, False]), \
+             mock.patch.object(ur, "read_ci", return_value=(True, None)), \
+             mock.patch.object(ur, "passes_kept_out", return_value=ur.nullcontext()), \
+             mock.patch.object(ur, "must", side_effect=lambda cmd, cwd, env=None: seen.append((cmd, env))), \
+             mock.patch.object(ur.shutil, "which", return_value=which), \
+             mock.patch.object(ur, "default_install_path", return_value="/home/u/.local/bin/visum"):
+            self.assertEqual(ur.update(args, {"steps": []}), 0)
+        return seen
+
+    def test_binary_on_path_without_pythonpath(self):
+        self.assertEqual(self.commands("/opt/bin/visum"),
+                         [(["/opt/bin/visum", "backup"], None), (["/opt/bin/visum", "state"], None)])
+
+    def test_default_install_path_when_not_on_path(self):
+        self.assertEqual([cmd for cmd, _ in self.commands(None)],
+                         [["/home/u/.local/bin/visum", "backup"], ["/home/u/.local/bin/visum", "state"]])
+
+    def test_visum_option_wins(self):
+        self.assertEqual([cmd for cmd, _ in self.commands("/opt/bin/visum", visum="launch --x")],
+                         [["launch", "--x", "backup"], ["launch", "--x", "state"]])
+
+
 class TestArtifact(unittest.TestCase):
     def test_supported_platforms(self):
         for system, machine, name in [
