@@ -209,32 +209,17 @@ func (d *DB) MandateList(ctx context.Context, opts MandateListOptions) (MandateL
 			if computed && !opts.All {
 				continue
 			}
-			line := MandateLine{
-				ID: mustInt(row, "id"), CreatedAt: rowString(row, "cree_le"), Title: rowString(row, "titre"),
-				Text: textPtr(row, "texte"), Origin: rowString(row, "origine"), State: effective,
-				ApprovalID: intPtr(row, "parole_id"), ActiveFrom: textPtr(row, "actif_du"),
-				ExpiresAt: textPtr(row, "expire_le"), Supervision: rowString(row, "supervision"),
-				Justification: textPtr(row, "justification"), Ticket: textPtr(row, "ticket"),
-				Commitment: mustInt(row, "engagement") != 0, ComputedExpiry: computed,
-				KeyID: intPtr(row, creatorKeyColumn), KeyLabel: textPtr(row, "client_key_label"),
-				ExpiresLocal: localPtr(rowString(row, "expire_le"), opts.Location),
-			}
+			line := mandateLineOf(row, effective, computed, opts.Location)
 			lines, err := mandateRuleLines(ctx, c, line.ID)
 			if err != nil {
 				return err
 			}
 			line.Lines = lines
 			if effective == core.MandateStateActive {
-				stateRows, err := rowMap(ctx, c,
-					"SELECT le FROM mandat_etat WHERE mandat_id=? AND etat='actif'", line.ID)
+				last, err := mandateLastReview(ctx, c, line.ID, basis)
 				if err != nil {
 					return err
 				}
-				times := []string{}
-				for _, stateRow := range stateRows {
-					times = append(times, rowString(stateRow, "le"))
-				}
-				last := core.LastReviewAt(times, basis)
 				line.LastReview = &last
 				if core.MandateReviewDue(last, now) {
 					line.ToReview = true
@@ -249,15 +234,46 @@ func (d *DB) MandateList(ctx context.Context, opts MandateListOptions) (MandateL
 		return MandateListResult{}, err
 	}
 	result.Total = len(result.Mandates)
-	if len(result.ToReview) > 0 && opts.Warn != nil {
-		parts := make([]string, 0, len(result.ToReview))
-		for _, id := range result.ToReview {
-			parts = append(parts, fmt.Sprintf("#%d", id))
-		}
-		opts.Warn(fmt.Sprintf("mandate(s) %s not reviewed for %d days: to review with the owner (visum mandate review)",
-			strings.Join(parts, ", "), core.ReviewDays))
-	}
+	warnMandatesToReview(result.ToReview, opts.Warn)
 	return result, nil
+}
+
+func mandateLineOf(row map[string]any, effective string, computed bool, loc *time.Location) MandateLine {
+	return MandateLine{
+		ID: mustInt(row, "id"), CreatedAt: rowString(row, "cree_le"), Title: rowString(row, "titre"),
+		Text: textPtr(row, "texte"), Origin: rowString(row, "origine"), State: effective,
+		ApprovalID: intPtr(row, "parole_id"), ActiveFrom: textPtr(row, "actif_du"),
+		ExpiresAt: textPtr(row, "expire_le"), Supervision: rowString(row, "supervision"),
+		Justification: textPtr(row, "justification"), Ticket: textPtr(row, "ticket"),
+		Commitment: mustInt(row, "engagement") != 0, ComputedExpiry: computed,
+		KeyID: intPtr(row, creatorKeyColumn), KeyLabel: textPtr(row, "client_key_label"),
+		ExpiresLocal: localPtr(rowString(row, "expire_le"), loc),
+	}
+}
+
+func mandateLastReview(ctx context.Context, c *sql.Conn, mandateID int64, basis core.MandateBasis) (string, error) {
+	stateRows, err := rowMap(ctx, c,
+		"SELECT le FROM mandat_etat WHERE mandat_id=? AND etat='actif'", mandateID)
+	if err != nil {
+		return "", err
+	}
+	times := []string{}
+	for _, stateRow := range stateRows {
+		times = append(times, rowString(stateRow, "le"))
+	}
+	return core.LastReviewAt(times, basis), nil
+}
+
+func warnMandatesToReview(ids []int64, warn func(string)) {
+	if len(ids) == 0 || warn == nil {
+		return
+	}
+	parts := make([]string, 0, len(ids))
+	for _, id := range ids {
+		parts = append(parts, fmt.Sprintf("#%d", id))
+	}
+	warn(fmt.Sprintf("mandate(s) %s not reviewed for %d days: to review with the owner (visum mandate review)",
+		strings.Join(parts, ", "), core.ReviewDays))
 }
 
 type CurrentMode struct {
@@ -299,41 +315,9 @@ func (d *DB) MandateSuggestions(ctx context.Context, opts MandateSuggestionsOpti
 		candidates = slices.DeleteFunc(candidates, func(line CandidateLine) bool { return line.NonCommitting == 0 })
 		for i := range candidates {
 			cand := &candidates[i]
-			var channelRow map[string]any
-			if cand.ChannelID != nil {
-				channelRow, err = oneRow(ctx, c, "SELECT * FROM canal WHERE id=?", *cand.ChannelID)
-				if err != nil {
-					return err
-				}
+			if cand.CurrentMode, err = currentModeOf(ctx, c, *cand, rules, defMark); err != nil {
+				return err
 			}
-			var channelID, topicID *int64
-			var channelType *string
-			if channelRow != nil {
-				id := mustInt(channelRow, "id")
-				channelID = &id
-				ctype := rowString(channelRow, "type")
-				channelType = &ctype
-			} else {
-				channelType = cand.ChannelType
-			}
-			topicID = cand.TopicID
-			var interlocutors []core.SendInterlocutor
-			if cand.PersonID != nil {
-				groups, err := governanceGroupIDs(ctx, c, cand.PersonID)
-				if err != nil {
-					return err
-				}
-				interlocutors = []core.SendInterlocutor{{PersonID: cand.PersonID, Groups: groups}}
-			} else {
-				interlocutors, err = governanceInterlocutors(ctx, c, channelRow, nil)
-				if err != nil {
-					return err
-				}
-			}
-			sendCtx := core.SendContext{ChannelID: channelID, ChannelType: channelType, TopicID: topicID,
-				Interlocutors: interlocutors}
-			mode := core.ResolveSendMode(rules, sendCtx, defMark)
-			cand.CurrentMode = &CurrentMode{Send: mode.Send, Mark: mode.Mark, MandateID: mode.MandateID}
 		}
 		return nil
 	})
@@ -345,6 +329,46 @@ func (d *DB) MandateSuggestions(ctx context.Context, opts MandateSuggestionsOpti
 		Total:      len(candidates),
 		Note:       "decision-log figures only: no fixed rule proposes a mandate; the suggestion is up to the agent's judgment, the owner always confirms",
 	}, nil
+}
+
+func currentModeOf(ctx context.Context, c *sql.Conn, cand CandidateLine, rules []core.SendRule,
+	defMark string) (*CurrentMode, error) {
+	var channelRow map[string]any
+	var err error
+	if cand.ChannelID != nil {
+		channelRow, err = oneRow(ctx, c, "SELECT * FROM canal WHERE id=?", *cand.ChannelID)
+		if err != nil {
+			return nil, err
+		}
+	}
+	var channelID, topicID *int64
+	var channelType *string
+	if channelRow != nil {
+		id := mustInt(channelRow, "id")
+		channelID = &id
+		ctype := rowString(channelRow, "type")
+		channelType = &ctype
+	} else {
+		channelType = cand.ChannelType
+	}
+	topicID = cand.TopicID
+	var interlocutors []core.SendInterlocutor
+	if cand.PersonID != nil {
+		groups, err := governanceGroupIDs(ctx, c, cand.PersonID)
+		if err != nil {
+			return nil, err
+		}
+		interlocutors = []core.SendInterlocutor{{PersonID: cand.PersonID, Groups: groups}}
+	} else {
+		interlocutors, err = governanceInterlocutors(ctx, c, channelRow, nil)
+		if err != nil {
+			return nil, err
+		}
+	}
+	sendCtx := core.SendContext{ChannelID: channelID, ChannelType: channelType, TopicID: topicID,
+		Interlocutors: interlocutors}
+	mode := core.ResolveSendMode(rules, sendCtx, defMark)
+	return &CurrentMode{Send: mode.Send, Mark: mode.Mark, MandateID: mode.MandateID}, nil
 }
 
 func (d *DB) settingOr(ctx context.Context, key, fallback string) (string, error) {

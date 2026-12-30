@@ -365,72 +365,85 @@ func (d *DB) RoutingCoverage(ctx context.Context, routerName string, fallback *s
 		if err != nil {
 			return err
 		}
-		linkedTopics := map[int64]bool{}
-		linkedSlugs := map[string]bool{}
-		linkedRepos := map[int64]bool{}
-		for _, link := range links {
-			linkedTopics[link.TopicID] = true
-			linkedSlugs[link.Slug] = true
-			linkedRepos[link.RepoID] = true
-		}
-		topicRows, err := rowMap(ctx, c, "SELECT slug, libelle, perimetre FROM sujet ORDER BY slug")
-		if err != nil {
+		if err := routingTopicCoverageOnConn(ctx, c, links, &result.Topics); err != nil {
 			return err
 		}
-		for _, row := range topicRows {
-			if linkedSlugs[rowString(row, "slug")] {
-				continue
-			}
-			result.Topics.WithoutRepo = append(result.Topics.WithoutRepo, CoverageTopicLine{
-				Slug: rowString(row, "slug"), Label: rowString(row, "libelle"), Scope: rowString(row, "perimetre"),
-			})
-		}
-		result.Topics.WithRepo = len(linkedTopics)
-		result.Topics.Total = result.Topics.WithRepo + len(result.Topics.WithoutRepo)
-		machines, err := routingMachinesOnConn(ctx, c, nil)
-		if err != nil {
-			return err
-		}
-		agents, err := routingAgentsOnConn(ctx, c, nil)
-		if err != nil {
-			return err
-		}
-		withMachine := map[int64]bool{}
-		for _, m := range machines {
-			withMachine[m.RepoID] = true
-		}
-		withAgent := map[int64]bool{}
-		for _, a := range agents {
-			withAgent[a.RepoID] = true
-		}
-		repoRows, err := rowMap(ctx, c, "SELECT * FROM depot WHERE valide_au IS NULL ORDER BY nom")
-		if err != nil {
-			return err
-		}
-		for _, row := range repoRows {
-			name := rowString(row, "nom")
-			if core.IsPseudoRepo(name) {
-				continue
-			}
-			id := mustInt(row, "id")
-			result.Repos.Total++
-			if rowString(row, "statut_routage") == core.RoutingStatusQualified {
-				result.Repos.Qualified++
-			}
-			if !withMachine[id] {
-				result.Repos.WithoutMachine = append(result.Repos.WithoutMachine, name)
-			}
-			if !withAgent[id] {
-				result.Repos.WithoutAgent = append(result.Repos.WithoutAgent, name)
-			}
-			if !linkedRepos[id] {
-				result.Repos.WithoutTopic = append(result.Repos.WithoutTopic, name)
-			}
-		}
-		return nil
+		return routingRepoCoverageOnConn(ctx, c, links, &result.Repos)
 	})
 	if err != nil {
 		return RoutingCoverageResult{}, err
 	}
 	return result, nil
+}
+
+func routingTopicCoverageOnConn(ctx context.Context, c *sql.Conn, links []core.TopicRepoLink, out *RoutingCoverageTopics) error {
+	linkedTopics := map[int64]bool{}
+	linkedSlugs := map[string]bool{}
+	for _, link := range links {
+		linkedTopics[link.TopicID] = true
+		linkedSlugs[link.Slug] = true
+	}
+	topicRows, err := rowMap(ctx, c, "SELECT slug, libelle, perimetre FROM sujet ORDER BY slug")
+	if err != nil {
+		return err
+	}
+	for _, row := range topicRows {
+		if linkedSlugs[rowString(row, "slug")] {
+			continue
+		}
+		out.WithoutRepo = append(out.WithoutRepo, CoverageTopicLine{
+			Slug: rowString(row, "slug"), Label: rowString(row, "libelle"), Scope: rowString(row, "perimetre"),
+		})
+	}
+	out.WithRepo = len(linkedTopics)
+	out.Total = out.WithRepo + len(out.WithoutRepo)
+	return nil
+}
+
+func routingRepoCoverageOnConn(ctx context.Context, c *sql.Conn, links []core.TopicRepoLink, out *RoutingCoverageRepos) error {
+	linkedRepos := map[int64]bool{}
+	for _, link := range links {
+		linkedRepos[link.RepoID] = true
+	}
+	machines, err := routingMachinesOnConn(ctx, c, nil)
+	if err != nil {
+		return err
+	}
+	agents, err := routingAgentsOnConn(ctx, c, nil)
+	if err != nil {
+		return err
+	}
+	withMachine := map[int64]bool{}
+	for _, m := range machines {
+		withMachine[m.RepoID] = true
+	}
+	withAgent := map[int64]bool{}
+	for _, a := range agents {
+		withAgent[a.RepoID] = true
+	}
+	repoRows, err := rowMap(ctx, c, "SELECT * FROM depot WHERE valide_au IS NULL ORDER BY nom")
+	if err != nil {
+		return err
+	}
+	for _, row := range repoRows {
+		name := rowString(row, "nom")
+		if core.IsPseudoRepo(name) {
+			continue
+		}
+		id := mustInt(row, "id")
+		out.Total++
+		if rowString(row, "statut_routage") == core.RoutingStatusQualified {
+			out.Qualified++
+		}
+		if !withMachine[id] {
+			out.WithoutMachine = append(out.WithoutMachine, name)
+		}
+		if !withAgent[id] {
+			out.WithoutAgent = append(out.WithoutAgent, name)
+		}
+		if !linkedRepos[id] {
+			out.WithoutTopic = append(out.WithoutTopic, name)
+		}
+	}
+	return nil
 }

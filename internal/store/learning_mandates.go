@@ -156,6 +156,12 @@ func learningMandateCovered(rows []learningMatrixRow, channelID *int64, channelT
 	if len(candidates) == 0 {
 		return false
 	}
+	sortLearningMatrix(candidates)
+	winner := learningMatrixWinner(candidates)
+	return winner.send == "auto" && winner.mandateID != nil
+}
+
+func sortLearningMatrix(candidates []learningMatrixRow) {
 	sort.SliceStable(candidates, func(i, j int) bool {
 		a, b := learningMatrixSpecificity(candidates[i]), learningMatrixSpecificity(candidates[j])
 		if a != b {
@@ -169,9 +175,11 @@ func learningMandateCovered(rows []learningMatrixRow, channelID *int64, channelT
 		}
 		return candidates[i].id < candidates[j].id
 	})
+}
+
+func learningMatrixWinner(candidates []learningMatrixRow) learningMatrixRow {
 	// An explicit `jamais` on a scope wins over every specificity, unless a row of the same mandate
 	// contained in its scope was granted with it.
-	winner := candidates[0]
 	for _, row := range candidates {
 		if row.send != "jamais" || (row.channelID == nil && row.personID == nil && row.groupID == nil && row.topicID == nil) {
 			continue
@@ -184,11 +192,10 @@ func learningMandateCovered(rows []learningMatrixRow, channelID *int64, channelT
 			}
 		}
 		if !exception {
-			winner = row
-			break
+			return row
 		}
 	}
-	return winner.send == "auto" && winner.mandateID != nil
+	return candidates[0]
 }
 
 func learningTripleKey(channelID, personID, topicID *int64) string {
