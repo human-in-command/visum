@@ -178,7 +178,7 @@ func (c *Connector) collectChannel(ctx context.Context, ch slackChannel, chType 
 		people:      people,
 	})
 	retained := dropSeen(msgs, cursor.Seen)
-	state.next[chatRef(id)] = advanceCursor(cursor, all, msgs)
+	state.next[chatRef(id)] = advanceCursor(cursor, raw, msgs)
 	if len(retained) == 0 {
 		return nil
 	}
@@ -292,9 +292,9 @@ func dropSeen(msgs []core.SourceMessage, seen []string) []core.SourceMessage {
 	return out
 }
 
-func advanceCursor(prev chatCursor, all []slackMessage, msgs []core.SourceMessage) chatCursor {
+func advanceCursor(prev chatCursor, history []slackMessage, msgs []core.SourceMessage) chatCursor {
 	latest := prev.OldestTS
-	for _, msg := range all {
+	for _, msg := range history {
 		if isValidTS(msg.TS) && compareTS(msg.TS, latest) > 0 {
 			latest = msg.TS
 		}

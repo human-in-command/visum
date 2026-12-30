@@ -303,6 +303,25 @@ func TestCollectFollowsReplyPagesAndKeepsTheParentOnce(t *testing.T) {
 	}
 }
 
+func TestCollectThreadRepliesDoNotAdvanceTheChannelCursor(t *testing.T) {
+	fake := singleChannelFake(nil, map[string]fakeAnswer{
+		"conversations.history": okAnswer(historyBody(testThreadMsg)),
+		"conversations.replies": okAnswer(repliesBody(testThreadMsg, testReplyMsg)),
+	})
+	col := collectFrom(t, fake, nil)
+	var next map[string]chatCursor
+	if err := json.Unmarshal(col.Cursors["chats"], &next); err != nil {
+		t.Fatalf("cursors: %v", err)
+	}
+	if got := next["sl:C_1"].OldestTS; got != "1768464000.000100" {
+		t.Fatalf("oldest_ts = %q, a reply must not move it", got)
+	}
+	want := []string{"sl:C_1:1768464000.000100", "sl:C_1:1768464100.000200"}
+	if got := next["sl:C_1"].Seen; !slices.Equal(got, want) {
+		t.Fatalf("seen = %v, want %v", got, want)
+	}
+}
+
 func TestCollectWarnsWhenHistoryPagesRunOut(t *testing.T) {
 	fake := singleChannelFake(nil, map[string]fakeAnswer{"conversations.history": messagePage("more", testDMMsg)})
 	col := collectFrom(t, fake, nil)

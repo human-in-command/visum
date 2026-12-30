@@ -11,6 +11,8 @@ import (
 
 const chatPostMessageMethod = "chat.postMessage"
 
+var mrkdwnEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+
 type postMessagePayload struct {
 	Channel  string `json:"channel"`
 	Text     string `json:"text"`
@@ -41,11 +43,12 @@ func (c *Connector) SendChat(
 	if !ok {
 		return core.WriteReceipt{}, c.invalidTarget(message.ChatRef)
 	}
-	if strings.TrimSpace(message.Body) == "" || utf8.RuneCountInString(message.Body) > MaxTextRunes {
+	text := mrkdwnEscaper.Replace(message.Body)
+	if strings.TrimSpace(message.Body) == "" || utf8.RuneCountInString(text) > MaxTextRunes {
 		return core.WriteReceipt{}, c.invalidTarget(message.ChatRef)
 	}
 
-	payload := postMessagePayload{Channel: channelID, Text: message.Body, ThreadTS: threadTS}
+	payload := postMessagePayload{Channel: channelID, Text: text, ThreadTS: threadTS}
 	var reply postMessageReply
 	status, err := c.postWriteJSON(ctx, chatPostMessageMethod, payload, &reply)
 	if err != nil {

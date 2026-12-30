@@ -114,6 +114,44 @@ func TestSendChatPostsOnceAndReturnsTheReference(t *testing.T) {
 	}
 }
 
+func TestSendChatEscapesMrkdwnControlCharacters(t *testing.T) {
+	fake := postWith(okAnswer(testPostedJSON))
+	c, err := openWithFake(t, "direct", fake)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if _, err := c.SendChat(context.Background(), authorizeMessage(t, testChannelTarget), core.ChatMessageWrite{
+		ChatRef: testChannelTarget, Body: "A & B <!channel> <https://example.com|label> &lt;",
+	}); err != nil {
+		t.Fatalf("SendChat: %v", err)
+	}
+	var sent map[string]string
+	if err := json.Unmarshal(fake.lastBody, &sent); err != nil {
+		t.Fatalf("body: %v", err)
+	}
+	want := "A &amp; B &lt;!channel&gt; &lt;https://example.com|label&gt; &amp;lt;"
+	if sent["text"] != want {
+		t.Fatalf("text = %q, want %q", sent["text"], want)
+	}
+}
+
+func TestSendChatRefusesTextTooLongOnceEscaped(t *testing.T) {
+	fake := postWith(okAnswer(testPostedJSON))
+	c, err := openWithFake(t, "direct", fake)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	body := strings.Repeat("&", MaxTextRunes/len("&amp;")+1)
+	if _, err := c.SendChat(context.Background(), authorizeMessage(t, testChannelTarget), core.ChatMessageWrite{
+		ChatRef: testChannelTarget, Body: body,
+	}); err == nil {
+		t.Fatal("an escaped text over the limit is refused")
+	}
+	if len(fake.calls) != 0 {
+		t.Fatalf("a refused write makes no call, got %v", fake.calls)
+	}
+}
+
 func TestSendChatChannelOmitsThreadTS(t *testing.T) {
 	fake := postWith(okAnswer(testPostedJSON))
 	c, err := openWithFake(t, "direct", fake)

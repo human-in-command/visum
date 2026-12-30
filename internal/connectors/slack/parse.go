@@ -19,6 +19,8 @@ const (
 	nanosDigits     = 9
 )
 
+var mrkdwnDecoder = strings.NewReplacer("&lt;", "<", "&gt;", ">", "&amp;", "&")
+
 type slackUser struct {
 	ID         string       `json:"id"`
 	Name       string       `json:"name"`
@@ -273,22 +275,23 @@ func parseMessage(msg slackMessage, scope messageScope) (core.SourceMessage, boo
 		Author:        author,
 		FromOwner:     scope.ownerID != "" && userID == scope.ownerID,
 		ReceivedAt:    core.ToUTCISO(tsTime),
-		Body:          wire.TruncateRunes(msg.Text, core.SourceBodyMaxRunes),
+		Body:          wire.TruncateRunes(mrkdwnDecoder.Replace(msg.Text), core.SourceBodyMaxRunes),
 		MentionsOwner: computeMentionsOwner(scope.channelType, scope.ownerID, msg.Text),
 		EditedAt:      editedAt,
 	}, true
 }
 
 func parseMessages(msgs []slackMessage, scope messageScope) []core.SourceMessage {
-	out := make([]core.SourceMessage, 0, len(msgs))
-	for _, msg := range msgs {
+	ordered := slices.Clone(msgs)
+	slices.SortStableFunc(ordered, func(a, b slackMessage) int {
+		return compareTS(a.TS, b.TS)
+	})
+	out := make([]core.SourceMessage, 0, len(ordered))
+	for _, msg := range ordered {
 		if parsed, ok := parseMessage(msg, scope); ok {
 			out = append(out, parsed)
 		}
 	}
-	slices.SortStableFunc(out, func(a, b core.SourceMessage) int {
-		return strings.Compare(a.ReceivedAt, b.ReceivedAt)
-	})
 	return out
 }
 

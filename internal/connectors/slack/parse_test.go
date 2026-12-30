@@ -284,6 +284,40 @@ func TestParseMessagesSortsByReceipt(t *testing.T) {
 	}
 }
 
+func TestParseMessageDecodesEntitiesOnce(t *testing.T) {
+	scope := testScope(core.ChannelTypeTeam, testOwnerID)
+	msg := slackMessage{TS: testThreadTS, User: testOtherID, Text: "A &amp; B &lt;tag&gt; &amp;lt; &lt;@U_OWNER&gt;"}
+	parsed, ok := parseMessage(msg, scope)
+	if !ok {
+		t.Fatal("message dropped")
+	}
+	if want := "A & B <tag> &lt; <@U_OWNER>"; parsed.Body != want {
+		t.Fatalf("Body = %q, want %q", parsed.Body, want)
+	}
+	if !sameMention(parsed.MentionsOwner, boolPtr(false)) {
+		t.Fatal("an escaped token typed as text is not a mention")
+	}
+	msg.Text = "&lt;hi&gt; <@U_OWNER>"
+	parsed, _ = parseMessage(msg, scope)
+	if !sameMention(parsed.MentionsOwner, boolPtr(true)) {
+		t.Fatal("a real mention token is a mention")
+	}
+}
+
+func TestParseMessagesOrdersWithinTheSameSecond(t *testing.T) {
+	msgs := []slackMessage{
+		{TS: "1768464000.000200", User: testOtherID, Text: "second"},
+		{TS: "1768464000.000100", User: testOtherID, Text: "first"},
+	}
+	out := parseMessages(msgs, testScope(core.ChannelTypeTeam, testOwnerID))
+	if len(out) != 2 || out[0].Body != "first" || out[1].Body != "second" {
+		t.Fatalf("unexpected order: %+v", out)
+	}
+	if msgs[0].Text != "second" {
+		t.Fatal("the input slice must not be reordered")
+	}
+}
+
 func TestOldestTSPicksTheSmallestValidTimestamp(t *testing.T) {
 	msgs := []slackMessage{{TS: testReplyTS}, {TS: "bad"}, {TS: testThreadTS}}
 	if got := oldestTS(msgs); got != testThreadTS {
