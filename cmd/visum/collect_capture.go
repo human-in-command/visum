@@ -45,6 +45,10 @@ func (c *collectCall) appFailure(err error) int {
 // A pass that read at least one account answers ok, the failed ones in its warnings, so that a timer keeps
 // collecting. None read: the exit code of the first account's error (7 connect again, 4 external system).
 func (c *collectCall) refusePass(failed []accountFailure) int {
+	return c.refuse(noAccountReadError(c.native.rt.tr, failed))
+}
+
+func noAccountReadError(tr *core.Translator, failed []accountFailure) *core.AppError {
 	code := core.CodeExternal
 	names := make([]string, 0, len(failed))
 	for i, f := range failed {
@@ -53,9 +57,9 @@ func (c *collectCall) refusePass(failed []accountFailure) int {
 		}
 		names = append(names, f.account+" : "+f.text)
 	}
-	reason := c.native.rt.tr.T("msg.services_collecte.no_account_read",
+	reason := tr.T("msg.services_collecte.no_account_read",
 		core.StringParam("comptes", core.TruncateRunesPrefix(strings.Join(names, "; "), 250))) //nolint:misspell // internal param name
-	return c.refuse(&core.AppError{Code: code, Reason: reason})
+	return &core.AppError{Code: code, Reason: reason}
 }
 
 func (c *collectCall) refuse(failure core.Failure) int {

@@ -116,9 +116,29 @@ func MigrateWith(ctx context.Context, db *sql.DB, opts MigrateOptions) (err erro
 			return err
 		}
 	}
+	return seedDefaultSettings(ctx, c, env.now)
+}
+
+func seedDefaultSettings(ctx context.Context, c *sql.Conn, now string) error {
+	keys := make([]any, len(defaultSettings))
+	for i, s := range defaultSettings {
+		keys[i] = s[0]
+	}
+	marks := strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",")
+	rows, err := rowMap(ctx, c, "SELECT cle FROM reglage WHERE cle IN ("+marks+")", keys...)
+	if err != nil {
+		return fmt.Errorf("read the seeded settings: %w", err)
+	}
+	present := map[string]bool{}
+	for _, row := range rows {
+		present[rowString(row, "cle")] = true
+	}
 	for _, s := range defaultSettings {
+		if present[s[0]] {
+			continue
+		}
 		if _, err := c.ExecContext(ctx, "INSERT OR IGNORE INTO reglage (cle, valeur, maj_le) VALUES (?,?,?)",
-			s[0], s[1], env.now); err != nil {
+			s[0], s[1], now); err != nil {
 			return fmt.Errorf("seed the setting %s: %w", s[0], err)
 		}
 	}

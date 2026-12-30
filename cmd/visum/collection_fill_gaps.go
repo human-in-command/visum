@@ -272,7 +272,7 @@ func gapFillsRun(ctx context.Context, db *store.DB, fc *gapFillContext, notify c
 }
 
 // a dry run writes nothing: existing ids are read, zero for an account with no row yet
-func gapFillSynced(ctx context.Context, db *store.DB, spaces core.SpaceAccounts, dryRun bool) (store.SpaceSyncResult, error) {
+func syncedOrStored(ctx context.Context, db *store.DB, spaces core.SpaceAccounts, dryRun bool) (store.SpaceSyncResult, error) {
 	if !dryRun {
 		return db.SyncSpaceAccounts(ctx, spaces)
 	}
@@ -285,6 +285,13 @@ func gapFillSynced(ctx context.Context, db *store.DB, spaces core.SpaceAccounts,
 		out.Accounts[account.Slug] = store.SyncedAccount{AccountID: accountID, SpaceID: spaceID}
 	}
 	return out, nil
+}
+
+func rowID(id int64) *int64 {
+	if id == 0 {
+		return nil
+	}
+	return &id
 }
 
 func (r *collectRun) gapFills(ctx context.Context) core.Value {
@@ -333,7 +340,7 @@ func collectionFillGapsVerb(native nativeRead, v *leafValues, internal string, w
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	dryRun := v.flag("a_sec") //nolint:misspell // internal dest name
-	synced, err := gapFillSynced(ctx, native.db, spaces, dryRun)
+	synced, err := syncedOrStored(ctx, native.db, spaces, dryRun)
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}

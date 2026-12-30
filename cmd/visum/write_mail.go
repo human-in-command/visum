@@ -480,7 +480,7 @@ func (r *mailWriteRun) finalizeSummary(ctx context.Context, conn core.ConnectorR
 	var origFiles []core.MailFile
 	var origErr, origWarn string
 	if r.operation == core.MailForward {
-		origFiles, origErr, origWarn = readForwardMailOriginal(ctx, r.native, conn, plan.msg, plan.provider)
+		origFiles, origErr, origWarn = readForwardMailOriginal(ctx, r.native, conn, plan.msg, plan.provider, gateReq.DryRun)
 		gateReq.SourceAttachmentsError = origErr
 	}
 	reqCap, err := connectors.Ability[core.ConnectorMailRequests](conn, "requetes_mail", tr)

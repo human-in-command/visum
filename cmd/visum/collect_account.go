@@ -205,7 +205,6 @@ func (r *collectRun) passConfig(target core.PlanTarget, indexes bool) store.Pass
 	conf := c.native.conf
 	opts := core.PassOptionsFor(target, c.teams, c.force)
 	synced := c.synced.Accounts[target.Account.Slug]
-	accountID, spaceID := synced.AccountID, synced.SpaceID
 	section := core.CollectSection
 	calendars := core.CalendarsOf(target.Account, gmailCalendars(conf))
 	noteChats := target.Account.ChatsNotes
@@ -223,7 +222,7 @@ func (r *collectRun) passConfig(target core.PlanTarget, indexes bool) store.Pass
 		ReactionLimit:       confIntValue(conf, section, "reactions_par_passe", 2),
 		ReactionIntervalMin: confIntValue(conf, section, "reactions_intervalle_min", 10),
 		ReactionDays:        confIntValue(conf, section, "reactions_jours", 14),
-		AccountID:           &accountID, SpaceID: &spaceID,
+		AccountID:           rowID(synced.AccountID), SpaceID: rowID(synced.SpaceID),
 		WindowStartHour: c.window.StartHour, WindowEndHour: c.window.EndHour, WindowWeekdaysOnly: c.window.WeekdaysOnly,
 		ConversationPauseSec: confIntValue(conf, section, "conversation_secondes", 15), LoopMaxSeconds: r.plan.LimitSec,
 		SpacesBySlug: c.bySlug, Schedules: schedules, Location: c.native.rt.loc,

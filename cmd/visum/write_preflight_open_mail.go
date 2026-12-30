@@ -421,7 +421,7 @@ func readForwardOriginalAttachments(ctx context.Context, native nativeRead, conn
 	if err != nil {
 		var ext *core.ConnectorError
 		if errors.As(err, &ext) && ext.StaleReference {
-			if refreshed, rerr := tryRefreshMovedMail(ctx, native, conn, msg); rerr == nil {
+			if refreshed, rerr := tryRefreshMovedMail(ctx, native, conn, msg, false); rerr == nil {
 				msg = refreshed
 				files, err = conn.ListAttachments(ctx, msg.RefMessage)
 			} else {
@@ -449,7 +449,7 @@ func readForwardOriginalAttachments(ctx context.Context, native nativeRead, conn
 }
 
 func tryRefreshMovedMail(ctx context.Context, native nativeRead, conn core.ConnectorRead,
-	msg *store.PreflightMessageRow) (*store.PreflightMessageRow, error) {
+	msg *store.PreflightMessageRow, dryRun bool) (*store.PreflightMessageRow, error) {
 	tr := native.rt.tr
 	if strings.TrimSpace(msg.InternetMessageID) == "" {
 		return nil, &core.ConnectorError{Code: core.CodeExternal,
@@ -471,6 +471,11 @@ func tryRefreshMovedMail(ctx context.Context, native nativeRead, conn core.Conne
 	fresh, err := conn.ReadMail(ctx, refs[0])
 	if err != nil {
 		return nil, err
+	}
+	if dryRun {
+		moved := *msg
+		moved.RefMessage = fresh.Ref
+		return &moved, nil
 	}
 	return native.db.MoveMailRef(ctx, msg.ID, fresh, nowISO(native), tr)
 }

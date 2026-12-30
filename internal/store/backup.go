@@ -74,7 +74,7 @@ func folderDetail(err error) string {
 	return err.Error()
 }
 
-func (d *DB) Backup(ctx context.Context, folder string, now time.Time, keep int) (BackupResult, error) {
+func (d *DB) Backup(ctx context.Context, folder string, now time.Time, keep int) (_ BackupResult, err error) {
 	if folder == "" {
 		var err error
 		if folder, err = d.DefaultBackupFolder(ctx); err != nil {
@@ -99,6 +99,12 @@ func (d *DB) Backup(ctx context.Context, folder string, now time.Time, keep int)
 	if err := createOwnerOnly(tmp); err != nil {
 		return BackupResult{}, err
 	}
+	renamed := false
+	defer func() {
+		if !renamed {
+			err = errors.Join(err, removeCopyFiles(tmp))
+		}
+	}()
 	if err := d.copyOnline(ctx, tmp); err != nil {
 		return BackupResult{}, err
 	}
@@ -111,6 +117,7 @@ func (d *DB) Backup(ctx context.Context, folder string, now time.Time, keep int)
 	if err := os.Rename(tmp, final); err != nil {
 		return BackupResult{}, fmt.Errorf("put the backup copy in place: %w", err)
 	}
+	renamed = true
 	names, err := folderNames(folder)
 	if err != nil {
 		return BackupResult{}, err

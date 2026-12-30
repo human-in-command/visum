@@ -67,7 +67,7 @@ func (c *seedCall) prepare(ctx context.Context) (int, bool) {
 }
 
 func (c *seedCall) plan(ctx context.Context) (int, bool) {
-	synced, err := c.native.db.SyncSpaceAccounts(ctx, c.spaces)
+	synced, err := syncedOrStored(ctx, c.native.db, c.spaces, c.dryRun)
 	if err != nil {
 		return c.fail(err.Error()), true
 	}
@@ -101,21 +101,37 @@ func (c *seedCall) execute(ctx context.Context) int {
 		if rerr != nil {
 			return c.failure(rerr)
 		}
+		if text := reportError(report); text != "" {
+			return c.failure(noAccountReadError(c.native.rt.tr,
+				[]accountFailure{{account: accounts[0].Slug, code: passErrorCode(text), text: text}}))
+		}
 		report.Set("fait", core.BoolValue(true))                 //nolint:misspell // internal key, translated at the boundary
 		report.Set("compte", core.StringValue(accounts[0].Slug)) //nolint:misspell // internal key, translated at the boundary
 		return c.succeed(core.ObjectValue(report))
 	}
-	return c.succeed(c.runMany(ctx, accounts))
+	many, failed := c.runMany(ctx, accounts)
+	if len(failed) == len(accounts) {
+		return c.failure(noAccountReadError(c.native.rt.tr, failed))
+	}
+	for _, f := range failed {
+		c.warnings = append(c.warnings, c.native.rt.tr.T("msg.services_collecte.account_failed",
+			core.StringParam("compte", f.account), core.StringParam("erreur", f.text))) //nolint:misspell // internal param names
+	}
+	return c.succeed(many)
 }
 
 // An error of one account is its own answer and never stops the others.
-func (c *seedCall) runMany(ctx context.Context, accounts []core.Compte) core.Value {
+func (c *seedCall) runMany(ctx context.Context, accounts []core.Compte) (core.Value, []accountFailure) {
 	perAccount := core.NewOrderedObject()
+	var failed []accountFailure
 	for _, account := range accounts {
 		report, err := c.runAccount(ctx, account)
 		if err != nil {
-			report = core.NewOrderedObject(fld("erreur", //nolint:misspell // internal key, translated at the boundary
-				core.StringValue(core.TruncateRunesPrefix(err.Error(), 250))))
+			message := core.TruncateRunesPrefix(err.Error(), 250)
+			report = core.NewOrderedObject(fld("erreur", core.StringValue(message))) //nolint:misspell // internal key, translated at the boundary
+			failed = append(failed, accountFailure{account: account.Slug, code: accountErrorCode(err), text: message})
+		} else if text := reportError(report); text != "" {
+			failed = append(failed, accountFailure{account: account.Slug, code: passErrorCode(text), text: text})
 		}
 		perAccount.Set(account.Slug, core.ObjectValue(report))
 	}
@@ -123,7 +139,7 @@ func (c *seedCall) runMany(ctx context.Context, accounts []core.Compte) core.Val
 		fld("fait", core.BoolValue(true)),               //nolint:misspell // internal key, translated at the boundary
 		fld("multi_comptes", core.BoolValue(true)),      //nolint:misspell // internal key, translated at the boundary
 		fld("par_compte", core.ObjectValue(perAccount)), //nolint:misspell // internal key, translated at the boundary
-	)
+	), failed
 }
 
 func (c *seedCall) runAccount(ctx context.Context, account core.Compte) (core.OrderedObject, error) {
@@ -142,7 +158,6 @@ func (c *seedCall) seedPassConfig(account core.Compte) store.PassConfig {
 	conf := c.native.conf
 	section := core.CollectSection
 	synced := c.synced.Accounts[account.Slug]
-	accountID, spaceID := synced.AccountID, synced.SpaceID
 	calendars := core.CalendarsOf(account, gmailCalendars(conf))
 	noteChats := account.ChatsNotes
 	if noteChats == "" {
@@ -160,7 +175,7 @@ func (c *seedCall) seedPassConfig(account core.Compte) store.PassConfig {
 		ReactionLimit:       confIntValue(conf, section, "reactions_par_passe", 2),       //nolint:misspell // stored setting name shared with Python
 		ReactionIntervalMin: confIntValue(conf, section, "reactions_intervalle_min", 10), //nolint:misspell // stored setting name shared with Python
 		ReactionDays:        confIntValue(conf, section, "reactions_jours", 14),          //nolint:misspell // stored setting name shared with Python
-		AccountID:           &accountID, SpaceID: &spaceID,
+		AccountID:           rowID(synced.AccountID), SpaceID: rowID(synced.SpaceID),
 		WindowStartHour: start, WindowEndHour: end, WindowWeekdaysOnly: weekdays,
 		ConversationPauseSec: confIntValue(conf, section, "conversation_secondes", 15), //nolint:misspell // stored setting name shared with Python
 		LoopMaxSeconds:       core.DefaultLoopMaxSeconds,

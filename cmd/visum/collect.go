@@ -134,7 +134,7 @@ func (c *collectCall) filteredAccounts() []core.Compte {
 }
 
 func (c *collectCall) plan(ctx context.Context) (core.CollectPlan, int, bool) {
-	synced, err := c.native.db.SyncSpaceAccounts(ctx, c.spaces)
+	synced, err := syncedOrStored(ctx, c.native.db, c.spaces, c.dryRun)
 	if err != nil {
 		return core.CollectPlan{}, c.failUsage(err.Error()), true
 	}

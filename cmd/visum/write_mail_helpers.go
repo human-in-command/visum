@@ -392,13 +392,13 @@ func checkBridgeApprovalReadOnly(ctx context.Context, native nativeRead, thread,
 }
 
 func readForwardMailOriginal(ctx context.Context, native nativeRead, conn core.ConnectorRead,
-	msg *store.PreflightMessageRow, provider string) ([]core.MailFile, string, string) {
+	msg *store.PreflightMessageRow, provider string, dryRun bool) ([]core.MailFile, string, string) {
 	tr := native.rt.tr
 	files, err := conn.ListAttachments(ctx, msg.RefMessage)
 	if err != nil {
 		var ext *core.ConnectorError
 		if errors.As(err, &ext) && ext.StaleReference {
-			if refreshed, rerr := tryRefreshMovedMail(ctx, native, conn, msg); rerr == nil {
+			if refreshed, rerr := tryRefreshMovedMail(ctx, native, conn, msg, dryRun); rerr == nil {
 				msg.RefMessage = refreshed.RefMessage // the write that follows starts from the new reference
 				files, err = conn.ListAttachments(ctx, refreshed.RefMessage)
 			} else {
