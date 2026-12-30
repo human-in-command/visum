@@ -35,7 +35,7 @@ func repliesBody(messages ...string) string {
 func firstPassRoutes() map[string]fakeAnswer {
 	return map[string]fakeAnswer{
 		"auth.test":                         okAnswer(testOwnerUser),
-		"conversations.list":                okAnswer(testChannels),
+		"users.conversations":               okAnswer(testChannels),
 		"conversations.history?channel=C_1": okAnswer(historyBody(testThreadMsg)),
 		"conversations.history?channel=D_1": okAnswer(historyBody(testDMMsg)),
 		"conversations.replies":             okAnswer(repliesBody(testThreadMsg, testReplyMsg)),
@@ -135,7 +135,7 @@ func TestCollectSecondPassStartsFromTheCursor(t *testing.T) {
 func TestCollectDegradesMissingScopeAndKeepsOtherChannels(t *testing.T) {
 	routes := map[string]fakeAnswer{
 		"auth.test": okAnswer(testOwnerUser),
-		"conversations.list": okAnswer(`{"ok":true,"channels":[` +
+		"users.conversations": okAnswer(`{"ok":true,"channels":[` +
 			`{"id":"C_1","name":"project","is_channel":true},` +
 			`{"id":"C_2","name":"forbidden","is_channel":true}]}`),
 		"conversations.history?channel=C_1": okAnswer(historyBody(testDMMsg)),
@@ -174,7 +174,7 @@ func TestCollectGlobalFailureStopsThePass(t *testing.T) {
 func TestCollectFailsWhenEveryChannelFails(t *testing.T) {
 	routes := map[string]fakeAnswer{
 		"auth.test":                         okAnswer(testOwnerUser),
-		"conversations.list":                okAnswer(`{"ok":true,"channels":[{"id":"C_1","is_channel":true}]}`),
+		"users.conversations":               okAnswer(`{"ok":true,"channels":[{"id":"C_1","is_channel":true}]}`),
 		"conversations.history?channel=C_1": okAnswer(`{"ok":false,"error":"channel_not_found"}`),
 	}
 	_, err := collectWith(t, routes, nil)
@@ -207,7 +207,7 @@ func TestCollectWithoutTeamsAndNotesDoNothing(t *testing.T) {
 func TestListActiveChannelsPaginates(t *testing.T) {
 	fake := &fakeSlack{
 		sequence: map[string][]fakeAnswer{
-			"conversations.list": {
+			"users.conversations": {
 				okAnswer(`{"ok":true,"channels":[{"id":"C_1","is_channel":true}],"response_metadata":{"next_cursor":"page2"}}`),
 				okAnswer(`{"ok":true,"channels":[{"id":"C_2","is_channel":true}],"response_metadata":{"next_cursor":""}}`),
 			},
@@ -225,14 +225,131 @@ func TestListActiveChannelsPaginates(t *testing.T) {
 		t.Fatalf("channels = %+v", channels)
 	}
 	cursors := []string{}
-	for _, query := range fake.queries["conversations.list"] {
+	for _, query := range fake.queries["users.conversations"] {
 		cursors = append(cursors, query.Get("cursor"))
 	}
 	if !slices.Equal(cursors, []string{"", "page2"}) {
 		t.Fatalf("cursors sent = %q", cursors)
 	}
-	if fake.queries["conversations.list"][0].Get("types") != activeConversationTypes {
-		t.Fatalf("types = %q", fake.queries["conversations.list"][0].Get("types"))
+	if fake.queries["users.conversations"][0].Get("types") != activeConversationTypes {
+		t.Fatalf("types = %q", fake.queries["users.conversations"][0].Get("types"))
+	}
+}
+
+func messagePage(next string, messages ...string) fakeAnswer {
+	return okAnswer(fmt.Sprintf(`{"ok":true,"messages":[%s],"has_more":%t,"response_metadata":{"next_cursor":%q}}`,
+		strings.Join(messages, ","), next != "", next))
+}
+
+func sentCursors(fake *fakeSlack, method string) []string {
+	cursors := []string{}
+	for _, query := range fake.queries[method] {
+		cursors = append(cursors, query.Get("cursor"))
+	}
+	return cursors
+}
+
+func singleChannelFake(sequence map[string][]fakeAnswer, routes map[string]fakeAnswer) *fakeSlack {
+	routes["auth.test"] = okAnswer(testOwnerUser)
+	routes["users.conversations"] = okAnswer(`{"ok":true,"channels":[{"id":"C_1","is_channel":true}]}`)
+	routes["users.info?user=U_ALEX"] = okAnswer(testAlexUser)
+	routes["users.info?user=U_OWNER"] = okAnswer(testOwnerInfo)
+	return &fakeSlack{routes: routes, sequence: sequence}
+}
+
+func collectFrom(t *testing.T, fake *fakeSlack, cursors core.ConnectorCursors) core.Collection {
+	t.Helper()
+	c, err := openWithFake(t, "", fake)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	col, err := c.Collect(context.Background(), core.CollectRequest{Cursors: cursors})
+	if err != nil {
+		t.Fatalf("collect: %v", err)
+	}
+	return col
+}
+
+func TestCollectFollowsHistoryPages(t *testing.T) {
+	fake := singleChannelFake(map[string][]fakeAnswer{
+		"conversations.history": {
+			messagePage("page2", testDMMsg),
+			messagePage("", `{"ts":"1768464000.000100","user":"U_ALEX","text":"older"}`),
+		},
+	}, map[string]fakeAnswer{})
+	col := collectFrom(t, fake, nil)
+	if len(col.Messages) != 2 || len(col.Warnings) != 0 {
+		t.Fatalf("messages=%+v warnings=%v", col.Messages, col.Warnings)
+	}
+	if got := sentCursors(fake, "conversations.history"); !slices.Equal(got, []string{"", "page2"}) {
+		t.Fatalf("cursors sent = %q", got)
+	}
+}
+
+func TestCollectFollowsReplyPagesAndKeepsTheParentOnce(t *testing.T) {
+	later := `{"ts":"1768464150.000400","thread_ts":"1768464000.000100","user":"U_ALEX","text":"later"}`
+	fake := singleChannelFake(map[string][]fakeAnswer{
+		"conversations.replies": {
+			messagePage("page2", testThreadMsg, testReplyMsg),
+			messagePage("", testThreadMsg, later),
+		},
+	}, map[string]fakeAnswer{"conversations.history": okAnswer(historyBody(testThreadMsg))})
+	col := collectFrom(t, fake, nil)
+	if len(col.Messages) != 3 || len(col.Warnings) != 0 {
+		t.Fatalf("messages=%+v warnings=%v", col.Messages, col.Warnings)
+	}
+	if got := sentCursors(fake, "conversations.replies"); !slices.Equal(got, []string{"", "page2"}) {
+		t.Fatalf("cursors sent = %q", got)
+	}
+}
+
+func TestCollectWarnsWhenHistoryPagesRunOut(t *testing.T) {
+	fake := singleChannelFake(nil, map[string]fakeAnswer{"conversations.history": messagePage("more", testDMMsg)})
+	col := collectFrom(t, fake, nil)
+	if got := fake.callCount("conversations.history"); got != maxHistoryPages {
+		t.Fatalf("history calls = %d", got)
+	}
+	if !slices.Equal(col.Warnings, []string{truncationWarning("C_1", maxHistoryPages)}) {
+		t.Fatalf("warnings = %v", col.Warnings)
+	}
+}
+
+func TestCollectWarnsWhenReplyPagesRunOut(t *testing.T) {
+	fake := singleChannelFake(nil, map[string]fakeAnswer{
+		"conversations.history": okAnswer(historyBody(testThreadMsg)),
+		"conversations.replies": messagePage("more", testReplyMsg),
+	})
+	col := collectFrom(t, fake, nil)
+	if got := fake.callCount("conversations.replies"); got != maxReplyPages {
+		t.Fatalf("replies calls = %d", got)
+	}
+	want := truncationWarning("C_1 thread 1768464000.000100", maxReplyPages)
+	if !slices.Equal(col.Warnings, []string{want}) {
+		t.Fatalf("warnings = %v", col.Warnings)
+	}
+}
+
+func TestCollectKeepsTheCursorWhenALaterHistoryPageFails(t *testing.T) {
+	fake := singleChannelFake(map[string][]fakeAnswer{
+		"conversations.history": {
+			messagePage("page2", testDMMsg),
+			okAnswer(`{"ok":false,"error":"channel_not_found"}`),
+			messagePage("", testDMMsg),
+		},
+	}, map[string]fakeAnswer{})
+	fake.routes["users.conversations"] = okAnswer(`{"ok":true,"channels":[` +
+		`{"id":"C_1","is_channel":true},{"id":"C_2","is_channel":true}]}`)
+	cursors := core.ConnectorCursors{"chats": json.RawMessage(`{"sl:C_1":{"oldest_ts":"1768464000.000100"}}`)}
+	col := collectFrom(t, fake, cursors)
+	if len(col.Warnings) != 1 || !strings.HasPrefix(col.Warnings[0], "slack C_1:") {
+		t.Fatalf("warnings = %v", col.Warnings)
+	}
+	var next map[string]chatCursor
+	if err := json.Unmarshal(col.Cursors["chats"], &next); err != nil {
+		t.Fatalf("cursors: %v", err)
+	}
+	if next["sl:C_1"].OldestTS != "1768464000.000100" || next["sl:C_2"].OldestTS != "1768464200.000300" {
+		t.Fatalf("cursors = %+v", next)
 	}
 }
 

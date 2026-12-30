@@ -83,9 +83,9 @@ Even with `ENVOI=direct`, a send goes through the usual guardrails: SHA-256 Pre-
 
 ## Exact capabilities and current limits
 
-- **Web API polling**: each pass calls `conversations.list`, `conversations.history`, and `conversations.replies` on parent messages that have replies, with one cursor per conversation (`oldest_ts` plus a ring of already seen references, `vus`). No Socket Mode and no real-time WebSocket.
-- **Which conversations**: every non-archived conversation that `conversations.list` returns for the token, which can include public channels the owner has not joined. The list stops after 10 pages of 200.
-- **One page per pass**: each pass reads a single page of at most 100 messages per conversation and 100 per thread. Slack pagination is not followed, so when more messages than that arrive between two passes, some may never be collected by polling.
+- **Web API polling**: each pass calls `users.conversations`, `conversations.history`, and `conversations.replies` on parent messages that have replies, with one cursor per conversation (`oldest_ts` plus a ring of already seen references, `vus`). No Socket Mode and no real-time WebSocket.
+- **Which conversations**: only the non-archived conversations the owner is a member of, as `users.conversations` returns them. Public channels the owner has not joined are not listed. The list stops after 10 pages of 200.
+- **Bounded pages per pass**: each pass follows Slack pagination up to 5 pages of 100 messages per conversation, and 5 pages of 100 per thread. When more remain, the pass reports a warning; the cursor still moves forward, so some of those messages may never be collected by polling.
 - **Old threads are missed**: `conversations.history` is asked from the channel cursor, so a reply posted in a thread whose parent message is older than that cursor is not collected. History backfill and live reads do not fetch thread replies either, so such a reply stays unseen unless it was also sent to the channel.
 - **Edits**: a message edited after the cursor has passed it is not collected again by polling.
 - **Channel mapping**: `is_im` -> `chat_1a1`, `is_mpim` -> `chat_groupe`, `is_channel`, `is_group` or `is_private` -> `canal_equipe`, with `sl:` references. Archived channels are ignored.

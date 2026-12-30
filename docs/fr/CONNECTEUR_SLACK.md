@@ -83,9 +83,9 @@ Même avec `ENVOI=direct`, un envoi passe par les garde-fous habituels : Pre-Fli
 
 ## Capacités exactes et limites actuelles
 
-- **Interrogation de la Web API** : chaque passe appelle `conversations.list`, `conversations.history`, et `conversations.replies` sur les messages parents ayant des réponses, avec un curseur par conversation (`oldest_ts` et un anneau de références déjà vues, `vus`). Ni Socket Mode ni WebSocket temps réel.
-- **Quelles conversations** : toute conversation non archivée que `conversations.list` renvoie pour le jeton, ce qui peut inclure des canaux publics que le titulaire n'a pas rejoints. La liste s'arrête après 10 pages de 200.
-- **Une page par passe** : chaque passe lit une seule page d'au plus 100 messages par conversation et 100 par fil. La pagination Slack n'est pas suivie : quand plus de messages que cela arrivent entre deux passes, certains peuvent ne jamais être collectés par l'interrogation.
+- **Interrogation de la Web API** : chaque passe appelle `users.conversations`, `conversations.history`, et `conversations.replies` sur les messages parents ayant des réponses, avec un curseur par conversation (`oldest_ts` et un anneau de références déjà vues, `vus`). Ni Socket Mode ni WebSocket temps réel.
+- **Quelles conversations** : seulement les conversations non archivées dont le titulaire est membre, telles que `users.conversations` les renvoie. Les canaux publics que le titulaire n'a pas rejoints ne sont pas listés. La liste s'arrête après 10 pages de 200.
+- **Pages bornées par passe** : chaque passe suit la pagination Slack jusqu'à 5 pages de 100 messages par conversation, et 5 pages de 100 par fil. S'il en reste, la passe émet un avertissement ; le curseur avance quand même, donc certains de ces messages peuvent ne jamais être collectés par l'interrogation.
 - **Fils anciens manqués** : `conversations.history` est demandé à partir du curseur du canal ; une réponse postée dans un fil dont le message parent précède ce curseur n'est donc pas collectée. La reprise d'historique et la lecture à la demande ne vont pas non plus chercher les réponses en fil : une telle réponse reste invisible, sauf si elle a aussi été envoyée dans le canal.
 - **Modifications** : un message modifié après le passage du curseur n'est pas collecté de nouveau par l'interrogation.
 - **Mapping des canaux** : `is_im` -> `chat_1a1`, `is_mpim` -> `chat_groupe`, `is_channel`, `is_group` ou `is_private` -> `canal_equipe`, avec des références `sl:`. Les canaux archivés sont ignorés.

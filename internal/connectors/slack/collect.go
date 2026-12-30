@@ -13,13 +13,15 @@ import (
 )
 
 const (
-	conversationsListMethod    = "conversations.list"
+	usersConversationsMethod   = "users.conversations"
 	conversationsHistoryMethod = "conversations.history"
 	conversationsRepliesMethod = "conversations.replies"
 	activeConversationTypes    = "public_channel,private_channel,mpim,im"
 	maxChannelPages            = 10
 	channelPageSize            = 200
 	historyPageSize            = 100
+	maxHistoryPages            = 5
+	maxReplyPages              = 5
 	maxSeenPerChannel          = 200
 )
 
@@ -39,7 +41,7 @@ type collectState struct {
 	warnings      []string
 }
 
-type conversationsListReply struct {
+type usersConversationsReply struct {
 	slackReply
 	Channels []slackChannel `json:"channels"`
 }
@@ -105,8 +107,8 @@ func (c *Connector) listActiveChannels(ctx context.Context) ([]slackChannel, err
 		if cursor != "" {
 			params.Set("cursor", cursor)
 		}
-		var reply conversationsListReply
-		if err := c.getJSON(ctx, conversationsListMethod, params, &reply); err != nil {
+		var reply usersConversationsReply
+		if err := c.getJSON(ctx, usersConversationsMethod, params, &reply); err != nil {
 			return nil, err
 		}
 		c.cacheChannels(reply.Channels...)
@@ -153,9 +155,12 @@ func (c *Connector) collectChannel(ctx context.Context, ch slackChannel, chType 
 	if !isValidTS(since) {
 		since = ""
 	}
-	raw, err := c.fetchHistory(ctx, id, since)
+	raw, truncated, err := c.fetchHistory(ctx, id, since)
 	if err != nil {
 		return err
+	}
+	if truncated {
+		state.warnings = append(state.warnings, truncationWarning(id, maxHistoryPages))
 	}
 	replies, err := c.fetchReplies(ctx, id, raw, since, state)
 	if err != nil {
@@ -190,17 +195,36 @@ func (c *Connector) collectChannel(ctx context.Context, ch slackChannel, chType 
 	return nil
 }
 
-func (c *Connector) fetchHistory(ctx context.Context, channelID, oldest string) ([]slackMessage, error) {
+func (c *Connector) fetchHistory(ctx context.Context, channelID, oldest string) ([]slackMessage, bool, error) {
 	params := url.Values{"channel": {channelID}, "limit": {strconv.Itoa(historyPageSize)}}
 	if oldest != "" {
 		params.Set("oldest", oldest)
 		params.Set("inclusive", "false")
 	}
-	var reply messagesReply
-	if err := c.getJSON(ctx, conversationsHistoryMethod, params, &reply); err != nil {
-		return nil, err
+	return c.fetchMessagePages(ctx, conversationsHistoryMethod, params, maxHistoryPages)
+}
+
+func (c *Connector) fetchMessagePages(
+	ctx context.Context, method string, params url.Values, maxPages int,
+) ([]slackMessage, bool, error) {
+	var out []slackMessage
+	for range maxPages {
+		var reply messagesReply
+		if err := c.getJSON(ctx, method, params, &reply); err != nil {
+			return nil, false, err
+		}
+		out = append(out, reply.Messages...)
+		cursor := strings.TrimSpace(reply.ResponseMetadata.NextCursor)
+		if !reply.HasMore || cursor == "" {
+			return out, false, nil
+		}
+		params.Set("cursor", cursor)
 	}
-	return reply.Messages, nil
+	return out, true, nil
+}
+
+func truncationWarning(scope string, pages int) string {
+	return "slack " + scope + ": stopped after " + strconv.Itoa(pages) + " pages, some messages were not read"
 }
 
 func (c *Connector) fetchReplies(
@@ -211,13 +235,16 @@ func (c *Connector) fetchReplies(
 		if parent.ReplyCount <= 0 || !isValidTS(parent.TS) || !threadHasNew(parent, oldest) {
 			continue
 		}
-		replies, err := c.fetchThread(ctx, channelID, parent.TS, oldest)
+		replies, truncated, err := c.fetchThread(ctx, channelID, parent.TS, oldest)
 		if err != nil {
 			if isGlobalError(ctx, err) {
 				return nil, err
 			}
 			state.warnings = append(state.warnings, "slack "+channelID+" thread "+parent.TS+": "+err.Error())
 			continue
+		}
+		if truncated {
+			state.warnings = append(state.warnings, truncationWarning(channelID+" thread "+parent.TS, maxReplyPages))
 		}
 		for _, reply := range replies {
 			if reply.TS != parent.TS {
@@ -228,16 +255,12 @@ func (c *Connector) fetchReplies(
 	return out, nil
 }
 
-func (c *Connector) fetchThread(ctx context.Context, channelID, threadTS, oldest string) ([]slackMessage, error) {
+func (c *Connector) fetchThread(ctx context.Context, channelID, threadTS, oldest string) ([]slackMessage, bool, error) {
 	params := url.Values{"channel": {channelID}, "ts": {threadTS}, "limit": {strconv.Itoa(historyPageSize)}}
 	if oldest != "" {
 		params.Set("oldest", oldest)
 	}
-	var reply messagesReply
-	if err := c.getJSON(ctx, conversationsRepliesMethod, params, &reply); err != nil {
-		return nil, err
-	}
-	return reply.Messages, nil
+	return c.fetchMessagePages(ctx, conversationsRepliesMethod, params, maxReplyPages)
 }
 
 func threadHasNew(parent slackMessage, oldest string) bool {
