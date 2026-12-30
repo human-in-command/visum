@@ -195,3 +195,65 @@ func TestCompareDraftAttachments(t *testing.T) {
 		}
 	}
 }
+
+func TestDatabaseFileNames(t *testing.T) {
+	for name, want := range map[string]bool{
+		"assistant.db": true, "Assistant.DB": true, "assistant.db-wal": true, "assistant.db-shm": true, "assistant.db-journal": true,
+		"assistant-20261230-1200.db": true, "ASSISTANT-20261230-1200_02.DB": true,
+		"assistant.dbx": false, "my-assistant.db": false, "stock.db": false,
+	} {
+		if got := looksLikeSecretName(name); got != want {
+			t.Errorf("looksLikeSecretName(%q) = %v, want %v", name, got, want)
+		}
+	}
+}
+
+func TestIsVisumDatabaseBytes(t *testing.T) {
+	const header = "SQLite format 3\x00"
+	for content, want := range map[string]bool{
+		header + "CREATE TABLE regle_urgence (id)":        true,
+		header + "CREATE TABLE signal_apprentissage (id)": true,
+		header + "CREATE TABLE mandat_etat (id)":          true,
+		header + "CREATE TABLE reveil_message (id)":       true,
+		header + `CREATE TABLE "reponse_titulaire" (id)`:  true, //nolint:misspell // stored table name
+		header + "CREATE TABLE client_key (id)":           false,
+		header + "CREATE TABLE stock (id)":                false,
+		"notes about regle_urgence":                       false,
+		"":                                                false,
+	} {
+		if got := IsVisumDatabaseBytes([]byte(content)); got != want {
+			t.Errorf("IsVisumDatabaseBytes(%q) = %v, want %v", content, got, want)
+		}
+	}
+}
+
+func TestEvaluateAttachmentExtraFolders(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	for _, c := range []struct {
+		path, real, home, folder string
+		system                   System
+		want                     int
+	}{
+		{"/data/state/notes.txt", "/data/state/notes.txt", "/home/me", "/data/state", SystemLinux, 1},
+		{"/home/me/link/notes.txt", "/data/state/notes.txt", "/home/me", "/data/state", SystemLinux, 1},
+		{"/data/state-old/notes.txt", "/data/state-old/notes.txt", "/home/me", "/data/state", SystemLinux, 0},
+		{"/data/state/notes.txt", "/data/state/notes.txt", "/home/me", "data/state", SystemLinux, 0},
+		{"/home/me/.ssh/notes.txt", "/home/me/.ssh/notes.txt", "/home/me", "/home/me/.ssh", SystemLinux, 1},
+		{`D:\State\notes.txt`, `D:\State\notes.txt`, `C:\Users\Me`, `d:\state`, SystemWindows, 1},
+		{`D:\Other\notes.txt`, `D:\Other\notes.txt`, `C:\Users\Me`, `d:\state`, SystemWindows, 0},
+		{"/data/notes.txt", "/data/notes.txt", "/home/me", "/", SystemLinux, 0},
+		{`D:\notes.txt`, `D:\notes.txt`, `C:\Users\Me`, `D:\`, SystemWindows, 0},
+	} {
+		file := LocalFile{Path: c.path, RealPath: c.real, Name: "notes.txt", Size: 10, Exists: true, IsRegular: true}
+		rules := LocalFileRules{Home: c.home, System: c.system, ExtraForbiddenFolders: []string{"", c.folder}}
+		checkRefusals(t, c.path+" in "+c.folder, EvaluateAttachment(file, rules, tr), slices.Repeat([]string{CodeAttachmentForbidden}, c.want)...)
+	}
+}
+
+func TestEvaluateAttachmentDatabaseContent(t *testing.T) {
+	rules := LocalFileRules{Home: "/home/me", System: SystemLinux}
+	for _, name := range []string{"notes.txt", "assistant.db"} {
+		file := LocalFile{Path: "/home/me/" + name, RealPath: "/home/me/" + name, Name: name, Size: 10, Exists: true, IsRegular: true, IsVisumDatabase: true}
+		checkRefusals(t, name, EvaluateAttachment(file, rules, mustTranslator(t, "en")), CodeAttachmentForbidden)
+	}
+}

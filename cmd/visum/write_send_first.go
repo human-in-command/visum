@@ -69,7 +69,7 @@ func (r *sendRun) readPersonTarget(ctx context.Context) (int, bool) {
 	if err != nil {
 		return r.fail(err), true
 	}
-	raw, err := readMailTextArg(r.v, tr)
+	raw, err := readMailTextArg(r.v, r.native)
 	if err != nil {
 		return r.fail(err), true
 	}

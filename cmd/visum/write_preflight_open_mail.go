@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"os"
 	"slices"
 	"strings"
 
@@ -220,7 +219,7 @@ func executeMailOpen(ctx context.Context, native nativeRead, v *leafValues, plan
 	if err != nil {
 		return mailOpenOutcome{}, err
 	}
-	allFiles, fileRefusals := inspectMailOpenFiles(v, native.conf, tr)
+	allFiles, fileRefusals := inspectMailOpenFiles(v, native)
 	if len(fileRefusals) > 0 {
 		return mailOpenOutcome{}, core.NewRefusals(fileRefusals...)
 	}
@@ -401,11 +400,12 @@ func resolveAllMailRecipients(ctx context.Context, db *store.DB, v *leafValues,
 	return to, cc, bcc, details, nil
 }
 
-func inspectMailOpenFiles(v *leafValues, conf *core.INIFile, tr *core.Translator) ([]core.InspectedAttachment, []core.Refusal) {
-	home, _ := os.UserHomeDir()
-	forbidden := mailForbiddenExtensions(conf)
-	attItems, attRefusals := inspectAllAttachments(v.all("joindre"), forbidden, home, tr) //nolint:misspell // internal dest name
-	inlItems, inlRefusals := inspectInlineImages(v.all("inline"), forbidden, home, tr)
+func inspectMailOpenFiles(v *leafValues, native nativeRead) ([]core.InspectedAttachment, []core.Refusal) {
+	tr := native.rt.tr
+	scope := attachScopeOf(native)
+	forbidden := mailForbiddenExtensions(native.conf)
+	attItems, attRefusals := inspectAllAttachments(v.all("joindre"), forbidden, scope, tr) //nolint:misspell // internal dest name
+	inlItems, inlRefusals := inspectInlineImages(v.all("inline"), forbidden, scope, tr)
 	dupRefusals := core.CheckDuplicateAttachmentNames(attItems, inlItems, tr)
 	refusals := slices.Concat(attRefusals, inlRefusals, dupRefusals)
 	if len(refusals) > 0 {

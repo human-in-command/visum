@@ -158,7 +158,7 @@ func (r *mailWriteRun) readBodyAndProposal(ctx context.Context) (string, *store.
 	if hasProp && r.v.has("parole") && r.operation != core.MailReply { //nolint:misspell // internal dest name
 		return "", nil, r.failUsage(tr.T("msg.services_mail.proposal_or_approval")), true
 	}
-	text, err := readMailTextArg(r.v, tr)
+	text, err := readMailTextArg(r.v, r.native)
 	if err != nil {
 		return "", nil, r.fail(err), true
 	}
@@ -246,7 +246,7 @@ func (r *mailWriteRun) buildSummary(ctx context.Context, conn core.ConnectorRead
 	if err != nil {
 		return mailWriteSummary{}, err
 	}
-	attItems, inlItems, fileRefusals := inspectMailWriteFiles(r.v, r.native.conf, tr)
+	attItems, inlItems, fileRefusals := inspectMailWriteFiles(r.v, r.native)
 	allFiles := core.ToMailFiles(slices.Concat(attItems, inlItems))
 	subject := core.FinalMailSubject(r.operation, r.v.text("objet"), origSubject) //nolint:misspell // internal dest name
 	mode, commitMandate, err := resolveMailWriteMode(ctx, r.native, plan.mailOpenPlan, personIDs)
