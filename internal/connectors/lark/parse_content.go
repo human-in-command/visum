@@ -55,16 +55,23 @@ func parseTextContent(rawContent string, mentions []rawMention) string {
 }
 
 func replaceMentionPlaceholders(text string, mentions []rawMention) string {
+	valid := make([]rawMention, 0, len(mentions))
 	for _, m := range mentions {
 		key := strings.TrimSpace(m.Key)
 		name := strings.TrimSpace(m.Name)
 		if key == "" || name == "" {
 			continue
 		}
-		replacement := "@" + strings.TrimPrefix(name, "@")
-		text = strings.ReplaceAll(text, key, replacement)
+		valid = append(valid, rawMention{Key: key, Name: "@" + strings.TrimPrefix(name, "@")})
 	}
-	return text
+	slices.SortStableFunc(valid, func(a, b rawMention) int {
+		return cmp.Compare(len(b.Key), len(a.Key))
+	})
+	pairs := make([]string, 0, 2*len(valid))
+	for _, m := range valid {
+		pairs = append(pairs, m.Key, m.Name)
+	}
+	return strings.NewReplacer(pairs...).Replace(text)
 }
 
 type postLocaleBody struct {
