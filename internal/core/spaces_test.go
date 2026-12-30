@@ -245,3 +245,42 @@ func TestHasActiveSpace(t *testing.T) {
 		}
 	}
 }
+
+func TestReadSpacesEdgeCases(t *testing.T) {
+	f := mustParseINI(t, `
+[espace.]
+categorie = pro
+[espace.team]
+categorie = pro
+nom = Team
+jours_ouvres_seulement = 1
+[compte.]
+provider = gmail
+[compte.custom]
+espace = ops
+provider = imap
+envoi_mode =
+`)
+	sa, err := ReadSpaces(f)
+	if err != nil {
+		t.Fatalf("read spaces: %v", err)
+	}
+	if len(sa.Spaces) != 2 {
+		t.Fatalf("spaces = %+v, want team and ops", sa.Spaces)
+	}
+	if sa.Spaces[0].Slug != "team" || sa.Spaces[0].Name != "Team" || sa.Spaces[0].WeekdaysOnly == nil || !*sa.Spaces[0].WeekdaysOnly {
+		t.Errorf("team space = %+v", sa.Spaces[0])
+	}
+	if sa.Spaces[1].Slug != "ops" || sa.Spaces[1].Name != "Ops" || sa.Spaces[1].Category != "pro" {
+		t.Errorf("implicit ops space = %+v", sa.Spaces[1])
+	}
+	if len(sa.Accounts) != 1 || sa.Accounts[0].Slug != "custom" || sa.Accounts[0].SendMode != "brouillon" {
+		t.Errorf("accounts = %+v", sa.Accounts)
+	}
+	if _, err := ReadSpaces(mustParseINI(t, "[espace.s]\ncategorie = nope\n")); err == nil || err.Error() == "" {
+		t.Error("expected unknown category error")
+	}
+	if _, err := ReadSpaces(mustParseINI(t, "[compte.a]\nenvoi_mode = nope\n")); err == nil || err.Error() == "" {
+		t.Error("expected unknown send mode error")
+	}
+}

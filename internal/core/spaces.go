@@ -135,111 +135,155 @@ func ReadSpaces(f *INIFile) (SpaceAccounts, error) {
 		}
 	}
 
+	if err := readSpaceSections(f, addSpace); err != nil {
+		return out, err
+	}
+	accounts, err := readAccountSections(f, espaces, addSpace)
+	if err != nil {
+		return out, err
+	}
+	out.Accounts = accounts
+
+	if len(out.Accounts) == 0 {
+		out.Accounts = readLegacyAccounts(f, espaces, addSpace)
+	}
+	return out, nil
+}
+
+func readSpaceSections(f *INIFile, addSpace func(Espace)) error {
 	for _, section := range f.Sections() {
 		slug, ok := strings.CutPrefix(section, "espace.")
 		slug = strings.TrimSpace(slug)
 		if !ok || slug == "" {
 			continue
 		}
-		cat := strings.ToLower(strings.TrimSpace(orDefault(f.Opt(section, "categorie"), "pro")))
-		if !containsString(SpaceCategories, cat) {
-			return out, fmt.Errorf("space %q: unknown category %q (expected one of %s)",
-				slug, cat, strings.Join(SpaceCategories, "|"))
-		}
-		e := Espace{
-			Slug:     slug,
-			Name:     orDefault(strings.TrimSpace(f.Opt(section, "nom")), slug),
-			Category: cat,
-			Active:   BoolINI(f.Opt(section, "actif"), true),
-		}
-		var err error
-		if e.HourStart, err = intINIOpt(f, section, "heure_debut"); err != nil {
-			return out, err
-		}
-		if e.HourEnd, err = intINIOpt(f, section, "heure_fin"); err != nil {
-			return out, err
-		}
-		if jo := strings.TrimSpace(f.Opt(section, "jours_ouvres_seulement")); jo != "" {
-			b := BoolINI(jo, true)
-			e.WeekdaysOnly = &b
+		e, err := parseSpaceSection(f, section, slug)
+		if err != nil {
+			return err
 		}
 		addSpace(e)
 	}
+	return nil
+}
 
+func parseSpaceSection(f *INIFile, section, slug string) (Espace, error) {
+	cat := strings.ToLower(strings.TrimSpace(orDefault(f.Opt(section, "categorie"), "pro")))
+	if !containsString(SpaceCategories, cat) {
+		return Espace{}, fmt.Errorf("space %q: unknown category %q (expected one of %s)",
+			slug, cat, strings.Join(SpaceCategories, "|"))
+	}
+	e := Espace{
+		Slug:     slug,
+		Name:     orDefault(strings.TrimSpace(f.Opt(section, "nom")), slug),
+		Category: cat,
+		Active:   BoolINI(f.Opt(section, "actif"), true),
+	}
+	var err error
+	if e.HourStart, err = intINIOpt(f, section, "heure_debut"); err != nil {
+		return Espace{}, err
+	}
+	if e.HourEnd, err = intINIOpt(f, section, "heure_fin"); err != nil {
+		return Espace{}, err
+	}
+	if jo := strings.TrimSpace(f.Opt(section, "jours_ouvres_seulement")); jo != "" {
+		b := BoolINI(jo, true)
+		e.WeekdaysOnly = &b
+	}
+	return e, nil
+}
+
+func readAccountSections(f *INIFile, espaces map[string]int, addSpace func(Espace)) ([]Compte, error) {
+	var accounts []Compte
 	for _, section := range f.Sections() {
 		slug, ok := strings.CutPrefix(section, "compte.")
 		slug = strings.TrimSpace(slug)
 		if !ok || slug == "" {
 			continue
 		}
-		espSlug := orDefault(strings.TrimSpace(f.Opt(section, "espace")), "defaut")
-		if _, seen := espaces[espSlug]; !seen {
-			addSpace(defaultSpace(espSlug))
+		c, err := parseAccountSection(f, section, slug, espaces, addSpace)
+		if err != nil {
+			return nil, err
 		}
-		provider := accountProvider(f, section)
-		sendDefault := "brouillon"
-		if d, ok := ConnectorDescriptorOf(provider); ok && d.DirectSend {
-			sendDefault = "direct"
-		}
-		sendMode := strings.ToLower(orDefault(strings.TrimSpace(f.Opt(section, "envoi_mode")), sendDefault))
-		if !containsString(SendModes, sendMode) {
-			return out, fmt.Errorf("account %q: unknown send mode %q (expected one of %s)",
-				slug, sendMode, strings.Join(SendModes, "|"))
-		}
-		parts, perr := readAccountParts(f, section, slug, provider)
-		if perr != nil {
-			parts = AccountParts{}
-		}
-		out.Accounts = append(out.Accounts, Compte{
-			Parts:      parts,
-			PartsError: perr,
-			Slug:       slug,
-			Space:      espSlug,
-			Provider:   provider,
-			Identity:   strings.TrimSpace(f.Opt(section, "identifiant")),
-			SendMode:   sendMode,
-			Active:     BoolINI(f.Opt(section, "actif"), true),
-			CredFolder: strings.TrimSpace(f.Opt(section, "dossier")),
-			Agendas:    strings.TrimSpace(f.Opt(section, "agendas")),
-			ChatsNotes: strings.TrimSpace(f.Opt(section, "chats_notes")),
-		})
+		accounts = append(accounts, c)
 	}
+	return accounts, nil
+}
 
-	if len(out.Accounts) == 0 {
-		if _, seen := espaces["defaut"]; !seen {
-			addSpace(Espace{Slug: "defaut", Name: "Default", Category: "pro", Active: true})
+func parseAccountSection(f *INIFile, section, slug string, espaces map[string]int, addSpace func(Espace)) (Compte, error) {
+	espSlug := orDefault(strings.TrimSpace(f.Opt(section, "espace")), "defaut")
+	if _, seen := espaces[espSlug]; !seen {
+		addSpace(defaultSpace(espSlug))
+	}
+	provider := accountProvider(f, section)
+	sendMode := strings.ToLower(orDefault(strings.TrimSpace(f.Opt(section, "envoi_mode")), defaultSendMode(provider)))
+	if !containsString(SendModes, sendMode) {
+		return Compte{}, fmt.Errorf("account %q: unknown send mode %q (expected one of %s)",
+			slug, sendMode, strings.Join(SendModes, "|"))
+	}
+	parts, perr := readAccountParts(f, section, slug, provider)
+	if perr != nil {
+		parts = AccountParts{}
+	}
+	return Compte{
+		Parts:      parts,
+		PartsError: perr,
+		Slug:       slug,
+		Space:      espSlug,
+		Provider:   provider,
+		Identity:   strings.TrimSpace(f.Opt(section, "identifiant")),
+		SendMode:   sendMode,
+		Active:     BoolINI(f.Opt(section, "actif"), true),
+		CredFolder: strings.TrimSpace(f.Opt(section, "dossier")),
+		Agendas:    strings.TrimSpace(f.Opt(section, "agendas")),
+		ChatsNotes: strings.TrimSpace(f.Opt(section, "chats_notes")),
+	}, nil
+}
+
+func defaultSendMode(provider string) string {
+	if d, ok := ConnectorDescriptorOf(provider); ok && d.DirectSend {
+		return "direct"
+	}
+	return "brouillon"
+}
+
+func readLegacyAccounts(f *INIFile, espaces map[string]int, addSpace func(Espace)) []Compte {
+	if _, seen := espaces["defaut"]; !seen {
+		addSpace(Espace{Slug: "defaut", Name: "Default", Category: "pro", Active: true})
+	}
+	var accounts []Compte
+	seen := map[string]bool{}
+	for _, prov := range legacyProviders(f) {
+		if seen[prov] {
+			continue
 		}
-		actifsCSV := strings.TrimSpace(f.Opt("connecteurs", "actifs"))
-		providers := []string{}
-		if actifsCSV != "" {
-			for _, p := range strings.Split(actifsCSV, ",") {
-				if p = strings.TrimSpace(p); p != "" {
-					providers = append(providers, p)
-				}
-			}
-		} else {
-			providers = append(providers, strings.TrimSpace(orDefault(f.Opt("connecteur", "module"), LegacyConnector)))
+		seen[prov] = true
+		c := Compte{
+			Slug:     prov,
+			Space:    "defaut",
+			Provider: prov,
+			Active:   true,
+			SendMode: defaultSendMode(prov),
 		}
-		seen := map[string]bool{}
-		for _, prov := range providers {
-			if seen[prov] {
-				continue
-			}
-			seen[prov] = true
-			c := Compte{
-				Slug: prov, Space: "defaut", Provider: prov, Active: true,
-				SendMode: "brouillon",
-			}
-			if d, ok := ConnectorDescriptorOf(prov); ok && d.DirectSend {
-				c.SendMode = "direct"
-			}
-			if prov == "gmail" {
-				c.Agendas = orDefault(f.Opt("gmail", "agendas"), "*")
-			}
-			out.Accounts = append(out.Accounts, c)
+		if prov == "gmail" {
+			c.Agendas = orDefault(f.Opt("gmail", "agendas"), "*")
+		}
+		accounts = append(accounts, c)
+	}
+	return accounts
+}
+
+func legacyProviders(f *INIFile) []string {
+	actifsCSV := strings.TrimSpace(f.Opt("connecteurs", "actifs"))
+	if actifsCSV == "" {
+		return []string{strings.TrimSpace(orDefault(f.Opt("connecteur", "module"), LegacyConnector))}
+	}
+	var providers []string
+	for _, p := range strings.Split(actifsCSV, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			providers = append(providers, p)
 		}
 	}
-	return out, nil
+	return providers
 }
 
 func accountProvider(f *INIFile, section string) string {
