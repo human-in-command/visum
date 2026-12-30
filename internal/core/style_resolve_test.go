@@ -182,3 +182,32 @@ func TestParseStyleExamplesShapes(t *testing.T) {
 		t.Fatalf("a JSON object holds no examples: %v", got)
 	}
 }
+
+func TestResolveStyleTrustReachAndMissingExplanations(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	groupLine := styleLineFixture(1, StyleStatusValidated)
+	groupLine.GroupID = ptr(int64(4))
+	groupLine.AddressForm = "vous"
+	groupLine.Trust = ""
+	defLine := styleLineFixture(2, StyleStatusValidated)
+	defLine.Register = "neutre"
+	context := StyleContext{Groups: []int64{4}}
+	res := ResolveStyle([]StyleLine{defLine, groupLine}, context, tr)
+	if res.Style.Trust != StyleTrustLow {
+		t.Fatalf("empty trust should fall back to low, got %q", res.Style.Trust)
+	}
+	if res.Reach != StyleReachGroup {
+		t.Fatalf("group without person should give group reach, got %q", res.Reach)
+	}
+	joined := strings.Join(res.Explanation, "\n")
+	if !strings.Contains(joined, "notes") {
+		t.Fatalf("expected missing field explanation, got %s", joined)
+	}
+	ownEmpty := styleLineFixture(3, StyleStatusValidated)
+	ownEmpty.PersonID = ptr(int64(9))
+	context.PersonID = ptr(int64(9))
+	resOwn := ResolveStyle([]StyleLine{defLine, groupLine, ownEmpty}, context, tr)
+	if resOwn.Reach != StyleReachGroup {
+		t.Fatalf("non-contributing person line must not override group reach, got %q", resOwn.Reach)
+	}
+}

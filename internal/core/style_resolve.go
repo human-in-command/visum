@@ -308,16 +308,38 @@ func styleTextOrEmpty(value *string) string {
 // A refused line is ignored; a proposed line is used only when no validated line matches, never mixed with one.
 func ResolveStyle(lines []StyleLine, context StyleContext, tr *Translator) StyleResolution {
 	tr = translatorOrEnglish(tr)
-	explanation := []string{}
-	candidates := []StyleLine{}
-	for _, line := range lines {
-		if line.ValidTo == "" && line.Status != StyleStatusRefused && StyleLineMatches(line, context) {
-			candidates = append(candidates, line)
+	retained, validation, explanation := partitionStyleLines(lines, context, tr)
+	if validation == StyleValidationNone {
+		return StyleResolution{
+			Style: EmptyStyle(), UsedLines: []int64{}, Explanation: explanation,
+			Validation: StyleValidationNone, SourceFields: StyleFieldSources{}, Reach: StyleReachNone,
 		}
 	}
+	sortStyleLines(retained)
+	style, sources, sourceOrder, contributing, mergeExplanation := mergeStyleLines(retained, tr)
+	explanation = append(explanation, mergeExplanation...)
+	explanation = appendMissingStyleFields(explanation, &sources, tr)
+	if len(contributing) > 0 {
+		style.Trust = lowestStyleTrust(retained, contributing)
+	}
+	return StyleResolution{
+		Style:            style,
+		UsedLines:        usedStyleLineIDs(retained, contributing),
+		Explanation:      explanation,
+		Validation:       validation,
+		SourceFields:     sources,
+		SourceFieldOrder: sourceOrder,
+		Reach:            styleReachOf(retained, contributing),
+	}
+}
+
+func partitionStyleLines(lines []StyleLine, context StyleContext, tr *Translator) ([]StyleLine, string, []string) {
 	validated := []StyleLine{}
 	proposed := []StyleLine{}
-	for _, line := range candidates {
+	for _, line := range lines {
+		if line.ValidTo != "" || line.Status == StyleStatusRefused || !StyleLineMatches(line, context) {
+			continue
+		}
 		switch line.Status {
 		case StyleStatusValidated:
 			validated = append(validated, line)
@@ -326,23 +348,20 @@ func ResolveStyle(lines []StyleLine, context StyleContext, tr *Translator) Style
 		default:
 		}
 	}
-	var retained []StyleLine
-	validation := ""
+	explanation := []string{}
 	if len(validated) > 0 {
-		retained, validation = validated, StyleValidationValidated
 		for _, line := range proposed {
 			explanation = append(explanation, tr.T("msg.style.proposed_ignored", IntParam("id", line.ID)))
 		}
-	} else if len(proposed) > 0 {
-		retained, validation = proposed, StyleValidationProposed
-		explanation = append(explanation, tr.T("msg.style.only_proposed"))
-	} else {
-		explanation = append(explanation, tr.T("msg.style.no_match"))
-		return StyleResolution{
-			Style: EmptyStyle(), UsedLines: []int64{}, Explanation: explanation,
-			Validation: StyleValidationNone, SourceFields: StyleFieldSources{}, Reach: StyleReachNone,
-		}
+		return validated, StyleValidationValidated, explanation
 	}
+	if len(proposed) > 0 {
+		return proposed, StyleValidationProposed, append(explanation, tr.T("msg.style.only_proposed"))
+	}
+	return nil, StyleValidationNone, append(explanation, tr.T("msg.style.no_match"))
+}
+
+func sortStyleLines(retained []StyleLine) {
 	sort.SliceStable(retained, func(i, j int) bool {
 		a, b := StyleSpecificity(retained[i]), StyleSpecificity(retained[j])
 		if a != b {
@@ -350,91 +369,109 @@ func ResolveStyle(lines []StyleLine, context StyleContext, tr *Translator) Style
 		}
 		return retained[i].ID > retained[j].ID
 	})
+}
+
+func mergeStyleLines(retained []StyleLine, tr *Translator) (StyleValues, StyleFieldSources, []string, map[int64]StyleLine, []string) {
 	style := EmptyStyle()
 	sources := StyleFieldSources{}
 	sourceOrder := []string{}
 	contributing := map[int64]StyleLine{}
+	explanation := []string{}
 	for _, line := range retained {
-		taken := []string{}
-		for _, field := range StyleFields {
-			slot := styleFieldSourceOf(&sources, field)
-			if slot == nil || *slot != nil || !styleLineFieldInformative(line, field) {
-				continue
-			}
-			styleSetField(&style, line, field)
-			id := line.ID
-			*slot = &id
-			sourceOrder = append(sourceOrder, field)
-			taken = append(taken, field)
-		}
+		taken := takeStyleLineFields(&style, &sources, &sourceOrder, line)
 		if len(taken) > 0 {
 			contributing[line.ID] = line
-		}
-		fieldsText := ""
-		if len(taken) > 0 {
-			rendered := make([]string, 0, len(taken))
-			for _, field := range taken {
-				rendered = append(rendered, fmt.Sprintf("%s=%s", field, styleFieldValue(style, field, tr)))
-			}
-			fieldsText = strings.Join(rendered, ", ")
-		} else {
-			fieldsText = tr.T("msg.style.nothing_more")
 		}
 		explanation = append(explanation, tr.T("msg.style.line_fields",
 			IntParam("id", line.ID),
 			StringParam("perimetre", DescribeStyleScope(line, tr)), //nolint:misspell // message parameter name, shared with Python
 			StringParam("statut", line.Status),                     //nolint:misspell // message parameter name, shared with Python
-			StringParam("champs", fieldsText)))                     //nolint:misspell // message parameter name, shared with Python
+			StringParam("champs", formatTakenStyleFields(taken, style, tr)))) //nolint:misspell // message parameter name, shared with Python
 	}
+	return style, sources, sourceOrder, contributing, explanation
+}
+
+func takeStyleLineFields(style *StyleValues, sources *StyleFieldSources, sourceOrder *[]string, line StyleLine) []string {
+	taken := []string{}
 	for _, field := range StyleFields {
-		if slot := styleFieldSourceOf(&sources, field); slot == nil || *slot == nil {
+		slot := styleFieldSourceOf(sources, field)
+		if slot == nil || *slot != nil || !styleLineFieldInformative(line, field) {
+			continue
+		}
+		styleSetField(style, line, field)
+		id := line.ID
+		*slot = &id
+		*sourceOrder = append(*sourceOrder, field)
+		taken = append(taken, field)
+	}
+	return taken
+}
+
+func formatTakenStyleFields(taken []string, style StyleValues, tr *Translator) string {
+	if len(taken) == 0 {
+		return tr.T("msg.style.nothing_more")
+	}
+	rendered := make([]string, 0, len(taken))
+	for _, field := range taken {
+		rendered = append(rendered, fmt.Sprintf("%s=%s", field, styleFieldValue(style, field, tr)))
+	}
+	return strings.Join(rendered, ", ")
+}
+
+func appendMissingStyleFields(explanation []string, sources *StyleFieldSources, tr *Translator) []string {
+	for _, field := range StyleFields {
+		if slot := styleFieldSourceOf(sources, field); slot == nil || *slot == nil {
 			explanation = append(explanation, tr.T("msg.style.field_missing", StringParam("champ", field))) //nolint:misspell // message parameter name, shared with Python
 		}
 	}
-	if len(contributing) > 0 {
-		trust := ""
-		trustRank := 0
-		first := true
-		for _, line := range retained {
-			if _, ok := contributing[line.ID]; !ok {
-				continue
-			}
-			candidate := line.Trust
-			if candidate == "" {
-				candidate = StyleTrustLow
-			}
-			rank := StyleTrustRank[candidate]
-			if first || rank < trustRank {
-				trust, trustRank, first = candidate, rank, false
-			}
+	return explanation
+}
+
+func lowestStyleTrust(retained []StyleLine, contributing map[int64]StyleLine) string {
+	trust := ""
+	trustRank := 0
+	first := true
+	for _, line := range retained {
+		if _, ok := contributing[line.ID]; !ok {
+			continue
 		}
-		style.Trust = trust
+		candidate := line.Trust
+		if candidate == "" {
+			candidate = StyleTrustLow
+		}
+		rank := StyleTrustRank[candidate]
+		if first || rank < trustRank {
+			trust, trustRank, first = candidate, rank, false
+		}
 	}
-	reach := StyleReachDefault
+	return trust
+}
+
+func styleReachOf(retained []StyleLine, contributing map[int64]StyleLine) string {
 	hasGroup := false
 	for _, line := range retained {
 		if _, ok := contributing[line.ID]; !ok {
 			continue
 		}
 		if line.PersonID != nil {
-			reach = StyleReachOwn
-			break
+			return StyleReachOwn
 		}
 		if line.GroupID != nil {
 			hasGroup = true
 		}
 	}
-	if reach != StyleReachOwn && hasGroup {
-		reach = StyleReachGroup
+	if hasGroup {
+		return StyleReachGroup
 	}
+	return StyleReachDefault
+}
+
+func usedStyleLineIDs(retained []StyleLine, contributing map[int64]StyleLine) []int64 {
 	used := []int64{}
 	for _, line := range retained {
 		if _, ok := contributing[line.ID]; ok {
 			used = append(used, line.ID)
 		}
 	}
-	return StyleResolution{
-		Style: style, UsedLines: used, Explanation: explanation,
-		Validation: validation, SourceFields: sources, SourceFieldOrder: sourceOrder, Reach: reach,
-	}
+	return used
 }
