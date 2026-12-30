@@ -106,13 +106,34 @@ func (c *Connector) SearchMail(ctx context.Context, query string, limit int) ([]
 	}
 	messages := make([]core.SourceMessage, 0, len(list.Messages))
 	for _, item := range list.Messages {
-		msg, err := c.ReadMail(ctx, item.ID)
+		msg, found, err := c.readSearchedMail(ctx, item.ID)
 		if err != nil {
 			return nil, err
 		}
-		messages = append(messages, msg)
+		if found {
+			messages = append(messages, msg)
+		}
 	}
 	return messages, nil
+}
+
+func (c *Connector) readSearchedMail(ctx context.Context, id string) (core.SourceMessage, bool, error) {
+	raw, err := c.readRawMail(ctx, id, "full")
+	if hasStatus(err, http.StatusNotFound) {
+		return core.SourceMessage{}, false, nil
+	}
+	if err != nil || hasAnyLabel(raw.LabelIDs, discardedLabels...) {
+		return core.SourceMessage{}, false, err
+	}
+	owner, err := c.Owner(ctx)
+	if err != nil {
+		return core.SourceMessage{}, false, err
+	}
+	msg, err := c.analyzeMessage(ctx, raw, owner.Addresses)
+	if hasStatus(err, http.StatusNotFound) {
+		return core.SourceMessage{}, false, nil
+	}
+	return msg, err == nil, err
 }
 
 func (c *Connector) FindMail(ctx context.Context, internetMessageID string) ([]string, error) {

@@ -188,6 +188,9 @@ func (c *Connector) collectChat(ctx context.Context, raw map[string]any, facts c
 		}
 		state.out.Warnings = append(state.out.Warnings, "gmessages "+facts.id+" : "+err.Error())
 		state.failed = true
+		if !hasPrev {
+			state.holdNewChat(facts.ref)
+		}
 		return nil // the cursor of this chat stays where it was; the other chats are still read
 	}
 	if changed {
@@ -226,6 +229,13 @@ func (c *Connector) collectChat(ctx context.Context, raw map[string]any, facts c
 		c.addChannel(state, raw, retained)
 	}
 	return nil
+}
+
+func (s *collectState) holdNewChat(ref string) {
+	if s.initial || s.unknownThreshold == "" {
+		return
+	}
+	s.next[ref] = chatCursor{TS: s.unknownThreshold, Floor: s.unknownThreshold}
 }
 
 // The cursor moves past it, so the ledger keeps it (#766).

@@ -106,3 +106,38 @@ func TestCollectUnchangedChatIsRereadHourlyWhileActive(t *testing.T) {
 		}
 	}
 }
+
+func TestCollectKeepsTheWindowOfANewChatThatFailedToRead(t *testing.T) {
+	bridge := newBridge(t)
+	conn, err := openWithTransport(t, baseSettings(), bridge, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pass := func(cursors core.ConnectorCursors) core.Collection {
+		col, err := conn.Collect(context.Background(), core.CollectRequest{Cursors: cursors})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return col
+	}
+	first := pass(core.ConnectorCursors{})
+
+	bridge.chats[0] = chatPayload(testNadiaConv, "Nadia Essai", true, "msg-n3", "2026-01-15T11:00:00Z", owner())
+	bridge.messages[testNadiaConv] = append(bridge.messages[testNadiaConv],
+		messagePayload("msg-n3", testNadiaConv, "2026-01-15T11:00:00Z", "Later", "p-nadia", testNadiaTel, false))
+	bridge.chats = append(bridge.chats, chatPayload("conv-claire", "Claire Essai", true, "msg-c1", "2026-01-15T08:30:00Z", owner()))
+	bridge.messages["conv-claire"] = []map[string]any{
+		messagePayload("msg-c1", "conv-claire", "2026-01-15T08:30:00Z", "Waiting", "p-claire", testClaireTel, false),
+	}
+	bridge.failChat["conv-claire"] = true
+	failed := pass(first.Cursors)
+	if len(failed.Warnings) != 1 || len(failed.Messages) != 1 {
+		t.Fatalf("failing pass: warnings = %v, messages = %+v", failed.Warnings, failed.Messages)
+	}
+
+	bridge.failChat["conv-claire"] = false
+	next := pass(failed.Cursors)
+	if len(next.Messages) != 1 || next.Messages[0].Ref != "gm:msg-c1" {
+		t.Errorf("next pass: messages = %+v", next.Messages)
+	}
+}

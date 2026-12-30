@@ -94,6 +94,9 @@ func (c *Connector) collectChats(ctx context.Context, rawChats []map[string]any,
 		rawMsgs, cut, err := c.listLate(ctx, jid, prevCur)
 		if err != nil {
 			state.warnings = append(state.warnings, "whatsapp "+jid+" : "+err.Error())
+			if !hasPrev {
+				state.holdNewChat(jid)
+			}
 			continue
 		}
 		readMsgs := normalizeMessages(rawMsgs, jid)
@@ -152,6 +155,13 @@ func (s *collectState) setFloor(jid string, prev chatCursor, hasPrev bool, readM
 	cur.Floor = cmp.Or(prev.Floor, prev.TS, threshold, cur.TS)
 	cur.RereadAt = s.now
 	s.next[key] = cur
+}
+
+func (s *collectState) holdNewChat(jid string) {
+	if s.initial || s.unknownThreshold == "" {
+		return
+	}
+	s.next[RefPrefix+":"+jid] = chatCursor{TS: s.unknownThreshold, Floor: s.unknownThreshold}
 }
 
 // A chat with no cursor keeps only what is recent: older cut messages are not missed.

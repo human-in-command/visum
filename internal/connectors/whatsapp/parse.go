@@ -100,34 +100,47 @@ func unixInstantISO(seconds float64) string {
 	return core.ToUTCISO(t)
 }
 
-func extractResults(body []byte) ([]map[string]any, *listPagination) {
+func extractResults(body []byte) ([]map[string]any, *listPagination, bool) {
 	decoded, ok := wire.DecodeJSON(body)
 	if !ok {
-		return nil, nil
-	}
-	if list, isList := decoded.([]any); isList {
-		return wire.ToObjects(list), nil
+		return nil, nil, false
 	}
 	obj, isObj := decoded.(map[string]any)
 	if !isObj {
-		return nil, nil
+		items, ok := listItems(decoded)
+		return items, nil, ok
 	}
-	if res, hasRes := obj["results"]; hasRes {
-		if resObj, ok := res.(map[string]any); ok {
-			pag := parsePagination(resObj["pagination"])
-			if data, ok := resObj["data"].([]any); ok {
-				return wire.ToObjects(data), pag
-			}
-			return nil, pag
+	if res, has := obj["results"]; has {
+		if resObj, isResObj := res.(map[string]any); isResObj {
+			return listFromData(resObj)
 		}
-		if resList, ok := res.([]any); ok {
-			return wire.ToObjects(resList), nil
+		if items, ok := listItems(res); ok {
+			return items, nil, true
 		}
 	}
-	if data, ok := obj["data"].([]any); ok {
-		return wire.ToObjects(data), parsePagination(obj["pagination"])
+	return listFromData(obj)
+}
+
+func listFromData(container map[string]any) ([]map[string]any, *listPagination, bool) {
+	data, present := container["data"]
+	if !present {
+		return nil, nil, false
 	}
-	return nil, nil
+	items, ok := listItems(data)
+	if !ok {
+		return nil, nil, false
+	}
+	return items, parsePagination(container["pagination"]), true
+}
+
+func listItems(raw any) ([]map[string]any, bool) {
+	switch typed := raw.(type) {
+	case nil:
+		return nil, true
+	case []any:
+		return wire.ToObjects(typed), true
+	}
+	return nil, false
 }
 
 func resultsObject(body []byte) (map[string]any, bool) {

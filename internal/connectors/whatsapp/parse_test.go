@@ -37,22 +37,31 @@ func TestParseInstantISOAndUnix(t *testing.T) {
 }
 
 func TestExtractResultsObjectsAndPagination(t *testing.T) {
-	if rows, pag := extractResults([]byte("{bad")); rows != nil || pag != nil {
-		t.Fatalf("malformed = %v %v", rows, pag)
+	for _, body := range []string{"{bad", "", `{}`, `{"error":"offline"}`, `{"results":{}}`, `{"results":{"status":"ok"}}`,
+		`{"results":"offline"}`, `{"data":"offline"}`, `"offline"`} {
+		if rows, pag, ok := extractResults([]byte(body)); ok || rows != nil || pag != nil {
+			t.Errorf("%q = %v %v %t, want unreadable", body, rows, pag, ok)
+		}
 	}
-	rows, pag := extractResults([]byte(`[{"id":"a"}]`))
+	for _, body := range []string{`[]`, `null`, `{"results":[]}`, `{"results":null}`, `{"results":{"data":[]}}`,
+		`{"results":{"data":null}}`, `{"data":[]}`, `{"data":null}`} {
+		if rows, _, ok := extractResults([]byte(body)); !ok || len(rows) != 0 {
+			t.Errorf("%q = %v %t, want an empty list", body, rows, ok)
+		}
+	}
+	rows, pag, _ := extractResults([]byte(`[{"id":"a"}]`))
 	if len(rows) != 1 || pag != nil {
 		t.Fatalf("list = %v %v", rows, pag)
 	}
-	rows, pag = extractResults([]byte(`{"results":{"data":[{"id":"b"}],"pagination":{"total":10,"limit":5,"offset":2}}}`))
+	rows, pag, _ = extractResults([]byte(`{"results":{"data":[{"id":"b"}],"pagination":{"total":10,"limit":5,"offset":2}}}`))
 	if len(rows) != 1 || pag == nil || pag.Total == nil || *pag.Total != 10 || *pag.Limit != 5 || *pag.Offset != 2 {
 		t.Fatalf("nested = %v %+v", rows, pag)
 	}
-	rows, pag = extractResults([]byte(`{"results":[{"id":"c"}]}`))
+	rows, pag, _ = extractResults([]byte(`{"results":[{"id":"c"}]}`))
 	if len(rows) != 1 || pag != nil {
 		t.Fatalf("results array = %v %v", rows, pag)
 	}
-	rows, pag = extractResults([]byte(`{"data":[{"id":"d"}],"pagination":{"total":3}}`))
+	rows, pag, _ = extractResults([]byte(`{"data":[{"id":"d"}],"pagination":{"total":3}}`))
 	if len(rows) != 1 || pag == nil || pag.Total == nil || *pag.Total != 3 {
 		t.Fatalf("top data = %v %+v", rows, pag)
 	}

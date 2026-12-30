@@ -1,7 +1,6 @@
 package whatsapp
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -299,12 +298,10 @@ func (c *Connector) paginateList(
 		if err != nil {
 			return nil, false, err
 		}
-		if len(bytes.TrimSpace(resp.Body)) > 0 {
-			if _, ok := wire.DecodeJSON(resp.Body); !ok {
-				return nil, false, c.client.UnreadableReply(req, resp.Status)
-			}
+		items, pag, ok := extractResults(resp.Body)
+		if !ok {
+			return nil, false, c.client.UnreadableReply(req, resp.Status)
 		}
-		items, pag := extractResults(resp.Body)
 		all = append(all, items...)
 		if len(items) == 0 {
 			return all, false, nil

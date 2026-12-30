@@ -85,11 +85,11 @@ func (c *Connector) slotStates(ctx context.Context) (deviceState, error) {
 	if err != nil {
 		return deviceState{}, err
 	}
-	if err := c.readable(req, resp); err != nil {
-		return deviceState{}, err
+	items, _, ok := extractResults(resp.Body)
+	if !ok {
+		return deviceState{}, c.client.UnreadableReply(req, resp.Status)
 	}
 	var out deviceState
-	items, _ := extractResults(resp.Body)
 	for _, item := range items {
 		state := wire.RawString(item["state"])
 		id := wire.RawString(item["id"])

@@ -3,7 +3,6 @@
 package whatsapp
 
 import (
-	"bytes"
 	"context"
 	"net/url"
 	"strconv"
@@ -114,12 +113,10 @@ func (c *Connector) historyPage(
 	if err != nil {
 		return nil, nil, err
 	}
-	if len(bytes.TrimSpace(resp.Body)) > 0 {
-		if _, ok := wire.DecodeJSON(resp.Body); !ok {
-			return nil, nil, c.client.UnreadableReply(req, resp.Status)
-		}
+	items, pag, ok := extractResults(resp.Body)
+	if !ok {
+		return nil, nil, c.client.UnreadableReply(req, resp.Status)
 	}
-	items, pag := extractResults(resp.Body)
 	return items, pag, nil
 }
 

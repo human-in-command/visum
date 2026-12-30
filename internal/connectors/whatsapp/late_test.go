@@ -88,3 +88,33 @@ func TestCollectUnchangedActiveChatIsRereadOnceAnHour(t *testing.T) {
 		t.Errorf("read an hour ago: %d messages", len(col.Messages))
 	}
 }
+
+func TestCollectKeepsTheWindowOfANewChatThatFailedToRead(t *testing.T) {
+	failing := true
+	conn, err := openWithTransport(t, baseSettings(), withLoggedIn(func(req *http.Request) (*http.Response, error) {
+		if req.URL.Path == "/chats" {
+			return jsonHTTPResponse(200, []map[string]any{{"jid": testNadiaJID}, {"jid": testGroupJID}}), nil
+		}
+		jid, id, at := testNadiaJID, "active", "2026-01-15T11:00:00Z"
+		if strings.Contains(req.URL.Path, testGroupJID) {
+			if failing {
+				return textHTTPResponse(http.StatusOK, "<html>down</html>", nil), nil
+			}
+			jid, id, at = testGroupJID, "waiting", "2026-01-15T08:30:00Z"
+		}
+		return jsonHTTPResponse(200, []map[string]any{{"id": id, "chat_jid": jid, "sender_jid": testNadiaJID,
+			"content": "Hello", "timestamp": at}}), nil
+	}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	col := collectPass(t, conn, lateCursor(`{"ts":"2026-01-15T09:00:00Z"}`))
+	if len(col.Warnings) != 1 || firstRef(col) != "wa:active" {
+		t.Fatalf("failing pass: warnings = %v, first = %q", col.Warnings, firstRef(col))
+	}
+	failing = false
+	next := collectPass(t, conn, col.Cursors)
+	if len(next.Messages) != 1 || firstRef(next) != "wa:waiting" {
+		t.Errorf("next pass: messages = %+v", next.Messages)
+	}
+}
