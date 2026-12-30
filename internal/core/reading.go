@@ -72,12 +72,23 @@ func conversationKey(id *int64) int64 {
 	return *id
 }
 
+type readingBucket struct {
+	key  *int64
+	msgs []ReadingMessage
+}
+
 func GroupReading(pairs []ReadingPair, channels map[int64]ReadingChannel, known map[int64]bool) []ReadingGroup {
-	type bucket struct {
-		key  *int64
-		msgs []ReadingMessage
+	buckets := bucketReadingPairs(pairs)
+	groups := make([]ReadingGroup, 0, len(buckets))
+	for _, b := range buckets {
+		groups = append(groups, buildReadingGroup(b, channels, known))
 	}
-	buckets := []bucket{}
+	sortReadingGroups(groups)
+	return groups
+}
+
+func bucketReadingPairs(pairs []ReadingPair) []readingBucket {
+	buckets := []readingBucket{}
 	for _, pair := range pairs {
 		if pair.State != StateToRead {
 			continue
@@ -89,65 +100,75 @@ func GroupReading(pairs []ReadingPair, channels map[int64]ReadingChannel, known 
 			}
 		}
 		if found < 0 {
-			buckets = append(buckets, bucket{key: pair.Message.ConversationID})
+			buckets = append(buckets, readingBucket{key: pair.Message.ConversationID})
 			found = len(buckets) - 1
 		}
 		buckets[found].msgs = append(buckets[found].msgs, pair.Message)
 	}
-	groups := []ReadingGroup{}
-	for _, b := range buckets {
-		var channel ReadingChannel
-		if b.key != nil {
-			channel = channels[*b.key]
-		}
-		ctype := channel.Type
-		if ctype == "" {
-			ctype = b.msgs[0].ChannelType
-		}
-		var source ReadingSource
-		if ctype == "canal_equipe" && strings.Contains(channel.ExternalRef, "/") { //nolint:misspell // stored channel type, shared with Python
-			source = ReadingSource{IsTeam: true, Team: strings.SplitN(channel.ExternalRef, "/", 2)[0]}
-		} else {
-			ordered := append([]ReadingMessage(nil), b.msgs...)
-			sort.SliceStable(ordered, func(i, j int) bool {
-				if ordered[i].ReceivedAt != ordered[j].ReceivedAt {
-					return ordered[i].ReceivedAt < ordered[j].ReceivedAt
-				}
-				return ordered[i].ID < ordered[j].ID
-			})
-			names := []string{}
-			for _, m := range ordered {
-				if m.AuthorName != "" && !containsString(names, m.AuthorName) {
-					names = append(names, m.AuthorName)
-				}
-			}
-			if len(names) > 3 {
-				names = names[:3]
-			}
-			source = ReadingSource{Senders: names}
-		}
-		ids := make([]int64, len(b.msgs))
-		last := ""
-		isKnown := false
-		for i, m := range b.msgs {
-			ids[i] = m.ID
-			if m.ReceivedAt > last {
-				last = m.ReceivedAt
-			}
-			if m.AuthorPersonID != nil && known[*m.AuthorPersonID] {
-				isKnown = true
-			}
-		}
-		sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-		var lastPtr *string
-		if last != "" {
-			lastPtr = &last
-		}
-		groups = append(groups, ReadingGroup{
-			ConversationID: b.key, Title: channel.Title, ChannelType: ctype, Source: source,
-			IDs: ids, Messages: len(b.msgs), Known: isKnown, LastReceived: lastPtr,
-		})
+	return buckets
+}
+
+func buildReadingGroup(b readingBucket, channels map[int64]ReadingChannel, known map[int64]bool) ReadingGroup {
+	var channel ReadingChannel
+	if b.key != nil {
+		channel = channels[*b.key]
 	}
+	ctype := channel.Type
+	if ctype == "" {
+		ctype = b.msgs[0].ChannelType
+	}
+	ids, lastPtr, isKnown := readingGroupMetrics(b.msgs, known)
+	return ReadingGroup{
+		ConversationID: b.key, Title: channel.Title, ChannelType: ctype,
+		Source: readingGroupSource(ctype, channel, b.msgs),
+		IDs:    ids, Messages: len(b.msgs), Known: isKnown, LastReceived: lastPtr,
+	}
+}
+
+func readingGroupSource(ctype string, channel ReadingChannel, msgs []ReadingMessage) ReadingSource {
+	if ctype == "canal_equipe" && strings.Contains(channel.ExternalRef, "/") { //nolint:misspell // stored channel type, shared with Python
+		return ReadingSource{IsTeam: true, Team: strings.SplitN(channel.ExternalRef, "/", 2)[0]}
+	}
+	ordered := append([]ReadingMessage(nil), msgs...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		if ordered[i].ReceivedAt != ordered[j].ReceivedAt {
+			return ordered[i].ReceivedAt < ordered[j].ReceivedAt
+		}
+		return ordered[i].ID < ordered[j].ID
+	})
+	names := []string{}
+	for _, m := range ordered {
+		if m.AuthorName != "" && !containsString(names, m.AuthorName) {
+			names = append(names, m.AuthorName)
+		}
+	}
+	if len(names) > 3 {
+		names = names[:3]
+	}
+	return ReadingSource{Senders: names}
+}
+
+func readingGroupMetrics(msgs []ReadingMessage, known map[int64]bool) ([]int64, *string, bool) {
+	ids := make([]int64, len(msgs))
+	last := ""
+	isKnown := false
+	for i, m := range msgs {
+		ids[i] = m.ID
+		if m.ReceivedAt > last {
+			last = m.ReceivedAt
+		}
+		if m.AuthorPersonID != nil && known[*m.AuthorPersonID] {
+			isKnown = true
+		}
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	if last == "" {
+		return ids, nil, isKnown
+	}
+	return ids, &last, isKnown
+}
+
+func sortReadingGroups(groups []ReadingGroup) {
 	sort.SliceStable(groups, func(i, j int) bool {
 		li, lj := "", ""
 		if groups[i].LastReceived != nil {
@@ -164,7 +185,6 @@ func GroupReading(pairs []ReadingPair, channels map[int64]ReadingChannel, known 
 	sort.SliceStable(groups, func(i, j int) bool {
 		return groups[i].Known && !groups[j].Known
 	})
-	return groups
 }
 
 func ReadingShownValue(ids []int64) string {

@@ -110,3 +110,37 @@ func TestWeeklyReviewHelpers(t *testing.T) {
 		t.Fatalf("next review today included: %q", got)
 	}
 }
+
+func TestGroupReadingTeamAndSenderCap(t *testing.T) {
+	pairs := []ReadingPair{
+		{Message: ReadingMessage{ID: 1, ConversationID: ptr(int64(99))}, State: StateClosed},
+		readingPair(2, 10, "2026-10-20T09:00:00Z", "Team Member", 0),
+		readingPair(3, 20, "2026-10-20T08:00:00Z", "Beta", 0),
+		readingPair(4, 20, "2026-10-20T07:00:00Z", "Alpha", 0),
+		readingPair(5, 20, "2026-10-20T08:30:00Z", "Alpha", 0),
+		readingPair(6, 20, "2026-10-20T10:00:00Z", "Gamma", 0),
+		readingPair(7, 20, "2026-10-20T11:00:00Z", "Delta", 0),
+	}
+	channels := map[int64]ReadingChannel{
+		10: {Type: "canal_equipe", ExternalRef: "eng/general"}, //nolint:misspell // stored channel type, shared with Python
+	}
+	groups := GroupReading(pairs, channels, nil)
+	if len(groups) != 2 {
+		t.Fatalf("expected 2 groups, got %d", len(groups))
+	}
+	if groups[0].ConversationID == nil || *groups[0].ConversationID != 20 {
+		t.Fatalf("expected newer group 20 first, got %+v", groups[0])
+	}
+	wantSenders := []string{"Alpha", "Beta", "Gamma"}
+	if len(groups[0].Source.Senders) != 3 {
+		t.Fatalf("expected 3 capped senders, got %v", groups[0].Source.Senders)
+	}
+	for i, want := range wantSenders {
+		if groups[0].Source.Senders[i] != want {
+			t.Fatalf("sender[%d] = %q, want %q", i, groups[0].Source.Senders[i], want)
+		}
+	}
+	if !groups[1].Source.IsTeam || groups[1].Source.Team != "eng" {
+		t.Fatalf("expected team source eng, got %+v", groups[1].Source)
+	}
+}
