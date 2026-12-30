@@ -29,36 +29,11 @@ func (d *DB) summarizeMessages(ctx context.Context, rows []map[string]any, opts 
 	groupsByPerson := map[int64][]int64{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		for i, row := range rows {
-			if read, err := messageSourceRead(ctx, c, out[i].ID); err != nil {
+			if err := fillSummaryReads(ctx, c, row, &out[i]); err != nil {
 				return err
-			} else if read != nil {
-				out[i].SourceRead = read
 			}
-			if ruleID, ok := mapInt(row, "regle_suivi_id"); ok && ruleID != 0 {
-				ruleRow, err := oneRow(ctx, c, followRulesQuery+" WHERE f.id=?", ruleID)
-				if err != nil {
-					return err
-				}
-				if ruleRow != nil {
-					line := followLineOf(ruleRow)
-					out[i].FollowRule = &line
-				}
-			}
-			authorID, hasAuthor := mapInt(row, "auteur_personne_id")
-			if hasAuthor && authorID != 0 {
-				if _, done := groupsByPerson[authorID]; !done {
-					groupsByPerson[authorID] = []int64{}
-					groupRows, err := rowMap(ctx, c,
-						"SELECT groupe_id FROM groupe_membre WHERE personne_id=? AND valide_au IS NULL", authorID)
-					if err != nil {
-						return err
-					}
-					for _, group := range groupRows {
-						if gid, ok := mapInt(group, "groupe_id"); ok {
-							groupsByPerson[authorID] = append(groupsByPerson[authorID], gid)
-						}
-					}
-				}
+			if err := loadAuthorGroups(ctx, c, row, groupsByPerson); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -69,34 +44,80 @@ func (d *DB) summarizeMessages(ctx context.Context, rows []map[string]any, opts 
 	// A matrix that cannot be read leaves the modes empty: a comfort of reading, never a failure.
 	if rulesErr == nil {
 		for i, row := range rows {
-			var channelID *int64
-			if id, ok := mapInt(row, "canal_id"); ok {
-				channelID = &id
-			}
-			channelType := textPtr(row, "canal_type")
-			var topicID *int64
-			if rowString(row, "sujet_source") == "explicite" { //nolint:misspell // stored topic source, shared with Python
-				topicID = intPtr(row, "sujet_id")
-			}
-			interlocutors := []core.SendInterlocutor{}
-			if authorID, ok := mapInt(row, "auteur_personne_id"); ok && authorID != 0 {
-				pid := authorID
-				interlocutors = append(interlocutors, core.SendInterlocutor{PersonID: &pid, Groups: groupsByPerson[authorID]})
-			}
-			mode := core.ResolveSendMode(rules, core.SendContext{
-				ChannelID: channelID, ChannelType: channelType, TopicID: topicID, Interlocutors: interlocutors,
-			}, defMark)
-			if mode.Send == core.SendAuto && channelType != nil && *channelType != core.ChannelNotes && *channelType != core.ChannelAgenda {
-				if mode.WithoutTopic {
-					mode = core.OnOwnerAgreement(mode, core.AutoObstacleNoTopic, nil)
-				} else {
-					mode.Explanation = append(mode.Explanation, core.AutoConditionsNote)
-				}
-			}
+			mode := summarySendMode(row, rules, groupsByPerson, defMark)
 			out[i].Mode = &mode
 		}
 	}
 	return out, nil
+}
+
+func fillSummaryReads(ctx context.Context, c *sql.Conn, row map[string]any, line *MessageSummaryLine) error {
+	if read, err := messageSourceRead(ctx, c, line.ID); err != nil {
+		return err
+	} else if read != nil {
+		line.SourceRead = read
+	}
+	if ruleID, ok := mapInt(row, "regle_suivi_id"); ok && ruleID != 0 {
+		ruleRow, err := oneRow(ctx, c, followRulesQuery+" WHERE f.id=?", ruleID)
+		if err != nil {
+			return err
+		}
+		if ruleRow != nil {
+			followRule := followLineOf(ruleRow)
+			line.FollowRule = &followRule
+		}
+	}
+	return nil
+}
+
+func loadAuthorGroups(ctx context.Context, c *sql.Conn, row map[string]any, groupsByPerson map[int64][]int64) error {
+	authorID, hasAuthor := mapInt(row, "auteur_personne_id")
+	if !hasAuthor || authorID == 0 {
+		return nil
+	}
+	if _, done := groupsByPerson[authorID]; done {
+		return nil
+	}
+	groupsByPerson[authorID] = []int64{}
+	groupRows, err := rowMap(ctx, c,
+		"SELECT groupe_id FROM groupe_membre WHERE personne_id=? AND valide_au IS NULL", authorID)
+	if err != nil {
+		return err
+	}
+	for _, group := range groupRows {
+		if gid, ok := mapInt(group, "groupe_id"); ok {
+			groupsByPerson[authorID] = append(groupsByPerson[authorID], gid)
+		}
+	}
+	return nil
+}
+
+func summarySendMode(row map[string]any, rules []core.SendRule, groupsByPerson map[int64][]int64, defMark string) core.SendMode {
+	var channelID *int64
+	if id, ok := mapInt(row, "canal_id"); ok {
+		channelID = &id
+	}
+	channelType := textPtr(row, "canal_type")
+	var topicID *int64
+	if rowString(row, "sujet_source") == "explicite" { //nolint:misspell // stored topic source, shared with Python
+		topicID = intPtr(row, "sujet_id")
+	}
+	interlocutors := []core.SendInterlocutor{}
+	if authorID, ok := mapInt(row, "auteur_personne_id"); ok && authorID != 0 {
+		pid := authorID
+		interlocutors = append(interlocutors, core.SendInterlocutor{PersonID: &pid, Groups: groupsByPerson[authorID]})
+	}
+	mode := core.ResolveSendMode(rules, core.SendContext{
+		ChannelID: channelID, ChannelType: channelType, TopicID: topicID, Interlocutors: interlocutors,
+	}, defMark)
+	if mode.Send == core.SendAuto && channelType != nil && *channelType != core.ChannelNotes && *channelType != core.ChannelAgenda {
+		if mode.WithoutTopic {
+			mode = core.OnOwnerAgreement(mode, core.AutoObstacleNoTopic, nil)
+		} else {
+			mode.Explanation = append(mode.Explanation, core.AutoConditionsNote)
+		}
+	}
+	return mode
 }
 
 func (d *DB) applicableMandates(ctx context.Context, opts ContextOptions, query core.ApplicableMandateQuery) ([]ApplicableMandateLine, error) {
@@ -128,21 +149,11 @@ func (d *DB) applicableMandates(ctx context.Context, opts ContextOptions, query 
 				continue
 			}
 			labels[*rule.MandateID] = nil
-			row, err := oneRow(ctx, c, "SELECT parole_id FROM mandat WHERE id=?", *rule.MandateID)
+			label, err := mandateApprovalLabel(ctx, c, *rule.MandateID)
 			if err != nil {
 				return err
 			}
-			if row == nil {
-				continue
-			}
-			approvalID, _ := mapInt(row, "parole_id")
-			if approvalID != 0 {
-				label, err := approvalLabel(ctx, c, approvalID)
-				if err != nil {
-					return err
-				}
-				labels[*rule.MandateID] = label
-			}
+			labels[*rule.MandateID] = label
 		}
 		return nil
 	})
@@ -164,6 +175,18 @@ func (d *DB) applicableMandates(ctx context.Context, opts ContextOptions, query 
 		out = append(out, line)
 	}
 	return out, nil
+}
+
+func mandateApprovalLabel(ctx context.Context, c *sql.Conn, mandateID int64) (*string, error) {
+	row, err := oneRow(ctx, c, "SELECT parole_id FROM mandat WHERE id=?", mandateID)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	approvalID, _ := mapInt(row, "parole_id")
+	if approvalID == 0 {
+		return nil, nil
+	}
+	return approvalLabel(ctx, c, approvalID)
 }
 
 func groupsOfPeople(ctx context.Context, c *sql.Conn, personIDs []int64) ([]int64, error) {

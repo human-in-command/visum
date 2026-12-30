@@ -49,28 +49,9 @@ type AgendaDecisionsResult struct {
 func (d *DB) AgendaDecisionsList(ctx context.Context, opts AgendaDecisionsOptions) (AgendaDecisionsResult, error) {
 	result := AgendaDecisionsResult{Decisions: []AgendaDecisionFullLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		conditions := []string{}
-		args := []any{}
-		if opts.EventRef != nil && strings.TrimSpace(*opts.EventRef) != "" {
-			ev, err := agendaEventByRefOnConn(ctx, c, *opts.EventRef)
-			if err != nil {
-				return err
-			}
-			if ev == nil {
-				return fmt.Errorf("%w: %q", ErrEventNotFound, strings.TrimSpace(*opts.EventRef))
-			}
-			keys := core.AgendaDecisionKeys(*ev)
-			conditions = append(conditions, "cle IN ("+placeHolders(len(keys))+")")
-			for _, key := range keys {
-				args = append(args, key)
-			}
-		}
-		if !opts.History {
-			conditions = append(conditions, "valide_au IS NULL")
-		}
-		where := ""
-		if len(conditions) > 0 {
-			where = "WHERE " + strings.Join(conditions, " AND ")
+		where, args, err := agendaDecisionsFilter(ctx, c, opts)
+		if err != nil {
+			return err
 		}
 		countRow, err := oneRow(ctx, c, "SELECT COUNT(*) AS n FROM reunion_decision "+where, args...)
 		if err != nil {
@@ -88,35 +69,9 @@ func (d *DB) AgendaDecisionsList(ctx context.Context, opts AgendaDecisionsOption
 			return err
 		}
 		for _, row := range rows {
-			decision, err := shownDecision(ctx, c, seal, agendaDecisionOfRow(row))
+			line, err := agendaDecisionFullLine(ctx, c, seal, row, opts.Location)
 			if err != nil {
 				return err
-			}
-			validTo := decision.ValidTo
-			line := AgendaDecisionFullLine{
-				ID: decision.ID, Decision: decision.Decision,
-				Label: core.AgendaDecisionLabel(decision.Decision), Source: decision.Source,
-				Reason: decision.Reason, SinceLocal: localPtr(decision.ValidFrom, opts.Location),
-				Scope: decisionScopeOf(decision), Key: decision.Key,
-				InProgress: validTo == nil, UntilLocal: localPtr(stringOf(validTo), opts.Location),
-				Approval: decision.ApprovalID,
-			}
-			if decision.EventID != nil {
-				eventRow, err := oneRow(ctx, c, "SELECT sujet, debut, annule FROM evenement WHERE id=?", *decision.EventID)
-				if err != nil {
-					return err
-				}
-				if eventRow != nil {
-					subject, err := shownEventSubject(ctx, c, *decision.EventID, textPtr(eventRow, "sujet"))
-					if err != nil {
-						return err
-					}
-					line.Event = &AgendaDecisionEventRef{
-						ID: *decision.EventID, Subject: subject,
-						StartLocal: localPtr(rowString(eventRow, "debut"), opts.Location),
-						Cancelled:  mustInt(eventRow, "annule") != 0,
-					}
-				}
 			}
 			result.Decisions = append(result.Decisions, line)
 		}
@@ -128,6 +83,72 @@ func (d *DB) AgendaDecisionsList(ctx context.Context, opts AgendaDecisionsOption
 		return AgendaDecisionsResult{}, err
 	}
 	return result, nil
+}
+
+func agendaDecisionsFilter(ctx context.Context, c *sql.Conn, opts AgendaDecisionsOptions) (string, []any, error) {
+	conditions := []string{}
+	args := []any{}
+	if opts.EventRef != nil && strings.TrimSpace(*opts.EventRef) != "" {
+		ev, err := agendaEventByRefOnConn(ctx, c, *opts.EventRef)
+		if err != nil {
+			return "", nil, err
+		}
+		if ev == nil {
+			return "", nil, fmt.Errorf("%w: %q", ErrEventNotFound, strings.TrimSpace(*opts.EventRef))
+		}
+		keys := core.AgendaDecisionKeys(*ev)
+		conditions = append(conditions, "cle IN ("+placeHolders(len(keys))+")")
+		for _, key := range keys {
+			args = append(args, key)
+		}
+	}
+	if !opts.History {
+		conditions = append(conditions, "valide_au IS NULL")
+	}
+	where := ""
+	if len(conditions) > 0 {
+		where = "WHERE " + strings.Join(conditions, " AND ")
+	}
+	return where, args, nil
+}
+
+func agendaDecisionFullLine(ctx context.Context, c *sql.Conn, seal *agendaSeal, row map[string]any, loc *time.Location) (AgendaDecisionFullLine, error) {
+	decision, err := shownDecision(ctx, c, seal, agendaDecisionOfRow(row))
+	if err != nil {
+		return AgendaDecisionFullLine{}, err
+	}
+	validTo := decision.ValidTo
+	line := AgendaDecisionFullLine{
+		ID: decision.ID, Decision: decision.Decision,
+		Label: core.AgendaDecisionLabel(decision.Decision), Source: decision.Source,
+		Reason: decision.Reason, SinceLocal: localPtr(decision.ValidFrom, loc),
+		Scope: decisionScopeOf(decision), Key: decision.Key,
+		InProgress: validTo == nil, UntilLocal: localPtr(stringOf(validTo), loc),
+		Approval: decision.ApprovalID,
+	}
+	if decision.EventID != nil {
+		line.Event, err = agendaDecisionEvent(ctx, c, *decision.EventID, loc)
+		if err != nil {
+			return AgendaDecisionFullLine{}, err
+		}
+	}
+	return line, nil
+}
+
+func agendaDecisionEvent(ctx context.Context, c *sql.Conn, eventID int64, loc *time.Location) (*AgendaDecisionEventRef, error) {
+	eventRow, err := oneRow(ctx, c, "SELECT sujet, debut, annule FROM evenement WHERE id=?", eventID)
+	if err != nil || eventRow == nil {
+		return nil, err
+	}
+	subject, err := shownEventSubject(ctx, c, eventID, textPtr(eventRow, "sujet"))
+	if err != nil {
+		return nil, err
+	}
+	return &AgendaDecisionEventRef{
+		ID: eventID, Subject: subject,
+		StartLocal: localPtr(rowString(eventRow, "debut"), loc),
+		Cancelled:  mustInt(eventRow, "annule") != 0,
+	}, nil
 }
 
 func stringOf(value *string) string {

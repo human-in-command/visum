@@ -198,69 +198,16 @@ func (infos *agendaPeopleInfo) labelsOf(ctx context.Context, c *sql.Conn, name s
 	return core.AttendeeLabels(info.category, info.facts), nil
 }
 
+type agendaAttendeeList struct {
+	infos *agendaPeopleInfo
+	seen  map[string]bool
+	out   []core.AgendaAttendee
+}
+
 func agendaAttendees(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, infos *agendaPeopleInfo) ([]core.AgendaAttendee, error) {
-	out := []core.AgendaAttendee{}
-	seen := map[string]bool{}
-	add := func(name, mail string, personID *int64, role string, answer *string, ownerByFlag bool) error {
-		pid, isOwner, way, err := infos.resolve(ctx, c, name, mail, personID)
-		if err != nil {
-			return err
-		}
-		isOwner = isOwner || ownerByFlag
-		var key string
-		switch {
-		case pid != nil:
-			key = "p"
-			key += strconv.FormatInt(*pid, 10)
-		case isOwner:
-			key = "l"
-		default:
-			key = "m" + core.NormalizeName(name)
-			if normalized := core.NormalizeName(name); normalized == "" {
-				key = "m" + strings.ToLower(strings.TrimSpace(mail))
-			}
-		}
-		if seen[key] {
-			return nil
-		}
-		seen[key] = true
-		display := strings.TrimSpace(name)
-		if display == "" {
-			display = strings.TrimSpace(mail)
-		}
-		if display == "" {
-			display = "?"
-		}
-		labels := []string{}
-		if pid != nil || !isOwner {
-			labels, err = infos.labelsOf(ctx, c, name, pid)
-			if err != nil {
-				return err
-			}
-		}
-		out = append(out, core.AgendaAttendee{
-			Name: display, PersonID: pid, Role: role, Answer: answer,
-			IsOwner: isOwner, Labels: labels, AttachedBy: way,
-		})
-		return nil
-	}
-	if ev.OrganizerName != nil || ev.OrganizerID != nil {
-		name := ""
-		if ev.OrganizerName != nil {
-			name = *ev.OrganizerName
-		}
-		if ev.OrganizerID != nil && name == "" {
-			row, err := oneRow(ctx, c, "SELECT nom FROM personne WHERE id=?", *ev.OrganizerID)
-			if err != nil {
-				return nil, err
-			}
-			if row != nil {
-				name = rowString(row, "nom")
-			}
-		}
-		if err := add(name, "", ev.OrganizerID, "organizer", nil, ev.IsOrganizer); err != nil {
-			return nil, err
-		}
+	list := &agendaAttendeeList{infos: infos, seen: map[string]bool{}, out: []core.AgendaAttendee{}}
+	if err := list.addOrganizer(ctx, c, ev); err != nil {
+		return nil, err
 	}
 	rows, err := rowMap(ctx, c, "SELECT * FROM evenement_participant WHERE evenement_id=? ORDER BY id", ev.ID)
 	if err != nil {
@@ -271,9 +218,78 @@ func agendaAttendees(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, info
 		if role == "" {
 			role = "required"
 		}
-		if err := add(rowString(row, "nom"), rowString(row, "mail"), intPtr(row, "personne_id"), role, textPtr(row, "reponse"), false); err != nil {
+		if err := list.add(ctx, c, rowString(row, "nom"), rowString(row, "mail"), intPtr(row, "personne_id"), role, textPtr(row, "reponse"), false); err != nil {
 			return nil, err
 		}
 	}
-	return out, nil
+	return list.out, nil
+}
+
+func (list *agendaAttendeeList) addOrganizer(ctx context.Context, c *sql.Conn, ev core.AgendaEvent) error {
+	if ev.OrganizerName == nil && ev.OrganizerID == nil {
+		return nil
+	}
+	name := ""
+	if ev.OrganizerName != nil {
+		name = *ev.OrganizerName
+	}
+	if ev.OrganizerID != nil && name == "" {
+		row, err := oneRow(ctx, c, "SELECT nom FROM personne WHERE id=?", *ev.OrganizerID)
+		if err != nil {
+			return err
+		}
+		if row != nil {
+			name = rowString(row, "nom")
+		}
+	}
+	return list.add(ctx, c, name, "", ev.OrganizerID, "organizer", nil, ev.IsOrganizer)
+}
+
+func (list *agendaAttendeeList) add(ctx context.Context, c *sql.Conn, name, mail string, personID *int64, role string, answer *string, ownerByFlag bool) error {
+	pid, isOwner, way, err := list.infos.resolve(ctx, c, name, mail, personID)
+	if err != nil {
+		return err
+	}
+	isOwner = isOwner || ownerByFlag
+	key := agendaAttendeeKey(pid, isOwner, name, mail)
+	if list.seen[key] {
+		return nil
+	}
+	list.seen[key] = true
+	display := strings.TrimSpace(name)
+	if display == "" {
+		display = strings.TrimSpace(mail)
+	}
+	if display == "" {
+		display = "?"
+	}
+	labels := []string{}
+	if pid != nil || !isOwner {
+		labels, err = list.infos.labelsOf(ctx, c, name, pid)
+		if err != nil {
+			return err
+		}
+	}
+	list.out = append(list.out, core.AgendaAttendee{
+		Name: display, PersonID: pid, Role: role, Answer: answer,
+		IsOwner: isOwner, Labels: labels, AttachedBy: way,
+	})
+	return nil
+}
+
+func agendaAttendeeKey(pid *int64, isOwner bool, name, mail string) string {
+	var key string
+	switch {
+	case pid != nil:
+		key = "p"
+		key += strconv.FormatInt(*pid, 10)
+	case isOwner:
+		key = "l"
+	default:
+		key = "m" + core.NormalizeName(name)
+		if normalized := core.NormalizeName(name); normalized == "" {
+			key = "m" + strings.ToLower(strings.TrimSpace(mail))
+		}
+	}
+	return key
 }
