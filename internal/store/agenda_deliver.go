@@ -100,9 +100,9 @@ func (d *DB) CompleteAgendaSend(ctx context.Context, in AgendaCompletion) (*core
 		if in.CreatedRef != "" {
 			created = in.CreatedRef
 		}
-		if _, err := c.ExecContext(ctx, "UPDATE main.envoi SET http=?, le=?, ref_message=? WHERE id=?",
+		if err := updateReservedSend(ctx, c, in.SendID, "UPDATE main.envoi SET http=?, le=?, ref_message=? WHERE id=?",
 			status, in.Now, created, in.SendID); err != nil {
-			return fmt.Errorf("complete send #%d: %w", in.SendID, err)
+			return err
 		}
 		if err := d.followCalendarWriteOnConn(ctx, c, in); err != nil {
 			return err

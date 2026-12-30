@@ -57,7 +57,9 @@ func (d *DB) ReserveSend(ctx context.Context, in SendReservation) (SendReserved,
 			out.ProposalCreated = true
 		} else {
 			out.ProposalID = *in.ProposalID
-			err = d.refuseReservedProposal(ctx, c, out.ProposalID, in.Translator)
+			if err = d.refuseReservedProposal(ctx, c, out.ProposalID, in.Translator); err == nil {
+				err = refuseUnsendableProposal(ctx, c, in.ProposalID, in.Translator)
+			}
 		}
 		if err != nil {
 			return err
@@ -129,6 +131,26 @@ func (d *DB) refuseReservedProposal(ctx context.Context, c *sql.Conn, proposalID
 		return err
 	}
 	return core.ReservationRefusal(named, tr)
+}
+
+func refuseUnsendableProposal(ctx context.Context, c *sql.Conn, proposalID *int64, tr *core.Translator) error {
+	if proposalID == nil {
+		return nil
+	}
+	row, err := oneRow(ctx, c, "SELECT p.etat, (SELECT r.reponse FROM main.reponse_titulaire r "+
+		"WHERE r.proposition_id=p.id ORDER BY r.id DESC LIMIT 1) AS reponse FROM main.proposition p WHERE p.id=?", *proposalID)
+	if err != nil {
+		return err
+	}
+	if row == nil {
+		return &core.AppError{Code: "proposition_introuvable",
+			Reason: tr.T("msg.services_envoi.proposal_not_found", core.IntParam("id", *proposalID))}
+	}
+	state, answer := rowString(row, "etat"), rowString(row, "reponse")
+	if !core.ProposalSendable(state, answer) {
+		return core.ProposalNotSendable(*proposalID, state, answer, tr)
+	}
+	return nil
 }
 
 func reservedSend(row map[string]any) core.ReservedSend {

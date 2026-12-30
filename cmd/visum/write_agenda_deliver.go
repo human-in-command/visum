@@ -166,7 +166,7 @@ func (c *agendaWriteCall) completeCalendarWrite(ctx context.Context, d *agendaDe
 		TargetRef: c.write.EventRef, Status: receipt.Status, Answer: c.answer, Fields: c.fields,
 		ApprovalID: c.approvalID, By: cmp.Or(c.v.globals.actor, "assistant"), Now: nowISO(c.native), Translator: tr})
 	if err != nil {
-		return c.fail(err)
+		return c.fail(core.DeliveredNotRecorded(d.sendID, err, tr))
 	}
 	if done.Deferred = owed; owed != nil {
 		c.warnings = append(c.warnings, owed.Reminder)

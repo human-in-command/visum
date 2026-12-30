@@ -57,5 +57,8 @@ func deliveryResolveFailure(native nativeRead, internal string, id int64, err er
 	if errors.Is(err, store.ErrDeliveryNotUncertain) {
 		return writeAppFailure(native, internal, core.DeliveryNotUncertain(id, native.rt.tr), wantJSON, stdout, stderr)
 	}
+	if errors.Is(err, store.ErrDeliveryInFlight) {
+		return writeAppFailure(native, internal, core.DeliveryInFlight(id, native.rt.tr), wantJSON, stdout, stderr)
+	}
 	return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 }

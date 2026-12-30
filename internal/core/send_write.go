@@ -137,6 +137,15 @@ func UncertainSendFailure(sendID int64, cause error, tr *Translator) error {
 		IntParam("id", sendID), StringParam("type", pythonFailureKind(cause)), StringParam("detail", detail))}
 }
 
+func DeliveredNotRecorded(sendID int64, cause error, tr *Translator) error {
+	detail := cause.Error()
+	if utf8.RuneCountInString(detail) > sendUncertainDetailRunes {
+		detail = string([]rune(detail)[:sendUncertainDetailRunes])
+	}
+	return &ConnectorError{Code: CodeWriteUncertain, Reason: tr.T("msg.services_envoi.delivered_not_recorded",
+		IntParam("id", sendID), StringParam("detail", detail))}
+}
+
 func pythonFailureKind(err error) string {
 	var failure *ConnectorError
 	switch {

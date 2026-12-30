@@ -63,6 +63,12 @@ func UncertainMailFailure(sendID int64, cause error, tr *Translator) error {
 		IntParam("id", sendID), StringParam("type", pythonFailureKind(cause)), StringParam("erreur", detail))}
 }
 
+func MailDraftNotRecorded(preflightID int64, draftRef string, cause error, tr *Translator) error {
+	return &ConnectorError{Code: CodeWriteUncertain, Reason: tr.T("msg.services_mail.draft_not_recorded",
+		StringParam("preflight", PreflightReference(preflightID)), StringParam("ref", draftRef),
+		StringParam("detail", cause.Error()))}
+}
+
 func MailUncertainReservationRefusal(tr *Translator) error {
 	return NewRefusals(Refusal{Code: CodeMailUncertain, Rule: tr.T("msg.services_mail.rule_single_send"),
 		Reason: tr.T("msg.services_mail.uncertain_reservation")})

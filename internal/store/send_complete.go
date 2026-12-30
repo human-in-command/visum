@@ -7,10 +7,13 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/human-in-command/visum/internal/core"
 )
+
+var ErrSendReservationGone = errors.New("the send reservation is gone")
 
 // MessageID is nil for a first message: no message is marked sent, no burst closed. MessageRef "" and
 // Status 0 (none from the connector) are stored NULL. MarkApprovalID is nil without a mark switch.
@@ -86,6 +89,21 @@ func (d *DB) CompleteSend(ctx context.Context, in SendCompletion) (SendCompleted
 	return out, nil
 }
 
+func updateReservedSend(ctx context.Context, c *sql.Conn, sendID int64, query string, args ...any) error {
+	res, err := c.ExecContext(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("complete send #%d: %w", sendID, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("count the completed send #%d: %w", sendID, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("%w: #%d", ErrSendReservationGone, sendID)
+	}
+	return nil
+}
+
 func (d *DB) completeSendRows(ctx context.Context, c *sql.Conn, in SendCompletion) error {
 	var ref, status any
 	if in.MessageRef != "" {
@@ -94,9 +112,9 @@ func (d *DB) completeSendRows(ctx context.Context, c *sql.Conn, in SendCompletio
 	if in.Status != 0 {
 		status = in.Status
 	}
-	if _, err := c.ExecContext(ctx, "UPDATE main.envoi SET ref_message=?, http=?, le=? WHERE id=?",
+	if err := updateReservedSend(ctx, c, in.SendID, "UPDATE main.envoi SET ref_message=?, http=?, le=? WHERE id=?",
 		ref, status, in.Now, in.SendID); err != nil {
-		return fmt.Errorf("complete send #%d: %w", in.SendID, err)
+		return err
 	}
 	if _, err := d.updateTracedOnConn(ctx, c, "proposition", in.ProposalID, in.By, 0,
 		Field{Name: "action", Value: "envoye"}, Field{Name: "etat", Value: "envoyee"}); err != nil {

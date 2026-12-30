@@ -108,8 +108,9 @@ func (d *DB) MoveSendChannel(ctx context.Context, sendID, proposalID, channelID 
 }
 
 func moveSendOnConn(ctx context.Context, c *sql.Conn, sendID, proposalID, channelID int64) error {
-	if _, err := c.ExecContext(ctx, "UPDATE main.envoi SET canal_id=? WHERE id=?", channelID, sendID); err != nil {
-		return fmt.Errorf("move send #%d: %w", sendID, err)
+	if err := updateReservedSend(ctx, c, sendID, "UPDATE main.envoi SET canal_id=? WHERE id=?", channelID,
+		sendID); err != nil {
+		return err
 	}
 	if _, err := c.ExecContext(ctx, "UPDATE main.proposition SET canal_id=? WHERE id=?", channelID, proposalID); err != nil {
 		return fmt.Errorf("move proposal #%d: %w", proposalID, err)

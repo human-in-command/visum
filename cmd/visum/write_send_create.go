@@ -9,6 +9,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -23,14 +24,14 @@ func (r *sendRun) deliverNew(ctx context.Context, opener core.ConnectorChatOpene
 	if err != nil {
 		return r.createFailed(ctx, c, d, err)
 	}
-	r.keepMarkApproval(c)
+	r.journalAccepted(c, d)
 	chatRef := opened.ChatRef
 	if chatRef == "" && r.first.pairTarget != nil {
 		chatRef = r.first.pairTarget.Ref
 	}
 	if chatRef != "" {
 		if d.channelID, err = r.attachChat(ctx, chatRef, opened.Members); err != nil {
-			return r.failUsage(err.Error())
+			return r.fail(core.DeliveredNotRecorded(d.reserved.SendID, err, r.native.rt.tr))
 		}
 	}
 	d.chatRef = opened.ChatRef
@@ -84,18 +85,16 @@ func (r *sendRun) createFailed(ctx context.Context, c *sendCheck, d *sendDeliver
 		return r.fail(cause)
 	}
 	r.keepMarkApproval(c)
+	r.journal(d.kind+core.SendJournalUncertainSuffix, d.target, d.approval, c.markedText)
 	if chatRef != "" {
 		final, err := r.attachChat(ctx, chatRef, nil)
-		if err != nil {
-			return r.failUsage(err.Error())
+		if err == nil && final != channelID {
+			err = r.native.db.MoveSendChannel(ctx, d.reserved.SendID, d.reserved.ProposalID, final)
 		}
-		if final != channelID {
-			if err := r.native.db.MoveSendChannel(ctx, d.reserved.SendID, d.reserved.ProposalID, final); err != nil {
-				return r.failUsage(err.Error())
-			}
+		if err != nil {
+			cause = fmt.Errorf("%w; %w", cause, err)
 		}
 	}
-	r.journal(d.kind+core.SendJournalUncertainSuffix, d.target, d.approval, c.markedText)
 	if r.first.group && chatRef == "" {
 		return r.fail(core.UncertainGroupCreation(d.reserved.SendID, r.first.names, cause, tr))
 	}

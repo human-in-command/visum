@@ -112,8 +112,9 @@ func (d *DB) CompleteReaction(ctx context.Context, in ReactionCompletion) (*core
 		if status == 0 {
 			status = 204
 		}
-		if _, err := c.ExecContext(ctx, "UPDATE main.envoi SET http=?, le=? WHERE id=?", status, in.Now, in.SendID); err != nil {
-			return fmt.Errorf("complete reaction #%d: %w", in.SendID, err)
+		if err := updateReservedSend(ctx, c, in.SendID, "UPDATE main.envoi SET http=?, le=? WHERE id=?",
+			status, in.Now, in.SendID); err != nil {
+			return err
 		}
 		var before, after any
 		if in.Remove {

@@ -640,6 +640,9 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
   parole acceptée, membres relus à Graph à chaque envoi (un groupe sans
   garde attend les membres confirmés au pre-flight ci-dessous), termes interdits,
   mail (sur proposition validée ou parole du titulaire : à qui il faut ; **jamais en automatique**, voir « Mails » ci-dessous), pièces lues, envoi unique par réservation en base (`send`), jamais de rejeu d'un POST.
+  L'état d'une proposition est relu au moment de réserver son envoi (`state_conflict`, sortie `6`, si elle ne peut plus partir).
+  Si le fournisseur a accepté l'écriture mais que la base n'a pas pu l'enregistrer, la réponse est `write_uncertain` (sortie `4`) et nomme la
+  réservation : ne jamais rejouer. `delivery resolve` refuse une réservation de moins de 2 minutes (`state_conflict`) : l'envoi est peut-être en cours.
 - **Registre de décision** : une ligne `proposition` par message qui appelle une réponse, même sans action ;
   `owner_answer` et le verdict (`right`, `wrong_too_bold`, `to_observe`) se calculent.
 - **Comptes rendus** : phase `adoption` (actuelle) → un compte rendu après chaque envoi automatique et un quotidien ;

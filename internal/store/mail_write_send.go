@@ -35,7 +35,10 @@ type MailSendReservation struct {
 func (d *DB) ReserveMailSend(ctx context.Context, in MailSendReservation) (int64, error) {
 	var sendID int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		var err error
+		err := refuseUnsendableProposal(ctx, c, in.ProposalID, in.Translator)
+		if err != nil {
+			return err
+		}
 		sendID, err = d.insertOnConn(ctx, c, "envoi", "", 0, false,
 			Field{"type", "mail"}, Field{"operation", in.Operation},
 			Field{"proposition_id", nullInt64Ptr(in.ProposalID)}, Field{"message_id", nullInt64Ptr(in.MessageID)},
@@ -155,9 +158,9 @@ func (d *DB) completeMailRows(ctx context.Context, c *sql.Conn, in MailCompletio
 	if in.MessageRef != "" {
 		ref = in.MessageRef
 	}
-	if _, err := c.ExecContext(ctx, "UPDATE main.envoi SET ref_message=?, http=?, le=? WHERE id=?",
+	if err := updateReservedSend(ctx, c, in.SendID, "UPDATE main.envoi SET ref_message=?, http=?, le=? WHERE id=?",
 		ref, status, in.Now, in.SendID); err != nil {
-		return fmt.Errorf("complete send #%d: %w", in.SendID, err)
+		return err
 	}
 	if in.ProposalID != nil {
 		if _, err := d.updateTracedOnConn(ctx, c, "proposition", *in.ProposalID, in.By, 0,

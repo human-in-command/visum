@@ -10,9 +10,12 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-var ErrDeliveryNotUncertain = errors.New("send is not an uncertain reservation")
+var (
+	ErrDeliveryNotUncertain = errors.New("send is not an uncertain reservation")
+	ErrDeliveryInFlight     = errors.New("send may still be in flight")
+)
 
-func uncertainDeliveryOnConn(ctx context.Context, c *sql.Conn, id int64) (map[string]any, error) {
+func uncertainDeliveryOnConn(ctx context.Context, c *sql.Conn, id int64, now string) (map[string]any, error) {
 	row, err := oneRow(ctx, c, "SELECT * FROM envoi WHERE id=?", id)
 	if err != nil {
 		return nil, err
@@ -20,6 +23,9 @@ func uncertainDeliveryOnConn(ctx context.Context, c *sql.Conn, id int64) (map[st
 	if row == nil || !core.IsUncertainDelivery(mustInt(row, "simule") != 0, textPtr(row, "ref_message") != nil,
 		intPtr(row, "http") != nil) {
 		return nil, fmt.Errorf("%w: #%d", ErrDeliveryNotUncertain, id)
+	}
+	if core.DeliveryMayBeInFlight(rowString(row, "le"), now) {
+		return nil, fmt.Errorf("%w: #%d", ErrDeliveryInFlight, id)
 	}
 	return row, nil
 }
@@ -44,7 +50,7 @@ type DeliveryResolutionResult struct {
 func (d *DB) ResolveDelivery(ctx context.Context, in DeliveryResolution) (DeliveryResolutionResult, error) {
 	var out DeliveryResolutionResult
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		send, err := uncertainDeliveryOnConn(ctx, c, in.ID)
+		send, err := uncertainDeliveryOnConn(ctx, c, in.ID, in.Now)
 		if err != nil {
 			return err
 		}

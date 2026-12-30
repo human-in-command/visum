@@ -21,6 +21,7 @@ type sendDelivery struct {
 	kind       string
 	target     string
 	reserved   store.SendReserved
+	journal    string
 	channelID  int64  // the conversation a first message created, 0 for the one of the channel
 	chatRef    string // the reference the connector gave the conversation it created, "" otherwise
 }
@@ -68,6 +69,7 @@ func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
 	if err != nil {
 		return r.writeFailed(ctx, c, d, err)
 	}
+	r.journalAccepted(c, d)
 	return r.complete(ctx, c, d, receipt, plan)
 }
 

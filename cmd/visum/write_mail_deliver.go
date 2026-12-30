@@ -141,7 +141,7 @@ func (r *mailWriteRun) deliverDraft(ctx context.Context, d *mailDelivery) int {
 	r.journalMail(d, core.MailJournalDraft)
 	by := cmp.Or(r.v.globals.actor, "assistant")
 	if err := r.native.db.NoteMailDraft(ctx, preflightID, receipt.DraftRef, by); err != nil {
-		return r.failUsage(err.Error())
+		return r.fail(core.MailDraftNotRecorded(preflightID, receipt.DraftRef, err, r.native.rt.tr))
 	}
 	value := core.MailDraftValue(renderMailDryRun(r.native, d.summary), receipt.DraftRef, d.approval, receipt.Verified,
 		r.native.rt.tr)
@@ -221,7 +221,7 @@ func (r *mailWriteRun) completeMail(ctx context.Context, d *mailDelivery, sendID
 		Refused: receipt.RefusedRecipients, PreflightID: d.summary.pf.Sealed.ID,
 		By: cmp.Or(r.v.globals.actor, "assistant"), Now: nowISO(r.native), Translator: tr})
 	if err != nil {
-		return r.failUsage(err.Error())
+		return r.fail(core.DeliveredNotRecorded(sendID, err, tr))
 	}
 	if len(receipt.RefusedRecipients) > 0 {
 		r.warnings = append(r.warnings, core.PartialRefusalWarning(sendID, receipt.RefusedRecipients, tr))
@@ -229,10 +229,7 @@ func (r *mailWriteRun) completeMail(ctx context.Context, d *mailDelivery, sendID
 	if done.Deferred != nil {
 		r.warnings = append(r.warnings, done.Deferred.Reminder)
 	}
-	commitment, err := r.native.db.SendCommitment(ctx, sendID)
-	if err != nil {
-		return r.failUsage(err.Error())
-	}
+	commitment := sendCommitment(ctx, r.native, sendID, &r.warnings)
 	answer := core.MailDone{SendID: sendID, Status: receipt.Status, Approval: d.approval, MessageID: d.messageID(),
 		Journal: journal, Verified: receipt.Verified, Refused: receipt.RefusedRecipients, Commitment: commitment,
 		ClosedIDs: done.ClosedIDs, Deferred: done.Deferred}

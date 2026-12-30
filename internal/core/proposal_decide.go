@@ -25,6 +25,14 @@ func ProposalNotDecidable(id int64, state, action string, tr *Translator) error 
 		IntParam("id", id), StringParam("etat", tr.Value(state)), StringParam("action", tr.Value(action)))} //nolint:misspell // locale parameter names
 }
 
+func ProposalNotSendable(id int64, state, answer string, tr *Translator) error {
+	if answer == AnswerRefused || answer == AnswerNoFollowUp {
+		state = answer
+	}
+	return &AppError{Code: "etat_conflit", Reason: tr.T("msg.services_envoi.proposal_not_sendable", //nolint:misspell // internal error code
+		IntParam("id", id), StringParam("etat", tr.Value(state)))} //nolint:misspell // locale parameter names
+}
+
 // A correction needs the final text. "Validated as is" refuses any other text than the proposed one, which would be a correction.
 func DecisionText(answer string, proposed *string, finalText string, tr *Translator) (*string, error) {
 	final := pythonStrip(finalText)

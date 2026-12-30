@@ -55,16 +55,16 @@ type ProposalDecision struct {
 }
 
 func ProposalValidated(dec ProposalDecision, ev ApprovalEvidence, verifyMode string) bool {
-	if !dec.Present {
-		return false
+	answer := ""
+	if dec.Answer != nil {
+		answer = *dec.Answer
 	}
-	if dec.State != "decidee" && dec.State != "validee" { //nolint:misspell // stored states shared with Python
-		return false
-	}
-	if dec.Answer != nil && (*dec.Answer == "refuse" || *dec.Answer == "sans_suite") { //nolint:misspell // stored answers shared with Python
-		return false
-	}
-	return ApprovalAccepted(ev, verifyMode)
+	return dec.Present && ProposalSendable(dec.State, answer) && ApprovalAccepted(ev, verifyMode)
+}
+
+func ProposalSendable(state, answer string) bool {
+	return (state == ProposalStateDecided || state == ProposalStateValidated) &&
+		answer != AnswerRefused && answer != AnswerNoFollowUp
 }
 
 // "" is an absent instant, as stored.

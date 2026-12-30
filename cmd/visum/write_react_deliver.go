@@ -139,7 +139,7 @@ func (r *reactRun) completeReact(ctx context.Context, facts reactFacts, d *react
 		PreflightID: preflightIDOf(facts), By: cmp.Or(r.v.globals.actor, "assistant"), Now: nowISO(r.native),
 		Translator: r.native.rt.tr})
 	if err != nil {
-		return r.failStore(err)
+		return r.fail(core.DeliveredNotRecorded(d.sendID, err, r.native.rt.tr))
 	}
 	if deferred != nil {
 		r.warnings = append(r.warnings, deferred.Reminder)

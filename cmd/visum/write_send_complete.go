@@ -4,6 +4,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"errors"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -47,11 +48,14 @@ func (r *sendRun) planReport(ctx context.Context, c *sendCheck) (sendReportPlan,
 }
 
 // the journal line comes first; a journal that cannot be written is a warning, the database records the send
+func (r *sendRun) journalAccepted(c *sendCheck, d *sendDelivery) {
+	r.keepMarkApproval(c)
+	d.journal = r.journal(d.kind, d.target, d.approval, c.markedText)
+}
+
 func (r *sendRun) complete(ctx context.Context, c *sendCheck, d *sendDelivery, receipt core.WriteReceipt,
 	plan sendReportPlan) int {
 	tr := r.native.rt.tr
-	r.keepMarkApproval(c)
-	journal := r.journal(d.kind, d.target, d.approval, c.markedText)
 	hot := core.HotChatMinutes
 	if minutes, ok := r.native.conf.Int("collecte", "conversation_minutes"); ok {
 		hot = minutes
@@ -68,36 +72,46 @@ func (r *sendRun) complete(ctx context.Context, c *sendCheck, d *sendDelivery, r
 		Mark: c.mode.Mark, DefaultMark: c.defaultMark, MarkApprovalID: c.markApproval, HotMinutes: hot, PreflightID: r.declared.ID,
 		By: cmp.Or(r.v.globals.actor, "assistant"), Now: nowISO(r.native), Translator: tr})
 	if err != nil {
-		return r.failUsage(err.Error())
+		return r.fail(core.DeliveredNotRecorded(d.reserved.SendID, err, tr))
 	}
 	if done.Deferred != nil {
 		r.warnings = append(r.warnings, done.Deferred.Reminder)
 	}
 	if plan.post {
 		if err := r.postReport(ctx, c, d.reserved.SendID, plan.report); err != nil {
-			return r.fail(err)
+			var failure core.Failure
+			if errors.As(err, &failure) {
+				return r.fail(err)
+			}
+			r.warnings = append(r.warnings, tr.T("msg.services_envoi.report_not_recorded",
+				core.IntParam("id", d.reserved.SendID), core.StringParam("erreur", err.Error())))
 		}
 	}
-	commitment, err := r.native.db.SendCommitment(ctx, d.reserved.SendID)
-	if err != nil {
-		return r.failUsage(err.Error())
-	}
+	commitment := sendCommitment(ctx, r.native, d.reserved.SendID, &r.warnings)
 	if r.first != nil {
 		first := core.FirstSendDone{SendID: d.reserved.SendID, ProposalID: d.reserved.ProposalID,
 			ChannelID: channelID, ChatRef: d.chatRef, MessageRef: receipt.MessageRef, Status: receipt.Status,
-			Approval: d.approval, Journal: journal, Report: plan.report, HTML: c.html, Commitment: commitment,
+			Approval: d.approval, Journal: d.journal, Report: plan.report, HTML: c.html, Commitment: commitment,
 			ImagesCheck: r.imagesCheck(c, receipt), Deferred: done.Deferred,
 			MemoryPrompts: r.memoryPrompts(ctx, c, nil, done.Deferred)}
 		return succeed(r.native, r.internal, demoSimulatedAnswer(r.source.Provider,
 			core.FirstSendDoneValue(r.firstSummaryOf(c), first, tr)), r.warnings, r.wantJSON, r.stdout, r.stderr)
 	}
 	answer := core.SendDone{SendID: d.reserved.SendID, ProposalID: d.reserved.ProposalID, MessageID: *messageID,
-		MessageRef: receipt.MessageRef, Status: receipt.Status, Approval: d.approval, Journal: journal, Report: plan.report,
+		MessageRef: receipt.MessageRef, Status: receipt.Status, Approval: d.approval, Journal: d.journal, Report: plan.report,
 		HTML: c.html, Commitment: commitment, ClosedIDs: done.ClosedIDs, Deferred: done.Deferred}
 	answer.ImagesCheck = r.imagesCheck(c, receipt)
 	answer.MemoryPrompts = r.memoryPrompts(ctx, c, messageID, done.Deferred)
 	return succeed(r.native, r.internal, demoSimulatedAnswer(r.source.Provider,
 		core.SendDoneValue(r.summaryOf(c), answer, tr)), r.warnings, r.wantJSON, r.stdout, r.stderr)
+}
+
+func sendCommitment(ctx context.Context, native nativeRead, sendID int64, warnings *[]string) bool {
+	commitment, err := native.db.SendCommitment(ctx, sendID)
+	if err != nil {
+		*warnings = append(*warnings, store.BriefPartMissingWarning(native.rt.tr, "commitment", err))
+	}
+	return commitment
 }
 
 // nil when nothing is prompted; a failure is a warning, it never fails a send that went out
