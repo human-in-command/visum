@@ -8,6 +8,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -104,6 +105,23 @@ func TestSearchLexicalMasksExcerptAndWritesNothing(t *testing.T) {
 	}
 	if after := historyCount(t, db); after != before {
 		t.Errorf("history moved under the lexical read: %d -> %d", before, after)
+	}
+}
+
+func TestMessageSearchExcerptFromBody(t *testing.T) {
+	db := openTestDB(t)
+	body := "Le renouvellement du contrat arrive jeudi. password: " + searchFixtureSecret + " merci de confirmer vite."
+	_, ids := seedSearchFixture(t, db, body)
+	answer, err := db.MessageSearch(context.Background(), "renouvellement contrat", 10, time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(answer.Results) != 1 || answer.Results[0].ID != ids[0] {
+		t.Fatalf("results: got %+v", answer.Results)
+	}
+	excerpt := answer.Results[0].Excerpt
+	if strings.Contains(excerpt, searchFixtureSecret) || excerpt != core.MessageSearchExcerpt(body, "renouvellement contrat") {
+		t.Errorf("excerpt: got %q", excerpt)
 	}
 }
 

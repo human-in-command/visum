@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -83,6 +84,25 @@ type MandateRecord struct {
 
 var ErrMandateNotFound = errors.New("mandate not found")
 
+type MandateStateConflictError struct {
+	Current string
+}
+
+func (e *MandateStateConflictError) Error() string {
+	return "mandate state is " + e.Current
+}
+
+func mandateStateOnConn(ctx context.Context, c *sql.Conn, id int64) (string, error) {
+	row, err := oneRow(ctx, c, "SELECT etat FROM mandat WHERE id=?", id)
+	if err != nil {
+		return "", err
+	}
+	if row == nil {
+		return "", ErrMandateNotFound
+	}
+	return rowString(row, "etat"), nil
+}
+
 func mandateRuleRecordsOnConn(ctx context.Context, c *sql.Conn, mandateID int64) ([]MandateRuleRecord, error) {
 	rows, err := orderedRows(ctx, c, "SELECT * FROM regle_mode WHERE mandat_id=? ORDER BY id", mandateID)
 	if err != nil {
@@ -147,15 +167,9 @@ func (d *DB) MandateFull(ctx context.Context, id int64, loc *time.Location) (Man
 func (d *DB) MandateState(ctx context.Context, id int64) (string, error) {
 	state := ""
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT etat FROM mandat WHERE id=?", id)
-		if err != nil {
-			return err
-		}
-		if row == nil {
-			return ErrMandateNotFound
-		}
-		state = rowString(row, "etat")
-		return nil
+		var err error
+		state, err = mandateStateOnConn(ctx, c, id)
+		return err
 	})
 	return state, err
 }
@@ -366,11 +380,17 @@ func (d *DB) MandateCreate(ctx context.Context, in MandateCreateInput) (int64, i
 	return id, outside, nil
 }
 
-func (d *DB) MandateDecide(ctx context.Context, id int64, state, reason, by string, approval MandateApproval,
-	now string) (int64, error) {
+func (d *DB) MandateDecide(ctx context.Context, id int64, allowedFrom []string, state, reason, by string,
+	approval MandateApproval, now string) (int64, error) {
 	var outside int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		var err error
+		current, err := mandateStateOnConn(ctx, c, id)
+		if err != nil {
+			return err
+		}
+		if len(allowedFrom) > 0 && !slices.Contains(allowedFrom, current) {
+			return &MandateStateConflictError{Current: current}
+		}
 		if state == core.MandateStateActive {
 			outside, err = d.activateOnConn(ctx, c, id, by, approval, now, reason)
 			return err
@@ -387,7 +407,13 @@ func (d *DB) MandateReview(ctx context.Context, id int64, reason, by string, app
 	now string) (int64, error) {
 	var outside int64
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		var err error
+		current, err := mandateStateOnConn(ctx, c, id)
+		if err != nil {
+			return err
+		}
+		if current != core.MandateStateActive {
+			return &MandateStateConflictError{Current: current}
+		}
 		if outside, err = d.traceNotesApprovalOnConn(ctx, c, id, by, approval); err != nil {
 			return err
 		}

@@ -277,8 +277,7 @@ func sortMessageRowsDesc(rows []map[string]any, limit int) []map[string]any {
 
 func (d *DB) messageSearchOnConn(ctx context.Context, c *sql.Conn, text, ftsQuery string, limit int) ([]messageSearchCandidate, error) {
 	ftsRows, err := rowMap(ctx, c,
-		"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type, "+
-			"snippet(message_fts, 1, '[', ']', '…', 12) AS extrait "+
+		"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type "+
 			"FROM message_fts JOIN message m ON m.id=message_fts.rowid "+
 			"LEFT JOIN canal c ON c.id=m.canal_id WHERE message_fts MATCH ? AND "+
 			unsealedMessageCondition("m")+" ORDER BY m.recu_le DESC, m.id DESC LIMIT ?",
@@ -301,7 +300,8 @@ func (d *DB) messageSearchOnConn(ctx context.Context, c *sql.Conn, text, ftsQuer
 		id := mustInt(row, "id")
 		seen[id] = true
 		candidates = append(candidates, messageSearchCandidate{
-			id: id, receivedAt: rowString(row, "recu_le"), row: row, excerpt: rowString(row, "extrait"),
+			id: id, receivedAt: rowString(row, "recu_le"), row: row,
+			excerpt: core.MessageSearchExcerpt(rowString(row, "corps_texte"), text),
 		})
 	}
 	for _, row := range cjkRows {
