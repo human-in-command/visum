@@ -11,7 +11,7 @@ var terminalSequence = regexp.MustCompile(`(?:\x1b\[|\x{9b})[0-?]*[ -/]*[@-~]` +
 
 func DisplayText(s string) string {
 	return strings.Map(func(r rune) rune {
-		if unicode.Is(unicode.Bidi_Control, r) || unicode.IsControl(r) && r != '\n' && r != '\t' {
+		if unicode.In(r, unicode.Bidi_Control, unicode.Zl, unicode.Zp) || unicode.IsControl(r) && r != '\n' && r != '\t' {
 			return -1
 		}
 		return r
@@ -36,33 +36,71 @@ func renderTextLines(v Value, lang string, indent int) []string {
 	pad := strings.Repeat("  ", indent)
 	switch v.Kind {
 	case ValueObject:
-		var lines []string
-		for _, field := range v.Object.Fields() {
-			value := field.Value
-			if isBlockValue(value) {
-				lines = append(lines, pad+DisplayText(field.Key)+sep)
-				lines = append(lines, renderTextLines(value, lang, indent+1)...)
-			} else {
-				lines = append(lines, pad+DisplayText(field.Key)+sep+" "+leafText(value))
-			}
-		}
-		return lines
+		return renderObjectLines(v.Object, lang, sep, indent)
 	case ValueList:
-		var lines []string
-		for _, item := range v.List {
-			if item.Kind == ValueObject || item.Kind == ValueList {
-				lines = append(lines, pad+"-")
-				lines = append(lines, renderTextLines(item, lang, indent+1)...)
-			} else {
-				lines = append(lines, pad+"- "+DisplayText(valueStr(item)))
-			}
-		}
-		return lines
+		return renderListLines(v.List, lang, indent)
 	case ValueNull, ValueBool, ValueString, ValueInt, ValueFloat:
-		return []string{pad + DisplayText(valueStr(v))}
+		return renderScalarLines(v, pad)
 	default:
-		return []string{pad + DisplayText(valueStr(v))}
+		return renderScalarLines(v, pad)
 	}
+}
+
+func renderObjectLines(object OrderedObject, lang, sep string, indent int) []string {
+	pad := strings.Repeat("  ", indent)
+	var lines []string
+	for _, field := range object.Fields() {
+		header := pad + keyText(field.Key) + sep
+		value := field.Value
+		if isBlockValue(value) {
+			lines = append(lines, header)
+			lines = append(lines, renderTextLines(value, lang, indent+1)...)
+		} else if text := leafText(value); strings.Contains(text, "\n") {
+			lines = append(lines, header)
+			lines = append(lines, barredLines(pad+"  ", text)...)
+		} else {
+			lines = append(lines, header+" "+text)
+		}
+	}
+	return lines
+}
+
+func renderListLines(items []Value, lang string, indent int) []string {
+	pad := strings.Repeat("  ", indent)
+	var lines []string
+	for _, item := range items {
+		if item.Kind == ValueObject || item.Kind == ValueList {
+			lines = append(lines, pad+"-")
+			lines = append(lines, renderTextLines(item, lang, indent+1)...)
+		} else if text := DisplayText(valueStr(item)); strings.Contains(text, "\n") {
+			block := barredLines(pad+"  ", text)
+			block[0] = pad + "- " + strings.TrimPrefix(block[0], pad+"  ")
+			lines = append(lines, block...)
+		} else {
+			lines = append(lines, pad+"- "+text)
+		}
+	}
+	return lines
+}
+
+func renderScalarLines(v Value, pad string) []string {
+	return []string{pad + strings.ReplaceAll(DisplayText(valueStr(v)), "\n", "\n"+pad)}
+}
+
+func barredLines(pad, text string) []string {
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		if line == "" {
+			lines[i] = pad + "|"
+		} else {
+			lines[i] = pad + "| " + line
+		}
+	}
+	return lines
+}
+
+func keyText(key string) string {
+	return strings.NewReplacer("\n", "", "\t", "").Replace(DisplayText(key))
 }
 
 func isBlockValue(v Value) bool {

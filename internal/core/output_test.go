@@ -559,7 +559,7 @@ func TestRenderTextDropsTerminalControls(t *testing.T) {
 		"c1 sequence":      {"a\u009b2Jb", "ab"},
 		"c0 and delete":    {"a\x00\x08\x0b\x1f\x7f\u0085b", "ab"},
 		"bidi controls":    {"a\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069b", "ab"},
-		"newline and tab":  {"a\n\tb", "a\n\tb"},
+		"tab":              {"a\tb", "a\tb"},
 	} {
 		value := ObjectValue(NewOrderedObject(Field{Key: "k\x1b[2J", Value: StringValue(c.in)}))
 		if got := RenderText(value, "en"); got != "k: "+c.want {
