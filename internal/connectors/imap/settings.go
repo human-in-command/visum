@@ -5,7 +5,10 @@ package imap
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
+	"io"
 	"net"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -85,6 +88,72 @@ func defaultTLSConfig(host string) *tls.Config {
 	}
 }
 
+const maxCACertBytes = 1 << 20
+
+func loadCertPool(path, settingName string, tr *core.Translator) (*x509.CertPool, error) {
+	trimmed := strings.TrimSpace(path)
+	if trimmed == "" {
+		return nil, nil
+	}
+	f, err := os.Open(trimmed)
+	if err != nil {
+		return nil, &core.ConnectorError{Code: core.CodeAuthRequired, Reason: tr.T("msg.imap_auth.ca_cert_unreadable", core.StringParam("setting", settingName))}
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > maxCACertBytes {
+		return nil, &core.ConnectorError{Code: core.CodeAuthRequired, Reason: tr.T("msg.imap_auth.ca_cert_unreadable", core.StringParam("setting", settingName))}
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxCACertBytes+1))
+	if err != nil || len(data) > maxCACertBytes {
+		return nil, &core.ConnectorError{Code: core.CodeAuthRequired, Reason: tr.T("msg.imap_auth.ca_cert_unreadable", core.StringParam("setting", settingName))}
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(data) {
+		return nil, &core.ConnectorError{Code: core.CodeAuthRequired, Reason: tr.T("msg.imap_auth.ca_cert_invalid", core.StringParam("setting", settingName))}
+	}
+	return pool, nil
+}
+
+func loadCACerts(imapPath, smtpPath string, tr *core.Translator) (*x509.CertPool, *x509.CertPool, error) {
+	imapRootCAs, err := loadCertPool(imapPath, "IMAP_CA_CERT", tr)
+	if err != nil {
+		return nil, nil, err
+	}
+	var smtpRootCAs *x509.CertPool
+	if smtpPath == "" || smtpPath == imapPath {
+		smtpRootCAs = imapRootCAs
+	} else {
+		smtpRootCAs, err = loadCertPool(smtpPath, "SMTP_CA_CERT", tr)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	return imapRootCAs, smtpRootCAs, nil
+}
+
+func resolveTLSConfig(host string, rootCAs *x509.CertPool, tlsFn TLSConfigFunc) *tls.Config {
+	var cfg *tls.Config
+	if tlsFn != nil {
+		cfg = tlsFn(host)
+	}
+	if cfg == nil {
+		cfg = defaultTLSConfig(host)
+	} else {
+		cfg = cfg.Clone()
+	}
+	if cfg.MinVersion < tls.VersionTLS12 {
+		cfg.MinVersion = tls.VersionTLS12
+	}
+	if cfg.ServerName == "" {
+		cfg.ServerName = host
+	}
+	if rootCAs != nil && cfg.RootCAs == nil {
+		cfg.RootCAs = rootCAs
+	}
+	return cfg
+}
+
 func defaultDialer(ctx context.Context, network, address string) (net.Conn, error) {
 	dialer := &net.Dialer{Timeout: connectTimeout, KeepAlive: keepAliveInterval}
 	return dialer.DialContext(ctx, network, address)
@@ -150,6 +219,8 @@ type config struct {
 	sendMode    string
 	authServID  string // the authserv-id of the owner's provider (IMAP_AUTHSERV_ID), "" when none is named
 	passSecrets core.SecretMap
+	imapRootCAs *x509.CertPool
+	smtpRootCAs *x509.CertPool
 }
 
 func (c config) imapPassword() string {
@@ -269,6 +340,14 @@ func loadConfig(secrets core.SecretStore, tr *core.Translator) (config, error) {
 	// Empty: the first authentication result is read, whatever server wrote it.
 	authServID := strings.ToLower(strings.TrimSpace(get(AuthServIDSetting)))
 
+	imapCACert := strings.TrimSpace(get("IMAP_CA_CERT"))
+	smtpCACert := strings.TrimSpace(get("SMTP_CA_CERT"))
+
+	imapRootCAs, smtpRootCAs, err := loadCACerts(imapCACert, smtpCACert, tr)
+	if err != nil {
+		return config{}, err
+	}
+
 	return config{
 		imapHost:    imapHost,
 		imapPort:    imapPort,
@@ -285,5 +364,7 @@ func loadConfig(secrets core.SecretStore, tr *core.Translator) (config, error) {
 		sendMode:    sendMode,
 		authServID:  authServID,
 		passSecrets: core.NewSecretMap(map[string]string{"IMAP_PASSWORD": imapPass, "SMTP_PASSWORD": smtpPass}),
+		imapRootCAs: imapRootCAs,
+		smtpRootCAs: smtpRootCAs,
 	}, nil
 }

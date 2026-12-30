@@ -71,7 +71,7 @@ var ConnectorCatalog = []ConnectorDescriptor{
 			"IMAP_HOST", "IMAP_PORT", "IMAP_USER", "IMAP_PASSWORD", "IMAP_SSL",
 			"IMAP_FOLDER", "IMAP_DRAFTS_FOLDER", "IMAP_SENT_FOLDER",
 			"SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "SMTP_SSL",
-			"FROM_EMAIL", "IMAP_AUTHSERV_ID", "ENVOI",
+			"FROM_EMAIL", "IMAP_AUTHSERV_ID", "IMAP_CA_CERT", "SMTP_CA_CERT", "ENVOI",
 		},
 		SendClosedKey: "msg.imap_connecteur.draft_mode"},
 	{Name: "sms_gateway", Tools: sameTool("sms_gateway"), Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 1600, Label: "SMS gateway", State: StateSMS, Chats: true, ChatPrefix: "sms", InVault: true,

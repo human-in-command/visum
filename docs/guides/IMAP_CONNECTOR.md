@@ -70,6 +70,8 @@ Optional keys (one `KEY=VALUE` per line, no comment on the line: everything afte
 | `SMTP_PORT` | `465` | |
 | `FROM_EMAIL` | `IMAP_USER` | |
 | `IMAP_AUTHSERV_ID` | empty | the server that stamps your provider's mail; without it DMARC reads `absent`: see [Naming the server that checks DMARC](#naming-the-server-that-checks-dmarc) |
+| `IMAP_CA_CERT` | empty | path to a PEM file holding a trusted CA certificate for IMAP TLS (and SMTP when `SMTP_CA_CERT` is empty) |
+| `SMTP_CA_CERT` | empty | path to a PEM file holding a trusted CA certificate for SMTP TLS; falls back to `IMAP_CA_CERT` |
 | `ENVOI` | `brouillon` | `brouillon` (safe default) or `direct` (only on explicit owner instruction) |
 
 Running `--settings` again changes only the keys you type; an empty value (`ENVOI=`) removes a key. Unknown keys are refused.
@@ -85,8 +87,18 @@ Running `--settings` again changes only the keys you type; an empty value (`ENVO
 | **Fastmail** | `imap.fastmail.com` / `1` / `993` | `smtp.fastmail.com` / `1` / `465` | Use an App Password (`Settings → Privacy & Security`) |
 | **iCloud Mail** | `imap.mail.me.com` / `1` / `993` | `smtp.mail.me.com` / `starttls` / `587` | App-specific password required; `IMAP_SENT_FOLDER=Sent Messages` |
 | **Infomaniak** | `mail.infomaniak.com` / `1` / `993` | `mail.infomaniak.com` / `1` / `465` | `IMAP_SENT_FOLDER=Sent` |
-| **Proton Mail Bridge** | `127.0.0.1` / `starttls` / `1143` | `127.0.0.1` / `starttls` / `1025` | Local bridge password & port from Proton Bridge |
+| **Proton Mail Bridge** | `127.0.0.1` / `starttls` / `1143` | `127.0.0.1` / `starttls` / `1025` | Local bridge password & port from Proton Bridge; a paid Proton subscription is required |
 | **Self-hosted (Dovecot/Postfix)** | `mail.yourdomain.org` / `1` / `993` | `mail.yourdomain.org` / `starttls` / `587` | Standard TLS certificate validation |
+
+### Custom TLS CA certificate (Proton Mail Bridge and private CAs)
+
+Proton Mail Bridge serves its own TLS certificate, signed by a CA that is not in the system trust store. To connect, export the Bridge certificate ("Export TLS certificates" in Bridge's advanced settings) and store its path:
+
+```ini
+IMAP_CA_CERT=/path/to/proton-bridge-ca.pem
+```
+
+`SMTP_CA_CERT` is optional: when empty, `IMAP_CA_CERT` is reused for SMTP too. Set it only when IMAP and SMTP use different certificates. A paid Proton subscription is required to use Bridge. Proton Mail Bridge has not been verified against a live Bridge instance yet.
 
 ### Naming the server that checks DMARC
 

@@ -70,6 +70,8 @@ Clés facultatives (une ligne `CLE=VALEUR` chacune, sans commentaire sur la lign
 | `SMTP_PORT` | `465` | |
 | `FROM_EMAIL` | `IMAP_USER` | |
 | `IMAP_AUTHSERV_ID` | vide | le serveur qui tamponne le courriel de votre fournisseur ; sans lui, DMARC vaut `absent` : voir [Nommer le serveur qui contrôle DMARC](#nommer-le-serveur-qui-contrôle-dmarc) |
+| `IMAP_CA_CERT` | vide | chemin d'un fichier PEM contenant un certificat CA de confiance pour TLS IMAP (et SMTP si `SMTP_CA_CERT` est vide) |
+| `SMTP_CA_CERT` | vide | chemin d'un fichier PEM contenant un certificat CA de confiance pour TLS SMTP ; repli sur `IMAP_CA_CERT` |
 | `ENVOI` | `brouillon` | `brouillon` (défaut sûr) ou `direct` (uniquement sur ordre explicite) |
 
 Relancer `--settings` ne change que les clés saisies ; une valeur vide (`ENVOI=`) retire la clé. Une clé inconnue est refusée.
@@ -85,8 +87,18 @@ Relancer `--settings` ne change que les clés saisies ; une valeur vide (`ENVOI=
 | **Fastmail** | `imap.fastmail.com` / `1` / `993` | `smtp.fastmail.com` / `1` / `465` | Créer un mot de passe d'application (`Settings → Privacy & Security`) |
 | **iCloud Mail** | `imap.mail.me.com` / `1` / `993` | `smtp.mail.me.com` / `starttls` / `587` | Mot de passe d'application requis ; `IMAP_SENT_FOLDER=Sent Messages` |
 | **Infomaniak** | `mail.infomaniak.com` / `1` / `993` | `mail.infomaniak.com` / `1` / `465` | `IMAP_SENT_FOLDER=Sent` |
-| **Proton Mail Bridge** | `127.0.0.1` / `starttls` / `1143` | `127.0.0.1` / `starttls` / `1025` | Mot de passe et ports locaux fournis par Proton Bridge |
+| **Proton Mail Bridge** | `127.0.0.1` / `starttls` / `1143` | `127.0.0.1` / `starttls` / `1025` | Mot de passe et ports locaux fournis par Proton Bridge ; un abonnement Proton payant est requis |
 | **Auto-hébergé (Dovecot/Postfix)** | `mail.votredomaine.org` / `1` / `993` | `mail.votredomaine.org` / `starttls` / `587` | Certificat TLS validé de façon standard |
+
+### Certificat CA TLS personnalisé (Proton Mail Bridge et CA privées)
+
+Proton Mail Bridge sert son propre certificat TLS, signé par une CA absente du magasin de confiance système. Pour s'y connecter, exporter le certificat de Bridge (« Export TLS certificates » dans les réglages avancés de Bridge) puis stocker son chemin :
+
+```ini
+IMAP_CA_CERT=/chemin/vers/proton-bridge-ca.pem
+```
+
+`SMTP_CA_CERT` est facultatif : vide, `IMAP_CA_CERT` est réutilisé pour SMTP. Ne le renseigner que si IMAP et SMTP utilisent des certificats différents. Un abonnement Proton payant est requis pour utiliser Bridge. Proton Mail Bridge n'a pas encore été vérifié contre une instance Bridge réelle.
 
 ### Nommer le serveur qui contrôle DMARC
 

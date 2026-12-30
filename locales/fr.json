@@ -1498,6 +1498,8 @@
   "msg.connecteurs.write_wrong_channel": "écriture refusée : l'autorisation vaut pour un autre canal",
   "msg.embeddings.not_installed": "recherche non installée : `{prog} search install`",
   "msg.embeddings.not_installed_missing": "recherche non installée : `{prog} search install` (manque : {missing})",
+  "msg.imap_auth.ca_cert_invalid": "le fichier de certificat CA ne contient aucun certificat PEM valide pour {setting}",
+  "msg.imap_auth.ca_cert_unreadable": "fichier de certificat CA illisible pour {setting} : vérifier le chemin",
   "msg.imap_auth.env_file_missing": "réglages IMAP/SMTP absents : lancer `{prog} connection --settings` avec IMAP_HOST, IMAP_USER, IMAP_PASSWORD, SMTP_HOST",
   "msg.imap_auth.invalid_port": "port IMAP/SMTP invalide dans les réglages : relancer `{prog} connection --settings`",
   "msg.imap_auth.required_settings": "IMAP_HOST, IMAP_USER et IMAP_PASSWORD sont obligatoires : lancer `{prog} connection --settings`",

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -59,7 +60,7 @@ func (c *imapClient) nextTag() string {
 	return fmt.Sprintf("A%04d", c.tagSeq)
 }
 
-func dialAndWrapTLS(ctx context.Context, host string, port int, mode tlsMode, timeout time.Duration, dial DialFunc, tlsFn TLSConfigFunc) (net.Conn, bool, error) {
+func dialAndWrapTLS(ctx context.Context, host string, port int, mode tlsMode, timeout time.Duration, dial DialFunc, tlsFn TLSConfigFunc, rootCAs *x509.CertPool) (net.Conn, bool, error) {
 	addr := net.JoinHostPort(host, strconv.Itoa(port))
 	conn, err := dial(ctx, "tcp", addr)
 	if err != nil {
@@ -68,7 +69,7 @@ func dialAndWrapTLS(ctx context.Context, host string, port int, mode tlsMode, ti
 	if mode != tlsModeImplicit {
 		return conn, false, nil
 	}
-	tlsConn, err := upgradeTLS(ctx, conn, host, timeout, tlsFn)
+	tlsConn, err := upgradeTLS(ctx, conn, host, timeout, tlsFn, rootCAs)
 	if err != nil {
 		_ = conn.Close()
 		return nil, false, err
@@ -76,19 +77,8 @@ func dialAndWrapTLS(ctx context.Context, host string, port int, mode tlsMode, ti
 	return tlsConn, true, nil
 }
 
-func upgradeTLS(ctx context.Context, conn net.Conn, host string, timeout time.Duration, tlsFn TLSConfigFunc) (*tls.Conn, error) {
-	cfg := tlsFn(host)
-	if cfg == nil {
-		cfg = defaultTLSConfig(host)
-	} else {
-		cfg = cfg.Clone()
-		if cfg.MinVersion == 0 {
-			cfg.MinVersion = tls.VersionTLS12
-		}
-		if cfg.ServerName == "" {
-			cfg.ServerName = host
-		}
-	}
+func upgradeTLS(ctx context.Context, conn net.Conn, host string, timeout time.Duration, tlsFn TLSConfigFunc, rootCAs *x509.CertPool) (*tls.Conn, error) {
+	cfg := resolveTLSConfig(host, rootCAs, tlsFn)
 	hsLimit := handshakeTimeout
 	if timeout > 0 && timeout < hsLimit {
 		hsLimit = timeout
@@ -144,7 +134,7 @@ func classifyNetworkError(ctx context.Context, err error, writeUncertain bool) *
 
 func openIMAP(ctx context.Context, cfg config, opts adapterOptions, tr *core.Translator) (*imapClient, error) {
 	opts.stats.countIMAP()
-	conn, _, err := dialAndWrapTLS(ctx, cfg.imapHost, cfg.imapPort, cfg.imapTLS, opts.timeout, opts.dial, opts.tlsConfig)
+	conn, _, err := dialAndWrapTLS(ctx, cfg.imapHost, cfg.imapPort, cfg.imapTLS, opts.timeout, opts.dial, opts.tlsConfig, cfg.imapRootCAs)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +167,7 @@ func openIMAP(ctx context.Context, cfg config, opts adapterOptions, tr *core.Tra
 			client.close()
 			return nil, err
 		}
-		tlsConn, err := upgradeTLS(ctx, client.conn, cfg.imapHost, opts.timeout, opts.tlsConfig)
+		tlsConn, err := upgradeTLS(ctx, client.conn, cfg.imapHost, opts.timeout, opts.tlsConfig, cfg.imapRootCAs)
 		if err != nil {
 			client.close()
 			return nil, err

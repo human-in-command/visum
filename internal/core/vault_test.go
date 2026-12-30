@@ -38,6 +38,10 @@ func TestVaultListsAndAppKeys(t *testing.T) {
 	if AllowedAppKeys("demo") != nil {
 		t.Fatal("demo has no storable app keys")
 	}
+	imapKeys := AllowedAppKeys("imap")
+	if !containsString(imapKeys, "IMAP_CA_CERT") || !containsString(imapKeys, "SMTP_CA_CERT") {
+		t.Fatalf("imap keys missing CA cert keys: %v", imapKeys)
+	}
 }
 
 func TestValidateAppSettings(t *testing.T) {

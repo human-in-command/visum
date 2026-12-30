@@ -2,7 +2,6 @@ package imap
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
 	"net"
 	"net/smtp"
@@ -94,7 +93,7 @@ func openSMTP(ctx context.Context, cfg config, opts adapterOptions, tr *core.Tra
 	}
 	var conn net.Conn = &boundedConn{Conn: rawConn, ctx: ctx, timeout: opts.timeout}
 	if cfg.smtpTLS == tlsModeImplicit {
-		tlsConn, tlsErr := upgradeTLS(ctx, conn, cfg.smtpHost, opts.timeout, opts.tlsConfig)
+		tlsConn, tlsErr := upgradeTLS(ctx, conn, cfg.smtpHost, opts.timeout, opts.tlsConfig, cfg.smtpRootCAs)
 		if tlsErr != nil {
 			cleanup()
 			return nil, func() {}, tlsErr
@@ -112,18 +111,7 @@ func openSMTP(ctx context.Context, cfg config, opts adapterOptions, tr *core.Tra
 			stopCancel()
 			return nil, func() {}, &core.ConnectorError{Code: core.CodeExternal, Reason: "SMTP server does not support STARTTLS"}
 		}
-		tlsCfg := opts.tlsConfig(cfg.smtpHost)
-		if tlsCfg == nil {
-			tlsCfg = defaultTLSConfig(cfg.smtpHost)
-		} else {
-			tlsCfg = tlsCfg.Clone()
-			if tlsCfg.MinVersion == 0 {
-				tlsCfg.MinVersion = tls.VersionTLS12
-			}
-			if tlsCfg.ServerName == "" {
-				tlsCfg.ServerName = cfg.smtpHost
-			}
-		}
+		tlsCfg := resolveTLSConfig(cfg.smtpHost, cfg.smtpRootCAs, opts.tlsConfig)
 		if err := client.StartTLS(tlsCfg); err != nil {
 			_ = client.Close()
 			stopCancel()
