@@ -2,16 +2,18 @@
 """form_check.py: the rules on form that CI would refuse, checked on a branch before it is pushed (git `pre-push`
 hook, after the leak gate).
 
-    python3 tools/form_check.py          # by hand: what the branch changes since origin/main
-                                         # the hook gives the pushed refs on stdin
+    python3 tools/form_check.py                      # the hook gives the pushed refs on stdin
+    python3 tools/form_check.py --base origin/main   # by hand: what the branch changes since that ref,
+                                                     # stdin is not read
 
-Three rules, on what changed since origin/main only: the function limits of .github/golangci-limits.yml
-(golangci-lint --new-from-rev, on the changed packages), the file length ceiling and the ban on `os` in
-internal/core (both of internal/architecture_test.go). No build of the whole project, no test. CI stays the
-reference: whatever this check cannot run, it says in one line and lets the push go.
+Three rules, on what changed since the base (origin/main by default) only: the function limits of
+.github/golangci-limits.yml (golangci-lint --new-from-rev, on the changed packages), the file length ceiling and
+the ban on `os` in internal/core (both of internal/architecture_test.go). No build of the whole project, no test.
+CI stays the reference: whatever this check cannot run, it says in one line and lets the push go.
 
 Standard library only. Tested offline in tests/test_form_check.py.
 """
+import argparse
 import os
 import re
 import shutil
@@ -162,15 +164,15 @@ def pushes_head(root, refs_text):
     return False
 
 
-def check(root, refs_text, say, which=find_tool, run=subprocess.run):
+def check(root, refs_text, say, which=find_tool, run=subprocess.run, base_ref=BASE_REF):
     """0 when nothing is refused, 1 with each finding said."""
     if not pushes_head(root, refs_text):
         say("form check: the pushed ref is not the checked-out commit, not checked (CI checks it)")
         return 0
     try:
-        base = git(root, "merge-base", BASE_REF, "HEAD").strip()
+        base = git(root, "merge-base", base_ref, "HEAD").strip()
     except subprocess.CalledProcessError:
-        say("form check: no common commit with %s, not checked (git fetch origin)" % BASE_REF)
+        say("form check: no common commit with %s, not checked (git fetch origin)" % base_ref)
         return 0
     names = git(root, "diff", "--name-only", "--no-renames", "--diff-filter=d", "-z", base, "--", "*.go")
     changed = [p for p in names.split("\0") if p and not p.startswith("vendor/")]
@@ -189,14 +191,20 @@ def check(root, refs_text, say, which=find_tool, run=subprocess.run):
     return 1
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Check the form of what the branch changes.", allow_abbrev=False)
+    parser.add_argument("--base", metavar="REF",
+                        help="compare with REF instead of %s, without reading stdin" % BASE_REF)
+    args = parser.parse_args(argv)  # outside the try: a wrong option exits 2
+
     def say(text):
         print(text, file=sys.stderr)
 
     try:
-        refs_text = "" if sys.stdin.isatty() else sys.stdin.read()
+        by_hand = args.base is not None
+        refs_text = "" if by_hand or sys.stdin.isatty() else sys.stdin.read()
         root = git(".", "rev-parse", "--show-toplevel").strip()
-        return check(root, refs_text, say)
+        return check(root, refs_text, say, base_ref=args.base if by_hand else BASE_REF)
     except Exception as e:  # a check that breaks never holds a push: CI stays the reference
         say("form check: could not run, not checked (%s: %s)" % (type(e).__name__, e))
         return 0

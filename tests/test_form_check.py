@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -160,6 +161,62 @@ class TestCheck(unittest.TestCase):
             self.assertEqual(self.check(which=lambda _: "lint", run=run), 0)
             self.assertEqual(len(self.said), 1)
             self.assertIn(told, self.said[0])
+
+
+class TestCommandLine(unittest.TestCase):
+    """The script as a process. The long file sits in a module of its own, so golangci-lint never runs."""
+
+    setUp = TestCheck.setUp
+    tearDown = TestCheck.tearDown
+    git = TestCheck.git
+    write = TestCheck.write
+    commit = TestCheck.commit
+
+    def command(self, *args):
+        return [sys.executable, str(ROOT / "tools" / "form_check.py")] + list(args)
+
+    def add_long_file(self):
+        self.write("bridges/x/go.mod", "module x\n")
+        self.write("bridges/x/a.go", LONG)
+        return self.commit()
+
+    def run_script(self, *args, refs=""):
+        return subprocess.run(self.command(*args), cwd=self.root, input=refs, capture_output=True, text=True,
+                              timeout=30)
+
+    def test_base_replaces_origin_main(self):
+        head = self.add_long_file()
+        self.assertEqual(self.run_script("--base", self.base).returncode, 1)
+        done = self.run_script("--base", head)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+
+    def test_base_that_does_not_exist_is_named(self):
+        done = self.run_script("--base", "no-such-ref")
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("no common commit with no-such-ref", done.stderr)
+
+    def test_base_does_not_wait_for_stdin(self):
+        self.add_long_file()
+        with subprocess.Popen(self.command("--base", self.base), cwd=self.root, stdin=subprocess.PIPE,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as process:
+            try:
+                self.assertEqual(process.wait(timeout=30), 1)  # stdin is still open: no end of file was sent
+            finally:
+                process.kill()
+
+    def test_without_option_the_refs_of_stdin_are_read_against_origin_main(self):
+        head = self.add_long_file()
+        line = "refs/heads/x %s refs/heads/x %s\n"
+        self.assertEqual(self.run_script(refs=line % (head, "0" * 40)).returncode, 1)
+        done = self.run_script(refs=line % (self.base, "0" * 40))
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("not the checked-out commit", done.stderr)
+
+    def test_wrong_option_exits_2(self):
+        for args in (("--nope",), ("--base",), ("--bas", "HEAD")):
+            done = self.run_script(*args)
+            self.assertEqual(done.returncode, 2, args)
+            self.assertIn("usage:", done.stderr)
 
 
 @unittest.skipUnless(shutil.which("sh"), "no POSIX shell")
