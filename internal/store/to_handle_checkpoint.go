@@ -115,54 +115,11 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 	if opts.Schedule != nil {
 		extras.FirstCheckpoint = label == opts.Schedule.FirstCheckpoint()
 	}
-	var sinceChosen []TriagePair
-	var signaled map[int64]*SignaledWakeup
-	var dueRows []TriageRow
+	var reads checkpointReads
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		borne, first, err := d.checkpointBound(ctx, c, now, opts.Location)
-		if err != nil {
-			return err
-		}
-		extras.Since.SinceLocal = textValue(localPtr(borne, opts.Location))
-		chosen, signals, err := d.sinceChosenPairs(ctx, c, pairs, opts.Limit, borne, first)
-		if err != nil {
-			return err
-		}
-		sinceChosen, signaled = chosen, signals
-		if extras.Muted, err = d.mutedSince(ctx, c, pairs, borne, first); err != nil {
-			return err
-		}
-		agenda, err := shownTodayAgenda(ctx, c, now, opts.Location, opts.Space)
-		if err != nil {
-			return err
-		}
-		extras.TodayAgenda = agenda
-		reading, err := readingBlock(ctx, c, pairs, opts, label)
-		if err != nil {
-			return err
-		}
-		extras.Reading = reading
-		rows, err := dueTriageRows(ctx, c, d, opts)
-		if err != nil {
-			return err
-		}
-		dueRows = rows
-		proposed, err := d.proposedMandates(ctx, c)
-		if err != nil {
-			return err
-		}
-		extras.ProposedMandates = proposed
-		holders, err := cursorHoldersOnConn(ctx, c)
-		if err != nil {
-			return err
-		}
-		reports, err := autoReports(ctx, c, opts.Location, opts.Space,
-			func(rows []map[string]any) []map[string]any { return d.pathDeliveries(rows, holders) })
-		if err != nil {
-			return err
-		}
-		extras.AutoReports = reports
-		return nil
+		var err error
+		reads, err = d.readCheckpointBlocks(ctx, c, extras, pairs, opts, label, now)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the checkpoint blocks: %w", err)
@@ -174,37 +131,9 @@ func (d *DB) checkpointExtras(ctx context.Context, pairs []TriagePair, opts ToHa
 		}
 		extras.MorningPoint = &morning
 	}
-	summaryOpts := TriageSummaryOptions{
-		NowISO: opts.NowISO, DefaultMark: opts.DefaultMark, Location: opts.Location, Translator: opts.Translator,
-	}
-	sinceRows := make([]TriageRow, len(sinceChosen))
-	for i, pair := range sinceChosen {
-		sinceRows[i] = pair.Message
-	}
-	sinceSummaries, err := d.TriageSummaries(ctx, sinceRows, summaryOpts)
-	if err != nil {
+	if err := d.fillCheckpointSummaries(ctx, extras, reads, opts); err != nil {
 		return nil, err
 	}
-	extras.Since.Messages = []ArrivalEntry{}
-	for i, pair := range sinceChosen {
-		entry := ArrivalEntry{
-			Summary: sinceSummaries[i], State: pair.State.State,
-			Cause: pair.State.Cause, CoveredBy: pair.State.CoveredBy,
-		}
-		if signal, ok := signaled[pair.Message.ID]; ok && signal != nil {
-			entry.AlreadySignaled = true
-			entry.Signaled = signal
-			extras.Since.Already++
-		} else {
-			extras.Since.Never++
-		}
-		extras.Since.Messages = append(extras.Since.Messages, entry)
-	}
-	dues, err := d.TriageSummaries(ctx, dueRows, summaryOpts)
-	if err != nil {
-		return nil, err
-	}
-	extras.DueRetries = dues
 	paces, err := d.PaceList(ctx, opts.NowISO, opts.Location)
 	if err != nil {
 		return nil, err

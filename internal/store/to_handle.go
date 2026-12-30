@@ -343,96 +343,17 @@ func (d *DB) toHandleMessages(ctx context.Context, opts ToHandleOptions, label s
 	for _, state := range core.TriageVisibleStates {
 		result.Total += result.States[state]
 	}
-	limit := opts.Limit
-	if limit <= 0 {
-		limit = 50
-	}
-	summarize := func(wanted []string) ([]TriageSummaryWithState, error) {
-		chosen := []TriagePair{}
-		for _, pair := range pairs {
-			if containsString(wanted, pair.State.State) {
-				chosen = append(chosen, pair)
-			}
-		}
-		sortTriageByUrgency(chosen)
-		if len(chosen) > limit {
-			chosen = chosen[:limit]
-		}
-		rows := make([]TriageRow, len(chosen))
-		for i, pair := range chosen {
-			rows[i] = pair.Message
-		}
-		summaries, err := d.TriageSummaries(ctx, rows, TriageSummaryOptions{
-			NowISO: opts.NowISO, DefaultMark: opts.DefaultMark,
-			Location: opts.Location, Translator: opts.Translator,
-		})
-		if err != nil {
-			return nil, err
-		}
-		out := make([]TriageSummaryWithState, 0, len(chosen))
-		for i, pair := range chosen {
-			out = append(out, TriageSummaryWithState{
-				Summary: summaries[i], State: pair.State.State,
-				Cause: pair.State.Cause, CoveredBy: pair.State.CoveredBy,
-			})
-		}
-		return out, nil
-	}
-	if result.Messages, err = summarize(core.TriageVisibleStates); err != nil {
+	if err := d.fillMessageLists(ctx, &result, pairs, opts); err != nil {
 		return ToHandleMessagesResult{}, err
 	}
-	if result.Confirm, err = summarize([]string{core.StateToConfirm}); err != nil {
-		return ToHandleMessagesResult{}, err
-	}
-	if result.ToRead, err = summarize([]string{core.StateToRead}); err != nil {
-		return ToHandleMessagesResult{}, err
-	}
-	if opts.All {
-		if result.Informational, err = summarize([]string{core.StateInformational}); err != nil {
-			return ToHandleMessagesResult{}, err
-		}
-		if result.Handled, err = summarize([]string{core.StateHandledByOwner, core.StateHandledAuto}); err != nil {
-			return ToHandleMessagesResult{}, err
-		}
-	}
-	isPremier := label != "" && opts.Schedule != nil && label == opts.Schedule.FirstCheckpoint()
-	err = d.readConn(ctx, func(c *sql.Conn) error {
-		suites, err := suitesVue(ctx, c, opts.NowISO, opts.Location, ruleTranslator(opts.Translator), opts.Space)
-		if err != nil {
-			return err
-		}
-		result.Suites = suites
-		deferred, err := deferredQualifications(ctx, c, opts.Translator)
-		if err != nil {
-			return err
-		}
-		result.Deferred = deferred
-		if label == "" || isPremier {
-			closed, err := closedNoReplyVue(ctx, c, opts.NowISO, opts.Location, ruleTranslator(opts.Translator), opts.Space)
-			if err != nil {
-				return err
-			}
-			result.ClosedNoReply = closed
-		}
-		return nil
-	})
-	if err != nil {
+	if err := d.fillMessageSide(ctx, &result, opts, label); err != nil {
 		return ToHandleMessagesResult{}, err
 	}
 	block, warn := d.OnboardingBlockGuarded(ctx, opts.NowISO, opts.Location, opts.Translator)
 	result.Onboarding = block
 	result.OnboardingWarn = warn
 	if label != "" {
-		var channels map[int64]ChannelRow
-		err := d.readConn(ctx, func(c *sql.Conn) error {
-			var err error
-			channels, err = channelRows(ctx, c)
-			return err
-		})
-		if err != nil {
-			return ToHandleMessagesResult{}, err
-		}
-		extras, err := d.checkpointExtras(ctx, pairs, opts, label, channels)
+		extras, err := d.messagesCheckpointExtras(ctx, pairs, opts, label)
 		if err != nil {
 			return ToHandleMessagesResult{}, err
 		}
