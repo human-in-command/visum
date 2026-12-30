@@ -375,16 +375,7 @@ func (r *messageRun) checkMoved(connector core.ConnectorRead) (int, bool) {
 	return r.fail(core.NewRefusals(outcome.Refusals...)), true
 }
 
-// Unreadable members do not block the confirmation, as in Python; the stored context is updated all the same.
-func (r *messageRun) confirmMembers(connector core.ConnectorRead) (core.GroupMembersOutcome, bool, int, bool) {
-	ctx, tr := context.Background(), r.native.rt.tr
-	guarded, err := r.native.db.HasExactMembersGuard(ctx, r.source.Channel.ID)
-	if err != nil {
-		return core.GroupMembersOutcome{}, false, r.failStore(err), true
-	}
-	if !core.ShouldConfirmMembers(r.facts.Action, r.source.Channel.Type, r.source.Channel.Ref, true, guarded) {
-		return core.GroupMembersOutcome{}, false, 0, false
-	}
+func (r *messageRun) readChatMembers(ctx context.Context, connector core.ConnectorRead) ([]core.SourcePerson, error) {
 	var rawMembers []core.SourcePerson
 	var readErr error
 	if connector == nil {
@@ -406,6 +397,20 @@ func (r *messageRun) confirmMembers(connector core.ConnectorRead) (core.GroupMem
 	} else {
 		rawMembers, readErr = connector.ChatMembers(ctx, r.source.Channel.Ref)
 	}
+	return rawMembers, readErr
+}
+
+// Unreadable members do not block the confirmation, as in Python; the stored context is updated all the same.
+func (r *messageRun) confirmMembers(connector core.ConnectorRead) (core.GroupMembersOutcome, bool, int, bool) {
+	ctx, tr := context.Background(), r.native.rt.tr
+	guarded, err := r.native.db.HasExactMembersGuard(ctx, r.source.Channel.ID)
+	if err != nil {
+		return core.GroupMembersOutcome{}, false, r.failStore(err), true
+	}
+	if !core.ShouldConfirmMembers(r.facts.Action, r.source.Channel.Type, r.source.Channel.Ref, true, guarded) {
+		return core.GroupMembersOutcome{}, false, 0, false
+	}
+	rawMembers, readErr := r.readChatMembers(ctx, connector)
 	var labels []string
 	if readErr != nil {
 		var ext *core.ConnectorError

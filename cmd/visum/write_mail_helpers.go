@@ -16,37 +16,9 @@ import (
 func (r *mailWriteRun) checkMailMoved(ctx context.Context, conn core.ConnectorRead, channel *store.PreflightChannelFull,
 	pfRec *store.MailPreflightRecord, dryRun bool) ([]core.ShownMessage, []core.Refusal, error) {
 	tr := r.native.rt.tr
-	var split core.RereadSplit
-	state := core.RereadNotNeeded
-	sealed := false
-	if channel != nil {
-		var err error
-		// what is sealed is never read again, at the source either (#914)
-		if sealed, err = r.native.db.ChannelTargetSealed(ctx, channel.ID); err != nil {
-			return nil, nil, err
-		}
-	}
-	if channel != nil && !sealed && channel.Ref != core.NewMailChannelRef && channel.Type == core.ChannelMail {
-		since, err := core.RereadSince(pfRec.CreatedAt)
-		if err != nil {
-			return nil, nil, err
-		}
-		req := store.RereadRequest{Ref: channel.Ref, Since: since, OpenedAt: pfRec.CreatedAt, Seen: pfRec.SeenMessages}
-		read, supported, readErr := store.ReadConversationSource(ctx, conn, req)
-		switch {
-		case !supported:
-			r.warnings = append(r.warnings, tr.T("msg.services_preflight.reread_unsupported"))
-			state = core.RereadDone
-		case readErr != nil:
-			r.warnings = append(r.warnings, tr.T("msg.services_preflight.reread_failed",
-				core.StringParam("erreur", rereadFailureText(readErr))))
-			state = core.RereadFailed
-		default:
-			if split, err = r.native.db.SplitRereadMessages(ctx, read, req); err != nil {
-				return nil, nil, err
-			}
-			state = core.RereadDone
-		}
+	split, state, err := r.rereadMailSource(ctx, conn, channel, pfRec)
+	if err != nil {
+		return nil, nil, err
 	}
 	shownRefs := make([]string, 0, len(split.New)+len(split.Owner))
 	for _, m := range append(slices.Clone(split.New), split.Owner...) {
@@ -76,6 +48,44 @@ func (r *mailWriteRun) checkMailMoved(ctx context.Context, conn core.ConnectorRe
 		}
 	}
 	return outcome.Shown, outcome.Refusals, nil
+}
+
+func (r *mailWriteRun) rereadMailSource(ctx context.Context, conn core.ConnectorRead, channel *store.PreflightChannelFull,
+	pfRec *store.MailPreflightRecord) (core.RereadSplit, string, error) {
+	tr := r.native.rt.tr
+	var split core.RereadSplit
+	state := core.RereadNotNeeded
+	sealed := false
+	if channel != nil {
+		var err error
+		// what is sealed is never read again, at the source either (#914)
+		if sealed, err = r.native.db.ChannelTargetSealed(ctx, channel.ID); err != nil {
+			return split, state, err
+		}
+	}
+	if channel != nil && !sealed && channel.Ref != core.NewMailChannelRef && channel.Type == core.ChannelMail {
+		since, err := core.RereadSince(pfRec.CreatedAt)
+		if err != nil {
+			return split, state, err
+		}
+		req := store.RereadRequest{Ref: channel.Ref, Since: since, OpenedAt: pfRec.CreatedAt, Seen: pfRec.SeenMessages}
+		read, supported, readErr := store.ReadConversationSource(ctx, conn, req)
+		switch {
+		case !supported:
+			r.warnings = append(r.warnings, tr.T("msg.services_preflight.reread_unsupported"))
+			state = core.RereadDone
+		case readErr != nil:
+			r.warnings = append(r.warnings, tr.T("msg.services_preflight.reread_failed",
+				core.StringParam("erreur", rereadFailureText(readErr))))
+			state = core.RereadFailed
+		default:
+			if split, err = r.native.db.SplitRereadMessages(ctx, read, req); err != nil {
+				return split, state, err
+			}
+			state = core.RereadDone
+		}
+	}
+	return split, state, nil
 }
 
 func (r *mailWriteRun) localMailActivity(ctx context.Context, channel *store.PreflightChannelFull,

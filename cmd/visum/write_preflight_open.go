@@ -510,34 +510,13 @@ func (r *preflightOpenRun) validateDeclarationAndRecipients(ctx context.Context)
 }
 
 func (r *preflightOpenRun) resolveRecipients(ctx context.Context) ([]store.PreflightPersonRow, []int64, error) {
-	tr := r.native.rt.tr
-	var people []store.PreflightPersonRow
-	seen := map[int64]bool{}
+	resolve := r.declaredPeople
 	if r.mailPrep != nil {
-		for _, line := range r.mailLines {
-			if line.PersonID == nil || seen[*line.PersonID] {
-				continue
-			}
-			pe, err := r.native.db.PreflightPersonByID(ctx, *line.PersonID)
-			if err != nil {
-				return nil, nil, err
-			}
-			if pe != nil {
-				seen[pe.ID] = true
-				people = append(people, *pe)
-			}
-		}
-	} else {
-		for _, ref := range r.effectiveRecipients() {
-			pe, err := r.native.db.ResolvePersonExact(ctx, ref, tr)
-			if err != nil {
-				return nil, nil, err
-			}
-			if !seen[pe.ID] {
-				seen[pe.ID] = true
-				people = append(people, *pe)
-			}
-		}
+		resolve = r.mailLinePeople
+	}
+	people, err := resolve(ctx)
+	if err != nil {
+		return nil, nil, err
 	}
 	var pids []int64
 	for _, pe := range people {
@@ -551,4 +530,39 @@ func (r *preflightOpenRun) resolveRecipients(ctx context.Context) ([]store.Prefl
 		}
 	}
 	return people, pids, nil
+}
+
+func (r *preflightOpenRun) mailLinePeople(ctx context.Context) ([]store.PreflightPersonRow, error) {
+	var people []store.PreflightPersonRow
+	seen := map[int64]bool{}
+	for _, line := range r.mailLines {
+		if line.PersonID == nil || seen[*line.PersonID] {
+			continue
+		}
+		pe, err := r.native.db.PreflightPersonByID(ctx, *line.PersonID)
+		if err != nil {
+			return nil, err
+		}
+		if pe != nil {
+			seen[pe.ID] = true
+			people = append(people, *pe)
+		}
+	}
+	return people, nil
+}
+
+func (r *preflightOpenRun) declaredPeople(ctx context.Context) ([]store.PreflightPersonRow, error) {
+	var people []store.PreflightPersonRow
+	seen := map[int64]bool{}
+	for _, ref := range r.effectiveRecipients() {
+		pe, err := r.native.db.ResolvePersonExact(ctx, ref, r.native.rt.tr)
+		if err != nil {
+			return nil, err
+		}
+		if !seen[pe.ID] {
+			seen[pe.ID] = true
+			people = append(people, *pe)
+		}
+	}
+	return people, nil
 }

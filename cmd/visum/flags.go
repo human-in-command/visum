@@ -270,15 +270,7 @@ func readGroupVerb(rest []string, before globalOpts) groupVerb {
 				i++
 			}
 			applyGroupGlobal(&parsed.globals, token, value)
-			if token == "--as" || strings.HasPrefix(token, "--as=") {
-				candidate := value
-				if strings.HasPrefix(token, "--as=") {
-					candidate = strings.TrimPrefix(token, "--as=")
-				}
-				if _, ok := actorByEnglish[candidate]; !ok {
-					parsed.invalidAs = candidate
-				}
-			}
+			noteInvalidGroupActor(&parsed, token, value)
 			continue
 		}
 		if !afterDash && looksLikeOption(token) {
@@ -290,6 +282,19 @@ func readGroupVerb(rest []string, before globalOpts) groupVerb {
 		return parsed
 	}
 	return parsed
+}
+
+func noteInvalidGroupActor(parsed *groupVerb, token, value string) {
+	if token != "--as" && !strings.HasPrefix(token, "--as=") {
+		return
+	}
+	candidate := value
+	if strings.HasPrefix(token, "--as=") {
+		candidate = strings.TrimPrefix(token, "--as=")
+	}
+	if _, ok := actorByEnglish[candidate]; !ok {
+		parsed.invalidAs = candidate
+	}
 }
 
 func isGroupGlobal(token string) bool {
