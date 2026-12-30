@@ -400,41 +400,9 @@ func decodeFromDecoder(dec *json.Decoder) (Value, error) {
 	case json.Delim:
 		switch t {
 		case '{':
-			obj := NewOrderedObject()
-			for dec.More() {
-				keyToken, err := dec.Token()
-				if err != nil {
-					return Value{}, fmt.Errorf("output JSON: %w", err)
-				}
-				key, ok := keyToken.(string)
-				if !ok {
-					return Value{}, fmt.Errorf("output JSON: object key %v is not a string", keyToken)
-				}
-				fieldValue, err := decodeFromDecoder(dec)
-				if err != nil {
-					return Value{}, err
-				}
-				obj.Set(key, fieldValue)
-			}
-			if _, err := dec.Token(); err != nil {
-				return Value{}, fmt.Errorf("output JSON: %w", err)
-			}
-			return ObjectValue(obj), nil
+			return decodeOrderedObject(dec)
 		case '[':
-			var items []Value
-			for dec.More() {
-				item, err := decodeFromDecoder(dec)
-				if err != nil {
-					return Value{}, err
-				}
-				items = append(items, item)
-			}
-			if _, err := dec.Token(); err != nil {
-				return Value{}, fmt.Errorf("output JSON: %w", err)
-			}
-			return ListValue(items), nil
-		case '}', ']':
-			fallthrough
+			return decodeJSONArray(dec)
 		default:
 			return Value{}, fmt.Errorf("output JSON: unexpected delimiter %q", string(t))
 		}
@@ -445,19 +413,61 @@ func decodeFromDecoder(dec *json.Decoder) (Value, error) {
 	case nil:
 		return NullValue(), nil
 	case json.Number:
-		if i, err := t.Int64(); err == nil {
-			return IntValue(i), nil
-		}
-		f, err := t.Float64()
-		if err != nil {
-			return Value{}, fmt.Errorf("output JSON: number %q: %w", t.String(), err)
-		}
-		return FloatValue(f), nil
+		return decodeJSONNumber(t)
 	case float64:
 		return FloatValue(t), nil
 	default:
 		return Value{}, fmt.Errorf("output JSON: unexpected token %T", token)
 	}
+}
+
+func decodeOrderedObject(dec *json.Decoder) (Value, error) {
+	obj := NewOrderedObject()
+	for dec.More() {
+		keyToken, err := dec.Token()
+		if err != nil {
+			return Value{}, fmt.Errorf("output JSON: %w", err)
+		}
+		key, ok := keyToken.(string)
+		if !ok {
+			return Value{}, fmt.Errorf("output JSON: object key %v is not a string", keyToken)
+		}
+		fieldValue, err := decodeFromDecoder(dec)
+		if err != nil {
+			return Value{}, err
+		}
+		obj.Set(key, fieldValue)
+	}
+	if _, err := dec.Token(); err != nil {
+		return Value{}, fmt.Errorf("output JSON: %w", err)
+	}
+	return ObjectValue(obj), nil
+}
+
+func decodeJSONArray(dec *json.Decoder) (Value, error) {
+	var items []Value
+	for dec.More() {
+		item, err := decodeFromDecoder(dec)
+		if err != nil {
+			return Value{}, err
+		}
+		items = append(items, item)
+	}
+	if _, err := dec.Token(); err != nil {
+		return Value{}, fmt.Errorf("output JSON: %w", err)
+	}
+	return ListValue(items), nil
+}
+
+func decodeJSONNumber(t json.Number) (Value, error) {
+	if i, err := t.Int64(); err == nil {
+		return IntValue(i), nil
+	}
+	f, err := t.Float64()
+	if err != nil {
+		return Value{}, fmt.Errorf("output JSON: number %q: %w", t.String(), err)
+	}
+	return FloatValue(f), nil
 }
 
 // One space per level when indented, as Python's json.dumps(indent=1); no trailing newline.

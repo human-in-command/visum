@@ -579,3 +579,34 @@ func TestRenderTextLeavesJSONIntact(t *testing.T) {
 		t.Errorf("json changed: %q then %q", before, after)
 	}
 }
+
+func TestDecodeFromDecoderNestedAndEdges(t *testing.T) {
+	var v Value
+	raw := `{"z":{"second":1,"first":2.5},"a":[[1,true],[false,null]],"big":9223372036854775808}`
+	if err := v.UnmarshalJSON([]byte(raw)); err != nil {
+		t.Fatalf("decode nested: %v", err)
+	}
+	if got := v.Object.Keys(); !reflect.DeepEqual(got, []string{"z", "a", "big"}) {
+		t.Fatalf("top key order: %v", got)
+	}
+	inner := getField(t, v.Object, "z").Object
+	if got := inner.Keys(); !reflect.DeepEqual(got, []string{"second", "first"}) {
+		t.Fatalf("nested key order: %v", got)
+	}
+	if f := getField(t, inner, "first"); f.Kind != ValueFloat || f.Float != 2.5 {
+		t.Fatalf("nested float: %+v", f)
+	}
+	if b := getField(t, v.Object, "big"); b.Kind != ValueFloat {
+		t.Fatalf("overflow int should decode as float, got %s", b.Kind)
+	}
+	arr := getField(t, v.Object, "a").List
+	if len(arr) != 2 || len(arr[0].List) != 2 || !arr[1].List[1].Equal(NullValue()) {
+		t.Fatalf("unexpected nested array: %+v", arr)
+	}
+	for _, bad := range []string{`}`, `]`, `[1,`, `{"k":1`, `{1:2}`} {
+		var badVal Value
+		if err := badVal.UnmarshalJSON([]byte(bad)); err == nil {
+			t.Errorf("expected error for malformed JSON %q", bad)
+		}
+	}
+}
