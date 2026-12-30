@@ -3147,5 +3147,11 @@
   "msg.caldav.send_disabled": "direct CalDAV writing is disabled: only the owner enables it (`ENVOI=direct` via `{prog} connection --settings --connector caldav`)",
   "msg.caldav.settings_missing": "CalDAV settings missing ({cles}): configure them with `{prog} connection --settings --connector caldav`",
   "msg.caldav.unknown_answer": "unknown answer \"{answer}\"",
-  "msg.caldav.unsupported": "this operation is not supported by CalDAV"
+  "msg.caldav.unsupported": "this operation is not supported by CalDAV",
+  "msg.mattermost.call_send": "send Mattermost message to {target}",
+  "msg.mattermost.invalid_target": "invalid Mattermost target \"{target}\"",
+  "msg.mattermost.invalid_url": "invalid Mattermost URL: use https:// or a local/private network http:// address without embedded credentials",
+  "msg.mattermost.send_disabled": "direct Mattermost sending is disabled: only the owner enables it (`ENVOI=direct` via `{prog} connection --settings --connector mattermost`)",
+  "msg.mattermost.settings_missing": "Mattermost settings missing ({cles}): configure them with `{prog} connection --settings --connector mattermost`",
+  "msg.mattermost.unsupported": "this operation is not supported by Mattermost"
 }
