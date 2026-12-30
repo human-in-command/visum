@@ -51,13 +51,16 @@ func networkKind(ctx context.Context, err error) (kind string, neverConnected bo
 	if errors.As(err, &certificate) {
 		return kindCertificate, true
 	}
+	var operation *net.OpError
+	if errors.As(err, &operation) && (operation.Op == "dial" || operation.Op == "proxyconnect") {
+		if operation.Timeout() {
+			return kindTimeout, true
+		}
+		return kindRefused, true
+	}
 	var timeout net.Error
 	if errors.As(err, &timeout) && timeout.Timeout() {
 		return kindTimeout, false
-	}
-	var operation *net.OpError
-	if errors.As(err, &operation) && (operation.Op == "dial" || operation.Op == "proxyconnect") {
-		return kindRefused, true
 	}
 	return kindInterrupted, false
 }

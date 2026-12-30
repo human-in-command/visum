@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -123,6 +124,30 @@ type timeoutError struct{}
 func (timeoutError) Error() string   { return "i/o timeout" }
 func (timeoutError) Timeout() bool   { return true }
 func (timeoutError) Temporary() bool { return true }
+
+func TestATimeoutBeforeAnyConnectionIsNotAnUncertainWrite(t *testing.T) {
+	cases := []struct {
+		op, code  string
+		mayBeGone bool
+	}{
+		{"dial", core.CodeExternal, false},
+		{"proxyconnect", core.CodeExternal, false},
+		{"read", core.CodeWriteUncertain, true},
+	}
+	for _, c := range cases {
+		answer := reply{err: &net.OpError{Op: c.op, Net: "tcp", Err: os.ErrDeadlineExceeded}}
+		client, _ := testClient(t, &roundTrips{reply: answer}, RetryPolicy{})
+		_, err := client.Do(context.Background(), call(http.MethodPost))
+		var failure *core.ConnectorError
+		if !errors.As(err, &failure) || failure.Code != c.code || core.WriteMayHaveLeft(err) != c.mayBeGone {
+			t.Errorf("%s: got %v, want %s", c.op, err, c.code)
+			continue
+		}
+		if !strings.Contains(failure.Reason, kindTimeout) {
+			t.Errorf("%s: the reason does not name a timeout: %s", c.op, failure.Reason)
+		}
+	}
+}
 
 func TestAHiddenPathIsInNoError(t *testing.T) {
 	for name, answer := range map[string]reply{
