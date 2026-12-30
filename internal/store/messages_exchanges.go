@@ -226,88 +226,24 @@ func (d *DB) Exchanges(ctx context.Context, opts ExchangeOptions) (ExchangesResu
 	if err != nil {
 		return ExchangesResult{}, err
 	}
-	now := d.governanceNow(opts.Now)
-	var sinceISO *string
-	if opts.Since != nil && *opts.Since != "" {
-		bound, err := core.ExchangeSinceBound(*opts.Since, now, opts.Location)
-		if err != nil {
-			return ExchangesResult{}, err
-		}
-		sinceISO = &bound
-	}
-	var types []string
-	var channelIDs []int64
-	if opts.ChannelRef != nil && *opts.ChannelRef != "" {
-		types, channelIDs, err = d.ResolveExchangeChannel(ctx, *opts.ChannelRef)
-		if err != nil {
-			return ExchangesResult{}, err
-		}
-	}
-	filterIDs, err := d.exchangeFilterChannels(ctx, opts)
+	sinceISO, err := d.exchangeSince(opts)
 	if err != nil {
 		return ExchangesResult{}, err
 	}
-	if filterIDs != nil {
-		if channelIDs != nil {
-			keep := map[int64]bool{}
-			for _, id := range filterIDs {
-				keep[id] = true
-			}
-			intersected := []int64{}
-			for _, id := range channelIDs {
-				if keep[id] {
-					intersected = append(intersected, id)
-				}
-			}
-			channelIDs = intersected
-		} else if types == nil {
-			channelIDs = filterIDs
-		} else {
-			keep := map[int64]bool{}
-			for _, id := range filterIDs {
-				keep[id] = true
-			}
-			narrowed := []int64{}
-			err = d.readConn(ctx, func(c *sql.Conn) error {
-				rows, qerr := rowMap(ctx, c, "SELECT id FROM canal WHERE type=?", types[0])
-				if qerr != nil {
-					return qerr
-				}
-				for _, row := range rows {
-					if keep[mustInt(row, "id")] {
-						narrowed = append(narrowed, mustInt(row, "id"))
-					}
-				}
-				return nil
-			})
-			if err != nil {
-				return ExchangesResult{}, err
-			}
-			types = nil
-			channelIDs = narrowed
-		}
+	types, channelIDs, err := d.exchangeChannelScope(ctx, opts)
+	if err != nil {
+		return ExchangesResult{}, err
 	}
 	if opts.N != nil && *opts.N < 1 {
 		return ExchangesResult{}, ErrInvalidExchangeCount
 	}
 	count := core.ExchangeCount(opts.N, sinceISO != nil)
-	personID := mustInt(personRow, "id")
-	hidden, err := d.ReachHidesPerson(ctx, personID)
-	if err != nil {
-		return ExchangesResult{}, err
-	}
-	if hidden {
-		return ExchangesResult{}, ErrPersonNotFound
-	}
-	nature := rowString(personRow, "nature")
-	shownNature, err := d.shownNatureOf(ctx, personID, nature)
+	person, err := d.exchangePersonOf(ctx, personRow)
 	if err != nil {
 		return ExchangesResult{}, err
 	}
 	result := ExchangesResult{
-		Person: ExchangePerson{
-			ID: personID, Slug: rowString(personRow, "slug"), Name: rowString(personRow, "nom"), Nature: shownNature,
-		},
+		Person:         person,
 		Period:         ExchangePeriod{N: count, Channel: opts.ChannelRef},
 		Order:          "chronological, oldest first",
 		ResolutionNote: note,
@@ -316,30 +252,19 @@ func (d *DB) Exchanges(ctx context.Context, opts ExchangeOptions) (ExchangesResu
 	if sinceISO != nil {
 		result.Period.SinceLocal = localPtr(*sinceISO, opts.Location)
 	}
+	nature := rowString(personRow, "nature")
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		retained, err := exchangeSelection(ctx, c, personID, nature, opts.SpaceTarget, sinceISO, types, channelIDs)
+		retained, err := exchangeSelection(ctx, c, person.ID, nature, opts.SpaceTarget, sinceISO, types, channelIDs)
 		if err != nil {
 			return err
 		}
 		result.TotalFound = len(retained)
 		if types != nil || channelIDs != nil {
-			all, err := exchangeSelection(ctx, c, personID, nature, opts.SpaceTarget, sinceISO, nil, nil)
+			all, err := exchangeSelection(ctx, c, person.ID, nature, opts.SpaceTarget, sinceISO, nil, nil)
 			if err != nil {
 				return err
 			}
-			toPartial := func(list []core.ExchangeCandidate) []core.PartialMessage {
-				out := make([]core.PartialMessage, 0, len(list))
-				for _, m := range list {
-					out = append(out, core.PartialMessage{ID: m.ID, ReceivedAt: m.ReceivedAt, ChannelType: m.ChannelType})
-				}
-				return out
-			}
-			if hint, found := core.PartialReadingHint(toPartial(all), toPartial(retained)); found {
-				result.PartialReading = &PartialReadingLine{
-					MessageID: hint.ID, ChannelType: hint.ChannelType,
-					WhenLocal: localPtr(hint.ReceivedAt, opts.Location),
-				}
-			}
+			result.PartialReading = partialReadingLine(all, retained, opts.Location)
 		}
 		return d.fillExchangeEntries(ctx, c, &result, core.LastExchanges(retained, count), opts.Location)
 	})
@@ -348,6 +273,110 @@ func (d *DB) Exchanges(ctx context.Context, opts ExchangeOptions) (ExchangesResu
 	}
 	result.Returned = len(result.Exchanges)
 	return result, nil
+}
+
+func (d *DB) exchangeSince(opts ExchangeOptions) (*string, error) {
+	now := d.governanceNow(opts.Now)
+	if opts.Since == nil || *opts.Since == "" {
+		return nil, nil
+	}
+	bound, err := core.ExchangeSinceBound(*opts.Since, now, opts.Location)
+	if err != nil {
+		return nil, err
+	}
+	return &bound, nil
+}
+
+func (d *DB) exchangeChannelScope(ctx context.Context, opts ExchangeOptions) (types []string, channelIDs []int64, err error) {
+	if opts.ChannelRef != nil && *opts.ChannelRef != "" {
+		types, channelIDs, err = d.ResolveExchangeChannel(ctx, *opts.ChannelRef)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	filterIDs, err := d.exchangeFilterChannels(ctx, opts)
+	if err != nil {
+		return nil, nil, err
+	}
+	switch {
+	case filterIDs == nil:
+		return types, channelIDs, nil
+	case channelIDs != nil:
+		return types, keptChannels(channelIDs, filterIDs), nil
+	case types == nil:
+		return nil, filterIDs, nil
+	}
+	ofType, err := d.channelIDsOfType(ctx, types[0])
+	if err != nil {
+		return nil, nil, err
+	}
+	return nil, keptChannels(ofType, filterIDs), nil
+}
+
+func keptChannels(ids, filterIDs []int64) []int64 {
+	keep := map[int64]bool{}
+	for _, id := range filterIDs {
+		keep[id] = true
+	}
+	kept := []int64{}
+	for _, id := range ids {
+		if keep[id] {
+			kept = append(kept, id)
+		}
+	}
+	return kept
+}
+
+func (d *DB) channelIDsOfType(ctx context.Context, channelType string) ([]int64, error) {
+	var ids []int64
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		rows, qerr := rowMap(ctx, c, "SELECT id FROM canal WHERE type=?", channelType)
+		if qerr != nil {
+			return qerr
+		}
+		for _, row := range rows {
+			ids = append(ids, mustInt(row, "id"))
+		}
+		return nil
+	})
+	return ids, err
+}
+
+func (d *DB) exchangePersonOf(ctx context.Context, personRow map[string]any) (ExchangePerson, error) {
+	personID := mustInt(personRow, "id")
+	hidden, err := d.ReachHidesPerson(ctx, personID)
+	if err != nil {
+		return ExchangePerson{}, err
+	}
+	if hidden {
+		return ExchangePerson{}, ErrPersonNotFound
+	}
+	shownNature, err := d.shownNatureOf(ctx, personID, rowString(personRow, "nature"))
+	if err != nil {
+		return ExchangePerson{}, err
+	}
+	return ExchangePerson{
+		ID: personID, Slug: rowString(personRow, "slug"), Name: rowString(personRow, "nom"), Nature: shownNature,
+	}, nil
+}
+
+func partialReadingLine(all, retained []core.ExchangeCandidate, loc *time.Location) *PartialReadingLine {
+	hint, found := core.PartialReadingHint(partialMessages(all), partialMessages(retained))
+	if !found {
+		return nil
+	}
+	return &PartialReadingLine{
+		MessageID: hint.ID, ChannelType: hint.ChannelType,
+		WhenLocal: localPtr(hint.ReceivedAt, loc),
+	}
+}
+
+func partialMessages(list []core.ExchangeCandidate) []core.PartialMessage {
+	out := make([]core.PartialMessage, 0, len(list))
+	for _, m := range list {
+		out = append(out, core.PartialMessage{ID: m.ID, ReceivedAt: m.ReceivedAt, ChannelType: m.ChannelType})
+	}
+	return out
 }
 
 func (d *DB) fillExchangeEntries(ctx context.Context, c *sql.Conn, result *ExchangesResult, retained []core.ExchangeCandidate, loc *time.Location) error {

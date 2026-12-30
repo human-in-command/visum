@@ -6,7 +6,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"sort"
 	"time"
 
@@ -207,125 +206,8 @@ func (d *DB) PersonShow(ctx context.Context, ref string, loc *time.Location) (Pe
 			return err
 		}
 		result.ResolutionNote = note
-		pid := mustInt(person, "id")
-		profile := PersonProfile{
-			ID: pid, Slug: rowString(person, "slug"), Name: personNameOf(person),
-			Nature: rowString(person, "nature"), Category: textPtr(person, "categorie"),
-			IsOwner:  mustInt(person, "est_titulaire") != 0,
-			Archived: textPtr(person, "archive_le") != nil,
-			Aliases:  []string{}, Identities: []IdentityCardLine{}, CurrentFacts: []FactLine{},
-			Relations: []RelationLine{}, Topics: []PersonTopicLine{}, Notes: []PersonNoteLine{},
-			FactHistory: []FactLine{}, TrustHistory: []TrustLine{},
-		}
-		if target, ok := mapInt(person, "fusionnee_dans_id"); ok && target != 0 {
-			brief, err := oneRow(ctx, c, "SELECT id, slug, nom FROM personne WHERE id=?", target)
-			if err != nil {
-				return err
-			}
-			if brief != nil {
-				profile.MergedInto = &PersonBrief{ID: mustInt(brief, "id"), Slug: rowString(brief, "slug"), Name: personNameOf(brief)}
-			}
-		}
-		aliasRows, err := rowMap(ctx, c, "SELECT alias FROM personne_alias WHERE personne_id=? AND "+
-			d.shownElement(elementAlias, "id")+" ORDER BY id", pid)
+		profile, err := d.personProfileOnConn(ctx, c, person, loc)
 		if err != nil {
-			return err
-		}
-		for _, row := range aliasRows {
-			profile.Aliases = append(profile.Aliases, rowString(row, "alias"))
-		}
-		identityRows, err := rowMap(ctx, c,
-			"SELECT i.id, i.systeme, i.type, i.valeur, c.slug AS compte FROM identite i "+
-				"LEFT JOIN compte c ON c.id=i.compte_id WHERE i.personne_id=? AND i.valide_au IS NULL AND "+
-				d.shownElement(elementIdentity, "i.id")+" ORDER BY i.id", pid)
-		if err != nil {
-			return err
-		}
-		for _, row := range identityRows {
-			profile.Identities = append(profile.Identities, IdentityCardLine{
-				ID: mustInt(row, "id"), System: rowString(row, "systeme"), Account: textPtr(row, "compte"),
-				Type: rowString(row, "type"), Value: rowString(row, "valeur"),
-			})
-		}
-		factRows, err := rowMap(ctx, c, "SELECT * FROM fait_personne WHERE personne_id=? ORDER BY attribut, id", pid)
-		if err != nil {
-			return err
-		}
-		for _, row := range factRows {
-			line, err := factLine(ctx, c, row, loc)
-			if err != nil {
-				return err
-			}
-			if textPtr(row, "valide_au") == nil {
-				profile.CurrentFacts = append(profile.CurrentFacts, line)
-			} else {
-				profile.FactHistory = append(profile.FactHistory, line)
-			}
-		}
-		confRows, err := rowMap(ctx, c, "SELECT * FROM confiance WHERE personne_id=? ORDER BY id", pid)
-		if err != nil {
-			return err
-		}
-		for _, row := range confRows {
-			line, err := trustLine(ctx, c, row, loc)
-			if err != nil {
-				return err
-			}
-			if textPtr(row, "valide_au") == nil {
-				current := line
-				profile.Trust = &current
-			} else {
-				profile.TrustHistory = append(profile.TrustHistory, line)
-			}
-		}
-		// the card of a person in reach is whole (#771, Q1): a relation names the other person even out of reach
-		relationRows, err := rowMap(ctx, c,
-			"SELECT r.type, r.source, a.nom AS de_nom, b.nom AS vers_nom FROM relation r "+
-				"JOIN main.personne a ON a.id=r.de_personne_id JOIN main.personne b ON b.id=r.vers_personne_id "+
-				"WHERE (r.de_personne_id=? OR r.vers_personne_id=?) AND r.valide_au IS NULL AND "+
-				d.reachPersonCondition("a")+" AND "+d.reachPersonCondition("b"), pid, pid)
-		if err != nil {
-			return err
-		}
-		for _, row := range relationRows {
-			profile.Relations = append(profile.Relations, RelationLine{
-				FromName: rowString(row, "de_nom"), ToName: rowString(row, "vers_nom"),
-				Type: rowString(row, "type"), Source: rowString(row, "source"),
-			})
-		}
-		topicRows, err := rowMap(ctx, c,
-			"SELECT s.slug, s.libelle, ps.role FROM personne_sujet ps JOIN sujet s ON s.id=ps.sujet_id "+
-				"WHERE ps.personne_id=? AND ps.valide_au IS NULL AND "+d.reachTopicListed("s")+" ORDER BY s.slug", pid)
-		if err != nil {
-			return err
-		}
-		for _, row := range topicRows {
-			profile.Topics = append(profile.Topics, PersonTopicLine{
-				Slug: rowString(row, "slug"), Caption: rowString(row, "libelle"), Role: textPtr(row, "role"),
-			})
-		}
-		noteRows, err := rowMap(ctx, c,
-			"SELECT * FROM note WHERE objet_table='personne' AND objet_id=? AND valide_au IS NULL AND "+
-				unsealedNoteCondition("note")+" ORDER BY id", pid)
-		if err != nil {
-			return err
-		}
-		for _, row := range noteRows {
-			profile.Notes = append(profile.Notes, PersonNoteLine{
-				ID: mustInt(row, "id"), Text: rowString(row, "texte"), Author: rowString(row, "auteur"),
-				From: localPtr(rowString(row, "valide_du"), loc),
-			})
-		}
-		last, err := oneRow(ctx, c, "SELECT le FROM v_derniere_interaction WHERE personne_id=?", pid)
-		if err != nil {
-			return err
-		}
-		if core.IsPersonSealed(rowString(person, "scelle_le")) {
-			profile.Seal = core.SealStateName(mustInt(person, "scelle_ecriture") != 0)
-		} else if last != nil {
-			profile.LastInteraction = localPtr(rowString(last, "le"), loc)
-		}
-		if err := d.cutCardOnConn(ctx, c, &profile); err != nil {
 			return err
 		}
 		result.Profile = profile
@@ -335,6 +217,60 @@ func (d *DB) PersonShow(ctx context.Context, ref string, loc *time.Location) (Pe
 		return PersonShowResult{}, err
 	}
 	return result, nil
+}
+
+func (d *DB) personProfileOnConn(ctx context.Context, c *sql.Conn, person map[string]any, loc *time.Location) (PersonProfile, error) {
+	profile := newPersonProfile(person)
+	if err := fillMergedInto(ctx, c, person, &profile); err != nil {
+		return PersonProfile{}, err
+	}
+	if err := d.fillAliases(ctx, c, &profile); err != nil {
+		return PersonProfile{}, err
+	}
+	if err := d.fillIdentities(ctx, c, &profile); err != nil {
+		return PersonProfile{}, err
+	}
+	if err := fillFacts(ctx, c, &profile, loc); err != nil {
+		return PersonProfile{}, err
+	}
+	if err := fillTrust(ctx, c, &profile, loc); err != nil {
+		return PersonProfile{}, err
+	}
+	if err := d.fillRelations(ctx, c, &profile); err != nil {
+		return PersonProfile{}, err
+	}
+	if err := d.fillTopics(ctx, c, &profile); err != nil {
+		return PersonProfile{}, err
+	}
+	if err := fillNotes(ctx, c, &profile, loc); err != nil {
+		return PersonProfile{}, err
+	}
+	if err := fillSealAndLastInteraction(ctx, c, person, &profile, loc); err != nil {
+		return PersonProfile{}, err
+	}
+	if err := d.cutCardOnConn(ctx, c, &profile); err != nil {
+		return PersonProfile{}, err
+	}
+	return profile, nil
+}
+
+func (d *DB) fillRelations(ctx context.Context, c *sql.Conn, profile *PersonProfile) error {
+	// the card of a person in reach is whole (#771, Q1): a relation names the other person even out of reach
+	relationRows, err := rowMap(ctx, c,
+		"SELECT r.type, r.source, a.nom AS de_nom, b.nom AS vers_nom FROM relation r "+
+			"JOIN main.personne a ON a.id=r.de_personne_id JOIN main.personne b ON b.id=r.vers_personne_id "+
+			"WHERE (r.de_personne_id=? OR r.vers_personne_id=?) AND r.valide_au IS NULL AND "+
+			d.reachPersonCondition("a")+" AND "+d.reachPersonCondition("b"), profile.ID, profile.ID)
+	if err != nil {
+		return err
+	}
+	for _, row := range relationRows {
+		profile.Relations = append(profile.Relations, RelationLine{
+			FromName: rowString(row, "de_nom"), ToName: rowString(row, "vers_nom"),
+			Type: rowString(row, "type"), Source: rowString(row, "source"),
+		})
+	}
+	return nil
 }
 
 // Nil attributes reads every fact, an empty non-nil list none.
@@ -352,69 +288,14 @@ func (d *DB) PersonHistoryMarkers(ctx context.Context, personIDs []int64, attrib
 	}
 	marks := placeHolders(len(ids))
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		confRows, err := rowMap(ctx, c,
-			fmt.Sprintf("SELECT id, personne_id, niveau, valide_au, remplace_id FROM confiance WHERE personne_id IN (%s) ORDER BY id DESC", marks), int64Args(ids)...)
+		if err := addTrustMarkers(ctx, c, out, marks, ids); err != nil {
+			return err
+		}
+		factRows, err := factVersionRows(ctx, c, marks, ids, attributes)
 		if err != nil {
 			return err
 		}
-		byPerson := map[int64][]map[string]any{}
-		for _, row := range confRows {
-			if pid, ok := mapInt(row, "personne_id"); ok {
-				byPerson[pid] = append(byPerson[pid], row)
-			}
-		}
-		for pid, rows := range byPerson {
-			current := currentVersionRow(rows)
-			if current == nil {
-				continue
-			}
-			if marker, ok := versionMarkerFor(current, rows, func(row map[string]any) string {
-				return core.TrustLevelEnglish(rowString(row, "niveau"))
-			}); ok {
-				out[pid] = map[string]string{"trust": marker}
-			}
-		}
-		var factRows []map[string]any
-		args := int64Args(ids)
-		if attributes == nil {
-			factRows, err = rowMap(ctx, c,
-				fmt.Sprintf("SELECT id, personne_id, attribut, valeur, valide_au, remplace_id FROM fait_personne WHERE personne_id IN (%s) ORDER BY id DESC", marks), args...)
-		} else if len(attributes) > 0 {
-			inArgs := append(append([]any{}, args...), stringArgs(attributes)...)
-			factRows, err = rowMap(ctx, c,
-				fmt.Sprintf("SELECT id, personne_id, attribut, valeur, valide_au, remplace_id FROM fait_personne WHERE personne_id IN (%s) AND attribut IN (%s) ORDER BY id DESC",
-					marks, placeHolders(len(attributes))), inArgs...)
-		}
-		if err != nil {
-			return err
-		}
-		factsByPerson := map[int64][]map[string]any{}
-		for _, row := range factRows {
-			if pid, ok := mapInt(row, "personne_id"); ok {
-				factsByPerson[pid] = append(factsByPerson[pid], row)
-			}
-		}
-		for pid, rows := range factsByPerson {
-			byID := versionRowsByID(rows, func(row map[string]any) string { return rowString(row, "valeur") })
-			currentByAttr := map[string]map[string]any{}
-			for _, row := range rows {
-				attr := rowString(row, "attribut")
-				if textPtr(row, "valide_au") == nil {
-					if _, seen := currentByAttr[attr]; !seen {
-						currentByAttr[attr] = row
-					}
-				}
-			}
-			for attr, current := range currentByAttr {
-				chain := core.ReplaceChain(mustInt(current, "id"), byID)
-				if marker, ok := core.VersionMarker(chain, core.MaxVersionValue); ok && mustInt(current, "remplace_id") != 0 {
-					if out[pid] == nil {
-						out[pid] = map[string]string{}
-					}
-					out[pid][core.FactAttributeEnglish(attr)] = marker
-				}
-			}
-		}
+		addFactMarkers(out, factRows)
 		return nil
 	})
 	if err != nil {
