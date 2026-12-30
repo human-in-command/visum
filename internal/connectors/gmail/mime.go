@@ -291,7 +291,7 @@ func writeAttachmentMIME(w *multipart.Writer, att core.OutgoingFile) error {
 
 func encodeMIMEFilename(name string) string {
 	cleaned := strings.ReplaceAll(strings.Map(noLineBreaks, name), `"`, "_")
-	return mime.QEncoding.Encode("utf-8", cleaned)
+	return strings.ReplaceAll(mime.QEncoding.Encode("utf-8", cleaned), `\`, `\\`)
 }
 
 func noLineBreaks(r rune) rune {

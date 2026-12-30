@@ -110,7 +110,7 @@ func writeAlternativeBody(w *multipart.Writer, plainText, htmlBody string) error
 
 func safeParamValue(name string) string {
 	cleaned := strings.ReplaceAll(sanitizeHeaderValue(name), `"`, "_")
-	return mime.QEncoding.Encode("utf-8", cleaned)
+	return strings.ReplaceAll(mime.QEncoding.Encode("utf-8", cleaned), `\`, `\\`)
 }
 
 func splitMIMEType(raw string) (string, string) {

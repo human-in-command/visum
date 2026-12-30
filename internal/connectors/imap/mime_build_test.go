@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -108,6 +109,9 @@ func TestSafeParamValue(t *testing.T) {
 		{"line breaks", "a\r\nb.txt", "a  b.txt"},
 		{"utf8", "é.txt", "=?utf-8?q?=C3=A9.txt?="},
 		{"control character", "a\x00b", "=?utf-8?q?a=00b?="},
+		{"backslash", `a\b.txt`, `a\\b.txt`},
+		{"trailing backslash", `trail\`, `trail\\`},
+		{"utf8 and backslash", `é\`, `=?utf-8?q?=C3=A9\\?=`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := safeParamValue(tc.in); got != tc.want {
@@ -532,5 +536,66 @@ func TestForwardCitationHTML(t *testing.T) {
 				t.Errorf("ForwardCitationHTML = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+var fileNameRoundTrips = []struct{ name, in, want string }{
+	{"ascii", "report.pdf", "report.pdf"},
+	{"spaces", "my report 2026.pdf", "my report 2026.pdf"},
+	{"quotes", `a"b".txt`, "a_b_.txt"},
+	{"line breaks", "a\r\nb.txt", "a  b.txt"},
+	{"utf8", "devis-été.pdf", "devis-été.pdf"},
+	{"control character", "a\x01b.txt", "a\x01b.txt"},
+	{"single backslash", `a\b.txt`, `a\b.txt`},
+	{"double backslash", `a\\b.txt`, `a\\b.txt`},
+	{"backslash before semicolon", `a\;b.txt`, `a\;b.txt`},
+	{"trailing backslash", `trail\`, `trail\`},
+	{"trailing double backslash", `trail\\`, `trail\\`},
+	{"backslash before quote", `a\"b.txt`, `a\_b.txt`},
+	{"utf8 and backslash", `é\a.txt`, `é\a.txt`},
+	{"utf8 and trailing backslash", `é\`, `é\`},
+	{"long utf8 and backslashes", strings.Repeat(`é\`, 40), strings.Repeat(`é\`, 40)},
+}
+
+func TestBuildMIMEFileNameRoundTrip(t *testing.T) {
+	for _, tc := range fileNameRoundTrips {
+		t.Run(tc.name, func(t *testing.T) {
+			in := sampleMIMEInput()
+			in.Files = []core.OutgoingFile{{Name: tc.in, Type: "text/plain", Content: []byte("x")}}
+			raw := mustBuildMIME(t, in)
+			header, body := mustReadMessage(t, raw)
+			parts := mustSplitParts(t, header.Get("Content-Type"), "multipart/mixed", body)
+			assertFileNameParam(t, parts[1].header.Get("Content-Type"), "name", tc.want)
+			assertFileNameParam(t, parts[1].header.Get("Content-Disposition"), "filename", tc.want)
+			assertVerifiedFileName(t, raw, in, tc.want)
+		})
+	}
+}
+
+func assertFileNameParam(t *testing.T, value, key, want string) {
+	t.Helper()
+	_, params, err := mime.ParseMediaType(value)
+	if err != nil {
+		t.Fatalf("ParseMediaType(%q): %v", value, err)
+	}
+	if got := wire.DecodeHeader(params[key]); got != want {
+		t.Errorf("%s of %q = %q, want %q", key, value, got, want)
+	}
+}
+
+func assertVerifiedFileName(t *testing.T, raw []byte, in BuildMIMEInput, want string) {
+	t.Helper()
+	tr, err := core.NewTranslator("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	recipients := core.MailRecipients{To: in.To, Cc: in.Cc, Bcc: in.Bcc}
+	expected := []core.MailFile{{Name: want, Size: 1}}
+	parsed, err := (&Adapter{tr: tr}).verifyMIMEBytes(raw, recipients, expected, in.Subject, true)
+	if err != nil {
+		t.Fatalf("verifyMIMEBytes: %v", err)
+	}
+	if !slices.Equal(parsed.Files, expected) {
+		t.Errorf("files = %+v, want %+v", parsed.Files, expected)
 	}
 }

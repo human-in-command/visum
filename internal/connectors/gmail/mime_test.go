@@ -485,3 +485,57 @@ func TestParseDraftMIMEMalformed(t *testing.T) {
 		t.Fatalf("truncated draft = %+v", got)
 	}
 }
+
+func TestOutgoingMIMEFileNameRoundTrip(t *testing.T) {
+	for _, tc := range []struct{ name, in, want string }{
+		{"ascii", "report.pdf", "report.pdf"},
+		{"spaces", "my report 2026.pdf", "my report 2026.pdf"},
+		{"quotes", `a"b".txt`, "a_b_.txt"},
+		{"line breaks", "a\r\nb.txt", "a  b.txt"},
+		{"utf8", "devis-été.pdf", "devis-été.pdf"},
+		{"control character", "a\x01b.txt", "a\x01b.txt"},
+		{"single backslash", `a\b.txt`, `a\b.txt`},
+		{"double backslash", `a\\b.txt`, `a\\b.txt`},
+		{"backslash before semicolon", `a\;b.txt`, `a\;b.txt`},
+		{"trailing backslash", `trail\`, `trail\`},
+		{"trailing double backslash", `trail\\`, `trail\\`},
+		{"backslash before quote", `a\"b.txt`, `a\_b.txt`},
+		{"utf8 and backslash", `é\a.txt`, `é\a.txt`},
+		{"utf8 and trailing backslash", `é\`, `é\`},
+		{"long utf8 and backslashes", strings.Repeat(`é\`, 40), strings.Repeat(`é\`, 40)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, raw := builtMessage(t, outgoingMIMEInput{
+				HTMLBody: `<img src="cid:logo">`,
+				Files: []core.OutgoingFile{
+					{Name: tc.in, Type: "text/plain", Content: []byte("x")},
+					{Name: tc.in, Type: "image/png", ContentID: "logo", Content: []byte("png")},
+				},
+			})
+			assertDraftFileNames(t, raw, tc.want)
+		})
+	}
+}
+
+func assertDraftFileNames(t *testing.T, raw []byte, want string) {
+	t.Helper()
+	got, err := parseDraftMIME(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got.Files, []core.MailFile{{Name: want, Size: 1}}) {
+		t.Errorf("files = %+v, want name %q", got.Files, want)
+	}
+	if !slices.Equal(got.Images, []core.MailFile{{Name: want, Size: 3, ContentID: "logo"}}) {
+		t.Errorf("images = %+v, want name %q", got.Images, want)
+	}
+	for _, line := range strings.Split(string(raw), "\r\n") {
+		key, value, ok := strings.Cut(line, ": ")
+		if !ok || !strings.Contains(value, "name=") {
+			continue
+		}
+		if _, _, err := mime.ParseMediaType(value); err != nil {
+			t.Errorf("%s: %q: %v", key, value, err)
+		}
+	}
+}
