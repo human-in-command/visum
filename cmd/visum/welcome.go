@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -501,10 +502,20 @@ func welcomeComplement(native nativeRead, tr *core.Translator) ([]string, string
 		return nil, ""
 	}
 	path = expandUser(path)
-	data, err := os.ReadFile(path)
-	if err != nil {
+	var data []byte
+	detail := ""
+	if filepath.IsAbs(path) {
+		var err error
+		data, err = os.ReadFile(path)
+		if err != nil {
+			detail = err.Error()
+		}
+	} else {
+		detail = "path must be absolute"
+	}
+	if detail != "" {
 		return nil, tr.T("msg.services_accueil.extra_file_unreadable",
-			core.StringParam("chemin", path), core.StringParam("detail", err.Error())) //nolint:misspell // message parameter names, shared with Python
+			core.StringParam("chemin", path), core.StringParam("detail", detail)) //nolint:misspell // message parameter names, shared with Python
 	}
 	lines := []string{}
 	for _, line := range strings.Split(string(data), "\n") {
