@@ -104,7 +104,7 @@ func (d *DB) MessageSender(ctx context.Context, id int64) (MessageSenderRow, err
 // The row is re-read inside the transaction; a value already set writes nothing.
 func (d *DB) MessageSenderSet(ctx context.Context, id int64, value, by string, paroleID int64) (bool, error) {
 	changed := false
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		fields, err := d.updateTracedOnConn(ctx, c, "message", id, by, paroleID,
 			Field{Name: "emetteur", Value: value}) //nolint:misspell // column name shared with Python
 		if err != nil {

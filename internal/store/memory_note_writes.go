@@ -70,7 +70,7 @@ type NoteAddResult struct {
 
 func (d *DB) NoteAdd(ctx context.Context, in NoteAddInput) (NoteAddResult, error) {
 	var out NoteAddResult
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, in.ParoleID, func(c *sql.Conn) error {
 		table, id, err := core.ParseScopeRef(in.On)
 		if err != nil {
 			return fmt.Errorf("%w: %s", ErrInvalidScope, in.On)
@@ -170,7 +170,7 @@ type NoteRemoveInput struct {
 
 // Nothing is deleted: the closing instant is valide_au.
 func (d *DB) NoteRemove(ctx context.Context, in NoteRemoveInput) error {
-	return d.tx(ctx, func(c *sql.Conn) error {
+	return d.txKeeping(ctx, in.ParoleID, func(c *sql.Conn) error {
 		if err := d.CloseVersionOnConn(ctx, c, "note", in.NoteID, in.Now); err != nil {
 			return err
 		}
@@ -217,7 +217,7 @@ func (d *DB) LogAdd(ctx context.Context, in LogAddInput) (LogAddResult, error) {
 		at = d.nowISO()
 	}
 	var out LogAddResult
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, in.ParoleID, func(c *sql.Conn) error {
 		id, err := d.insertTracedOnConn(ctx, c, "journal", in.By, 0, false,
 			Field{Name: "le", Value: at},
 			Field{Name: "type", Value: in.Type},

@@ -74,6 +74,7 @@ func (d *DB) AgendaDecisionWrite(ctx context.Context, in AgendaDecisionWriteInpu
 	if err != nil || out.Blocker != nil {
 		return out, err
 	}
+	d.KeepApproval(in.ApprovalID)
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		row, err := oneRow(ctx, c, "SELECT * FROM reunion_decision WHERE id=?", id)
 		if err != nil {
@@ -130,7 +131,7 @@ type AgendaLinkResult struct {
 
 func (d *DB) AgendaLinkWrite(ctx context.Context, in AgendaLinkInput) (AgendaLinkResult, error) {
 	var out AgendaLinkResult
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, in.ApprovalID, func(c *sql.Conn) error {
 		existing, err := oneRow(ctx, c, "SELECT * FROM agenda_lien WHERE bloc_evenement_id=? AND invitation_evenement_id=?",
 			in.Block.ID, in.Invitation.ID)
 		if err != nil {

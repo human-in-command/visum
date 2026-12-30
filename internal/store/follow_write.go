@@ -98,7 +98,7 @@ func (d *DB) FollowSet(ctx context.Context, target core.FollowTarget, level stri
 func (d *DB) FollowSetMany(ctx context.Context, targets []core.FollowTarget, level string, priority *int64,
 	keyID, paroleID int64, by, now string) (FollowSetResult, error) {
 	var out FollowSetResult
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		for _, target := range targets {
 			rule, ok := core.FollowConditionRuleOf(followRuleOfTarget(target, level))
 			if !ok {
@@ -139,7 +139,7 @@ func followRuleOfTarget(target core.FollowTarget, level string) core.FollowRule 
 func (d *DB) writeFollowRule(ctx context.Context, columns core.FollowTarget, rule core.FollowConditionRule,
 	keyID, paroleID int64, by, now string) (FollowSetResult, error) {
 	var out FollowSetResult
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		line, replaced, err := d.writeFollowRuleOn(ctx, c, columns, rule, keyID, paroleID, by, now)
 		if err != nil {
 			return err
@@ -253,7 +253,7 @@ func (d *DB) FollowRuleStatus(ctx context.Context, id int64) (bool, *string, err
 
 func (d *DB) FollowRemove(ctx context.Context, id int64, paroleID int64, by, now string) (FollowLine, error) {
 	var out FollowLine
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		if _, err := c.ExecContext(ctx, "UPDATE follow_rule SET valide_au=? WHERE id=?", now, id); err != nil {
 			return fmt.Errorf("close follow_rule #%d: %w", id, err)
 		}

@@ -1,5 +1,5 @@
 // A declared approval is recorded as given; a notes-chat or thread approval is verified, must be fresh and unused,
-// and is claimed for the write as it is verified; the claim is dropped when the command fails (#742).
+// and is claimed for the write as it is verified; a failure before that write commits drops the claim (#742).
 package main
 
 import (
@@ -33,7 +33,7 @@ func releaseApprovalClaims(native nativeRead) {
 	}
 }
 
-// A failed verb drops the approvals it claimed (#742).
+// A failed verb drops the approvals it claimed (#742), except those a committed write already kept.
 func runNativeVerb(native nativeRead, decl verbDecl, parsed *leafValues, wantJSON bool, stdout, stderr io.Writer) int {
 	if err := requireWriteTargets(context.Background(), native, decl.internal, parsed); err != nil {
 		return writeAppFailure(native, decl.internal, err, wantJSON, stdout, stderr)

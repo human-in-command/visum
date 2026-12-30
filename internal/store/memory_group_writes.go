@@ -108,7 +108,7 @@ type GroupMemberResult struct {
 
 func (d *DB) GroupMember(ctx context.Context, in GroupMemberInput) (GroupMemberResult, error) {
 	var out GroupMemberResult
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, in.ParoleID, func(c *sql.Conn) error {
 		group, err := ResolveGroupOnConn(ctx, c, in.GroupRef)
 		if err != nil {
 			return err

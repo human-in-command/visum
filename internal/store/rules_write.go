@@ -335,7 +335,7 @@ func (d *DB) MandateCreate(ctx context.Context, in MandateCreateInput) (int64, i
 	if in.Commitment {
 		commitment = 1
 	}
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, in.Approval.ID, func(c *sql.Conn) error {
 		var err error
 		if in.KeyID != nil {
 			if _, err = activeClientKeyOnConn(ctx, c, *in.KeyID); err != nil {
@@ -383,7 +383,7 @@ func (d *DB) MandateCreate(ctx context.Context, in MandateCreateInput) (int64, i
 func (d *DB) MandateDecide(ctx context.Context, id int64, allowedFrom []string, state, reason, by string,
 	approval MandateApproval, now string) (int64, error) {
 	var outside int64
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, approval.ID, func(c *sql.Conn) error {
 		current, err := mandateStateOnConn(ctx, c, id)
 		if err != nil {
 			return err
@@ -406,7 +406,7 @@ func (d *DB) MandateDecide(ctx context.Context, id int64, allowedFrom []string, 
 func (d *DB) MandateReview(ctx context.Context, id int64, reason, by string, approval MandateApproval,
 	now string) (int64, error) {
 	var outside int64
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, approval.ID, func(c *sql.Conn) error {
 		current, err := mandateStateOnConn(ctx, c, id)
 		if err != nil {
 			return err
@@ -495,7 +495,7 @@ func (d *DB) addTopicModelOnConn(ctx context.Context, c *sql.Conn, by string, ap
 func (d *DB) MandateAddTopics(ctx context.Context, id int64, topicIDs []int64, by string,
 	approval MandateApproval) (int64, error) {
 	var outside int64
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, approval.ID, func(c *sql.Conn) error {
 		current, err := mandateStateOnConn(ctx, c, id)
 		if err != nil {
 			return err

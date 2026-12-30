@@ -1,5 +1,5 @@
 // The owner's approval is single use (#742): claimed as it is verified, the claim dropped if the command
-// then fails. Whether it was already used reads every write it can back.
+// fails before the write it backs commits. Whether it was already used reads every write it can back.
 
 //nolint:misspell // the SQL names of the schema shared with Python are French, byte for byte
 package store
@@ -63,6 +63,14 @@ func (d *DB) ReleaseApproval(ctx context.Context, approvalID int64) error {
 }
 
 func (d *DB) KeepApproval(approvalID int64) { delete(d.callClaims, approvalID) }
+
+func (d *DB) txKeeping(ctx context.Context, approvalID int64, fn func(*sql.Conn) error) error {
+	if err := d.tx(ctx, fn); err != nil {
+		return err
+	}
+	d.KeepApproval(approvalID)
+	return nil
+}
 
 // Refuses an approval too old to be cited or already spent; writes nothing.
 func (d *DB) CheckCitedApproval(ctx context.Context, record ApprovalRecord, now string, tr *core.Translator) error {

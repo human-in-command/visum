@@ -213,7 +213,7 @@ func (d *DB) CaseState(ctx context.Context, in CaseStateInput) (CaseStateResult,
 	if in.DryRun {
 		return out, d.readConn(ctx, plan)
 	}
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, in.ParoleID, func(c *sql.Conn) error {
 		if err := plan(c); err != nil {
 			return err
 		}
@@ -328,7 +328,7 @@ func (d *DB) CaseUnlinkCheck(ctx context.Context, linkID int64) (LinkInfo, error
 // The link row is deleted for real; the history keeps its old value.
 func (d *DB) CaseUnlink(ctx context.Context, link LinkInfo, paroleID int64, by string) error {
 	before := fmt.Sprintf("%s:%s:%s", link.System, link.LinkType, link.Value)
-	return d.tx(ctx, func(c *sql.Conn) error {
+	return d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		if _, err := c.ExecContext(ctx, "DELETE FROM lien WHERE id=?", link.ID); err != nil {
 			return fmt.Errorf("delete the link #%d: %w", link.ID, err)
 		}

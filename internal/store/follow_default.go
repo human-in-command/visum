@@ -64,7 +64,7 @@ type followFieldChange struct {
 func (d *DB) changeFollowRules(ctx context.Context, ids []int64, changes []followFieldChange,
 	paroleID int64, by string) ([]FollowLine, error) {
 	out := make([]FollowLine, 0, len(ids))
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		for _, id := range ids {
 			sets := make([]string, len(changes))
 			args := make([]any, 0, len(changes)+1)

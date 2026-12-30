@@ -120,7 +120,7 @@ func (d *DB) MessageQualify(ctx context.Context, in MessageQualifyInput) (Messag
 		return MessageQualifyResult{}, err
 	}
 	res := MessageQualifyResult{Modified: []string{}}
-	err = d.tx(ctx, func(c *sql.Conn) error {
+	err = d.txKeeping(ctx, in.ParoleID, func(c *sql.Conn) error {
 		changed, cerr := d.updateTracedOnConn(ctx, c, "message", in.ID, in.By, in.ParoleID, qualifyChanges(in)...)
 		if cerr != nil {
 			return cerr

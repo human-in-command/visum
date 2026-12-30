@@ -38,7 +38,7 @@ func textOrNull(v any) any {
 func (d *DB) Insert(ctx context.Context, table string, by string, paroleID int64, trace bool,
 	values ...Field) (int64, error) {
 	var id int64
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		var err error
 		id, err = d.insertOnConn(ctx, c, table, by, paroleID, trace, values...)
 		return err
@@ -97,7 +97,7 @@ func (d *DB) insertOnConn(ctx context.Context, c *sql.Conn, table, by string, pa
 func (d *DB) Update(ctx context.Context, table string, lineID int64, by string, paroleID int64,
 	changes ...Field) ([]string, error) {
 	var changed []string
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		var err error
 		changed, err = d.updateOnConn(ctx, c, table, lineID, by, paroleID, changes...)
 		return err
@@ -167,7 +167,7 @@ func (d *DB) Version(ctx context.Context, table string, key []Field, values []Fi
 	}
 	var id int64
 	var created bool
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		var err error
 		id, created, err = d.versionOnConn(ctx, c, table, key, values, at, by, paroleID)
 		return err
@@ -359,7 +359,7 @@ func (d *DB) AddState(ctx context.Context, stateTable string, objectID int64, st
 	if by == "" {
 		by = "assistant"
 	}
-	return d.tx(ctx, func(c *sql.Conn) error {
+	return d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		if _, err := c.ExecContext(ctx, fmt.Sprintf(
 			"INSERT INTO %s (%s, %s, le, par, raison, parole_id) VALUES (?,?,?,?,?,?)",
 			stateTable, j.key, j.column),
@@ -531,7 +531,7 @@ func linkOnConn(ctx context.Context, c *sql.Conn, objectTable string, objectID i
 }
 
 func (d *DB) Unlink(ctx context.Context, linkID int64, by, before string, paroleID int64) error {
-	return d.tx(ctx, func(c *sql.Conn) error {
+	return d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		if _, err := c.ExecContext(ctx, "DELETE FROM lien WHERE id=?", linkID); err != nil {
 			return fmt.Errorf("drop the link #%d: %w", linkID, err)
 		}

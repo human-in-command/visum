@@ -40,7 +40,7 @@ func (d *DB) ReadingOldGroups(ctx context.Context) ([]ReadingOldGroup, error) {
 }
 
 func (d *DB) ReadingSeenClose(ctx context.Context, ids []int64, by string, paroleID int64, at string) error {
-	return d.tx(ctx, func(c *sql.Conn) error {
+	return d.txKeeping(ctx, paroleID, func(c *sql.Conn) error {
 		for _, id := range ids {
 			if err := d.AddStateOnConn(ctx, c, "message_statut", id, "clos", by,
 				core.ReadingSeenReason, paroleID, at); err != nil {

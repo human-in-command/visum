@@ -44,7 +44,7 @@ type DepotFact struct {
 
 func (d *DB) DepotQualify(ctx context.Context, in DepotQualifyInput) (DepotQualifyResult, error) {
 	var out DepotQualifyResult
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, in.ParoleID, func(c *sql.Conn) error {
 		row, err := repoByRefOnConn(ctx, c, in.DepotRef)
 		if err != nil {
 			return err
