@@ -28,6 +28,7 @@ type Connector struct {
 
 	ownerMu sync.Mutex
 	owner   *core.SourceAccount
+	domains []string
 }
 
 var (
@@ -132,48 +133,54 @@ func (c *Connector) ownerWithMode(ctx context.Context, readOnly bool) (core.Sour
 		out.Addresses = slices.Clone(c.owner.Addresses)
 		return out, nil
 	}
-	owner, err := c.readOwner(ctx, readOnly)
+	owner, domains, err := c.readOwner(ctx, readOnly)
 	if err != nil {
 		return core.SourceAccount{}, err
 	}
-	c.owner = &owner
+	c.owner, c.domains = &owner, domains
 	out := owner
 	out.Addresses = slices.Clone(owner.Addresses)
 	return out, nil
 }
 
-func (c *Connector) readOwner(ctx context.Context, readOnly bool) (core.SourceAccount, error) {
+func (c *Connector) readOwner(ctx context.Context, readOnly bool) (core.SourceAccount, []string, error) {
 	sess, err := c.discoverSession(ctx)
 	if err != nil {
-		return core.SourceAccount{}, err
+		return core.SourceAccount{}, nil, err
 	}
-	var addresses []string
-	var name string
-	if c.settings.fromEmail != "" {
-		addresses = appendUniqueLower(addresses, c.settings.fromEmail)
-	}
+	var identities []jmapIdentity
 	if sess.SubmissionAccountID != "" {
-		identAddrs, identName, identErr := c.fetchIdentities(ctx, sess, readOnly)
-		if identErr != nil {
-			return core.SourceAccount{}, identErr
+		identities, err = c.fetchIdentities(ctx, sess, readOnly)
+		if err != nil {
+			return core.SourceAccount{}, nil, err
 		}
-		name = identName
-		for _, addr := range identAddrs {
+	}
+	var name string
+	var domains []string
+	addresses := appendUniqueLower(nil, c.settings.fromEmail)
+	for _, item := range identities {
+		name = cmp.Or(name, strings.TrimSpace(item.Name))
+		addr, ok := core.NormalizeMailAddress(item.Email)
+		switch {
+		case !ok:
+		case isWildcardAddress(addr):
+			domains = appendUniqueLower(domains, addr)
+		default:
 			addresses = appendUniqueLower(addresses, addr)
 		}
 	}
-	if addr, ok := core.NormalizeMailAddress(sess.Username); ok {
+	if addr, ok := core.NormalizeMailAddress(sess.Username); ok && !isWildcardAddress(addr) {
 		addresses = appendUniqueLower(addresses, addr)
 	}
-	primary := c.settings.fromEmail
-	if primary == "" && len(addresses) > 0 {
+	primary := ""
+	if len(addresses) > 0 {
 		primary = addresses[0]
 	}
 	return core.SourceAccount{
 		Name:      name,
 		Mail:      primary,
 		Addresses: addresses,
-	}, nil
+	}, domains, nil
 }
 
 func (c *Connector) unsupported() error {
@@ -235,15 +242,25 @@ func appendUniqueLower(list []string, raw string) []string {
 	return append(list, addr)
 }
 
-func (c *Connector) resolveOwnerAddresses(ctx context.Context) []string {
+func (c *Connector) resolveOwnerAddresses(ctx context.Context) ([]string, error) {
 	owner, err := c.Owner(ctx)
-	if err == nil && len(owner.Addresses) > 0 {
-		return owner.Addresses
+	if err != nil {
+		return nil, err
 	}
-	if c.settings.fromEmail != "" {
-		return []string{c.settings.fromEmail}
+	c.ownerMu.Lock()
+	defer c.ownerMu.Unlock()
+	return append(owner.Addresses, c.domains...), nil
+}
+
+func (c *Connector) requireOwnerAddresses(ctx context.Context) ([]string, error) {
+	addresses, err := c.resolveOwnerAddresses(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return nil
+	if len(addresses) == 0 {
+		return nil, &core.ConnectorError{Code: core.CodeExternal, Reason: c.tr.M("msg.jmap.identity_not_found")}
+	}
+	return addresses, nil
 }
 
 func (c *Connector) primarySubmissionAccount(sess sessionInfo) string {

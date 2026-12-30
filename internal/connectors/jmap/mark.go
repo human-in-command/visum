@@ -68,27 +68,37 @@ func (c *Connector) SetMark(
 	if err != nil {
 		return core.MarkReceipt{}, err
 	}
-	var setOut struct {
-		NotUpdated map[string]jmapErrorPayload `json:"notUpdated"`
-	}
-	if len(results) > 0 && json.Unmarshal(results[0].Data, &setOut) == nil {
-		if errObj, failed := setOut.NotUpdated[emailID]; failed {
-			if errObj.Type == "notFound" {
-				return core.MarkReceipt{}, &core.ConnectorError{
-					Code:           core.CodeExternal,
-					Status:         404,
-					StaleReference: true,
-					Reason:         formatJMAPError(errObj.Type, errObj.Description),
-				}
-			}
-			return core.MarkReceipt{}, &core.ConnectorError{
-				Code:   core.CodeExternal,
-				Status: status,
-				Reason: formatJMAPError(errObj.Type, errObj.Description),
-			}
-		}
+	if err := c.checkMark(sess, emailID, results, status); err != nil {
+		return core.MarkReceipt{}, err
 	}
 	return core.MarkReceipt{
 		WriteReceipt: core.WriteReceipt{Status: status, MessageRef: mark.MessageRef},
 	}, nil
+}
+
+func (c *Connector) checkMark(sess sessionInfo, emailID string, results []methodResult, status int) error {
+	var outcome struct {
+		Updated    map[string]json.RawMessage  `json:"updated"`
+		NotUpdated map[string]jmapErrorPayload `json:"notUpdated"`
+	}
+	data, answered := resultData(results, "Email/set")
+	if !answered || json.Unmarshal(data, &outcome) != nil {
+		return c.unreadableWrite(sess, status)
+	}
+	if errObj, refused := outcome.NotUpdated[emailID]; refused {
+		failure := &core.ConnectorError{
+			Code:   core.CodeExternal,
+			Status: status,
+			Reason: formatJMAPError(errObj.Type, errObj.Description),
+		}
+		if errObj.Type == "notFound" {
+			failure.Status = 404
+			failure.StaleReference = true
+		}
+		return failure
+	}
+	if _, updated := outcome.Updated[emailID]; !updated {
+		return c.unreadableWrite(sess, status)
+	}
+	return nil
 }

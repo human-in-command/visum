@@ -68,26 +68,54 @@ func (c *Connector) call(
 		return nil, statusOf(resp), mapHTTPStatus(err, resp)
 	}
 	results := make([]methodResult, 0, len(raw.MethodResponses))
+	var failure error
 	for _, entry := range raw.MethodResponses {
-		if len(entry) < 3 {
-			return nil, resp.Status, c.http.UnreadableReply(req, resp.Status)
+		result, readable := decodeMethodResponse(entry)
+		if !readable {
+			return results, resp.Status, c.http.UnreadableReply(req, resp.Status)
 		}
-		var name, callID string
-		if json.Unmarshal(entry[0], &name) != nil || json.Unmarshal(entry[2], &callID) != nil {
-			return nil, resp.Status, c.http.UnreadableReply(req, resp.Status)
+		if result.Name != "error" {
+			results = append(results, result)
+			continue
 		}
-		if name == "error" {
-			var errObj jmapErrorPayload
-			_ = json.Unmarshal(entry[1], &errObj)
-			return nil, resp.Status, c.mapJMAPError(errObj, resp.Status)
+		if failure == nil {
+			failure = c.methodFailure(req, result, resp.Status)
 		}
-		results = append(results, methodResult{
-			Name:   name,
-			Data:   entry[1],
-			CallID: callID,
-		})
 	}
-	return results, resp.Status, nil
+	return results, resp.Status, failure
+}
+
+func decodeMethodResponse(entry []json.RawMessage) (methodResult, bool) {
+	if len(entry) < 3 {
+		return methodResult{}, false
+	}
+	result := methodResult{Data: entry[1]}
+	if json.Unmarshal(entry[0], &result.Name) != nil || json.Unmarshal(entry[2], &result.CallID) != nil {
+		return methodResult{}, false
+	}
+	return result, true
+}
+
+func (c *Connector) methodFailure(req connectors.Request, result methodResult, status int) error {
+	var errObj jmapErrorPayload
+	_ = json.Unmarshal(result.Data, &errObj)
+	if !req.ReadOnly && strings.TrimSpace(errObj.Type) == "serverPartialFail" {
+		return c.http.UnreadableReply(req, status)
+	}
+	return c.mapJMAPError(errObj, status)
+}
+
+func resultData(results []methodResult, name string) (json.RawMessage, bool) {
+	for _, result := range results {
+		if result.Name == name {
+			return result.Data, true
+		}
+	}
+	return nil, false
+}
+
+func (c *Connector) unreadableWrite(sess sessionInfo, status int) error {
+	return c.http.UnreadableReply(connectors.Request{Method: http.MethodPost, URL: sess.APIURL}, status)
 }
 
 func (c *Connector) mapJMAPError(errObj jmapErrorPayload, status int) error {
@@ -161,37 +189,29 @@ func statusOf(resp *connectors.Response) int {
 	return resp.Status
 }
 
-func (c *Connector) fetchIdentities(ctx context.Context, sess sessionInfo, readOnly bool) ([]string, string, error) {
-	accountID := c.primarySubmissionAccount(sess)
+type jmapIdentity struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+func (c *Connector) fetchIdentities(ctx context.Context, sess sessionInfo, readOnly bool) ([]jmapIdentity, error) {
 	results, _, err := c.call(ctx, sess, readOnly, []string{urnCore, urnSubmission}, []methodCall{
 		{
 			Name:   "Identity/get",
-			Args:   map[string]any{"accountId": accountID},
+			Args:   map[string]any{"accountId": c.primarySubmissionAccount(sess)},
 			CallID: "id0",
 		},
 	})
-	if err != nil || len(results) == 0 {
-		return nil, "", err
+	if err != nil {
+		return nil, err
 	}
 	var out struct {
-		List []struct {
-			ID    string `json:"id"`
-			Name  string `json:"name"`
-			Email string `json:"email"`
-		} `json:"list"`
+		List []jmapIdentity `json:"list"`
 	}
-	if unmarshalErr := json.Unmarshal(results[0].Data, &out); unmarshalErr != nil {
-		return nil, "", unmarshalErr
+	data, answered := resultData(results, "Identity/get")
+	if !answered || json.Unmarshal(data, &out) != nil {
+		return nil, &core.ConnectorError{Code: core.CodeExternal, Reason: "unreadable Identity/get response"}
 	}
-	var addrs []string
-	var name string
-	for _, item := range out.List {
-		if name == "" && strings.TrimSpace(item.Name) != "" {
-			name = strings.TrimSpace(item.Name)
-		}
-		if addr, ok := core.NormalizeMailAddress(item.Email); ok {
-			addrs = appendUniqueLower(addrs, addr)
-		}
-	}
-	return addrs, name, nil
+	return out.List, nil
 }

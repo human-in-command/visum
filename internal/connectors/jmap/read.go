@@ -2,7 +2,6 @@
 package jmap
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"slices"
@@ -43,7 +42,11 @@ func (c *Connector) readMailWithMode(ctx context.Context, messageRef string, rea
 			Reason:         "JMAP email not found",
 		}
 	}
-	return normalizeEmail(emails[0], c.resolveOwnerAddresses(ctx), mailboxRolesMap(mailboxes)), nil
+	ownerAddrs, err := c.resolveOwnerAddresses(ctx)
+	if err != nil {
+		return core.SourceMessage{}, err
+	}
+	return normalizeEmail(emails[0], ownerAddrs, mailboxRolesMap(mailboxes)), nil
 }
 
 func (c *Connector) ReadConversation(ctx context.Context, query core.ChatQuery) ([]core.SourceMessage, error) {
@@ -63,7 +66,10 @@ func (c *Connector) ReadConversation(ctx context.Context, query core.ChatQuery) 
 		return nil, err
 	}
 	roles := mailboxRolesMap(mailboxes)
-	ownerAddrs := c.resolveOwnerAddresses(ctx)
+	ownerAddrs, err := c.resolveOwnerAddresses(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	threadID := id
 	if !isThread {
@@ -103,12 +109,7 @@ func (c *Connector) ReadConversation(ctx context.Context, query core.ChatQuery) 
 		}
 		messages = append(messages, msg)
 	}
-	slices.SortFunc(messages, func(a, b core.SourceMessage) int {
-		if c := cmp.Compare(a.ReceivedAt, b.ReceivedAt); c != 0 {
-			return c
-		}
-		return cmp.Compare(a.Ref, b.Ref)
-	})
+	slices.SortFunc(messages, compareMessages)
 	if query.Limit > 0 && len(messages) > query.Limit {
 		messages = messages[:query.Limit]
 	}
@@ -128,14 +129,17 @@ func (c *Connector) SearchMail(ctx context.Context, query string, limit int) ([]
 	if trimmed := strings.TrimSpace(query); trimmed != "" {
 		filter["text"] = trimmed
 	}
-	emails, _, err := c.queryAndGetEmails(ctx, sess, filter, clampLimit(limit, defaultCollectLimit, maxCollectLimit))
+	page, err := c.queryAndGetEmails(ctx, sess, filter, 0, clampLimit(limit, defaultCollectLimit, maxCollectLimit))
 	if err != nil {
 		return nil, err
 	}
 	roles := mailboxRolesMap(mailboxes)
-	ownerAddrs := c.resolveOwnerAddresses(ctx)
-	out := make([]core.SourceMessage, 0, len(emails))
-	for _, em := range emails {
+	ownerAddrs, err := c.resolveOwnerAddresses(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]core.SourceMessage, 0, len(page.emails))
+	for _, em := range page.emails {
 		out = append(out, normalizeEmail(em, ownerAddrs, roles))
 	}
 	return out, nil
@@ -280,12 +284,19 @@ func (c *Connector) getEmailsByIDsWithMode(
 	return out.List, out.State, nil
 }
 
+type emailPage struct {
+	ids    []string
+	emails []jmapEmail
+	state  string
+	last   bool
+}
+
 func (c *Connector) queryAndGetEmails(
 	ctx context.Context,
 	sess sessionInfo,
 	filter map[string]any,
-	limit int,
-) ([]jmapEmail, string, error) {
+	position, limit int,
+) (emailPage, error) {
 	qArgs := map[string]any{
 		"accountId": sess.MailAccountID,
 		"sort":      []map[string]any{{"property": "receivedAt", "isAscending": false}},
@@ -293,6 +304,9 @@ func (c *Connector) queryAndGetEmails(
 	}
 	if len(filter) > 0 {
 		qArgs["filter"] = filter
+	}
+	if position > 0 {
+		qArgs["position"] = position
 	}
 	results, _, err := c.call(ctx, sess, true, []string{urnCore, urnMail}, []methodCall{
 		{
@@ -317,17 +331,24 @@ func (c *Connector) queryAndGetEmails(
 		},
 	})
 	if err != nil {
-		return nil, "", err
+		return emailPage{}, err
 	}
-	if len(results) < 2 {
-		return nil, "", &core.ConnectorError{Code: core.CodeExternal, Reason: "unreadable Email/query response"}
+	var listed struct {
+		IDs   []string `json:"ids"`
+		Limit int      `json:"limit"`
+	}
+	if len(results) < 2 || json.Unmarshal(results[0].Data, &listed) != nil {
+		return emailPage{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "unreadable Email/query response"}
 	}
 	var out struct {
 		State string      `json:"state"`
 		List  []jmapEmail `json:"list"`
 	}
 	if json.Unmarshal(results[1].Data, &out) != nil {
-		return nil, "", &core.ConnectorError{Code: core.CodeExternal, Reason: "unreadable Email/get response"}
+		return emailPage{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "unreadable Email/get response"}
 	}
-	return out.List, out.State, nil
+	if listed.Limit > 0 {
+		limit = min(limit, listed.Limit)
+	}
+	return emailPage{ids: listed.IDs, emails: out.List, state: out.State, last: len(listed.IDs) < limit}, nil
 }

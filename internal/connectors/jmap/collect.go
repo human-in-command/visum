@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -15,6 +16,10 @@ const (
 	maxSeenRefs         = 500
 	defaultCollectLimit = 25
 	maxCollectLimit     = 100
+	maxExpiredPages     = 10
+	maxExpiredEmails    = 250
+	recentUpdateWindow  = 7 * 24 * time.Hour
+	mailGapChannel      = "mails"
 )
 
 type resumeCursor struct {
@@ -50,28 +55,39 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	if err != nil {
 		return core.Collection{}, err
 	}
-	roles := mailboxRolesMap(mailboxes)
-	ownerAddrs := c.resolveOwnerAddresses(ctx)
-
-	limit := clampLimit(request.MailLimit, defaultCollectLimit, maxCollectLimit)
-	seenRefs := decodeStringCursor(request.Cursors["mails_vus"])
-	junkRefs := decodeStringCursor(request.Cursors["mails_indesirables"])
-	resume := parseResumeCursor(request.Cursors["mails_reprise"])
-	initial := resume.EmailState == "" || resume.AccountID != sess.MailAccountID
-
-	emails, nextState, err := c.fetchCollectEmails(ctx, sess, resume, seenRefs, limit, &out)
+	ownerAddrs, err := c.requireOwnerAddresses(ctx)
 	if err != nil {
 		return core.Collection{}, err
 	}
 
-	seenSet := toRefSet(seenRefs)
-	channelsByRef := map[string]core.SourceChannel{}
-	seenRefs, junkRefs = ingestCollectedEmails(
-		emails, ownerAddrs, roles, initial, seenSet, seenRefs, junkRefs, channelsByRef, &out,
-	)
+	limit := clampLimit(request.MailLimit, defaultCollectLimit, maxCollectLimit)
+	seenRefs := decodeStringCursor(request.Cursors["mails_vus"])
+	resume := parseResumeCursor(request.Cursors["mails_reprise"])
+	initial := resume.EmailState == "" || resume.AccountID != sess.MailAccountID
 
-	finalizeCollection(&out, channelsByRef)
-	if err := writeCollectCursors(out.Cursors, sess.MailAccountID, nextState, seenRefs, junkRefs); err != nil {
+	seenSet := toRefSet(seenRefs)
+	batch, err := c.fetchCollectEmails(ctx, sess, resume, seenSet, limit, &out)
+	if err != nil {
+		return core.Collection{}, err
+	}
+
+	intake := mailIntake{
+		ownerAddrs:  ownerAddrs,
+		roles:       mailboxRolesMap(mailboxes),
+		touched:     batch.touched,
+		recentSince: core.ToUTCISO(c.passNow(request.Now).Add(-recentUpdateWindow)),
+		seenSet:     seenSet,
+		seenRefs:    seenRefs,
+		junkRefs:    decodeStringCursor(request.Cursors["mails_indesirables"]),
+		channels:    map[string]core.SourceChannel{},
+		out:         &out,
+	}
+	for _, em := range batch.emails {
+		intake.take(em)
+	}
+
+	finalizeCollection(&out, intake.channels)
+	if err := writeCollectCursors(out.Cursors, sess.MailAccountID, batch.state, intake.seenRefs, intake.junkRefs); err != nil {
 		return core.Collection{}, err
 	}
 	if initial {
@@ -81,85 +97,140 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 	return out, nil
 }
 
-func ingestCollectedEmails(
-	emails []jmapEmail,
-	ownerAddrs []string,
-	roles map[string]string,
-	initial bool,
-	seenSet map[string]bool,
-	seenRefs, junkRefs []string,
-	channelsByRef map[string]core.SourceChannel,
-	out *core.Collection,
-) ([]string, []string) {
-	for _, em := range emails {
-		if em.Keywords["$draft"] {
-			continue
+func (c *Connector) passNow(rawNow string) time.Time {
+	if parsed, err := core.ParseUTC(rawNow); err == nil {
+		return parsed
+	}
+	return c.env.Clock.Now()
+}
+
+type mailIntake struct {
+	ownerAddrs  []string
+	roles       map[string]string
+	touched     map[string]bool
+	recentSince string
+	seenSet     map[string]bool
+	seenRefs    []string
+	junkRefs    []string
+	channels    map[string]core.SourceChannel
+	out         *core.Collection
+}
+
+func (in *mailIntake) take(em jmapEmail) {
+	if em.Keywords["$draft"] {
+		return
+	}
+	ref := messageRef(em.ID)
+	if hasRole(em.MailboxIDs, in.roles, "junk") {
+		if !slices.Contains(in.junkRefs, ref) {
+			in.junkRefs = append(in.junkRefs, ref)
 		}
-		ref := messageRef(em.ID)
-		if hasRole(em.MailboxIDs, roles, "junk") {
-			if !slices.Contains(junkRefs, ref) {
-				junkRefs = append(junkRefs, ref)
-			}
-			continue
-		}
-		if !initial && seenSet[ref] {
-			continue
-		}
-		msg := normalizeEmail(em, ownerAddrs, roles)
-		out.Messages = append(out.Messages, msg)
-		if _, exists := channelsByRef[msg.ChannelRef]; !exists {
-			channelsByRef[msg.ChannelRef] = core.SourceChannel{
-				Ref:   msg.ChannelRef,
-				Type:  core.ChannelMail,
-				Title: msg.Subject,
-			}
-		}
-		if msg.Read != nil {
-			out.ReadStates = append(out.ReadStates, core.SourceReadState{
-				ChannelRef: msg.ChannelRef,
-				Unread:     !*msg.Read,
-				MessageRef: msg.Ref,
-				Read:       msg.Read,
-			})
-		}
-		if !seenSet[ref] {
-			seenSet[ref] = true
-			seenRefs = append(seenRefs, ref)
+		return
+	}
+	if in.seenSet[ref] {
+		in.addReadState(em)
+		return
+	}
+	if in.touched[em.ID] && !in.newlyArrived(em) {
+		return
+	}
+	msg := normalizeEmail(em, in.ownerAddrs, in.roles)
+	in.out.Messages = append(in.out.Messages, msg)
+	if _, exists := in.channels[msg.ChannelRef]; !exists {
+		in.channels[msg.ChannelRef] = core.SourceChannel{
+			Ref:   msg.ChannelRef,
+			Type:  core.ChannelMail,
+			Title: msg.Subject,
 		}
 	}
-	return seenRefs, junkRefs
+	in.addReadState(em)
+	in.seenSet[ref] = true
+	in.seenRefs = append(in.seenRefs, ref)
+}
+
+func (in *mailIntake) addReadState(em jmapEmail) {
+	read := em.Keywords["$seen"]
+	in.out.ReadStates = append(in.out.ReadStates, core.SourceReadState{
+		ChannelRef: channelRef(em.ThreadID, em.ID),
+		Unread:     !read,
+		MessageRef: messageRef(em.ID),
+		Read:       &read,
+	})
+}
+
+func (in *mailIntake) newlyArrived(em jmapEmail) bool {
+	if !hasRole(em.MailboxIDs, in.roles, "inbox") && !hasRole(em.MailboxIDs, in.roles, "sent") {
+		return false
+	}
+	return slices.Contains(in.junkRefs, messageRef(em.ID)) || normalizeTimestamp(em.ReceivedAt) >= in.recentSince
+}
+
+type mailBatch struct {
+	emails  []jmapEmail
+	touched map[string]bool
+	state   string
 }
 
 func (c *Connector) fetchCollectEmails(
 	ctx context.Context,
 	sess sessionInfo,
 	resume resumeCursor,
-	seenRefs []string,
+	seenSet map[string]bool,
 	limit int,
 	out *core.Collection,
-) ([]jmapEmail, string, error) {
-	if resume.AccountID == sess.MailAccountID && resume.EmailState != "" {
-		emails, nextState, err := c.fetchEmailChanges(ctx, sess, resume.EmailState, limit)
-		if err == nil {
-			return emails, nextState, nil
-		}
-		if !errors.Is(err, errCannotCalculateChanges) {
-			return nil, "", err
-		}
-		out.Warnings = append(out.Warnings, c.tr.M("msg.jmap.changes_expired"))
+) (mailBatch, error) {
+	if resume.AccountID != sess.MailAccountID || resume.EmailState == "" {
+		page, err := c.queryAndGetEmails(ctx, sess, nil, 0, limit)
+		return mailBatch{emails: page.emails, state: page.state}, err
 	}
-	emails, state, err := c.queryAndGetEmails(ctx, sess, nil, limit)
-	if err != nil {
-		return nil, "", err
+	batch, err := c.fetchEmailChanges(ctx, sess, resume.EmailState, limit)
+	if !errors.Is(err, errCannotCalculateChanges) {
+		return batch, err
 	}
-	seenSet := toRefSet(seenRefs)
-	filtered := make([]jmapEmail, 0, len(emails))
+	out.Warnings = append(out.Warnings, c.tr.M("msg.jmap.changes_expired"))
+	return c.fetchBackToSeen(ctx, sess, seenSet, limit, out)
+}
+
+func (c *Connector) fetchBackToSeen(
+	ctx context.Context,
+	sess sessionInfo,
+	seenSet map[string]bool,
+	limit int,
+	out *core.Collection,
+) (mailBatch, error) {
+	var batch mailBatch
+	position := 0
+	for pages := 0; pages < maxExpiredPages && position < maxExpiredEmails; pages++ {
+		page, err := c.queryAndGetEmails(ctx, sess, nil, position, limit)
+		if err != nil {
+			return mailBatch{}, err
+		}
+		if pages == 0 {
+			batch.state = page.state
+		}
+		batch.emails = append(batch.emails, page.emails...)
+		if page.last || slices.ContainsFunc(page.ids, func(id string) bool { return seenSet[messageRef(id)] }) {
+			return batch, nil
+		}
+		position += len(page.ids)
+	}
+	out.Gaps = append(out.Gaps, core.CollectionGap{
+		Channel: mailGapChannel,
+		To:      oldestReceivedAt(batch.emails),
+		Reason:  core.GapPageLimit,
+	})
+	return batch, nil
+}
+
+func oldestReceivedAt(emails []jmapEmail) string {
+	oldest := ""
 	for _, em := range emails {
-		if !seenSet[messageRef(em.ID)] {
-			filtered = append(filtered, em)
+		at := normalizeTimestamp(em.ReceivedAt)
+		if at != "" && (oldest == "" || at < oldest) {
+			oldest = at
 		}
 	}
-	return filtered, state, nil
+	return oldest
 }
 
 func (c *Connector) fetchEmailChanges(
@@ -167,7 +238,7 @@ func (c *Connector) fetchEmailChanges(
 	sess sessionInfo,
 	sinceState string,
 	limit int,
-) ([]jmapEmail, string, error) {
+) (mailBatch, error) {
 	results, _, err := c.call(ctx, sess, true, []string{urnCore, urnMail}, []methodCall{
 		{
 			Name: "Email/changes",
@@ -180,7 +251,7 @@ func (c *Connector) fetchEmailChanges(
 		},
 	})
 	if err != nil {
-		return nil, "", err
+		return mailBatch{}, err
 	}
 	var changes struct {
 		NewState string   `json:"newState"`
@@ -188,31 +259,29 @@ func (c *Connector) fetchEmailChanges(
 		Updated  []string `json:"updated"`
 	}
 	if len(results) == 0 || json.Unmarshal(results[0].Data, &changes) != nil {
-		return nil, "", &core.ConnectorError{Code: core.CodeExternal, Reason: "unreadable Email/changes response"}
+		return mailBatch{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "unreadable Email/changes response"}
 	}
 	ids := make([]string, 0, len(changes.Created)+len(changes.Updated))
-	for _, id := range append(changes.Created, changes.Updated...) {
+	touched := map[string]bool{}
+	for i, id := range slices.Concat(changes.Created, changes.Updated) {
 		if isValidID(id) && !slices.Contains(ids, id) {
 			ids = append(ids, id)
+			touched[id] = i >= len(changes.Created)
 		}
-	}
-	if len(ids) == 0 {
-		return nil, changes.NewState, nil
 	}
 	emails, _, err := c.getEmailsByIDs(ctx, sess, ids, emailFetchProperties)
 	if err != nil {
-		return nil, "", err
+		return mailBatch{}, err
 	}
-	return emails, changes.NewState, nil
+	return mailBatch{emails: emails, touched: touched, state: changes.NewState}, nil
+}
+
+func compareMessages(a, b core.SourceMessage) int {
+	return cmp.Or(cmp.Compare(a.ReceivedAt, b.ReceivedAt), cmp.Compare(a.Ref, b.Ref))
 }
 
 func finalizeCollection(out *core.Collection, channelsByRef map[string]core.SourceChannel) {
-	slices.SortFunc(out.Messages, func(a, b core.SourceMessage) int {
-		if c := cmp.Compare(a.ReceivedAt, b.ReceivedAt); c != 0 {
-			return c
-		}
-		return cmp.Compare(a.Ref, b.Ref)
-	})
+	slices.SortFunc(out.Messages, compareMessages)
 	for _, ch := range channelsByRef {
 		out.Channels = append(out.Channels, ch)
 	}

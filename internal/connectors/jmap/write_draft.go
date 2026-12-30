@@ -2,6 +2,7 @@
 package jmap
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -262,31 +263,8 @@ func (c *Connector) submitDraft(
 			CallID: "sub0",
 		},
 	})
-	if err != nil {
-		if core.WriteMayHaveLeft(err) {
-			var failure *core.ConnectorError
-			if errors.As(err, &failure) {
-				copyErr := *failure
-				copyErr.Leftover = core.ConnectorLeftover{DraftRef: messageRef(draftID)}
-				return core.MailReceipt{}, &copyErr
-			}
-			return core.MailReceipt{}, err
-		}
-		failure := certain(err)
-		detail := wire.TruncateRunes(failure.Reason, maxErrorDetailRunes)
-		return core.MailReceipt{}, draftLeftoverError(draftID, failure, nil,
-			c.tr.T("msg.jmap.send_refused", core.StringParam("detail", detail)))
-	}
-	var subOut struct {
-		NotCreated map[string]jmapErrorPayload `json:"notCreated"`
-	}
-	if len(results) > 0 && json.Unmarshal(results[0].Data, &subOut) == nil {
-		if errObj, failed := subOut.NotCreated["sub0"]; failed {
-			detail := formatJMAPError(errObj.Type, errObj.Description)
-			return core.MailReceipt{}, draftLeftoverError(draftID,
-				&core.ConnectorError{Code: core.CodeExternal, Status: status}, nil,
-				c.tr.T("msg.jmap.send_refused", core.StringParam("detail", detail)))
-		}
+	if err := c.checkSubmission(sess, draftID, results, status, err); err != nil {
+		return core.MailReceipt{}, err
 	}
 	return core.MailReceipt{
 		WriteReceipt: core.WriteReceipt{Status: status, MessageRef: messageRef(draftID)},
@@ -295,34 +273,79 @@ func (c *Connector) submitDraft(
 	}, nil
 }
 
+func (c *Connector) checkSubmission(
+	sess sessionInfo,
+	draftID string,
+	results []methodResult,
+	status int,
+	callErr error,
+) error {
+	var outcome struct {
+		Created map[string]struct {
+			ID string `json:"id"`
+		} `json:"created"`
+		NotCreated map[string]jmapErrorPayload `json:"notCreated"`
+	}
+	data, answered := resultData(results, "EmailSubmission/set")
+	if answered && json.Unmarshal(data, &outcome) == nil {
+		if strings.TrimSpace(outcome.Created["sub0"].ID) != "" {
+			return nil
+		}
+		if errObj, refused := outcome.NotCreated["sub0"]; refused {
+			return c.sendRefused(draftID, &core.ConnectorError{
+				Status: status,
+				Reason: formatJMAPError(errObj.Type, errObj.Description),
+			})
+		}
+	}
+	if answered || callErr == nil {
+		callErr = c.unreadableWrite(sess, status)
+	}
+	if !core.WriteMayHaveLeft(callErr) {
+		return c.sendRefused(draftID, certain(callErr))
+	}
+	var failure *core.ConnectorError
+	if !errors.As(callErr, &failure) {
+		return callErr
+	}
+	uncertain := *failure
+	uncertain.Leftover = core.ConnectorLeftover{DraftRef: messageRef(draftID)}
+	return &uncertain
+}
+
+func (c *Connector) sendRefused(draftID string, failure *core.ConnectorError) error {
+	return draftLeftoverError(draftID, failure, nil, c.tr.T("msg.jmap.send_refused",
+		core.StringParam("detail", wire.TruncateRunes(failure.Reason, maxErrorDetailRunes))))
+}
+
 func (c *Connector) resolveSubmissionIdentity(ctx context.Context, sess sessionInfo, sender string) (string, error) {
-	accountID := c.primarySubmissionAccount(sess)
-	results, _, err := c.call(ctx, sess, false, []string{urnCore, urnSubmission}, []methodCall{
-		{
-			Name:   "Identity/get",
-			Args:   map[string]any{"accountId": accountID},
-			CallID: "id0",
-		},
-	})
+	identities, err := c.fetchIdentities(ctx, sess, false)
 	if err != nil {
 		return "", err
 	}
-	var out struct {
-		List []struct {
-			ID    string `json:"id"`
-			Email string `json:"email"`
-		} `json:"list"`
-	}
-	if len(results) == 0 || json.Unmarshal(results[0].Data, &out) != nil || len(out.List) == 0 {
-		return "", &core.ConnectorError{Code: core.CodeExternal, Reason: c.tr.M("msg.jmap.identity_not_found")}
-	}
-	for _, item := range out.List {
-		if sender != "" && strings.EqualFold(strings.TrimSpace(item.Email), sender) && isValidID(item.ID) {
-			return item.ID, nil
-		}
-	}
-	if isValidID(out.List[0].ID) {
-		return out.List[0].ID, nil
+	if id := pickIdentity(identities, sender); id != "" {
+		return id, nil
 	}
 	return "", &core.ConnectorError{Code: core.CodeExternal, Reason: c.tr.M("msg.jmap.identity_not_found")}
+}
+
+func pickIdentity(identities []jmapIdentity, sender string) string {
+	var wildcard, fallback string
+	for _, item := range identities {
+		if !isValidID(item.ID) {
+			continue
+		}
+		email := strings.ToLower(strings.TrimSpace(item.Email))
+		switch {
+		case isWildcardAddress(email):
+			if wildcard == "" && ownsAddress([]string{email}, sender) {
+				wildcard = item.ID
+			}
+		case sender != "" && strings.EqualFold(email, sender):
+			return item.ID
+		case fallback == "":
+			fallback = item.ID
+		}
+	}
+	return cmp.Or(wildcard, fallback)
 }

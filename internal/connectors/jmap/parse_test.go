@@ -94,3 +94,25 @@ func TestNormalizeEmail(t *testing.T) {
 		t.Fatalf("expected SourceClassOther for junk, got %s", junkMail.SourceClass)
 	}
 }
+
+func TestExtractBodyConvertsHTMLListedAsText(t *testing.T) {
+	values := map[string]jmapBodyValue{
+		"p1": {Value: "Plain <kept>"},
+		"h1": {Value: "<style>p{}</style><p>Hi <b>Alex</b> &amp; team</p>"},
+		"h2": {Value: "<style>p{}</style>"},
+	}
+	for _, c := range []struct {
+		name  string
+		parts []jmapBodyPart
+		want  string
+	}{
+		{"html only", []jmapBodyPart{{PartID: "h1", Type: "text/html"}}, "Hi Alex & team"},
+		{"html with parameters", []jmapBodyPart{{PartID: "h1", Type: " Text/HTML; charset=utf-8"}}, "Hi Alex & team"},
+		{"plain then html", []jmapBodyPart{{PartID: "p1", Type: "text/plain"}, {PartID: "h1", Type: "text/html"}}, "Plain <kept>\n\nHi Alex & team"},
+		{"html without text", []jmapBodyPart{{PartID: "h2", Type: "text/html"}}, "Preview"},
+	} {
+		if got := extractBody(jmapEmail{TextBody: c.parts, BodyValues: values, Preview: "Preview"}); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}

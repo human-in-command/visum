@@ -77,7 +77,7 @@ func loadSettings(env connectors.Environment) (settings, error) {
 	fromEmail := ""
 	if rawFrom := strings.TrimSpace(normalized[settingFromEmail]); rawFrom != "" {
 		addr, ok := core.NormalizeMailAddress(rawFrom)
-		if !ok {
+		if !ok || isWildcardAddress(addr) {
 			return settings{}, &core.ConnectorError{
 				Code:   core.CodeAuthRequired,
 				Reason: tr.T("msg.connecteurs.unreadable_address", core.StringParam("address", core.PythonRepr(rawFrom))),

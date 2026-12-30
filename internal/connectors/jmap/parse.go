@@ -171,11 +171,22 @@ func extractAuthor(from []jmapAddress, ownerAddrs []string) (core.SourcePerson, 
 	}
 	addr := strings.ToLower(strings.TrimSpace(from[0].Email))
 	name := strings.TrimSpace(from[0].Name)
-	fromOwner := addr != "" && slices.Contains(ownerAddrs, addr)
+	fromOwner := ownsAddress(ownerAddrs, addr)
 	return core.SourcePerson{
 		Name: cmp.Or(name, addr),
 		Mail: addr,
 	}, fromOwner
+}
+
+func isWildcardAddress(address string) bool {
+	return strings.HasPrefix(address, "*@")
+}
+
+func ownsAddress(ownerAddrs []string, address string) bool {
+	addr := strings.ToLower(address)
+	return addr != "" && slices.ContainsFunc(ownerAddrs, func(owned string) bool {
+		return owned == addr || isWildcardAddress(owned) && strings.HasSuffix(addr, owned[1:])
+	})
 }
 
 func extractRecipients(email jmapEmail) []core.SourceRecipient {
@@ -202,8 +213,12 @@ func extractRecipients(email jmapEmail) []core.SourceRecipient {
 func extractBody(email jmapEmail) string {
 	var parts []string
 	for _, part := range email.TextBody {
-		if val, ok := email.BodyValues[part.PartID]; ok && strings.TrimSpace(val.Value) != "" {
-			parts = append(parts, strings.TrimSpace(val.Value))
+		text := strings.TrimSpace(email.BodyValues[part.PartID].Value)
+		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(part.Type)), "text/html") {
+			text = htmlToText(text)
+		}
+		if text != "" {
+			parts = append(parts, text)
 		}
 	}
 	if len(parts) == 0 {
