@@ -166,3 +166,25 @@ func TestWaitingCasesLastWordEntriesAndElapsedParts(t *testing.T) {
 		t.Fatal("expected error for invalid nowISO")
 	}
 }
+
+func TestGroupConversationsConfirmOnlyAndMissingChannel(t *testing.T) {
+	ch := int64(42)
+	repLow, repHigh := int64(11), int64(37)
+	entries := GroupConversations([]ConversationPair{
+		{Message: ConversationMessage{ID: 1, ChannelID: &ch, ChannelType: "chat", ReceivedAt: "2026-05-02T08:00:00Z"}, State: StateToConfirm, CoveredBy: &repLow},
+		{Message: ConversationMessage{ID: 2, ChannelID: &ch, ChannelType: "chat", ReceivedAt: "2026-05-02T09:00:00Z"}, State: StateToConfirm, CoveredBy: &repHigh},
+	}, nil)
+	if len(entries) != 1 {
+		t.Fatalf("expected 1 entry, got %d", len(entries))
+	}
+	entry := entries[0]
+	if entry.State != StateToConfirm || entry.ChannelType != "chat" {
+		t.Fatalf("unexpected confirm entry: %+v", entry)
+	}
+	if entry.CoveredByReply == nil || *entry.CoveredByReply != repHigh {
+		t.Fatalf("expected highest CoveredBy %d, got %v", repHigh, entry.CoveredByReply)
+	}
+	if len(entry.ToConfirmIDs) != 0 {
+		t.Fatalf("expected ToConfirmIDs omitted when bucket state is StateToConfirm, got %v", entry.ToConfirmIDs)
+	}
+}

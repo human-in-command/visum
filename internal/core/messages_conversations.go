@@ -118,14 +118,22 @@ type ConversationEntry struct {
 	ToConfirmIDs   []int64
 }
 
+type conversationBucket struct {
+	key     *int64
+	members []ConversationPair
+}
+
 func GroupConversations(pairs []ConversationPair, channels map[int64]ConversationChannel) []ConversationEntry {
-	type member struct {
-		pair ConversationPair
+	buckets := bucketConversationPairs(pairs)
+	out := make([]ConversationEntry, 0, len(buckets))
+	for _, bucket := range buckets {
+		out = append(out, buildConversationEntry(bucket, channels))
 	}
-	buckets := []struct {
-		key     *int64
-		members []member
-	}{}
+	return out
+}
+
+func bucketConversationPairs(pairs []ConversationPair) []conversationBucket {
+	buckets := []conversationBucket{}
 	indexOf := map[int64]int{}
 	for _, pair := range pairs {
 		if _, known := conversationStateRank(pair.State); !known || pair.State == StateClosed {
@@ -144,123 +152,154 @@ func GroupConversations(pairs []ConversationPair, channels map[int64]Conversatio
 				v := *pair.Message.ChannelID
 				bucketKey = &v
 			}
-			buckets = append(buckets, struct {
-				key     *int64
-				members []member
-			}{key: bucketKey})
+			buckets = append(buckets, conversationBucket{key: bucketKey})
 		}
 		// A nil channel id groups with the other nil ones.
-		buckets[at].members = append(buckets[at].members, member{pair: pair})
+		buckets[at].members = append(buckets[at].members, pair)
 	}
-	out := []ConversationEntry{}
-	for _, bucket := range buckets {
-		bestRank := len(TriageStates)
-		state := ""
-		for _, m := range bucket.members {
-			if rank, _ := conversationStateRank(m.pair.State); rank < bestRank {
-				bestRank = rank
-				state = m.pair.State
-			}
-		}
-		ownSection := ConversationSectionOf(state, nil)
-		leaders := []ConversationPair{}
-		causes := []string{}
-		for _, m := range bucket.members {
-			if ConversationSectionOf(m.pair.State, nil) == ownSection {
-				leaders = append(leaders, m.pair)
-			}
-			if m.pair.State == StateToHandle {
-				causes = append(causes, m.pair.Cause)
-			}
-		}
-		sort.Slice(leaders, func(i, j int) bool {
-			if urgencyRank(leaders[i].Message.Urgency) != urgencyRank(leaders[j].Message.Urgency) {
-				return urgencyRank(leaders[i].Message.Urgency) < urgencyRank(leaders[j].Message.Urgency)
-			}
-			if leaders[i].Message.ReceivedAt != leaders[j].Message.ReceivedAt {
-				return leaders[i].Message.ReceivedAt < leaders[j].Message.ReceivedAt
-			}
-			return leaders[i].Message.ID < leaders[j].Message.ID
-		})
-		var channel ConversationChannel
-		if bucket.key != nil && channels != nil {
-			channel = channels[*bucket.key]
-		}
-		ctype := channel.Type
-		if ctype == "" && len(leaders) > 0 {
-			ctype = leaders[0].Message.ChannelType
-		}
-		ids := []int64{}
-		lastReceived := ""
-		oldest := ""
-		strongest := ""
-		for _, m := range bucket.members {
-			p := m.pair
-			if ConversationSectionOf(p.State, nil) == ownSection {
-				ids = append(ids, p.Message.ID)
-			}
-			if p.Message.ReceivedAt > lastReceived {
-				lastReceived = p.Message.ReceivedAt
-			}
-			if p.Message.Urgency != "" && (strongest == "" || urgencyRank(p.Message.Urgency) < urgencyRank(strongest)) {
-				strongest = p.Message.Urgency
-			}
-		}
-		sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-		for _, p := range leaders {
-			if oldest == "" || p.Message.ReceivedAt < oldest {
-				oldest = p.Message.ReceivedAt
-			}
-		}
-		if strongest == "" {
-			strongest = "aucune" //nolint:misspell // stored urgency value, shared with Python
-		}
-		toValidate := []int64{}
-		toConfirm := []int64{}
-		var coveredBy *int64
-		for _, m := range bucket.members {
-			p := m.pair
-			if p.State == StateToValidate {
-				toValidate = append(toValidate, p.Message.ID)
-			}
-			if p.State == StateToConfirm {
-				if p.CoveredBy != nil && (coveredBy == nil || *p.CoveredBy > *coveredBy) {
-					v := *p.CoveredBy
-					coveredBy = &v
-				}
-				if state != StateToConfirm {
-					toConfirm = append(toConfirm, p.Message.ID)
-				}
-			}
-		}
-		sort.Slice(toValidate, func(i, j int) bool { return toValidate[i] < toValidate[j] })
-		sort.Slice(toConfirm, func(i, j int) bool { return toConfirm[i] < toConfirm[j] })
-		firstContact := len(causes) > 0
-		for _, cause := range causes {
-			if cause != ConversationFirstContactCause {
-				firstContact = false
-			}
-		}
-		var lastPtr, oldestPtr *string
-		if lastReceived != "" {
-			lastPtr = &lastReceived
-		}
-		if oldest != "" {
-			oldestPtr = &oldest
-		}
-		cause := ""
-		if len(leaders) > 0 {
-			cause = leaders[0].Cause
-		}
-		out = append(out, ConversationEntry{
-			Conversation: bucket.key, Title: channel.Title, ChannelType: ctype, State: state,
-			Section: ConversationSectionOf(state, causes), Cause: cause, Messages: len(leaders),
-			IDs: ids, LastReceived: lastPtr, Oldest: oldestPtr, Urgency: strongest,
-			FirstContact: firstContact, ToValidateIDs: toValidate, CoveredByReply: coveredBy,
-			ToConfirmIDs: toConfirm,
-		})
+	return buckets
+}
+
+func buildConversationEntry(bucket conversationBucket, channels map[int64]ConversationChannel) ConversationEntry {
+	state := strongestConversationState(bucket.members)
+	ownSection := ConversationSectionOf(state, nil)
+	leaders, causes := conversationLeadersAndCauses(bucket.members, ownSection)
+	channel := lookupConversationChannel(bucket.key, channels)
+	ctype := channel.Type
+	if ctype == "" && len(leaders) > 0 {
+		ctype = leaders[0].Message.ChannelType
 	}
-	return out
+	ids, lastPtr, strongest := collectConversationMetrics(bucket.members, ownSection)
+	oldestPtr := oldestLeaderTimestamp(leaders)
+	toValidate, toConfirm, coveredBy := collectConversationFlags(bucket.members, state)
+	cause := ""
+	if len(leaders) > 0 {
+		cause = leaders[0].Cause
+	}
+	return ConversationEntry{
+		Conversation: bucket.key, Title: channel.Title, ChannelType: ctype, State: state,
+		Section: ConversationSectionOf(state, causes), Cause: cause, Messages: len(leaders),
+		IDs: ids, LastReceived: lastPtr, Oldest: oldestPtr, Urgency: strongest,
+		FirstContact: allFirstContactCauses(causes), ToValidateIDs: toValidate,
+		CoveredByReply: coveredBy, ToConfirmIDs: toConfirm,
+	}
+}
+
+func strongestConversationState(members []ConversationPair) string {
+	bestRank := len(TriageStates)
+	state := ""
+	for _, p := range members {
+		if rank, _ := conversationStateRank(p.State); rank < bestRank {
+			bestRank = rank
+			state = p.State
+		}
+	}
+	return state
+}
+
+func conversationLeadersAndCauses(members []ConversationPair, ownSection string) ([]ConversationPair, []string) {
+	leaders := []ConversationPair{}
+	causes := []string{}
+	for _, p := range members {
+		if ConversationSectionOf(p.State, nil) == ownSection {
+			leaders = append(leaders, p)
+		}
+		if p.State == StateToHandle {
+			causes = append(causes, p.Cause)
+		}
+	}
+	sort.Slice(leaders, func(i, j int) bool {
+		if urgencyRank(leaders[i].Message.Urgency) != urgencyRank(leaders[j].Message.Urgency) {
+			return urgencyRank(leaders[i].Message.Urgency) < urgencyRank(leaders[j].Message.Urgency)
+		}
+		if leaders[i].Message.ReceivedAt != leaders[j].Message.ReceivedAt {
+			return leaders[i].Message.ReceivedAt < leaders[j].Message.ReceivedAt
+		}
+		return leaders[i].Message.ID < leaders[j].Message.ID
+	})
+	return leaders, causes
+}
+
+func lookupConversationChannel(key *int64, channels map[int64]ConversationChannel) ConversationChannel {
+	if key != nil && channels != nil {
+		return channels[*key]
+	}
+	return ConversationChannel{}
+}
+
+func collectConversationMetrics(members []ConversationPair, ownSection string) ([]int64, *string, string) {
+	ids := []int64{}
+	lastReceived := ""
+	strongest := ""
+	for _, p := range members {
+		if ConversationSectionOf(p.State, nil) == ownSection {
+			ids = append(ids, p.Message.ID)
+		}
+		if p.Message.ReceivedAt > lastReceived {
+			lastReceived = p.Message.ReceivedAt
+		}
+		if p.Message.Urgency != "" && (strongest == "" || urgencyRank(p.Message.Urgency) < urgencyRank(strongest)) {
+			strongest = p.Message.Urgency
+		}
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	if strongest == "" {
+		strongest = "aucune" //nolint:misspell // stored urgency value, shared with Python
+	}
+	var lastPtr *string
+	if lastReceived != "" {
+		lastPtr = &lastReceived
+	}
+	return ids, lastPtr, strongest
+}
+
+func oldestLeaderTimestamp(leaders []ConversationPair) *string {
+	oldest := ""
+	for _, p := range leaders {
+		if oldest == "" || p.Message.ReceivedAt < oldest {
+			oldest = p.Message.ReceivedAt
+		}
+	}
+	if oldest == "" {
+		return nil
+	}
+	return &oldest
+}
+
+func collectConversationFlags(members []ConversationPair, state string) ([]int64, []int64, *int64) {
+	toValidate := []int64{}
+	toConfirm := []int64{}
+	var coveredBy *int64
+	for _, p := range members {
+		if p.State == StateToValidate {
+			toValidate = append(toValidate, p.Message.ID)
+		}
+		if p.State != StateToConfirm {
+			continue
+		}
+		if p.CoveredBy != nil && (coveredBy == nil || *p.CoveredBy > *coveredBy) {
+			v := *p.CoveredBy
+			coveredBy = &v
+		}
+		if state != StateToConfirm {
+			toConfirm = append(toConfirm, p.Message.ID)
+		}
+	}
+	sort.Slice(toValidate, func(i, j int) bool { return toValidate[i] < toValidate[j] })
+	sort.Slice(toConfirm, func(i, j int) bool { return toConfirm[i] < toConfirm[j] })
+	return toValidate, toConfirm, coveredBy
+}
+
+func allFirstContactCauses(causes []string) bool {
+	if len(causes) == 0 {
+		return false
+	}
+	for _, cause := range causes {
+		if cause != ConversationFirstContactCause {
+			return false
+		}
+	}
+	return true
 }
 
 func SortConversations(entries []ConversationEntry) {
