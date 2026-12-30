@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"testing"
 	"time"
 
@@ -61,5 +62,27 @@ func TestConnectionCheck(t *testing.T) {
 				t.Errorf("answer = %s (%v), want %s", raw, err, tc.want)
 			}
 		})
+	}
+}
+
+func TestClearIMAPGoesToLocalOrPrivateHostsOnly(t *testing.T) {
+	for _, c := range []struct {
+		host   string
+		dialed bool
+	}{{"127.0.0.1", true}, {"::1", true}, {"100.64.0.1", true}, {"mail.example.com", false}} {
+		dialed := false
+		opts := adapterOptions{stats: &callStats{}, dial: func(context.Context, string, string) (net.Conn, error) {
+			dialed = true
+			return nil, errors.New("no server")
+		}}
+		cfg := config{imapHost: c.host, imapPort: 143, imapTLS: tlsModePlain}
+		_, err := openIMAP(context.Background(), cfg, opts, cutTranslator(t))
+		if err == nil || dialed != c.dialed {
+			t.Errorf("%s: dialed=%v err=%v", c.host, dialed, err)
+		}
+		var ce *core.ConnectorError
+		if !c.dialed && (!errors.As(err, &ce) || ce.Code != core.CodeConfigInvalid) {
+			t.Errorf("%s: unexpected error %v", c.host, err)
+		}
 	}
 }

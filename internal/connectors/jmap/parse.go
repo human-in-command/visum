@@ -126,7 +126,8 @@ func findMailboxByRole(mailboxes []jmapMailbox, role string) string {
 
 func normalizeEmail(email jmapEmail, ownerAddrs []string, mailboxRoles map[string]string) core.SourceMessage {
 	chRef := channelRef(email.ThreadID, email.ID)
-	author, fromOwner := extractAuthor(email.From, ownerAddrs)
+	author, ownerAuthor := extractAuthor(email.From, ownerAddrs)
+	fromOwner := ownerAuthor && hasRole(email.MailboxIDs, mailboxRoles, "sent")
 	recipients := extractRecipients(email)
 	body := extractBody(email)
 	files := extractAttachments(email.Attachments)

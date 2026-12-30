@@ -242,8 +242,8 @@ func TestParseMessageAndChannelFromMessage(t *testing.T) {
 	if msg.Body != "Fallback & snippet" {
 		t.Errorf("body = %q, want snippet fallback", msg.Body)
 	}
-	if !msg.FromOwner {
-		t.Error("expected FromOwner=true via ownerAddresses")
+	if msg.FromOwner {
+		t.Error("expected FromOwner=false without the SENT label")
 	}
 	if msg.SourceClass != core.SourceClassOther {
 		t.Errorf("SourceClass = %q, want other", msg.SourceClass)
@@ -267,5 +267,25 @@ func TestParseMessageAndChannelFromMessage(t *testing.T) {
 	ch := channelFromMessage(msg)
 	if ch.Ref != "t1" || ch.Type != core.ChannelMail || ch.Title != "Hello Café" || len(ch.Members) != 2 {
 		t.Fatalf("channelFromMessage = %+v", ch)
+	}
+}
+
+func TestFromOwnerFollowsTheSentLabel(t *testing.T) {
+	const owner = "camille@example.test"
+	for _, c := range []struct {
+		label string
+		want  bool
+	}{{"INBOX", false}, {"SENT", true}} {
+		msg, err := parseMessage(gmailMessage{
+			ID:       "m1",
+			LabelIDs: []string{c.label},
+			Payload:  &gmailPart{Headers: []gmailHeader{{Name: "From", Value: "Camille <" + owner + ">"}}},
+		}, []string{owner}, nil)
+		if err != nil {
+			t.Fatalf("parseMessage: %v", err)
+		}
+		if msg.FromOwner != c.want {
+			t.Errorf("%s: FromOwner=%v, want %v", c.label, msg.FromOwner, c.want)
+		}
 	}
 }

@@ -100,7 +100,7 @@ func TestExtractMIMEPartsAndAttachments(t *testing.T) {
 		"--outer--\r\n"
 
 	fallback := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
-	parsed, err := ParseMessage("item-1", []byte(plainAndHTML), nil, []string{"alice@example.test"}, "", fallback)
+	parsed, err := parseMessage("item-1", []byte(plainAndHTML), nil, []string{"alice@example.test"}, "", fallback, false, true)
 	if err != nil {
 		t.Fatalf("ParseMessage: %v", err)
 	}

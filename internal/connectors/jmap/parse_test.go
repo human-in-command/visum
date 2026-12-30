@@ -62,8 +62,8 @@ func TestNormalizeEmail(t *testing.T) {
 	if msg.Ref != "jmap:M1" || msg.ChannelRef != "jmap:thread:T1" {
 		t.Fatalf("unexpected refs: %+v", msg)
 	}
-	if !msg.FromOwner {
-		t.Fatalf("expected FromOwner=true")
+	if msg.FromOwner {
+		t.Fatalf("expected FromOwner=false in the inbox")
 	}
 	if msg.ReceivedAt != "2026-01-15T08:00:00Z" {
 		t.Fatalf("unexpected ReceivedAt: %s", msg.ReceivedAt)
@@ -113,6 +113,23 @@ func TestExtractBodyConvertsHTMLListedAsText(t *testing.T) {
 	} {
 		if got := extractBody(jmapEmail{TextBody: c.parts, BodyValues: values, Preview: "Preview"}); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestFromOwnerFollowsTheSentMailbox(t *testing.T) {
+	roles := mailboxRolesMap([]jmapMailbox{{ID: "mb-inbox", Role: "inbox"}, {ID: "mb-sent", Role: "Sent"}})
+	for _, c := range []struct {
+		mailbox string
+		want    bool
+	}{{"mb-inbox", false}, {"mb-sent", true}} {
+		msg := normalizeEmail(jmapEmail{
+			ID:         "M1",
+			MailboxIDs: map[string]bool{c.mailbox: true},
+			From:       []jmapAddress{{Email: "camille@example.test"}},
+		}, []string{"camille@example.test"}, roles)
+		if msg.FromOwner != c.want {
+			t.Errorf("%s: FromOwner=%v, want %v", c.mailbox, msg.FromOwner, c.want)
 		}
 	}
 }

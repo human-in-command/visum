@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/human-in-command/visum/internal/connectors/contracttest"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -144,7 +145,7 @@ func TestBccIsKeptOnlyOnTheOwnersSentCopy(t *testing.T) {
 		"To: Alex Sample <alex@example.test>",
 		"Bcc: Robin Trial <robin@example.test>",
 	)
-	msg, err := ParseMessage("Sent:1", sent, nil, []string{"owner@company.example"}, "", factsNow)
+	msg, err := parseMessage("Sent:1", sent, nil, []string{"owner@company.example"}, "", factsNow, false, true)
 	if err != nil || !hasBcc(msg) {
 		t.Errorf("the sent copy's Bcc is missing: %v %+v", err, msg.MailFacts)
 	}
@@ -181,5 +182,37 @@ func TestTheFetchesAskForFlagsAndNeverBodyWithoutPeek(t *testing.T) {
 	window := windowFetchArgs(7)
 	if got := window[len(window)-1].raw; !strings.Contains(got, "FLAGS") || !strings.Contains(got, "BODY.PEEK[]") {
 		t.Errorf("history fetch: %q", got)
+	}
+}
+
+func TestFromOwnerFollowsTheSentFolderOrADMARCPass(t *testing.T) {
+	a := &Adapter{clock: contracttest.Clock{}, cfg: config{
+		imapFolder: "INBOX", imapSent: "Sent", fromEmail: "owner@company.example",
+	}}
+	authResult := func(verdict string) string {
+		return "Authentication-Results: " + testAuthServID + "; dmarc=" + verdict + " header.from=company.example"
+	}
+	for _, c := range []struct {
+		name, ref, authServID, header string
+		want                          bool
+	}{
+		{"inbox without a named server", "INBOX:1", "", authResult("pass"), false},
+		{"sent folder", "Sent:1", "", "", true},
+		{"versioned sent folder", VersionedFolder("Sent", "7") + ":1", "", "", true},
+		{"inbox with a pass", "INBOX:1", testAuthServID, authResult("pass"), true},
+		{"inbox with a fail", "INBOX:1", testAuthServID, authResult("fail"), false},
+	} {
+		headers := []string{"From: Owner <owner@company.example>"}
+		if c.header != "" {
+			headers = append([]string{c.header}, headers...)
+		}
+		a.cfg.authServID = c.authServID
+		msg, err := a.parseFetched(c.ref, fetchedMail{raw: rfc822(headers...)})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if msg.FromOwner != c.want {
+			t.Errorf("%s: FromOwner=%v, want %v", c.name, msg.FromOwner, c.want)
+		}
 	}
 }

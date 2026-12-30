@@ -1505,6 +1505,7 @@
   "msg.imap_auth.env_file_missing": "réglages IMAP/SMTP absents : lancer `{prog} connection --settings` avec IMAP_HOST, IMAP_USER, IMAP_PASSWORD, SMTP_HOST",
   "msg.imap_auth.invalid_port": "port IMAP/SMTP invalide dans les réglages : relancer `{prog} connection --settings`",
   "msg.imap_auth.required_settings": "IMAP_HOST, IMAP_USER et IMAP_PASSWORD sont obligatoires : lancer `{prog} connection --settings`",
+  "msg.imap_auth.tls_required": "TLS obligatoire pour l'hôte {host} : IMAP_SSL=0 n'est admis que pour la boucle locale, les réseaux privés RFC1918, 100.64.0.0/10 et *.ts.net",
   "msg.imap_connecteur.append_refused": "IMAP APPEND dans {folder} refusé : rien n'est parti",
   "msg.imap_connecteur.attachment_not_found": "pièce introuvable : {id}",
   "msg.imap_connecteur.attachments_differ": "pièces du message différentes de celles annoncées : AUCUN envoi ({gaps})",
