@@ -8,6 +8,7 @@ import (
 	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/gmessages"
 	"github.com/human-in-command/visum/internal/connectors/lark"
+	"github.com/human-in-command/visum/internal/connectors/mattermost"
 	"github.com/human-in-command/visum/internal/connectors/smsgateway"
 	"github.com/human-in-command/visum/internal/connectors/whatsapp"
 	"github.com/human-in-command/visum/internal/core"
@@ -22,7 +23,7 @@ func TestGmailIsRoutedButNeverPlainText(t *testing.T) {
 	if slices.Contains(plainTextConnectors, gmail.Name) {
 		t.Fatal("gmail composes MIME mail, it must never be a plain-text connector")
 	}
-	want := []string{gmessages.Name, lark.Name, smsgateway.Name, whatsapp.Name}
+	want := []string{gmessages.Name, lark.Name, mattermost.Name, smsgateway.Name, whatsapp.Name}
 	if !slices.Equal(plainTextConnectors, want) {
 		t.Fatalf("plain-text connectors = %v, want %v", plainTextConnectors, want)
 	}

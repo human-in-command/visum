@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -109,6 +110,8 @@ func (d *DB) ConnectionState(ctx context.Context, provider, account, defaultCoun
 		return d.smsConnectionState(ctx, account, defaultCountryCode, checkURL, tr)
 	case core.StateBridge:
 		return d.bridgeConnectionState(ctx, provider, account, defaultCountryCode, checkURL, tr)
+	case core.StateMattermost:
+		return d.mattermostConnectionState(ctx, account, checkURL, tr)
 	default:
 		return nil, fmt.Errorf("unsupported connector %q", provider)
 	}
@@ -328,6 +331,65 @@ func (d *DB) caldavConnectionState(ctx context.Context, account string, checkURL
 	res.Connected = true
 	res.Scopes = scopes
 	res.Account = strings.ToLower(strings.TrimSpace(cmp.Or(settings["CALDAV_EMAIL"], settings["CALDAV_USER"])))
+	res.Send = send
+	return res, nil
+}
+
+func validMattermostConnectionURL(rawURL string) bool {
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	return parsed.RawQuery == "" && parsed.Fragment == ""
+}
+
+func (d *DB) mattermostConnectionState(ctx context.Context, account string, checkURL func(string) error,
+	tr *core.Translator) (*ConnectionStateResult, error) {
+	appRaw, err := NewVault(d, account).Read(ctx, "mattermost", "app")
+	if err != nil {
+		return nil, err
+	}
+	dbPath, err := d.DatabaseListPath(ctx)
+	if err != nil {
+		return nil, err
+	}
+	settings, present := normalizeAppSettings(appRaw)
+	res := &ConnectionStateResult{
+		Provider: "mattermost",
+		Kind:     "mattermost",
+		Scopes:   []string{},
+		StoredIn: dbPath,
+		Settings: MaskedKeys(appRaw),
+	}
+	required := []string{"MATTERMOST_URL", "MATTERMOST_TOKEN"}
+	if missing := missingSettings(settings, present, required); len(missing) > 0 {
+		msg := tr.M("msg.mattermost.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))) //nolint:misspell // locale parameter name
+		res.Err = &msg
+		return res, nil
+	}
+	rawURL := strings.TrimRight(strings.TrimSpace(settings["MATTERMOST_URL"]), "/")
+	if strings.HasSuffix(strings.ToLower(rawURL), "/api/v4") {
+		rawURL = strings.TrimRight(rawURL[:len(rawURL)-len("/api/v4")], "/")
+	}
+	if !validateConnectionURL(res, checkURL, rawURL) {
+		return res, nil
+	}
+	if !validMattermostConnectionURL(rawURL) {
+		msg := tr.M("msg.mattermost.invalid_url")
+		res.Err = &msg
+		return res, nil
+	}
+	send := "brouillon" //nolint:misspell // stored internal send mode, shared with Python
+	if strings.EqualFold(strings.TrimSpace(settings["ENVOI"]), "direct") {
+		send = "direct"
+	}
+	scopes := []string{"mattermost:read"}
+	if send == "direct" {
+		scopes = append(scopes, "mattermost:write")
+	}
+	res.Valid = true
+	res.Connected = true
+	res.Scopes = scopes
 	res.Send = send
 	return res, nil
 }

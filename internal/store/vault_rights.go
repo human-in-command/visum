@@ -244,6 +244,18 @@ func (d *DB) appRights(ctx context.Context, provider string, tr *core.Translator
 		}
 		valid := true
 		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+	case "mattermost":
+		required := []string{"MATTERMOST_URL", "MATTERMOST_TOKEN"}
+		missing := missingSettings(settings, present, required)
+		if len(missing) > 0 {
+			return fail(tr.M("msg.mattermost.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))))
+		}
+		scopes := []string{"mattermost:read"}
+		if direct {
+			scopes = append(scopes, "mattermost:write")
+		}
+		valid := true
+		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
 	default:
 		return rightsUnreadable(tr, "ErreurUsage")
 	}
@@ -268,7 +280,7 @@ func (d *DB) ConnectorRights(ctx context.Context, provider string, now time.Time
 		return ConnectorRights{Valid: &valid, Scopes: []string{}}, false
 	case core.StateM365, core.StateGmail, core.StateLark:
 		return d.tokenRights(ctx, provider, now, tr, loc)
-	case core.StateIMAP, core.StateSMS, core.StateBridge, core.StateJMAP, core.StateCalDAV:
+	case core.StateIMAP, core.StateSMS, core.StateBridge, core.StateJMAP, core.StateCalDAV, core.StateMattermost:
 		return d.appRights(ctx, provider, tr)
 	default:
 		return rightsUnreadable(tr, "ErreurUsage")

@@ -10,15 +10,16 @@ import (
 type ConnectorStateKind string
 
 const (
-	StateDemo   ConnectorStateKind = "demo"
-	StateM365   ConnectorStateKind = "m365"
-	StateGmail  ConnectorStateKind = "gmail"
-	StateLark   ConnectorStateKind = "lark"
-	StateIMAP   ConnectorStateKind = "imap"
-	StateJMAP   ConnectorStateKind = "jmap"
-	StateCalDAV ConnectorStateKind = "caldav"
-	StateSMS    ConnectorStateKind = "sms"
-	StateBridge ConnectorStateKind = "bridge"
+	StateDemo       ConnectorStateKind = "demo"
+	StateM365       ConnectorStateKind = "m365"
+	StateGmail      ConnectorStateKind = "gmail"
+	StateLark       ConnectorStateKind = "lark"
+	StateIMAP       ConnectorStateKind = "imap"
+	StateJMAP       ConnectorStateKind = "jmap"
+	StateCalDAV     ConnectorStateKind = "caldav"
+	StateSMS        ConnectorStateKind = "sms"
+	StateBridge     ConnectorStateKind = "bridge"
+	StateMattermost ConnectorStateKind = "mattermost"
 )
 
 // The names are stored values: never rename them.
@@ -95,6 +96,9 @@ var ConnectorCatalog = []ConnectorDescriptor{
 	{Name: "lark", Tools: sameTool("lark"), ReadBack: true, Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 4096, Label: "Lark (Feishu)", State: StateLark, Chats: true, ChatPrefix: "lk", Mentions: true, InVault: true,
 		AppKeys:       []string{"CLIENT_ID", "CLIENT_SECRET", "LARK_DOMAIN", "LARK_REDIRECT_URI", "ENVOI"},
 		SendClosedKey: "msg.lark.send_disabled"},
+	{Name: "mattermost", Tools: sameTool("mattermost"), ReadBack: true, Routed: true, PlainText: true, RoutedSend: true, MaxTextRunes: 4000, Label: "Mattermost", State: StateMattermost, Chats: true, ChatPrefix: "mm", Mentions: true, InVault: true,
+		AppKeys:       []string{"MATTERMOST_URL", "MATTERMOST_TOKEN", "ENVOI"},
+		SendClosedKey: "msg.mattermost.send_disabled"},
 	{Name: "demo", Tools: sameTool("demo"), Marks: []MarkKind{MarkFlag}, ReactionNames: true, Label: "demo", State: StateDemo, Chats: true, CanCreateGroup: true},
 }
 
