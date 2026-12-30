@@ -3,19 +3,24 @@ name: visum
 description: Use Visum as your local-first relational memory and mandatory human visa gate before sending emails, chat messages, or calendar writes across spaces, accounts, and channels.
 ---
 
-# Visum — Agent Skill
+# Visum - Agent Skill
 
 Visum is the human layer for AI agents: a local SQLite relational memory (`SPACE → ACCOUNT → CHANNEL → MESSAGE / EVENT` + `PERSON / IDENTITY`), continuous learning from human corrections, hybrid local `FTS5 + ONNX` search, and a mandatory cryptographic **Pre-Flight + Human Visa** before every external write.
 
 ## 1. Golden Rules
 
 - **Always use `--json`** when calling `visum` so output is structured and deterministic.
+- **Start every session** with `visum welcome --json`, and follow the role rules in [`docs/guides/ASSISTANT.md`](../../docs/guides/ASSISTANT.md).
+- **Read at the source before acting**, never from a preview or summary: `visum wakeup show N --json` for a wake-up, `visum message show ID --json` for a message, `visum attachment read ID --json` for an attachment. Once a wake-up is dealt with, close it with `visum wakeup close N --follow-up acted|nothing --json`.
+- **Emergency stop**: `visum auto suspend` halts all automated sends and notifications at once.
 - **Read first, never guess**: check `visum state --json`, `visum person search`, `visum exchanges`, or `visum search` before drafting anything.
 - **Never bypass the Pre-Flight gate**: every external write (`mail`, `chat`, `agenda`) MUST follow the 3-step visa flow:
   1. `visum preflight open ... --json` → inspect `to_know` (people, rules, state), `style`, `mode` (`ninja` vs `mark`), `qualification_required`, and any human prompts (`to_ask_owner`).
   2. `visum preflight confirm PF-N --text "..." [--attach <file>] --json` (or `visum agenda confirm PF-N ...`) → binds the exact recipient, subject, text, and attachments by SHA-256.
-  3. Execute the write with `--preflight PF-N --approval "<proof>"` (only after explicit human approval or under a matching active mandate). `<proof>` says where and when the human said yes (`"notes 42"`, `"phone call, 12/07"`): by default Visum records it as given without verifying it, so never cite an approval the human did not give; with `[approval] verify = notes | bridge` it must be a message Visum can verify.
-- **Respect exit code `3`**: a code `3` refusal is a structural safety stop (missing visa, commitment without mandate, space mismatch, or `qualification_required`). Never work around it — surface the exact refusal/questions to the human.
+  3. Execute the write with `--preflight PF-N`:
+     - **Under an active mandate covering the action**: do NOT pass `--approval`, and never fabricate a proof for a mandate.
+     - **With explicit human approval**: add `--approval "<proof>"`, reserved for a yes a human actually gave. `<proof>` says where and when (`"notes 42"`, `"phone call, 12/07"`): by default Visum records it as given without verifying it, so never cite an approval the human did not give; with `[approval] verify = notes | bridge` it must be a message Visum can verify.
+- **Respect exit code `3`**: a code `3` refusal is a structural safety stop (missing visa, commitment without mandate, space mismatch, or `qualification_required`). Never work around it: surface the exact refusal/questions to the human.
 - **Act on `error.code` and `error.fix`**: `5` not found (check the reference), `6` stale state (re-read, then redo the step: an expired pre-flight, a moved conversation), `7` the owner must reconnect (`visum connection`), `8` rate limit (wait `retry_after`). Every code: [`docs/reference/ERRORS.md`](../../docs/reference/ERRORS.md).
 
 ## 2. Just-in-Time Qualification (Zero-Setup Onboarding)
@@ -29,7 +34,7 @@ Ask the human for a 1-line confirmation, record the confirmed facts with `--appr
 
 ## 3. Multi-Space Isolation & Unified Calendars
 
-- Filter any read or sync command by `--space <slug>`, `--category work|personal|other`, `--account <slug>`, `--tool <outlook|teams|gmail|gcal|outlook_cal>`, or `--agenda <name_or_id>`.
+- List, search, agenda and collection commands that accept them (`visum agenda list`, `visum search`, `visum exchanges`, `visum collect`) can be filtered by `--space <slug>`, `--category work|personal|other`, `--account <slug>` or `--tool <outlook|teams|gmail|gcal|outlook_cal>`. `--agenda <name_or_id>` applies to agenda commands, not to search or collection. `visum to-handle` accepts `--space` only, and `visum state` takes no filter.
 - Pre-Flights are strictly isolated per `space`: context from one company or personal space never leaks into another.
 - `visum agenda list --days 14 --json` returns a unified chronological view across all accounts and shared calendars, with automatic cross-calendar conflict detection.
 
@@ -49,11 +54,15 @@ Each `[espace.<slug>]` in `assistant.ini` can define its own schedule (`heure_de
 
 Visum is completely independent of any specific chat platform. Configure `[notification] mode = bridge` and `[bridge] cmd = /path/to/your-bridge` in `assistant.ini`.
 
-Your bridge script receives one JSON object on **stdin** and returns one JSON object on **stdout**, implementing 4 actions:
-- `{"action": "wake", "channel": "...", "text": "...", "meta": {...}}` — wake the agent on new inbound items.
-- `{"action": "post", "channel": "...", "text": "..."}` — post a status update or report to the human.
-- `{"action": "ask", "channel": "...", "text": "...", "options": [...]}` — ask the human for a decision.
-- `{"action": "read", "channel": "...", "message_id": "..."}` — with `[approval] verify = bridge`, verify the owner's approval (`--approval "thread N msg M"`) before an outbound write.
+Your bridge script receives one JSON object on **stdin** and returns one JSON object on **stdout**, implementing 4 actions. Every successful reply carries `"ok": true`; a failure is `{"ok": false, "error": "<reason>"}` or a non-zero exit code.
+- `{"action": "wake", "channel": "...", "text": "..."}` → `{"ok": true}`: wake the agent. `channel` is sent only when `[bridge] channel` is set.
+- `{"action": "post", "channel": "...", "text": "..."}` → `{"ok": true, "message_id": ...}`: post a status update or report to the human.
+- `{"action": "ask", "channel": "...", "text": "...", "options": [...]}` → `{"ok": true, "message_id": ...}`: ask the human for a decision.
+- `{"action": "read", "channel": "...", "message_id": ...}` → `{"ok": true, "message": {"author": "...", "created_at": "...", "text": "...", "channel": "..."}}`, or `"message": null` when it does not exist. `created_at` is the date of the message; `channel` is optional and, when present, must be the thread asked.
+
+With `[approval] verify = bridge`, `read` verifies the owner's approval (`--approval "thread N msg M"`) before an outbound write: set `[bridge] owner_channel` (the owner's thread, a number) and `owner_author` (the owner's name as the bridge writes it in `author`).
+
+Full contract: [`docs/guides/TRIGGERS.md`](../../docs/guides/TRIGGERS.md).
 
 ## 6. Continuous Learning
 
