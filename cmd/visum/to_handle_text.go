@@ -24,7 +24,7 @@ func toHandleScreen(result store.ToHandleResult, native nativeRead) []string {
 	if result.Onboarding != nil {
 		lines = append(lines, "── "+tr.T("msg.services_etat.th_section_mise_en_service")) //nolint:misspell // message key, shared with Python
 		for _, line := range result.Onboarding.Lines {
-			lines = append(lines, "   "+line)
+			lines = append(lines, "   "+screenSingleLine(line))
 		}
 	}
 	counts := result.Counts
@@ -45,7 +45,7 @@ func toHandleScreen(result store.ToHandleResult, native nativeRead) []string {
 		for _, entry := range list {
 			lines = append(lines, toHandleScreenLine(entry, section[0], native, nowISO))
 			for _, note := range entry.Notes {
-				lines = append(lines, "     → "+note)
+				lines = append(lines, "     → "+screenSingleLine(note))
 			}
 		}
 	}
@@ -93,9 +93,9 @@ func toHandleScreen(result store.ToHandleResult, native nativeRead) []string {
 		for _, subject := range result.Deferred.Subjects {
 			names = append(names, subject.Name)
 		}
-		lines = append(lines, "   "+strings.Join(names, ", "))
+		lines = append(lines, "   "+screenSingleLine(strings.Join(names, ", ")))
 		for _, command := range result.Deferred.NextCommands {
-			lines = append(lines, "     → "+command)
+			lines = append(lines, "     → "+screenSingleLine(command))
 		}
 	}
 	return lines
@@ -160,7 +160,7 @@ func toHandleScreenLine(entry store.ToHandleConversation, section string, native
 		screenCell(typeCourtText(entry.ChannelType, tr), 7),
 		screenCell(agoText(textValue(entry.LastReceived), nowISO, tr), 12),
 		screenCell(tr.T("msg.services_etat.th_msgs", core.IntParam("n", int64(entry.Messages))), 10), //nolint:misspell // message key and parameter, shared with Python
-		note)
+		screenSingleLine(note))
 }
 
 func screenedMessageLine(id int64, title, rest string, tr *core.Translator) string {
@@ -212,7 +212,12 @@ func textValue(text *string) string {
 	return *text
 }
 
+func screenSingleLine(text string) string {
+	return strings.Join(strings.Fields(core.DisplayText(text)), " ")
+}
+
 func screenCell(text string, width int) string {
+	text = screenSingleLine(text)
 	if text == "" {
 		text = "-"
 	}
@@ -258,7 +263,7 @@ func deadlineText(days *int, tr *core.Translator) string {
 func screenJoin(parts []string) string {
 	kept := []string{}
 	for _, part := range parts {
-		if part != "" {
+		if part = screenSingleLine(part); part != "" {
 			kept = append(kept, part)
 		}
 	}

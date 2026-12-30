@@ -49,9 +49,9 @@ func briefScreenSection(lines []string, name string, content []string, more *str
 }
 
 func briefDecisionText(label string, reason *string, source string, tr *core.Translator) string {
-	parts := []string{label}
-	if reason != nil && *reason != "" {
-		parts = append(parts, *reason)
+	parts := []string{screenSingleLine(label)}
+	if why := screenSingleLine(textValue(reason)); why != "" {
+		parts = append(parts, why)
 	}
 	text := strings.Join(parts, " — ")
 	if source != "dit_titulaire" { //nolint:misspell // stored decision source, shared with Python
@@ -61,13 +61,14 @@ func briefDecisionText(label string, reason *string, source string, tr *core.Tra
 }
 
 func briefMessageLineText(line store.BriefMessageLine) string {
-	return fmt.Sprintf("     #%d %s, %s : %s", line.ID, line.Author, briefCourt(line.AtLocal), line.Excerpt)
+	return fmt.Sprintf("     #%d %s, %s : %s", line.ID, screenSingleLine(line.Author), briefCourt(line.AtLocal),
+		screenSingleLine(line.Excerpt))
 }
 
 func briefRulesLines(lines []store.BriefRuleLine) []string {
 	out := make([]string, len(lines))
 	for i, line := range lines {
-		out[i] = fmt.Sprintf("   #%d %s", line.ID, line.Text)
+		out[i] = fmt.Sprintf("   #%d %s", line.ID, screenSingleLine(line.Text))
 	}
 	return out
 }
@@ -126,18 +127,18 @@ func briefDayScreen(result store.BriefDayResult, native nativeRead) []string {
 	lines := []string{
 		briefDateLine(textValue(result.NowLocal), tr),
 		result.Instruction,
-		tr.T("msg.services_vues.collected", core.StringParam("sources", orDash(strings.Join(sources, ", ")))), //nolint:misspell // internal message key and param name
+		tr.T("msg.services_vues.collected", core.StringParam("sources", orDash(screenSingleLine(strings.Join(sources, ", "))))), //nolint:misspell // internal message key and param name
 	}
 	if result.Onboarding != nil {
 		content := make([]string, len(result.Onboarding.Lines))
 		for i, line := range result.Onboarding.Lines {
-			content[i] = "   " + line
+			content[i] = "   " + screenSingleLine(line)
 		}
 		lines = briefScreenSection(lines, "mise_en_service", content, nil, tr) //nolint:misspell // internal section name, shared with Python
 	}
 	urgencies := make([]string, len(result.Urgencies))
 	for i, line := range result.Urgencies {
-		urgencies[i] = "   ! " + line
+		urgencies[i] = "   ! " + screenSingleLine(line)
 	}
 	lines = briefScreenSection(lines, "urgences", urgencies, result.MoreUrgencies, tr) //nolint:misspell // internal section name, shared with Python
 	agenda := make([]string, len(result.Agenda))
@@ -158,15 +159,15 @@ func briefDayScreen(result store.BriefDayResult, native nativeRead) []string {
 		for _, subject := range result.DeferredQualification.Subjects {
 			names = append(names, subject.Name)
 		}
-		content := []string{"   " + strings.Join(names, ", ")}
+		content := []string{"   " + screenSingleLine(strings.Join(names, ", "))}
 		for _, command := range result.DeferredQualification.NextCommands {
-			content = append(content, "     → "+command)
+			content = append(content, "     → "+screenSingleLine(command))
 		}
 		lines = briefScreenSection(lines, "qualification_differee", content, nil, tr) //nolint:misspell // internal section name, shared with Python
 	}
 	cases := make([]string, len(result.Cases))
 	for i, entry := range result.Cases {
-		cases[i] = fmt.Sprintf("   #%d %s · %s", entry.CaseID, entry.Title,
+		cases[i] = fmt.Sprintf("   #%d %s · %s", entry.CaseID, screenSingleLine(entry.Title),
 			tr.T("msg.services_vues.case_"+entry.Reason)) //nolint:misspell // internal message key prefix
 	}
 	lines = briefScreenSection(lines, "dossiers", cases, result.MoreCases, tr) //nolint:misspell // internal section name, shared with Python
@@ -184,27 +185,21 @@ func briefDayScreen(result store.BriefDayResult, native nativeRead) []string {
 	lines = briefScreenSection(lines, "clos_sans_reponse", closed, result.MoreClosedNoReply, tr) //nolint:misspell // internal section name, shared with Python
 	awaiting := make([]string, len(result.Awaiting))
 	for i, entry := range result.Awaiting {
-		title := textValue(entry.Title)
-		if title == "" {
-			title = "-"
-		}
+		title := orDash(screenSingleLine(textValue(entry.Title)))
 		awaiting[i] = fmt.Sprintf("   %s · %s · %s", title, briefCourtPtr(entry.AtLocal),
 			tr.T("msg.services_vues.conversation", core.IntParam("id", derefInt(entry.Conversation)))) //nolint:misspell // internal message key and param name
 	}
 	lines = briefScreenSection(lines, "attente", awaiting, result.MoreAwaiting, tr) //nolint:misspell // internal section name, shared with Python
 	toRead := make([]string, len(result.ToRead))
 	for i, entry := range result.ToRead {
-		title := textValue(entry.Title)
-		if title == "" {
-			title = "-"
-		}
+		title := orDash(screenSingleLine(textValue(entry.Title)))
 		toRead[i] = fmt.Sprintf("   %s · %s", title,
 			tr.T("msg.services_vues.conversation", core.IntParam("id", derefInt(entry.Conversation)))) //nolint:misspell // internal message key and param name
 	}
 	lines = briefScreenSection(lines, "a_lire", toRead, result.MoreToRead, tr) //nolint:misspell // internal section name, shared with Python
 	drafts := make([]string, len(result.Drafts))
 	for i, draft := range result.Drafts {
-		drafts[i] = fmt.Sprintf("   %s · %s", textValue(draft.Recipients),
+		drafts[i] = fmt.Sprintf("   %s · %s", screenSingleLine(textValue(draft.Recipients)),
 			tr.T("msg.services_vues.proposal", core.IntParam("id", draft.Proposal))) //nolint:misspell // internal message key and param name
 	}
 	lines = briefScreenSection(lines, "brouillons", drafts, result.MoreDrafts, tr)                   //nolint:misspell // internal section name, shared with Python
@@ -221,13 +216,13 @@ func derefInt(value *int64) int64 {
 }
 
 func briefFollowUpLine(id int64, title, author, toDo, ticket, whenLocal string) string {
-	name := title
+	name := screenSingleLine(title)
 	if name == "" {
-		name = author
+		name = screenSingleLine(author)
 	}
 	notes := []string{}
 	for _, note := range []string{toDo, ticket} {
-		if note != "" {
+		if note = screenSingleLine(note); note != "" {
 			notes = append(notes, note)
 		}
 	}
@@ -241,10 +236,7 @@ func briefAgendaScreenLine(event store.BriefAgendaLine, tr *core.Translator) str
 	notes := []string{}
 	isBlock := event.Block != nil && *event.Block
 	if !isBlock {
-		notes = append(notes, textValue(event.Organizer))
-		if notes[0] == "" {
-			notes[0] = "-"
-		}
+		notes = append(notes, orDash(screenSingleLine(textValue(event.Organizer))))
 	}
 	if event.Cancelled {
 		notes = append(notes, tr.T("msg.services_vues.cancelled")) //nolint:misspell // internal message key
@@ -266,7 +258,7 @@ func briefAgendaScreenLine(event store.BriefAgendaLine, tr *core.Translator) str
 	if !event.AllDay {
 		when = fmt.Sprintf("%s-%s", briefClock(textValue(event.StartLocal)), briefClock(textValue(event.EndLocal)))
 	}
-	parts := append([]string{orDash(textValue(event.Subject))}, notes...)
+	parts := append([]string{orDash(screenSingleLine(textValue(event.Subject)))}, notes...)
 	return fmt.Sprintf("   %s %s", when, strings.Join(parts, " · "))
 }
 
@@ -289,7 +281,7 @@ func formatScreenInt(id int64) string {
 }
 
 func briefPointScreenLines(point store.BriefPointLine, tr *core.Translator) []string {
-	title := textValue(point.Title)
+	title := screenSingleLine(textValue(point.Title))
 	if title == "" {
 		title = fmt.Sprintf("#%d", derefInt(point.Conversation))
 	}
@@ -317,7 +309,7 @@ func briefPointScreenLines(point store.BriefPointLine, tr *core.Translator) []st
 		notes = append(notes, *point.Ticket)
 	}
 	if len(notes) > 0 {
-		lines = append(lines, "     → "+strings.Join(notes, " · "))
+		lines = append(lines, "     → "+screenSingleLine(strings.Join(notes, " · ")))
 	}
 	return lines
 }
@@ -325,14 +317,15 @@ func briefPointScreenLines(point store.BriefPointLine, tr *core.Translator) []st
 func briefMeetingScreen(result store.BriefMeetingResult, native nativeRead) []string {
 	tr := native.rt.tr
 	event := result.Event
-	lines := []string{fmt.Sprintf("%s · %s-%s · %s", textValue(event.Subject),
-		briefCourtPtr(event.StartLocal), briefClock(textValue(event.EndLocal)), orDash(textValue(event.Organizer)))}
+	lines := []string{fmt.Sprintf("%s · %s-%s · %s", screenSingleLine(textValue(event.Subject)),
+		briefCourtPtr(event.StartLocal), briefClock(textValue(event.EndLocal)),
+		orDash(screenSingleLine(textValue(event.Organizer))))}
 	if event.Cancelled {
 		lines = append(lines, "! "+tr.T("msg.services_vues.cancelled")) //nolint:misspell // internal message key
 	}
 	if event.OwnerAnswer != nil && *event.OwnerAnswer != "" && *event.OwnerAnswer != "organizer" {
 		lines = append(lines, tr.T("msg.services_vues.owner_answer", //nolint:misspell // internal message key and param name
-			core.StringParam("reponse", tr.Value(*event.OwnerAnswer)))) //nolint:misspell // locale parameter name shared with Python
+			core.StringParam("reponse", screenSingleLine(tr.Value(*event.OwnerAnswer))))) //nolint:misspell // locale parameter name shared with Python
 	}
 	if event.Decision != nil {
 		dit := briefDecisionText(event.Decision.Label, event.Decision.Reason, event.Decision.Source, tr)
@@ -344,9 +337,9 @@ func briefMeetingScreen(result store.BriefMeetingResult, native nativeRead) []st
 	}
 	presentNames := []string{}
 	for _, attendee := range result.Attendees {
-		name := attendee.Name
+		name := screenSingleLine(attendee.Name)
 		if attendee.Answer != nil && *attendee.Answer != "" {
-			name += " (" + tr.Value(*attendee.Answer) + ")"
+			name += " (" + screenSingleLine(tr.Value(*attendee.Answer)) + ")"
 		}
 		presentNames = append(presentNames, name)
 	}
@@ -372,10 +365,10 @@ func briefMeetingScreen(result store.BriefMeetingResult, native nativeRead) []st
 		}
 		for _, ref := range person.Cases {
 			notes = append(notes, tr.T("msg.services_vues.case", //nolint:misspell // internal message key and param names
-				core.IntParam("id", ref.ID), core.StringParam("titre", textValue(ref.Title))))
+				core.IntParam("id", ref.ID), core.StringParam("titre", screenSingleLine(textValue(ref.Title)))))
 		}
 		if len(notes) > 0 || len(person.Exchanges) > 0 {
-			qui = append(qui, "   "+strings.Join(append([]string{person.Name}, notes...), " · "))
+			qui = append(qui, "   "+strings.Join(append([]string{screenSingleLine(person.Name)}, notes...), " · "))
 			for _, line := range person.Exchanges {
 				qui = append(qui, briefMessageLineText(line))
 			}
