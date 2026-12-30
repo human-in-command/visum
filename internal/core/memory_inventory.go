@@ -203,11 +203,25 @@ func containsInt64(list []int64, v int64) bool {
 	return false
 }
 
-// The owner is never an entry. A channel absent from freeMembers counts as 1 free member.
-func AggregateInventory(messages []InventoryMessage, mailRecipients map[int64][]int64,
-	channelMembers map[int64][]int64, ownerID int64, freeMembers map[int64]int,
-	unattached map[int64]*UnattachedChannel) map[int64]*InventoryEntry {
+type oneToOneFallback struct {
+	personID int64
+	reason   string
+}
 
+type inventoryAggregator struct {
+	ownerID        int64
+	mailRecipients map[int64][]int64
+	channelMembers map[int64][]int64
+	freeMembers    map[int64]int
+	unattached     map[int64]*UnattachedChannel
+	authors1a1     map[int64][]int64
+	fallbackCache  map[int64]oneToOneFallback
+	out            map[int64]*InventoryEntry
+}
+
+func newInventoryAggregator(messages []InventoryMessage, mailRecipients map[int64][]int64,
+	channelMembers map[int64][]int64, ownerID int64, freeMembers map[int64]int,
+	unattached map[int64]*UnattachedChannel) *inventoryAggregator {
 	authors1a1 := map[int64][]int64{}
 	for _, m := range messages {
 		if fam, ok := ChannelFamily(m.ChannelType); ok && fam == FamilyChat1a1 &&
@@ -218,47 +232,117 @@ func AggregateInventory(messages []InventoryMessage, mailRecipients map[int64][]
 	if freeMembers == nil {
 		freeMembers = map[int64]int{}
 	}
-	type fallback struct {
-		personID int64
-		reason   string
+	return &inventoryAggregator{
+		ownerID:        ownerID,
+		mailRecipients: mailRecipients,
+		channelMembers: channelMembers,
+		freeMembers:    freeMembers,
+		unattached:     unattached,
+		authors1a1:     authors1a1,
+		fallbackCache:  map[int64]oneToOneFallback{},
+		out:            map[int64]*InventoryEntry{},
 	}
-	cache := map[int64]fallback{}
-	targets1a1 := func(channelID int64) []int64 {
-		resolved := []int64{}
-		for _, pid := range dedupeInOrder(channelMembers[channelID]) {
-			if pid != 0 && pid != ownerID {
-				resolved = append(resolved, pid)
-			}
-		}
-		if len(resolved) > 0 {
-			return resolved
-		}
-		fb, seen := cache[channelID]
-		if !seen {
-			free, ok := freeMembers[channelID]
-			if !ok {
-				free = 1
-			}
-			pid, reason := DecideOneToOneFallback(authors1a1[channelID], ownerID, nil, free)
-			fb = fallback{personID: pid, reason: reason}
-			cache[channelID] = fb
-		}
-		if fb.personID != 0 {
-			return []int64{fb.personID}
-		}
-		return []int64{}
-	}
+}
 
-	out := map[int64]*InventoryEntry{}
-	entryOf := func(pid int64) *InventoryEntry {
-		e, ok := out[pid]
+func (a *inventoryAggregator) entryOf(pid int64) *InventoryEntry {
+	e, ok := a.out[pid]
+	if !ok {
+		e = NewInventoryEntry()
+		a.out[pid] = e
+	}
+	return e
+}
+
+func (a *inventoryAggregator) targets1a1(channelID int64) []int64 {
+	resolved := []int64{}
+	for _, pid := range dedupeInOrder(a.channelMembers[channelID]) {
+		if pid != 0 && pid != a.ownerID {
+			resolved = append(resolved, pid)
+		}
+	}
+	if len(resolved) > 0 {
+		return resolved
+	}
+	fb, seen := a.fallbackCache[channelID]
+	if !seen {
+		free, ok := a.freeMembers[channelID]
 		if !ok {
-			e = NewInventoryEntry()
-			out[pid] = e
+			free = 1
 		}
-		return e
+		pid, reason := DecideOneToOneFallback(a.authors1a1[channelID], a.ownerID, nil, free)
+		fb = oneToOneFallback{personID: pid, reason: reason}
+		a.fallbackCache[channelID] = fb
 	}
+	if fb.personID != 0 {
+		return []int64{fb.personID}
+	}
+	return []int64{}
+}
 
+func (a *inventoryAggregator) recordReceived(fam string, m InventoryMessage) {
+	pid := m.AuthorPersonID
+	if pid == 0 || pid == a.ownerID {
+		return
+	}
+	e := a.entryOf(pid)
+	switch fam {
+	case FamilyMail:
+		e.ReceivedMail++
+	case FamilyChat1a1:
+		e.ReceivedChat++
+	case FamilyGroup:
+		e.ReceivedGroup++
+	}
+	addChannel(e, fam, m.ChannelID)
+	e.touch(m.ReceivedAt)
+	countTopic(e, m)
+}
+
+func (a *inventoryAggregator) sentTargets(fam string, m InventoryMessage) []int64 {
+	switch fam {
+	case FamilyMail:
+		return dedupeInOrder(a.mailRecipients[m.ID])
+	case FamilyChat1a1:
+		targets := a.targets1a1(m.ChannelID)
+		if len(targets) == 0 && a.unattached != nil {
+			line := a.unattached[m.ChannelID]
+			if line == nil {
+				line = &UnattachedChannel{Reason: a.fallbackCache[m.ChannelID].reason}
+				a.unattached[m.ChannelID] = line
+			}
+			line.Messages++
+		}
+		return targets
+	default:
+		return dedupeInOrder(a.channelMembers[m.ChannelID])
+	}
+}
+
+func (a *inventoryAggregator) recordSent(fam string, m InventoryMessage) {
+	for _, pid := range a.sentTargets(fam, m) {
+		if pid == 0 || pid == a.ownerID {
+			continue
+		}
+		e := a.entryOf(pid)
+		switch fam {
+		case FamilyGroup:
+			e.SentGroups++
+		case FamilyMail:
+			e.SentMail++
+		default:
+			e.SentChat++
+		}
+		addChannel(e, fam, m.ChannelID)
+		e.touch(m.ReceivedAt)
+		countTopic(e, m)
+	}
+}
+
+// The owner is never an entry. A channel absent from freeMembers counts as 1 free member.
+func AggregateInventory(messages []InventoryMessage, mailRecipients map[int64][]int64,
+	channelMembers map[int64][]int64, ownerID int64, freeMembers map[int64]int,
+	unattached map[int64]*UnattachedChannel) map[int64]*InventoryEntry {
+	agg := newInventoryAggregator(messages, mailRecipients, channelMembers, ownerID, freeMembers, unattached)
 	for _, m := range messages {
 		fam, ok := ChannelFamily(m.ChannelType)
 		if !ok {
@@ -269,60 +353,12 @@ func AggregateInventory(messages []InventoryMessage, mailRecipients map[int64][]
 			continue
 		}
 		if kind == SenderKindOther {
-			pid := m.AuthorPersonID
-			if pid == 0 || pid == ownerID {
-				continue
-			}
-			e := entryOf(pid)
-			switch fam {
-			case FamilyMail:
-				e.ReceivedMail++
-			case FamilyChat1a1:
-				e.ReceivedChat++
-			case FamilyGroup:
-				e.ReceivedGroup++
-			}
-			addChannel(e, fam, m.ChannelID)
-			e.touch(m.ReceivedAt)
-			countTopic(e, m)
+			agg.recordReceived(fam, m)
 			continue
 		}
-		var targets []int64
-		switch fam {
-		case FamilyMail:
-			targets = dedupeInOrder(mailRecipients[m.ID])
-		case FamilyChat1a1:
-			targets = targets1a1(m.ChannelID)
-			if len(targets) == 0 && unattached != nil {
-				line := unattached[m.ChannelID]
-				if line == nil {
-					line = &UnattachedChannel{Reason: cache[m.ChannelID].reason}
-					unattached[m.ChannelID] = line
-				}
-				line.Messages++
-			}
-		default:
-			targets = dedupeInOrder(channelMembers[m.ChannelID])
-		}
-		for _, pid := range targets {
-			if pid == 0 || pid == ownerID {
-				continue
-			}
-			e := entryOf(pid)
-			switch fam {
-			case FamilyGroup:
-				e.SentGroups++
-			case FamilyMail:
-				e.SentMail++
-			default:
-				e.SentChat++
-			}
-			addChannel(e, fam, m.ChannelID)
-			e.touch(m.ReceivedAt)
-			countTopic(e, m)
-		}
+		agg.recordSent(fam, m)
 	}
-	return out
+	return agg.out
 }
 
 type InventoryRow struct {
