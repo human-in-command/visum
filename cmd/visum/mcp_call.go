@@ -236,9 +236,6 @@ func stringArrayOptionTokens(opt mcpCompiledProp, raw json.RawMessage) ([]string
 			return nil, mcp.NewInvalidParamsError(fmt.Sprintf("property %s items must be one of: %s", opt.name, strings.Join(opt.choices, ", ")))
 		}
 	}
-	if opt.variadic {
-		return append([]string{opt.flag}, items...), nil
-	}
 	tokens := make([]string, 0, len(items)*2)
 	for _, item := range items {
 		if looksLikeOption(item) {

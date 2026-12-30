@@ -592,6 +592,7 @@
   "regles.scope_toute_discussion": "any channel",
   "regles.scope_type": "type {t}",
   "regles.terme_interdit": "text contains forbidden term(s) for this conversation: {termes}",
+  "warn.auto.parole_non_verifiee_ignoree": "unverified --approval ignored: suspending automatic sending needs no approval",
   "warn.auto.parole_vide_ignoree": "empty --approval ignored: suspending automatic sending needs no approval",
   "warn.parole.hors_fil": "approval cited in thread {fil}, outside the owner's thread ({fil_titulaire}): only the author is verified",
   "warn.preflight.membres_changes": "conversation membership changed since opening: members confirmed now: {membres}",

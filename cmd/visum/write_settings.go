@@ -68,9 +68,11 @@ func autoSuspendVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	}
 	approval := store.MandateApproval{}
 	if reference != nil {
-		var outcome *gateOutcome
-		if approval, outcome = requireApproval(native, v, internal, reference, wantJSON, stdout, stderr); outcome != nil {
-			return outcome.code
+		checked, outcome := requireApproval(native, v, internal, reference, wantJSON, io.Discard, io.Discard)
+		if outcome == nil {
+			approval = checked
+		} else {
+			warnings = append(warnings, native.rt.tr.T("warn.auto.parole_non_verifiee_ignoree"))
 		}
 	}
 	if code, done := setKeySuspended(native, v, internal, true, approval.ID, warnings, wantJSON, stdout, stderr); done {
