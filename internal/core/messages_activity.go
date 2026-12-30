@@ -129,12 +129,37 @@ func MatchReasons(m ActivityCandidate, personIDs, topicIDs []int64, channelID *i
 	return reasons
 }
 
+type activityFilter struct {
+	mode     string
+	excluded map[int64]bool
+	seen     map[string]bool
+	since    *time.Time
+	opts     ActivitySelection
+}
+
 func SelectActivity(candidates []ActivityCandidate, opts ActivitySelection) []ActivityCandidate {
+	filter := newActivityFilter(opts)
+	kept := map[int64]ActivityCandidate{}
+	for _, m := range candidates {
+		entry, ok := filter.match(m, kept)
+		if !ok {
+			continue
+		}
+		kept[m.ID] = entry
+	}
+	out := make([]ActivityCandidate, 0, len(kept))
+	for _, entry := range kept {
+		out = append(out, entry)
+	}
+	sortActivityCandidates(out, filter.mode)
+	return out
+}
+
+func newActivityFilter(opts ActivitySelection) activityFilter {
 	mode := opts.Mode
 	if mode == "" {
 		mode = ActivityModePreview
 	}
-	excluded := idSet(opts.ExcludeIDs)
 	seen := map[string]bool{}
 	for _, ref := range opts.Seen {
 		seen[ref] = true
@@ -145,53 +170,57 @@ func SelectActivity(candidates []ActivityCandidate, opts ActivitySelection) []Ac
 			since = &t
 		}
 	}
-	kept := map[int64]ActivityCandidate{}
-	for _, m := range candidates {
-		if m.ChannelID == nil || m.ReceivedAt == "" || excluded[m.ID] {
-			continue
-		}
-		if _, dup := kept[m.ID]; dup {
-			continue
-		}
-		key := TrackingKey(m.RefMessage, m.ID)
-		if mode == ActivityModeAfterOpen && (seen[key] || (m.RefMessage != nil && seen[*m.RefMessage])) {
-			continue
-		}
-		reasons := MatchReasons(m, opts.PersonIDs, opts.TopicIDs, opts.ChannelID, opts.OwnerIDs)
-		if len(reasons) == 0 {
-			continue
-		}
-		received, err := ParseUTC(m.ReceivedAt)
-		if err != nil {
-			continue
-		}
-		if mode == ActivityModePreview {
-			if since != nil && !received.After(*since) {
-				continue
-			}
-		} else {
-			afterReceived := since == nil || received.After(*since)
-			afterBase := false
-			if opts.MaxOpenID != nil {
-				afterBase = m.ID > *opts.MaxOpenID
-			} else if m.CreatedAt != nil && since != nil {
-				if created, cerr := ParseUTC(*m.CreatedAt); cerr == nil {
-					afterBase = created.After(*since)
-				}
-			}
-			if !afterReceived && !afterBase {
-				continue
-			}
-		}
-		entry := m
-		entry.Reasons = reasons
-		entry.TrackingRef = key
-		kept[m.ID] = entry
+	return activityFilter{
+		mode:     mode,
+		excluded: idSet(opts.ExcludeIDs),
+		seen:     seen,
+		since:    since,
+		opts:     opts,
 	}
-	out := make([]ActivityCandidate, 0, len(kept))
-	for _, entry := range kept {
-		out = append(out, entry)
+}
+
+func (f activityFilter) match(m ActivityCandidate, kept map[int64]ActivityCandidate) (ActivityCandidate, bool) {
+	if m.ChannelID == nil || m.ReceivedAt == "" || f.excluded[m.ID] {
+		return ActivityCandidate{}, false
 	}
+	if _, dup := kept[m.ID]; dup {
+		return ActivityCandidate{}, false
+	}
+	key := TrackingKey(m.RefMessage, m.ID)
+	if f.mode == ActivityModeAfterOpen && (f.seen[key] || (m.RefMessage != nil && f.seen[*m.RefMessage])) {
+		return ActivityCandidate{}, false
+	}
+	reasons := MatchReasons(m, f.opts.PersonIDs, f.opts.TopicIDs, f.opts.ChannelID, f.opts.OwnerIDs)
+	if len(reasons) == 0 {
+		return ActivityCandidate{}, false
+	}
+	received, err := ParseUTC(m.ReceivedAt)
+	if err != nil || !f.inTimeWindow(m, received) {
+		return ActivityCandidate{}, false
+	}
+	m.Reasons = reasons
+	m.TrackingRef = key
+	return m, true
+}
+
+func (f activityFilter) inTimeWindow(m ActivityCandidate, received time.Time) bool {
+	if f.mode == ActivityModePreview {
+		return f.since == nil || received.After(*f.since)
+	}
+	if f.since == nil || received.After(*f.since) {
+		return true
+	}
+	if f.opts.MaxOpenID != nil {
+		return m.ID > *f.opts.MaxOpenID
+	}
+	if m.CreatedAt != nil {
+		created, cerr := ParseUTC(*m.CreatedAt)
+		return cerr == nil && created.After(*f.since)
+	}
+	return false
+}
+
+func sortActivityCandidates(out []ActivityCandidate, mode string) {
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].ReceivedAt != out[j].ReceivedAt {
 			if mode == ActivityModePreview {
@@ -204,7 +233,6 @@ func SelectActivity(candidates []ActivityCandidate, opts ActivitySelection) []Ac
 		}
 		return out[i].ID < out[j].ID
 	})
-	return out
 }
 
 type ActivityPreviewItem struct {

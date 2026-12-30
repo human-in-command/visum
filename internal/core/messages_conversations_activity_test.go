@@ -336,3 +336,29 @@ func TestFTSQueryAndExcerptCJK(t *testing.T) {
 		t.Errorf("MessageSearchExcerpt empty: got %q", got)
 	}
 }
+
+func TestSelectActivityEdgeCases(t *testing.T) {
+	current := int64(99)
+	since := "2026-10-20T08:00:00Z"
+	createdAfter := "2026-10-20T09:00:00Z"
+	cOld := activityCand(1, "2026-10-20T07:00:00Z")
+	cOld.CreatedAt = &createdAfter
+	cTieA := activityCand(2, "2026-10-20T10:00:00Z")
+	cTieB := activityCand(3, "2026-10-20T10:00:00Z")
+	cBad := activityCand(4, "not-a-timestamp")
+	candidates := []ActivityCandidate{cOld, cTieA, cTieA, cTieB, cBad}
+
+	preview := SelectActivity(candidates, ActivitySelection{
+		PersonIDs: []int64{7}, ChannelID: &current, SinceISO: &since,
+	})
+	if len(preview) != 2 || preview[0].ID != 3 || preview[1].ID != 2 {
+		t.Fatalf("expected default preview mode descending tie-break [3 2], got %+v", preview)
+	}
+
+	after := SelectActivity(candidates, ActivitySelection{
+		PersonIDs: []int64{7}, ChannelID: &current, SinceISO: &since, Mode: ActivityModeAfterOpen,
+	})
+	if len(after) != 3 || after[0].ID != 1 || after[1].ID != 2 || after[2].ID != 3 {
+		t.Fatalf("expected after-open CreatedAt fallback and ascending tie-break [1 2 3], got %+v", after)
+	}
+}
