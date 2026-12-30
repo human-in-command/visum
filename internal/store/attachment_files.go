@@ -42,7 +42,8 @@ type MessageSourceRow struct {
 func (d *DB) AttachmentOf(ctx context.Context, id int64) (AttachmentLine, error) {
 	var line AttachmentLine
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, err := oneRow(ctx, c, "SELECT * FROM piece WHERE id=?", id)
+		row, err := oneRow(ctx, c, "SELECT p.* FROM piece p JOIN message m ON m.id=p.message_id WHERE p.id=? AND "+
+			unsealedMessageCondition("m"), id)
 		if err != nil || row == nil {
 			if row == nil {
 				return fmt.Errorf("%w: #%d", ErrAttachmentNotFound, id)
@@ -59,6 +60,9 @@ func (d *DB) AttachmentOf(ctx context.Context, id int64) (AttachmentLine, error)
 
 func (d *DB) AttachmentMessage(ctx context.Context, piece AttachmentLine) (MessageSourceRow, error) {
 	row, err := d.messageSourceRow(ctx, piece.MessageID)
+	if errors.Is(err, ErrMessageNotFound) {
+		return MessageSourceRow{}, fmt.Errorf("%w: #%d", ErrAttachmentNotFound, piece.ID)
+	}
 	if err != nil {
 		return MessageSourceRow{}, err
 	}
