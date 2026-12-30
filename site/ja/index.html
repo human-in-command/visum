@@ -259,15 +259,28 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
   <div class="sh"><h2>まずは、 <em>架空の朝から。</em></h2><p>デモにアカウントは不要です。このページと同じ人たちが英語で登場し、ここからは何も送信できません。</p></div>
   <div class="inst">
     <div class="term"><h3>デモを試す</h3>
-<pre tabindex="0"><code><span># ファイルは一つ：入手して SHA-256 を確認</span>
-chmod +x visum-linux-x86_64
-mv visum-linux-x86_64 ~/.local/bin/visum
-<span># デモを作り、残りの用件を尋ねる</span>
+      <div class="code-card prompt-card">
+        <div class="code-bar"><span>エージェントに貼り付け</span><button type="button" class="copy-btn" data-copy="visum-agent-cmd" data-copied="コピーしました">コピー</button></div>
+<pre id="visum-agent-cmd" class="prompt" tabindex="0"><code>https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md の第1節に従って Visum をインストールしてください。ダウンロードする内容を先に教えて、私の同意を待ってください。インストール後に visum demo を実行し、アカウントなしで今日のブリーフを見せてください。</code></pre>
+      </div>
+      <details class="more">
+        <summary>またはターミナルでインストールする</summary>
+        <div class="code-card">
+          <div class="code-bar"><span>macOS, Linux</span><button type="button" class="copy-btn" data-copy="visum-sh-cmd" data-copied="コピーしました">コピー</button></div>
+<pre id="visum-sh-cmd" tabindex="0"><code>curl -fsSL https://human-in-command.github.io/visum/install.sh | sh
 visum demo
 visum --db visum-demo/demo.db brief --today</code></pre>
-      <p><a href="https://github.com/human-in-command/visum/releases/latest">Linux、macOS、Windows 向けの単一ファイル</a>をダウンロードしてください。ほかにインストールするものはありません。Docker イメージもあります。</p></div>
+        </div>
+        <div class="code-card">
+          <div class="code-bar"><span>Windows PowerShell</span><button type="button" class="copy-btn" data-copy="visum-ps-cmd" data-copied="コピーしました">コピー</button></div>
+<pre id="visum-ps-cmd" tabindex="0"><code>irm https://human-in-command.github.io/visum/install.ps1 | iex
+visum demo
+visum --db visum-demo/demo.db brief --today</code></pre>
+        </div>
+      </details>
+      <p><a href="https://github.com/human-in-command/visum/releases/latest">単一ファイル（Linux、macOS、Windows）</a>をダウンロードするか、Docker を使うか、<a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">エージェント向けの手順書</a>を読んでください。</p></div>
     <div><h3>アカウントを接続</h3><p>仕事用と個人用のアカウントを、それぞれのスペースに。<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md">Microsoft 365 ガイド</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMAIL_CONNECTOR.md">Gmail ガイド</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/IMAP_CONNECTOR.md">IMAP</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SMS_CONNECTOR.md">SMS</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WHATSAPP_CONNECTOR.md">WhatsApp</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMESSAGES_CONNECTOR.md">Google&nbsp;Messages</a> にも対応</p></div>
-    <div><h3>エージェントに伝える</h3><p>一つのファイルで Visum の使い方を覚えます。<br><a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">エージェント向けの手順書</a></p></div>
+    <div><h3>独自に追加</h3><p>ほかのメール、チャット、カレンダーのツールですか？<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WRITE_A_CONNECTOR.md">独自のコネクターを書く</a></p></div>
   </div>
 </div></section>
 

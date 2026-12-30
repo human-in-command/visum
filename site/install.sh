@@ -277,7 +277,8 @@ visum_add_path() {
     else
         visum_ensure_rc_path ".bashrc"
         visum_ensure_rc_path ".profile"
-        if [ -f "${HOME}/.zprofile" ] || [ "${SHELL##*/}" = "zsh" ]; then
+        visum_shell="${SHELL:-}"
+        if [ -f "${HOME}/.zprofile" ] || [ "${visum_shell##*/}" = "zsh" ]; then
             visum_ensure_rc_path ".zprofile"
         fi
     fi

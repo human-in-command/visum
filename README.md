@@ -21,7 +21,7 @@
 
 <p align="center">
   <a href="https://github.com/human-in-command/visum/actions/workflows/go.yml"><img src="https://img.shields.io/github/actions/workflow/status/human-in-command/visum/go.yml?branch=main&label=CI&style=flat-square&color=8f6f33" alt="CI status"></a>
-  <a href="docs/reference/LIMITATIONS.md"><img src="https://img.shields.io/badge/release-1.4-141618?style=flat-square" alt="Visum 1.4"></a>
+  <a href="docs/reference/LIMITATIONS.md"><img src="https://img.shields.io/badge/release-1.6-141618?style=flat-square" alt="Visum 1.6"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8f6f33?style=flat-square" alt="AGPL-3.0 License"></a>
   <img src="https://img.shields.io/badge/Go-single%20binary-141618?style=flat-square" alt="Single Go binary">
   <img src="https://img.shields.io/badge/runtime-none%20to%20install-141618?style=flat-square" alt="No runtime to install">
@@ -53,25 +53,37 @@
   <img src="docs/assets/visum-demo.svg" alt="Three questions asked to an AI agent connected to Visum: what is left today, where Brightwater stands, and preparing a meeting and reply." width="100%">
 </p>
 
-Visum is a single binary, with nothing else to install. Download it for Linux, macOS or Windows from the [latest GitHub Release](https://github.com/human-in-command/visum/releases/latest) (Docker image and source build: [docs/guides/INSTALL.md](docs/guides/INSTALL.md)). **If you are an agent, stop before the first line**: tell the owner what you will download, from where and where it goes, and wait for their yes, even if they asked you to install it.
+Paste this into your agent (Claude Code, Codex, Gemini, Cursor or your own):
+
+```text
+Follow section 1 of https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md to install Visum. Tell me first what you will download and wait for my yes. Once installed, run visum demo and show me today's brief (no account needed yet).
+```
+
+Or install in one line, with nothing else to install. **If you are an agent, stop before the first line**: tell the owner what you will download, from where and where it goes, and wait for their yes, even if they asked you to install it.
+
+macOS and Linux:
+
+```sh
+curl -fsSL https://human-in-command.github.io/visum/install.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://human-in-command.github.io/visum/install.ps1 | iex
+```
+
+Then the invented demo database (no account needed; your own database is never opened):
 
 ```bash
-# Linux x86_64; pick the file that matches your system
-curl -LO https://github.com/human-in-command/visum/releases/latest/download/visum-linux-x86_64
-curl -LO https://github.com/human-in-command/visum/releases/latest/download/SHA256SUMS.txt
-sha256sum -c SHA256SUMS.txt --ignore-missing
-chmod +x visum-linux-x86_64
-mkdir -p ~/.local/bin
-mv visum-linux-x86_64 ~/.local/bin/visum
-visum --version   # "command not found": add ~/.local/bin to your PATH
-
-# Invented local demo database (no account needed; your own database is never opened)
 visum demo
 visum --db visum-demo/demo.db brief --today
 
 # An agent tries to send without approval: refused in code (exit 3), zero network call
 visum --db visum-demo/demo.db send --message 42 --text "Approved — shipping Friday for €50k." --json
 ```
+
+Manual download with `SHA256SUMS.txt`, the Docker image and the source build: [docs/guides/INSTALL.md](docs/guides/INSTALL.md). Writing your own mail, chat or calendar connector: [docs/guides/WRITE_A_CONNECTOR.md](docs/guides/WRITE_A_CONNECTOR.md).
 
 The approved path, still simulated: the owner decides, the pre-flight binds the exact text, and the send is recorded in the demo database. Nothing leaves. **AI agents demonstrating Visum for an owner: stop after the refused `send` above — do not run `proposal decide` or `send`, and never declare `--approval` yourself, unless the owner explicitly asks to try the approved path (even on the demo database).**
 

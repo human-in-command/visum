@@ -259,15 +259,28 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
   <div class="sh"><h2>從一個 <em>虛構的早晨開始。</em></h2><p>示範版不需要任何帳號。裡面就是本頁這些人物，內容為英文，而且無法從中送出任何東西。</p></div>
   <div class="inst">
     <div class="term"><h3>試用示範版</h3>
-<pre tabindex="0"><code><span># 只有一個檔案：下載後核對 SHA-256</span>
-chmod +x visum-linux-x86_64
-mv visum-linux-x86_64 ~/.local/bin/visum
-<span># 建立示範，再問還剩什麼沒做</span>
+      <div class="code-card prompt-card">
+        <div class="code-bar"><span>貼到你的代理</span><button type="button" class="copy-btn" data-copy="visum-agent-cmd" data-copied="已複製">複製</button></div>
+<pre id="visum-agent-cmd" class="prompt" tabindex="0"><code>請依照 https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md 的第 1 節安裝 Visum。先告訴我你將下載什麼，並等我確認。安裝後執行 visum demo，並向我展示今天的簡報（無需帳號）。</code></pre>
+      </div>
+      <details class="more">
+        <summary>或在終端機中安裝</summary>
+        <div class="code-card">
+          <div class="code-bar"><span>macOS, Linux</span><button type="button" class="copy-btn" data-copy="visum-sh-cmd" data-copied="已複製">複製</button></div>
+<pre id="visum-sh-cmd" tabindex="0"><code>curl -fsSL https://human-in-command.github.io/visum/install.sh | sh
 visum demo
 visum --db visum-demo/demo.db brief --today</code></pre>
-      <p>下載<a href="https://github.com/human-in-command/visum/releases/latest">適用於 Linux、macOS 或 Windows 的單一檔案</a>：不必安裝其他東西。也提供 Docker 映像檔。</p></div>
+        </div>
+        <div class="code-card">
+          <div class="code-bar"><span>Windows PowerShell</span><button type="button" class="copy-btn" data-copy="visum-ps-cmd" data-copied="已複製">複製</button></div>
+<pre id="visum-ps-cmd" tabindex="0"><code>irm https://human-in-command.github.io/visum/install.ps1 | iex
+visum demo
+visum --db visum-demo/demo.db brief --today</code></pre>
+        </div>
+      </details>
+      <p>下載<a href="https://github.com/human-in-command/visum/releases/latest">單一檔案（適用於 Linux、macOS 或 Windows）</a>，也可以使用 Docker，或閱讀<a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">給代理的使用說明</a>。</p></div>
     <div><h3>連接你的帳號</h3><p>工作帳號和個人帳號，各在自己的空間。<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md">Microsoft 365 指南</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMAIL_CONNECTOR.md">Gmail 指南</a><br>也支援 <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/IMAP_CONNECTOR.md">IMAP</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SMS_CONNECTOR.md">SMS</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WHATSAPP_CONNECTOR.md">WhatsApp</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMESSAGES_CONNECTOR.md">Google&nbsp;Messages</a></p></div>
-    <div><h3>告訴<wbr>你的代理</h3><p>一個檔案教會它使用 Visum。<br><a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">給代理的使用說明</a></p></div>
+    <div><h3>新增你自己的</h3><p>使用其他郵件、聊天或行事曆工具？<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WRITE_A_CONNECTOR.md">編寫你自己的連接器</a></p></div>
   </div>
 </div></section>
 

@@ -259,15 +259,28 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
   <div class="sh"><h2>Uydurma bir <em>sabahla başlayın.</em></h2><p>Demo hesap istemez. Bu sayfadaki kişiler İngilizce olarak yer alır ve demodan hiçbir şey gönderilemez.</p></div>
   <div class="inst">
     <div class="term"><h3>Demoyu deneyin</h3>
-<pre tabindex="0"><code><span># tek dosya: indirin, SHA-256’sını doğrulayın</span>
-chmod +x visum-linux-x86_64
-mv visum-linux-x86_64 ~/.local/bin/visum
-<span># demoyu kurun, sonra ne kaldığını sorun</span>
+      <div class="code-card prompt-card">
+        <div class="code-bar"><span>Ajanınıza yapıştırın</span><button type="button" class="copy-btn" data-copy="visum-agent-cmd" data-copied="Kopyalandı">Kopyala</button></div>
+<pre id="visum-agent-cmd" class="prompt" tabindex="0"><code>Visum’u kurmak için https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md adresindeki 1. bölümü takip et. Önce neyi indireceğini söyle ve onayımı bekle. Kurulumdan sonra visum demo komutunu çalıştır ve hesap olmadan bugünün özetini göster.</code></pre>
+      </div>
+      <details class="more">
+        <summary>Ya da terminalden kurun</summary>
+        <div class="code-card">
+          <div class="code-bar"><span>macOS, Linux</span><button type="button" class="copy-btn" data-copy="visum-sh-cmd" data-copied="Kopyalandı">Kopyala</button></div>
+<pre id="visum-sh-cmd" tabindex="0"><code>curl -fsSL https://human-in-command.github.io/visum/install.sh | sh
 visum demo
 visum --db visum-demo/demo.db brief --today</code></pre>
-      <p><a href="https://github.com/human-in-command/visum/releases/latest">Linux, macOS veya Windows için tek dosyayı</a> indirin: başka kurulacak bir şey yok. Docker imajı da var.</p></div>
+        </div>
+        <div class="code-card">
+          <div class="code-bar"><span>Windows PowerShell</span><button type="button" class="copy-btn" data-copy="visum-ps-cmd" data-copied="Kopyalandı">Kopyala</button></div>
+<pre id="visum-ps-cmd" tabindex="0"><code>irm https://human-in-command.github.io/visum/install.ps1 | iex
+visum demo
+visum --db visum-demo/demo.db brief --today</code></pre>
+        </div>
+      </details>
+      <p><a href="https://github.com/human-in-command/visum/releases/latest">Tek dosyayı (Linux, macOS, Windows)</a> indirin, Docker kullanın ya da <a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">ajanınız için talimatları</a> okuyun.</p></div>
     <div><h3>Hesaplarınızı bağlayın</h3><p>İş ve kişisel hesaplar, her biri kendi alanında.<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md">Microsoft 365 kılavuzu</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMAIL_CONNECTOR.md">Gmail kılavuzu</a><br>Ayrıca <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/IMAP_CONNECTOR.md">IMAP</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SMS_CONNECTOR.md">SMS</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WHATSAPP_CONNECTOR.md">WhatsApp</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMESSAGES_CONNECTOR.md">Google&nbsp;Messages</a></p></div>
-    <div><h3>Ajanınıza söyleyin</h3><p>Tek bir dosya ona Visum’u kullanmayı öğretir.<br><a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">Ajanınız için talimatlar</a></p></div>
+    <div><h3>Kendinizinkini ekleyin</h3><p>Başka bir posta, sohbet ya da takvim aracı mı?<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WRITE_A_CONNECTOR.md">Kendi bağlayıcınızı yazın</a></p></div>
   </div>
 </div></section>
 

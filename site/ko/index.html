@@ -259,15 +259,28 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
   <div class="sh"><h2>시작은 <em>지어낸 아침으로.</em></h2><p>데모에는 계정이 필요 없어요. 이 페이지의 인물들이 영어로 나오고, 여기서는 아무것도 보낼 수 없어요.</p></div>
   <div class="inst">
     <div class="term"><h3>데모 써 보기</h3>
-<pre tabindex="0"><code><span># 파일 하나: 내려받고 SHA-256 확인</span>
-chmod +x visum-linux-x86_64
-mv visum-linux-x86_64 ~/.local/bin/visum
-<span># 데모를 만들고 남은 일을 물어보기</span>
+      <div class="code-card prompt-card">
+        <div class="code-bar"><span>에이전트에 붙여 넣기</span><button type="button" class="copy-btn" data-copy="visum-agent-cmd" data-copied="복사됨">복사</button></div>
+<pre id="visum-agent-cmd" class="prompt" tabindex="0"><code>https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md의 1절을 따라 Visum을 설치해 주세요. 내려받을 것을 먼저 알려 주고 제 승인을 기다려 주세요. 설치가 끝나면 visum demo를 실행하고, 계정 없이 오늘의 브리프를 보여 주세요.</code></pre>
+      </div>
+      <details class="more">
+        <summary>또는 터미널에서 설치하기</summary>
+        <div class="code-card">
+          <div class="code-bar"><span>macOS, Linux</span><button type="button" class="copy-btn" data-copy="visum-sh-cmd" data-copied="복사됨">복사</button></div>
+<pre id="visum-sh-cmd" tabindex="0"><code>curl -fsSL https://human-in-command.github.io/visum/install.sh | sh
 visum demo
 visum --db visum-demo/demo.db brief --today</code></pre>
-      <p><a href="https://github.com/human-in-command/visum/releases/latest">Linux, macOS, Windows용 단일 파일</a>을 내려받으세요. 따로 설치할 것은 없어요. Docker 이미지도 있어요.</p></div>
+        </div>
+        <div class="code-card">
+          <div class="code-bar"><span>Windows PowerShell</span><button type="button" class="copy-btn" data-copy="visum-ps-cmd" data-copied="복사됨">복사</button></div>
+<pre id="visum-ps-cmd" tabindex="0"><code>irm https://human-in-command.github.io/visum/install.ps1 | iex
+visum demo
+visum --db visum-demo/demo.db brief --today</code></pre>
+        </div>
+      </details>
+      <p><a href="https://github.com/human-in-command/visum/releases/latest">단일 파일(Linux, macOS, Windows)</a>을 내려받거나, Docker를 쓰거나, <a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">에이전트용 지침</a>을 읽어 보세요.</p></div>
     <div><h3>계정 연결</h3><p>업무 계정과 개인 계정을 각자의 공간에.<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md">Microsoft 365 안내서</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMAIL_CONNECTOR.md">Gmail 안내서</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/IMAP_CONNECTOR.md">IMAP</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SMS_CONNECTOR.md">SMS</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WHATSAPP_CONNECTOR.md">WhatsApp</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMESSAGES_CONNECTOR.md">Google&nbsp;Messages</a>도 지원</p></div>
-    <div><h3>에이전트에게 알려 주세요</h3><p>파일 하나로 Visum 사용법을 익혀요.<br><a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">에이전트용 지침</a></p></div>
+    <div><h3>직접 추가</h3><p>다른 메일, 채팅, 일정 도구인가요?<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WRITE_A_CONNECTOR.md">나만의 커넥터 작성하기</a></p></div>
   </div>
 </div></section>
 

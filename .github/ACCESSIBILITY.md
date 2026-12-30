@@ -14,7 +14,7 @@ Visum is committed to being usable by everyone, including developers, operators,
 - **Light & dark themes**: supports manual theme toggling and respects system contrast expectations.
 - **Keyboard navigation**: interactive controls (language switcher, theme toggle, example tabs, live Pre-Flight simulator) are operable via keyboard (`Tab`, `Enter`, `Space`) with visible focus indicators and proper `scroll-margin-top` offsets for anchored sections.
 - **Semantic HTML & text alternatives**: uses structured headings, landmarks, and descriptive `alt` attributes on diagrams and illustrations.
-- **Bilingual content**: full English and French parity across the showcase page and documentation (`docs/fr/`).
+- **Languages**: the showcase page in 12 languages, and full English and French parity across the documentation (`docs/fr/`).
 
 ## Supported Environments
 

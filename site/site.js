@@ -250,5 +250,34 @@
     new IntersectionObserver(es => { visible = es[es.length - 1].isIntersecting; }, {threshold: .05}).observe(scene);
     roll();
   }, () => root.classList.add('done'));
+  // copy buttons on install blocks
+  $$('.copy-btn').forEach(b => {
+    const label = b.textContent;
+    let timer;
+    b.addEventListener('click', () => {
+      const target = document.getElementById(b.dataset.copy);
+      if (!target) return;
+      const text = target.textContent.trim();
+      const done = () => {
+        b.textContent = b.dataset.copied;
+        b.classList.add('ok');
+        clearTimeout(timer);
+        timer = setTimeout(() => { b.textContent = label; b.classList.remove('ok'); }, 1800);
+      };
+      const fallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { if (document.execCommand('copy')) done(); } finally { ta.remove(); }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else fallback();
+    });
+  });
+
   if (moving) $$('.fates li,.checks li').forEach(c => seen(c, .4, () => c.classList.add('in')));
 })();

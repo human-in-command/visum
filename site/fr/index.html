@@ -258,15 +258,28 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
   <div class="sh"><h2>Commencez par <em>une matinée inventée.</em></h2><p>La démo ne demande aucun compte. Ce sont les personnes de cette page, en anglais, et rien ne peut en partir.</p></div>
   <div class="inst">
     <div class="term"><h3>Essayez la démo</h3>
-<pre tabindex="0"><code><span># un seul fichier : télécharger, vérifier le SHA-256</span>
-chmod +x visum-linux-x86_64
-mv visum-linux-x86_64 ~/.local/bin/visum
-<span># créer la démo, puis demander ce qu’il reste</span>
+      <div class="code-card prompt-card">
+        <div class="code-bar"><span>À coller dans votre agent</span><button type="button" class="copy-btn" data-copy="visum-agent-cmd" data-copied="Copié">Copier</button></div>
+<pre id="visum-agent-cmd" class="prompt" tabindex="0"><code>Suis la section 1 de https://github.com/human-in-command/visum/blob/main/docs/fr/INSTALLER.md pour installer Visum. Dis-moi d'abord ce que tu vas télécharger et attends mon accord. Une fois installé, lance visum demo et montre-moi le point du jour (aucun compte requis).</code></pre>
+      </div>
+      <details class="more">
+        <summary>Ou installer dans un terminal</summary>
+        <div class="code-card">
+          <div class="code-bar"><span>macOS, Linux</span><button type="button" class="copy-btn" data-copy="visum-sh-cmd" data-copied="Copié">Copier</button></div>
+<pre id="visum-sh-cmd" tabindex="0"><code>curl -fsSL https://human-in-command.github.io/visum/install.sh | sh
 visum demo
 visum --db visum-demo/demo.db brief --today</code></pre>
-      <p>Téléchargez <a href="https://github.com/human-in-command/visum/releases/latest">le fichier unique pour Linux, macOS ou Windows</a> : rien d’autre à installer. Une image Docker existe aussi.</p></div>
+        </div>
+        <div class="code-card">
+          <div class="code-bar"><span>Windows PowerShell</span><button type="button" class="copy-btn" data-copy="visum-ps-cmd" data-copied="Copié">Copier</button></div>
+<pre id="visum-ps-cmd" tabindex="0"><code>irm https://human-in-command.github.io/visum/install.ps1 | iex
+visum demo
+visum --db visum-demo/demo.db brief --today</code></pre>
+        </div>
+      </details>
+      <p>Téléchargez <a href="https://github.com/human-in-command/visum/releases/latest">le fichier unique (Linux, macOS, Windows)</a>, utilisez Docker, ou lisez <a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">les instructions pour votre agent</a>.</p></div>
     <div><h3>Branchez vos comptes</h3><p>Comptes de travail et comptes personnels, chacun dans son espace.<br><a href="https://github.com/human-in-command/visum/blob/main/docs/fr/INSTALLER.md">Guide Microsoft 365</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/fr/CONNECTEUR_GMAIL.md">Guide Gmail</a><br>Aussi <a href="https://github.com/human-in-command/visum/blob/main/docs/fr/CONNECTEUR_IMAP.md">IMAP</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/fr/CONNECTEUR_SMS.md">SMS</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/fr/CONNECTEUR_WHATSAPP.md">WhatsApp</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/fr/CONNECTEUR_GMESSAGES.md">Google&nbsp;Messages</a></p></div>
-    <div><h3>Prévenez votre agent</h3><p>Un fichier lui apprend à se servir de Visum.<br><a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">Instructions pour votre agent</a></p></div>
+    <div><h3>Ajoutez le vôtre</h3><p>Un autre outil de messagerie ou d’agenda ?<br><a href="https://github.com/human-in-command/visum/blob/main/docs/fr/ECRIRE_UN_CONNECTEUR.md">Écrire votre propre connecteur</a></p></div>
   </div>
 </div></section>
 

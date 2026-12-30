@@ -52,12 +52,12 @@ GUIDES = {
     "en": {
         "INSTALL": "guides/INSTALL.md", "GMAIL": "guides/GMAIL_CONNECTOR.md", "IMAP": "guides/IMAP_CONNECTOR.md",
         "SMS": "guides/SMS_CONNECTOR.md", "WHATSAPP": "guides/WHATSAPP_CONNECTOR.md", "GMESSAGES": "guides/GMESSAGES_CONNECTOR.md",
-        "REFERENCE": "reference/REFERENCE.md", "LIMITS": "reference/LIMITATIONS.md",
+        "CONNECTOR": "guides/WRITE_A_CONNECTOR.md", "REFERENCE": "reference/REFERENCE.md", "LIMITS": "reference/LIMITATIONS.md",
     },
     "fr": {
         "INSTALL": "fr/INSTALLER.md", "GMAIL": "fr/CONNECTEUR_GMAIL.md", "IMAP": "fr/CONNECTEUR_IMAP.md",
         "SMS": "fr/CONNECTEUR_SMS.md", "WHATSAPP": "fr/CONNECTEUR_WHATSAPP.md", "GMESSAGES": "fr/CONNECTEUR_GMESSAGES.md",
-        "REFERENCE": "fr/REFERENCE.fr.md", "LIMITS": "fr/LIMITES.md",
+        "CONNECTOR": "fr/ECRIRE_UN_CONNECTEUR.md", "REFERENCE": "fr/REFERENCE.fr.md", "LIMITS": "fr/LIMITES.md",
     },
 }
 
@@ -70,6 +70,7 @@ TOKENS = {
     "{i}": '<i lang="la">', "{/i}": "</i>",
     "{link}": '<a href="https://github.com/human-in-command/visum/releases/latest">', "{/link}": "</a>",
     "{s}": '<s class="cut" data-at="10.7">', "{/s}": "</s>",
+    "{skill}": '<a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">', "{/skill}": "</a>",
     "{strong}": "<strong>", "{/strong}": "</strong>",
 }
 GUIDE_TOKENS = {"{imap}": ("IMAP", "IMAP"), "{sms}": ("SMS", "SMS"), "{whatsapp}": ("WHATSAPP", "WhatsApp"), "{gmessages}": ("GMESSAGES", "Google&nbsp;Messages")}
@@ -152,6 +153,8 @@ def guide(language: Language, name: str) -> str:
 
 def markup(text: str, language: Language) -> str:
     def expand(token: re.Match[str]) -> str:
+        if token[0] == "{installUrl}":
+            return guide(language, "INSTALL")
         if token[0] in GUIDE_TOKENS:
             name, label = GUIDE_TOKENS[token[0]]
             return f'<a href="{guide(language, name)}">{label}</a>'

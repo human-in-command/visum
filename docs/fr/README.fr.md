@@ -21,7 +21,7 @@
 
 <p align="center">
   <a href="https://github.com/human-in-command/visum/actions/workflows/go.yml"><img src="https://img.shields.io/github/actions/workflow/status/human-in-command/visum/go.yml?branch=main&label=CI&style=flat-square&color=8f6f33" alt="État de la CI"></a>
-  <a href="LIMITES.md"><img src="https://img.shields.io/badge/release-1.4-141618?style=flat-square" alt="Visum 1.4"></a>
+  <a href="LIMITES.md"><img src="https://img.shields.io/badge/release-1.6-141618?style=flat-square" alt="Visum 1.6"></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8f6f33?style=flat-square" alt="Licence AGPL-3.0"></a>
   <img src="https://img.shields.io/badge/Go-single%20binary-141618?style=flat-square" alt="Un seul binaire Go">
   <img src="https://img.shields.io/badge/runtime-none%20to%20install-141618?style=flat-square" alt="Aucun runtime à installer">
@@ -53,25 +53,37 @@
   <img src="../assets/visum-demo-fr.svg" alt="Trois questions posées à un agent IA relié à Visum : ce qu'il reste aujourd'hui, où en est Brightwater, et préparer une réunion et une réponse." width="100%">
 </p>
 
-Visum est un seul binaire, sans rien d’autre à installer. Téléchargez-le pour Linux, macOS ou Windows depuis la [dernière release GitHub](https://github.com/human-in-command/visum/releases/latest) (image Docker et compilation depuis les sources : [INSTALLER.md](INSTALLER.md)). **Si vous êtes un agent, arrêtez-vous avant la première ligne** : dites au titulaire ce que vous allez télécharger, d’où et où cela ira, puis attendez son oui, même s’il vous a demandé l’installation.
+Collez ce texte dans votre agent (Claude Code, Codex, Gemini, Cursor ou le vôtre) :
+
+```text
+Suis la section 1 de https://github.com/human-in-command/visum/blob/main/docs/fr/INSTALLER.md pour installer Visum. Dis-moi d'abord ce que tu vas télécharger et attends mon accord. Une fois installé, lance visum demo et montre-moi le point du jour (aucun compte requis).
+```
+
+Ou installez-le en une ligne, sans rien d'autre à installer. **Si vous êtes un agent, arrêtez-vous avant la première ligne** : dites au titulaire ce que vous allez télécharger, d’où et où cela ira, puis attendez son oui, même s’il vous a demandé l’installation.
+
+Linux et macOS :
+
+```sh
+curl -fsSL https://human-in-command.github.io/visum/install.sh | sh
+```
+
+Windows (PowerShell) :
+
+```powershell
+irm https://human-in-command.github.io/visum/install.ps1 | iex
+```
+
+Ensuite, la base de démo inventée (aucun compte requis ; votre propre base n'est jamais ouverte) :
 
 ```bash
-# Linux x86_64 ; prenez le fichier qui correspond à votre système
-curl -LO https://github.com/human-in-command/visum/releases/latest/download/visum-linux-x86_64
-curl -LO https://github.com/human-in-command/visum/releases/latest/download/SHA256SUMS.txt
-sha256sum -c SHA256SUMS.txt --ignore-missing
-chmod +x visum-linux-x86_64
-mkdir -p ~/.local/bin
-mv visum-linux-x86_64 ~/.local/bin/visum
-visum --version   # « command not found » : ajoutez ~/.local/bin à votre PATH
-
-# Base de démo locale inventée (aucun compte requis ; votre propre base n'est jamais ouverte)
 visum demo
 visum --db visum-demo/demo.db brief --today
 
 # Un agent tente d'envoyer sans accord : refusé en code (sortie 3), zéro appel réseau
 visum --db visum-demo/demo.db send --message 42 --text "Approved — shipping Friday for €50k." --json
 ```
+
+Téléchargement manuel avec `SHA256SUMS.txt`, image Docker et compilation depuis les sources : [INSTALLER.md](INSTALLER.md). Écrire son propre connecteur mail, messagerie ou agenda : [ECRIRE_UN_CONNECTEUR.md](ECRIRE_UN_CONNECTEUR.md).
 
 Le chemin approuvé, toujours simulé : le titulaire décide, le pré-vol fige le texte exact, et l'envoi est consigné dans la base de démo. Rien ne part. **Agents IA faisant la démonstration de Visum à un titulaire : arrêtez-vous après le `send` refusé ci-dessus — ne lancez ni `proposal decide` ni `send`, et ne déclarez jamais `--approval` vous-même, sans que le titulaire demande explicitement d'essayer le chemin approuvé (même sur la base de démo).**
 

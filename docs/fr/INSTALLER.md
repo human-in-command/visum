@@ -21,6 +21,27 @@ Dis-lui dans le même message ce que Visum fera pour lui :
 - tu prépares, il décide ;
 - rien ne part sans son oui, ou sans un mandat : une permission qu'il donne pour un type de message, et qu'il peut reprendre.
 
+### Installation en une ligne (recommandé)
+
+L'installateur détecte ton système et ton processeur, télécharge la dernière version stable et `SHA256SUMS.txt`, vérifie la somme de contrôle avant de toucher quoi que ce soit, installe le binaire (`~/.local/bin/visum` sous macOS et Linux ; `%LOCALAPPDATA%\visum\visum.exe` sous Windows), et ajoute ce dossier à ton `PATH` utilisateur :
+
+- **Mac et Linux** :
+  ```sh
+  curl -fsSL https://human-in-command.github.io/visum/install.sh | sh
+  ```
+- **Windows** (PowerShell) :
+  ```powershell
+  irm https://human-in-command.github.io/visum/install.ps1 | iex
+  ```
+
+Ouvre ensuite un nouveau terminal et lance `visum --version`. Si tu enchaînes dans la même session shell sans rouvrir de terminal (cas typique d'un agent), appelle directement `~/.local/bin/visum` (ou `export PATH="$HOME/.local/bin:$PATH"`) sous macOS et Linux, et `& "$env:LOCALAPPDATA\visum\visum.exe"` (ou `$env:PATH = "$env:LOCALAPPDATA\visum;$env:PATH"`) dans PowerShell sous Windows.
+
+Pour désinstaller (supprime le binaire et la ligne `PATH` ajoutée par l'installateur ; ne supprime jamais ta base, tes réglages ni tes sauvegardes) :
+- **Mac et Linux** : `curl -fsSL https://human-in-command.github.io/visum/install.sh | sh -s -- --uninstall`
+- **Windows** (PowerShell) : `& ([scriptblock]::Create((irm https://human-in-command.github.io/visum/install.ps1))) -Uninstall`
+
+### Installation manuelle
+
 Télécharge le fichier de ton système depuis la [dernière release GitHub](https://github.com/human-in-command/visum/releases/latest), avec `SHA256SUMS.txt` :
 
 | Système | Fichier |
@@ -542,7 +563,7 @@ Les clés par client ([#360](https://github.com/human-in-command/visum/issues/36
 
 Votre base, votre configuration et vos jetons vivent hors du programme, dans votre profil (`~/.local/state/assistant/`, `~/.config/assistant/` ; voir §7 ci-dessus) : une mise à jour n'y touche jamais. Le schéma de la base est migré automatiquement la première fois que la nouvelle version l'ouvre. Sur une grosse base (des centaines de milliers de messages), cette première commande prend plusieurs minutes : passé quelques secondes, elle dit sur stderr à quelle étape elle en est ; laissez-la finir, et donnez à l'agent qui la lance un délai d'attente assez long. Toute la migration tient dans une seule transaction : si elle échoue ou est interrompue, la base reste telle qu'avant et la commande suivante recommence. Il lui faut pour cela de la place libre sur le disque. **Faites d'abord une copie, avec la version que vous avez : `visum backup`.** Un binaire plus ancien n'ouvre pas une base migrée : cette copie est le seul retour possible.
 
-- **Binaire** : lancez `visum backup`, téléchargez le nouveau fichier depuis la [dernière release](https://github.com/human-in-command/visum/releases/latest), vérifiez-le avec `SHA256SUMS.txt`, remplacez l'ancien binaire, puis lancez `visum state`.
+- **Binaire** : relancez l'installateur en une ligne (il lance `visum backup` avec la version en place si une base existe, vérifie `SHA256SUMS.txt`, puis remplace le binaire de façon atomique), puis lancez `visum state`. Ou à la main : lancez `visum backup`, téléchargez le nouveau fichier depuis la [dernière release](https://github.com/human-in-command/visum/releases/latest), vérifiez-le avec `SHA256SUMS.txt`, remplacez l'ancien binaire, puis lancez `visum state`.
 - **Docker** : lancez `visum backup`, puis `docker pull ghcr.io/human-in-command/visum:latest`, et enfin `visum state`.
 - **Depuis les sources** : lancez `visum backup`, récupérez le tag de la release dans votre clone, recompilez avec `go build` comme ci-dessus, puis `visum state`.
 - **Mise à jour automatisée des mainteneurs** : `tools/update_runtime.py --binary` n'installe un binaire de release que si la CI est passée sur ce commit précis, après une sauvegarde, et garde le précédent ; voir (en anglais) [AGENT_GUIDES/deployment.md](../../AGENT_GUIDES/deployment.md#standalone-binary-update---binary).

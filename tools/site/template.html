@@ -235,15 +235,28 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
   <div class="sh"><h2>{{install.h2Line1}} <em>{{install.h2Line2}}</em></h2><p>{{install.lead}}</p></div>
   <div class="inst">
     <div class="term"><h3>{{install.demoTitle}}</h3>
-<pre tabindex="0"><code><span>{{install.comment1}}</span>
-chmod +x visum-linux-x86_64
-mv visum-linux-x86_64 ~/.local/bin/visum
-<span>{{install.comment2}}</span>
+      <div class="code-card prompt-card">
+        <div class="code-bar"><span>{{install.promptLabel}}</span><button type="button" class="copy-btn" data-copy="visum-agent-cmd" data-copied="{{install.copied}}">{{install.copy}}</button></div>
+<pre id="visum-agent-cmd" class="prompt" tabindex="0"><code>{{install.agentPrompt}}</code></pre>
+      </div>
+      <details class="more">
+        <summary>{{install.manualSummary}}</summary>
+        <div class="code-card">
+          <div class="code-bar"><span>macOS, Linux</span><button type="button" class="copy-btn" data-copy="visum-sh-cmd" data-copied="{{install.copied}}">{{install.copy}}</button></div>
+<pre id="visum-sh-cmd" tabindex="0"><code>curl -fsSL https://human-in-command.github.io/visum/install.sh | sh
 visum demo
 visum --db visum-demo/demo.db brief --today</code></pre>
+        </div>
+        <div class="code-card">
+          <div class="code-bar"><span>Windows PowerShell</span><button type="button" class="copy-btn" data-copy="visum-ps-cmd" data-copied="{{install.copied}}">{{install.copy}}</button></div>
+<pre id="visum-ps-cmd" tabindex="0"><code>irm https://human-in-command.github.io/visum/install.ps1 | iex
+visum demo
+visum --db visum-demo/demo.db brief --today</code></pre>
+        </div>
+      </details>
       <p>{{install.download}}</p></div>
     <div><h3>{{install.accountsTitle}}</h3><p>{{install.accountsBody}}<br><a href="{{DOC_INSTALL}}">{{install.guideM365}}</a><br><a href="{{DOC_GMAIL}}">{{install.guideGmail}}</a><br>{{install.also}}</p></div>
-    <div><h3>{{install.agentTitle}}</h3><p>{{install.agentBody}}<br><a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">{{install.agentLink}}</a></p></div>
+    <div><h3>{{install.connectorTitle}}</h3><p>{{install.connectorBody}}<br><a href="{{DOC_CONNECTOR}}">{{install.connectorLink}}</a></p></div>
   </div>
 </div></section>
 

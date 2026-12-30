@@ -20,6 +20,27 @@ Tell them in the same message what Visum will do for them:
 - you prepare, they decide;
 - nothing leaves without their yes, or a mandate: a permission they give for one kind of message, and can take back.
 
+### One-line install (recommended)
+
+The installer detects your system and processor, downloads the latest stable release and `SHA256SUMS.txt`, verifies the checksum before touching anything, installs the binary (`~/.local/bin/visum` on macOS and Linux; `%LOCALAPPDATA%\visum\visum.exe` on Windows), and adds that folder to your user `PATH`:
+
+- **macOS and Linux**:
+  ```sh
+  curl -fsSL https://human-in-command.github.io/visum/install.sh | sh
+  ```
+- **Windows** (PowerShell):
+  ```powershell
+  irm https://human-in-command.github.io/visum/install.ps1 | iex
+  ```
+
+Open a new terminal afterwards and run `visum --version`. If you continue in the same shell without opening a new terminal (for example, as an agent), call `~/.local/bin/visum` (or `export PATH="$HOME/.local/bin:$PATH"`) on macOS and Linux, and `& "$env:LOCALAPPDATA\visum\visum.exe"` (or `$env:PATH = "$env:LOCALAPPDATA\visum;$env:PATH"`) in Windows PowerShell.
+
+To uninstall (removes the binary and the `PATH` line added by the installer; never deletes your database, settings, or backups):
+- **macOS and Linux**: `curl -fsSL https://human-in-command.github.io/visum/install.sh | sh -s -- --uninstall`
+- **Windows** (PowerShell): `& ([scriptblock]::Create((irm https://human-in-command.github.io/visum/install.ps1))) -Uninstall`
+
+### Manual install
+
 Download the file for your system from the [latest GitHub Release](https://github.com/human-in-command/visum/releases/latest), with `SHA256SUMS.txt`:
 
 | System | File |
@@ -503,7 +524,7 @@ Per-client keys ([#360](https://github.com/human-in-command/visum/issues/360), [
 
 Your database, configuration, and tokens live outside the program in your user profile (`~/.local/state/assistant/`, `~/.config/assistant/`; see §7 above), so upgrading never touches them. The database schema migrates automatically the first time the new version opens it. On a large database (hundreds of thousands of messages) that first command takes several minutes: after a few seconds it says on stderr which step it is at, so let it finish, and give an agent that runs it a long enough timeout. The whole upgrade is one transaction: if it fails or is interrupted, the database stays as it was and the next command starts again. It needs free disk space to do so. **Take a backup first, with the version you have: `visum backup`.** An older binary cannot open a migrated database, so that copy is the only way back.
 
-- **Binary**: run `visum backup`, download the new file from the [latest release](https://github.com/human-in-command/visum/releases/latest), verify it against `SHA256SUMS.txt`, replace the old binary, and run `visum state`.
+- **Binary**: run the one-line installer again (it runs `visum backup` with the installed version if a database exists, verifies `SHA256SUMS.txt`, and replaces the binary atomically), then run `visum state`. Or manually: run `visum backup`, download the new file from the [latest release](https://github.com/human-in-command/visum/releases/latest), verify it against `SHA256SUMS.txt`, replace the old binary, and run `visum state`.
 - **Docker**: run `visum backup`, then `docker pull ghcr.io/human-in-command/visum:latest`, then `visum state`.
 - **From source**: run `visum backup`, pull the release tag in your clone, rebuild with `go build` as above, then `visum state`.
 - **Maintainers' automated update**: `tools/update_runtime.py --binary` installs a release binary only when CI passed on that exact commit, after a backup, and keeps the previous one; see [AGENT_GUIDES/deployment.md](../../AGENT_GUIDES/deployment.md#standalone-binary-update---binary).

@@ -259,15 +259,28 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
   <div class="sh"><h2>Почніть із <em>вигаданого ранку.</em></h2><p>Демо не потребує акаунта. У ньому люди з цієї сторінки, англійською, і надіслати з нього нічого не можна.</p></div>
   <div class="inst">
     <div class="term"><h3>Спробуйте демо</h3>
-<pre tabindex="0"><code><span># один файл: завантажте й перевірте SHA-256</span>
-chmod +x visum-linux-x86_64
-mv visum-linux-x86_64 ~/.local/bin/visum
-<span># створіть демо й запитайте, що лишилося</span>
+      <div class="code-card prompt-card">
+        <div class="code-bar"><span>Вставте у свого агента</span><button type="button" class="copy-btn" data-copy="visum-agent-cmd" data-copied="Скопійовано">Копіювати</button></div>
+<pre id="visum-agent-cmd" class="prompt" tabindex="0"><code>Виконай розділ 1 за адресою https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md, щоб установити Visum. Спершу скажи, що ти збираєшся завантажити, і дочекайся моєї згоди. Після встановлення запусти visum demo і покажи мені зведення на сьогодні (обліковий запис поки не потрібен).</code></pre>
+      </div>
+      <details class="more">
+        <summary>Або встановити в терміналі</summary>
+        <div class="code-card">
+          <div class="code-bar"><span>macOS, Linux</span><button type="button" class="copy-btn" data-copy="visum-sh-cmd" data-copied="Скопійовано">Копіювати</button></div>
+<pre id="visum-sh-cmd" tabindex="0"><code>curl -fsSL https://human-in-command.github.io/visum/install.sh | sh
 visum demo
 visum --db visum-demo/demo.db brief --today</code></pre>
-      <p>Завантажте <a href="https://github.com/human-in-command/visum/releases/latest">один файл для Linux, macOS або Windows</a>: більше нічого встановлювати не треба. Є й образ Docker.</p></div>
+        </div>
+        <div class="code-card">
+          <div class="code-bar"><span>Windows PowerShell</span><button type="button" class="copy-btn" data-copy="visum-ps-cmd" data-copied="Скопійовано">Копіювати</button></div>
+<pre id="visum-ps-cmd" tabindex="0"><code>irm https://human-in-command.github.io/visum/install.ps1 | iex
+visum demo
+visum --db visum-demo/demo.db brief --today</code></pre>
+        </div>
+      </details>
+      <p>Завантажте <a href="https://github.com/human-in-command/visum/releases/latest">один файл (Linux, macOS, Windows)</a>, скористайтеся Docker або прочитайте <a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">інструкції для агента</a>.</p></div>
     <div><h3>Підключіть акаунти</h3><p>Робочі та особисті акаунти, кожен у своєму просторі.<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md">Посібник із Microsoft 365</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMAIL_CONNECTOR.md">Посібник із Gmail</a><br>А також <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/IMAP_CONNECTOR.md">IMAP</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SMS_CONNECTOR.md">SMS</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WHATSAPP_CONNECTOR.md">WhatsApp</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMESSAGES_CONNECTOR.md">Google&nbsp;Messages</a></p></div>
-    <div><h3>Розкажіть агентові</h3><p>Один файл навчить його користуватися Visum.<br><a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">Інструкції для агента</a></p></div>
+    <div><h3>Додайте свій</h3><p>Інший інструмент для пошти, чату чи календаря?<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WRITE_A_CONNECTOR.md">Напишіть власний конектор</a></p></div>
   </div>
 </div></section>
 
