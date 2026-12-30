@@ -58,7 +58,7 @@ func (d *DB) HotChannels(ctx context.Context, nowISO string) ([]StateHotChannel,
 	out := []StateHotChannel{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		rows, qerr := rowMap(ctx, c,
-			"SELECT * FROM canal WHERE chaud_jusqu_a IS NOT NULL AND chaud_jusqu_a>?", nowISO)
+			"SELECT * FROM canal WHERE chaud_jusqu_a IS NOT NULL AND chaud_jusqu_a>? AND "+unsealedChannelCondition("canal"), nowISO)
 		if qerr != nil {
 			return qerr
 		}
@@ -79,7 +79,8 @@ func (d *DB) HotChannels(ctx context.Context, nowISO string) ([]StateHotChannel,
 func (d *DB) OpenWakeupCount(ctx context.Context) (int64, error) {
 	var n int64
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		row, qerr := oneRow(ctx, c, "SELECT COUNT(*) AS n FROM reveil WHERE pris_en_compte_le IS NULL")
+		row, qerr := oneRow(ctx, c, "SELECT COUNT(*) AS n FROM reveil WHERE pris_en_compte_le IS NULL AND "+
+			unsealedWakeupCondition("reveil"))
 		if qerr != nil {
 			return qerr
 		}

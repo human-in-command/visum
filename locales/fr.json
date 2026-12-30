@@ -2604,6 +2604,7 @@
   "cmd.groupe voir": "un groupe : qui est dedans, les mandats et règles qui s'en servent, sa trace",
   "arg.groupe voir.ref": "le groupe (id ou slug)",
   "msg.services_etat.quoted": "{n} mots cités, déjà dans le message {source}. Tout le texte : `{prog} message show {id} --full`",
+  "msg.services_etat.quoted_unnamed": "{n} mots cités, non repris ici. Tout le texte : `{prog} message show {id} --full`",
   "arg.message voir.entier": "tout le texte, avec l'historique cité d'un mail",
   "msg.services_brouillon.outdated": "le brouillon {id} est plus ancien que la dernière réponse ({par}, {le}). Pour le ranger : `{prog} proposal drop {id}`",
   "msg.services_brouillon.group": "quelqu'un a répondu pour le titulaire dans ce groupe après le brouillon {id} ({par}, {le}). S'il n'a plus lieu d'être : `{prog} proposal drop {id}`",

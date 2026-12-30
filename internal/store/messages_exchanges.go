@@ -154,7 +154,7 @@ func (d *DB) ResolveExchangeChannel(ctx context.Context, ref string) (types []st
 	}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		if id, perr := strconv.ParseInt(r, 10, 64); perr == nil && isDigits(r) {
-			exists, qerr := oneRow(ctx, c, "SELECT id FROM canal WHERE id=?", id)
+			exists, qerr := oneRow(ctx, c, "SELECT id FROM canal WHERE id=? AND "+unsealedChannelCondition("canal"), id)
 			if qerr != nil {
 				return qerr
 			}
@@ -163,7 +163,8 @@ func (d *DB) ResolveExchangeChannel(ctx context.Context, ref string) (types []st
 				return nil
 			}
 		}
-		rows, qerr := rowMap(ctx, c, "SELECT id FROM canal WHERE titre=? OR ref_externe=?", r, r)
+		rows, qerr := rowMap(ctx, c, "SELECT id FROM canal WHERE (titre=? OR ref_externe=?) AND "+
+			unsealedChannelCondition("canal"), r, r)
 		if qerr != nil {
 			return qerr
 		}

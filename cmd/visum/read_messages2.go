@@ -82,9 +82,7 @@ func messageShowValue(result store.MessageShowResult, frais *core.Value, native 
 	}
 	obj.Set("corps_texte", core.StringValue(result.BodyText)) //nolint:misspell // internal key, translated at the boundary
 	if result.QuotedCut != nil {
-		obj.Set("cite", core.StringValue(native.rt.tr.T("msg.services_etat.quoted", //nolint:misspell // internal key and message key
-			core.IntParam("n", int64(result.QuotedCut.WordsRemoved)), core.IntParam("source", result.QuotedCut.SourceID),
-			core.IntParam("id", result.ID))))
+		obj.Set("cite", core.StringValue(quotedCutText(*result.QuotedCut, result.ID, native))) //nolint:misspell // internal key
 	}
 	if result.NoText {
 		obj.Set("sans_texte", core.StringValue(native.rt.tr.T("msg.services_etat.no_text_stored"))) //nolint:misspell // internal key and message key
@@ -246,9 +244,7 @@ func contextMessageValue(result store.ContextMessageResult, native nativeRead) c
 	}
 	message.Set("corps_texte", core.StringValue(result.Message.BodyText)) //nolint:misspell // internal key, translated at the boundary
 	if result.Message.QuotedCut != nil {
-		message.Set("cite", core.StringValue(native.rt.tr.T("msg.services_etat.quoted", //nolint:misspell // internal key and message key
-			core.IntParam("n", int64(result.Message.QuotedCut.WordsRemoved)), core.IntParam("source", result.Message.QuotedCut.SourceID),
-			core.IntParam("id", result.Message.ID))))
+		message.Set("cite", core.StringValue(quotedCutText(*result.Message.QuotedCut, result.Message.ID, native))) //nolint:misspell // internal key
 	}
 	if result.Message.FollowRule != nil {
 		message.Set("regle_suivi", followLineValue(*result.Message.FollowRule)) //nolint:misspell // internal key, translated at the boundary

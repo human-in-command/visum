@@ -136,7 +136,7 @@ func (d *DB) readInventoryKnowledge(ctx context.Context, c *sql.Conn, natureWher
 	if facts.TopicLabels, err = labelMap(ctx, c, "SELECT id, libelle FROM sujet"); err != nil {
 		return err
 	}
-	if facts.CaseTitles, err = labelMap(ctx, c, "SELECT id, titre FROM dossier"); err != nil {
+	if facts.CaseTitles, err = labelMap(ctx, c, "SELECT id, titre FROM dossier WHERE "+unsealedCaseCondition("dossier")); err != nil {
 		return err
 	}
 	if facts.ChannelTitles, err = labelMap(ctx, c, "SELECT id, titre FROM canal"); err != nil {
@@ -156,7 +156,7 @@ func (d *DB) readInventoryKnowledge(ctx context.Context, c *sql.Conn, natureWher
 		return err
 	}
 	if facts.PersonCases, err = multiLabelMap(ctx, c,
-		"SELECT dp.personne_id, d.titre AS label FROM dossier_personne dp JOIN dossier d ON d.id=dp.dossier_id", "personne_id", "label"); err != nil {
+		"SELECT dp.personne_id, d.titre AS label FROM dossier_personne dp JOIN dossier d ON d.id=dp.dossier_id WHERE "+unsealedCaseCondition("d"), "personne_id", "label"); err != nil {
 		return err
 	}
 	if facts.PersonLinks, err = multiLabelMap(ctx, c,

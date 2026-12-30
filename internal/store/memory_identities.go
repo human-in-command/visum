@@ -104,9 +104,14 @@ func (d *DB) PersonIdentities(ctx context.Context, personRef string, byNameOnly 
 		if err != nil {
 			return err
 		}
+		shown, err := rowMap(ctx, c, "SELECT id FROM identite WHERE valide_au IS NULL AND "+d.shownElement(elementIdentity, "id"))
+		if err != nil {
+			return err
+		}
 		waiting := 0
-		for id := range linked {
-			if !confirmed[id] {
+		for _, row := range shown {
+			id := mustInt(row, "id")
+			if _, byName := linked[id]; byName && !confirmed[id] {
 				waiting++
 			}
 		}

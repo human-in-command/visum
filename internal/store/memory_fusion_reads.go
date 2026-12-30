@@ -278,15 +278,15 @@ type DuplicatesResult struct {
 func (d *DB) PersonDuplicates(ctx context.Context, limit int, tr *core.Translator) (DuplicatesResult, error) {
 	var out DuplicatesResult
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		active, trust, err := duplicatesPeople(ctx, c)
+		active, trust, err := d.duplicatesPeople(ctx, c)
 		if err != nil {
 			return err
 		}
-		aliases, err := duplicatesAliases(ctx, c)
+		aliases, err := d.duplicatesAliases(ctx, c)
 		if err != nil {
 			return err
 		}
-		identities, err := duplicatesIdentities(ctx, c)
+		identities, err := d.duplicatesIdentities(ctx, c)
 		if err != nil {
 			return err
 		}
@@ -324,8 +324,8 @@ func (d *DB) PersonDuplicates(ctx context.Context, limit int, tr *core.Translato
 	return out, err
 }
 
-func duplicatesPeople(ctx context.Context, c *sql.Conn) ([]core.FusionPerson, map[int64]*string, error) {
-	people, err := rowMap(ctx, c, `SELECT p.id, p.slug, p.nom, p.nature, p.est_titulaire,
+func (d *DB) duplicatesPeople(ctx context.Context, c *sql.Conn) ([]core.FusionPerson, map[int64]*string, error) {
+	people, err := rowMap(ctx, c, "SELECT p.id, p.slug, p.nom, "+d.shownColumn("p.nature", "p.id", "'humain'")+` AS nature, p.est_titulaire,
 		(SELECT c.niveau FROM confiance c WHERE c.personne_id=p.id AND c.valide_au IS NULL
 		 ORDER BY c.id DESC LIMIT 1) AS confiance
 		FROM personne p WHERE p.archive_le IS NULL AND p.fusionnee_dans_id IS NULL`)
@@ -347,8 +347,9 @@ func duplicatesPeople(ctx context.Context, c *sql.Conn) ([]core.FusionPerson, ma
 	return active, trust, nil
 }
 
-func duplicatesAliases(ctx context.Context, c *sql.Conn) ([]core.FusionAlias, error) {
-	aliasRows, err := rowMap(ctx, c, "SELECT personne_id, alias_normalise FROM personne_alias")
+func (d *DB) duplicatesAliases(ctx context.Context, c *sql.Conn) ([]core.FusionAlias, error) {
+	aliasRows, err := rowMap(ctx, c, "SELECT personne_id, alias_normalise FROM personne_alias WHERE "+
+		d.shownElement(elementAlias, "id"))
 	if err != nil {
 		return nil, err
 	}
@@ -361,8 +362,9 @@ func duplicatesAliases(ctx context.Context, c *sql.Conn) ([]core.FusionAlias, er
 	return aliases, nil
 }
 
-func duplicatesIdentities(ctx context.Context, c *sql.Conn) ([]core.FusionIdentity, error) {
-	identityRows, err := rowMap(ctx, c, "SELECT personne_id, type, valeur FROM identite WHERE valide_au IS NULL")
+func (d *DB) duplicatesIdentities(ctx context.Context, c *sql.Conn) ([]core.FusionIdentity, error) {
+	identityRows, err := rowMap(ctx, c, "SELECT personne_id, type, valeur FROM identite WHERE valide_au IS NULL AND "+
+		d.shownElement(elementIdentity, "id"))
 	if err != nil {
 		return nil, err
 	}

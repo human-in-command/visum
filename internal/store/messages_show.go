@@ -158,6 +158,11 @@ func messageSummaryFromRow(row map[string]any, channelTitle, channelType *string
 	}
 }
 
+func quotedPrecedentsSQL() string {
+	return "SELECT CASE WHEN " + unsealedMessageCondition("message") + " THEN message.id ELSE 0 END AS source_id, objet, corps_texte " +
+		"FROM message WHERE canal_id=? AND message.id<>? AND recu_le<? ORDER BY recu_le DESC LIMIT 50"
+}
+
 func readableBody(body, subject string, precedents []core.QuotedPrecedent) (string, *MessageQuoteCut) {
 	if body == "" {
 		return body, nil
@@ -217,16 +222,14 @@ func (d *DB) fillMessageShow(ctx context.Context, c *sql.Conn, result *MessageSh
 		result.BodyText = body
 	} else {
 		channelID, _ := mapInt(row, "canal_id")
-		precedentRows, err := rowMap(ctx, c,
-			"SELECT id, objet, corps_texte FROM message WHERE canal_id=? AND id<>? AND recu_le<? "+
-				"ORDER BY recu_le DESC LIMIT 50", channelID, result.ID, rowString(row, "recu_le"))
+		precedentRows, err := rowMap(ctx, c, quotedPrecedentsSQL(), channelID, result.ID, rowString(row, "recu_le"))
 		if err != nil {
 			return err
 		}
 		precedents := make([]core.QuotedPrecedent, 0, len(precedentRows))
 		for _, precedent := range precedentRows {
 			precedents = append(precedents, core.QuotedPrecedent{
-				ID: mustInt(precedent, "id"), Subject: rowString(precedent, "objet"), Body: rowString(precedent, "corps_texte"),
+				ID: mustInt(precedent, "source_id"), Subject: rowString(precedent, "objet"), Body: rowString(precedent, "corps_texte"),
 			})
 		}
 		result.BodyText, result.QuotedCut = readableBody(body, subject, precedents)

@@ -2604,6 +2604,7 @@
   "cmd.groupe voir": "a group: who is in it, the mandates and rules that use it, its trace",
   "arg.groupe voir.ref": "the group (id or slug)",
   "msg.services_etat.quoted": "{n} words quoted, already in message {source}. The whole text: `{prog} message show {id} --full`",
+  "msg.services_etat.quoted_unnamed": "{n} words quoted, left out. The whole text: `{prog} message show {id} --full`",
   "arg.message voir.entier": "the whole text, with the quoted history of a mail",
   "msg.services_brouillon.outdated": "draft {id} is older than the last answer ({par}, {le}). To put it away: `{prog} proposal drop {id}`",
   "msg.services_brouillon.group": "someone answered for the owner in this group after draft {id} ({par}, {le}). If it is no longer wanted: `{prog} proposal drop {id}`",

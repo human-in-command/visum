@@ -136,16 +136,14 @@ func (d *DB) ContextMessage(ctx context.Context, id int64, opts ContextOptions) 
 		line := ContextMessageLine{MessageSummaryLine: messageSummaryFromRow(row, channelTitle, channelType, opts.Location)}
 		body := rowString(row, "corps_texte")
 		if isMail && body != "" {
-			precedentRows, err := rowMap(ctx, c,
-				"SELECT id, objet, corps_texte FROM message WHERE canal_id=? AND id<>? AND recu_le<? "+
-					"ORDER BY recu_le DESC LIMIT 50", channelID, id, rowString(row, "recu_le"))
+			precedentRows, err := rowMap(ctx, c, quotedPrecedentsSQL(), channelID, id, rowString(row, "recu_le"))
 			if err != nil {
 				return err
 			}
 			precedents := make([]core.QuotedPrecedent, 0, len(precedentRows))
 			for _, precedent := range precedentRows {
 				precedents = append(precedents, core.QuotedPrecedent{
-					ID: mustInt(precedent, "id"), Subject: rowString(precedent, "objet"), Body: rowString(precedent, "corps_texte"),
+					ID: mustInt(precedent, "source_id"), Subject: rowString(precedent, "objet"), Body: rowString(precedent, "corps_texte"),
 				})
 			}
 			line.BodyText, line.QuotedCut = readableBody(body, rowString(row, "objet"), precedents)
@@ -305,7 +303,7 @@ func (d *DB) ContextPerson(ctx context.Context, ref string, opts ContextOptions)
 		}
 		caseRows, err = rowMap(ctx, c,
 			"SELECT d.* FROM dossier_personne dp JOIN dossier d ON d.id=dp.dossier_id "+
-				"WHERE dp.personne_id=? AND d.etat NOT IN ('clos','abandonne')", personID)
+				"WHERE dp.personne_id=? AND d.etat NOT IN ('clos','abandonne') AND "+unsealedCaseCondition("d"), personID)
 		if err == nil {
 			for _, row := range caseRows {
 				result.OpenCases = append(result.OpenCases, caseSummaryLine(row, opts.Location))
