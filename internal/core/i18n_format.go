@@ -29,6 +29,35 @@ func formatMessage(template, prog string, params []Param) string {
 	if template == "" {
 		return ""
 	}
+	values := messageParamValues(template, prog, params)
+	if len(values) == 0 {
+		return template
+	}
+	var b strings.Builder
+	b.Grow(len(template))
+	for i := 0; i < len(template); {
+		switch template[i] {
+		case '{':
+			next, ok := writeOpenBrace(&b, template, i, values)
+			if !ok {
+				return template
+			}
+			i = next
+		case '}':
+			if i+1 >= len(template) || template[i+1] != '}' {
+				return template
+			}
+			b.WriteByte('}')
+			i += 2
+		default:
+			b.WriteByte(template[i])
+			i++
+		}
+	}
+	return b.String()
+}
+
+func messageParamValues(template, prog string, params []Param) map[string]any {
 	values := make(map[string]any, len(params)+1)
 	for _, p := range params {
 		if _, taken := values[p.Key]; !taken {
@@ -40,51 +69,32 @@ func formatMessage(template, prog string, params []Param) string {
 			values["prog"] = prog
 		}
 	}
-	if len(values) == 0 {
-		return template
+	return values
+}
+
+func writeOpenBrace(b *strings.Builder, template string, i int, values map[string]any) (int, bool) {
+	if i+1 < len(template) && template[i+1] == '{' {
+		b.WriteByte('{')
+		return i + 2, true
 	}
-	var b strings.Builder
-	b.Grow(len(template))
-	for i := 0; i < len(template); {
-		switch template[i] {
-		case '{':
-			if i+1 < len(template) && template[i+1] == '{' {
-				b.WriteByte('{')
-				i += 2
-				continue
-			}
-			end := strings.IndexByte(template[i+1:], '}')
-			if end < 0 {
-				return template
-			}
-			field := template[i+1 : i+1+end]
-			name, conversion, valid := parseField(field)
-			if !valid || name == "" || strings.ContainsAny(name, ".[") {
-				return template
-			}
-			value, ok := values[name]
-			if !ok {
-				return template
-			}
-			if conversion == "r" {
-				b.WriteString(PythonRepr(value))
-			} else {
-				b.WriteString(pythonStr(value))
-			}
-			i += end + 2
-		case '}':
-			if i+1 < len(template) && template[i+1] == '}' {
-				b.WriteByte('}')
-				i += 2
-				continue
-			}
-			return template
-		default:
-			b.WriteByte(template[i])
-			i++
-		}
+	end := strings.IndexByte(template[i+1:], '}')
+	if end < 0 {
+		return 0, false
 	}
-	return b.String()
+	name, conversion, valid := parseField(template[i+1 : i+1+end])
+	if !valid || name == "" || strings.ContainsAny(name, ".[") {
+		return 0, false
+	}
+	value, ok := values[name]
+	if !ok {
+		return 0, false
+	}
+	if conversion == "r" {
+		b.WriteString(PythonRepr(value))
+	} else {
+		b.WriteString(pythonStr(value))
+	}
+	return i + end + 2, true
 }
 
 func parseField(field string) (name, conversion string, valid bool) {
