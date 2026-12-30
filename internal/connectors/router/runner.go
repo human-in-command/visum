@@ -22,6 +22,8 @@ type RunResult struct {
 
 type Runner func(ctx context.Context, argv []string, timeout time.Duration) (RunResult, error)
 
+var routerWaitDelay = 2 * time.Second
+
 func runReal(ctx context.Context, argv []string, timeout time.Duration) (RunResult, error) {
 	if len(argv) == 0 {
 		return RunResult{}, &core.AppError{Code: codeConfigInvalid, Reason: "missing router command setting"}
@@ -33,6 +35,7 @@ func runReal(ctx context.Context, argv []string, timeout time.Duration) (RunResu
 	var stdoutBuf, stderrBuf bytes.Buffer
 	cmd.Stdout = &stdoutBuf
 	cmd.Stderr = &stderrBuf
+	cmd.WaitDelay = routerWaitDelay
 	err := cmd.Run()
 	if err == nil {
 		return RunResult{Code: 0, Stdout: stdoutBuf.String(), Stderr: stderrBuf.String()}, nil
