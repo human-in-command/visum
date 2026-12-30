@@ -21,6 +21,7 @@ var commentCeilings = map[string]int{
 	"internal":                                     18,
 	"internal/connectors":                          79,
 	"internal/connectors/bridge":                   9,
+	"internal/connectors/caldav":                   8,
 	"internal/connectors/contracttest":             18,
 	"internal/connectors/demo":                     7,
 	"internal/connectors/gmail":                    36,
