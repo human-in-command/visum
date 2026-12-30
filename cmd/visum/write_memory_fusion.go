@@ -89,7 +89,6 @@ func mergeVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 		}
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	native.db.KeepApproval(paroleID)
 	fields := []core.Field{
 		fld("fusion", fusionIDValue(result.FusionID)),
 		fld("a_sec", core.BoolValue(result.DryRun)),

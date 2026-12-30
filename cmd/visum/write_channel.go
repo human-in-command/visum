@@ -64,7 +64,6 @@ func channelSetVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	native.db.KeepApproval(paroleID)
 	return succeed(native, internal, objectOf(
 		fld("canal", core.IntValue(result.ID)),      //nolint:misspell // internal key, translated at the boundary
 		fld("cree", core.BoolValue(result.Created)), //nolint:misspell // internal key, translated at the boundary

@@ -350,7 +350,7 @@ func (d *DB) MergePerson(ctx context.Context, in MergePersonInput, tr *core.Tran
 		return MergePersonResult{}, &FusionCoverageError{Columns: uncovered}
 	}
 	var out MergePersonResult
-	err = d.tx(ctx, func(c *sql.Conn) error {
+	err = d.txKeeping(ctx, in.ParoleID, func(c *sql.Conn) error {
 		if err := fusionApprovalOnConn(ctx, c, in, tr); err != nil {
 			return err
 		}

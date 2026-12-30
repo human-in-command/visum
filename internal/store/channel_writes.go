@@ -52,6 +52,9 @@ func (d *DB) ChannelSet(ctx context.Context, in ChannelSetInput) (ChannelSetResu
 		out.Created = true
 		return nil
 	})
+	if err == nil && out.Created {
+		d.KeepApproval(in.ParoleID)
+	}
 	return out, err
 }
 

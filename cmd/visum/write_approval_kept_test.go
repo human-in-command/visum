@@ -32,6 +32,8 @@ func TestApprovalStaysSpentOnceTheWriteCommits(t *testing.T) {
 		argv    []string
 		written string
 	}{
+		"notes channel": {[]string{"channel", "set", "--ref", "sample-notes", "--type", "notes"},
+			"SELECT COUNT(*) FROM canal WHERE ref_externe='sample-notes' AND type='" + core.ChannelNotes + "'"},
 		"setting":     {[]string{"phase", "set", "cruise"}, "SELECT COUNT(*) FROM reglage WHERE cle='phase' AND valeur='" + core.PhaseCruise + "'"},
 		"kill switch": {[]string{"auto", "resume"}, "SELECT COUNT(*) FROM reglage WHERE cle='auto_suspendu' AND valeur='0'"},
 		"seal":        {[]string{"person", "seal", "sample-person"}, "SELECT COUNT(*) FROM personne WHERE slug='sample-person' AND scelle_le IS NOT NULL"},
