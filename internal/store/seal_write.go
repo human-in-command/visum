@@ -105,16 +105,7 @@ func (d *DB) PersonPurge(ctx context.Context, personID int64, by string, paroleI
 			return err
 		}
 		if apply {
-			paths, err := readPurgedFilePaths(ctx, c)
-			if err != nil {
-				return err
-			}
-			out.FilePaths = paths
-			if err := applyPurge(ctx, c, steps, now); err != nil {
-				return err
-			}
-			if err := d.historizeOnConn(ctx, c, "personne", personID, "purge", nil, out.Counts.Messages, by,
-				paroleID); err != nil {
+			if err := d.personPurgeApply(ctx, c, personID, by, paroleID, now, steps, &out); err != nil {
 				return err
 			}
 		}
@@ -137,6 +128,23 @@ func (d *DB) PersonPurge(ctx context.Context, personID int64, by string, paroleI
 		})
 	}
 	return out, nil
+}
+
+func (d *DB) personPurgeApply(ctx context.Context, c *sql.Conn, personID int64, by string, paroleID int64, now string,
+	steps []purgeStep, out *PurgeResult) error {
+	paths, err := readPurgedFilePaths(ctx, c)
+	if err != nil {
+		return err
+	}
+	out.FilePaths = paths
+	if err := applyPurge(ctx, c, steps, now); err != nil {
+		return err
+	}
+	if err := d.historizeOnConn(ctx, c, "personne", personID, "purge", nil, out.Counts.Messages, by,
+		paroleID); err != nil {
+		return err
+	}
+	return nil
 }
 
 func readPurgedFilePaths(ctx context.Context, c *sql.Conn) ([]string, error) {

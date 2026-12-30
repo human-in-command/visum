@@ -151,6 +151,35 @@ func (d *DB) conversationsView(ctx context.Context, pairs []TriagePair, opts ToH
 
 func (d *DB) fillConversationSide(ctx context.Context, c *sql.Conn, result *ToHandleResult,
 	pairs []TriagePair, opts ToHandleOptions, withClosedNoReply bool) error {
+	ids := fillConversationSideIDs(result)
+	unread, err := sourceUnreadByChannel(ctx, c, ids)
+	if err != nil {
+		return err
+	}
+	if err := fillConversationSideEntries(ctx, c, result, unread, opts); err != nil {
+		return err
+	}
+	suites, err := suitesVue(ctx, c, opts.NowISO, opts.Location, ruleTranslator(opts.Translator), opts.Space)
+	if err != nil {
+		return err
+	}
+	result.Suites = suites
+	deferred, err := deferredQualifications(ctx, c, opts.Translator)
+	if err != nil {
+		return err
+	}
+	result.Deferred = deferred
+	if withClosedNoReply {
+		closed, err := closedNoReplyVue(ctx, c, opts.NowISO, opts.Location, ruleTranslator(opts.Translator), opts.Space)
+		if err != nil {
+			return err
+		}
+		result.ClosedNoReply = closed
+	}
+	return nil
+}
+
+func fillConversationSideIDs(result *ToHandleResult) []int64 {
 	ids := []int64{}
 	for _, list := range result.Sections {
 		for _, entry := range list {
@@ -159,10 +188,11 @@ func (d *DB) fillConversationSide(ctx context.Context, c *sql.Conn, result *ToHa
 			}
 		}
 	}
-	unread, err := sourceUnreadByChannel(ctx, c, ids)
-	if err != nil {
-		return err
-	}
+	return ids
+}
+
+func fillConversationSideEntries(ctx context.Context, c *sql.Conn, result *ToHandleResult,
+	unread map[int64]bool, opts ToHandleOptions) error {
 	for name, list := range result.Sections {
 		for i := range list {
 			entry := &result.Sections[name][i]
@@ -182,23 +212,6 @@ func (d *DB) fillConversationSide(ctx context.Context, c *sql.Conn, result *ToHa
 				}
 			}
 		}
-	}
-	suites, err := suitesVue(ctx, c, opts.NowISO, opts.Location, ruleTranslator(opts.Translator), opts.Space)
-	if err != nil {
-		return err
-	}
-	result.Suites = suites
-	deferred, err := deferredQualifications(ctx, c, opts.Translator)
-	if err != nil {
-		return err
-	}
-	result.Deferred = deferred
-	if withClosedNoReply {
-		closed, err := closedNoReplyVue(ctx, c, opts.NowISO, opts.Location, ruleTranslator(opts.Translator), opts.Space)
-		if err != nil {
-			return err
-		}
-		result.ClosedNoReply = closed
 	}
 	return nil
 }

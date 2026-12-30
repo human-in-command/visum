@@ -208,36 +208,46 @@ func (d *DB) RuleShow(ctx context.Context, id int64, loc *time.Location, tr *cor
 			dropRuleOrigins(result.Replaced)
 			return nil
 		}
-		traceRows, err := rowMap(ctx, c,
-			"SELECT le, champ, avant, apres, par FROM historique WHERE table_nom='rule' AND ligne_id=? "+
-				"AND (champ IN ('rattachement','retiree') OR (champ='source' AND avant IS NOT NULL)) ORDER BY id", id)
+		trace, err := ruleShowTrace(ctx, c, id, loc, tr)
 		if err != nil {
 			return err
 		}
-		translator := ruleTranslator(tr)
-		for _, row := range traceRows {
-			line := RuleTraceLine{
-				At: localPtr(rowString(row, "le"), loc), Field: rowString(row, "champ"),
-				Before: textPtr(row, "avant"), After: textPtr(row, "apres"), By: rowString(row, "par"),
-			}
-			if line.Field == "source" {
-				if line.Before != nil {
-					translated := translator.Value(*line.Before)
-					line.Before = &translated
-				}
-				if line.After != nil {
-					translated := translator.Value(*line.After)
-					line.After = &translated
-				}
-			}
-			result.Trace = append(result.Trace, line)
-		}
+		result.Trace = trace
 		return nil
 	})
 	if err != nil {
 		return RuleShowResult{}, err
 	}
 	return result, nil
+}
+
+func ruleShowTrace(ctx context.Context, c *sql.Conn, id int64, loc *time.Location, tr *core.Translator) ([]RuleTraceLine, error) {
+	traceRows, err := rowMap(ctx, c,
+		"SELECT le, champ, avant, apres, par FROM historique WHERE table_nom='rule' AND ligne_id=? "+
+			"AND (champ IN ('rattachement','retiree') OR (champ='source' AND avant IS NOT NULL)) ORDER BY id", id)
+	if err != nil {
+		return nil, err
+	}
+	translator := ruleTranslator(tr)
+	var trace []RuleTraceLine
+	for _, row := range traceRows {
+		line := RuleTraceLine{
+			At: localPtr(rowString(row, "le"), loc), Field: rowString(row, "champ"),
+			Before: textPtr(row, "avant"), After: textPtr(row, "apres"), By: rowString(row, "par"),
+		}
+		if line.Field == "source" {
+			if line.Before != nil {
+				translated := translator.Value(*line.Before)
+				line.Before = &translated
+			}
+			if line.After != nil {
+				translated := translator.Value(*line.After)
+				line.After = &translated
+			}
+		}
+		trace = append(trace, line)
+	}
+	return trace, nil
 }
 
 func dropRuleOrigins(lines []RuleAncestryLine) {

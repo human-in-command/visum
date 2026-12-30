@@ -247,22 +247,7 @@ func summaryMode(ctx context.Context, c *sql.Conn, sc summaryContext, row Triage
 	if channelType == "" {
 		channelType = textValue(row.ChannelType)
 	}
-	var topicID *int64
-	if row.TopicSource != nil && *row.TopicSource == "explicite" { //nolint:misspell // stored topic source, shared with Python
-		topicID = row.TopicID
-	}
-	interlocutors := []core.SendInterlocutor{}
-	if row.AuthorPersonID != nil {
-		interlocutors = append(interlocutors, core.SendInterlocutor{
-			PersonID: row.AuthorPersonID, Groups: sc.groupsByPerson[*row.AuthorPersonID],
-		})
-	} else {
-		interlocutors = append(interlocutors, core.SendInterlocutor{Groups: []int64{}})
-	}
-	sendCtx := core.SendContext{
-		ChannelID: row.ChannelID, ChannelType: strPtr(channelType),
-		TopicID: topicID, Interlocutors: interlocutors,
-	}
+	sendCtx := summaryModeSendContext(sc, row, channelType)
 	mode := core.ResolveSendMode(sc.rules, sendCtx, sc.defMark)
 	// `en_reponse`: an automatic mode only answers somebody still waiting.
 	if mode.Send == core.SendAuto && channelType != "" {
@@ -306,6 +291,25 @@ func summaryMode(ctx context.Context, c *sql.Conn, sc summaryContext, row Triage
 		summary.QualifiedTopic = hint
 	}
 	return summary, nil
+}
+
+func summaryModeSendContext(sc summaryContext, row TriageRow, channelType string) core.SendContext {
+	var topicID *int64
+	if row.TopicSource != nil && *row.TopicSource == "explicite" { //nolint:misspell // stored topic source, shared with Python
+		topicID = row.TopicID
+	}
+	interlocutors := []core.SendInterlocutor{}
+	if row.AuthorPersonID != nil {
+		interlocutors = append(interlocutors, core.SendInterlocutor{
+			PersonID: row.AuthorPersonID, Groups: sc.groupsByPerson[*row.AuthorPersonID],
+		})
+	} else {
+		interlocutors = append(interlocutors, core.SendInterlocutor{Groups: []int64{}})
+	}
+	return core.SendContext{
+		ChannelID: row.ChannelID, ChannelType: strPtr(channelType),
+		TopicID: topicID, Interlocutors: interlocutors,
+	}
 }
 
 func answeredAfterRecu(ctx context.Context, c *sql.Conn, channelID int64, recu string) (bool, error) {

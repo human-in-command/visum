@@ -67,15 +67,8 @@ func (d *DB) CompleteSend(ctx context.Context, in SendCompletion) (SendCompleted
 				return err
 			}
 		}
-		if in.Mark != in.DefaultMark {
-			var approval int64
-			if in.MarkApprovalID != nil {
-				approval = *in.MarkApprovalID
-			}
-			if err := d.historizeOnConn(ctx, c, "envoi", in.SendID, "marque", in.DefaultMark, in.Mark, in.By,
-				approval); err != nil {
-				return err
-			}
+		if err := d.completeSendMark(ctx, c, in); err != nil {
+			return err
 		}
 		if _, err := markChannelHotOnConn(ctx, c, in.ChannelID, in.Now, in.HotMinutes); err != nil {
 			return err
@@ -87,6 +80,20 @@ func (d *DB) CompleteSend(ctx context.Context, in SendCompletion) (SendCompleted
 		return SendCompleted{}, err
 	}
 	return out, nil
+}
+
+func (d *DB) completeSendMark(ctx context.Context, c *sql.Conn, in SendCompletion) error {
+	if in.Mark != in.DefaultMark {
+		var approval int64
+		if in.MarkApprovalID != nil {
+			approval = *in.MarkApprovalID
+		}
+		if err := d.historizeOnConn(ctx, c, "envoi", in.SendID, "marque", in.DefaultMark, in.Mark, in.By,
+			approval); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func updateReservedSend(ctx context.Context, c *sql.Conn, sendID int64, query string, args ...any) error {

@@ -183,19 +183,9 @@ func briefMeetingPeople(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, a
 		if err != nil {
 			return nil, nil, err
 		}
-		caseRows, err := rowMap(ctx, c, "SELECT d.id, d.titre FROM dossier d JOIN dossier_personne x ON x.dossier_id=d.id WHERE x.personne_id=? AND d.etat IN ('ouvert','attente_titulaire','attente_tiers') AND "+unsealedCaseCondition("d")+" ORDER BY d.id DESC LIMIT ?", personID, core.ViewShortList) //nolint:misspell // stored case states, shared with Python
+		line, err := briefMeetingPeopleLine(ctx, c, row, personID, exchanges, ouverts)
 		if err != nil {
 			return nil, nil, err
-		}
-		line := BriefPersonLine{ID: personID, Name: rowString(row, "nom"), Slug: rowString(row, "slug")}
-		if len(exchanges) > 0 {
-			line.Exchanges = exchanges
-		}
-		if open, ok := ouverts[personID]; ok && len(open) > 0 {
-			line.OpenMessages = open
-		}
-		for _, caseRow := range caseRows {
-			line.Cases = append(line.Cases, BriefCaseRef{ID: mustInt(caseRow, "id"), Title: textPtr(caseRow, "titre")})
 		}
 		people = append(people, line)
 	}
@@ -204,6 +194,24 @@ func briefMeetingPeople(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, a
 		more = briefMore(tr, leftPeople)
 	}
 	return people, more, nil
+}
+
+func briefMeetingPeopleLine(ctx context.Context, c *sql.Conn, row map[string]any, personID int64, exchanges []BriefMessageLine, ouverts map[int64][]int64) (BriefPersonLine, error) {
+	caseRows, err := rowMap(ctx, c, "SELECT d.id, d.titre FROM dossier d JOIN dossier_personne x ON x.dossier_id=d.id WHERE x.personne_id=? AND d.etat IN ('ouvert','attente_titulaire','attente_tiers') AND "+unsealedCaseCondition("d")+" ORDER BY d.id DESC LIMIT ?", personID, core.ViewShortList) //nolint:misspell // stored case states, shared with Python
+	if err != nil {
+		return BriefPersonLine{}, err
+	}
+	line := BriefPersonLine{ID: personID, Name: rowString(row, "nom"), Slug: rowString(row, "slug")}
+	if len(exchanges) > 0 {
+		line.Exchanges = exchanges
+	}
+	if open, ok := ouverts[personID]; ok && len(open) > 0 {
+		line.OpenMessages = open
+	}
+	for _, caseRow := range caseRows {
+		line.Cases = append(line.Cases, BriefCaseRef{ID: mustInt(caseRow, "id"), Title: textPtr(caseRow, "titre")})
+	}
+	return line, nil
 }
 
 func (d *DB) BriefMeeting(ctx context.Context, ref string, nowISO string, loc *time.Location, tr *core.Translator) (BriefMeetingResult, error) {
@@ -476,23 +484,32 @@ func briefPointLineOf(ctx context.Context, c *sql.Conn, entry ToHandleConversati
 			line.ToDo = textPtr(journalRow, "titre")
 		}
 	}
-	args := make([]any, len(entry.IDs))
-	for i, id := range entry.IDs {
-		args[i] = id
-	}
-	ticketRow, err := oneRow(ctx, c, "SELECT ticket FROM journal WHERE ticket IS NOT NULL AND message_id IN ("+placeHolders(len(entry.IDs))+") AND "+unsealedJournalCondition("journal")+" ORDER BY id DESC LIMIT 1", args...)
+	ticket, err := briefPointLineOfTicket(ctx, c, entry.IDs)
 	if err != nil {
 		return line, err
 	}
+	line.Ticket = ticket
+	return line, nil
+}
+
+func briefPointLineOfTicket(ctx context.Context, c *sql.Conn, ids []int64) (*string, error) {
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	ticketRow, err := oneRow(ctx, c, "SELECT ticket FROM journal WHERE ticket IS NOT NULL AND message_id IN ("+placeHolders(len(ids))+") AND "+unsealedJournalCondition("journal")+" ORDER BY id DESC LIMIT 1", args...)
+	if err != nil {
+		return nil, err
+	}
 	if ticketRow == nil {
 		ticketRow, err = oneRow(ctx, c,
-			"SELECT valeur AS ticket FROM lien WHERE objet_table='message' AND systeme IN ('tracker','forge') AND objet_id IN ("+placeHolders(len(entry.IDs))+") ORDER BY id DESC LIMIT 1", args...)
+			"SELECT valeur AS ticket FROM lien WHERE objet_table='message' AND systeme IN ('tracker','forge') AND objet_id IN ("+placeHolders(len(ids))+") ORDER BY id DESC LIMIT 1", args...)
 		if err != nil {
-			return line, err
+			return nil, err
 		}
 	}
-	if ticketRow != nil {
-		line.Ticket = textPtr(ticketRow, "ticket")
+	if ticketRow == nil {
+		return nil, nil
 	}
-	return line, nil
+	return textPtr(ticketRow, "ticket"), nil
 }

@@ -87,6 +87,32 @@ func byNameIdentities(ctx context.Context, c *sql.Conn) (map[int64]bool, map[int
 	return linked, confirmed, nil
 }
 
+func (d *DB) personIdentitiesWaitingOnConn(ctx context.Context, c *sql.Conn, linked map[int64]bool, confirmed map[int64]bool) (int, error) {
+	shown, err := rowMap(ctx, c, "SELECT id FROM identite WHERE valide_au IS NULL AND "+d.shownElement(elementIdentity, "id"))
+	if err != nil {
+		return 0, err
+	}
+	waiting := 0
+	for _, row := range shown {
+		id := mustInt(row, "id")
+		if _, byName := linked[id]; byName && !confirmed[id] {
+			waiting++
+		}
+	}
+	return waiting, nil
+}
+
+func (d *DB) personIdentitiesRowsOnConn(ctx context.Context, c *sql.Conn, hasPerson bool, personID int64) ([]map[string]any, error) {
+	query := "SELECT i.id, i.systeme, i.type, i.valeur, i.cree_le, c.slug AS compte, p.id AS pid, p.slug, p.nom " +
+		"FROM identite i JOIN personne p ON p.id=i.personne_id LEFT JOIN compte c ON c.id=i.compte_id WHERE i.valide_au IS NULL AND " + d.shownElement(elementIdentity, "i.id")
+	args := []any{}
+	if hasPerson {
+		query += " AND i.personne_id=?"
+		args = append(args, personID)
+	}
+	return rowMap(ctx, c, query+" ORDER BY p.nom, i.id", args...)
+}
+
 func (d *DB) PersonIdentities(ctx context.Context, personRef string, byNameOnly bool, loc *time.Location) (IdentitiesResult, error) {
 	var personID int64
 	hasPerson := false
@@ -104,25 +130,11 @@ func (d *DB) PersonIdentities(ctx context.Context, personRef string, byNameOnly 
 		if err != nil {
 			return err
 		}
-		shown, err := rowMap(ctx, c, "SELECT id FROM identite WHERE valide_au IS NULL AND "+d.shownElement(elementIdentity, "id"))
+		waiting, err := d.personIdentitiesWaitingOnConn(ctx, c, linked, confirmed)
 		if err != nil {
 			return err
 		}
-		waiting := 0
-		for _, row := range shown {
-			id := mustInt(row, "id")
-			if _, byName := linked[id]; byName && !confirmed[id] {
-				waiting++
-			}
-		}
-		query := "SELECT i.id, i.systeme, i.type, i.valeur, i.cree_le, c.slug AS compte, p.id AS pid, p.slug, p.nom " +
-			"FROM identite i JOIN personne p ON p.id=i.personne_id LEFT JOIN compte c ON c.id=i.compte_id WHERE i.valide_au IS NULL AND " + d.shownElement(elementIdentity, "i.id")
-		args := []any{}
-		if hasPerson {
-			query += " AND i.personne_id=?"
-			args = append(args, personID)
-		}
-		rows, err := rowMap(ctx, c, query+" ORDER BY p.nom, i.id", args...)
+		rows, err := d.personIdentitiesRowsOnConn(ctx, c, hasPerson, personID)
 		if err != nil {
 			return err
 		}

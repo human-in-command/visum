@@ -137,21 +137,7 @@ func (d *DB) RuleAttach(ctx context.Context, in RuleAttachInput) (RuleAttachResu
 		if err := core.CheckRuleUnchanged(in.Seen, stored.rule, in.Before, ruleAttachmentOf(stored, in.Loc), in.Tr); err != nil {
 			return err
 		}
-		var ends, rank any
-		if in.Plan.EndsAt != "" {
-			ends = in.Plan.EndsAt
-		}
-		if in.Plan.Rank != nil {
-			rank = *in.Plan.Rank
-		}
-		if _, err := c.ExecContext(ctx, "UPDATE rule SET moments=?, fin_le=?, rang=?, a_trier=0 WHERE id=?",
-			moments, ends, rank, in.ID); err != nil {
-			return fmt.Errorf("update rule #%d: %w", in.ID, err)
-		}
-		if _, err := c.ExecContext(ctx, "DELETE FROM rule_target WHERE rule_id=?", in.ID); err != nil {
-			return fmt.Errorf("clear the targets of rule #%d: %w", in.ID, err)
-		}
-		if err := insertRuleTargets(ctx, c, in.ID, in.Axes); err != nil {
+		if err := ruleAttachWrite(ctx, c, in, moments); err != nil {
 			return err
 		}
 		loaded, err := loadRulesOnConn(ctx, c)
@@ -172,6 +158,27 @@ func (d *DB) RuleAttach(ctx context.Context, in RuleAttachInput) (RuleAttachResu
 		return nil
 	})
 	return out, err
+}
+
+func ruleAttachWrite(ctx context.Context, c *sql.Conn, in RuleAttachInput, moments string) error {
+	var ends, rank any
+	if in.Plan.EndsAt != "" {
+		ends = in.Plan.EndsAt
+	}
+	if in.Plan.Rank != nil {
+		rank = *in.Plan.Rank
+	}
+	if _, err := c.ExecContext(ctx, "UPDATE rule SET moments=?, fin_le=?, rang=?, a_trier=0 WHERE id=?",
+		moments, ends, rank, in.ID); err != nil {
+		return fmt.Errorf("update rule #%d: %w", in.ID, err)
+	}
+	if _, err := c.ExecContext(ctx, "DELETE FROM rule_target WHERE rule_id=?", in.ID); err != nil {
+		return fmt.Errorf("clear the targets of rule #%d: %w", in.ID, err)
+	}
+	if err := insertRuleTargets(ctx, c, in.ID, in.Axes); err != nil {
+		return err
+	}
+	return nil
 }
 
 func insertRuleTargets(ctx context.Context, c *sql.Conn, ruleID int64, axes []core.RuleAxis) error {

@@ -61,15 +61,7 @@ const agendaBlocksRule = "a block linked to the official invitation that replace
 func (d *DB) AgendaBlocks(ctx context.Context, nowISO string, all bool, loc *time.Location) (AgendaBlocksResult, error) {
 	result := AgendaBlocksResult{Blocks: []AgendaBlockLine{}, Rule: agendaBlocksRule}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		startISO := "1970-01-01T00:00:00Z"
-		if !all {
-			dayStart, _, err := core.DaysWindow(nowISO, 1, 0, loc)
-			if err != nil {
-				return err
-			}
-			startISO = dayStart
-		}
-		_, endISO, err := core.DaysWindow(nowISO, 3650, 0, loc)
+		startISO, endISO, err := agendaBlocksWindow(nowISO, all, loc)
 		if err != nil {
 			return err
 		}
@@ -104,6 +96,22 @@ func (d *DB) AgendaBlocks(ctx context.Context, nowISO string, all bool, loc *tim
 		return AgendaBlocksResult{}, err
 	}
 	return result, nil
+}
+
+func agendaBlocksWindow(nowISO string, all bool, loc *time.Location) (string, string, error) {
+	startISO := "1970-01-01T00:00:00Z"
+	if !all {
+		dayStart, _, err := core.DaysWindow(nowISO, 1, 0, loc)
+		if err != nil {
+			return "", "", err
+		}
+		startISO = dayStart
+	}
+	_, endISO, err := core.DaysWindow(nowISO, 3650, 0, loc)
+	if err != nil {
+		return "", "", err
+	}
+	return startISO, endISO, nil
 }
 
 func renderAgendaBlock(ctx context.Context, c *sql.Conn, block core.AgendaEvent, all []core.AgendaEvent, linked [][2]int64, loc *time.Location) (AgendaBlockLine, error) {

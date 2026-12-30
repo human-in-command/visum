@@ -275,17 +275,7 @@ func (d *DB) CursorSections(ctx context.Context, system string, accountID int64)
 		if qerr != nil {
 			return qerr
 		}
-		var chosen map[string]any
-		for _, row := range rows {
-			cid := rowIntValue(row, "compte_id")
-			if cid == accountID {
-				chosen = row
-				break
-			}
-			if cid == 0 && chosen == nil {
-				chosen = row
-			}
-		}
+		chosen := cursorSectionsChosen(rows, accountID)
 		if chosen == nil {
 			return nil
 		}
@@ -314,6 +304,21 @@ func (d *DB) CursorSections(ctx context.Context, system string, accountID int64)
 	return out, nil
 }
 
+func cursorSectionsChosen(rows []map[string]any, accountID int64) map[string]any {
+	var chosen map[string]any
+	for _, row := range rows {
+		cid := rowIntValue(row, "compte_id")
+		if cid == accountID {
+			chosen = row
+			break
+		}
+		if cid == 0 && chosen == nil {
+			chosen = row
+		}
+	}
+	return chosen
+}
+
 type StateNotesChat struct {
 	Ref           string
 	ChannelID     *int64
@@ -333,44 +338,9 @@ func (d *DB) NotesChatStates(ctx context.Context, system string, accountID int64
 	out := []StateNotesChat{}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		for _, ref := range refs {
-			line := StateNotesChat{Ref: ref, Seeded: sections["notes"]}
-			rows, qerr := rowMap(ctx, c,
-				"SELECT id, type FROM canal WHERE systeme=? AND ref_externe=?", system, ref)
-			if qerr != nil {
-				return qerr
-			}
-			if len(rows) > 0 {
-				id := rowIntValue(rows[0], "id")
-				line.ChannelID = &id
-				ctype := rowTextValue(rows[0], "type")
-				line.ChannelType = &ctype
-				var count int64
-				if qerr := c.QueryRowContext(ctx,
-					"SELECT COUNT(*) AS n FROM message WHERE canal_id=?", id).Scan(&count); qerr != nil {
-					return fmt.Errorf("count the notes messages: %w", qerr)
-				}
-				line.Messages = count
-				rows, qerr = rowMap(ctx, c,
-					"SELECT recu_le, de_titulaire FROM message WHERE canal_id=? ORDER BY recu_le DESC, id DESC LIMIT 1", id)
-				if qerr != nil {
-					return qerr
-				}
-				if len(rows) > 0 {
-					line.LastMessageAt = rowTextPtr(rows[0], "recu_le")
-					from := "assistant" //nolint:misspell // sender word of the reference, shared with Python
-					if rowIntValue(rows[0], "de_titulaire") != 0 {
-						from = "titulaire" //nolint:misspell // sender word of the reference, shared with Python
-					}
-					line.LastFrom = &from
-				}
-				rows, qerr = rowMap(ctx, c,
-					"SELECT MAX(recu_le) AS r FROM message WHERE canal_id=? AND de_titulaire=1 AND COALESCE(emetteur,'titulaire')='titulaire'", id)
-				if qerr != nil {
-					return qerr
-				}
-				if len(rows) > 0 {
-					line.LastOwnerAt = rowTextPtr(rows[0], "r")
-				}
+			line, err := notesChatStatesLine(ctx, c, system, ref, sections["notes"])
+			if err != nil {
+				return err
 			}
 			out = append(out, line)
 		}
@@ -380,6 +350,49 @@ func (d *DB) NotesChatStates(ctx context.Context, system string, accountID int64
 		return nil, fmt.Errorf("read the notes chats: %w", err)
 	}
 	return out, nil
+}
+
+func notesChatStatesLine(ctx context.Context, c *sql.Conn, system, ref string, seeded bool) (StateNotesChat, error) {
+	line := StateNotesChat{Ref: ref, Seeded: seeded}
+	rows, qerr := rowMap(ctx, c,
+		"SELECT id, type FROM canal WHERE systeme=? AND ref_externe=?", system, ref)
+	if qerr != nil {
+		return line, qerr
+	}
+	if len(rows) > 0 {
+		id := rowIntValue(rows[0], "id")
+		line.ChannelID = &id
+		ctype := rowTextValue(rows[0], "type")
+		line.ChannelType = &ctype
+		var count int64
+		if qerr := c.QueryRowContext(ctx,
+			"SELECT COUNT(*) AS n FROM message WHERE canal_id=?", id).Scan(&count); qerr != nil {
+			return line, fmt.Errorf("count the notes messages: %w", qerr)
+		}
+		line.Messages = count
+		rows, qerr = rowMap(ctx, c,
+			"SELECT recu_le, de_titulaire FROM message WHERE canal_id=? ORDER BY recu_le DESC, id DESC LIMIT 1", id)
+		if qerr != nil {
+			return line, qerr
+		}
+		if len(rows) > 0 {
+			line.LastMessageAt = rowTextPtr(rows[0], "recu_le")
+			from := "assistant" //nolint:misspell // sender word of the reference, shared with Python
+			if rowIntValue(rows[0], "de_titulaire") != 0 {
+				from = "titulaire" //nolint:misspell // sender word of the reference, shared with Python
+			}
+			line.LastFrom = &from
+		}
+		rows, qerr = rowMap(ctx, c,
+			"SELECT MAX(recu_le) AS r FROM message WHERE canal_id=? AND de_titulaire=1 AND COALESCE(emetteur,'titulaire')='titulaire'", id)
+		if qerr != nil {
+			return line, qerr
+		}
+		if len(rows) > 0 {
+			line.LastOwnerAt = rowTextPtr(rows[0], "r")
+		}
+	}
+	return line, nil
 }
 
 type StateReactiveChannel struct {

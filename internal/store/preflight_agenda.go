@@ -232,20 +232,7 @@ func (d *DB) AgendaAnalysisData(ctx context.Context, ev *core.AgendaEvent, invit
 		if err != nil {
 			return err
 		}
-		if ev != nil {
-			if out.Attendees, err = preflightAgendaAttendees(ctx, c, *ev, infos, tr); err != nil {
-				return err
-			}
-			// what decides reads Attendees whole; what the answer says reads Shown, which names no sealed person
-			var seal *agendaSeal
-			if seal, err = agendaSealOnConn(ctx, c); err == nil {
-				out.Shown = seal.shownAttendees(*ev, slices.Clone(out.Attendees))
-			}
-		} else if len(invites) > 0 {
-			out.Attendees, err = preflightMeetingAttendees(ctx, c, invites, details, infos, tr)
-			out.Shown = out.Attendees // a sealed invitee is refused before
-		}
-		if err != nil {
+		if err := agendaAnalysisDataAttendees(ctx, c, ev, invites, details, infos, tr, &out); err != nil {
 			return err
 		}
 		startISO, endISO, err := core.DaysWindow(now, 3650, 0, loc)
@@ -263,17 +250,41 @@ func (d *DB) AgendaAnalysisData(ctx context.Context, ev *core.AgendaEvent, invit
 				return err
 			}
 		}
-		ownerRows, err := rowMap(ctx, c, "SELECT id FROM personne WHERE est_titulaire=1 ORDER BY id")
-		if err != nil {
-			return err
-		}
-		out.OwnerPersonIDs = make([]int64, len(ownerRows))
-		for i, r := range ownerRows {
-			out.OwnerPersonIDs[i] = mustInt(r, "id")
-		}
-		return nil
+		return agendaAnalysisDataOwners(ctx, c, &out)
 	})
 	return out, err
+}
+
+func agendaAnalysisDataAttendees(ctx context.Context, c *sql.Conn, ev *core.AgendaEvent, invites []core.CalendarInvitee,
+	details map[string]core.MailRecipientDetail, infos *agendaPeopleInfo, tr *core.Translator,
+	out *AgendaAnalysisStoreData) error {
+	var err error
+	if ev != nil {
+		if out.Attendees, err = preflightAgendaAttendees(ctx, c, *ev, infos, tr); err != nil {
+			return err
+		}
+		// what decides reads Attendees whole; what the answer says reads Shown, which names no sealed person
+		var seal *agendaSeal
+		if seal, err = agendaSealOnConn(ctx, c); err == nil {
+			out.Shown = seal.shownAttendees(*ev, slices.Clone(out.Attendees))
+		}
+	} else if len(invites) > 0 {
+		out.Attendees, err = preflightMeetingAttendees(ctx, c, invites, details, infos, tr)
+		out.Shown = out.Attendees // a sealed invitee is refused before
+	}
+	return err
+}
+
+func agendaAnalysisDataOwners(ctx context.Context, c *sql.Conn, out *AgendaAnalysisStoreData) error {
+	ownerRows, err := rowMap(ctx, c, "SELECT id FROM personne WHERE est_titulaire=1 ORDER BY id")
+	if err != nil {
+		return err
+	}
+	out.OwnerPersonIDs = make([]int64, len(ownerRows))
+	for i, r := range ownerRows {
+		out.OwnerPersonIDs[i] = mustInt(r, "id")
+	}
+	return nil
 }
 
 func readAgendaEventLinks(ctx context.Context, c *sql.Conn, eventID int64, out *AgendaAnalysisStoreData) error {

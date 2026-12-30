@@ -103,16 +103,9 @@ func renderPendingInvitations(ctx context.Context, c *sql.Conn, pending []core.A
 		if err != nil {
 			return nil, err
 		}
-		organizerLabels := []string{}
-		for _, attendee := range attendees {
-			if attendee.Role == "organizer" {
-				organizerLabels = attendee.Labels
-				break
-			}
-		}
 		line := PendingInvitationLine{
 			AgendaEventLine:    eventLineOf(ev, decisions, loc),
-			OrganizerLabels:    organizerLabels,
+			OrganizerLabels:    renderPendingInvitationsOrganizerLabels(attendees),
 			Attendees:          len(attendees),
 			ImportantAttendees: core.ImportantAttendeeLabels(attendees),
 			ConflictsWith:      []PendingConflictRef{},
@@ -139,6 +132,15 @@ func renderPendingInvitations(ctx context.Context, c *sql.Conn, pending []core.A
 		out = append(out, line)
 	}
 	return out, nil
+}
+
+func renderPendingInvitationsOrganizerLabels(attendees []core.AgendaAttendee) []string {
+	for _, attendee := range attendees {
+		if attendee.Role == "organizer" {
+			return attendee.Labels
+		}
+	}
+	return []string{}
 }
 
 func (d *DB) AgendaPending(ctx context.Context, nowISO string, loc *time.Location) (AgendaPendingResult, error) {

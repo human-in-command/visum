@@ -163,49 +163,7 @@ func (d *DB) welcomeCore(ctx context.Context, opts WelcomeOptions, tr *core.Tran
 		return err
 	}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		ownerRow, err := oneRow(ctx, c, "SELECT valeur FROM reglage WHERE cle='titulaire_nom'")
-		if err != nil {
-			return err
-		}
-		owner := ""
-		if ownerRow != nil {
-			owner = strings.TrimSpace(rowString(ownerRow, "valeur"))
-		}
-		if owner == "" {
-			owner = tr.T("accueil.titulaire_defaut")
-		}
-		result.Owner = owner
-		result.SeenVersion = seenVersion
-		mandates, err := d.welcomeMandates(ctx, c, opts.NowISO, opts.Location, tr)
-		if err != nil {
-			return err
-		}
-		result.Mandates = mandates
-		result.NoWakeChannel = opts.NoWakeChannel
-		if err := d.welcomeWakeups(ctx, c, opts.NowISO, opts.Location, tr, result); err != nil {
-			return err
-		}
-		styles, err := countWhere(ctx, c, welcomeStylesToValidateSQL)
-		if err != nil {
-			return err
-		}
-		result.StylesToValidate = int(styles)
-		uncertain, err := uncertainSends(ctx, c, opts.Location)
-		if err != nil {
-			return err
-		}
-		result.Uncertain = uncertain
-		groups, err := undecidedGroups(ctx, c, opts.NowISO)
-		if err != nil {
-			return err
-		}
-		result.GroupsLine = undecidedGroupsLine(groups, tr)
-		duplicates, err := duplicateSuggestions(ctx, c)
-		if err != nil {
-			return err
-		}
-		result.Duplicates = duplicates
-		return nil
+		return d.welcomeCoreRead(ctx, c, opts, tr, seenVersion, result)
 	})
 	if err != nil {
 		return fmt.Errorf("read welcome: %w", err)
@@ -229,6 +187,53 @@ func (d *DB) welcomeCore(ctx context.Context, opts WelcomeOptions, tr *core.Tran
 	}
 	result.FollowRules = follow.Rules
 	result.NoFollowRule = len(follow.Rules) == 0
+	return nil
+}
+
+func (d *DB) welcomeCoreRead(ctx context.Context, c *sql.Conn, opts WelcomeOptions, tr *core.Translator,
+	seenVersion string, result *WelcomeResult) error {
+	ownerRow, err := oneRow(ctx, c, "SELECT valeur FROM reglage WHERE cle='titulaire_nom'")
+	if err != nil {
+		return err
+	}
+	owner := ""
+	if ownerRow != nil {
+		owner = strings.TrimSpace(rowString(ownerRow, "valeur"))
+	}
+	if owner == "" {
+		owner = tr.T("accueil.titulaire_defaut")
+	}
+	result.Owner = owner
+	result.SeenVersion = seenVersion
+	mandates, err := d.welcomeMandates(ctx, c, opts.NowISO, opts.Location, tr)
+	if err != nil {
+		return err
+	}
+	result.Mandates = mandates
+	result.NoWakeChannel = opts.NoWakeChannel
+	if err := d.welcomeWakeups(ctx, c, opts.NowISO, opts.Location, tr, result); err != nil {
+		return err
+	}
+	styles, err := countWhere(ctx, c, welcomeStylesToValidateSQL)
+	if err != nil {
+		return err
+	}
+	result.StylesToValidate = int(styles)
+	uncertain, err := uncertainSends(ctx, c, opts.Location)
+	if err != nil {
+		return err
+	}
+	result.Uncertain = uncertain
+	groups, err := undecidedGroups(ctx, c, opts.NowISO)
+	if err != nil {
+		return err
+	}
+	result.GroupsLine = undecidedGroupsLine(groups, tr)
+	duplicates, err := duplicateSuggestions(ctx, c)
+	if err != nil {
+		return err
+	}
+	result.Duplicates = duplicates
 	return nil
 }
 

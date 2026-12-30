@@ -370,25 +370,7 @@ func deferredQualified(ctx context.Context, c *sql.Conn, personID int64) (bool, 
 }
 
 func summarizeDeferred(rows []deferredRow, tr *core.Translator) *DeferredQualification {
-	sends := map[string]int{}
-	seenSend := map[string]map[int64]bool{}
-	for _, row := range rows {
-		if row.typ != "personne" { //nolint:misspell // stored debt type, shared with Python
-			continue
-		}
-		key := deferredContactKey(row)
-		if seenSend[key] == nil {
-			seenSend[key] = map[int64]bool{}
-		}
-		sendKey := int64(0)
-		if row.sendID != nil {
-			sendKey = *row.sendID
-		}
-		if !seenSend[key][sendKey] {
-			seenSend[key][sendKey] = true
-			sends[key]++
-		}
-	}
+	sends := summarizeDeferredSends(rows)
 	out := &DeferredQualification{}
 	seenContacts := map[string]bool{}
 	seenSubjects := map[string]bool{}
@@ -427,6 +409,29 @@ func summarizeDeferred(rows []deferredRow, tr *core.Translator) *DeferredQualifi
 		return nil
 	}
 	return out
+}
+
+func summarizeDeferredSends(rows []deferredRow) map[string]int {
+	sends := map[string]int{}
+	seenSend := map[string]map[int64]bool{}
+	for _, row := range rows {
+		if row.typ != "personne" { //nolint:misspell // stored debt type, shared with Python
+			continue
+		}
+		key := deferredContactKey(row)
+		if seenSend[key] == nil {
+			seenSend[key] = map[int64]bool{}
+		}
+		sendKey := int64(0)
+		if row.sendID != nil {
+			sendKey = *row.sendID
+		}
+		if !seenSend[key][sendKey] {
+			seenSend[key][sendKey] = true
+			sends[key]++
+		}
+	}
+	return sends
 }
 
 func deferredContactKey(row deferredRow) string {

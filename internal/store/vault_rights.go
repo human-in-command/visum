@@ -162,127 +162,164 @@ func (d *DB) appRights(ctx context.Context, provider string, tr *core.Translator
 	if err != nil {
 		return rightsUnreadable(tr, fmt.Sprintf("%T", err))
 	}
-	fail := func(text string) (ConnectorRights, bool) {
-		valid := false
-		return ConnectorRights{Valid: &valid, Scopes: []string{}, Err: &text}, false
-	}
 	direct := present && strings.ToLower(strings.TrimSpace(settings["ENVOI"])) == "direct"
 	switch provider {
 	case "imap":
-		if !present {
-			return fail(tr.M("msg.imap_auth.env_file_missing"))
-		}
-		if settings["IMAP_HOST"] == "" || settings["IMAP_USER"] == "" || settings["IMAP_PASSWORD"] == "" {
-			return fail(tr.M("msg.imap_auth.required_settings"))
-		}
-		for _, key := range []string{"IMAP_PORT", "SMTP_PORT"} {
-			if raw := strings.TrimSpace(settings[key]); raw != "" {
-				if _, perr := strconv.Atoi(raw); perr != nil {
-					return fail(tr.T("msg.imap_auth.invalid_port"))
-				}
-			}
-		}
-		scopes := []string{"imap:read", "imap:drafts"}
-		if direct {
-			scopes = append(scopes, "smtp:send")
-		}
-		valid := true
-		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+		return appRightsIMAP(settings, present, direct, tr)
 	case "jmap":
-		if !present || strings.TrimSpace(settings["JMAP_TOKEN"]) == "" {
-			return fail(tr.M("msg.jmap.settings_missing", core.StringParam("cles", "JMAP_TOKEN")))
-		}
-		scopes := []string{"jmap:read", "jmap:drafts"}
-		if direct {
-			scopes = append(scopes, "jmap:send")
-		}
-		valid := true
-		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+		return appRightsJMAP(settings, present, direct, tr)
 	case "caldav":
-		required := []string{"CALDAV_URL", "CALDAV_USER", "CALDAV_PASSWORD"}
-		missing := missingSettings(settings, present, required)
-		if len(missing) > 0 {
-			return fail(tr.M("msg.caldav.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))))
-		}
-		scopes := []string{"caldav:read"}
-		if direct {
-			scopes = append(scopes, "caldav:write")
-		}
-		valid := true
-		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+		return appRightsCalDAV(settings, present, direct, tr)
 	case "sms_gateway":
-		required := []string{"SMS_GATEWAY_URL", "SMS_GATEWAY_USER", "SMS_GATEWAY_PASSWORD"}
-		missing := missingSettings(settings, present, required)
-		if len(missing) > 0 {
-			return fail(tr.M("msg.sms_gateway.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))))
-		}
-		scopes := []string{"sms:read"}
-		if direct {
-			scopes = append(scopes, "sms:send")
-		}
-		valid := true
-		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+		return appRightsSMSGateway(settings, present, direct, tr)
 	case "whatsapp":
-		if !present || strings.TrimSpace(settings["WHATSAPP_URL"]) == "" {
-			return fail(tr.M("msg.whatsapp.settings_missing", core.StringParam("cles", "WHATSAPP_URL")))
-		}
-		scopes := []string{"whatsapp:read"}
-		if direct {
-			scopes = append(scopes, "whatsapp:send")
-		}
-		valid := true
-		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+		return appRightsWhatsApp(settings, present, direct, tr)
 	case "gmessages":
-		required := []string{"GMESSAGES_URL", "GMESSAGES_TOKEN"}
-		missing := missingSettings(settings, present, required)
-		if len(missing) > 0 {
-			return fail(tr.M("msg.gmessages.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))))
-		}
-		scopes := []string{"gmessages:read"}
-		if direct {
-			scopes = append(scopes, "gmessages:send")
-		}
-		valid := true
-		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+		return appRightsGmessages(settings, present, direct, tr)
 	case "mattermost":
-		required := []string{"MATTERMOST_URL", "MATTERMOST_TOKEN"}
-		missing := missingSettings(settings, present, required)
-		if len(missing) > 0 {
-			return fail(tr.M("msg.mattermost.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))))
-		}
-		scopes := []string{"mattermost:read"}
-		if direct {
-			scopes = append(scopes, "mattermost:write")
-		}
-		valid := true
-		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+		return appRightsMattermost(settings, present, direct, tr)
 	case "bluesky":
-		required := []string{"BLUESKY_HANDLE", "BLUESKY_APP_PASSWORD"}
-		missing := missingSettings(settings, present, required)
-		if len(missing) > 0 {
-			return fail(tr.M("msg.bluesky.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))))
-		}
-		scopes := []string{"bluesky:read"}
-		if direct {
-			scopes = append(scopes, "bluesky:write")
-		}
-		valid := true
-		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+		return appRightsBluesky(settings, present, direct, tr)
 	case "slack":
-		required := []string{"SLACK_TOKEN"}
-		missing := missingSettings(settings, present, required)
-		if len(missing) > 0 {
-			return fail(tr.M("msg.slack.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))))
-		}
-		scopes := []string{"slack:read"}
-		if direct {
-			scopes = append(scopes, "slack:write")
-		}
-		valid := true
-		return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+		return appRightsSlack(settings, present, direct, tr)
 	default:
 		return rightsUnreadable(tr, "ErreurUsage")
 	}
+}
+
+func appRightsFail(text string) (ConnectorRights, bool) {
+	valid := false
+	return ConnectorRights{Valid: &valid, Scopes: []string{}, Err: &text}, false
+}
+
+func appRightsIMAP(settings map[string]string, present, direct bool, tr *core.Translator) (ConnectorRights, bool) {
+	if !present {
+		return appRightsFail(tr.M("msg.imap_auth.env_file_missing"))
+	}
+	if settings["IMAP_HOST"] == "" || settings["IMAP_USER"] == "" || settings["IMAP_PASSWORD"] == "" {
+		return appRightsFail(tr.M("msg.imap_auth.required_settings"))
+	}
+	for _, key := range []string{"IMAP_PORT", "SMTP_PORT"} {
+		if raw := strings.TrimSpace(settings[key]); raw != "" {
+			if _, perr := strconv.Atoi(raw); perr != nil {
+				return appRightsFail(tr.T("msg.imap_auth.invalid_port"))
+			}
+		}
+	}
+	scopes := []string{"imap:read", "imap:drafts"}
+	if direct {
+		scopes = append(scopes, "smtp:send")
+	}
+	valid := true
+	return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+}
+
+func appRightsJMAP(settings map[string]string, present, direct bool, tr *core.Translator) (ConnectorRights, bool) {
+	if !present || strings.TrimSpace(settings["JMAP_TOKEN"]) == "" {
+		return appRightsFail(tr.M("msg.jmap.settings_missing", core.StringParam("cles", "JMAP_TOKEN")))
+	}
+	scopes := []string{"jmap:read", "jmap:drafts"}
+	if direct {
+		scopes = append(scopes, "jmap:send")
+	}
+	valid := true
+	return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+}
+
+func appRightsCalDAV(settings map[string]string, present, direct bool, tr *core.Translator) (ConnectorRights, bool) {
+	required := []string{"CALDAV_URL", "CALDAV_USER", "CALDAV_PASSWORD"}
+	missing := missingSettings(settings, present, required)
+	if len(missing) > 0 {
+		return appRightsFail(tr.M("msg.caldav.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))))
+	}
+	scopes := []string{"caldav:read"}
+	if direct {
+		scopes = append(scopes, "caldav:write")
+	}
+	valid := true
+	return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+}
+
+func appRightsSMSGateway(settings map[string]string, present, direct bool, tr *core.Translator) (ConnectorRights, bool) {
+	required := []string{"SMS_GATEWAY_URL", "SMS_GATEWAY_USER", "SMS_GATEWAY_PASSWORD"}
+	missing := missingSettings(settings, present, required)
+	if len(missing) > 0 {
+		return appRightsFail(tr.M("msg.sms_gateway.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))))
+	}
+	scopes := []string{"sms:read"}
+	if direct {
+		scopes = append(scopes, "sms:send")
+	}
+	valid := true
+	return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+}
+
+func appRightsWhatsApp(settings map[string]string, present, direct bool, tr *core.Translator) (ConnectorRights, bool) {
+	if !present || strings.TrimSpace(settings["WHATSAPP_URL"]) == "" {
+		return appRightsFail(tr.M("msg.whatsapp.settings_missing", core.StringParam("cles", "WHATSAPP_URL")))
+	}
+	scopes := []string{"whatsapp:read"}
+	if direct {
+		scopes = append(scopes, "whatsapp:send")
+	}
+	valid := true
+	return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+}
+
+func appRightsGmessages(settings map[string]string, present, direct bool, tr *core.Translator) (ConnectorRights, bool) {
+	required := []string{"GMESSAGES_URL", "GMESSAGES_TOKEN"}
+	missing := missingSettings(settings, present, required)
+	if len(missing) > 0 {
+		return appRightsFail(tr.M("msg.gmessages.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))))
+	}
+	scopes := []string{"gmessages:read"}
+	if direct {
+		scopes = append(scopes, "gmessages:send")
+	}
+	valid := true
+	return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+}
+
+func appRightsMattermost(settings map[string]string, present, direct bool, tr *core.Translator) (ConnectorRights, bool) {
+	required := []string{"MATTERMOST_URL", "MATTERMOST_TOKEN"}
+	missing := missingSettings(settings, present, required)
+	if len(missing) > 0 {
+		return appRightsFail(tr.M("msg.mattermost.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))))
+	}
+	scopes := []string{"mattermost:read"}
+	if direct {
+		scopes = append(scopes, "mattermost:write")
+	}
+	valid := true
+	return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+}
+
+func appRightsBluesky(settings map[string]string, present, direct bool, tr *core.Translator) (ConnectorRights, bool) {
+	required := []string{"BLUESKY_HANDLE", "BLUESKY_APP_PASSWORD"}
+	missing := missingSettings(settings, present, required)
+	if len(missing) > 0 {
+		return appRightsFail(tr.M("msg.bluesky.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))))
+	}
+	scopes := []string{"bluesky:read"}
+	if direct {
+		scopes = append(scopes, "bluesky:write")
+	}
+	valid := true
+	return ConnectorRights{Valid: &valid, Scopes: scopes}, false
+}
+
+func appRightsSlack(settings map[string]string, present, direct bool, tr *core.Translator) (ConnectorRights, bool) {
+	required := []string{"SLACK_TOKEN"}
+	missing := missingSettings(settings, present, required)
+	if len(missing) > 0 {
+		return appRightsFail(tr.M("msg.slack.settings_missing", core.StringParam("cles", strings.Join(missing, ", "))))
+	}
+	scopes := []string{"slack:read"}
+	if direct {
+		scopes = append(scopes, "slack:write")
+	}
+	valid := true
+	return ConnectorRights{Valid: &valid, Scopes: scopes}, false
 }
 
 func missingSettings(settings map[string]string, present bool, required []string) []string {

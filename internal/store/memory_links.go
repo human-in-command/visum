@@ -95,18 +95,9 @@ func (d *DB) LinkSearch(ctx context.Context, system, value string, connectorName
 		if err != nil {
 			return err
 		}
-		hasTicket, linkedCase := false, false
-		for _, link := range found {
-			if link.kind == "ticket" {
-				hasTicket = true
-			}
-			if link.table != "dossier" {
-				continue
-			}
-			linkedCase = true
-			if err := appendCaseTrailOnConn(ctx, c, link.object, loc, &result); err != nil {
-				return err
-			}
+		hasTicket, linkedCase, err := linkSearchCasesOnConn(ctx, c, found, loc, &result)
+		if err != nil {
+			return err
 		}
 		if system == "tracker" || hasTicket {
 			if err := appendLinkLogOnConn(ctx, c, loc, &result,
@@ -128,6 +119,24 @@ func (d *DB) LinkSearch(ctx context.Context, system, value string, connectorName
 		return LinkSearchResult{}, err
 	}
 	return result, nil
+}
+
+func linkSearchCasesOnConn(ctx context.Context, c *sql.Conn, found []foundLink, loc *time.Location,
+	result *LinkSearchResult) (bool, bool, error) {
+	hasTicket, linkedCase := false, false
+	for _, link := range found {
+		if link.kind == "ticket" {
+			hasTicket = true
+		}
+		if link.table != "dossier" {
+			continue
+		}
+		linkedCase = true
+		if err := appendCaseTrailOnConn(ctx, c, link.object, loc, result); err != nil {
+			return false, false, err
+		}
+	}
+	return hasTicket, linkedCase, nil
 }
 
 type foundLink struct {

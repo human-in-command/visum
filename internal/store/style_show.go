@@ -64,26 +64,8 @@ func (d *DB) StyleShow(ctx context.Context, id int64, tr *core.Translator) (Styl
 			ValidFrom:     rowString(row, "valide_du"), ValidTo: textPtr(row, "valide_au"),
 			ReplacesChain: []StyleChainLine{}, History: []StyleHistoryLine{},
 		}
-		// Bounded as the Python walk is.
-		current := row
-		for steps := 0; steps < 20; steps++ {
-			replacesID, ok := mapInt(current, "remplace_id")
-			if !ok || replacesID == 0 {
-				break
-			}
-			next, err := oneRow(ctx, c,
-				"SELECT * FROM style_titulaire WHERE id=? AND "+unsealedStyleCondition("style_titulaire"), replacesID)
-			if err != nil {
-				return err
-			}
-			if next == nil {
-				break
-			}
-			result.ReplacesChain = append(result.ReplacesChain, StyleChainLine{
-				ID: mustInt(next, "id"), Status: rowString(next, "statut"),
-				InProgress: !hasTextValue(next, "valide_au"),
-			})
-			current = next
+		if err := styleShowChain(ctx, c, row, &result); err != nil {
+			return err
 		}
 		if approvalID, ok := mapInt(row, "parole_id"); ok && approvalID != 0 {
 			approval, err := oneRow(ctx, c,
@@ -117,6 +99,31 @@ func (d *DB) StyleShow(ctx context.Context, id int64, tr *core.Translator) (Styl
 		return StyleShowResult{}, err
 	}
 	return result, nil
+}
+
+func styleShowChain(ctx context.Context, c *sql.Conn, row map[string]any, result *StyleShowResult) error {
+	// Bounded as the Python walk is.
+	current := row
+	for steps := 0; steps < 20; steps++ {
+		replacesID, ok := mapInt(current, "remplace_id")
+		if !ok || replacesID == 0 {
+			break
+		}
+		next, err := oneRow(ctx, c,
+			"SELECT * FROM style_titulaire WHERE id=? AND "+unsealedStyleCondition("style_titulaire"), replacesID)
+		if err != nil {
+			return err
+		}
+		if next == nil {
+			break
+		}
+		result.ReplacesChain = append(result.ReplacesChain, StyleChainLine{
+			ID: mustInt(next, "id"), Status: rowString(next, "statut"),
+			InProgress: !hasTextValue(next, "valide_au"),
+		})
+		current = next
+	}
+	return nil
 }
 
 func FindStyleChannelOnConn(ctx context.Context, c *sql.Conn, ref string, tr *core.Translator) (map[string]any, error) {
