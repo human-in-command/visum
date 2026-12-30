@@ -111,7 +111,7 @@ visum mail reply --message ID --text "…" --preflight PF-N --approval "notes <i
 |---|---|---|
 | `… --dry-run` | nothing | shows refusals and planned calls, writes nothing |
 | `… --draft` | confirmed pre-flight **and** validated proposal or authorization | draft created, read back, and compared — **not sent**; single-use per pre-flight |
-| without `--draft`, `ENVOI=brouillon` | — | refused with `mode_brouillon` |
+| without `--draft`, `ENVOI=brouillon` | — | refused with `draft_mode` |
 | without `--draft`, `ENVOI=direct` | confirmed pre-flight and validated proposal or authorization | draft, read-back, send; never replayed |
 
 `ENVOI=direct` is only enabled on explicit instruction from the account holder.

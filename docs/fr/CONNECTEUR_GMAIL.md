@@ -122,7 +122,7 @@ visum mail reply --message ID --text "…" --preflight PF-N --approval "fil N ms
 |---|---|---|
 | `… --dry-run` | rien | montre les refus et les appels, n'écrit rien |
 | `… --draft` | pre-flight confirmé **et** proposition validée ou parole | brouillon relu et comparé, **non envoyé** ; une seule fois par pre-flight |
-| sans `--draft`, `ENVOI=brouillon` | — | refus `mode_brouillon` |
+| sans `--draft`, `ENVOI=brouillon` | — | refus `draft_mode` |
 | sans `--draft`, `ENVOI=direct` | pre-flight confirmé et proposition validée ou parole | brouillon, relecture, envoi ; jamais rejoué |
 
 `ENVOI=direct` ne se pose que sur ordre du titulaire.

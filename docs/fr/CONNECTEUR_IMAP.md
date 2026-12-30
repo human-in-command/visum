@@ -147,7 +147,7 @@ Chaque écriture construit le message RFC-5322 / MIME, **le relit en mémoire** 
 |---|---|---|
 | `… --dry-run` | rien | évalue les garde-fous et montre les appels prévus, n'écrit rien |
 | `… --draft` | pre-flight confirmé **et** proposition validée ou parole (`--approval`) | MIME vérifié, déposé dans `IMAP_DRAFTS_FOLDER` (`\Draft`) — **non envoyé** ; une seule fois par pre-flight |
-| sans `--draft`, `ENVOI=brouillon` | — | refus `mode_brouillon` |
+| sans `--draft`, `ENVOI=brouillon` | — | refus `draft_mode` |
 | sans `--draft`, `ENVOI=direct` | pre-flight confirmé **et** proposition validée ou parole (`--approval`) | MIME vérifié, envoyé via SMTP (et archivé dans `IMAP_SENT_FOLDER` si configuré) ; jamais rejoué sur erreur incertaine. Si le serveur refuse une partie des destinataires, l'envoi est enregistré comme parti, `refused_recipients` les liste et le message d'origine revient en `to_reply` |
 
 `ENVOI=direct` ne se pose que sur ordre explicite du titulaire.

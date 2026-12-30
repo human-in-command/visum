@@ -147,7 +147,7 @@ Every write builds the RFC-5322 / MIME payload, **parses it back in memory**, an
 |---|---|---|
 | `… --dry-run` | nothing | evaluates guardrails and shows planned calls, writes nothing |
 | `… --draft` | confirmed pre-flight **and** validated proposal or consent (`--approval`) | MIME verified, appended to `IMAP_DRAFTS_FOLDER` (`\Draft`) — **not sent**; single-use per pre-flight |
-| without `--draft`, `ENVOI=brouillon` | — | refused with `mode_brouillon` |
+| without `--draft`, `ENVOI=brouillon` | — | refused with `draft_mode` |
 | without `--draft`, `ENVOI=direct` | confirmed pre-flight **and** validated proposal or consent (`--approval`) | MIME verified, sent via SMTP (and appended to `IMAP_SENT_FOLDER` if configured); never replayed on uncertain error. If the server refuses some of the recipients, the send is recorded as sent, `refused_recipients` lists them and the original message goes back to `to_reply` |
 
 `ENVOI=direct` should only be enabled on explicit instruction from the account owner.
