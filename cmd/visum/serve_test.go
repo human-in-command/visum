@@ -198,3 +198,26 @@ func TestServedChildEnv(t *testing.T) {
 		t.Errorf("an unknown peer writes no uid: %q", value)
 	}
 }
+
+func TestServedChildEnvClientKey(t *testing.T) {
+	server := []string{"HOME=/home/visum", envClientKey + "=server-key"}
+	cases := []struct {
+		name    string
+		overlay map[string]string
+		want    []string
+	}{
+		{"the caller presents none", nil, nil},
+		{"the caller presents its own", map[string]string{envClientKey: "caller-key"}, []string{envClientKey + "=caller-key"}},
+	}
+	for _, c := range cases {
+		var got []string
+		for _, entry := range servedChildEnv(server, c.overlay, ipc.Peer{}) {
+			if strings.HasPrefix(entry, envClientKey+"=") {
+				got = append(got, entry)
+			}
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}

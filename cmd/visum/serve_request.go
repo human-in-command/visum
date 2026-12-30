@@ -63,7 +63,11 @@ func servedChildEnv(server []string, overlay map[string]string, peer ipc.Peer) [
 	if peer.Known {
 		withServed[envServedPeerUID] = fmt.Sprintf("%d", peer.UID)
 	}
-	return childEnv(server, withServed)
+	inherited := slices.DeleteFunc(slices.Clone(server), func(entry string) bool {
+		key, _, _ := strings.Cut(entry, "=")
+		return strings.EqualFold(key, envClientKey)
+	})
+	return childEnv(inherited, withServed)
 }
 
 // peerLabel names the caller as the kernel told the server; it says `uid ?` where the system does not tell.
