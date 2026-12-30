@@ -145,7 +145,7 @@ func (c *Connector) createEvent(ctx context.Context, fields core.CalendarFields,
 		EventRef:     encodeEventRef(cal.ID, uid),
 	}
 	if isMeeting {
-		if parsed, pErr := parseICalToSourceEvents(icsBody, cal, c.ownerAddresses(), loc, time.Time{}, time.Time{}); pErr == nil && len(parsed) > 0 {
+		if parsed, _, pErr := parseICalToSourceEvents(icsBody, cal, c.ownerAddresses(), loc, time.Time{}, time.Time{}); pErr == nil && len(parsed) > 0 {
 			ev := parsed[0]
 			receipt.Event = &ev
 		}

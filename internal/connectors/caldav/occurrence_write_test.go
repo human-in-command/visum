@@ -145,7 +145,7 @@ func TestDeleteOccurrenceAddsExdateInsteadOfDeletingTheSeries(t *testing.T) {
 	if strings.Index(body, "EXDATE") > strings.Index(body, "BEGIN:VALARM") {
 		t.Fatalf("EXDATE must precede the alarms:\n%s", body)
 	}
-	events, err := parseICalToSourceEvents(body, caldavCalendar{ID: "work"}, nil, time.UTC, time.Time{}, time.Time{})
+	events, _, err := parseICalToSourceEvents(body, caldavCalendar{ID: "work"}, nil, time.UTC, time.Time{}, time.Time{})
 	if err != nil || len(events) != 3 {
 		t.Fatalf("got %d occurrences left, want 3: err=%v", len(events), err)
 	}

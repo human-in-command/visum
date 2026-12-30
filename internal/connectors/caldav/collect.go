@@ -147,21 +147,31 @@ func (c *Connector) ReadEvent(ctx context.Context, ref, calendars string) ([]cor
 			return nil, qErr
 		}
 		for _, res := range resources {
-			parsed, pErr := parseICalToSourceEvents(res.CalendarData, cal, ownerAddrs, loc, time.Time{}, time.Time{})
+			parsed, pErr := readResource(res.CalendarData, cal, ownerAddrs, loc, uid, occID)
 			if pErr != nil {
 				continue
 			}
-			for _, ev := range parsed {
-				if ev.ICalUID == uid && (occID == "" || ev.Ref == trimmed) {
-					out = append(out, ev)
-				}
-			}
+			out = append(out, parsed...)
 		}
 	}
 	if out == nil {
 		out = []core.SourceEvent{}
 	}
 	return out, nil
+}
+
+func readResource(
+	rawICS string,
+	cal caldavCalendar,
+	ownerAddrs []string,
+	loc *time.Location,
+	uid, occID string,
+) ([]core.SourceEvent, error) {
+	if occID != "" {
+		return readOccurrence(rawICS, cal, ownerAddrs, loc, uid, occID)
+	}
+	parsed, _, err := parseICalToSourceEvents(rawICS, cal, ownerAddrs, loc, time.Time{}, time.Time{})
+	return slices.DeleteFunc(parsed, func(ev core.SourceEvent) bool { return ev.ICalUID != uid }), err
 }
 
 func (c *Connector) collectCalendars(
@@ -210,10 +220,11 @@ func (c *Connector) collectCalendars(
 			continue
 		}
 		for _, res := range resources {
-			parsed, pErr := parseICalToSourceEvents(res.CalendarData, cal, ownerAddrs, loc, winStart, winEnd)
+			parsed, notes, pErr := parseICalToSourceEvents(res.CalendarData, cal, ownerAddrs, loc, winStart, winEnd)
 			if pErr != nil {
 				continue
 			}
+			warnings = append(warnings, notes...)
 			for _, ev := range parsed {
 				if len(events) >= maxCalendarEvents {
 					return events, true, warnings, failedCount, totalCals, firstErr
@@ -280,83 +291,6 @@ func endsPass(ctx context.Context, err error) bool {
 func isNotFoundErr(err error) bool {
 	var ce *core.ConnectorError
 	return errors.As(err, &ce) && ce.Status == http.StatusNotFound
-}
-
-func parseICalToSourceEvents(
-	rawICS string,
-	cal caldavCalendar,
-	ownerAddrs []string,
-	loc *time.Location,
-	windowStart, windowEnd time.Time,
-) ([]core.SourceEvent, error) {
-	vevents := parseVEvents(rawICS, loc)
-	if len(vevents) == 0 {
-		return nil, nil
-	}
-	var masters []icalVEvent
-	overrides := make(map[string]icalVEvent)
-	for _, ve := range vevents {
-		if ve.Start.IsZero() {
-			continue
-		}
-		if ve.RecurrenceID != nil {
-			overrides[ve.UID+"|"+core.ToUTCISO(*ve.RecurrenceID)] = ve
-			continue
-		}
-		masters = append(masters, ve)
-	}
-	if len(masters) == 0 {
-		return emitOverrideEvents(overrides, cal, ownerAddrs, windowStart, windowEnd)
-	}
-	return emitMasterEvents(masters, overrides, cal, ownerAddrs, windowStart, windowEnd)
-}
-
-func emitOverrideEvents(
-	overrides map[string]icalVEvent,
-	cal caldavCalendar,
-	ownerAddrs []string,
-	windowStart, windowEnd time.Time,
-) ([]core.SourceEvent, error) {
-	var out []core.SourceEvent
-	for _, ov := range overrides {
-		if !inWindow(ov.Start, ov.End, windowStart, windowEnd) {
-			continue
-		}
-		se, err := buildSourceEvent(ov, cal, ownerAddrs, true, *ov.RecurrenceID)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, se)
-	}
-	return out, nil
-}
-
-func emitMasterEvents(
-	masters []icalVEvent,
-	overrides map[string]icalVEvent,
-	cal caldavCalendar,
-	ownerAddrs []string,
-	windowStart, windowEnd time.Time,
-) ([]core.SourceEvent, error) {
-	var out []core.SourceEvent
-	for _, master := range masters {
-		if master.RRule == "" {
-			if inWindow(master.Start, master.End, windowStart, windowEnd) {
-				se, err := buildSourceEvent(master, cal, ownerAddrs, false, time.Time{})
-				if err != nil {
-					return nil, err
-				}
-				out = append(out, se)
-			}
-			continue
-		}
-		expanded, err := expandMaster(master, overrides, cal, ownerAddrs, windowStart, windowEnd)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, expanded...)
-	}
-	return out, nil
 }
 
 func inWindow(evStart, evEnd, winStart, winEnd time.Time) bool {

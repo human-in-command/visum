@@ -20,7 +20,7 @@ func TestICalUnfoldUnescapeAndAllDayDuration(t *testing.T) {
 		"END:VEVENT\r\nEND:VCALENDAR\r\n"
 
 	cal := caldavCalendar{ID: "work", Name: "Work"}
-	events, err := parseICalToSourceEvents(raw, cal, []string{"camille.demo@example.test"}, time.UTC,
+	events, _, err := parseICalToSourceEvents(raw, cal, []string{"camille.demo@example.test"}, time.UTC,
 		time.Date(2026, 1, 19, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 22, 0, 0, 0, 0, time.UTC))
 	if err != nil || len(events) != 1 {
 		t.Fatalf("got events=%+v err=%v", events, err)
@@ -43,7 +43,7 @@ func TestICalTZIDAndDuration(t *testing.T) {
 		"DTSTART;TZID=Europe/Paris:20260120T090000\r\nDURATION:PT1H30M\r\n" +
 		"URL:https://meet.google.com/abc-defg-hij\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 	cal := caldavCalendar{ID: "work", Name: "Work"}
-	events, err := parseICalToSourceEvents(raw, cal, nil, time.UTC, time.Time{}, time.Time{})
+	events, _, err := parseICalToSourceEvents(raw, cal, nil, time.UTC, time.Time{}, time.Time{})
 	if err != nil || len(events) != 1 {
 		t.Fatalf("got events=%+v err=%v", events, err)
 	}
@@ -65,7 +65,7 @@ func TestICalRRuleExdateOverrideAndCap(t *testing.T) {
 		"END:VCALENDAR\r\n"
 
 	cal := caldavCalendar{ID: "work", Name: "Work"}
-	events, err := parseICalToSourceEvents(raw, cal, nil, time.UTC,
+	events, _, err := parseICalToSourceEvents(raw, cal, nil, time.UTC,
 		time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatalf("parseICalToSourceEvents: %v", err)
@@ -80,7 +80,7 @@ func TestICalRRuleExdateOverrideAndCap(t *testing.T) {
 
 	dailyLong := "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:long\r\nSUMMARY:Daily\r\n" +
 		"DTSTART:20260101T080000Z\r\nDTEND:20260101T081500Z\r\nRRULE:FREQ=DAILY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
-	capped, err := parseICalToSourceEvents(dailyLong, cal, nil, time.UTC,
+	capped, _, err := parseICalToSourceEvents(dailyLong, cal, nil, time.UTC,
 		time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatalf("capped expansion: %v", err)
@@ -91,7 +91,7 @@ func TestICalRRuleExdateOverrideAndCap(t *testing.T) {
 
 	monthly := "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:m1\r\nSUMMARY:Monthly\r\n" +
 		"DTSTART:20260102T100000Z\r\nDTEND:20260102T110000Z\r\nRRULE:FREQ=MONTHLY;BYDAY=1FR;COUNT=2\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
-	mEvents, err := parseICalToSourceEvents(monthly, cal, nil, time.UTC,
+	mEvents, _, err := parseICalToSourceEvents(monthly, cal, nil, time.UTC,
 		time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC))
 	if err != nil || len(mEvents) != 2 || mEvents[1].Start != "2026-02-06T10:00:00Z" {
 		t.Fatalf("monthly BYDAY: %+v err=%v", mEvents, err)
@@ -99,7 +99,7 @@ func TestICalRRuleExdateOverrideAndCap(t *testing.T) {
 
 	biweekly := "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:bw-1\r\nSUMMARY:Biweekly\r\n" +
 		"DTSTART:20260107T080000Z\r\nDTEND:20260107T090000Z\r\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=3\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
-	bwEvents, err := parseICalToSourceEvents(biweekly, cal, nil, time.UTC,
+	bwEvents, _, err := parseICalToSourceEvents(biweekly, cal, nil, time.UTC,
 		time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC))
 	if err != nil || len(bwEvents) != 3 || bwEvents[0].Start != "2026-01-07T08:00:00Z" ||
 		bwEvents[1].Start != "2026-01-19T08:00:00Z" || bwEvents[2].Start != "2026-01-21T08:00:00Z" {

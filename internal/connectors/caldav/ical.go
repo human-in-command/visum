@@ -4,27 +4,14 @@ package caldav
 import (
 	"cmp"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
-
-var windowsTZMap = map[string]string{
-	"UTC":                       "UTC",
-	"Romance Standard Time":     "Europe/Paris",
-	"W. Europe Standard Time":   "Europe/Berlin",
-	"GMT Standard Time":         "Europe/London",
-	"Central European Time":     "Europe/Paris",
-	"Eastern Standard Time":     "America/New_York",
-	"Pacific Standard Time":     "America/Los_Angeles",
-	"Central Standard Time":     "America/Chicago",
-	"Mountain Standard Time":    "America/Denver",
-	"Tokyo Standard Time":       "Asia/Tokyo",
-	"Singapore Standard Time":   "Asia/Singapore",
-	"AUS Eastern Standard Time": "Australia/Sydney",
-}
 
 type icalProp struct {
 	Name   string
@@ -54,6 +41,7 @@ type icalVEvent struct {
 	ExDates      []time.Time
 	Organizer    *icalActor
 	Attendees    []icalActor
+	UnknownZones []string
 }
 
 type icalActor struct {
@@ -216,14 +204,28 @@ func resolveICalLocation(tzid string, fallback *time.Location) *time.Location {
 
 func knownICalLocation(tzid string) (*time.Location, bool) {
 	cleaned := strings.TrimSpace(tzid)
-	if cleaned == "" {
-		return nil, false
-	}
-	if mapped, ok := windowsTZMap[cleaned]; ok {
+	if mapped, ok := wire.WindowsToIANA[cleaned]; ok {
 		cleaned = mapped
+	}
+	if cleaned == "" || strings.EqualFold(cleaned, "Local") {
+		return nil, false
 	}
 	loc, err := time.LoadLocation(cleaned)
 	return loc, err == nil
+}
+
+func (ev *icalVEvent) noteUnknownZone(prop icalProp) {
+	if !slices.Contains([]string{"DTSTART", "DTEND", "RECURRENCE-ID", "EXDATE"}, prop.Name) {
+		return
+	}
+	tzid := strings.TrimSpace(prop.Params["TZID"])
+	value := strings.ToUpper(strings.TrimSpace(prop.Value))
+	if tzid == "" || isICalDate(value, prop.Params) || strings.HasSuffix(value, "Z") || slices.Contains(ev.UnknownZones, tzid) {
+		return
+	}
+	if _, known := knownICalLocation(tzid); !known {
+		ev.UnknownZones = append(ev.UnknownZones, tzid)
+	}
 }
 
 func parseICalDuration(raw string) (time.Duration, bool) {
@@ -321,6 +323,7 @@ func parseVEvents(rawICS string, loc *time.Location) []icalVEvent {
 		}
 		if cur != nil && depth == 1 {
 			applyVEventProp(cur, prop, loc, &durationRaw)
+			cur.noteUnknownZone(prop)
 		}
 	}
 	return events

@@ -44,8 +44,47 @@ func findOccurrence(master icalVEvent, occID string) (time.Time, bool) {
 	if err != nil || master.Start.IsZero() || !rule.supported || excludedOccurrences(master)(occStart) {
 		return occStart, false
 	}
-	candidates := generateOccurrences(master.StartLocal, rule, occStart.AddDate(1, 0, 1))
+	candidates, _ := generateOccurrences(master.StartLocal, rule, 0, occStart, occStart)
 	return occStart, slices.ContainsFunc(candidates, occStart.Equal)
+}
+
+func readOccurrence(
+	rawICS string,
+	cal caldavCalendar,
+	ownerAddrs []string,
+	loc *time.Location,
+	uid, occID string,
+) ([]core.SourceEvent, error) {
+	target, err := time.Parse(icalUTCLayout, occID)
+	if err != nil {
+		return nil, err
+	}
+	var master, found icalVEvent
+	for _, ve := range parseVEvents(rawICS, loc) {
+		switch {
+		case ve.UID != uid || ve.Start.IsZero():
+		case ve.RecurrenceID == nil:
+			master = ve
+		case ve.RecurrenceID.Equal(target):
+			found = ve
+		}
+	}
+	if excludedOccurrences(master)(target) {
+		return nil, nil
+	}
+	if found.Start.IsZero() {
+		if _, ok := findOccurrence(master, occID); !ok {
+			return nil, nil
+		}
+		found = master
+		found.Start = target
+		found.End = target.Add(master.End.Sub(master.Start))
+	}
+	event, err := buildSourceEvent(found, cal, ownerAddrs, true, target)
+	if err != nil {
+		return nil, err
+	}
+	return []core.SourceEvent{event}, nil
 }
 
 func formatTimeLike(name string, model icalProp, t time.Time, loc *time.Location) string {
