@@ -379,7 +379,7 @@ func (c *Connector) createDraft(ctx context.Context, rawMIME []byte, threadID st
 	}](resp).ID
 	if strings.TrimSpace(draftID) == "" {
 		return "", 0, &core.ConnectorError{
-			Code:   core.CodeExternal,
+			Code:   core.CodeWriteUncertain,
 			Reason: tr.T("msg.gmail_connecteur.draft_no_id"),
 		}
 	}

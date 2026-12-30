@@ -205,7 +205,23 @@ func partID(part *gmailPart) string {
 }
 
 func isAttachmentPart(part *gmailPart) bool {
-	return part != nil && part.Filename != ""
+	if part == nil {
+		return false
+	}
+	if part.Filename != "" {
+		return true
+	}
+	disposition, _, _ := mime.ParseMediaType(headerMap(part)["content-disposition"])
+	return strings.EqualFold(disposition, "attachment") || isBinaryPart(part)
+}
+
+func isBinaryPart(part *gmailPart) bool {
+	mediaType := strings.ToLower(part.MimeType)
+	if mediaType == "" || mediaType == "message/rfc822" ||
+		strings.HasPrefix(mediaType, "text/") || strings.HasPrefix(mediaType, "multipart/") {
+		return false
+	}
+	return part.Body != nil && (part.Body.Size > 0 || part.Body.Data != "" || part.Body.AttachmentID != "")
 }
 
 func partCID(part *gmailPart) string {
@@ -254,45 +270,26 @@ func decodePartText(part *gmailPart, fetch partFetcher) (string, error) {
 
 func bodyAndFiles(payload *gmailPart, fetch partFetcher) (text string, files []core.SourceFile, images []core.SourceFile, err error) {
 	leaves := leafParts(payload)
-	var plainParts, htmlParts []*gmailPart
-	for _, p := range leaves {
-		if isAttachmentPart(p) {
-			continue
-		}
-		switch strings.ToLower(p.MimeType) {
-		case "text/plain":
-			plainParts = append(plainParts, p)
-		case "text/html":
-			htmlParts = append(htmlParts, p)
-		}
-	}
-	htmlContent, err := joinDecodedParts(htmlParts, fetch)
+	sources, htmlContent, err := decodeTextParts(leaves, fetch)
 	if err != nil {
 		return "", nil, nil, err
 	}
 	cids := extractCIDs(htmlContent)
-	isImage := make([]bool, len(leaves))
-	var imageParts []*gmailPart
-	for i, p := range leaves {
-		cid := partCID(p)
-		if cid != "" && slices.Contains(cids, cid) && strings.HasPrefix(strings.ToLower(p.MimeType), "image/") {
-			isImage[i] = true
-			imageParts = append(imageParts, p)
-		}
-	}
 	files = []core.SourceFile{}
-	for i, p := range leaves {
-		if isAttachmentPart(p) && !isImage[i] {
-			files = append(files, describePart(p))
+	var imageParts []*gmailPart
+	for _, p := range leaves {
+		cid := partCID(p)
+		switch {
+		case cid != "" && slices.Contains(cids, cid) && strings.HasPrefix(strings.ToLower(p.MimeType), "image/"):
+			imageParts = append(imageParts, p)
+		case isAttachmentPart(p):
+			file := describePart(p)
+			file.Name = cmp.Or(file.Name, "piece-"+file.ID)
+			files = append(files, file)
 		}
 	}
-	plainRaw, err := joinDecodedParts(plainParts, fetch)
-	if err != nil {
-		return "", nil, nil, err
-	}
-	text = cleanSpaces(plainRaw)
-	if text == "" {
-		text = renderHTMLWithImages(htmlContent, imageParts)
+	if payload != nil {
+		text = renderPart(payload, 0, sources, imageParts).text
 	}
 	images = make([]core.SourceFile, 0, len(imageParts))
 	for i, p := range imageParts {
@@ -303,22 +300,63 @@ func bodyAndFiles(payload *gmailPart, fetch partFetcher) (text string, files []c
 	return text, files, images, nil
 }
 
-func joinDecodedParts(parts []*gmailPart, fetch partFetcher) (string, error) {
-	if len(parts) == 0 {
-		return "", nil
-	}
-	var out strings.Builder
-	for i, p := range parts {
-		chunk, err := decodePartText(p, fetch)
+func decodeTextParts(leaves []*gmailPart, fetch partFetcher) (sources map[*gmailPart]string, htmlContent string, err error) {
+	sources = map[*gmailPart]string{}
+	var htmls []string
+	for _, p := range leaves {
+		mediaType := strings.ToLower(p.MimeType)
+		if isAttachmentPart(p) || (mediaType != "text/plain" && mediaType != "text/html") {
+			continue
+		}
+		source, err := decodePartText(p, fetch)
 		if err != nil {
-			return "", err
+			return nil, "", err
 		}
-		if i > 0 {
-			out.WriteByte('\n')
+		sources[p] = source
+		if mediaType == "text/html" {
+			htmls = append(htmls, source)
 		}
-		out.WriteString(chunk)
 	}
-	return out.String(), nil
+	return sources, strings.Join(htmls, "\n"), nil
+}
+
+type partText struct {
+	text string
+	rich bool
+}
+
+func renderPart(part *gmailPart, depth int, sources map[*gmailPart]string, imageParts []*gmailPart) partText {
+	if len(part.Parts) == 0 || depth >= maxPartDepth {
+		source, readable := sources[part]
+		if readable && strings.EqualFold(part.MimeType, "text/html") {
+			return partText{text: renderHTMLWithImages(source, imageParts), rich: true}
+		}
+		return partText{text: cleanSpaces(source)}
+	}
+	children := make([]partText, len(part.Parts))
+	for i := range part.Parts {
+		children[i] = renderPart(&part.Parts[i], depth+1, sources, imageParts)
+	}
+	return combineTexts(part.MimeType, children)
+}
+
+func combineTexts(mediaType string, children []partText) partText {
+	if strings.EqualFold(mediaType, "multipart/alternative") {
+		plain := slices.DeleteFunc(slices.Clone(children), func(c partText) bool { return c.rich || c.text == "" })
+		if len(plain) > 0 {
+			children = plain
+		}
+	}
+	var out partText
+	var texts []string
+	for _, child := range children {
+		if child.text != "" {
+			texts = append(texts, child.text)
+			out.rich = out.rich || child.rich
+		}
+	}
+	out.text = strings.Join(texts, "\n\n")
+	return out
 }
 
 func extractCIDs(htmlContent string) []string {

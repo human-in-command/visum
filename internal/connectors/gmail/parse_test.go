@@ -130,8 +130,10 @@ func TestBodyAndFiles(t *testing.T) {
 	payload := &gmailPart{
 		MimeType: "multipart/mixed",
 		Parts: []gmailPart{
-			{PartID: "1", MimeType: "text/plain", Body: &gmailBody{Data: b64("Plain body")}},
-			{PartID: "2", MimeType: "text/html", Body: &gmailBody{Data: b64("<p>HTML body</p>")}},
+			{MimeType: "multipart/alternative", Parts: []gmailPart{
+				{PartID: "1", MimeType: "text/plain", Body: &gmailBody{Data: b64("Plain body")}},
+				{PartID: "2", MimeType: "text/html", Body: &gmailBody{Data: b64("<p>HTML body</p>")}},
+			}},
 			{PartID: "3", MimeType: "text/plain", Filename: "notes.txt", Body: &gmailBody{Size: 12, Data: b64("attachment")}},
 			{PartID: "4", MimeType: "image/png", Filename: "logo.png", Headers: []gmailHeader{{Name: "Content-ID", Value: "<logo@cid>"}}, Body: &gmailBody{Size: 99}},
 		},

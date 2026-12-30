@@ -33,3 +33,15 @@ func TestCreateDraftKeepsAnUncertainOutcome(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateDraftWithoutAnIDIsUncertain(t *testing.T) {
+	auth := permittedMail(t, core.PreflightActionMail, core.WriteMailRef(core.MailCreate))
+	acc, google := writingAccount(t, true, answer(http.StatusOK, `{}`))
+	_, err := acc.WriteMail(context.Background(), auth, simpleMailWrite())
+	if failure := failureOf(t, err); failure.Code != core.CodeWriteUncertain || !core.WriteMayHaveLeft(err) {
+		t.Fatalf("got %+v", failure)
+	}
+	if got := askedMethods(google); !slices.Equal(got, []string{"POST /drafts"}) {
+		t.Fatalf("asked %v", got)
+	}
+}
