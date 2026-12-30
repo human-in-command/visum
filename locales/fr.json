@@ -3160,5 +3160,14 @@
   "msg.mattermost.invalid_url": "URL Mattermost invalide : utilisez https:// ou une adresse http:// locale/réseau privé sans identifiants intégrés",
   "msg.mattermost.send_disabled": "l'envoi direct Mattermost est désactivé : seul le titulaire l'active (`ENVOI=direct` via `{prog} connection --settings --connector mattermost`)",
   "msg.mattermost.settings_missing": "Paramètres Mattermost manquants ({cles}) : configurez-les avec `{prog} connection --settings --connector mattermost`",
-  "msg.mattermost.unsupported": "cette opération n'est pas prise en charge par Mattermost"
+  "msg.mattermost.unsupported": "cette opération n'est pas prise en charge par Mattermost",
+  "msg.slack.api_error": "Slack a refusé la demande ({code})",
+  "msg.slack.auth_error": "Slack a refusé le jeton ({code}) : reconnectez le jeton utilisateur Slack avec `{prog} connection --settings --connector slack`",
+  "msg.slack.call_send": "envoyer le message Slack vers {target}",
+  "msg.slack.invalid_target": "cible Slack invalide « {target} »",
+  "msg.slack.invalid_url": "URL de l'API Slack invalide : utilisez https:// ou une adresse http:// locale/réseau privé, sans identifiants intégrés, requête ni fragment",
+  "msg.slack.rate_limited": "limite de débit Slack atteinte : attendez avant de réessayer",
+  "msg.slack.send_disabled": "l'envoi direct Slack est désactivé : seul le titulaire l'active (`ENVOI=direct` via `{prog} connection --settings --connector slack`)",
+  "msg.slack.settings_missing": "Paramètres Slack manquants ({cles}) : configurez-les avec `{prog} connection --settings --connector slack`",
+  "msg.slack.unsupported": "cette opération n'est pas prise en charge par Slack"
 }

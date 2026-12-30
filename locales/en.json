@@ -3160,5 +3160,14 @@
   "msg.mattermost.invalid_url": "invalid Mattermost URL: use https:// or a local/private network http:// address without embedded credentials",
   "msg.mattermost.send_disabled": "direct Mattermost sending is disabled: only the owner enables it (`ENVOI=direct` via `{prog} connection --settings --connector mattermost`)",
   "msg.mattermost.settings_missing": "Mattermost settings missing ({cles}): configure them with `{prog} connection --settings --connector mattermost`",
-  "msg.mattermost.unsupported": "this operation is not supported by Mattermost"
+  "msg.mattermost.unsupported": "this operation is not supported by Mattermost",
+  "msg.slack.api_error": "Slack refused the request ({code})",
+  "msg.slack.auth_error": "Slack refused the token ({code}): reconnect the Slack user token with `{prog} connection --settings --connector slack`",
+  "msg.slack.call_send": "send Slack message to {target}",
+  "msg.slack.invalid_target": "invalid Slack target \"{target}\"",
+  "msg.slack.invalid_url": "invalid Slack API URL: use https:// or a local/private network http:// address, without embedded credentials, query or fragment",
+  "msg.slack.rate_limited": "Slack rate limit reached: wait before retrying",
+  "msg.slack.send_disabled": "direct Slack sending is disabled: only the owner enables it (`ENVOI=direct` via `{prog} connection --settings --connector slack`)",
+  "msg.slack.settings_missing": "Slack settings missing ({cles}): configure them with `{prog} connection --settings --connector slack`",
+  "msg.slack.unsupported": "this operation is not supported by Slack"
 }

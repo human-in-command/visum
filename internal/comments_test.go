@@ -34,6 +34,7 @@ var commentCeilings = map[string]int{
 	"internal/connectors/mattermost":               9,
 	"internal/connectors/notifier":                 15,
 	"internal/connectors/router":                   12,
+	"internal/connectors/slack":                    9,
 	"internal/connectors/smsgateway":               25,
 	"internal/connectors/whatsapp":                 21,
 	"internal/connectors/wire":                     32,
