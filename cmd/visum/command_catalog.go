@@ -169,6 +169,8 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "collection history", verb: collectionHistoryLeaf, class: core.ClassDraft, effect: effectLocal},
 		{path: "collection seed", verb: collectionSeedLeaf, class: core.ClassDraft, effect: effectLocal},
 		{path: "collection state", verb: collectionStateLeaf, class: core.ClassRead, effect: effectRead},
+		{path: "config migrate", name: configMigrateCommand, run: runConfigMigrate, args: configMigrateDecl,
+			class: core.ClassConsole, effect: effectLocal, mcp: mcpNever},
 		{path: "connection", verb: connectionDecl, class: core.ClassGovernance, effect: effectLocal, mcp: mcpNever},
 
 		{path: "context case", verb: contextCaseLeaf, class: core.ClassRead, effect: effectRead},

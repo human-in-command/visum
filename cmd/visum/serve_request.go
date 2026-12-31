@@ -127,6 +127,9 @@ func (c childRunner) run(_ context.Context, req ipc.Request, stdout, stderr io.W
 		return writeBlockFailure(req.Args, "usage",
 			tr.TOr("msg.mcp.served", "mcp cannot be called through the Visum socket"), stdout, stderr)
 	}
+	if scan(req.Args).command == "config" {
+		return writeBlockFailure(req.Args, "usage", tr.T("msg.config.served"), stdout, stderr)
+	}
 	if scan(req.Args).command == "demo" {
 		return writeBlockFailure(req.Args, "usage", tr.T("msg.demo.served"), stdout, stderr)
 	}

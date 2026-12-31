@@ -59,7 +59,7 @@ var objectOverview = []objectRow{
 	{"collect", useCollect, "obj.collect"}, {"collection", useCollect, ""}, {"channel", useCollect, ""},
 	{"space", useCollect, ""}, {"watch", useCollect, "obj.watch"},
 
-	{"help", useSetup, "obj.help"}, {"demo", useSetup, "obj.demo"}, {"backup", useSetup, "obj.backup"},
+	{"help", useSetup, "obj.help"}, {"config", useSetup, ""}, {"demo", useSetup, "obj.demo"}, {"backup", useSetup, "obj.backup"},
 	{"connection", useSetup, "obj.connection"}, {"serve", useSetup, "obj.serve"}, {"mcp", useSetup, "obj.mcp"},
 	{"client-key", useSetup, ""}, {"repo", useSetup, ""}, {"routing", useSetup, ""}, {"route", useSetup, "obj.route"},
 	{"mode", useSetup, ""}, {"checkpoint", useSetup, ""}, {"setting", useSetup, ""}, {"report", useSetup, ""},
