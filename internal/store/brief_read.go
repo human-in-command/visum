@@ -124,9 +124,9 @@ func (d *DB) BriefDay(ctx context.Context, nowISO string, loc *time.Location, tr
 func (d *DB) BriefDayIn(ctx context.Context, nowISO string, loc *time.Location, tr *core.Translator,
 	scope *core.SpaceScope) (BriefDayResult, error) {
 	result := BriefDayResult{
-		View: "today", Instruction: tr.T("msg.brief.instruction"), NowLocal: localPtr(nowISO, loc),
+		View: "today", Instruction: tr.AdviseText(tr.T("msg.brief.instruction")), NowLocal: localPtr(nowISO, loc),
 		LastCollected: []BriefSourceLine{}, Urgencies: []string{}, Agenda: []BriefAgendaLine{},
-		OpenPoints: []BriefPointLine{}, Drafts: []BriefDraftLine{}, Rules: []BriefRuleLine{}, InFull: tr.T("msg.brief.in_full"),
+		OpenPoints: []BriefPointLine{}, Drafts: []BriefDraftLine{}, Rules: []BriefRuleLine{}, InFull: tr.AdviseText(tr.T("msg.brief.in_full")),
 	}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		since := ""

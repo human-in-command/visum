@@ -311,8 +311,8 @@ func LearningProactiveBlockFor(selection LearningSelection, lastISO string, last
 	}
 	var instruction *string
 	if due {
-		text := tr.M("msg.apprentissage.review_due",
-			IntParam("actifs", int64(len(selection.Active))), IntParam("presentes", int64(len(shown)))) //nolint:misspell // message parameter names, shared with Python
+		text := tr.AdviseText(tr.M("msg.apprentissage.review_due",
+			IntParam("actifs", int64(len(selection.Active))), IntParam("presentes", int64(len(shown))))) //nolint:misspell // message parameter names, shared with Python
 		instruction = &text
 	}
 	byFamily := selection.ByFamily
@@ -323,7 +323,7 @@ func LearningProactiveBlockFor(selection LearningSelection, lastISO string, last
 		Due: due, LastMaintenanceLocal: lastLocal, IntervalDays: intervalDays,
 		SignalCount: len(selection.Active), MaskedCount: len(selection.Masked),
 		ByFamily: byFamily, Signals: shown, Instruction: instruction,
-		See: tr.M("msg.apprentissage.see_signals"),
+		See: tr.AdviseText(tr.M("msg.apprentissage.see_signals")),
 	}
 }
 

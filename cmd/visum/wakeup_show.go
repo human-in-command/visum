@@ -77,7 +77,7 @@ func wakeupShowObject(res store.WakeupShowResult, native nativeRead) core.Value 
 	}
 	obj.Set("messages", core.ListValue(messages))
 	if len(res.ToKnow) > 0 {
-		obj.Set("a_savoir", toKnowEntriesValue(res.ToKnow)) //nolint:misspell // internal key, translated at the boundary
+		obj.Set("a_savoir", toKnowEntriesValue(res.ToKnow, native.rt.tr)) //nolint:misspell // internal key, translated at the boundary
 	}
 	if res.HasRequired {
 		obj.Set("required_actions", core.ObjectValue(res.Required))
@@ -105,15 +105,16 @@ func seenOpenValue(lines []store.SeenOpenLine) core.Value {
 	return core.ListValue(items)
 }
 
-func toKnowEntriesValue(entries []store.WakeupToKnowEntry) core.Value {
+func toKnowEntriesValue(entries []store.WakeupToKnowEntry, tr *core.Translator) core.Value {
 	items := make([]core.Value, len(entries))
 	for i, entry := range entries {
 		obj := core.NewOrderedObject(
 			fld("canal_id", core.IntValue(entry.ChannelID)), //nolint:misspell // internal key, translated at the boundary
 			fld("titre", nullableTextValue(entry.Title)),    //nolint:misspell // internal key, translated at the boundary
 		)
-		for _, key := range entry.Block.Keys() {
-			value, _ := entry.Block.Get(key)
+		block := tr.AdviseToKnow(entry.Block)
+		for _, key := range block.Keys() {
+			value, _ := block.Get(key)
 			obj.Set(key, value)
 		}
 		items[i] = core.ObjectValue(obj)

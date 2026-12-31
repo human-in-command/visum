@@ -60,7 +60,7 @@ func appendCheckpointBlocks(obj *core.OrderedObject, extras *store.CheckpointExt
 	}
 	obj.Set("synthese_lecture", readingValue(extras.Reading)) //nolint:misspell // internal key, translated at the boundary
 	if extras.WeeklyReview != nil {
-		obj.Set("apprentissage", weeklyReviewValue(*extras.WeeklyReview)) //nolint:misspell // internal key, translated at the boundary
+		obj.Set("apprentissage", weeklyReviewValue(*extras.WeeklyReview, native.rt.tr)) //nolint:misspell // internal key, translated at the boundary
 	}
 	dues := make([]core.Value, len(extras.DueRetries))
 	for i, summary := range extras.DueRetries {
@@ -189,20 +189,20 @@ func readingGroupValue(group store.ReadingGroupPublic) core.Value {
 	return core.ObjectValue(obj)
 }
 
-func weeklyReviewValue(block store.WeeklyReviewBlock) core.Value {
+func weeklyReviewValue(block store.WeeklyReviewBlock, tr *core.Translator) core.Value {
 	signals := make([]core.Value, len(block.Signals))
 	for i, signal := range block.Signals {
 		signals[i] = core.ObjectValue(core.NewOrderedObject(
 			core.Field{Key: "cle", Value: core.StringValue(signal.Key)},       //nolint:misspell // internal key, translated at the boundary
 			core.Field{Key: "titre", Value: core.StringValue(signal.Title)},   //nolint:misspell // internal key, translated at the boundary
 			core.Field{Key: "raison", Value: core.StringValue(signal.Reason)}, //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "action", Value: core.StringValue(signal.Action)},
+			core.Field{Key: "action", Value: core.StringValue(tr.AdviseText(signal.Action))},
 		))
 	}
 	return core.ObjectValue(core.NewOrderedObject(
 		core.Field{Key: "nb_signaux", Value: core.IntValue(int64(block.SignalCount))}, //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "signaux", Value: core.ListValue(signals)},                    //nolint:misspell // internal key, translated at the boundary
-		core.Field{Key: "voir", Value: core.StringValue(block.See)},                   //nolint:misspell // internal key, translated at the boundary
+		core.Field{Key: "voir", Value: core.StringValue(tr.AdviseText(block.See))},    //nolint:misspell // internal key, translated at the boundary
 	))
 }
 

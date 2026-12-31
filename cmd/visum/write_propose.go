@@ -361,7 +361,7 @@ func (r *proposeRun) answer(ctx context.Context, target store.ProposeTarget, fac
 		fields = append(fields, fld("nouveau_chat", *newChatRender))
 	}
 	fields = append(fields, fld("bridge", core.NullValue()), fld("carte", shown.Card),
-		fld("a_savoir", core.ObjectValue(shown.ToKnow)))
+		fld("a_savoir", core.ObjectValue(tr.AdviseToKnow(shown.ToKnow))))
 	if shown.Activity != nil {
 		r.warnings = append(r.warnings, core.ActivityAlertText(shown.Activity, tr))
 		fields = append(fields, fld("activite_externe", core.ActivityPreviewValue(shown.Activity)))

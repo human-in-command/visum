@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -68,8 +69,35 @@ func runWelcome(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	if warn := recordWelcomedVersion(native, result.SeenVersion, parsed.globals.actor, parsed.short); warn != "" {
 		warnings = append(warnings, warn)
 	}
+	if said := tr.AdviseCommands(listedCommands(data)); said != "" {
+		warnings = append(warnings, said)
+	}
 	return writeSuccess(internal, core.Translate(data, tr), withGateWarnings(native, warnings), native.now,
 		native.rt.loc, tr, native.rt.lang, wantJSON, stdout, stderr)
+}
+
+func listedCommands(data core.Value) []string {
+	var out []string
+	var walk func(key string, v core.Value)
+	walk = func(key string, v core.Value) {
+		switch v.Kind {
+		case core.ValueString:
+			if slices.Contains([]string{"commandes", "confirmer", "retirer", "fix"}, key) && v.Text != "" { //nolint:misspell // internal keys
+				out = append(out, v.Text)
+			}
+		case core.ValueList:
+			for _, item := range v.List {
+				walk(key, item)
+			}
+		case core.ValueObject:
+			for _, field := range v.Object.Fields() {
+				walk(field.Key, field.Value)
+			}
+		case core.ValueNull, core.ValueBool, core.ValueInt, core.ValueFloat:
+		}
+	}
+	walk("", data)
+	return out
 }
 
 func welcomeApprovalMode(native nativeRead) (string, *core.AppError) {
@@ -139,6 +167,9 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 		obj.Set("mise_en_service", onboardingValue(*result.Onboarding, native)) //nolint:misspell // internal key, translated at the boundary
 	}
 	role := welcomeRoleLines(result.Owner, tr)
+	for i := range role {
+		role[i] = tr.AdviseText(role[i])
+	}
 	role = append(role, complement...)
 	if short {
 		role = append(append([]string{}, role[:minInt(4, len(role))]...), role[minInt(11, len(role)):]...)
@@ -184,10 +215,10 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 	obj.Set("styles_a_valider", core.IntValue(int64(result.StylesToValidate))) //nolint:misspell // internal key, translated at the boundary
 	obj.Set("envois_incertains", welcomeUncertainValue(result.Uncertain))      //nolint:misspell // internal key, translated at the boundary
 	obj.Set("recherche", core.StringValue(searchLineOf(native, tr)))
-	obj.Set("apprentissage", welcomeLearningValue(result.Learning, short))
+	obj.Set("apprentissage", welcomeLearningValue(result.Learning, short, tr))
 	preflight := make([]core.Value, 0, 8)
 	for i := 1; i <= 8; i++ {
-		preflight = append(preflight, core.StringValue(tr.T(fmt.Sprintf("accueil.preflight.%d", i))))
+		preflight = append(preflight, core.StringValue(tr.AdviseText(tr.T(fmt.Sprintf("accueil.preflight.%d", i)))))
 	}
 	obj.Set("preflight", core.ListValue(preflight))
 	obj.Set("rappel_engagement", core.StringValue(tr.T("msg.preflight.commitment_reminder"))) //nolint:misspell // internal key, translated at the boundary
@@ -308,7 +339,7 @@ func keyPersonValue(person store.WelcomeKeyPerson) core.Value {
 	return core.ObjectValue(obj)
 }
 
-func welcomeLearningValue(block core.LearningProactiveBlock, short bool) core.Value {
+func welcomeLearningValue(block core.LearningProactiveBlock, short bool, tr *core.Translator) core.Value {
 	obj := core.NewOrderedObject()
 	obj.Set("echu", core.BoolValue(block.Due))                                           //nolint:misspell // internal key, translated at the boundary
 	obj.Set("dernier_entre"+"tien_paris", nullableTextValue(block.LastMaintenanceLocal)) //nolint:misspell // internal key, translated at the boundary
@@ -328,7 +359,7 @@ func welcomeLearningValue(block core.LearningProactiveBlock, short bool) core.Va
 	if !short {
 		signals := make([]core.Value, len(block.Signals))
 		for i, signal := range block.Signals {
-			signals[i] = learningSignalValue(signal)
+			signals[i] = learningSignalValue(signal, tr)
 		}
 		obj.Set("signaux", core.ListValue(signals)) //nolint:misspell // internal key, translated at the boundary
 	}
@@ -337,14 +368,14 @@ func welcomeLearningValue(block core.LearningProactiveBlock, short bool) core.Va
 	return core.ObjectValue(obj)
 }
 
-func learningSignalValue(signal core.LearningSignal) core.Value {
+func learningSignalValue(signal core.LearningSignal, tr *core.Translator) core.Value {
 	obj := core.NewOrderedObject(
 		core.Field{Key: "cle", Value: core.StringValue(signal.Key)},        //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "famille", Value: core.StringValue(signal.Family)}, //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "score", Value: core.IntValue(int64(signal.Score))},
 		core.Field{Key: "titre", Value: core.StringValue(signal.Title)},   //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "raison", Value: core.StringValue(signal.Reason)}, //nolint:misspell // internal key, translated at the boundary
-		core.Field{Key: "action", Value: core.StringValue(signal.Action)},
+		core.Field{Key: "action", Value: core.StringValue(tr.AdviseText(signal.Action))},
 		core.Field{Key: "cible", Value: learningTargetValue(signal.Target)},       //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "metriques", Value: learningMetricsValue(signal.Metrics)}, //nolint:misspell // internal key, translated at the boundary
 	)
@@ -477,7 +508,7 @@ func welcomeComplement(native nativeRead, tr *core.Translator) ([]string, string
 func searchLineOf(native nativeRead, tr *core.Translator) string {
 	settings := searchONNXSettings(native.conf)
 	if len(onnx.MissingFiles(settings)) > 0 {
-		return tr.T("msg.services_recherche.status_not_installed")
+		return tr.AdviseText(tr.T("msg.services_recherche.status_not_installed"))
 	}
 	state, err := native.db.SearchProgress(context.Background(), settings.Model, native.rt.loc)
 	if err != nil {

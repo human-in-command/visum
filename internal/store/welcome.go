@@ -228,7 +228,7 @@ func (d *DB) welcomeCoreRead(ctx context.Context, c *sql.Conn, opts WelcomeOptio
 	if err != nil {
 		return err
 	}
-	result.GroupsLine = undecidedGroupsLine(groups, tr)
+	result.GroupsLine = tr.AdviseText(undecidedGroupsLine(groups, tr))
 	duplicates, err := duplicateSuggestions(ctx, c)
 	if err != nil {
 		return err

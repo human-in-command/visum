@@ -421,7 +421,7 @@ func learningSignalsVerb(native nativeRead, v *leafValues, internal string, want
 	}
 	signals := make([]core.Value, len(result.Signals))
 	for i, signal := range result.Signals {
-		signals[i] = learningSignalValue(signal)
+		signals[i] = learningSignalValue(signal, native.rt.tr)
 	}
 	data := objectOf(
 		fld("echu", core.BoolValue(result.Due)),                                        //nolint:misspell // internal key, translated at the boundary

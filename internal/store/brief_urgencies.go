@@ -18,10 +18,10 @@ func (d *DB) briefUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc
 		sinceRow = core.ToUTCISO(now.AddDate(0, 0, -briefCollectionDays))
 	}
 	for _, part := range []func() ([]string, error){
-		func() ([]string, error) { return briefUncertainSends(ctx, c, sinceRow, scope) },
+		func() ([]string, error) { return briefUncertainSends(ctx, c, sinceRow, scope, tr) },
 		func() ([]string, error) { return d.briefSourceWarnings(ctx, c, sinceRow) },
 		func() ([]string, error) { return briefUnsentApprovals(ctx, c, sinceRow, scope) },
-		func() ([]string, error) { return d.briefOwnerWaits(ctx, c) },
+		func() ([]string, error) { return d.briefOwnerWaits(ctx, c, tr) },
 	} {
 		found, err := part()
 		if err != nil {
@@ -58,7 +58,8 @@ func briefUncertainSendsSQL() string {
 		unsealedSendCondition("e") + " ORDER BY e.id"
 }
 
-func briefUncertainSends(ctx context.Context, c *sql.Conn, sinceRow string, scope *core.SpaceScope) ([]string, error) {
+func briefUncertainSends(ctx context.Context, c *sql.Conn, sinceRow string, scope *core.SpaceScope,
+	tr *core.Translator) ([]string, error) {
 	lines := []string{}
 	uncertainRows, err := rowMap(ctx, c, briefUncertainSendsSQL(), sinceRow)
 	if err != nil {
@@ -69,8 +70,9 @@ func briefUncertainSends(ctx context.Context, c *sql.Conn, sinceRow string, scop
 		if where == "" {
 			where = "-"
 		}
-		lines = append(lines, fmt.Sprintf("send %d (%s): nobody knows whether it left; look in the conversation, then `visum delivery resolve %d`",
-			mustInt(row, "id"), where, mustInt(row, "id")))
+		lines = append(lines, tr.AdviseText(fmt.Sprintf(
+			"send %d (%s): nobody knows whether it left; look in the conversation, then `visum delivery resolve %d`",
+			mustInt(row, "id"), where, mustInt(row, "id"))))
 	}
 	return lines, nil
 }
@@ -145,7 +147,7 @@ func briefOwnerWaitWakeupsSQL() string {
 		"AND COALESCE(detail,'')<>'ombre' AND " + unsealedWakeupCondition("reveil") //nolint:misspell // stored wakeup shadow mark, shared with Python
 }
 
-func (d *DB) briefOwnerWaits(ctx context.Context, c *sql.Conn) ([]string, error) {
+func (d *DB) briefOwnerWaits(ctx context.Context, c *sql.Conn, tr *core.Translator) ([]string, error) {
 	lines := []string{}
 	wakeupRow, err := oneRow(ctx, c, briefOwnerWaitWakeupsSQL()+" AND "+d.wakeupView.waiting("reveil"))
 	if err != nil {
@@ -154,7 +156,7 @@ func (d *DB) briefOwnerWaits(ctx context.Context, c *sql.Conn) ([]string, error)
 	if wakeupRow != nil {
 		if n, _ := mapInt(wakeupRow, "n"); n > 0 {
 			last, _ := mapInt(wakeupRow, "last_id")
-			lines = append(lines, fmt.Sprintf("%d wake-up(s) not seen, the last: `visum wakeup show %d`", n, last))
+			lines = append(lines, tr.AdviseText(fmt.Sprintf("%d wake-up(s) not seen, the last: `visum wakeup show %d`", n, last)))
 		}
 	}
 	mandateRows, err := rowMap(ctx, c, "SELECT id, titre, client_key_id FROM mandat WHERE etat='propose' ORDER BY id")

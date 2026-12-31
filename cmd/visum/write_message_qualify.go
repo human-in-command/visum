@@ -219,7 +219,7 @@ func qualifyBlockFields(native nativeRead, blocks store.QualifyBlocks) []core.Fi
 		}
 	}
 	if line, ok := core.GeneralRulesLine(native.rt.tr, blocks.GeneralIDs); ok {
-		fields = append(fields, fld("general_rules_applied", core.StringValue(line)))
+		fields = append(fields, fld("general_rules_applied", core.StringValue(native.rt.tr.AdviseText(line))))
 	}
 	if blocks.WhatIsLeft != "" {
 		fields = append(fields, fld("reste_a_faire", core.StringValue(blocks.WhatIsLeft))) //nolint:misspell // internal key, translated at the boundary

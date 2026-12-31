@@ -157,5 +157,8 @@ func EvaluateOnboarding(tr *Translator, sources []OnboardingSource, now time.Tim
 			tr.T("msg.mise_en_service.vierge_etape", StringParam("prog", tr.Prog)), //nolint:misspell // message parameter names, shared with Python
 		}
 	}
+	for i := range lines {
+		lines[i] = tr.AdviseText(lines[i])
+	}
 	return &OnboardingBlock{State: OnboardingState, Virgin: virgin, Sources: pending, Lines: lines}
 }

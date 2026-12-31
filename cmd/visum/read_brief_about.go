@@ -62,10 +62,10 @@ func briefAboutInstruction(result store.AboutResult, wholeStore bool, native nat
 	tr := native.rt.tr
 	switch {
 	case result.Found:
-		return tr.M("msg.services_vues.about_found")
+		return tr.AdviseText(tr.M("msg.services_vues.about_found"))
 	case wholeStore:
-		return tr.M("msg.services_vues.about_nothing", core.StringParam("sujet", result.Subject)) //nolint:misspell // internal message key and param name
+		return tr.AdviseText(tr.M("msg.services_vues.about_nothing", core.StringParam("sujet", result.Subject))) //nolint:misspell // internal message key and param name
 	default:
-		return tr.M("msg.services_vues.about_nothing_here", core.StringParam("sujet", result.Subject)) //nolint:misspell // internal message key and param name
+		return tr.AdviseText(tr.M("msg.services_vues.about_nothing_here", core.StringParam("sujet", result.Subject))) //nolint:misspell // internal message key and param name
 	}
 }

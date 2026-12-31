@@ -293,5 +293,5 @@ func shownRulesFields(native nativeRead, shown []store.ShownRule) []core.Field {
 	if len(shown) > 0 {
 		key = "msg.services_brief.which_rule"
 	}
-	return []core.Field{fld("regles_montrees", core.ListValue(items)), fld("question", core.StringValue(native.rt.tr.M(key)))}
+	return []core.Field{fld("regles_montrees", core.ListValue(items)), fld("question", core.StringValue(native.rt.tr.Advice(key)))}
 }

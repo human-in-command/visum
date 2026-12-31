@@ -57,6 +57,69 @@ func (tr *Translator) Advise(fix *string, texts ...string) *string {
 
 func (tr *Translator) AdviseText(text string) string { return *tr.Advise(&text) }
 
+func (tr *Translator) Advice(key string, params ...Param) string {
+	return tr.AdviseText(tr.M(key, params...))
+}
+
+func (tr *Translator) AdviseToKnow(block OrderedObject) OrderedObject {
+	if tr == nil || len(tr.keyRefused) == 0 {
+		return block
+	}
+	out := NewOrderedObject()
+	for _, field := range block.Fields() {
+		value := field.Value
+		switch field.Key {
+		case "oublis", "a_verifier", "general_rules_applied":
+			value = tr.adviseStrings(value)
+		case "etat":
+			value = adviseField(value, "rendez_vous_a_deux", func(v Value) Value {
+				return adviseField(v, "suite", tr.adviseStrings)
+			})
+		}
+		out.Set(field.Key, value)
+	}
+	return out
+}
+
+func (tr *Translator) adviseStrings(v Value) Value {
+	switch v.Kind {
+	case ValueString:
+		v.Text = tr.AdviseText(v.Text)
+	case ValueList:
+		items := make([]Value, len(v.List))
+		for i, item := range v.List {
+			items[i] = tr.adviseStrings(item)
+		}
+		v.List = items
+	case ValueNull, ValueBool, ValueInt, ValueFloat, ValueObject:
+	}
+	return v
+}
+
+func adviseField(v Value, key string, advise func(Value) Value) Value {
+	if v.Kind != ValueObject {
+		return v
+	}
+	out := NewOrderedObject()
+	for _, field := range v.Object.Fields() {
+		if field.Key == key {
+			field.Value = advise(field.Value)
+		}
+		out.Set(field.Key, field.Value)
+	}
+	return ObjectValue(out)
+}
+
+func (tr *Translator) AdviseCommands(commands []string) string {
+	if len(commands) == 0 {
+		return ""
+	}
+	if sentence := tr.Advise(nil, "`"+strings.Join(commands, "` `")+"`"); sentence != nil {
+		return *sentence
+	}
+	return ""
+}
+
 func (tr *Translator) saysWhoRuns(text string) bool {
 	lower := strings.ToLower(text)
 	for _, catalogue := range []map[string]string{tr.english, tr.french} {

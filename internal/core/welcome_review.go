@@ -78,14 +78,18 @@ func reviewIgnoreCommand(prog, kind string) string {
 	return prog + " review ignore " + kind
 }
 
+func reviewText(tr *Translator, prog, kind, command, text string) string {
+	return *tr.Advise(&text, "`"+command+"`", "`"+reviewIgnoreCommand(prog, kind)+"`")
+}
+
 func reviewCountItem(tr *Translator, prog, kind string, n int, command, key string) Value {
 	return ObjectValue(NewOrderedObject(
 		Field{Key: "kind", Value: StringValue(kind)},
 		Field{Key: "count", Value: IntValue(int64(n))},
 		Field{Key: "command", Value: StringValue(command)},
 		Field{Key: "ignorer", Value: StringValue(reviewIgnoreCommand(prog, kind))}, //nolint:misspell // internal key, translated at the boundary
-		Field{Key: "text", Value: StringValue(tr.T(key,
-			IntParam("n", int64(n)), StringParam("commande", command)))},
+		Field{Key: "text", Value: StringValue(reviewText(tr, prog, kind, command, tr.T(key,
+			IntParam("n", int64(n)), StringParam("commande", command))))},
 	))
 }
 
@@ -102,9 +106,9 @@ func reviewMandatesItem(tr *Translator, prog string, ids []int64, command string
 		Field{Key: "ids", Value: ListValue(values)},
 		Field{Key: "command", Value: StringValue(command)},
 		Field{Key: "ignorer", Value: StringValue(reviewIgnoreCommand(prog, "mandate_to_verify"))}, //nolint:misspell // internal key, translated at the boundary
-		Field{Key: "text", Value: StringValue(tr.T("accueil.revue.mandats",
+		Field{Key: "text", Value: StringValue(reviewText(tr, prog, "mandate_to_verify", command, tr.T("accueil.revue.mandats",
 			IntParam("n", int64(len(ids))), StringParam("ids", strings.Join(refs, ", ")),
-			StringParam("commande", command)))},
+			StringParam("commande", command))))},
 	))
 }
 

@@ -411,9 +411,9 @@ func whatIsLeftOnConn(ctx context.Context, c *sql.Conn, situations []map[string]
 	for i, id := range ids {
 		parts[i] = fmt.Sprintf("%d", id)
 	}
-	return tr.M("msg.services_brief.what_is_left",
+	return tr.AdviseText(tr.M("msg.services_brief.what_is_left",
 		core.StringParam("ids", strings.Join(parts, ", ")),
-		core.IntParam("id", ids[0])), nil
+		core.IntParam("id", ids[0]))), nil
 }
 
 func isMessageTicketAbsent(ctx context.Context, c *sql.Conn, m map[string]any) (bool, error) {

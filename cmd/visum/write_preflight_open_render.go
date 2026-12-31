@@ -378,6 +378,11 @@ func (r *preflightOpenRun) insertAndRender(ctx context.Context, in openRenderInp
 	if len(requested) > 0 {
 		data.Object.Set("noms_demandes", core.ListValue(requested)) //nolint:misspell // internal key, translated at the boundary
 	}
+	if in.qualReq != nil {
+		if said := tr.AdviseCommands(in.qualReq.NextCommands); said != "" {
+			r.warnings = append(r.warnings, said)
+		}
+	}
 	return succeed(r.native, r.internal, data, r.warnings, r.wantJSON, r.stdout, r.stderr)
 }
 
@@ -501,15 +506,15 @@ func (r *preflightOpenRun) buildOutputValue(pid int64, expiresAt string, recipNa
 		fld("expire_paris", core.StringValue(localInstant(expiresAt, r.native))), //nolint:misspell // internal key, translated at the boundary
 		fld("valide_minutes", core.IntValue(core.PreflightDurationMinutes)),      //nolint:misspell // internal key, translated at the boundary
 		fld("action", core.StringValue(r.action)),
-		fld("canal", core.StringValue(chanLabel)),          //nolint:misspell // internal key, translated at the boundary
-		fld("destinataires", stringListValue(recipNames)),  //nolint:misspell // internal key, translated at the boundary
-		fld("sujet", core.StringValue(in.topicText)),       //nolint:misspell // internal key, translated at the boundary
-		fld("engagement", core.StringValue(in.commitment)), //nolint:misspell // internal key, translated at the boundary
-		fld("mode", outputMode),                            //nolint:misspell // internal key, translated at the boundary
-		fld("style", core.ListValue(in.bundle.Styles)),     //nolint:misspell // internal key, translated at the boundary
-		fld("a_savoir", core.ObjectValue(in.toKnow.Block)), //nolint:misspell // internal key, translated at the boundary
-		fld("dossiers", casesVal),                          //nolint:misspell // internal key, translated at the boundary
-		fld("alertes", alertsVal),                          //nolint:misspell // internal key, translated at the boundary
+		fld("canal", core.StringValue(chanLabel)),                           //nolint:misspell // internal key, translated at the boundary
+		fld("destinataires", stringListValue(recipNames)),                   //nolint:misspell // internal key, translated at the boundary
+		fld("sujet", core.StringValue(in.topicText)),                        //nolint:misspell // internal key, translated at the boundary
+		fld("engagement", core.StringValue(in.commitment)),                  //nolint:misspell // internal key, translated at the boundary
+		fld("mode", outputMode),                                             //nolint:misspell // internal key, translated at the boundary
+		fld("style", core.ListValue(in.bundle.Styles)),                      //nolint:misspell // internal key, translated at the boundary
+		fld("a_savoir", core.ObjectValue(tr.AdviseToKnow(in.toKnow.Block))), //nolint:misspell // internal key, translated at the boundary
+		fld("dossiers", casesVal),                                           //nolint:misspell // internal key, translated at the boundary
+		fld("alertes", alertsVal),                                           //nolint:misspell // internal key, translated at the boundary
 		fld("a_demander_au_titulaire", stringListValue(in.toAsk)),
 	)
 	if in.bundle.ActivityPreview != nil {

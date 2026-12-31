@@ -524,7 +524,7 @@ func NewChatGroupRender(channelID *int64, title string, targets GroupTargets, ex
 }
 
 func NextStepMessage(reference string, tr *Translator) string {
-	return tr.M("msg.services_preflight.next_step_message", StringParam("ref", reference))
+	return tr.AdviseText(tr.M("msg.services_preflight.next_step_message", StringParam("ref", reference)))
 }
 
 func optString(s *string) Value {

@@ -35,34 +35,34 @@ func AssembleMemoryPrompts(unqualifiedPeople, durableFacts, unlinkedTopic, dated
 }
 
 func UnqualifiedPersonLine(tr *Translator, personID int64, name, slug string) string {
-	return translatorOrEnglish(tr).M("msg.memory_prompts.unqualified_person",
+	return translatorOrEnglish(tr).Advice("msg.memory_prompts.unqualified_person",
 		IntParam("id", personID), StringParam("nom", name), StringParam("slug", slug)) //nolint:misspell // catalogue parameter name, shared with Python
 }
 
 func UnqualifiedRawLine(tr *Translator, address string) string {
-	return translatorOrEnglish(tr).M("msg.memory_prompts.unqualified_raw",
+	return translatorOrEnglish(tr).Advice("msg.memory_prompts.unqualified_raw",
 		StringParam("adresse", address)) //nolint:misspell // catalogue parameter name, shared with Python
 }
 
 func DurableFactLine(tr *Translator, personID int64, name, slug string) string {
-	return translatorOrEnglish(tr).M("msg.memory_prompts.durable_fact",
+	return translatorOrEnglish(tr).Advice("msg.memory_prompts.durable_fact",
 		IntParam("id", personID), StringParam("nom", name), StringParam("slug", slug)) //nolint:misspell // catalogue parameter name, shared with Python
 }
 
 func UnlinkedTopicLine(tr *Translator, messageID int64, knownTopics []string) string {
 	t := translatorOrEnglish(tr)
 	if len(knownTopics) > 0 {
-		return t.M("msg.memory_prompts.unlinked_topic_known",
+		return t.Advice("msg.memory_prompts.unlinked_topic_known",
 			IntParam("id", messageID), StringParam("sujets", strings.Join(knownTopics, ", "))) //nolint:misspell // catalogue parameter name, shared with Python
 	}
-	return t.M("msg.memory_prompts.unlinked_topic", IntParam("id", messageID))
+	return t.Advice("msg.memory_prompts.unlinked_topic", IntParam("id", messageID))
 }
 
 func UnlinkedTopicPreflightLine(tr *Translator) string {
-	return translatorOrEnglish(tr).M("msg.memory_prompts.unlinked_topic_preflight")
+	return translatorOrEnglish(tr).Advice("msg.memory_prompts.unlinked_topic_preflight")
 }
 
 func DatedFollowUpLine(tr *Translator, messageID int64, englishStatus string) string {
-	return translatorOrEnglish(tr).M("msg.memory_prompts.dated_follow_up",
+	return translatorOrEnglish(tr).Advice("msg.memory_prompts.dated_follow_up",
 		IntParam("id", messageID), StringParam("statut", englishStatus)) //nolint:misspell // catalogue parameter name, shared with Python
 }

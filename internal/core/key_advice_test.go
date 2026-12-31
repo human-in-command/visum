@@ -81,3 +81,66 @@ func TestCommitmentAdviceForWhatNoProposalCarries(t *testing.T) {
 		}
 	}
 }
+
+func TestAdviceOfAnswersFollowsTheKey(t *testing.T) {
+	limited, owner := mustTranslator(t, "en"), mustTranslator(t, "en")
+	limited.Prog, owner.Prog = "visum", "visum"
+	limited.SetKeyRefused([]string{"message qualify", "log add", "topic set", "person show"})
+
+	note := func(tr *Translator) string {
+		return ForgottenNotes(tr, ForgottenOptions{TicketAbsent: true})[0]
+	}
+	if note(limited) != note(owner) {
+		t.Errorf("a note that is stored was completed: %q", note(limited))
+	}
+	block := NewOrderedObject(Field{Key: "oublis", Value: ListValue([]Value{StringValue(note(limited))})})
+	shown := func(tr *Translator, block OrderedObject) string {
+		value, _ := tr.AdviseToKnow(block).Get("oublis")
+		return value.List[0].Text
+	}
+	if got := shown(limited, block); !strings.HasSuffix(got, "ask the owner to run `visum log add`: not for this key") {
+		t.Errorf("shown note: %q", got)
+	}
+	if shown(owner, block) != note(owner) {
+		t.Error("the block was changed in place, or for the owner")
+	}
+	report := func(tr *Translator) string {
+		return ComposeSendReport(SendReportText{SendID: 1, MandateID: 2, Location: time.UTC}, tr)
+	}
+	limited.SetKeyRefused([]string{"message qualify", "log add", "topic set", "person show", "auto suspend", "mandate revoke"})
+	if report(limited) != report(owner) {
+		t.Errorf("the report sent to the owner depends on the key: %q", report(limited))
+	}
+	listed := []string{`visum topic set sample --caption "Sample"`, `visum topic set other --caption "Other"`}
+	if got := limited.AdviseCommands(listed); got != "ask the owner to run `visum topic set`: not for this key" {
+		t.Errorf("listed commands: %q", got)
+	}
+	if got := owner.AdviseCommands(listed); got != "" {
+		t.Errorf("the owner was told of listed commands: %q", got)
+	}
+	card := []CardMessage{{Author: "A", When: "today", Text: "`visum log add`"}}
+	if MessageCard(limited, card, "`visum log add`") != MessageCard(owner, card, "`visum log add`") {
+		t.Error("a message or a draft was annotated")
+	}
+}
+
+func TestRuleSignalLineThatIsStoredDoesNotDependOnTheKey(t *testing.T) {
+	limited, owner := mustTranslator(t, "en"), mustTranslator(t, "en")
+	limited.Prog, owner.Prog = "visum", "visum"
+	limited.SetKeyRefused([]string{"rule list", "rule add", "rule attach", "rule remove", "rule confirm", "learning postpone"})
+	line := func(tr *Translator) string {
+		signals := DetectRuleSignals([]StoredRule{{ID: 1, ToSort: true}}, learningTestNow, RuleSignalFacts{}, time.UTC, tr)
+		if len(signals) == 0 {
+			t.Fatal("no rule signal")
+		}
+		return ToCheckLine(signals[0], tr)
+	}
+	if line(limited) != line(owner) {
+		t.Errorf("a stored line depends on the key: %q", line(limited))
+	}
+	block := NewOrderedObject(Field{Key: "a_verifier", Value: StringValue(line(limited))})
+	shown, _ := limited.AdviseToKnow(block).Get("a_verifier")
+	if !strings.Contains(shown.Text, "ask the owner to run") {
+		t.Errorf("shown line: %q", shown.Text)
+	}
+}

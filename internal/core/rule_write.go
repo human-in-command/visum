@@ -183,7 +183,7 @@ func similarExcludedRuleIDs(existing, sameTargets []StoredRule, replacedSet map[
 }
 
 func RuleReplaceHint(id int64, tr *Translator) string {
-	return tr.M("msg.services_rule.replace_hint", IntParam("id", id))
+	return tr.AdviseText(tr.M("msg.services_rule.replace_hint", IntParam("id", id)))
 }
 
 // "" when the rule is within RuleAdvisedWords.

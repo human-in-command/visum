@@ -84,10 +84,14 @@ func briefDayVerb(ctx context.Context, native nativeRead, parsed *leafValues, in
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	if wantJSON {
-		return succeed(native, internal, briefDayValue(result, native), nil, wantJSON, stdout, stderr)
+	said := ""
+	if result.DeferredQualification != nil {
+		said = native.rt.tr.AdviseCommands(result.DeferredQualification.NextCommands)
 	}
-	return writeScreenLines(native, briefDayScreen(result, native), "", stdout, stderr)
+	if wantJSON {
+		return succeed(native, internal, briefDayValue(result, native), nonEmptyWarnings(said), wantJSON, stdout, stderr)
+	}
+	return writeScreenLines(native, briefDayScreen(result, native), said, stdout, stderr)
 }
 
 func briefDayValue(result store.BriefDayResult, native nativeRead) core.Value {

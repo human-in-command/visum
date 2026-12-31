@@ -34,9 +34,9 @@ func appendWelcomeWakeups(obj *core.OrderedObject, result store.WelcomeResult, t
 	}
 	obj.Set("reveils_ouverts", core.ListValue(wakeups)) //nolint:misspell // internal key, translated at the boundary
 	if result.OldWakeups != nil {
-		obj.Set("old_wakeups", core.StringValue(tr.T("accueil.old_wakeups",
+		obj.Set("old_wakeups", core.StringValue(tr.AdviseText(tr.T("accueil.old_wakeups",
 			core.IntParam("n", int64(result.OldWakeups.Count)),
-			core.StringParam("since", result.OldWakeups.OldestLocal))))
+			core.StringParam("since", result.OldWakeups.OldestLocal)))))
 	}
 	if len(result.FailedWakeups) > 0 {
 		failed := make([]core.Value, len(result.FailedWakeups))
@@ -51,7 +51,7 @@ func appendWelcomeWakeups(obj *core.OrderedObject, result store.WelcomeResult, t
 		obj.Set("reveils_rates", core.ListValue(failed)) //nolint:misspell // internal key, translated at the boundary
 	}
 	if result.NoWakeChannel {
-		obj.Set("reveil_aucun", core.StringValue(tr.T("accueil.reveil_aucun"))) //nolint:misspell // internal key, translated at the boundary
+		obj.Set("reveil_aucun", core.StringValue(tr.AdviseText(tr.T("accueil.reveil_aucun")))) //nolint:misspell // internal key, translated at the boundary
 	}
 }
 

@@ -35,7 +35,7 @@ func briefFormVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	}
 	form.opts.ShownIDs = lastIDs
 	block := native.db.BriefToKnow(ctx, form.sit, form.opts, native.rt.tr)
-	fields := []core.Field{fld("a_savoir", core.ObjectValue(block.Block))} //nolint:misspell // internal key, translated at the boundary
+	fields := []core.Field{fld("a_savoir", core.ObjectValue(native.rt.tr.AdviseToKnow(block.Block)))} //nolint:misspell // internal key, translated at the boundary
 	if len(lastMessages) > 0 {
 		fields = append(fields, fld("derniers_messages", core.ListValue(lastMessages))) //nolint:misspell // internal key, translated at the boundary
 	}
