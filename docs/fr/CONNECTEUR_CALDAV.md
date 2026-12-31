@@ -30,24 +30,24 @@ Visum gère **tous vos espaces, comptes et connecteurs dans une seule base SQLit
 `~/.config/assistant/assistant.ini` (Windows : `%APPDATA%\assistant\assistant.ini`) :
 
 ```ini
-[espace.perso]
-nom = Personnel
-categorie = perso
-actif = 1
+[space.perso]
+name = Personnel
+category = personal
+active = 1
 
-[compte.caldav_perso]
-espace = perso
+[account.caldav_perso]
+space = perso
 provider = caldav
-identifiant = vous@exemple.com
-agendas = Personnel, Famille
-envoi_mode = brouillon
+identifier = vous@exemple.com
+calendars = Personnel, Famille
+send_mode = draft
 
 [notification]
-; sans compte Microsoft 365, il n'y a pas de chat de notes Teams : none, ou command avec commande_reveil
+; sans compte Microsoft 365, il n'y a pas de chat de notes Teams : none, ou command avec wakeup_command
 mode = none
 ```
 
-- `agendas` : filtre facultatif de noms ou d'identifiants d'agendas séparés par des virgules (`*` lit tous les agendas visibles ; s'il est omis, `CALDAV_CALENDARS` ou tous les agendas visibles sont lus).
+- `calendars` : filtre facultatif de noms ou d'identifiants d'agendas séparés par des virgules (`*` lit tous les agendas visibles ; s'il est omis, `CALDAV_CALENDARS` ou tous les agendas visibles sont lus).
 - Cibler ce compte depuis la CLI :
 
 ```bash
@@ -73,7 +73,7 @@ Clés facultatives (une ligne `CLE=VALEUR` chacune, sans commentaire sur la lign
 | Clé | Défaut | Sens |
 |---|---|---|
 | `CALDAV_EMAIL` | `CALDAV_USER` (si adresse mail) | Adresse mail du titulaire utilisée pour reconnaître ses invitations `ATTENDEE` et répondre `PARTSTAT` |
-| `CALDAV_CALENDARS` | tous les agendas visibles | Filtre d'agendas par défaut (séparés par des virgules) si `agendas` n'est pas défini dans `assistant.ini` |
+| `CALDAV_CALENDARS` | tous les agendas visibles | Filtre d'agendas par défaut (séparés par des virgules) si `calendars` n'est pas défini dans `assistant.ini` |
 | `ENVOI` | `brouillon` | `brouillon` (défaut sûr, écriture fermée) ou `direct` (uniquement sur ordre explicite du titulaire) |
 
 Relancer `--settings` ne change que les clés saisies ; une valeur vide (`ENVOI=`) retire la clé. Une clé inconnue est refusée.

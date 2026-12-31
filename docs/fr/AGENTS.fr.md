@@ -41,7 +41,7 @@ visum [--json] <object> <verb> [options]
 
 - Toujours passer `--json` pour une lecture par programme : enveloppe `{ok, command, local_time, data, warnings}` ou `{ok: false, error: {code, exit, message, reason, fix}, …}` (clés en anglais uniquement ; les refus comportent aussi `refusal` et `refusals`).
 - Codes de sortie : `0` succès, `2` usage ou configuration, `3` **refus d'un garde-fou**, `4` erreur d'un connecteur externe ou du pont, `5` introuvable, `6` conflit ou état périmé (relire et refaire), `7` authentification (le titulaire se reconnecte), `8` limite de débit (attendre `retry_after`). Agir sur `error.code` et `fix` d'après [docs/reference/ERRORS.md](../reference/ERRORS.md), jamais sur la formulation de `reason`.
-- Les horodatages s'affichent en heure locale (`[general] fuseau`, par défaut le fuseau du système) ; SQLite stocke l'UTC. Les lectures sont strictement en lecture seule et se rejouent sans risque.
+- Les horodatages s'affichent en heure locale (`[general] timezone`, par défaut le fuseau du système) ; SQLite stocke l'UTC. Les lectures sont strictement en lecture seule et se rejouent sans risque.
 - Principaux points d'entrée : `visum welcome` (début de session), `visum state`, `visum to-handle`, `visum wakeup show N`, `visum preflight open`, `visum propose`, `visum auto suspend` (arrêt d'urgence). Catalogue complet : [REFERENCE.fr.md](REFERENCE.fr.md).
 
 ## Guides : à lire avant de travailler

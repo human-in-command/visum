@@ -23,19 +23,19 @@ Visum gère **tous vos espaces, comptes et connecteurs dans une seule base SQLit
 `~/.config/assistant/assistant.ini` (Windows : `%APPDATA%\assistant\assistant.ini`) :
 
 ```ini
-[espace.perso]
-nom = Personnel
-categorie = perso
-actif = 1
+[space.perso]
+name = Personnel
+category = personal
+active = 1
 
-[compte.fastmail]
-espace = perso
+[account.fastmail]
+space = perso
 provider = jmap
-identifiant = vous@exemple.com
-envoi_mode = brouillon
+identifier = vous@exemple.com
+send_mode = draft
 
 [notification]
-; sans compte Microsoft 365, il n'y a pas de chat de notes Teams : none, ou command avec commande_reveil
+; sans compte Microsoft 365, il n'y a pas de chat de notes Teams : none, ou command avec wakeup_command
 mode = none
 ```
 
@@ -81,7 +81,7 @@ visum state                                     # vérifier la santé du compte 
 ## 5. Sécurité d'envoi et pré-vol
 
 - **Mode brouillon par défaut** : lorsque `ENVOI` est absent ou vaut `brouillon`, `visum send` (ainsi que les réponses, transferts et nouveaux mails) crée un brouillon JMAP (`Email/set` avec `$draft` dans la boîte Brouillons) et ne le soumet jamais.
-- **Envoi direct** : seul le titulaire peut ouvrir l'envoi direct en posant `ENVOI=direct` via `visum connection --settings --connector jmap` (et `envoi_mode = direct` dans `assistant.ini` le cas échéant).
+- **Envoi direct** : seul le titulaire peut ouvrir l'envoi direct en posant `ENVOI=direct` via `visum connection --settings --connector jmap` (et `send_mode = direct` dans `assistant.ini` le cas échéant).
 - **Pré-vol SHA-256 et relecture du brouillon** : chaque envoi sortant reste soumis à `visum preflight open` -> `visum preflight confirm` -> `--preflight PF-N`. Avant d'appeler `EmailSubmission/set`, le connecteur crée le brouillon, le relit via `Email/get` et vérifie que les destinataires (`To`, `Cc`, `Bcc`), l'objet et les pièces jointes correspondent exactement au pré-vol déclaré. En cas d'écart, la soumission est annulée.
 
 ## 6. Capacités et limites

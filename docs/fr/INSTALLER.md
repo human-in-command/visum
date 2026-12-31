@@ -89,7 +89,7 @@ Tout ce guide installe le mode **utilisateur unique** par défaut : un seul util
 
 Ces liens pointent toujours sur la release stable. Pour essayer une version de test (`-rc`) : téléchargez les binaires depuis les [Pre-releases GitHub](https://github.com/human-in-command/visum/releases) ou tirez `ghcr.io/human-in-command/visum:rc`.
 
-La langue par défaut est l'anglais (posez `VISUM_LANG=fr` ou `[general] langue = fr` pour le français). Le fuseau est par défaut celui du poste ; pour en imposer un autre : `[general] fuseau = Europe/Paris` (nom IANA) dans `assistant.ini`. La base des fuseaux est incluse dans le binaire.
+La langue par défaut est l'anglais (posez `VISUM_LANG=fr` ou `[general] language = fr` pour le français). Le fuseau est par défaut celui du poste ; pour en imposer un autre : `[general] timezone = Europe/Paris` (nom IANA) dans `assistant.ini`. La base des fuseaux est incluse dans le binaire.
 
 ### Autres façons d'installer
 
@@ -167,13 +167,13 @@ Contenu minimal, pour réveiller une CLI d'agent sans interface (le mode recomma
 ```ini
 [notification]
 mode = command
-commande_reveil = my-agent -p
+wakeup_command = my-agent -p
 detach = 1
 ```
 
-- Donnez le programme de `commande_reveil` en **chemin absolu** (`/home/vous/.local/bin/my-agent -p`) : sous `launchd` et `systemd`, les passes planifiées tournent avec un `PATH` minimal.
+- Donnez le programme de `wakeup_command` en **chemin absolu** (`/home/vous/.local/bin/my-agent -p`) : sous `launchd` et `systemd`, les passes planifiées tournent avec un `PATH` minimal.
 - `detach = 1` : Visum lance la commande sans l'attendre, une seule à la fois. Détails dans `visum help wake` ; essayez le chemin avec `visum wakeup test --dry-run`, puis `visum wakeup test`.
-- Les autres modes, et les raisons de cet ordre : voir `DECLENCHEMENT.md`. Seul un compte Microsoft 365 a le chat Teams avec soi-même (`mode = notes`, avec `chats_notes = 48:notes`) ; `mode = none` ne réveille rien et laisse les réveils à lire à la demande.
+- Les autres modes, et les raisons de cet ordre : voir `DECLENCHEMENT.md`. Seul un compte Microsoft 365 a le chat Teams avec soi-même (`mode = notes`, avec `notes_chats = 48:notes`) ; `mode = none` ne réveille rien et laisse les réveils à lire à la demande.
 - Aucune section `[bridge]` n'est nécessaire hors du mode `bridge`.
 - Points de reprise (facultatif) : 08:00, 13:00 et 17:00 en semaine par défaut. Pour les changer, ou donner à un espace personnel son propre rythme :
 
@@ -184,13 +184,13 @@ detach = 1
   weekly_report = fri 17:00
   weekly_review = fri 08:00
 
-  [espace.personal]
+  [space.personal]
   checkpoint_times = 19:00
   checkpoint_days = mon-sun
   checkpoint_weekly_review = sun 19:00
   ```
 
-  Un compte surcharge son espace de la même façon (`[compte.<slug>] checkpoint_times = 12:30`). `visum checkpoint list` montre le résultat. La fenêtre de collecte reste `[collecte] heure_debut` / `heure_fin` (par espace : `heure_debut`, `heure_fin`, `jours_ouvres_seulement`).
+  Un compte surcharge son espace de la même façon (`[account.<slug>] checkpoint_times = 12:30`). `visum checkpoint list` montre le résultat. La fenêtre de collecte reste `[collect] start_hour` / `end_hour` (par espace : `start_hour`, `end_hour`, `working_days_only`).
 - `visum setting list` montre chaque réglage personnel avec sa valeur, son défaut et son origine (sans réseau).
 
 ## 6. Première collecte, puis planification
@@ -385,10 +385,10 @@ Merci,
 
 ### Choisir ce que Visum peut faire : `mail`, `calendar`, `chat`
 
-Trois clés facultatives d'un bloc `[compte.<slug>]` avec `provider = m365` choisissent, brique par brique, ce que Visum demande à Microsoft, lit et écrit :
+Trois clés facultatives d'un bloc `[account.<slug>]` avec `provider = m365` choisissent, brique par brique, ce que Visum demande à Microsoft, lit et écrit :
 
 ```ini
-[compte.work]
+[account.work]
 provider = m365
 mail = draft
 calendar = read
@@ -402,7 +402,7 @@ chat = off
 | `chat` | `off`, `read`, `send` | `read` : `Chat.Read ChannelMessage.Read.All Channel.ReadBasic.All Team.ReadBasic.All Presence.Read User.ReadBasic.All Files.Read.All Sites.Read.All` ; `send` ajoute `Chat.ReadWrite` |
 
 - **Sans aucune des trois clés, rien ne change.** Dès que l'une est posée, une brique sans clé reste entière, et `Contacts.Read`, `People.Read`, `Tasks.Read` et `Notes.Read` ne sont plus demandés : rien ne les lit.
-- **Tous les comptes Microsoft 365 d'une instance partagent une connexion** : le niveau le plus étroit de chaque brique vaut pour tous, et `visum state` et `visum connection` le disent quand ils diffèrent. Un compte en pause (`actif = 0`, ou son espace) ne limite plus les autres tant qu'un autre est en service ; une écriture faite depuis lui suit toujours ses propres clés.
+- **Tous les comptes Microsoft 365 d'une instance partagent une connexion** : le niveau le plus étroit de chaque brique vaut pour tous, et `visum state` et `visum connection` le disent quand ils diffèrent. Un compte en pause (`active = 0`, ou son espace) ne limite plus les autres tant qu'un autre est en service ; une écriture faite depuis lui suit toujours ses propres clés.
 - Une valeur illisible, ou l'une de ces clés sur un compte qui n'est pas `m365`, arrête les écritures de ce seul connecteur ; `visum state` et `visum health` nomment la clé.
 - Une brique à `off` n'est pas collectée, et n'est signalée ni en retard par `health` ni comme trou par `collection state`.
 - Une écriture au-dessus d'un niveau est refusée avant tout appel (sortie 3, `part_level`), et le `fix` nomme la clé. Avec `mail = draft`, `mail reply`, `mail forward` et `mail create` prennent `--draft` et laissent un brouillon dans Outlook. Sous `draft`, aucun mail n'est marqué.
@@ -414,10 +414,10 @@ chat = off
 
 ## Autres connecteurs : Gmail et IMAP / SMTP standard
 
-Le travail et le personnel peuvent cohabiter dans le même `assistant.ini`, strictement cloisonnés dans des espaces séparés (`[espace.<slug>]`).
+Le travail et le personnel peuvent cohabiter dans le même `assistant.ini`, strictement cloisonnés dans des espaces séparés (`[space.<slug>]`).
 
-- **Google / Gmail & Google Agenda (brouillon d'abord par défaut)** : ajoutez un bloc `[compte.<slug>]` avec `provider = gmail` dans `assistant.ini` (isolé dans son propre `[espace.<slug>]`, par exemple `personal`), en **mode brouillon seul** par défaut (`envoi_mode = brouillon`) tant que vous n'activez pas explicitement l'envoi direct. Fils Gmail, pièces jointes, et lecture comme écriture de Google Agenda derrière le même pre-flight SHA-256. Guide OAuth complet : [CONNECTEUR_GMAIL.md](CONNECTEUR_GMAIL.md).
-- **IMAP / SMTP standard (Fastmail, Proton Bridge, iCloud, auto-hébergé — brouillon d'abord par défaut)** : essayé de bout en bout sur un serveur local Dovecot + Postfix, *pas encore essayé sur une boîte hébergée* — commencez en mode brouillon et vérifiez le résultat dans votre client mail. Ajoutez un bloc `[compte.<slug>]` avec `provider = imap` dans `assistant.ini` et rangez les identifiants dans la base avec `visum connection --settings --connector imap` (jamais dans un fichier). Intégré au binaire (bibliothèque standard Go seule), lecture seule de la boîte de réception, relecture MIME stricte et **mode brouillon seul** (`ENVOI=brouillon`) par défaut. Guide complet : [CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md).
+- **Google / Gmail & Google Agenda (brouillon d'abord par défaut)** : ajoutez un bloc `[account.<slug>]` avec `provider = gmail` dans `assistant.ini` (isolé dans son propre `[space.<slug>]`, par exemple `personal`), en **mode brouillon seul** par défaut (`send_mode = draft`) tant que vous n'activez pas explicitement l'envoi direct. Fils Gmail, pièces jointes, et lecture comme écriture de Google Agenda derrière le même pre-flight SHA-256. Guide OAuth complet : [CONNECTEUR_GMAIL.md](CONNECTEUR_GMAIL.md).
+- **IMAP / SMTP standard (Fastmail, Proton Bridge, iCloud, auto-hébergé — brouillon d'abord par défaut)** : essayé de bout en bout sur un serveur local Dovecot + Postfix, *pas encore essayé sur une boîte hébergée* — commencez en mode brouillon et vérifiez le résultat dans votre client mail. Ajoutez un bloc `[account.<slug>]` avec `provider = imap` dans `assistant.ini` et rangez les identifiants dans la base avec `visum connection --settings --connector imap` (jamais dans un fichier). Intégré au binaire (bibliothèque standard Go seule), lecture seule de la boîte de réception, relecture MIME stricte et **mode brouillon seul** (`ENVOI=brouillon`) par défaut. Guide complet : [CONNECTEUR_IMAP.md](CONNECTEUR_IMAP.md).
 - **Connecteurs supplémentaires, qui arrivent avec la 1.7.0** : [`jmap`](CONNECTEUR_JMAP.md), [`caldav`](CONNECTEUR_CALDAV.md), [`lark`](CONNECTEUR_LARK.md), [`mattermost`](CONNECTEUR_MATTERMOST.md), [`bluesky`](CONNECTEUR_BLUESKY.md), [`slack`](CONNECTEUR_SLACK.md). Ils sont intégrés au binaire, vérifiés hors ligne seulement et pas encore testés sur des comptes réels.
 
 ## Cloisonnement par utilisateur séparé (facultatif)

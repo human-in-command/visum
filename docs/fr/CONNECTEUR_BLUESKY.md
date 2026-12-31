@@ -28,15 +28,15 @@ Si l'accès aux messages directs n'est pas activé sur l'App Password, Bluesky r
 Les instances multi-espaces et multi-comptes partagent une seule base SQLite et un seul `assistant.ini` :
 
 ```ini
-[espace.social]
-nom = Social
-categorie = perso
-actif = 1
+[space.social]
+name = Social
+category = personal
+active = 1
 
-[compte.bsky-perso]
-espace = social
+[account.bsky-perso]
+space = social
 provider = bluesky
-envoi_mode = brouillon
+send_mode = draft
 ```
 
 ### 2. Ranger les réglages dans le coffre (jamais dans `assistant.ini`)

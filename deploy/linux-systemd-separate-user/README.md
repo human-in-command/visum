@@ -107,7 +107,7 @@ session has no user manager, so the wake-up is recorded as failed. Use one of:
 - `mode = none`: the agent user reads the open wake-ups on its own schedule
   (`visum wakeup list` through the socket);
 - `mode = command` **without** `detach`: a short relay that tells a dedicated
-  launcher of the agent user, and returns within `delai_s`;
+  launcher of the agent user, and returns within `timeout_s`;
 - `mode = bridge`: your own adapter.
 
 A wake command or bridge runs as `visum`, with access to the database and the

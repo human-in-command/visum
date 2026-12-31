@@ -56,15 +56,15 @@ In `~/.config/assistant/assistant.ini` (a phone number is needed so Visum recogn
 [general]
 default_country_code = 33
 
-[espace.perso]
-nom = Personal
-categorie = perso
-actif = 1
+[space.perso]
+name = Personal
+category = personal
+active = 1
 
-[compte.wa-perso]
-espace = perso
+[account.wa-perso]
+space = perso
 provider = whatsapp
-envoi_mode = brouillon
+send_mode = draft
 ```
 
 ### 3. Store the bridge settings in the vault (never in `assistant.ini`)

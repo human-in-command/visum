@@ -32,18 +32,18 @@ An absent mode is `notes` when a Microsoft 365 account is configured, and `none`
 ```ini
 [notification]
 mode = command
-commande_reveil = my-agent -p
+wakeup_command = my-agent -p
 detach = 1
 ```
 
-- On each wake-up, Visum executes `commande_reveil` with the wake line (`wakeup N: reason`, ≤ 200 chars) as the **final argument**.
+- On each wake-up, Visum executes `wakeup_command` with the wake line (`wakeup N: reason`, ≤ 200 chars) as the **final argument**.
 - Parsed with `shlex.split` and launched with **`shell=False`** (no shell injection, no `|`/`&&`; wrap complex logic in a small script). The key keeps its French name: `command` and `wake_command` are not read.
 - **Use an absolute path** for the program (`/home/you/.local/bin/my-agent -p`), and inside your scripts: under `launchd` and `systemd` the scheduled passes run with a minimal `PATH`. `visum wakeup test` from a terminal uses the terminal's `PATH`, so it does not show this.
 - Examples:
   - invoke a headless CLI agent (`claude -p`, `cursor-agent -p`, etc.) that reads `AGENTS.md` and runs `visum wakeup show N --json`;
   - send a desktop notification (macOS `terminal-notifier`, Linux `notify-send`, Windows PowerShell toast).
-- **`detach = 1`** starts the command in a session of its own and does not wait for it: `delai_s` does not apply, and the output goes to `wake.log`, next to the write journal. When the scheduled pass runs as a systemd service, the command gets a scope of its own (`systemd-run --user --scope`), or the end of the pass would kill it. If that fails, the wake-up is recorded as failed, never as started.
-- **Without `detach`** (or `detach = 0`), Visum waits for the command and stops it after `delai_s` seconds (default `30`); exit status and output are recorded in `reveil.notify_detail`. Fit for a short relay, not for an agent.
+- **`detach = 1`** starts the command in a session of its own and does not wait for it: `timeout_s` does not apply, and the output goes to `wake.log`, next to the write journal. When the scheduled pass runs as a systemd service, the command gets a scope of its own (`systemd-run --user --scope`), or the end of the pass would kill it. If that fails, the wake-up is recorded as failed, never as started.
+- **Without `detach`** (or `detach = 0`), Visum waits for the command and stops it after `timeout_s` seconds (default `30`); exit status and output are recorded in `reveil.notify_detail`. Fit for a short relay, not for an agent.
 - **One agent at a time**: while the command started last still runs, a new wake-up stays open, and the next start announces it. A command that never ends therefore holds every wake-up: stop it. A program that hands its work to another process and exits is not followed.
 - **Try the path before a real wake-up**: `visum wakeup test --dry-run` shows the argument list Visum would run; `visum wakeup test` runs the command once with the line `wakeup test`. The test reads the configuration as a real wake-up would, `detach` included.
 - `visum help wake` prints the full page: ready command lines for the usual agent CLIs, and the first two calls a woken agent makes (`visum welcome --short`, then `visum wakeup show N --json`).
@@ -92,8 +92,8 @@ The bridge is run once per action, with **one JSON object on stdin** and **one J
 [notification]
 mode = notes
 
-[collecte]
-chats_notes = 48:notes
+[collect]
+notes_chats = 48:notes
 ```
 
 - Wake-ups and automated-send reports are posted in the owner's **self-notes chat** (`48:notes`, the Teams self-chat), prefixed with the signature mark (`🤖 Assistant`). `48:notes` is the Microsoft Teams identifier of that chat: it exists only for a Microsoft 365 account.
@@ -128,7 +128,7 @@ visum client-key unsubscribe 3 --space lab         # or --all
 - **What a key gets**: the messages of the accounts, spaces and topics it subscribed to, whatever the reason, and every wake-up of the reasons it subscribed to. A message two keys subscribed to wakes both. What no key subscribed to stays on the main path, so nothing is lost. `owner` wake-ups go by the `owner` reason alone. With no subscription at all, everything works as with a single agent.
 - **Reach**: a key is never woken for a message outside its reach (`client-key scope`), read again at each pass; a subscription outside it wakes nothing, and `subscribe` says so. **Who counts a conversation at a checkpoint**: each key subscribed to `checkpoint` takes the conversations of its reach or, with no reach, those its account, space and topic subscriptions name. A key with no reach, and the main path, count what they take and what no other key takes. `to-handle --checkpoint` lists everything and says which agent takes what (`taken_by`). A key with a reach that subscribes to `--reason checkpoint` gets its own checkpoint, at the hours of its accounts and counted from its reach alone, and none when nothing waits there; a `health` wake-up goes only to a key without a reach. If the agent of a key stops running, remove its subscription or revoke the key and everything comes back. Sends waiting on the shared checkpoint still wake the main path.
 - **Each path has its own** open wake-up, pace and reminders: a conversation held back for one key still wakes another.
-- **Wake command of a key**: the program Visum runs for its wake-ups, whatever `[notification] mode` says; the line, `--detach` and `delai_s` work as in mode `command`. Each key has its own "one agent at a time", with its log beside `wake.log` (`wake-key-3.log`). `--clear` removes it. Since it is a program Visum runs, **only the owner's terminal writes it**: a call through the socket or with any client key is refused (`console_only`). `client-key list` shows it.
+- **Wake command of a key**: the program Visum runs for its wake-ups, whatever `[notification] mode` says; the line, `--detach` and `timeout_s` work as in mode `command`. Each key has its own "one agent at a time", with its log beside `wake.log` (`wake-key-3.log`). `--clear` removes it. Since it is a program Visum runs, **only the owner's terminal writes it**: a call through the socket or with any client key is refused (`console_only`). `client-key list` shows it.
 - **A key without a wake command** is woken through the main channel, its label in front of the line: `[lab-agent] wakeup 12: urgent`. The reports of automatic sends that a subscribed key makes carry the same label, so the owner knows which agent writes in their thread.
 - **Reads**: with its key, a subscribed agent sees only its own wake-ups in `wakeup list|show|close`, `welcome`, `state`, `to-handle` and `brief --today`; an agent without a subscription sees those of the main path. The key is needed for that in open mode too (`--client-key` or `VISUM_CLIENT_KEY`), and a wrong one is refused. On the owner's terminal, without a key, `wakeup list` and `wakeup show` give all of them, with `client_key` naming whose each is.
 - **When a key stops**: revoking it, or removing its last subscription, gives its open wake-ups back to the main path, which announces those nobody had read. Revoking it, or removing its `checkpoint` subscription, also gives what it had not reported back to the shared checkpoint.
@@ -171,7 +171,7 @@ The self-notes notification is the only write performed by code without an agent
 - **Single target**: only the owner's private self-notes chat; no other channel is reachable.
 - **Always marked** (`🤖 Assistant`): prevents self-triggering wake-up loops.
 - **Full pre-flight & audit trail**: recorded in `preflight`, `send`, and `ecritures.log`.
-- **Hourly rate limit**: `plafond_heure` (default `20`); excess wake-ups stay in SQLite and are summarized on the next notification.
+- **Hourly rate limit**: `hourly_cap` (default `20`); excess wake-ups stay in SQLite and are summarized on the next notification.
 - **Kill switch**: `visum auto suspend` immediately halts all automated sends and notifications (`visum auto state`, `visum auto resume`).
 
 To silence `incoming_message` wake-ups without changing phase: `visum wakeup incoming disable --approval "notes <id>"`.

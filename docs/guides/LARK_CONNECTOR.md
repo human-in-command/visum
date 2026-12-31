@@ -57,15 +57,15 @@ Enable the send scopes **only if you intend to open direct sending**:
 In `~/.config/assistant/assistant.ini`:
 
 ```ini
-[espace.work]
-nom = Work
-categorie = pro
-actif = 1
+[space.work]
+name = Work
+category = work
+active = 1
 
-[compte.lark-work]
-espace = work
+[account.lark-work]
+space = work
 provider = lark
-envoi_mode = brouillon
+send_mode = draft
 ```
 
 ### 2. Store app settings in the vault (never in `assistant.ini`)

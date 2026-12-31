@@ -52,7 +52,7 @@ visum watch --interval 300
 visum watch --interval 300 --with-teams --teams-interval 60
 ```
 
-Each `[espace.<slug>]` in `assistant.ini` can define its own schedule (`heure_debut`, `heure_fin`, `jours_ouvres_seulement = 0|1`, `actif = 0|1`).
+Each `[space.<slug>]` in `assistant.ini` can define its own schedule (`start_hour`, `end_hour`, `working_days_only = 0|1`, `active = 0|1`).
 
 ## 5. Connecting Any Human↔Agent Interface (`ChannelBridge`)
 

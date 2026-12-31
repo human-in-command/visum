@@ -41,7 +41,7 @@ visum [--json] <object> <verb> [options]
 
 - Always pass `--json` when reading programmatically: envelope `{ok, command, local_time, data, warnings}` or `{ok: false, error: {code, exit, message, reason, fix}, …}` (English keys only; refusals also include `refusal` and `refusals`).
 - Exit codes: `0` success, `2` usage or config, `3` **guardrail refusal**, `4` external connector/bridge error, `5` not found, `6` conflict or stale state (re-read and redo), `7` authentication (owner reconnects), `8` rate limit (wait `retry_after`). Act on `error.code` and `fix` from [docs/reference/ERRORS.md](docs/reference/ERRORS.md), never on the wording of `reason`.
-- Timestamps render in local time (`[general] fuseau`, defaulting to system timezone); SQLite stores UTC. Reads are strictly read-only and safe to replay.
+- Timestamps render in local time (`[general] timezone`, defaulting to system timezone); SQLite stores UTC. Reads are strictly read-only and safe to replay.
 - Core entrypoints: `visum welcome` (session start), `visum state`, `visum to-handle`, `visum wakeup show N`, `visum preflight open`, `visum propose`, `visum auto suspend` (emergency stop). Full catalog: [docs/reference/REFERENCE.md](docs/reference/REFERENCE.md).
 
 ## Guides: Read Before Working

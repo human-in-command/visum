@@ -43,15 +43,15 @@ Accepted keys: `SMS_GATEWAY_URL` (the local server address from step 1), `SMS_GA
 [general]
 default_country_code = 33
 
-[espace.perso]
-nom = Personal
-categorie = perso
-actif = 1
+[space.perso]
+name = Personal
+category = personal
+active = 1
 
-[compte.sms-perso]
-espace = perso
+[account.sms-perso]
+space = perso
 provider = sms_gateway
-envoi_mode = brouillon
+send_mode = draft
 ```
 
 ### 5. Attach phone numbers to people

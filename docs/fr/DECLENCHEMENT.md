@@ -33,18 +33,18 @@ Sans valeur, `mode` vaut `notes` si un compte Microsoft 365 est configuré, et `
 ```ini
 [notification]
 mode = command
-commande_reveil = my-agent -p
+wakeup_command = my-agent -p
 detach = 1
 ```
 
-- À chaque réveil, Visum exécute `commande_reveil` avec la ligne de réveil (« réveil N : motif », 200 caractères au plus) en **dernier argument**.
+- À chaque réveil, Visum exécute `wakeup_command` avec la ligne de réveil (« réveil N : motif », 200 caractères au plus) en **dernier argument**.
 - La commande est découpée comme un shell mais lancée **sans shell** (`shell=False`) : pas de `|`, `&&`, `$VAR`. Pour plus, pointez vers un petit script. La clé garde son nom français : `command` et `wake_command` ne sont pas lus.
 - **Donnez un chemin absolu** pour le programme (`/home/vous/.local/bin/my-agent -p`), et dans vos scripts : sous `launchd` et `systemd`, les passes planifiées tournent avec un `PATH` minimal. `visum wakeup test` lancé d'un terminal utilise le `PATH` du terminal et ne le montre donc pas.
 - Exemples :
   - une CLI d'agent (`claude -p`, `cursor-agent -p`, etc.) qui lit `AGENTS.md` puis lance `visum wakeup show N --json` ;
   - une simple notification du système (macOS `terminal-notifier`, Linux `notify-send`, script PowerShell de toast).
-- **`detach = 1`** lance la commande dans sa propre session sans l'attendre : `delai_s` ne s'applique pas, et la sortie va dans `wake.log`, à côté du journal des écritures. Quand la passe planifiée tourne en service systemd, la commande reçoit son propre scope (`systemd-run --user --scope`), sinon la fin de la passe la tuerait. Si cela échoue, le réveil est noté en échec, jamais lancé.
-- **Sans `detach`** (ou `detach = 0`), Visum attend la commande et l'arrête après `delai_s` secondes (30 par défaut) ; son code de sortie et sa sortie sont notés dans `reveil.notify_detail`. Bon pour un relais court, pas pour un agent.
+- **`detach = 1`** lance la commande dans sa propre session sans l'attendre : `timeout_s` ne s'applique pas, et la sortie va dans `wake.log`, à côté du journal des écritures. Quand la passe planifiée tourne en service systemd, la commande reçoit son propre scope (`systemd-run --user --scope`), sinon la fin de la passe la tuerait. Si cela échoue, le réveil est noté en échec, jamais lancé.
+- **Sans `detach`** (ou `detach = 0`), Visum attend la commande et l'arrête après `timeout_s` secondes (30 par défaut) ; son code de sortie et sa sortie sont notés dans `reveil.notify_detail`. Bon pour un relais court, pas pour un agent.
 - **Un seul agent à la fois** : tant que la dernière commande lancée tourne, un nouveau réveil reste ouvert, et le lancement suivant l'annonce. Une commande qui ne se termine jamais retient donc tous les réveils : arrêtez-la. Un programme qui passe son travail à un autre processus puis sort n'est pas suivi.
 - **Essayez le chemin avant un vrai réveil** : `visum wakeup test --dry-run` montre la liste d'arguments que Visum lancerait ; `visum wakeup test` lance la commande une fois avec la ligne `wakeup test`. Le test lit la configuration comme un vrai réveil, `detach` compris.
 - `visum help wake` affiche la page complète : lignes de commande prêtes pour les CLI d'agent usuelles, et les deux premiers appels d'un agent réveillé (`visum welcome --short`, puis `visum wakeup show N --json`).
@@ -93,8 +93,8 @@ Le pont est lancé une fois par action, avec **un objet JSON sur l'entrée stand
 [notification]
 mode = notes
 
-[collecte]
-chats_notes = 48:notes
+[collect]
+notes_chats = 48:notes
 ```
 
 - Réveils et comptes rendus d'envoi automatique arrivent dans le **chat Teams avec soi-même** (« chat de notes », `48:notes`), marqués « 🤖 Assistant ». `48:notes` est l'identifiant Microsoft Teams de ce chat : il n'existe que pour un compte Microsoft 365.
@@ -129,7 +129,7 @@ visum client-key unsubscribe 3 --space lab         # ou --all
 - **Ce que reçoit une clé** : les messages des comptes, espaces et sujets auxquels elle est abonnée, quel que soit le motif, et tous les réveils des motifs auxquels elle est abonnée. Un message auquel deux clés sont abonnées réveille les deux. Ce à quoi aucune clé n'est abonnée reste sur le chemin principal : rien ne se perd. Les réveils `owner` ne suivent que le motif `owner`. Sans aucun abonnement, tout marche comme avec un seul agent.
 - **Périmètre** : une clé n'est jamais réveillée pour un message hors de son périmètre (`client-key scope`), relu à chaque passe ; un abonnement hors périmètre ne réveille rien, et `subscribe` le dit. **Qui compte une conversation à un point** : chaque clé abonnée à `checkpoint` prend les conversations de son périmètre ou, sans périmètre, celles que nomment ses abonnements de compte, d'espace et de sujet. Une clé sans périmètre, et la voie principale, comptent ce qu'elles prennent et ce qu'aucune autre clé ne prend. `to-handle --checkpoint` liste tout et dit quel agent prend quoi (`taken_by`). Une clé avec un périmètre abonnée à `--reason checkpoint` reçoit son propre point, aux heures de ses comptes et compté dans son seul périmètre, et aucun quand rien n'y attend ; un réveil `health` ne va qu'à une clé sans périmètre. Si l'agent d'une clé ne tourne plus, retirer son abonnement ou révoquer la clé, et tout revient. Les envois qui attendent au point partagé réveillent toujours la voie principale.
 - **Chaque chemin a les siens** : réveil ouvert, rythme et rappels. Une conversation retenue pour une clé en réveille quand même une autre.
-- **Commande de réveil d'une clé** : le programme que Visum lance pour ses réveils, quoi que dise `[notification] mode` ; la ligne, `--detach` et `delai_s` marchent comme dans le mode `command`. Chaque clé a son propre « un seul agent à la fois », et son journal à côté de `wake.log` (`wake-key-3.log`). `--clear` la retire. Comme c'est un programme que Visum lance, **seul le terminal du titulaire l'écrit** : un appel par la socket ou avec une clé client, quelle qu'elle soit, est refusé (`console_only`). `client-key list` la montre.
+- **Commande de réveil d'une clé** : le programme que Visum lance pour ses réveils, quoi que dise `[notification] mode` ; la ligne, `--detach` et `timeout_s` marchent comme dans le mode `command`. Chaque clé a son propre « un seul agent à la fois », et son journal à côté de `wake.log` (`wake-key-3.log`). `--clear` la retire. Comme c'est un programme que Visum lance, **seul le terminal du titulaire l'écrit** : un appel par la socket ou avec une clé client, quelle qu'elle soit, est refusé (`console_only`). `client-key list` la montre.
 - **Une clé sans commande de réveil** est réveillée par le canal principal, son libellé devant la ligne : `[lab-agent] réveil 12 : urgent`. Les comptes rendus des envois automatiques d'une clé abonnée portent le même libellé : le titulaire sait quel agent écrit dans son fil.
 - **Lectures** : avec sa clé, un agent abonné ne voit que ses réveils dans `wakeup list|show|close`, `welcome`, `state`, `to-handle` et `brief --today` ; un agent sans abonnement voit ceux du chemin principal. Il faut la clé pour cela en mode open aussi (`--client-key` ou `VISUM_CLIENT_KEY`), et une clé fausse est refusée. Sur le terminal du titulaire, sans clé, `wakeup list` et `wakeup show` les donnent tous, `client_key` disant à qui est chacun.
 - **Quand une clé s'arrête** : la révoquer, ou retirer son dernier abonnement, rend ses réveils ouverts au chemin principal, qui annonce ceux que personne n'avait lus. La révoquer, ou retirer son abonnement `checkpoint`, rend aussi au point partagé ce qu'elle n'avait pas rapporté.
@@ -172,7 +172,7 @@ La seule écriture que le code fait seul, sans agent, est la notification dans l
 - **un seul canal** : le chat de notes du titulaire, lu par lui seul ; aucun autre canal n'est atteignable ;
 - **toujours marquée** « 🤖 Assistant » : c'est aussi la garde anti-boucle (la collecte relit ce message comme de l'assistant : ni parole, ni réveil) ;
 - **même chemin que tout envoi** : pre-flight créé et confirmé par le code, ligne `send`, `ecritures.log` ;
-- **plafond horaire** : `plafond_heure` (20 par défaut) ; au-delà, la notification est retenue, le réveil reste en base, et la notification suivante dit combien ont été retenues ;
+- **plafond horaire** : `hourly_cap` (20 par défaut) ; au-delà, la notification est retenue, le réveil reste en base, et la notification suivante dit combien ont été retenues ;
 - **interrupteur** : `visum auto suspend` arrête tout (`visum auto state`, `auto resume`).
 
 Couper aussi les réveils `incoming_message` : `visum wakeup incoming disable --approval "notes <id>"` (parole du titulaire).

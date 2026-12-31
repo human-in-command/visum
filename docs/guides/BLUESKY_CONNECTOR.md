@@ -28,15 +28,15 @@ If direct message access is not enabled on the App Password, Bluesky rejects cha
 Multi-space and multi-account instances share one SQLite database and one `assistant.ini`:
 
 ```ini
-[espace.social]
-nom = Social
-categorie = perso
-actif = 1
+[space.social]
+name = Social
+category = personal
+active = 1
 
-[compte.bsky-perso]
-espace = social
+[account.bsky-perso]
+space = social
 provider = bluesky
-envoi_mode = brouillon
+send_mode = draft
 ```
 
 ### 2. Store settings in the vault (never in `assistant.ini`)

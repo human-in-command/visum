@@ -144,7 +144,7 @@ La suite prouve l'adaptateur seul, pas que Visum garde votre curseur ni garde vo
 
 ## 9. Le guide d'activation
 
-Ajoutez `docs/guides/<NOM>_CONNECTOR.md` en anglais et son jumeau français `docs/fr/CONNECTEUR_<NOM>.md`, sur le modèle de [CONNECTEUR_WHATSAPP.md](CONNECTEUR_WHATSAPP.md) : ce dont le connecteur a besoin à côté de Visum (un pont, un bot, un compte), l'installation pas à pas avec `connection --settings --connector <nom>`, le bloc `[compte.<slug>]` de `assistant.ini`, le mode d'envoi et comment le titulaire l'ouvre, ce que la source ne sait pas faire (historique, pièces jointes, groupes, réactions), ce que répond `ReadChat`, et les risques (un client non officiel, une limite de conditions d'utilisation). Puis :
+Ajoutez `docs/guides/<NOM>_CONNECTOR.md` en anglais et son jumeau français `docs/fr/CONNECTEUR_<NOM>.md`, sur le modèle de [CONNECTEUR_WHATSAPP.md](CONNECTEUR_WHATSAPP.md) : ce dont le connecteur a besoin à côté de Visum (un pont, un bot, un compte), l'installation pas à pas avec `connection --settings --connector <nom>`, le bloc `[account.<slug>]` de `assistant.ini`, le mode d'envoi et comment le titulaire l'ouvre, ce que la source ne sait pas faire (historique, pièces jointes, groupes, réactions), ce que répond `ReadChat`, et les risques (un client non officiel, une limite de conditions d'utilisation). Puis :
 
 - ajoutez le connecteur au tableau de [`AGENT_GUIDES/connectors.md`](../../AGENT_GUIDES/connectors.md) et à la section Connectors de [REFERENCE.fr.md](REFERENCE.fr.md) ;
 - avant de pousser, lancez `python3 tools/leak_gate.py check` et `python3 tools/leak_gate.py text <fichier>` sur les nouveaux documents : un dépôt public ne contient ni nom réel, ni numéro, ni jeton, ni chemin de machine.

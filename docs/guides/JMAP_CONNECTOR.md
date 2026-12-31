@@ -23,19 +23,19 @@ Visum manages **all your spaces, accounts, and connectors in a single SQLite dat
 `~/.config/assistant/assistant.ini` (Windows: `%APPDATA%\assistant\assistant.ini`):
 
 ```ini
-[espace.perso]
-nom = Personal
-categorie = perso
-actif = 1
+[space.perso]
+name = Personal
+category = personal
+active = 1
 
-[compte.fastmail]
-espace = perso
+[account.fastmail]
+space = perso
 provider = jmap
-identifiant = you@example.com
-envoi_mode = brouillon
+identifier = you@example.com
+send_mode = draft
 
 [notification]
-; without a Microsoft 365 account there is no Teams notes chat: use none, or command with commande_reveil
+; without a Microsoft 365 account there is no Teams notes chat: use none, or command with wakeup_command
 mode = none
 ```
 
@@ -81,7 +81,7 @@ visum state                                     # verify account health and curs
 ## 5. Send Safety & Pre-Flight
 
 - **Draft mode by default**: when `ENVOI` is absent or set to `brouillon`, `visum send` (and direct reply/forward/new mail writes) creates a JMAP draft (`Email/set` with `$draft` in the Drafts mailbox) and never submits it.
-- **Direct sending**: only the owner may enable direct sending by setting `ENVOI=direct` via `visum connection --settings --connector jmap` (and matching `envoi_mode = direct` in `assistant.ini` if configured).
+- **Direct sending**: only the owner may enable direct sending by setting `ENVOI=direct` via `visum connection --settings --connector jmap` (and matching `send_mode = direct` in `assistant.ini` if configured).
 - **SHA-256 Pre-Flight & draft read-back**: every outbound mail still requires `visum preflight open` -> `visum preflight confirm` -> `--preflight PF-N`. Before calling `EmailSubmission/set`, the connector creates the draft, reads it back via `Email/get`, and verifies that recipients (`To`, `Cc`, `Bcc`), subject, and attachments match the declared pre-flight. If anything differs, submission is aborted.
 
 ## 6. Capabilities and Limits

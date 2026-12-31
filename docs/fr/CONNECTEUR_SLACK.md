@@ -46,15 +46,15 @@ Un membre peut créer et installer une application dans son espace si l'administ
 Les instances multi-espaces et multi-comptes partagent une seule base SQLite et un seul `assistant.ini` :
 
 ```ini
-[espace.pro]
-nom = Travail
-categorie = pro
-actif = 1
+[space.pro]
+name = Travail
+category = work
+active = 1
 
-[compte.slack-pro]
-espace = pro
+[account.slack-pro]
+space = pro
 provider = slack
-envoi_mode = brouillon
+send_mode = draft
 ```
 
 ### 2. Ranger les réglages dans le coffre (jamais dans `assistant.ini`)

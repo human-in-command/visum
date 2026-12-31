@@ -88,7 +88,7 @@ Everything in this guide installs the default **single-user** mode: one OS user 
 
 Those links always point to the stable release. To try a test version (`-rc`) instead: download the binaries from the [GitHub Pre-releases](https://github.com/human-in-command/visum/releases) or pull `ghcr.io/human-in-command/visum:rc`.
 
-The default language is English (set `VISUM_LANG=fr` or `[general] langue = fr` for French). The timezone defaults to the system one; to enforce another, set `[general] fuseau = Europe/Paris` (IANA name) in `assistant.ini`. The timezone database is built into the binary.
+The default language is English (set `VISUM_LANG=fr` or `[general] language = fr` for French). The timezone defaults to the system one; to enforce another, set `[general] timezone = Europe/Paris` (IANA name) in `assistant.ini`. The timezone database is built into the binary.
 
 ### Other ways to install
 
@@ -161,13 +161,13 @@ Minimal content, to wake a headless agent CLI (the recommended mode; replace `my
 ```ini
 [notification]
 mode = command
-commande_reveil = my-agent -p
+wakeup_command = my-agent -p
 detach = 1
 ```
 
-- Give the program of `commande_reveil` as an **absolute path** (`/home/you/.local/bin/my-agent -p`): under `launchd` and `systemd` the scheduled passes run with a minimal `PATH`.
+- Give the program of `wakeup_command` as an **absolute path** (`/home/you/.local/bin/my-agent -p`): under `launchd` and `systemd` the scheduled passes run with a minimal `PATH`.
 - `detach = 1`: Visum starts the command without waiting, one agent at a time. Details in `visum help wake`; try the path with `visum wakeup test --dry-run`, then `visum wakeup test`.
-- Other modes, and the reasons for this order: see `TRIGGERS.md`. Only a Microsoft 365 account has the Teams self-chat (`mode = notes`, with `chats_notes = 48:notes`); `mode = none` wakes nothing and leaves the wake-ups to be read on demand.
+- Other modes, and the reasons for this order: see `TRIGGERS.md`. Only a Microsoft 365 account has the Teams self-chat (`mode = notes`, with `notes_chats = 48:notes`); `mode = none` wakes nothing and leaves the wake-ups to be read on demand.
 - No `[bridge]` section is needed outside `bridge` mode.
 - Checkpoints (optional): 08:00, 13:00 and 17:00 on weekdays by default. To change them, or to give a personal space its own rhythm:
 
@@ -178,13 +178,13 @@ detach = 1
   weekly_report = fri 17:00
   weekly_review = fri 08:00
 
-  [espace.personal]
+  [space.personal]
   checkpoint_times = 19:00
   checkpoint_days = mon-sun
   checkpoint_weekly_review = sun 19:00
   ```
 
-  An account overrides its space the same way (`[compte.<slug>] checkpoint_times = 12:30`). `visum checkpoint list` shows the result. The collection window stays `[collecte] heure_debut` / `heure_fin` (per space: `heure_debut`, `heure_fin`, `jours_ouvres_seulement`).
+  An account overrides its space the same way (`[account.<slug>] checkpoint_times = 12:30`). `visum checkpoint list` shows the result. The collection window stays `[collect] start_hour` / `end_hour` (per space: `start_hour`, `end_hour`, `working_days_only`).
 - `visum setting list` shows each personal setting with its value, default and origin (no network).
 
 ## 6. First collection, then scheduling
@@ -347,10 +347,10 @@ Thank you,
 
 ### Choosing what Visum may do: `mail`, `calendar`, `chat`
 
-Three optional keys of a `[compte.<slug>]` block with `provider = m365` choose, part by part, what Visum asks of Microsoft, reads and writes:
+Three optional keys of a `[account.<slug>]` block with `provider = m365` choose, part by part, what Visum asks of Microsoft, reads and writes:
 
 ```ini
-[compte.work]
+[account.work]
 provider = m365
 mail = draft
 calendar = read
@@ -364,7 +364,7 @@ chat = off
 | `chat` | `off`, `read`, `send` | `read`: `Chat.Read ChannelMessage.Read.All Channel.ReadBasic.All Team.ReadBasic.All Presence.Read User.ReadBasic.All Files.Read.All Sites.Read.All`; `send` adds `Chat.ReadWrite` |
 
 - **Without any of the three keys, nothing changes.** Once one is set, a part without a key stays whole, and `Contacts.Read`, `People.Read`, `Tasks.Read` and `Notes.Read` are no longer asked: nothing reads them.
-- **All Microsoft 365 accounts of an instance share one connection**: the narrowest level of each part holds for all of them, and `visum state` and `visum connection` say so when they differ. A paused account (`actif = 0`, or its space) no longer limits the others while another one is in use; a write made through it still follows its own keys.
+- **All Microsoft 365 accounts of an instance share one connection**: the narrowest level of each part holds for all of them, and `visum state` and `visum connection` say so when they differ. A paused account (`active = 0`, or its space) no longer limits the others while another one is in use; a write made through it still follows its own keys.
 - A value that cannot be read, or one of these keys on an account that is not `m365`, stops the writes of that connector alone; `visum state` and `visum health` name the key.
 - A part that is `off` is not collected, and is reported neither as stale by `health` nor as a gap by `collection state`.
 - A write above a level is refused before any call (exit 3, `part_level`), and the `fix` names the key. With `mail = draft`, `mail reply`, `mail forward` and `mail create` take `--draft` and leave a draft in Outlook. Below `draft`, no mail is marked.
@@ -376,10 +376,10 @@ chat = off
 
 ## Other Connectors: Gmail & Standard IMAP / SMTP
 
-Work and personal accounts can live side by side in the same `assistant.ini`, strictly isolated in separate spaces (`[espace.<slug>]`).
+Work and personal accounts can live side by side in the same `assistant.ini`, strictly isolated in separate spaces (`[space.<slug>]`).
 
-- **Google / Gmail & Google Calendar (Draft-First Default)**: add a `[compte.<slug>]` block with `provider = gmail` in `assistant.ini` (isolated in its own `[espace.<slug>]`, e.g. `personal`). Defaults to **draft-only mode** (`envoi_mode = brouillon`) until you explicitly enable direct sending. Supports Gmail threads, attachments, and Google Calendar sync/writes through the same SHA-256 pre-flight gate. Full OAuth desktop setup: [docs/guides/GMAIL_CONNECTOR.md](GMAIL_CONNECTOR.md).
-- **Standard IMAP / SMTP (Fastmail, Proton Bridge, iCloud, Self-Hosted — Draft-First Default)**: tried end-to-end on a local Dovecot + Postfix server, *not tried on a hosted provider mailbox yet* — start in draft mode and check the result in your mail client. Add a `[compte.<slug>]` block with `provider = imap` in `assistant.ini` and store credentials in the database with `visum connection --settings --connector imap` (never in a file). Built into the binary (Go standard library only), read-only inbox polling, strict MIME read-back verification, and **draft-only mode** (`ENVOI=brouillon`) by default. Full guide: [docs/guides/IMAP_CONNECTOR.md](IMAP_CONNECTOR.md).
+- **Google / Gmail & Google Calendar (Draft-First Default)**: add a `[account.<slug>]` block with `provider = gmail` in `assistant.ini` (isolated in its own `[space.<slug>]`, e.g. `personal`). Defaults to **draft-only mode** (`send_mode = draft`) until you explicitly enable direct sending. Supports Gmail threads, attachments, and Google Calendar sync/writes through the same SHA-256 pre-flight gate. Full OAuth desktop setup: [docs/guides/GMAIL_CONNECTOR.md](GMAIL_CONNECTOR.md).
+- **Standard IMAP / SMTP (Fastmail, Proton Bridge, iCloud, Self-Hosted — Draft-First Default)**: tried end-to-end on a local Dovecot + Postfix server, *not tried on a hosted provider mailbox yet* — start in draft mode and check the result in your mail client. Add a `[account.<slug>]` block with `provider = imap` in `assistant.ini` and store credentials in the database with `visum connection --settings --connector imap` (never in a file). Built into the binary (Go standard library only), read-only inbox polling, strict MIME read-back verification, and **draft-only mode** (`ENVOI=brouillon`) by default. Full guide: [docs/guides/IMAP_CONNECTOR.md](IMAP_CONNECTOR.md).
 - **Additional connectors, arriving with 1.7.0**: [`jmap`](JMAP_CONNECTOR.md), [`caldav`](CALDAV_CONNECTOR.md), [`lark`](LARK_CONNECTOR.md), [`mattermost`](MATTERMOST_CONNECTOR.md), [`bluesky`](BLUESKY_CONNECTOR.md), [`slack`](SLACK_CONNECTOR.md). They are built into the binary, verified offline only, and not tested on real accounts yet.
 
 ## Separate-user isolation (optional)

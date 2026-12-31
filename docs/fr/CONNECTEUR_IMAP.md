@@ -16,23 +16,23 @@ Visum gère **tous vos espaces, comptes et connecteurs dans une seule base SQLit
 `~/.config/assistant/assistant.ini` (Windows : `%APPDATA%\assistant\assistant.ini`) :
 
 ```ini
-[espace.perso]
-nom = Personnel
-categorie = perso
-actif = 1
+[space.perso]
+name = Personnel
+category = personal
+active = 1
 
-[compte.mail-perso]
-espace = perso
+[account.mail-perso]
+space = perso
 provider = imap
-identifiant = vous@exemple.org
-envoi_mode = brouillon
+identifier = vous@exemple.org
+send_mode = draft
 
 [notification]
-; sans compte Microsoft 365, il n'y a pas de chat de notes Teams : none, ou command avec commande_reveil
+; sans compte Microsoft 365, il n'y a pas de chat de notes Teams : none, ou command avec wakeup_command
 mode = none
 ```
 
-> **Rétrocompatibilité** : les configurations mono-connecteur (`[connecteur] module = imap`) ou multi-connecteurs simples (`[connecteurs] actifs = m365, gmail, imap`) restent 100 % prises en charge. Passez `actif = 0` sous `[espace.<slug>]` pour mettre en pause tout un espace.
+> **Rétrocompatibilité** : les configurations mono-connecteur (`[connector] module = imap`) ou multi-connecteurs simples (`[connectors] active = m365, gmail, imap`) restent 100 % prises en charge. Passez `active = 0` sous `[space.<slug>]` pour mettre en pause tout un espace.
 
 Cibler ce compte depuis la CLI :
 

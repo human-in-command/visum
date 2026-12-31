@@ -43,15 +43,15 @@ Dans `~/.config/assistant/assistant.ini` (réglez `default_country_code` pour no
 [general]
 default_country_code = 33
 
-[espace.perso]
-nom = Personnel
-categorie = perso
-actif = 1
+[space.perso]
+name = Personnel
+category = personal
+active = 1
 
-[compte.gm-perso]
-espace = perso
+[account.gm-perso]
+space = perso
 provider = gmessages
-envoi_mode = brouillon
+send_mode = draft
 ```
 
 ### 3. Ranger les réglages du pont dans le coffre (jamais dans `assistant.ini`)

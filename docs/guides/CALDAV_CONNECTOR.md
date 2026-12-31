@@ -30,24 +30,24 @@ Visum manages **all your spaces, accounts, and connectors in a single SQLite dat
 `~/.config/assistant/assistant.ini` (Windows: `%APPDATA%\assistant\assistant.ini`):
 
 ```ini
-[espace.perso]
-nom = Personal
-categorie = perso
-actif = 1
+[space.perso]
+name = Personal
+category = personal
+active = 1
 
-[compte.caldav_perso]
-espace = perso
+[account.caldav_perso]
+space = perso
 provider = caldav
-identifiant = you@example.com
-agendas = Personal, Family
-envoi_mode = brouillon
+identifier = you@example.com
+calendars = Personal, Family
+send_mode = draft
 
 [notification]
-; without a Microsoft 365 account there is no Teams notes chat: use none, or command with commande_reveil
+; without a Microsoft 365 account there is no Teams notes chat: use none, or command with wakeup_command
 mode = none
 ```
 
-- `agendas`: optional comma-separated calendar names or identifiers to read (`*` reads every visible calendar; when omitted, `CALDAV_CALENDARS` or all visible calendars are read).
+- `calendars`: optional comma-separated calendar names or identifiers to read (`*` reads every visible calendar; when omitted, `CALDAV_CALENDARS` or all visible calendars are read).
 - Target this account from the CLI:
 
 ```bash
@@ -73,7 +73,7 @@ Optional keys (one `KEY=VALUE` per line, no comment on the line: everything afte
 | Key | Default | Meaning |
 |---|---|---|
 | `CALDAV_EMAIL` | `CALDAV_USER` (if email) | Owner email address used to match `ATTENDEE` invitations and `PARTSTAT` replies |
-| `CALDAV_CALENDARS` | all visible calendars | Default comma-separated calendar filter when `agendas` is not set in `assistant.ini` |
+| `CALDAV_CALENDARS` | all visible calendars | Default comma-separated calendar filter when `calendars` is not set in `assistant.ini` |
 | `ENVOI` | `brouillon` | `brouillon` (safe default, blocks writes) or `direct` (only on explicit owner instruction) |
 
 Running `--settings` again changes only the keys you type; an empty value (`ENVOI=`) removes a key. Unknown keys are refused.

@@ -144,7 +144,7 @@ The suite proves the adapter alone, not that Visum keeps your cursor or gates yo
 
 ## 9. The activation guide
 
-Add `docs/guides/<NAME>_CONNECTOR.md` in English and its French twin `docs/fr/CONNECTEUR_<NAME>.md`, modelled on [WHATSAPP_CONNECTOR.md](WHATSAPP_CONNECTOR.md): what the connector needs beside Visum (a bridge, a bot, an account), the step-by-step setup with `connection --settings --connector <name>`, the `[compte.<slug>]` block of `assistant.ini`, the send mode and how the owner opens it, what the source cannot do (history, attachments, groups, reactions), what `ReadChat` answers, and the risks (an unofficial client, a terms-of-service limit). Then:
+Add `docs/guides/<NAME>_CONNECTOR.md` in English and its French twin `docs/fr/CONNECTEUR_<NAME>.md`, modelled on [WHATSAPP_CONNECTOR.md](WHATSAPP_CONNECTOR.md): what the connector needs beside Visum (a bridge, a bot, an account), the step-by-step setup with `connection --settings --connector <name>`, the `[account.<slug>]` block of `assistant.ini`, the send mode and how the owner opens it, what the source cannot do (history, attachments, groups, reactions), what `ReadChat` answers, and the risks (an unofficial client, a terms-of-service limit). Then:
 
 - add the connector to the table of [`AGENT_GUIDES/connectors.md`](../../AGENT_GUIDES/connectors.md) and to the Connectors section of [REFERENCE.md](../reference/REFERENCE.md#connectors);
 - before you push, run `python3 tools/leak_gate.py check` and `python3 tools/leak_gate.py text <file>` on the new documents: a public repository contains no real name, number, token or machine path.

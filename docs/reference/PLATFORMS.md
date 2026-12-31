@@ -16,7 +16,7 @@
 | Scheduler logs | systemd journal (Linux), `~/.local/state/assistant/journaux/` (macOS) | none (see Limitations) |
 | Semantic search (ONNX Runtime, models) | `~/.local/share/assistant/` | `.local\share\assistant\` under the user profile |
 
-Environment variables always take precedence: `ASSISTANT_CONF` (config file), `ASSISTANT_DB` (database), `ASSISTANT_ECRITURES_LOG`, `ASSISTANT_PIECES`. Next comes `[base] chemin` in `assistant.ini`, then the table default.
+Environment variables always take precedence: `ASSISTANT_CONF` (config file), `ASSISTANT_DB` (database), `ASSISTANT_ECRITURES_LOG`, `ASSISTANT_PIECES`. Next comes `[database] path` in `assistant.ini`, then the table default.
 
 The write journal (`ecritures.log`) follows the database in use: `ASSISTANT_ECRITURES_LOG` when set; otherwise it stays at its historical default path when the database is the default one, and otherwise sits beside the database (in its folder).
 

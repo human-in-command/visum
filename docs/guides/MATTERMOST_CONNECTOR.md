@@ -33,15 +33,15 @@ In your Mattermost user account:
 Multi-space and multi-account instances share one SQLite database and one `assistant.ini`:
 
 ```ini
-[espace.work]
-nom = Work
-categorie = pro
-actif = 1
+[space.work]
+name = Work
+category = work
+active = 1
 
-[compte.mm-work]
-espace = work
+[account.mm-work]
+space = work
 provider = mattermost
-envoi_mode = brouillon
+send_mode = draft
 ```
 
 ### 2. Store settings in the vault (never in `assistant.ini`)

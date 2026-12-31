@@ -57,15 +57,15 @@ N’activer les scopes d’envoi **que si l’envoi direct est voulu** :
 Dans `~/.config/assistant/assistant.ini` :
 
 ```ini
-[espace.pro]
-nom = Travail
-categorie = pro
-actif = 1
+[space.pro]
+name = Travail
+category = work
+active = 1
 
-[compte.lark-pro]
-espace = pro
+[account.lark-pro]
+space = pro
 provider = lark
-envoi_mode = brouillon
+send_mode = draft
 ```
 
 ### 2. Ranger les réglages de l’application dans le coffre (jamais dans `assistant.ini`)

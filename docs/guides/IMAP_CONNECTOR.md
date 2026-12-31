@@ -16,23 +16,23 @@ Visum manages **all your spaces, accounts, and connectors in a single SQLite dat
 `~/.config/assistant/assistant.ini` (Windows: `%APPDATA%\assistant\assistant.ini`):
 
 ```ini
-[espace.perso]
-nom = Personal
-categorie = perso
-actif = 1
+[space.perso]
+name = Personal
+category = personal
+active = 1
 
-[compte.mail-perso]
-espace = perso
+[account.mail-perso]
+space = perso
 provider = imap
-identifiant = you@example.org
-envoi_mode = brouillon
+identifier = you@example.org
+send_mode = draft
 
 [notification]
-; without a Microsoft 365 account there is no Teams notes chat: use none, or command with commande_reveil
+; without a Microsoft 365 account there is no Teams notes chat: use none, or command with wakeup_command
 mode = none
 ```
 
-> **Backward compatibility**: single-connector configs (`[connecteur] module = imap`) and simple multi-provider configs (`[connecteurs] actifs = m365, gmail, imap`) are fully supported. Set `actif = 0` under `[espace.<slug>]` to pause an entire space.
+> **Backward compatibility**: single-connector configs (`[connector] module = imap`) and simple multi-provider configs (`[connectors] active = m365, gmail, imap`) are fully supported. Set `active = 0` under `[space.<slug>]` to pause an entire space.
 
 Target this account from the CLI:
 

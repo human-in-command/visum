@@ -56,15 +56,15 @@ Dans `~/.config/assistant/assistant.ini` (un numéro de téléphone est nécessa
 [general]
 default_country_code = 33
 
-[espace.perso]
-nom = Personnel
-categorie = perso
-actif = 1
+[space.perso]
+name = Personnel
+category = personal
+active = 1
 
-[compte.wa-perso]
-espace = perso
+[account.wa-perso]
+space = perso
 provider = whatsapp
-envoi_mode = brouillon
+send_mode = draft
 ```
 
 ### 3. Ranger les réglages de la passerelle dans le coffre (jamais dans `assistant.ini`)

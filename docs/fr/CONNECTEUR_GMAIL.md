@@ -15,36 +15,36 @@ Visum gère désormais **tous vos espaces, comptes et connecteurs dans UNE seule
 `~/.config/assistant/assistant.ini` :
 
 ```ini
-[espace.pro]
-nom = Entreprise A
-categorie = pro
-actif = 1
+[space.pro]
+name = Entreprise A
+category = work
+active = 1
 
-[espace.perso]
-nom = Personnel
-categorie = perso
-actif = 1
+[space.perso]
+name = Personnel
+category = personal
+active = 1
 
-[compte.m365-pro]
-espace = pro
+[account.m365-pro]
+space = pro
 provider = m365
-identifiant = vous@entreprise-a.test
-envoi_mode = direct
+identifier = vous@entreprise-a.test
+send_mode = direct
 
-[compte.google-perso]
-espace = perso
+[account.google-perso]
+space = perso
 provider = gmail
-identifiant = vous@gmail.com
-envoi_mode = brouillon
+identifier = vous@gmail.com
+send_mode = draft
 ; * = tous les agendas Google non masqués (principal + partagés) ; ou noms/IDs séparés par des virgules
-agendas = *
+calendars = *
 
 [notification]
-; sans compte Microsoft 365, il n'y a pas de chat de notes Teams : none, ou command avec commande_reveil
+; sans compte Microsoft 365, il n'y a pas de chat de notes Teams : none, ou command avec wakeup_command
 mode = none
 ```
 
-> **Rétrocompatibilité** : les configurations mono-connecteur (`[connecteur] module = gmail`) ou multi-connecteurs simples (`[connecteurs] actifs = m365, gmail`) restent 100 % prises en charge. Pour mettre en pause tout un espace (ex. pendant des congés), passez `actif = 0` sous `[espace.<slug>]`.
+> **Rétrocompatibilité** : les configurations mono-connecteur (`[connector] module = gmail`) ou multi-connecteurs simples (`[connectors] active = m365, gmail`) restent 100 % prises en charge. Pour mettre en pause tout un espace (ex. pendant des congés), passez `active = 0` sous `[space.<slug>]`.
 
 Cibler ou filtrer un espace, un compte ou un outil depuis la CLI :
 
@@ -85,12 +85,12 @@ ENVOI=brouillon
 ```
 
 Les réglages et le jeton OAuth sont rangés dans la table `secret` de `assistant.db` (en 600), jamais dans un fichier ;
-aucune commande ne les affiche et `visum backup` les emporte. Un second compte Gmail (`[compte.<slug>]` avec son propre
-`dossier`) a ses propres lignes : ajouter `--account <slug>`. Une valeur vide retire la clé (`ENVOI=` revient au mode
+aucune commande ne les affiche et `visum backup` les emporte. Un second compte Gmail (`[account.<slug>]` avec son propre
+`folder`) a ses propres lignes : ajouter `--account <slug>`. Une valeur vide retire la clé (`ENVOI=` revient au mode
 brouillon).
 
 Mise à jour d'une version antérieure : la première commande verse `~/.config/assistant/gmail/app.env` et `token.json`
-(ou ceux du `dossier` d'un compte, ou de `ASSISTANT_GMAIL_DIR`) dans la base et les renomme `*.migre` ; supprimer ces
+(ou ceux du `folder` d'un compte, ou de `ASSISTANT_GMAIL_DIR`) dans la base et les renomme `*.migre` ; supprimer ces
 copies une fois tout vérifié.
 
 ## 4. Connexion

@@ -19,7 +19,7 @@
 | recherche sémantique (ONNX Runtime, modèles) | `~/.local/share/assistant/` | `.local\share\assistant\` du profil utilisateur |
 
 Les variables d'environnement gardent la priorité partout : `ASSISTANT_CONF` (fichier de configuration),
-`ASSISTANT_DB` (base), `ASSISTANT_ECRITURES_LOG`, `ASSISTANT_PIECES`. Puis `[base] chemin` de `assistant.ini`, puis
+`ASSISTANT_DB` (base), `ASSISTANT_ECRITURES_LOG`, `ASSISTANT_PIECES`. Puis `[database] path` de `assistant.ini`, puis
 le défaut du tableau.
 Le journal des écritures (`ecritures.log`) suit la base en cours d'utilisation : `ASSISTANT_ECRITURES_LOG` lorsqu'il est défini ; sinon il reste au chemin historique par défaut lorsque la base est celle par défaut, et sinon il se trouve dans le dossier de cette base.
 

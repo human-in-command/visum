@@ -46,15 +46,15 @@ A member can create and install an app in their workspace if the workspace admin
 Multi-space and multi-account instances share one SQLite database and one `assistant.ini`:
 
 ```ini
-[espace.work]
-nom = Work
-categorie = pro
-actif = 1
+[space.work]
+name = Work
+category = work
+active = 1
 
-[compte.slack-work]
-espace = work
+[account.slack-work]
+space = work
 provider = slack
-envoi_mode = brouillon
+send_mode = draft
 ```
 
 ### 2. Store settings in the vault (never in `assistant.ini`)

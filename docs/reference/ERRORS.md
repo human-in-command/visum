@@ -104,7 +104,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `owner` | The owner cannot be merged. | — |
 | `owner_reaction` | The owner already reacted to this message: no proposal is made. | — |
 | `person_sealed` | This person is sealed: no message may be read, stored, or sent. | — |
-| `part_level` | The level chosen for this part of the account does not allow this. | `visum state` shows the levels; raise `mail`, `calendar` or `chat` in `[compte.<slug>]` only if the owner asks, then sign in again (`visum connection --account <account>`) |
+| `part_level` | The level chosen for this part of the account does not allow this. | `visum state` shows the levels; raise `mail`, `calendar` or `chat` in `[account.<slug>]` only if the owner asks, then sign in again (`visum connection --account <account>`) |
 | `preflight_account_different` | The write uses another account than the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_action_different` | The write is not the action declared at pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_already_used` | The pre-flight was already consumed: each one authorizes a single write. | check the first write happened (`visum preflight show PF-N`); a new write needs a new pre-flight |
@@ -166,7 +166,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 
 | Code | Meaning | Fix |
 |---|---|---|
-| `account_unknown` | The account this item belongs to is not known: nothing was read. | check the `[compte.*]` sections of `assistant.ini`, then `visum collection backfill-accounts` |
+| `account_unknown` | The account this item belongs to is not known: nothing was read. | check the `[account.*]` sections of `assistant.ini`, then `visum collection backfill-accounts` |
 | `channel_not_found` | No such channel (chat, mail thread). | `visum channel list` |
 | `event_not_found` | No such calendar event. | `visum agenda list` |
 | `mandate_not_found` | No such mandate. | `visum mandate list` |

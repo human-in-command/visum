@@ -43,15 +43,15 @@ Clés admises : `SMS_GATEWAY_URL` (l'adresse du serveur local de l'étape 1), `S
 [general]
 default_country_code = 33
 
-[espace.perso]
-nom = Personnel
-categorie = perso
-actif = 1
+[space.perso]
+name = Personnel
+category = personal
+active = 1
 
-[compte.sms-perso]
-espace = perso
+[account.sms-perso]
+space = perso
 provider = sms_gateway
-envoi_mode = brouillon
+send_mode = draft
 ```
 
 ### 5. Rattacher des numéros aux personnes
