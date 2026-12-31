@@ -192,7 +192,6 @@ func TestCollectionFreshnessReport(t *testing.T) {
 	if !strings.Contains(report.Warning, "src1") || !strings.Contains(report.Warning, "mu") {
 		t.Fatalf("the warning names the sources: %q", report.Warning)
 	}
-	// A provider that only has chats is read by --teams, so the warning names that.
 	chat := EvaluateCollectionFreshness([]CollectionPass{{Connector: "whatsapp", FinishedAt: &staleAt}},
 		"2026-10-20T10:00:00Z", loc, 60, testTranslator(t))
 	if chat == nil || !strings.Contains(chat.Warning, "collect --teams") {

@@ -352,7 +352,6 @@ func hasPass(passes []CollectionPass, connector string) bool {
 	return slices.ContainsFunc(passes, func(p CollectionPass) bool { return p.Connector == connector })
 }
 
-// Warns only, never blocks a send. No passes and fresh sources answer nil.
 func staleCollectAdvice(sources []StaleSource) string {
 	chats, other := false, false
 	for _, source := range sources {
@@ -371,6 +370,7 @@ func staleCollectAdvice(sources []StaleSource) string {
 	return "msg.activite.collection_stale"
 }
 
+// Warns only, never blocks a send. No passes and fresh sources answer nil.
 func EvaluateCollectionFreshness(passes []CollectionPass, nowISO string, loc *time.Location, thresholdMinutes int,
 	tr *Translator) *FreshnessReport {
 	if len(passes) == 0 || thresholdMinutes <= 0 {
