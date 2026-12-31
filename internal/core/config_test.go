@@ -86,7 +86,7 @@ func TestRetiredSettingsAreRefusedNeverRead(t *testing.T) {
 	f := mustParseINI(t, "[general]\nlang = fr\n[notification]\nbridge_cmd = x\nmode = commande\n")
 	got := FindRetiredSettings(f)
 	want := []string{
-		"[general] lang -> [general] langue",
+		"[general] lang -> [general] language",
 		"[notification] bridge_cmd -> [bridge] cmd",
 		"[notification] mode = commande -> [notification] mode = command",
 	}
