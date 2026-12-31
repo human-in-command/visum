@@ -3,7 +3,6 @@
 package core
 
 import (
-	"fmt"
 	"math"
 	"strings"
 	"time"
@@ -67,19 +66,14 @@ func LatestDraftReply(replies []DraftReply, draftCreatedAt string) (DraftReply, 
 	return best, found
 }
 
-func DraftAnnotationNote(proposalID int64, channelType string, reply DraftReply, loc *time.Location) string {
-	by := reply.By
-	if by == "titulaire" { //nolint:misspell // stored sender shared with Python
-		by = "owner"
-	}
+func DraftAnnotationNote(proposalID int64, channelType string, reply DraftReply, loc *time.Location, tr *Translator) string {
 	when := reply.At
 	if parsed, err := ParseUTC(reply.At); err == nil {
 		when = LocalISO(parsed, loc)
 	}
-	if channelType == "chat_groupe" || channelType == "canal_equipe" {
-		return fmt.Sprintf("someone answered for the owner in this group after draft %d (%s, %s). If it is no longer wanted: `visum proposal drop %d`",
-			proposalID, by, when, proposalID)
+	key := "msg.services_brouillon.outdated"
+	if GroupChannel(channelType) {
+		key = "msg.services_brouillon.group"
 	}
-	return fmt.Sprintf("draft %d is older than the last answer (%s, %s). To put it away: `visum proposal drop %d`",
-		proposalID, by, when, proposalID)
+	return tr.M(key, IntParam("id", proposalID), StringParam("par", tr.Value(reply.By)), StringParam("le", when))
 }
