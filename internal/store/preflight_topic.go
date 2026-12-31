@@ -38,6 +38,34 @@ func (d *DB) HiddenMessageTopic(ctx context.Context, msg *PreflightMessageRow) (
 	return out, err
 }
 
+func (d *DB) ReservedTopics(ctx context.Context, preflightID int64, messageID *int64) ([]core.PreflightTopic, error) {
+	var out []core.PreflightTopic
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		rows, err := rowMap(ctx, c, guardTopicReserveSQL, preflightID, messageID, preflightID)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			topic := core.PreflightTopic{Label: rowString(row, "libelle"), Perimeter: rowString(row, "perimetre")}
+			if !core.IsReservedTopicScope(topic.Perimeter) {
+				continue
+			}
+			if d.reach != nil {
+				named, err := oneRow(ctx, c, "SELECT id FROM sujet WHERE id=?"+d.namedTopic(), mustInt(row, "id"))
+				if err != nil {
+					return err
+				}
+				if named == nil {
+					topic.Label = ""
+				}
+			}
+			out = append(out, topic)
+		}
+		return nil
+	})
+	return out, err
+}
+
 // announcedMode resolves the matrix for the pre-flight. An answer is read twice when the topic declared is not the
 // one of the message: see core.AnnouncedMode. obeyed reports that the topic of the message decided.
 func announcedMode(resolve func(topic *int64) core.SendMode, declared *int64,

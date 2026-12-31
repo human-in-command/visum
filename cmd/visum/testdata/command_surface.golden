@@ -2691,7 +2691,9 @@ options:
   -h, --help                                  show this help message and exit
   --status {new,to_read,to_reply,proposed,sent,closed,ignored}
                                               status filter or new status
-  --topic TOPIC                               slug, id or `none`
+  --topic TOPIC                               slug, id or `none`; leaving an owner_only or
+                                              do_not_handle topic set on the message needs
+                                              --approval
   --no-reply                                  no answer is needed: close it, and never list it as
                                               closed without a reply
   --case CASE                                 id or `none`
@@ -4766,7 +4768,7 @@ $ visum topic set --help
 [exit 0]
 usage: visum topic set [-h] [--caption CAPTION]
        [--scope {assistant,project_agent,owner_only,do_not_handle}] [--repo REPO]
-       [--project PROJECT] [--keywords KEYWORDS] slug
+       [--project PROJECT] [--keywords KEYWORDS] [--approval APPROVAL] slug
 
 create or update a topic
 
@@ -4777,10 +4779,14 @@ options:
   -h, --help                                  show this help message and exit
   --caption CAPTION                           caption of the topic
   --scope {assistant,project_agent,owner_only,do_not_handle}
-                                              scope of the topic
+                                              scope of the topic; leaving owner_only or
+                                              do_not_handle needs --approval
   --repo REPO                                 repository name
   --project PROJECT                           tracker project
   --keywords KEYWORDS                         keywords that bring the topic up
+  --approval APPROVAL                         the owner's approval: where and when they said yes
+                                              (e.g. "notes <id>", "phone call, 12/07"); verified
+                                              only with [approval] verify
 $ visum wakeup --help
 [exit 0]
 usage: visum wakeup [-h] <verb> ...

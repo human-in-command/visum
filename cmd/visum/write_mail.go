@@ -436,6 +436,9 @@ func (r *mailWriteRun) attachPreflight(ctx context.Context, req *core.MailWriteG
 		MailOperation: r.operation, Now: nowISO(r.native),
 	}
 	if pfRec != nil {
+		if req.PreflightUse.Reserved, err = r.native.db.ReservedTopics(ctx, pfRec.Sealed.ID, msgID); err != nil {
+			return nil, err
+		}
 		sealed := pfRec.Sealed
 		confirmed := pfRec.Confirmed
 		req.Preflight = &sealed

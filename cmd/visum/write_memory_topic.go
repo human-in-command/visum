@@ -19,6 +19,7 @@ func topicSetDecl() commandDecl {
 			{flag: "--repo", dest: "depot", kind: optText, help: "arg.sujet poser.depot"},                                 //nolint:misspell // internal dest name
 			{flag: "--project", dest: "projet", kind: optText, help: "arg.sujet poser.projet"},                            //nolint:misspell // internal dest name
 			{flag: "--keywords", dest: "mots_cles", kind: optText, help: "arg.topic set.keywords"},                        //nolint:misspell // internal dest name
+			approvalOption(false),
 		},
 	}
 }
@@ -41,13 +42,20 @@ func topicSetVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 		reason := native.rt.tr.T("msg.services_memoire.empty_slug") //nolint:misspell // internal message key
 		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
 	}
+	paroleID, code, ok := memoryApproval(native, v, internal, false, wantJSON, stdout, stderr) //nolint:misspell // internal dest name
+	if !ok {
+		return code
+	}
 	result, err := native.db.TopicSet(context.Background(), store.TopicSetInput{
 		Slug: slug, Caption: textOptPtr(v, "libelle"), Scope: textOptPtr(v, "perimetre"), //nolint:misspell // internal dest names
 		Repo: textOptPtr(v, "depot"), Project: textOptPtr(v, "projet"), Keywords: textOptPtr(v, "mots_cles"), //nolint:misspell // internal dest names
-		By: v.globals.actor, Now: nowISO(native),
+		By: v.globals.actor, Now: nowISO(native), ParoleID: paroleID,
 	})
 	if err != nil {
 		switch {
+		case errors.Is(err, store.ErrScopeNeedsApproval):
+			_, code, _ = memoryApproval(native, v, internal, true, wantJSON, stdout, stderr)
+			return code
 		case errors.Is(err, store.ErrRepoUnknown):
 			reason := native.rt.tr.T("msg.services_memoire.unknown_repo", core.StringParam("depot", v.text("depot"))) //nolint:misspell // internal message key
 			return failCode(native, internal, "introuvable", reason, wantJSON, stdout, stderr)                        //nolint:misspell // internal error code

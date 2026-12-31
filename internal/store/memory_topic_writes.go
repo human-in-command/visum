@@ -16,6 +16,7 @@ var (
 	ErrTopicCaptionRequired = errors.New("a caption is required to create a topic")
 	ErrRankStartsAtOne      = errors.New("the rank starts at 1")
 	ErrRepoUnknown          = errors.New("unknown repository")
+	ErrScopeNeedsApproval   = errors.New("this scope change needs the owner's approval")
 )
 
 // The caller normalizes the slug. A nil option was not given; an empty caption is stored as empty.
@@ -28,6 +29,7 @@ type TopicSetInput struct {
 	Keywords *string
 	By       string
 	Now      string
+	ParoleID int64
 }
 
 type TopicSetResult struct {
@@ -39,7 +41,7 @@ type TopicSetResult struct {
 
 func (d *DB) TopicSet(ctx context.Context, in TopicSetInput) (TopicSetResult, error) {
 	var out TopicSetResult
-	err := d.tx(ctx, func(c *sql.Conn) error {
+	err := d.txKeeping(ctx, in.ParoleID, func(c *sql.Conn) error {
 		depotValue, err := topicRepoValueOnConn(ctx, c, in.Repo)
 		if err != nil {
 			return err
@@ -50,6 +52,10 @@ func (d *DB) TopicSet(ctx context.Context, in TopicSetInput) (TopicSetResult, er
 			return err
 		}
 		if existant != nil {
+			if in.ParoleID == 0 && in.Scope != nil &&
+				core.TopicScopeChangeRequiresApproval(rowString(existant, "perimetre"), *in.Scope) {
+				return ErrScopeNeedsApproval
+			}
 			out, err = d.topicUpdateOnConn(ctx, c, in, existant, changes)
 			return err
 		}
@@ -100,7 +106,7 @@ func (d *DB) topicUpdateOnConn(ctx context.Context, c *sql.Conn, in TopicSetInpu
 	if len(changes) == 0 {
 		return out, nil
 	}
-	changed, err := d.updateTracedOnConn(ctx, c, "sujet", id, in.By, 0, changes...)
+	changed, err := d.updateTracedOnConn(ctx, c, "sujet", id, in.By, in.ParoleID, changes...)
 	if err != nil {
 		return out, err
 	}

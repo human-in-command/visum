@@ -3210,7 +3210,7 @@ set status, topic, case, or follow-up on a message (logged in the message status
   },
   "topic": {
    "type": "string",
-   "description": "slug, id or `none`"
+   "description": "slug, id or `none`; leaving an owner_only or do_not_handle topic set on the message needs --approval"
   }
  },
  "required": [
@@ -6145,10 +6145,15 @@ create or update a topic
  repo flag="--repo" kind=2 variadic=false optional=false required=false
  project flag="--project" kind=2 variadic=false optional=false required=false
  keywords flag="--keywords" kind=2 variadic=false optional=false required=false
+ approval flag="--approval" kind=2 variadic=false optional=false required=false
  slug flag="" kind=2 variadic=false optional=false required=true
 {
  "type": "object",
  "properties": {
+  "approval": {
+   "type": "string",
+   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+  },
   "caption": {
    "type": "string",
    "description": "caption of the topic"
@@ -6167,7 +6172,7 @@ create or update a topic
   },
   "scope": {
    "type": "string",
-   "description": "scope of the topic",
+   "description": "scope of the topic; leaving owner_only or do_not_handle needs --approval",
    "enum": [
     "assistant",
     "project_agent",

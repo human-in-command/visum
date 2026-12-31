@@ -65,13 +65,13 @@
    "internal": "sujet_ne_pas_traiter",
    "code": "topic_do_not_handle",
    "severity": "blocking",
-   "meaning": "The topic is excluded from replies: it only goes into the log context."
+   "meaning": "The declared topic, or the one set on the message, is excluded from replies: it only goes into the log context."
   },
   {
    "internal": "sujet_titulaire_seul",
    "code": "topic_owner_only",
    "severity": "blocking",
-   "meaning": "The topic is reserved to the owner."
+   "meaning": "The declared topic, or the one set on the message, is reserved to the owner."
   },
   {
    "internal": "sujet_agent_de_projet",

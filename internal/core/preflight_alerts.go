@@ -173,14 +173,10 @@ func topicAlerts(list *alertList, c PreflightContext, tr *Translator) {
 		return
 	}
 	label := StringParam("libelle", c.Topic.Label)
-	switch c.Topic.Perimeter {
-	case topicNotToHandle:
-		list.add(alertCodeSujetNePasTraiter, AlertBlocking, tr.T("preflight.alerte_sujet_ne_pas_traiter", label))
-	case topicOwnerOnly:
-		list.add(alertCodeSujetTitulaireSeul, AlertBlocking, tr.T("preflight.alerte_sujet_titulaire_seul", label))
-	case topicProjectAgent:
+	if alert, reserved := reserveAlert(*c.Topic, tr); reserved {
+		list.alerts = append(list.alerts, alert)
+	} else if c.Topic.Perimeter == topicProjectAgent {
 		list.add(alertCodeSujetAgentDeProjet, AlertAttention, tr.T("preflight.alerte_sujet_agent_de_projet", label))
-	default:
 	}
 	if u := c.UndrivenTopic; u != nil {
 		list.add(alertCodeDeclaredTopicNotQualified, AlertAttention, tr.T("preflight.alert_declared_topic_not_qualified",

@@ -321,7 +321,11 @@ func calendarConfirmation(native nativeRead, facts store.PreflightFacts, mode co
 	now := nowISO(native)
 	tr := native.rt.tr
 	reference := core.FormatPreflightReference(facts.ID)
-	confirmation := confirmationOf(facts, mode, mandate, alerts, now)
+	reserved, err := native.db.ReservedTopics(ctx, facts.ID, nil)
+	if err != nil {
+		return core.Value{}, err
+	}
+	confirmation := confirmationOf(facts, mode, mandate, core.WithReserveAlerts(alerts, reserved, tr), now)
 	if refusals := core.EvaluatePreflightConfirmation(confirmation, tr); len(refusals) > 0 {
 		return core.Value{}, core.NewRefusals(refusals...)
 	}

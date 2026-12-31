@@ -45,12 +45,19 @@ const (
 	guardNotesChannelSQL   = "SELECT type FROM main.canal WHERE id=?"
 	guardAutoSendsSQL      = "SELECT e.le, COALESCE(e.client_key_id,0) FROM main.envoi e LEFT JOIN main.canal c ON c.id=e.canal_id " +
 		"WHERE e.mode='auto' AND e.simule=0 AND COALESCE(c.type,'')<>'notes' AND e.le>? ORDER BY e.le ASC"
+	guardTopicReserveSQL = "SELECT id, libelle, perimetre FROM main.sujet WHERE id IN (" +
+		"SELECT sujet_id FROM main.preflight WHERE id=? UNION SELECT sujet_id FROM main.message " +
+		"WHERE sujet_source='explicite' AND id IN (?, (SELECT message_id FROM main.preflight WHERE id=?))) ORDER BY id"
+	guardMessageTopicSQL = "SELECT m.sujet_id, m.sujet_source, s.perimetre FROM main.message m " +
+		"JOIN main.sujet s ON s.id=m.sujet_id WHERE m.id=?"
 	guardKeyCapsSQL = "SELECT auto_cap_hourly, auto_cap_daily FROM main.client_key WHERE id=?"
 )
 
 // reachGuardQueries names every guard query, for the pure test.
 var reachGuardQueries = map[string]string{
 	"auto send cap":            guardAutoSendsSQL,
+	"reserved topic":           guardTopicReserveSQL,
+	"topic of a message":       guardMessageTopicSQL,
 	"auto send cap of a key":   guardKeyCapsSQL,
 	"kill switch":              guardKillSwitchSQL,
 	"kill switch of a key":     guardKeySwitchSQL,

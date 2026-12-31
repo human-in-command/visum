@@ -59,6 +59,7 @@ type PreflightUse struct {
 	Agreement         OwnerAgreement
 	MailOperation     string
 	Now               string // UTC ISO
+	Reserved          []PreflightTopic
 }
 
 // An unreadable end, or none comparable, counts as expired: either way of being over is enough.
@@ -113,6 +114,7 @@ func EvaluatePreflightUse(preflight *SealedPreflight, use PreflightUse, tr *Tran
 	refusals := preflightStateRefusals(preflight, state, tr)
 	refusals = append(refusals, preflightTargetRefusals(preflight, use, tr)...)
 	refusals = append(refusals, preflightRecipientRefusals(preflight, use, tr)...)
+	refusals = append(refusals, reserveRefusals(use.Reserved, tr)...)
 	if differentSealedText(preflight, state, use.TextSeal) {
 		refusals = append(refusals, preflightRefusal(CodePreflightTextDifferent, tr.T("preflight.texte_different")))
 	}

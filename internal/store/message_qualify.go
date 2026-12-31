@@ -121,6 +121,9 @@ func (d *DB) MessageQualify(ctx context.Context, in MessageQualifyInput) (Messag
 	}
 	res := MessageQualifyResult{Modified: []string{}}
 	err = d.txKeeping(ctx, in.ParoleID, func(c *sql.Conn) error {
+		if cerr := requireTopicApprovalOnConn(ctx, c, in); cerr != nil {
+			return cerr
+		}
 		changed, cerr := d.updateTracedOnConn(ctx, c, "message", in.ID, in.By, in.ParoleID, qualifyChanges(in)...)
 		if cerr != nil {
 			return cerr
@@ -142,6 +145,21 @@ func (d *DB) MessageQualify(ctx context.Context, in MessageQualifyInput) (Messag
 	}
 	res.After, err = d.QualifyRead(ctx, in.ID)
 	return res, err
+}
+
+func requireTopicApprovalOnConn(ctx context.Context, c *sql.Conn, in MessageQualifyInput) error {
+	if !in.SetTopic || in.ParoleID != 0 {
+		return nil
+	}
+	row, err := oneRow(ctx, c, guardMessageTopicSQL, in.ID)
+	if err != nil || row == nil {
+		return err
+	}
+	if core.MessageTopicChangeRequiresApproval(rowString(row, "perimetre"), rowString(row, "sujet_source"),
+		mustInt(row, "sujet_id"), in.TopicID) {
+		return ErrScopeNeedsApproval
+	}
+	return nil
 }
 
 func qualifyChanges(in MessageQualifyInput) []Field {
