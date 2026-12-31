@@ -44,7 +44,11 @@ func openNativeRead(prog0, internal string, argv []string, globals globalOpts, w
 		return nativeRead{}, writeFailure(internal, nativeFailure(err), time.Now(), rt.loc, rt.tr, wantJSON,
 			stdout, stderr), false
 	}
-	sayConfWarnings(internal, native.rt.confWarnings, stderr)
+	advised := make([]string, len(native.rt.confWarnings))
+	for i, warning := range native.rt.confWarnings {
+		advised[i] = native.rt.tr.AdviseText(warning)
+	}
+	sayConfWarnings(internal, advised, stderr)
 	return native, 0, true
 }
 

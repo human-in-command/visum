@@ -138,7 +138,7 @@ func EvaluatePreflightConfirmation(c PreflightConfirmation, tr *Translator) []Re
 		return blocking
 	}
 	if c.Commitment != CommitmentNo && !MayAwaitAgreement(c.Action, c.Send, c.MailOperation) {
-		return CommitmentRefusals(CommitmentCheck{Commitment: c.Commitment, Mandate: c.CommitmentMandate,
+		return CommitmentRefusals(CommitmentCheck{Action: c.Action, Commitment: c.Commitment, Mandate: c.CommitmentMandate,
 			Send: c.Send, MailOperation: c.MailOperation}, tr)
 	}
 	return []Refusal{}

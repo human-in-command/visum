@@ -28,6 +28,40 @@ type keyProfile struct {
 	limited     bool // the key has a reach
 	subscribed  bool
 	checkpoints bool // one of them is to checkpoint wake-ups
+	ownerAsks   bool
+}
+
+func keyProfileOf(ctx context.Context, db *store.DB, id int64, role string) (keyProfile, []store.ClientKeyReachRow, error) {
+	reaches, err := db.ClientKeyReaches(ctx)
+	if err != nil {
+		return keyProfile{}, nil, err
+	}
+	subscriptions, err := db.WakeSubscriptions(ctx)
+	if err != nil {
+		return keyProfile{}, nil, err
+	}
+	return keyProfile{id: id, role: role, limited: len(reaches[id]) > 0, subscribed: len(subscriptions[id]) > 0,
+		checkpoints: slices.ContainsFunc(subscriptions[id], func(s store.WakeSubscriptionRow) bool {
+			return s.Axis == core.SubscriptionReason && s.Reason == core.WakeupCheckpoint
+		})}, reaches[id], nil
+}
+
+func adviseClientKey(ctx context.Context, db *store.DB, tr *core.Translator, rec *store.ClientKeyRecord) error {
+	if tr == nil || rec.Role == core.RoleOwner {
+		return nil
+	}
+	profile, _, err := keyProfileOf(ctx, db, rec.ID, rec.Role)
+	if err != nil {
+		return err
+	}
+	var refused []string
+	for _, v := range keyVerdicts(commandTable(), profile) {
+		if len(v.why) > 0 {
+			refused = append(refused, v.command)
+		}
+	}
+	tr.SetKeyRefused(refused)
+	return nil
 }
 
 // keyVerdict is what the table says of one command, or one of its forms, for one key: allowed when why is empty.
@@ -123,9 +157,14 @@ func refusalTexts(tr *core.Translator, prog string, key keyProfile, v keyVerdict
 	reasons, unlocks := make([]string, len(v.why)), make([]string, len(v.why))
 	for i, why := range v.why {
 		reasons[i] = tr.T("msg.client_key.can_"+why, params...)
-		unlocks[i] = tr.T("msg.client_key.can_"+why+"_unlock", params...)
+		unlock := "msg.client_key.can_" + why + "_unlock"
+		if !key.ownerAsks && (why == whyRole || why == whyReach) {
+			unlock = "msg.client_key.can_ask_owner_unlock"
+			params = append(params, core.StringParam("command", v.command))
+		}
+		unlocks[i] = tr.T(unlock, params...)
 	}
-	return strings.Join(reasons, "; "), strings.Join(unlocks, "; ")
+	return strings.Join(reasons, "; "), strings.Join(slices.Compact(unlocks), "; ")
 }
 
 func keyCanSummary(tr *core.Translator, prog string, key keyProfile, verdicts []keyVerdict) (allowed, refused core.Value) {
@@ -227,11 +266,7 @@ func clientKeyCanVerb(native nativeRead, v *leafValues, internal string, wantJSO
 		return failCode(native, internal, "etat_conflit", //nolint:misspell // internal error code, translated at the boundary
 			tr.T("msg.client_key.can_revoked", core.IntParam("id", id)), wantJSON, stdout, stderr)
 	}
-	reaches, err := native.db.ClientKeyReaches(ctx)
-	if err != nil {
-		return fail(err)
-	}
-	subscriptions, err := native.db.WakeSubscriptions(ctx)
+	profile, reach, err := keyProfileOf(ctx, native.db, id, keys[at].Role)
 	if err != nil {
 		return fail(err)
 	}
@@ -240,21 +275,18 @@ func clientKeyCanVerb(native nativeRead, v *leafValues, internal string, wantJSO
 		return fail(err)
 	}
 	mode = core.EffectiveAccessMode(native.rt.conf, mode, found)
-	profile := keyProfile{id: id, role: keys[at].Role, limited: len(reaches[id]) > 0, subscribed: len(subscriptions[id]) > 0,
-		checkpoints: slices.ContainsFunc(subscriptions[id], func(s store.WakeSubscriptionRow) bool {
-			return s.Axis == core.SubscriptionReason && s.Reason == core.WakeupCheckpoint
-		})}
 	notes := []string{tr.T("msg.client_key.can_note")}
 	if mode != core.AccessModeProtected {
 		notes = append(notes, tr.T("msg.client_key.can_open_mode"))
 	}
 	verdicts := keyVerdicts(commandTable(), profile)
+	profile.ownerAsks = caller == nil || caller.ID != id || caller.Role == core.RoleOwner
 	fields := []core.Field{
 		fld("id", core.IntValue(id)),
 		fld("label", core.StringValue(keys[at].Label)),
 		fld("role", core.StringValue(profile.role)),
 		fld("access_mode", core.StringValue(mode)),
-		fld("reach", clientKeyReachValue(reaches[id])),
+		fld("reach", clientKeyReachValue(reach)),
 		fld("subscribed", core.BoolValue(profile.subscribed)),
 	}
 	if v.flag("tout") { //nolint:misspell // internal dest name

@@ -102,6 +102,9 @@ type SendMode struct {
 	CommitmentMandateID *int64   `json:"commitment_mandate_id"`
 	Explanation         []string `json:"explanation"`
 	HiddenRule          bool     `json:"-"` // the deciding line is a hidden one
+	neverDefault        bool
+	held                bool
+	heldRuleID          *int64
 }
 
 func sendRank(send string) int {
@@ -115,6 +118,16 @@ func sendRank(send string) int {
 	default:
 		return 1
 	}
+}
+
+func (m SendMode) NeverCause() (bool, *int64) {
+	switch {
+	case m.neverDefault:
+		return true, nil
+	case m.held:
+		return false, m.heldRuleID
+	}
+	return false, m.ShownRuleID()
 }
 
 func markRank(mark string) int {

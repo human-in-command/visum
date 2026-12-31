@@ -53,8 +53,10 @@ func (r *preflightOpenRun) buildAndPersist(ctx context.Context, topic *store.Pre
 		modeRes.Mode = core.HoldUnknownOrganizer(modeRes.Mode, r.agendaPrep.Operation,
 			r.agendaPrep.OrganizerUnknown, tr)
 	}
+	neverDefault, neverRule := modeRes.Mode.NeverCause()
 	refusals := core.CommitmentRefusals(core.CommitmentCheck{
-		Commitment: commitment, Mandate: modeRes.CommitmentMandate, Send: modeRes.Mode.Send,
+		Action: r.action, Commitment: commitment, Mandate: modeRes.CommitmentMandate, Send: modeRes.Mode.Send,
+		NeverDefault: neverDefault, NeverRuleID: neverRule,
 	}, tr)
 	agreementExpected := len(refusals) > 0 && core.MayAwaitAgreement(r.action, modeRes.Mode.Send, mailOp)
 	if len(refusals) > 0 && !agreementExpected {

@@ -205,7 +205,7 @@ func writeFailure(commandInternal string, failure core.Failure, now time.Time, l
 		}
 		return outcome(failure.Exit(), writeText(stdout, text+"\n"))
 	}
-	block := failure.Block()
+	block := core.AdvisedBlock(failure, tr)
 	var refusals *core.RefusalsError
 	if errors.As(failure, &refusals) {
 		code := failure.Exit()
@@ -241,6 +241,11 @@ func writeFailure(commandInternal string, failure core.Failure, now time.Time, l
 
 func writeSuccess(commandInternal string, data core.Value, warnings []string, now time.Time,
 	loc *time.Location, tr *core.Translator, lang string, wantJSON bool, stdout, stderr io.Writer) int {
+	advised := make([]string, len(warnings))
+	for i, warning := range warnings {
+		advised[i] = tr.AdviseText(warning)
+	}
+	warnings = advised
 	if wantJSON {
 		env := core.SuccessEnvelope(commandInternal, data, warnings, now, loc, tr)
 		text, err := core.EncodeJSON(core.ObjectValue(env), true)

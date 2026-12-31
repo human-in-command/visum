@@ -124,6 +124,7 @@ func CalendarModeFor(mode SendMode, commitment, operation string, ev *AgendaEven
 		if commitment == CommitmentNo {
 			mode.Send = SendProposal
 		}
+		mode.neverDefault = mode.Send == SendNever
 		mode.Explanation = append(mode.Explanation, tr.T("agenda.mode_defaut", StringParam("mode", tr.Value(mode.Send))))
 	}
 	changes := operation == CalendarModify || operation == CalendarDelete

@@ -122,7 +122,7 @@ func EvaluatePreflightUse(preflight *SealedPreflight, use PreflightUse, tr *Tran
 		refusals = append(refusals, Refusal{Code: CodePreflightMembersDifferent, Reason: tr.T("preflight.membres_differents"),
 			Rule: tr.T("regles.regle_membres_preflight")})
 	}
-	return append(refusals, CommitmentRefusals(CommitmentCheck{Commitment: preflight.Commitment, Mandate: use.CommitmentMandate,
+	return append(refusals, CommitmentRefusals(CommitmentCheck{Action: use.Action, Commitment: preflight.Commitment, Mandate: use.CommitmentMandate,
 		Agreement: use.Agreement, MailOperation: use.MailOperation}, tr)...)
 }
 
@@ -237,11 +237,14 @@ func differentSealedMembers(preflight *SealedPreflight, seal string) bool {
 
 // Send is "" when the caller does not say it; MailOperation is "" for a message.
 type CommitmentCheck struct {
+	Action        string
 	Commitment    string
 	Mandate       bool
 	Agreement     OwnerAgreement
 	Send          string
 	MailOperation string
+	NeverDefault  bool
+	NeverRuleID   *int64
 }
 
 // A commitment leaves only under an active mandate or the owner's agreement on this very send, never in the mode never.
@@ -252,12 +255,24 @@ func CommitmentRefusals(check CommitmentCheck, tr *Translator) []Refusal {
 	}
 	refusal := Refusal{Code: CodeCommitmentWithoutMandate, RuleFirst: true, Rule: tr.T("preflight.engagement_regle")}
 	if check.Send == SendNever {
-		fix := tr.T("preflight.engagement_jamais_remede")
-		refusal.Reason, refusal.Fix = tr.T("preflight.engagement_jamais"), &fix
+		reason, remedy := tr.T("preflight.engagement_jamais_regle"), "preflight.engagement_jamais_regle_remede"
+		switch {
+		case check.NeverDefault:
+			reason, remedy = tr.T("preflight.engagement_jamais_defaut"), "preflight.engagement_jamais_remede"
+		case check.NeverRuleID != nil:
+			reason = tr.T("preflight.engagement_jamais_regle_numero", IntParam("id", *check.NeverRuleID))
+		}
+		fix := tr.M(remedy)
+		refusal.Reason, refusal.Fix = reason, &fix
 		return []Refusal{refusal}
 	}
 	if check.Mandate || check.Agreement.Covers() {
 		return []Refusal{}
+	}
+	if check.Action == PreflightActionAgenda || check.Action == PreflightActionReaction {
+		fix := tr.M("preflight.engagement_mandat_seul_remede")
+		refusal.Reason, refusal.Fix = tr.T("preflight.engagement_mandat_seul"), &fix
+		return []Refusal{refusal}
 	}
 	refusal.Reason = tr.T("preflight.engagement_sans_mandat")
 	if len(check.Agreement.Gaps) > 0 {

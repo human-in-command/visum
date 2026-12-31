@@ -145,8 +145,10 @@ func TestRoleRefusalNamesTheRoleNeeded(t *testing.T) {
 	if failure.Block().Code != core.CodeRoleRefused || failure.Exit() != core.ExitGuardrail {
 		t.Errorf("code %q exit %d", failure.Block().Code, failure.Exit())
 	}
-	if fix := failure.Block().Fix; fix == nil || !strings.Contains(*fix, "drafter") {
-		t.Errorf("fix: %v", fix)
+	block := failure.Block()
+	if block.Fix == nil || !strings.Contains(block.Reason, "drafter") ||
+		!strings.Contains(*block.Fix, "ask the owner to run `visum propose`") {
+		t.Errorf("reason %q fix %v", block.Reason, block.Fix)
 	}
 	if !isRoleRefusal(err) || confWarningsAfterGate([]string{"w"}, err) != nil {
 		t.Error("a role refusal tells no configuration warning")

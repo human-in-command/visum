@@ -147,6 +147,8 @@ type Translator struct {
 	french  map[string]string
 	names   map[string]map[string]string
 	named   map[string]bool // the accounts a list may name, nil for every one (i18n_accounts.go)
+
+	keyRefused []string
 }
 
 // An empty code is English; an unknown code is refused.

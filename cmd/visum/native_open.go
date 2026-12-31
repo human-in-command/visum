@@ -40,6 +40,10 @@ func openNativeOn(rt runtimeConfig, internal string, argv []string, globals glob
 	db.SetCaller(auditCallerOf(keyRec, peerUID))
 	if keyRec != nil {
 		db.SetCallerKey(core.KeyCaller{ID: keyRec.ID, Role: keyRec.Role}, rt.tr)
+		if err := adviseClientKey(ctx, db, rt.tr, keyRec); err != nil {
+			_ = db.Close()
+			return nativeRead{}, err
+		}
 	}
 	presentedHash := ""
 	if presented := resolvePresentedClientKey(globals.clientKey, os.Getenv); keyRec == nil && presented != "" {

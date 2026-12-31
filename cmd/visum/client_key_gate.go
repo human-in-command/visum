@@ -152,12 +152,9 @@ func requireClass(rt runtimeConfig, rec *store.ClientKeyRecord, shown string, cl
 	params := []core.Param{core.StringParam("label", rec.Label), core.StringParam("role", rec.Role),
 		core.StringParam("leaf", shown), core.StringParam("needed", needed), core.IntParam("id", rec.ID),
 		core.StringParam("prog", rt.prog)}
-	fix := rt.tr.T("msg.client_key.role_refused_fix", params...)
-	switch needed {
-	case core.RoleAdmin:
+	fix := rt.tr.T("msg.client_key.role_refused_ask_owner_fix", params...)
+	if needed == core.RoleAdmin {
 		fix = rt.tr.T("msg.client_key.role_refused_owner_fix", params...)
-	case core.RoleOwner:
-		fix = rt.tr.T("msg.client_key.role_refused_ask_owner_fix", params...)
 	}
 	return core.NewRefusals(core.Refusal{
 		Code: core.CodeRoleRefused, Reason: rt.tr.T("msg.client_key.role_refused", params...), Fix: &fix,

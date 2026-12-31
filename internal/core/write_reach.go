@@ -63,10 +63,14 @@ func HeldByUnseen(seen, whole SendMode) SendMode {
 		out.CommitmentMandateID = nil
 	}
 	if sendRank(whole.Send) >= sendRank(seen.Send) {
+		if whole.Send == SendNever && seen.Send == SendNever && !whole.neverDefault {
+			out.neverDefault, out.held, out.heldRuleID = false, true, nil
+		}
 		return out
 	}
 	out.Send, out.MandateID, out.CommitmentMandateID = whole.Send, nil, nil
 	out.Explanation = []string{"a rule of the owner on a recipient applies"}
+	out.neverDefault, out.held, out.heldRuleID = whole.neverDefault, true, nil
 	return out
 }
 

@@ -171,6 +171,19 @@ func refusalValue(r Refusal) Value {
 	return ObjectValue(NewOrderedObject(fields...))
 }
 
+func AdvisedBlock(failure Failure, tr *Translator) ErrorBlock {
+	block := failure.Block()
+	texts := []string{block.Reason}
+	var refusals *RefusalsError
+	if errors.As(failure, &refusals) {
+		for _, refusal := range refusals.Refusals {
+			texts = append(texts, refusal.Reason)
+		}
+	}
+	block.Fix = tr.Advise(block.Fix, texts...)
+	return block
+}
+
 // A nil failure answers as usage.
 func FailureEnvelope(command string, failure Failure, now time.Time, loc *time.Location, tr *Translator) OrderedObject {
 	if failure == nil {
@@ -179,14 +192,14 @@ func FailureEnvelope(command string, failure Failure, now time.Time, loc *time.L
 	var refusals *RefusalsError
 	if errors.As(failure, &refusals) {
 		base := RefusalEnvelope(command, refusals.Refusals, now, loc, tr)
-		return insertError(base, errorBlockValue(refusals.Block()))
+		return insertError(base, errorBlockValue(AdvisedBlock(failure, tr)))
 	}
 	internal := NewOrderedObject(
 		Field{Key: "ok", Value: BoolValue(false)},
 		Field{Key: "commande", Value: StringValue(command)}, //nolint:misspell // French internal key, translated at the boundary
 	)
 	base := objectOf(TranslateEnvelope(ObjectValue(internal), tr))
-	return insertError(base, errorBlockValue(failure.Block()))
+	return insertError(base, errorBlockValue(AdvisedBlock(failure, tr)))
 }
 
 func insertError(obj OrderedObject, errValue Value) OrderedObject {
