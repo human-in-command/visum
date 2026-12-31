@@ -68,7 +68,7 @@ func TestResolveStyleSpecificityAndMerge(t *testing.T) {
 		t.Fatalf("the source field names its line: %+v", resolution.SourceFields)
 	}
 	joined := strings.Join(resolution.Explanation, "\n")
-	if !strings.Contains(joined, "tutoiement=tu") {
+	if !strings.Contains(joined, "address_form=informal_address") {
 		t.Fatalf("the explanation names the taken fields: %s", joined)
 	}
 }

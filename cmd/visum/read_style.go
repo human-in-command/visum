@@ -348,11 +348,16 @@ func styleLineValue(line store.StyleLineView) core.Value {
 }
 
 func styleApprovalValue(line *store.StyleApprovalLine) core.Value {
+	author := line.Author
+	if author != nil && line.Source != nil && *line.Source == core.ApprovalSourceNotes {
+		label := core.ApprovalAuthorLabel(*author)
+		author = &label
+	}
 	return objectOf(
 		fld("id", core.IntValue(line.ID)),
 		fld("canal_fil", int64PtrValue(line.ChannelThread)),      //nolint:misspell // internal key, translated at the boundary
 		fld("canal_msg", int64PtrValue(line.ChannelMessage)),     //nolint:misspell // internal key, translated at the boundary
-		fld("auteur", nullableTextValue(line.Author)),            //nolint:misspell // internal key, translated at the boundary
+		fld("auteur", nullableTextValue(author)),                 //nolint:misspell // internal key, translated at the boundary
 		fld("dite_le", nullableTextValue(line.StatedAt)),         //nolint:misspell // internal key, translated at the boundary
 		fld("statut_verif", nullableTextValue(line.CheckStatus)), //nolint:misspell // internal key, translated at the boundary
 		fld("source", nullableTextValue(line.Source)),

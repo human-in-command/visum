@@ -218,7 +218,7 @@ func DescribeStyleScope(line StyleLine, tr *Translator) string {
 	if line.ChannelID != nil {
 		parts = append(parts, tr.T("msg.style.scope_channel", IntParam("id", *line.ChannelID)))
 	} else if line.ChannelType != "" {
-		parts = append(parts, tr.T("msg.style.scope_channel_type", StringParam("type", line.ChannelType)))
+		parts = append(parts, tr.T("msg.style.scope_channel_type", StringParam("type", StateWord(line.ChannelType))))
 	} else {
 		parts = append(parts, tr.T("msg.style.scope_all_channels"))
 	}
@@ -385,7 +385,7 @@ func mergeStyleLines(retained []StyleLine, tr *Translator) (StyleValues, StyleFi
 		explanation = append(explanation, tr.T("msg.style.line_fields",
 			IntParam("id", line.ID),
 			StringParam("perimetre", DescribeStyleScope(line, tr)),           //nolint:misspell // message parameter name, shared with Python
-			StringParam("statut", line.Status),                               //nolint:misspell // message parameter name, shared with Python
+			StringParam("statut", StateWord(line.Status)),                    //nolint:misspell // message parameter name, shared with Python
 			StringParam("champs", formatTakenStyleFields(taken, style, tr)))) //nolint:misspell // message parameter name, shared with Python
 	}
 	return style, sources, sourceOrder, contributing, explanation
@@ -413,7 +413,8 @@ func formatTakenStyleFields(taken []string, style StyleValues, tr *Translator) s
 	}
 	rendered := make([]string, 0, len(taken))
 	for _, field := range taken {
-		rendered = append(rendered, fmt.Sprintf("%s=%s", field, styleFieldValue(style, field, tr)))
+		value := styleFieldValue(style, field, tr)
+		rendered = append(rendered, fmt.Sprintf("%s=%s", FieldWord(field), *StyleHistoryWord(field, &value)))
 	}
 	return strings.Join(rendered, ", ")
 }
@@ -421,7 +422,7 @@ func formatTakenStyleFields(taken []string, style StyleValues, tr *Translator) s
 func appendMissingStyleFields(explanation []string, sources *StyleFieldSources, tr *Translator) []string {
 	for _, field := range StyleFields {
 		if slot := styleFieldSourceOf(sources, field); slot == nil || *slot == nil {
-			explanation = append(explanation, tr.T("msg.style.field_missing", StringParam("champ", field))) //nolint:misspell // message parameter name, shared with Python
+			explanation = append(explanation, tr.T("msg.style.field_missing", StringParam("champ", FieldWord(field)))) //nolint:misspell // message parameter name, shared with Python
 		}
 	}
 	return explanation

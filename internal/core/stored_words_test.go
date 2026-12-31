@@ -1,6 +1,9 @@
 package core
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestStoredStateWords(t *testing.T) {
 	for stored, want := range map[string]string{
@@ -63,6 +66,25 @@ func TestStyleHistoryWordLeavesTypedColumns(t *testing.T) {
 	for _, column := range []string{"ouverture", "cloture", "notes", "langue"} { //nolint:misspell // stored columns
 		if got := word(column, "clos"); got != "clos" { //nolint:misspell // typed
 			t.Errorf("%s = %q, a typed word was translated", column, got)
+		}
+	}
+}
+
+func TestStyleExplanationNamesTheCodesAndKeepsTypedWords(t *testing.T) {
+	typed := "vous, clos"                                                           //nolint:misspell // typed
+	line := StyleLine{ID: 4, Status: StyleStatusValidated, ChannelType: "chat_1a1", //nolint:misspell // stored
+		AddressForm: "vous", Register: "formel", Opening: &typed, Examples: []string{"ouverture"}} //nolint:misspell // stored and typed
+	tr, err := NewTranslator("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(ResolveStyle([]StyleLine{line}, StyleContext{ChannelType: "chat_1a1"}, tr).Explanation, "\n") //nolint:misspell // stored
+	for _, want := range []string{
+		"one_on_one_chat channels, valid]", "address_form=formal_address", "register=formal",
+		"opening=vous, clos, examples=1 example(s)", "field closing: no line provides it",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in %q", want, got)
 		}
 	}
 }
