@@ -20,7 +20,7 @@ func TestNormalizeNameKeepsOtherScripts(t *testing.T) {
 }
 
 func TestPartySetHoldsAPersonOfAnotherScript(t *testing.T) {
-	sealed := NewPartySet()
+	sealed := NewSealedPartySet()
 	sealed.Add(7, "", "Иван Петров")
 	sealed.Add(8, "", "王 Wei")
 	for name, want := range map[string]bool{
@@ -42,7 +42,7 @@ func TestDifferentNamesOfAnotherScriptAreNotClose(t *testing.T) {
 }
 
 func TestAPunctuationNameHoldsNobody(t *testing.T) {
-	sealed := NewPartySet()
+	sealed := NewSealedPartySet()
 	sealed.Add(7, "", "...")
 	if sealed.Holds(EventParty{Name: "?!"}) || NameProximity("...", "?!") != 0 || len(HomonymIDs("...", []PersonNameRef{{ID: 1, Name: "?!"}}, 0)) != 0 {
 		t.Error("a name of punctuation only must match nobody")

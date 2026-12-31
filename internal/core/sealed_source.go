@@ -87,7 +87,7 @@ func LeaveOutSealedRecipients(recipients []SourceRecipient, addresses, names []s
 		closed[sealedSourceKey(address)] = true
 	}
 	for _, name := range names {
-		named[NormalizeName(name)] = true
+		named[SealedNameKey(name)] = true
 	}
 	delete(closed, "")
 	delete(named, "")
@@ -95,7 +95,7 @@ func LeaveOutSealedRecipients(recipients []SourceRecipient, addresses, names []s
 	for _, r := range recipients {
 		unaddressed := !strings.Contains(r.Mail, "@")
 		if closed[sealedSourceKey(r.Mail)] ||
-			(unaddressed && (closed[sealedSourceKey(r.Name)] || named[NormalizeName(r.Name)])) {
+			(unaddressed && (closed[sealedSourceKey(r.Name)] || named[SealedNameKey(r.Name)])) {
 			continue
 		}
 		kept = append(kept, r)

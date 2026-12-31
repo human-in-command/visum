@@ -3,7 +3,10 @@
 
 package core
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 const ClosedEventSubject = "busy"
 
@@ -15,11 +18,24 @@ type EventParty struct {
 type PartySet struct {
 	IDs   map[int64]bool
 	Mails map[string]bool // lower case
-	Names map[string]bool // NormalizeName
+	Names map[string]bool // as key reads them
+	key   func(string) string
 }
 
 func NewPartySet() PartySet {
-	return PartySet{IDs: map[int64]bool{}, Mails: map[string]bool{}, Names: map[string]bool{}}
+	return PartySet{IDs: map[int64]bool{}, Mails: map[string]bool{}, Names: map[string]bool{}, key: NormalizeName}
+}
+
+func NewSealedPartySet() PartySet {
+	s := NewPartySet()
+	s.key = SealedNameKey
+	return s
+}
+
+func SealedNameKey(name string) string {
+	words := strings.Fields(NormalizeName(name))
+	slices.Sort(words)
+	return strings.Join(words, " ")
 }
 
 // Add records one way a person of the set is known; an empty value records nothing.
@@ -30,7 +46,7 @@ func (s PartySet) Add(id int64, mail, name string) {
 	if key := strings.ToLower(strings.TrimSpace(mail)); key != "" {
 		s.Mails[key] = true
 	}
-	if key := NormalizeName(name); key != "" {
+	if key := s.key(name); key != "" {
 		s.Names[key] = true
 	}
 }
@@ -42,7 +58,11 @@ func (s PartySet) Holds(p EventParty) bool {
 	if key := strings.ToLower(strings.TrimSpace(p.Mail)); key != "" && s.Mails[key] {
 		return true
 	}
-	return s.Names[NormalizeName(p.Name)]
+	return s.HoldsName(p.Name)
+}
+
+func (s PartySet) HoldsName(name string) bool {
+	return s.Names[s.key(name)]
 }
 
 // Organizer is nil when the owner organizes the event or nothing names one.

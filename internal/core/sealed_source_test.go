@@ -33,3 +33,13 @@ func TestLeaveOutSealedMails(t *testing.T) {
 		}
 	}
 }
+
+func TestLeaveOutSealedRecipientsNamedInAnyOrder(t *testing.T) {
+	kept := LeaveOutSealedRecipients([]SourceRecipient{
+		{Mail: "closed, sam", Name: "Closed, Sam"}, {Name: "Closed Sam"}, {Name: "Sam"},
+		{Mail: "open@example.com", Name: "Closed Sam"},
+	}, nil, []string{"Sam Closed"})
+	if len(kept) != 2 || kept[0].Name != "Sam" || kept[1].Mail != "open@example.com" {
+		t.Errorf("kept %v", kept)
+	}
+}
