@@ -285,6 +285,8 @@ All timestamps are displayed in local time (`[general] timezone` in `assistant.i
 #### Setup and tools
 
 - `help [topic]` — show a help page of the binary, such as `visum help bridge`; without a topic, list the pages
+- `config` — the configuration file
+- `config migrate [--write]` — rename the former French sections, keys and values of the configuration file (dry run unless --write)
 - `demo [--dir DIR] [--force] [--two-spaces] [--receive ACCOUNT] [--text TEXT]` — create a fictional trial database in a separate folder (no account needed, nothing can be sent)
 - `backup [--dir DIR] [--keep KEEP] [--without-secrets]` — consistent database backup (keeps the last 5 backups, and the first one of each of the last 7 days); --without-secrets writes a trial copy instead
 - `connection [--state] [--settings] [--import-files] [--space SPACE] [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR]` — may start a sign-in: connect the app to the owner's account on the active connector provider (e.g. device code flow). With no option, only when there is no valid token; naming a target signs in even with one. Token never displayed; --state shows token scopes

@@ -2761,6 +2761,33 @@
     }
    ]
   },
+  "config": {
+   "description": {
+    "key": "grp.config"
+   },
+   "kind": "group",
+   "verbs": {
+    "migrate": {
+     "key": "cmd.config migrate"
+    }
+   }
+  },
+  "config migrate": {
+   "description": {
+    "key": "cmd.config migrate"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--write"
+     ],
+     "help": {
+      "key": "arg.config.write"
+     }
+    }
+   ]
+  },
   "connection": {
    "description": {
     "key": "cmd.connexion"

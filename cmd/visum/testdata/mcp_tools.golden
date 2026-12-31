@@ -2188,7 +2188,7 @@ proactive learning signals scored by recent activity (trust, profile, style, top
   },
   "limit": {
    "type": "integer",
-   "description": "maximum number of signals (default: 5, config key `plafond` in section [apprentissage]; 0 = all)"
+   "description": "maximum number of signals (default: 5, config key `cap` in section [learning]; 0 = all)"
   },
   "window": {
    "type": "integer",
@@ -4922,7 +4922,7 @@ judgment accuracy by person x topic (--week: last 7 days)
  "additionalProperties": false
 }
 repo_complete: visum repo complete [repo complete]
-fill repositories from live sources (the router's directory, git folders listed in `[routage] dossiers` of `assistant.ini`) without guessing
+fill repositories from live sources (the router's directory, git folders listed in `[routing] folders` of `assistant.ini`) without guessing
  dry-run flag="--dry-run" kind=0 variadic=false optional=false required=false
 {
  "type": "object",

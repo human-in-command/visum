@@ -338,6 +338,8 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 #### Installation et outils
 
 - `help [topic]` — affiche une page d'aide du binaire, comme `visum help bridge` ; sans sujet, les liste
+- `config` — le fichier de configuration
+- `config migrate [--write]` — renomme les anciennes sections, clés et valeurs françaises du fichier de configuration (à blanc sans --write)
 - `demo [--dir DIR] [--force] [--two-spaces] [--receive ACCOUNT] [--text TEXT]` — crée une base d'essai fictive dans un dossier à part (aucun compte nécessaire, rien ne peut partir)
 - `backup [--dir DIR] [--keep KEEP] [--without-secrets]` — Copie cohérente de la base (rotation : les 5 dernières, et la première de chacun des 7 derniers jours) ; --without-secrets écrit à la place une copie d'essai.
 - `connection [--state] [--settings] [--import-files] [--space SPACE] [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR]` — Peut lancer une connexion : relie l'application au compte du titulaire chez le fournisseur du connecteur actif (Microsoft 365 : une adresse et un code à saisir dans le navigateur). Sans option, seulement faute de jeton valide ; nommer une cible connecte même avec un jeton valide. Jeton jamais affiché. --state : droits du jeton.

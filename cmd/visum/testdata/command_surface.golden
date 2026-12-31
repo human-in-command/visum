@@ -78,6 +78,7 @@ Collect and accounts:
 
 Setup and tools:
   help                  the help pages: roles, writes, JSON, errors, bridge
+  config                the configuration file
   demo                  a fictional trial database, to try Visum without an account
   backup                a consistent copy of the database, with rotation
   connection            sign in to the owner's account when needed (sign-in code)
@@ -94,7 +95,7 @@ Setup and tools:
   report                reports to the owner on what was sent automatically
 $ visum nope
 [exit 2]
-visum: error: argument <object> [verb]: invalid choice: 'nope' (choose from agenda, approval, attachment, auto, backup, brief, candidates, case, channel, checkpoint, client-key, collect, collection, connection, context, delivery, demo, exchanges, follow, group, health, help, learning, link, log, mail, mandate, mcp, message, mode, note, person, phase, preflight, proposal, propose, react, reading, register, repo, report, review, route, routing, rule, search, send, serve, setting, space, state, style, to-handle, topic, wakeup, watch, welcome)
+visum: error: argument <object> [verb]: invalid choice: 'nope' (choose from agenda, approval, attachment, auto, backup, brief, candidates, case, channel, checkpoint, client-key, collect, collection, config, connection, context, delivery, demo, exchanges, follow, group, health, help, learning, link, log, mail, mandate, mcp, message, mode, note, person, phase, preflight, proposal, propose, react, reading, register, repo, report, review, route, routing, rule, search, send, serve, setting, space, state, style, to-handle, topic, wakeup, watch, welcome)
   fix: `visum --help`, `visum <object> <verb> --help`
 $ visum --nope
 [exit 2]
@@ -110,7 +111,7 @@ $ visum --json nope
   "exit": 2,
   "family": "usage",
   "message": "Invalid arguments or command.",
-  "reason": "argument <object> [verb]: invalid choice: 'nope' (choose from agenda, approval, attachment, auto, backup, brief, candidates, case, channel, checkpoint, client-key, collect, collection, connection, context, delivery, demo, exchanges, follow, group, health, help, learning, link, log, mail, mandate, mcp, message, mode, note, person, phase, preflight, proposal, propose, react, reading, register, repo, report, review, route, routing, rule, search, send, serve, setting, space, state, style, to-handle, topic, wakeup, watch, welcome)",
+  "reason": "argument <object> [verb]: invalid choice: 'nope' (choose from agenda, approval, attachment, auto, backup, brief, candidates, case, channel, checkpoint, client-key, collect, collection, config, connection, context, delivery, demo, exchanges, follow, group, health, help, learning, link, log, mail, mandate, mcp, message, mode, note, person, phase, preflight, proposal, propose, react, reading, register, repo, report, review, route, routing, rule, search, send, serve, setting, space, state, style, to-handle, topic, wakeup, watch, welcome)",
   "fix": "`visum --help`, `visum <object> <verb> --help`"
  }
 }
@@ -1471,6 +1472,52 @@ latest passes, cursors, hot chats, reactive channels, open wake-ups
 options:
   -h, --help            show this help message and exit
   --passes PASSES       number of recent collection passes to list
+$ visum config --help
+[exit 0]
+usage: visum config [-h] <verb> ...
+
+the configuration file
+
+positional arguments:
+  <verb>
+  migrate               rename the former French sections, keys and values of the configuration file
+                        (dry run unless --write)
+
+options:
+  -h, --help            show this help message and exit
+$ visum config
+[exit 2]
+visum: error: the following arguments are required: verb (choose from migrate)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum config nope
+[exit 2]
+visum: error: the following arguments are required: verb (choose from migrate)
+  fix: `visum --help`, `visum <object> <verb> --help`
+$ visum --json config nope
+[exit 2]
+{
+ "ok": false,
+ "command": "config",
+ "error": {
+  "code": "usage",
+  "exit": 2,
+  "family": "usage",
+  "message": "Invalid arguments or command.",
+  "reason": "the following arguments are required: verb (choose from migrate)",
+  "fix": "`visum --help`, `visum <object> <verb> --help`"
+ }
+}
+$ visum config migrate --help
+[exit 0]
+usage: visum config migrate [-h] [--write]
+
+rename the former French sections, keys and values of the configuration file (dry run unless
+--write)
+
+options:
+  -h, --help            show this help message and exit
+  --write               write the file, after a backup copy next to it (default: show the changes
+                        only)
 $ visum connection --help
 [exit 0]
 usage: visum connection [-h] [--state] [--settings] [--import-files] [--space SPACE]
@@ -2029,7 +2076,7 @@ rule); read-only
 options:
   -h, --help                                  show this help message and exit
   --limit LIMIT                               maximum number of signals (default: 5, config key
-                                              `plafond` in section [apprentissage]; 0 = all)
+                                              `cap` in section [learning]; 0 = all)
   --window WINDOW                             sliding window in days (default: 30)
   --family {trust,card,style,topic,case,mandate,rule}
                                               filter on one family
@@ -3889,7 +3936,7 @@ code repositories, and the agents that work on them
 positional arguments:
   <verb>
   complete              fill repositories from live sources (the router's directory, git folders
-                        listed in `[routage] dossiers` of `assistant.ini`) without guessing
+                        listed in `[routing] folders` of `assistant.ini`) without guessing
   list                  repositories, their routing status, machines and agents
   qualify               set a machine and/or an agent of a repository (stated_by_owner requires an
                         approval)
@@ -3928,8 +3975,8 @@ $ visum repo complete --help
 [exit 0]
 usage: visum repo complete [-h] [--dry-run]
 
-fill repositories from live sources (the router's directory, git folders listed in `[routage]
-dossiers` of `assistant.ini`) without guessing
+fill repositories from live sources (the router's directory, git folders listed in `[routing]
+folders` of `assistant.ini`) without guessing
 
 options:
   -h, --help            show this help message and exit
