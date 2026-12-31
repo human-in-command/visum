@@ -45,14 +45,15 @@ function Resolve-VisumDbPath {
     }
     $conf = if ($env:ASSISTANT_CONF) { $env:ASSISTANT_CONF } else { Join-Path $env:APPDATA 'assistant\assistant.ini' }
     if (Test-Path -LiteralPath $conf) {
+        # [base] chemin too: the file of an installation being upgraded is not converted yet.
         $inBase = $false
         foreach ($line in (Get-Content -LiteralPath $conf -ErrorAction SilentlyContinue)) {
             $trimmed = $line.Trim()
             if ($trimmed -match '^\[(.+)\]$') {
-                $inBase = ($Matches[1].Trim() -eq 'base')
+                $inBase = ($Matches[1].Trim() -in @('database', 'base'))
                 continue
             }
-            if ($inBase -and $trimmed -match '^chemin\s*=\s*(.+)$') {
+            if ($inBase -and $trimmed -match '^(?:path|chemin)\s*=\s*(.+)$') {
                 $p = $Matches[1].Trim()
                 if ($p.StartsWith('~/') -or $p.StartsWith('~\')) {
                     return (Join-Path $env:USERPROFILE $p.Substring(2))
@@ -385,6 +386,16 @@ function Invoke-VisumInstall {
         Write-Host ''
         Write-Host "Installed $finalVer to $target."
         Write-Host ''
+
+        # Dry run only: the owner decides when the configuration file is rewritten.
+        $migration = Invoke-VisumNative -Exe $target -ExeArgs @('config', 'migrate')
+        if ($migration.ExitCode -ne 0 -or $migration.Output -match 'config migrate --write') {
+            if ($migration.Output) { Write-Host $migration.Output }
+            Write-Host ''
+            Write-Host 'Your configuration file uses former names, and Visum refuses it until it is converted. Run:'
+            Write-Host "  & '$target' config migrate --write"
+            return
+        }
         Write-Host 'Next: open a new terminal, then tell your AI agent:'
         Write-Host '  "Visum is installed. Run `visum welcome` and help me set it up."'
         Write-Host 'Or look around with invented data:'

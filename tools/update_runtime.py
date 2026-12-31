@@ -16,7 +16,8 @@ A runtime checkout is the clone the `visum` launcher and the schedulers run from
    with success, neutral or skipped, at least one success, and no failing or pending commit status (non-code checks
    such as `deploy` are ignored by default; override with `--ignore-check`);
 6. `visum backup`, then keep collection passes out (new ones wait, running ones finish, `--wait` seconds at most), then
-   `git merge --ff-only <target>`, then `visum state` (pending schema migrations apply);
+   `git merge --ff-only <target>`, then `visum config migrate` as a dry run (a file with former names stops here, the
+   owner converts it), then `visum state` (pending schema migrations apply);
 7. report the old and the new revision.
 
 --dry-run fetches and reads CI, then says what it would do: no backup, no move, no migration.
@@ -33,7 +34,7 @@ unchanged). It keeps the same discipline: nothing is replaced unless every check
    malformed line or a mismatch refuses the update); with --main, build it instead (`go build -trimpath ./cmd/visum`);
 4. `visum backup` with the installed binary, keep collection passes out when a runtime checkout holds the lock files
    (`--wait`), stage the new binary (mode 0755) next to the installed one, keep the old one as `<name>.previous`,
-   swap with one atomic `os.replace`, then `visum state` (pending schema migrations apply).
+   swap with one atomic `os.replace`, then the same `visum config migrate` dry run and `visum state`.
 
 --dry-run in binary mode reads CI and describes every step; it downloads, builds and writes nothing.
 The default install path is `~/.local/bin/visum` (Linux, macOS) or `%LOCALAPPDATA%\\visum\\visum.exe` (Windows).
@@ -267,7 +268,8 @@ def binary_plan(source, target, artifact, install_path, installed, wait, locked=
     steps.append(f"would stage the new binary (mode 0755) next to {install_path}")
     if installed:
         steps.append(f"would keep the installed binary as {install_path}.previous")
-    steps += [f"would swap it in atomically (os.replace) at {install_path}", "would run: visum state"]
+    steps += [f"would swap it in atomically (os.replace) at {install_path}",
+              "would run: visum config migrate (dry run)", "would run: visum state"]
     return steps
 
 
@@ -307,6 +309,14 @@ def report_text(report):
 
 class StepFailed(Exception):
     pass
+
+
+def require_converted_config(visum, cwd):
+    """Dry run only: `visum state` refuses a file with former names, and converting it is the owner's call."""
+    out = must(visum + ["config", "migrate"], cwd) or ""
+    if "config migrate --write" in out:
+        raise StepFailed("the configuration file uses former names: run `visum config migrate --write`, "
+                         f"then `visum state`\n{out.strip()}")
 
 
 def run(cmd, cwd, env=None):
@@ -409,7 +419,7 @@ def update(args, report):
         or default_install_path(platform.system(), str(Path.home()), os.environ.get("LOCALAPPDATA"))]
     if args.dry_run:
         report["steps"] += ["would run: visum backup", f"would run: git merge --ff-only {target[:12]}",
-                            "would run: visum state"]
+                            "would run: visum config migrate (dry run)", "would run: visum state"]
         report.update(outcome="would update")
         return 0
     must(visum + ["backup"], root)
@@ -419,6 +429,7 @@ def update(args, report):
         report.update(new=describe(root, git(root, "rev-parse", "HEAD")))
         report["steps"].append("fast-forwarded")
         try:
+            require_converted_config(visum, root)
             must(visum + ["state"], root)
         except StepFailed as e:
             raise StepFailed(f"{e} (the code moved; to go back, restore the backup taken above together with "
@@ -562,6 +573,7 @@ def update_binary(args, report):
                 kept = stage_and_swap(candidate, install)
                 swapped = True
                 report["steps"].append(f"swapped atomically at {install}")
+                require_converted_config(visum, checkout)
                 must(visum + ["state"], checkout)
         except StepFailed as e:
             raise StepFailed(f"{e} ({rollback_hint(swapped, backed_up, install, kept)})") from e

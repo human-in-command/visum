@@ -27,7 +27,7 @@ python3 tools/update_runtime.py --binary --tag vX.Y.Z [--install-path PATH]
 python3 tools/update_runtime.py --binary --main      # build ./cmd/visum from a clean checkout already at origin/main
 ```
 
-CI must be green on the exact commit (`gh api`); the platform's artifact (`visum-linux-x86_64`, `visum-linux-arm64`, `visum-macos-arm64`, `visum-macos-x86_64`, `visum-windows-x86_64.exe`) is downloaded with `SHA256SUMS.txt` and its SHA-256 is checked strictly (a missing entry, a malformed line or a mismatch refuses the update before anything is replaced). Then `visum backup` (installed binary), collection passes kept out when a runtime checkout holds the lock files, the new binary staged next to the old one (mode `0755`), the old one kept as `<name>.previous`, one atomic replace, and `visum state`. A failure after the backup or the swap says how to go back. Exit status: `0` updated or nothing to do, `1` refused, `2` a step failed. As with any scheduler, a scheduled update job is enabled only after the owner confirms.
+CI must be green on the exact commit (`gh api`); the platform's artifact (`visum-linux-x86_64`, `visum-linux-arm64`, `visum-macos-arm64`, `visum-macos-x86_64`, `visum-windows-x86_64.exe`) is downloaded with `SHA256SUMS.txt` and its SHA-256 is checked strictly (a missing entry, a malformed line or a mismatch refuses the update before anything is replaced). Then `visum backup` (installed binary), collection passes kept out when a runtime checkout holds the lock files, the new binary staged next to the old one (mode `0755`), the old one kept as `<name>.previous`, one atomic replace, a `visum config migrate` dry run (a configuration file with former names stops here: the owner converts it), and `visum state`. A failure after the backup or the swap says how to go back. Exit status: `0` updated or nothing to do, `1` refused, `2` a step failed. As with any scheduler, a scheduled update job is enabled only after the owner confirms.
 
 ## Backups and Upgrades
 
@@ -36,7 +36,7 @@ CI must be green on the exact commit (`gh api`); the platform's artifact (`visum
   1. Read the [GitHub Releases](https://github.com/human-in-command/visum/releases) notes from your installed version up, checking for CLI or config changes.
   2. Run `visum backup` (`tools/update_runtime.py --binary` does steps 2 to 4 itself, only on a CI-green commit).
   3. Replace the binary (verify `SHA256SUMS.txt`) or pull the Docker image.
-  4. Run `visum state` — pending schema migrations in `internal/store/` apply once automatically on first open.
+  4. Coming from 1.x, convert the configuration file first: `visum config migrate`, then `--write`. Run `visum state` — pending schema migrations in `internal/store/` apply once automatically on first open.
   5. If scheduler unit templates changed, re-run the platform installer (`sh deploy/linux-systemd/installer.sh`, etc.) and reload.
 
 ## Rules for Agents
