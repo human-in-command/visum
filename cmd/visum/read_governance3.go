@@ -36,12 +36,13 @@ func proposalListVerb(native nativeRead, v *leafValues, internal string, wantJSO
 	stdout, stderr io.Writer) int {
 	sink := &warnSink{}
 	result, err := native.db.ProposalList(context.Background(), store.ProposalListOptions{
-		State:     v.choice("etat"), //nolint:misspell // internal dest name
-		MessageID: int64OptPtr(v, "message"),
-		All:       v.flag("toutes"),     //nolint:misspell // internal dest name
-		Limit:     v.limitPtr("limite"), //nolint:misspell // internal dest name
-		Location:  native.rt.loc,
-		Warn:      sink.add,
+		State:      v.choice("etat"), //nolint:misspell // internal dest name
+		MessageID:  int64OptPtr(v, "message"),
+		All:        v.flag("toutes"),     //nolint:misspell // internal dest name
+		Limit:      v.limitPtr("limite"), //nolint:misspell // internal dest name
+		Location:   native.rt.loc,
+		Translator: native.rt.tr,
+		Warn:       sink.add,
 	})
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)

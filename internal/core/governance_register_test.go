@@ -1,7 +1,6 @@
 package core
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -52,12 +51,28 @@ func TestDraftReplyNote(t *testing.T) {
 		t.Fatal("nothing written after that draft")
 	}
 	loc := parisZone(t)
-	note := DraftAnnotationNote(5, "chat_1a1", latest, loc)
-	if !strings.Contains(note, "draft 5 is older than the last answer (owner, 2026-01-01T12:00+01:00)") {
-		t.Fatalf("the single-chat note, owner named in English and hour local: %s", note)
+	assistant := DraftReply{By: "assistant", At: latest.At}
+	owner := KeyCaller{}
+	cases := []struct {
+		language string
+		channel  string
+		reply    DraftReply
+		caller   KeyCaller
+		want     string
+	}{
+		{"en", "chat_1a1", latest, owner, "draft 5 is older than the last answer (owner, 2026-01-01T12:00+01:00). To put it away: `visum proposal drop 5`"},
+		{"en", "chat_groupe", assistant, owner, "someone answered for the owner in this group after draft 5 (assistant, 2026-01-01T12:00+01:00). If it is no longer wanted: `visum proposal drop 5`"},
+		{"fr", "chat_1a1", latest, owner, "le brouillon 5 est plus ancien que la dernière réponse (titulaire, 2026-01-01T12:00+01:00). Pour le ranger : `visum proposal drop 5`"},
+		{"fr", "chat_1a1", assistant, owner, "le brouillon 5 est plus ancien que la dernière réponse (assistant, 2026-01-01T12:00+01:00). Pour le ranger : `visum proposal drop 5`"},
+		{"fr", "chat_groupe", latest, owner, "quelqu'un a répondu pour le titulaire dans ce groupe après le brouillon 5 (titulaire, 2026-01-01T12:00+01:00). S'il n'a plus lieu d'être : `visum proposal drop 5`"},
+		{"fr", "canal_equipe", assistant, owner, "quelqu'un a répondu pour le titulaire dans ce groupe après le brouillon 5 (assistant, 2026-01-01T12:00+01:00). S'il n'a plus lieu d'être : `visum proposal drop 5`"},
+		{"fr", "chat_1a1", latest, KeyCaller{ID: 2, Role: RoleReader}, "le brouillon 5 est plus ancien que la dernière réponse (titulaire, 2026-01-01T12:00+01:00). Le titulaire, ou la clé qui l'a créé, peut le ranger : cette clé ne le peut pas"},
 	}
-	group := DraftAnnotationNote(5, "chat_groupe", latest, loc)
-	if !strings.Contains(group, "someone answered for the owner in this group after draft 5") {
-		t.Fatalf("the group note concludes nothing: %s", group)
+	for _, tc := range cases {
+		tr := mustTranslator(t, tc.language)
+		got := DraftAnnotationNote(5, tc.channel, tc.reply, loc, 1, tc.caller, tr)
+		if got != tc.want {
+			t.Errorf("%s, %s, %s: got %q, want %q", tc.language, tc.channel, tc.reply.By, got, tc.want)
+		}
 	}
 }
