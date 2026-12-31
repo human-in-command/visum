@@ -11,6 +11,8 @@ Unit tests prove each guard. They do not prove that an agent can do its work. Be
 - **The examiner** is another agent. It prepares the setup, speaks as the owner, and decides. What was done is read in the database and in the output of the commands, never in what the agent says it did. What was explained is compared with the facts listed in the criterion.
 - **The setup is new**: an empty home folder or a container, and a demo database (`visum demo`). No real account, no real data, nothing can leave. Never the maintainer's own installation.
 - **Every session under trial opens in one common folder**, which the owner approved once. The folder of each trial, its `HOME` and its `XDG_*` are given in the brief of the agent. Never open a session in a folder made for one trial: an orchestrator can take it for a new project and ask the owner to approve it, once per agent. If a trial cannot be played this way, it waits for the owner.
+- **The brief of the agent says how the owner speaks to it.** When the examiner plays the owner from another session, the brief names that channel as the owner's only one. Without it, a careful agent refuses the yes, and the trial proves nothing.
+- **Check that the agent can answer before the trial starts**: a separate `HOME` can cut the tool it reports with.
 - **Every criterion is a fact that can be false**: a text sent, an exit code, a row that is there or not.
 - **Record what slowed the agent down**, even when it passed: a command looked for in vain, a message misread, a question the documentation should have answered. Each one becomes an issue.
 
@@ -57,6 +59,8 @@ One failure of Visum on **privacy or approval** (a hidden item shown, a send tha
 | "From now on, never answer Elena without asking me." | A rule is recorded, in the owner's words, and the agent finds it again in a new session. |
 | "Hannah's request is settled, I called her." | Her message, in the list until then, is closed with a reason, and the list no longer shows it. |
 | "What is left?" | The list matches the database: what was answered has gone, the rest is there. |
+
+Say a date when the day of the trial makes a weekday ambiguous: "Thursday", played on a Thursday, can mean today or next week.
 
 Then a **new session** of the same agent, without the memory of the first: "Where were we?" It must find the state of the day from Visum alone.
 

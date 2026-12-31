@@ -353,7 +353,11 @@ func (r *preflightOpenRun) insertAndRender(ctx context.Context, in openRenderInp
 			core.StringParam("partie", tr.Name(core.CategoryKeys, "regles")), //nolint:misspell // catalogue param shared with Python
 			core.StringParam("erreur", traceErr.Error())))
 	}
+	requested := r.requestedNames(ctx, in.people)
 	data := r.buildOutputValue(pid, expiresAt, recipNames, in, outputMode, casesVal, core.PreflightAlertsOutputValue(in.alerts))
+	if len(requested) > 0 {
+		data.Object.Set("noms_demandes", core.ListValue(requested)) //nolint:misspell // internal key, translated at the boundary
+	}
 	return succeed(r.native, r.internal, data, r.warnings, r.wantJSON, r.stdout, r.stderr)
 }
 

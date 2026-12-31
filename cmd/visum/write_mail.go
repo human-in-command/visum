@@ -85,6 +85,7 @@ type mailWriteSummary struct {
 	subject         string
 	html            string
 	recipients      core.ResolvedRecipients
+	named           core.MailRecipients
 	domainAlerts    []core.DomainAlert
 	mode            core.SendMode
 	attachments     []core.InspectedAttachment
@@ -506,8 +507,12 @@ func (r *mailWriteRun) finalizeSummary(ctx context.Context, conn core.ConnectorR
 	if bigWarn := core.AttachmentsTotalWarning(sizes, tr); bigWarn != "" {
 		r.warnings = append(r.warnings, bigWarn)
 	}
+	named, err := namedRecipients(ctx, r.native.db, calc.MailRecipients)
+	if err != nil {
+		return mailWriteSummary{}, err
+	}
 	return mailWriteSummary{
-		operation: r.operation, draft: gateReq.Draft, dryRun: gateReq.DryRun, subject: subject, html: htmlBody,
+		named: named, operation: r.operation, draft: gateReq.Draft, dryRun: gateReq.DryRun, subject: subject, html: htmlBody,
 		recipients: calc, domainAlerts: core.DomainAlerts(calc.MailRecipients, ownerDomain), mode: mode,
 		attachments: attItems, inlineImages: inlItems, origAttachments: origFiles, origAttachErr: origWarn,
 		plannedCalls: planned, refusals: refusals, preflightRef: r.v.text("preflight"), movedShown: movedShown,
