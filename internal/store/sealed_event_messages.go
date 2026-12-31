@@ -19,6 +19,8 @@ func resetClosedEventMessagesOnConn(ctx context.Context, c *sql.Conn) error {
 		"CREATE TEMP TABLE IF NOT EXISTS visum_closed_event_stamp (data_version INTEGER, changes INTEGER)",
 		"DELETE FROM " + closedEventStampTable,
 		"DELETE FROM " + closedEventMessagesTable,
+		shownTitleDDL,
+		"DELETE FROM " + shownTitleTable,
 	} {
 		if _, err := c.ExecContext(ctx, stmt); err != nil {
 			return fmt.Errorf("reset the messages of closed events: %w", err)
@@ -52,6 +54,13 @@ func refreshClosedEventMessagesOnConn(ctx context.Context, c *sql.Conn) error {
 	if err := listClosedEventMessagesOnConn(ctx, c); err != nil {
 		return err
 	}
+	if sealable, err := canSeal(ctx, c); err != nil {
+		return err
+	} else if sealable {
+		if err := listShownTitlesOnConn(ctx, c); err != nil {
+			return err
+		}
+	}
 	if _, err := c.ExecContext(ctx,
 		"INSERT INTO "+closedEventStampTable+" SELECT ?, total_changes()+1", version); err != nil {
 		return fmt.Errorf("keep the messages of closed events: %w", err)
@@ -60,13 +69,8 @@ func refreshClosedEventMessagesOnConn(ctx context.Context, c *sql.Conn) error {
 }
 
 func listClosedEventMessagesOnConn(ctx context.Context, c *sql.Conn) error {
-	var sealable int
-	if err := c.QueryRowContext(ctx,
-		"SELECT COUNT(*) FROM pragma_table_info('personne','main') WHERE name='scelle_le'").Scan(&sealable); err != nil {
-		return fmt.Errorf("check that persons can be sealed: %w", err)
-	}
-	if sealable == 0 {
-		return nil
+	if sealable, err := canSeal(ctx, c); err != nil || !sealable {
+		return err
 	}
 	seal, err := agendaSealOnConn(ctx, c)
 	if err != nil || seal == nil {
@@ -87,6 +91,15 @@ func listClosedEventMessagesOnConn(ctx context.Context, c *sql.Conn) error {
 		return fmt.Errorf("list the messages of closed events: %w", err)
 	}
 	return nil
+}
+
+func canSeal(ctx context.Context, c *sql.Conn) (bool, error) {
+	var found bool
+	if err := c.QueryRowContext(ctx,
+		"SELECT COUNT(*) FROM pragma_table_info('personne','main') WHERE name='scelle_le'").Scan(&found); err != nil {
+		return false, fmt.Errorf("check that persons can be sealed: %w", err)
+	}
+	return found, nil
 }
 
 func closedEventMessagesOnConn(ctx context.Context, c *sql.Conn) (map[int64]bool, error) {

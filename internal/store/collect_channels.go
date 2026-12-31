@@ -127,24 +127,24 @@ func (b *ingestBatch) upsertChannelRow(ctx context.Context, c *sql.Conn, ref str
 func (b *ingestBatch) lookupChannelOnConn(ctx context.Context, c *sql.Conn, ref string) (map[string]any, error) {
 	if b.accountID == nil {
 		return oneRow(ctx, c,
-			"SELECT id, type, titre FROM canal WHERE systeme=? AND ref_externe=? ORDER BY id LIMIT 1",
+			"SELECT id, type, titre FROM "+b.db.storedChannels()+" WHERE systeme=? AND ref_externe=? ORDER BY id LIMIT 1",
 			b.system, ref)
 	}
 	row, err := oneRow(ctx, c,
-		"SELECT id, type, titre FROM canal WHERE systeme=? AND compte_id=? AND ref_externe=?",
+		"SELECT id, type, titre FROM "+b.db.storedChannels()+" WHERE systeme=? AND compte_id=? AND ref_externe=?",
 		b.system, *b.accountID, ref)
 	if err != nil || row != nil {
 		return row, err
 	}
 	row, err = oneRow(ctx, c,
-		"SELECT id, type, titre FROM canal WHERE systeme=? AND compte_id IS NULL AND ref_externe=?",
+		"SELECT id, type, titre FROM "+b.db.storedChannels()+" WHERE systeme=? AND compte_id IS NULL AND ref_externe=?",
 		b.system, ref)
 	if err != nil || row == nil {
 		return row, err
 	}
 	tool := core.ToolFor(b.system, rowString(row, "type"))
 	if _, err := c.ExecContext(ctx,
-		"UPDATE canal SET compte_id=?, espace_id=COALESCE(espace_id, ?), outil=COALESCE(outil, ?) WHERE id=?",
+		"UPDATE main.canal SET compte_id=?, espace_id=COALESCE(espace_id, ?), outil=COALESCE(outil, ?) WHERE id=?",
 		*b.accountID, int64PtrOrNil(b.spaceID), tool, mustInt(row, "id")); err != nil {
 		return nil, fmt.Errorf("attach account to channel: %w", err)
 	}

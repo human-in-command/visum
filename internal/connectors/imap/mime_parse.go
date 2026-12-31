@@ -29,14 +29,13 @@ var publicDomains = map[string]bool{
 }
 
 var (
-	reScriptBlock   = regexp.MustCompile(`(?is)<script\b[^>]*>.*?</script>`)
-	reStyleBlock    = regexp.MustCompile(`(?is)<style\b[^>]*>.*?</style>`)
-	reBRTag         = regexp.MustCompile(`(?i)<br\s*/?>`)
-	reBlockEndTag   = regexp.MustCompile(`(?i)</(?:p|div|li|tr|h[1-6])>`)
-	reImgAlt        = regexp.MustCompile(`(?is)<img\b[^>]*?\balt\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>`)
-	reAnyTag        = regexp.MustCompile(`<[^>]+>`)
-	reBlankRuns     = regexp.MustCompile(`\n{3,}`)
-	reSubjectPrefix = regexp.MustCompile(`(?i)^\s*(?:(?:re|fwd|fw|tr|aw|sv)\s*:\s*)+`)
+	reScriptBlock = regexp.MustCompile(`(?is)<script\b[^>]*>.*?</script>`)
+	reStyleBlock  = regexp.MustCompile(`(?is)<style\b[^>]*>.*?</style>`)
+	reBRTag       = regexp.MustCompile(`(?i)<br\s*/?>`)
+	reBlockEndTag = regexp.MustCompile(`(?i)</(?:p|div|li|tr|h[1-6])>`)
+	reImgAlt      = regexp.MustCompile(`(?is)<img\b[^>]*?\balt\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>`)
+	reAnyTag      = regexp.MustCompile(`<[^>]+>`)
+	reBlankRuns   = regexp.MustCompile(`\n{3,}`)
 )
 
 func InternalDomain(address string) string {
@@ -76,8 +75,7 @@ func HTMLToText(source string) string {
 }
 
 func NormalizeSubject(subject string) string {
-	stripped := reSubjectPrefix.ReplaceAllString(subject, "")
-	return strings.Join(strings.Fields(strings.ToLower(stripped)), " ")
+	return core.NormalizeSubject(subject)
 }
 
 func ThreadRef(headers mail.Header, subject string) string {

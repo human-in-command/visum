@@ -199,13 +199,10 @@ func shownInterlocutors(interlocutors []core.SendInterlocutor) []ModeShowInterlo
 	return shown
 }
 
-// A key with a reach is refused, as unknown, a sealed conversation or person and a topic no message
-// in reach carries (#911).
+// A sealed conversation is unknown to everyone; a key with a reach is also refused a sealed person and a
+// topic no message in reach carries (#911).
 func (d *DB) requireModeShowTargetsOnConn(ctx context.Context, c *sql.Conn, opts ModeShowOptions,
 	channel, person, topic map[string]any) error {
-	if d.reach == nil {
-		return nil
-	}
 	if channel != nil {
 		sealed, err := oneRow(ctx, c, "SELECT id FROM canal WHERE id=? AND "+sealedChannelCondition("canal"),
 			mustInt(channel, "id"))
@@ -215,6 +212,9 @@ func (d *DB) requireModeShowTargetsOnConn(ctx context.Context, c *sql.Conn, opts
 		if sealed != nil {
 			return &GovernanceEntityError{Kind: "channel", Ref: *opts.Channel}
 		}
+	}
+	if d.reach == nil {
+		return nil
 	}
 	if person != nil {
 		known, err := oneRow(ctx, c, "SELECT id FROM personne WHERE id=? AND "+d.reachPersonCondition("personne"),

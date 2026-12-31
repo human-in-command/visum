@@ -113,7 +113,11 @@ func (d *DB) updateOnConn(ctx context.Context, c *sql.Conn, table string, lineID
 	if err := checkIdentifier(table); err != nil {
 		return nil, err
 	}
-	before, err := oneRow(ctx, c, fmt.Sprintf("SELECT * FROM %s WHERE id=?", table), lineID)
+	source := table
+	if table == "canal" {
+		source = d.storedChannels()
+	}
+	before, err := oneRow(ctx, c, fmt.Sprintf("SELECT * FROM %s WHERE id=?", source), lineID)
 	if err != nil {
 		return nil, err
 	}

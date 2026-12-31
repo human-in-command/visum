@@ -161,7 +161,7 @@ func ReachShadowedTables() []string {
 }
 
 func reachInstallStatements(r *core.Reach) []string {
-	stmts := []string{}
+	stmts := []string{shownTitleDDL}
 	for _, set := range []struct {
 		table string
 		ids   map[int64]bool
@@ -320,7 +320,7 @@ func quotedNames(names []string) string {
 // Under a reach the view would refuse a write, so it names `main.<table>`: only for a row the caller has just
 // read through the cut, or one whose parent requireInReachOnConn checked.
 func (d *DB) writeTarget(table string) string {
-	if d.reach == nil {
+	if d.reach == nil && table != "canal" {
 		return table
 	}
 	return "main." + table
@@ -409,7 +409,10 @@ func reachParentsOf(table string, values []Field) ([]reachParent, error) {
 
 // Under a reach, `main.<table>` only once every parent the new row names is checked inside the reach.
 func (d *DB) reachInsertTargetOnConn(ctx context.Context, c *sql.Conn, table string, values []Field) (string, error) {
-	if _, ok := reachInsertParents[table]; d.reach == nil || !ok {
+	if d.reach == nil {
+		return d.writeTarget(table), nil
+	}
+	if _, ok := reachInsertParents[table]; !ok {
 		return table, nil
 	}
 	parents, err := reachParentsOf(table, values)

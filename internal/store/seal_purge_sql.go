@@ -159,8 +159,8 @@ func purgeSteps() []purgeStep {
 	steps = append(steps, purgeDerivedCaseSteps()...)
 	steps = append(steps, purgeStep{
 		count:    func(c *core.SealPurgeCounts) *int64 { return &c.ConversationTitles },
-		countSQL: "SELECT COUNT(*) FROM canal WHERE id IN " + purgedChannels + " AND titre IS NOT NULL",
-		apply:    []string{"UPDATE canal SET titre=NULL WHERE id IN " + purgedChannels + " AND titre IS NOT NULL"},
+		countSQL: "SELECT COUNT(*) FROM main.canal WHERE id IN " + purgedChannels + " AND titre IS NOT NULL",
+		apply:    []string{"UPDATE main.canal SET titre=NULL WHERE id IN " + purgedChannels + " AND titre IS NOT NULL"},
 	})
 	return steps
 }
