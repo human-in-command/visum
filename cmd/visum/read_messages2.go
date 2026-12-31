@@ -361,9 +361,9 @@ func replyHistoryValue(history store.SendHistory) core.Value {
 			fld("texte", core.StringValue(entry.TextPreview)),           //nolint:misspell // internal key, translated at the boundary
 			fld("jugement_auto", nullableTextValue(entry.AutoJudgment)), //nolint:misspell // internal key, translated at the boundary
 			fld("action", core.StringValue(entry.Action)),
-			fld("etat", core.StringValue(entry.State)),                       //nolint:misspell // internal key, translated at the boundary
-			fld("reponse_titulaire", nullableTextValue(entry.OwnerResponse)), //nolint:misspell // internal key, translated at the boundary
-			fld("verdict", nullableTextValue(entry.Verdict)),                 //nolint:misspell // internal key, translated at the boundary
+			fld("etat", core.StringValue(entry.State)),                                    //nolint:misspell // internal key, translated at the boundary
+			fld("reponse_titulaire", nullableTextValue(storedState(entry.OwnerResponse))), //nolint:misspell // internal key, translated at the boundary
+			fld("verdict", nullableTextValue(entry.Verdict)),                              //nolint:misspell // internal key, translated at the boundary
 		)
 	}
 	sends := make([]core.Value, len(history.Sends))
