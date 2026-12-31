@@ -62,6 +62,16 @@ visum connection --state --connector bluesky
 
 La connexion passe par `com.atproto.server.createSession` sur `BLUESKY_PDS_URL`. Si le `didDoc` retourné déclare un service `#atproto_pds`, les appels suivants suivent cette URL PDS ; les appels chat XRPC sont routés avec l'en-tête `Atproto-Proxy: did:web:api.bsky.chat#bsky_chat`.
 
+### Première collecte
+
+Les chats sont lus par `visum collect --teams` : l'option garde son nom historique et vaut pour tous les connecteurs de chat. `visum collect` seul lit le mail et l'agenda, que ce connecteur n'a pas, et dit que rien n'a été lu. Convenez avec le titulaire jusqu'où remonter dans l'historique, puis lancez :
+
+```bash
+visum collect --teams --account bsky-perso
+```
+
+La passe de chat planifiée du [guide d'installation](INSTALLER.md) lance la même commande chaque minute.
+
 ## Comportement réseau social (`SocialNetwork: true`)
 
 Bluesky déclare `SocialNetwork: true` (`channel_kind: "social_network"`). Les premiers contacts d'inconnus sur Bluesky attendent le point de contrôle au lieu de réveiller immédiatement l'agent.

@@ -64,6 +64,16 @@ visum person identity-add <person> --phone +33639980102
 
 Les expéditeurs dont l'identifiant ne se lit pas comme un numéro de téléphone (numéros courts, expéditeurs alphanumériques) gardent leur message sans identité téléphonique : aucune personne n'est créée ni rattachée au seul nom.
 
+### Première collecte
+
+Les chats sont lus par `visum collect --teams` : l'option garde son nom historique et vaut pour tous les connecteurs de chat. `visum collect` seul lit le mail et l'agenda, que ce connecteur n'a pas, et dit que rien n'a été lu. Convenez avec le titulaire jusqu'où remonter dans l'historique, puis lancez :
+
+```bash
+visum collect --teams --account sms-perso
+```
+
+La passe de chat planifiée du [guide d'installation](INSTALLER.md) lance la même commande chaque minute.
+
 ## Usage
 
 Pour un premier message 1-à-1, cibler explicitement le compte SMS avec `--account` :

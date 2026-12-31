@@ -96,6 +96,16 @@ Check the stored connection state (read-only, never prints secrets or tokens):
 visum connection --state --connector lark
 ```
 
+### First collection
+
+The chats are read by `visum collect --teams`: the option keeps its historical name and covers every chat connector. `visum collect` alone reads mail and calendars, which this connector does not have, and says that nothing was read. Agree with the owner how far back to look in the history, then run:
+
+```bash
+visum collect --teams --account lark-work
+```
+
+The scheduled chat pass of the [install guide](INSTALL.md) runs the same command every minute.
+
 ## Write safety and opening direct send
 
 Direct sending is **closed by default**. When closed, `visum send` refuses with zero HTTP calls until the owner enables direct sending.

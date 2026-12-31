@@ -140,7 +140,8 @@ func checkWatchStartup(ctx context.Context, native nativeRead) error {
 
 func (w *watchLoop) pass(teams bool) *collectCall {
 	return &collectCall{native: w.native, v: w.v, internal: w.internal, capture: &collectCapture{},
-		teams: teams, force: w.v.flag("force"), dryRun: w.v.flag("a_sec")} //nolint:misspell // internal dest name
+		teams: teams, force: w.v.flag("force"), dryRun: w.v.flag("a_sec"), //nolint:misspell // internal dest name
+		chatsCovered: w.withTeams}
 }
 
 func (w *watchLoop) run(ctx context.Context) {

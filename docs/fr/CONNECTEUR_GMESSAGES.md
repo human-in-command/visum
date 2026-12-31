@@ -97,6 +97,16 @@ visum propose --person <person> --account gm-perso --text "Bonjour" --judgment n
 visum send --proposal ID --preflight PF-N
 ```
 
+### Première collecte
+
+Les chats sont lus par `visum collect --teams` : l'option garde son nom historique et vaut pour tous les connecteurs de chat. `visum collect` seul lit le mail et l'agenda, que ce connecteur n'a pas, et dit que rien n'a été lu. Convenez avec le titulaire jusqu'où remonter dans l'historique, puis lancez :
+
+```bash
+visum collect --teams --account gm-perso
+```
+
+La passe de chat planifiée du [guide d'installation](INSTALLER.md) lance la même commande chaque minute.
+
 ### 6. Rattrapage historique borné (optionnel)
 
 Pour importer l’historique SMS, MMS et RCS ancien dans Visum comme messages clos (lecture seule, reprenable, borné, aucun réveil) :

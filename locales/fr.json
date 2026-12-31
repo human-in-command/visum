@@ -2377,6 +2377,8 @@
   "msg.identites.sealed_unlink": "l'identité #{id} appartient à la personne scellée #{person} : la détacher lèverait le sceau sur elle. Levez d'abord le sceau avec l'accord du titulaire (`visum person unseal`).",
   "msg.services_collecte.no_chat_account": "aucun des comptes choisis n'a de chat à lire",
   "msg.services_collecte.purge_failed": "anciennes passes non retirées, la prochaine collecte réessaiera : {erreur}",
+  "msg.services_collecte.chats_only": "rien n'a été lu : les comptes choisis n'ont que des chats, lancez `{prog} collect --teams`",
+  "msg.services_collecte.chats_only_account": "compte {compte} non lu : il n'a que des chats, lancez `{prog} collect --teams --account {compte}`",
   "cmd.reglage lister": "réglages personnels : valeur, défaut et provenance de la valeur",
   "cmd.reglage poser": "change un réglage personnel, dès la prochaine passe",
   "cmd.reglage reinitialiser": "retire une valeur posée par `setting set` : retour à assistant.ini ou au défaut",

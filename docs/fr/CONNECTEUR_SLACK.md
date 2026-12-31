@@ -73,6 +73,16 @@ Vérifier l'état enregistré (lecture seule, n'affiche jamais le jeton ; aucun 
 visum connection --state --connector slack
 ```
 
+### Première collecte
+
+Les chats sont lus par `visum collect --teams` : l'option garde son nom historique et vaut pour tous les connecteurs de chat. `visum collect` seul lit le mail et l'agenda, que ce connecteur n'a pas, et dit que rien n'a été lu. Convenez avec le titulaire jusqu'où remonter dans l'historique, puis lancez :
+
+```bash
+visum collect --teams --account slack-pro
+```
+
+La passe de chat planifiée du [guide d'installation](INSTALLER.md) lance la même commande chaque minute.
+
 ## Sécurité d'envoi et ouverture de l'envoi direct
 
 L'envoi direct est **fermé par défaut** : le connecteur refuse tout envoi, sans aucun appel HTTP, tant que le titulaire ne pose pas `ENVOI=direct`.

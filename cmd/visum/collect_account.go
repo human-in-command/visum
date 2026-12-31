@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	"slices"
 	"strconv"
 	"time"
 
@@ -34,7 +35,7 @@ func (r *collectRun) passedAccounts() map[string]bool {
 
 func (r *collectRun) answer(ctx context.Context) int {
 	c := r.call
-	if len(r.plan.Targets) == 1 {
+	if !r.plan.SeveralAccounts() {
 		report, err := r.runTarget(ctx, r.plan.Targets[0], true)
 		if err != nil {
 			return c.appFailure(err)
@@ -70,12 +71,23 @@ func (r *collectRun) answer(ctx context.Context) int {
 // and the pass answers ok while one account at least was read.
 func (r *collectRun) runMany(ctx context.Context) core.Value {
 	perAccount := core.NewOrderedObject()
-	names := make([]core.Value, 0, len(r.plan.Targets))
+	names := []core.Value{}
 	failures := []core.Value{}
-	for i, target := range r.plan.Targets {
-		slug := target.Account.Slug
+	targets := r.plan.Targets
+	for _, account := range r.call.filteredAccounts() {
+		slug := account.Slug
+		if slices.Contains(r.plan.Unread, slug) {
+			names = append(names, core.StringValue(slug))
+			perAccount.Set(slug, core.ObjectValue(r.call.unreadEntry(account)))
+			continue
+		}
+		if len(targets) == 0 || targets[0].Account.Slug != slug {
+			continue
+		}
+		target := targets[0]
+		targets = targets[1:]
 		names = append(names, core.StringValue(slug))
-		report, err := r.runTarget(ctx, target, i == len(r.plan.Targets)-1)
+		report, err := r.runTarget(ctx, target, len(targets) == 0)
 		message := ""
 		if err != nil {
 			message = core.TruncateRunesPrefix(err.Error(), 250)
@@ -134,7 +146,7 @@ func (r *collectRun) runTarget(ctx context.Context, target core.PlanTarget, inde
 	} else {
 		report.Set("stats_connecteur", core.ObjectValue(stats.Statistics())) //nolint:misspell // internal key, translated at the boundary
 	}
-	if len(r.plan.Targets) == 1 {
+	if !r.plan.SeveralAccounts() {
 		line, lerr := r.noteThrottling(ctx, stats, hasStats)
 		if lerr != nil {
 			return core.OrderedObject{}, lerr
