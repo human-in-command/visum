@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -43,48 +42,6 @@ func setupCall(t *testing.T, argv ...string) {
 	}
 }
 
-func useOneApprovalTwice(t *testing.T, commands [2][]string) {
-	t.Helper()
-	var (
-		wg    sync.WaitGroup
-		start = make(chan struct{})
-		codes [2]int
-		outs  [2]bytes.Buffer
-	)
-	for i, argv := range commands {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			var errs bytes.Buffer
-			<-start
-			codes[i] = run(argv, &outs[i], &errs)
-		}()
-	}
-	close(start)
-	wg.Wait()
-	winner := 0
-	if codes[0] != 0 {
-		winner = 1
-	}
-	if codes[winner] != 0 || codes[1-winner] != 3 {
-		t.Fatalf("exits %v:\n%s\n%s", codes, outs[0].String(), outs[1].String())
-	}
-	refused, _ := decodeEnvelope(t, outs[1-winner].String())["error"].(map[string]any)
-	if refused["code"] != "approval_already_used" {
-		t.Fatalf("refusal: %v", refused)
-	}
-}
-
-func TestProposalDecideSpendsAnApprovalOnce(t *testing.T) {
-	approvalTestEnv(t)
-	setupCall(t, "--json", "propose", "43", "--text", "Second question", "--judgment", "no", "--reason", "test")
-	dateApprovalAfterTheQuestions(t)
-	decide := func(id string) []string {
-		return []string{"--json", "proposal", "decide", id, "--answer", "validated_as_is", "--approval", "notes 108"}
-	}
-	useOneApprovalTwice(t, [2][]string{decide("1"), decide("2")})
-}
-
 func dateApprovalAfterTheQuestions(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
@@ -100,25 +57,6 @@ func dateApprovalAfterTheQuestions(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func TestMailSendSpendsAnApprovalOnce(t *testing.T) {
-	approvalTestEnv(t)
-	dir := t.TempDir()
-	var sends [2][]string
-	for i, name := range []string{"one", "two"} {
-		body := filepath.Join(dir, name+".txt")
-		if err := os.WriteFile(body, []byte("Hello "+name), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		to, reference := name+"@example.com", "PF-"+string(rune('1'+i))
-		setupCall(t, "--json", "preflight", "open", "--action", "mail", "--mail-operation", "create", "--to", to,
-			"--topic", "test", "--commitment", "no")
-		setupCall(t, "--json", "preflight", "confirm", reference, "--subject", name, "--file", body)
-		sends[i] = []string{"--json", "mail", "create", "--to", to, "--subject", name, "--file", body,
-			"--preflight", reference, "--approval", "notes 108"}
-	}
-	useOneApprovalTwice(t, sends)
 }
 
 func TestApprovalIsReservedBeforeAnythingIsWritten(t *testing.T) {

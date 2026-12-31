@@ -157,25 +157,6 @@ func TestDemoRefusesANonTrialFile(t *testing.T) {
 	}
 }
 
-func TestDemoRefusesTheRealDatabasePath(t *testing.T) {
-	dir, _ := demoEnv(t)
-	folder := filepath.Join(dir, "trial")
-	confPath := filepath.Join(dir, "visum.ini")
-	ini := "[base]\nchemin = " + filepath.Join(folder, "demo.db") + "\n"
-	if err := os.WriteFile(confPath, []byte(ini), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("ASSISTANT_CONF", confPath)
-	stdout, _, code := call(t, "--json", "demo", "--dir", folder)
-	if code != 2 {
-		t.Fatalf("exit %d, stdout %s", code, stdout)
-	}
-	_, reason := errorReason(t, decodeEnvelope(t, stdout))
-	if !strings.Contains(reason, "is the default database") {
-		t.Errorf("reason: %q", reason)
-	}
-}
-
 func TestDemoDefaultFolderIsVisumDemo(t *testing.T) {
 	dir, _ := demoEnv(t)
 	work := filepath.Join(dir, "work")

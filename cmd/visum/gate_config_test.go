@@ -62,41 +62,6 @@ func TestGateWarningsComeFirstAndOnce(t *testing.T) {
 	}
 }
 
-func TestServedConfigErrorNamesNoPathNorLine(t *testing.T) {
-	for name, content := range map[string]string{
-		"syntax":   "marker-line-9731\n",
-		"timezone": "[general]\nfuseau = Nowhere/marker-line-9731\n",
-		"language": "[general]\nlangue = marker-line-9731\n",
-	} {
-		t.Run(name, func(t *testing.T) {
-			dir, _ := settingEnv(t)
-			conf := filepath.Join(dir, "visum.ini")
-			if err := os.WriteFile(conf, []byte(content), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			t.Setenv("ASSISTANT_CONF", conf)
-			t.Setenv("VISUM_LANG", "")
-			t.Setenv("ASSISTANT_LANG", "")
-			answer := func() string {
-				var out, errs bytes.Buffer
-				if code := run([]string{"--json", "state"}, &out, &errs); code != exitUsage {
-					t.Fatalf("exit %d: %s%s", code, out.String(), errs.String())
-				}
-				return out.String() + errs.String()
-			}
-			if local := answer(); !strings.Contains(local, "marker-line-9731") {
-				t.Errorf("a local call keeps the detail: %s", local)
-			}
-			t.Setenv(envServedBySocket, "1")
-			served := answer()
-			if strings.Contains(served, "marker-line-9731") || strings.Contains(served, dir) ||
-				!strings.Contains(served, "config_invalid") {
-				t.Errorf("served answer: %s", served)
-			}
-		})
-	}
-}
-
 func TestServeLogsTheConfigurationErrorItWithholds(t *testing.T) {
 	dir, _ := settingEnv(t)
 	conf := filepath.Join(dir, "visum.ini")

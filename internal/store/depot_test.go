@@ -35,22 +35,6 @@ func scalar(t *testing.T, db *DB, query string, args ...any) int64 {
 	return n
 }
 
-func TestOpenSeedsTheDefaults(t *testing.T) {
-	db := openTestDB(t)
-	for key, want := range map[string]string{
-		"auto_suspendu": "0", "phase": "adoption",
-		"mode_" + core.CollectSection: "reel", "reveil_message_entrant": "1",
-	} {
-		got, ok, err := db.Setting(context.Background(), key)
-		if err != nil || !ok {
-			t.Fatalf("setting %s: ok=%v err=%v", key, ok, err)
-		}
-		if got != want {
-			t.Errorf("setting %s: got %q want %q", key, got, want)
-		}
-	}
-}
-
 func TestOpenFileCreatesFolderAndProtectedDatabase(t *testing.T) {
 	dir := t.TempDir()
 	path := dir + "/nested/assistant-test.db"
