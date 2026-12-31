@@ -86,6 +86,24 @@ func TestWithDeclaredTopic(t *testing.T) {
 	}
 }
 
+func TestReplyUnderCalendarRules(t *testing.T) {
+	tr, err := NewTranslator("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ mode, aimed, want string }{
+		{SendAuto, SendNever, SendProposal},
+		{SendAuto, SendProposal, SendProposal},
+		{SendAuto, SendAuto, SendAuto},
+		{SendProposal, SendNever, SendProposal},
+		{SendNever, SendAuto, SendNever},
+	} {
+		if got := ReplyUnderCalendarRules(SendMode{Send: c.mode}, SendMode{Send: c.aimed}, tr); got.Send != c.want {
+			t.Errorf("mode %s under calendar rules %s: %s, want %s", c.mode, c.aimed, got.Send, c.want)
+		}
+	}
+}
+
 func TestAgendaContacts(t *testing.T) {
 	id := int64(7)
 	attendees := []AgendaAttendee{
@@ -94,7 +112,7 @@ func TestAgendaContacts(t *testing.T) {
 	if got, want := AgendaContacts(CalendarMeeting, attendees), [][]int64{{7}, nil}; !reflect.DeepEqual(got, want) {
 		t.Errorf("contacts %v, want %v", got, want)
 	}
-	if got := AgendaContacts(CalendarReply, attendees); got != nil {
-		t.Errorf("a reply goes to the organizer alone: %v", got)
+	if got, want := AgendaContacts(CalendarReply, attendees), [][]int64{{7}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("a reply goes to the organizer alone: %v, want %v", got, want)
 	}
 }

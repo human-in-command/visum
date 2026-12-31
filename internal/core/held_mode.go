@@ -30,7 +30,7 @@ func WithDeclaredTopic(mode SendMode, rules []SendRule, ctx SendContext, declare
 
 func AgendaContacts(operation string, attendees []AgendaAttendee) [][]int64 {
 	if operation == CalendarReply {
-		return nil
+		return [][]int64{AgendaModePIDs(attendees)}
 	}
 	var out [][]int64
 	for _, a := range attendees {

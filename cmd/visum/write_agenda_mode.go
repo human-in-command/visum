@@ -24,6 +24,9 @@ func heldByAttendees(ctx context.Context, native nativeRead, res store.Preflight
 	if j.operation == core.CalendarMeeting {
 		return meetingByInvitees(ctx, native, j)
 	}
+	if j.operation == core.CalendarReply {
+		return replyByOrganizer(ctx, native, res, j)
+	}
 	for _, pids := range j.contacts {
 		one, err := native.db.PreflightModeFor(ctx, j.channel, pids, j.topicID, j.msg,
 			core.PreflightActionAgenda, false, j.mark, j.now, native.rt.loc, tr)
@@ -38,6 +41,23 @@ func heldByAttendees(ctx context.Context, native nativeRead, res store.Preflight
 		res.CommitmentMandate = res.CommitmentMandate && held.CommitmentMandateID != nil
 		res.Mode = held
 	}
+	return res, nil
+}
+
+func replyByOrganizer(ctx context.Context, native nativeRead, res store.PreflightModeResult,
+	j agendaJudged) (store.PreflightModeResult, error) {
+	tr := native.rt.tr
+	aimed, err := native.db.CalendarRulesModeFor(ctx, j.channel, j.contacts[0], j.topicID, j.msg, j.mark, j.now,
+		native.rt.loc, tr)
+	if err != nil {
+		return res, err
+	}
+	mode := core.ReplyUnderCalendarRules(res.Mode,
+		core.CalendarModeFor(aimed.Mode, j.required, j.operation, j.event, tr), tr)
+	if mode.Send != res.Mode.Send {
+		res.MandateValue = core.NullValue()
+	}
+	res.Mode = mode
 	return res, nil
 }
 
