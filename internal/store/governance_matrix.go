@@ -297,13 +297,12 @@ func findGovernancePerson(ctx context.Context, c *sql.Conn, ref *string) (map[st
 			return nil, err
 		}
 		for _, row := range all {
-			if core.NormalizeName(rowString(row, "nom")) == n {
+			if n != "" && core.NormalizeName(rowString(row, "nom")) == n {
 				rows = append(rows, row)
 			}
 		}
 	}
-	if len(rows) == 0 {
-		n := core.NormalizeName(text)
+	if n := core.NormalizeName(text); len(rows) == 0 && n != "" {
 		rows, err = rowMap(ctx, c,
 			"SELECT p.* FROM personne p JOIN personne_alias a ON a.personne_id=p.id "+
 				"WHERE a.alias_normalise=? AND p.archive_le IS NULL GROUP BY p.id", n)
@@ -352,7 +351,7 @@ func findGovernanceTopic(ctx context.Context, c *sql.Conn, ref *string) (map[str
 			return nil, err
 		}
 		for _, row := range all {
-			if core.NormalizeName(rowString(row, "libelle")) == n {
+			if n != "" && core.NormalizeName(rowString(row, "libelle")) == n {
 				rows = append(rows, row)
 			}
 		}

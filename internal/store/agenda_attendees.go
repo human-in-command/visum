@@ -104,8 +104,9 @@ func (infos *agendaPeopleInfo) indexNames(ctx context.Context, c *sql.Conn) erro
 		return err
 	}
 	for _, row := range people {
-		key := core.NormalizeName(rowString(row, "nom"))
-		infos.nameIndex[key] = append(infos.nameIndex[key], mustInt(row, "id"))
+		if key := core.NormalizeName(rowString(row, "nom")); key != "" {
+			infos.nameIndex[key] = append(infos.nameIndex[key], mustInt(row, "id"))
+		}
 	}
 	aliases, err := rowMap(ctx, c,
 		"SELECT a.personne_id AS id, a.alias_normalise AS a FROM personne_alias a "+
@@ -116,7 +117,7 @@ func (infos *agendaPeopleInfo) indexNames(ctx context.Context, c *sql.Conn) erro
 	for _, row := range aliases {
 		id, _ := mapInt(row, "id")
 		key := rowString(row, "a")
-		if !containsInt64(infos.nameIndex[key], id) {
+		if key != "" && !containsInt64(infos.nameIndex[key], id) {
 			infos.nameIndex[key] = append(infos.nameIndex[key], id)
 		}
 	}

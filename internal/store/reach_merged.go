@@ -58,7 +58,7 @@ func reachMergedHiddenStatements() []string {
 		insert+"SELECT '"+elementAlias+"', a.id FROM chain "+
 		"JOIN main.fusion_personne f ON f.absorbe_id=chain.absorbe, "+
 		"json_each(f.deplacements,'$.alias_ajoutes') x JOIN main.personne_alias a ON a.personne_id=chain.garde "+
-		"AND a.alias_normalise=json_extract(x.value,'$.alias_normalise')")
+		"AND (a.alias_normalise=json_extract(x.value,'$.alias_normalise') OR a.alias=json_extract(x.value,'$.alias'))")
 }
 
 func notFromUnreachedMerge(table string) string {
