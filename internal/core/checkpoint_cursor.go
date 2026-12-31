@@ -82,6 +82,25 @@ func ReleasedNotedReadAt(shared, own, previous *string) *string {
 	}
 }
 
+type CheckpointNote int
+
+const (
+	CheckpointNoteDone CheckpointNote = iota
+	CheckpointNoteFailed
+	CheckpointNoteNotAllowed
+)
+
+func (n CheckpointNote) Sentence() string {
+	switch n {
+	case CheckpointNoteFailed:
+		return "msg.services_etat.read_only_checkpoint_not_noted"
+	case CheckpointNoteNotAllowed:
+		return "msg.services_etat.read_only_checkpoint_not_allowed"
+	case CheckpointNoteDone:
+	}
+	return "msg.services_etat.read_only_checkpoint"
+}
+
 // Point is "" when none is due.
 type OwnCheckpoint struct {
 	Point   string

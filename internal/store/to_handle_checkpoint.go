@@ -16,6 +16,7 @@ import (
 type CheckpointExtras struct {
 	Label            string
 	ReadAt           string
+	Note             core.CheckpointNote
 	Since            SinceCheckpoint
 	TodayAgenda      []TodayAgendaEntry
 	MorningPoint     *AgendaMorningPointResult

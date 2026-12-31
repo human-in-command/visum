@@ -1730,6 +1730,8 @@
   "msg.services_etat.to_summarise": "Not summarised yet: attachment {ids}. Once read, say in a sentence what it holds, to find it again: `{prog} note add attachment:{id} \"…\"` (a sensitive matter: only what it is about).",
   "msg.services_etat.read_attachment_cmd": "`{prog} attachment read {id}`",
   "msg.services_etat.read_only_checkpoint": "no message is marked or closed; this read instant is noted for `{prog} checkpoint close` (or `{prog} wakeup close N`), which closes the checkpoint",
+  "msg.services_etat.read_only_checkpoint_not_allowed": "no message is marked or closed; this read instant is not noted: this call cannot close the checkpoint",
+  "msg.services_etat.read_only_checkpoint_not_noted": "no message is marked or closed; this read instant is not noted: close with `{prog} checkpoint close --read-at {read_at}`",
   "msg.services_etat.th_bad_since": "unreadable date for --since: \"{valeur}\" (expected e.g. 2026-11-01)",
   "msg.services_etat.th_word_assistant": "assistant",
   "msg.services_etat.th_word_owner": "you",

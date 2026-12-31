@@ -7,25 +7,24 @@ import (
 	"github.com/human-in-command/visum/internal/store"
 )
 
-func noteCheckpointRead(ctx context.Context, native nativeRead, spaceSet bool, readAtISO string) string {
-	if spaceSet {
-		return ""
+func noteCheckpointRead(ctx context.Context, native nativeRead, readAtISO string) (core.CheckpointNote, string) {
+	failed := func(err error) string {
+		return native.rt.tr.M("msg.points.read_at_note_failed",
+			core.StringParam("error", err.Error()), core.StringParam("read_at", readAtISO))
 	}
 	if native.db.Reach() != nil || readerKey(native) {
 		holds, err := native.db.HoldsCheckpointCursor(ctx)
 		if err != nil {
-			return native.rt.tr.M("msg.points.read_at_note_failed",
-				core.StringParam("error", err.Error()), core.StringParam("read_at", readAtISO))
+			return core.CheckpointNoteNotAllowed, err.Error()
 		}
 		if !holds {
-			return ""
+			return core.CheckpointNoteNotAllowed, ""
 		}
 	}
 	if err := native.db.NoteCheckpointRead(ctx, readAtISO); err != nil {
-		return native.rt.tr.M("msg.points.read_at_note_failed",
-			core.StringParam("error", err.Error()), core.StringParam("read_at", readAtISO))
+		return core.CheckpointNoteFailed, failed(err)
 	}
-	return ""
+	return core.CheckpointNoteDone, ""
 }
 
 // The append order is the reference order.
@@ -82,8 +81,9 @@ func appendCheckpointBlocks(obj *core.OrderedObject, extras *store.CheckpointExt
 	for i, report := range extras.AutoReports {
 		reports[i] = autoReportValue(report)
 	}
-	obj.Set("comptes_rendus_envois_auto", core.ListValue(reports))                                      //nolint:misspell // internal key, translated at the boundary
-	obj.Set("lecture_pure", core.StringValue(native.rt.tr.M("msg.services_etat.read_only_checkpoint"))) //nolint:misspell // internal key, translated at the boundary
+	obj.Set("comptes_rendus_envois_auto", core.ListValue(reports)) //nolint:misspell // internal key, translated at the boundary
+	sentence := native.rt.tr.M(extras.Note.Sentence(), core.StringParam("read_at", extras.ReadAt))
+	obj.Set("lecture_pure", core.StringValue(sentence)) //nolint:misspell // internal key, translated at the boundary
 }
 
 func paceValue(pace store.PaceLine) core.Value {

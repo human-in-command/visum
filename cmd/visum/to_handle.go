@@ -197,8 +197,8 @@ func toHandleMessagesList(native nativeRead, ctx context.Context, parsed leafPar
 		return fail(err.Error())
 	}
 	var noteWarn string
-	if label != "" {
-		noteWarn = noteCheckpointRead(ctx, native, parsed.spaceSet, opts.NowISO)
+	if result.Checkpoint != nil {
+		result.Checkpoint.Note, noteWarn = noteCheckpointRead(ctx, native, opts.NowISO)
 	}
 	data := toHandleMessagesData(result, native)
 	return writeToHandle(native, data, nonEmptyWarnings(result.OnboardingWarn, noteWarn), wantJSON, stdout, stderr)
@@ -226,8 +226,8 @@ func toHandleList(native nativeRead, ctx context.Context, parsed leafParse, opts
 		}
 	}
 	var noteWarn string
-	if label != "" {
-		noteWarn = noteCheckpointRead(ctx, native, parsed.spaceSet, opts.NowISO)
+	if result.Checkpoint != nil {
+		result.Checkpoint.Note, noteWarn = noteCheckpointRead(ctx, native, opts.NowISO)
 	}
 	warnings := nonEmptyWarnings(result.OnboardingWarn, noteWarn)
 	data := toHandleData(result, native)
