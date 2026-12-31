@@ -37,8 +37,10 @@ func autoStateValue(native nativeRead, extra ...core.Field) (core.Value, error) 
 	if err != nil {
 		return core.Value{}, err
 	}
+	autoKey := core.AutoSwitchKey(result.Suspended, result.MandateInForce)
 	fields := []core.Field{
-		fld("suspendu", core.BoolValue(result.Suspended)), //nolint:misspell // internal key, translated at the boundary
+		fld("interrupteur_auto", core.StringValue(native.rt.tr.T(autoKey))), //nolint:misspell // internal key, translated at the boundary
+		fld("suspendu", core.BoolValue(result.Suspended)),                   //nolint:misspell // internal key, translated at the boundary
 		fld("phase", core.StringValue(result.Phase)),
 		fld("mandats_actifs", core.IntValue(result.ActiveMandates)),              //nolint:misspell // internal key, translated at the boundary
 		fld("lignes_auto_actives", core.IntValue(int64(result.ActiveAutoLines))), //nolint:misspell // internal key, translated at the boundary

@@ -9,7 +9,7 @@
 | `mail_without_owner` | blocking | The mail is addressed to someone other than the owner. |
 | `mode_never` | blocking | The action matrix forbids any reply in this context. |
 | `unknown_mode` | blocking | The send mode resolved by the matrix is unknown. |
-| `auto_suspended` | attention | The automatic-sending kill switch is on. |
+| `auto_suspended` | attention | Automatic sending is suspended. |
 | `topic_to_scope` | info | The declared free topic is unknown to the memory: it needs framing. |
 | `guarded_channel` | info | The channel is guarded: its exact members or its forbidden terms are checked at send time. |
 | `notes_forced_mark` | info | The owner's self-notes chat enforces the signature mark. |

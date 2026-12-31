@@ -392,6 +392,7 @@ type AutoStateResult struct {
 	Phase             string `json:"phase"`
 	ActiveMandates    int64  `json:"active_mandates"`
 	ActiveAutoLines   int    `json:"active_auto_lines"`
+	MandateInForce    bool   `json:"auto_mandate_in_force"`
 }
 
 func (d *DB) AutoState(ctx context.Context, opts AutoStateOptions) (AutoStateResult, error) {
@@ -405,8 +406,12 @@ func (d *DB) AutoState(ctx context.Context, opts AutoStateOptions) (AutoStateRes
 		return AutoStateResult{}, err
 	}
 	var mandates []map[string]any
+	var everyRule []core.SendRule
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		var err error
+		if everyRule, err = everyModeRuleOnConn(ctx, c, now); err != nil {
+			return err
+		}
 		mandates, err = rowMap(ctx, c,
 			"SELECT id, client_key_id FROM mandat WHERE etat='actif' AND (expire_le IS NULL OR expire_le>?)", now)
 		return err
@@ -419,7 +424,8 @@ func (d *DB) AutoState(ctx context.Context, opts AutoStateOptions) (AutoStateRes
 		return AutoStateResult{}, err
 	}
 	active, autoLines := d.autoCounts(mandates, rules)
-	return AutoStateResult{Suspended: suspension.On(), SuspendedGlobally: suspension.Global, Phase: phase, ActiveMandates: active, ActiveAutoLines: autoLines}, nil
+	return AutoStateResult{Suspended: suspension.On(), SuspendedGlobally: suspension.Global, Phase: phase, ActiveMandates: active, ActiveAutoLines: autoLines,
+		MandateInForce: core.AutoMandateInForce(everyRule, d.keyCaller)}, nil
 }
 
 // Under a reach, only what names the key itself counts: the rest counts the owner's rules for the

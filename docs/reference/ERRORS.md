@@ -73,7 +73,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `auto_attachment_blocked` | Attachments and inline files are blocked in automatic mode (`auto_block_attachments`). | propose (`visum propose`), send with a validated proposal, or ask the owner to turn `auto_block_attachments` off (`visum setting set auto_block_attachments false --approval "…"`) |
 | `auto_mail_forbidden` | Mail is never sent automatically. | `visum propose`, or an owner approval |
 | `auto_send_cap_reached` | The configured hourly or daily automatic-send cap is reached. | wait until the rolling window frees a slot (shown in `reason`), propose (`visum propose`), or send with owner approval (`--approval`) |
-| `auto_suspended` | The automatic-sending kill switch is on. | `visum auto state`; only the owner resumes: `visum auto resume` |
+| `auto_suspended` | Automatic sending is suspended. | `visum auto state`; only the owner resumes: `visum auto resume` |
 | `blind_copy` | Blind copy (bcc) is not supported by this mail connector. | drop --bcc, or send from an account whose connector supports blind copy (Microsoft 365, Gmail, IMAP) |
 | `calendar_channel_missing` | No calendar channel is known for this account. | `visum collect`, run by the owner or a key not limited to spaces or accounts |
 | `cannot_create_chat` | A new chat cannot be created for these recipients. | — |

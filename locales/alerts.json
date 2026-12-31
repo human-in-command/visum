@@ -23,7 +23,7 @@
    "internal": "auto_suspendu",
    "code": "auto_suspended",
    "severity": "attention",
-   "meaning": "The automatic-sending kill switch is on."
+   "meaning": "Automatic sending is suspended."
   },
   {
    "internal": "sujet_a_cadrer",
