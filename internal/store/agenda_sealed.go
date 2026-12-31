@@ -24,8 +24,7 @@ type agendaSeal struct {
 }
 
 // condition is written into the SQL: only the two literals below.
-func partySetOnConn(ctx context.Context, c *sql.Conn, condition string) (core.PartySet, error) {
-	set := core.NewPartySet()
+func partySetOnConn(ctx context.Context, c *sql.Conn, set core.PartySet, condition string) (core.PartySet, error) {
 	ids := "SELECT id FROM main.personne WHERE " + condition
 	err := eachRow(ctx, c, "SELECT id, '', nom FROM main.personne WHERE "+condition+
 		" UNION ALL SELECT personne_id, valeur, '' FROM main.identite WHERE type='mail' AND personne_id IN ("+ids+")"+
@@ -43,14 +42,14 @@ func partySetOnConn(ctx context.Context, c *sql.Conn, condition string) (core.Pa
 }
 
 func agendaSealOnConn(ctx context.Context, c *sql.Conn) (*agendaSeal, error) {
-	sealed, err := partySetOnConn(ctx, c, "scelle_le IS NOT NULL")
+	sealed, err := partySetOnConn(ctx, c, core.NewSealedPartySet(), "scelle_le IS NOT NULL")
 	if err != nil {
 		return nil, fmt.Errorf("read the sealed persons of the calendar: %w", err)
 	}
 	if len(sealed.IDs) == 0 {
 		return nil, nil
 	}
-	owner, err := partySetOnConn(ctx, c, "est_titulaire=1")
+	owner, err := partySetOnConn(ctx, c, core.NewPartySet(), "est_titulaire=1")
 	if err != nil {
 		return nil, fmt.Errorf("read the owner of the calendar: %w", err)
 	}
@@ -85,7 +84,7 @@ func partiesOnConn(ctx context.Context, c *sql.Conn, where string) (map[int64][]
 	return out, err
 }
 
-// Only an event a sealed person appears in can be closed; names are compared as core.NormalizeName reads them.
+// Only an event a sealed person appears in can be closed; names are compared as core.SealedNameKey reads them.
 func (s *agendaSeal) candidatesOnConn(ctx context.Context, c *sql.Conn) ([]int64, error) {
 	names := []any{}
 	err := eachRow(ctx, c, "SELECT nom FROM main.evenement_participant WHERE nom IS NOT NULL UNION "+
@@ -94,7 +93,7 @@ func (s *agendaSeal) candidatesOnConn(ctx context.Context, c *sql.Conn) ([]int64
 		if err := scan(&name); err != nil {
 			return err
 		}
-		if s.sealed.Names[core.NormalizeName(name)] {
+		if s.sealed.HoldsName(name) {
 			names = append(names, name)
 		}
 		return nil

@@ -96,10 +96,6 @@ func (r *reactRun) load(ctx context.Context, conn core.ConnectorRead) (reactFact
 	if err != nil {
 		return reactFacts{}, r.failStore(err), true
 	}
-	mandate, err := r.native.db.MandateEvidenceOf(ctx, mode.MandateID)
-	if err != nil {
-		return reactFacts{}, r.failStore(err), true
-	}
 	r.channel = channel
 	expected, err := r.native.db.ReactMemberGuard(ctx, mustIntRow(channel, "id"))
 	if err != nil {
@@ -115,6 +111,13 @@ func (r *reactRun) load(ctx context.Context, conn core.ConnectorRead) (reactFact
 	confirmed := []string{}
 	if groupWithoutGuard && preflight != nil {
 		confirmed = preflight.Sealed.Members
+	}
+	if preflight != nil {
+		mode = core.HeldByPreflight(mode, preflight.Facts.Mode)
+	}
+	mandate, err := r.native.db.MandateEvidenceOf(ctx, mode.MandateID)
+	if err != nil {
+		return reactFacts{}, r.failStore(err), true
 	}
 	seen, expectedMembers, err := r.reactMembers(ctx, conn, channel, target, expected, confirmed)
 	if err != nil {
