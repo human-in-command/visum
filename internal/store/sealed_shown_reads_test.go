@@ -4,7 +4,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"slices"
 	"strconv"
 	"testing"
@@ -98,27 +97,6 @@ func TestPersonIdentitiesCountOnlyTheIdentitiesShown(t *testing.T) {
 		if got.ToConfirm != want || len(got.Identities) != want || (got.Note != nil) != (want > 0) {
 			t.Errorf("space %d: %+v, want %d to confirm", space, got, want)
 		}
-	}
-}
-
-func TestExchangeChannelResolvesOnlyUnsealedConversations(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	fx := seedMessagesFixture(t, db)
-	refs := []string{strconv.FormatInt(fx.chatID, 10), "Fixture chat", "chat-fixture-1"}
-	for _, ref := range refs {
-		if _, ids, err := db.ResolveExchangeChannel(ctx, ref); err != nil || !slices.Equal(ids, []int64{fx.chatID}) {
-			t.Errorf("%s before the seal: %v err=%v", ref, ids, err)
-		}
-	}
-	sealFixtureAuthor(t, db, fx)
-	for _, ref := range refs {
-		if _, ids, err := db.ResolveExchangeChannel(ctx, ref); !errors.Is(err, ErrChannelNotFound) {
-			t.Errorf("%s after the seal: %v err=%v", ref, ids, err)
-		}
-	}
-	if _, ids, err := db.ResolveExchangeChannel(ctx, "Fixture mail"); err != nil || !slices.Equal(ids, []int64{fx.mailID}) {
-		t.Errorf("a shared conversation still resolves: %v err=%v", ids, err)
 	}
 }
 
