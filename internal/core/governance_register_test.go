@@ -52,12 +52,31 @@ func TestDraftReplyNote(t *testing.T) {
 		t.Fatal("nothing written after that draft")
 	}
 	loc := parisZone(t)
-	note := DraftAnnotationNote(5, "chat_1a1", latest, loc)
+	note := DraftAnnotationNote(5, "chat_1a1", latest, loc, nil)
 	if !strings.Contains(note, "draft 5 is older than the last answer (owner, 2026-01-01T12:00+01:00)") {
 		t.Fatalf("the single-chat note, owner named in English and hour local: %s", note)
 	}
-	group := DraftAnnotationNote(5, "chat_groupe", latest, loc)
+	group := DraftAnnotationNote(5, "chat_groupe", latest, loc, nil)
 	if !strings.Contains(group, "someone answered for the owner in this group after draft 5") {
 		t.Fatalf("the group note concludes nothing: %s", group)
+	}
+}
+
+func TestDraftReplyNoteTranslations(t *testing.T) {
+	loc := parisZone(t)
+	for _, c := range []struct{ lang, by, channel, want string }{
+		{"en", "titulaire", "chat_1a1", "draft 5 is older than the last answer (owner, 2026-01-01T12:00+01:00). To put it away: `visum proposal drop 5`"},
+		{"en", "assistant", "canal_equipe", "someone answered for the owner in this group after draft 5 (assistant, 2026-01-01T12:00+01:00). If it is no longer wanted: `visum proposal drop 5`"},
+		{"fr", "titulaire", "chat_1a1", "le brouillon 5 est plus ancien que la dernière réponse (titulaire, 2026-01-01T12:00+01:00). Pour le ranger : `visum proposal drop 5`"},
+		{"fr", "assistant", "chat_groupe", "quelqu'un a répondu pour le titulaire dans ce groupe après le brouillon 5 (assistant, 2026-01-01T12:00+01:00). S'il n'a plus lieu d'être : `visum proposal drop 5`"},
+	} {
+		tr, err := NewTranslator(c.lang)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reply := DraftReply{By: c.by, At: "2026-01-01T11:00:00Z"}
+		if got := DraftAnnotationNote(5, c.channel, reply, loc, tr); got != c.want {
+			t.Errorf("%s/%s: got %q, want %q", c.lang, c.channel, got, c.want)
+		}
 	}
 }
