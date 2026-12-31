@@ -264,5 +264,5 @@ func Resolve(conf core.Config, run Runner) (core.ExternalRouter, string, string,
 			Reason: fmt.Sprintf("router “%s”: module routers are not loaded by this binary; name a command router with [routing] command set", active)}
 	}
 	return nil, active, fallback, &core.AppError{Code: codeConfigInvalid,
-		Reason: fmt.Sprintf("unknown router “%s”: base, commande, or a name with [routing] command set", active)}
+		Reason: fmt.Sprintf("unknown router “%s”: base, command, or a name with [routing] command set", active)}
 }

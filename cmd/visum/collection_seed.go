@@ -105,8 +105,8 @@ func (c *seedCall) execute(ctx context.Context) int {
 			return c.failure(noAccountReadError(c.native.rt.tr,
 				[]accountFailure{{account: accounts[0].Slug, code: passErrorCode(text), text: text}}))
 		}
-		report.Set("fait", core.BoolValue(true))                            //nolint:misspell // internal key, translated at the boundary
-		report.Set(core.SectionAccount, core.StringValue(accounts[0].Slug)) //nolint:misspell // internal key, translated at the boundary
+		report.Set("fait", core.BoolValue(true))                 //nolint:misspell // internal key, translated at the boundary
+		report.Set("compte", core.StringValue(accounts[0].Slug)) //nolint:misspell // internal key, translated at the boundary
 		return c.succeed(core.ObjectValue(report))
 	}
 	many, failed := c.runMany(ctx, accounts)

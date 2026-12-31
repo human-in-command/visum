@@ -108,8 +108,8 @@ func mailSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	results := make([]core.Value, len(hits))
 	for i := range hits {
 		preview := sourcePreviewValue(ctx, native, &hits[i].Message, false).Object
-		preview.Set(core.SectionAccount, core.StringValue(hits[i].Account)) //nolint:misspell // internal key, translated at the boundary
-		preview.Set(core.SectionConnector, core.StringValue(hits[i].Provider))
+		preview.Set("compte", core.StringValue(hits[i].Account)) //nolint:misspell // internal key, translated at the boundary
+		preview.Set("connecteur", core.StringValue(hits[i].Provider))
 		results[i] = core.ObjectValue(preview)
 	}
 	// one connector name for the whole answer only when every account read shares it

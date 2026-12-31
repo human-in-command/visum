@@ -46,16 +46,16 @@ func agendaEventBase(line store.AgendaEventLine) core.OrderedObject {
 func agendaListEventValue(line store.AgendaEventLine) core.Value {
 	obj := agendaEventBase(line)
 	if line.Space != nil {
-		obj.Set(core.SectionSpace, core.StringValue(*line.Space)) //nolint:misspell // internal key, translated at the boundary
+		obj.Set("espace", core.StringValue(*line.Space)) //nolint:misspell // internal key, translated at the boundary
 	}
 	if line.Category != nil {
 		obj.Set("categorie", core.StringValue(*line.Category)) //nolint:misspell // internal key, translated at the boundary
 	}
 	if line.Account != nil {
-		obj.Set(core.SectionAccount, core.StringValue(*line.Account)) //nolint:misspell // internal key, translated at the boundary
+		obj.Set("compte", core.StringValue(*line.Account)) //nolint:misspell // internal key, translated at the boundary
 	}
 	if line.Connector != nil {
-		obj.Set(core.SectionConnector, core.StringValue(*line.Connector)) //nolint:misspell // internal key, translated at the boundary
+		obj.Set("connecteur", core.StringValue(*line.Connector)) //nolint:misspell // internal key, translated at the boundary
 	}
 	if line.Tool != nil {
 		obj.Set("outil", core.StringValue(*line.Tool)) //nolint:misspell // internal key, translated at the boundary

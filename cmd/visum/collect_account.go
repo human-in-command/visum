@@ -41,10 +41,10 @@ func (r *collectRun) answer(ctx context.Context) int {
 			return c.appFailure(err)
 		}
 		target := r.plan.Targets[0]
-		report.Set("fait", core.BoolValue(true))                               //nolint:misspell // internal key, translated at the boundary
-		report.Set("voie", core.StringValue(r.plan.Route))                     //nolint:misspell // internal key, translated at the boundary
-		report.Set(core.SectionAccount, core.StringValue(target.Account.Slug)) //nolint:misspell // internal key, translated at the boundary
-		report.Set(core.SectionSpace, core.StringValue(target.Account.Space))  //nolint:misspell // internal key, translated at the boundary
+		report.Set("fait", core.BoolValue(true))                     //nolint:misspell // internal key, translated at the boundary
+		report.Set("voie", core.StringValue(r.plan.Route))           //nolint:misspell // internal key, translated at the boundary
+		report.Set("compte", core.StringValue(target.Account.Slug))  //nolint:misspell // internal key, translated at the boundary
+		report.Set("espace", core.StringValue(target.Account.Space)) //nolint:misspell // internal key, translated at the boundary
 		report.Set("gap_fills", r.gapFills(ctx))
 		if marks := r.marks(ctx); marks.Kind != core.ValueNull {
 			report.Set("marks", marks)
@@ -95,7 +95,7 @@ func (r *collectRun) runMany(ctx context.Context) core.Value {
 				fld("provider", core.StringValue(target.Account.Provider)), fld("erreur", core.StringValue(message))) //nolint:misspell // internal key, translated at the boundary
 			r.noteFailure(slug, accountErrorCode(err), message)
 		} else {
-			report.Set(core.SectionSpace, core.StringValue(target.Account.Space)) //nolint:misspell // internal key, translated at the boundary
+			report.Set("espace", core.StringValue(target.Account.Space)) //nolint:misspell // internal key, translated at the boundary
 			report.Set("provider", core.StringValue(target.Account.Provider))
 			message = reportError(report)
 		}

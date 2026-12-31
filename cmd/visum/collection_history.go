@@ -409,7 +409,7 @@ func historyAnswer(native nativeRead, internal, account string, report store.His
 		return succeed(native, internal, historyBusyValue(native), warnings, wantJSON, stdout, stderr)
 	}
 	data := historyReportObject(native, report)
-	data.Set(core.SectionAccount, core.StringValue(account)) //nolint:misspell // internal key, translated at the boundary
+	data.Set("compte", core.StringValue(account)) //nolint:misspell // internal key, translated at the boundary
 	return succeed(native, internal, core.ObjectValue(data), warnings, wantJSON, stdout, stderr)
 }
 

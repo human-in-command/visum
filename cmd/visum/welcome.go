@@ -211,8 +211,8 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 	}
 	obj.Set("styles_a_valider", core.IntValue(int64(result.StylesToValidate))) //nolint:misspell // internal key, translated at the boundary
 	obj.Set("envois_incertains", welcomeUncertainValue(result.Uncertain))      //nolint:misspell // internal key, translated at the boundary
-	obj.Set(core.SectionSearch, core.StringValue(searchLineOf(native, tr)))
-	obj.Set(core.SectionLearning, welcomeLearningValue(result.Learning, short, tr))
+	obj.Set("recherche", core.StringValue(searchLineOf(native, tr)))
+	obj.Set("apprentissage", welcomeLearningValue(result.Learning, short, tr))
 	preflight := make([]core.Value, 0, 8)
 	for i := 1; i <= 8; i++ {
 		preflight = append(preflight, core.StringValue(tr.AdviseText(tr.T(fmt.Sprintf("accueil.preflight.%d", i)))))
