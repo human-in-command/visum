@@ -137,7 +137,7 @@ func (d *DB) ProposeFactsOf(ctx context.Context, target ProposeTarget, now, defa
 		finish := func(mode core.SendMode, channelType string, msg core.MessageForAuto, answeredAfter bool) core.SendMode {
 			return core.ProposeMessageMode(mode, channelType, msg, answeredAfter, ignoredTopicOf(target.Message), tr)
 		}
-		facts.Mode, facts.Interlocutors, err = d.lockMessageModeWith(ctx, c, target.Message, target.Channel, now, defaultMark, finish)
+		facts.Mode, facts.Interlocutors, err = d.lockMessageModeWith(ctx, c, target.Message, target.Channel, nil, now, defaultMark, finish)
 		if err != nil {
 			return err
 		}

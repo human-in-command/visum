@@ -66,7 +66,7 @@ func (d *DB) RegisterNote(ctx context.Context, in RegisterNoteInput) (RegisterNo
 
 func (d *DB) lockMessageMode(ctx context.Context, c *sql.Conn, message, channel map[string]any, now,
 	defaultMark string) (core.SendMode, []core.SendInterlocutor, error) {
-	return d.lockMessageModeWith(ctx, c, message, channel, now, defaultMark,
+	return d.lockMessageModeWith(ctx, c, message, channel, nil, now, defaultMark,
 		func(mode core.SendMode, channelType string, msg core.MessageForAuto, answeredAfter bool) core.SendMode {
 			return core.RegisterMessageMode(mode, channelType, msg, answeredAfter)
 		})
@@ -74,8 +74,8 @@ func (d *DB) lockMessageMode(ctx context.Context, c *sql.Conn, message, channel 
 
 type modeFinisher func(mode core.SendMode, channelType string, msg core.MessageForAuto, answeredAfter bool) core.SendMode
 
-func (d *DB) lockMessageModeWith(ctx context.Context, c *sql.Conn, message, channel map[string]any, now,
-	defaultMark string, finish modeFinisher) (core.SendMode, []core.SendInterlocutor, error) {
+func (d *DB) lockMessageModeWith(ctx context.Context, c *sql.Conn, message, channel map[string]any, declared *int64,
+	now, defaultMark string, finish modeFinisher) (core.SendMode, []core.SendInterlocutor, error) {
 	if _, err := d.expireDueMandatesOnConn(ctx, c, now); err != nil {
 		return core.SendMode{}, nil, err
 	}
@@ -93,8 +93,9 @@ func (d *DB) lockMessageModeWith(ctx context.Context, c *sql.Conn, message, chan
 	if rowString(message, "sujet_source") == "explicite" { //nolint:misspell // stored topic source, shared with Python
 		topicID = intPtr(message, "sujet_id")
 	}
-	mode := core.ResolveSendMode(rules, core.SendContext{ChannelID: &channelID, ChannelType: &channelType,
-		TopicID: topicID, Interlocutors: interlocutors}, defaultMark)
+	sendCtx := core.SendContext{ChannelID: &channelID, ChannelType: &channelType, TopicID: topicID,
+		Interlocutors: interlocutors}
+	mode := core.WithDeclaredTopic(core.ResolveSendMode(rules, sendCtx, defaultMark), rules, sendCtx, declared, defaultMark)
 	answeredAfter, err := answeredAfterRecu(ctx, c, channelID, rowString(message, "recu_le"))
 	if err != nil {
 		return core.SendMode{}, nil, err

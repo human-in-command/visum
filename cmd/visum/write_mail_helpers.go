@@ -179,12 +179,12 @@ func inspectMailWriteFiles(v *leafValues,
 }
 
 func resolveMailWriteMode(ctx context.Context, native nativeRead, plan mailOpenPlan,
-	personIDs []int64) (core.SendMode, bool, error) {
+	personIDs []int64, declared *int64) (core.SendMode, bool, error) {
 	if plan.channel == nil {
 		return core.SendMode{Send: core.SendProposal, Mark: core.MarkNinja, Explanation: []string{}}, false, nil
 	}
 	return native.db.MailSendMode(ctx, plan.channel.ID, plan.channel.Type, plan.msg,
-		personIDs, nowISO(native), defaultMarkOf(native))
+		personIDs, declared, nowISO(native), defaultMarkOf(native))
 }
 
 func mailVerificationSettings(native nativeRead) (string, *int64, error) {

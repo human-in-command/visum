@@ -90,7 +90,7 @@ func (d *DB) SendFactsOf(ctx context.Context, in SendFactsInput) (SendFacts, err
 			return core.SendMessageMode(mode, channelType, msg, answeredAfter, ignoredTopicOf(message), in.Declared, in.Translator)
 		}
 		var err error
-		facts.Mode, facts.Interlocutors, err = d.lockMessageModeWith(ctx, c, message, channel, in.Now, in.DefaultMark, finish)
+		facts.Mode, facts.Interlocutors, err = d.lockMessageModeWith(ctx, c, message, channel, in.Declared.ID, in.Now, in.DefaultMark, finish)
 		if err != nil {
 			return err
 		}

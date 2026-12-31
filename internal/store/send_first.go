@@ -124,6 +124,7 @@ type FirstSendFactsInput struct {
 	Channel     map[string]any
 	PersonIDs   []int64
 	Names       string
+	TopicID     *int64
 	Now         string
 	DefaultMark string
 	Translator  *core.Translator
@@ -145,8 +146,9 @@ func (d *DB) FirstSendFactsOf(ctx context.Context, in FirstSendFactsInput) (Send
 			return err
 		}
 		channelType := rowString(in.Channel, "type")
-		mode := core.ResolveSendMode(rules, core.SendContext{ChannelID: &channelID, ChannelType: &channelType,
-			Interlocutors: facts.Interlocutors}, in.DefaultMark)
+		sendCtx := core.SendContext{ChannelID: &channelID, ChannelType: &channelType, Interlocutors: facts.Interlocutors}
+		mode := core.WithDeclaredTopic(core.ResolveSendMode(rules, sendCtx, in.DefaultMark), rules, sendCtx, in.TopicID,
+			in.DefaultMark)
 		facts.Mode = core.ProposeFirstMessageMode(mode, channelType, in.Names, in.Translator)
 		if err = sendGuardsOf(ctx, c, channelID, &facts); err != nil {
 			return err

@@ -28,7 +28,7 @@ func heldByAttendees(ctx context.Context, native nativeRead, res store.Preflight
 			return res, err
 		}
 		mode := core.CalendarModeFor(one.Mode, j.required, j.operation, j.event, tr)
-		held := core.HeldByUnseen(res.Mode, mode)
+		held := core.HeldByContext(res.Mode, mode)
 		if held.Send != res.Mode.Send {
 			res.MandateValue = core.NullValue()
 		}

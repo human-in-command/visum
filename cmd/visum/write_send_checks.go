@@ -135,7 +135,7 @@ func (r *sendRun) sendFacts(ctx context.Context, declared core.SendDeclaredTopic
 			Now: nowISO(r.native), DefaultMark: defaultMarkOf(r.native), Translator: r.native.rt.tr})
 	}
 	facts, err := r.native.db.FirstSendFactsOf(ctx, store.FirstSendFactsInput{Channel: r.target.Channel,
-		PersonIDs: r.first.ids, Names: r.first.names, Now: nowISO(r.native), DefaultMark: defaultMarkOf(r.native),
+		PersonIDs: r.first.ids, Names: r.first.names, TopicID: declared.ID, Now: nowISO(r.native), DefaultMark: defaultMarkOf(r.native),
 		Translator: r.native.rt.tr})
 	if err != nil {
 		return facts, err

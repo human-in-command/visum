@@ -5,7 +5,24 @@ func HeldByPreflight(now SendMode, stored string) SendMode {
 	if !readable || facts.Send == "" {
 		return now
 	}
-	return HeldByUnseen(now, SendMode{Send: facts.Send, CommitmentMandateID: facts.CommitmentMandateID})
+	return HeldByContext(now, SendMode{Send: facts.Send, CommitmentMandateID: facts.CommitmentMandateID})
+}
+
+func HeldByContext(seen, whole SendMode) SendMode {
+	out := HeldByUnseen(seen, whole)
+	if whole.Send != SendNever && whole.CommitmentMandateID != nil {
+		out.CommitmentMandateID = seen.CommitmentMandateID
+	}
+	return out
+}
+
+func WithDeclaredTopic(mode SendMode, rules []SendRule, ctx SendContext, declared *int64, mark string) SendMode {
+	if declared == nil {
+		return mode
+	}
+	ctx.TopicID = declared
+	out, _ := AnnouncedMode(mode, ResolveSendMode(rules, ctx, mark))
+	return out
 }
 
 func AgendaContacts(operation string, attendees []AgendaAttendee) [][]int64 {

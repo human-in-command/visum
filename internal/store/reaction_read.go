@@ -67,8 +67,8 @@ func (d *DB) ReactInterlocutorIDs(ctx context.Context, message, channel map[stri
 }
 
 // No reply guard, since a reaction answers nobody; the mark is imposed in the notes chat.
-func (d *DB) ReactModeFor(ctx context.Context, message, channel map[string]any, defaultMark, now string,
-	tr *core.Translator) (core.SendMode, error) {
+func (d *DB) ReactModeFor(ctx context.Context, message, channel map[string]any, declared *int64,
+	defaultMark, now string, tr *core.Translator) (core.SendMode, error) {
 	rules, err := d.sendRules(ctx, now)
 	if err != nil {
 		return core.SendMode{}, err
@@ -91,8 +91,8 @@ func (d *DB) ReactModeFor(ctx context.Context, message, channel map[string]any, 
 	if rowString(message, "sujet_source") == "explicite" {
 		topicID = intPtr(message, "sujet_id")
 	}
-	mode := core.ResolveSendMode(rules, core.SendContext{ChannelID: &cid, ChannelType: &ctype, TopicID: topicID,
-		Interlocutors: inter}, defaultMark)
+	sendCtx := core.SendContext{ChannelID: &cid, ChannelType: &ctype, TopicID: topicID, Interlocutors: inter}
+	mode := core.WithDeclaredTopic(core.ResolveSendMode(rules, sendCtx, defaultMark), rules, sendCtx, declared, defaultMark)
 	if ctype == core.ChannelNotes && mode.Mark != core.MarkMarquee {
 		mode.Mark = core.MarkMarquee
 		mode.MarkedText = nil
