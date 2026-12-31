@@ -14,6 +14,30 @@ func TestNamedCheckpointMoment(t *testing.T) {
 	}
 }
 
+func TestClosingAtNightLeavesTheComingCheckpointOpen(t *testing.T) {
+	week := &ScheduleTable{Default: DefaultSchedule()}
+	paris := paris(t)
+	for _, c := range []struct{ now, point, want string }{
+		{"2026-01-05T23:25:00Z", "current", "2026-01-05 17h"},
+		{"2026-01-05T23:25:00Z", "08:00", "2026-01-05 8h"},
+		{"2026-01-06T07:00:00Z", "current", "2026-01-06 8h"},
+		{"2026-01-06T06:00:00Z", "17h", "2026-01-05 17h"},
+		{"2026-01-03T13:00:00Z", "current", "2026-01-03 13h"},
+		{"2026-01-04T23:25:00Z", "current", "2026-01-04 17h"},
+		{"2026-03-29T22:25:00Z", "current", "2026-03-29 17h"},
+		{"2026-10-25T23:25:00Z", "current", "2026-10-25 17h"},
+	} {
+		now, err := ParseUTC(c.now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		point, ok := ResolveCheckpointArg(week, c.point, now, paris)
+		if got := CheckpointKey(point, NamedCheckpointMoment(point, now, paris), paris); !ok || got != c.want {
+			t.Errorf("%s at %s: got %q, want %q", c.point, c.now, got, c.want)
+		}
+	}
+}
+
 func TestLaterCheckpointKey(t *testing.T) {
 	for _, c := range [][3]string{
 		{"2026-01-06 13h", "2026-01-05 17h", "2026-01-06 13h"},

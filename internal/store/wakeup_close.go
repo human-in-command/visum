@@ -520,7 +520,8 @@ func (d *DB) closeWakeupCheckpoint(ctx context.Context, wakeup WakeupRow, in Wak
 				Accounts: map[string]core.AccountSchedule{},
 			}
 		}
-		point = sched.CurrentCheckpointLabel(wakeupAt, in.Location)
+		point = sched.LastDueCheckpointLabel(wakeupAt, in.Location)
+		wakeupAt = core.NamedCheckpointMoment(point, wakeupAt, in.Location)
 	}
 	return d.CloseCheckpoint(ctx, point, wakeupAt, in.Now, in.Location)
 }
