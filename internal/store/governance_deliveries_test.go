@@ -6,6 +6,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/human-in-command/visum/internal/core"
 )
 
 func seedGovMessage(t *testing.T, db *DB, id, canalID int64, recu, statut, emetteur string) {
@@ -283,5 +285,23 @@ func TestPreflightListAndShow(t *testing.T) {
 	}
 	if got := historiqueRows(t, db); got != before {
 		t.Fatal("pre-flight reads write nothing")
+	}
+}
+
+func TestProposalListFrenchNote(t *testing.T) {
+	db := openTestDB(t)
+	seedDeliveriesBase(t, db)
+	tr, err := core.NewTranslator("fr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetCallerKey(core.KeyCaller{}, tr)
+	list, err := db.ProposalList(context.Background(), ProposalListOptions{Location: parisLoc(t)})
+	if err != nil || len(list.Proposals) == 0 || list.Proposals[0].ToNote == nil {
+		t.Fatalf("the draft and its note: %+v err=%v", list, err)
+	}
+	want := "le brouillon 4 est plus ancien que la dernière réponse (assistant, 2026-01-28T10:00+01:00). Pour le ranger : `visum proposal drop 4`"
+	if got := *list.Proposals[0].ToNote; got != want {
+		t.Fatalf("French note: got %q, want %q", got, want)
 	}
 }
