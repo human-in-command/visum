@@ -31,6 +31,25 @@ func withOtherRules(data core.Value, native nativeRead, shown []store.RuleLine, 
 	return data
 }
 
+func rulesFirst(data core.Value) core.Value {
+	if data.Kind != core.ValueObject {
+		return data
+	}
+	head := []string{"titulaire", "autres_regles", "regles", "regles_a_trier"} //nolint:misspell // internal keys
+	ordered := core.NewOrderedObject()
+	for _, key := range head {
+		if value, present := data.Object.Get(key); present {
+			ordered.Set(key, value)
+		}
+	}
+	for _, field := range data.Object.Fields() {
+		if !slices.Contains(head, field.Key) {
+			ordered.Set(field.Key, field.Value)
+		}
+	}
+	return core.ObjectValue(ordered)
+}
+
 func countOtherRules(listed, shown []store.RuleLine) (int, []string) {
 	seen := map[int64]bool{}
 	for _, rule := range shown {

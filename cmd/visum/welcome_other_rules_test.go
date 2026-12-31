@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
 
@@ -18,5 +19,17 @@ func TestCountOtherRules(t *testing.T) {
 	}
 	if n, moments := countOtherRules(listed[2:3], listed[2:3]); n != 0 || len(moments) != 0 {
 		t.Errorf("got %d %v, want nothing when welcome shows every rule", n, moments)
+	}
+}
+
+func TestRulesFirst(t *testing.T) {
+	object := core.NewOrderedObject()
+	for _, key := range []string{"titulaire", "shorter_forms", "role", "regles", "regles_a_trier", "health", "autres_regles"} { //nolint:misspell // internal keys
+		object.Set(key, core.StringValue(key))
+	}
+	got := rulesFirst(core.ObjectValue(object)).Object.Keys()
+	want := []string{"titulaire", "autres_regles", "regles", "regles_a_trier", "shorter_forms", "role", "health"} //nolint:misspell // internal keys
+	if !slices.Equal(got, want) {
+		t.Errorf("order: got %v, want %v", got, want)
 	}
 }
