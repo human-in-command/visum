@@ -168,6 +168,7 @@ type ProposalProfile struct {
 	ChannelID      *int64          `json:"channel_id"`
 	Recipients     *string         `json:"recipients"`
 	Text           *string         `json:"text"`
+	FirstDraft     *string         `json:"first_draft,omitempty"`
 	Options        *string         `json:"options"`
 	RuleID         *int64          `json:"mode_rule_id"`
 	ComputedSend   *string         `json:"computed_send"`
@@ -249,6 +250,26 @@ func proposalProfileOf(row map[string]any) ProposalProfile {
 		AutoJudgment: textPtr(row, "jugement_auto"), JudgmentReason: textPtr(row, "jugement_raison"),
 		Action: rowString(row, "action"), ChannelThread: intPtr(row, "canal_fil"), ChannelMsg: intPtr(row, "canal_msg"),
 		State: rowString(row, "etat"),
+	}
+}
+
+func shownTextOf(row map[string]any) string {
+	return textValue(shownTextPtr(row))
+}
+
+func shownTextPtr(row map[string]any) *string {
+	return core.ShownProposalText(textPtr(row, "texte"), rowString(row, "reponse"), textPtr(row, "texte_final"))
+}
+
+func (p *ProposalProfile) showDecidedText(answers []OwnerAnswer) {
+	if len(answers) == 0 {
+		return
+	}
+	draft := p.Text
+	last := answers[len(answers)-1]
+	p.Text = core.ShownProposalText(draft, last.Answer, last.FinalText)
+	if draft != nil && *draft != *p.Text {
+		p.FirstDraft = draft
 	}
 }
 
@@ -340,6 +361,7 @@ func (d *DB) ProposalShow(ctx context.Context, proposalID int64) (ProposalShowRe
 		if result.Answers, err = ownerAnswersOnConn(ctx, c, proposalID); err != nil {
 			return err
 		}
+		result.Proposal.showDecidedText(result.Answers)
 		if result.Sends, err = proposalSendsOnConn(ctx, c, proposalID); err != nil {
 			return err
 		}

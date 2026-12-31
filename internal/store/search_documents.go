@@ -159,7 +159,7 @@ func (d *DB) loadSearchProposalDocuments(ctx context.Context, c *sql.Conn, admit
 			ID:        id,
 			ChannelID: rowIntValue(row, "canal_id"),
 			MessageID: optIntPtr(row, "message_id"),
-			Text:      rowTextValue(row, "texte"),
+			Text:      shownTextOf(row),
 			Sent:      rowIntValue(row, "envoyee") != 0,
 		})
 	}
@@ -169,7 +169,7 @@ func (d *DB) loadSearchProposalDocuments(ctx context.Context, c *sql.Conn, admit
 		if row == nil || rowIntValue(row, "collectee") != 0 {
 			continue
 		}
-		doc, ok := core.ProposalDocument(version.ID, rowTextValue(row, "destinataires"), rowTextValue(row, "texte"))
+		doc, ok := core.ProposalDocument(version.ID, rowTextValue(row, "destinataires"), shownTextOf(row))
 		if !ok {
 			continue
 		}
@@ -183,10 +183,11 @@ func (d *DB) loadSearchProposalDocuments(ctx context.Context, c *sql.Conn, admit
 
 // Proposals of sealed conversations or sealed messages are hidden (#695).
 func searchProposalVersionsSQL() string {
-	return "SELECT id, destinataires, texte, message_id, canal_id, etat='envoyee' AS envoyee, " +
+	return "SELECT id, destinataires, texte, reponse, texte_final, message_id, canal_id, etat='envoyee' AS envoyee, " +
 		"EXISTS (SELECT 1 FROM envoi e JOIN message m ON m.ref_message=e.ref_message AND m.canal_id=e.canal_id " +
 		"WHERE e.proposition_id=p.id AND e.simule=0) AS collectee " +
-		"FROM proposition p WHERE texte IS NOT NULL AND action<>'rien' AND " + unsealedProposalCondition("p") + " ORDER BY id"
+		"FROM proposition p LEFT JOIN (SELECT proposition_id AS answered_id, reponse, texte_final, MAX(id) FROM reponse_titulaire " +
+		"GROUP BY proposition_id) r ON r.answered_id=p.id WHERE texte IS NOT NULL AND action<>'rien' AND " + unsealedProposalCondition("p") + " ORDER BY id"
 }
 
 func (d *DB) loadSearchPersonDocuments(ctx context.Context, c *sql.Conn, admitted searchDocAdmitter, docs map[core.SearchKey]core.IndexedDocument) error {

@@ -120,7 +120,7 @@ func proposalShowVerb(native nativeRead, v *leafValues, internal string, wantJSO
 }
 
 func proposalProfileValue(profile store.ProposalProfile) core.Value {
-	return objectOf(
+	value := objectOf(
 		fld("id", core.IntValue(profile.ID)),
 		fld("cree_le", core.StringValue(profile.CreatedAt)),         //nolint:misspell // internal key, translated at the boundary
 		fld("message_id", int64PtrValue(profile.MessageID)),         //nolint:misspell // internal key, translated at the boundary
@@ -139,6 +139,10 @@ func proposalProfileValue(profile store.ProposalProfile) core.Value {
 		fld("etat", core.StringValue(profile.State)),           //nolint:misspell // internal key, translated at the boundary
 		fld("tone_check", rawJSONValue(profile.ToneCheck)),
 	)
+	if profile.FirstDraft != nil {
+		value.Object.Set("premier_brouillon", core.StringValue(*profile.FirstDraft)) //nolint:misspell // internal key, translated at the boundary
+	}
+	return value
 }
 
 func ownerAnswerValue(answer store.OwnerAnswer) core.Value {

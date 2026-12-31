@@ -220,12 +220,13 @@ func searchLogMeta(ctx context.Context, c *sql.Conn, id int64, loc *time.Locatio
 
 func searchProposalMeta(ctx context.Context, c *sql.Conn, id int64, loc *time.Location) (*SearchMeta, error) {
 	row, err := oneRow(ctx, c,
-		"SELECT p.*, (SELECT reponse FROM reponse_titulaire WHERE proposition_id=p.id ORDER BY id DESC LIMIT 1) AS reponse "+ //nolint:misspell // SQL names shared with Python
+		"SELECT p.*, (SELECT reponse FROM reponse_titulaire WHERE proposition_id=p.id ORDER BY id DESC LIMIT 1) AS reponse, "+ //nolint:misspell // SQL names shared with Python
+			"(SELECT texte_final FROM reponse_titulaire WHERE proposition_id=p.id ORDER BY id DESC LIMIT 1) AS texte_final "+
 			"FROM proposition p WHERE id=? AND "+unsealedProposalCondition("p"), id)
 	if err != nil || row == nil {
 		return nil, err
 	}
-	excerpt := searchExcerpt(rowTextValue(row, "texte"))
+	excerpt := searchExcerpt(shownTextOf(row))
 	return &SearchMeta{
 		Date:    searchMetaDate(row, "cree_le", loc),
 		Person:  rowTextPtr(row, "destinataires"),
