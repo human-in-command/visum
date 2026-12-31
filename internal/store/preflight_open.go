@@ -158,13 +158,19 @@ func (d *DB) FindPreflightTopic(ctx context.Context, ref string) (*PreflightTopi
 			return err
 		}
 		if row == nil {
-			row, err = oneRow(ctx, c, "SELECT * FROM sujet WHERE lower(libelle)=lower(?)"+d.namedTopic(), text)
+			row, err = d.topicOfSameNameOnConn(ctx, c, text)
 			if err != nil {
 				return err
 			}
 		}
 		if id, numbered := core.TopicNumber(text); row == nil && numbered {
 			row, err = oneRow(ctx, c, "SELECT * FROM sujet WHERE id=?"+d.namedTopic(), id)
+			if err != nil {
+				return err
+			}
+		}
+		if row == nil {
+			row, err = d.topicNamedLooselyOnConn(ctx, c, text)
 			if err != nil {
 				return err
 			}
@@ -182,6 +188,34 @@ func (d *DB) FindPreflightTopic(ctx context.Context, ref string) (*PreflightTopi
 		return out, out.Slug, nil
 	}
 	return nil, text, nil
+}
+
+func (d *DB) topicNamedLooselyOnConn(ctx context.Context, c *sql.Conn, ref string) (map[string]any, error) {
+	rows, err := rowMap(ctx, c, "SELECT * FROM sujet WHERE 1=1"+d.namedTopic()+" ORDER BY id")
+	if err != nil {
+		return nil, err
+	}
+	if i, ok := core.TopicNamedLoosely(ref, topicNames(rows)); ok {
+		return rows[i], nil
+	}
+	return nil, nil
+}
+
+func (d *DB) topicOfSameNameOnConn(ctx context.Context, c *sql.Conn, ref string) (map[string]any, error) {
+	rows, err := rowMap(ctx, c, "SELECT * FROM sujet WHERE lower(libelle)=lower(?)"+d.namedTopic()+" ORDER BY id", ref)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	return rows[core.TopicOfSameName(topicNames(rows))], nil
+}
+
+func topicNames(rows []map[string]any) []core.TopicName {
+	names := make([]core.TopicName, len(rows))
+	for i, row := range rows {
+		names[i] = core.TopicName{Slug: rowString(row, "slug"), Label: rowString(row, "libelle"),
+			Perimeter: rowString(row, "perimetre")}
+	}
+	return names
 }
 
 // Never resolves on a fuzzy score.
