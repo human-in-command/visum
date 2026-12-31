@@ -107,10 +107,7 @@ func checkpointCloseVerb(native nativeRead, v *leafValues, internal string, want
 			core.StringParam("valeur", rawPoint), core.StringParam("heures", strings.Join(times, ", "))),
 			wantJSON, stdout, stderr)
 	}
-	at := native.now
-	if table.AcceptCheckpoint(rawPoint) != "courant" {
-		at = core.NamedCheckpointMoment(point, native.now, native.rt.loc)
-	}
+	at := core.NamedCheckpointMoment(point, native.now, native.rt.loc)
 	if emptyReadAt(v) {
 		return failUsage(native, internal, readAtReason(native, v.text("read_at"), core.ErrReadAtInvalid), wantJSON, stdout, stderr)
 	}

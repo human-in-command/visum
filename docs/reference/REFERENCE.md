@@ -312,7 +312,7 @@ All timestamps are displayed in local time (`[general] fuseau` in `assistant.ini
 - `mode matrix` — active matrix (system defaults and active mandates)
 - `mode show [--channel CHANNEL] [--channel-type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}] [--person PERSON] [--topic TOPIC]` — explained send-mode resolution for a conversation x person x topic
 - `checkpoint` — the fixed moments when the agent takes stock of what is pending
-- `checkpoint close [--checkpoint HH:MM|current] [--read-at ISO]` — close a checkpoint (a configured time such as 13:00, or current, the default): advances `point_precedent` and marks automatic sends as reported; no-op if already closed
+- `checkpoint close [--checkpoint HH:MM|current] [--read-at ISO]` — close a checkpoint (a configured time such as 13:00, or current, the default: the last one already due, so at night the day before's): advances `point_precedent` and marks automatic sends as reported; no-op if already closed
 - `checkpoint list` — the effective checkpoint schedule per scope (default, spaces, accounts) and the next checkpoints
 - `setting` — personal settings: wake hours, checkpoint times, delays
 - `setting list` — personal settings: value, default and where the value comes from

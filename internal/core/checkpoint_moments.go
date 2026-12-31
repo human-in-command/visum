@@ -170,7 +170,7 @@ func ResolveCheckpointArg(table *ScheduleTable, value string, now time.Time, loc
 		return "", false
 	}
 	if accepted == "courant" {
-		return table.CurrentCheckpointLabel(now, loc), true
+		return table.LastDueCheckpointLabel(now, loc), true
 	}
 	return accepted, true
 }
@@ -184,6 +184,20 @@ func NamedCheckpointMoment(point string, now time.Time, loc *time.Location) time
 		return now
 	}
 	return local.AddDate(0, 0, -1)
+}
+
+func (t *ScheduleTable) LastDueCheckpointLabel(now time.Time, loc *time.Location) string {
+	local := ToLocal(now, loc)
+	label := ""
+	for _, tod := range t.AllCheckpointTimes() {
+		if tod.Minutes() <= local.Hour()*60+local.Minute() {
+			label = tod.Label()
+		}
+	}
+	if times := t.AllCheckpointTimes(); label == "" && len(times) > 0 {
+		label = times[len(times)-1].Label()
+	}
+	return label
 }
 
 func checkpointKeyOrder(key string) (string, bool) {

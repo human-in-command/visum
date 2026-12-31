@@ -1044,8 +1044,9 @@ the fixed moments when the agent takes stock of what is pending
 positional arguments:
   <verb>
   close                 close a checkpoint (a configured time such as 13:00, or current, the
-                        default): advances `point_precedent` and marks automatic sends as reported;
-                        no-op if already closed
+                        default: the last one already due, so at night the day before's): advances
+                        `point_precedent` and marks automatic sends as reported; no-op if already
+                        closed
   list                  the effective checkpoint schedule per scope (default, spaces, accounts) and
                         the next checkpoints
 
@@ -1080,8 +1081,9 @@ $ visum checkpoint close --help
 [exit 0]
 usage: visum checkpoint close [-h] [--checkpoint HH:MM|current] [--read-at ISO]
 
-close a checkpoint (a configured time such as 13:00, or current, the default): advances
-`point_precedent` and marks automatic sends as reported; no-op if already closed
+close a checkpoint (a configured time such as 13:00, or current, the default: the last one already
+due, so at night the day before's): advances `point_precedent` and marks automatic sends as
+reported; no-op if already closed
 
 options:
   -h, --help                  show this help message and exit

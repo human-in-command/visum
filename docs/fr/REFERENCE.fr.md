@@ -365,7 +365,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 - `mode matrix` — matrice active (défauts système et mandats actifs)
 - `mode show [--channel CHANNEL] [--channel-type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}] [--person PERSON] [--topic TOPIC]` — résolution expliquée du mode d'envoi pour une discussion × personne × sujet
 - `checkpoint` — les moments fixes où l'agent fait le point sur ce qui attend
-- `checkpoint close [--checkpoint HH:MM|current] [--read-at ISO]` — clôt un point de reprise (une heure configurée comme 13:00, ou current, par défaut) : avance `point_precedent` et marque les envois automatiques comme rapportés ; sans effet s'il est déjà clos
+- `checkpoint close [--checkpoint HH:MM|current] [--read-at ISO]` — clôt un point de reprise (une heure configurée comme 13:00, ou current, par défaut : le dernier déjà dû, donc la nuit celui de la veille) : avance `point_precedent` et marque les envois automatiques comme rapportés ; sans effet s'il est déjà clos
 - `checkpoint list` — l'horaire effectif des points de reprise par portée (défaut, espaces, comptes) et les prochains points
 - `setting` — réglages personnels : heures de réveil, moments de point, délais
 - `setting list` — réglages personnels : valeur, défaut et provenance de la valeur
