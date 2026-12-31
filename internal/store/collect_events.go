@@ -117,6 +117,11 @@ func (b *ingestBatch) ingestOneEvent(ctx context.Context, c *sql.Conn, ev core.S
 	if row != nil && rowString(row, "signature") == ev.Signature {
 		return core.EventUnchanged, b.refreshUnchangedEvent(ctx, c, row, ev, canalAgID, accountID, spaceID)
 	}
+	if ev.Reread && row != nil && ev.OrganizerMail == "" {
+		if ev.OrganizerMail, err = organizerMailOnConn(ctx, c, mustInt(row, "id")); err != nil {
+			return "", err
+		}
+	}
 	before, change := eventBeforeAndChange(row, ev)
 	pid, err := b.resolveEventOrganizer(ctx, c, ev, row, canalAgID)
 	if err != nil {
@@ -185,9 +190,11 @@ func (b *ingestBatch) refreshUnchangedEvent(ctx context.Context, c *sql.Conn, ro
 		return fmt.Errorf("refresh unchanged event #%d: %w", eid, err)
 	}
 	if rowString(row, "signature_agenda") != ev.CalendarSignature {
-		return b.writeAgendaFieldsOnConn(ctx, c, eid, ev, canalAgID)
+		if err := b.writeAgendaFieldsOnConn(ctx, c, eid, ev, canalAgID); err != nil {
+			return err
+		}
 	}
-	return nil
+	return saveOrganizerMailOnConn(ctx, c, eid, ev.OrganizerMail, b.now)
 }
 
 func eventBeforeAndChange(row map[string]any, ev core.SourceEvent) (*core.EventSnapshot, string) {
@@ -261,6 +268,13 @@ func (b *ingestBatch) upsertEventRow(ctx context.Context, c *sql.Conn, row map[s
 		}
 	}
 	if err := b.writeAgendaFieldsOnConn(ctx, c, eid, ev, canalAgID); err != nil {
+		return err
+	}
+	if core.OrganizerAddress(ev.OrganizerMail) == "" {
+		if err := dropOrganizerMailOnConn(ctx, c, eid); err != nil {
+			return err
+		}
+	} else if err := saveOrganizerMailOnConn(ctx, c, eid, ev.OrganizerMail, b.now); err != nil {
 		return err
 	}
 	_, err := c.ExecContext(ctx, "UPDATE evenement SET vu_le=? WHERE id=?", b.now, eid)

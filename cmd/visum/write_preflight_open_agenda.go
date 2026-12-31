@@ -444,6 +444,7 @@ func executeAgendaOpen(ctx context.Context, native nativeRead, plan agendaOpenPl
 		Decision: decision, Commitment: commitment, Committed: committed, Lifted: lifted,
 		LinkedBlock: data.LinkedBlock, Alerts: alerts, ToAsk: toAsk,
 		ModePIDs:          core.AgendaModePIDs(data.Attendees),
+		OrganizerUnknown:  data.OrganizerUnknown,
 		Contacts:          core.AgendaContacts(plan.operation, data.Attendees),
 		DefaultRecipients: recipients,
 		Partial:           plan.partial,

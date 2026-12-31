@@ -62,7 +62,9 @@ func sealedChannelIDsSQL() string {
 // itself when the query gives it none). It takes no parameter.
 func sealedMessageCondition(alias string) string {
 	return "(COALESCE(" + alias + ".auteur_personne_id,0) IN (" + sealedPersonIDsSQL + ") " +
-		"OR COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelIDsSQL() + "))"
+		"OR COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelIDsSQL() + ") " +
+		"OR (substr(" + alias + ".ref_message,1,4)='evt:' AND lower(COALESCE(" + alias + ".auteur_mail,'')) IN (" +
+		"SELECT lower(valeur) FROM main.identite WHERE type='mail' AND personne_id IN (" + sealedPersonIDsSQL + "))))"
 }
 
 // unsealedMessageCondition is true for a message a read may show.

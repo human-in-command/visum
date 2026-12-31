@@ -64,6 +64,7 @@
   "agenda.eng_supprimer_evenement": "supprimer un événement libère l'agenda du titulaire",
   "agenda.mode_defaut": "agenda : aucune règle de la matrice -> {mode} (défaut codé : jamais pour ce qui engage le titulaire, proposition sinon)",
   "agenda.mode_nom_partiel": "invité désigné par une partie de son nom : #{id} {nom} -> proposition, exige la parole du titulaire",
+  "agenda.mode_organisateur_inconnu": "organisateur de l'invitation inconnu (aucune adresse) : une réponse automatique exige la parole du titulaire",
   "agenda.mode_hors_bloc": "l'événement n'est pas un bloc de l'assistant : jamais automatique, exige la parole du titulaire",
   "agenda.visible_libre": "visible comme libre",
   "agenda.visible_occupe": "visible comme occupé",

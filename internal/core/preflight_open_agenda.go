@@ -37,6 +37,7 @@ type AgendaOpenPrepared struct {
 	Alerts            []PreflightAlert
 	ToAsk             []string
 	ModePIDs          []int64
+	OrganizerUnknown  bool
 	Contacts          [][]int64
 	DefaultRecipients []string
 	Partial           []MailRecipientDetail

@@ -21,6 +21,7 @@ type AgendaAnalysisStoreData struct {
 	LinkedBlock       *core.LinkedEvent
 	LinkedInvitations []core.LinkedEvent
 	OwnerPersonIDs    []int64
+	OrganizerUnknown  bool
 }
 
 // (nil, nil) when absent; an ical_uid matching several occurrences is refused as ambiguous.
@@ -263,6 +264,11 @@ func agendaAnalysisDataAttendees(ctx context.Context, c *sql.Conn, ev *core.Agen
 		if out.Attendees, err = preflightAgendaAttendees(ctx, c, *ev, infos, tr); err != nil {
 			return err
 		}
+		mail, err := organizerMailOnConn(ctx, c, ev.ID)
+		if err != nil {
+			return err
+		}
+		out.OrganizerUnknown = core.OrganizerUnknown(ev.IsOrganizer, ev.OrganizerID, mail)
 		// what decides reads Attendees whole; what the answer says reads Shown, which names no sealed person
 		var seal *agendaSeal
 		if seal, err = agendaSealOnConn(ctx, c); err == nil {
@@ -412,12 +418,16 @@ func agendaOrganizerName(ctx context.Context, c *sql.Conn, ev core.AgendaEvent) 
 func preflightAgendaAttendees(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, infos *agendaPeopleInfo,
 	tr *core.Translator) ([]core.AgendaAttendee, error) {
 	col := &agendaAttendeeCollector{infos: infos, tr: tr, seen: map[string]bool{}, out: []core.AgendaAttendee{}}
-	if ev.OrganizerName != nil || ev.OrganizerID != nil {
+	mail, err := organizerMailOnConn(ctx, c, ev.ID)
+	if err != nil {
+		return nil, err
+	}
+	if ev.OrganizerName != nil || ev.OrganizerID != nil || mail != "" {
 		name, err := agendaOrganizerName(ctx, c, ev)
 		if err != nil {
 			return nil, err
 		}
-		if err := col.add(ctx, c, name, "", ev.OrganizerID, "organisateur", nil, ev.IsOrganizer); err != nil {
+		if err := col.add(ctx, c, name, mail, ev.OrganizerID, "organisateur", nil, ev.IsOrganizer); err != nil {
 			return nil, err
 		}
 	}
