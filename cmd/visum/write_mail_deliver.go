@@ -218,7 +218,7 @@ func (r *mailWriteRun) completeMail(ctx context.Context, d *mailDelivery, sendID
 	done, err := r.native.db.CompleteMailSend(ctx, store.MailCompletion{SendID: sendID, Operation: r.operation,
 		ProposalID: proposalIDOf(d.prop), MessageID: d.messageID(), ChannelID: d.plan.channel.ID,
 		System: d.plan.channel.System, MessageRef: receipt.MessageRef, Status: receipt.Status,
-		Refused: receipt.RefusedRecipients, PreflightID: d.summary.pf.Sealed.ID,
+		Refused: receipt.RefusedRecipients, InternetMessageID: receipt.InternetMessageID, PreflightID: d.summary.pf.Sealed.ID,
 		By: cmp.Or(r.v.globals.actor, "assistant"), Now: nowISO(r.native), Translator: tr})
 	if err != nil {
 		return r.fail(core.DeliveredNotRecorded(sendID, err, tr))

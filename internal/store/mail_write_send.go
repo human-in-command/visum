@@ -106,19 +106,20 @@ func (d *DB) NoteMailDraft(ctx context.Context, preflightID int64, draftRef, by 
 // MailCompletion is a mail that went out. ProposalID and MessageID are nil for a mail that answers none; MessageRef
 // is "" and Status 0 when the provider gave none.
 type MailCompletion struct {
-	SendID      int64
-	Operation   string
-	ProposalID  *int64
-	MessageID   *int64
-	ChannelID   int64
-	System      string
-	MessageRef  string
-	Status      int
-	Refused     []string
-	PreflightID int64
-	By          string
-	Now         string
-	Translator  *core.Translator
+	SendID            int64
+	InternetMessageID string
+	Operation         string
+	ProposalID        *int64
+	MessageID         *int64
+	ChannelID         int64
+	System            string
+	MessageRef        string
+	Status            int
+	Refused           []string
+	PreflightID       int64
+	By                string
+	Now               string
+	Translator        *core.Translator
 }
 
 // A status the provider did not give is stored as 202, so that the send is not read as uncertain.
@@ -158,8 +159,8 @@ func (d *DB) completeMailRows(ctx context.Context, c *sql.Conn, in MailCompletio
 	if in.MessageRef != "" {
 		ref = in.MessageRef
 	}
-	if err := updateReservedSend(ctx, c, in.SendID, "UPDATE main.envoi SET ref_message=?, http=?, le=? WHERE id=?",
-		ref, status, in.Now, in.SendID); err != nil {
+	if err := updateReservedSend(ctx, c, in.SendID, "UPDATE main.envoi SET ref_message=?, internet_message_id=?, http=?, le=? WHERE id=?",
+		ref, nullString(in.InternetMessageID), status, in.Now, in.SendID); err != nil {
 		return err
 	}
 	if in.ProposalID != nil {

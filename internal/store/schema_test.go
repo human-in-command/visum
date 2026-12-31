@@ -27,11 +27,11 @@ var (
 	wantIndexes = []string{
 		"agenda_lien_inv", "agenda_lien_u", "alias_norm", "canal_compte", "canal_espace", "canal_membre_c",
 		"compte_espace", "confiance_pers", "depot_agent_depot", "depot_poste_depot", "embedding_modele",
-		"element_origine_u", "embedding_passage_u", "embedding_u", "envoi_agenda_en_cours", "envoi_agenda_evt", "envoi_mail_cle",
+		"element_origine_u", "embedding_passage_u", "embedding_u", "envoi_agenda_en_cours", "envoi_agenda_evt", "envoi_internet_id", "envoi_mail_cle",
 		"envoi_mail_en_cours", "envoi_reel_unique", "envoi_ref", "evenement_canal", "evenement_espace", "fait_pers",
 		"follow_rule_actives", "fusion_personne_absorbe", "historique_l", "identite_val", "lien_objet", "lien_valeur",
 		"message_auteur", "message_canal", "message_conv", "message_destinataire_m", "message_destinataire_p", "message_destinataire_u",
-		"message_dossier", "message_emetteur_i", "message_reaction_m", "message_reporte", "message_statut_i", "message_statut_m",
+		"message_dossier", "message_emetteur_i", "message_internet_id", "message_owner_time", "message_reaction_m", "message_reporte", "message_statut_i", "message_statut_m",
 		"message_sujet",
 		"note_objet", "piece_fichier_piece", "preflight_envoi", "preflight_etat", "qualification_differee_active",
 		"qualification_differee_pers", "reunion_decision_cle", "reunion_decision_evt", "rule_origine",

@@ -159,8 +159,10 @@ func (d *DB) toneGuards(ctx context.Context, channel PreflightChannel) (styleCha
 		if err != nil {
 			return err
 		}
-		message, err := oneRow(ctx, c, "SELECT MAX(m.cree_le) AS v FROM message m JOIN canal c ON c.id=m.canal_id "+
-			"WHERE m.de_titulaire=1 AND c.type=? AND c.espace_id IS ?", channel.Type, int64PtrOrNil(channel.SpaceID))
+		message, err := oneRow(ctx, c, "SELECT MAX(v) AS v FROM (SELECT MAX(m.cree_le) AS v FROM message m "+
+			"JOIN canal c ON c.id=m.canal_id WHERE m.de_titulaire=1 AND c.type=? AND c.espace_id IS ? "+
+			"UNION ALL SELECT MAX(le) FROM historique WHERE table_nom='message' AND champ='emetteur')",
+			channel.Type, int64PtrOrNil(channel.SpaceID))
 		if err != nil {
 			return err
 		}

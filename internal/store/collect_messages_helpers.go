@@ -5,6 +5,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -500,13 +502,26 @@ func toMessageRecipients(recipients []core.SourceRecipient) []core.MessageRecipi
 }
 
 // Corrects the race where a send ref is recorded after the message was collected.
-func fixSentSendersOnConn(ctx context.Context, c *sql.Conn) (int64, error) {
-	res, err := c.ExecContext(ctx,
-		"UPDATE message SET emetteur='assistant' "+
-			"WHERE ref_message IN (SELECT ref_message FROM envoi WHERE ref_message IS NOT NULL) "+
-			"AND (emetteur IS NULL OR emetteur<>'assistant')")
+func (d *DB) fixSentSendersOnConn(ctx context.Context, c *sql.Conn) (int64, error) {
+	copies, err := sentCopiesOnConn(ctx, c, d.nowISO())
+	if err != nil {
+		return 0, err
+	}
+	rows, err := rowMap(ctx, c, "SELECT m.id FROM message m WHERE m.ref_message IN "+
+		"(SELECT ref_message FROM envoi WHERE ref_message IS NOT NULL) AND "+sentCopyNotYetAgent)
 	if err != nil {
 		return 0, fmt.Errorf("fix sent message senders: %w", err)
 	}
-	return res.RowsAffected()
+	for _, row := range rows {
+		copies[mustInt(row, "id")] = true
+	}
+	var fixed int64
+	for _, id := range slices.Sorted(maps.Keys(copies)) {
+		changed, err := d.updateOnConn(ctx, c, "message", id, "code", 0, Field{Name: "emetteur", Value: core.SenderAgent})
+		if err != nil {
+			return 0, fmt.Errorf("fix sent message senders: %w", err)
+		}
+		fixed += int64(len(changed))
+	}
+	return fixed, nil
 }

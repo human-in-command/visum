@@ -299,7 +299,7 @@ func (d *DB) ingestCollectionOnConn(ctx context.Context, c *sql.Conn,
 			res.Warnings = append(res.Warnings, "read states skipped: store error")
 		}
 	}
-	if _, err := fixSentSendersOnConn(ctx, c); err != nil {
+	if _, err := d.fixSentSendersOnConn(ctx, c); err != nil {
 		return IngestResult{}, err
 	}
 	res.ChannelsCount = len(batch.channels)

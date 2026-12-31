@@ -47,6 +47,10 @@ func (d *DB) MessageSenderBackfill(ctx context.Context, in SenderBackfillInput) 
 		if err != nil {
 			return err
 		}
+		copies, err := sentCopiesOnConn(ctx, c, "")
+		if err != nil {
+			return err
+		}
 		lines, err := rowMap(ctx, c,
 			"SELECT m.id, m.ref_message, m.corps_texte, m.recu_le, m.emetteur, c.titre, "+
 				"CASE WHEN c.type='notes' THEN 1 ELSE m.de_titulaire END AS de_titulaire "+
@@ -64,6 +68,7 @@ func (d *DB) MessageSenderBackfill(ctx context.Context, in SenderBackfillInput) 
 				Sender: derefString(sender), SenderSet: sender != nil,
 				Body: rowString(row, "corps_texte"), ReceivedAt: rowString(row, "recu_le"),
 				ChannelTitle: rowString(row, "titre"), FromOwner: mustInt(row, "de_titulaire") != 0,
+				SentCopy: copies[mustInt(row, "id")],
 			})
 		}
 		writes, err := unexplainedWriteJournalOnConn(ctx, c, in.Writes)

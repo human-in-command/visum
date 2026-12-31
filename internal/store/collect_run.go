@@ -297,7 +297,7 @@ func (d *DB) ingestAndAdvanceCursorsOnConn(ctx context.Context, c *sql.Conn, in 
 	cfg PassConfig, passID int64, nowISO string, tr *core.Translator) (IngestResult, []string, error) {
 	allWarnings := append([]string{}, in.PassWarnings...)
 	if in.Collection == nil {
-		if _, err := fixSentSendersOnConn(ctx, c); err != nil {
+		if _, err := d.fixSentSendersOnConn(ctx, c); err != nil {
 			return IngestResult{}, nil, err
 		}
 		return IngestResult{}, allWarnings, nil

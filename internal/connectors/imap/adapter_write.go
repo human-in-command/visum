@@ -318,6 +318,7 @@ func (a *Adapter) sendCheckedSMTP(
 	return core.MailReceipt{
 		WriteReceipt:      core.WriteReceipt{Status: 200, MessageRef: parsedMessageID(mimeBytes)},
 		Verified:          verified,
+		InternetMessageID: parsedMessageID(mimeBytes),
 		RefusedRecipients: refused,
 		Warnings:          warnings,
 	}, nil

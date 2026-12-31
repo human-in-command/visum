@@ -59,6 +59,7 @@ type mailDraft struct {
 	*Connector
 	mail   core.MailWrite
 	ref    string
+	sentID string
 	path   string
 	status int
 }
@@ -207,7 +208,11 @@ func (d *mailDraft) create(ctx context.Context) error {
 		return failure
 	}
 	d.status = response.Status
-	d.ref = replyOf[graphReference](response).ID
+	created := replyOf[struct {
+		ID                string `json:"id"`
+		InternetMessageID string `json:"internetMessageId"`
+	}](response)
+	d.ref, d.sentID = created.ID, created.InternetMessageID
 	if isBlankID(d.ref) {
 		return d.refusal(missing, core.StringParam("call", call))
 	}
@@ -327,7 +332,7 @@ func (d *mailDraft) send(ctx context.Context, verified core.MailContent) (core.M
 	response, err := d.graph.write(ctx, http.MethodPost, d.path+"/send", struct{}{})
 	if err == nil {
 		return core.MailReceipt{WriteReceipt: core.WriteReceipt{Status: response.Status, MessageRef: d.ref}, DraftRef: d.ref,
-			Verified: verified}, nil
+			InternetMessageID: d.sentID, Verified: verified}, nil
 	}
 	if failure := asFailure(err); failure != nil && core.WriteMayHaveLeft(err) {
 		left := *failure

@@ -221,7 +221,7 @@ func (d *DB) ResolveHistoryPerson(ctx context.Context, ref string, tr *core.Tran
 func (d *DB) FixSentSenders(ctx context.Context) (int, error) {
 	var corrected int
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		n, err := fixSentSendersOnConn(ctx, c)
+		n, err := d.fixSentSendersOnConn(ctx, c)
 		corrected = int(n)
 		return err
 	})

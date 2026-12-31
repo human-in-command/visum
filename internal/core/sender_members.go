@@ -18,6 +18,7 @@ type SenderBackfillLine struct {
 	ReceivedAt   string
 	ChannelTitle string
 	FromOwner    bool
+	SentCopy     bool
 }
 
 type SenderBackfillChange struct {
@@ -40,12 +41,15 @@ func SenderBackfillPlan(lines []SenderBackfillLine, sentRefs map[string]bool,
 		if m.Sender == SenderAgent {
 			continue // the assistant's writing, never touched again
 		}
-		if m.SenderSet && !sentRefs[m.Ref] {
+		if m.SenderSet && !sentRefs[m.Ref] && !m.SentCopy {
 			continue // a value already set (collection or manual correction): never overwritten
 		}
 		v := DecideMessageSender(SourceMessage{
 			Ref: m.Ref, FromOwner: m.FromOwner, Body: m.Body, ReceivedAt: m.ReceivedAt,
 		}, sentRefs, mark, writes, m.ChannelTitle)
+		if m.SentCopy {
+			v = SenderAgent
+		}
 		if v == m.Sender {
 			continue
 		}

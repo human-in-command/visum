@@ -101,6 +101,16 @@ func (b *ingestBatch) ingestMessage(ctx context.Context, c *sql.Conn, m core.Sou
 		return err
 	}
 	sender := core.DecideMessageSender(m, b.sentRefs, "", b.writeJournal, title)
+	if m.FromOwner && m.InternetMessageID != "" {
+		sent, err := oneRow(ctx, c, "SELECT 1 AS hit FROM envoi e JOIN canal c ON c.compte_id IS e.compte_id "+
+			"WHERE c.id=? AND e.internet_message_id=?", channelID, m.InternetMessageID)
+		if err != nil {
+			return err
+		}
+		if sent != nil {
+			sender = core.SenderAgent
+		}
+	}
 	notes := channelType == core.ChannelNotes
 	fromOwner, authorName := b.messageAuthorship(m, notes)
 	pid, created, nature, err := b.resolveMessageAuthor(ctx, c, m, channelID, fromOwner, notes)

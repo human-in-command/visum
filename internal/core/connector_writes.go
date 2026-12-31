@@ -69,6 +69,7 @@ type NewChatReceipt struct {
 type MailReceipt struct {
 	WriteReceipt
 	DraftRef          string
+	InternetMessageID string
 	Verified          MailContent
 	RefusedRecipients []string
 	Warnings          []string
