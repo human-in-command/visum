@@ -313,6 +313,10 @@ class StepFailed(Exception):
 
 def require_converted_config(visum, cwd):
     """Dry run only: `visum state` refuses a file with former names, and converting it is the owner's call."""
+    try:
+        must(visum + ["config", "--help"], cwd)
+    except StepFailed:
+        return                                  # a 1.x binary has no such command
     out = must(visum + ["config", "migrate"], cwd) or ""
     if "config migrate --write" in out:
         raise StepFailed("the configuration file uses former names: run `visum config migrate --write`, "

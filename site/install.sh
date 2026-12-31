@@ -205,17 +205,23 @@ main() {
     visum_final_ver=$("$visum_target" --version 2>/dev/null || printf 'visum %s' "$visum_target_ver")
     printf '\nInstalled %s to %s.\n' "$visum_final_ver" "$visum_target"
 
-    # Dry run only: the owner decides when the configuration file is rewritten.
-    visum_migrate_rc=0
-    visum_migrate_out=$("$visum_target" config migrate 2>&1) || visum_migrate_rc=$?
-    case "$visum_migrate_rc:$visum_migrate_out" in
-        0:*"config migrate --write"* | [!0]*)
+    # Dry run only: the owner decides when the configuration file is rewritten. A 1.x binary has no such command.
+    if "$visum_target" config --help >/dev/null 2>&1; then
+        visum_migrate_rc=0
+        visum_migrate_out=$("$visum_target" config migrate 2>&1) || visum_migrate_rc=$?
+        if [ "$visum_migrate_rc" -ne 0 ]; then
             printf '\n%s\n' "$visum_migrate_out"
-            printf '\n%s\n' "Your configuration file uses former names, and Visum refuses it until it is converted. Run:"
-            printf '  %s config migrate --write\n' "$visum_target"
-            return 0
-            ;;
-    esac
+        else
+            case "$visum_migrate_out" in
+                *"config migrate --write"*)
+                    printf '\n%s\n' "$visum_migrate_out"
+                    printf '\n%s\n' "Your configuration file uses former names, and Visum refuses it until it is converted. Run:"
+                    printf '  %s config migrate --write\n' "$visum_target"
+                    return 0
+                    ;;
+            esac
+        fi
+    fi
     printf '\n%s\n' "Next: open a new terminal, then tell your AI agent:"
     # shellcheck disable=SC2016
     printf '%s\n' '  "Visum is installed. Run `visum welcome` and help me set it up."'

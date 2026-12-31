@@ -165,17 +165,19 @@ class TestDefaultVisumCommand(unittest.TestCase):
 
     def test_binary_on_path_without_pythonpath(self):
         self.assertEqual(self.commands("/opt/bin/visum"),
-                         [(["/opt/bin/visum", "backup"], None), (["/opt/bin/visum", "config", "migrate"], None),
+                         [(["/opt/bin/visum", "backup"], None), (["/opt/bin/visum", "config", "--help"], None),
+                          (["/opt/bin/visum", "config", "migrate"], None),
                           (["/opt/bin/visum", "state"], None)])
 
     def test_default_install_path_when_not_on_path(self):
         self.assertEqual([cmd for cmd, _ in self.commands(None)],
-                         [["/home/u/.local/bin/visum", "backup"], ["/home/u/.local/bin/visum", "config", "migrate"],
+                         [["/home/u/.local/bin/visum", "backup"], ["/home/u/.local/bin/visum", "config", "--help"],
+                          ["/home/u/.local/bin/visum", "config", "migrate"],
                           ["/home/u/.local/bin/visum", "state"]])
 
     def test_visum_option_wins(self):
         self.assertEqual([cmd for cmd, _ in self.commands("/opt/bin/visum", visum="launch --x")],
-                         [["launch", "--x", "backup"], ["launch", "--x", "config", "migrate"], ["launch", "--x", "state"]])
+                         [["launch", "--x", "backup"], ["launch", "--x", "config", "--help"], ["launch", "--x", "config", "migrate"], ["launch", "--x", "state"]])
 
 
 class TestArtifact(unittest.TestCase):
