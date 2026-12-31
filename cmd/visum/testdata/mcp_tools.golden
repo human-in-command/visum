@@ -62,7 +62,7 @@ remove a block from the owner's calendar (pre-flight, matrix mode)
  "properties": {
   "approval": {
    "type": "string",
-   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+   "description": "counts only for a write a mandate already lets leave on its own; otherwise record the owner's yes first with `visum preflight approve PF-N --approval \"…\"` and leave this option out"
   },
   "block": {
    "type": "string",
@@ -254,7 +254,7 @@ place a BLOCK in the owner's calendar (tagged subject, no attendees; pre-flight,
   },
   "approval": {
    "type": "string",
-   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+   "description": "counts only for a write a mandate already lets leave on its own; otherwise record the owner's yes first with `visum preflight approve PF-N --approval \"…\"` and leave this option out"
   },
   "body": {
    "type": "string",
@@ -416,7 +416,7 @@ delete an assistant block or an event the owner organizes (pre-flight)
  "properties": {
   "approval": {
    "type": "string",
-   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+   "description": "counts only for a write a mandate already lets leave on its own; otherwise record the owner's yes first with `visum preflight approve PF-N --approval \"…\"` and leave this option out"
   },
   "dry-run": {
    "type": "boolean",
@@ -542,7 +542,7 @@ create a MEETING with explicit attendees and a Teams link (untagged subject; pre
   },
   "approval": {
    "type": "string",
-   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+   "description": "counts only for a write a mandate already lets leave on its own; otherwise record the owner's yes first with `visum preflight approve PF-N --approval \"…\"` and leave this option out"
   },
   "body": {
    "type": "string",
@@ -649,7 +649,7 @@ modify an assistant block or an event the owner organizes (pre-flight)
   },
   "approval": {
    "type": "string",
-   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+   "description": "counts only for a write a mandate already lets leave on its own; otherwise record the owner's yes first with `visum preflight approve PF-N --approval \"…\"` and leave this option out"
   },
   "body": {
    "type": "string",
@@ -738,7 +738,7 @@ accept, decline, or tentatively respond to an invitation (pre-flight, commits th
   },
   "approval": {
    "type": "string",
-   "description": "the owner's approval: where and when they said yes (e.g. \"notes \u003cid\u003e\", \"phone call, 12/07\"); verified only with [approval] verify"
+   "description": "counts only for a write a mandate already lets leave on its own; otherwise record the owner's yes first with `visum preflight approve PF-N --approval \"…\"` and leave this option out"
   },
   "comment": {
    "type": "string",
@@ -4184,6 +4184,28 @@ current phase (adoption|cruise) and its reporting requirements
 {
  "type": "object",
  "properties": {},
+ "additionalProperties": false
+}
+preflight_approve: visum preflight approve [preflight approve]
+record the owner's yes on a confirmed calendar pre-flight, for the write to use
+ approval flag="--approval" kind=2 variadic=false optional=false required=true
+ reference flag="" kind=2 variadic=false optional=false required=true
+{
+ "type": "object",
+ "properties": {
+  "approval": {
+   "type": "string",
+   "description": "where and when the owner said yes to the summary shown; with `[approval] verify`, a reference Visum can verify"
+  },
+  "reference": {
+   "type": "string",
+   "description": "pre-flight reference (PF-N)"
+  }
+ },
+ "required": [
+  "approval",
+  "reference"
+ ],
  "additionalProperties": false
 }
 preflight_cancel: visum preflight cancel [preflight cancel]

@@ -5,8 +5,8 @@ import "github.com/human-in-command/visum/internal/core"
 func agendaWriteCommonOpts() []optDecl {
 	return []optDecl{
 		{flag: "--preflight", dest: "preflight", kind: optText, help: "arg.preflight"},
-		{flag: "--approval", dest: "parole", kind: optText, help: "arg.parole"},  //nolint:misspell // internal dest name
-		{flag: "--dry-run", dest: "simuler", kind: optFlag, help: "arg.simuler"}, //nolint:misspell // internal dest name
+		{flag: "--approval", dest: "parole", kind: optText, help: "arg.agenda write.approval"}, //nolint:misspell // internal dest name
+		{flag: "--dry-run", dest: "simuler", kind: optFlag, help: "arg.simuler"},               //nolint:misspell // internal dest name
 	}
 }
 

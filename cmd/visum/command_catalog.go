@@ -266,6 +266,7 @@ func commandTable() []commandDescriptor { //nolint:funlen // a table: one line p
 		{path: "phase set", verb: phaseSetDecl, class: core.ClassGovernance, effect: effectGovernance},
 		{path: "phase show", verb: phaseShowLeaf, class: core.ClassRead, effect: effectRead},
 
+		{path: "preflight approve", verb: preflightApproveDecl, class: core.ClassSend, effect: effectGovernance, mcp: mcpShort, reachWrite: true},
 		{path: "preflight cancel", verb: preflightCancelDecl, class: core.ClassSend, effect: effectLocal, reachWrite: true},
 		{path: "preflight confirm", verb: preflightConfirmDecl, class: core.ClassSend, effect: effectLocal, mcp: mcpShort, reachWrite: true},
 		{path: "preflight list", verb: preflightListLeaf, class: core.ClassRead, effect: effectRead, reach: true},

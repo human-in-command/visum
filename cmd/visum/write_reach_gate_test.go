@@ -32,7 +32,7 @@ func TestScopedKeyRunsOnlyTheOpenedWrites(t *testing.T) {
 	want := []string{
 		"agenda block remove", "agenda confirm", "agenda create", "agenda delete", "agenda meeting",
 		"agenda modify", "agenda reply", "auto suspend", "checkpoint close", "mail create", "mail forward", "mail reply", "message confirm",
-		"preflight cancel",
+		"preflight approve", "preflight cancel",
 		"preflight confirm", "preflight open", "proposal decide", "proposal drop", "propose", "react", "send",
 	}
 	if got := slices.DeleteFunc(reachWriteLeaves(), reachCutsMemory); !reflect.DeepEqual(got, want) {
@@ -69,6 +69,7 @@ func TestWriteTargetsAreReadFromTheCommandLine(t *testing.T) {
 		{preflightConfirmDecl(), []string{"PV-1"}, []writeTargetRef{{targetPreflight, "PV-1"}}, false},
 		{preflightCancelDecl(), []string{"PV-1"}, []writeTargetRef{{targetPreflight, "PV-1"}}, false},
 		{agendaConfirmDecl(), []string{"PV-1"}, []writeTargetRef{{targetPreflight, "PV-1"}}, false},
+		{preflightApproveDecl(), []string{"PV-1", "--approval", "yes"}, []writeTargetRef{{targetPreflight, "PV-1"}}, false},
 		{sendDecl(), []string{"--proposal", "3", "--message", "8", "--preflight", "PV-1"},
 			[]writeTargetRef{{targetProposal, "3"}, {targetMessage, "8"}, {targetPreflight, "PV-1"}}, false},
 		{sendDecl(), []string{"--person", "Alex Martin"}, nil, true},

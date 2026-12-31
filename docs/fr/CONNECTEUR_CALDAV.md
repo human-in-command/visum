@@ -92,7 +92,7 @@ visum state                                    # vérifier la santé du compte e
 ## 5. Garde-fous d'écriture et pré-vol
 
 - **Écriture fermée par défaut** : lorsque `ENVOI` est absent ou vaut `brouillon`, toute écriture d'agenda (`agenda reply`, `agenda create`, `agenda meeting`, `agenda modify`, `agenda delete`) est refusée avec `msg.caldav.send_disabled`. Seul le titulaire peut ouvrir l'écriture directe en posant `ENVOI=direct` via `visum connection --settings --connector caldav`.
-- **Pré-vol SHA-256** : chaque écriture sortante reste soumise à `visum preflight open` -> `visum preflight confirm` -> `--preflight PF-N` (et à l'accord du titulaire `--approval` ou à un mandat d'engagement actif).
+- **Pré-vol SHA-256** : chaque écriture sortante reste soumise à `visum preflight open` -> `visum preflight confirm` -> `--preflight PF-N` (un engagement demande aussi un mandat d'engagement actif ; sauf mandat qui laisse l'écriture partir seule, le oui du titulaire est d'abord enregistré avec `visum preflight approve PF-N`).
 - **Concurrence optimiste (`If-None-Match` / `If-Match` ETag)** : la création d'événement (`PUT`) envoie `If-None-Match: *` pour éviter d'écraser un UID existant, tandis que les modifications, réponses et suppressions envoient l'ETag lu lors de la collecte (`If-Match: "<etag>"`) lorsque le serveur en fournit un. Si l'événement a changé sur le serveur CalDAV (`412 Precondition Failed`), Visum refuse l'écriture (`msg.caldav.etag_conflict`) afin de relire avant de recommencer.
 - **Écritures incertaines** : un délai expiré, une coupure réseau ou une réponse `5xx` après le départ de la requête renvoie `write_uncertain`, ce qui verrouille la réservation sans jamais relancer automatiquement.
 

@@ -54,12 +54,12 @@ func TestEveryLeafNotFlaggedOutIsATool(t *testing.T) {
 	}
 }
 
-func TestTheShortListIsTheHistoricToolsAndMessageClaim(t *testing.T) {
-	want := append(slices.Clone(historicTools), "message_claim")
+func TestTheShortListIsTheHistoricToolsAndTheAddedDecisions(t *testing.T) {
+	want := append(slices.Clone(historicTools), "message_claim", "preflight_approve")
 	slices.Sort(want)
 	got := toolNames(mcpToolSpecs(mcpListing{}))
 	slices.Sort(got)
-	if len(want) != 29 || !slices.Equal(got, want) {
+	if len(want) != 30 || !slices.Equal(got, want) {
 		t.Errorf("short list:\n got %q\nwant %q", got, want)
 	}
 }

@@ -193,7 +193,7 @@ Structured JSON interface for AI agents (see also [skills/visum/SKILL.md](../../
 | **Inspect inbox** | `visum to-handle --json` · `visum exchanges --person <person> --json` | Pure read — never mutates database state or marks messages read remotely (`to-handle --checkpoint` notes only the read instant for closing, never closes a message). |
 | **Hybrid search** | `visum search "<query>" --json` | Pure read — fuses SQLite FTS5 + local ONNX vectors across memory and exchanges. |
 | **Propose to owner** | `visum propose <message-id> --text "..." --json` | Freezes mode, transitions message to `propose`, awaits the owner's approval. |
-| **Pre-flight & send** | `visum preflight open` → `preflight confirm PF-N` → `send --preflight PF-N [--approval "..."]` | Mandatory SHA-256 binding (text, attachments, calendar), 20-min single-use TTL, live thread & member re-checks. |
+| **Pre-flight & send** | `visum preflight open` → `preflight confirm PF-N` → `send --preflight PF-N [--approval "..."]` (calendar: `agenda confirm` → `preflight approve` → the write) | Mandatory SHA-256 binding (text, attachments, calendar), 20-min single-use TTL, live thread & member re-checks. |
 | **Dry-run any write** | Add `--dry-run` to `send`, `react`, or calendar writes | Evaluates every guardrail and returns planned actions with zero external side effects. |
 | **Portable daemon** | `visum watch --interval 300` | OS-independent polling loop respecting per-space schedules (no `systemd`/`cron` needed). |
 | **Checkpoints** | `visum checkpoint list` · `visum to-handle --checkpoint 13:00` | Times, days, and the two weekly moments (report, review of old unread) per space or account in `assistant.ini`; 08:00, 13:00, 17:00 on weekdays by default. |

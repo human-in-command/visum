@@ -125,11 +125,13 @@ visum preflight open --action agenda --operation create --agenda "Family" \
   --start 2026-12-10T10:00 --end 2026-12-10T11:00 --commitment yes
 visum agenda confirm PF-N --topic "Dentist" --agenda "Family" \
   --start 2026-12-10T10:00 --end 2026-12-10T11:00
+# show the summary to the owner and wait for their yes
+visum preflight approve PF-N --approval "notes <id>"
 visum agenda create --topic "Dentist" --agenda "Family" \
-  --start 2026-12-10T10:00 --end 2026-12-10T11:00 --preflight PF-N --approval "notes <id>"
+  --start 2026-12-10T10:00 --end 2026-12-10T11:00 --preflight PF-N
 ```
 
-All calendar writes (`create`, `meeting`, `modify`, `delete`, `reply`) enforce the exact same pre-flight SHA-256 binding, mandate/commitment rules, and `--approval` rules as Microsoft 365. `--agenda` defaults to `primary`.
+All calendar writes (`create`, `meeting`, `modify`, `delete`, `reply`) enforce the exact same pre-flight SHA-256 binding, mandate/commitment rules, and owner approval (`preflight approve`) as Microsoft 365. `--agenda` defaults to `primary`.
 
 ## 6. Limitations
 

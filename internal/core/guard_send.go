@@ -4,6 +4,7 @@
 package core
 
 import (
+	"cmp"
 	"sort"
 	"strings"
 )
@@ -74,6 +75,7 @@ type ActionRequest struct {
 	TargetKind      string
 	TargetSealed    bool // the target is sealed: refuse person_sealed regardless of mandates
 	Members         MemberEvidence
+	PreflightRef    string
 }
 
 func modeRuleName(tr *Translator, mode SendMode, defaultKey string) string {
@@ -228,7 +230,7 @@ func undecidedProposalRefusal(tr *Translator, proposal ProposalDecision) *Refusa
 }
 
 type actionTexts struct {
-	defaultRule, never, approvalMissing, inactiveMandate string
+	defaultRule, never, approvalMissing, inactiveMandate, approvalMissingFix string
 }
 
 // The kill switch stops the automatic way unless the owner said it themselves.
@@ -256,7 +258,13 @@ func actionDecisionRefusals(req ActionRequest, tr *Translator, texts actionTexts
 		case req.Approval.Present:
 			refusals = append(refusals, Refusal{Code: CodeApprovalUnverified, Reason: tr.T("regles.parole_non_verifiee"), Rule: tr.T("rule_label.approval")})
 		case req.ApprovalRefusal == nil:
-			refusals = append(refusals, Refusal{Code: CodeApprovalMissing, Reason: tr.T(texts.approvalMissing), Rule: tr.T("rule_label.approval")})
+			ref := StringParam("ref", cmp.Or(req.PreflightRef, DefaultPreflightRef))
+			missing := Refusal{Code: CodeApprovalMissing, Reason: tr.T(texts.approvalMissing, ref), Rule: tr.T("rule_label.approval")}
+			if texts.approvalMissingFix != "" {
+				fix := tr.T(texts.approvalMissingFix, ref)
+				missing.Fix = &fix
+			}
+			refusals = append(refusals, missing)
 		}
 	case SendAuto:
 		refusals = append(refusals, mandateRefusals(tr, req.Mandate, req.VerifyMode, req.Now, texts.inactiveMandate, ruleName)...)
@@ -281,6 +289,7 @@ func EvaluateCalendarWrite(req ActionRequest, tr *Translator) []Refusal {
 	return actionDecisionRefusals(req, tr, actionTexts{
 		defaultRule: "regles.agenda_defaut", never: "regles.mode_jamais_agenda",
 		approvalMissing: "regles.parole_absente_agenda", inactiveMandate: "regles.mandat_inactif_agenda",
+		approvalMissingFix: "regles.parole_absente_agenda_fix",
 	})
 }
 

@@ -149,7 +149,7 @@
       "--approval"
      ],
      "help": {
-      "key": "arg.parole"
+      "key": "arg.agenda write.approval"
      },
      "metavar": "APPROVAL"
     },
@@ -508,7 +508,7 @@
       "--approval"
      ],
      "help": {
-      "key": "arg.parole"
+      "key": "arg.agenda write.approval"
      },
      "metavar": "APPROVAL"
     },
@@ -638,7 +638,7 @@
       "--approval"
      ],
      "help": {
-      "key": "arg.parole"
+      "key": "arg.agenda write.approval"
      },
      "metavar": "APPROVAL"
     },
@@ -928,7 +928,7 @@
       "--approval"
      ],
      "help": {
-      "key": "arg.parole"
+      "key": "arg.agenda write.approval"
      },
      "metavar": "APPROVAL"
     },
@@ -1042,7 +1042,7 @@
       "--approval"
      ],
      "help": {
-      "key": "arg.parole"
+      "key": "arg.agenda write.approval"
      },
      "metavar": "APPROVAL"
     },
@@ -1118,7 +1118,7 @@
       "--approval"
      ],
      "help": {
-      "key": "arg.parole"
+      "key": "arg.agenda write.approval"
      },
      "metavar": "APPROVAL"
     },
@@ -6535,6 +6535,9 @@
    },
    "kind": "group",
    "verbs": {
+    "approve": {
+     "key": "cmd.preflight approuver"
+    },
     "cancel": {
      "key": "cmd.preflight annuler"
     },
@@ -6551,6 +6554,33 @@
      "key": "cmd.preflight voir"
     }
    }
+  },
+  "preflight approve": {
+   "description": {
+    "key": "cmd.preflight approuver"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.preflight approve.approval"
+     },
+     "metavar": "APPROVAL",
+     "required": true
+    }
+   ],
+   "positionals": [
+    {
+     "help": {
+      "key": "arg.preflight approve.reference"
+     },
+     "name": "reference",
+     "required": true
+    }
+   ]
   },
   "preflight cancel": {
    "description": {

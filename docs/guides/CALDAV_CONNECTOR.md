@@ -92,7 +92,7 @@ visum state                                    # verify account health and curso
 ## 5. Write Guardrails & Pre-Flight
 
 - **Writes closed by default**: when `ENVOI` is absent or set to `brouillon`, every calendar write (`agenda reply`, `agenda create`, `agenda meeting`, `agenda modify`, `agenda delete`) is refused with `msg.caldav.send_disabled`. Only the owner may enable direct writes by setting `ENVOI=direct` via `visum connection --settings --connector caldav`.
-- **SHA-256 Pre-Flight**: every outbound calendar write requires `visum preflight open` -> `visum preflight confirm` -> `--preflight PF-N` (and owner approval `--approval` or an active commitment mandate).
+- **SHA-256 Pre-Flight**: every outbound calendar write requires `visum preflight open` -> `visum preflight confirm` -> `--preflight PF-N` (a commitment also needs an active commitment mandate; unless a mandate lets the write leave alone, the owner's yes is first recorded with `visum preflight approve PF-N`).
 - **Optimistic concurrency (`If-None-Match` / `If-Match` ETag)**: event creation (`PUT`) sends `If-None-Match: *` to prevent overwriting an existing UID, while updates, replies, and deletions send the ETag observed at read time (`If-Match: "<etag>"`) when the server provides one. If the event changed on the CalDAV server (`412 Precondition Failed`), Visum refuses the write (`msg.caldav.etag_conflict`) so you re-read before retrying.
 - **Uncertain writes**: timeouts, cut connections, and `5xx` responses after a write leaves the machine return `write_uncertain` so Visum locks the reservation instead of retrying automatically.
 

@@ -13,10 +13,30 @@ import (
 )
 
 // A dry run records nothing; a real write records the approval even when another guardrail refuses.
-func (c *agendaWriteCall) checkApproval(ctx context.Context) (core.ApprovalEvidence, []core.Refusal, error) {
-	if !c.v.has("parole") { //nolint:misspell // internal dest name
-		return core.ApprovalEvidence{}, nil, nil
+func (c *agendaWriteCall) checkApproval(ctx context.Context, mode core.SendMode,
+	autoSuspended bool) (core.ApprovalEvidence, []core.Refusal, string, error) {
+	record, standing, reference, err := c.recordedYes(ctx)
+	if err != nil {
+		return core.ApprovalEvidence{}, nil, reference, err
 	}
+	from, ignored := core.CalendarApprovalSource(mode.Send, autoSuspended, standing, c.v.has("parole")) //nolint:misspell // internal dest name
+	if ignored {
+		c.warnings = append(c.warnings, c.native.rt.tr.T("msg.services_agenda.yes_option_ignored"))
+	}
+	switch from {
+	case core.CalendarApprovalRecorded:
+		c.approvalID = record.ID
+		return core.ApprovalEvidence{Present: true, CheckStatus: record.CheckStatus, Source: record.Source},
+			nil, reference, nil
+	case core.CalendarApprovalOption:
+		evidence, refusals, err := c.optionApproval(ctx)
+		return evidence, refusals, reference, err
+	case core.CalendarNoApproval:
+	}
+	return core.ApprovalEvidence{}, nil, reference, nil
+}
+
+func (c *agendaWriteCall) optionApproval(ctx context.Context) (core.ApprovalEvidence, []core.Refusal, error) {
 	tr := c.native.rt.tr
 	plan, err := core.PlanApproval(c.native.conf.Opt("approval", "verify"),
 		c.native.conf.Opt("notification", "mode"), textOptPtr(c.v, "parole"), tr) //nolint:misspell // internal dest name

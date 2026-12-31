@@ -7,6 +7,7 @@
   "amorcer": "seed",
   "annuler": "cancel",
   "apprentissage": "learning",
+  "approuver": "approve",
   "arreter": "stop",
   "bilan": "summary",
   "bloc": "block",
@@ -217,6 +218,7 @@
  },
  "keys": {
   "AVERTISSEMENTS_DESTINATAIRES": "recipient_warnings",
+  "a_montrer": "to_show",
   "demande": "requested_name",
   "destinataires_nommes": "named_recipients",
   "element": "element",

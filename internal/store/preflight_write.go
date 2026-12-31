@@ -185,3 +185,18 @@ func (d *DB) CancelPreflight(ctx context.Context, id int64) (bool, error) {
 	})
 	return done, err
 }
+
+func (d *DB) RecordPreflightYes(ctx context.Context, id int64, seal, previous, next string) (bool, error) {
+	done := false
+	err := d.tx(ctx, func(c *sql.Conn) error {
+		res, err := c.ExecContext(ctx, "UPDATE main.preflight SET contexte=? WHERE id=? AND etat='confirme' "+
+			"AND envoi_id IS NULL AND texte_sha256=? AND COALESCE(contexte, '')=?", next, id, seal, previous)
+		if err != nil {
+			return fmt.Errorf("record the owner's yes on pre-flight #%d: %w", id, err)
+		}
+		n, err := res.RowsAffected()
+		done = err == nil && n == 1
+		return err
+	})
+	return done, err
+}

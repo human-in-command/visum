@@ -339,7 +339,15 @@ func calendarConfirmation(native nativeRead, facts store.PreflightFacts, mode co
 	if err != nil {
 		return core.Value{}, err
 	}
-	stored = core.WithSeenByAgent(stored, seen)
+	toShow, err := calendarToShow(ctx, native, facts, bound.Text)
+	if err != nil {
+		return core.Value{}, err
+	}
+	autoSuspended, err := native.db.AutoSuspended(ctx)
+	if err != nil {
+		return core.Value{}, err
+	}
+	stored = core.WithoutStaleYes(core.WithSeenByAgent(stored, seen), bound.Seal)
 	contextJSON, err := core.PythonJSON(core.ObjectValue(stored))
 	if err != nil {
 		return core.Value{}, err
@@ -359,7 +367,8 @@ func calendarConfirmation(native nativeRead, facts store.PreflightFacts, mode co
 		fld("texte_sha256", core.StringValue(bound.Seal)),                            //nolint:misspell // internal key, translated at the boundary
 		fld("taille", core.IntValue(int64(bound.Size))),                              //nolint:misspell // internal key, translated at the boundary
 		fld("action", core.StringValue(facts.Action)),
-		fld("suite", core.StringValue(core.ConfirmedNext(reference, tr))), //nolint:misspell // internal key, translated at the boundary
+		fld("a_montrer", toShow),
+		fld("suite", core.StringValue(core.ConfirmedCalendarNext(mode.Send, autoSuspended, reference, tr))), //nolint:misspell // internal key, translated at the boundary
 	), nil
 }
 

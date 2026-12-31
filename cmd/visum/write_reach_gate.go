@@ -48,7 +48,7 @@ func writeTargetsOf(internal string, v *leafValues) (targets []writeTargetRef, r
 		add(targetEvent, v.text("evenement"))
 		// no conversation and no message: the call would create one for the people it names
 		refused = v.text("canal") == "" && id("message") == "" && v.choice("action") == core.PreflightActionMessage
-	case "preflight confirmer", "preflight annuler", "agenda confirmer":
+	case "preflight confirmer", "preflight annuler", "preflight approuver", "agenda confirmer":
 		add(targetPreflight, v.pos(0))
 	case "envoyer":
 		add(targetProposal, id("proposition"))

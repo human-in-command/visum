@@ -136,11 +136,13 @@ visum preflight open --action agenda --operation create --agenda "Famille" \
   --start 2026-12-10T10:00 --end 2026-12-10T11:00 --commitment yes
 visum agenda confirm PF-N --topic "Dentiste" --agenda "Famille" \
   --start 2026-12-10T10:00 --end 2026-12-10T11:00
+# montrer le résumé au titulaire et attendre son oui
+visum preflight approve PF-N --approval "notes <id>"
 visum agenda create --topic "Dentiste" --agenda "Famille" \
-  --start 2026-12-10T10:00 --end 2026-12-10T11:00 --preflight PF-N --approval "notes <id>"
+  --start 2026-12-10T10:00 --end 2026-12-10T11:00 --preflight PF-N
 ```
 
-Toutes les écritures d'agenda (`create`, `meeting`, `modify`, `delete`, `reply`) appliquent les mêmes garde-fous `preflight` (SHA-256), mandats/engagements et `--approval` que Microsoft 365. `--agenda` vaut `primary` par défaut.
+Toutes les écritures d'agenda (`create`, `meeting`, `modify`, `delete`, `reply`) appliquent les mêmes garde-fous `preflight` (SHA-256), mandats/engagements et accord du titulaire (`preflight approve`) que Microsoft 365. `--agenda` vaut `primary` par défaut.
 
 ## 6. Limites
 

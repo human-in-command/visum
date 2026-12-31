@@ -439,13 +439,13 @@ func (c *agendaWriteCall) assembleFlow(ctx context.Context, mode core.SendMode, 
 	if err != nil {
 		return core.CalendarWriteFlow{}, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
 	}
-	approval, gateRefusals, err := c.checkApproval(ctx)
-	if err != nil {
-		return core.CalendarWriteFlow{}, c.fail(err), true
-	}
 	autoSuspended, err := c.native.db.AutoSuspended(ctx)
 	if err != nil {
 		return core.CalendarWriteFlow{}, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+	}
+	approval, gateRefusals, yesRef, err := c.checkApproval(ctx, mode, autoSuspended)
+	if err != nil {
+		return core.CalendarWriteFlow{}, c.fail(err), true
 	}
 	var firstGate *core.Refusal
 	var extraGate []core.Refusal
@@ -488,7 +488,7 @@ func (c *agendaWriteCall) assembleFlow(ctx context.Context, mode core.SendMode, 
 		HasChannel: c.channel != nil, HasPreflight: hasPreflight, DryRun: c.dryRun,
 		Action: core.ActionRequest{
 			Mode: mode, AutoSuspended: autoSuspended, Approval: approval, ApprovalRefusal: firstGate,
-			Mandate: mandate, VerifyMode: verifyMode, Now: now,
+			Mandate: mandate, VerifyMode: verifyMode, Now: now, PreflightRef: yesRef,
 		},
 		ExtraGateRefusal: extraGate, Alerts: alerts, Commitment: commitment, Preflight: sealed,
 		Use: core.PreflightUse{

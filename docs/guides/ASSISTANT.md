@@ -226,8 +226,8 @@ visum send --preflight PF-3                                  # sends the sealed 
 
 ## Calendar
 
-- Writing to the calendar goes through pre-flight (`preflight open --action agenda`, `agenda confirm`, then the write).
-- A request for a meeting or for an answer to an invitation is not an approval, even when it gives every detail: show the title, the date and time, the people invited and the text, then wait for the account holder's yes. Never quote the request itself in `--approval`.
+- Writing to the calendar goes through pre-flight (`preflight open --action agenda`, `agenda confirm`, `preflight approve`, then the write).
+- A request for a meeting or for an answer to an invitation is not an approval, even when it gives every detail: show the account holder the summary `agenda confirm` returns, then wait for their yes. Record it with `preflight approve PF-N --approval "…"`, then run the write without `--approval`. Never quote the request itself as their approval.
 - **Accepting, replying "tentative", or creating an event commits the account holder**: never without a mandate covering commitments. Declining does not commit them, unless it contradicts a decision they stated.
 - Whatever they decide about a meeting is recorded (`agenda decision`, with their authorization). Not replying is a decision, not an oversight. A meeting the organizer cancels or moves in a message: note it at once, `visum agenda decision ID --decision called_off --reason "…"`; it is your note, not their decision.
 

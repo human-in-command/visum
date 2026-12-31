@@ -264,8 +264,9 @@ positional arguments:
 options:
   -h, --help             show this help message and exit
   --preflight PREFLIGHT  confirmed pre-flight reference (PF-N)
-  --approval APPROVAL    the owner's approval: where and when they said yes (e.g. "notes <id>",
-                         "phone call, 12/07"); verified only with [approval] verify
+  --approval APPROVAL    counts only for a write a mandate already lets leave on its own; otherwise
+                         record the owner's yes first with `visum preflight approve PF-N --approval
+                         "…"` and leave this option out
   --dry-run              dry run: check all rules without sending or consuming
 $ visum agenda blocks --help
 [exit 0]
@@ -356,9 +357,10 @@ options:
                                               gcal)
   --connector CONNECTOR                       target or filter connector (e.g. m365, gmail)
   --preflight PREFLIGHT                       confirmed pre-flight reference (PF-N)
-  --approval APPROVAL                         the owner's approval: where and when they said yes
-                                              (e.g. "notes <id>", "phone call, 12/07"); verified
-                                              only with [approval] verify
+  --approval APPROVAL                         counts only for a write a mandate already lets leave
+                                              on its own; otherwise record the owner's yes first
+                                              with `visum preflight approve PF-N --approval "…"`
+                                              and leave this option out
   --dry-run                                   dry run: check all rules without sending or consuming
 $ visum agenda decision --help
 [exit 0]
@@ -407,8 +409,9 @@ positional arguments:
 options:
   -h, --help             show this help message and exit
   --preflight PREFLIGHT  confirmed pre-flight reference (PF-N)
-  --approval APPROVAL    the owner's approval: where and when they said yes (e.g. "notes <id>",
-                         "phone call, 12/07"); verified only with [approval] verify
+  --approval APPROVAL    counts only for a write a mandate already lets leave on its own; otherwise
+                         record the owner's yes first with `visum preflight approve PF-N --approval
+                         "…"` and leave this option out
   --dry-run              dry run: check all rules without sending or consuming
 $ visum agenda list --help
 [exit 0]
@@ -468,9 +471,10 @@ options:
                                               gcal)
   --connector CONNECTOR                       target or filter connector (e.g. m365, gmail)
   --preflight PREFLIGHT                       confirmed pre-flight reference (PF-N)
-  --approval APPROVAL                         the owner's approval: where and when they said yes
-                                              (e.g. "notes <id>", "phone call, 12/07"); verified
-                                              only with [approval] verify
+  --approval APPROVAL                         counts only for a write a mandate already lets leave
+                                              on its own; otherwise record the owner's yes first
+                                              with `visum preflight approve PF-N --approval "…"`
+                                              and leave this option out
   --dry-run                                   dry run: check all rules without sending or consuming
 $ visum agenda modify --help
 [exit 0]
@@ -500,9 +504,10 @@ options:
   --agenda AGENDA                             target calendar name or ID (multi-calendar Google
                                               Calendar, default primary)
   --preflight PREFLIGHT                       confirmed pre-flight reference (PF-N)
-  --approval APPROVAL                         the owner's approval: where and when they said yes
-                                              (e.g. "notes <id>", "phone call, 12/07"); verified
-                                              only with [approval] verify
+  --approval APPROVAL                         counts only for a write a mandate already lets leave
+                                              on its own; otherwise record the owner's yes first
+                                              with `visum preflight approve PF-N --approval "…"`
+                                              and leave this option out
   --dry-run                                   dry run: check all rules without sending or consuming
 $ visum agenda pending --help
 [exit 0]
@@ -528,9 +533,10 @@ options:
   --comment COMMENT                    comment sent with the answer
   --no-reply-send                      respond locally without notifying the organizer
   --preflight PREFLIGHT                confirmed pre-flight reference (PF-N)
-  --approval APPROVAL                  the owner's approval: where and when they said yes (e.g.
-                                       "notes <id>", "phone call, 12/07"); verified only with
-                                       [approval] verify
+  --approval APPROVAL                  counts only for a write a mandate already lets leave on its
+                                       own; otherwise record the owner's yes first with `visum
+                                       preflight approve PF-N --approval "…"` and leave this
+                                       option out
   --dry-run                            dry run: check all rules without sending or consuming
 $ visum approval --help
 [exit 0]
@@ -3401,6 +3407,8 @@ the mandatory check before any write that leaves Visum
 
 positional arguments:
   <verb>
+  approve               record the owner's yes on a confirmed calendar pre-flight, for the write to
+                        use
   cancel                cancel an unconsumed pre-flight
   confirm               bind the exact text (sha256): confirms the pre-flight
   list                  recent pre-flights (live computed states)
@@ -3415,6 +3423,7 @@ $ visum preflight
 visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
 Verbs of `preflight`:
+  approve               record the owner's yes on a confirmed calendar pre-flight
   cancel                cancel an unconsumed pre-flight
   confirm               bind the exact text (sha256): confirms the pre-flight
   list                  recent pre-flights (live computed states)
@@ -3422,7 +3431,7 @@ Verbs of `preflight`:
   show                  inspect a pre-flight, its rendered context, and its state
 $ visum preflight nope
 [exit 2]
-visum: error: argument <verb>: invalid choice: 'nope' (choose from cancel, confirm, list, open, show)
+visum: error: argument <verb>: invalid choice: 'nope' (choose from approve, cancel, confirm, list, open, show)
   fix: `visum --help`, `visum <object> <verb> --help`
 $ visum --json preflight nope
 [exit 2]
@@ -3434,10 +3443,23 @@ $ visum --json preflight nope
   "exit": 2,
   "family": "usage",
   "message": "Invalid arguments or command.",
-  "reason": "argument <verb>: invalid choice: 'nope' (choose from cancel, confirm, list, open, show)",
+  "reason": "argument <verb>: invalid choice: 'nope' (choose from approve, cancel, confirm, list, open, show)",
   "fix": "`visum --help`, `visum <object> <verb> --help`"
  }
 }
+$ visum preflight approve --help
+[exit 0]
+usage: visum preflight approve [-h] --approval APPROVAL reference
+
+record the owner's yes on a confirmed calendar pre-flight, for the write to use
+
+positional arguments:
+  reference             pre-flight reference (PF-N)
+
+options:
+  -h, --help            show this help message and exit
+  --approval APPROVAL   where and when the owner said yes to the summary shown; with `[approval]
+                        verify`, a reference Visum can verify
 $ visum preflight cancel --help
 [exit 0]
 usage: visum preflight cancel [-h] reference
