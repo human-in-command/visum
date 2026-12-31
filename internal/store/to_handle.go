@@ -156,7 +156,7 @@ func (d *DB) fillConversationSide(ctx context.Context, c *sql.Conn, result *ToHa
 	if err != nil {
 		return err
 	}
-	if err := fillConversationSideEntries(ctx, c, result, unread, opts); err != nil {
+	if err := fillConversationSideEntries(ctx, c, result, unread, d.keyCaller, opts); err != nil {
 		return err
 	}
 	suites, err := suitesVue(ctx, c, opts.NowISO, opts.Location, ruleTranslator(opts.Translator), opts.Space)
@@ -192,7 +192,7 @@ func fillConversationSideIDs(result *ToHandleResult) []int64 {
 }
 
 func fillConversationSideEntries(ctx context.Context, c *sql.Conn, result *ToHandleResult,
-	unread map[int64]bool, opts ToHandleOptions) error {
+	unread map[int64]bool, by core.KeyCaller, opts ToHandleOptions) error {
 	for name, list := range result.Sections {
 		for i := range list {
 			entry := &result.Sections[name][i]
@@ -203,7 +203,7 @@ func fillConversationSideEntries(ctx context.Context, c *sql.Conn, result *ToHan
 				entry.SourceUnread = &flag
 			}
 			if len(entry.ToValidate) > 0 {
-				notes, err := draftNotes(ctx, c, *entry.Conversation, opts.Location, ruleTranslator(opts.Translator))
+				notes, err := draftNotes(ctx, c, *entry.Conversation, by, opts.Location, ruleTranslator(opts.Translator))
 				if err != nil {
 					return err
 				}

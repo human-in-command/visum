@@ -24,16 +24,14 @@ func LatestReplyAfter(replies []ProposalReply, createdAt string) *ProposalReply 
 
 // No reply: nothing is said. In a group the draft is never overtaken.
 // localAt is the reply instant, already in local time.
-func ProposalOvertaken(reply *ProposalReply, channelType, localAt string, proposalID int64, tr *Translator) (bool, string) {
+func ProposalOvertaken(reply *ProposalReply, channelType, localAt string, proposalID, creator int64, by KeyCaller,
+	tr *Translator) (bool, string) {
 	if reply == nil {
 		return false, ""
 	}
 	group := containsString(groupChannelTypes, channelType)
-	key := "msg.services_brouillon.outdated"
-	if group {
-		key = "msg.services_brouillon.group"
-	}
-	return !group, tr.M(key, StringParam("par", tr.Value(reply.By)), StringParam("le", localAt), IntParam("id", proposalID))
+	return !group, OutdatedDraftLine(OutdatedDraft{ID: proposalID, Creator: creator, Group: group,
+		By: tr.Value(reply.By), At: localAt}, by, tr)
 }
 
 func ProposalStateKey(overtaken bool) string {

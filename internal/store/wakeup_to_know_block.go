@@ -29,6 +29,7 @@ func (d *DB) ToKnowBlock(ctx context.Context, sit ToKnowSituation, opts ToKnowBl
 	base := d.ToKnowBase(ctx, sit, opts.ToKnowOptions, tr)
 	out := ToKnowBlock{Trace: base.Trace, Warnings: base.Warnings}
 	state := core.NewOrderedObject()
+	opts.by = d.keyCaller
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		var serr error
 		if state, serr = toKnowStateOnConn(ctx, c, sit, opts.ToKnowOptions, base.SpaceUncertain, tr); serr != nil {

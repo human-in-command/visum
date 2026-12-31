@@ -2,6 +2,7 @@ package core
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -115,5 +116,32 @@ func TestDesignatedRowsReadsEveryTextOnce(t *testing.T) {
 	want := []Designation{{Table: "preflight", ID: 12}, {Table: "proposition", ID: 7}}
 	if got := DesignatedRows("ok PF-12", "proposal #7 (PF-12)"); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestOutdatedDraftLine(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	sender := KeyCaller{ID: 3, Role: RoleSender}
+	for _, c := range []struct {
+		name        string
+		creator     int64
+		by          KeyCaller
+		command     bool
+		creatorSaid bool
+	}{
+		{"no key", 0, KeyCaller{}, true, false},
+		{"owner key", 7, KeyCaller{ID: 1, Role: RoleOwner}, true, false},
+		{"its own draft", 3, sender, true, false},
+		{"draft without a creator", 0, sender, false, false},
+		{"another key's draft", 7, sender, false, true},
+		{"reader", 0, KeyCaller{ID: 4, Role: RoleReader}, false, false},
+	} {
+		for _, group := range []bool{false, true} {
+			got := OutdatedDraftLine(OutdatedDraft{ID: 1, Creator: c.creator, Group: group, By: "owner", At: "now"}, c.by, tr)
+			if strings.Contains(got, "proposal drop 1") != c.command ||
+				strings.Contains(got, "the key that created it") != c.creatorSaid {
+				t.Errorf("%s, group %v: %q", c.name, group, got)
+			}
+		}
 	}
 }

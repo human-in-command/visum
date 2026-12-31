@@ -497,14 +497,15 @@ func draftNotesSQL() string {
 		unsealedProposalCondition("p") + " ORDER BY p.id"
 }
 
-func draftNotes(ctx context.Context, c *sql.Conn, channelID int64, loc *time.Location, tr *core.Translator) ([]string, error) {
+func draftNotes(ctx context.Context, c *sql.Conn, channelID int64, by core.KeyCaller, loc *time.Location,
+	tr *core.Translator) ([]string, error) {
 	props, err := rowMap(ctx, c, draftNotesSQL(), channelID)
 	if err != nil {
 		return nil, err
 	}
 	out := []string{}
 	for _, prop := range props {
-		line, err := brouillonNoteLine(ctx, c, prop, loc, tr)
+		line, err := brouillonNoteLine(ctx, c, prop, by, loc, tr)
 		if err != nil {
 			return nil, err
 		}
@@ -515,7 +516,8 @@ func draftNotes(ctx context.Context, c *sql.Conn, channelID int64, loc *time.Loc
 	return out, nil
 }
 
-func brouillonNoteLine(ctx context.Context, c *sql.Conn, prop map[string]any, loc *time.Location, tr *core.Translator) (string, error) {
+func brouillonNoteLine(ctx context.Context, c *sql.Conn, prop map[string]any, by core.KeyCaller, loc *time.Location,
+	tr *core.Translator) (string, error) {
 	created := rowString(prop, "cree_le")
 	channelID := mustInt(prop, "canal_id")
 	type reply struct {
@@ -559,10 +561,10 @@ func brouillonNoteLine(ctx context.Context, c *sql.Conn, prop map[string]any, lo
 		return "", err
 	}
 	group := channelRow != nil && containsString([]string{"chat_groupe", "canal_equipe"}, rowString(channelRow, "type")) //nolint:misspell // stored channel types, shared with Python
-	key := "msg.services_brouillon.outdated"
-	if group {
-		key = "msg.services_brouillon.group"
+	creator, _, err := creatorOnConn(ctx, c, core.Designation{Table: core.OwnedProposal, ID: mustInt(prop, "id")})
+	if err != nil {
+		return "", err
 	}
-	return tr.M(key, core.StringParam("par", tr.Value(best.by)),
-		core.StringParam("le", textValue(localPtr(best.le, loc))), core.IntParam("id", mustInt(prop, "id"))), nil
+	return core.OutdatedDraftLine(core.OutdatedDraft{ID: mustInt(prop, "id"), Creator: creator.KeyID, Group: group,
+		By: tr.Value(best.by), At: textValue(localPtr(best.le, loc))}, by, tr), nil
 }

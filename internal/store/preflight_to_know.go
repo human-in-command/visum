@@ -22,10 +22,12 @@ type PreflightToKnowOptions struct {
 	Moments  []string
 	NowISO   string
 	Location *time.Location
+	by       core.KeyCaller
 }
 
 // A failing section is omitted with a warning, so `to_know` never blocks opening a pre-flight.
 func (d *DB) PreflightToKnow(ctx context.Context, opts PreflightToKnowOptions, tr *core.Translator) ToKnowBlock {
+	opts.by = d.keyCaller
 	moments := opts.Moments
 	if len(moments) == 0 {
 		moments = []string{"writing"}
@@ -216,7 +218,7 @@ func preflightRuleTargetsOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSitu
 func preflightToKnowStateOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, opts PreflightToKnowOptions,
 	spaceUncertain bool, tr *core.Translator) (core.OrderedObject, error) {
 	state := core.NewOrderedObject()
-	tkOpts := ToKnowOptions{NowISO: opts.NowISO, Location: opts.Location}
+	tkOpts := ToKnowOptions{NowISO: opts.NowISO, Location: opts.Location, by: opts.by}
 	if sit.Message != nil && sit.Channel != nil {
 		answered, err := stateAnsweredOnConn(ctx, c, sit, tkOpts, tr)
 		if err != nil {

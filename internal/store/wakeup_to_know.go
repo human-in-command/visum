@@ -29,6 +29,7 @@ type ToKnowOptions struct {
 	// The first moment is the main one; empty means the moment of a received message.
 	Moments         []string
 	WithoutProposal *int64
+	by              core.KeyCaller
 }
 
 type ToKnowBase struct {

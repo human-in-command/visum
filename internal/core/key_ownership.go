@@ -37,6 +37,30 @@ func MayUseRow(creator int64, by KeyCaller) bool { return by.Unrestricted() || c
 // Never another key's proposal; an entry no key wrote is rewritten as before.
 func MayRewriteEntry(creator int64, by KeyCaller) bool { return creator == 0 || MayUseRow(creator, by) }
 
+type OutdatedDraft struct {
+	ID      int64
+	Creator int64
+	Group   bool
+	By      string
+	At      string
+}
+
+func OutdatedDraftLine(d OutdatedDraft, by KeyCaller, tr *Translator) string {
+	key := "msg.services_brouillon.outdated"
+	if d.Group {
+		key = "msg.services_brouillon.group"
+	}
+	params := []Param{StringParam("par", d.By), StringParam("le", d.At), IntParam("id", d.ID)}
+	if by.Unrestricted() || (RoleAllows(by.Role, ClassDraft) && MayUseRow(d.Creator, by)) {
+		return tr.M(key, params...)
+	}
+	who := "msg.services_brouillon.drop_by_owner"
+	if d.Creator != 0 && d.Creator != by.ID {
+		who = "msg.services_brouillon.drop_by_owner_or_creator"
+	}
+	return tr.M(key+"_kept", append(params, StringParam("qui", tr.T(who)))...)
+}
+
 type Designation struct {
 	Table string
 	ID    int64

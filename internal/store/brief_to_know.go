@@ -94,6 +94,7 @@ func (d *DB) briefState(ctx context.Context, sit ToKnowSituation, opts ToKnowOpt
 	warn func(string, error)) (core.OrderedObject, bool) {
 	state := core.NewOrderedObject()
 	spaceUncertain := false
+	opts.by = d.keyCaller
 	if err := d.readConn(ctx, func(c *sql.Conn) error {
 		var serr error
 		if len(sit.People) > 0 {

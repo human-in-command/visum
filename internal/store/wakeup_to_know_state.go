@@ -101,7 +101,12 @@ func stateDraftOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, opt
 	if reply != nil {
 		localAt = textValue(localPtr(reply.At, opts.Location))
 	}
-	overtaken, note := core.ProposalOvertaken(reply, rowString(sit.Channel, "type"), localAt, mustInt(draft, "id"), tr)
+	creator, _, err := creatorOnConn(ctx, c, core.Designation{Table: core.OwnedProposal, ID: mustInt(draft, "id")})
+	if err != nil {
+		return "", nil, err
+	}
+	overtaken, note := core.ProposalOvertaken(reply, rowString(sit.Channel, "type"), localAt, mustInt(draft, "id"),
+		creator.KeyID, opts.by, tr)
 	fields := []core.Field{
 		{Key: "id", Value: core.IntValue(mustInt(draft, "id"))},
 		{Key: "le", Value: nullableText(localPtr(rowString(draft, "cree_le"), opts.Location))},

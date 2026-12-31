@@ -35,22 +35,26 @@ func TestLatestReplyAfterIgnoresWhatPredatesTheDraft(t *testing.T) {
 
 func TestProposalOvertakenRefusals(t *testing.T) {
 	tr := stateTestTranslator(t)
-	if overtaken, note := ProposalOvertaken(nil, "chat_1a1", "", 7, tr); overtaken || note != "" {
+	if overtaken, note := ProposalOvertaken(nil, "chat_1a1", "", 7, 0, KeyCaller{}, tr); overtaken || note != "" {
 		t.Fatalf("no reply says nothing: %v %q", overtaken, note)
 	}
 	reply := &ProposalReply{By: "titulaire", At: "2026-10-20T10:00:00Z"}
-	overtaken, note := ProposalOvertaken(reply, "chat_1a1", "20 Oct 12:00", 7, tr)
+	overtaken, note := ProposalOvertaken(reply, "chat_1a1", "20 Oct 12:00", 7, 0, KeyCaller{}, tr)
 	if !overtaken || !strings.Contains(note, "7") || !strings.Contains(note, "20 Oct 12:00") {
 		t.Fatalf("an answer in a private conversation overtakes the draft: %v %q", overtaken, note)
 	}
 	for _, kind := range []string{"chat_groupe", "canal_equipe"} {
-		overtaken, note := ProposalOvertaken(reply, kind, "20 Oct 12:00", 7, tr)
+		overtaken, note := ProposalOvertaken(reply, kind, "20 Oct 12:00", 7, 0, KeyCaller{}, tr)
 		if overtaken {
 			t.Errorf("%s: an answer in a group never concludes that the draft is overtaken", kind)
 		}
 		if note == "" {
 			t.Errorf("%s: the fact is still said", kind)
 		}
+	}
+	sender := KeyCaller{ID: 3, Role: RoleSender}
+	if _, note := ProposalOvertaken(reply, "chat_1a1", "20 Oct 12:00", 7, 0, sender, tr); strings.Contains(note, "proposal drop") {
+		t.Errorf("a key that may not drop the draft is given no command: %q", note)
 	}
 	if ProposalStateKey(false) != "proposition_ouverte" || ProposalStateKey(true) != "proposition_depassee" {
 		t.Fatal("state keys")
