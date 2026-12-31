@@ -236,8 +236,8 @@ func assertShape(t *testing.T, db *sql.DB) {
 	assertNames(t, "views", names(t, db, "SELECT name FROM sqlite_master WHERE type='view' ORDER BY name"), wantViews)
 	assertNames(t, "triggers", names(t, db, "SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY name"),
 		wantTriggers)
-	if len(wantIndexes) != 60 || len(wantViews) != 6 || len(wantTriggers) != 22 {
-		t.Errorf("expected shape: %d indexes, %d views, %d triggers; want 60, 6, 22", len(wantIndexes),
+	if len(wantIndexes) != 63 || len(wantViews) != 6 || len(wantTriggers) != 22 {
+		t.Errorf("expected shape: %d indexes, %d views, %d triggers; want 63, 6, 22", len(wantIndexes),
 			len(wantViews), len(wantTriggers))
 	}
 	if got := queryInt(t, db, "PRAGMA foreign_keys"); got != 1 {
