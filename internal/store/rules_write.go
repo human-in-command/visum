@@ -435,14 +435,17 @@ func topicModelsOnConn(ctx context.Context, c *sql.Conn, id int64) ([]OrderedRow
 		"SELECT * FROM regle_mode WHERE mandat_id=? AND envoi='auto' AND sujet_id IS NOT NULL ORDER BY id", id)
 }
 
-func (d *DB) MandateAutoLinesWithoutTopic(ctx context.Context, id int64) (int, error) {
-	n := 0
+func (d *DB) MandateAutoLines(ctx context.Context, id int64) ([]core.AutoLine, error) {
+	var lines []core.AutoLine
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := orderedRows(ctx, c, sqlAutoLinesWithoutTopic, id)
-		n = len(rows)
+		rows, err := rowMap(ctx, c, "SELECT COALESCE(c.type, r.canal_type) AS canal_type, r.sujet_id FROM regle_mode r "+
+			"LEFT JOIN canal c ON c.id=r.canal_id WHERE r.mandat_id=? AND r.envoi='auto' ORDER BY r.id", id)
+		for _, row := range rows {
+			lines = append(lines, core.AutoLine{ChannelType: textPtr(row, "canal_type"), TopicID: intPtr(row, "sujet_id")})
+		}
 		return err
 	})
-	return n, err
+	return lines, err
 }
 
 func (d *DB) MandateTopicModels(ctx context.Context, id int64) (int, error) {

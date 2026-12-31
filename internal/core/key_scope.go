@@ -38,11 +38,33 @@ func AutoMandateInForce(rules []SendRule, s KeyCaller) bool {
 		rules = ScopeSendRules(rules, s)
 	}
 	for _, r := range rules {
-		if r.Send == SendAuto && r.MandateID != nil && ruleActive(r) {
+		if r.Send == SendAuto && r.MandateID != nil && ruleActive(r) && !neverSendsAlone(r.ChannelType) {
 			return true
 		}
 	}
 	return false
+}
+
+func neverSendsAlone(channelType *string) bool {
+	return channelType != nil && (*channelType == ChannelMail || *channelType == ChannelTypeTeam)
+}
+
+type AutoLine struct {
+	ChannelType *string
+	TopicID     *int64
+}
+
+func AutoLineCases(lines []AutoLine) (noMessageWithoutTopic, nothingAlone bool) {
+	for _, l := range lines {
+		switch {
+		case neverSendsAlone(l.ChannelType):
+			nothingAlone = true
+		case l.TopicID != nil:
+		case l.ChannelType == nil || (*l.ChannelType != ChannelNotes && *l.ChannelType != ChannelAgenda):
+			noMessageWithoutTopic = true
+		}
+	}
+	return noMessageWithoutTopic, nothingAlone
 }
 
 func AutoSwitchKey(suspended, mandateInForce bool) string {

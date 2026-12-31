@@ -137,12 +137,16 @@ func mandateSetVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	warnings := notesWarning(native, id, approval, outside)
-	withoutTopic, err := native.db.MandateAutoLinesWithoutTopic(ctx, id)
+	autoLines, err := native.db.MandateAutoLines(ctx, id)
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	if withoutTopic > 0 {
+	noMessage, nothingAlone := core.AutoLineCases(autoLines)
+	if noMessage {
 		warnings = append(warnings, tr.M("msg.services_regles.auto_line_without_topic", core.IntParam("id", id)))
+	}
+	if nothingAlone {
+		warnings = append(warnings, tr.M("msg.services_regles.auto_line_never_alone", core.IntParam("id", id)))
 	}
 	if slices.ContainsFunc(lines, func(l store.MandateLineRow) bool {
 		return l.Send == core.SendAuto && l.ChannelType == nil && l.ChannelID == nil
