@@ -18,6 +18,7 @@ import (
 type globalOpts struct {
 	json      bool
 	db        string
+	dbSet     bool
 	actor     string // internal actor name ("assistant", "titulaire" or "code")
 	clientKey string
 }
@@ -43,11 +44,11 @@ func parseBeforeGlobals(argv []string, index int) (globalOpts, string) {
 			opts.json = true
 		case arg == "--db":
 			if i+1 < index {
-				opts.db = argv[i+1]
+				opts.db, opts.dbSet = argv[i+1], true
 				i++
 			}
 		case strings.HasPrefix(arg, "--db="):
-			opts.db = strings.TrimPrefix(arg, "--db=")
+			opts.db, opts.dbSet = strings.TrimPrefix(arg, "--db="), true
 		case arg == "--as":
 			if i+1 < index {
 				if internal, ok := actorByEnglish[argv[i+1]]; ok {

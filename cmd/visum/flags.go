@@ -200,7 +200,7 @@ func applyValueOption(parsed *leafParse, option, value string) {
 	case "--text":
 		parsed.text = value
 	case "--db":
-		parsed.globals.db = value
+		parsed.globals.db, parsed.globals.dbSet = value, true
 	case "--as":
 		applyActor(parsed, value)
 	case "--client-key":

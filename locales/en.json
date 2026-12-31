@@ -2013,6 +2013,7 @@
   "msg.demo.recorded_draft": "trial database: recorded as a draft, nothing left this machine",
   "msg.demo.no_calendar": "the trial database has no calendar account: a calendar write cannot be tried there, only on a real account",
   "msg.demo.sealed_sender": "nothing arrived: {nom} is sealed, and the collection keeps no message from a sealed person",
+  "msg.demo.db_option": "demo does not accept --db; use --dir to choose the trial database folder",
   "msg.demo.receive_account": "--receive takes one of: {comptes}",
   "msg.demo.usage": "trial database ready: add --db {db} to every command, e.g. `{prog} --db {db} to-handle`. Nothing ever leaves it: a send is recorded there as simulated.",
   "msg.migration.check": "upgrading the database: all steps applied, checking it before saving",

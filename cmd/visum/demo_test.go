@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
@@ -190,5 +191,45 @@ func TestDemoDefaultFolderIsVisumDemo(t *testing.T) {
 	data, _ := decodeEnvelope(t, stdout)["data"].(map[string]any)
 	if data["db"] != wantDB {
 		t.Errorf("default folder db: %v, want %s", data["db"], wantDB)
+	}
+}
+
+func TestDemoRefusesExplicitDB(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		lang string
+		args []string
+		want string
+	}{
+		{"before", "en", []string{"--db", "other.db", "demo"}, "use --dir"},
+		{"after", "fr", []string{"demo", "--db", "other.db"}, "utiliser --dir"},
+		{"inline_before", "en", []string{"--db=other.db", "demo"}, "use --dir"},
+		{"inline_after", "en", []string{"demo", "--db=other.db", "--dir", "elsewhere"}, "use --dir"},
+		{"empty_before", "en", []string{"--db=", "demo"}, "use --dir"},
+		{"empty_after", "en", []string{"demo", "--db", ""}, "use --dir"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir, realDB := demoEnv(t)
+			t.Setenv("VISUM_LANG", tc.lang)
+			t.Chdir(dir)
+			var stdout, stderr bytes.Buffer
+			code := run(append([]string{"--json"}, tc.args...), &stdout, &stderr)
+			if code != 2 {
+				t.Fatalf("exit %d, stdout %s, stderr %s", code, &stdout, &stderr)
+			}
+			kind, reason := errorReason(t, decodeEnvelope(t, stdout.String()))
+			if kind != "usage" || !strings.Contains(reason, tc.want) {
+				t.Errorf("expected localized usage error: %q, %q", kind, reason)
+			}
+			for _, absent := range []string{"other.db", "visum-demo", "elsewhere"} {
+				if _, err := os.Stat(absent); !os.IsNotExist(err) {
+					t.Errorf("%s was not left absent: %v", absent, err)
+				}
+			}
+			data, err := os.ReadFile(realDB)
+			if err != nil || string(data) != "marker" {
+				t.Errorf("the configured database was modified: %q, %v", data, err)
+			}
+		})
 	}
 }

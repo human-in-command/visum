@@ -34,6 +34,9 @@ func runDemo(argv []string, req request, prog0 string, stdout, stderr io.Writer)
 	if parsed.invalidAs != "" {
 		return writeUsage(argv, stringPointer("demo"), invalidActorReason(parsed.invalidAs), stdout, stderr)
 	}
+	if parsed.globals.dbSet {
+		return writeUsage(argv, stringPointer("demo"), helpTranslator().T("msg.demo.db_option"), stdout, stderr)
+	}
 	unrecognized := append(append([]string{}, parsed.unknown...), parsed.positionals...)
 	if len(unrecognized) > 0 {
 		return writeUsage(argv, nil, unrecognizedReason(unrecognized), stdout, stderr)
