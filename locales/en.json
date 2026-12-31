@@ -64,6 +64,7 @@
   "agenda.eng_supprimer_evenement": "deleting an event frees the owner's schedule",
   "agenda.mode_defaut": "calendar: no matrix rule -> {mode} (coded default: never for owner commitments, proposal otherwise)",
   "agenda.mode_nom_partiel": "invitee designated by part of a name: #{id} {nom} -> proposal, requires the owner's approval",
+  "agenda.mode_organisateur_inconnu": "organizer of the invitation unknown (no address): an automatic answer requires the owner's approval",
   "agenda.mode_hors_bloc": "event is not an assistant block: never automatic, requires the owner's approval",
   "agenda.visible_libre": "shown as free",
   "agenda.visible_occupe": "shown as busy",

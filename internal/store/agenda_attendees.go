@@ -227,7 +227,14 @@ func agendaAttendees(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, info
 }
 
 func (list *agendaAttendeeList) addOrganizer(ctx context.Context, c *sql.Conn, ev core.AgendaEvent) error {
-	if ev.OrganizerName == nil && ev.OrganizerID == nil {
+	mail := ""
+	if !ev.Closed {
+		var err error
+		if mail, err = organizerMailOnConn(ctx, c, ev.ID); err != nil {
+			return err
+		}
+	}
+	if ev.OrganizerName == nil && ev.OrganizerID == nil && mail == "" {
 		return nil
 	}
 	name := ""
@@ -243,7 +250,7 @@ func (list *agendaAttendeeList) addOrganizer(ctx context.Context, c *sql.Conn, e
 			name = rowString(row, "nom")
 		}
 	}
-	return list.add(ctx, c, name, "", ev.OrganizerID, "organizer", nil, ev.IsOrganizer)
+	return list.add(ctx, c, name, mail, ev.OrganizerID, "organizer", nil, ev.IsOrganizer)
 }
 
 func (list *agendaAttendeeList) add(ctx context.Context, c *sql.Conn, name, mail string, personID *int64, role string, answer *string, ownerByFlag bool) error {

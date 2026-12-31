@@ -408,6 +408,7 @@ func (c *agendaWriteCall) buildAlertsAndMode(ctx context.Context, data store.Age
 		return nil, core.SendMode{}, false, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
 	}
 	mode := core.HeldByPreflight(modeRes.Mode, facts.Mode)
+	mode = core.HoldUnknownOrganizer(mode, c.op, data.OrganizerUnknown, tr)
 	if c.meeting != nil {
 		mode = core.HoldPartialInvitees(mode, c.meeting.partial, tr)
 	}

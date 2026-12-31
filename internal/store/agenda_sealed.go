@@ -59,7 +59,8 @@ func agendaSealOnConn(ctx context.Context, c *sql.Conn) (*agendaSeal, error) {
 func (s *agendaSeal) closedRow(row map[string]any, participants []core.EventParty) bool {
 	var organizer *core.EventParty
 	if mustInt(row, "est_organisateur") == 0 {
-		organizer = &core.EventParty{PersonID: intPtr(row, "organisateur_id"), Name: rowString(row, "organisateur_nom")}
+		organizer = &core.EventParty{PersonID: intPtr(row, "organisateur_id"), Name: rowString(row, "organisateur_nom"),
+			Mail: rowString(row, "organisateur_mail")}
 	}
 	return core.EventClosed(organizer, participants, s.sealed, s.owner)
 }
@@ -112,8 +113,9 @@ func (s *agendaSeal) candidatesOnConn(ctx context.Context, c *sql.Conn) ([]int64
 	in := func(values []any) string { return " IN (" + placeHolders(len(values)) + ")" }
 	rows, err := rowMap(ctx, c, "SELECT evenement_id AS id FROM main.evenement_participant WHERE personne_id"+in(ids)+
 		" OR lower(mail)"+in(mails)+" OR nom"+in(names)+
-		" UNION SELECT id FROM main.evenement WHERE organisateur_id"+in(ids)+" OR organisateur_nom"+in(names),
-		slices.Concat(ids, mails, names, ids, names)...)
+		" UNION SELECT id FROM main.evenement WHERE organisateur_id"+in(ids)+" OR organisateur_nom"+in(names)+
+		" OR "+organizerMailSQL("evenement.id")+in(mails),
+		slices.Concat(ids, mails, names, ids, names, mails)...)
 	if err != nil {
 		return nil, err
 	}
@@ -124,8 +126,10 @@ func (s *agendaSeal) candidatesOnConn(ctx context.Context, c *sql.Conn) ([]int64
 	return out, nil
 }
 
+var closingEventsSQL = "SELECT id, organisateur_id, organisateur_nom, est_organisateur, " +
+	organizerMailSQL("evenement.id") + " AS organisateur_mail FROM main.evenement"
+
 const (
-	closingEventsSQL       = "SELECT id, organisateur_id, organisateur_nom, est_organisateur FROM main.evenement"
 	closingParticipantsSQL = "SELECT evenement_id, personne_id, mail, nom FROM main.evenement_participant"
 	closingLinksSQL        = "SELECT bloc_evenement_id, invitation_evenement_id FROM main.agenda_lien " +
 		"WHERE retire_le IS NULL"

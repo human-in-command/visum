@@ -50,6 +50,8 @@ func (r *preflightOpenRun) buildAndPersist(ctx context.Context, topic *store.Pre
 			return r.failStore(err)
 		}
 		modeRes.Mode = core.HoldPartialInvitees(modeRes.Mode, r.agendaPrep.Partial, tr)
+		modeRes.Mode = core.HoldUnknownOrganizer(modeRes.Mode, r.agendaPrep.Operation,
+			r.agendaPrep.OrganizerUnknown, tr)
 	}
 	refusals := core.CommitmentRefusals(core.CommitmentCheck{
 		Commitment: commitment, Mandate: modeRes.CommitmentMandate, Send: modeRes.Mode.Send,

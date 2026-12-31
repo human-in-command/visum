@@ -74,8 +74,8 @@ func unnamed(column, table string) string {
 //   - sujet_espace: the spaces of a topic (visum#929), read by cutTopicsOnConn to decide which topics the reach
 //     names; `topic list` shows their names through the cut `espace`.
 //   - curseur: read by them only for installation-wide cursors (previous checkpoint, last learning maintenance,
-//     first creation date) and, in `state`, the section names of the configured notes chat; nothing of a
-//     conversation.
+//     first creation date), for organizer addresses (agenda_organizer.go), which only decide, and, in `state`, the
+//     section names of the configured notes chat.
 //   - wake_pace: read by `welcome` and `to-handle --checkpoint` (PaceList), whose pace listing is dropped under a
 //     reach (reach_reads.go): a pace is an owner rule on rhythm, and its team or topic target is free text.
 //   - historique: read by them only by the id of a row already read through the cut (`suite` of a message in reach, `abandon` of a
