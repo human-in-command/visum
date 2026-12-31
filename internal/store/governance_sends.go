@@ -39,7 +39,9 @@ func unreportedAutoDeliveriesSQL() string {
 		SELECT e.id, e.le, e.mandat_id, e.canal_id, e.message_id, e.marque, e.taille, e.ref_message,
 		       e.simule, e.http, c.titre AS canal, m.titre AS mandat, m.supervision AS supervision,
 		       e.client_key_id, m.client_key_id AS mandat_client_key_id,
-		       pr.destinataires, pr.texte
+		       pr.destinataires, pr.texte,
+		       (SELECT r.reponse FROM reponse_titulaire r WHERE r.proposition_id=pr.id ORDER BY r.id DESC LIMIT 1) AS reponse,
+		       (SELECT r.texte_final FROM reponse_titulaire r WHERE r.proposition_id=pr.id ORDER BY r.id DESC LIMIT 1) AS texte_final
 		FROM envoi e LEFT JOIN canal c ON c.id=e.canal_id LEFT JOIN mandat m ON m.id=e.mandat_id
 		LEFT JOIN proposition pr ON pr.id=e.proposition_id
 		WHERE e.mode='auto' AND e.simule=0 AND e.type='message' AND COALESCE(c.type,'')<>'notes' AND ` +
@@ -66,7 +68,8 @@ func (d *DB) UnreportedAutoDeliveries(ctx context.Context, loc *time.Location) (
 				Mark: textPtr(row, "marque"), Size: intPtr(row, "taille"), MessageRef: textPtr(row, "ref_message"),
 				Simulated: mustInt(row, "simule") != 0, Http: intPtr(row, "http"), Channel: textPtr(row, "canal"),
 				Mandate: textPtr(row, "mandat"), Supervision: textPtr(row, "supervision"),
-				Recipients: textPtr(row, "destinataires"), Text: textPtr(row, "texte"),
+				Recipients: textPtr(row, "destinataires"),
+				Text:       shownTextPtr(row),
 			})
 		}
 		return nil

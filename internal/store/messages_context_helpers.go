@@ -249,7 +249,7 @@ func sendHistoryOnConn(ctx context.Context, c *sql.Conn, channelIDs, messageIDs 
 	}
 	args := append(append(int64Args(channelIDs), int64Args(messageIDs)...), limit)
 	propRows, err := rowMap(ctx, c,
-		"SELECT pr.id, pr.cree_le, pr.message_id, pr.texte, pr.jugement_auto, pr.action, pr.etat, r.reponse, r.verdict "+
+		"SELECT pr.id, pr.cree_le, pr.message_id, pr.texte, pr.jugement_auto, pr.action, pr.etat, r.reponse, r.verdict, r.texte_final "+
 			"FROM proposition pr LEFT JOIN reponse_titulaire r ON r.id=(SELECT MAX(id) FROM reponse_titulaire WHERE proposition_id=pr.id) "+
 			"WHERE (pr.canal_id IN ("+channelMarks+") OR pr.message_id IN ("+messageMarks+")) AND "+unsealedProposalCondition("pr")+
 			" ORDER BY pr.id DESC LIMIT ?",
@@ -260,7 +260,7 @@ func sendHistoryOnConn(ctx context.Context, c *sql.Conn, channelIDs, messageIDs 
 	for _, row := range propRows {
 		history.Proposals = append(history.Proposals, ProposalHistoryLine{
 			ID: mustInt(row, "id"), At: localPtr(rowString(row, "cree_le"), loc), MessageID: intPtr(row, "message_id"),
-			TextPreview: core.PreviewText(rowString(row, "texte"), 200), AutoJudgment: textPtr(row, "jugement_auto"),
+			TextPreview: core.PreviewText(shownTextOf(row), 200), AutoJudgment: textPtr(row, "jugement_auto"),
 			Action: rowString(row, "action"), State: rowString(row, "etat"), OwnerResponse: textPtr(row, "reponse"),
 			Verdict: textPtr(row, "verdict"),
 		})
