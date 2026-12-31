@@ -159,6 +159,7 @@ func modeShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 		DefaultMark: defaultMarkOf(native),
 		Now:         nowISO(native),
 		Warn:        sink.add,
+		Translator:  native.rt.tr,
 	})
 	if err != nil {
 		return modeEntityFailure(native, internal, err, wantJSON, stdout, stderr)

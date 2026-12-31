@@ -37,6 +37,7 @@ type ModeShowOptions struct {
 	DefaultMark string
 	Now         string
 	Warn        func(string)
+	Translator  *core.Translator
 }
 
 // An automatic mode without a topic becomes a proposal, with its reason.
@@ -62,6 +63,11 @@ func (d *DB) ModeShow(ctx context.Context, opts ModeShowOptions) (ModeShowResult
 		return ModeShowResult{}, err
 	}
 	mode := withAutoConditions(core.ResolveSendMode(rules, sendCtx, defMark), sendCtx.ChannelType)
+	if opts.Translator != nil && sendCtx.ChannelType != nil && *sendCtx.ChannelType == core.ChannelAgenda {
+		if mode, err = d.meetingModeShown(ctx, rules, sendCtx, defMark, opts.Translator); err != nil {
+			return ModeShowResult{}, err
+		}
+	}
 	result := ModeShowResult{
 		Mode: mode,
 		Context: ModeShowContext{ChannelID: sendCtx.ChannelID, ChannelType: sendCtx.ChannelType,
@@ -152,6 +158,32 @@ func withAutoConditions(mode core.SendMode, channelType *string) core.SendMode {
 	}
 	mode.Explanation = append(mode.Explanation, core.AutoConditionsNote)
 	return mode
+}
+
+func (d *DB) meetingModeShown(ctx context.Context, rules []core.SendRule, sendCtx core.SendContext, defMark string,
+	tr *core.Translator) (core.SendMode, error) {
+	all := core.ResolveSendMode(rules, sendCtx, defMark)
+	aimed := core.ResolveSendMode(core.CalendarRules(rules, sendCtx.ChannelID), sendCtx, defMark)
+	meeting := core.MeetingContactMode(aimed, all, core.CommitmentYes, tr)
+	reply := core.CalendarModeFor(all, core.CommitmentYes, core.CalendarReply, nil, tr)
+	for _, m := range []*core.SendMode{&meeting, &reply} {
+		if m.Send != core.SendAuto {
+			continue
+		}
+		covered, err := d.ActiveCommitmentMandate(ctx, m.CommitmentMandateID)
+		if err != nil {
+			return meeting, err
+		}
+		if !covered {
+			m.Send, m.OnOwnerAgreement = core.SendProposal, tr.T("agenda.mode_sans_engagement")
+			m.Explanation = append(m.Explanation, m.OnOwnerAgreement)
+		}
+	}
+	if len(sendCtx.Interlocutors) > 0 && reply.Send != meeting.Send {
+		meeting.Explanation = append(meeting.Explanation,
+			tr.T("agenda.mode_reponse_differe", core.StringParam("mode", tr.Value(reply.Send))))
+	}
+	return meeting, nil
 }
 
 func shownInterlocutors(interlocutors []core.SendInterlocutor) []ModeShowInterlocutor {

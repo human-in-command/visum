@@ -19,11 +19,27 @@ type PreflightModeResult struct {
 func (d *DB) PreflightModeFor(ctx context.Context, channel PreflightChannelFull, pids []int64, topicID *int64,
 	msg *PreflightMessageRow, action string, isMail bool, defaultMark, now string, loc *time.Location,
 	tr *core.Translator) (PreflightModeResult, error) {
+	return d.preflightModeOf(ctx, channel, pids, topicID, msg, action, isMail, false, defaultMark, now, loc, tr)
+}
+
+func (d *DB) CalendarRulesModeFor(ctx context.Context, channel PreflightChannelFull, pids []int64, topicID *int64,
+	msg *PreflightMessageRow, defaultMark, now string, loc *time.Location,
+	tr *core.Translator) (PreflightModeResult, error) {
+	return d.preflightModeOf(ctx, channel, pids, topicID, msg, core.PreflightActionAgenda, false, true,
+		defaultMark, now, loc, tr)
+}
+
+func (d *DB) preflightModeOf(ctx context.Context, channel PreflightChannelFull, pids []int64, topicID *int64,
+	msg *PreflightMessageRow, action string, isMail, calendarOnly bool, defaultMark, now string, loc *time.Location,
+	tr *core.Translator) (PreflightModeResult, error) {
 	rules, err := d.sendRules(ctx, now)
 	if err != nil {
 		return PreflightModeResult{}, err
 	}
 	filtered := sendRulesForChannel(rules, channel, isMail)
+	if calendarOnly {
+		filtered = core.CalendarRules(filtered, &channel.ID)
+	}
 	var inter, held []core.SendInterlocutor
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		if inter, err = interlocutorsOf(ctx, c, pids); err != nil {

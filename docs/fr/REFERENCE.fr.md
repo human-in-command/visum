@@ -1530,7 +1530,7 @@ retient, un bloc posé en attendant l'invitation officielle se relie à elle (si
     versement n'annule rien : la collecte le versera), et la sortie donne `teams_link`. Connecteur : `creer_reunion` (écriture gardée par
     l'autorisation du pre-flight). **À vérifier au réel** : le lien Teams rendu dans la réponse du `POST` et la réception de l'invitation.
 - **Écritures vers Microsoft 365** : mêmes garde-fous qu'un envoi. Canal pseudo `agenda` (type `agenda`, créé par `preflight open`) ; mode de la
-  matrice, avec comme interlocuteur l'**organisateur** seulement (pas chaque invité) ; **défaut codé quand aucune règle ne s'applique : `never`
+  matrice, avec comme interlocuteur l'**organisateur** seulement pour répondre, modifier ou supprimer (une réunion créée est jugée invité par invité, #1347) ; **défaut codé quand aucune règle ne s'applique : `never`
   pour ce qui engage le titulaire, `proposal` (parole du titulaire) pour le reste** ; un mandat avec ligne `canal-type agenda` ouvre `auto`,
   sauf pour modifier ou supprimer un événement qui n'est pas un bloc de l'assistant (jamais automatique : ramené en `proposal`, `never` restant
   `never`). `agenda modify` et `agenda delete` portent sur les blocs de l'assistant **et** sur tout événement organisé par le titulaire (sur tous
@@ -1553,6 +1553,8 @@ retient, un bloc posé en attendant l'invitation officielle se relie à elle (si
   présents importants). Aucun motif de réveil nouveau, et l'émission du point reste décidée comme avant (rien d'agenda ne le déclenche seul).
 - **Limites** : la réponse du titulaire se lit dans le calendrier (`responseStatus`) ; une réponse donnée dans Outlook est vue à la prochaine collecte.
   `isOnlineMeeting`, salles et pièces jointes ne sont pas gérés. Les tests du dépôt prouvent les écritures d'agenda contre un faux Graph.
+
+**Ce qui laisse partir une réunion seule** (#1347) : chaque invité est jugé à part et le plus strict l'emporte. Seule une règle qui vise l'agenda (`--channel-type agenda`, ou la conversation d'agenda elle-même) peut ouvrir l'envoi, pour une personne, un groupe, un sujet ou tout le monde ; une règle sans type de conversation ne fait que resserrer. Un invité qu'aucune règle d'agenda ne couvre, adresse inconnue comprise, laisse la réunion à `never`, et chaque invité exige un mandat d'engagement. La réponse à une invitation est jugée à part.
 
 ## Recherche sémantique
 

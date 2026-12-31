@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"io"
+	"slices"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -142,6 +143,11 @@ func mandateSetVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	}
 	if withoutTopic > 0 {
 		warnings = append(warnings, tr.M("msg.services_regles.auto_line_without_topic", core.IntParam("id", id)))
+	}
+	if slices.ContainsFunc(lines, func(l store.MandateLineRow) bool {
+		return l.Send == core.SendAuto && l.ChannelType == nil && l.ChannelID == nil
+	}) {
+		warnings = append(warnings, tr.M("msg.services_regles.untyped_line_meetings", core.IntParam("id", id)))
 	}
 	if v.flag("engagement") && approval.ID == 0 {
 		warnings = append(warnings, tr.M("msg.services_regles.commitment_mandate_stays_proposed", core.IntParam("id", id)))
