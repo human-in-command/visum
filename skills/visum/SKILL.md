@@ -15,6 +15,7 @@ Visum is the human layer for AI agents: a local SQLite relational memory (`SPACE
 - **Emergency stop**: `visum auto suspend` halts all automated sends and notifications at once.
 - **Read first, never guess**: check `visum state --json`, `visum person search`, `visum exchanges`, or `visum search` before drafting anything.
 - **Show the exact text, then wait**: outside a mandate, a request to write ("answer Daniel", "tell him Thursday") is not an approval. Prepare the answer with `visum propose ID --text "..." --judgment yes|no --reason "..." --json`, show the human the text word for word, and wait for their yes. Record it with `visum proposal decide`. A yes that comes with a correction covers that correction only: show the text again if you change anything else.
+- **Give people by their id or slug** (`visum person search`), not by a first name alone, and check the recipient that `visum preflight open` shows before you confirm.
 - **Never bypass the Pre-Flight gate**: every external write (`mail`, `chat`, `agenda`) MUST follow the 3-step visa flow:
   1. `visum preflight open ... --json` → inspect `to_know` (people, rules, state), `style`, `mode` (`ninja` vs `mark`), `qualification_required`, and any human prompts (`to_ask_owner`).
   2. `visum preflight confirm PF-N --text "..." [--attach <file>] --json` (or `visum agenda confirm PF-N ...`) → binds the exact recipient, subject, text, and attachments by SHA-256.
@@ -68,6 +69,6 @@ Full contract: [`docs/guides/TRIGGERS.md`](../../docs/guides/TRIGGERS.md).
 ## 6. Continuous Learning
 
 Whenever the human corrects your tone, reveals a relationship, or states a standing rule, persist it immediately:
-- `visum rule add "<rule>" --moment writing --approval "<proof>" --json`
+- `visum rule add "<rule>" --moment writing --person <slug> --quote "<the owner's exact words>" --approval "<proof>" --json` (leave out `--person` when the rule concerns everyone)
 - `visum person trust <slug> --level high|medium --reason "..." --approval "<proof>" --json`
 - `visum person fact <slug> --attribute <key> --value "<value>" --source stated_by_owner --approval "<proof>" --json`
