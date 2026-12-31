@@ -353,6 +353,24 @@ func hasPass(passes []CollectionPass, connector string) bool {
 }
 
 // Warns only, never blocks a send. No passes and fresh sources answer nil.
+func staleCollectAdvice(sources []StaleSource) string {
+	chats, other := false, false
+	for _, source := range sources {
+		if IsPassLabel(source.Connector) || ReadsOnlyChats(ConnectorOfPassLabel(source.Connector)) {
+			chats = true
+			continue
+		}
+		other = true
+	}
+	switch {
+	case chats && other:
+		return "msg.activite.collection_stale_both"
+	case chats:
+		return "msg.activite.collection_stale_teams"
+	}
+	return "msg.activite.collection_stale"
+}
+
 func EvaluateCollectionFreshness(passes []CollectionPass, nowISO string, loc *time.Location, thresholdMinutes int,
 	tr *Translator) *FreshnessReport {
 	if len(passes) == 0 || thresholdMinutes <= 0 {
@@ -399,7 +417,7 @@ func EvaluateCollectionFreshness(passes []CollectionPass, nowISO string, loc *ti
 	return &FreshnessReport{
 		ThresholdMinutes: thresholdMinutes,
 		Sources:          stale,
-		Warning: tr.M("msg.activite.collection_stale", StringParam("sources", strings.Join(details, ", ")),
+		Warning: tr.M(staleCollectAdvice(stale), StringParam("sources", strings.Join(details, ", ")),
 			IntParam("seuil", int64(thresholdMinutes))),
 	}
 }

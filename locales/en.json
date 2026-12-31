@@ -2827,6 +2827,8 @@
   "msg.activite.source_never_finished": "{source} (no finished collection pass)",
   "msg.activite.source_stale": "{source} ({age} min ago, {quand})",
   "msg.activite.collection_stale": "local collection may be stale (>{seuil} min): {sources}. Run `{prog} collect` to refresh before sending (warning only, does not block)",
+  "msg.activite.collection_stale_both": "local collection may be stale (>{seuil} min): {sources}. Run `{prog} collect` for mail and calendar and `{prog} collect --teams` for chats to refresh before sending (warning only, does not block)",
+  "msg.activite.collection_stale_teams": "local collection may be stale (>{seuil} min): {sources}. Run `{prog} collect --teams` to refresh before sending (warning only, does not block)",
   "cmd.serve": "serve calls on a local Unix socket: each call runs as the Visum user, for an agent that runs as another user",
   "arg.serve.socket": "path of the socket to listen on (not needed when systemd passes the socket)",
   "msg.socket.path_option": "{option} names a file of this machine and a call through the Visum socket cannot use it: the server would open it with its own rights",

@@ -192,12 +192,49 @@ func TestCollectionFreshnessReport(t *testing.T) {
 	if !strings.Contains(report.Warning, "src1") || !strings.Contains(report.Warning, "mu") {
 		t.Fatalf("the warning names the sources: %q", report.Warning)
 	}
+	// A provider that only has chats is read by --teams, so the warning names that.
+	chat := EvaluateCollectionFreshness([]CollectionPass{{Connector: "whatsapp", FinishedAt: &staleAt}},
+		"2026-10-20T10:00:00Z", loc, 60, testTranslator(t))
+	if chat == nil || !strings.Contains(chat.Warning, "collect --teams") {
+		t.Fatalf("a chat-only pass needs --teams: %+v", chat)
+	}
+	both := EvaluateCollectionFreshness([]CollectionPass{
+		{Connector: "gmail", FinishedAt: &staleAt},
+		{Connector: "m365:teams", FinishedAt: &staleAt},
+	}, "2026-10-20T10:00:00Z", loc, 60, testTranslator(t))
+	if both == nil || !strings.Contains(both.Warning, "collect --teams") || !strings.Contains(both.Warning, "for mail and calendar") {
+		t.Fatalf("both kinds name both commands: %+v", both)
+	}
 	if got := EvaluateCollectionFreshness([]CollectionPass{{Connector: "zeta", FinishedAt: &fresh}}, "2026-10-20T10:00:00Z", loc, 60, testTranslator(t)); got != nil {
 		t.Fatalf("fresh is silent: %+v", got)
 	}
 	start, err := RecentWindowStart("2026-10-20T10:00:00Z", 7)
 	if err != nil || start != "2026-10-13T10:00:00Z" {
 		t.Fatalf("recent window: %q %v", start, err)
+	}
+}
+
+func TestStaleCollectAdviceNamesTheCommandThatRefreshes(t *testing.T) {
+	stale := func(connectors ...string) []StaleSource {
+		out := make([]StaleSource, 0, len(connectors))
+		for _, c := range connectors {
+			out = append(out, StaleSource{Connector: c})
+		}
+		return out
+	}
+	cases := map[string]struct {
+		sources []StaleSource
+		key     string
+	}{
+		"a mail pass":                    {stale("gmail"), "msg.activite.collection_stale"},
+		"a chat pass":                    {stale("m365:teams"), "msg.activite.collection_stale_teams"},
+		"a provider that only has chats": {stale("whatsapp"), "msg.activite.collection_stale_teams"},
+		"both kinds":                     {stale("gmail", "m365:teams"), "msg.activite.collection_stale_both"},
+	}
+	for name, c := range cases {
+		if got := staleCollectAdvice(c.sources); got != c.key {
+			t.Error(name, got)
+		}
 	}
 }
 
