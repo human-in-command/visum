@@ -3659,7 +3659,8 @@ options:
                                               message is to handle again)
   --approval APPROVAL                         the owner's approval: where and when they said yes
                                               (e.g. "notes <id>", "phone call, 12/07"); verified
-                                              only with [approval] verify
+                                              only with [approval] verify; if you changed the text
+                                              yourself, show it to them first
   --final-text FINAL_TEXT                     text the owner corrected to (with corrected)
   --remark REMARK                             remark on the decision
 $ visum proposal drop --help

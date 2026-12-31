@@ -125,6 +125,10 @@ func proposalShowVerb(native nativeRead, v *leafValues, internal string, wantJSO
 		}
 		data.Object.Set("reponse_posterieure", value) //nolint:misspell // internal key, translated at the boundary
 	}
+	if core.ProposalDecidable(result.Proposal.State, result.Proposal.Action) {
+		data.Object.Set("suite", core.StringValue(native.rt.tr.Advice("msg.services_envoi.next_show_proposal", //nolint:misspell // internal key, translated at the boundary
+			core.IntParam("id", id))))
+	}
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 

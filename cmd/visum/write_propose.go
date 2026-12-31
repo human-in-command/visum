@@ -357,6 +357,8 @@ func (r *proposeRun) answer(ctx context.Context, target store.ProposeTarget, fac
 		fields = append(fields, fld("tone_check", tone.Value))
 	}
 	fields = append(fields, fld("content_check", core.ContentFindingsValue(findings)))
+	fields = append(fields, fld("suite", core.StringValue(tr.AdviseText(tr.M("msg.services_envoi.next_show_proposal", //nolint:misspell // internal key, translated at the boundary
+		core.IntParam("id", proposalID))))))
 	if newChatRender != nil {
 		fields = append(fields, fld("nouveau_chat", *newChatRender))
 	}
