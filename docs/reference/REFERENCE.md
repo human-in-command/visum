@@ -802,7 +802,7 @@ An empty part is left out. `cut_parts` says what was cut, with the command that 
 | `message qualify --topic` | `message_received`, `writing` | `rules` of the topic, and `project_agent` |
 | `message qualify --status closed\|ignored`, `wakeup close` | `closing` | `rules`; `what_is_left` when the topic has a tracker project and no ticket is noted (not for the owner's own messages, nor ignored ones) |
 | `proposal decide`, corrected or refused | | `rules_shown` for this proposal, and the question to ask oneself |
-| `welcome` | `resuming` | `rules`, and `rules_to_sort`, their number |
+| `welcome` | `resuming` | `rules`, and `rules_to_sort`, their number; `other_rules` says how many other rules are in force, for which moments, and names `rule list` (a key with a reach counts those it may read only) |
 
 `context message` is for digging: the whole text, ten messages, the person's card, the last three replies and log entries (their first words; `log list` for the rest). It gives no rules, and points to `brief`.
 

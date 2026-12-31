@@ -1617,7 +1617,7 @@ Une partie vide ne sort pas. `cut_parts` dit ce qui est coupé, avec la commande
 | `message qualify --topic` | `message_received`, `writing` | `rules` du sujet, et `project_agent` |
 | `message qualify --status closed\|ignored`, `wakeup close` | `closing` | `rules` ; `what_is_left` quand le sujet a un projet de suivi et qu'aucun ticket n'est noté (jamais pour un message du titulaire, ni ignoré) |
 | `proposal decide`, corrigée ou refusée | | `rules_shown` pour cette proposition, et la question à se poser |
-| `welcome` | `resuming` | `rules`, et `rules_to_sort`, leur nombre à trier |
+| `welcome` | `resuming` | `rules`, et `rules_to_sort`, leur nombre à trier ; `other_rules` dit combien d'autres règles sont en vigueur, pour quels moments, et nomme `rule list` (une clé à portée ne compte que celles qu'elle peut lire) |
 
 `context message` sert à creuser : le texte entier, dix messages, la fiche de la personne, les trois dernières réponses et entrées du journal (leur début ; `log list` pour la suite). Elle ne rend pas les règles, et renvoie à `brief`.
 
