@@ -293,7 +293,7 @@ func FindRetiredSettings(f *INIFile) []string {
 }
 
 // Section name kept as stored in assistant.ini: data, never prose.
-const CollectSection = "collecte" //nolint:misspell // existing assistant.ini section name
+const CollectSection = "collect"
 
 type defaultEntries struct {
 	section string
