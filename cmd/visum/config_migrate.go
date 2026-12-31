@@ -41,6 +41,13 @@ func runConfigMigrate(argv []string, req request, prog0 string, stdout, stderr i
 	case len(parsed.unknown) > 0:
 		return writeUsage(argv, nil, unrecognizedReason(parsed.unknown), stdout, stderr)
 	}
+	servedBySocket, _ := servedIdentity(os.Getenv)
+	if servedBySocket || resolvePresentedClientKey(parsed.globals.clientKey, os.Getenv) != "" {
+		tr := bootstrapTranslator(os.Getenv, prog0)
+		return writeFailure(configMigrateCommand,
+			&core.AppError{Code: core.CodeConsoleOnly, Reason: tr.T("msg.config.console_only")},
+			time.Now(), time.Local, tr, parsed.globals.json, stdout, stderr)
+	}
 	return migrateConfig(platform.ConfigPath(), prog0, parsed.flag("write"), parsed.globals.json, stdout, stderr)
 }
 

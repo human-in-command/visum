@@ -11,6 +11,7 @@ func draftingAccount(t *testing.T, keys string, answers ...reply) (*account, *mi
 	t.Helper()
 	opened, provider := writing(t, answers...)
 	opened.environment.Config = levelled(t, keys).environment.Config
+	core.StoredValues(opened.environment.Config.(*core.INIFile))
 	return opened, provider
 }
 

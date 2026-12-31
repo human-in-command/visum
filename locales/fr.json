@@ -2893,6 +2893,7 @@
   "msg.demo.client_mode": "demo ne peut pas tourner quand --socket ou VISUM_SOCKET demande le mode client : les retirer pour créer la base d'essai",
   "msg.demo.served": "demo ne peut pas être appelé par la socket Visum",
   "msg.config.conflict": "{chemin} porte à la fois l'ancien et le nouveau nom, rien n'est écrit : gardez un seul de chaque paire : {noms}",
+  "msg.config.console_only": "config migrate réécrit le fichier de réglages : seul le terminal du titulaire la lance, sans clé client",
   "msg.config.current": "aucun ancien nom dans ce fichier : rien à changer",
   "msg.config.preview": "rien n'est écrit : lancez `{prog} config migrate --write` pour appliquer ces changements",
   "msg.config.written": "le fichier est réécrit ; le précédent est gardé dans la sauvegarde",

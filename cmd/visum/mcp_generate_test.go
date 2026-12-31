@@ -21,7 +21,7 @@ var historicTools = []string{
 // leavesThatAreNotTools are the leaves flagged out. A leaf that joins them is a decision, written here.
 var leavesThatAreNotTools = []string{
 	"client-key caps", "client-key create", "client-key list", "client-key revoke", "client-key role", "client-key scope",
-	"client-key subscribe", "client-key unsubscribe", "client-key wake", "connection", "demo", "help", "mcp", "serve", "watch",
+	"client-key subscribe", "client-key unsubscribe", "client-key wake", "config migrate", "connection", "demo", "help", "mcp", "serve", "watch",
 }
 
 func toolNames(specs []mcpToolSpec) []string {

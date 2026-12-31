@@ -26,7 +26,7 @@ func TestParseINIBasics(t *testing.T) {
 	if v, ok := f.Value("General", "fuseau"); !ok || v != "Europe/Paris" {
 		t.Errorf("keys are lower-cased and `=`/`:` delimit: got %q, %v", v, ok)
 	}
-	if v, _ := f.Value("General", "LANGUE"); v != "fr" {
+	if v, _ := f.Value("General", "LANGUAGE"); v != "fr" {
 		t.Errorf("option lookup folds the case: got %q", v)
 	}
 	if len(f.Sections()) != 1 || f.Sections()[0] != "General" {

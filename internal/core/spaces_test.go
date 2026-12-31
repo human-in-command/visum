@@ -47,6 +47,7 @@ space = undeclared
 [account.acc-3]
 send_mode = direct
 `)
+	StoredValues(f)
 	sa, err := ReadSpaces(f)
 	if err != nil {
 		t.Fatalf("read spaces: %v", err)
@@ -123,7 +124,7 @@ func TestAccountFor(t *testing.T) {
 }
 
 func TestFilterAccounts(t *testing.T) {
-	sa, err := ReadSpaces(mustParseINI(t, `
+	f := mustParseINI(t, `
 [space.home]
 category = personal
 [space.work]
@@ -138,7 +139,9 @@ provider = m365
 space = work
 provider = m365
 active = 0
-`))
+`)
+	StoredValues(f)
+	sa, err := ReadSpaces(f)
 	if err != nil {
 		t.Fatalf("read spaces: %v", err)
 	}
@@ -261,6 +264,7 @@ space = ops
 provider = imap
 send_mode =
 `)
+	StoredValues(f)
 	sa, err := ReadSpaces(f)
 	if err != nil {
 		t.Fatalf("read spaces: %v", err)

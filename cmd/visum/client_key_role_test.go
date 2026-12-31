@@ -6,11 +6,12 @@ import (
 	"testing"
 
 	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/platform"
 	"github.com/human-in-command/visum/internal/store"
 )
 
 // These open no data of the owner, and `client-key wake` is refused to every key before the roles (visum#433).
-var roleExemptLeaves = []string{"client-key wake", "demo", "help", "mcp", "serve"}
+var roleExemptLeaves = []string{"client-key wake", "config migrate", "demo", "help", "mcp", "serve"}
 
 func leavesOfClass(class core.CommandClass) []string {
 	out := []string{}
@@ -30,7 +31,7 @@ func roleCheck(t *testing.T, role, leaf string) error {
 }
 
 func TestConsoleAndKeyLeavesAreClosedLists(t *testing.T) {
-	if got := strings.Join(leavesOfClass(core.ClassConsole), ", "); got != "client-key wake, demo, mcp, serve" {
+	if got := strings.Join(leavesOfClass(core.ClassConsole), ", "); got != "client-key wake, config migrate, demo, mcp, serve" {
 		t.Errorf("console leaves: %s", got)
 	}
 	want := "client-key caps, client-key create, client-key list, client-key revoke, client-key role, client-key scope, " +
@@ -204,6 +205,26 @@ func TestStrongerFormsAreAboveTheirLeaf(t *testing.T) {
 	for sub := range searchSubcommands {
 		if _, stronger := search.forms[sub]; stronger == (sub == "state") {
 			t.Errorf("search %s: stronger form %v", sub, stronger)
+		}
+	}
+}
+
+func TestConfigMigrateIsRefusedToEveryKeyAndTheSocket(t *testing.T) {
+	t.Setenv(platform.ConfEnvVar, t.TempDir()+"/assistant.ini")
+	for _, c := range []struct{ key, env, served string }{
+		{key: "vk_owner"}, {env: "vk_owner"}, {served: "1"},
+	} {
+		t.Setenv(envClientKey, c.env)
+		t.Setenv(envServedBySocket, c.served)
+		argv := []string{"--json", "config", "migrate", "--write"}
+		if c.key != "" {
+			argv = append(argv, "--client-key", c.key)
+		}
+		var out, errs strings.Builder
+		code := runConfigMigrate(argv, request{index: 1}, "visum", &out, &errs)
+		if code != core.ExitGuardrail || !strings.Contains(out.String(), `"console_only"`) ||
+			!strings.Contains(out.String(), "config migrate rewrites") {
+			t.Errorf("%+v: exit %d, %s%s", c, code, out.String(), errs.String())
 		}
 	}
 }

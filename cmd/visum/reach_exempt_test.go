@@ -44,7 +44,8 @@ var reachExempt = map[string][]string{
 		"backup", "client-key caps", "client-key create", "client-key list", "client-key revoke", "client-key role", "client-key scope",
 		"client-key subscribe", "client-key unsubscribe", "client-key wake", "connection", "health", "setting list", "setting reset", "setting set", "wakeup test",
 	},
-	"opens no data of the owner itself: the calls it carries pass the gate": {"demo", "help", "mcp", "serve"},
+	"rewrites the settings file: a console command, run by no client key, `owner` included": {"config migrate"},
+	"opens no data of the owner itself: the calls it carries pass the gate":                 {"demo", "help", "mcp", "serve"},
 	"welcome review items belong to the whole installation and are not shown to scoped client keys": {
 		"review ignore", "review reset",
 	},

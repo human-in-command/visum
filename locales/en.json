@@ -2893,6 +2893,7 @@
   "msg.demo.client_mode": "demo cannot run while --socket or VISUM_SOCKET asks for client mode: unset it to create the trial database",
   "msg.demo.served": "demo cannot be called through the Visum socket",
   "msg.config.conflict": "{chemin} holds both the former and the new name, nothing was written: keep one of each pair: {noms}",
+  "msg.config.console_only": "config migrate rewrites the settings file: only the owner's terminal runs it, without a client key",
   "msg.config.current": "no former name in this file: nothing to change",
   "msg.config.preview": "nothing written: run `{prog} config migrate --write` to apply these changes",
   "msg.config.written": "the file is rewritten; the previous one is kept in the backup",

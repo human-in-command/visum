@@ -28,7 +28,7 @@ func TestTheClosedListOfSettings(t *testing.T) {
 }
 
 func TestNothingThatWidensTheSends(t *testing.T) {
-	for _, name := range []string{"phase", "auto_suspendu", "mode_" + CollectSection, "titulaire_nom",
+	for _, name := range []string{"phase", "auto_suspendu", "mode_collecte", "titulaire_nom", //nolint:misspell // stored setting key
 		"adresses_titulaire", "send_mode"} {
 		if _, ok := SettingByName(name); ok {
 			t.Errorf("%q is a personal setting: it must keep its own command", name)
