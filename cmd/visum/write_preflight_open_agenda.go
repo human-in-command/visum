@@ -23,6 +23,7 @@ type agendaOpenPlan struct {
 	isMeeting      bool
 	invitees       []core.CalendarInvitee
 	inviteeDetails map[string]core.MailRecipientDetail
+	partial        []core.MailRecipientDetail
 	ownerDomains   []string
 	outside        []core.CalendarInvitee
 	provider       string
@@ -126,6 +127,9 @@ func resolveAgendaMeetingInvitees(ctx context.Context, native nativeRead, v *lea
 		for _, ref := range v.all(group.dest) {
 			rec, err := native.db.ResolveMailRecipient(ctx, ref, tr)
 			if err != nil {
+				return err
+			}
+			if err := addPartialInvitee(ctx, native.db, ref, rec, &plan.partial); err != nil {
 				return err
 			}
 			details[rec.Address] = rec
@@ -441,6 +445,7 @@ func executeAgendaOpen(ctx context.Context, native nativeRead, plan agendaOpenPl
 		LinkedBlock: data.LinkedBlock, Alerts: alerts, ToAsk: toAsk,
 		ModePIDs:          core.AgendaModePIDs(data.Attendees),
 		DefaultRecipients: recipients,
+		Partial:           plan.partial,
 	}
 	return agendaOpenOutcome{channel: ch, prepared: prep, warnings: plan.warnings}, nil
 }

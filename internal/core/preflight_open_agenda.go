@@ -38,6 +38,7 @@ type AgendaOpenPrepared struct {
 	ToAsk             []string
 	ModePIDs          []int64
 	DefaultRecipients []string
+	Partial           []MailRecipientDetail
 }
 
 func ParseAgendaTimeTranslated(text string, loc *time.Location, tr *Translator) (string, error) {

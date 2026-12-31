@@ -61,6 +61,7 @@ type meetingInvitees struct {
 	invitees []core.CalendarInvitee
 	names    map[string]core.MailRecipientDetail
 	domains  []string
+	partial  []core.MailRecipientDetail
 }
 
 func agendaConfirmVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
@@ -224,11 +225,15 @@ func (c *confirmCall) resolveInvitees() (*meetingInvitees, error) {
 	tr := c.native.rt.tr
 	names := map[string]core.MailRecipientDetail{}
 	lists := map[string][]string{core.InviteeRequired: nil, core.InviteeOptional: nil}
+	var partial []core.MailRecipientDetail
 	for _, source := range [][2]string{{core.InviteeRequired, "invite"}, {core.InviteeOptional, "facultatif"}} { //nolint:misspell // internal dest names
 		role := source[0]
 		for _, ref := range c.v.all(source[1]) {
 			detail, err := c.native.db.ResolveMailRecipient(ctx, ref, tr)
 			if err != nil {
+				return nil, err
+			}
+			if err := addPartialInvitee(ctx, c.native.db, ref, detail, &partial); err != nil {
 				return nil, err
 			}
 			names[detail.Address] = detail
@@ -248,7 +253,8 @@ func (c *confirmCall) resolveInvitees() (*meetingInvitees, error) {
 	if len(owner) == 0 {
 		c.warnings = append(c.warnings, tr.T("msg.services_agenda.owner_address_unknown"))
 	}
-	return &meetingInvitees{invitees: resolved.Invitees, names: names, domains: core.DomainsOf(owner)}, nil
+	return &meetingInvitees{invitees: resolved.Invitees, names: names, domains: core.DomainsOf(owner),
+		partial: partial}, nil
 }
 
 func (c *confirmCall) meetingValue(fields core.CalendarFields) core.Value {

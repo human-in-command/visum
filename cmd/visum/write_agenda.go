@@ -396,6 +396,9 @@ func (c *agendaWriteCall) buildAlertsAndMode(ctx context.Context, data store.Age
 		return nil, core.SendMode{}, false, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
 	}
 	mode := core.CalendarModeFor(modeRes.Mode, commitment.Required, c.op, c.event, tr)
+	if c.meeting != nil {
+		mode = core.HoldPartialInvitees(mode, c.meeting.partial, tr)
+	}
 	mandateCommit := mode.Send != core.SendNever && modeRes.CommitmentMandate
 	return alerts, mode, mandateCommit, 0, false
 }
