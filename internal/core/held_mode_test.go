@@ -172,3 +172,46 @@ func TestAgendaContacts(t *testing.T) {
 		t.Errorf("a reply goes to the organizer alone: %v, want %v", got, want)
 	}
 }
+
+func TestHeldByContextNeverRule(t *testing.T) {
+	four, five := int64(4), int64(5)
+	proposed := SendMode{Send: SendProposal}
+	ruled := SendMode{Send: SendNever, RuleID: &four}
+	other := SendMode{Send: SendProposal, RuleID: &five}
+	held := HeldByContext(proposed, ruled)
+	byDefault := SendMode{Send: SendNever, neverDefault: true}
+	hidden := SendMode{Send: SendNever, RuleID: &five, HiddenRule: true}
+	for _, c := range []struct {
+		name     string
+		invitees []SendMode
+		rule     int64
+		coded    bool
+	}{
+		{"two, refused then not", []SendMode{held, other}, 4, false},
+		{"two, not then refused", []SendMode{other, held}, 4, false},
+		{"a plain proposal then refused", []SendMode{proposed, held}, 4, false},
+		{"three, refused first", []SendMode{held, other, proposed}, 4, false},
+		{"three, refused in the middle", []SendMode{other, held, proposed}, 4, false},
+		{"three, refused last", []SendMode{proposed, other, held}, 4, false},
+		{"rule then default", []SendMode{held, byDefault}, 4, false},
+		{"default then rule", []SendMode{byDefault, held}, 4, false},
+		{"default then not", []SendMode{byDefault, other}, 0, true},
+		{"not then default", []SendMode{other, byDefault}, 0, true},
+		{"hidden then not", []SendMode{hidden, other}, 0, false},
+		{"not then hidden", []SendMode{other, hidden}, 0, false},
+		{"held hidden then not", []SendMode{HeldByContext(proposed, hidden), other}, 0, false},
+	} {
+		got := c.invitees[0]
+		for _, next := range c.invitees[1:] {
+			got = HeldByContext(got, next)
+		}
+		coded, id := got.NeverCause()
+		var rule int64
+		if id != nil {
+			rule = *id
+		}
+		if got.Send != SendNever || coded != c.coded || rule != c.rule {
+			t.Errorf("%s: %s, by default %v, rule %d", c.name, got.Send, coded, rule)
+		}
+	}
+}

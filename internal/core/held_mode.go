@@ -10,8 +10,8 @@ func HeldByPreflight(now SendMode, stored string) SendMode {
 
 func HeldByContext(seen, whole SendMode) SendMode {
 	out := HeldByUnseen(seen, whole)
-	if out.held && out.Send == SendNever && !out.neverDefault {
-		out.heldRuleID = whole.ShownRuleID()
+	if out.held && out.Send == SendNever && !out.neverDefault && whole.Send == SendNever && !whole.neverDefault {
+		_, out.heldRuleID = whole.NeverCause()
 	}
 	if whole.Send != SendNever && whole.CommitmentMandateID != nil {
 		out.CommitmentMandateID = seen.CommitmentMandateID
