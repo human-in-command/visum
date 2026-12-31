@@ -144,3 +144,20 @@ func TestRuleSignalLineThatIsStoredDoesNotDependOnTheKey(t *testing.T) {
 		t.Errorf("shown line: %q", shown.Text)
 	}
 }
+
+func TestCommandsNamedWithBarsAreEachRead(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	tr.Prog = "visum"
+	tr.SetKeyRefused([]string{"agenda conflicts", "agenda pending", "mail reply"})
+	for cited, want := range map[string]string{
+		"`visum agenda list|conflicts|pending`":               "ask the owner to run `visum agenda conflicts`, `visum agenda pending`: not for this key",
+		"`visum mail forward|reply|create ... --preflight N`": "ask the owner to run `visum mail reply`: not for this key",
+		"`visum preflight open --channel <id|title>`":         "",
+		"`visum agenda list|blocks`":                          "",
+	} {
+		if got := tr.AdviseCommands(nil) + tr.AdviseText(cited); got != cited && want == "" ||
+			want != "" && got != cited+"; "+want {
+			t.Errorf("%s: %q", cited, got)
+		}
+	}
+}

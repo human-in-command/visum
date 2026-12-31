@@ -30,12 +30,12 @@ func (tr *Translator) Advise(fix *string, texts ...string) *string {
 			return fix
 		}
 		for _, cited := range citedPattern.FindAllString(text, -1) {
-			command := tr.refusedIn(cited)
-			if command == "" || slices.Contains(named, command) {
-				continue
+			for _, command := range tr.refusedIn(cited) {
+				if !slices.Contains(named, command) {
+					named = append(named, command)
+					signIn = signIn || command == "connection"
+				}
 			}
-			named = append(named, command)
-			signIn = signIn || command == "connection"
 		}
 	}
 	if len(named) == 0 {
@@ -132,20 +132,41 @@ func (tr *Translator) saysWhoRuns(text string) bool {
 	return false
 }
 
-func (tr *Translator) refusedIn(cited string) string {
+func (tr *Translator) refusedIn(cited string) []string {
 	if cited[0] != '`' && cited[0] != '(' {
-		return ""
+		return nil
 	}
 	words := strings.Fields(cited[1 : len(cited)-1])
 	if len(words) < 2 || (words[0] != "visum" && words[0] != tr.Prog) {
-		return ""
+		return nil
 	}
-	rest := strings.Join(words[1:], " ") + " "
-	found := ""
-	for _, command := range tr.keyRefused {
-		if len(command) > len(found) && strings.HasPrefix(rest, command+" ") {
-			found = command
+	var found []string
+	for _, rest := range barForms(words[1:]) {
+		longest := ""
+		for _, command := range tr.keyRefused {
+			if len(command) > len(longest) && strings.HasPrefix(rest, command+" ") {
+				longest = command
+			}
+		}
+		if longest != "" {
+			found = append(found, longest)
 		}
 	}
 	return found
+}
+
+func barForms(words []string) []string {
+	for i, word := range words {
+		if !strings.Contains(word, "|") {
+			continue
+		}
+		var out []string
+		for _, one := range strings.Split(word, "|") {
+			form := slices.Clone(words)
+			form[i] = one
+			out = append(out, strings.Join(form, " ")+" ")
+		}
+		return out
+	}
+	return []string{strings.Join(words, " ") + " "}
 }

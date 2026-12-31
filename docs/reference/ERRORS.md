@@ -57,7 +57,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `agenda_uncertain` | A previous calendar write is uncertain. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`; a key limited to spaces or accounts cannot, so it asks the owner |
 | `admin_key_reach` | An admin client key takes no reach: it could give another key more than it reads itself. | give the key another role, or remove its reach: `visum client-key scope ID --clear` |
 | `role_refused` | The role of the client key does not reach this command. | call with a key of the role named in `fix`, or ask the owner: `fix` names what they run |
-| `created_by_another_key` | The pre-flight or proposal was created by another client key, or by none: this key does not use it, nor an approval that names it. | call with the key `fix` names, or with an `owner` or `admin` key |
+| `created_by_another_key` | The pre-flight or proposal was created by another client key, or by none: this key does not use it, nor an approval that names it. | call with the key `fix` names, or ask the owner to do it |
 | `last_admin_key` | The last active admin key is neither demoted nor revoked through the Visum socket. | make another key `admin` first, or ask the owner to do it on their console |
 | `already_merged` | The person was already merged. | — |
 | `approval_already_used` | This approval was already used for another decision or write. | ask the owner for an approval, then pass `--approval "notes <id>"` |
