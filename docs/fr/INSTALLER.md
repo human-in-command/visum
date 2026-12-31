@@ -154,7 +154,7 @@ visum connection
 - Windows, sans `PATH` réglé : `& "$env:LOCALAPPDATA\visum\visum.exe" connection`.
 - Le jeton est rangé dans la base (table `secret`, lisible par le titulaire seul) ; il n'est jamais affiché.
 - Vérifie les droits obtenus : `visum connection --state` (lecture de la base, sans appel réseau).
-- Le jeton se renouvelle seul. Un nouveau `visum connection` n'est utile que si l'outil dit « un login du titulaire est nécessaire ».
+- Le jeton se renouvelle seul. Une nouvelle connexion n'est utile que si l'outil dit « un login du titulaire est nécessaire » : lancer `visum connection --connector m365` (sans option, un jeton valide est seulement montré).
 
 ## 5. `assistant.ini` : la configuration, sans pont de contrôle
 
@@ -381,7 +381,7 @@ Merci,
 - La liste des droits du modèle est celle de la connexion à la date de cette version : recopie-la depuis
   `internal/connectors/m365/auth.go` et `signin.go` si le code a changé.
 - Après l'approbation (souvent un mail de Microsoft Entra « Demande d'accès … approuvée », que le titulaire te signale) :
-  relance `visum connection` (**→ demander au titulaire** de saisir le nouveau code), puis `visum connection --state` pour lire les droits réellement accordés ; `visum state` aussi.
+  lance `visum connection --connector m365` (**→ demander au titulaire** de saisir le nouveau code), puis `visum connection --state` pour lire les droits réellement accordés ; `visum state` aussi.
 
 ### Choisir ce que Visum peut faire : `mail`, `calendar`, `chat`
 
@@ -407,7 +407,7 @@ chat = off
 - Une brique à `off` n'est pas collectée, et n'est signalée ni en retard par `health` ni comme trou par `collection state`.
 - Une écriture au-dessus d'un niveau est refusée avant tout appel (sortie 3, `part_level`), et le `fix` nomme la clé. Avec `mail = draft`, `mail reply`, `mail forward` et `mail create` prennent `--draft` et laissent un brouillon dans Outlook. Sous `draft`, aucun mail n'est marqué.
 - Avec `chat` sous `send`, rien n'est écrit non plus dans le chat de notes : les lignes qu'un réveil y laisserait ne sont pas envoyées.
-- **Après un changement de clé, se reconnecter** (`visum connection`). **Baisser un niveau ne retire pas un droit déjà accordé** : le révoquer chez le fournisseur (les autorisations d'application du compte, ou demander à l'administrateur IT), puis se reconnecter. Dans le bloc `levels` de `visum state`, `lock: visum` dit que le jeton actuel permet davantage (`wider_rights`) ; `lock: token` dit que non, ce qui ne dit rien de l'accord que Microsoft conserve.
+- **Après un changement de clé, se reconnecter** (`visum connection --connector m365`). **Baisser un niveau ne retire pas un droit déjà accordé** : le révoquer chez le fournisseur (les autorisations d'application du compte, ou demander à l'administrateur IT), puis se reconnecter. Dans le bloc `levels` de `visum state`, `lock: visum` dit que le jeton actuel permet davantage (`wider_rights`) ; `lock: token` dit que non, ce qui ne dit rien de l'accord que Microsoft conserve.
 - Avec `chat = off`, le chat de notes n'est pas lu : un accord ne peut pas y être vérifié. Ne pas le combiner avec `[approval] verify = notes`.
 - **Comptes Microsoft personnels** (pas encore essayé sur un vrai) : une inscription d'application qui accepte les comptes personnels, `TENANT_ID=consumers`, et `chat = off` ; sinon la connexion est refusée avant tout appel. Microsoft affiche « Non vérifié » à la place de l'éditeur tant que l'application n'est pas vérifiée.
 - **Ce qu'un compte permet est la liste que son titulaire accepte** sur la page de Microsoft. Retirer `Mail.Send` de l'inscription n'est pas un verrou : une application peut demander d'autres droits à une connexion suivante ([Microsoft](https://learn.microsoft.com/entra/identity-platform/consent-types-developer)). Dis au titulaire de refuser une page qui demande un droit auquel il ne s'attend pas.

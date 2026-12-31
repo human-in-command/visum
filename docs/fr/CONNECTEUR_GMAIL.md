@@ -70,7 +70,7 @@ Ces droits sont « restreints/sensibles » chez Google : pour un usage personnel
 s'accepte. Tant que l'application reste à l'état « Test », Google fait expirer la connexion au bout de 7 jours ; la passer
 « En production » l'évite.
 
-> **Mise à jour d'un jeton existant** : si vous étiez déjà connecté avant l'ajout de Google Calendar, la collecte mails continue sans erreur (un simple avertissement signale le scope manquant). Relancez `visum connection` une fois pour accorder le droit `calendar`.
+> **Mise à jour d'un jeton existant** : si vous étiez déjà connecté avant l'ajout de Google Calendar, la collecte mails continue sans erreur (un simple avertissement signale le scope manquant). Lancez `visum connection --connector gmail` une fois pour accorder le droit `calendar`.
 
 **Marque dans la boîte** (coupée par défaut) pose une étoile, ce qui demande `gmail.modify`. Ce droit n'est demandé à la connexion qu'une fois le marquage activé (`visum setting set marking 1`) : ajoutez-le à l'écran de consentement, puis relancez `visum connection --connector gmail`, une fois par compte. En attendant, les mails restent à marquer.
 

@@ -47,7 +47,7 @@ visum [--json] <object> <verb> [options]
 - `4` — external connector or bridge error (Microsoft Graph, Gmail, IMAP/SMTP, or `ChannelBridge`); `write_uncertain`: a write may have left
 - `5` — not found (message, person, pre-flight, proposal…)
 - `6` — conflict or stale state (pre-flight expired, conversation moved, object not in the needed state)
-- `7` — authentication (token absent or expired: the owner reconnects with `visum connection`)
+- `7` — authentication (token absent or expired: the owner reconnects with `visum connection --account <slug>`)
 - `8` — rate limit (`retry_after` when the service gave it)
 
 Every `error.code`, with its family, exit code and fix: [`docs/reference/ERRORS.md`](ERRORS.md) (generated from `locales/errors.json`).
@@ -286,7 +286,7 @@ All timestamps are displayed in local time (`[general] fuseau` in `assistant.ini
 - `help [topic]` — show a help page of the binary, such as `visum help bridge`; without a topic, list the pages
 - `demo [--dir DIR] [--force] [--two-spaces] [--receive ACCOUNT] [--text TEXT]` — create a fictional trial database in a separate folder (no account needed, nothing can be sent)
 - `backup [--dir DIR] [--keep KEEP] [--without-secrets]` — consistent database backup (keeps the last 5 backups, and the first one of each of the last 7 days); --without-secrets writes a trial copy instead
-- `connection [--state] [--settings] [--import-files] [--space SPACE] [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR]` — connect the app to the owner's account on the active connector provider (e.g. device code flow); token never displayed; --state shows token scopes
+- `connection [--state] [--settings] [--import-files] [--space SPACE] [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR]` — may start a sign-in: connect the app to the owner's account on the active connector provider (e.g. device code flow). With no option, only when there is no valid token; naming a target signs in even with one. Token never displayed; --state shows token scopes
 - `serve [--socket PATH]` — serve calls on a local Unix socket: each call runs as the Visum user, for an agent that runs as another user
 - `mcp [--all-tools]` — serve Visum read and guarded write tools as an MCP server over stdio (JSON-RPC 2.0, zero network port)
 - `client-key` — keys that other programs present to Visum, and what each may do

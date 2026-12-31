@@ -148,7 +148,7 @@ visum connection
 - Windows without `PATH` configured: `& "$env:LOCALAPPDATA\visum\visum.exe" connection`.
 - The token is stored in the database (`secret` table, readable by the account holder only); it is never printed.
 - Check granted permissions: `visum connection --state` (reads the database, no network call).
-- The token refreshes automatically. A new `visum connection` is only needed if the tool reports that a fresh sign-in is required.
+- The token refreshes automatically. A new sign-in is only needed if the tool reports it: run `visum connection --connector m365` (with no option, a valid token is only shown).
 
 ## 5. `assistant.ini`: configuration without a control bridge
 
@@ -343,7 +343,7 @@ Thank you,
 ```
 
 - The permission list in the template matches the sign-in scopes of this release: copy it from `internal/connectors/m365/auth.go` and `signin.go` if the code changed.
-- After approval (usually a Microsoft Entra email "Access request … approved", which the account holder will mention): re-run `visum connection` (**→ ask the account holder** to enter the new code), then `visum connection --state` to inspect the granted permissions, and `visum state`.
+- After approval (usually a Microsoft Entra email "Access request … approved", which the account holder will mention): run `visum connection --connector m365` (**→ ask the account holder** to enter the new code), then `visum connection --state` to inspect the granted permissions, and `visum state`.
 
 ### Choosing what Visum may do: `mail`, `calendar`, `chat`
 
@@ -369,7 +369,7 @@ chat = off
 - A part that is `off` is not collected, and is reported neither as stale by `health` nor as a gap by `collection state`.
 - A write above a level is refused before any call (exit 3, `part_level`), and the `fix` names the key. With `mail = draft`, `mail reply`, `mail forward` and `mail create` take `--draft` and leave a draft in Outlook. Below `draft`, no mail is marked.
 - With `chat` below `send`, nothing is written in the notes chat either: the lines a wake-up would leave there are not sent.
-- **After changing a key, sign in again** (`visum connection`). **Lowering a level does not withdraw a right already granted**: revoke it at the provider (the account's app permissions, or ask the IT administrator), then sign in again. In the `levels` block of `visum state`, `lock: visum` says the current token allows more (`wider_rights`); `lock: token` says it does not, which tells nothing of the consent kept by Microsoft.
+- **After changing a key, sign in again** (`visum connection --connector m365`). **Lowering a level does not withdraw a right already granted**: revoke it at the provider (the account's app permissions, or ask the IT administrator), then sign in again. In the `levels` block of `visum state`, `lock: visum` says the current token allows more (`wider_rights`); `lock: token` says it does not, which tells nothing of the consent kept by Microsoft.
 - With `chat = off` the notes chat is not read, so an approval cannot be verified there: do not combine it with `[approval] verify = notes`.
 - **Personal Microsoft accounts** (not tried on a real one yet): an application registration that accepts personal accounts, `TENANT_ID=consumers`, and `chat = off`; otherwise sign-in is refused before any call. Microsoft shows "Unverified" in place of the publisher until the application is verified.
 - **What an account can do is the list its holder accepts** on the Microsoft page. Leaving `Mail.Send` out of the registration is not a lock: an application may ask for more rights at a later sign-in ([Microsoft](https://learn.microsoft.com/entra/identity-platform/consent-types-developer)). Tell the holder to refuse a page that asks for a right they did not expect.

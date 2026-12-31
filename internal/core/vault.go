@@ -225,6 +225,10 @@ func ResolveConnectionTarget(conf *INIFile, filter AccountFilter, tr *Translator
 	return resolveDefaultTarget(conf, spaces, bySlug, filter, hasFilter, tr)
 }
 
+func ConnectionSignsIn(targetNamed, tokenValid bool) bool {
+	return targetNamed || !tokenValid
+}
+
 // "" when it is not a Gmail account with its own credential folder.
 func VaultAccountSlug(account *Compte) string {
 	if account != nil && account.CredFolder != "" && account.Provider == "gmail" {

@@ -22,7 +22,7 @@ Visum is the human layer for AI agents: a local SQLite relational memory (`SPACE
      - **Under an active mandate covering the action**: do NOT pass `--approval`, and never fabricate a proof for a mandate.
      - **With explicit human approval**: add `--approval "<proof>"`, reserved for a yes a human actually gave. `<proof>` says where and when (`"notes 42"`, `"phone call, 12/07"`): by default Visum records it as given without verifying it, so never cite an approval the human did not give; with `[approval] verify = notes | bridge` it must be a message Visum can verify.
 - **Respect exit code `3`**: a code `3` refusal is a structural safety stop (missing visa, commitment without mandate, space mismatch, or `qualification_required`). Never work around it: surface the exact refusal/questions to the human.
-- **Act on `error.code` and `error.fix`**: `5` not found (check the reference), `6` stale state (re-read, then redo the step: an expired pre-flight, a moved conversation), `7` the owner must reconnect (`visum connection`), `8` rate limit (wait `retry_after`). Every code: [`docs/reference/ERRORS.md`](../../docs/reference/ERRORS.md).
+- **Act on `error.code` and `error.fix`**: `5` not found (check the reference), `6` stale state (re-read, then redo the step: an expired pre-flight, a moved conversation), `7` the owner must reconnect (`visum connection --account <slug>` or `--connector <name>`; with no option, a valid token is only shown), `8` rate limit (wait `retry_after`). Every code: [`docs/reference/ERRORS.md`](../../docs/reference/ERRORS.md).
 
 ## 2. Just-in-Time Qualification (Zero-Setup Onboarding)
 

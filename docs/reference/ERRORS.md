@@ -102,7 +102,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `owner` | The owner cannot be merged. | — |
 | `owner_reaction` | The owner already reacted to this message: no proposal is made. | — |
 | `person_sealed` | This person is sealed: no message may be read, stored, or sent. | — |
-| `part_level` | The level chosen for this part of the account does not allow this. | `visum state` shows the levels; raise `mail`, `calendar` or `chat` in `[compte.<slug>]` only if the owner asks, then sign in again |
+| `part_level` | The level chosen for this part of the account does not allow this. | `visum state` shows the levels; raise `mail`, `calendar` or `chat` in `[compte.<slug>]` only if the owner asks, then sign in again (`visum connection --account <account>`) |
 | `preflight_account_different` | The write uses another account than the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_action_different` | The write is not the action declared at pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_already_used` | The pre-flight was already consumed: each one authorizes a single write. | check the first write happened (`visum preflight show PF-N`); a new write needs a new pre-flight |
@@ -196,7 +196,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `outside_reach` | The client key has a reach (spaces and accounts), and the command or its target lies outside it: the command is not cut to a reach yet, or the space or account named is not in the reach. | run a reach-aware command (`visum client-key list` shows the reach), or ask the owner to widen the key's reach: `visum client-key scope ID` |
 | `value_not_shown` | The card already holds a value this key does not read: a write would replace it. | ask the owner to place it (`visum person place`) or to write it |
 | `client_key_required` | The call requires a client key and none was presented. | pass the client key the owner issued for this agent |
-| `auth_required` | The connector has no valid token (absent, expired and not renewable) or no app settings. | the owner signs in again: `visum connection`; `visum connection --state` shows the token |
+| `auth_required` | The connector has no valid token (absent, expired and not renewable) or no app settings. | the owner signs in again: `visum connection --account <account>` or `--connector <name>`; `visum connection --state` shows the token |
 
 ### `rate_limit` — exit 8
 

@@ -207,24 +207,19 @@ func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leaf
 		}, wantJSON, stdout, stderr)
 	}
 	stateOnly := v.flag("etat") //nolint:misspell // internal dest name, shared with Python
-	if !stateOnly {
-		switch provider {
-		case gmail.Name:
-			return connectionGmailSignIn(ctx, native, internal, target, wantJSON, stdout, stderr)
-		case lark.Name:
-			return connectionLarkSignIn(ctx, native, internal, target, wantJSON, stdout, stderr)
-		case m365.Name:
-			return connectionM365SignIn(ctx, native, internal, target, wantJSON, stdout, stderr)
-		}
+	signsIn := !stateOnly && (provider == gmail.Name || provider == lark.Name || provider == m365.Name)
+	if signsIn && (target.HasFilter || isTrial) {
+		return connectionSignIn(ctx, native, internal, target, wantJSON, stdout, stderr)
 	}
 	// The takeover of the legacy credential files runs before the settings are read.
 	var warnings []string
+	imports := 0
 	if !isTrial {
 		imported, ierr := autoImportDefaultDB(ctx, native)
 		if ierr != nil {
 			return failUsage(native, internal, ierr.Error(), wantJSON, stdout, stderr)
 		}
-		warnings = imported
+		warnings, imports = imported, len(imported)
 	}
 	warnings = append(warnings, levelWarnings(native)...)
 	vaultAccount := core.VaultAccountSlug(target.Account)
@@ -237,6 +232,20 @@ func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leaf
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
+	if signsIn {
+		if core.ConnectionSignsIn(target.HasFilter, res.Valid) {
+			for _, warning := range warnings[:imports] {
+				native.gateWarnings.add(warning)
+			}
+			return connectionSignIn(ctx, native, internal, target, wantJSON, stdout, stderr)
+		}
+		stateOnly = true
+		asked := "--connector " + provider
+		if target.Account != nil {
+			asked = "--account " + target.Account.Slug
+		}
+		warnings = append(warnings, tr.T("msg.coffre.sign_in_not_started", core.StringParam("cible", asked)))
+	}
 	if res.Kind == "bridge_live" || (!stateOnly && res.Valid && provider != "demo") {
 		return connectionProbe(ctx, native, internal, target, res, stateOnly, warnings, wantJSON, stdout, stderr)
 	}
@@ -245,6 +254,18 @@ func connectionInspectOrDelegate(ctx context.Context, native nativeRead, v *leaf
 		data.Object.Delete("reglages") //nolint:misspell // the reference adds the setting names with `--state` only
 	}
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
+}
+
+func connectionSignIn(ctx context.Context, native nativeRead, internal string,
+	target core.ConnectionTarget, wantJSON bool, stdout, stderr io.Writer) int {
+	switch target.Provider {
+	case gmail.Name:
+		return connectionGmailSignIn(ctx, native, internal, target, wantJSON, stdout, stderr)
+	case lark.Name:
+		return connectionLarkSignIn(ctx, native, internal, target, wantJSON, stdout, stderr)
+	default:
+		return connectionM365SignIn(ctx, native, internal, target, wantJSON, stdout, stderr)
+	}
 }
 
 type pasteSignInConnector interface {

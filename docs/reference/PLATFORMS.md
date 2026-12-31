@@ -117,7 +117,7 @@ The installer is re-runnable: it reapplies ACLs and recreates the tasks. An enab
 3. Run `visum connection --state`: validity, expiration, granted scopes, and the names of the stored settings (reads the database, no network call; a connection the provider refused to renew is told as such, with the command to log in again).
 
 Sign-in requests a **fixed** list of scopes (`internal/connectors/m365/signin.go`): the renewal scopes plus `Calendars.ReadWrite` and `Mail.ReadWrite`, nothing more (corporate tenants often disable user consent: any scope outside admin consent blocks sign-in). The [`mail`, `calendar` and `chat` keys](../guides/INSTALL.md#choosing-what-visum-may-do-mail-calendar-chat) of an account narrow that list. Access tokens, refresh tokens, and device codes are never printed or returned; a Microsoft refusal returns its `AADSTS…` code and message.
-The token refreshes automatically afterward; if it expires permanently, re-run `visum connection`.
+The token refreshes automatically afterward; if it expires permanently or Microsoft refuses it, run `visum connection --connector m365`.
 
 Recommended order: installer (secured folders) → `assistant.ini` → `connection --settings` → `connection` → `state` (scopes, file protection) → enable scheduling.
 

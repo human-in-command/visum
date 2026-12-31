@@ -80,7 +80,7 @@ Setup and tools:
   help                  the help pages: roles, writes, JSON, errors, bridge
   demo                  a fictional trial database, to try Visum without an account
   backup                a consistent copy of the database, with rotation
-  connection            connect Visum to the owner's account (sign-in code)
+  connection            sign in to the owner's account when needed (sign-in code)
   serve                 serve Visum calls on a local socket, for another user's agent
   mcp                   serve Visum as tools for an MCP client, over stdio
   client-key            keys that other programs present to Visum, and what each may do
@@ -1466,8 +1466,9 @@ $ visum connection --help
 usage: visum connection [-h] [--state] [--settings] [--import-files] [--space SPACE]
        [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR]
 
-connect the app to the owner's account on the active connector provider (e.g. device code flow);
-token never displayed; --state shows token scopes
+may start a sign-in: connect the app to the owner's account on the active connector provider (e.g.
+device code flow). With no option, only when there is no valid token; naming a target signs in even
+with one. Token never displayed; --state shows token scopes
 
 options:
   -h, --help                        show this help message and exit
