@@ -22,6 +22,7 @@ import (
 type agendaSeal struct {
 	sealed, owner core.PartySet
 	closed        map[int64]bool // every closed event once loadOnConn has run, nil before
+	addressed     bool
 }
 
 // condition is written into the SQL: only the two literals below.
@@ -57,13 +58,26 @@ func agendaSealOnConn(ctx context.Context, c *sql.Conn) (*agendaSeal, error) {
 	return &agendaSeal{sealed: sealed, owner: owner}, nil
 }
 
-func (s *agendaSeal) closedRow(row map[string]any, participants []core.EventParty) bool {
+func (s *agendaSeal) closedRowOnConn(ctx context.Context, c *sql.Conn, row map[string]any,
+	participants []core.EventParty) (bool, error) {
 	var organizer *core.EventParty
 	if mustInt(row, "est_organisateur") == 0 {
 		organizer = &core.EventParty{PersonID: intPtr(row, "organisateur_id"), Name: rowString(row, "organisateur_nom"),
 			Mail: rowString(row, "organisateur_mail")}
 	}
-	return core.EventClosed(organizer, participants, s.sealed, s.owner)
+	if core.EventClosed(organizer, participants, s.sealed, s.owner) {
+		return true, nil
+	}
+	if s.addressed || !core.OwnerAddressMayClose(organizer, participants, s.sealed, s.owner) {
+		return false, nil
+	}
+	addresses, err := ownerMailSetOnConn(ctx, c)
+	if err != nil {
+		return false, fmt.Errorf("read the addresses of the owner of the calendar: %w", err)
+	}
+	s.owner.AddAddressesOutside(addresses, s.sealed)
+	s.addressed = true
+	return core.EventClosed(organizer, participants, s.sealed, s.owner), nil
 }
 
 // where is written into the SQL: build it of literals and numbers only.
@@ -164,7 +178,11 @@ func (s *agendaSeal) loadOnConn(ctx context.Context, c *sql.Conn) error {
 	}
 	closed := map[int64]bool{}
 	for _, row := range events {
-		if s.closedRow(row, participants[mustInt(row, "id")]) {
+		shut, err := s.closedRowOnConn(ctx, c, row, participants[mustInt(row, "id")])
+		if err != nil {
+			return err
+		}
+		if shut {
 			closed[mustInt(row, "id")] = true
 		}
 	}
@@ -194,8 +212,9 @@ func (s *agendaSeal) closesOnConn(ctx context.Context, c *sql.Conn, eventID int6
 		if err != nil {
 			return false, err
 		}
-		if s.closedRow(row, participants[mustInt(row, "id")]) {
-			return true, nil
+		shut, err := s.closedRowOnConn(ctx, c, row, participants[mustInt(row, "id")])
+		if err != nil || shut {
+			return shut, err
 		}
 	}
 	return false, nil

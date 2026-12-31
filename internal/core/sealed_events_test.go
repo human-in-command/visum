@@ -39,6 +39,55 @@ func TestEventClosed(t *testing.T) {
 	}
 }
 
+func TestEventClosedByOwnerAddresses(t *testing.T) {
+	sealed, owner := NewSealedPartySet(), NewPartySet()
+	sealed.Add(2, "closed@example.com", "Sam Closed")
+	owner.AddAddressesOutside(map[string]bool{"me@example.com": true, "closed@example.com": true}, sealed)
+	me, closed := EventParty{Mail: "Me@example.com"}, EventParty{Mail: "closed@example.com"}
+	open := EventParty{Mail: "alex@example.com"}
+	other := int64(3)
+	cases := []struct {
+		name         string
+		participants []EventParty
+		want         bool
+	}{
+		{"owner and the sealed", []EventParty{me, closed}, true},
+		{"a sealed address declared as the owner's", []EventParty{closed}, true},
+		{"owner alone", []EventParty{me}, false},
+		{"one open", []EventParty{me, closed, open}, false},
+		{"owner address on another card", []EventParty{{PersonID: &other, Mail: "me@example.com"}, closed}, false},
+	}
+	for _, c := range cases {
+		if got := EventClosed(nil, c.participants, sealed, owner); got != c.want {
+			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+}
+
+func TestOwnerAddressMayClose(t *testing.T) {
+	sealed, owner := NewSealedPartySet(), NewPartySet()
+	sealed.Add(2, "closed@example.com", "Sam Closed")
+	owner.Add(1, "", "")
+	id := func(n int64) *int64 { return &n }
+	unknown, closed := EventParty{Mail: "me@example.com"}, EventParty{Mail: "closed@example.com"}
+	cases := []struct {
+		name         string
+		participants []EventParty
+		want         bool
+	}{
+		{"an unknown address beside the sealed", []EventParty{unknown, closed}, true},
+		{"the owner by the card", []EventParty{{PersonID: id(1)}, closed}, false},
+		{"one linked to another card", []EventParty{unknown, {PersonID: id(3)}, closed}, false},
+		{"nobody sealed", []EventParty{unknown}, false},
+		{"the sealed by name at another address", []EventParty{unknown, {Name: "Sam Closed", Mail: "s@example.org"}}, true},
+	}
+	for _, c := range cases {
+		if got := OwnerAddressMayClose(nil, c.participants, sealed, owner); got != c.want {
+			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+}
+
 func TestSealedNameKey(t *testing.T) {
 	for _, c := range []struct {
 		written, card string

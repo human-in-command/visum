@@ -53,6 +53,22 @@ func (s PartySet) Add(id int64, mail, name string) {
 	}
 }
 
+func OwnerAddressMayClose(organizer *EventParty, participants []EventParty, sealed, owner PartySet) bool {
+	rest := slices.DeleteFunc(slices.Clone(participants), func(p EventParty) bool {
+		key := strings.ToLower(strings.TrimSpace(p.Mail))
+		return p.PersonID == nil && key != "" && !sealed.Holds(p)
+	})
+	return len(rest) < len(participants) && EventClosed(organizer, rest, sealed, owner)
+}
+
+func (s PartySet) AddAddressesOutside(addresses map[string]bool, sealed PartySet) {
+	for address := range addresses {
+		if !sealed.Mails[address] {
+			s.Add(0, address, "")
+		}
+	}
+}
+
 func (s PartySet) Holds(p EventParty) bool {
 	if p.PersonID != nil {
 		return s.IDs[*p.PersonID]
