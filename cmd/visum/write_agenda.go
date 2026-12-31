@@ -385,9 +385,13 @@ func (c *agendaWriteCall) buildAlertsAndMode(ctx context.Context, data store.Age
 		Committed: committed, Lifted: lifted, Decision: decision, Commitment: commitment,
 		LinkedBlock: data.LinkedBlock, LinkedInvitations: data.LinkedInvitations, Outside: outside,
 	}, c.native.rt.loc, tr)
+	facts, err := c.preflightFacts(ctx)
+	if err != nil {
+		return nil, core.SendMode{}, false, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+	}
 	if c.channel == nil {
 		mode := core.CalendarModeFor(core.SendMode{Send: core.SendProposal, Mark: core.MarkNinja}, commitment.Required, c.op, c.event, tr)
-		return alerts, mode, false, 0, false
+		return alerts, core.HeldByPreflight(mode, facts.Mode), false, 0, false
 	}
 	pids := core.AgendaModePIDs(data.Attendees)
 	modeRes, err := c.native.db.PreflightModeFor(ctx, *c.channel, pids, nil, nil,
@@ -395,12 +399,32 @@ func (c *agendaWriteCall) buildAlertsAndMode(ctx context.Context, data store.Age
 	if err != nil {
 		return nil, core.SendMode{}, false, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
 	}
-	mode := core.CalendarModeFor(modeRes.Mode, commitment.Required, c.op, c.event, tr)
+	modeRes.Mode = core.CalendarModeFor(modeRes.Mode, commitment.Required, c.op, c.event, tr)
+	modeRes, err = heldByAttendees(ctx, c.native, modeRes, agendaJudged{
+		channel: *c.channel, contacts: core.AgendaContacts(c.op, data.Attendees), operation: c.op,
+		required: commitment.Required, event: c.event, topicID: facts.TopicID, mark: core.MarkNinja, now: now,
+	})
+	if err != nil {
+		return nil, core.SendMode{}, false, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+	}
+	mode := core.HeldByPreflight(modeRes.Mode, facts.Mode)
 	if c.meeting != nil {
 		mode = core.HoldPartialInvitees(mode, c.meeting.partial, tr)
 	}
-	mandateCommit := mode.Send != core.SendNever && modeRes.CommitmentMandate
+	mandateCommit := mode.Send != core.SendNever && modeRes.CommitmentMandate && mode.CommitmentMandateID != nil
 	return alerts, mode, mandateCommit, 0, false
+}
+
+func (c *agendaWriteCall) preflightFacts(ctx context.Context) (store.PreflightFacts, error) {
+	reference, readable := core.CalendarPreflightReference(strings.TrimSpace(c.v.text("preflight")))
+	if !readable {
+		return store.PreflightFacts{}, nil
+	}
+	facts, err := c.native.db.PreflightFactsOf(ctx, reference)
+	if errors.Is(err, store.ErrPreflightNotFound) {
+		return store.PreflightFacts{}, nil
+	}
+	return facts, err
 }
 
 func (c *agendaWriteCall) assembleFlow(ctx context.Context, mode core.SendMode, mandateCommit bool,

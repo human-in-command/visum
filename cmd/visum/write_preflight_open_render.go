@@ -42,6 +42,13 @@ func (r *preflightOpenRun) buildAndPersist(ctx context.Context, topic *store.Pre
 	if r.agendaPrep != nil {
 		modeRes.Mode = core.CalendarModeFor(modeRes.Mode, r.agendaPrep.Commitment.Required,
 			r.agendaPrep.Operation, r.agendaPrep.Event, tr)
+		if modeRes, err = heldByAttendees(ctx, r.native, modeRes, agendaJudged{
+			channel: *r.channel, contacts: r.agendaPrep.Contacts, operation: r.agendaPrep.Operation,
+			required: r.agendaPrep.Commitment.Required, event: r.agendaPrep.Event,
+			topicID: topicID, msg: r.msg, mark: defaultMark, now: now,
+		}); err != nil {
+			return r.failStore(err)
+		}
 		modeRes.Mode = core.HoldPartialInvitees(modeRes.Mode, r.agendaPrep.Partial, tr)
 	}
 	refusals := core.CommitmentRefusals(core.CommitmentCheck{
