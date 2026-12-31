@@ -5,6 +5,7 @@
 package core
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -327,21 +328,28 @@ type FreshnessReport struct {
 
 const collectionTeamsSuffix = ":teams"
 
-// A nil supportsChats keeps every pass.
+// A nil supportsChats keeps every ":teams" pass.
 func FilterRelevantCollectionPasses(passes []CollectionPass, supportsChats func(provider string) bool) []CollectionPass {
-	if supportsChats == nil || len(passes) == 0 {
+	if len(passes) == 0 {
 		return passes
 	}
 	kept := make([]CollectionPass, 0, len(passes))
 	for _, pass := range passes {
-		if provider, isTeams := strings.CutSuffix(pass.Connector, collectionTeamsSuffix); isTeams && provider != "" {
-			if !supportsChats(provider) {
-				continue
-			}
+		provider, isTeams := strings.CutSuffix(pass.Connector, collectionTeamsSuffix)
+		chatsOff := supportsChats != nil && !supportsChats(provider)
+		if !isTeams && ReadsOnlyChats(provider) && (chatsOff || hasPass(passes, provider+collectionTeamsSuffix)) {
+			continue
+		}
+		if isTeams && provider != "" && supportsChats != nil && !supportsChats(provider) {
+			continue
 		}
 		kept = append(kept, pass)
 	}
 	return kept
+}
+
+func hasPass(passes []CollectionPass, connector string) bool {
+	return slices.ContainsFunc(passes, func(p CollectionPass) bool { return p.Connector == connector })
 }
 
 // Warns only, never blocks a send. No passes and fresh sources answer nil.

@@ -1,6 +1,7 @@
 package core
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -248,6 +249,42 @@ func TestFilterRelevantCollectionPassesAndFreshness(t *testing.T) {
 	chatReport := EvaluateCollectionFreshness(chatFiltered, now, loc, 60, tr)
 	if chatReport == nil || len(chatReport.Sources) != 3 {
 		t.Fatalf("chat and unknown :teams passes must warn, got %+v", chatReport)
+	}
+
+	upgraded := FilterRelevantCollectionPasses([]CollectionPass{
+		{Connector: "whatsapp", FinishedAt: &staleAt},
+		{Connector: "whatsapp:teams", FinishedAt: &staleAt},
+		{Connector: "gmessages", FinishedAt: &staleAt},
+		{Connector: "gmessages:teams", FinishedAt: &now},
+		{Connector: "m365", FinishedAt: &staleAt},
+		{Connector: "custom", FinishedAt: &staleAt},
+	}, supportsChats)
+	upgradedReport := EvaluateCollectionFreshness(upgraded, now, loc, 60, tr)
+	if upgradedReport == nil {
+		t.Fatal("old passes that are still read must warn")
+	}
+	var warned []string
+	for _, source := range upgradedReport.Sources {
+		warned = append(warned, source.Connector)
+	}
+	if want := []string{"custom", "m365", "whatsapp:teams"}; !slices.Equal(warned, want) {
+		t.Fatalf("warned %v, want %v", warned, want)
+	}
+	alone := []CollectionPass{{Connector: "slack", FinishedAt: &staleAt}}
+	for _, supports := range []func(string) bool{nil, supportsChats} {
+		if got := FilterRelevantCollectionPasses(alone, supports); len(got) != 1 {
+			t.Fatalf("a plain pass without its :teams pass must be kept, got %+v", got)
+		}
+	}
+	collected := []CollectionPass{{Connector: "slack", FinishedAt: &staleAt}, {Connector: "slack:teams", FinishedAt: &now}}
+	if report := EvaluateCollectionFreshness(FilterRelevantCollectionPasses(collected, nil), now, loc, 60, tr); report != nil {
+		t.Fatalf("an old plain pass beside a fresh :teams pass must not warn, got %+v", report)
+	}
+	chatsOff := func(string) bool { return false }
+	for _, off := range [][]CollectionPass{alone, collected} {
+		if got := FilterRelevantCollectionPasses(off, chatsOff); len(got) != 0 {
+			t.Fatalf("chats turned off leave nothing to judge, got %+v", got)
+		}
 	}
 
 	all := []CollectionPass{{Connector: "gmail:teams", FinishedAt: &staleAt}}
