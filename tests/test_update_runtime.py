@@ -169,6 +169,15 @@ class TestDefaultVisumCommand(unittest.TestCase):
                           (["/opt/bin/visum", "config", "migrate"], None),
                           (["/opt/bin/visum", "state"], None)])
 
+    def test_config_calls_alone_run_without_the_client_key_and_the_socket(self):
+        with mock.patch.dict(os.environ, {"VISUM_CLIENT_KEY": "vk_fake", "VISUM_SOCKET": "/absent.sock"}):
+            envs = {tuple(cmd[1:]): env for cmd, env in self.commands("/opt/bin/visum")}
+        for call in (("config", "--help"), ("config", "migrate")):
+            self.assertNotIn("VISUM_CLIENT_KEY", envs[call])
+            self.assertNotIn("VISUM_SOCKET", envs[call])
+        self.assertIsNone(envs[("backup",)])
+        self.assertIsNone(envs[("state",)])
+
     def test_default_install_path_when_not_on_path(self):
         self.assertEqual([cmd for cmd, _ in self.commands(None)],
                          [["/home/u/.local/bin/visum", "backup"], ["/home/u/.local/bin/visum", "config", "--help"],

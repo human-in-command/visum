@@ -313,9 +313,18 @@ class StepFailed(Exception):
     pass
 
 
+def local_env(env=None):
+    """`env` for the `config` calls alone: the socket refuses `config`, and `config migrate` every client key."""
+    base = os.environ if env is None else env
+    dropped = ("VISUM_CLIENT_KEY", "VISUM_SOCKET")
+    if not any(name in base for name in dropped):
+        return env
+    return {name: value for name, value in base.items() if name not in dropped}
+
+
 def knows_config_migrate(visum, cwd):
     try:
-        must(visum + ["config", "--help"], cwd)
+        must(visum + ["config", "--help"], cwd, local_env())
     except StepFailed:
         return False                            # a 1.x binary has no such command
     return True
@@ -332,7 +341,7 @@ def downgrade_check(visum, candidate, cwd, work):
     os.chmod(candidate, 0o755)                  # a downloaded file is not executable yet
     if knows_config_migrate([candidate], cwd):
         return None, None
-    data = json.loads(must(visum + ["--json", "config", "migrate"], cwd))["data"]
+    data = json.loads(must(visum + ["--json", "config", "migrate"], cwd, local_env()))["data"]
     path = data["path"]
     if not os.path.isfile(path):
         return None, None
@@ -343,7 +352,7 @@ def downgrade_check(visum, candidate, cwd, work):
     converted = os.path.join(work, "assistant.ini")
     shutil.copyfile(path, converted)
     env = dict(os.environ, ASSISTANT_CONF=converted)
-    must(visum + ["config", "migrate", "--write"], cwd, env)
+    must(visum + ["config", "migrate", "--write"], cwd, local_env(env))
     return None, env
 
 
@@ -351,7 +360,7 @@ def require_converted_config(visum, cwd):
     """Dry run only: `visum state` refuses a file with former names, and converting it is the owner's call."""
     if not knows_config_migrate(visum, cwd):
         return
-    out = must(visum + ["config", "migrate"], cwd) or ""
+    out = must(visum + ["config", "migrate"], cwd, local_env()) or ""
     if "config migrate --write" in out:
         raise StepFailed("the configuration file uses former names: run `visum config migrate --write`, "
                          f"then `visum state`\n{out.strip()}")

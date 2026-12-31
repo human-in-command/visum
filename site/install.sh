@@ -206,9 +206,10 @@ main() {
     printf '\nInstalled %s to %s.\n' "$visum_final_ver" "$visum_target"
 
     # Dry run only: the owner decides when the configuration file is rewritten. A 1.x binary has no such command.
-    if "$visum_target" config --help >/dev/null 2>&1; then
+    # The socket refuses `config`, and `config migrate` every client key: run both without them.
+    if (unset VISUM_CLIENT_KEY VISUM_SOCKET; "$visum_target" config --help >/dev/null 2>&1); then
         visum_migrate_rc=0
-        visum_migrate_out=$("$visum_target" config migrate 2>&1) || visum_migrate_rc=$?
+        visum_migrate_out=$(unset VISUM_CLIENT_KEY VISUM_SOCKET; "$visum_target" config migrate 2>&1) || visum_migrate_rc=$?
         if [ "$visum_migrate_rc" -ne 0 ]; then
             printf '\n%s\n' "$visum_migrate_out"
         else
