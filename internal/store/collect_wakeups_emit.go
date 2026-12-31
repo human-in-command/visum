@@ -170,6 +170,11 @@ func (d *DB) emitWakeupPlanOnConn(ctx context.Context, c *sql.Conn, path core.Wa
 		if err := d.linkWakeupMessagesAndPointOnConn(ctx, c, rid, item, em); err != nil {
 			return emitPlanOutcome{}, err
 		}
+		if merged && len(item.MessageIDs) != 0 && em.Family != "ombre" {
+			if err := d.refreshWakeupDetailOnConn(ctx, c, rid, item.Reason, tr); err != nil {
+				return emitPlanOutcome{}, err
+			}
+		}
 		lines = append(lines, WakeupReportLine{
 			WakeupID:       rid,
 			Reason:         item.Reason,
@@ -252,6 +257,23 @@ func (d *DB) upsertOneWakeupOnConn(ctx context.Context, c *sql.Conn, item core.P
 		}
 	}
 	return rid, merged, false, nil
+}
+
+func (d *DB) refreshWakeupDetailOnConn(ctx context.Context, c *sql.Conn, id int64, joining string, tr *core.Translator) error {
+	row, err := oneRow(ctx, c, "SELECT r.motif, r.detail, COUNT(*) AS messages, COUNT(DISTINCT m.canal_id) AS channels "+
+		"FROM reveil r JOIN reveil_message rm ON rm.reveil_id=r.id JOIN message m ON m.id=rm.message_id "+
+		"WHERE r.id=? AND "+unsealedMessageCondition("m")+" GROUP BY r.id", id)
+	if err != nil || row == nil {
+		return err
+	}
+	previous := rowString(row, "detail")
+	detail := core.RefreshWakeupDetail(previous, rowString(row, "motif"), joining,
+		rowIntValue(row, "messages"), rowIntValue(row, "channels"), tr)
+	if previous == detail {
+		return nil
+	}
+	_, err = d.updateOnConn(ctx, c, "reveil", id, "code", 0, Field{Name: "detail", Value: detail})
+	return err
 }
 
 func (d *DB) joinCheckpointDetailOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, checkpoint string,

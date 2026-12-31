@@ -38,3 +38,31 @@ func TestWithoutCheckpointDetail(t *testing.T) {
 		}
 	}
 }
+
+func TestRefreshWakeupDetail(t *testing.T) {
+	for _, lang := range []string{"en", "fr"} {
+		tr, err := NewTranslator(lang)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := wakeupDetail(WakeupIncoming, &reasonBucket{ids: []int64{1}, channels: map[int64]bool{7: true}}, tr)
+		after := wakeupDetail(WakeupIncoming, &reasonBucket{ids: []int64{1, 2, 3}, channels: map[int64]bool{7: true, 8: true}}, tr)
+		checkpoint := tr.T("msg.regles.wakeup_checkpoint", StringParam("point", "8h"), StringParam("parts", "non_urgents=4"))
+		suffix := tr.T("msg.regles.wakeup_reactive", IntParam("n", 1)) + " ; " + checkpoint
+		total := wakeupCounts(tr.T("msg.regles.wakeup_all_messages"), 3, 2, tr)
+		urgent := wakeupCounts(tr.T(wakeupLabelKeys[WakeupUrgent]), 1, 1, tr)
+		for _, c := range []struct{ reason, previous, want string }{
+			{WakeupIncoming, before, after},
+			{WakeupIncoming, before + suffix, after + suffix},
+			{WakeupIncoming, after + suffix, after + suffix},
+			{WakeupUrgent, urgent + suffix, total + suffix},
+			{WakeupUrgent, total + suffix, total + suffix},
+			{WakeupCheckpoint, checkpoint, total + " ; " + checkpoint},
+			{WakeupCheckpoint, total + " ; " + checkpoint, total + " ; " + checkpoint},
+		} {
+			if got := RefreshWakeupDetail(c.previous, c.reason, WakeupIncoming, 3, 2, tr); got != c.want {
+				t.Errorf("%s: refreshed %q to %q, want %q", lang, c.previous, got, c.want)
+			}
+		}
+	}
+}
