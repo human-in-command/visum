@@ -17,7 +17,9 @@ const mandateKeyColumn = "mandat_client_key_id"
 
 const (
 	guardModeLinesSQL = "SELECT v.*, COALESCE(m.engagement, 0) AS mandat_engagement, " +
-		"m.client_key_id AS mandat_client_key_id FROM main.v_matrice v LEFT JOIN main.mandat m ON m.id=v.mandat_id " +
+		"m.client_key_id AS mandat_client_key_id, COALESCE(k.auto_suspended, 0)=1 OR k.revoked_at IS NOT NULL AS " +
+		"mandat_key_stopped FROM main.v_matrice v LEFT JOIN main.mandat m ON m.id=v.mandat_id " +
+		"LEFT JOIN main.client_key k ON k.id=m.client_key_id " +
 		"WHERE v.mandat_id IS NULL OR m.expire_le IS NULL OR m.expire_le>? ORDER BY v.id"
 	guardMandateSQL = "SELECT m.*, p.statut_verif AS parole_statut, p.source AS parole_source FROM main.mandat m " +
 		"LEFT JOIN main.parole p ON p.id=m.parole_id WHERE m.id=?"

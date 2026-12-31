@@ -79,6 +79,7 @@ type TrustInput struct {
 	DatabaseReadable     *bool
 	AutoBlockAttachments bool
 	AutoMandates         []TrustMandate
+	AutoInForce          bool
 	KeyReach             *TrustKeyReach
 }
 
@@ -92,7 +93,7 @@ type TrustPosture struct {
 	KeyReach             *TrustKeyReach
 	// True for a key with a reach: the owner's mandates are not listed, and the block says so.
 	MandatesWithheld bool
-	// True when an automatic mandate is active while its approvals are only declared (`[approval] verify = none`).
+	// True when an automatic mandate is in force while its approvals are only declared (`[approval] verify = none`).
 	DeclaredAutoWarning bool
 }
 
@@ -111,6 +112,6 @@ func TrustPostureOf(in TrustInput) TrustPosture {
 		posture.AutoMandates, posture.MandatesWithheld = nil, true
 		return posture
 	}
-	posture.DeclaredAutoWarning = in.ApprovalVerify == ApprovalVerifyNone && len(in.AutoMandates) > 0
+	posture.DeclaredAutoWarning = in.ApprovalVerify == ApprovalVerifyNone && in.AutoInForce
 	return posture
 }

@@ -419,13 +419,10 @@ func (d *DB) AutoState(ctx context.Context, opts AutoStateOptions) (AutoStateRes
 	if err != nil {
 		return AutoStateResult{}, fmt.Errorf("count the active mandates: %w", err)
 	}
-	rules, err := d.sendRules(ctx, now)
-	if err != nil {
-		return AutoStateResult{}, err
-	}
-	active, autoLines := d.autoCounts(mandates, rules)
+	inForce := core.AutoLinesInForce(everyRule, d.keyCaller)
+	active, autoLines := d.autoCounts(mandates, inForce)
 	return AutoStateResult{Suspended: suspension.On(), SuspendedGlobally: suspension.Global, Phase: phase, ActiveMandates: active, ActiveAutoLines: autoLines,
-		MandateInForce: core.AutoMandateInForce(everyRule, d.keyCaller)}, nil
+		MandateInForce: len(inForce) > 0}, nil
 }
 
 // Under a reach, only what names the key itself counts: the rest counts the owner's rules for the

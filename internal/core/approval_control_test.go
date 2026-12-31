@@ -126,17 +126,16 @@ func TestTheFixOfTheOneRefusalFollowsTheSetting(t *testing.T) {
 	}
 }
 
-func TestADecisionRefusedUnderAReachSendsToAKeyWithoutOne(t *testing.T) {
+func TestADecisionRefusedSendsToTheOwner(t *testing.T) {
 	tr := testTranslator(t)
 	row := Designation{Table: OwnedProposal, ID: 4}
 	for _, creator := range []RowCreator{{KeyID: 3, Label: "Alpha"}, {}} {
-		limited := DecisionRefusal(row, creator, true, tr)
-		if limited.Code != CodeCreatedByAnotherKey || !strings.Contains(*limited.Fix, "without a reach") {
-			t.Errorf("creator %d, limited: %q", creator.KeyID, *limited.Fix)
-		}
-		open := DecisionRefusal(row, creator, false, tr)
-		if strings.Contains(*open.Fix, "without a reach") {
-			t.Errorf("creator %d, no reach: %q", creator.KeyID, *open.Fix)
+		for _, limited := range []bool{true, false} {
+			got := DecisionRefusal(row, creator, limited, tr)
+			if got.Code != CodeCreatedByAnotherKey || !strings.Contains(*got.Fix, "ask the owner to do it") ||
+				strings.Contains(*got.Fix, "`owner`") {
+				t.Errorf("creator %d, limited %v: %q", creator.KeyID, limited, *got.Fix)
+			}
 		}
 	}
 }

@@ -75,15 +75,16 @@ func TestTrustPostureWarnsOnlyForDeclaredAutomaticMandates(t *testing.T) {
 		in      TrustInput
 		warning bool
 	}{
-		{"declared approvals under an automatic mandate", TrustInput{ApprovalVerify: ApprovalVerifyNone, AutoMandates: auto}, true},
-		{"verified by notes, automatic mandate", TrustInput{ApprovalVerify: ApprovalVerifyNotes, AutoMandates: auto}, false},
-		{"verified by bridge, automatic mandate", TrustInput{ApprovalVerify: ApprovalVerifyBridge, AutoMandates: auto}, false},
+		{"declared approvals under an automatic mandate", TrustInput{ApprovalVerify: ApprovalVerifyNone, AutoMandates: auto, AutoInForce: true}, true},
+		{"verified by notes, automatic mandate", TrustInput{ApprovalVerify: ApprovalVerifyNotes, AutoMandates: auto, AutoInForce: true}, false},
+		{"verified by bridge, automatic mandate", TrustInput{ApprovalVerify: ApprovalVerifyBridge, AutoMandates: auto, AutoInForce: true}, false},
+		{"a mandate where nothing can leave alone", TrustInput{ApprovalVerify: ApprovalVerifyNone, AutoMandates: auto}, false},
 		{"declared approvals, no automatic mandate", TrustInput{ApprovalVerify: ApprovalVerifyNone}, false},
-		{"unknown approval mode is not declared", TrustInput{ApprovalVerify: "", AutoMandates: auto}, false},
-		{"a key with no reach is told", TrustInput{ApprovalVerify: ApprovalVerifyNone, AutoMandates: auto,
+		{"unknown approval mode is not declared", TrustInput{ApprovalVerify: "", AutoMandates: auto, AutoInForce: true}, false},
+		{"a key with no reach is told", TrustInput{ApprovalVerify: ApprovalVerifyNone, AutoMandates: auto, AutoInForce: true,
 			KeyReach: &TrustKeyReach{}}, true},
 		{"a key with a reach is not told of the mandates", TrustInput{ApprovalVerify: ApprovalVerifyNone,
-			AutoMandates: auto, KeyReach: &TrustKeyReach{Accounts: []string{"home-mail"}}}, false},
+			AutoMandates: auto, AutoInForce: true, KeyReach: &TrustKeyReach{Accounts: []string{"home-mail"}}}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
