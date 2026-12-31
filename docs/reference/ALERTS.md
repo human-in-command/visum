@@ -20,6 +20,7 @@
 | `topic_owner_only` | blocking | The declared topic, or the one set on the message, is reserved to the owner. |
 | `topic_project_agent` | attention | The topic belongs to a project agent, not to this write. |
 | `declared_topic_not_qualified` | attention | The declared topic is not qualified yet. |
+| `unconfirmed_reserved_topic` | attention | The message carries a reserved topic nobody confirmed: it does not block the send. |
 | `trust_to_qualify` | attention | A recipient's trust level is not qualified yet. |
 | `uncertain_facts` | info | Some facts about a recipient are assumed or inferred, not certain: do not state them as certain. |
 | `style_not_validated` | attention | The recipient's writing style is not validated yet. |

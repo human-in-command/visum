@@ -94,9 +94,11 @@ func (r *preflightOpenRun) inferFromTarget(ctx context.Context) error {
 		return nil
 	}
 	if r.msg.TopicID == nil || !core.DeclaredTopicDrives(*r.msg.TopicID, r.msg.TopicID, r.msg.TopicSource) {
-		fix := core.QualifyTopicCommand(tr, r.msg.ID, "")
-		return core.NewRefusals(core.Refusal{Code: core.CodeTopicMissing, Rule: tr.T("regle.preflight"), Fix: &fix,
-			Reason: tr.T("msg.services_preflight.message_without_topic", core.IntParam("message", r.msg.ID))})
+		unconfirmed, err := r.native.db.UnconfirmedTopic(ctx, r.msg)
+		if err != nil {
+			return err
+		}
+		return core.NewRefusals(core.MissingTopicRefusal(r.msg.ID, unconfirmed, tr))
 	}
 	var err error
 	if r.hiddenTopic, err = r.native.db.HiddenMessageTopic(ctx, r.msg); err != nil {

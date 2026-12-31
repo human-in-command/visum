@@ -71,3 +71,69 @@ func TestAnnouncedModeKeepsTheStricterTopic(t *testing.T) {
 		}
 	}
 }
+
+func TestMissingTopicRefusal(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	for _, c := range []struct {
+		name        string
+		unconfirmed *UnconfirmedTopic
+		reason, fix []string
+	}{
+		{"no topic", nil, []string{"no qualified topic"}, []string{"message qualify 42 --topic SLUG"}},
+		{"unconfirmed", &UnconfirmedTopic{ID: 1, Slug: "salaries", Label: "Salaries"},
+			[]string{"Salaries", "nobody confirmed"}, []string{"message qualify 42 --topic salaries"}},
+		{"name out of reach", &UnconfirmedTopic{ID: 1},
+			[]string{"nobody confirmed", tr.T("msg.services_preflight.hidden_topic")}, []string{"ask the owner", "--topic SLUG"}},
+	} {
+		got := MissingTopicRefusal(42, c.unconfirmed, tr)
+		if got.Code != CodeTopicMissing {
+			t.Errorf("%s: code %q", c.name, got.Code)
+		}
+		for _, want := range c.reason {
+			if !strings.Contains(got.Reason, want) {
+				t.Errorf("%s: reason %q lacks %q", c.name, got.Reason, want)
+			}
+		}
+		for _, want := range c.fix {
+			if got.Fix == nil || !strings.Contains(*got.Fix, want) {
+				t.Errorf("%s: fix lacks %q", c.name, want)
+			}
+		}
+	}
+}
+
+func TestWithUnconfirmedTopicAlert(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	same, other := int64(1), int64(2)
+	reserved := func(perimeter string) *UnconfirmedTopic {
+		return &UnconfirmedTopic{ID: 1, Slug: "salaries", Label: "Salaries", Perimeter: perimeter}
+	}
+	for _, c := range []struct {
+		name     string
+		topic    *UnconfirmedTopic
+		declared *int64
+		want     bool
+	}{
+		{"owner only", reserved(topicOwnerOnly), nil, true},
+		{"not to handle, another topic declared", reserved(topicNotToHandle), &other, true},
+		{"the reserved topic is declared", reserved(topicOwnerOnly), &same, false},
+		{"open topic", reserved("assistant"), nil, false},
+		{"project agent", reserved(topicProjectAgent), nil, false},
+		{"no unconfirmed topic", nil, nil, false},
+	} {
+		got := WithUnconfirmedTopicAlert(nil, 42, c.topic, c.declared, tr)
+		if (len(got) == 1) != c.want {
+			t.Errorf("%s: alerts %v", c.name, got)
+			continue
+		}
+		if c.want && (got[0].Blocks() || got[0].Severity != AlertAttention ||
+			!strings.Contains(got[0].Text, "Salaries") || !strings.Contains(got[0].Text, "--topic salaries")) {
+			t.Errorf("%s: alert %+v", c.name, got[0])
+		}
+	}
+	hidden := WithUnconfirmedTopicAlert(nil, 42, &UnconfirmedTopic{ID: 1, Perimeter: topicOwnerOnly}, nil, tr)
+	if len(hidden) != 1 || !strings.Contains(hidden[0].Text, tr.T("msg.services_preflight.hidden_topic")) ||
+		!strings.Contains(hidden[0].Text, "ask the owner") || !strings.Contains(hidden[0].Text, "--topic SLUG") {
+		t.Errorf("name out of reach: alerts %v", hidden)
+	}
+}

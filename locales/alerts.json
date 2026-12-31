@@ -86,6 +86,12 @@
    "meaning": "The declared topic is not qualified yet."
   },
   {
+   "internal": "unconfirmed_reserved_topic",
+   "code": "unconfirmed_reserved_topic",
+   "severity": "attention",
+   "meaning": "The message carries a reserved topic nobody confirmed: it does not block the send."
+  },
+  {
    "internal": "confiance_a_qualifier",
    "code": "trust_to_qualify",
    "severity": "attention",

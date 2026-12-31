@@ -81,6 +81,13 @@ func (r *preflightOpenRun) buildAndPersist(ctx context.Context, topic *store.Pre
 		}
 		alerts = core.WithReserveAlerts(alerts, reserved, tr)
 	}
+	if r.msg != nil && (r.action == core.PreflightActionMessage || r.action == core.PreflightActionMail) {
+		unconfirmed, err := r.native.db.UnconfirmedTopic(ctx, r.msg)
+		if err != nil {
+			return r.failStore(err)
+		}
+		alerts = core.WithUnconfirmedTopicAlert(alerts, r.msg.ID, unconfirmed, topicID, tr)
+	}
 	qualReq, qualDeferred, code, done := r.checkQualification(topic, topicText, bundle)
 	if done {
 		return code

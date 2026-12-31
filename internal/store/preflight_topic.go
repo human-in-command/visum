@@ -38,6 +38,26 @@ func (d *DB) HiddenMessageTopic(ctx context.Context, msg *PreflightMessageRow) (
 	return out, err
 }
 
+func (d *DB) UnconfirmedTopic(ctx context.Context, msg *PreflightMessageRow) (*core.UnconfirmedTopic, error) {
+	if msg == nil || msg.TopicID == nil || obeyedTopic(msg) != nil {
+		return nil, nil
+	}
+	var out *core.UnconfirmedTopic
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		row, err := oneRow(ctx, c, "SELECT slug, libelle, perimetre, "+d.reachTopicCondition("sujet")+
+			" AS nomme FROM sujet WHERE id=?", *msg.TopicID)
+		if err != nil || row == nil {
+			return err
+		}
+		out = &core.UnconfirmedTopic{ID: *msg.TopicID, Perimeter: rowString(row, "perimetre")}
+		if mustInt(row, "nomme") != 0 {
+			out.Slug, out.Label = rowString(row, "slug"), rowString(row, "libelle")
+		}
+		return nil
+	})
+	return out, err
+}
+
 func (d *DB) ReservedTopics(ctx context.Context, preflightID int64, messageID *int64) ([]core.PreflightTopic, error) {
 	var out []core.PreflightTopic
 	err := d.readConn(ctx, func(c *sql.Conn) error {

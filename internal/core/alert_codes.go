@@ -29,6 +29,7 @@ const (
 	alertCodeSujetTitulaireSeul        = "sujet_titulaire_seul"
 	alertCodeSujetAgentDeProjet        = "sujet_agent_de_projet"
 	alertCodeDeclaredTopicNotQualified = "declared_topic_not_qualified"
+	alertCodeUnconfirmedReservedTopic  = "unconfirmed_reserved_topic"
 	alertCodeConfianceAQualifier       = "confiance_a_qualifier"
 	alertCodeFaitsNonCertains          = "faits_non_certains"
 	alertCodeStyleNonValide            = "style_non_valide"
@@ -72,6 +73,7 @@ var emittedAlertCodes = []string{
 	alertCodeSujetTitulaireSeul,
 	alertCodeSujetAgentDeProjet,
 	alertCodeDeclaredTopicNotQualified,
+	alertCodeUnconfirmedReservedTopic,
 	alertCodeConfianceAQualifier,
 	alertCodeFaitsNonCertains,
 	alertCodeStyleNonValide,
