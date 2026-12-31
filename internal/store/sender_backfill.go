@@ -54,7 +54,7 @@ func (d *DB) MessageSenderBackfill(ctx context.Context, in SenderBackfillInput) 
 		lines, err := rowMap(ctx, c,
 			"SELECT m.id, m.ref_message, m.corps_texte, m.recu_le, m.emetteur, c.titre, "+
 				"CASE WHEN c.type='notes' THEN 1 ELSE m.de_titulaire END AS de_titulaire "+
-				"FROM message m JOIN canal c ON c.id=m.canal_id ORDER BY m.id")
+				"FROM message m JOIN "+d.storedChannels()+" c ON c.id=m.canal_id ORDER BY m.id")
 		if err != nil {
 			return err
 		}
@@ -141,7 +141,7 @@ func loadTracedSendsOnConn(ctx context.Context, c *sql.Conn) ([]core.TracedSend,
 		"SELECT e.le, COALESCE(e.ref_message, '') AS ref_message, "+
 			"COALESCE(c.titre, '') AS titre, COALESCE(c.ref_externe, '') AS ref_externe, "+
 			"COALESCE(c.systeme, '') AS systeme "+
-			"FROM envoi e JOIN canal c ON c.id=e.canal_id "+
+			"FROM envoi e JOIN main.canal c ON c.id=e.canal_id "+
 			"WHERE e.simule=0 AND e.type='message' AND COALESCE(c.systeme, '') IN ('m365', 'graph', '')")
 	if err != nil {
 		return nil, err

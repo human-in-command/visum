@@ -105,7 +105,7 @@ func fillDemoHome(ctx context.Context, db *store.DB, instant time.Time) error {
 	}
 	if err := db.Tx(ctx, func(ops core.StoreOps) error {
 		// the addresses too, as a collection notes the account it read them from
-		for _, query := range []string{"UPDATE canal SET compte_id=?", "UPDATE evenement SET compte_id=?",
+		for _, query := range []string{"UPDATE main.canal SET compte_id=?", "UPDATE evenement SET compte_id=?",
 			"UPDATE identite SET compte_id=?"} {
 			if _, err := ops.Exec(ctx, query, workID); err != nil {
 				return err

@@ -269,7 +269,7 @@ func (b *ingestBatch) channelTitleFor(ctx context.Context, c *sql.Conn, channelI
 	if title, ok := b.channelTitles[channelID]; ok {
 		return title, nil
 	}
-	row, err := oneRow(ctx, c, "SELECT titre FROM canal WHERE id=?", channelID)
+	row, err := oneRow(ctx, c, "SELECT titre FROM "+b.db.storedChannels()+" WHERE id=?", channelID)
 	if err != nil {
 		return "", err
 	}

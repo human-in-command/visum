@@ -2,6 +2,7 @@
 package store
 
 import (
+	"context"
 	"regexp"
 	"strings"
 	"testing"
@@ -110,6 +111,24 @@ func TestWritesNameTheTableItselfWithoutAReach(t *testing.T) {
 	}
 	if _, ok := reachInsertParents["message"]; ok {
 		t.Error("a new message is never inserted under a reach")
+	}
+}
+
+func TestInsertTargetOfARow(t *testing.T) {
+	open, cut := &DB{}, &DB{reach: &core.Reach{}}
+	for _, c := range []struct {
+		depot       *DB
+		table, want string
+	}{
+		{open, "canal", "main.canal"},
+		{open, "message", "message"},
+		{cut, "message", "message"},
+		{cut, "compte", "compte"},
+	} {
+		got, err := c.depot.reachInsertTargetOnConn(context.Background(), nil, c.table, nil)
+		if err != nil || got != c.want {
+			t.Errorf("%s: target %q (%v), want %q", c.table, got, err, c.want)
+		}
 	}
 }
 

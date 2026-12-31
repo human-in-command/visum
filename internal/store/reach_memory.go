@@ -84,6 +84,9 @@ func reachMemoryStatements() []string {
 
 // The TEMP view shadows the table, so it reads `main` explicitly.
 func (v reachView) create() string {
+	if v.table == "canal" {
+		return "CREATE TEMP VIEW canal AS " + shownChannels + " WHERE " + v.where
+	}
 	return "CREATE TEMP VIEW " + v.table + " AS SELECT t.* FROM main." + v.table + " AS t WHERE " + v.where
 }
 

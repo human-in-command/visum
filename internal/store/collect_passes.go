@@ -384,7 +384,7 @@ func (b *ingestBatch) refreshOneHotChatOnConn(ctx context.Context, c *sql.Conn,
 	if nextUntil == currentUntil {
 		return nil
 	}
-	_, err = c.ExecContext(ctx, "UPDATE canal SET chaud_jusqu_a=? WHERE id=?", nullString(nextUntil), cid)
+	_, err = c.ExecContext(ctx, "UPDATE main.canal SET chaud_jusqu_a=? WHERE id=?", nullString(nextUntil), cid)
 	return err
 }
 
