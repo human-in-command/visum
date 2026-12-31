@@ -340,20 +340,38 @@ func wakeupCounts(label string, messages, channels int64, tr *Translator) string
 		StringParam("libelle", label), IntParam("canaux", channels)) //nolint:misspell // catalogue parameters shared with Python
 }
 
+func wakeupCountPattern(key, label string, tr *Translator) string {
+	template := tr.T(key, StringParam("n", "\x00"),
+		StringParam("libelle", label), StringParam("canaux", "\x00"))
+	return strings.ReplaceAll(regexp.QuoteMeta(template), "\x00", "[0-9]+")
+}
+
+func hasOtherWakeupCount(rest, reason string, tr *Translator) bool {
+	if !strings.Contains(rest, " ; ") {
+		return false
+	}
+	patterns := []string{wakeupCountPattern("msg.regles.wakeup_echange", "", tr)} //nolint:misspell // catalogue key shared with Python
+	for _, other := range wakeupPriority {
+		if other != reason {
+			patterns = append(patterns, wakeupCountPattern("msg.regles.wakeup_detail", tr.T(wakeupLabelKeys[other]), tr))
+		}
+	}
+	return regexp.MustCompile(" ; (?:" + strings.Join(patterns, "|") + ")").MatchString(rest)
+}
+
 func RefreshWakeupDetail(previous, reason, joining string, messages, channels int64, tr *Translator) string {
 	total := tr.T("msg.regles.wakeup_all_messages")
 	for _, label := range []string{total, tr.T(wakeupLabelKeys[reason])} {
 		if label == "" {
 			continue
 		}
-		template := tr.T("msg.regles.wakeup_detail", StringParam("n", "\x00"),
-			StringParam("libelle", label), StringParam("canaux", "\x00"))
-		prefix := regexp.MustCompile("^" + strings.ReplaceAll(regexp.QuoteMeta(template), "\x00", "[0-9]+"))
+		prefix := regexp.MustCompile("^" + wakeupCountPattern("msg.regles.wakeup_detail", label, tr))
 		if old := prefix.FindString(previous); old != "" {
-			if reason != joining {
+			rest := previous[len(old):]
+			if reason != joining || hasOtherWakeupCount(rest, reason, tr) {
 				label = total
 			}
-			return wakeupCounts(label, messages, channels, tr) + previous[len(old):]
+			return wakeupCounts(label, messages, channels, tr) + rest
 		}
 	}
 	counts := wakeupCounts(total, messages, channels, tr)

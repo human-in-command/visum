@@ -51,6 +51,19 @@ func TestRefreshWakeupDetail(t *testing.T) {
 		suffix := tr.T("msg.regles.wakeup_reactive", IntParam("n", 1)) + " ; " + checkpoint
 		total := wakeupCounts(tr.T("msg.regles.wakeup_all_messages"), 3, 2, tr)
 		urgent := wakeupCounts(tr.T(wakeupLabelKeys[WakeupUrgent]), 1, 1, tr)
+		incoming := wakeupCounts(tr.T(wakeupLabelKeys[WakeupIncoming]), 2, 1, tr)
+		exchange := tr.T("msg.regles.wakeup_echange", IntParam("n", 2), IntParam("canaux", 1)) //nolint:misspell // catalogue parameters shared with Python
+		mixed := wakeupCounts(tr.T("msg.regles.wakeup_all_messages"), 4, 2, tr)
+		for _, c := range []struct{ reason, first, rest string }{
+			{WakeupUrgent, urgent, " ; " + incoming},
+			{WakeupIncoming, before, " ; " + exchange},
+			{WakeupUrgent, urgent, suffix + " ; " + incoming},
+		} {
+			previous := c.first + c.rest
+			if got := RefreshWakeupDetail(previous, c.reason, c.reason, 4, 2, tr); got != mixed+c.rest {
+				t.Errorf("%s: refreshed %q to %q, want %q", lang, previous, got, mixed+c.rest)
+			}
+		}
 		for _, c := range []struct{ reason, previous, want string }{
 			{WakeupIncoming, before, after},
 			{WakeupIncoming, before + suffix, after + suffix},
