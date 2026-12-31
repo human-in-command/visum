@@ -56,6 +56,7 @@ func sendRuleFromRow(row map[string]any) core.SendRule {
 		MandateState:      textPtr(row, "mandat_etat"),
 		MandateCommitment: mustInt(row, "mandat_engagement") != 0,
 		MandateKeyID:      intPtr(row, mandateKeyColumn),
+		KeyStopped:        mustInt(row, "mandat_key_stopped") != 0,
 		AccountID:         intPtr(row, "compte_id"),
 		SpaceID:           intPtr(row, "espace_id"),
 		Tool:              textPtr(row, "outil"),

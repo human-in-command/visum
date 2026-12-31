@@ -34,15 +34,20 @@ func ScopeSendRules(rules []SendRule, s KeyCaller) []SendRule {
 }
 
 func AutoMandateInForce(rules []SendRule, s KeyCaller) bool {
+	return len(AutoLinesInForce(rules, s)) > 0
+}
+
+func AutoLinesInForce(rules []SendRule, s KeyCaller) []SendRule {
 	if !s.Unrestricted() {
 		rules = ScopeSendRules(rules, s)
 	}
+	out := []SendRule{}
 	for _, r := range rules {
-		if r.Send == SendAuto && r.MandateID != nil && ruleActive(r) && !neverSendsAlone(r.ChannelType) {
-			return true
+		if r.Send == SendAuto && r.MandateID != nil && ruleActive(r) && !r.KeyStopped && !neverSendsAlone(r.ChannelType) {
+			out = append(out, r)
 		}
 	}
-	return false
+	return out
 }
 
 func neverSendsAlone(channelType *string) bool {

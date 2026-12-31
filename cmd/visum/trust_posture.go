@@ -23,6 +23,11 @@ func withTrustPosture(data core.Value, native nativeRead, safety autoSendSafetyS
 		*warnings = append(*warnings, err.Error())
 		return data
 	}
+	state, err := native.db.AutoState(context.Background(), store.AutoStateOptions{Now: core.ToUTCISO(native.now)})
+	if err != nil {
+		*warnings = append(*warnings, err.Error())
+		return data
+	}
 	reach, err := trustKeyReach(context.Background(), native)
 	if err != nil {
 		*warnings = append(*warnings, err.Error())
@@ -36,6 +41,7 @@ func withTrustPosture(data core.Value, native nativeRead, safety autoSendSafetyS
 		DatabaseReadable:     databaseReadableBy(native, served),
 		AutoBlockAttachments: safety.blockAttachments,
 		AutoMandates:         mandates,
+		AutoInForce:          state.MandateInForce,
 		KeyReach:             reach,
 	})
 	if data.Kind == core.ValueObject {

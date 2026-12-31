@@ -11,6 +11,8 @@ func TestAutoSwitchKey(t *testing.T) {
 	typed := func(channelType string, topic *int64) []SendRule {
 		return []SendRule{{Send: SendAuto, ChannelType: &channelType, TopicID: topic, MandateID: &mandate, MandateState: &active}}
 	}
+	stopped := line(SendAuto, &active, &key)
+	stopped[0].KeyStopped = true
 	owner := KeyCaller{ID: 2, Role: RoleOwner}
 	agent := KeyCaller{ID: key, Role: "sender"}
 	other := KeyCaller{ID: 8, Role: "sender"}
@@ -39,6 +41,10 @@ func TestAutoSwitchKey(t *testing.T) {
 		{"chat line without a topic", false, typed("chat_1a1", nil), KeyCaller{}, with},
 		{"agenda line", false, typed(ChannelAgenda, nil), KeyCaller{}, with},
 		{"notes line", false, typed(ChannelNotes, nil), KeyCaller{}, with},
+		{"line of a stopped key, owner", false, stopped, owner, without},
+		{"line of a stopped key, no key", false, stopped, KeyCaller{}, without},
+		{"line of a stopped key, that key", false, stopped, agent, without},
+		{"stopped key beside a mandate of no key", false, append(line(SendAuto, &active, nil), stopped...), owner, with},
 	} {
 		if got := AutoSwitchKey(c.suspended, AutoMandateInForce(c.rules, c.caller)); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)

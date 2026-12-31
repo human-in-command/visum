@@ -74,6 +74,7 @@ type SendRule struct {
 	SpaceID           *int64
 	Tool              *string
 	Hidden            bool // about a topic the caller may not name (#929)
+	KeyStopped        bool
 }
 
 type SendInterlocutor struct {
