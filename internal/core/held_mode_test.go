@@ -26,6 +26,66 @@ func TestHeldByPreflight(t *testing.T) {
 	}
 }
 
+func TestHeldByContextCommitment(t *testing.T) {
+	tr, err := NewTranslator(LangEnglish)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mandate := int64(3)
+	for _, c := range []struct {
+		held    string
+		covered bool
+		keeps   bool
+	}{
+		{SendProposal, true, true},
+		{SendProposal, false, false},
+		{SendAuto, true, true},
+		{SendNever, true, false},
+		{SendNever, false, false},
+	} {
+		whole := SendMode{Send: c.held}
+		if c.covered {
+			whole.CommitmentMandateID = &mandate
+		}
+		got := HeldByContext(SendMode{Send: SendAuto, CommitmentMandateID: &mandate}, whole)
+		if got.Send != c.held || (got.CommitmentMandateID != nil) != c.keeps {
+			t.Errorf("%s, covered %v: %s, mandate %v", c.held, c.covered, got.Send, got.CommitmentMandateID)
+		}
+		refused := len(CommitmentRefusals(CommitmentCheck{Commitment: CommitmentYes,
+			Mandate: got.CommitmentMandateID != nil, Send: got.Send}, tr)) > 0
+		if refused == c.keeps {
+			t.Errorf("%s, covered %v: refused %v", c.held, c.covered, refused)
+		}
+	}
+	if got := HeldByContext(SendMode{Send: SendAuto}, SendMode{Send: SendProposal, CommitmentMandateID: &mandate}); got.CommitmentMandateID != nil {
+		t.Errorf("a mandate appeared: %v", got.CommitmentMandateID)
+	}
+}
+
+func TestHeldByPreflightKeepsACoveredCommitment(t *testing.T) {
+	mandate := int64(3)
+	got := HeldByPreflight(SendMode{Send: SendAuto, CommitmentMandateID: &mandate},
+		`{"envoi":"proposition","engagement_mandat_id":3}`)
+	if got.Send != SendProposal || got.CommitmentMandateID == nil {
+		t.Errorf("%s, mandate %v", got.Send, got.CommitmentMandateID)
+	}
+}
+
+func TestWithDeclaredTopic(t *testing.T) {
+	topic, kind := int64(4), ChannelMail
+	rules := []SendRule{{ID: 1, Send: SendNever, TopicID: &topic}}
+	ctx := SendContext{ChannelType: &kind}
+	if got := WithDeclaredTopic(SendMode{Send: SendAuto}, rules, ctx, nil, MarkNinja); got.Send != SendAuto {
+		t.Errorf("no declared topic: %s", got.Send)
+	}
+	if got := WithDeclaredTopic(SendMode{Send: SendAuto}, rules, ctx, &topic, MarkNinja); got.Send != SendNever {
+		t.Errorf("a never on the declared topic: %s", got.Send)
+	}
+	if got := WithDeclaredTopic(SendMode{Send: SendNever}, nil, ctx, &topic, MarkNinja); got.Send != SendNever {
+		t.Errorf("never loosened: %s", got.Send)
+	}
+}
+
 func TestAgendaContacts(t *testing.T) {
 	id := int64(7)
 	attendees := []AgendaAttendee{

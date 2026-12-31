@@ -250,7 +250,11 @@ func (r *mailWriteRun) buildSummary(ctx context.Context, conn core.ConnectorRead
 	attItems, inlItems, fileRefusals := inspectMailWriteFiles(r.v, r.native)
 	allFiles := core.ToMailFiles(slices.Concat(attItems, inlItems))
 	subject := core.FinalMailSubject(r.operation, r.v.text("objet"), origSubject) //nolint:misspell // internal dest name
-	mode, commitMandate, err := resolveMailWriteMode(ctx, r.native, plan.mailOpenPlan, personIDs)
+	declared, err := r.declaredMailTopic(ctx)
+	if err != nil {
+		return mailWriteSummary{}, err
+	}
+	mode, commitMandate, err := resolveMailWriteMode(ctx, r.native, plan.mailOpenPlan, personIDs, declared)
 	if err != nil {
 		return mailWriteSummary{}, err
 	}
@@ -395,6 +399,14 @@ func (r *mailWriteRun) attachApprovalAndProposal(ctx context.Context, req *core.
 		req.Approval, req.MailApproval, req.ApprovalRefusals = ev, mailApp, refusals
 	}
 	return nil
+}
+
+func (r *mailWriteRun) declaredMailTopic(ctx context.Context) (*int64, error) {
+	record, err := r.native.db.MailPreflightByRef(ctx, r.v.text("preflight"))
+	if err != nil || record == nil {
+		return nil, err
+	}
+	return record.TopicID, nil
 }
 
 func (r *mailWriteRun) attachPreflight(ctx context.Context, req *core.MailWriteGateRequest, plan mailOpenPlan,

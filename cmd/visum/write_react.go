@@ -92,10 +92,6 @@ func (r *reactRun) load(ctx context.Context, conn core.ConnectorRead) (reactFact
 	if err := r.sealedGate(ctx, mustIntRow(channel, "id")); err != nil {
 		return reactFacts{}, r.fail(err), true
 	}
-	mode, err := r.native.db.ReactModeFor(ctx, message, channel, defaultMarkOf(r.native), nowISO(r.native), tr)
-	if err != nil {
-		return reactFacts{}, r.failStore(err), true
-	}
 	r.channel = channel
 	expected, err := r.native.db.ReactMemberGuard(ctx, mustIntRow(channel, "id"))
 	if err != nil {
@@ -111,6 +107,14 @@ func (r *reactRun) load(ctx context.Context, conn core.ConnectorRead) (reactFact
 	confirmed := []string{}
 	if groupWithoutGuard && preflight != nil {
 		confirmed = preflight.Sealed.Members
+	}
+	var declared *int64
+	if preflight != nil {
+		declared = preflight.Facts.TopicID
+	}
+	mode, err := r.native.db.ReactModeFor(ctx, message, channel, declared, defaultMarkOf(r.native), nowISO(r.native), tr)
+	if err != nil {
+		return reactFacts{}, r.failStore(err), true
 	}
 	if preflight != nil {
 		mode = core.HeldByPreflight(mode, preflight.Facts.Mode)

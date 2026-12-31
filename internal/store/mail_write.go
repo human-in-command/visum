@@ -164,7 +164,7 @@ func loadProposalDetailsOnConn(ctx context.Context, c *sql.Conn, out *MailPropos
 }
 
 func (d *DB) MailSendMode(ctx context.Context, channelID int64, channelType string, msg *PreflightMessageRow,
-	personIDs []int64, now, defaultMark string) (core.SendMode, bool, error) {
+	personIDs []int64, declared *int64, now, defaultMark string) (core.SendMode, bool, error) {
 	rules, err := d.sendRules(ctx, now)
 	if err != nil {
 		return core.SendMode{}, false, err
@@ -197,10 +197,11 @@ func (d *DB) MailSendMode(ctx context.Context, channelID int64, channelType stri
 	cid := channelID
 	ctype := channelType
 	sendCtx := core.SendContext{ChannelID: &cid, ChannelType: &ctype, TopicID: topicID, Interlocutors: inter}
-	mode := core.ResolveSendMode(rules, sendCtx, defaultMark)
+	mode := core.WithDeclaredTopic(core.ResolveSendMode(rules, sendCtx, defaultMark), rules, sendCtx, declared, defaultMark)
 	if held != nil {
 		sendCtx.Interlocutors = held
-		mode = core.HeldByUnseen(mode, core.ResolveSendMode(rules, sendCtx, defaultMark))
+		mode = core.HeldByUnseen(mode, core.WithDeclaredTopic(core.ResolveSendMode(rules, sendCtx, defaultMark), rules,
+			sendCtx, declared, defaultMark))
 	}
 	commitMandate := false
 	if mode.Send != core.SendNever {
