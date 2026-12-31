@@ -64,6 +64,16 @@ visum person identity-add <person> --phone +33639980102
 
 Senders whose identifier cannot be read as a phone number (short codes, alphanumeric senders) are kept as messages with no phone identity: no person is created or matched from the name alone.
 
+### First collection
+
+The chats are read by `visum collect --teams`: the option keeps its historical name and covers every chat connector. `visum collect` alone reads mail and calendars, which this connector does not have, and says that nothing was read. Agree with the owner how far back to look in the history, then run:
+
+```bash
+visum collect --teams --account sms-perso
+```
+
+The scheduled chat pass of the [install guide](INSTALL.md) runs the same command every minute.
+
 ## Using it
 
 When starting a 1-on-1 message, target the SMS account explicitly with `--account`:

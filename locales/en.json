@@ -2377,6 +2377,8 @@
   "msg.identites.sealed_unlink": "identity #{id} belongs to sealed person #{person}: unlinking it would lift the seal from it. First lift the seal on the owner's approval (`visum person unseal`).",
   "msg.services_collecte.no_chat_account": "none of the selected accounts has chats to read",
   "msg.services_collecte.purge_failed": "old passes not removed, the next collection will try again: {erreur}",
+  "msg.services_collecte.chats_only": "nothing was read: the selected accounts only have chats, run `{prog} collect --teams`",
+  "msg.services_collecte.chats_only_account": "account {compte} was not read: it only has chats, run `{prog} collect --teams --account {compte}`",
   "cmd.reglage lister": "personal settings: value, default and where the value comes from",
   "cmd.reglage poser": "change a personal setting, from the next pass on",
   "cmd.reglage reinitialiser": "drop a value set with `setting set`: back to assistant.ini or the default",

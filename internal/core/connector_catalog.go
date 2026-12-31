@@ -124,6 +124,11 @@ func ConnectorDescriptorOf(name string) (ConnectorDescriptor, bool) {
 	return ConnectorDescriptor{}, false
 }
 
+func ReadsOnlyChats(provider string) bool {
+	d, known := ConnectorDescriptorOf(connectorKey(provider))
+	return known && d.Chats && !d.Mails && !d.Agendas && d.State != StateDemo
+}
+
 func connectorNames(keep func(ConnectorDescriptor) bool, sorted bool) []string {
 	var names []string
 	for _, d := range ConnectorCatalog {

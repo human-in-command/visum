@@ -1,6 +1,7 @@
 package core
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -138,6 +139,53 @@ func TestCollectHandover(t *testing.T) {
 		c.mutate(&in)
 		if got, _ := CollectHandover(in); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestAFullPassLeavesTheChatOnlyAccountsUnread(t *testing.T) {
+	mail := PlanAccount{Account: Compte{Slug: "work", Provider: "imap"}, ChatsOnly: ReadsOnlyChats("imap")}
+	chat := PlanAccount{Account: Compte{Slug: "sl", Provider: "slack"}, ChatsOnly: ReadsOnlyChats("slack")}
+	mixed := PlanCollection(CollectPlanInput{Accounts: []PlanAccount{mail, chat}})
+	if mixed.Nothing() || len(mixed.Targets) != 1 || mixed.Targets[0].Account.Slug != "work" ||
+		!slices.Equal(mixed.Unread, []string{"sl"}) {
+		t.Errorf("mixed plan = %+v", mixed)
+	}
+	alone := PlanCollection(CollectPlanInput{Accounts: []PlanAccount{chat}})
+	if alone.NothingKey != CollectNothingChatsOnly || len(alone.Targets) != 0 || alone.LockName != CollectLockMails {
+		t.Errorf("chat-only plan = %+v", alone)
+	}
+}
+
+func TestReadsOnlyChatsFollowsTheDeclaredParts(t *testing.T) {
+	for _, d := range ConnectorCatalog {
+		want := d.Chats && !d.Mails && !d.Agendas && d.State != StateDemo
+		if got := ReadsOnlyChats(d.Name); got != want {
+			t.Errorf("ReadsOnlyChats(%q) = %v", d.Name, got)
+		}
+	}
+	for name, want := range map[string]bool{"slack": true, "lark": true, "m365": false, "imap": false,
+		"caldav": false, "demo": false, "unknown": false} {
+		if got := ReadsOnlyChats(name); got != want {
+			t.Errorf("ReadsOnlyChats(%q) = %v, want %v", name, got, want)
+		}
+	}
+}
+
+func TestTheShapeFollowsTheSelectedAccountsNotTheReadOnes(t *testing.T) {
+	mail := PlanAccount{Account: Compte{Slug: "work"}}
+	chat := PlanAccount{Account: Compte{Slug: "sl"}, ChatsOnly: true}
+	for name, c := range map[string]struct {
+		accounts []PlanAccount
+		several  bool
+	}{
+		"one mail":        {[]PlanAccount{mail}, false},
+		"one chat":        {[]PlanAccount{chat}, false},
+		"mail and chat":   {[]PlanAccount{mail, chat}, true},
+		"two chats alone": {[]PlanAccount{chat, chat}, true},
+	} {
+		if got := PlanCollection(CollectPlanInput{Accounts: c.accounts}).SeveralAccounts(); got != c.several {
+			t.Errorf("%s: several = %v", name, got)
 		}
 	}
 }

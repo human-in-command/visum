@@ -62,6 +62,16 @@ Vérifier l'état enregistré (lecture seule, n'affiche jamais ni secret ni jeto
 visum connection --state --connector mattermost
 ```
 
+### Première collecte
+
+Les chats sont lus par `visum collect --teams` : l'option garde son nom historique et vaut pour tous les connecteurs de chat. `visum collect` seul lit le mail et l'agenda, que ce connecteur n'a pas, et dit que rien n'a été lu. Convenez avec le titulaire jusqu'où remonter dans l'historique, puis lancez :
+
+```bash
+visum collect --teams --account mm-pro
+```
+
+La passe de chat planifiée du [guide d'installation](INSTALLER.md) lance la même commande chaque minute.
+
 ## Sécurité d'envoi et ouverture de l'envoi direct
 
 L'envoi direct est **fermé par défaut**. Tant qu'il est fermé, `visum send` refuse sans aucun appel HTTP jusqu'à ce que le titulaire pose `ENVOI=direct` via `visum connection --settings --connector mattermost`.

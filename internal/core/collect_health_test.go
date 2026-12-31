@@ -243,3 +243,43 @@ func TestCalDAVAgendaHealthTracking(t *testing.T) {
 		t.Fatalf("caldav with calendar off should be ignored: %+v", off)
 	}
 }
+
+func TestTheFixOfAValidConnectionNamesTheMissingPass(t *testing.T) {
+	valid := true
+	fresh, old := "2026-03-10T09:59:00Z", "2026-03-10T07:00:00Z"
+	cases := []struct {
+		provider string
+		streams  []HealthStream
+		want     string
+	}{
+		{"slack", []HealthStream{{Label: "slack", LastGoodAt: fresh}}, "visum collect --teams --account a"},
+		{"imap", nil, "visum collect --account a"},
+		{"m365", []HealthStream{{Label: "m365", LastGoodAt: fresh}, {Label: "m365:teams", LastGoodAt: old}},
+			"visum collect --teams --account a"},
+		{"m365", []HealthStream{{Label: "m365", LastGoodAt: old}, {Label: "m365:teams", LastGoodAt: fresh}},
+			"visum collect --account a"},
+	}
+	for _, c := range cases {
+		in := HealthAccountInput{Account: "a", Provider: c.provider, Streams: c.streams, TokenValid: &valid}
+		if got := EvaluateAccountHealth(in, healthNow(t), 60); got.Fix != c.want {
+			t.Errorf("%s: fix = %q, want %q (%+v)", c.provider, got.Fix, c.want, got)
+		}
+	}
+}
+
+func TestOnlyASuccessfulChatPassCountsAsTheChatsBeingRead(t *testing.T) {
+	good := "2026-03-10T09:59:00Z"
+	for name, c := range map[string]struct {
+		streams []HealthStream
+		want    bool
+	}{
+		"no pass":          {nil, false},
+		"empty full pass":  {[]HealthStream{{Label: "slack", LastGoodAt: good}}, false},
+		"failed chat pass": {[]HealthStream{{Label: "slack:teams", Statuses: failedStatuses(2, "ErreurAuth")}}, false},
+		"good chat pass":   {[]HealthStream{{Label: "slack:teams", LastGoodAt: good}}, true},
+	} {
+		if got := HasGoodChatPass("slack", c.streams); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}

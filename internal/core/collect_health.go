@@ -75,6 +75,12 @@ func PassStreamKind(label string) string {
 
 func IsPassLabel(name string) bool { return strings.HasSuffix(name, teamsLabelSuffix) }
 
+func HasGoodChatPass(provider string, streams []HealthStream) bool {
+	return slices.ContainsFunc(streams, func(s HealthStream) bool {
+		return s.Label == provider+teamsLabelSuffix && s.LastGoodAt != ""
+	})
+}
+
 func StreamFailures(s HealthStream) int64 {
 	return int64(HealthFailureCount(PassStreamKind(s.Label), s.Statuses))
 }
@@ -117,14 +123,15 @@ func EvaluateAccountHealth(in HealthAccountInput, now time.Time, staleMinutes in
 			}
 		}
 	}
-	out.LastGoodAt = freshnessEnd(freshnessStreams(in.Provider, in.Streams, in.Parts))
+	streams := freshnessStreams(in.Provider, in.Streams, in.Parts)
+	out.LastGoodAt = freshnessEnd(streams)
 	if !collectsNothing(in.Provider, in.Parts) {
 		out.Reasons = append(out.Reasons, freshnessReasons(&out, out.LastGoodAt, now, staleMinutes)...)
 	}
 	out.Status = HealthStatusOK
 	if len(out.Reasons) > 0 {
 		out.Status = HealthStatusDegraded
-		out.Fix = healthAccountFix(out)
+		out.Fix = healthAccountFix(out, streams)
 	}
 	return out
 }
@@ -203,7 +210,20 @@ func freshnessReasons(out *AccountHealth, lastGoodAt string, now time.Time, stal
 	return nil
 }
 
-func healthAccountFix(a AccountHealth) string {
+func lateStream(streams []HealthStream) HealthStream {
+	var late HealthStream
+	for i, s := range streams {
+		if s.LastGoodAt == "" {
+			return s
+		}
+		if i == 0 || s.LastGoodAt < late.LastGoodAt {
+			late = s
+		}
+	}
+	return late
+}
+
+func healthAccountFix(a AccountHealth, streams []HealthStream) string {
 	if IsPhoneCode(a.ErrorCode) {
 		if entry, known := Lookup(a.ErrorCode); known && entry.Fix != "" {
 			return entry.Fix
@@ -212,6 +232,11 @@ func healthAccountFix(a AccountHealth) string {
 	command := "visum connection --state"
 	if a.Token == HealthTokenInvalid || a.ErrorCode == CodeAuthRequired {
 		command = "visum connection"
+	} else if a.Token == HealthTokenValid && !slices.Contains(a.Reasons, HealthReasonFailing) && len(streams) > 0 {
+		command = "visum collect"
+		if IsPassLabel(lateStream(streams).Label) {
+			command += " --teams"
+		}
 	}
 	return command + " --account " + a.Account
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/connectors/notifier"
 	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/platform"
 	"github.com/human-in-command/visum/internal/store"
 )
 
@@ -52,6 +53,8 @@ type collectCall struct {
 	warnings []string
 	capture  *collectCapture
 	quiet    bool
+
+	chatsCovered bool
 }
 
 func collectVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
@@ -147,9 +150,12 @@ func (c *collectCall) plan(ctx context.Context) (core.CollectPlan, int, bool) {
 			space = &known
 		}
 		planned = append(planned, core.PlanAccount{Account: account, Space: space,
-			ReadsChats: !c.teams || c.readsChats(account)})
+			ReadsChats: !c.teams || c.readsChats(account), ChatsOnly: core.ReadsOnlyChats(account.Provider)})
 	}
 	plan := core.PlanCollection(core.CollectPlanInput{Accounts: planned, Teams: c.teams})
+	if code, done := c.sayUnread(ctx, plan); done {
+		return plan, code, true
+	}
 	remaining := 0
 	if !plan.Nothing() {
 		remaining, err = c.native.db.BackoffRemaining(ctx, plan.Genre, nowISO(c.native))
@@ -162,6 +168,86 @@ func (c *collectCall) plan(ctx context.Context) (core.CollectPlan, int, bool) {
 		return plan, c.answerNothing(plan, remaining), true
 	}
 	return plan, 0, false
+}
+
+func (c *collectCall) sayUnread(ctx context.Context, plan core.CollectPlan) (int, bool) {
+	if len(plan.Unread) == 0 {
+		return 0, false
+	}
+	if !c.chatsCovered {
+		if c.v.text("compte") != "" { //nolint:misspell // internal dest name
+			slug := plan.Unread[0]
+			return c.refuse(&core.AppError{Code: core.CodeUnsupportedCapability, Reason: c.chatsOnlyLine(slug),
+				Fix: "`" + c.native.rt.tr.Prog + " collect --teams --account " + slug + "`"}), true
+		}
+		c.warnNeverRead(ctx, plan.Unread)
+	}
+	if plan.Nothing() && !c.dryRun {
+		return c.upkeep(ctx, plan)
+	}
+	return 0, false
+}
+
+func (c *collectCall) chatsOnlyLine(slug string) string {
+	tr := c.native.rt.tr
+	return tr.T("msg.services_collecte.chats_only_account",
+		core.StringParam("prog", tr.Prog), core.StringParam("compte", slug)) //nolint:misspell // internal param name
+}
+
+func (c *collectCall) warnNeverRead(ctx context.Context, unread []string) {
+	rows, err := c.native.db.HealthAccountRows(ctx)
+	if err != nil {
+		c.warnings = append(c.warnings, err.Error())
+	}
+	read := map[string]bool{}
+	for _, row := range rows {
+		read[row.Slug] = core.HasGoodChatPass(row.Provider, row.Streams)
+	}
+	for _, slug := range unread {
+		if !read[slug] {
+			c.warnings = append(c.warnings, c.chatsOnlyLine(slug))
+		}
+	}
+}
+
+func (c *collectCall) unreadEntry(account core.Compte) core.OrderedObject {
+	return core.NewOrderedObject(fld("fait", core.BoolValue(false)), //nolint:misspell // internal key, translated at the boundary
+		fld("raison", core.StringValue(c.chatsOnlyLine(account.Slug))), //nolint:misspell // internal key, translated at the boundary
+		fld("espace", core.StringValue(account.Space)),                 //nolint:misspell // internal key, translated at the boundary
+		fld("provider", core.StringValue(account.Provider)))
+}
+
+func (c *collectCall) upkeep(ctx context.Context, plan core.CollectPlan) (int, bool) {
+	lock, held, code, done := c.lockPass(ctx, plan)
+	if done || !held {
+		return code, done
+	}
+	defer lock.Release()
+	c.purgeOldPasses(ctx)
+	clock := store.PassConfig{Now: func() string { return core.ToUTCISO(time.Now()) }}
+	if _, err := c.indexer(clock)(ctx, true, float64(core.DefaultLoopMaxSeconds)); err != nil {
+		c.warnings = append(c.warnings, err.Error())
+	}
+	return 0, false
+}
+
+func (c *collectCall) lockPass(ctx context.Context, plan core.CollectPlan) (*platform.FileLock, bool, int, bool) {
+	lock, err := c.native.db.NewCollectionLock(ctx, plan.LockName)
+	if err != nil {
+		return nil, false, c.failUsage(err.Error()), true
+	}
+	held, err := lock.Acquire()
+	if err != nil {
+		return nil, false, c.appFailure(fmt.Errorf("take the collection lock: %w", err)), true
+	}
+	return lock, held, 0, false
+}
+
+func (c *collectCall) purgeOldPasses(ctx context.Context) {
+	if _, err := c.native.db.PurgeOldPasses(ctx, nowISO(c.native)); err != nil {
+		c.warnings = append(c.warnings, c.native.rt.tr.T("msg.services_collecte.purge_failed",
+			core.StringParam("erreur", err.Error())))
+	}
 }
 
 // Only a connector that says no is left out: one that does not open stays in the pass, which says its error.
@@ -188,6 +274,14 @@ func (collectClock) Now() time.Time { return time.Now().UTC() }
 func (c *collectCall) answerNothing(plan core.CollectPlan, remaining int) int {
 	reason := plan.Reason(remaining, c.native.rt.tr)
 	data := objectOf(fld("fait", core.BoolValue(false)), fld("raison", core.StringValue(reason))) //nolint:misspell // internal keys, translated at the boundary
+	if plan.NothingKey == core.CollectNothingChatsOnly && plan.SeveralAccounts() {
+		run := &collectRun{call: c, plan: plan}
+		many := run.runMany(context.Background())
+		many.Object.Set("fait", core.BoolValue(false))      //nolint:misspell // internal key, translated at the boundary
+		many.Object.Set("raison", core.StringValue(reason)) //nolint:misspell // internal key, translated at the boundary
+		many.Object.Set("gap_fills", core.ListValue(nil))
+		data = many
+	}
 	return c.succeed(data)
 }
 
@@ -211,13 +305,9 @@ func (c *collectCall) execute(ctx context.Context, plan core.CollectPlan) int {
 			return c.appFailure(err)
 		}
 	}
-	lock, err := c.native.db.NewCollectionLock(ctx, plan.LockName)
-	if err != nil {
-		return c.failUsage(err.Error())
-	}
-	held, err := lock.Acquire()
-	if err != nil {
-		return c.appFailure(fmt.Errorf("take the collection lock: %w", err))
+	lock, held, code, done := c.lockPass(ctx, plan)
+	if done {
+		return code
 	}
 	if !held {
 		busy := core.CollectPlan{NothingKey: core.CollectNothingBusy, Genre: plan.Genre}
@@ -225,10 +315,7 @@ func (c *collectCall) execute(ctx context.Context, plan core.CollectPlan) int {
 	}
 	defer lock.Release()
 	if !c.teams && !c.dryRun {
-		if _, perr := c.native.db.PurgeOldPasses(ctx, nowISO(c.native)); perr != nil {
-			c.warnings = append(c.warnings, c.native.rt.tr.T("msg.services_collecte.purge_failed",
-				core.StringParam("erreur", perr.Error())))
-		}
+		c.purgeOldPasses(ctx)
 	}
 	run := &collectRun{call: c, plan: plan, mode: mode, notifier: wake}
 	return run.answer(ctx)

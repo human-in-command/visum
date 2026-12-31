@@ -2,6 +2,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -145,6 +146,10 @@ func (s *quietSummary) readAccounts(per core.OrderedObject) {
 	for _, slug := range per.Keys() {
 		report, _ := per.Get(slug)
 		if report.Kind != core.ValueObject {
+			continue
+		}
+		if v, ok := report.Object.Get("fait"); ok && v.Kind == core.ValueBool && !v.Bool { //nolint:misspell // internal key, translated at the boundary
+			s.accounts = slices.DeleteFunc(s.accounts, func(name string) bool { return name == slug })
 			continue
 		}
 		s.readReport(report.Object)

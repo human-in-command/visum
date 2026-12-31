@@ -27,6 +27,7 @@ type PlanAccount struct {
 	Account    Compte
 	Space      *Espace // nil when the account names a space the file does not declare
 	ReadsChats bool    // its connector reads chats (`CHATS = False` is the only way to say no)
+	ChatsOnly  bool
 }
 
 // Neither the time nor the window enters the plan: collection runs around the clock.
@@ -46,6 +47,7 @@ const (
 	CollectNothingNoChat    = "msg.services_collecte.no_chat_account"
 	CollectNothingBackoff   = "msg.services_collecte.backoff"
 	CollectNothingBusy      = "msg.services_collecte.already_running_kind"
+	CollectNothingChatsOnly = "msg.services_collecte.chats_only"
 )
 
 type CollectPlan struct {
@@ -55,7 +57,10 @@ type CollectPlan struct {
 	LockName   string
 	LimitSec   int
 	Targets    []PlanTarget
+	Unread     []string
 }
+
+func (p CollectPlan) SeveralAccounts() bool { return len(p.Targets)+len(p.Unread) > 1 }
 
 func (p CollectPlan) Nothing() bool { return p.NothingKey != "" }
 
@@ -65,6 +70,8 @@ func (p CollectPlan) Reason(remainingSec int, tr *Translator) string {
 		return tr.T(p.NothingKey, IntParam("reste", int64(remainingSec)))
 	case CollectNothingBusy:
 		return tr.T(p.NothingKey, StringParam("genre", p.GenreLabel()))
+	case CollectNothingChatsOnly:
+		return tr.T(p.NothingKey, StringParam("prog", tr.Prog))
 	}
 	return tr.T(p.NothingKey)
 }
@@ -92,7 +99,14 @@ func planMails(in CollectPlanInput) CollectPlan {
 	plan := CollectPlan{Route: CollectRouteComplete, Genre: CollectGenreMails, LockName: CollectLockMails,
 		LimitSec: DefaultLoopMaxSeconds}
 	for _, a := range in.Accounts {
+		if a.ChatsOnly {
+			plan.Unread = append(plan.Unread, a.Account.Slug)
+			continue
+		}
 		plan.Targets = append(plan.Targets, PlanTarget{Account: a.Account, Space: a.Space, Route: CollectRouteComplete})
+	}
+	if len(plan.Targets) == 0 {
+		plan.NothingKey = CollectNothingChatsOnly
 	}
 	return plan
 }

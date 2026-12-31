@@ -73,6 +73,16 @@ Check the stored connection state (read-only, never prints the token; it does no
 visum connection --state --connector slack
 ```
 
+### First collection
+
+The chats are read by `visum collect --teams`: the option keeps its historical name and covers every chat connector. `visum collect` alone reads mail and calendars, which this connector does not have, and says that nothing was read. Agree with the owner how far back to look in the history, then run:
+
+```bash
+visum collect --teams --account slack-work
+```
+
+The scheduled chat pass of the [install guide](INSTALL.md) runs the same command every minute.
+
 ## Write safety and opening direct send
 
 Direct sending is **closed by default**: the connector refuses every send, without any HTTP call, until the owner sets `ENVOI=direct`.

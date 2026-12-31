@@ -97,6 +97,16 @@ visum propose --person <person> --account gm-perso --text "Hello" --judgment no 
 visum send --proposal ID --preflight PF-N
 ```
 
+### First collection
+
+The chats are read by `visum collect --teams`: the option keeps its historical name and covers every chat connector. `visum collect` alone reads mail and calendars, which this connector does not have, and says that nothing was read. Agree with the owner how far back to look in the history, then run:
+
+```bash
+visum collect --teams --account gm-perso
+```
+
+The scheduled chat pass of the [install guide](INSTALL.md) runs the same command every minute.
+
 ### 6. Optional bounded historical backfill
 
 To import older SMS, MMS, and RCS history into Visum as closed historical messages (read-only, resumable, bounded, zero wake-ups):
