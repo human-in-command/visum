@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -148,9 +149,21 @@ func requireClass(rt runtimeConfig, rec *store.ClientKeyRecord, shown string, cl
 		core.StringParam("leaf", shown), core.StringParam("needed", needed), core.IntParam("id", rec.ID),
 		core.StringParam("prog", rt.prog)}
 	fix := rt.tr.T("msg.client_key.role_refused_fix", params...)
+	if served, _ := servedIdentity(os.Getenv); core.OwnerRunsWithoutKey(shown, rec.Role, served) {
+		fix = rt.tr.T("msg.client_key.role_refused_keyless_fix", params...)
+	}
 	return core.NewRefusals(core.Refusal{
 		Code: core.CodeRoleRefused, Reason: rt.tr.T("msg.client_key.role_refused", params...), Fix: &fix,
 	})
+}
+
+func subscriptionRefusal(native nativeRead, reasonKey, fixKey string) error {
+	refusal := core.OutsideReachError(native.rt.tr.T(reasonKey))
+	if native.clientKey != nil {
+		refusal.Fix = native.rt.tr.T(fixKey,
+			core.IntParam("id", native.clientKey.ID), core.StringParam("prog", native.rt.prog))
+	}
+	return refusal
 }
 
 func ownerTerminalKeyFix(rt runtimeConfig, failure core.Failure) core.Failure {

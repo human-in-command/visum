@@ -51,3 +51,8 @@ func ClientKeyGateRequired(accessMode, command string, servedBySocket, keyPresen
 		return true
 	}
 }
+
+func OwnerRunsWithoutKey(leaf, role string, servedBySocket bool) bool {
+	return role == RoleOwner && strings.HasPrefix(leaf, "client-key ") &&
+		!ClientKeyGateRequired(AccessModeProtected, "client-key", servedBySocket, false)
+}

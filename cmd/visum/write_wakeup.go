@@ -132,7 +132,7 @@ func refuseCloseOutOfReach(native nativeRead) error {
 	if native.db.Reach() == nil || native.db.WakeupView().KeyID != core.MainWakeupKey {
 		return nil
 	}
-	return core.OutsideReachError(native.rt.tr.T("msg.client_key.close_own_only"))
+	return subscriptionRefusal(native, "msg.client_key.close_own_only", "msg.client_key.close_subscribe_fix")
 }
 
 func wakeupCloseObject(res store.WakeupCloseResult, native nativeRead) core.Value {
