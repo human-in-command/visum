@@ -13,7 +13,22 @@ func CalendarRules(rules []SendRule, channelID *int64) []SendRule {
 	return aimed
 }
 
-func ReplyUnderCalendarRules(mode, aimed SendMode, tr *Translator) SendMode {
+func CalendarSendMode(rules []SendRule, ctx SendContext, defaultMark string, tr *Translator) SendMode {
+	with := ResolveSendMode(rules, ctx, defaultMark)
+	if ctx.TopicID == nil {
+		return with
+	}
+	bare := ctx
+	bare.TopicID = nil
+	winners, _ := resolveEachContact(rules, bare, effectiveDefaultMark(defaultMark))
+	if slices.ContainsFunc(winners, func(w int) bool { return w >= 0 }) {
+		out, _ := AnnouncedMode(ResolveSendMode(rules, bare, defaultMark), with)
+		return out
+	}
+	return UnderCalendarRules(with, ResolveSendMode(CalendarRules(rules, ctx.ChannelID), ctx, defaultMark), tr)
+}
+
+func UnderCalendarRules(mode, aimed SendMode, tr *Translator) SendMode {
 	if mode.Send != SendAuto || aimed.Send == SendAuto {
 		return mode
 	}

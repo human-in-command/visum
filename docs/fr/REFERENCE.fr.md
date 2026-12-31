@@ -1556,6 +1556,8 @@ retient, un bloc posé en attendant l'invitation officielle se relie à elle (si
 
 **Ce qui laisse partir seule une réunion ou une réponse à une invitation** (#1347, #1384) : chaque invité est jugé à part et le plus strict l'emporte. Seule une règle qui vise l'agenda (`--channel-type agenda`, ou la conversation d'agenda elle-même) peut ouvrir l'envoi, pour une personne, un groupe, un sujet ou tout le monde ; une règle sans type de conversation ne fait que resserrer. Un invité qu'aucune règle d'agenda ne couvre, adresse inconnue comprise, laisse la réunion à `never`, et chaque invité exige un mandat d'engagement. La réponse à une invitation est jugée à part : elle garde le mode que donnent ses règles, mais ne part seule que si une règle d'agenda donne `auto` pour son organisateur ; sinon elle attend l'accord du titulaire.
 
+**Sujet déclaré sur une écriture d'agenda** (#1390) : l'agent le déclare et personne ne le confirme, il ne fait donc que resserrer une règle qui vaut sans lui ; si aucune ne vaut, la ligne de sujet décide, et n'envoie seule que si elle vise l'agenda.
+
 ## Recherche sémantique
 
 But : retrouver **par le sens** (FR et EN) ce que la base contient, sans que rien ne sorte du poste.

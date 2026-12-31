@@ -68,7 +68,7 @@
   "agenda.mode_organisateur_inconnu": "organizer of the invitation unknown (no address): an automatic answer requires the owner's approval",
   "agenda.mode_hors_bloc": "event is not an assistant block: never automatic, requires the owner's approval",
   "agenda.mode_sans_engagement": "a meeting commits the owner and no active mandate allows it: with the owner's agreement",
-  "agenda.mode_sans_regle_agenda": "no rule that aims at the calendar lets this answer leave alone: it waits for the owner's approval",
+  "agenda.mode_sans_regle_agenda": "no rule that aims at the calendar lets this leave alone: it waits for the owner's approval",
   "agenda.mode_reponse_differe": "an answer to an invitation from this person is judged apart: {mode}",
   "agenda.visible_libre": "shown as free",
   "agenda.visible_occupe": "shown as busy",

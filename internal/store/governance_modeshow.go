@@ -162,10 +162,10 @@ func withAutoConditions(mode core.SendMode, channelType *string) core.SendMode {
 
 func (d *DB) meetingModeShown(ctx context.Context, rules []core.SendRule, sendCtx core.SendContext, defMark string,
 	tr *core.Translator) (core.SendMode, error) {
-	all := core.ResolveSendMode(rules, sendCtx, defMark)
-	aimed := core.ResolveSendMode(core.CalendarRules(rules, sendCtx.ChannelID), sendCtx, defMark)
+	all := core.CalendarSendMode(rules, sendCtx, defMark, tr)
+	aimed := core.CalendarSendMode(core.CalendarRules(rules, sendCtx.ChannelID), sendCtx, defMark, tr)
 	meeting := core.MeetingContactMode(aimed, all, core.CommitmentYes, tr)
-	reply := core.ReplyUnderCalendarRules(core.CalendarModeFor(all, core.CommitmentYes, core.CalendarReply, nil, tr),
+	reply := core.UnderCalendarRules(core.CalendarModeFor(all, core.CommitmentYes, core.CalendarReply, nil, tr),
 		core.CalendarModeFor(aimed, core.CommitmentYes, core.CalendarReply, nil, tr), tr)
 	for _, m := range []*core.SendMode{&meeting, &reply} {
 		if m.Send != core.SendAuto {

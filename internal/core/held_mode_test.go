@@ -86,7 +86,7 @@ func TestWithDeclaredTopic(t *testing.T) {
 	}
 }
 
-func TestReplyUnderCalendarRules(t *testing.T) {
+func TestUnderCalendarRules(t *testing.T) {
 	tr, err := NewTranslator("en")
 	if err != nil {
 		t.Fatal(err)
@@ -98,8 +98,64 @@ func TestReplyUnderCalendarRules(t *testing.T) {
 		{SendProposal, SendNever, SendProposal},
 		{SendNever, SendAuto, SendNever},
 	} {
-		if got := ReplyUnderCalendarRules(SendMode{Send: c.mode}, SendMode{Send: c.aimed}, tr); got.Send != c.want {
+		if got := UnderCalendarRules(SendMode{Send: c.mode}, SendMode{Send: c.aimed}, tr); got.Send != c.want {
 			t.Errorf("mode %s under calendar rules %s: %s, want %s", c.mode, c.aimed, got.Send, c.want)
+		}
+	}
+}
+
+func TestCalendarSendMode(t *testing.T) {
+	tr, err := NewTranslator("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	channel, topic, person, mandate := int64(1), int64(3), int64(7), int64(9)
+	agenda, state := ChannelAgenda, MandateStateActive
+	type line struct {
+		send                  string
+		typed, onTopic, onOne bool
+	}
+	for _, c := range []struct {
+		name     string
+		lines    []line
+		declared bool
+		want     string
+		rule     bool
+		covered  bool
+	}{
+		{"no topic declared", []line{{SendAuto, false, false, false}}, false, SendAuto, true, true},
+		{"no rule at all", nil, true, SendProposal, false, false},
+		{"calendar topic line alone", []line{{SendAuto, true, true, false}}, true, SendAuto, true, true},
+		{"untyped topic line alone", []line{{SendAuto, false, true, false}}, true, SendProposal, true, true},
+		{"topic proposal alone", []line{{SendProposal, true, true, false}}, true, SendProposal, true, true},
+		{"general never holds", []line{{SendNever, true, false, false}, {SendAuto, true, true, false}}, true, SendNever, true, false},
+		{"general proposal holds", []line{{SendProposal, true, false, false}, {SendAuto, true, true, false}}, true, SendProposal, true, true},
+		{"untyped person never holds", []line{{SendNever, false, false, true}, {SendAuto, true, true, false}}, true, SendNever, true, false},
+		{"topic tightens a general line", []line{{SendAuto, true, false, false}, {SendProposal, true, true, false}}, true, SendProposal, true, true},
+	} {
+		rules := []SendRule{}
+		for i, l := range c.lines {
+			r := SendRule{ID: int64(i + 1), Send: l.send, Mark: MarkNinja, MandateState: &state, MandateCommitment: true}
+			own := mandate + int64(i)
+			r.MandateID = &own
+			if l.typed {
+				r.ChannelType = &agenda
+			}
+			if l.onTopic {
+				r.TopicID = &topic
+			}
+			if l.onOne {
+				r.PersonID = &person
+			}
+			rules = append(rules, r)
+		}
+		ctx := SendContext{ChannelID: &channel, ChannelType: &agenda, Interlocutors: []SendInterlocutor{{PersonID: &person}}}
+		if c.declared {
+			ctx.TopicID = &topic
+		}
+		got := CalendarSendMode(rules, ctx, MarkNinja, tr)
+		if got.Send != c.want || (got.RuleID != nil) != c.rule || (got.CommitmentMandateID != nil) != c.covered {
+			t.Errorf("%s: send %s, rule %v, commitment %v", c.name, got.Send, got.RuleID, got.CommitmentMandateID)
 		}
 	}
 }

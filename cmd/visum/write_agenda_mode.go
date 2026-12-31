@@ -52,7 +52,7 @@ func replyByOrganizer(ctx context.Context, native nativeRead, res store.Prefligh
 	if err != nil {
 		return res, err
 	}
-	mode := core.ReplyUnderCalendarRules(res.Mode,
+	mode := core.UnderCalendarRules(res.Mode,
 		core.CalendarModeFor(aimed.Mode, j.required, j.operation, j.event, tr), tr)
 	if mode.Send != res.Mode.Send {
 		res.MandateValue = core.NullValue()

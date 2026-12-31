@@ -394,7 +394,7 @@ func (c *agendaWriteCall) buildAlertsAndMode(ctx context.Context, data store.Age
 		return alerts, core.HeldByPreflight(mode, facts.Mode), false, 0, false
 	}
 	pids := core.AgendaModePIDs(data.Attendees)
-	modeRes, err := c.native.db.PreflightModeFor(ctx, *c.channel, pids, nil, nil,
+	modeRes, err := c.native.db.PreflightModeFor(ctx, *c.channel, pids, facts.TopicID, nil,
 		core.PreflightActionAgenda, false, core.MarkNinja, now, c.native.rt.loc, tr)
 	if err != nil {
 		return nil, core.SendMode{}, false, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true

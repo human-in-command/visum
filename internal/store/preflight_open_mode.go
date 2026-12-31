@@ -51,7 +51,11 @@ func (d *DB) preflightModeOf(ctx context.Context, channel PreflightChannelFull, 
 	if err != nil {
 		return PreflightModeResult{}, err
 	}
-	mode, byMessage := announcedMode(sendModeResolver(filtered, channel, inter, held, defaultMark), topicID, msg)
+	resolve := sendModeResolver(filtered, channel, inter, held, defaultMark)
+	if action == core.PreflightActionAgenda {
+		resolve = calendarModeResolver(filtered, channel, inter, held, defaultMark, tr)
+	}
+	mode, byMessage := announcedMode(resolve, topicID, msg)
 	mode = channelSendMode(mode, channel, isMail, tr)
 	if cmp.Or(obeyedTopic(msg), topicID) != nil {
 		mode.Explanation = append(mode.Explanation, tr.M("msg.services_preflight.topic_declared_note"))
@@ -92,6 +96,20 @@ func sendModeResolver(rules []core.SendRule, channel PreflightChannelFull, inter
 		if held != nil {
 			sendCtx.Interlocutors = held
 			mode = core.HeldByUnseen(mode, core.ResolveSendMode(rules, sendCtx, defaultMark))
+		}
+		return mode
+	}
+}
+
+func calendarModeResolver(rules []core.SendRule, channel PreflightChannelFull, inter, held []core.SendInterlocutor,
+	defaultMark string, tr *core.Translator) func(topic *int64) core.SendMode {
+	cid, ctype := channel.ID, channel.Type
+	return func(topic *int64) core.SendMode {
+		sendCtx := core.SendContext{ChannelID: &cid, ChannelType: &ctype, TopicID: topic, Interlocutors: inter}
+		mode := core.CalendarSendMode(rules, sendCtx, defaultMark, tr)
+		if held != nil {
+			sendCtx.Interlocutors = held
+			mode = core.HeldByUnseen(mode, core.CalendarSendMode(rules, sendCtx, defaultMark, tr))
 		}
 		return mode
 	}
