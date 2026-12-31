@@ -90,6 +90,9 @@ func HotQualificationEnabled(conf *INIFile, spaceSlug string) bool {
 }
 
 func PreflightModeImplication(mode SendMode, action string, tr *Translator) string {
+	if action == PreflightActionAgenda && mode.Send == SendProposal {
+		return agendaShowAndWait(mode, tr)
+	}
 	if mode.OnOwnerAgreement != "" {
 		return mode.OnOwnerAgreement
 	}
@@ -99,7 +102,7 @@ func PreflightModeImplication(mode SendMode, action string, tr *Translator) stri
 	case SendNever:
 		return tr.T("msg.services_preflight.mode_never")
 	default:
-		if action == PreflightActionAgenda || action == PreflightActionReaction {
+		if action == PreflightActionReaction {
 			return tr.T("msg.services_preflight.mode_proposal_approval")
 		}
 		return tr.T("msg.services_preflight.mode_proposal")

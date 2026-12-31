@@ -150,11 +150,14 @@ func modeAlerts(list *alertList, c PreflightContext, tr *Translator) {
 		if text == "" {
 			text = tr.T("preflight.alerte_validation_requise")
 			switch {
-			case c.Action == PreflightActionAgenda || c.Action == PreflightActionReaction:
+			case c.Action == PreflightActionReaction:
 				text = tr.T("preflight.alerte_validation_requise_approval")
 			case c.ChannelType == ChannelMail:
 				text = tr.T("preflight.alerte_validation_requise_mail")
 			}
+		}
+		if c.Action == PreflightActionAgenda {
+			text = agendaShowAndWait(c.Mode, tr)
 		}
 		list.add(alertCodeValidationRequise, AlertAttention, text)
 	case SendAuto:
@@ -164,6 +167,14 @@ func modeAlerts(list *alertList, c PreflightContext, tr *Translator) {
 	if c.AutoSuspended {
 		list.add(alertCodeAutoSuspendu, AlertAttention, tr.T("preflight.alerte_auto_suspendu"))
 	}
+}
+
+func agendaShowAndWait(mode SendMode, tr *Translator) string {
+	text := tr.T("preflight.agenda_show_and_wait")
+	if mode.OnOwnerAgreement != "" {
+		return mode.OnOwnerAgreement + "; " + text
+	}
+	return text
 }
 
 func topicAlerts(list *alertList, c PreflightContext, tr *Translator) {

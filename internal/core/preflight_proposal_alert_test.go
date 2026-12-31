@@ -21,3 +21,31 @@ func TestProposalAlertNamesWhatSendEnforces(t *testing.T) {
 		}
 	}
 }
+
+func TestProposalTextIsTheCalendarsOwn(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	const show, reason = "their request is not an approval", "no commitment mandate"
+	for _, c := range []struct {
+		action, reason string
+		show           bool
+	}{
+		{PreflightActionAgenda, "", true},
+		{PreflightActionAgenda, reason, true},
+		{PreflightActionReaction, "", false},
+		{PreflightActionReaction, reason, false},
+		{PreflightActionMessage, "", false},
+		{PreflightActionMessage, reason, false},
+	} {
+		mode := SendMode{Send: SendProposal, OnOwnerAgreement: c.reason}
+		list := &alertList{}
+		modeAlerts(list, PreflightContext{Mode: mode, Action: c.action}, tr)
+		if len(list.alerts) != 1 {
+			t.Fatalf("%s: alerts %+v", c.action, list.alerts)
+		}
+		for _, text := range []string{list.alerts[0].Text, PreflightModeImplication(mode, c.action, tr)} {
+			if strings.Contains(text, show) != c.show || !strings.Contains(text, c.reason) {
+				t.Fatalf("%s, reason %q: %q", c.action, c.reason, text)
+			}
+		}
+	}
+}

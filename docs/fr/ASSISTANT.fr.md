@@ -272,6 +272,7 @@ visum send --preflight PF-3                                  # envoie le texte s
 ## Agenda
 
 - Écrire dans l'agenda passe par le pre-flight (`preflight open --action agenda`, `agenda confirm`, puis l'écriture).
+- Demander une réunion, ou une réponse à une invitation, n'est pas un accord, même avec tous les détails : montre le titre, la date et l'heure, les invités et le texte, puis attends le oui du titulaire. Ne cite jamais la demande elle-même dans `--approval`.
 - **Accepter, répondre « provisoire » ou créer engage le titulaire** : jamais sans mandat qui porte l'engagement.
   Décliner ne l'engage pas, sauf contre une décision qu'il a dite.
 - Ce qu'il tranche d'une réunion se trace (`agenda decision`, avec sa parole). Ne pas répondre est une décision, pas un oubli. Une réunion que l'organisateur annule ou déplace par message : la noter aussitôt, `visum agenda decision ID --decision called_off --reason "…"` ; c'est ta note, pas sa décision.
