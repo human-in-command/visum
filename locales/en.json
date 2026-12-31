@@ -1103,7 +1103,7 @@
   "arg.preflight ouvrir.prive": "calendar, create/modify: private event (sensitivity private)",
   "arg.preflight ouvrir.reponse": "calendar, reply",
   "arg.preflight ouvrir.sans-teams": "calendar, meeting: without a Teams link",
-  "arg.preflight ouvrir.sujet": "known slug or free text (flagged \"to be framed\")",
+  "arg.preflight ouvrir.sujet": "known slug or number, or free text (flagged \"to be framed\")",
   "arg.preflight ouvrir.titre-discussion": "name (topic) of the NEW group chat (without --channel or --message, 2 or more recipients), optional",
   "arg.preflight ouvrir.to": "mail: primary recipient, address or person (repeatable)",
   "msg.mail.already_in_to": "{adresse} already a primary recipient: removed from CC",

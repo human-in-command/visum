@@ -1103,7 +1103,7 @@
   "arg.preflight ouvrir.prive": "agenda, create/modify : événement privé (sensitivity private)",
   "arg.preflight ouvrir.reponse": "agenda, reply",
   "arg.preflight ouvrir.sans-teams": "agenda, meeting : sans lien Teams",
-  "arg.preflight ouvrir.sujet": "slug connu ou texte libre (signalé « à cadrer »)",
+  "arg.preflight ouvrir.sujet": "slug ou numéro connu, ou texte libre (signalé « à cadrer »)",
   "arg.preflight ouvrir.titre-discussion": "nom (topic) de la NOUVELLE discussion à plusieurs (sans --channel ni --message, 2 destinataires ou plus), facultatif",
   "arg.preflight ouvrir.to": "mail : destinataire principal, adresse ou personne (répétable)",
   "msg.mail.already_in_to": "{adresse} déjà en destinataire principal : retiré de la copie",

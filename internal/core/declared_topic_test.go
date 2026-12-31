@@ -137,3 +137,14 @@ func TestWithUnconfirmedTopicAlert(t *testing.T) {
 		t.Errorf("name out of reach: alerts %v", hidden)
 	}
 }
+
+func TestTopicNumber(t *testing.T) {
+	for ref, want := range map[string]int64{
+		"2": 2, "046": 46, "0": 0, "-2": 0, "+2": 0, "2.0": 0, "2 bis": 0, " 2": 0, "": 0, "budget": 0,
+		"99999999999999999999": 0,
+	} {
+		if got, ok := TopicNumber(ref); got != want || ok != (want != 0) {
+			t.Errorf("TopicNumber(%q) = %d, %v, want %d", ref, got, ok, want)
+		}
+	}
+}

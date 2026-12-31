@@ -163,6 +163,12 @@ func (d *DB) FindPreflightTopic(ctx context.Context, ref string) (*PreflightTopi
 				return err
 			}
 		}
+		if id, numbered := core.TopicNumber(text); row == nil && numbered {
+			row, err = oneRow(ctx, c, "SELECT * FROM sujet WHERE id=?"+d.namedTopic(), id)
+			if err != nil {
+				return err
+			}
+		}
 		if row != nil {
 			out = &PreflightTopicRow{ID: mustInt(row, "id"), Slug: rowString(row, "slug"),
 				Label: rowString(row, "libelle"), Perimeter: rowString(row, "perimetre")}

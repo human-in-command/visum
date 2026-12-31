@@ -3505,7 +3505,8 @@ options:
                                               for their notes chat
   --conversation-title CONVERSATION_TITLE     name (topic) of the NEW group chat (without --channel
                                               or --message, 2 or more recipients), optional
-  --topic TOPIC                               known slug or free text (flagged "to be framed")
+  --topic TOPIC                               known slug or number, or free text (flagged "to be
+                                              framed")
   --message MESSAGE                           message being answered (required for a reaction);
                                               without --channel or --message, `--action message
                                               --recipient P` targets the one-to-one chat with P

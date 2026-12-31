@@ -4501,7 +4501,7 @@ declare a write (channel, recipients, topic, commitment): returns rules, owner's
   },
   "topic": {
    "type": "string",
-   "description": "known slug or free text (flagged \"to be framed\")"
+   "description": "known slug or number, or free text (flagged \"to be framed\")"
   }
  },
  "additionalProperties": false

@@ -26,6 +26,14 @@ func DeclaredTopicDrives(declaredID int64, messageTopicID *int64, messageTopicSo
 	return messageTopicID != nil && *messageTopicID == declaredID && messageTopicSource == topicSourceExplicit
 }
 
+func TopicNumber(ref string) (int64, bool) {
+	n, err := strconv.ParseUint(ref, 10, 63)
+	if err != nil || n == 0 {
+		return 0, false
+	}
+	return int64(n), true
+}
+
 func QualifyTopicCommand(tr *Translator, messageID int64, slug string) string {
 	if slug == "" {
 		slug = "SLUG"
