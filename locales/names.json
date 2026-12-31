@@ -1167,6 +1167,7 @@
   "confirmee": "confirmed",
   "confirmees": "confirmed",
   "muets_depuis_le_point_precedent": "muted_since_previous_checkpoint",
+  "reponse_posterieure": "later_reply",
   "suivi_a_confirmer": "follow_rules_to_confirm",
   "suivi_a_proposer": "suggested_follow_rules",
   "regles_suivi": "follow_rules",

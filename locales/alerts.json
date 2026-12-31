@@ -246,6 +246,12 @@
    "code": "stale_collection",
    "severity": "attention",
    "meaning": "The local collection may be stale: run collect before sending (a warning, it does not block)."
+  },
+  {
+   "internal": "reponse_deja_partie",
+   "code": "reply_already_sent",
+   "severity": "attention",
+   "meaning": "Since this proposal was decided, a reply to the same message was sent, or the owner replied in the conversation."
   }
  ]
 }

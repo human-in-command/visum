@@ -367,6 +367,8 @@ All timestamps are displayed in local time (`[general] fuseau` in `assistant.ini
 | **Socket mode** | `serve --socket PATH` is the server; `--socket PATH` / `VISUM_SOCKET` is the client: see [Socket mode](#socket-mode-visum-serve). |
 | **MCP server** | `mcp [--all-tools] [--db PATH] [--as WHO]` (JSON-RPC 2.0 over stdio): see [MCP server](#mcp-server-visum-mcp). |
 
+**Reply already sent** (#1353): `preflight open --proposal N` raises `reply_already_sent`, which never blocks, when since the owner decided the draft a reply to the same message was sent, or the owner replied by hand in the conversation (for a draft not sent yet). `proposal show` then gives `later_reply` (`at`, `proposal_id`; `group` when a hand-written reply in a group may answer someone else).
+
 ### Socket mode (`visum serve`)
 
 For an agent that runs as another OS user than the one that owns the database and the tokens (#338, #679). Zero network port: a local Unix-domain socket only.

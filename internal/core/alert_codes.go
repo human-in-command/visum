@@ -54,6 +54,7 @@ const (
 	alertCodeBlocLieAInvitation        = "bloc_lie_a_invitation"
 	alertCodeCancelsForAttendees       = "cancels_for_attendees"
 	alertCodeUpdatesForAttendees       = "updates_for_attendees"
+	alertCodeReponseDejaPartie         = "reponse_deja_partie" //nolint:misspell // internal name, as stored
 )
 
 var emittedAlertCodes = []string{
@@ -98,6 +99,7 @@ var emittedAlertCodes = []string{
 	alertCodeBlocLieAInvitation,
 	alertCodeCancelsForAttendees,
 	alertCodeUpdatesForAttendees,
+	alertCodeReponseDejaPartie,
 }
 
 var alertSeverities = map[string]string{

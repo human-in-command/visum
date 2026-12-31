@@ -116,6 +116,15 @@ func proposalShowVerb(native nativeRead, v *leafValues, internal string, wantJSO
 	if result.DropReason != nil {
 		data.Object.Set("raison_abandon", core.StringValue(*result.DropReason)) //nolint:misspell // internal key, translated at the boundary
 	}
+	if later := result.LaterReply; later != nil {
+		value := objectOf(
+			fld("le", core.StringValue(later.At)),
+			fld("proposition_id", int64PtrValue(later.ProposalID))) //nolint:misspell // internal key, translated at the boundary
+		if later.Group && later.ProposalID == nil {
+			value.Object.Set("groupe", core.BoolValue(true))
+		}
+		data.Object.Set("reponse_posterieure", value) //nolint:misspell // internal key, translated at the boundary
+	}
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
 

@@ -47,3 +47,4 @@
 | `updates_for_attendees` | attention | Modifying the event sends updates to the attendees. |
 | `cross_channel_activity` | attention | Recent activity with the same people in other channels was found: the preview lists it before the write. |
 | `stale_collection` | attention | The local collection may be stale: run collect before sending (a warning, it does not block). |
+| `reply_already_sent` | attention | Since this proposal was decided, a reply to the same message was sent, or the owner replied in the conversation. |

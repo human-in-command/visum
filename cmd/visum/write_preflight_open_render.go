@@ -82,6 +82,15 @@ func (r *preflightOpenRun) buildAndPersist(ctx context.Context, topic *store.Pre
 	}
 	modeRes.Mode = core.SealedSendMode(modeRes.Mode, r.seal)
 	alerts, toAsk := r.assembleAlerts(topic, topicText, modeRes.Mode, bundle, agreementExpected)
+	if r.bound != nil {
+		reply, err := r.native.db.LaterReply(ctx, r.bound.ID)
+		if err != nil {
+			return r.failStore(err)
+		}
+		if reply != nil {
+			alerts = core.SortPreflightAlerts(append(alerts, core.ReplyAlreadySentAlert(*reply, r.native.rt.loc, tr)))
+		}
+	}
 	if r.msg != nil {
 		reserved, err := r.native.db.ReservedTopics(ctx, 0, &r.msg.ID)
 		if err != nil {

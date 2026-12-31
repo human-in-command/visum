@@ -242,7 +242,8 @@ type ProposalShowResult struct {
 	Sends    []ProposalSend        `json:"sends"`
 	Message  *ProposalMessageBrief `json:"message"`
 	// nil when the draft was not dropped or no reason was given.
-	DropReason *string `json:"drop_reason,omitempty"`
+	DropReason *string          `json:"drop_reason,omitempty"`
+	LaterReply *core.LaterReply `json:"later_reply,omitempty"`
 }
 
 // Sealed proposals are excluded (#695): they answer not found.
@@ -371,6 +372,9 @@ func (d *DB) ProposalShow(ctx context.Context, proposalID int64) (ProposalShowRe
 			return err
 		}
 		result.Proposal.showDecidedText(result.Answers)
+		if result.LaterReply, err = laterReplyOnConn(ctx, c, proposalID); err != nil {
+			return err
+		}
 		if result.Sends, err = proposalSendsOnConn(ctx, c, proposalID); err != nil {
 			return err
 		}

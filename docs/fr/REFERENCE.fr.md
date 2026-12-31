@@ -420,6 +420,8 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 | **Mode socket** | `serve --socket PATH` est le serveur ; `--socket PATH` / `VISUM_SOCKET` est le client : voir [Mode socket](#mode-socket-visum-serve). |
 | **Serveur MCP** | `mcp [--all-tools] [--db CHEMIN] [--as QUI]` (JSON-RPC 2.0 sur stdio) : voir [Serveur MCP](#serveur-mcp-visum-mcp). |
 
+**Réponse déjà partie** (#1353) : `preflight open --proposal N` lève `reply_already_sent`, qui ne bloque jamais, quand depuis la décision sur le brouillon une réponse au même message est partie, ou le titulaire a répondu à la main dans la conversation (brouillon pas encore envoyé). `proposal show` donne alors `later_reply` (`at`, `proposal_id` ; `group` quand une réponse à la main dans un groupe peut viser quelqu'un d'autre).
+
 **Listes coupées (visum#172).** Une commande de liste avec une limite (`case list`, `log`, `rule list`, `note list`, `agenda decisions`, `wakeup list`, `preflight list`, `style list`, `approval list`, `proposal list`, `register show`) renvoie le vrai `total` et `truncated`, et avertit `affichage de N sur M, utilisez --limit N (--limit 0 : tout)` quand elle n'en montre qu'une partie. `--limit 0` liste tout. `rule list` n'a pas de limite par défaut : elle liste toutes les règles. Hors périmètre : `to-handle` (un plafond par section, `--limit`), `message search` et `search` (résultats classés, pas des listes). Utilitaire pur : `internal/core/cutoff.go`.
 
 **Une lecture ne change jamais l'état** : toute commande de lecture (`state`, `space list`, `to-handle` hors `--checkpoint`,

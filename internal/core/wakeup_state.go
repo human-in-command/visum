@@ -22,6 +22,8 @@ func LatestReplyAfter(replies []ProposalReply, createdAt string) *ProposalReply 
 	return latest
 }
 
+func GroupChannel(channelType string) bool { return containsString(groupChannelTypes, channelType) }
+
 // No reply: nothing is said. In a group the draft is never overtaken.
 // localAt is the reply instant, already in local time.
 func ProposalOvertaken(reply *ProposalReply, channelType, localAt string, proposalID, creator int64, by KeyCaller,
@@ -29,7 +31,7 @@ func ProposalOvertaken(reply *ProposalReply, channelType, localAt string, propos
 	if reply == nil {
 		return false, ""
 	}
-	group := containsString(groupChannelTypes, channelType)
+	group := GroupChannel(channelType)
 	return !group, OutdatedDraftLine(OutdatedDraft{ID: proposalID, Creator: creator, Group: group,
 		By: tr.Value(reply.By), At: localAt}, by, tr)
 }

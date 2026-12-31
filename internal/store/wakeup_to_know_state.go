@@ -137,6 +137,14 @@ func nullableInt(n *int64) core.Value {
 
 // The sends count too: the collection may not have seen them yet.
 func draftReplyOnConn(ctx context.Context, c *sql.Conn, draftID, channelID int64, createdAt string) (*core.ProposalReply, error) {
+	replies, err := draftRepliesOnConn(ctx, c, draftID, channelID)
+	if err != nil {
+		return nil, err
+	}
+	return core.LatestReplyAfter(replies, createdAt), nil
+}
+
+func draftRepliesOnConn(ctx context.Context, c *sql.Conn, draftID, channelID int64) ([]core.ProposalReply, error) {
 	sent, err := rowMap(ctx, c, "SELECT COALESCE(emetteur,'titulaire') AS par, MAX(recu_le) AS le FROM message WHERE "+
 		"canal_id=? AND (emetteur IN ('titulaire','assistant','assistant_presume') OR (emetteur IS NULL AND "+
 		"de_titulaire=1)) AND "+unsealedMessageCondition("message")+" GROUP BY 1", channelID)
@@ -155,7 +163,7 @@ func draftReplyOnConn(ctx context.Context, c *sql.Conn, draftID, channelID int64
 			replies = append(replies, core.ProposalReply{By: rowString(row, "par"), At: at})
 		}
 	}
-	return core.LatestReplyAfter(replies, createdAt), nil
+	return replies, nil
 }
 
 func stateLastExchangeOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, opts ToKnowOptions,
