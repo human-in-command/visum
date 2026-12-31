@@ -50,7 +50,7 @@
   "accueil.suite": "`{prog} welcome` (sans --short) pour le détail",
   "accueil.suivi.a_confirmer": "Ces règles étaient des silences écrits dans Visum ; elles sont maintenant les vôtres. Demander au titulaire : les confirmer ou les retirer, un seul accord pour toutes. En retirer une ramène ses messages.",
   "accueil.suivi.a_proposer": "Aucune règle de suivi : rien n'est muet. À proposer au titulaire : essayer chaque règle d'abord, ne la poser qu'avec son accord. Ces règles ne décident rien sur une boîte Microsoft 365.",
-  "accueil.autres_regles": "{n} autre(s) règle(s) en vigueur ne sont pas listées ici (moments : {moments}) : lis-les avec `{prog} rule list`",
+  "accueil.autres_regles": "Lance `{prog} rule list` maintenant, avant d'agir : {n} autre(s) règle(s) en vigueur (moments : {moments}). La liste qui suit ne contient que les règles de reprise.",
   "accueil.reveil_aucun": "aucun canal de réveil n'est configuré (`[notification] mode = none`) : l'agent n'est pas réveillé ; les réveils restent ouverts ci-dessous, à lire à la demande (`{prog} wakeup list`), ou réglez `[notification] mode = command` avec `commande_reveil`",
   "accueil.titulaire_defaut": "le titulaire",
   "agenda.eng_accepter": "accepter ou répondre « provisoire » engage la participation du titulaire",
