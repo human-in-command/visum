@@ -74,12 +74,16 @@ func planMailOpen(ctx context.Context, native nativeRead, v *leafValues, mailOp 
 	}
 	account, err := trialReachAccount(ctx, native, v.text("compte")) //nolint:misspell // internal dest name
 	if err != nil || account != nil {
-		plan.trialAccount, plan.provider, plan.accountCfg = account, demo.Name, nil
-		if account != nil {
-			plan.accountCfg = &core.Compte{Slug: account.Slug, Provider: demo.Name, Active: true}
-		}
+		plan.trialAccount, plan.provider, plan.accountCfg = account, demo.Name, trialKeyAccount(account)
 	}
 	return plan, err
+}
+
+func trialKeyAccount(account *core.ReachAccount) *core.Compte {
+	if account == nil {
+		return nil
+	}
+	return &core.Compte{Slug: account.Slug, Provider: demo.Name, Active: true}
 }
 
 func planMailOpenForChannel(ctx context.Context, native nativeRead, mailOp string, isTrial bool,
@@ -163,11 +167,7 @@ func planMailOpenForCreate(native nativeRead, v *leafValues, mailOp string, isTr
 	default:
 		active := core.FilterAccounts(spaces.Accounts, bySlug, core.AccountFilter{}, true)
 		if isTrial {
-			prov = demo.Name
-			if len(active) > 0 && active[0].Provider == demo.Name {
-				c := active[0]
-				accCfg = &c
-			}
+			prov, accCfg = demo.Name, core.TrialMailAccount(spaces, demo.Name)
 		} else if len(active) > 0 {
 			c := active[0]
 			prov, accCfg = c.Provider, &c

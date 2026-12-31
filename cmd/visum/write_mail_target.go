@@ -46,6 +46,15 @@ func resolveMailCreateTarget(ctx context.Context, native nativeRead, v *leafValu
 	if err != nil {
 		return mailOpenPlan{}, err
 	}
+	if isTrial && v.text("compte") == "" && v.text("connecteur") == "" { //nolint:misspell // internal dest names
+		account, err := trialReachAccount(ctx, native, "")
+		if err != nil {
+			return mailOpenPlan{}, err
+		}
+		if account != nil {
+			prov, accCfg = demo.Name, trialKeyAccount(account)
+		}
+	}
 	var accountID *int64
 	if accCfg != nil {
 		if err := requireRoutedAccount(ctx, native, accCfg); err != nil {
@@ -158,7 +167,7 @@ func pickMailCreateProvider(conf *core.INIFile, tr *core.Translator, spaces core
 		return c.Provider, &c, nil
 	}
 	if isTrial {
-		return demo.Name, nil, nil
+		return demo.Name, core.TrialMailAccount(spaces, demo.Name), nil
 	}
 	active := core.FilterAccounts(spaces.Accounts, bySlug, core.AccountFilter{}, true)
 	if len(active) > 0 {
