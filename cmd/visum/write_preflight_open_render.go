@@ -313,7 +313,7 @@ type openRenderInput struct {
 func (r *preflightOpenRun) insertAndRender(ctx context.Context, in openRenderInput) int {
 	tr := r.native.rt.tr
 	expiresAt := core.PreflightExpiry(r.native.now, core.PreflightDurationMinutes)
-	outputMode := core.PreflightOutputModeValue(in.modeRes.Mode, in.modeRes.MandateValue, tr)
+	outputMode := core.PreflightOutputModeValue(in.modeRes.Mode, in.modeRes.MandateValue, r.action, tr)
 	casesVal := preflightCasesValue(in.bundle.Cases)
 	alertsVal := core.PreflightAlertsValue(in.alerts)
 	ctxJSON, err := core.PythonJSON(core.ObjectValue(r.buildStoredContext(in, outputMode, casesVal, alertsVal)))

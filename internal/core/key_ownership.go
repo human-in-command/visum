@@ -45,13 +45,17 @@ type OutdatedDraft struct {
 	At      string
 }
 
+func MayDropDraft(creator int64, by KeyCaller) bool {
+	return by.Unrestricted() || (RoleAllows(by.Role, ClassDraft) && MayUseRow(creator, by))
+}
+
 func OutdatedDraftLine(d OutdatedDraft, by KeyCaller, tr *Translator) string {
 	key := "msg.services_brouillon.outdated"
 	if d.Group {
 		key = "msg.services_brouillon.group"
 	}
 	params := []Param{StringParam("par", d.By), StringParam("le", d.At), IntParam("id", d.ID)}
-	if by.Unrestricted() || (RoleAllows(by.Role, ClassDraft) && MayUseRow(d.Creator, by)) {
+	if MayDropDraft(d.Creator, by) {
 		return tr.M(key, params...)
 	}
 	who := "msg.services_brouillon.drop_by_owner"

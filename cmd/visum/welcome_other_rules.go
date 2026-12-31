@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"slices"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -21,23 +23,32 @@ func withOtherRules(data core.Value, native nativeRead, shown []store.RuleLine, 
 		*warnings = append(*warnings, err.Error())
 		return data
 	}
-	if n := countOtherRules(listed.Rules, shown); n > 0 && data.Kind == core.ValueObject {
+	if n, moments := countOtherRules(listed.Rules, shown); n > 0 && data.Kind == core.ValueObject {
 		data.Object.Set("autres_regles", core.StringValue(native.rt.tr.T("accueil.autres_regles", //nolint:misspell // internal keys
-			core.IntParam("n", int64(n)), core.StringParam("prog", native.rt.tr.Prog))))
+			core.IntParam("n", int64(n)), core.StringParam("moments", strings.Join(moments, ", ")),
+			core.StringParam("prog", native.rt.tr.Prog))))
 	}
 	return data
 }
 
-func countOtherRules(listed, shown []store.RuleLine) int {
+func countOtherRules(listed, shown []store.RuleLine) (int, []string) {
 	seen := map[int64]bool{}
 	for _, rule := range shown {
 		seen[rule.ID] = true
 	}
-	n := 0
+	n, held := 0, map[string]bool{}
 	for _, rule := range listed {
-		if len(rule.Targets) > 0 && !seen[rule.ID] {
-			n++
+		if seen[rule.ID] {
+			continue
+		}
+		n++
+		for _, moment := range rule.Moments {
+			held[moment] = true
+		}
+		if len(rule.Moments) == 0 {
+			held["to_sort"] = true
 		}
 	}
-	return n
+	order := append(slices.Clone(core.RuleMoments), "to_sort")
+	return n, slices.DeleteFunc(order, func(moment string) bool { return !held[moment] })
 }

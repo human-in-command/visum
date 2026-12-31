@@ -49,7 +49,7 @@ type ProposalListResult struct {
 
 var validProposalStates = []string{"ouverte", "decidee", "envoyee", "abandonnee"} //nolint:misspell // stored states shared with Python
 
-func draftNoteLine(ctx context.Context, c *sql.Conn, row map[string]any, loc *time.Location) (*string, error) {
+func (d *DB) draftNoteLine(ctx context.Context, c *sql.Conn, row map[string]any, loc *time.Location) (*string, error) {
 	channelID, ok := mapInt(row, "canal_id")
 	if !ok {
 		return nil, nil
@@ -90,6 +90,15 @@ func draftNoteLine(ctx context.Context, c *sql.Conn, row map[string]any, loc *ti
 		channelType = rowString(channelRow, "type")
 	}
 	note := core.DraftAnnotationNote(mustInt(row, "id"), channelType, reply, loc)
+	creator, _, err := creatorOnConn(ctx, c, core.Designation{Table: core.OwnedProposal, ID: mustInt(row, "id")})
+	if err != nil {
+		return nil, err
+	}
+	if !core.MayDropDraft(creator.KeyID, d.keyCaller) {
+		overtaken := core.ProposalReply(reply)
+		_, note = core.ProposalOvertaken(&overtaken, channelType, textValue(localPtr(reply.At, loc)), mustInt(row, "id"),
+			creator.KeyID, d.keyCaller, d.keyTr)
+	}
 	return &note, nil
 }
 
@@ -139,7 +148,7 @@ func (d *DB) ProposalList(ctx context.Context, opts ProposalListOptions) (Propos
 				ChannelThread: intPtr(row, "canal_fil"), ChannelMsg: intPtr(row, "canal_msg"),
 			}
 			if line.State == "ouverte" && line.Action == "propose" { //nolint:misspell // stored state and action shared with Python
-				note, err := draftNoteLine(ctx, c, row, opts.Location)
+				note, err := d.draftNoteLine(ctx, c, row, opts.Location)
 				if err != nil {
 					return err
 				}

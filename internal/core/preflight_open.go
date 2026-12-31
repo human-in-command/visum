@@ -89,7 +89,7 @@ func HotQualificationEnabled(conf *INIFile, spaceSlug string) bool {
 	return BoolINI(conf.Opt("preflight", "qualification_a_chaud"), false)
 }
 
-func PreflightModeImplication(mode SendMode, tr *Translator) string {
+func PreflightModeImplication(mode SendMode, action string, tr *Translator) string {
 	if mode.OnOwnerAgreement != "" {
 		return mode.OnOwnerAgreement
 	}
@@ -99,6 +99,9 @@ func PreflightModeImplication(mode SendMode, tr *Translator) string {
 	case SendNever:
 		return tr.T("msg.services_preflight.mode_never")
 	default:
+		if action == PreflightActionAgenda || action == PreflightActionReaction {
+			return tr.T("msg.services_preflight.mode_proposal_approval")
+		}
 		return tr.T("msg.services_preflight.mode_proposal")
 	}
 }
@@ -123,7 +126,7 @@ func PreflightModeValue(mode SendMode) Value {
 	return ObjectValue(NewOrderedObject(fields...))
 }
 
-func PreflightOutputModeValue(mode SendMode, mandate Value, tr *Translator) Value {
+func PreflightOutputModeValue(mode SendMode, mandate Value, action string, tr *Translator) Value {
 	markText := NullValue()
 	markRule := tr.T("msg.services_preflight.tag_rule_ninja")
 	if mode.Mark == MarkMarquee {
@@ -136,7 +139,7 @@ func PreflightOutputModeValue(mode SendMode, mandate Value, tr *Translator) Valu
 	}
 	return ObjectValue(NewOrderedObject(
 		Field{Key: "envoi", Value: StringValue(mode.Send)}, //nolint:misspell // internal key, translated at the boundary
-		Field{Key: "implication", Value: StringValue(PreflightModeImplication(mode, tr))},
+		Field{Key: "implication", Value: StringValue(PreflightModeImplication(mode, action, tr))},
 		Field{Key: "marque", Value: StringValue(mode.Mark)},             //nolint:misspell // internal key, translated at the boundary
 		Field{Key: "texte_marque", Value: markText},                     //nolint:misspell // internal key, translated at the boundary
 		Field{Key: "marque_regle", Value: StringValue(markRule)},        //nolint:misspell // internal key, translated at the boundary
