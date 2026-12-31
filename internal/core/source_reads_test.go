@@ -35,6 +35,7 @@ active = 0
 	if err != nil {
 		t.Fatalf("ParseINI: %v", err)
 	}
+	StoredValues(conf)
 	return conf
 }
 

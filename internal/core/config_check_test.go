@@ -49,17 +49,17 @@ func TestUnknownSettingsNamesTheKnownKeyMeant(t *testing.T) {
 	ini := `[notification]
 command = x
 wake_command = x
-comande_reveil = x
+wakup_command = x
 mode = bridge
 [bridge]
 cmd = y
 owner_chanel = 1
 [notifcation]
 a = b
-[space.perso]
+[spce.perso]
 name = X
 [account.a]
-envoi_mod = direct
+send_mod = direct
 [whatever]
 k = v
 `
@@ -67,11 +67,11 @@ k = v
 	want := []UnknownSetting{
 		{Section: "notification", Key: "command", Suggestion: "[notification] wakeup_command"},
 		{Section: "notification", Key: "wake_command", Suggestion: "[notification] wakeup_command"},
-		{Section: "notification", Key: "comande_reveil", Suggestion: "[notification] wakeup_command"},
+		{Section: "notification", Key: "wakup_command", Suggestion: "[notification] wakeup_command"},
 		{Section: "bridge", Key: "owner_chanel", Suggestion: "[bridge] owner_channel"},
 		{Section: "notifcation", Suggestion: "[notification]"},
-		{Section: "space.perso", Suggestion: "[space.perso]"},
-		{Section: "account.a", Key: "envoi_mod", Suggestion: "[account.a] send_mode"},
+		{Section: "spce.perso", Suggestion: "[space.perso]"},
+		{Section: "account.a", Key: "send_mod", Suggestion: "[account.a] send_mode"},
 		{Section: "whatever"},
 	}
 	if !reflect.DeepEqual(got, want) {

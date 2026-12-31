@@ -161,6 +161,7 @@ active = 1
 	if err != nil {
 		t.Fatalf("ParseINI: %v", err)
 	}
+	StoredValues(conf)
 
 	target, err := ResolveConnectionTarget(conf, AccountFilter{}, tr)
 	if err != nil || target.Provider != "m365" || target.Account == nil || target.Account.Slug != "work_m365" || target.HasFilter {
