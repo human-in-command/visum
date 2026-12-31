@@ -16,8 +16,8 @@
 | `case_never_follow_up` | attention | The open case is marked never to get a follow-up. |
 | `validation_required` | attention | Proposal mode: the send needs a proposal the owner decided first. |
 | `recipients_inconsistent` | blocking | The declared recipients differ from the channel's or the message's recipients: send refuses. |
-| `topic_do_not_handle` | blocking | The topic is excluded from replies: it only goes into the log context. |
-| `topic_owner_only` | blocking | The topic is reserved to the owner. |
+| `topic_do_not_handle` | blocking | The declared topic, or the one set on the message, is excluded from replies: it only goes into the log context. |
+| `topic_owner_only` | blocking | The declared topic, or the one set on the message, is reserved to the owner. |
 | `topic_project_agent` | attention | The topic belongs to a project agent, not to this write. |
 | `declared_topic_not_qualified` | attention | The declared topic is not qualified yet. |
 | `trust_to_qualify` | attention | A recipient's trust level is not qualified yet. |

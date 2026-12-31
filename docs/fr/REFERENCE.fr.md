@@ -59,7 +59,7 @@ CLI, il s'appelle `owner`. **Un pont de contrôle (`ChannelBridge`)** est l'outi
    `send` et `react` exigent `--preflight PF-N` : même texte, même canal, mêmes destinataires, même action, valable
    20 minutes, **une seule fois** (consommé dans la transaction de réservation de l'envoi). Chemin court pour une proposition tranchée :
    `preflight open --proposal ID` lie son texte final, puis `preflight confirm PF-N` et `send --preflight PF-N` se passent de
-   `--text` (un texte différent est refusé, `preflight_text_different`). Pour une **discussion de
+   `--text` (un texte différent est refusé, `preflight_text_different`). Un sujet réservé au titulaire (`owner_only`, `do_not_handle`) se juge sur le sujet déclaré et sur celui posé sur le message par `message qualify --topic` : l'un ou l'autre bloque, au `preflight open`, au `preflight confirm` et à l'envoi. Un sujet seulement hérité par le message ne bloque pas. Pour une **discussion de
    groupe sans garde** : les membres sont relus à Graph à l'ouverture — montrés dans le contexte et dans la
    question au titulaire — et une dernière fois à la confirmation, qui lie leur **empreinte** (voir « Les règles
    codées »). **La discussion a bougé**
@@ -189,7 +189,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 - `topic list [--scope {assistant,project_agent,owner_only,do_not_handle}]` — sujets connus et leur périmètre
 - `topic repo [--rank RANK] [--reason REASON] [--source {reference_data,stated_by_owner,assumed}] [--approval APPROVAL] topic repo` — rattache un sujet à un dépôt (rang 1 = principal ; plusieurs dépôts possibles)
 - `topic scope [--space SPACE] [--clear] --approval APPROVAL slug` — rattacher un sujet à des espaces, ou le rendre de nouveau commun (accord du titulaire exigé)
-- `topic set [--caption CAPTION] [--scope {assistant,project_agent,owner_only,do_not_handle}] [--repo REPO] [--project PROJECT] [--keywords KEYWORDS] slug` — crée ou met à jour un sujet
+- `topic set [--caption CAPTION] [--scope {assistant,project_agent,owner_only,do_not_handle}] [--repo REPO] [--project PROJECT] [--keywords KEYWORDS] [--approval APPROVAL] slug` — crée ou met à jour un sujet
 - `note` — notes libres attachées aux personnes, dossiers, sujets et messages
 - `note add [--author {assistant,owner}] [--source SOURCE] [--approval APPROVAL] [--space SPACE] on text` — note sur une personne, un dossier, un sujet, un message ou un canal
 - `note list [--on ON] [--all] [--limit LIMIT]` — notes (en cours par défaut ; --all : retirées comprises)
@@ -578,7 +578,7 @@ Expose les commandes de Visum via MCP (`JSON-RPC 2.0` sur stdio, protocole `2024
 ## L'accord du titulaire (`--approval`)
 
 Les écritures qui demandent la parole du titulaire (décider une proposition, un mail ou une réaction sans proposition, poser,
-confirmer ou révoquer un mandat, surcharger la marque, une décision de réunion, une règle ou un style dits par le titulaire, `auto resume`) prennent
+confirmer ou révoquer un mandat, surcharger la marque, une décision de réunion, une règle ou un style dits par le titulaire, `auto resume`, `topic set --scope` qui quitte `owner_only` ou `do_not_handle`, `message qualify --topic` qui retire un message d'un tel sujet posé sur lui) prennent
 `--approval "<texte>"`. Ce que Visum en fait se règle dans `assistant.ini` :
 
 ```ini

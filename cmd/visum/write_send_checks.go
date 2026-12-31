@@ -72,7 +72,18 @@ func (r *sendRun) check(ctx context.Context) int {
 		return r.failUsage(err.Error())
 	}
 	if r.v.text("preflight") != "" || !r.simulated {
-		c.refusals = append(c.refusals, r.preflightRefusals(c)...)
+		var reserved []core.PreflightTopic
+		if r.declared != nil {
+			var target *int64
+			if r.first == nil {
+				id := cmdMustInt(r.target.Message, "id")
+				target = &id
+			}
+			if reserved, err = r.native.db.ReservedTopics(ctx, r.declared.ID, target); err != nil {
+				return r.failUsage(err.Error())
+			}
+		}
+		c.refusals = append(c.refusals, r.preflightRefusals(c, reserved)...)
 	}
 	if r.declared != nil && core.PreflightStateAt(r.declared.State, r.declared.ExpiresAt, nowISO(r.native)) ==
 		core.PreflightStateConfirmed {
@@ -293,7 +304,7 @@ func (r *sendRun) memberEvidence(c *sendCheck) core.MemberEvidence {
 }
 
 // as in Python, a send binds no space nor account, and members not read again are not compared with the sealed ones
-func (r *sendRun) preflightRefusals(c *sendCheck) []core.Refusal {
+func (r *sendRun) preflightRefusals(c *sendCheck, reserved []core.PreflightTopic) []core.Refusal {
 	tr := r.native.rt.tr
 	check := core.AgreementCheck{Approval: c.approval, VerifyMode: r.verify, Text: r.text,
 		Recipients: c.facts.RecipientNames, Additions: len(c.images) > 0,
@@ -315,7 +326,7 @@ func (r *sendRun) preflightRefusals(c *sendCheck) []core.Refusal {
 	use := core.PreflightUse{Action: action, ChannelID: cmdMustInt(r.target.Channel, "id"),
 		TextSeal: core.SealText(r.text), RecipientIDs: interlocutorIDs(c), OwnerIDs: c.facts.OwnerIDs,
 		MemberSeal: core.SealMembers(c.seen), CommitmentMandate: c.facts.CommitmentMandate,
-		Agreement: core.CheckAgreement(check), Now: nowISO(r.native)}
+		Agreement: core.CheckAgreement(check), Now: nowISO(r.native), Reserved: reserved}
 	if r.first == nil {
 		messageID := cmdMustInt(r.target.Message, "id")
 		use.MessageID = &messageID

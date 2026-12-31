@@ -436,6 +436,13 @@ func (c *agendaWriteCall) assembleFlow(ctx context.Context, mode core.SendMode, 
 			return core.CalendarWriteFlow{}, code, true
 		}
 	}
+	var reserved []core.PreflightTopic
+	if sealed != nil {
+		var err error
+		if reserved, err = c.native.db.ReservedTopics(ctx, sealed.ID, nil); err != nil {
+			return core.CalendarWriteFlow{}, failUsage(c.native, c.internal, err.Error(), c.wantJSON, c.stdout, c.stderr), true
+		}
+	}
 	var evIDPtr *int64
 	if c.event != nil {
 		evIDPtr = &c.event.ID
@@ -458,7 +465,7 @@ func (c *agendaWriteCall) assembleFlow(ctx context.Context, mode core.SendMode, 
 		ExtraGateRefusal: extraGate, Alerts: alerts, Commitment: commitment, Preflight: sealed,
 		Use: core.PreflightUse{
 			Action: core.PreflightActionAgenda, ChannelID: chID, SpaceID: spaceID, AccountID: accountID,
-			EventID: evIDPtr, TextSeal: c.sha, CommitmentMandate: mandateCommit, Now: now,
+			EventID: evIDPtr, TextSeal: c.sha, CommitmentMandate: mandateCommit, Now: now, Reserved: reserved,
 		},
 		Uncertain: uncertain,
 	}, 0, false

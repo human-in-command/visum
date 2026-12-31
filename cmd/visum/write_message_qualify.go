@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"slices"
 	"strings"
@@ -52,6 +53,10 @@ func messageQualifyVerb(native nativeRead, v *leafValues, internal string, wantJ
 		return code
 	}
 	result, err := native.db.MessageQualify(ctx, in)
+	if errors.Is(err, store.ErrScopeNeedsApproval) {
+		_, code, _ = memoryApproval(native, v, internal, true, wantJSON, stdout, stderr)
+		return code
+	}
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}

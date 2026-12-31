@@ -44,7 +44,12 @@ func (r *messageRun) failStore(err error) int {
 func (r *messageRun) confirm() int {
 	tr := r.native.rt.tr
 	reference := core.FormatPreflightReference(r.facts.ID)
-	confirmation := confirmationOf(r.facts, r.mode, r.mandate, r.alerts, nowISO(r.native))
+	reserved, err := r.native.db.ReservedTopics(context.Background(), r.facts.ID, nil)
+	if err != nil {
+		return r.failStore(err)
+	}
+	alerts := core.WithReserveAlerts(r.alerts, reserved, tr)
+	confirmation := confirmationOf(r.facts, r.mode, r.mandate, alerts, nowISO(r.native))
 	if refusals := core.EvaluatePreflightConfirmation(confirmation, tr); len(refusals) > 0 {
 		return r.fail(core.NewRefusals(refusals...))
 	}

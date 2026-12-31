@@ -9242,6 +9242,15 @@
       "key": "arg.topic set.keywords"
      },
      "metavar": "KEYWORDS"
+    },
+    {
+     "flags": [
+      "--approval"
+     ],
+     "help": {
+      "key": "arg.parole"
+     },
+     "metavar": "APPROVAL"
     }
    ],
    "positionals": [

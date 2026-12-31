@@ -344,8 +344,12 @@ func (r *reactRun) verifyPreflight(ctx context.Context, preflight *store.ReactPr
 		memberSeal = core.SealMembers(r.seenMembers)
 	}
 	messageID := mustIntRow(message, "id")
+	reserved, err := r.native.db.ReservedTopics(ctx, preflight.Sealed.ID, &messageID)
+	if err != nil {
+		return nil, err
+	}
 	return core.EvaluatePreflightUse(&preflight.Sealed, core.PreflightUse{
-		Action: core.PreflightActionReaction, ChannelID: mustIntRow(channel, "id"),
+		Action: core.PreflightActionReaction, ChannelID: mustIntRow(channel, "id"), Reserved: reserved,
 		MessageID: &messageID, TextSeal: seal, RecipientIDs: recipientIDs, OwnerIDs: ownerIDs,
 		MemberSeal: memberSeal, CommitmentMandate: commitmentMandate, Now: now}, tr), nil
 }
