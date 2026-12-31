@@ -14,7 +14,7 @@ var nameParticles = map[string]bool{
 	"de": true, "du": true, "des": true, "la": true, "le": true, "van": true, "von": true, "d": true,
 }
 
-// Letters with no decomposition (œ, æ, ß, ł) are not here: they become a space, as in Python.
+// Latin letters only. Another script keeps its own letters: see NormalizeName.
 var foldedLetters = map[rune]string{
 	'à': "a", 'á': "a", 'â': "a", 'ã': "a", 'ä': "a", 'å': "a", 'ā': "a", 'ă': "a", 'ą': "a",
 	'ǎ': "a", 'ȁ': "a", 'ȃ': "a", 'ạ': "a", 'ả': "a", 'ấ': "a", 'ầ': "a", 'ẩ': "a", 'ẫ': "a",
@@ -40,16 +40,28 @@ var foldedLetters = map[rune]string{
 	'ų': "u", 'ư': "u", 'ụ': "u", 'ủ': "u", 'ứ': "u", 'ừ': "u", 'ử': "u", 'ữ': "u", 'ự': "u",
 	'ý': "y", 'ÿ': "y", 'ŷ': "y", 'ỳ': "y", 'ỵ': "y", 'ỷ': "y", 'ỹ': "y",
 	'ź': "z", 'ż': "z", 'ž': "z",
+	'ł': "l", 'ø': "o", 'đ': "d", 'ð': "d", 'ß': "ss", 'æ': "ae", 'œ': "oe", 'þ': "th", 'ı': "i",
 	'ﬀ': "ff", 'ﬁ': "fi", 'ﬂ': "fl", 'ﬃ': "ffi", 'ﬄ': "ffl", 'ﬅ': "st", 'ﬆ': "st",
 }
 
 func NormalizeName(text string) string {
 	var b strings.Builder
+	foreign := false
 	for _, r := range text {
+		if r >= 0xff01 && r <= 0xff5e {
+			r -= 0xfee0
+		}
 		lower := unicode.ToLower(r)
 		if unicode.In(lower, unicode.Mn, unicode.Mc, unicode.Me) {
+			if foreign && keptMark(lower) {
+				b.WriteRune(lower)
+			}
 			continue
 		}
+		if foreign && (unicode.Is(unicode.Cf, lower) || lower == arabicTatweel) {
+			continue
+		}
+		foreign = false
 		if folded, ok := foldedLetters[lower]; ok {
 			b.WriteString(folded)
 			continue
@@ -57,11 +69,25 @@ func NormalizeName(text string) string {
 		switch {
 		case lower >= 'a' && lower <= 'z' || lower >= '0' && lower <= '9':
 			b.WriteRune(lower)
+		case otherScript(lower):
+			foreign = true
+			b.WriteRune(lower)
 		default:
 			b.WriteByte(' ')
 		}
 	}
 	return strings.Join(strings.Fields(b.String()), " ")
+}
+
+const arabicTatweel = 0x640
+
+func keptMark(r rune) bool {
+	return (r < 0x300 || r > 0x36f) && !unicode.Is(unicode.Variation_Selector, r)
+}
+
+func otherScript(r rune) bool {
+	modifier := r >= 0x2b0 && r <= 0x2ff
+	return (unicode.IsLetter(r) || unicode.IsDigit(r)) && !unicode.Is(unicode.Latin, r) && !modifier && r != arabicTatweel
 }
 
 func SlugName(name string) string {

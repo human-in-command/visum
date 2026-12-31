@@ -249,7 +249,7 @@ func depotResolveOnConn(ctx context.Context, c *sql.Conn, ref string) (map[strin
 	}
 	key := core.NormalizeName(trimmed)
 	for _, candidate := range current {
-		if core.NormalizeName(rowString(candidate, "nom")) == key {
+		if key != "" && core.NormalizeName(rowString(candidate, "nom")) == key {
 			return candidate, nil
 		}
 	}

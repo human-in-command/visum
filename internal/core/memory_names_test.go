@@ -81,7 +81,7 @@ func TestNameProximityDistinctAndEmpty(t *testing.T) {
 func TestHomonymIDs(t *testing.T) {
 	carriers := []PersonNameRef{
 		{ID: 1, Name: "Anne Orsel"}, {ID: 2, Name: "anne ORSEL"},
-		{ID: 3, Name: "Paul Example"}, {ID: 4, Name: "王"},
+		{ID: 3, Name: "Paul Example"}, {ID: 4, Name: "..."}, {ID: 5, Name: "王"},
 	}
 	got := HomonymIDs("Anne Orsel", carriers, 1)
 	if len(got) != 1 || got[0] != 2 {
@@ -90,8 +90,11 @@ func TestHomonymIDs(t *testing.T) {
 	if got := HomonymIDs("Paul Example", carriers, 3); len(got) != 0 {
 		t.Fatalf("a holder is no homonym of itself: %v", got)
 	}
-	if got := HomonymIDs("王", carriers, 0); len(got) != 0 {
+	if got := HomonymIDs("...", carriers, 0); len(got) != 0 {
 		t.Fatalf("a name that normalizes empty has no homonym: %v", got)
+	}
+	if got := HomonymIDs("王", carriers, 0); len(got) != 1 || got[0] != 5 {
+		t.Fatalf("a name of another script finds its card: %v", got)
 	}
 }
 
