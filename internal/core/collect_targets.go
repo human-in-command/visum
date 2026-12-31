@@ -64,6 +64,18 @@ func (p CollectPlan) SeveralAccounts() bool { return len(p.Targets)+len(p.Unread
 
 func (p CollectPlan) Nothing() bool { return p.NothingKey != "" }
 
+func (p CollectPlan) RefusesUnreadChatOnly(read map[string]bool) bool {
+	if p.NothingKey != CollectNothingChatsOnly || len(p.Unread) == 0 {
+		return false
+	}
+	for _, slug := range p.Unread {
+		if read[slug] {
+			return false
+		}
+	}
+	return true
+}
+
 func (p CollectPlan) Reason(remainingSec int, tr *Translator) string {
 	switch p.NothingKey {
 	case CollectNothingBackoff:

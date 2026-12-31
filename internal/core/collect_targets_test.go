@@ -189,3 +189,25 @@ func TestTheShapeFollowsTheSelectedAccountsNotTheReadOnes(t *testing.T) {
 		}
 	}
 }
+
+func TestRefusesUnreadChatOnly(t *testing.T) {
+	chat := PlanAccount{Account: Compte{Slug: "chat"}, ChatsOnly: true}
+	other := PlanAccount{Account: Compte{Slug: "other"}, ChatsOnly: true}
+	mail := PlanAccount{Account: Compte{Slug: "mail"}}
+	for name, tc := range map[string]struct {
+		accounts []PlanAccount
+		read     map[string]bool
+		want     bool
+	}{
+		"neither read":    {[]PlanAccount{chat, other}, map[string]bool{}, true},
+		"one read":        {[]PlanAccount{chat, other}, map[string]bool{"chat": true}, false},
+		"unselected read": {[]PlanAccount{chat, other}, map[string]bool{"unselected": true}, true},
+		"mixed":           {[]PlanAccount{chat, mail}, map[string]bool{}, false},
+		"no accounts":     {nil, map[string]bool{}, false},
+	} {
+		plan := PlanCollection(CollectPlanInput{Accounts: tc.accounts})
+		if got := plan.RefusesUnreadChatOnly(tc.read); got != tc.want {
+			t.Errorf("%s: refusal = %v, want %v", name, got, tc.want)
+		}
+	}
+}

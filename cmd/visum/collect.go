@@ -174,16 +174,24 @@ func (c *collectCall) sayUnread(ctx context.Context, plan core.CollectPlan) (int
 	if len(plan.Unread) == 0 {
 		return 0, false
 	}
+	var read map[string]bool
 	if !c.chatsCovered {
 		if c.v.text("compte") != "" { //nolint:misspell // internal dest name
 			slug := plan.Unread[0]
 			return c.refuse(&core.AppError{Code: core.CodeUnsupportedCapability, Reason: c.chatsOnlyLine(slug),
 				Fix: "`" + c.native.rt.tr.Prog + " collect --teams --account " + slug + "`"}), true
 		}
-		c.warnNeverRead(ctx, plan.Unread)
+		read = c.warnNeverRead(ctx, plan.Unread)
 	}
 	if plan.Nothing() && !c.dryRun {
-		return c.upkeep(ctx, plan)
+		if code, done := c.upkeep(ctx, plan); done {
+			return code, done
+		}
+		if c.capture == nil && read != nil && plan.RefusesUnreadChatOnly(read) {
+			tr := c.native.rt.tr
+			return c.refuse(&core.AppError{Code: core.CodeUnsupportedCapability, Reason: plan.Reason(0, tr),
+				Fix: "`" + tr.Prog + " collect --teams`"}), true
+		}
 	}
 	return 0, false
 }
@@ -194,7 +202,7 @@ func (c *collectCall) chatsOnlyLine(slug string) string {
 		core.StringParam("prog", tr.Prog), core.StringParam("compte", slug)) //nolint:misspell // internal param name
 }
 
-func (c *collectCall) warnNeverRead(ctx context.Context, unread []string) {
+func (c *collectCall) warnNeverRead(ctx context.Context, unread []string) map[string]bool {
 	rows, err := c.native.db.HealthAccountRows(ctx)
 	if err != nil {
 		c.warnings = append(c.warnings, err.Error())
@@ -208,6 +216,10 @@ func (c *collectCall) warnNeverRead(ctx context.Context, unread []string) {
 			c.warnings = append(c.warnings, c.chatsOnlyLine(slug))
 		}
 	}
+	if err != nil {
+		return nil
+	}
+	return read
 }
 
 func (c *collectCall) unreadEntry(account core.Compte) core.OrderedObject {
