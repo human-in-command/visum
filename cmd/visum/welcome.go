@@ -176,10 +176,7 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 	}
 	obj.Set("role", strListValue(role))
 	obj.Set("phase", nullableTextValue(result.Phase))
-	autoKey := "accueil.interrupteur_actif"
-	if result.AutoSuspended {
-		autoKey = "accueil.interrupteur_coupe"
-	}
+	autoKey := core.AutoSwitchKey(result.AutoSuspended, result.AutoMandateInForce)
 	obj.Set("interrupteur_auto", core.StringValue(tr.T(autoKey))) //nolint:misspell // internal key, translated at the boundary
 	for _, field := range callerKeyFields(safety.key, native.rt.loc) {
 		obj.Set(field.Key, field.Value)

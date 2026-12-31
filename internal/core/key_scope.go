@@ -33,6 +33,29 @@ func ScopeSendRules(rules []SendRule, s KeyCaller) []SendRule {
 	return out
 }
 
+func AutoMandateInForce(rules []SendRule, s KeyCaller) bool {
+	if !s.Unrestricted() {
+		rules = ScopeSendRules(rules, s)
+	}
+	for _, r := range rules {
+		if r.Send == SendAuto && r.MandateID != nil && ruleActive(r) {
+			return true
+		}
+	}
+	return false
+}
+
+func AutoSwitchKey(suspended, mandateInForce bool) string {
+	switch {
+	case suspended:
+		return "accueil.interrupteur_coupe"
+	case mandateInForce:
+		return "accueil.interrupteur_mandat"
+	default:
+		return "accueil.interrupteur_sans_mandat"
+	}
+}
+
 // What restricts one key does not hide the automatic channel of another: the collection reads every key's.
 func CollectionSendRules(rules []SendRule) []SendRule {
 	out := make([]SendRule, 0, len(rules))

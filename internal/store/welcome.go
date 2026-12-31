@@ -86,28 +86,29 @@ type WelcomeKeyPerson struct {
 }
 
 type WelcomeResult struct {
-	Owner            string
-	SeenVersion      string
-	Onboarding       *core.OnboardingBlock
-	OnboardingWarn   string
-	Phase            *string
-	AutoSuspended    bool
-	Mandates         []WelcomeMandate
-	OpenWakeups      []WelcomeWakeup
-	OldWakeups       *WelcomeOldWakeups
-	FailedWakeups    []WelcomeFailedWakeup
-	NoWakeChannel    bool
-	ToHandle         WelcomeToHandle
-	Duplicates       int
-	GroupsLine       string
-	Paces            []PaceLine
-	StylesToValidate int
-	Uncertain        []UncertainSend
-	Rules            []RuleLine
-	RulesToSort      int
-	KeyPeople        []WelcomeKeyPerson
-	KeyPeopleCount   int
-	FollowRules      []FollowLine
+	Owner              string
+	SeenVersion        string
+	Onboarding         *core.OnboardingBlock
+	OnboardingWarn     string
+	Phase              *string
+	AutoSuspended      bool
+	Mandates           []WelcomeMandate
+	AutoMandateInForce bool
+	OpenWakeups        []WelcomeWakeup
+	OldWakeups         *WelcomeOldWakeups
+	FailedWakeups      []WelcomeFailedWakeup
+	NoWakeChannel      bool
+	ToHandle           WelcomeToHandle
+	Duplicates         int
+	GroupsLine         string
+	Paces              []PaceLine
+	StylesToValidate   int
+	Uncertain          []UncertainSend
+	Rules              []RuleLine
+	RulesToSort        int
+	KeyPeople          []WelcomeKeyPerson
+	KeyPeopleCount     int
+	FollowRules        []FollowLine
 	// NoFollowRule says the base holds no follow rule at all: `welcome` then offers some (visum#960).
 	NoFollowRule    bool
 	Learning        core.LearningProactiveBlock
@@ -210,6 +211,11 @@ func (d *DB) welcomeCoreRead(ctx context.Context, c *sql.Conn, opts WelcomeOptio
 		return err
 	}
 	result.Mandates = mandates
+	rules, err := everyModeRuleOnConn(ctx, c, opts.NowISO)
+	if err != nil {
+		return err
+	}
+	result.AutoMandateInForce = core.AutoMandateInForce(rules, d.keyCaller)
 	result.NoWakeChannel = opts.NoWakeChannel
 	if err := d.welcomeWakeups(ctx, c, opts.NowISO, opts.Location, tr, result); err != nil {
 		return err
