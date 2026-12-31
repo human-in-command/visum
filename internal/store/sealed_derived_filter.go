@@ -11,11 +11,13 @@ const messageWakeupMotifsSQL = "'" + core.WakeupOwner + "','" + core.WakeupAutoC
 
 // Sealed-only: linked to a sealed person or message, with no unsealed non-owner participant and no unsealed message.
 // Shared multi-party cases are excluded so that they stay visible.
-func sealedOnlyCaseIDsSQL() string {
+func sealedOnlyCaseIDsSQL() string { return sealedOnlyCaseIDsOn(sealedMessageCondition) }
+
+func sealedOnlyCaseIDsOn(sealedMessage func(alias string) string) string {
 	return "SELECT sdc.id FROM main.dossier sdc WHERE (" +
 		"EXISTS (SELECT 1 FROM main.dossier_personne sddp WHERE sddp.dossier_id=sdc.id " +
 		"AND sddp.personne_id IN (" + sealedPersonIDsSQL + ")) " +
-		"OR EXISTS (SELECT 1 FROM main.message sdm WHERE sdm.dossier_id=sdc.id AND " + sealedMessageCondition("sdm") + ") " +
+		"OR EXISTS (SELECT 1 FROM main.message sdm WHERE sdm.dossier_id=sdc.id AND " + sealedMessage("sdm") + ") " +
 		"OR EXISTS (SELECT 1 FROM main.journal sdj WHERE sdj.dossier_id=sdc.id AND (" +
 		"COALESCE(sdj.personne_id,0) IN (" + sealedPersonIDsSQL + ") " +
 		"OR EXISTS (SELECT 1 FROM main.journal_personne sdjp WHERE sdjp.journal_id=sdj.id " +
@@ -24,7 +26,7 @@ func sealedOnlyCaseIDsSQL() string {
 		"WHERE sddpu.dossier_id=sdc.id AND COALESCE(sdp.est_titulaire,0)=0 " +
 		"AND sddpu.personne_id NOT IN (" + sealedPersonIDsSQL + ")) " +
 		"AND NOT EXISTS (SELECT 1 FROM main.message sdmu WHERE sdmu.dossier_id=sdc.id " +
-		"AND " + unsealedMessageCondition("sdmu") + ") " +
+		"AND NOT " + sealedMessage("sdmu") + ") " +
 		"AND NOT EXISTS (SELECT 1 FROM main.journal sdju JOIN main.personne sdjup ON sdjup.id=sdju.personne_id " +
 		"WHERE sdju.dossier_id=sdc.id AND COALESCE(sdjup.est_titulaire,0)=0 " +
 		"AND sdju.personne_id NOT IN (" + sealedPersonIDsSQL + ")) " +

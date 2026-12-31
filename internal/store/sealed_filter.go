@@ -58,9 +58,16 @@ func sealedChannelIDsSQL() string {
 		"AND (MAX(pc.type)='" + core.ChannelTypeChat1a1 + "' OR MIN(pe.scelle_le IS NOT NULL)=1)"
 }
 
-// sealedMessageCondition is true for a sealed message, alias naming the `message` row of the query (the table name
-// itself when the query gives it none). It takes no parameter.
+const closedEventMessagesTable = "temp.visum_closed_event_message"
+
 func sealedMessageCondition(alias string) string {
+	return "(" + storedSealedMessageCondition(alias) + " OR COALESCE(" + alias + ".id,0) IN (SELECT id FROM " +
+		closedEventMessagesTable + "))"
+}
+
+// storedSealedMessageCondition is true for a sealed message, alias naming the `message` row of the query (the table name
+// itself when the query gives it none). It takes no parameter.
+func storedSealedMessageCondition(alias string) string {
 	return "(COALESCE(" + alias + ".auteur_personne_id,0) IN (" + sealedPersonIDsSQL + ") " +
 		"OR COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelIDsSQL() + ") " +
 		"OR (substr(" + alias + ".ref_message,1,4)='evt:' AND lower(COALESCE(" + alias + ".auteur_mail,'')) IN (" +

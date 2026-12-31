@@ -53,14 +53,8 @@ func recordPostponedOnConn(ctx context.Context, c *sql.Conn,
 			if m.PostponedAt != "" {
 				continue
 			}
-			encoded, err := core.EncodePostponedMessage(m)
-			if err != nil {
+			if err := postponeMessageOnConn(ctx, c, m, p.PostponedAt); err != nil {
 				return nil, err
-			}
-			if _, err := c.ExecContext(ctx,
-				"UPDATE message SET reveil_reporte_le=?, reveil_reporte_info=? WHERE id=?",
-				p.PostponedAt, encoded, m.ID); err != nil {
-				return nil, fmt.Errorf("record postponed message #%d: %w", m.ID, err)
 			}
 		}
 		out = append(out, PostponedSummary{

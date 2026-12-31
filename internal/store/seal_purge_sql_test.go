@@ -30,8 +30,8 @@ func TestPurgeSelectionsAndDrops(t *testing.T) {
 			t.Errorf("drop %q has no matching selection", drop)
 		}
 	}
-	if !strings.Contains(purgeSelectionSQL(), sealedMessageCondition("m")+" AND (") {
-		t.Error("message selection must reuse sealedMessageCondition")
+	if !strings.Contains(purgeSelectionSQL(), storedSealedMessageCondition("m")+" AND (") {
+		t.Error("message selection must reuse storedSealedMessageCondition")
 	}
 	if !strings.Contains(purgeChannelSelectionSQL(), sealedChannelIDsSQL()) {
 		t.Error("channel selection must reuse sealedChannelIDsSQL")
@@ -39,8 +39,8 @@ func TestPurgeSelectionsAndDrops(t *testing.T) {
 	if strings.Contains(purgeChannelSelectionSQL(), core.ChannelMail) {
 		t.Error("channel selection must cover all sealed conversation types, not only mail")
 	}
-	if !strings.Contains(purgeCaseSelectionSQL(), sealedOnlyCaseIDsSQL()) {
-		t.Error("case selection must reuse sealedOnlyCaseIDsSQL")
+	if !strings.Contains(purgeCaseSelectionSQL(), sealedOnlyCaseIDsOn(storedSealedMessageCondition)) {
+		t.Error("case selection must reuse sealedOnlyCaseIDsOn on the stored condition")
 	}
 	if created["seal_purge"] >= created["seal_purge_case"] ||
 		created["seal_purge_case"] >= created["seal_purge_journal"] ||

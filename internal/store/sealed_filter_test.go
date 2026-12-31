@@ -30,6 +30,19 @@ func TestSealedMessageConditionUsesAlias(t *testing.T) {
 	}
 }
 
+func TestClosedEventMessagesAreHiddenButNeverPurged(t *testing.T) {
+	clause := "COALESCE(m.id,0) IN (SELECT id FROM " + closedEventMessagesTable + ")"
+	if got := sealedMessageCondition("m"); !strings.Contains(got, clause) ||
+		!strings.Contains(got, storedSealedMessageCondition("m")) {
+		t.Errorf("reads do not hide the messages of a closed event: %s", got)
+	}
+	for _, s := range purgeSelections(42) {
+		if strings.Contains(s.sql, closedEventMessagesTable) {
+			t.Errorf("%s: a purge deletes on the reading of a name: %s", s.name, s.sql)
+		}
+	}
+}
+
 func TestOwnerMailsSQL(t *testing.T) {
 	for _, fragment := range []string{
 		"main.identite",

@@ -181,7 +181,7 @@ func (d *DB) SearchState(ctx context.Context, model string, loc *time.Location) 
 	}
 	var report SearchStateReport
 	report.Model = model
-	err := d.readConn(ctx, func(c *sql.Conn) error {
+	err := d.storedReadConn(ctx, func(c *sql.Conn) error {
 		docs, qerr := d.loadAllSearchDocuments(ctx, c)
 		if qerr != nil {
 			return qerr
@@ -330,7 +330,7 @@ func (d *DB) SearchProgress(ctx context.Context, model string, loc *time.Locatio
 		model = core.DefaultSearchModel
 	}
 	var report SearchProgressReport
-	err := d.readConn(ctx, func(c *sql.Conn) error {
+	err := d.storedReadConn(ctx, func(c *sql.Conn) error {
 		fiches, qerr := d.loadAllSearchFiches(ctx, c)
 		if qerr != nil {
 			return qerr

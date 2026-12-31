@@ -20,7 +20,7 @@ const (
 // Binds the person id 3 times.
 func purgeCaseSelectionSQL() string {
 	return "CREATE TEMP TABLE seal_purge_case AS SELECT d.id AS id FROM dossier d " +
-		"WHERE d.id IN (" + sealedOnlyCaseIDsSQL() + ") AND (" +
+		"WHERE d.id IN (" + sealedOnlyCaseIDsOn(storedSealedMessageCondition) + ") AND (" +
 		"EXISTS (SELECT 1 FROM dossier_personne dp WHERE dp.dossier_id=d.id AND dp.personne_id=?) " +
 		"OR EXISTS (SELECT 1 FROM message m WHERE m.dossier_id=d.id AND m.id IN " + purgedMessages + ") " +
 		"OR EXISTS (SELECT 1 FROM journal j WHERE j.dossier_id=d.id AND (" +

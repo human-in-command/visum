@@ -93,7 +93,8 @@ func TestSealingRulesReadTheWholeDatabase(t *testing.T) {
 		"preflight": sealedPreflightCondition("pf"),
 	} {
 		for _, m := range readTable.FindAllStringSubmatch(sql, -1) {
-			if m[1] != "json_each" && m[1] != "owner_setting_addrs" && !strings.HasPrefix(m[1], "main.") {
+			if m[1] != "json_each" && m[1] != "owner_setting_addrs" &&
+				m[1] != closedEventMessagesTable && !strings.HasPrefix(m[1], "main.") {
 				t.Errorf("%s: %q is read through the reach of the call", name, m[1])
 			}
 		}

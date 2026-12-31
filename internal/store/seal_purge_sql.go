@@ -34,7 +34,7 @@ func personChannelsSQL() string {
 
 // The person's own messages and those of their sealed conversations. Binds the person id twice.
 func purgeSelectionSQL() string {
-	return "CREATE TEMP TABLE seal_purge AS SELECT m.id AS id FROM message m WHERE " + sealedMessageCondition("m") +
+	return "CREATE TEMP TABLE seal_purge AS SELECT m.id AS id FROM message m WHERE " + storedSealedMessageCondition("m") +
 		" AND (COALESCE(m.auteur_personne_id,0)=? OR (m.canal_id IN (" + sealedChannelIDsSQL() + ") " +
 		"AND m.canal_id IN (" + personChannelsSQL() + ")))"
 }

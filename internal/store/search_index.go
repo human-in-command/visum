@@ -163,7 +163,7 @@ func (d *DB) buildIndexPlan(ctx context.Context, model string) (indexPlanData, e
 	var docs []core.IndexedDocument
 	var existing map[core.SearchKey]string
 	var splits map[core.SearchKey]string
-	err := d.readConn(ctx, func(c *sql.Conn) error {
+	err := d.storedReadConn(ctx, func(c *sql.Conn) error {
 		var qerr error
 		docs, qerr = d.loadAllSearchDocuments(ctx, c)
 		if qerr != nil {
@@ -473,7 +473,7 @@ func (d *DB) readableSearchDoc(ctx context.Context, doc core.IndexedDocument) co
 		return doc
 	}
 	var body string
-	err := d.readConn(ctx, func(c *sql.Conn) error {
+	err := d.storedReadConn(ctx, func(c *sql.Conn) error {
 		row, qerr := oneRow(ctx, c,
 			"SELECT m.id, m.canal_id, m.objet, m.corps_texte, m.recu_le, c.type FROM message m JOIN canal c ON c.id=m.canal_id WHERE m.id=? AND "+unsealedMessageCondition("m"),
 			doc.ID)

@@ -76,6 +76,7 @@ type builtWakeupInput struct {
 	Open           pathOpenWakeups // of the main path
 	RepeatedAlerts []RepeatedWarningAlert
 	ReadingIDs     []int64
+	Held           []core.WakeupMessage
 }
 
 // Caller delivers outcome.PendingSignals strictly after commit via DB.SignalWakeups.
@@ -151,6 +152,9 @@ func (d *DB) planAndEmitPassWakeupsOnConn(ctx context.Context, c *sql.Conn,
 	if err != nil {
 		return PassWakeupOutcome{}, err
 	}
+	if err := holdMessagesOnConn(ctx, c, built.Held, opts.Now); err != nil {
+		return PassWakeupOutcome{}, err
+	}
 	sign := family == "reel" && !opts.DryRun
 	emitted, err := d.emitWakeupPathsOnConn(ctx, c, plan.Paths, open, wakeupEmission{
 		Now: opts.Now, Family: family, PassID: opts.PassID, Point: built.State.Checkpoint, Sign: sign, ReadingIDs: built.ReadingIDs}, tr)
@@ -219,6 +223,12 @@ func (d *DB) buildWakeupStateOnConn(ctx context.Context, c *sql.Conn,
 	if err != nil {
 		return builtWakeupInput{}, err
 	}
+	hidden, err := closedEventMessagesOnConn(ctx, c)
+	if err != nil {
+		return builtWakeupInput{}, err
+	}
+	news, held := core.SplitHiddenMessages(in.NewMessages, hidden)
+	postponed, _ = core.SplitHiddenMessages(postponed, hidden)
 	open, err := openWakeupsOfPathOnConn(ctx, c, in, core.MainWakeupKey)
 	if err != nil {
 		return builtWakeupInput{}, err
@@ -230,7 +240,7 @@ func (d *DB) buildWakeupStateOnConn(ctx context.Context, c *sql.Conn,
 	calmMin := quietMinutesOnConn(ctx, c)
 	maxPostpone := max(core.MaxPostponeMinutes, 2*calmMin)
 	state := core.WakeupState{
-		Now: in.Now, Zone: in.Zone, NewMessages: in.NewMessages, PostponedMessages: postponed,
+		Now: in.Now, Zone: in.Zone, NewMessages: news, PostponedMessages: postponed,
 		OutsideHours: !in.InWindow, CalmMinutes: calmMin, MaxPostponeMinutes: maxPostpone,
 		Checkpoint: point, CheckpointsDone: emitted, CheckpointOutsideHours: in.CheckpointOpen && !in.InWindow,
 		OpenWakeupID: open.any.id(), OpenOwnerWakeupID: open.owner.id(),
@@ -247,7 +257,7 @@ func (d *DB) buildWakeupStateOnConn(ctx context.Context, c *sql.Conn,
 	if err := populateWakeupConversationsOnConn(ctx, c, in, &state); err != nil {
 		return builtWakeupInput{}, err
 	}
-	return builtWakeupInput{State: state, Open: open, RepeatedAlerts: repeated, ReadingIDs: readingIDs}, nil
+	return builtWakeupInput{State: state, Open: open, RepeatedAlerts: repeated, ReadingIDs: readingIDs, Held: held}, nil
 }
 
 func loadAndMarkPostponedOnConn(ctx context.Context, c *sql.Conn) ([]core.WakeupMessage, error) {
