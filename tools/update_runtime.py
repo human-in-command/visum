@@ -35,6 +35,8 @@ unchanged). It keeps the same discipline: nothing is replaced unless every check
 4. `visum backup` with the installed binary, keep collection passes out when a runtime checkout holds the lock files
    (`--wait`), stage the new binary (mode 0755) next to the installed one, keep the old one as `<name>.previous`,
    swap with one atomic `os.replace`, then the same `visum config migrate` dry run and `visum state`.
+   A target without `config migrate` (1.x) is refused before anything is replaced while the configuration file holds no
+   former name: 1.x would ignore its safeguards (--dry-run downloads nothing, so it does not tell).
 
 --dry-run in binary mode reads CI and describes every step; it downloads, builds and writes nothing.
 The default install path is `~/.local/bin/visum` (Linux, macOS) or `%LOCALAPPDATA%\\visum\\visum.exe` (Windows).
@@ -311,12 +313,44 @@ class StepFailed(Exception):
     pass
 
 
-def require_converted_config(visum, cwd):
-    """Dry run only: `visum state` refuses a file with former names, and converting it is the owner's call."""
+def knows_config_migrate(visum, cwd):
     try:
         must(visum + ["config", "--help"], cwd)
     except StepFailed:
-        return                                  # a 1.x binary has no such command
+        return False                            # a 1.x binary has no such command
+    return True
+
+
+def downgrade_check(visum, candidate, cwd, work):
+    """(refusal, environment for `visum backup`) when `candidate` may replace `visum`.
+
+    A 1.x binary ignores the English configuration names, so safeguards such as never_write would stop applying without
+    a message: refused while the file holds no former name. With the former file put back, `visum` itself refuses it, so
+    the backup reads a converted copy kept in `work`; the owner's file is not written."""
+    if not knows_config_migrate(visum, cwd):
+        return None, None
+    os.chmod(candidate, 0o755)                  # a downloaded file is not executable yet
+    if knows_config_migrate([candidate], cwd):
+        return None, None
+    data = json.loads(must(visum + ["--json", "config", "migrate"], cwd))["data"]
+    path = data["path"]
+    if not os.path.isfile(path):
+        return None, None
+    if not data["changes"]:
+        return (f"the target is a 1.x binary and {path} holds no former name: 1.x ignores the English names, so "
+                "safeguards such as never_write would stop applying without a message. Put back the copy that "
+                f"`visum config migrate --write` kept ({path}.bak, or .bak.N for a later one), then run this again"), None
+    converted = os.path.join(work, "assistant.ini")
+    shutil.copyfile(path, converted)
+    env = dict(os.environ, ASSISTANT_CONF=converted)
+    must(visum + ["config", "migrate", "--write"], cwd, env)
+    return None, env
+
+
+def require_converted_config(visum, cwd):
+    """Dry run only: `visum state` refuses a file with former names, and converting it is the owner's call."""
+    if not knows_config_migrate(visum, cwd):
+        return
     out = must(visum + ["config", "migrate"], cwd) or ""
     if "config migrate --write" in out:
         raise StepFailed("the configuration file uses former names: run `visum config migrate --write`, "
@@ -565,10 +599,16 @@ def update_binary(args, report):
             report["sha256"] = digest
             report["steps"].append(f"SHA-256 verified against {SUMS_NAME}")
         visum = shlex.split(args.visum) if args.visum else [install]
+        backup_env = None
+        if installed or args.visum:
+            refusal, backup_env = downgrade_check(visum, candidate, checkout, work)
+            if refusal:
+                report.update(outcome="refused", reason=refusal)      # nothing was replaced
+                return 1
         backed_up = swapped = kept = False
         try:
             if installed or args.visum:
-                must(visum + ["backup"], checkout)
+                must(visum + ["backup"], checkout, backup_env)
                 backed_up = True
                 report["steps"].append("visum backup done")
             else:
