@@ -464,6 +464,10 @@ func (r *messageRun) bind(text string, body confirmedBody, tone store.ToneResult
 		binding.MailSubject = &body.mail.subject
 		binding.MailSeal = &body.mail.seal
 	}
+	names, err := confirmedRecipients(ctx, r.native.db, r.facts.Recipients)
+	if err != nil {
+		return r.failStore(err)
+	}
 	done, err := r.native.db.BindPreflight(ctx, binding)
 	if err != nil {
 		return r.failStore(err)
@@ -472,6 +476,9 @@ func (r *messageRun) bind(text string, body confirmedBody, tone store.ToneResult
 		return r.fail(core.PreflightAlreadyConsumed(tr))
 	}
 	fields, next := r.buildResultFields(text, seal, body, tone, toneFound, members, membersConfirmed)
+	if r.facts.Action == core.PreflightActionMessage || r.facts.Action == core.PreflightActionMail {
+		fields = append(fields, fld("destinataires", stringListValue(names))) //nolint:misspell // internal key, translated at the boundary
+	}
 	fields = append(fields, fld("suite", core.StringValue(next))) //nolint:misspell // internal key, translated at the boundary
 	// a mail is confirmed without the agreement its send asks for: the confirmation says so
 	if body.mail != nil && !r.mandate {

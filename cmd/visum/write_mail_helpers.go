@@ -460,6 +460,7 @@ func renderMailDryRun(native nativeRead, s mailWriteSummary) core.Value {
 		fld("operation", core.StringValue(s.operation)),
 		fld("brouillon", core.BoolValue(s.draft)), //nolint:misspell // internal key, translated at the boundary
 		fld("destinataires", core.MailRecipientsValue(s.recipients.MailRecipients)),
+		fld("destinataires_nommes", core.MailRecipientsValue(s.named)),                                                                 //nolint:misspell // internal key, translated at the boundary
 		fld("alertes_domaine", core.MailDomainAlertsValue(s.domainAlerts)),                                                             //nolint:misspell // internal key, translated at the boundary
 		fld("objet_final", core.StringValue(s.subject)),                                                                                //nolint:misspell // internal key, translated at the boundary
 		fld("corps_html", core.StringValue(s.html)),                                                                                    //nolint:misspell // internal key, translated at the boundary
