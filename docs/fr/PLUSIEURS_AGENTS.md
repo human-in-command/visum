@@ -282,6 +282,8 @@ visum client-key revoke 3                    # cet agent est dehors, à son proc
 
 ## 10. Revenir à un seul agent
 
+Pas de clé `owner` sous la main ? `client-key` n'en demande aucune sur le terminal du titulaire : `visum client-key create --label recovery --role owner` en affiche une neuve, à mettre dans `OWNER_KEY` ci-dessous. Révoque-la en dernier, avec la clé `owner` qu'elle remplace.
+
 Dans cet ordre :
 
 ```bash
@@ -296,7 +298,5 @@ visum client-key revoke 6
 ```
 
 Retire ensuite `VISUM_CLIENT_KEY` de chaque agent, les fichiers `key.conf` des minuteurs et leurs fichiers `.env` (`systemctl --user daemon-reload`), et révoque la clé `owner` (`visum client-key revoke 1`).
-
-Clé `owner` perdue en mode protégé ? `client-key` n'en demande aucune sur le terminal du titulaire : `visum client-key create --label recovery --role owner`.
 
 Sur la base d'essai, termine par `unset ASSISTANT_DB`. `visum demo --two-spaces --force` la recommence.

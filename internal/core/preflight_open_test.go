@@ -202,7 +202,7 @@ func TestPreflightModeAndChatRenderHelpers(t *testing.T) {
 	if !ok || parsed.Send != SendAuto || parsed.Mark != MarkMarquee {
 		t.Fatalf("round-trip ParsePreflightMode failed: %+v ok=%v", parsed, ok)
 	}
-	outMode := PreflightOutputModeValue(mode, NullValue(), tr)
+	outMode := PreflightOutputModeValue(mode, NullValue(), PreflightActionMessage, tr)
 	if v, ok := outMode.Object.Get("texte_marque"); !ok || v.Text != DefaultMarkText {
 		t.Fatalf("expected default mark text, got %+v", v)
 	}

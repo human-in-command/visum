@@ -282,6 +282,8 @@ visum client-key revoke 3                    # this agent is out, at its next ca
 
 ## 10. The Way Back to One Agent
 
+No `owner` key at hand? `client-key` needs none on the owner's terminal: `visum client-key create --label recovery --role owner` prints a new one, to use as `OWNER_KEY` below. Revoke it last, with the `owner` key it stands in for.
+
 In this order:
 
 ```bash
@@ -296,7 +298,5 @@ visum client-key revoke 6
 ```
 
 Then remove `VISUM_CLIENT_KEY` from every agent, the `key.conf` files of the timers and their `.env` files (`systemctl --user daemon-reload`), and revoke the `owner` key (`visum client-key revoke 1`).
-
-Lost the `owner` key while protected? `client-key` itself needs none on the owner's terminal: `visum client-key create --label recovery --role owner`.
 
 On the trial database, finish with `unset ASSISTANT_DB`. `visum demo --two-spaces --force` starts it again.

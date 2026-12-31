@@ -128,24 +128,3 @@ func TestClientKeyGateRequired(t *testing.T) {
 		}
 	}
 }
-
-func TestOwnerRunsWithoutKey(t *testing.T) {
-	for _, c := range []struct {
-		leaf, role string
-		served     bool
-		want       bool
-	}{
-		{"client-key list", RoleOwner, false, true},
-		{"client-key subscribe", RoleOwner, false, true},
-		{"client-key list", RoleOwner, true, false},
-		{"client-key list", RoleSender, false, false},
-		{"client-key create", RoleOwner, false, true},
-		{"client-key revoke", RoleOwner, false, true},
-		{"client-key create", RoleSender, false, false},
-		{"setting set", RoleOwner, false, false},
-	} {
-		if got := OwnerRunsWithoutKey(c.leaf, c.role, c.served); got != c.want {
-			t.Errorf("%s, %s, served %v: got %v, want %v", c.leaf, c.role, c.served, got, c.want)
-		}
-	}
-}

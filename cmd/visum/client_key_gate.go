@@ -4,9 +4,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
-	"os"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -103,6 +103,10 @@ func authorizeClientKey(ctx context.Context, db *store.DB, rt runtimeConfig, rec
 		return err
 	}
 	if err := enforceClientKeyReach(ctx, db, rec, leaf); err != nil {
+		var refused *core.AppError
+		if errors.As(err, &refused) && refused.Code == core.CodeOutsideReach && rt.tr != nil {
+			refused.Fix = rt.tr.T("msg.client_key.outside_reach_fix", core.StringParam("prog", rt.prog))
+		}
 		return err
 	}
 	// the refusals that list the accounts of the configuration name those of the reach only
@@ -149,8 +153,11 @@ func requireClass(rt runtimeConfig, rec *store.ClientKeyRecord, shown string, cl
 		core.StringParam("leaf", shown), core.StringParam("needed", needed), core.IntParam("id", rec.ID),
 		core.StringParam("prog", rt.prog)}
 	fix := rt.tr.T("msg.client_key.role_refused_fix", params...)
-	if served, _ := servedIdentity(os.Getenv); core.OwnerRunsWithoutKey(shown, rec.Role, served) {
-		fix = rt.tr.T("msg.client_key.role_refused_keyless_fix", params...)
+	switch needed {
+	case core.RoleAdmin:
+		fix = rt.tr.T("msg.client_key.role_refused_owner_fix", params...)
+	case core.RoleOwner:
+		fix = rt.tr.T("msg.client_key.role_refused_ask_owner_fix", params...)
 	}
 	return core.NewRefusals(core.Refusal{
 		Code: core.CodeRoleRefused, Reason: rt.tr.T("msg.client_key.role_refused", params...), Fix: &fix,

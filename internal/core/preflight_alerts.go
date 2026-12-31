@@ -149,7 +149,10 @@ func modeAlerts(list *alertList, c PreflightContext, tr *Translator) {
 		text := c.Mode.OnOwnerAgreement
 		if text == "" {
 			text = tr.T("preflight.alerte_validation_requise")
-			if c.ChannelType == ChannelMail {
+			switch {
+			case c.Action == PreflightActionAgenda || c.Action == PreflightActionReaction:
+				text = tr.T("preflight.alerte_validation_requise_approval")
+			case c.ChannelType == ChannelMail:
 				text = tr.T("preflight.alerte_validation_requise_mail")
 			}
 		}

@@ -17,6 +17,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 - `subcode`: the precise cause when a code has several (the blocking alert of `preflight_blocking_alert`).
 - `retry_after`: seconds to wait, for `rate_limited`, when the external system said so.
 - Owner approval: by default (`[approval] verify = none`) the approval is declared, recorded as given and not verified. The codes that check where it comes from (`approval_unverified`, `approval_unverifiable`, `approval_outside_mode`, `approval_outside_thread`, `approval_predates`, `wrong_author`, `mandate_approval_unverified`) belong to `verify = notes` or `bridge`.
+- `outside_reach`: only the owner changes the reach of a key, with `visum client-key scope ID --space …` or `--clear`.
 - Refusals also keep `refusal` (the first one) and `refusals` (all of them, each with `code`, `reason`, `rule`); the first refusal gives `error` and the exit code.
 
 ## Exit codes
@@ -48,14 +49,14 @@ Every failed command carries an error code. With `--json`, the envelope is:
 
 | Code | Meaning | Fix |
 |---|---|---|
-| `agenda_decision_contraire` | The answer contradicts a recorded meeting decision. | `visum agenda decisions` |
+| `agenda_decision_contraire` | The answer contradicts a recorded meeting decision. | `visum agenda decisions`; a key limited to spaces or accounts asks the owner |
 | `agenda_evenement_annule` | The event is cancelled. | — |
 | `agenda_evenement_bloc` | The event is a focus block, not an invitation. | — |
 | `agenda_pas_un_bloc` | The event is neither organized by the owner nor a focus block. | — |
 | `agenda_titulaire_organisateur` | The owner organizes this event: answering it makes no sense. | — |
-| `agenda_uncertain` | A previous calendar write is uncertain. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
+| `agenda_uncertain` | A previous calendar write is uncertain. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`; a key limited to spaces or accounts cannot, so it asks the owner |
 | `admin_key_reach` | An admin client key takes no reach: it could give another key more than it reads itself. | give the key another role, or remove its reach: `visum client-key scope ID --clear` |
-| `role_refused` | The role of the client key does not reach this command. | call with a key of the role named in `fix`, or have an `admin` key or the owner's console change the role: `visum client-key role ID ROLE` |
+| `role_refused` | The role of the client key does not reach this command. | call with a key of the role named in `fix`, or ask the owner: `fix` names what they run |
 | `created_by_another_key` | The pre-flight or proposal was created by another client key, or by none: this key does not use it, nor an approval that names it. | call with the key `fix` names, or with an `owner` or `admin` key |
 | `last_admin_key` | The last active admin key is neither demoted nor revoked through the Visum socket. | make another key `admin` first, or ask the owner to do it on their console |
 | `already_merged` | The person was already merged. | — |
@@ -65,7 +66,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `approval_outside_thread` | The approval is not in the owner's thread. | ask the owner for an approval, then pass `--approval "notes <id>"` |
 | `approval_predates` | The approval is older than the question, or than the 24-hour freshness window: it does not authorize this write. | ask the owner for an approval, then pass `--approval "notes <id>"` |
 | `approval_unverifiable` | The control bridge refused to read the cited approval. | run from the session that takes part in the owner's thread |
-| `approval_unverified` | The owner's approval could not be verified. | `visum approval verify`; cite a message the owner wrote |
+| `approval_unverified` | The owner's approval could not be verified. | cite a message the owner wrote; `visum approval verify`, run by the owner or a key not limited to spaces or accounts, shows the cause |
 | `attachment_forbidden` | An attachment is refused (missing, link, secret-like, forbidden folder or extension, size). | pick another file |
 | `attachments_mismatch` | The draft re-read before sending does not have the declared attachments: nothing was sent. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `attachments_unread` | Attachments were not read before replying. | `visum attachment read ID` (no id yet: `visum attachment list MESSAGE`) |
@@ -74,7 +75,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `auto_send_cap_reached` | The configured hourly or daily automatic-send cap is reached. | wait until the rolling window frees a slot (shown in `reason`), propose (`visum propose`), or send with owner approval (`--approval`) |
 | `auto_suspended` | The automatic-sending kill switch is on. | `visum auto state`; only the owner resumes: `visum auto resume` |
 | `blind_copy` | Blind copy (bcc) is not supported by this mail connector. | drop --bcc, or send from an account whose connector supports blind copy (Microsoft 365, Gmail, IMAP) |
-| `calendar_channel_missing` | No calendar channel is known for this account. | `visum collect` |
+| `calendar_channel_missing` | No calendar channel is known for this account. | `visum collect`, run by the owner or a key not limited to spaces or accounts |
 | `cannot_create_chat` | A new chat cannot be created for these recipients. | — |
 | `commitment_without_mandate` | The text commits the owner, and neither their agreement on this exact send nor an active mandate allows it. | show it to the owner (`visum propose`), record their answer (`visum proposal decide`), then `visum send --proposal`. For an email: `visum mail reply --proposal ID`, plus `--approval "…"` when it goes to anyone but the sender, or with another subject or files; a new email or a forward: `visum mail create` or `visum mail forward` with `--approval "…" --preflight PF-N` |
 | `console_only` | Only the owner's terminal may make this call: it came through the Visum socket or presented a client key, whatever its role. | ask the owner to run it on their terminal, without `--client-key` or `VISUM_CLIENT_KEY` |
@@ -83,16 +84,16 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `draft_mode` | This connector does not send mail from drafts. | — |
 | `forbidden_term` | The text contains a term forbidden in this conversation. | rewrite the text |
 | `forced_mark` | The signature mark is imposed in this conversation. | drop `--mark` |
-| `inactive_mandate` | Automatic sending needs an active mandate. | `visum mandate list`; only the owner grants a mandate |
+| `inactive_mandate` | Automatic sending needs an active mandate. | only the owner grants a mandate; `visum mandate list` shows them to a key not limited to spaces or accounts |
 | `inline_image_refused` | An image in the body is refused (placeholder without --inline or the reverse, not PNG/JPEG/GIF, too big, or a connector without images in the body). | match each [image: NAME] with --inline NAME=PATH, use a PNG, JPEG or GIF under 3 MB |
 | `invalid_recipients` | Recipients are missing or unreadable. | give explicit addresses |
 | `keep_archived` | The person kept by the merge is archived. | — |
-| `mail_channel_missing` | No mail channel is known for this account. | `visum collect` |
+| `mail_channel_missing` | No mail channel is known for this account. | `visum collect`, run by the owner or a key not limited to spaces or accounts |
 | `mail_mark` | A signature mark does not apply to mail. | drop `--mark` |
-| `mail_uncertain` | A previous mail is uncertain: it may have left. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
+| `mail_uncertain` | A previous mail is uncertain: it may have left. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`; a key limited to spaces or accounts cannot, so it asks the owner |
 | `mail_without_owner` | `send` only writes mail to the owner. | use `visum mail forward`, `visum mail reply` or `visum mail create` |
-| `mandate_approval_unverified` | The owner approval backing the mandate is not verified. | `visum approval verify` |
-| `mandate_without_approval` | The mandate has no owner approval. | `visum mandate list` |
+| `mandate_approval_unverified` | The owner approval backing the mandate is not verified. | ask the owner; `visum approval verify`, run by a key not limited to spaces or accounts, shows the cause |
+| `mandate_without_approval` | The mandate has no owner approval. | ask the owner; `visum mandate list` shows the mandates to a key not limited to spaces or accounts |
 | `manual_mark` | The signature mark must never be written by hand. | remove it: Visum adds it |
 | `message_already_sent` | This message was already answered by Visum. | — |
 | `message_sans_id_graph` | The message has no remote id: it cannot be reacted to. | — |
@@ -128,7 +129,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `proposal_not_validated` | The proposal is not approved by the owner (open, refused or already sent). | `visum proposal show ID` |
 | `proposal_with_message` | The proposal answers a message: it is sent as a reply, not as a new chat. | — |
 | `qualification_required` | A recipient or the topic must be qualified first (trust, role, framing). | answer the questions in `reason` with the owner, record them, then reopen the pre-flight |
-| `reaction_incertaine` | A previous reaction is uncertain. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
+| `reaction_incertaine` | A previous reaction is uncertain. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`; a key limited to spaces or accounts cannot, so it asks the owner |
 | `recipient_forbidden` | A recipient is on the blacklist. | remove the recipient |
 | `recipient_missing` | The mail has no primary recipient. | add `--to` |
 | `recipients_mismatch` | The draft re-read before sending does not have the declared recipients: nothing was sent. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
@@ -136,8 +137,8 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `send_report_required` | This automatic send must be reported to the owner right after it: `--no-bridge` is refused. | send again without `--no-bridge`; the owner changes the supervision of the mandate, not the agent |
 | `sans_pont` | This feature needs a control bridge (`[notification] mode = bridge`). | — |
 | `schema_not_covered` | The merge does not cover every column referring to a person (Visum update needed). | — |
-| `send_already_reserved` | A send is already reserved for this proposal. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
-| `send_uncertain` | A previous send is uncertain: it may have left. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
+| `send_already_reserved` | A send is already reserved for this proposal. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`; a key limited to spaces or accounts cannot, so it asks the owner |
+| `send_uncertain` | A previous send is uncertain: it may have left. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`; a key limited to spaces or accounts cannot, so it asks the owner |
 | `unconfirmed_members` | The members of an unguarded group chat were not confirmed at pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `undeclared_commitment` | The text commits the owner but the pre-flight declared `--commitment no`. | reopen the pre-flight with `--commitment yes` |
 | `unexpected_member` | The chat members are not exactly the expected ones (or could not be re-read). | read the members, then reopen the pre-flight |
@@ -157,8 +158,8 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `phone_unreachable` | The bridge cannot reach the paired phone: its messages cannot be read until it answers again. | keep the paired phone switched on, connected to the internet, with Google Messages open on it; then check the bridge with `visum connection --state` |
 | `phone_timeout` | The paired phone did not answer in time: the read was not completed. | keep the paired phone switched on, connected to the internet, with Google Messages open on it; the next pass reads again what was not read |
 | `socket_unavailable` | The Visum server on the local socket could not be reached, or refused the call. | check that `visum serve` runs and that your user may open the socket named in `reason` (`--socket` or `VISUM_SOCKET`) |
-| `write_uncertain` | A write may have reached the external system without proof (timeout, 5xx): its state is UNCERTAIN. | never replay it blindly: check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve` |
-| `disk_full` | The disk is full: what was being saved was not. | free some space on the disk that holds the database, then retry; before replaying a send, check `visum delivery uncertain` |
+| `write_uncertain` | A write may have reached the external system without proof (timeout, 5xx): its state is UNCERTAIN. | never replay it blindly: check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`; a key limited to spaces or accounts cannot, so it asks the owner |
+| `disk_full` | The disk is full: what was being saved was not. | free some space on the disk that holds the database, then retry; before replaying a send, check `visum delivery uncertain` (a key limited to spaces or accounts asks the owner) |
 
 ### `not_found` — exit 5
 
@@ -168,7 +169,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `channel_not_found` | No such channel (chat, mail thread). | `visum channel list` |
 | `event_not_found` | No such calendar event. | `visum agenda list` |
 | `mandate_not_found` | No such mandate. | `visum mandate list` |
-| `message_not_found` | No such message. | `visum message search`, or `visum collect` if it is recent |
+| `message_not_found` | No such message. | `visum message search`; a recent message may not be collected yet: the owner, or a key not limited to spaces or accounts, runs `visum collect` |
 | `not_found` | The referenced object does not exist. | check the id; the `list` verb of the object shows the existing ones |
 | `person_not_found` | No such person. | `visum person search` |
 | `preflight_not_found` | No such pre-flight. | `visum preflight list` |
@@ -193,7 +194,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | Code | Meaning | Fix |
 |---|---|---|
 | `client_key_invalid` | The presented client key matches no active key: wrong, unknown, or revoked, never told apart. | present the client key the owner issued for this agent; a revoked key has to be replaced by a new one |
-| `outside_reach` | The client key has a reach (spaces and accounts), and the command or its target lies outside it: the command is not cut to a reach yet, or the space or account named is not in the reach. | run a reach-aware command (`visum client-key list` shows the reach), or ask the owner to widen the key's reach: `visum client-key scope ID` |
+| `outside_reach` | The client key has a reach (spaces and accounts), and the command or its target lies outside it: the command is not cut to a reach yet, or the space or account named is not in the reach. | run a command the key may run (`visum client-key can` lists them), or ask the owner to run this one |
 | `value_not_shown` | The card already holds a value this key does not read: a write would replace it. | ask the owner to place it (`visum person place`) or to write it |
 | `client_key_required` | The call requires a client key and none was presented. | pass the client key the owner issued for this agent |
 | `auth_required` | The connector has no valid token (absent, expired and not renewable) or no app settings. | the owner signs in again: `visum connection --account <account>` or `--connector <name>`; `visum connection --state` shows the token |
