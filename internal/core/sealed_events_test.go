@@ -21,7 +21,12 @@ func TestEventClosed(t *testing.T) {
 		{"sealed organizer among others", &EventParty{PersonID: id(2)}, []EventParty{open, me}, true},
 		{"sealed by name only", &EventParty{Name: "sam closed"}, nil, true},
 		{"sealed by name in the other order", &EventParty{Name: "Closed, Sam"}, nil, true},
-		{"sealed first name alone", &EventParty{Name: "Sam"}, nil, false},
+		{"sealed first name alone, no address", &EventParty{Name: "Sam"}, nil, true},
+		{"first name alone, a URI for address", &EventParty{Name: "Sam", Mail: "urn:x-name:sam"}, nil, true},
+		{"first name alone, another address", &EventParty{Name: "Sam", Mail: "sam@example.org"}, nil, false},
+		{"first name alone as participant, no address", nil, []EventParty{me, {Name: "Sam"}}, true},
+		{"first name alone, linked to another person", &EventParty{PersonID: id(3), Name: "Sam"}, nil, false},
+		{"a word the card does not hold", &EventParty{Name: "Sam Junior"}, nil, false},
 		{"owner name in the other order", nil, []EventParty{closed, {Name: "Smith Robin"}}, false},
 		{"owner and the sealed", nil, []EventParty{me, closed}, true},
 		{"several with one open", nil, []EventParty{me, closed, open}, false},
@@ -48,6 +53,33 @@ func TestSealedNameKey(t *testing.T) {
 	} {
 		if got := SealedNameKey(c.written) == SealedNameKey(c.card); got != c.same {
 			t.Errorf("%q and %q: %v", c.written, c.card, got)
+		}
+	}
+}
+
+func TestSealedNameWithoutAddressAcrossScripts(t *testing.T) {
+	sealed := NewSealedPartySet()
+	sealed.Add(2, "wei@example.com", "王 Wei")
+	sealed.Add(3, "", "Jean de la Tour")
+	for _, c := range []struct {
+		party EventParty
+		want  bool
+	}{
+		{EventParty{Name: "Wei"}, true},
+		{EventParty{Name: "王"}, true},
+		{EventParty{Name: "李 Wei"}, true},
+		{EventParty{Name: "Wei", Mail: "other@example.com"}, false},
+		{EventParty{Name: "李"}, false},
+		{EventParty{Name: "de"}, false},
+		{EventParty{Name: ""}, false},
+		{EventParty{Name: "wei@example.com"}, true},
+		{EventParty{Name: " Wei@Example.com ", Mail: "urn:x-name:w"}, true},
+		{EventParty{Name: "wei@example.com", Mail: "/aMT/principal/"}, true},
+		{EventParty{Name: "wei@example.com", Mail: "other@example.com"}, true},
+		{EventParty{Name: "other@example.com", Mail: "urn:x-name:o"}, false},
+	} {
+		if got := sealed.Holds(c.party); got != c.want {
+			t.Errorf("%+v: %v", c.party, got)
 		}
 	}
 }

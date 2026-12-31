@@ -6,6 +6,7 @@ package core
 import (
 	"slices"
 	"strings"
+	"unicode"
 )
 
 const ClosedEventSubject = "busy"
@@ -16,10 +17,11 @@ type EventParty struct {
 }
 
 type PartySet struct {
-	IDs   map[int64]bool
-	Mails map[string]bool // lower case
-	Names map[string]bool // as key reads them
-	key   func(string) string
+	IDs    map[int64]bool
+	Mails  map[string]bool // lower case
+	Names  map[string]bool // as key reads them
+	key    func(string) string
+	byPart bool
 }
 
 func NewPartySet() PartySet {
@@ -28,7 +30,7 @@ func NewPartySet() PartySet {
 
 func NewSealedPartySet() PartySet {
 	s := NewPartySet()
-	s.key = SealedNameKey
+	s.key, s.byPart = SealedNameKey, true
 	return s
 }
 
@@ -58,7 +60,38 @@ func (s PartySet) Holds(p EventParty) bool {
 	if key := strings.ToLower(strings.TrimSpace(p.Mail)); key != "" && s.Mails[key] {
 		return true
 	}
-	return s.HoldsName(p.Name)
+	if s.byPart && s.Mails[strings.ToLower(strings.TrimSpace(p.Name))] {
+		return true
+	}
+	return s.HoldsName(p.Name) || (OrganizerAddress(p.Mail) == "" && s.MayName(p.Name))
+}
+
+func (s PartySet) MayName(name string) bool {
+	if !s.byPart {
+		return s.HoldsName(name)
+	}
+	words, latin := NameWords(name), latinNameKey(name)
+	for card := range s.Names {
+		held := strings.Fields(card)
+		if len(words) > 0 && !slices.ContainsFunc(words, func(w string) bool { return !slices.Contains(held, w) }) {
+			return true
+		}
+		if latin != "" && latin == latinNameKey(card) {
+			return true
+		}
+	}
+	return false
+}
+
+func latinNameKey(name string) string {
+	words := strings.Fields(strings.Map(func(r rune) rune {
+		if r > unicode.MaxASCII {
+			return ' '
+		}
+		return r
+	}, NormalizeName(name)))
+	slices.Sort(words)
+	return strings.Join(words, " ")
 }
 
 func (s PartySet) HoldsName(name string) bool {

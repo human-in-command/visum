@@ -148,6 +148,7 @@ type AgendaAttendee struct {
 	IsOwner    bool
 	Labels     []string
 	AttachedBy *string
+	Address    string
 }
 
 // Only the stored category or facts count, never a job title.

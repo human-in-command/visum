@@ -5,6 +5,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
@@ -94,7 +95,7 @@ func (s *agendaSeal) candidatesOnConn(ctx context.Context, c *sql.Conn) ([]int64
 		if err := scan(&name); err != nil {
 			return err
 		}
-		if s.sealed.HoldsName(name) {
+		if s.sealed.MayName(name) || s.sealed.Mails[strings.ToLower(strings.TrimSpace(name))] {
 			names = append(names, name)
 		}
 		return nil
@@ -226,7 +227,7 @@ func (s *agendaSeal) shownAttendees(ev core.AgendaEvent, attendees []core.Agenda
 		return []core.AgendaAttendee{}
 	}
 	return slices.DeleteFunc(attendees, func(a core.AgendaAttendee) bool {
-		return s.sealed.Holds(core.EventParty{PersonID: a.PersonID, Name: a.Name, Mail: a.Name})
+		return !a.IsOwner && s.sealed.Holds(core.EventParty{PersonID: a.PersonID, Name: a.Name, Mail: cmp.Or(a.Address, a.Name)})
 	})
 }
 

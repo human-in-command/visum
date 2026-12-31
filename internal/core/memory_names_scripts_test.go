@@ -20,14 +20,24 @@ func TestNormalizeNameKeepsOtherScripts(t *testing.T) {
 }
 
 func TestPartySetHoldsAPersonOfAnotherScript(t *testing.T) {
-	sealed := NewSealedPartySet()
-	sealed.Add(7, "", "Иван Петров")
-	sealed.Add(8, "", "王 Wei")
-	for name, want := range map[string]bool{
-		"Иван Петров": true, "王 Wei": true, "李 Wei": false, "Петр Иванов": false, "Wei": false, "": false, "...": false,
+	sealed, plain := NewSealedPartySet(), NewPartySet()
+	for id, name := range map[int64]string{7: "Иван Петров", 8: "王 Wei"} {
+		sealed.Add(id, "", name)
+		plain.Add(id, "", name)
+	}
+	for name, want := range map[string]struct{ noAddress, addressed, plain bool }{
+		"Иван Петров": {true, true, true}, "王 Wei": {true, true, true}, "李 Wei": {true, false, false},
+		"Wei": {true, false, false}, "Петр Иванов": {false, false, false}, "": {false, false, false},
+		"...": {false, false, false},
 	} {
-		if got := sealed.Holds(EventParty{Name: name}); got != want {
-			t.Errorf("Holds(%q) = %v, want %v", name, got, want)
+		if got := sealed.Holds(EventParty{Name: name}); got != want.noAddress {
+			t.Errorf("Holds(%q) without address = %v, want %v", name, got, want.noAddress)
+		}
+		if got := sealed.Holds(EventParty{Name: name, Mail: "other@example.com"}); got != want.addressed {
+			t.Errorf("Holds(%q) with another address = %v, want %v", name, got, want.addressed)
+		}
+		if got := plain.Holds(EventParty{Name: name}); got != want.plain {
+			t.Errorf("unsealed Holds(%q) = %v, want %v", name, got, want.plain)
 		}
 	}
 }

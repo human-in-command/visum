@@ -280,7 +280,7 @@ func (list *agendaAttendeeList) add(ctx context.Context, c *sql.Conn, name, mail
 	}
 	list.out = append(list.out, core.AgendaAttendee{
 		Name: display, PersonID: pid, Role: role, Answer: answer,
-		IsOwner: isOwner, Labels: labels, AttachedBy: way,
+		IsOwner: isOwner, Labels: labels, AttachedBy: way, Address: mail,
 	})
 	return nil
 }
