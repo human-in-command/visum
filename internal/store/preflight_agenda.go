@@ -396,7 +396,7 @@ func (a *agendaAttendeeCollector) add(ctx context.Context, c *sql.Conn, name, ma
 	}
 	a.out = append(a.out, core.AgendaAttendee{
 		Name: attendeeDisplayName(name, mail), PersonID: pid, Role: role, Answer: answer,
-		IsOwner: isOwner, Labels: labels, AttachedBy: way,
+		IsOwner: isOwner, Labels: labels, AttachedBy: way, Address: mail,
 	})
 	return nil
 }
@@ -468,7 +468,7 @@ func preflightMeetingAttendees(ctx context.Context, c *sql.Conn, invites []core.
 			name = inv.Address
 		}
 		out = append(out, core.AgendaAttendee{
-			Name: name, PersonID: pid, Role: inv.Role, Answer: nil,
+			Name: name, PersonID: pid, Role: inv.Role, Answer: nil, Address: inv.Address,
 			IsOwner: isOwner, Labels: labels, AttachedBy: way,
 		})
 	}
