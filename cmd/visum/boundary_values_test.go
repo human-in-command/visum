@@ -79,3 +79,29 @@ func TestWakeupIncomingPositionalHasItsOwnHelp(t *testing.T) {
 		t.Fatalf("help key: %s", help)
 	}
 }
+
+func TestLinkTypesRoundTrip(t *testing.T) {
+	for _, stored := range core.StoredLinkTypes {
+		printed := choiceEnglish(stored)
+		if got, err := internalLinkType(printed); err != nil || got != stored || printed == stored {
+			t.Fatalf("%s is printed %s, read back %q %v", stored, printed, got, err)
+		}
+		if _, err := internalLinkType(stored); err == nil || !strings.HasSuffix(err.Error(), "(choose from: "+printed+")") {
+			t.Fatalf("%s: %v", stored, err)
+		}
+	}
+	if got, err := internalLinkType("pull request"); err != nil || got != "pull request" {
+		t.Fatalf("a free type: %q %v", got, err)
+	}
+}
+
+func TestFrenchAgendaFieldNamesAreRefused(t *testing.T) {
+	for stored, public := range core.StoredScheduleFields {
+		if err := checkAgendaFieldNames("topic, " + stored); err == nil || !strings.HasSuffix(err.Error(), "(choose from: "+public+")") {
+			t.Fatalf("%s: %v", stored, err)
+		}
+		if err := checkAgendaFieldNames(public); err != nil || core.AgendaModifyTimeFlags(public).Start == nil {
+			t.Fatalf("%s: %v", public, err)
+		}
+	}
+}

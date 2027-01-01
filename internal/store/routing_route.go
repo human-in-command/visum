@@ -288,10 +288,12 @@ func (d *DB) Route(ctx context.Context, opts RouteOptions) (RouteResult, error) 
 	return result, nil
 }
 
+const builtInRouter = "base"
+
 func askExternalRouter(ctx context.Context, c *sql.Conn, opts RouteOptions, request core.RoutingRequest, result *RouteResult) ([]core.RoutingCandidate, bool, error) {
 	routerName := opts.RouterName
 	if routerName == "" {
-		routerName = "base"
+		routerName = builtInRouter
 	}
 	result.Router = routerName
 	if opts.Router == nil {

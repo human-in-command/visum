@@ -78,7 +78,7 @@ func CheckConfirmInvitees(declared, given []CalendarInvitee, tr *Translator) err
 		}
 		parts := make([]string, len(invitees))
 		for i, invitee := range invitees {
-			parts[i] = invitee.Address + " (" + invitee.Role + ")"
+			parts[i] = invitee.Address + " (" + tr.Value(invitee.Role) + ")"
 		}
 		return strings.Join(parts, ", ")
 	}

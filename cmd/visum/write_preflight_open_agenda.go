@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -224,6 +225,9 @@ func lookupAgendaEventNative(ctx context.Context, native nativeRead, v *leafValu
 func parseAgendaOpenFields(v *leafValues, native nativeRead, op string, plan *agendaOpenPlan) error {
 	tr := native.rt.tr
 	var fields core.CalendarFields
+	if err := checkAgendaFieldNames(v.text("champs")); err != nil { //nolint:misspell // internal dest name
+		return &core.AppError{Reason: err.Error()}
+	}
 	if raw := v.text("debut"); raw != "" { //nolint:misspell // internal dest name
 		iso, err := core.ParseAgendaTimeTranslated(raw, native.rt.loc, tr)
 		if err != nil {
@@ -524,4 +528,13 @@ func shownRecipients(ctx context.Context, db *store.DB, data store.AgendaAnalysi
 		shown = append(shown, attendee)
 	}
 	return core.AgendaDefaultRecipients(shown, data.OwnerPersonIDs), nil
+}
+
+func checkAgendaFieldNames(raw string) error {
+	for _, token := range strings.Split(raw, ",") {
+		if public, ok := core.StoredScheduleFields[strings.TrimSpace(token)]; ok {
+			return fmt.Errorf("invalid value '%s' (choose from: %s)", strings.TrimSpace(token), public)
+		}
+	}
+	return nil
 }

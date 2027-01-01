@@ -132,7 +132,7 @@ func TestAttendeeLabelsAndImportantAttendees(t *testing.T) {
 		t.Fatalf("ImportantAttendees = %+v, want [Alice]", imp)
 	}
 	formatted := ImportantAttendeeLabels(attendees)
-	if !reflect.DeepEqual(formatted, []string{"Alice (direction, client)"}) {
+	if !reflect.DeepEqual(formatted, []string{"Alice (leadership, client)"}) {
 		t.Errorf("ImportantAttendeeLabels = %v", formatted)
 	}
 }

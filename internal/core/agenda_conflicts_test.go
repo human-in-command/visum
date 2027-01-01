@@ -112,7 +112,7 @@ func TestAgendaDecisions(t *testing.T) {
 		{Name: "Peer"},
 	}
 	important := ImportantAttendeeLabels(people)
-	if len(important) != 1 || important[0] != "Boss (direction)" {
+	if len(important) != 1 || important[0] != "Boss (leadership)" {
 		t.Fatalf("important: %v", important)
 	}
 	accepted := agendaStrPtr("accepted")

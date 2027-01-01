@@ -184,7 +184,7 @@ func ImportantAttendees(attendees []AgendaAttendee) []AgendaAttendee {
 func ImportantAttendeeLabels(attendees []AgendaAttendee) []string {
 	out := []string{}
 	for _, a := range ImportantAttendees(attendees) {
-		out = append(out, fmt.Sprintf("%s (%s)", a.Name, strings.Join(a.Labels, ", ")))
+		out = append(out, fmt.Sprintf("%s (%s)", a.Name, strings.Join(PublicAttendeeLabels(a.Labels), ", ")))
 	}
 	return out
 }

@@ -216,8 +216,8 @@ func linkHitValues(hits []store.LinkHit) []core.Value {
 			fld("lien", core.IntValue(hit.Link)),       //nolint:misspell // internal key, translated at the boundary
 			fld("valeur", core.StringValue(hit.Value)), //nolint:misspell // internal key, translated at the boundary
 			fld("type", core.StringValue(hit.Type)),
-			fld("libelle", nullableTextValue(hit.Caption)),             //nolint:misspell // internal key, translated at the boundary
-			fld("objet", core.StringValue(hit.Object)),                 //nolint:misspell // internal key, translated at the boundary
+			fld("libelle", nullableTextValue(hit.Caption)), //nolint:misspell // internal key, translated at the boundary
+			fld("object", core.StringValue(core.PublicObjectRef(hit.Object))),
 			fld("objet_libelle", nullableTextValue(hit.ObjectCaption)), //nolint:misspell // internal key, translated at the boundary
 		)
 	}

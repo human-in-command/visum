@@ -334,7 +334,7 @@ func AgendaContextValue(prep AgendaOpenPrepared, loc *time.Location, tr *Transla
 			Field{Key: "nom", Value: StringValue(a.Name)},
 			Field{Key: "role", Value: StringValue(a.Role)},
 			Field{Key: "reponse", Value: optString(a.Answer)}, //nolint:misspell // stored key shared with Python
-			Field{Key: "etiquettes", Value: stringSlice(a.Labels)},
+			Field{Key: "etiquettes", Value: stringSlice(PublicAttendeeLabels(a.Labels))},
 		)))
 	}
 	overlapVal := func(overlaps []AgendaOverlap) Value {

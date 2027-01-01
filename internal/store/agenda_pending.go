@@ -137,7 +137,7 @@ func renderPendingInvitations(ctx context.Context, c *sql.Conn, pending []core.A
 func renderPendingInvitationsOrganizerLabels(attendees []core.AgendaAttendee) []string {
 	for _, attendee := range attendees {
 		if attendee.Role == "organizer" {
-			return attendee.Labels
+			return core.PublicAttendeeLabels(attendee.Labels)
 		}
 	}
 	return []string{}

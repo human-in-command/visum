@@ -4,7 +4,9 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -210,7 +212,11 @@ func caseLinkVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 			core.StringParam("systeme", v.pos(1)), core.StringParam("attendus", linkSystemList(known))) //nolint:misspell // internal param names
 		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
 	}
-	linkType := core.LinkTypeDefault(system, v.text("type"), core.IntegratedConnectors)
+	typed, err := internalLinkType(v.text("type"))
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	linkType := core.LinkTypeDefault(system, typed, core.IntegratedConnectors)
 	lienID, err := native.db.CaseLink(context.Background(), caseInfo.ID, system, linkType, v.pos(2), textOptPtr(v, "libelle")) //nolint:misspell // internal dest name
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
@@ -242,7 +248,7 @@ func caseUnlinkVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		case errors.Is(err, store.ErrLinkNotCase):
 			reason := native.rt.tr.T("msg.services_memoire.link_not_case", //nolint:misspell // internal message key
 				core.IntParam("id", link.ID),
-				core.StringParam("objet", link.ObjectTable+":"+strconv.FormatInt(link.ObjectID, 10))) //nolint:misspell // internal param names
+				core.StringParam("objet", core.PublicObjectRef(link.ObjectTable+":"+strconv.FormatInt(link.ObjectID, 10)))) //nolint:misspell // internal param names
 			return failUsage(native, internal, reason, wantJSON, stdout, stderr)
 		}
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
@@ -334,4 +340,14 @@ func linkSystemList(known []string) string {
 		names[i] = choiceEnglish(internal)
 	}
 	return strings.Join(names, "|")
+}
+
+func internalLinkType(typed string) (string, error) {
+	if stored, ok := choiceInternal(core.StoredLinkTypes, typed); ok {
+		return stored, nil
+	}
+	if slices.Contains(core.StoredLinkTypes, typed) {
+		return "", fmt.Errorf("invalid value '%s' (choose from: %s)", typed, choiceEnglish(typed))
+	}
+	return typed, nil
 }
