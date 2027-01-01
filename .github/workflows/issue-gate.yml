@@ -1,0 +1,22 @@
+name: Issue gate
+
+# Refuses a maintainers' pull request while the issue it closes, opened by a
+# maintainer, is incomplete. Pull requests from a fork always pass, and a
+# failure of the check itself only leaves a warning. Keep this file name: the
+# issue check looks for it to run a refused gate again.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  gate:
+    name: Issue gate
+    uses: human-in-command/.github/.github/workflows/issue-gate.yml@311ceee9bbf87892678d6840e3d3d4c912375c79
+    with:
+      pull-request-number: ${{ github.event.pull_request.number }}

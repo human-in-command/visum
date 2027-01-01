@@ -2,9 +2,9 @@ name: Issue template check
 
 # Enforces the organization's issue forms on new and edited issues: the
 # reusable workflow of human-in-command/.github labels `needs-template` an
-# issue whose body does not follow one of the applicable forms, and keeps
-# one comment listing the missing sections. Pinned by commit SHA, like every
-# external workflow.
+# issue whose body does not follow one of the applicable forms, or lacks its
+# summary, picture or example, and keeps one comment listing what to add.
+# Pinned by commit SHA, like every external workflow.
 
 on:
   issues:
@@ -16,9 +16,13 @@ on:
         required: true
         type: number
 
+# `actions: write` and `pull-requests: read` run a refused issue gate again once
+# its issue is complete (issue-gate.yml).
 permissions:
+  actions: write
   contents: read
   issues: write
+  pull-requests: read
 
 concurrency:
   group: issue-template-${{ github.event.issue.number || inputs.issue-number }}
@@ -27,6 +31,6 @@ concurrency:
 jobs:
   check:
     name: Issue template check
-    uses: human-in-command/.github/.github/workflows/issue-template.yml@2e3f425b6569f76e408aaa9e55c0cb257f70c05e
+    uses: human-in-command/.github/.github/workflows/issue-template.yml@311ceee9bbf87892678d6840e3d3d4c912375c79
     with:
       issue-number: ${{ fromJSON(github.event.issue.number || inputs.issue-number) }}
