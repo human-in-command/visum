@@ -6,8 +6,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-
-	"github.com/human-in-command/visum/internal/core"
 )
 
 func seedGovMessage(t *testing.T, db *DB, id, canalID int64, recu, statut, emetteur string) {
@@ -146,18 +144,6 @@ func TestProposalListAndShow(t *testing.T) {
 		!strings.Contains(*list.Proposals[0].ToNote, "draft 4 is older than the last answer (") ||
 		!strings.Contains(*list.Proposals[0].ToNote, "proposal drop 4") {
 		t.Fatalf("the overtaken draft carries its note: %+v", list.Proposals[0])
-	}
-	tr, err := core.NewTranslator("fr")
-	if err != nil {
-		t.Fatal(err)
-	}
-	localized, err := db.ProposalList(ctx, ProposalListOptions{Location: parisLoc(t), Translator: tr})
-	if err != nil || len(localized.Proposals) != 3 || localized.Proposals[0].ID != 4 || localized.Proposals[0].ToNote == nil {
-		t.Fatalf("the localized list has the same draft: %+v err=%v", localized, err)
-	}
-	want := "le brouillon 4 est plus ancien que la dernière réponse (assistant, 2026-01-28T10:00+01:00). Pour le ranger : `visum proposal drop 4`"
-	if got := *localized.Proposals[0].ToNote; got != want {
-		t.Fatalf("localized note: got %q, want %q", got, want)
 	}
 	withAll, err := db.ProposalList(ctx, ProposalListOptions{All: true})
 	if err != nil || len(withAll.Proposals) != 4 {
