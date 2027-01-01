@@ -234,6 +234,7 @@ function Invoke-VisumInstall {
         $installedVer = $verOut.Substring(6).Trim()
         if ($installedVer -like '*-rc*') {
             Write-Host "Error: installed Visum is a test version ($installedVer); not replacing it automatically." -ForegroundColor Red
+            Write-Host "Run 'visum backup', then replace it by hand: https://github.com/human-in-command/visum/releases/latest"
             return
         }
         if (-not (Test-VisumStableSemver $installedVer)) {

@@ -86,7 +86,7 @@ main() {
         esac
         case "$visum_installed_ver" in
             *-rc*)
-                printf 'Error: installed Visum is a test version (%s); not replacing it automatically.\n' "$visum_installed_ver" >&2
+                printf 'Error: installed Visum is a test version (%s); not replacing it automatically.\nRun "visum backup", then replace it by hand: https://github.com/human-in-command/visum/releases/latest\n' "$visum_installed_ver" >&2
                 return 1
                 ;;
         esac
