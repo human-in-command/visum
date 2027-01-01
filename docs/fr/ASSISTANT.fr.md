@@ -179,7 +179,7 @@ Les notifications de code et les promotions lisent des champs de courriel posés
 - Lire `sender` (`message show`, échanges du pre-flight) : `owner` = lui-même, `assistant`
   l'agent, `others` les autres.
 - Un message `[agent]` ne sert pas à apprendre le style du titulaire.
-- Les `assistant_presume` se confirment ou se corrigent : `message sender ID --value …`.
+- Les `assistant_presumed` se confirment ou se corrigent : `message sender ID --value …`.
 
 ## Répondre au nom du titulaire
 

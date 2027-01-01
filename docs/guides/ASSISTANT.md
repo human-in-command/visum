@@ -151,7 +151,7 @@ Code notifications and promotions read sender-set mail fields, so they decide on
 - Microsoft Graph signs **under the account holder's name** even when the agent posted the message. Never deduce "they wrote it" from the display name.
 - Check `sender` (`message show`, pre-flight exchanges): `owner` = the account holder, `assistant` = the agent, `others` = others.
 - A message tagged `[agent]` must never be used to learn the account holder's style.
-- Confirm or correct `assistant_presume` entries: `message sender ID --value …`.
+- Confirm or correct `assistant_presumed` entries: `message sender ID --value …`.
 
 ## Replying on the account holder's behalf
 

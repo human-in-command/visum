@@ -1983,7 +1983,7 @@
   "msg.message_claim.keyless": "a caller without a client key",
   "msg.message_claim.held": "message #{id} is claimed by {holder} until {until}",
   "msg.message_claim.held_fix": "leave message #{id} to {holder} until {until}; the owner's console or an `admin` key releases any claim: `{prog} message claim {id} --release`",
-  "msg.services_emetteur.to_confirm": "{n} `assistant_presume` message(s): the agent confirms (nothing to do) or corrects with `{prog} message sender ID --value owner|other_party --approval …`",
+  "msg.services_emetteur.to_confirm": "{n} `assistant_presumed` message(s): the agent confirms (nothing to do) or corrects with `{prog} message sender ID --value owner|other_party --approval …`",
   "msg.services_emetteur.unknown_value": "unknown value: {valeur} (owner, assistant, other_party)",
   "msg.services_fusion.approval_required": "a mode or a mandate covers one of these people, or a group they belong to. Merging them changes what may be sent without the owner: their approval is required (--approval).",
   "msg.services_fusion.dry_run_nothing_written": "dry run: nothing was written",
