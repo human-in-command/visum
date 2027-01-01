@@ -5,6 +5,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/human-in-command/visum/internal/core"
 )
 
 func seedBriefFixture(t *testing.T, db *DB) {
@@ -92,5 +94,26 @@ func TestBriefMeeting(t *testing.T) {
 	}
 	if got := historiqueRows(t, db); got != before {
 		t.Fatal("a brief meeting writes nothing")
+	}
+}
+
+func TestBriefLastCollectedSkipsSupersededChatOnlyPass(t *testing.T) {
+	loc := parisLoc(t)
+	oldPass := "2026-12-01T08:00:00Z"
+	recentPass := "2026-12-11T09:00:00Z"
+	mailOld := "2026-12-05T10:00:00Z"
+	mailRecent := "2026-12-11T10:00:00Z"
+	passes := []core.CollectionPass{
+		{Connector: "whatsapp", FinishedAt: &oldPass},
+		{Connector: "whatsapp:teams", FinishedAt: &recentPass},
+		{Connector: "m365", FinishedAt: &mailOld},
+		{Connector: "m365:teams", FinishedAt: &mailRecent},
+	}
+	got := briefLastCollected(passes, loc)
+	if len(got) != 3 {
+		t.Fatalf("expected 3 passes (whatsapp dropped), got %+v", got)
+	}
+	if got[0].Connector != "whatsapp:teams" || got[1].Connector != "m365" || got[2].Connector != "m365:teams" {
+		t.Fatalf("unexpected connectors: %+v", got)
 	}
 }
