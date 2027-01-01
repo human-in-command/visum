@@ -21,6 +21,8 @@ func TestValidatePreflightDeclaration(t *testing.T) {
 		{"no channel", func(d *PreflightDeclaration) { d.Channel = " \x1c" }, 1, 0},
 		{"no recipient", func(d *PreflightDeclaration) { d.Recipients = nil }, 1, 0},
 		{"blank recipients", func(d *PreflightDeclaration) { d.Recipients = []string{"", " "} }, 1, 0},
+		{"a block invites nobody", func(d *PreflightDeclaration) { d.Recipients, d.InvitesNobody = nil, true }, 0, 0},
+		{"a block with a recipient", func(d *PreflightDeclaration) { d.InvitesNobody = true }, 0, 0},
 		{"no topic", func(d *PreflightDeclaration) { d.Topic, d.TopicKnown = " ", false }, 1, 0},
 		{"no commitment", func(d *PreflightDeclaration) { d.Commitment = "" }, 1, 0},
 		{"commitment in English", func(d *PreflightDeclaration) { d.Commitment = "yes" }, 1, 0},
@@ -37,6 +39,21 @@ func TestValidatePreflightDeclaration(t *testing.T) {
 		for _, text := range append(errors, warnings...) {
 			checkSentence(t, c.name, text)
 		}
+	}
+}
+
+func TestBlockIsJudgedOnNoPerson(t *testing.T) {
+	if pids := AgendaModePIDs(nil); len(pids) != 0 {
+		t.Errorf("a block names people for its mode: %v", pids)
+	}
+	if contacts := AgendaContacts(CalendarCreate, nil); len(contacts) != 0 {
+		t.Errorf("a block names contacts: %v", contacts)
+	}
+	if recipients := AgendaDefaultRecipients(nil, nil); len(recipients) != 0 {
+		t.Errorf("a block without an owner record has recipients: %v", recipients)
+	}
+	if recipients := AgendaDefaultRecipients(nil, []int64{7}); !slices.Equal(recipients, []string{"7"}) {
+		t.Errorf("the owner record is no longer the recipient of a block: %v", recipients)
 	}
 }
 

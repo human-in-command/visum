@@ -14,6 +14,8 @@ type PreflightDeclaration struct {
 	Commitment string
 	Action     string
 	MessageID  *int64
+
+	InvitesNobody bool
 }
 
 func ValidatePreflightDeclaration(d PreflightDeclaration, tr *Translator) (errors, warnings []string) {
@@ -22,7 +24,7 @@ func ValidatePreflightDeclaration(d PreflightDeclaration, tr *Translator) (error
 	if blank(d.Channel) {
 		errors = append(errors, tr.T("preflight.valider_canal"))
 	}
-	if !slices.ContainsFunc(d.Recipients, func(r string) bool { return !blank(r) }) {
+	if !d.InvitesNobody && !slices.ContainsFunc(d.Recipients, func(r string) bool { return !blank(r) }) {
 		errors = append(errors, tr.T("preflight.valider_destinataire"))
 	}
 	if blank(d.Topic) {
