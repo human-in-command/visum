@@ -3277,7 +3277,7 @@
   "arg.agenda write.approval": "ne compte que pour une écriture qu'un mandat laisse déjà partir seule ; sinon, enregistrez d'abord le oui du titulaire avec `{prog} preflight approve PF-N --approval \"…\"` et n'ajoutez pas cette option",
   "agenda.summary.reply_accepter": "Accepter une invitation",
   "agenda.summary.reply_decliner": "Décliner une invitation",
-  "agenda.summary.reply_provisoire": "Répondre `tentative` (provisoire) à une invitation",
+  "agenda.summary.reply_provisoire": "Répondre « provisoire » à une invitation",
   "agenda.summary.create": "Créer un événement",
   "agenda.summary.meeting": "Créer une réunion et inviter des personnes",
   "agenda.summary.modify": "Modifier un événement (seul ce qui suit change)",
