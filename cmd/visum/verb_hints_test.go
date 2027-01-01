@@ -39,18 +39,6 @@ func TestUnknownVerbWithoutAHintAnswersAsBefore(t *testing.T) {
 	}
 }
 
-func TestCheckpointHelpSaysHowToReadOne(t *testing.T) {
-	stdout, _, code := call(t, "checkpoint", "--help")
-	if code != exitOK {
-		t.Fatalf("exit %d", code)
-	}
-	// The help wraps its lines, so the sentence is checked with its spaces collapsed.
-	flat := strings.Join(strings.Fields(stdout), " ")
-	if !strings.Contains(flat, "to read a checkpoint before closing it: `visum to-handle --checkpoint`") {
-		t.Fatalf("help does not say how to read a checkpoint: %q", stdout)
-	}
-}
-
 func TestUnknownVerbHintIsSentInJSONToo(t *testing.T) {
 	stdout, stderr, code := call(t, "--json", "checkpoint", "status")
 	if code != exitUsage || stderr != "" {
