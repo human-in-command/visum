@@ -2,7 +2,7 @@ package core
 
 import "time"
 
-const ownerAnswerFloor = 8 * time.Second
+const ownerAnswerFloor = 3 * time.Second
 
 func answeredAtOnce(confirmedAt, now string) bool {
 	confirmed, err := ParseUTC(confirmedAt)
