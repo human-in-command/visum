@@ -306,7 +306,8 @@ options:
   --body BODY                                 invitation body (simple Markdown rendered to HTML)
   --location LOCATION                         meeting location
   --shown-as {free,tentative,busy,oof,workingElsewhere}
-                                              how the slot shows: free, busy, tentative or oof
+                                              how the slot shows: free, busy, tentative, oof or
+                                              workingElsewhere
   --private                                   mark event as private (sensitivity private)
   --day DAY                                   all-day date YYYY-MM-DD or range
                                               YYYY-MM-DD..YYYY-MM-DD
@@ -346,7 +347,8 @@ options:
   --body BODY                                 invitation body (simple Markdown rendered to HTML)
   --location LOCATION                         meeting location
   --shown-as {free,tentative,busy,oof,workingElsewhere}
-                                              how the slot shows: free, busy, tentative or oof
+                                              how the slot shows: free, busy, tentative, oof or
+                                              workingElsewhere
   --private                                   mark event as private (sensitivity private)
   --day DAY                                   all-day date YYYY-MM-DD or range
                                               YYYY-MM-DD..YYYY-MM-DD
@@ -459,7 +461,8 @@ options:
                                               the Teams link is appended)
   --location LOCATION                         meeting location
   --shown-as {free,tentative,busy,oof,workingElsewhere}
-                                              how the slot shows: free, busy, tentative or oof
+                                              how the slot shows: free, busy, tentative, oof or
+                                              workingElsewhere
   --agenda AGENDA                             target calendar name or ID (multi-calendar Google
                                               Calendar, default primary)
   --invitee INVITEE                           required attendee: email or known person (repeatable)
@@ -499,7 +502,8 @@ options:
   --body BODY                                 invitation body (simple Markdown rendered to HTML)
   --location LOCATION                         new meeting location
   --shown-as {free,tentative,busy,oof,workingElsewhere}
-                                              how the slot shows: free, busy, tentative or oof
+                                              how the slot shows: free, busy, tentative, oof or
+                                              workingElsewhere
   --private                                   mark event as private (sensitivity private)
   --day DAY                                   all-day date YYYY-MM-DD or range
                                               YYYY-MM-DD..YYYY-MM-DD
@@ -3607,7 +3611,8 @@ options:
   --start START                               calendar, create/modify: to compute conflicts (local
                                               time)
   --end END                                   end datetime of the planned action
-  --shown-as SHOWN_AS                         how the slot shows: free, busy, tentative or oof
+  --shown-as SHOWN_AS                         how the slot shows: free, busy, tentative, oof or
+                                              workingElsewhere
   --private                                   calendar, create/modify: private event (sensitivity
                                               private)
   --day DAY                                   calendar, create/modify: all day

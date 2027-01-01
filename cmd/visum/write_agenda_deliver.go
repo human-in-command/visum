@@ -185,6 +185,8 @@ func (c *agendaWriteCall) completeCalendarWrite(ctx context.Context, d *agendaDe
 		c.warnings = append(c.warnings, owed.Reminder)
 	}
 	switch {
+	case simulated != "" && (c.op == core.CalendarCreate || c.op == core.CalendarMeeting):
+		c.storeMeeting(ctx, receipt.Event)
 	case simulated != "":
 	case c.op == core.CalendarMeeting:
 		done.Next = c.storeMeeting(ctx, receipt.Event)
@@ -193,7 +195,7 @@ func (c *agendaWriteCall) completeCalendarWrite(ctx context.Context, d *agendaDe
 	}
 	core.AddCalendarDone(&d.summary, done)
 	if simulated != "" {
-		d.summary.Set("suite", core.StringValue(tr.T("msg.demo.calendar_unchanged")))
+		d.summary.Set("suite", core.StringValue(tr.T("msg.demo.calendar_updated")))
 		d.summary.Set(simulatedKey, core.BoolValue(true))
 		d.summary.Set(simulationNoteMark, core.NullValue())
 	}

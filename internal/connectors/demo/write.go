@@ -3,6 +3,7 @@
 package demo
 
 import (
+	"cmp"
 	"context"
 	"strings"
 
@@ -63,7 +64,55 @@ func (w Writes) WriteCalendar(_ context.Context, authorization core.WriteAuthori
 	if err := authorization.Permit(core.PreflightActionAgenda, target, w.tr); err != nil {
 		return core.CalendarReceipt{}, err
 	}
-	return core.CalendarReceipt{EventRef: SimulatedRef(authorization, target)}, nil
+	ref := SimulatedRef(authorization, target)
+	receipt := core.CalendarReceipt{EventRef: ref}
+	if write.Operation == core.CalendarCreate || write.Operation == core.CalendarMeeting {
+		ev := simulatedCalendarEvent(ref, write)
+		receipt.Event = &ev
+	}
+	return receipt, nil
+}
+
+func simulatedCalendarEvent(ref string, write core.CalendarWrite) core.SourceEvent {
+	subject := strings.TrimSpace(calendarText(write.Fields.Subject))
+	if write.Operation == core.CalendarCreate {
+		subject = core.BlockSubject(subject)
+	}
+	attendees := make([]core.SourceAttendee, 0, len(write.Fields.Invitees))
+	for _, invitee := range write.Fields.Invitees {
+		address := strings.ToLower(strings.TrimSpace(invitee.Address))
+		if address == "" {
+			continue
+		}
+		attendees = append(attendees, core.SourceAttendee{
+			Mail: address,
+			Role: cmp.Or(invitee.Role, core.InviteeRequired),
+		})
+	}
+	return core.SourceEvent{
+		Ref:            ref,
+		Type:           "singleInstance",
+		Subject:        subject,
+		Start:          calendarText(write.Fields.Start),
+		End:            calendarText(write.Fields.End),
+		AllDay:         write.Fields.AllDay != nil && *write.Fields.AllDay,
+		OrganizerName:  OwnerName,
+		OrganizerMail:  OwnerMail,
+		OwnerOrganizes: true,
+		OwnerAnswer:    "organizer",
+		ShownAs:        cmp.Or(calendarText(write.Fields.ShownAs), "busy"),
+		Online:         write.Operation == core.CalendarMeeting && write.Fields.Teams != nil && *write.Fields.Teams,
+		Signature:      ref,
+		Attendees:      attendees,
+		Change:         core.EventNew,
+	}
+}
+
+func calendarText(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
 }
 
 var _ core.ConnectorMailWrite = Writes{}
