@@ -186,7 +186,7 @@ confirm a calendar pre-flight: binds the declared operation and its parameters (
   },
   "shown-as": {
    "type": "string",
-   "description": "how the slot shows: free, busy, tentative or oof",
+   "description": "how the slot shows: free, busy, tentative, oof or workingElsewhere",
    "enum": [
     "free",
     "tentative",
@@ -299,7 +299,7 @@ place a BLOCK in the owner's calendar (tagged subject, no attendees; pre-flight,
   },
   "shown-as": {
    "type": "string",
-   "description": "how the slot shows: free, busy, tentative or oof",
+   "description": "how the slot shows: free, busy, tentative, oof or workingElsewhere",
    "enum": [
     "free",
     "tentative",
@@ -597,7 +597,7 @@ create a MEETING with explicit attendees and a Teams link (untagged subject; pre
   },
   "shown-as": {
    "type": "string",
-   "description": "how the slot shows: free, busy, tentative or oof",
+   "description": "how the slot shows: free, busy, tentative, oof or workingElsewhere",
    "enum": [
     "free",
     "tentative",
@@ -685,7 +685,7 @@ modify an assistant block or an event the owner organizes (pre-flight)
   },
   "shown-as": {
    "type": "string",
-   "description": "how the slot shows: free, busy, tentative or oof",
+   "description": "how the slot shows: free, busy, tentative, oof or workingElsewhere",
    "enum": [
     "free",
     "tentative",
@@ -4504,7 +4504,7 @@ declare a write (channel, recipients, topic, commitment): returns rules, owner's
   },
   "shown-as": {
    "type": "string",
-   "description": "how the slot shows: free, busy, tentative or oof"
+   "description": "how the slot shows: free, busy, tentative, oof or workingElsewhere"
   },
   "space": {
    "type": "string",

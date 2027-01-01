@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -67,11 +68,16 @@ func correctionKey(value string) (string, error) {
 	if !found {
 		return value, nil
 	}
-	internal, err := internalName(pythonStrip(key), pairKeys(), core.CategoryOptions, core.CategoryKeys)
-	if err != nil {
-		return "", err
+	k := pythonStrip(key)
+	for _, field := range core.StyleCorrectableFields {
+		if core.FieldWord(field) == k {
+			return field + "=" + pythonStrip(val), nil
+		}
 	}
-	return internal + "=" + pythonStrip(val), nil
+	if slices.Contains(core.StyleCorrectableFields, k) {
+		return "", fmt.Errorf("invalid value '%s' (choose from: %s)", k, core.FieldWord(k))
+	}
+	return k + "=" + pythonStrip(val), nil
 }
 
 func styleCorrectionsStored(items []string, tr *core.Translator) ([]string, []string) {
