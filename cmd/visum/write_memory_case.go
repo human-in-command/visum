@@ -169,8 +169,8 @@ func caseStateVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	}
 	fields := []core.Field{
 		fld("id", core.IntValue(result.ID)),
-		fld("avant", core.StringValue(result.Before)), //nolint:misspell // internal key, translated at the boundary
-		fld("etat", core.StringValue(result.State)),   //nolint:misspell // internal key, translated at the boundary
+		fld("avant", core.StringValue(core.StateWord(result.Before))), //nolint:misspell // internal key, translated at the boundary
+		fld("etat", core.StringValue(result.State)),                   //nolint:misspell // internal key, translated at the boundary
 	}
 	if result.Deadline != "" {
 		fields = append(fields, fld("echeance_paris", caseDeadlineValue(result.Deadline, native.rt.loc))) //nolint:misspell // internal key, translated at the boundary

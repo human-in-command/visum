@@ -110,12 +110,15 @@ func ruleShowVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	if len(result.Trace) > 0 {
 		values := make([]core.Value, len(result.Trace))
 		for i, line := range result.Trace {
+			if line.Field == "rattachement" { //nolint:misspell // stored field name
+				line.Before, line.After = attachmentWords(line.Before), attachmentWords(line.After)
+			}
 			values[i] = objectOf(
 				fld("le", nullableTextValue(line.At)),
-				fld("champ", core.StringValue(line.Field)),   //nolint:misspell // internal key, translated at the boundary
-				fld("avant", nullableTextValue(line.Before)), //nolint:misspell // internal key, translated at the boundary
-				fld("apres", nullableTextValue(line.After)),  //nolint:misspell // internal key, translated at the boundary
-				fld("par", core.StringValue(line.By)),        //nolint:misspell // internal key, translated at the boundary
+				fld("champ", core.StringValue(core.FieldWord(line.Field))), //nolint:misspell // internal key, translated at the boundary
+				fld("avant", nullableTextValue(line.Before)),               //nolint:misspell // internal key, translated at the boundary
+				fld("apres", nullableTextValue(line.After)),                //nolint:misspell // internal key, translated at the boundary
+				fld("par", core.StringValue(line.By)),                      //nolint:misspell // internal key, translated at the boundary
 			)
 		}
 		obj.Set("trace", core.ListValue(values))
@@ -513,4 +516,12 @@ func orderedRuleAxes(rule store.RuleLine) []string {
 	}
 	sort.Strings(rest)
 	return append(axes, rest...)
+}
+
+func attachmentWords(line *string) *string {
+	if line == nil {
+		return nil
+	}
+	words := core.RuleAttachmentWords(*line)
+	return &words
 }

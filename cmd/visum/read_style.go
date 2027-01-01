@@ -141,11 +141,11 @@ func styleShowVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	history := make([]core.Value, len(result.History))
 	for i, line := range result.History {
 		history[i] = objectOf(
-			fld("champ", core.StringValue(line.Field)),   //nolint:misspell // internal key, translated at the boundary
-			fld("avant", nullableTextValue(line.Before)), //nolint:misspell // internal key, translated at the boundary
-			fld("apres", nullableTextValue(line.After)),  //nolint:misspell // internal key, translated at the boundary
-			fld("par", core.StringValue(line.By)),        //nolint:misspell // internal key, translated at the boundary
-			fld("le", nullableTextValue(line.At)),        //nolint:misspell // internal key, translated at the boundary
+			fld("champ", core.StringValue(core.FieldWord(line.Field))),                      //nolint:misspell // internal key, translated at the boundary
+			fld("avant", nullableTextValue(core.StyleHistoryWord(line.Field, line.Before))), //nolint:misspell // internal key, translated at the boundary
+			fld("apres", nullableTextValue(core.StyleHistoryWord(line.Field, line.After))),  //nolint:misspell // internal key, translated at the boundary
+			fld("par", core.StringValue(line.By)),                                           //nolint:misspell // internal key, translated at the boundary
+			fld("le", nullableTextValue(line.At)),                                           //nolint:misspell // internal key, translated at the boundary
 		)
 	}
 	obj.Set("historique", core.ListValue(history)) //nolint:misspell // internal key, translated at the boundary

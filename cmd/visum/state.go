@@ -95,6 +95,14 @@ func nullableTextValue(raw *string) core.Value {
 	return core.StringValue(*raw)
 }
 
+func storedState(raw *string) *string {
+	if raw == nil {
+		return nil
+	}
+	word := core.StateWord(*raw)
+	return &word
+}
+
 func int64ListValue(ids []int64) core.Value {
 	items := make([]core.Value, len(ids))
 	for i, id := range ids {

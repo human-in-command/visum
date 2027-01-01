@@ -71,7 +71,7 @@ func messageSenderVerb(native nativeRead, v *leafValues, internal string, wantJS
 	}
 	data := objectOf(
 		fld("id", core.IntValue(row.ID)),
-		fld("avant", nullableTextValue(row.Sender)),                      //nolint:misspell // internal key, translated at the boundary
+		fld("avant", nullableTextValue(storedState(row.Sender))),         //nolint:misspell // internal key, translated at the boundary
 		fld("emetteur", core.StringValue(value)),                         //nolint:misspell // internal key, translated at the boundary
 		fld("change", core.BoolValue(changed)),                           //nolint:misspell // internal key, translated at the boundary
 		fld("canal_id", int64PtrValue(row.ChannelID)),                    //nolint:misspell // internal key, translated at the boundary

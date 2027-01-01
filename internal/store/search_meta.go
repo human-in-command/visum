@@ -187,7 +187,7 @@ func searchCaseMeta(ctx context.Context, c *sql.Conn, id int64, loc *time.Locati
 	if err != nil || row == nil {
 		return nil, err
 	}
-	excerpt := searchExcerpt(rowTextValue(row, "titre") + " (" + rowTextValue(row, "etat") + ")")
+	excerpt := searchExcerpt(rowTextValue(row, "titre") + " (" + core.StateWord(rowTextValue(row, "etat")) + ")")
 	return &SearchMeta{
 		Date:    searchMetaDate(row, "cree_le", loc),
 		Excerpt: &excerpt,

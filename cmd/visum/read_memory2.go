@@ -359,11 +359,16 @@ func caseProfileValue(profile store.CaseProfile) core.Value {
 	}
 	states := make([]core.Value, len(profile.States))
 	for i, state := range profile.States {
+		reason := state.Reason
+		if reason != nil {
+			word := core.CaseStateReason(i == 0, *reason)
+			reason = &word
+		}
 		states[i] = objectOf(
 			fld("etat", core.StringValue(state.State)),       //nolint:misspell // internal key, translated at the boundary
 			fld("le", nullableTextValue(state.At)),           //nolint:misspell // internal key, translated at the boundary
 			fld("par", core.StringValue(state.By)),           //nolint:misspell // internal key, translated at the boundary
-			fld("raison", nullableTextValue(state.Reason)),   //nolint:misspell // internal key, translated at the boundary
+			fld("raison", nullableTextValue(reason)),         //nolint:misspell // internal key, translated at the boundary
 			fld("parole", nullableTextValue(state.Approval)), //nolint:misspell // internal key, translated at the boundary
 		)
 	}

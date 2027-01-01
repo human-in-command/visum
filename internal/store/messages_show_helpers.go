@@ -119,8 +119,11 @@ func fillMessageStatusHistory(ctx context.Context, c *sql.Conn, result *MessageS
 	if err != nil {
 		return err
 	}
-	for _, status := range statusRows {
+	for i, status := range statusRows {
 		reason, err := statusReasonOnConn(ctx, c, textPtr(status, "raison"))
+		if err == nil {
+			reason, err = storedReasonOnConn(ctx, c, result.ID, i == 0, status, reason)
+		}
 		if err != nil {
 			return err
 		}
@@ -130,6 +133,25 @@ func fillMessageStatusHistory(ctx context.Context, c *sql.Conn, result *MessageS
 		})
 	}
 	return nil
+}
+
+func storedReasonOnConn(ctx context.Context, c *sql.Conn, messageID int64, first bool, line map[string]any,
+	reason *string) (*string, error) {
+	if reason == nil {
+		return nil, nil
+	}
+	word := core.MessageStateReason(first, rowString(line, "statut"), rowString(line, "par"), *reason)
+	if sendID, ok := core.StoredSendReason(word); ok && rowString(line, "statut") == "envoye" { //nolint:misspell // stored status
+		send, err := oneRow(ctx, c, "SELECT id FROM envoi WHERE id=? AND message_id=? AND le=?",
+			sendID, messageID, rowString(line, "le"))
+		if err != nil {
+			return nil, err
+		}
+		if send != nil {
+			word = core.SendReason(sendID)
+		}
+	}
+	return &word, nil
 }
 
 func fillMessageReactions(ctx context.Context, c *sql.Conn, result *MessageShowResult, loc *time.Location) error {

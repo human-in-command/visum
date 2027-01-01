@@ -108,9 +108,9 @@ func ruleAttachVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	data := objectOf(
-		fld("regle", ruleLineValue(result.Rule)),      //nolint:misspell // internal key, translated at the boundary
-		fld("avant", core.StringValue(result.Before)), //nolint:misspell // internal key, translated at the boundary
-		fld("apres", core.StringValue(result.After)),  //nolint:misspell // internal key, translated at the boundary
+		fld("regle", ruleLineValue(result.Rule)),                                //nolint:misspell // internal key, translated at the boundary
+		fld("avant", core.StringValue(core.RuleAttachmentWords(result.Before))), //nolint:misspell // internal key, translated at the boundary
+		fld("apres", core.StringValue(core.RuleAttachmentWords(result.After))),  //nolint:misspell // internal key, translated at the boundary
 	)
 	return succeed(native, internal, data, nil, wantJSON, stdout, stderr)
 }
