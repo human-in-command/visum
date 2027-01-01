@@ -258,13 +258,22 @@ visum_resolve_db() {
     visum_conf="${ASSISTANT_CONF:-${HOME}/.config/assistant/assistant.ini}"
     if [ -f "$visum_conf" ]; then
         # [base] chemin too: the file of an installation being upgraded is not converted yet.
+        # Same reading as Visum: `=` or `:`, option names in any case, an indented line continues the one above.
         visum_ini_db=$(awk '
-            /^[[:space:]]*\[/ { in_db = ($0 ~ /^[[:space:]]*\[(database|base)\][[:space:]]*$/) ? 1 : 0; next }
-            in_db && /^[[:space:]]*(path|chemin)[[:space:]]*=/ {
-                sub(/^[[:space:]]*(path|chemin)[[:space:]]*=[[:space:]]*/, "");
-                sub(/[[:space:]]*$/, "");
-                print;
-                exit
+            function trim(s) { sub(/^[ \t\r]+/, "", s); sub(/[ \t\r]+$/, "", s); return s }
+            {
+                line = trim($0)
+                if (line == "" || line ~ /^[#;]/) next
+                if (line ~ /^\[/) {
+                    section = trim(substr(line, 2, length(line) - 2))
+                    in_db = (section == "database" || section == "base")
+                    next
+                }
+                if (!in_db || $0 ~ /^[ \t]/ || !match(line, /[=:]/)) next
+                key = tolower(trim(substr(line, 1, RSTART - 1)))
+                if (key != "path" && key != "chemin") next
+                value = trim(substr(line, RSTART + 1))
+                if (value != "") { print value; exit }
             }
         ' "$visum_conf" 2>/dev/null || true)
         if [ -n "$visum_ini_db" ]; then

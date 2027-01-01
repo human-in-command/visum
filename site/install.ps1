@@ -46,14 +46,15 @@ function Resolve-VisumDbPath {
     $conf = if ($env:ASSISTANT_CONF) { $env:ASSISTANT_CONF } else { Join-Path $env:APPDATA 'assistant\assistant.ini' }
     if (Test-Path -LiteralPath $conf) {
         # [base] chemin too: the file of an installation being upgraded is not converted yet.
+        # Same reading as Visum: `=` or `:`, option names in any case, an indented line continues the one above.
         $inBase = $false
         foreach ($line in (Get-Content -LiteralPath $conf -ErrorAction SilentlyContinue)) {
             $trimmed = $line.Trim()
             if ($trimmed -match '^\[(.+)\]$') {
-                $inBase = ($Matches[1].Trim() -in @('database', 'base'))
+                $inBase = ($Matches[1].Trim() -cin @('database', 'base'))
                 continue
             }
-            if ($inBase -and $trimmed -match '^(?:path|chemin)\s*=\s*(.+)$') {
+            if ($inBase -and $line -notmatch '^\s' -and $trimmed -match '^(?:path|chemin)\s*[=:]\s*(.+)$') {
                 $p = $Matches[1].Trim()
                 if ($p.StartsWith('~/') -or $p.StartsWith('~\')) {
                     return (Join-Path $env:USERPROFILE $p.Substring(2))
