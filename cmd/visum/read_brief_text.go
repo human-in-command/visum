@@ -197,14 +197,33 @@ func briefDayScreen(result store.BriefDayResult, native nativeRead) []string {
 			tr.T("msg.services_vues.conversation", core.IntParam("id", derefInt(entry.Conversation)))) //nolint:misspell // internal message key and param name
 	}
 	lines = briefScreenSection(lines, "a_lire", toRead, result.MoreToRead, tr) //nolint:misspell // internal section name, shared with Python
-	drafts := make([]string, len(result.Drafts))
-	for i, draft := range result.Drafts {
-		drafts[i] = fmt.Sprintf("   %s · %s", screenSingleLine(textValue(draft.Recipients)),
-			tr.T("msg.services_vues.proposal", core.IntParam("id", draft.Proposal))) //nolint:misspell // internal message key and param name
+	drafts := []string{}
+	for _, draft := range result.Drafts {
+		drafts = append(drafts, fmt.Sprintf("   %s · %s", screenSingleLine(textValue(draft.Recipients)),
+			tr.T("msg.services_vues.proposal", core.IntParam("id", draft.Proposal)))) //nolint:misspell // internal message key and param name
+		if draft.Note != "" {
+			drafts = append(drafts, "     "+screenSingleLine(draft.Note))
+		}
 	}
-	lines = briefScreenSection(lines, "brouillons", drafts, result.MoreDrafts, tr)                       //nolint:misspell // internal section name, shared with Python
+	lines = briefScreenSection(lines, "brouillons", drafts, result.MoreDrafts, tr) //nolint:misspell // internal section name, shared with Python
+	sent := make([]string, len(result.SentToday))
+	for i, line := range result.SentToday {
+		sent[i] = briefSentScreenLine(line, tr)
+	}
+	lines = briefScreenSection(lines, "envoyes_du_jour", sent, result.MoreSentToday, tr)                 //nolint:misspell // internal section name, shared with Python
 	lines = briefScreenSection(lines, "regles", briefRulesLines(result.Rules, tr), result.MoreRules, tr) //nolint:misspell // internal section name, shared with Python
 	return append(lines, result.InFull)
+}
+
+func briefSentScreenLine(line store.BriefSentLine, tr *core.Translator) string {
+	parts := []string{orDash(screenSingleLine(textValue(line.Recipients))), briefCourtPtr(line.AtLocal)}
+	if line.Proposal != nil {
+		parts = append(parts, tr.T("msg.services_vues.proposal", core.IntParam("id", *line.Proposal))) //nolint:misspell // internal message key and param name
+	}
+	if line.Simulated {
+		parts = append(parts, tr.T("msg.services_vues.simulated")) //nolint:misspell // internal message key
+	}
+	return "   " + strings.Join(parts, " · ")
 }
 
 // 0 when the id is absent.

@@ -45,6 +45,7 @@ type BriefAgendaLine struct {
 type BriefDraftLine struct {
 	Proposal   int64   `json:"proposal"`
 	Recipients *string `json:"recipients"`
+	Note       string  `json:"note,omitempty"`
 }
 
 type BriefPointLine struct {
@@ -117,6 +118,8 @@ type BriefDayResult struct {
 	MoreToRead            *string                `json:"more_to_read,omitempty"`
 	Drafts                []BriefDraftLine       `json:"drafts"`
 	MoreDrafts            *string                `json:"more_drafts,omitempty"`
+	SentToday             []BriefSentLine        `json:"sent_today,omitempty"`
+	MoreSentToday         *string                `json:"more_sent_today,omitempty"`
 	Rules                 []BriefRuleLine        `json:"rules"`
 	MoreRules             *string                `json:"more_rules,omitempty"`
 	InFull                string                 `json:"in_full"`
@@ -174,6 +177,14 @@ func (d *DB) BriefDayIn(ctx context.Context, nowISO string, loc *time.Location, 
 			drafts = append(drafts, BriefDraftLine{Proposal: mustInt(row, "id"), Recipients: where})
 		}
 		result.Drafts, result.MoreDrafts = briefListCut(drafts, core.ViewShortList, tr)
+		if err := noteBriefDrafts(ctx, c, result.Drafts, draftRows, d.keyCaller, loc, tr); err != nil {
+			return err
+		}
+		sent, err := briefSentOfDay(ctx, c, nowISO, loc, scope)
+		if err != nil {
+			return err
+		}
+		result.SentToday, result.MoreSentToday = briefListCut(sent, core.ViewShortList, tr)
 		targets := core.RuleTargetSet{}
 		if scope != nil {
 			targets.Space = []int64{scope.ID}
@@ -197,7 +208,7 @@ func (d *DB) BriefDayIn(ctx context.Context, nowISO string, loc *time.Location, 
 
 // Proposals of sealed conversations or sealed messages are hidden (#695).
 func briefDayDraftsSQL() string {
-	return "SELECT p.id, p.canal_id, p.destinataires, c.titre FROM proposition p LEFT JOIN canal c ON c.id=p.canal_id " +
+	return "SELECT p.id, p.canal_id, p.cree_le, p.destinataires, c.titre FROM proposition p LEFT JOIN canal c ON c.id=p.canal_id " +
 		"WHERE p.etat='ouverte' AND p.action='propose' AND " + unsealedProposalCondition("p") + " ORDER BY p.id DESC"
 }
 

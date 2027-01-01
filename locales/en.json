@@ -2721,6 +2721,8 @@
   "msg.services_vues.meeting": "meeting {id}",
   "msg.services_vues.conversation": "conversation {id}",
   "msg.services_vues.section_brouillons": "Drafts waiting",
+  "msg.services_vues.simulated": "simulated",
+  "msg.services_vues.section_envoyes_du_jour": "Sent today",
   "msg.services_vues.proposal": "proposal {id}",
   "msg.services_vues.date": "{jour} {le}",
   "msg.services_vues.days": "Monday Tuesday Wednesday Thursday Friday Saturday Sunday",

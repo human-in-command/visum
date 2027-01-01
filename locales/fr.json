@@ -2721,6 +2721,8 @@
   "msg.services_vues.meeting": "réunion {id}",
   "msg.services_vues.conversation": "conversation {id}",
   "msg.services_vues.section_brouillons": "Brouillons en attente",
+  "msg.services_vues.simulated": "simulé",
+  "msg.services_vues.section_envoyes_du_jour": "Envoyé aujourd’hui",
   "msg.services_vues.proposal": "proposition {id}",
   "msg.services_vues.date": "{jour} {le}",
   "msg.services_vues.days": "Lundi Mardi Mercredi Jeudi Vendredi Samedi Dimanche",

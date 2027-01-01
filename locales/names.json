@@ -1469,6 +1469,8 @@
   "en_entier": "in_full",
   "brouillons": "drafts",
   "brouillons_autres": "more_drafts",
+  "envoyes_du_jour": "sent_today",
+  "envoyes_du_jour_autres": "more_sent_today",
   "urgences": "to_do_today",
   "urgences_autres": "more_to_do_today",
   "passage": "passage",
