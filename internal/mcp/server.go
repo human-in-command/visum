@@ -24,14 +24,16 @@ type ServerInfo struct {
 
 // A zero value is valid: the server then reports itself as the default Visum identity.
 type ServerOptions struct {
-	Info ServerInfo
+	Info         ServerInfo
+	Instructions string
 }
 
 type Server struct {
-	registry *Registry
-	info     ServerInfo
-	frame    *framing
-	notifier Notifier
+	registry     *Registry
+	info         ServerInfo
+	instructions string
+	frame        *framing
+	notifier     Notifier
 }
 
 func NewServer(registry *Registry, reader io.Reader, writer io.Writer, options ServerOptions) *Server {
@@ -43,8 +45,9 @@ func NewServer(registry *Registry, reader io.Reader, writer io.Writer, options S
 		info.Version = defaultVersion
 	}
 	s := &Server{
-		registry: registry,
-		info:     info,
+		registry:     registry,
+		info:         info,
+		instructions: options.Instructions,
 	}
 	s.frame = newFraming(reader, writer)
 	s.notifier = newWriterNotifier(s.frame)
@@ -109,7 +112,7 @@ func (s *Server) dispatch(ctx context.Context, line []byte) {
 }
 
 func (s *Server) initializeResult() map[string]any {
-	return map[string]any{
+	result := map[string]any{
 		"protocolVersion": protocolVersion,
 		"capabilities": map[string]any{
 			"tools": map[string]any{},
@@ -119,6 +122,10 @@ func (s *Server) initializeResult() map[string]any {
 			"version": s.info.Version,
 		},
 	}
+	if s.instructions != "" {
+		result["instructions"] = s.instructions
+	}
+	return result
 }
 
 // A tool without a schema gets this object: tools/list never emits null.

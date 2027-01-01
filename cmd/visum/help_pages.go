@@ -13,7 +13,9 @@ type helpSection struct {
 	items int
 }
 
-var roleSections = []helpSection{{"session", 3}, {"source", 4}, {"talking", 2}, {"replying", 4}, {"memory", 4}}
+var roleSections = []helpSection{{"session", 3}, {"source", 5}, {"talking", 2}, {"replying", 4}, {"memory", 4}}
+
+const externalTextKey = "help.role.source.4"
 
 var writeSections = []helpSection{{"preflight", 3}, {"modes", 3}, {"channels", 3}, {"auto", 3}, {"approval", 3}}
 

@@ -190,7 +190,8 @@ func runMCP(argv []string, req request, prog0 string, stdout, stderr io.Writer) 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	srv := mcp.NewServer(reg, os.Stdin, stdout, mcp.ServerOptions{
-		Info: mcp.ServerInfo{Name: "visum", Version: version},
+		Info:         mcp.ServerInfo{Name: "visum", Version: version},
+		Instructions: tr.T(externalTextKey),
 	})
 	if err := srv.Serve(ctx); err != nil && ctx.Err() == nil {
 		_ = writeScreenText(stderr, fmt.Sprintf("visum mcp: %v\n", err))

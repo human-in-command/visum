@@ -459,6 +459,7 @@ func welcomeRoleLines(owner string, tr *core.Translator) []string {
 	for i := 1; i <= 11; i++ {
 		lines = append(lines, tr.T(fmt.Sprintf("accueil.role.%d", i), core.StringParam("nom", owner)))
 	}
+	lines[1] += " " + tr.T(externalTextKey)
 	return lines
 }
 

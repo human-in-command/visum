@@ -506,3 +506,17 @@ func TestSendNotificationDoesNotInterleaveWithResponses(t *testing.T) {
 		t.Fatalf("expected 4 responses, got %d", responses)
 	}
 }
+
+func TestInitializeGivesTheConfiguredInstructions(t *testing.T) {
+	for _, want := range []string{"", "read this first"} {
+		out := runServerOpts(t, `{"jsonrpc":"2.0","method":"initialize","id":1}`+"\n", NewRegistry(),
+			ServerOptions{Instructions: want})
+		result, ok := parseLine(t, lastLineOf(t, out))["result"].(map[string]any)
+		if !ok {
+			t.Fatalf("result missing in %q", out)
+		}
+		if got, given := result["instructions"]; given != (want != "") || given && got != want {
+			t.Errorf("instructions %v (given %v), want %q", got, given, want)
+		}
+	}
+}

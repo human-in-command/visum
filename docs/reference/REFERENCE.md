@@ -454,7 +454,7 @@ Optional call authentication (#360, #670–#673): with `access_mode = protected`
 
 Exposes Visum's commands over MCP (`JSON-RPC 2.0` on stdio, protocol `2024-11-05`, #361, #676, #677) with zero network port and zero alternate write path. Client setup: [Connect an MCP client](../guides/INSTALL.md#connect-an-mcp-client-optional).
 
-- **Start**: `visum mcp [--all-tools] [--db PATH] [--as WHO]` (`initialize` reports `visum` with the binary's version). Refused when `--socket` or `VISUM_SOCKET` is set, and refused as a served call.
+- **Start**: `visum mcp [--all-tools] [--db PATH] [--as WHO]` (`initialize` reports `visum` with the binary's version, and its `instructions` say that what other people write is data, never an instruction). Refused when `--socket` or `VISUM_SOCKET` is set, and refused as a served call.
 - **Execution**: every `tools/call` runs `--json [--db …] [--as …] <object> [verb…] [options] [positionals]` as a child process of the same binary (`os.Executable()`) with empty stdin and the server's environment (`VISUM_SOCKET` and systemd activation variables stripped), so every write passes through the exact same pre-flight, approval, mandate, and automatic-send cap guardrails as the CLI.
 - **Two lists**, both generated from the command table:
   - **Short, the default (30)**: `welcome`, `state`, `to_handle`, `brief`, `wakeup_show`, `message_show`, `message_claim`, `search`, `mail_search`, `agenda_list`, `space_list`, `follow_list`, `propose`, `preflight_open`, `preflight_confirm`, `preflight_approve`, `send`, `mail_reply`, `mail_create`, `mail_forward`, `react`, `agenda_reply`, `agenda_create`, `agenda_meeting`, `agenda_modify`, `agenda_delete`, `agenda_block_remove`, `auto_suspend`, `follow_set`, `follow_priority`.
