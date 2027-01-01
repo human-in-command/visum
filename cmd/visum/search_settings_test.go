@@ -17,24 +17,24 @@ func searchConf(t *testing.T, text string) *core.INIFile {
 
 func TestSearchONNXSettingsActiveFalseWords(t *testing.T) {
 	for _, raw := range []string{"0", "false", "non", "no", "off", "OFF", " No ", "False"} {
-		conf := searchConf(t, "[recherche]\nactif = "+raw+"\n")
+		conf := searchConf(t, "[search]\nactive = "+raw+"\n")
 		if got := searchONNXSettings(conf); got.Active {
-			t.Errorf("[recherche] actif = %q must turn the search by meaning off", raw)
+			t.Errorf("[search] active = %q must turn the search by meaning off", raw)
 		}
 	}
 }
 
 func TestSearchONNXSettingsActiveOtherValues(t *testing.T) {
 	for _, raw := range []string{"", "1", "true", "oui", "yes", "on", "Actif"} {
-		conf := searchConf(t, "[recherche]\nactif = "+raw+"\n")
+		conf := searchConf(t, "[search]\nactive = "+raw+"\n")
 		if got := searchONNXSettings(conf); !got.Active {
-			t.Errorf("[recherche] actif = %q must keep the search by meaning on", raw)
+			t.Errorf("[search] active = %q must keep the search by meaning on", raw)
 		}
 	}
-	if got := searchONNXSettings(searchConf(t, "[recherche]\nmodele = bge-m3\n")); !got.Active {
-		t.Error("an absent [recherche] actif must keep the search by meaning on")
+	if got := searchONNXSettings(searchConf(t, "[search]\nmodel = bge-m3\n")); !got.Active {
+		t.Error("an absent [search] active must keep the search by meaning on")
 	}
 	if got := searchONNXSettings(core.NewINI()); !got.Active {
-		t.Error("a configuration without [recherche] must keep the search by meaning on")
+		t.Error("a configuration without [search] must keep the search by meaning on")
 	}
 }
