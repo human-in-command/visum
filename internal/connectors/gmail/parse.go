@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
@@ -265,7 +266,14 @@ func decodePartText(part *gmailPart, fetch partFetcher) (string, error) {
 		}
 	}
 	raw, _ := decodeBase64URL(data)
-	return wire.DecodeCharset(raw, partCharset(part)), nil
+	return partString(raw, part), nil
+}
+
+func partString(raw []byte, part *gmailPart) string {
+	if utf8.Valid(raw) {
+		return string(raw)
+	}
+	return wire.DecodeCharset(raw, partCharset(part))
 }
 
 func bodyAndFiles(payload *gmailPart, fetch partFetcher) (text string, files []core.SourceFile, images []core.SourceFile, err error) {
@@ -503,7 +511,7 @@ func inlineICal(payload *gmailPart) (uid, meetingType string) {
 		if err != nil {
 			continue
 		}
-		u, m := wire.ExtractICal(wire.DecodeCharset(raw, partCharset(part)))
+		u, m := wire.ExtractICal(partString(raw, part))
 		if u != "" {
 			return u, m
 		}
