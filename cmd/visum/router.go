@@ -193,6 +193,8 @@ func loadRuntime(prog0 string, commandInternal string, argv []string, wantJSON b
 	return runtimeConfig{conf: conf, tr: tr, loc: loc, lang: lang, prog: tr.Prog, confWarnings: warnings}, 0, true
 }
 
+const unmigratedNamesShown = 5
+
 func configLoadFailure(err error, servedBySocket bool, tr *core.Translator) *core.AppError {
 	failure := &core.AppError{Code: "config_invalide", Reason: err.Error()}
 	var unmigrated *core.ConfigUnmigratedError
@@ -209,13 +211,18 @@ func configLoadFailure(err error, servedBySocket bool, tr *core.Translator) *cor
 			*tr = *created
 		}
 	}
-	failure.Fix = tr.Prog + " config migrate --write"
+	failure.Fix = tr.Prog + " " + configMigrateCommand
 	if servedBySocket {
 		failure.Reason = tr.T("erreur.config.served_unmigrated")
 		return failure
 	}
+	names := unmigrated.Names()
+	listed := strings.Join(names[:min(len(names), unmigratedNamesShown)], "; ")
+	if more := len(names) - unmigratedNamesShown; more > 0 {
+		listed = tr.T("erreur.config.unmigrated_more", core.StringParam("noms", listed), core.IntParam("reste", int64(more)))
+	}
 	failure.Reason = tr.T("erreur.config.unmigrated", core.StringParam("chemin", unmigrated.Path),
-		core.StringParam("noms", strings.Join(unmigrated.Names(), "; ")))
+		core.IntParam("total", int64(len(names))), core.StringParam("noms", listed))
 	return failure
 }
 

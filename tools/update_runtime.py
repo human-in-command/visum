@@ -333,8 +333,8 @@ def knows_config_migrate(visum, cwd):
 def downgrade_check(visum, candidate, cwd, work):
     """(refusal, environment for `visum backup`) when `candidate` may replace `visum`.
 
-    A 1.x binary ignores the English configuration names, so safeguards such as never_write would stop applying without
-    a message: refused while the file holds no former name. With the former file put back, `visum` itself refuses it, so
+    A 1.x binary ignores the English configuration names, so safeguards such as never_write would stop applying, with no more
+    than a warning: refused while the file holds no former name. With the former file put back, `visum` itself refuses it, so
     the backup reads a converted copy kept in `work`; the owner's file is not written."""
     if not knows_config_migrate(visum, cwd):
         return None, None
@@ -347,7 +347,7 @@ def downgrade_check(visum, candidate, cwd, work):
         return None, None
     if not data["changes"]:
         return (f"the target is a 1.x binary and {path} holds no former name: 1.x ignores the English names, so "
-                "safeguards such as never_write would stop applying without a message. Put back the copy that "
+                "safeguards such as never_write would stop applying, with no more than a warning. Put back the copy that "
                 f"`visum config migrate --write` kept ({path}.bak, or .bak.N for a later one), then run this again"), None
     converted = os.path.join(work, "assistant.ini")
     shutil.copyfile(path, converted)

@@ -398,7 +398,7 @@ function Invoke-VisumInstall {
         } elseif ($migration -match 'config migrate --write') {
             Write-Host $migration
             Write-Host ''
-            Write-Host 'Your configuration file uses former names, and Visum refuses it until it is converted. Run:'
+            Write-Host 'Your configuration file uses former names, and Visum refuses it until it is converted. Read the changes above first (an agent shows them to the owner and waits for their yes), then run:'
             Write-Host "  & '$target' config migrate --write"
             return
         }
