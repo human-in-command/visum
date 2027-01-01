@@ -65,7 +65,7 @@ func FusionCheck(garde, absorbe FusionCheckPerson, forceNature bool, tr *Transla
 	}
 	if garde.Nature != absorbe.Nature && !forceNature {
 		refusals = append(refusals, Refusal{
-			Code: "nature_differente", //nolint:misspell // internal code, translated at the boundary
+			Code: "nature_mismatch", //nolint:misspell // internal code, translated at the boundary
 			Reason: tr.T("msg.fusion.different_natures", //nolint:misspell // internal message key
 				StringParam("garde", garde.Nature), StringParam("absorbe", absorbe.Nature)),
 		})

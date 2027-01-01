@@ -260,7 +260,7 @@ func (c *agendaWriteCall) lookupChannel(ctx context.Context) (*store.PreflightCh
 	}
 	if cptID == nil && c.accountCfg != nil {
 		var err error
-		cptID, err = c.native.db.AccountIDBySlug(ctx, c.accountCfg.Slug)
+		cptID, err = channelAccountID(ctx, c.native, c.accountCfg.Slug, c.trial)
 		if err != nil {
 			return nil, err
 		}

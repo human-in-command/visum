@@ -3785,7 +3785,7 @@ writes nothing
 
 options:
   -h, --help             show this help message and exit
-  --message MESSAGE      message id in the database (with a Graph identifier)
+  --message MESSAGE      message id in the database (with a remote identifier)
   --reaction REACTION    emoji or like|heart|laugh|surprised|sad|angry
   --remove               remove reaction or window
   --approval APPROVAL    the owner's approval: where and when they said yes (e.g. "notes <id>",
@@ -4400,7 +4400,7 @@ options:
   --since SINCE          DD/MM (or YYYY-MM-DD): messages and notes since this local day
   --person PERSON        limit to objects linked to this person
   --space SPACE          target or filter space (slug or name)
-  --category CATEGORY    space category (perso|pro|autre)
+  --category CATEGORY    space category (personal|work|other)
   --account ACCOUNT      target or filter account (slug or identifier)
   --tool TOOL            target or filter tool (e.g. outlook, teams, gmail, gcal)
   --with-automated       leave automated messages among the others (newsletters, alerts, notifications, `machine` or `list` people)

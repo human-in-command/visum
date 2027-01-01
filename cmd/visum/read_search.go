@@ -115,7 +115,7 @@ options:
   --since SINCE          %s
   --person PERSON        %s
   --space SPACE          target or filter space (slug or name)
-  --category CATEGORY    space category (perso|pro|autre)
+  --category CATEGORY    space category (personal|work|other)
   --account ACCOUNT      target or filter account (slug or identifier)
   --tool TOOL            target or filter tool (e.g. outlook, teams, gmail, gcal)
   --with-automated       %s

@@ -16,7 +16,7 @@ func styleValidateDecl() commandDecl {
 	return commandDecl{
 		options: []optDecl{
 			approvalOption(true),
-			{flag: "--correct", dest: "corrige", kind: optAppendText, convert: convertPairs, help: "arg.style valider.corrige"}, //nolint:misspell // internal dest name
+			{flag: "--correct", dest: "corrige", kind: optAppendText, convert: correctionKey, help: "arg.style valider.corrige"}, //nolint:misspell // internal dest name
 		},
 		positionals: []posDecl{{name: "id", required: true, help: "arg.style validate.id"}},
 	}
@@ -38,7 +38,13 @@ func styleValidateVerb(native nativeRead, v *leafValues, internal string, wantJS
 	if err := core.CheckStyleValidatable(row.Line, native.rt.tr); err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	hasCorr, values, err := core.StyleApplyCorrections(row.Line, v.all("corrige"), native.rt.tr) //nolint:misspell // internal dest name
+	corrections, renamed := styleCorrectionsStored(v.all("corrige"), native.rt.tr) //nolint:misspell // internal dest name
+	if len(renamed) > 0 {
+		reason := native.rt.tr.T("msg.services_style.invalid_corrections",
+			core.StringParam("erreurs", strings.Join(renamed, native.rt.tr.ListSeparator()))) //nolint:misspell // message parameter name, shared with Python
+		return failCode(native, internal, "usage", reason, wantJSON, stdout, stderr)
+	}
+	hasCorr, values, err := core.StyleApplyCorrections(row.Line, corrections, native.rt.tr)
 	if err != nil {
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}

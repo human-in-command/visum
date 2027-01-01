@@ -123,7 +123,7 @@ Key fields on `exit 3` (full JSON, `brief --today` output, `--about`, `--meeting
   <img src="docs/assets/visum-preflight-flow.png" alt="Your agent asks, the words are sealed with SHA-256, you approve, Visum checks again before sending." width="100%">
 </p>
 
-- **SHA-256 sealing & live re-check**: every outbound write goes through a single-use 20-minute pre-flight (`PF-N`) that seals what leaves; a reply reads the live thread again before sending (`discussion_a_bouge`, `exit 6`), and a group chat its members, where the connector gives them.
+- **SHA-256 sealing & live re-check**: every outbound write goes through a single-use 20-minute pre-flight (`PF-N`) that seals what leaves; a reply reads the live thread again before sending (`conversation_moved`, `exit 6`), and a group chat its members, where the connector gives them.
 - **Hard `exit 3` safety net**: blocks unfilled placeholders or raw `\n` escapes (`content_blocked`) and rejects forbidden attachments (`attachment_forbidden` on `~/.ssh`, `.env`, symlinks, secret-like paths); `visum auto suspend` halts all automated sends immediately.
 - **100% local zero-LLM voice/style-consistency check**: [`tone_check`](internal/core/tone_check.go) uses a local Bayesian model calibrated on your sent messages to flag a draft whose shape does not match your usual voice (not to hide the tool: the marked signature stays the default) — zero cloud call, zero LLM.
 - **Explicit two-tier threat model**: `[approval] verify = none` (default, declarative) guards against mistakes; enable `[approval] verify = notes | bridge` to verify owner consent in code against a compromised agent — see [.github/SECURITY.md](.github/SECURITY.md).

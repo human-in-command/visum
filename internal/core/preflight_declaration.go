@@ -128,7 +128,7 @@ func EvaluatePreflightConfirmation(c PreflightConfirmation, tr *Translator) []Re
 		default:
 		}
 		return []Refusal{{Code: code, Rule: rule, Reason: tr.T("refus.preflight.non_confirmable",
-			StringParam("ref", c.Reference), StringParam("etat", state))}}
+			StringParam("ref", c.Reference), StringParam("etat", tr.Value(state)))}}
 	}
 	blocking := []Refusal{}
 	for _, alert := range c.Alerts {

@@ -216,7 +216,7 @@ main() {
             case "$visum_migrate_out" in
                 *"config migrate --write"*)
                     printf '\n%s\n' "$visum_migrate_out"
-                    printf '\n%s\n' "Your configuration file uses former names, and Visum refuses it until it is converted. Run:"
+                    printf '\n%s\n' "Your configuration file uses former names, and Visum refuses it until it is converted. Read the changes above first (an agent shows them to the owner and waits for their yes), then run:"
                     printf '  %s config migrate --write\n' "$visum_target"
                     return 0
                     ;;

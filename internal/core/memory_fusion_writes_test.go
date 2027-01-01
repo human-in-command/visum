@@ -59,7 +59,7 @@ func TestFusionCheckRefusesAsTheReferenceDoes(t *testing.T) {
 	}
 	machine := FusionCheckPerson{ID: 7, Slug: "bot", Nature: "machine"} //nolint:misspell // stored nature
 	refusals = FusionCheck(human, machine, false, tr)
-	if len(refusals) != 1 || refusals[0].Code != "nature_differente" {
+	if len(refusals) != 1 || refusals[0].Code != "nature_mismatch" {
 		t.Errorf("the different natures: %v", refusals)
 	}
 	if refusals := FusionCheck(human, machine, true, tr); len(refusals) != 0 {
@@ -71,7 +71,7 @@ func TestFusionCheckRefusesAsTheReferenceDoes(t *testing.T) {
 	for _, refusal := range refusals {
 		codes = append(codes, refusal.Code)
 	}
-	if strings.Join(codes, ",") != "titulaire,deja_fusionnee,nature_differente" {
+	if strings.Join(codes, ",") != "titulaire,deja_fusionnee,nature_mismatch" {
 		t.Errorf("the order of the refusals: %v", codes)
 	}
 }

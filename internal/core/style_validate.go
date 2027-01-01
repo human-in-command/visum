@@ -136,8 +136,8 @@ func styleEnumErrors(prop StyleProposal, tr *Translator) []string {
 		if value := styleProposalEnumOf(prop, field); value != nil {
 			if !containsString(StyleEnumValues[field], *value) {
 				out = append(out, tr.T("msg.style.out_of_range",
-					StringParam("champ", field), StringParam("valeur", *value), //nolint:misspell // message parameter names, shared with Python
-					StringParam("attendus", strings.Join(StyleEnumValues[field], "|")))) //nolint:misspell // message parameter names, shared with Python
+					StringParam("champ", FieldWord(field)), StringParam("valeur", *value), //nolint:misspell // message parameter names, shared with Python
+					StringParam("attendus", styleWordList(StyleEnumValues[field])))) //nolint:misspell // message parameter names, shared with Python
 			}
 		}
 	}
@@ -153,7 +153,7 @@ func styleTextErrors(prop StyleProposal, tr *Translator) []string {
 		}
 		if limit, bounded := StyleTextMax[field]; bounded && len([]rune(*value)) > limit {
 			out = append(out, tr.T("msg.style.too_long",
-				StringParam("champ", field), IntParam("n", int64(len([]rune(*value)))), //nolint:misspell // message parameter names, shared with Python
+				StringParam("champ", FieldWord(field)), IntParam("n", int64(len([]rune(*value)))), //nolint:misspell // message parameter names, shared with Python
 				IntParam("max", int64(limit))))
 		}
 	}
@@ -164,8 +164,8 @@ func styleChannelErrors(prop StyleProposal, tr *Translator) []string {
 	var out []string
 	if prop.ChannelType != nil && !containsString(StyleChannelTypes, *prop.ChannelType) {
 		out = append(out, tr.T("msg.style.out_of_range",
-			StringParam("champ", "canal_type"), StringParam("valeur", *prop.ChannelType), //nolint:misspell // message parameter names, shared with Python
-			StringParam("attendus", strings.Join(StyleChannelTypes, "|")))) //nolint:misspell // message parameter names, shared with Python
+			StringParam("champ", FieldWord("canal_type")), StringParam("valeur", *prop.ChannelType), //nolint:misspell // message parameter names, shared with Python
+			StringParam("attendus", styleWordList(StyleChannelTypes)))) //nolint:misspell // message parameter names, shared with Python
 	}
 	if prop.ChannelType != nil && prop.Channel != nil {
 		out = append(out, tr.T("msg.style.channel_and_type"))
@@ -494,4 +494,12 @@ func styleValidationExamples(examples []string, tr *Translator) string {
 		quoted = append(quoted, tr.T("msg.services_style.quoted", StringParam("texte", PreviewText(example, 80)))) //nolint:misspell // message parameter name, shared with Python
 	}
 	return tr.T("msg.services_style.examples", StringParam("exemples", strings.Join(quoted, " / "))) //nolint:misspell // message parameter names, shared with Python
+}
+
+func styleWordList(stored []string) string {
+	words := make([]string, len(stored))
+	for i, word := range stored {
+		words[i] = StateWord(word)
+	}
+	return strings.Join(words, "|")
 }

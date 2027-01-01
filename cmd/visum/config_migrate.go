@@ -110,9 +110,10 @@ func migrateConfig(path, prog0 string, write, wantJSON bool, stdout, stderr io.W
 	}
 	fields := []core.Field{
 		fld("path", core.StringValue(path)),
-		fld("changes", core.ListValue(changes)),
+		fld("change_count", core.IntValue(int64(len(changes)))),
 		fld("written", core.BoolValue(written)),
 		fld("status", core.StringValue(tr.T(status, core.StringParam("prog", tr.Prog)))),
+		fld("changes", core.ListValue(changes)),
 	}
 	if written {
 		fields = append(fields, fld("backup", core.StringValue(backup)))

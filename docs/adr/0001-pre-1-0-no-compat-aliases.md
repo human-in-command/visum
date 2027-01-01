@@ -16,6 +16,8 @@ Before `1.0`, a rename or a removal of a public name ships in **one change** tha
 - Persisted data is changed by a numbered, immutable migration in `internal/store/` (formerly the Python schema module), never by code that reads both the old and the new shape.
 - Error codes are the strictest case: a published code is never renamed (scripts act on `error.code`), and the catalogue holds one public code per meaning. `tests/test_codes_erreur.py` fails if the catalogue, the names table (`assistant/locales/names.json`) or the source gives a code a second name.
 
+> Note (2.0): a published code changes only in a new major version ([ADR 0003](0003-1x-compatibility.md)); 2.0 is one and renames the last French codes.
+
 Not covered by the rule: aliases of *people* (`personne_alias`, which is data the owner manages) and migrations already released (they are immutable).
 
 ## Consequences

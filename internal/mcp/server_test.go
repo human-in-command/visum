@@ -341,7 +341,7 @@ func TestExitThreeGuardrailError(t *testing.T) {
 		InputSchema: []byte(`{}`),
 		Handler: func(context.Context, json.RawMessage) (ToolResult, error) {
 			return ToolResult{}, core.NewRefusals(core.Refusal{
-				Code:   "agenda_evenement_annule",
+				Code:   "agenda_event_cancelled",
 				Reason: "the event is cancelled",
 				Rule:   "agenda_annule",
 			})
@@ -376,7 +376,7 @@ func TestExitThreeGuardrailError(t *testing.T) {
 	if !ok {
 		t.Fatalf("error missing: %v", result)
 	}
-	if errObj["code"] != "agenda_evenement_annule" {
+	if errObj["code"] != "agenda_event_cancelled" {
 		t.Fatalf("code: got %v", errObj["code"])
 	}
 	if errObj["exit"] != float64(core.ExitGuardrail) {
@@ -402,7 +402,7 @@ func TestExitThreeGuardrailError(t *testing.T) {
 	if !ok {
 		t.Fatalf("refusal is not an object: %v", refusals[0])
 	}
-	if ref["code"] != "agenda_evenement_annule" || ref["reason"] != "the event is cancelled" {
+	if ref["code"] != "agenda_event_cancelled" || ref["reason"] != "the event is cancelled" {
 		t.Fatalf("refusal: %v", ref)
 	}
 }

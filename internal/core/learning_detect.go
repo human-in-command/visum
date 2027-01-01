@@ -155,7 +155,7 @@ func learningStyleSignal(person LearningPerson, found learningPersonContext, tr 
 	return LearningSignal{}, false
 }
 
-var learningTechnicalTopicPattern = regexp.MustCompile(`(?i)^\s*agenda\s*:`)
+var learningTechnicalTopicPattern = regexp.MustCompile(`(?i)^\s*(agenda\s*:|calendar:\s*(reply|create|modify|delete|meeting)\s*$)`)
 
 func IsTechnicalTopic(text string) bool {
 	trimmed := strings.TrimSpace(text)

@@ -91,13 +91,17 @@ func mcpCommandDecl() commandDecl {
 	return commandDecl{options: []optDecl{{flag: "--all-tools", dest: "tous_outils", kind: optFlag, help: "arg.mcp.all-tools"}}} //nolint:misspell // internal dest name
 }
 
+type answeredFailure int
+
+func (answeredFailure) Error() string { return "the refusal is already written" }
+
 // the gate is asked as for any command, with the server's key (#800): open mode filters nothing; in protected
 // mode the role filters, and keyRefusal says why a missing or invalid key lists nothing
 func readMCPListing(ctx context.Context, argv []string, prog0, dbPath, presented string,
-	stderr io.Writer) (listing mcpListing, keyRefusal, err error) {
-	rt, _, ok := loadRuntime(prog0, "mcp", argv, false, stderr, stderr)
+	stdout, stderr io.Writer) (listing mcpListing, keyRefusal, err error) {
+	rt, code, ok := loadRuntime(prog0, "mcp", argv, wantsJSON(argv), stdout, stderr)
 	if !ok {
-		return mcpListing{}, nil, errors.New("the configuration could not be read")
+		return mcpListing{}, nil, answeredFailure(code)
 	}
 	resolvedDB, err := resolveDBPath(rt.conf, globalOpts{db: dbPath}, rt.tr)
 	if err != nil {
@@ -164,7 +168,11 @@ func runMCP(argv []string, req request, prog0 string, stdout, stderr io.Writer) 
 	runner := newMCPToolRunner(exe, os.Environ(), dbPath, actor)
 	runner.env = mcpChildEnv(os.Environ(), before.clientKey)
 	listing, keyRefusal, err := readMCPListing(context.Background(), argv, prog0, dbPath,
-		resolvePresentedClientKey(before.clientKey, os.Getenv), stderr)
+		resolvePresentedClientKey(before.clientKey, os.Getenv), stdout, stderr)
+	var answered answeredFailure
+	if errors.As(err, &answered) {
+		return int(answered)
+	}
 	if err != nil {
 		var failure core.Failure
 		if errors.As(err, &failure) {

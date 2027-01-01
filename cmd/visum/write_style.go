@@ -172,8 +172,12 @@ func styleImportRejectsValue(rejects []styleImportReject) core.Value {
 // A database failure is returned, never turned into a reject: the whole import rolls back.
 func styleImportItem(ctx context.Context, c *sql.Conn, native nativeRead, actor string, index int,
 	rawItem map[string]any, vues map[[5]any]bool) (*styleImportEntry, *styleImportReject, error) {
+	rawItem, renamed := styleItemStored(rawItem, native.rt.tr)
 	personRaw, _ := rawItem["personne"] //nolint:misspell // stored field name, shared with Python
 	personValue := jsonValueOf(personRaw)
+	if len(renamed) > 0 {
+		return nil, &styleImportReject{Index: index, Person: personValue, Reasons: renamed}, nil
+	}
 	prop := styleProposalOfItem(rawItem)
 	ok, erreurs := core.ValidateStyleProposal(prop, native.rt.tr)
 	if !ok {

@@ -27,10 +27,9 @@ const (
 // In the list of refusals each blocking alert is `code:alert` under this internal name; the error carries the public code.
 const codeBlockingAlertSubcoded = "preflight_alerte_bloquante" //nolint:misspell // internal name shared with Python
 
-// CodeConversationMoved keeps its original name: a published code is never renamed.
 const (
 	CodePreflightExpired       = "preflight_expired"
-	CodeConversationMoved      = "discussion_a_bouge"
+	CodeConversationMoved      = "conversation_moved"
 	CodeConversationNotReread  = "conversation_not_reread"
 	CodeOwnerWroteConversation = "owner_wrote"
 )
@@ -56,11 +55,11 @@ const (
 const CodeCannotCreateChat = "cannot_create_chat"
 
 const (
-	CodeAgendaEventCancelled   = "agenda_evenement_annule"
-	CodeAgendaOwnerOrganizes   = "agenda_titulaire_organisateur"
-	CodeAgendaEventIsBlock     = "agenda_evenement_bloc"
-	CodeAgendaNotABlock        = "agenda_pas_un_bloc"
-	CodeAgendaDecisionOpposite = "agenda_decision_contraire"
+	CodeAgendaEventCancelled   = "agenda_event_cancelled"
+	CodeAgendaOwnerOrganizes   = "agenda_owner_organizes"
+	CodeAgendaEventIsBlock     = "agenda_event_is_block"
+	CodeAgendaNotABlock        = "agenda_not_a_block"
+	CodeAgendaDecisionOpposite = "agenda_opposite_decision"
 	CodeCalendarChannelMissing = "calendar_channel_missing"
 	CodeAgendaUncertain        = "agenda_uncertain"
 )

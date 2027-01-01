@@ -220,6 +220,8 @@
   "type_discussion": "conversation_type"
  },
  "keys": {
+  "appels_graph_prevus": "planned_calls",
+  "indice": "hint",
   "AVERTISSEMENTS_DESTINATAIRES": "recipient_warnings",
   "a_montrer": "to_show",
   "demande": "requested_name",
