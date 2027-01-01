@@ -178,9 +178,12 @@ func runGroup(argv []string, req request, prog0 string, stdout, stderr io.Writer
 	}
 	decl, known := g.verbs[group.verb]
 	if !known {
-		return writeUsage(argv, stringPointer(g.object),
-			"argument <verb>: invalid choice: '"+group.verb+"'"+
-				" (choose from "+strings.Join(g.order, ", ")+")", stdout, stderr)
+		reason := "argument <verb>: invalid choice: '" + group.verb + "'" +
+			" (choose from " + strings.Join(g.order, ", ") + ")"
+		if hint := unknownVerbHint(g.object, group.verb); hint != "" {
+			return writeUsageWithFix(argv, stringPointer(g.object), reason, hint, stdout, stderr)
+		}
+		return writeUsage(argv, stringPointer(g.object), reason, stdout, stderr)
 	}
 	public := g.object + " " + group.verb
 	tokens := argv[req.index+1:]
