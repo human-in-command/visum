@@ -3,6 +3,7 @@ package main
 import (
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -59,4 +60,32 @@ func styleAllowedWords(field string) []string {
 		return core.StyleChannelTypes
 	}
 	return core.StyleEnumValues[field]
+}
+
+func correctionKey(value string) (string, error) {
+	key, val, found := strings.Cut(value, "=")
+	if !found {
+		return value, nil
+	}
+	internal, err := internalName(pythonStrip(key), pairKeys(), core.CategoryOptions, core.CategoryKeys)
+	if err != nil {
+		return "", err
+	}
+	return internal + "=" + pythonStrip(val), nil
+}
+
+func styleCorrectionsStored(items []string, tr *core.Translator) ([]string, []string) {
+	var out, refusals []string
+	for _, item := range items {
+		key, val, found := strings.Cut(item, "=")
+		if found && slices.Contains(core.StyleProposalFields, key) {
+			stored, refused := styleItemStored(map[string]any{core.FieldWord(key): val}, tr)
+			refusals = append(refusals, refused...)
+			if word, ok := stored[key].(string); ok {
+				item = key + "=" + word
+			}
+		}
+		out = append(out, item)
+	}
+	return out, refusals
 }

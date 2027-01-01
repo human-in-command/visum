@@ -34,3 +34,24 @@ func TestStyleItemStoredRefusesFormerWords(t *testing.T) {
 		t.Errorf("item = %v, refusals = %q", item, refusals)
 	}
 }
+
+func TestStyleCorrectionsStored(t *testing.T) {
+	var items []string
+	for _, raw := range []string{"address_form=informal_address", "length=short", "opening=never"} {
+		item, err := correctionKey(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		items = append(items, item)
+	}
+	stored, refusals := styleCorrectionsStored(items, nil)
+	want := []string{"tutoiement=tu", "longueur=courte", "ouverture=never"} //nolint:misspell // stored words
+	if len(refusals) != 0 || !reflect.DeepEqual(stored, want) {
+		t.Fatalf("corrections = %q, refusals = %q", stored, refusals)
+	}
+	_, refusals = styleCorrectionsStored([]string{"longueur=courte", "tutoiement=tu"}, nil) //nolint:misspell // former words
+	all := strings.Join(refusals, "\n")
+	if len(refusals) != 2 || !strings.Contains(all, `"short"`) || !strings.Contains(all, `"informal_address"`) {
+		t.Errorf("refusals = %q", refusals)
+	}
+}
