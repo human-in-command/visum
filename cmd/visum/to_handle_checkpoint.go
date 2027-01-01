@@ -193,9 +193,9 @@ func weeklyReviewValue(block store.WeeklyReviewBlock, tr *core.Translator) core.
 	signals := make([]core.Value, len(block.Signals))
 	for i, signal := range block.Signals {
 		signals[i] = core.ObjectValue(core.NewOrderedObject(
-			core.Field{Key: "cle", Value: core.StringValue(signal.Key)},       //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "titre", Value: core.StringValue(signal.Title)},   //nolint:misspell // internal key, translated at the boundary
-			core.Field{Key: "raison", Value: core.StringValue(signal.Reason)}, //nolint:misspell // internal key, translated at the boundary
+			core.Field{Key: "cle", Value: core.StringValue(publicSignalKey(signal.Key))}, //nolint:misspell // internal key, translated at the boundary
+			core.Field{Key: "titre", Value: core.StringValue(signal.Title)},              //nolint:misspell // internal key, translated at the boundary
+			core.Field{Key: "raison", Value: core.StringValue(signal.Reason)},            //nolint:misspell // internal key, translated at the boundary
 			core.Field{Key: "action", Value: core.StringValue(tr.AdviseText(signal.Action))},
 		))
 	}

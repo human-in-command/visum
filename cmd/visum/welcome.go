@@ -367,8 +367,8 @@ func welcomeLearningValue(block core.LearningProactiveBlock, short bool, tr *cor
 
 func learningSignalValue(signal core.LearningSignal, tr *core.Translator) core.Value {
 	obj := core.NewOrderedObject(
-		core.Field{Key: "cle", Value: core.StringValue(signal.Key)},        //nolint:misspell // internal key, translated at the boundary
-		core.Field{Key: "famille", Value: core.StringValue(signal.Family)}, //nolint:misspell // internal key, translated at the boundary
+		core.Field{Key: "cle", Value: core.StringValue(publicSignalKey(signal.Key))}, //nolint:misspell // internal key, translated at the boundary
+		core.Field{Key: "famille", Value: core.StringValue(signal.Family)},           //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "score", Value: core.IntValue(int64(signal.Score))},
 		core.Field{Key: "titre", Value: core.StringValue(signal.Title)},   //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "raison", Value: core.StringValue(signal.Reason)}, //nolint:misspell // internal key, translated at the boundary

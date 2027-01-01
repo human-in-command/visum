@@ -173,7 +173,7 @@ func wakeupIncomingDecl() verbDecl {
 		decl: commandDecl{
 			options: []optDecl{approvalOptionAs(false, "arg.reveil entrants.parole")},
 			positionals: []posDecl{{name: "{enable,disable,state}", required: true,
-				choices: core.IncomingWakeupActions, property: "action", help: "arg.action"}},
+				choices: core.IncomingWakeupActions, property: "action", help: "arg.reveil entrants.action"}},
 		},
 		native: wakeupIncomingVerb,
 	}

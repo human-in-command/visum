@@ -177,12 +177,12 @@ func linkSearchDecl() commandDecl {
 
 func linkSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON bool,
 	stdout, stderr io.Writer) int {
-	system := v.pos(0)
 	value := v.pos(1)
 	known := core.KnownLinkSystems(core.IntegratedConnectors)
-	if !core.IsKnownLinkSystem(system, known) {
+	system, found := choiceInternal(known, v.pos(0))
+	if !found {
 		reason := native.rt.tr.T("msg.services_memoire.unknown_system", //nolint:misspell // internal message key
-			core.StringParam("systeme", system), core.StringParam("attendus", strings.Join(known, "|"))) //nolint:misspell // internal param names
+			core.StringParam("systeme", v.pos(0)), core.StringParam("attendus", linkSystemList(known))) //nolint:misspell // internal param names
 		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
 	}
 	result, err := native.db.LinkSearch(context.Background(), system, value, core.IntegratedConnectors,
@@ -195,9 +195,9 @@ func linkSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
 	data := objectOf(
-		fld("systeme", core.StringValue(result.System)),           //nolint:misspell // internal key, translated at the boundary
-		fld("valeur", core.StringValue(result.Value)),             //nolint:misspell // internal key, translated at the boundary
-		fld("liens", core.ListValue(linkHitValues(result.Links))), //nolint:misspell // internal key, translated at the boundary
+		fld("systeme", core.StringValue(choiceEnglish(result.System))), //nolint:misspell // internal key, translated at the boundary
+		fld("valeur", core.StringValue(result.Value)),                  //nolint:misspell // internal key, translated at the boundary
+		fld("liens", core.ListValue(linkHitValues(result.Links))),      //nolint:misspell // internal key, translated at the boundary
 	)
 	// a complement block stands as soon as it applies, even empty: an absent block is not an empty one
 	if result.Messages != nil {

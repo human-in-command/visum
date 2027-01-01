@@ -203,11 +203,11 @@ func caseLinkVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 		}
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
-	system := v.pos(1)
 	known := core.KnownLinkSystems(core.IntegratedConnectors)
-	if !core.IsKnownLinkSystem(system, known) {
+	system, found := choiceInternal(known, v.pos(1))
+	if !found {
 		reason := native.rt.tr.T("msg.services_memoire.unknown_system", //nolint:misspell // internal message key
-			core.StringParam("systeme", system), core.StringParam("attendus", strings.Join(known, "|"))) //nolint:misspell // internal param names
+			core.StringParam("systeme", v.pos(1)), core.StringParam("attendus", linkSystemList(known))) //nolint:misspell // internal param names
 		return failUsage(native, internal, reason, wantJSON, stdout, stderr)
 	}
 	linkType := core.LinkTypeDefault(system, v.text("type"), core.IntegratedConnectors)
@@ -218,7 +218,7 @@ func caseLinkVerb(native nativeRead, v *leafValues, internal string, wantJSON bo
 	fields := []core.Field{
 		fld("dossier", core.IntValue(caseInfo.ID)),
 		fld("lien", core.IntValue(lienID)),
-		fld("systeme", core.StringValue(system)), //nolint:misspell // internal key, translated at the boundary
+		fld("systeme", core.StringValue(choiceEnglish(system))), //nolint:misspell // internal key, translated at the boundary
 		fld("valeur", core.StringValue(v.pos(2))),
 	}
 	return succeed(native, internal, objectOf(fields...), nil, wantJSON, stdout, stderr)
@@ -257,7 +257,7 @@ func caseUnlinkVerb(native nativeRead, v *leafValues, internal string, wantJSON 
 	fields := []core.Field{
 		fld("dossier", core.IntValue(link.ObjectID)),
 		fld("lien", core.IntValue(link.ID)),
-		fld("systeme", core.StringValue(link.System)), //nolint:misspell // internal key, translated at the boundary
+		fld("systeme", core.StringValue(choiceEnglish(link.System))), //nolint:misspell // internal key, translated at the boundary
 		fld("type", core.StringValue(link.LinkType)),
 		fld("valeur", core.StringValue(link.Value)),
 		fld("retire", core.BoolValue(true)), //nolint:misspell // internal key, translated at the boundary
@@ -326,4 +326,12 @@ func waitingOwnerDays(native nativeRead) int {
 		return days
 	}
 	return core.DefaultWaitingOwnerDays
+}
+
+func linkSystemList(known []string) string {
+	names := make([]string, len(known))
+	for i, internal := range known {
+		names[i] = choiceEnglish(internal)
+	}
+	return strings.Join(names, "|")
 }

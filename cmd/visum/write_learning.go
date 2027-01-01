@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"math"
-	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -46,11 +45,15 @@ func learningMarkDoneDecl() commandDecl {
 }
 
 func learningRequireKey(native nativeRead, raw, internal string, wantJSON bool, stdout, stderr io.Writer) (string, string, int, bool) {
-	key, family, ok := core.ValidateLearningSignalKey(pythonStrip(raw))
+	stored, err := internalSignalKey(pythonStrip(raw))
+	if err != nil {
+		return "", "", failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), false
+	}
+	key, family, ok := core.ValidateLearningSignalKey(stored)
 	if !ok {
 		reason := native.rt.tr.T("msg.services_apprentissage.invalid_signal_key", //nolint:misspell // internal message key
-			core.StringParam("cle", raw), //nolint:misspell // locale parameter name
-			core.StringParam("familles", strings.Join(core.LearningFamilies, ", "))) //nolint:misspell // locale parameter name
+			core.StringParam("cle", raw),                     //nolint:misspell // locale parameter name
+			core.StringParam("familles", publicFamilyList())) //nolint:misspell // locale parameter name
 		return "", "", failUsage(native, internal, reason, wantJSON, stdout, stderr), false
 	}
 	return key, family, 0, true
@@ -68,7 +71,7 @@ func learningIgnoreVerb(native nativeRead, v *leafValues, internal string, wantJ
 	}
 	data := objectOf(
 		fld("id", core.IntValue(id)),
-		fld("cle", core.StringValue(key)),                        //nolint:misspell // internal key, translated at the boundary
+		fld("cle", core.StringValue(publicSignalKey(key))),       //nolint:misspell // internal key, translated at the boundary
 		fld("famille", core.StringValue(family)),                 //nolint:misspell // internal key, translated at the boundary
 		fld("etat", core.StringValue(core.LearningStateIgnored)), //nolint:misspell // internal key, translated at the boundary
 		fld("raison", nullableTextValue(reason)),                 //nolint:misspell // internal key, translated at the boundary
@@ -106,7 +109,7 @@ func learningPostponeVerb(native nativeRead, v *leafValues, internal string, wan
 	}
 	data := objectOf(
 		fld("id", core.IntValue(id)),
-		fld("cle", core.StringValue(key)),                          //nolint:misspell // internal key, translated at the boundary
+		fld("cle", core.StringValue(publicSignalKey(key))),         //nolint:misspell // internal key, translated at the boundary
 		fld("famille", core.StringValue(family)),                   //nolint:misspell // internal key, translated at the boundary
 		fld("etat", core.StringValue(core.LearningStatePostponed)), //nolint:misspell // internal key, translated at the boundary
 		fld("jours", core.IntValue(days)),                          //nolint:misspell // internal key, translated at the boundary
@@ -117,18 +120,22 @@ func learningPostponeVerb(native nativeRead, v *leafValues, internal string, wan
 }
 
 func learningResetVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
-	key := pythonStrip(v.pos(0))
+	typed := pythonStrip(v.pos(0))
+	key, err := internalSignalKey(typed)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
 	res, err := native.db.LearningReset(context.Background(), key, v.globals.actor)
 	if err != nil {
 		if errors.Is(err, store.ErrLearningTrackingNotFound) {
 			reason := native.rt.tr.T("msg.services_apprentissage.no_tracking_for_key", //nolint:misspell // internal message key
-				core.StringParam("cle", key)) //nolint:misspell // locale parameter name
+				core.StringParam("cle", typed)) //nolint:misspell // locale parameter name
 			return failUsage(native, internal, reason, wantJSON, stdout, stderr)
 		}
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
 	data := objectOf(
-		fld("cle", core.StringValue(res.Key)),                      //nolint:misspell // internal key, translated at the boundary
+		fld("cle", core.StringValue(publicSignalKey(res.Key))),     //nolint:misspell // internal key, translated at the boundary
 		fld("etat_precedent", core.StringValue(res.PreviousState)), //nolint:misspell // internal key, translated at the boundary
 		fld("reinitialise", core.BoolValue(res.Reset)),             //nolint:misspell // internal key, translated at the boundary
 	)
@@ -178,7 +185,7 @@ func learningMarkDoneVerb(native nativeRead, v *leafValues, internal string, wan
 	}
 	cooldownValues := make([]core.Value, len(inCooldown))
 	for i, key := range inCooldown {
-		cooldownValues[i] = core.StringValue(key)
+		cooldownValues[i] = core.StringValue(publicSignalKey(key))
 	}
 	untilVal := core.NullValue()
 	note := native.rt.tr.T("msg.services_apprentissage.reset") //nolint:misspell // internal message key

@@ -387,7 +387,7 @@ func caseProfileValue(profile store.CaseProfile) core.Value {
 	for i, link := range profile.Links {
 		links[i] = objectOf(
 			fld("id", core.IntValue(link.ID)),
-			fld("systeme", core.StringValue(link.System)), //nolint:misspell // internal key, translated at the boundary
+			fld("systeme", core.StringValue(choiceEnglish(link.System))), //nolint:misspell // internal key, translated at the boundary
 			fld("type", core.StringValue(link.Type)),
 			fld("valeur", core.StringValue(link.Value)),     //nolint:misspell // internal key, translated at the boundary
 			fld("libelle", nullableTextValue(link.Caption)), //nolint:misspell // internal key, translated at the boundary
