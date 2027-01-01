@@ -106,10 +106,8 @@ func (d *DB) CompleteAgendaSend(ctx context.Context, in AgendaCompletion) (*core
 			status, in.Now, created, in.SendID); err != nil {
 			return err
 		}
-		if in.Simulated == "" {
-			if err := d.followCalendarWriteOnConn(ctx, c, in); err != nil {
-				return err
-			}
+		if err := d.followCalendarWriteOnConn(ctx, c, in); err != nil {
+			return err
 		}
 		var err error
 		owed, err = attachSendQualificationsOnConn(ctx, c, in.PreflightID, in.SendID, in.Now, in.Translator)
@@ -123,10 +121,7 @@ func (d *DB) CompleteAgendaSend(ctx context.Context, in AgendaCompletion) (*core
 
 // The `agenda/ecrit:<ref>` cursor tells the collection that the change it will see is ours.
 func (d *DB) followCalendarWriteOnConn(ctx context.Context, c *sql.Conn, in AgendaCompletion) error {
-	ref := in.CreatedRef
-	if ref == "" {
-		ref = in.TargetRef
-	}
+	ref := cmp.Or(in.CreatedRef, in.TargetRef, in.Simulated)
 	if ref != "" {
 		if err := setCursorOnConn(ctx, c, "agenda", "ecrit:"+ref, in.Now, 0, in.Now); err != nil {
 			return err

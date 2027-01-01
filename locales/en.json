@@ -2027,7 +2027,7 @@
   "msg.demo.recorded_not_sent": "trial database: recorded as sent, nothing left this machine",
   "msg.demo.recorded_draft": "trial database: recorded as a draft, nothing left this machine",
   "msg.demo.no_calendar": "the trial database reaches no real calendar account: leave --account and --connector out, and the write is simulated",
-  "msg.demo.calendar_unchanged": "trial database: the stored events are left as they are",
+  "msg.demo.calendar_updated": "trial database: the local calendar is updated, nothing left this machine",
   "msg.demo.sealed_sender": "nothing arrived: {nom} is sealed, and the collection keeps no message from a sealed person",
   "msg.demo.db_option": "demo does not accept --db; use --dir to choose the trial database folder",
   "msg.demo.receive_account": "--receive takes one of: {comptes}",

@@ -2027,7 +2027,7 @@
   "msg.demo.recorded_not_sent": "base d'essai : noté comme envoyé, rien n'est sorti de cette machine",
   "msg.demo.recorded_draft": "base d'essai : noté comme brouillon, rien n'est sorti de cette machine",
   "msg.demo.no_calendar": "la base d'essai n'atteint aucun vrai compte d'agenda : sans --account ni --connector, l'écriture est simulée",
-  "msg.demo.calendar_unchanged": "base d'essai : les événements en base restent tels quels",
+  "msg.demo.calendar_updated": "base d'essai : l'agenda local est mis à jour, rien n'est sorti de cette machine",
   "msg.demo.sealed_sender": "rien n'est arrivé : {nom} est sous scellé, et la collecte ne garde aucun message d'une personne scellée",
   "msg.demo.db_option": "demo n’accepte pas --db ; utiliser --dir pour choisir le dossier de la base d’essai",
   "msg.demo.receive_account": "--receive attend l'un de : {comptes}",
