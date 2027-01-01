@@ -13,7 +13,7 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
   - Earlier backups (including the one `--apply` takes) and your provider keep their copies.
   - Recorded attachment files are deleted by `--apply`; only files downloaded before migration 46 stay untracked on disk ([#700](https://github.com/human-in-command/visum/issues/700)).
   - Quotes of a sealed person inside other people's messages stay, as they are those people's text.
-  - Text the owner wrote stays visible: standing rules, mandates and mode rules (whose titles and targets may name the person), and style notes about other people that mention them by name; nothing leaves for a sealed person without your approval, and nothing at all under a full seal.
+  - Text the owner wrote stays visible: standing rules, mandates and mode rules (whose titles and targets may name the person), style notes about other people that mention them by name, and the words of an approval; nothing leaves for a sealed person without your approval, and nothing at all under a full seal.
   - A case shared with other people stays visible, with its title and states; only a case that exists solely for sealed people is hidden and purged.
   - Proposal statistics grouped by channel or person (`candidates`, mandate suggestions) hide a group only when its channel or person is sealed.
   - Send rows are kept (detached, without text) for the audit counts.

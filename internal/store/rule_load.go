@@ -37,6 +37,7 @@ const ruleTargetsQuery = `SELECT t.*, p.nom AS n_personne, g.nom AS n_groupe, s.
 type loadedRule struct {
 	rule             core.StoredRule
 	approvalID       int64
+	approvalKindOnly bool
 	approvalSource   string
 	approvalThread   *int64
 	approvalMessage  *int64
@@ -56,6 +57,10 @@ func loadRulesOnConn(ctx context.Context, c *sql.Conn) ([]loadedRule, error) {
 	if err != nil {
 		return nil, err
 	}
+	cut, err := reachOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
 	loaded := make([]loadedRule, 0, len(rows))
 	byID := map[int64]int{}
 	for _, row := range rows {
@@ -63,6 +68,7 @@ func loadRulesOnConn(ctx context.Context, c *sql.Conn) ([]loadedRule, error) {
 		if err != nil {
 			return nil, err
 		}
+		entry.approvalKindOnly = cut
 		byID[entry.rule.ID] = len(loaded)
 		loaded = append(loaded, entry)
 	}
@@ -219,6 +225,9 @@ func ruleApprovalLabel(entry loadedRule, tr *core.Translator) *string {
 			message = *entry.approvalMessage
 		}
 		label = fmt.Sprintf("%s %d msg %d", word, thread, message)
+	}
+	if entry.approvalKindOnly {
+		label = core.ApprovalKind(label)
 	}
 	if entry.approvalStatus != "verifiee" && entry.approvalSource != "declaree" {
 		label += " (" + tr.T("accueil.parole_non_verifiee") + ")"

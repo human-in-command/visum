@@ -80,6 +80,10 @@ func (d *DB) StyleShow(ctx context.Context, id int64, tr *core.Translator) (Styl
 					StatedAt: textPtr(approval, "dite_le"), CheckStatus: textPtr(approval, "statut_verif"),
 					Source: textPtr(approval, "source"), Citation: textPtr(approval, "citation"),
 				}
+				if d.reach != nil {
+					result.Approval = &StyleApprovalLine{ID: result.Approval.ID, CheckStatus: result.Approval.CheckStatus,
+						Source: result.Approval.Source}
+				}
 			}
 		}
 		historyRows, err := rowMap(ctx, c,

@@ -17,6 +17,7 @@ import (
 type reactDelivery struct {
 	traceID  *int64
 	approval string
+	shown    string
 	sendID   int64
 }
 
@@ -28,7 +29,7 @@ func (r *reactRun) deliver(ctx context.Context, conn core.ConnectorRead, facts r
 		return r.fail(err)
 	}
 	d := &reactDelivery{}
-	if d.traceID, d.approval, err = r.approvalTrace(ctx, facts, voieAuto); err != nil {
+	if d.traceID, d.approval, d.shown, err = r.approvalTrace(ctx, facts, voieAuto); err != nil {
 		return r.failStore(err)
 	}
 	if d.sendID, err = r.native.db.ReserveReaction(ctx, r.reservation(facts, voieAuto, d.traceID)); err != nil {
@@ -55,8 +56,9 @@ func (r *reactRun) authorizeReact(facts reactFacts) (core.WriteAuthorization, er
 }
 
 // nil when no approval row stands behind the id: the reaction then names none.
-func (r *reactRun) approvalTrace(ctx context.Context, facts reactFacts, voieAuto bool) (*int64, string, error) {
-	id := r.approvalID
+func (r *reactRun) approvalTrace(ctx context.Context, facts reactFacts,
+	voieAuto bool) (id *int64, text, shown string, err error) {
+	id = r.approvalID
 	if id == nil && facts.mandate != nil {
 		id = facts.mandate.ApprovalID
 	}
@@ -64,7 +66,7 @@ func (r *reactRun) approvalTrace(ctx context.Context, facts reactFacts, voieAuto
 	if id != nil {
 		record, found, err := r.native.db.ApprovalByID(ctx, *id)
 		if err != nil {
-			return nil, "", err
+			return nil, "", "", err
 		}
 		if found {
 			label = core.ApprovalLabel(record.Row(), r.native.rt.tr)
@@ -79,7 +81,8 @@ func (r *reactRun) approvalTrace(ctx context.Context, facts reactFacts, voieAuto
 	if facts.preflight != nil {
 		preflightID = facts.preflight.Facts.ID
 	}
-	return id, core.SendApprovalReference(label, voieAuto, mandateID, preflightID), nil
+	text = core.SendApprovalReference(label, voieAuto, mandateID, preflightID)
+	return id, text, shownApproval(r.native, text, label), nil
 }
 
 func (r *reactRun) reservation(facts reactFacts, voieAuto bool, traceID *int64) store.ReactionReservation {
@@ -144,7 +147,7 @@ func (r *reactRun) completeReact(ctx context.Context, facts reactFacts, d *react
 	if deferred != nil {
 		r.warnings = append(r.warnings, deferred.Reminder)
 	}
-	done := core.ReactDone{SendID: d.sendID, Status: receipt.Status, Approval: d.approval, Journal: journal,
+	done := core.ReactDone{SendID: d.sendID, Status: receipt.Status, Approval: d.shown, Journal: journal,
 		Deferred: deferred}
 	fields := r.summaryFields(facts.mode, facts.reaction, facts.remove, nil, moved, voieAuto)
 	fields = demoSimulatedFields(r.activeSystem, append(fields, core.ReactDoneFields(done)...))

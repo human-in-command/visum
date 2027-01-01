@@ -27,6 +27,7 @@ type mailDelivery struct {
 	writer     core.ConnectorMailWrite
 	approvalID *int64
 	approval   string
+	shown      string
 }
 
 func (d *mailDelivery) messageID() *int64 {
@@ -75,6 +76,11 @@ func (r *mailWriteRun) traceApprovals(ctx context.Context, d *mailDelivery) erro
 		}
 	}
 	d.approval = core.TraceApprovals(rows, r.native.rt.tr) + " ; " + core.PreflightReference(d.summary.pf.Sealed.ID)
+	labels := make([]string, len(rows))
+	for i, row := range rows {
+		labels[i] = core.ApprovalLabel(*row, r.native.rt.tr)
+	}
+	d.shown = shownApproval(r.native, d.approval, labels...)
 	return nil
 }
 
@@ -143,7 +149,7 @@ func (r *mailWriteRun) deliverDraft(ctx context.Context, d *mailDelivery) int {
 	if err := r.native.db.NoteMailDraft(ctx, preflightID, receipt.DraftRef, by); err != nil {
 		return r.fail(core.MailDraftNotRecorded(preflightID, receipt.DraftRef, err, r.native.rt.tr))
 	}
-	value := core.MailDraftValue(renderMailDryRun(r.native, d.summary), receipt.DraftRef, d.approval, receipt.Verified,
+	value := core.MailDraftValue(renderMailDryRun(r.native, d.summary), receipt.DraftRef, d.shown, receipt.Verified,
 		r.native.rt.tr)
 	return succeed(r.native, r.internal, demoSimulatedAnswer(d.plan.provider, value), r.warnings, r.wantJSON,
 		r.stdout, r.stderr)
@@ -231,7 +237,7 @@ func (r *mailWriteRun) completeMail(ctx context.Context, d *mailDelivery, sendID
 		r.warnings = append(r.warnings, done.Deferred.Reminder)
 	}
 	commitment := sendCommitment(ctx, r.native, sendID, &r.warnings)
-	answer := core.MailDone{SendID: sendID, Status: receipt.Status, Approval: d.approval, MessageID: d.messageID(),
+	answer := core.MailDone{SendID: sendID, Status: receipt.Status, Approval: d.shown, MessageID: d.messageID(),
 		Journal: journal, Verified: receipt.Verified, Refused: receipt.RefusedRecipients, Commitment: commitment,
 		ClosedIDs: done.ClosedIDs, Deferred: done.Deferred}
 	if d.plan.msg != nil {

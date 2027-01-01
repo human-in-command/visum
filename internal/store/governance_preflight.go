@@ -170,7 +170,7 @@ func (d *DB) PreflightShow(ctx context.Context, reference string, opts Preflight
 			for _, rule := range rules {
 				seenRules[mustInt(rule, "id")] = true
 			}
-			rendered = core.SeenContextRules(rendered, func(id int64) bool { return seenRules[id] })
+			rendered = core.ContextApprovalKind(core.SeenContextRules(rendered, func(id int64) bool { return seenRules[id] }))
 		}
 		result = PreflightShowResult{
 			PreflightSummary: core.SummarizePreflight(rec, now, opts.Location),

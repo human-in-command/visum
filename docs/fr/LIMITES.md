@@ -13,7 +13,7 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
   - Les sauvegardes antérieures (y compris celle que `--apply` prend) et votre fournisseur gardent leurs copies.
   - Les fichiers de pièces jointes enregistrés sont supprimés par `--apply` ; seuls ceux téléchargés avant la migration 46 restent non suivis sur le disque ([#700](https://github.com/human-in-command/visum/issues/700)).
   - Les citations d'une personne scellée dans les messages d'autres personnes restent, car c'est le texte de ces personnes.
-  - Le texte écrit par le titulaire reste visible : règles permanentes, mandats et règles de mode (dont les titres et cibles peuvent nommer la personne), et notes de style sur d'autres personnes qui la mentionnent par son nom ; rien ne part vers une personne scellée sans votre accord, et rien du tout avec un sceau complet.
+  - Le texte écrit par le titulaire reste visible : règles permanentes, mandats et règles de mode (dont les titres et cibles peuvent nommer la personne), notes de style sur d'autres personnes qui la mentionnent par son nom, et texte d'un accord ; rien ne part vers une personne scellée sans votre accord, et rien du tout avec un sceau complet.
   - Un dossier partagé avec d'autres personnes reste visible, avec son titre et ses états ; seul un dossier qui n'existe que pour des personnes scellées est masqué et purgé.
   - Les statistiques de propositions groupées par canal ou personne (`candidates`, suggestions de mandat) ne masquent un groupe que lorsque son canal ou sa personne est scellé.
   - Les lignes d'envoi sont conservées (détachées, sans texte) pour les compteurs d'audit.

@@ -74,14 +74,22 @@ func (d *DB) shownNatureOf(ctx context.Context, personID int64, nature string) (
 	return nature, nil
 }
 
-// For a read with no DB at hand: elements are cut on the connection of a key with a reach, and no other.
-func shownCategoryOnConn(ctx context.Context, c *sql.Conn) (string, error) {
+func reachOnConn(ctx context.Context, c *sql.Conn) (bool, error) {
 	var cut int
 	if err := c.QueryRowContext(ctx, "SELECT COUNT(*) FROM temp.sqlite_master WHERE name=?", reachElementTable).
 		Scan(&cut); err != nil {
-		return "", fmt.Errorf("read whether the cards are cut: %w", err)
+		return false, fmt.Errorf("read whether the cards are cut: %w", err)
 	}
-	if cut == 0 {
+	return cut != 0, nil
+}
+
+// For a read with no DB at hand: elements are cut on the connection of a key with a reach, and no other.
+func shownCategoryOnConn(ctx context.Context, c *sql.Conn) (string, error) {
+	cut, err := reachOnConn(ctx, c)
+	if err != nil {
+		return "", err
+	}
+	if !cut {
 		return "categorie", nil
 	}
 	return "CASE WHEN id IN " + shownElementIDs(elementCardTypes) + " THEN categorie END", nil

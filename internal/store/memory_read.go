@@ -286,6 +286,13 @@ func approvalLabel(ctx context.Context, c *sql.Conn, approvalID int64) (*string,
 		msg, _ := mapInt(row, "canal_msg")
 		label = fmt.Sprintf("thread %d msg %d", fil, msg)
 	}
+	cut, err := reachOnConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	if cut {
+		label = core.ApprovalKind(label)
+	}
 	return &label, nil
 }
 

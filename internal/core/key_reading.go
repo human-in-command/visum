@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 var citedMandate = regexp.MustCompile(`(?i)\b(mandate?|mandat) #(\d+)`)
@@ -31,6 +32,56 @@ func WithoutUnseenMandateNumbers(text string, sees func(int64) bool) string {
 		}
 		return match[1]
 	})
+}
+
+func ApprovalKind(label string) string {
+	kind, _, _ := strings.Cut(label, " ")
+	switch kind = strings.TrimSuffix(kind, ":"); kind {
+	case "thread", "fil":
+		return ApprovalSourceBridge
+	case "déclarée":
+		return "declared"
+	}
+	return kind
+}
+
+func ApprovalKinds(text string, labels ...string) string {
+	for _, label := range labels {
+		if label != "" {
+			text = strings.Replace(text, label, ApprovalKind(label), 1)
+		}
+	}
+	return text
+}
+
+func ContextApprovalKind(raw json.RawMessage) json.RawMessage {
+	if len(raw) == 0 {
+		return raw
+	}
+	value, err := decodeValue(raw)
+	if err != nil || value.Kind != ValueObject {
+		return nil
+	}
+	mode, _ := value.Object.Get("mode")
+	if mode.Kind != ValueObject {
+		return raw
+	}
+	mandate, _ := mode.Object.Get("mandat") //nolint:misspell // stored key shared with Python
+	if mandate.Kind != ValueObject {
+		return raw
+	}
+	approval, _ := mandate.Object.Get("parole") //nolint:misspell // stored key shared with Python
+	if approval.Kind != ValueString {
+		return raw
+	}
+	mandate.Object.Set("parole", StringValue(ApprovalKind(approval.Text))) //nolint:misspell // stored key shared with Python
+	mode.Object.Set("mandat", mandate)                                     //nolint:misspell // stored key shared with Python
+	value.Object.Set("mode", mode)
+	out, err := PythonJSON(value)
+	if err != nil {
+		return nil
+	}
+	return json.RawMessage(out)
 }
 
 // A context that cannot be cut of the unseen mandates is never returned.

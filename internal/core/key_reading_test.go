@@ -68,3 +68,47 @@ func TestSeenPreflightContextOfAnUnreadableTextAnswersNothing(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+func TestApprovalKind(t *testing.T) {
+	for label, want := range map[string]string{
+		"declared: call, 31/12": "declared", "déclarée : appel": "declared", "declared: ": "declared",
+		"notes 42": "notes", "thread 12 msg 7": "bridge", "fil 12 msg 7": "bridge",
+	} {
+		if got := ApprovalKind(label); got != want {
+			t.Errorf("ApprovalKind(%q) = %q, want %q", label, got, want)
+		}
+	}
+}
+
+func TestApprovalKinds(t *testing.T) {
+	cases := []struct {
+		text   string
+		labels []string
+		want   string
+	}{
+		{"mandat 3 (declared: call) ; PF-4", []string{"declared: call"}, "mandat 3 (declared) ; PF-4"},
+		{"notes 12 + notes 1 ; PF-4", []string{"notes 12", "notes 1"}, "notes + notes ; PF-4"},
+		{"- ; PF-4", []string{""}, "- ; PF-4"},
+	}
+	for _, c := range cases {
+		if got := ApprovalKinds(c.text, c.labels...); got != c.want {
+			t.Errorf("ApprovalKinds(%q) = %q, want %q", c.text, got, c.want)
+		}
+	}
+}
+
+func TestContextApprovalKind(t *testing.T) {
+	declared := strings.Replace(storedContext, `"said"`, `"declared: said"`, 1)
+	got := string(ContextApprovalKind(json.RawMessage(declared)))
+	if strings.Contains(got, "said") || !strings.Contains(got, `"parole": "declared"`) || !strings.Contains(got, "Alpha") {
+		t.Errorf("got %s", got)
+	}
+	for _, same := range []string{``, `{"alertes":[]}`, `{"mode":{"mandat":null}}`} {
+		if got := string(ContextApprovalKind(json.RawMessage(same))); got != same {
+			t.Errorf("got %s, want %s", got, same)
+		}
+	}
+	if got := ContextApprovalKind(json.RawMessage(`[`)); got != nil {
+		t.Errorf("an unreadable context answers %s", got)
+	}
+}

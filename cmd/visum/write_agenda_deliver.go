@@ -16,6 +16,7 @@ type agendaDelivery struct {
 	flow     core.CalendarWriteFlow
 	summary  core.OrderedObject
 	approval string
+	shown    string
 	sendID   int64
 }
 
@@ -30,11 +31,11 @@ func (c *agendaWriteCall) deliver(ctx context.Context, flow core.CalendarWriteFl
 		return c.fail(err)
 	}
 	d := &agendaDelivery{flow: flow, summary: summary}
-	approvalID, approval, err := c.calendarApprovalTrace(ctx, flow)
+	approvalID, approval, shown, err := c.calendarApprovalTrace(ctx, flow)
 	if err != nil {
 		return c.fail(err)
 	}
-	d.approval = approval
+	d.approval, d.shown = approval, shown
 	if d.sendID, err = c.native.db.ReserveAgendaSend(ctx, c.agendaReservation(flow, approvalID)); err != nil {
 		return c.fail(err)
 	}
@@ -81,8 +82,7 @@ func (c *agendaWriteCall) authorizeCalendarWrite(sealed *core.SealedPreflight) (
 }
 
 func (c *agendaWriteCall) calendarApprovalTrace(ctx context.Context,
-	flow core.CalendarWriteFlow) (*int64, string, error) {
-	var id *int64
+	flow core.CalendarWriteFlow) (id *int64, text, shown string, err error) {
 	if c.approvalID != 0 {
 		id = &c.approvalID
 	} else if flow.Action.Mandate != nil {
@@ -92,7 +92,7 @@ func (c *agendaWriteCall) calendarApprovalTrace(ctx context.Context,
 	if id != nil {
 		record, found, err := c.native.db.ApprovalByID(ctx, *id)
 		if err != nil {
-			return nil, "", err
+			return nil, "", "", err
 		}
 		if found {
 			label = core.ApprovalLabel(record.Row(), c.native.rt.tr)
@@ -104,7 +104,8 @@ func (c *agendaWriteCall) calendarApprovalTrace(ctx context.Context,
 	if flow.Action.Mode.MandateID != nil {
 		mandateID = *flow.Action.Mode.MandateID
 	}
-	return id, core.SendApprovalReference(label, c.autoWay(flow), mandateID, flow.Preflight.ID), nil
+	text = core.SendApprovalReference(label, c.autoWay(flow), mandateID, flow.Preflight.ID)
+	return id, text, shownApproval(c.native, text, label), nil
 }
 
 func (c *agendaWriteCall) autoWay(flow core.CalendarWriteFlow) bool {
@@ -156,7 +157,7 @@ func (c *agendaWriteCall) journal(kind, approval string) string {
 func (c *agendaWriteCall) completeCalendarWrite(ctx context.Context, d *agendaDelivery,
 	receipt core.CalendarReceipt) int {
 	tr := c.native.rt.tr
-	done := core.CalendarDone{Operation: c.op, SendID: d.sendID, Status: receipt.Status, Approval: d.approval,
+	done := core.CalendarDone{Operation: c.op, SendID: d.sendID, Status: receipt.Status, Approval: d.shown,
 		Journal: c.journal(core.CalendarJournalKind(c.op), d.approval), MeetingLink: receipt.MeetingLink}
 	if c.op == core.CalendarCreate || c.op == core.CalendarMeeting {
 		done.CreatedRef = receipt.EventRef

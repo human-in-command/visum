@@ -18,6 +18,7 @@ import (
 type sendDelivery struct {
 	approvalID *int64
 	approval   string
+	shown      string
 	kind       string
 	target     string
 	reserved   store.SendReserved
@@ -47,7 +48,7 @@ func (r *sendRun) deliver(ctx context.Context, c *sendCheck) int {
 	}
 	d := &sendDelivery{kind: demoJournalKind(r.source.Provider,
 		core.SendJournalKind(r.source.Provider, c.target, c.groupFree))}
-	if d.approvalID, d.approval, err = r.approvalTrace(ctx, c); err != nil {
+	if d.approvalID, d.approval, d.shown, err = r.approvalTrace(ctx, c); err != nil {
 		return r.failUsage(err.Error())
 	}
 	d.target = core.SendJournalTarget(c.target, r.channelName())
@@ -100,8 +101,8 @@ func (r *sendRun) authorize(c *sendCheck) (core.WriteAuthorization, error) {
 }
 
 // The owner's approval, or else the one behind the mandate.
-func (r *sendRun) approvalTrace(ctx context.Context, c *sendCheck) (*int64, string, error) {
-	id := intField(r.target.Approval, "id")
+func (r *sendRun) approvalTrace(ctx context.Context, c *sendCheck) (id *int64, text, shown string, err error) {
+	id = intField(r.target.Approval, "id")
 	if id == nil && c.facts.Mandate != nil {
 		id = c.facts.Mandate.ApprovalID
 	}
@@ -109,7 +110,7 @@ func (r *sendRun) approvalTrace(ctx context.Context, c *sendCheck) (*int64, stri
 	if id != nil {
 		record, found, err := r.native.db.ApprovalByID(ctx, *id)
 		if err != nil {
-			return nil, "", err
+			return nil, "", "", err
 		}
 		if found {
 			label = core.ApprovalLabel(record.Row(), r.native.rt.tr)
@@ -121,7 +122,15 @@ func (r *sendRun) approvalTrace(ctx context.Context, c *sendCheck) (*int64, stri
 	if c.mode.MandateID != nil {
 		mandateID = *c.mode.MandateID
 	}
-	return id, core.SendApprovalReference(label, c.autoWay, mandateID, r.declared.ID), nil
+	text = core.SendApprovalReference(label, c.autoWay, mandateID, r.declared.ID)
+	return id, text, shownApproval(r.native, text, label), nil
+}
+
+func shownApproval(native nativeRead, text string, labels ...string) string {
+	if native.db.Reach() == nil {
+		return text
+	}
+	return core.ApprovalKinds(text, labels...)
 }
 
 func (r *sendRun) reservation(c *sendCheck, approvalID *int64) store.SendReservation {
