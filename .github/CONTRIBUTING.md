@@ -15,7 +15,7 @@ Visum follows the [Human in Command contribution guide](https://github.com/human
 - **Compatibility**: [Semantic Versioning](https://semver.org/). From `1.0`, a rename or removal on the public surface is a breaking change for a new major version, and ships atomically with callers, docs, and tests.
 - **Security**: never report unfixed vulnerabilities in public issues or pull requests; see [SECURITY.md](SECURITY.md).
 
-**Want to take an issue?** Check first that nobody is assigned to it: we assign ourselves to the issues we work on. Then comment on it, and we will assign it to you for 14 days. Tell us if you need more time; otherwise we free it for someone else.
+**Want to take an issue?** Check first that nobody is assigned to it: we assign ourselves to the issues we work on. Then comment on it, and we will assign it to you for 3 days. Tell us if you need more time; otherwise we free it for someone else.
 
 You can also open a pull request directly on an issue nobody is assigned to. In that case, you take the risk that someone else is working on it at the same time, and the person assigned goes first.
 
