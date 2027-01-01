@@ -2,7 +2,7 @@
 
 # Connecteur Slack (`slack`)
 
-> **État de vérification** : ce connecteur a été vérifié **hors ligne sur des jeux de test synthétiques et la suite contractuelle uniquement, et n'a pas encore été testé sur un espace ou une sandbox Slack réelle**.
+> **État de vérification** : essayé sur un espace Slack de test à deux membres fictifs (`v1.11.0-rc.1`) : mise en place, collecte, mentions, historique, un envoi en privé et les erreurs. **Non essayés** : les conversations de groupe, un grand espace, les limites de débit. La lecture des réponses aux messages déjà collectés et le décodage des marques de Slack sont venus après cet essai et n'ont été vérifiés que sur des jeux de test synthétiques.
 
 Connecte Visum à un espace **Slack** via la Web API Slack en utilisant uniquement la bibliothèque standard Go (`internal/connectors/slack/`), à travers le client REST partagé (`internal/connectors/client.go`).
 
@@ -40,6 +40,8 @@ Un membre peut créer et installer une application dans son espace si l'administ
 ## Installation pas à pas
 
 ### 1. Déclarer l'espace et le compte dans `assistant.ini`
+
+`assistant.ini` est `~/.config/assistant/assistant.ini` sous Linux et macOS et `%APPDATA%\assistant\assistant.ini` sous Windows ([guide d'installation](INSTALLER.md), section 5).
 
 Les instances multi-espaces et multi-comptes partagent une seule base SQLite et un seul `assistant.ini` :
 
@@ -85,7 +87,9 @@ La passe de chat planifiée du [guide d'installation](INSTALLER.md) lance la mê
 
 ## Sécurité d'envoi et ouverture de l'envoi direct
 
-L'envoi direct est **fermé par défaut** : le connecteur refuse tout envoi, sans aucun appel HTTP, tant que le titulaire ne pose pas `ENVOI=direct`.
+L'envoi direct est **fermé par défaut** : le connecteur ne poste rien tant que le titulaire ne pose pas `ENVOI=direct`. Le pré-vol et `visum send` lisent tout de même Slack (compte, membres, conversation) avant le refus.
+
+**Visum n'écrit pas dans un canal** (public ou privé), ni un nouveau message ni une réponse : seuls les échanges à deux et les groupes peuvent être visés, car un message de canal est lu par tous ses membres.
 
 Même avec `ENVOI=direct`, un envoi passe par les garde-fous habituels : Pre-Flight SHA-256 (`visum preflight open`, `visum preflight confirm`), puis `--approval` ou un mandat actif. Le texte brut est plafonné à `4000` caractères.
 
@@ -93,19 +97,21 @@ Même avec `ENVOI=direct`, un envoi passe par les garde-fous habituels : Pre-Fli
 
 ## Capacités exactes et limites actuelles
 
-- **Interrogation de la Web API** : chaque passe appelle `users.conversations`, `conversations.history`, et `conversations.replies` sur les messages parents ayant des réponses, avec un curseur par conversation (`oldest_ts` et un anneau de références déjà vues, `vus`). Ni Socket Mode ni WebSocket temps réel.
+- **Interrogation de la Web API** : chaque passe appelle `users.conversations`, `conversations.history`, et `conversations.replies` sur les messages parents ayant de nouvelles réponses, avec un curseur par conversation (`oldest_ts`, un anneau de références déjà vues `vus` et la dernière réponse lue `fils_ts`). Ni Socket Mode ni WebSocket temps réel.
 - **Quelles conversations** : seulement les conversations non archivées dont le titulaire est membre, telles que `users.conversations` les renvoie. Les canaux publics que le titulaire n'a pas rejoints ne sont pas listés. La liste s'arrête après 10 pages de 200.
 - **Pages bornées par passe** : chaque passe suit la pagination Slack jusqu'à 5 pages de 100 messages par conversation, et 5 pages de 100 par fil. S'il en reste, la passe émet un avertissement ; le curseur avance quand même, donc certains de ces messages peuvent ne jamais être collectés par l'interrogation.
-- **Fils anciens manqués** : `conversations.history` est demandé à partir du curseur du canal ; une réponse postée dans un fil dont le message parent précède ce curseur n'est donc pas collectée. La reprise d'historique et la lecture à la demande ne vont pas non plus chercher les réponses en fil : une telle réponse reste invisible, sauf si elle a aussi été envoyée dans le canal.
+- **Fils surveillés** : une réponse est collectée à la passe suivante quand son message parent a été posté moins de trois jours avant le message le plus récent collecté dans la conversation. L'historique est lu depuis ce point, en un appel. Quand les 100 messages rendus par Slack ne remontent pas jusqu'au curseur, la passe relit à partir du curseur (des appels en plus pour cette conversation), et les parents plus anciens hors de ces 100 ne sont pas surveillés. Une réponse à un parent plus ancien n'est pas collectée, sauf si elle a aussi été envoyée dans la conversation. La reprise d'historique et la lecture à la demande ne vont pas chercher les réponses en fil.
 - **Modifications** : un message modifié après le passage du curseur n'est pas collecté de nouveau par l'interrogation.
 - **Mapping des canaux** : `is_im` -> `chat_1a1`, `is_mpim` -> `chat_groupe`, `is_channel`, `is_group` ou `is_private` -> `canal_equipe`, avec des références `sl:`. Les canaux archivés sont ignorés.
+- **Texte** : la mention d'un utilisateur se lit avec le nom de la personne (son identifiant Slack quand le nom ne peut pas être lu), `<!channel>` se lit `@channel`, un lien se lit comme son adresse, précédée de son libellé quand il en a un. Les codes d'emoji comme `:tada:` restent tels que Slack les envoie.
 - **Expéditeurs** : le titulaire est reconnu par son seul identifiant utilisateur Slack. Un message sans utilisateur, ou dont le sous-type n'est ni `thread_broadcast`, ni `file_share`, ni `me_message` (dont les entrées système et `bot_message`), est ignoré.
 - **Détection des mentions personnelles** : `MentionsOwner` est activé lorsqu'un message mentionne `<@USER_ID>` du titulaire ; les mentions de diffusion (here, channel, everyone) et les mentions de groupes d'utilisateurs ne comptent pas comme mention personnelle.
-- **Reprise d'historique, lecture et membres** : l'historique paginé (`visum collection history --connector slack`), la lecture d'une conversation à la demande et la liste des membres sont pris en charge. La liste des membres s'arrête après 5 pages de 200.
+- **Reprise d'historique, lecture et membres** : l'historique paginé (`visum collection history --connector slack`) et la lecture à la demande (`visum message show --fresh`) couvrent les échanges à deux et les groupes, **pas les canaux**. Aucune commande ne liste les membres : Visum les lit quand il prépare un envoi (jusqu'à 5 pages de 200). L'historique ne crée aucun contact pour Slackbot ni pour la conversation du titulaire avec lui-même.
 - **Limites actuelles** :
   - pas de pièces jointes ni d'images ;
   - pas de réactions ;
   - pas d'envoi HTML ;
   - pas d'ouverture de nouvelles conversations ;
   - pas de mail ni d'agenda ;
-  - **pas encore testé sur un espace ou une sandbox Slack réelle**.
+  - pas d'écriture dans les canaux ;
+  - **non essayé sur des conversations de groupe ni un grand espace**.

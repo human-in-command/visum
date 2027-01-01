@@ -101,3 +101,11 @@ internal/connectors/wire/headers_*.go	notifications@github.com
 internal/connectors/gmail/mail_facts_test.go	noreply.github.com
 internal/connectors/gmail/mail_facts_test.go	notifications@github.com
 internal/connectors/wire/headers_*.go	"@github.com"
+
+# Public addresses of Slack: its app page and its Web API, documented and used as the default base URL of the connector.
+docs/guides/SLACK_CONNECTOR.md	api.slack.com/apps
+docs/guides/SLACK_CONNECTOR.md	https://slack.com/api
+docs/fr/CONNECTEUR_SLACK.md	api.slack.com/apps
+docs/fr/CONNECTEUR_SLACK.md	https://slack.com/api
+internal/connectors/slack/settings.go	https://slack.com/api
+internal/store/vault_connection_connectors.go	https://slack.com/api

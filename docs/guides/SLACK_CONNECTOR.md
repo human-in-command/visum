@@ -2,7 +2,7 @@
 
 # Slack Connector (`slack`)
 
-> **Verification status**: this connector has been verified **offline on synthetic fixtures and the Visum contract suite only, and has not yet been tested against a real Slack workspace or sandbox**.
+> **Verification status**: tried on a real Slack test workspace with two fictitious members (`v1.11.0-rc.1`): setup, collection, mentions, history, one private send and errors. **Not tried**: group conversations, a large workspace, rate limits. Reading replies to messages already collected and decoding Slack's marks came after that trial and have been checked on synthetic fixtures only.
 
 Connects Visum to a **Slack** workspace over the Slack Web API using only the Go standard library (`internal/connectors/slack/`), through the shared REST client (`internal/connectors/client.go`).
 
@@ -40,6 +40,8 @@ A member can create and install an app in their workspace if the workspace admin
 ## Step-by-step setup
 
 ### 1. Declare the space and account in `assistant.ini`
+
+`assistant.ini` is `~/.config/assistant/assistant.ini` on Linux and macOS and `%APPDATA%\assistant\assistant.ini` on Windows ([install guide](INSTALL.md), section 5).
 
 Multi-space and multi-account instances share one SQLite database and one `assistant.ini`:
 
@@ -85,7 +87,9 @@ The scheduled chat pass of the [install guide](INSTALL.md) runs the same command
 
 ## Write safety and opening direct send
 
-Direct sending is **closed by default**: the connector refuses every send, without any HTTP call, until the owner sets `ENVOI=direct`.
+Direct sending is **closed by default**: the connector posts nothing until the owner sets `ENVOI=direct`. The pre-flight and `visum send` still read from Slack (account, members, conversation) before the refusal.
+
+**Visum does not write in a channel** (public or private), neither a new message nor a reply: only one-to-one and group chats can be targeted, because a channel message is read by everyone in it.
 
 Even with `ENVOI=direct`, a send goes through the usual guardrails: SHA-256 Pre-Flight (`visum preflight open`, `visum preflight confirm`), then `--approval` or an active mandate. Plain text is capped at `4000` runes.
 
@@ -93,19 +97,21 @@ Even with `ENVOI=direct`, a send goes through the usual guardrails: SHA-256 Pre-
 
 ## Exact capabilities and current limits
 
-- **Web API polling**: each pass calls `users.conversations`, `conversations.history`, and `conversations.replies` on parent messages that have replies, with one cursor per conversation (`oldest_ts` plus a ring of already seen references, `vus`). No Socket Mode and no real-time WebSocket.
+- **Web API polling**: each pass calls `users.conversations`, `conversations.history`, and `conversations.replies` on parent messages that have new replies, with one cursor per conversation (`oldest_ts`, a ring of already seen references `vus`, and the newest reply read `fils_ts`). No Socket Mode and no real-time WebSocket.
 - **Which conversations**: only the non-archived conversations the owner is a member of, as `users.conversations` returns them. Public channels the owner has not joined are not listed. The list stops after 10 pages of 200.
 - **Bounded pages per pass**: each pass follows Slack pagination up to 5 pages of 100 messages per conversation, and 5 pages of 100 per thread. When more remain, the pass reports a warning; the cursor still moves forward, so some of those messages may never be collected by polling.
-- **Old threads are missed**: `conversations.history` is asked from the channel cursor, so a reply posted in a thread whose parent message is older than that cursor is not collected. History backfill and live reads do not fetch thread replies either, so such a reply stays unseen unless it was also sent to the channel.
+- **Threads watched**: a reply is collected on the next pass when its parent was posted less than three days before the newest message collected in the conversation. History is read from that far back, in one call. When the 100 messages Slack returns do not reach back to the cursor, the pass reads again from the cursor (more calls for that conversation), and the older parents outside those 100 are not watched. A reply to an older parent is not collected, unless it was also sent to the conversation. History backfill and live reads do not fetch thread replies.
 - **Edits**: a message edited after the cursor has passed it is not collected again by polling.
 - **Channel mapping**: `is_im` -> `chat_1a1`, `is_mpim` -> `chat_groupe`, `is_channel`, `is_group` or `is_private` -> `canal_equipe`, with `sl:` references. Archived channels are ignored.
+- **Text**: a user mention reads as the person's name (the Slack ID when the name cannot be read), `<!channel>` as `@channel`, a link as its address, with its label in front when it has one. Emoji codes such as `:tada:` are kept as Slack sends them.
 - **Senders**: the owner is recognized by Slack user ID only. A message with no user, or with a subtype other than `thread_broadcast`, `file_share` or `me_message` (system and `bot_message` entries among them), is skipped.
 - **Personal mention detection**: `MentionsOwner` is set when a message mentions `<@USER_ID>` of the owner; broadcast mentions (here, channel, everyone) and user group mentions do not count as personal mentions.
-- **History backfill, live reads, and members**: paginated history (`visum collection history --connector slack`), on-demand conversation reads, and member listing are supported. Member listing stops after 5 pages of 200.
+- **History backfill, live reads, and members**: paginated history (`visum collection history --connector slack`) and on-demand reads (`visum message show --fresh`) cover one-to-one and group chats, **not channels**. No command lists the members: Visum reads them when it prepares a send (up to 5 pages of 200). The history creates no contact for Slackbot or for the owner's own chat.
 - **Current limits**:
   - no attachments or images;
   - no reactions;
   - no HTML sending;
   - no opening of new conversations;
   - no mail or calendar;
-  - **not yet tested against a real Slack workspace or sandbox**.
+  - no writing in channels;
+  - **not tried on group conversations or a large workspace**.
