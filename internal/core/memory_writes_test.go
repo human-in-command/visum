@@ -125,6 +125,17 @@ func TestNoteApprovalRequired(t *testing.T) {
 	}
 }
 
+func TestNoteStatedByOwner(t *testing.T) {
+	for source, want := range map[string]bool{
+		"stated_by_owner": true, " stated_by_owner ": true, RuleSourceOwnerStated: true,
+		"": false, "observed": false, "message:42": false,
+	} {
+		if got := NoteStatedByOwner(source); got != want {
+			t.Errorf("NoteStatedByOwner(%q) = %v, want %v", source, got, want)
+		}
+	}
+}
+
 func TestNoteAuthorValues(t *testing.T) {
 	if len(NoteAuthorValues) != 2 || NoteAuthorValues[0] != "assistant" ||
 		NoteAuthorValues[1] != "titulaire" { //nolint:misspell // stored author value, shared with Python

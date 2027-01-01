@@ -3,6 +3,7 @@ package core
 
 import (
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -22,6 +23,11 @@ const OwnerNoteAuthor = "titulaire" //nolint:misspell // stored value, shared wi
 
 // The owner's own note needs their verified word before anything is written; the assistant's never does.
 func NoteApprovalRequired(author string) bool { return author == OwnerNoteAuthor }
+
+func NoteStatedByOwner(source string) bool {
+	source = strings.TrimSpace(source)
+	return source == "stated_by_owner" || source == RuleSourceOwnerStated
+}
 
 const DuplicateNameThreshold = 0.85
 

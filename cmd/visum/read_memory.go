@@ -244,7 +244,9 @@ func personProfileValueHist(profile store.PersonProfile, withHistory bool) core.
 			fld("id", core.IntValue(note.ID)),
 			fld("texte", core.StringValue(note.Text)),    //nolint:misspell // internal key, translated at the boundary
 			fld("auteur", core.StringValue(note.Author)), //nolint:misspell // internal key, translated at the boundary
-			fld("du", nullableTextValue(note.From)),      //nolint:misspell // internal key, translated at the boundary
+			fld("source", nullableTextValue(note.Source)),
+			fld("parole", nullableTextValue(note.Approval)), //nolint:misspell // internal key, translated at the boundary
+			fld("du", nullableTextValue(note.From)),         //nolint:misspell // internal key, translated at the boundary
 		)
 	}
 	obj.Set("notes", core.ListValue(notes))

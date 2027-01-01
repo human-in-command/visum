@@ -360,10 +360,11 @@ func caseProfileValue(profile store.CaseProfile) core.Value {
 	states := make([]core.Value, len(profile.States))
 	for i, state := range profile.States {
 		states[i] = objectOf(
-			fld("etat", core.StringValue(state.State)),     //nolint:misspell // internal key, translated at the boundary
-			fld("le", nullableTextValue(state.At)),         //nolint:misspell // internal key, translated at the boundary
-			fld("par", core.StringValue(state.By)),         //nolint:misspell // internal key, translated at the boundary
-			fld("raison", nullableTextValue(state.Reason)), //nolint:misspell // internal key, translated at the boundary
+			fld("etat", core.StringValue(state.State)),       //nolint:misspell // internal key, translated at the boundary
+			fld("le", nullableTextValue(state.At)),           //nolint:misspell // internal key, translated at the boundary
+			fld("par", core.StringValue(state.By)),           //nolint:misspell // internal key, translated at the boundary
+			fld("raison", nullableTextValue(state.Reason)),   //nolint:misspell // internal key, translated at the boundary
+			fld("parole", nullableTextValue(state.Approval)), //nolint:misspell // internal key, translated at the boundary
 		)
 	}
 	obj.Set("etats", core.ListValue(states)) //nolint:misspell // internal key, translated at the boundary
@@ -404,7 +405,9 @@ func caseProfileValue(profile store.CaseProfile) core.Value {
 		notes[i] = objectOf(
 			fld("texte", core.StringValue(note.Text)),    //nolint:misspell // internal key, translated at the boundary
 			fld("auteur", core.StringValue(note.Author)), //nolint:misspell // internal key, translated at the boundary
-			fld("du", nullableTextValue(note.From)),      //nolint:misspell // internal key, translated at the boundary
+			fld("source", nullableTextValue(note.Source)),
+			fld("parole", nullableTextValue(note.Approval)), //nolint:misspell // internal key, translated at the boundary
+			fld("du", nullableTextValue(note.From)),         //nolint:misspell // internal key, translated at the boundary
 		)
 	}
 	obj.Set("notes", core.ListValue(notes))

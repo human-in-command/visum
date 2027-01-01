@@ -1799,6 +1799,7 @@
   "msg.services_memoire.no_current_link": "no current link",
   "msg.services_memoire.not_found": "{nom} #{id} not found",
   "msg.services_memoire.note_not_found": "note #{id} not found",
+  "msg.services_memoire.note_without_approval": "the note is recorded, but it says stated_by_owner with no approval: nothing shows where the owner said it (`--approval \"where and when they said it\"`)",
   "msg.services_memoire.numeric_id_expected": "{nom}: numeric identifier expected, got \"{valeur}\"",
   "msg.services_memoire.owner_not_reclassifiable": "the owner cannot be reclassified",
   "msg.services_memoire.person_not_found": "person not found: {ref} (try `{prog} person search`)",

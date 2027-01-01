@@ -1799,6 +1799,7 @@
   "msg.services_memoire.no_current_link": "aucun lien en cours",
   "msg.services_memoire.not_found": "{nom} #{id} introuvable",
   "msg.services_memoire.note_not_found": "note #{id} introuvable",
+  "msg.services_memoire.note_without_approval": "la note est enregistrée, mais elle dit stated_by_owner sans accord : rien ne montre où le titulaire l'a dit (`--approval \"où et quand\"`)",
   "msg.services_memoire.numeric_id_expected": "{nom} : identifiant numérique attendu, reçu « {valeur} »",
   "msg.services_memoire.owner_not_reclassifiable": "Le titulaire n'est pas reclassable",
   "msg.services_memoire.person_not_found": "personne introuvable : {ref} (essayer `{prog} person search`)",

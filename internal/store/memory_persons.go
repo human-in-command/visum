@@ -77,10 +77,12 @@ type PersonTopicLine struct {
 }
 
 type PersonNoteLine struct {
-	ID     int64   `json:"id"`
-	Text   string  `json:"text"`
-	Author string  `json:"author"`
-	From   *string `json:"from"`
+	ID       int64   `json:"id"`
+	Text     string  `json:"text"`
+	Author   string  `json:"author"`
+	Source   *string `json:"source"`
+	Approval *string `json:"approval"`
+	From     *string `json:"from"`
 }
 
 type PersonProfile struct {

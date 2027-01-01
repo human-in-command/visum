@@ -128,8 +128,13 @@ func fillNotes(ctx context.Context, c *sql.Conn, profile *PersonProfile, loc *ti
 		return err
 	}
 	for _, row := range noteRows {
+		approval, err := approvalLabel(ctx, c, mustInt(row, "parole_id"))
+		if err != nil {
+			return err
+		}
 		profile.Notes = append(profile.Notes, PersonNoteLine{
 			ID: mustInt(row, "id"), Text: rowString(row, "texte"), Author: rowString(row, "auteur"),
+			Source: textPtr(row, "source"), Approval: approval,
 			From: localPtr(rowString(row, "valide_du"), loc),
 		})
 	}

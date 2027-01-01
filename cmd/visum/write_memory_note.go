@@ -88,6 +88,9 @@ func noteAddVerb(native nativeRead, v *leafValues, internal string, wantJSON boo
 	if result.ReplacesID != nil {
 		fields = append(fields, fld("remplace_id", core.IntValue(*result.ReplacesID))) //nolint:misspell // internal key, translated at the boundary
 	}
+	if paroleID == 0 && core.NoteStatedByOwner(v.text("source")) {
+		originWarnings = append(originWarnings, native.rt.tr.T("msg.services_memoire.note_without_approval")) //nolint:misspell // internal message key
+	}
 	return succeed(native, internal, objectOf(fields...), originWarnings, wantJSON, stdout, stderr)
 }
 

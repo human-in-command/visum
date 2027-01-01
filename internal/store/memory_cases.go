@@ -86,10 +86,11 @@ func (d *DB) CaseList(ctx context.Context, opts CaseListOptions) (CaseListResult
 }
 
 type CaseStateLine struct {
-	State  string  `json:"state"`
-	At     *string `json:"at"`
-	By     string  `json:"by"`
-	Reason *string `json:"reason"`
+	State    string  `json:"state"`
+	At       *string `json:"at"`
+	By       string  `json:"by"`
+	Reason   *string `json:"reason"`
+	Approval *string `json:"approval"`
 }
 
 type CasePersonLine struct {
@@ -116,9 +117,11 @@ type CaseMessageLine struct {
 }
 
 type CaseNoteLine struct {
-	Text   string  `json:"text"`
-	Author string  `json:"author"`
-	From   *string `json:"from"`
+	Text     string  `json:"text"`
+	Author   string  `json:"author"`
+	Source   *string `json:"source"`
+	Approval *string `json:"approval"`
+	From     *string `json:"from"`
 }
 
 type CaseTopicBrief struct {
@@ -204,9 +207,13 @@ func readCaseStates(ctx context.Context, c *sql.Conn, caseID int64, loc *time.Lo
 		return err
 	}
 	for _, state := range stateRows {
+		approval, err := approvalLabel(ctx, c, mustInt(state, "parole_id"))
+		if err != nil {
+			return err
+		}
 		profile.States = append(profile.States, CaseStateLine{
 			State: rowString(state, "etat"), At: localPtr(rowString(state, "le"), loc),
-			By: rowString(state, "par"), Reason: textPtr(state, "raison"),
+			By: rowString(state, "par"), Reason: textPtr(state, "raison"), Approval: approval,
 		})
 	}
 	return nil
@@ -262,8 +269,13 @@ func readCaseNotes(ctx context.Context, c *sql.Conn, caseID int64, loc *time.Loc
 		return err
 	}
 	for _, note := range noteRows {
+		approval, err := approvalLabel(ctx, c, mustInt(note, "parole_id"))
+		if err != nil {
+			return err
+		}
 		profile.Notes = append(profile.Notes, CaseNoteLine{
 			Text: rowString(note, "texte"), Author: rowString(note, "auteur"),
+			Source: textPtr(note, "source"), Approval: approval,
 			From: localPtr(rowString(note, "valide_du"), loc),
 		})
 	}
