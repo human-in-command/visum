@@ -12,7 +12,7 @@ const (
 
 	NotifyHeldPrefix = "retenu" //nolint:misspell // stored value shared with Python
 
-	RefusalNoBridge = "sans_pont" //nolint:misspell // catalogue internal code shared with Python
+	RefusalNoBridge = "without_bridge" //nolint:misspell // catalogue internal code shared with Python
 )
 
 type NotificationDecision struct {

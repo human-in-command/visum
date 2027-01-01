@@ -21,7 +21,7 @@ func CheckStyleValidatable(line StyleLine, tr *Translator) error {
 		Code: codeStateConflict,
 		Reason: tr.T("msg.services_style.only_proposal_validatable",
 			IntParam("id", line.ID),
-			StringParam("statut", line.Status), //nolint:misspell // message parameter name, shared with Python
+			StringParam("statut", tr.Value(line.Status)), //nolint:misspell // message parameter name, shared with Python
 			StringParam("close", closeSuffix)),
 	}
 }

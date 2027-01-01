@@ -350,6 +350,14 @@ func FreshnessReportValue(report *FreshnessReport) Value {
 	))
 }
 
+func publicQualificationWords(words []string) Value {
+	public := make([]string, len(words))
+	for i, word := range words {
+		public[i] = PublicQualificationWord(word)
+	}
+	return stringSlice(public)
+}
+
 func QualificationRequestValue(req *QualificationRequest) Value {
 	if req == nil {
 		return NullValue()
@@ -358,24 +366,24 @@ func QualificationRequestValue(req *QualificationRequest) Value {
 	for i, p := range req.People {
 		props := NewOrderedObject()
 		if p.Suggestion.Role != "" {
-			props.Set(QualificationFieldRole, StringValue(p.Suggestion.Role))
+			props.Set(QualificationFieldRole, StringValue(PublicQualificationWord(p.Suggestion.Role)))
 		}
 		if p.Suggestion.Trust != "" {
 			props.Set(QualificationFieldTrust, StringValue(p.Suggestion.Trust))
 		}
 		if p.Suggestion.Tone != "" {
-			props.Set(QualificationFieldTone, StringValue(p.Suggestion.Tone))
+			props.Set(QualificationFieldTone, StringValue(PublicQualificationWord(p.Suggestion.Tone)))
 		}
 		if p.Suggestion.Clue != "" {
 			props.Set("indice", StringValue(p.Suggestion.Clue)) //nolint:misspell // internal key, translated at the boundary
 		}
 		people[i] = ObjectValue(NewOrderedObject(
 			Field{Key: "slug", Value: StringValue(p.Slug)},
-			Field{Key: "personne_id", Value: optInt64(p.PersonID)},              //nolint:misspell // internal key, translated at the boundary
-			Field{Key: "nom", Value: StringValue(p.Name)},                       //nolint:misspell // internal key, translated at the boundary
-			Field{Key: "identifiant", Value: StringValue(p.Identifier)},         //nolint:misspell // internal key, translated at the boundary
-			Field{Key: "champs_manquants", Value: stringSlice(p.MissingFields)}, //nolint:misspell // internal key, translated at the boundary
-			Field{Key: "propositions_pre_remplies", Value: ObjectValue(props)},  //nolint:misspell // internal key, translated at the boundary
+			Field{Key: "personne_id", Value: optInt64(p.PersonID)},                           //nolint:misspell // internal key, translated at the boundary
+			Field{Key: "nom", Value: StringValue(p.Name)},                                    //nolint:misspell // internal key, translated at the boundary
+			Field{Key: "identifiant", Value: StringValue(p.Identifier)},                      //nolint:misspell // internal key, translated at the boundary
+			Field{Key: "champs_manquants", Value: publicQualificationWords(p.MissingFields)}, //nolint:misspell // internal key, translated at the boundary
+			Field{Key: "propositions_pre_remplies", Value: ObjectValue(props)},               //nolint:misspell // internal key, translated at the boundary
 			Field{Key: "questions", Value: stringSlice(p.Questions)},
 			Field{Key: "commandes_suivantes", Value: stringSlice(p.NextCommands)}, //nolint:misspell // internal key, translated at the boundary
 		))

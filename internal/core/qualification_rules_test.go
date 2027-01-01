@@ -80,34 +80,34 @@ func TestQualifyPerson(t *testing.T) {
 	}{
 		{"external domain", unknownReader(nil), companyContext, allFields,
 			QualificationSuggestion{Role: "external contact (partner.test)", Trust: trustMedium, Tone: toneFormal, Clue: "external domain (partner.test)"},
-			"Confirm the qualification of Noor Essai (noor@partner.test) — deduced: lien_role=external contact (partner.test), confiance=moyenne, ton=vouvoiement?", //nolint:misspell // field names shared with Python
+			"Confirm the qualification of Noor Essai (noor@partner.test) — deduced: role_link=external contact (partner.test), trust=medium, tone=formal_address?", //nolint:misspell // field names shared with Python
 			[]string{trust, expectedFact("external contact (partner.test)")}},
 		{"internal domain", unknownReader(func(p *PersonCard) { p.Addresses = []string{"noor@Company.test"} }), companyContext, allFields,
 			QualificationSuggestion{Role: "colleague (company.test)", Trust: trustMedium, Clue: "internal domain (company.test)"},
-			"Confirm the qualification of Noor Essai (noor@Company.test) — deduced: lien_role=colleague (company.test), confiance=moyenne?", //nolint:misspell // field names shared with Python
+			"Confirm the qualification of Noor Essai (noor@Company.test) — deduced: role_link=colleague (company.test), trust=medium?", //nolint:misspell // field names shared with Python
 			[]string{trust, expectedFact("colleague (company.test)")}},
 		{"internal domain read from the owner's addresses", unknownReader(func(p *PersonCard) { p.Address = "noor@company.test" }),
 			QualificationContext{OwnerAddresses: []string{"no address", "ida@gmail.com", "Ida@Company.test"}}, allFields,
 			QualificationSuggestion{Role: "colleague (company.test)", Trust: trustMedium, Clue: "internal domain (company.test)"},
-			"Confirm the qualification of Noor Essai (noor@company.test) — deduced: lien_role=colleague (company.test), confiance=moyenne?", //nolint:misspell // field names shared with Python
+			"Confirm the qualification of Noor Essai (noor@company.test) — deduced: role_link=colleague (company.test), trust=medium?", //nolint:misspell // field names shared with Python
 			[]string{trust, expectedFact("colleague (company.test)")}},
 		{"same last name", unknownReader(func(p *PersonCard) { p.Name, p.Addresses = "Leo HOLM", []string{"leo@gmail.com"} }), companyContext, allFields,
 			QualificationSuggestion{Role: linkFamily, Trust: trustHigh, Tone: toneInformal, Clue: "same last name as the owner"},
-			"Confirm the qualification of Leo HOLM (leo@gmail.com) — deduced: lien_role=famille, confiance=haute, ton=tutoiement?", //nolint:misspell // field names shared with Python
-			[]string{`visum person trust noor-essai --level high --reason "…"`, expectedFact(linkFamily)}},
+			"Confirm the qualification of Leo HOLM (leo@gmail.com) — deduced: role_link=family, trust=high, tone=informal_address?", //nolint:misspell // field names shared with Python
+			[]string{`visum person trust noor-essai --level high --reason "…"`, expectedFact("family")}},
 		{"personal space", unknownReader(func(p *PersonCard) { p.Addresses = []string{"noor@gmail.com"} }), QualificationContext{SpaceCategory: spaceCategoryPersonal}, allFields,
 			QualificationSuggestion{Role: "close / personal contact", Trust: trustMedium, Tone: toneInformal, Clue: "personal space"},
-			"Confirm the qualification of Noor Essai (noor@gmail.com) — deduced: lien_role=close / personal contact, confiance=moyenne, ton=tutoiement?", //nolint:misspell // field names shared with Python
+			"Confirm the qualification of Noor Essai (noor@gmail.com) — deduced: role_link=close / personal contact, trust=medium, tone=informal_address?", //nolint:misspell // field names shared with Python
 			[]string{trust, expectedFact("close / personal contact")}},
 		{"no clue", unknownReader(func(p *PersonCard) { p.Addresses = []string{"noor@gmail.com"} }), companyContext, allFields,
-			QualificationSuggestion{Trust: trustMedium}, "Confirm the qualification of Noor Essai (noor@gmail.com) — deduced: confiance=moyenne?", //nolint:misspell // field names shared with Python
+			QualificationSuggestion{Trust: trustMedium}, "Confirm the qualification of Noor Essai (noor@gmail.com) — deduced: trust=medium?", //nolint:misspell // field names shared with Python
 			[]string{trust, expectedFact("<role or link>")}},
 		{"trust known, nothing to suggest", unknownReader(func(p *PersonCard) { p.Addresses, p.Trust = []string{"noor@gmail.com"}, trustHigh }), companyContext,
 			[]string{QualificationFieldRole, QualificationFieldTone}, QualificationSuggestion{},
 			"Who is Noor Essai (noor@gmail.com): link/role, trust level and expected tone?", []string{expectedFact("<role or link>")}},
 		{"role and tone known", unknownReader(func(p *PersonCard) { p.Function, p.StyleValidation = "lawyer", StyleValidationValidated }), companyContext,
 			[]string{QualificationFieldTrust}, QualificationSuggestion{Trust: trustMedium, Clue: "external domain (partner.test)"},
-			"Confirm the qualification of Noor Essai (noor@partner.test) — deduced: confiance=moyenne?", []string{trust}}, //nolint:misspell // field names shared with Python
+			"Confirm the qualification of Noor Essai (noor@partner.test) — deduced: trust=medium?", []string{trust}}, //nolint:misspell // field names shared with Python
 	} {
 		got := QualifyPerson(c.card, c.ctx, mustTranslator(t, "en"))
 		if got == nil {

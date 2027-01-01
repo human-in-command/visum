@@ -56,11 +56,11 @@ const (
 const CodeCannotCreateChat = "cannot_create_chat"
 
 const (
-	CodeAgendaEventCancelled   = "agenda_evenement_annule"
-	CodeAgendaOwnerOrganizes   = "agenda_titulaire_organisateur"
-	CodeAgendaEventIsBlock     = "agenda_evenement_bloc"
-	CodeAgendaNotABlock        = "agenda_pas_un_bloc"
-	CodeAgendaDecisionOpposite = "agenda_decision_contraire"
+	CodeAgendaEventCancelled   = "agenda_event_cancelled"
+	CodeAgendaOwnerOrganizes   = "agenda_owner_organizes"
+	CodeAgendaEventIsBlock     = "agenda_event_is_block"
+	CodeAgendaNotABlock        = "agenda_not_a_block"
+	CodeAgendaDecisionOpposite = "agenda_opposite_decision"
 	CodeCalendarChannelMissing = "calendar_channel_missing"
 	CodeAgendaUncertain        = "agenda_uncertain"
 )

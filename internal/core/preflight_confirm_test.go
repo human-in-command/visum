@@ -266,7 +266,7 @@ func TestCancelConflictAndRace(t *testing.T) {
 	err := CancelConflict("PF-3", PreflightStateConsumed, tr)
 	var failure Failure
 	if !errors.As(err, &failure) || failure.Block().Code != "state_conflict" || failure.Exit() != ExitConflict ||
-		!strings.Contains(err.Error(), "PF-3") || !strings.Contains(err.Error(), PreflightStateConsumed) {
+		!strings.Contains(err.Error(), "PF-3") || !strings.Contains(err.Error(), "state consumed") {
 		t.Errorf("a pre-flight that cannot be cancelled: %v", err)
 	}
 	err = PreflightAlreadyConsumed(tr)

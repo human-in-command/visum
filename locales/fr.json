@@ -3263,7 +3263,7 @@
   "msg.slack.settings_missing": "Paramètres Slack manquants ({cles}) : configurez-les avec `{prog} connection --settings --connector slack`",
   "msg.slack.unsupported": "cette opération n'est pas prise en charge par Slack",
   "regles.parole_absente_agenda_fix": "montre au titulaire le résumé de `agenda confirm`, puis, après son oui : `{prog} preflight approve {ref} --approval \"…\"`, puis relance l'écriture avec `--preflight {ref}` et sans `--approval`",
-  "msg.services_agenda.next_show_and_wait": "montre le résumé au titulaire et attends son oui ; puis `{prog} preflight approve {ref} --approval \"…\"`, puis l'écriture avec `--preflight {ref}`, sans `--approval`",
+  "msg.services_agenda.next_show_and_wait": "montre le résumé au titulaire et attends son oui ; sa demande n'est pas un accord ; puis `{prog} preflight approve {ref} --approval \"…\"`, puis l'écriture avec `--preflight {ref}`, sans `--approval`",
   "msg.services_agenda.next_write_approved": "`{prog} agenda reply|create|meeting|modify|delete … --preflight {ref}` (ou `agenda block remove`), avec les mêmes valeurs et sans `--approval`",
   "msg.services_agenda.next_write_auto": "`{prog} agenda reply|create|meeting|modify|delete … --preflight {ref}` (ou `agenda block remove`), avec les mêmes valeurs",
   "msg.services_agenda.yes_not_for_message": "le pre-flight {ref} ne concerne pas l'agenda : pour un message ou un mail, le oui du titulaire s'enregistre sur une proposition, `{prog} propose` puis `{prog} proposal decide`",

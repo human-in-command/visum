@@ -1544,7 +1544,7 @@ retient, un bloc posé en attendant l'invitation officielle se relie à elle (si
   `never`). `agenda modify` et `agenda delete` portent sur les blocs de l'assistant **et** sur tout événement organisé par le titulaire (sur tous
   les connecteurs d'agenda qui le gèrent, Microsoft 365 et Google Calendar), avec pre-flight confirmé et accord du titulaire enregistré par `preflight approve` (vérifié quand
   `[approval] verify` est actif) ; le sujet d'un événement hors bloc n'est pas marqué `[Bloc assistant]`. Une réunion organisée par autrui se
-  décline (`agenda reply --answer decline`), elle ne se modifie ni ne se supprime (`agenda_pas_un_bloc`). Supprimer un événement avec des
+  décline (`agenda reply --answer decline`), elle ne se modifie ni ne se supprime (`agenda_not_a_block`). Supprimer un événement avec des
   participants annule la réunion pour eux (et la modifier les prévient) : le pre-flight le signale en alerte avant l'accord. **Engagement
   calculé par le code** (la déclaration ne peut pas être plus basse) : accepter, répondre « provisoire », créer un bloc, déplacer un événement =
   `yes` (refusé sans mandat portant `commitment`) ; décliner, supprimer un bloc ou un événement, ne pas répondre = `no`, sauf décliner alors que la décision dite

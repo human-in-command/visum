@@ -3263,7 +3263,7 @@
   "msg.slack.settings_missing": "Slack settings missing ({cles}): configure them with `{prog} connection --settings --connector slack`",
   "msg.slack.unsupported": "this operation is not supported by Slack",
   "regles.parole_absente_agenda_fix": "show the owner the summary of `agenda confirm`, then, after their yes: `{prog} preflight approve {ref} --approval \"…\"`, then run the write again with `--preflight {ref}` and without `--approval`",
-  "msg.services_agenda.next_show_and_wait": "show the owner the summary and wait for their yes; then `{prog} preflight approve {ref} --approval \"…\"`, then the write with `--preflight {ref}`, without `--approval`",
+  "msg.services_agenda.next_show_and_wait": "show the owner the summary and wait for their yes; their request is not an approval; then `{prog} preflight approve {ref} --approval \"…\"`, then the write with `--preflight {ref}`, without `--approval`",
   "msg.services_agenda.next_write_approved": "`{prog} agenda reply|create|meeting|modify|delete … --preflight {ref}` (or `agenda block remove`), with the same values and without `--approval`",
   "msg.services_agenda.next_write_auto": "`{prog} agenda reply|create|meeting|modify|delete … --preflight {ref}` (or `agenda block remove`), with the same values",
   "msg.services_agenda.yes_not_for_message": "pre-flight {ref} is not for the calendar: a message or a mail records the owner's yes on a proposal, `{prog} propose` then `{prog} proposal decide`",

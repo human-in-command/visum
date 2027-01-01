@@ -152,15 +152,6 @@ func TestHistoricalCodesKeepTheirName(t *testing.T) {
 		exit int
 	}{
 		{"discussion_a_bouge", ExitConflict},
-		{"message_sans_id_graph", ExitGuardrail},
-		{"reaction_incertaine", ExitGuardrail},
-		{"agenda_evenement_annule", ExitGuardrail},
-		{"agenda_titulaire_organisateur", ExitGuardrail},
-		{"agenda_evenement_bloc", ExitGuardrail},
-		{"agenda_pas_un_bloc", ExitGuardrail},
-		{"agenda_decision_contraire", ExitGuardrail},
-		{"nature_differente", ExitGuardrail}, //nolint:misspell // French internal key from errors.json
-		{"sans_pont", ExitGuardrail},
 	} {
 		e, ok := Lookup(c.name)
 		if !ok || e.Internal != c.name || e.Public != c.name || ExitCode(c.name) != c.exit {

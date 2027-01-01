@@ -226,7 +226,7 @@ func undecidedProposalRefusal(tr *Translator, proposal ProposalDecision) *Refusa
 		return nil
 	}
 	return &Refusal{Code: CodeProposalNotValidated,
-		Reason: tr.T("regles.proposition_non_decidee", StringParam("etat", state)), Rule: tr.T("rule_label.proposal")}
+		Reason: tr.T("regles.proposition_non_decidee", StringParam("etat", tr.Value(state))), Rule: tr.T("rule_label.proposal")}
 }
 
 type actionTexts struct {

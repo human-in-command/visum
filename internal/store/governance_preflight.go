@@ -44,7 +44,7 @@ func decodePreflightRow(row map[string]any) (core.PreflightRecord, json.RawMessa
 	}
 	rec := core.PreflightRecord{
 		ID: mustInt(row, "id"), State: rowString(row, "etat"), Action: rowString(row, "action"),
-		ChannelID: mustInt(row, "canal_id"), RecipientNames: names, TopicText: rowString(row, "sujet_texte"),
+		ChannelID: mustInt(row, "canal_id"), RecipientNames: names, TopicText: core.PublicTopicText(rowString(row, "sujet_texte")),
 		Commitment: rowString(row, "engagement"), MessageID: intPtr(row, "message_id"),
 		CreatedAt: rowString(row, "cree_le"), ExpiresAt: rowString(row, "expire_le"),
 		ConfirmedAt: rowString(row, "confirme_le"), ConsumedAt: rowString(row, "consomme_le"),
