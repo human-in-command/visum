@@ -170,14 +170,9 @@ func toKnowRulesOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSituation, op
 	if opts.Compact {
 		shown, generalIDs = core.SplitGeneralRules(shown)
 	}
-	byID := loadedRulesByID(loaded)
 	lines := make([]BriefRuleLine, 0, len(shown))
 	for _, pair := range shown {
-		line := BriefRuleLine{ID: pair.Rule.ID, Text: pair.Rule.Text, ToSort: pair.Rule.ToSort}
-		if entry, ok := byID[pair.Rule.ID]; ok {
-			line.EndsAt = localPtr(entry.rule.EndsAt, opts.Location)
-		}
-		lines = append(lines, line)
+		lines = append(lines, briefRuleLineOf(pair.Rule, opts.Location))
 	}
 	return lines, generalIDs, trace, cuts, nil
 }

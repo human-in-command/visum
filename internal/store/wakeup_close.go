@@ -307,10 +307,7 @@ func (d *DB) wakeupClosingRules(ctx context.Context, wakeupID int64, nowISO stri
 					continue
 				}
 				seen[pair.Rule.ID] = true
-				rules = append(rules, BriefRuleLine{
-					ID: pair.Rule.ID, Text: pair.Rule.Text, ToSort: pair.Rule.ToSort,
-					EndsAt: localPtr(pair.Rule.EndsAt, loc),
-				})
+				rules = append(rules, briefRuleLineOf(pair.Rule, loc))
 				trace = append(trace, ruleTraceEntry{ruleID: pair.Rule.ID, moment: pair.Moment})
 			}
 		}

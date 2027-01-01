@@ -115,6 +115,12 @@ func searchItemValue(item store.SearchResultItem, echoes map[int64]int64) core.V
 	if item.Author != nil {
 		obj.Set("auteur", core.StringValue(*item.Author)) //nolint:misspell // internal key, translated at the boundary
 	}
+	if item.Source != nil {
+		obj.Set("source", core.StringValue(*item.Source))
+	}
+	if item.NoteAuthor != nil {
+		obj.Set("note_auteur", core.StringValue(*item.NoteAuthor)) //nolint:misspell // internal key, translated at the boundary
+	}
 	if item.Excerpt != nil {
 		obj.Set("extrait", core.StringValue(*item.Excerpt)) //nolint:misspell // internal key, translated at the boundary
 	}

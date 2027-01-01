@@ -142,13 +142,12 @@ func (d *DB) briefRules(ctx context.Context, sit ToKnowSituation, opts BriefToKn
 		}
 		shown, left := core.RulesToShow(stored, moments, target, opts.NowISO, core.ToKnowMaxGeneral)
 		cuts = briefMoreRulesCuts(tr, moments, left)
-		byID := loadedRulesByID(loaded)
 		for _, pair := range shown {
-			lines, trace = appendBriefRule(lines, trace, byID, pair.Rule, pair.Moment, opts.Location)
+			lines, trace = appendBriefRule(lines, trace, pair.Rule, pair.Moment, opts.Location)
 		}
 		if opts.TopicID != nil && !containsString(moments, "writing") {
 			shownWriting, _ := core.RulesToShow(stored, []string{"writing"}, target, opts.NowISO, 0)
-			lines, trace = appendBriefTopicRules(lines, trace, byID, shownWriting, opts.Location)
+			lines, trace = appendBriefTopicRules(lines, trace, shownWriting, opts.Location)
 		}
 		return nil
 	})
@@ -171,16 +170,12 @@ func briefMoreRulesCuts(tr *core.Translator, moments []string, left map[string]i
 	return cuts
 }
 
-func appendBriefRule(lines []BriefRuleLine, trace []ruleTraceEntry, byID map[int64]loadedRule,
+func appendBriefRule(lines []BriefRuleLine, trace []ruleTraceEntry,
 	rule core.StoredRule, moment string, loc *time.Location) ([]BriefRuleLine, []ruleTraceEntry) {
-	line := BriefRuleLine{ID: rule.ID, Text: rule.Text, ToSort: rule.ToSort}
-	if entry, ok := byID[rule.ID]; ok {
-		line.EndsAt = localPtr(entry.rule.EndsAt, loc)
-	}
-	return append(lines, line), append(trace, ruleTraceEntry{ruleID: rule.ID, moment: moment})
+	return append(lines, briefRuleLineOf(rule, loc)), append(trace, ruleTraceEntry{ruleID: rule.ID, moment: moment})
 }
 
-func appendBriefTopicRules(lines []BriefRuleLine, trace []ruleTraceEntry, byID map[int64]loadedRule,
+func appendBriefTopicRules(lines []BriefRuleLine, trace []ruleTraceEntry,
 	writing []core.RuleMoment, loc *time.Location) ([]BriefRuleLine, []ruleTraceEntry) {
 	shownIDs := map[int64]bool{}
 	for _, line := range lines {
@@ -190,7 +185,7 @@ func appendBriefTopicRules(lines []BriefRuleLine, trace []ruleTraceEntry, byID m
 		if len(pair.Rule.Targets.Topic) == 0 || shownIDs[pair.Rule.ID] {
 			continue
 		}
-		lines, trace = appendBriefRule(lines, trace, byID, pair.Rule, "writing", loc)
+		lines, trace = appendBriefRule(lines, trace, pair.Rule, "writing", loc)
 	}
 	return lines, trace
 }

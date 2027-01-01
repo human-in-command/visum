@@ -102,8 +102,7 @@ func (d *DB) qualifyRules(ctx context.Context, in QualifyBlocksInput, moments []
 			kept, general = core.SplitGeneralRules(kept)
 		}
 		for _, pair := range kept {
-			lines = append(lines, BriefRuleLine{ID: pair.Rule.ID, Text: pair.Rule.Text, ToSort: pair.Rule.ToSort,
-				EndsAt: localPtr(pair.Rule.EndsAt, in.Location)})
+			lines = append(lines, briefRuleLineOf(pair.Rule, in.Location))
 		}
 		return nil
 	})

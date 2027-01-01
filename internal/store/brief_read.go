@@ -81,8 +81,14 @@ type BriefToReadLine struct {
 type BriefRuleLine struct {
 	ID     int64   `json:"id"`
 	Text   string  `json:"text"`
+	Source string  `json:"source"`
 	ToSort bool    `json:"to_sort,omitempty"`
 	EndsAt *string `json:"ends_at,omitempty"`
+}
+
+func briefRuleLineOf(rule core.StoredRule, loc *time.Location) BriefRuleLine {
+	return BriefRuleLine{ID: rule.ID, Text: rule.Text, Source: rule.Source, ToSort: rule.ToSort,
+		EndsAt: localPtr(rule.EndsAt, loc)}
 }
 
 type BriefDayResult struct {

@@ -169,6 +169,8 @@ func (r searchRanking) item(key core.SearchKey, meta *SearchMeta, automated bool
 		Attachment: meta.Attachment,
 		MessageID:  meta.MessageID,
 		Author:     meta.Author,
+		Source:     meta.RuleSource,
+		NoteAuthor: meta.NoteAuthor,
 		Link:       meta.Link,
 	}
 	var itemScore float64

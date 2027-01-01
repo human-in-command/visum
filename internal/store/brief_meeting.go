@@ -315,13 +315,8 @@ func briefRulesFor(ctx context.Context, c *sql.Conn, moment string, targetSet co
 	}
 	cut, left := core.CutList(shownRules, core.ViewRulesShown)
 	out := []BriefRuleLine{}
-	byID := loadedRulesByID(loaded)
 	for _, rule := range cut {
-		line := BriefRuleLine{ID: rule.ID, Text: rule.Text, ToSort: rule.ToSort}
-		if entry, ok := byID[rule.ID]; ok {
-			line.EndsAt = localPtr(entry.rule.EndsAt, loc)
-		}
-		out = append(out, line)
+		out = append(out, briefRuleLineOf(rule, loc))
 	}
 	var more *string
 	if left > 0 {

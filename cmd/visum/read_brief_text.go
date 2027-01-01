@@ -65,10 +65,10 @@ func briefMessageLineText(line store.BriefMessageLine) string {
 		screenSingleLine(line.Excerpt))
 }
 
-func briefRulesLines(lines []store.BriefRuleLine) []string {
+func briefRulesLines(lines []store.BriefRuleLine, tr *core.Translator) []string {
 	out := make([]string, len(lines))
 	for i, line := range lines {
-		out[i] = fmt.Sprintf("   #%d %s", line.ID, screenSingleLine(line.Text))
+		out[i] = fmt.Sprintf("   #%d %s (%s)", line.ID, screenSingleLine(line.Text), tr.Value(line.Source))
 	}
 	return out
 }
@@ -202,8 +202,8 @@ func briefDayScreen(result store.BriefDayResult, native nativeRead) []string {
 		drafts[i] = fmt.Sprintf("   %s · %s", screenSingleLine(textValue(draft.Recipients)),
 			tr.T("msg.services_vues.proposal", core.IntParam("id", draft.Proposal))) //nolint:misspell // internal message key and param name
 	}
-	lines = briefScreenSection(lines, "brouillons", drafts, result.MoreDrafts, tr)                   //nolint:misspell // internal section name, shared with Python
-	lines = briefScreenSection(lines, "regles", briefRulesLines(result.Rules), result.MoreRules, tr) //nolint:misspell // internal section name, shared with Python
+	lines = briefScreenSection(lines, "brouillons", drafts, result.MoreDrafts, tr)                       //nolint:misspell // internal section name, shared with Python
+	lines = briefScreenSection(lines, "regles", briefRulesLines(result.Rules, tr), result.MoreRules, tr) //nolint:misspell // internal section name, shared with Python
 	return append(lines, result.InFull)
 }
 
@@ -353,8 +353,8 @@ func briefMeetingScreen(result store.BriefMeetingResult, native nativeRead) []st
 	if more == nil {
 		more = result.NoExchanges
 	}
-	lines = briefScreenSection(lines, "echanges", qui, more, tr)                                     //nolint:misspell // internal section name, shared with Python
-	lines = briefScreenSection(lines, "regles", briefRulesLines(result.Rules), result.MoreRules, tr) //nolint:misspell // internal section name, shared with Python
+	lines = briefScreenSection(lines, "echanges", qui, more, tr)                                         //nolint:misspell // internal section name, shared with Python
+	lines = briefScreenSection(lines, "regles", briefRulesLines(result.Rules, tr), result.MoreRules, tr) //nolint:misspell // internal section name, shared with Python
 	return lines
 }
 

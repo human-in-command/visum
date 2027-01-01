@@ -17,6 +17,7 @@ type ToKnowPerson struct {
 	StatedFacts  []string
 	Uncertain    []string
 	Note         string
+	NoteAuthor   string
 	MoreNotes    string // the line pointing at the other notes, "" when there are none
 	History      []Field
 }
@@ -40,6 +41,7 @@ func ToKnowPersonValue(p ToKnowPerson) Value {
 	setTexts("faits_non_certains", p.Uncertain)
 	if p.Note != "" {
 		obj.Set("note", StringValue(p.Note))
+		obj.Set("note_auteur", StringValue(p.NoteAuthor))
 	}
 	if p.MoreNotes != "" {
 		obj.Set("autres_notes", StringValue(p.MoreNotes))

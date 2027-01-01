@@ -68,13 +68,13 @@ func toKnowPersonCard(ctx context.Context, c *sql.Conn, pid int64, markers map[s
 	}
 	stated := core.StatedFactsOf(recipient, false, rowString(person, "slug"), tr)
 	card.Instructions, card.StatedFacts = stated.Instructions, stated.Facts
-	notes, err := rowMap(ctx, c, "SELECT texte FROM note WHERE objet_table='personne' AND objet_id=? AND "+
+	notes, err := rowMap(ctx, c, "SELECT texte, auteur FROM note WHERE objet_table='personne' AND objet_id=? AND "+
 		"valide_au IS NULL AND "+unsealedNoteCondition("note")+" ORDER BY id DESC", pid)
 	if err != nil {
 		return card, false, err
 	}
 	if len(notes) > 0 {
-		card.Note = core.NoteExcerpt(rowString(notes[0], "texte"))
+		card.Note, card.NoteAuthor = core.NoteExcerpt(rowString(notes[0], "texte")), rowString(notes[0], "auteur")
 		if len(notes) > 1 {
 			card.MoreNotes = core.MoreNotesLine(tr, len(notes)-1, rowString(person, "slug"))
 		}

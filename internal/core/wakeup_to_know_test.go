@@ -14,10 +14,10 @@ func TestToKnowPersonValueLeavesEmptyKeysOut(t *testing.T) {
 	full := ToKnowPersonValue(ToKnowPerson{
 		ID: 3, Name: "Ada", Function: "cto", Organization: "acme", Trust: "haute",
 		Instructions: []string{"vouvoyer"}, StatedFacts: []string{"a: b"}, Uncertain: []string{"x=y (suppose)"},
-		Note: "n", MoreNotes: "more", History: []Field{{Key: "trust", Value: StringValue("a -> b -> c")}},
+		Note: "n", NoteAuthor: "assistant", MoreNotes: "more", History: []Field{{Key: "trust", Value: StringValue("a -> b -> c")}},
 	}).Object
 	want := []string{"id", "nom", "fonction", "organisation", "confiance", "consignes", "faits_dits",
-		"faits_non_certains", "note", "autres_notes", "historique"}
+		"faits_non_certains", "note", "note_auteur", "autres_notes", "historique"}
 	if !slices.Equal(full.Keys(), want) {
 		t.Fatalf("full card keys %v, want %v", full.Keys(), want)
 	}

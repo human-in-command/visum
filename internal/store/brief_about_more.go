@@ -148,7 +148,7 @@ func (r *aboutRun) trace(doc core.IndexedDocument) (AboutTrace, bool, error) {
 		return trace, false, err
 	}
 	if meta != nil {
-		trace.AtLocal = meta.Date
+		trace.AtLocal, trace.NoteAuthor = meta.Date, meta.NoteAuthor
 	}
 	if doc.Table == "dossier" {
 		row, qerr := oneRow(r.ctx, r.c, "SELECT etat FROM dossier WHERE id=?", doc.ID)
@@ -204,8 +204,9 @@ func (r *aboutRun) rules(topics []int64) ([]BriefRuleLine, error) {
 		}
 		aimed := (r.personID != 0 && containsID(rule.Targets.Person, r.personID)) || anyID(rule.Targets.Topic, topics)
 		if aimed || r.said(rule.Text) {
-			out = append(out, BriefRuleLine{ID: rule.ID, Text: core.FirstWords(rule.Text, core.ViewOwnerWords),
-				ToSort: rule.ToSort, EndsAt: localPtr(rule.EndsAt, r.opts.Location)})
+			line := briefRuleLineOf(rule, r.opts.Location)
+			line.Text = core.FirstWords(rule.Text, core.ViewOwnerWords)
+			out = append(out, line)
 		}
 	}
 	return out, nil

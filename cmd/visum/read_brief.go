@@ -285,6 +285,7 @@ func briefRulesValue(lines []store.BriefRuleLine) core.Value {
 		obj := core.NewOrderedObject(
 			fld("id", core.IntValue(line.ID)),
 			fld("texte", core.StringValue(line.Text)), //nolint:misspell // internal key, translated at the boundary
+			fld("source", core.StringValue(line.Source)),
 		)
 		if line.ToSort {
 			obj.Set("a_trier", core.BoolValue(true)) //nolint:misspell // internal key, translated at the boundary

@@ -102,7 +102,8 @@ func toKnowRuleValues(rules []BriefRuleLine) core.Value {
 	items := make([]core.Value, 0, len(rules))
 	for _, rule := range rules {
 		obj := core.NewOrderedObject(core.Field{Key: "id", Value: core.IntValue(rule.ID)},
-			core.Field{Key: "texte", Value: core.StringValue(rule.Text)})
+			core.Field{Key: "texte", Value: core.StringValue(rule.Text)},
+			core.Field{Key: "source", Value: core.StringValue(rule.Source)})
 		if rule.ToSort {
 			obj.Set("a_trier", core.BoolValue(true))
 		}

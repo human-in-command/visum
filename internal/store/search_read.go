@@ -53,6 +53,8 @@ type SearchResultItem struct {
 	Attachment *string  `json:"attachment,omitempty"`
 	MessageID  *int64   `json:"message_id,omitempty"`
 	Author     *string  `json:"author,omitempty"`
+	Source     *string  `json:"source,omitempty"`
+	NoteAuthor *string  `json:"note_author,omitempty"`
 	Excerpt    *string  `json:"excerpt,omitempty"`
 	Link       *string  `json:"link,omitempty"`
 }

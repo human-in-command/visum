@@ -80,11 +80,12 @@ type AboutMeeting struct {
 }
 
 type AboutTrace struct {
-	Type    string
-	ID      int64
-	AtLocal *string
-	Excerpt string
-	State   *string
+	Type       string
+	ID         int64
+	AtLocal    *string
+	Excerpt    string
+	State      *string
+	NoteAuthor *string
 }
 
 type AboutNearby struct {

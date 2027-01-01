@@ -105,6 +105,9 @@ func briefAboutSetLists(obj *core.OrderedObject, result store.AboutResult) {
 			if trace.State != nil {
 				item.Set("etat", core.StringValue(*trace.State)) //nolint:misspell // internal key, translated at the boundary
 			}
+			if trace.NoteAuthor != nil {
+				item.Set("note_auteur", core.StringValue(*trace.NoteAuthor)) //nolint:misspell // internal key, translated at the boundary
+			}
 			values[i] = core.ObjectValue(item)
 		}
 		obj.Set("traces", core.ListValue(values))
@@ -289,6 +292,9 @@ func briefAboutScreenRest(lines []string, result store.AboutResult, tr *core.Tra
 		if trace.State != nil && *trace.State != "" {
 			state = " (" + tr.Value(*trace.State) + ")"
 		}
+		if trace.NoteAuthor != nil {
+			state = " (" + tr.Value(*trace.NoteAuthor) + ")"
+		}
 		if trace.AtLocal != nil && *trace.AtLocal != "" {
 			at = ", " + briefCourt(*trace.AtLocal)
 		}
@@ -297,7 +303,7 @@ func briefAboutScreenRest(lines []string, result store.AboutResult, tr *core.Tra
 	lines = briefScreenSection(lines, "traces", traces, result.MoreTraces, tr) //nolint:misspell // internal section name, shared with Python
 	rules := make([]string, len(result.Rules))
 	for i, rule := range result.Rules {
-		rules[i] = fmt.Sprintf("   #%d %s", rule.ID, rule.Text)
+		rules[i] = fmt.Sprintf("   #%d %s (%s)", rule.ID, rule.Text, tr.Value(rule.Source))
 	}
 	return briefScreenSection(lines, "regles", rules, result.MoreRules, tr) //nolint:misspell // internal section name, shared with Python
 }

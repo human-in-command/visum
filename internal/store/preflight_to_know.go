@@ -154,15 +154,10 @@ func preflightToKnowRulesOnConn(ctx context.Context, c *sql.Conn, sit ToKnowSitu
 			cuts = append(cuts, core.MoreRulesCut(tr, n, moment))
 		}
 	}
-	byID := loadedRulesByID(loaded)
 	lines := make([]BriefRuleLine, 0, len(shown))
 	trace := make([]ruleTraceEntry, 0, len(shown))
 	appendLine := func(r core.StoredRule, moment string) {
-		line := BriefRuleLine{ID: r.ID, Text: r.Text, ToSort: r.ToSort}
-		if entry, ok := byID[r.ID]; ok {
-			line.EndsAt = localPtr(entry.rule.EndsAt, opts.Location)
-		}
-		lines = append(lines, line)
+		lines = append(lines, briefRuleLineOf(r, opts.Location))
 		trace = append(trace, ruleTraceEntry{ruleID: r.ID, moment: moment})
 	}
 	for _, pair := range shown {

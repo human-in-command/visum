@@ -40,6 +40,8 @@ type SearchMeta struct {
 	Attachment *string
 	MessageID  *int64
 	Author     *string
+	RuleSource *string
+	NoteAuthor *string
 	Excerpt    *string
 	Link       *string
 
@@ -321,9 +323,10 @@ func (d *DB) searchRuleMeta(ctx context.Context, c *sql.Conn, row map[string]any
 	}
 	excerpt := searchExcerpt(rowTextValue(row, "texte"))
 	meta := &SearchMeta{
-		Date:    searchMetaDate(row, "cree_le", loc),
-		Excerpt: &excerpt,
-		Link:    searchLinkText("rule show " + strconv.FormatInt(id, 10)),
+		Date:       searchMetaDate(row, "cree_le", loc),
+		RuleSource: rowTextPtr(row, "source"),
+		Excerpt:    &excerpt,
+		Link:       searchLinkText("rule show " + strconv.FormatInt(id, 10)),
 	}
 	targets, err := rowMap(ctx, c,
 		"SELECT p.id, p.nom FROM rule_target t JOIN personne p ON p.id=t.personne_id WHERE t.rule_id=?", id)
@@ -351,8 +354,9 @@ func searchMetaObjectSQL(table string) string {
 func (d *DB) searchNoteMeta(ctx context.Context, c *sql.Conn, row map[string]any, id int64, loc *time.Location) (*SearchMeta, error) {
 	excerpt := searchExcerpt(rowTextValue(row, "texte"))
 	meta := &SearchMeta{
-		Date:    searchMetaDate(row, "cree_le", loc),
-		Excerpt: &excerpt,
+		Date:       searchMetaDate(row, "cree_le", loc),
+		NoteAuthor: rowTextPtr(row, "auteur"),
+		Excerpt:    &excerpt,
 		Link: searchLinkText("note list --on " + noteLinkTable(rowTextValue(row, "objet_table")) +
 			":" + strconv.FormatInt(rowIntValue(row, "objet_id"), 10)),
 	}
