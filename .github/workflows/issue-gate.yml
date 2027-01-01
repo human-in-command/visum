@@ -17,6 +17,6 @@ permissions:
 jobs:
   gate:
     name: Issue gate
-    uses: human-in-command/.github/.github/workflows/issue-gate.yml@311ceee9bbf87892678d6840e3d3d4c912375c79
+    uses: human-in-command/.github/.github/workflows/issue-gate.yml@e95b37dfd0cb2edfd2f58325085e05182450c80e
     with:
       pull-request-number: ${{ github.event.pull_request.number }}

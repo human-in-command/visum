@@ -1,7 +1,7 @@
 name: Issue template check
 
 # Enforces the organization's issue forms on new and edited issues: the
-# reusable workflow of human-in-command/.github labels `needs-template` an
+# reusable workflow of human-in-command/.github labels `incomplete` an
 # issue whose body does not follow one of the applicable forms, or lacks its
 # summary, picture or example, and keeps one comment listing what to add.
 # Pinned by commit SHA, like every external workflow.
@@ -31,6 +31,6 @@ concurrency:
 jobs:
   check:
     name: Issue template check
-    uses: human-in-command/.github/.github/workflows/issue-template.yml@311ceee9bbf87892678d6840e3d3d4c912375c79
+    uses: human-in-command/.github/.github/workflows/issue-template.yml@e95b37dfd0cb2edfd2f58325085e05182450c80e
     with:
       issue-number: ${{ fromJSON(github.event.issue.number || inputs.issue-number) }}
