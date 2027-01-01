@@ -112,18 +112,27 @@ func usageReason(r request) string {
 }
 
 func writeUsage(argv []string, command *string, reason string, stdout, stderr io.Writer) int {
+	return writeUsageWithFix(argv, command, reason, "", stdout, stderr)
+}
+
+// writeUsageWithFix writes a usage error whose fix line is the caller's, for the
+// unknown verbs that have a known better command (#1326).
+func writeUsageWithFix(argv []string, command *string, reason, fix string, stdout, stderr io.Writer) int {
 	block := core.NewErrorBlock("usage", reason, nil, nil)
+	if fix != "" {
+		block.Fix = stringPointer(fix)
+	}
 	if wantsJSON(argv) {
 		enc := json.NewEncoder(stdout)
 		enc.SetEscapeHTML(false)
 		enc.SetIndent("", " ")
 		return outcome(exitUsage, enc.Encode(envelope{OK: false, Command: command, Error: block}))
 	}
-	fix := ""
+	shown := ""
 	if block.Fix != nil {
-		fix = *block.Fix
+		shown = *block.Fix
 	}
-	err := writeScreenText(stderr, "visum: error: "+reason+"\n  fix: "+fix+"\n")
+	err := writeScreenText(stderr, "visum: error: "+reason+"\n  fix: "+shown+"\n")
 	return outcome(exitUsage, err)
 }
 
