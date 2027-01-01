@@ -158,11 +158,11 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 #### Retenir (personnes, dossiers, sujets, notes)
 
 - `person` — contacts : fiches, faits, confiance, doublons et fusions
-- `person add [--slug SLUG] [--nature {human,machine,list}] [--category CATEGORY] name` — crée une personne (confiance « à qualifier »)
+- `person add [--slug SLUG] [--nature {human,machine,list}] [--category CATEGORY] name` — crée une personne (confiance `to_qualify`, à qualifier)
 - `person alias [--origin {dictated,directory,signature,owner_correction,import}] [--approval APPROVAL] [--space SPACE] ref alias` — ajoute un alias (dictée, correction du titulaire…)
 - `person distinct personne autre` — deux fiches sont deux personnes : la paire n'est plus proposée
 - `person duplicates [--limit LIMIT]` — candidats de doublons (nom, alias, slug proche, identité partagée) ; lecture pure, rien n'est fusionné
-- `person fact --attribute ATTRIBUTE --value VALUE --source {stated_by_owner,reference_data,observed,inferred,assumed} [--proof PROOF] [--approval APPROVAL] [--space SPACE] ref` — nouvelle version d'un fait (dit_titulaire exige une parole)
+- `person fact --attribute ATTRIBUTE --value VALUE --source {stated_by_owner,reference_data,observed,inferred,assumed} [--proof PROOF] [--approval APPROVAL] [--space SPACE] ref` — nouvelle version d'un fait (stated_by_owner exige une parole)
 - `person identities [--by-name] [personne]` — identifiants des personnes (adresse, id de compte), chacun avec son système et son compte ; lecture pure
 - `person identity-add --phone PHONE [--space SPACE] personne` — rattacher un numéro de téléphone (E.164) à une personne connue ; idempotent sur la même fiche
 - `person identity-confirm identity ...` — confirme des identifiants rattachés à une personne par le nom seul
@@ -170,7 +170,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 - `person inventory [--sort {volume,recent,name}] [--status {never_presented,no_profile,style_not_validated,no_mandate,to_qualify}] [--nature {human,machine,list}] [--min-messages MIN_MESSAGES] [--limit LIMIT] [--brief]` — Inventaire des interlocuteurs du titulaire : volumes reçu/envoyé, premier/dernier échange, sujets, fiche, style, mandat, urgence, présentée au titulaire (lecture pure).
 - `person merge [--dry-run] [--force-nature] [--approval APPROVAL] keep absorbed` — reporte tout ce qui touche l'absorbée sur la gardée, archive l'absorbée (id, slug ou nom exact ; --dry-run = plan sans écrire)
 - `person merge-preview [--ids] id` — détail d'une fusion (lignes reportées, fermées, laissées) pour la comprendre ou la défaire à la main
-- `person nature --nature {human,machine,list} --approval APPROVAL [--space SPACE] ref` — nature (humain|machine|liste) : colonne lue par le filtre des réveils ; un automate = machine
+- `person nature --nature {human,machine,list} --approval APPROVAL [--space SPACE] ref` — nature (human|machine|list) : colonne lue par le filtre des réveils ; un automate = `machine`
 - `person place [--all] [--common] [--space SPACE] [--clear] --approval APPROVAL [ref]` — person place REF|--all --common|--space X : donne une origine à ce qui n'en a pas, pour les clés à périmètre ; une nouvelle valeur garde le placement
 - `person seal [--allow-writing] [--purge] [--apply] --approval APPROVAL ref` — sceller une personne (décision du titulaire) : ses messages ne sont plus lus ni stockés ; --allow-writing ne scelle que la lecture ; --purge compte ou supprime ceux déjà stockés
 - `person search [--limit LIMIT] text` — recherche approchée (noms, alias, phonétique)
@@ -212,18 +212,18 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 - `send [--proposal PROPOSAL] [--message MESSAGE] [--person PERSON] [--account ACCOUNT] [--text TEXT] [--file FILE] [--mark {marked,ninja}] [--approval APPROVAL] [--subject SUBJECT] [--inline NAME=PATH] [--preflight PREFLIGHT] [--dry-run] [--no-bridge]` — envoie selon la matrice (§6.2 : tous les refus applicables sont rendus ensemble) ; --dry-run n'envoie rien
 - `mail` — courriels : chercher, lire les fils, répondre, transférer, créer
 - `mail create [--to TO] [--cc CC] [--bcc BCC] [--text TEXT] [--file FILE] [--subject SUBJECT] [--attach ATTACH] [--inline NAME=PATH] [--preflight PREFLIGHT] [--proposal PROPOSAL] [--approval APPROVAL] [--dry-run] [--draft] [--no-bridge] [--space SPACE] [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR]` — crée et envoie un nouveau mail à des destinataires explicites
-- `mail dedupe [--apply]` — doublons laissés par les mails déplacés (même internet_message_id, deux messages) ; à sec par défaut (liste seule), --apply garde le plus ancien (id externe le plus récent), clôt le doublon « ignore »
+- `mail dedupe [--apply]` — doublons laissés par les mails déplacés (même internet_message_id, deux messages) ; à sec par défaut (liste seule), --apply garde le plus ancien (id externe le plus récent), clôt le doublon `ignored`
 - `mail forward --message MESSAGE [--to TO] [--cc CC] [--bcc BCC] [--text TEXT] [--file FILE] [--subject SUBJECT] [--attach ATTACH] [--inline NAME=PATH] [--preflight PREFLIGHT] [--proposal PROPOSAL] [--approval APPROVAL] [--dry-run] [--draft] [--no-bridge]` — transfère un mail reçu à des destinataires explicites, avec un texte d'introduction
 - `mail refetch-bodies [--since SINCE] [--limit LIMIT] [--apply]` — rend leurs lignes et leurs listes aux mails Microsoft 365 stockés aplatis : relit chaque corps à la source (lecture seule, corps seul, cadencée) ; à sec par défaut, --apply sauvegarde d'abord la base et ne réécrit que les corps qui ne diffèrent que par la structure ; tous les comptes Microsoft 365 actifs, --limit par compte
 - `mail reply --message MESSAGE [--to TO] [--cc CC] [--bcc BCC] [--text TEXT] [--file FILE] [--subject SUBJECT] [--attach ATTACH] [--inline NAME=PATH] [--preflight PREFLIGHT] [--proposal PROPOSAL] [--approval APPROVAL] [--dry-run] [--draft] [--no-bridge]` — répond par mail (destinataires explicites, copie possible, objet modifiable)
 - `mail search [--max MAX] [--space SPACE] [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR] query` — recherche à la source (syntaxe du fournisseur), lecture seule ; tous les comptes actifs qui cherchent les mails, résultats fusionnés du plus récent au plus ancien
 - `mail thread --message MESSAGE` — lit à la source tout le fil d'un mail connu (lecture seule)
-- `propose [--person PERSON] [--account ACCOUNT] [--text TEXT] [--file FILE] --judgment {yes,no} --reason REASON [--options OPTIONS] [--exact] [--despite-reaction] [message]` — propose une réponse au titulaire : fige le mode, passe le message en « proposé », pose la question au titulaire
+- `propose [--person PERSON] [--account ACCOUNT] [--text TEXT] [--file FILE] --judgment {yes,no} --reason REASON [--options OPTIONS] [--exact] [--despite-reaction] [message]` — propose une réponse au titulaire : fige le mode, passe le message en `proposed`, pose la question au titulaire
 - `react --message MESSAGE --reaction REACTION [--remove] [--approval APPROVAL] [--preflight PREFLIGHT] [--dry-run]` — réagit (👍, ✅…) à un message Teams sans écrire de message, selon la matrice ; --dry-run n'écrit rien
 - `preflight` — la vérification obligatoire avant toute écriture qui sort de Visum
 - `preflight approve --approval APPROVAL reference` — enregistre le oui du titulaire sur un pre-flight d'agenda confirmé, pour que l'écriture l'utilise
 - `preflight cancel reference` — annule un pre-flight non consommé
-- `preflight confirm [--text TEXT] [--file FILE] [--remove] [--subject SUBJECT] [--attach ATTACH] [--inline NAME=PATH] [--seen SEEN] [--despite-content CODE] reference` — lie le texte exact (sha256) : « avec tout ça, j'envoie » ; état confirmé
+- `preflight confirm [--text TEXT] [--file FILE] [--remove] [--subject SUBJECT] [--attach ATTACH] [--inline NAME=PATH] [--seen SEEN] [--despite-content CODE] reference` — lie le texte exact (sha256) : « avec tout ça, j'envoie » ; état `confirmed`
 - `preflight list [--state {open,confirmed,consumed,expired,cancelled}] [--limit LIMIT]` — pre-flights récents (états calculés à l'instant)
 - `preflight open [--channel CHANNEL] [--recipient RECIPIENT] [--conversation-title CONVERSATION_TITLE] [--topic TOPIC] [--message MESSAGE] [--proposal PROPOSAL] [--action {message,mail,agenda,reaction}] [--operation {reply,create,modify,delete,meeting}] [--invitee INVITEE] [--optional OPTIONAL] [--no-teams] [--event EVENT] [--answer {accept,decline,tentative}] [--fields FIELDS] [--start START] [--end END] [--shown-as SHOWN_AS] [--private] [--day DAY] [--agenda AGENDA] [--space SPACE] [--account ACCOUNT] [--connector CONNECTOR] [--qualify-later] [--mail-operation {forward,reply,create}] [--to TO] [--cc CC] [--bcc BCC] [--attach ATTACH] [--inline NAME=PATH] [--commitment {yes,no}]` — déclare une écriture (canal, destinataires, sujet, engagement) : rend règles, ton du titulaire, faits, alertes
 - `preflight show reference` — un pre-flight, son contexte rendu et son état
@@ -241,14 +241,14 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 - `agenda confirm [--answer {accept,decline,tentative}] [--comment COMMENT] [--no-reply-send] [--topic TOPIC] [--start START] [--end END] [--body BODY] [--location LOCATION] [--shown-as {free,attempt,busy,oof,workingElsewhere}] [--private] [--day DAY] [--agenda AGENDA] [--invitee INVITEE] [--optional OPTIONAL] [--no-teams] [--seen SEEN] reference` — confirme un pre-flight d'agenda : lie l'opération déclarée et ses paramètres (commentaire, horaires) par sha256
 - `agenda conflicts [--days DAYS]` — chevauchements à venir entre événements qui comptent, avec la décision du titulaire
 - `agenda create [--topic TOPIC] [--start START] [--end END] [--body BODY] [--location LOCATION] [--shown-as {free,attempt,busy,oof,workingElsewhere}] [--private] [--day DAY] [--agenda AGENDA] [--space SPACE] [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR] [--preflight PREFLIGHT] [--approval APPROVAL] [--dry-run]` — pose un BLOC dans l'agenda du titulaire (objet marqué, sans invité ; pre-flight, engage le titulaire)
-- `agenda decision --decision {attending,skip_without_reply,declining,delegating,to_decide,tentative,called_off} [--reason REASON] [--approval APPROVAL] [--source {stated_by_owner,assistant}] [--series] event` — consigne ce que le titulaire décide d'une réunion (historisé) ; dit_titulaire exige la parole du titulaire
+- `agenda decision --decision {attending,skip_without_reply,declining,delegating,to_decide,tentative,called_off} [--reason REASON] [--approval APPROVAL] [--source {stated_by_owner,assistant}] [--series] event` — consigne ce que le titulaire décide d'une réunion (historisé) ; stated_by_owner exige la parole du titulaire
 - `agenda decisions [--event EVENT] [--history] [--limit LIMIT]` — décisions du titulaire sur les réunions (en cours, ou l'historique complet)
 - `agenda delete [--preflight PREFLIGHT] [--approval APPROVAL] [--dry-run] event` — supprime un bloc de l'assistant ou un événement organisé par le titulaire (pre-flight)
 - `agenda list [--days DAYS] [--from FROM] [--to TO] [--agenda AGENDA] [--space SPACE] [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR] [--conflicts] [--no-reply] [--read-source]` — agenda du titulaire (heures locales) : réponse du titulaire, décision en cours, conflits
 - `agenda meeting [--topic TOPIC] [--start START] [--end END] [--body BODY] [--location LOCATION] [--shown-as {free,attempt,busy,oof,workingElsewhere}] [--agenda AGENDA] [--invitee INVITEE] [--optional OPTIONAL] [--no-teams] [--space SPACE] [--category {personal,work,other}] [--account ACCOUNT] [--tool TOOL] [--connector CONNECTOR] [--preflight PREFLIGHT] [--approval APPROVAL] [--dry-run]` — crée une RÉUNION avec des invités explicites et un lien Teams (objet sans marque ; pre-flight --operation meeting, ENGAGE le titulaire)
 - `agenda modify [--topic TOPIC] [--start START] [--end END] [--body BODY] [--location LOCATION] [--shown-as {free,attempt,busy,oof,workingElsewhere}] [--private] [--day DAY] [--agenda AGENDA] [--preflight PREFLIGHT] [--approval APPROVAL] [--dry-run] event` — modifie un bloc de l'assistant ou un événement organisé par le titulaire (pre-flight)
 - `agenda pending` — invitations sans réponse du titulaire : organisateur, personnes présentes importantes (direction, client), conflits
-- `agenda reply --answer {accept,decline,tentative} [--comment COMMENT] [--no-reply-send] [--preflight PREFLIGHT] [--approval APPROVAL] [--dry-run] event` — accepte, décline ou répond « provisoire » à une invitation (pre-flight, engage le titulaire si accepté)
+- `agenda reply --answer {accept,decline,tentative} [--comment COMMENT] [--no-reply-send] [--preflight PREFLIGHT] [--approval APPROVAL] [--dry-run] event` — accepte, décline ou répond `tentative` (provisoire) à une invitation (pre-flight, engage le titulaire si accepté)
 - `delivery` — envois dont le résultat est inconnu : les vérifier et les clore
 - `delivery resolve --outcome {sent,not_sent} [--message-ref MESSAGE_REF] id` — clôt un envoi incertain après vérification du chat
 - `delivery uncertain` — réservations d'envoi dont l'issue est inconnue (message peut-être parti)
@@ -284,9 +284,9 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 - `auto suspend [--approval APPROVAL] [--key KEY]` — coupe tout envoi automatique (interrupteur général)
 - `phase` — la phase d'adoption de l'assistant : ce qu'il peut faire seul
 - `phase set --approval APPROVAL {adoption,cruise}` — change la phase (parole du titulaire)
-- `phase show` — phase en cours (adoption|croisiere) et comptes rendus qu'elle entraîne
+- `phase show` — phase en cours (adoption|cruise) et comptes rendus qu'elle entraîne
 - `style` — le style d'écriture du titulaire, par personne et par sujet
-- `style import --file FILE [--dry-run]` — importe un JSON de propositions de style (lignes `proposed`, source observe), rejouable
+- `style import --file FILE [--dry-run]` — importe un JSON de propositions de style (lignes `proposed`, source `observed`), rejouable
 - `style list [--person PERSON] [--status {proposed,valid,refused}] [--topic TOPIC] [--all] [--limit LIMIT]` — lignes de style en cours (--all : avec les closes)
 - `style refuse --approval APPROVAL id` — Le titulaire refuse une proposition (sa parole)
 - `style resolve --person PERSON [--channel CHANNEL] [--channel-type {conversation_mail,one_on_one_chat,group_chat,team_channel,notes,agenda}] [--topic TOPIC]` — style applicable à une personne / un canal / un sujet (lecture pure, explique)
@@ -295,8 +295,8 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 - `style to-validate [--limit LIMIT]` — une ligne par interlocuteur/sujet à valider, texte prêt à poser au titulaire comme une question
 - `style validate --approval APPROVAL [--correct CORRECT] id` — Le titulaire valide une proposition (sa parole) ; --correct champ=valeur : nouvelle version
 - `wakeup` — réveils de l'agent : quand l'agent a été réveillé, et leur clôture
-- `wakeup close --follow-up {acted,nothing} [--messages {new,to_read,to_reply,proposed,sent,closed,ignored}] [--dry-run] number` — ferme un réveil (agi ou rien) ; qualifie en option ses messages ouverts
-- `wakeup incoming [--approval APPROVAL] {enable,disable,state}` — réveil `incoming_message` (phase d'adoption) : etat | activer | desactiver (activer/désactiver : parole du titulaire)
+- `wakeup close --follow-up {acted,nothing} [--messages {new,to_read,to_reply,proposed,sent,closed,ignored}] [--dry-run] number` — ferme un réveil (`acted` ou `nothing`) ; qualifie en option ses messages ouverts
+- `wakeup incoming [--approval APPROVAL] {enable,disable,state}` — réveil `incoming_message` (phase d'adoption) : state | enable | disable (`enable`/`disable` : parole du titulaire)
 - `wakeup list [--all] [--limit LIMIT]` — réveils ouverts (ou --all)
 - `wakeup pace` — à quelle fréquence un groupe peut réveiller l'agent : poser, lister, arrêter
 - `wakeup pace list` — rythmes de réveil en vigueur
@@ -359,7 +359,7 @@ entières. Un serveur réglé en UTC doit donc le poser. Dans `--json`, les heur
 - `repo` — dépôts de code, et les agents qui y travaillent
 - `repo complete [--dry-run]` — remplit depuis le réel (annuaire du routeur, dossiers git de [routing] folders), sans rien inventer
 - `repo list [--status {qualified,to_qualify}]` — dépôts, leur statut de routage, postes et agents
-- `repo qualify [--machine MACHINE] [--order ORDER] [--path PATH] [--directory-name DIRECTORY_NAME] [--directory-listed DIRECTORY_LISTED] [--tool TOOL] [--model MODEL] [--note NOTE] [--role ROLE] [--address ADDRESS] [--thread THREAD] [--source {reference_data,stated_by_owner,assumed}] [--approval APPROVAL] repo` — renseigne un poste et/ou un agent d'un dépôt (dit_titulaire exige une parole)
+- `repo qualify [--machine MACHINE] [--order ORDER] [--path PATH] [--directory-name DIRECTORY_NAME] [--directory-listed DIRECTORY_LISTED] [--tool TOOL] [--model MODEL] [--note NOTE] [--role ROLE] [--address ADDRESS] [--thread THREAD] [--source {reference_data,stated_by_owner,assumed}] [--approval APPROVAL] repo` — renseigne un poste et/ou un agent d'un dépôt (stated_by_owner exige une parole)
 - `repo show repo` — un dépôt : postes (ordre, replis), agents, sujets, ce qui manque
 - `routing` — qui traite un sujet : le routeur et sa couverture
 - `routing coverage` — routeur actif ; sujets sans dépôt, dépôts sans poste, sans agent ou sans sujet
