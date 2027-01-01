@@ -291,6 +291,8 @@ visum client-key revoke 3                    # this agent is out, at its next ca
 
 ## 10. The Way Back to One Agent
 
+**One command makes everything visible again**: the first one below, `setting set access_mode open`. It takes effect at once for a call without a key. An agent that still holds its key sees every message, but not the wake-ups of the main path until `VISUM_CLIENT_KEY` is removed. The other commands clean up what the keys leave behind.
+
 No `owner` key at hand? `client-key` needs none on the owner's terminal: `visum client-key create --label recovery --role owner` prints a new one, to use as `OWNER_KEY` below. Revoke it last, with the `owner` key it stands in for.
 
 In this order:
