@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -11,15 +12,21 @@ import (
 
 var _ core.ConnectorHistoryWindow = (*Connector)(nil)
 
-func historyPosition(suite string) (int, error) {
+type historyCursor struct {
+	position int
+	anchor   string
+}
+
+func parseHistoryCursor(suite string) (historyCursor, error) {
 	if suite == "" {
-		return 0, nil
+		return historyCursor{}, nil
 	}
-	position, err := strconv.Atoi(suite)
-	if err != nil || position <= 0 || position > int(^uint(0)>>1)-maxCollectLimit {
-		return 0, fmt.Errorf("invalid JMAP history position %q", suite)
+	rawPosition, anchor, ok := strings.Cut(suite, ":")
+	position, err := strconv.Atoi(rawPosition)
+	if !ok || anchor == "" || err != nil || position < 0 || position > int(^uint(0)>>1)-maxCollectLimit {
+		return historyCursor{}, fmt.Errorf("invalid JMAP history cursor")
 	}
-	return position, nil
+	return historyCursor{position: position, anchor: anchor}, nil
 }
 
 func (c *Connector) PageHistoryWindow(ctx context.Context, folder, fromISO, toISO, suite string) (core.HistoryMailPage, error) {
@@ -37,7 +44,7 @@ func (c *Connector) PageHistoryWindow(ctx context.Context, folder, fromISO, toIS
 	if to.Before(from) {
 		return core.HistoryMailPage{}, fmt.Errorf("window end precedes start")
 	}
-	position, err := historyPosition(suite)
+	cursor, err := parseHistoryCursor(suite)
 	if err != nil {
 		return core.HistoryMailPage{}, err
 	}
@@ -54,20 +61,66 @@ func (c *Connector) PageHistoryWindow(ctx context.Context, folder, fromISO, toIS
 		return core.HistoryMailPage{}, err
 	}
 	filter := map[string]any{"after": core.ToUTCISO(from), "before": core.ToUTCISO(to.Add(time.Second))}
-	page, err := c.queryAndGetEmails(ctx, sess, filter, position, defaultCollectLimit)
+	page, cursor, err := c.readHistoryPage(ctx, sess, filter, cursor)
 	if err != nil {
 		return core.HistoryMailPage{}, err
 	}
-	return makeHistoryPage(page, position, core.ToUTCISO(from), core.ToUTCISO(to), ownerAddrs, mailboxRolesMap(mailboxes))
+	return makeHistoryPage(page, cursor, core.ToUTCISO(from), core.ToUTCISO(to), ownerAddrs, mailboxRolesMap(mailboxes))
 }
 
-func makeHistoryPage(page emailPage, position int, start, end string, ownerAddrs []string, roles map[string]string) (core.HistoryMailPage, error) {
-	if page.ids == nil || len(page.ids) != len(page.emails) {
-		return core.HistoryMailPage{}, fmt.Errorf("unreadable JMAP history query")
+func (c *Connector) readHistoryPage(ctx context.Context, sess sessionInfo, filter map[string]any, cursor historyCursor) (emailPage, historyCursor, error) {
+	limit := defaultCollectLimit
+	if cursor.anchor != "" {
+		limit++
 	}
+	page, err := c.queryAndGetEmails(ctx, sess, filter, cursor.position, limit)
+	if err != nil {
+		return emailPage{}, cursor, err
+	}
+	if err := validateHistoryPage(page); err != nil {
+		return emailPage{}, cursor, err
+	}
+	if cursor.anchor != "" && (len(page.ids) == 0 || page.ids[0] != cursor.anchor) {
+		cursor = historyCursor{}
+		page, err = c.queryAndGetEmails(ctx, sess, filter, 0, defaultCollectLimit)
+		if err != nil {
+			return emailPage{}, cursor, err
+		}
+		if err := validateHistoryPage(page); err != nil {
+			return emailPage{}, cursor, err
+		}
+	}
+	if cursor.anchor != "" && len(page.ids) == 1 && !page.last {
+		return emailPage{}, cursor, fmt.Errorf("JMAP history cursor cannot advance")
+	}
+	return page, cursor, nil
+}
+
+func validateHistoryPage(page emailPage) error {
+	if page.ids == nil || len(page.ids) != len(page.emails) || (!page.last && len(page.ids) == 0) {
+		return fmt.Errorf("unreadable JMAP history query")
+	}
+	ids := make(map[string]bool, len(page.ids))
+	for _, id := range page.ids {
+		if id == "" || ids[id] {
+			return fmt.Errorf("unreadable JMAP history query")
+		}
+		ids[id] = true
+	}
+	for _, em := range page.emails {
+		if !ids[em.ID] {
+			return fmt.Errorf("unreadable JMAP history query")
+		}
+		delete(ids, em.ID)
+	}
+	return nil
+}
+
+func makeHistoryPage(page emailPage, cursor historyCursor, start, end string, ownerAddrs []string, roles map[string]string) (core.HistoryMailPage, error) {
 	out := core.HistoryMailPage{Messages: []core.SourceMessage{}, Channels: []core.SourceChannel{}, Done: page.last}
 	if !page.last {
-		out.Next = strconv.Itoa(position + len(page.ids))
+		last := len(page.ids) - 1
+		out.Next = strconv.Itoa(cursor.position+last) + ":" + page.ids[last]
 	}
 	seenChannels := map[string]bool{}
 	for _, em := range page.emails {
@@ -78,7 +131,7 @@ func makeHistoryPage(page emailPage, position int, start, end string, ownerAddrs
 		if out.Oldest == "" || received < out.Oldest {
 			out.Oldest = received
 		}
-		if received < start || received > end || em.Keywords["$draft"] || hasRole(em.MailboxIDs, roles, "junk") {
+		if em.ID == cursor.anchor || received < start || received > end || em.Keywords["$draft"] || hasRole(em.MailboxIDs, roles, "junk") {
 			continue
 		}
 		msg := normalizeEmail(em, ownerAddrs, roles)
