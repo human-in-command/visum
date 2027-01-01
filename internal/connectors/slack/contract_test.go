@@ -88,7 +88,7 @@ func TestSlackContract(t *testing.T) {
 				Tape: []contracttest.Exchange{
 					contractGet("auth.test", "", `{"ok":true,"user_id":"U_OWNER","user":"camille"}`),
 					contractGet("conversations.info", "?channel=C_1", `{"ok":true,"channel":{"id":"C_1","name":"project","is_channel":true}}`),
-					contractGet("conversations.history", "?channel=C_1&limit=20&oldest=1768464000.000000",
+					contractGet("conversations.history", "?channel=C_1&limit=20&oldest=1768464000.000000&latest=1768555800.000000",
 						`{"ok":true,"messages":[{"ts":"1768464060.000000","user":"U_ALEX","text":"Update"}],"has_more":false}`),
 					contractGet("users.info", "?user=U_ALEX", testAlexUser),
 				},

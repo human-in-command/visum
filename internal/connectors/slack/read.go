@@ -61,6 +61,7 @@ func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.
 	if after != "" {
 		if t, parseErr := core.ParseUTC(after); parseErr == nil {
 			params.Set("oldest", strconv.FormatInt(t.Unix(), 10)+".000000")
+			params.Set("latest", c.latestBound())
 		}
 	}
 	var reply messagesReply
@@ -148,6 +149,7 @@ func (c *Connector) parseWithPeople(
 		return nil, err
 	}
 	return parseMessages(raw, messageScope{
+		channelName: c.channelName,
 		channelID:   channelID,
 		channelType: chType,
 		ownerID:     ownerID,

@@ -5,35 +5,47 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"time"
 )
 
 const threadWatchSeconds = 3 * 24 * 60 * 60
 
+const lateClockMargin = 24 * time.Hour
+
+func (c *Connector) latestBound() string {
+	return strconv.FormatInt(c.env.Clock.Now().Add(lateClockMargin).Unix(), 10) + ".000000"
+}
+
 func (c *Connector) fetchChannel(
 	ctx context.Context, channelID, since string,
-) (newer, parents []slackMessage, truncated bool, err error) {
+) (newer, parents []slackMessage, ceiling string, truncated bool, err error) {
+	latest := c.latestBound()
 	if since == "" {
 		newer, truncated, err = c.fetchHistory(ctx, channelID, since)
-		return newer, newer, truncated, err
+		return newer, newer, latest, truncated, err
 	}
 	params := url.Values{
 		"channel":   {channelID},
 		"limit":     {strconv.Itoa(historyPageSize)},
 		"oldest":    {watchStart(since)},
+		"latest":    {latest},
 		"inclusive": {"false"},
 	}
 	var reply messagesReply
 	if err := c.getJSON(ctx, conversationsHistoryMethod, params, &reply); err != nil {
-		return nil, nil, false, err
+		return nil, nil, "", false, err
 	}
 	if !reply.HasMore || reachesBack(reply.Messages, since) {
-		return newerThan(reply.Messages, since), reply.Messages, false, nil
+		return newerThan(reply.Messages, since), reply.Messages, latest, false, nil
 	}
 	newer, truncated, err = c.fetchHistory(ctx, channelID, since)
 	if err != nil {
-		return nil, nil, false, err
+		return nil, nil, "", false, err
 	}
-	return newer, mergeByTS(reply.Messages, newer), truncated, nil
+	if truncated {
+		latest = newestTS(newer)
+	}
+	return newer, mergeByTS(reply.Messages, newer), latest, truncated, nil
 }
 
 func watchStart(since string) string {
@@ -74,14 +86,28 @@ func mergeByTS(a, b []slackMessage) []slackMessage {
 	return out
 }
 
-func threadWatermark(previous string, parents []slackMessage, failed bool) string {
+func newestTS(msgs []slackMessage) string {
+	newest := ""
+	for _, msg := range msgs {
+		if isValidTS(msg.TS) && compareTS(msg.TS, newest) > 0 {
+			newest = msg.TS
+		}
+	}
+	return newest
+}
+
+func threadWatermark(previous string, parents []slackMessage, ceiling string, failed bool) string {
 	mark := previous
 	if failed {
 		return mark
 	}
 	for _, parent := range parents {
-		if isValidTS(parent.LatestReply) && compareTS(parent.LatestReply, mark) > 0 {
-			mark = parent.LatestReply
+		reached := parent.LatestReply
+		if compareTS(reached, ceiling) > 0 {
+			reached = ceiling
+		}
+		if isValidTS(reached) && compareTS(reached, mark) > 0 {
+			mark = reached
 		}
 	}
 	return mark

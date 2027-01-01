@@ -103,7 +103,7 @@ func TestRenderTextReadsMarksAndKeepsTypedOnes(t *testing.T) {
 		"a < b :tada:":                         "a < b :tada:",
 	}
 	for raw, want := range cases {
-		if got := renderText(raw, people); got != want {
+		if got := renderText(raw, people, nil); got != want {
 			t.Errorf("renderText(%q) = %q, want %q", raw, got, want)
 		}
 	}

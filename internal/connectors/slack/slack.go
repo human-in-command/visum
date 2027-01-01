@@ -214,6 +214,11 @@ func (c *Connector) cachedChannel(id string) (slackChannel, bool) {
 	return ch, ok
 }
 
+func (c *Connector) channelName(id string) string {
+	ch, _ := c.cachedChannel(id)
+	return ch.Name
+}
+
 func (c *Connector) ReadMail(context.Context, string) (core.SourceMessage, error) {
 	return core.SourceMessage{}, c.unsupported()
 }

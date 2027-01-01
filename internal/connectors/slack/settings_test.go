@@ -38,6 +38,7 @@ type fakeSlack struct {
 	calls    []string
 	queries  map[string][]url.Values
 	lastBody []byte
+	serve    func(method string, query url.Values) (fakeAnswer, bool)
 }
 
 func (f *fakeSlack) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -63,6 +64,11 @@ func (f *fakeSlack) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func (f *fakeSlack) answer(method string, query url.Values) fakeAnswer {
+	if f.serve != nil {
+		if answer, ok := f.serve(method, query); ok {
+			return answer
+		}
+	}
 	if queued := f.sequence[method]; len(queued) > 0 {
 		f.sequence[method] = queued[1:]
 		return queued[0]

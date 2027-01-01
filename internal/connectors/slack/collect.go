@@ -160,7 +160,7 @@ func (c *Connector) collectChannel(ctx context.Context, ch slackChannel, chType 
 	if !isValidTS(threadsSince) {
 		threadsSince = since
 	}
-	raw, parents, truncated, err := c.fetchChannel(ctx, id, since)
+	raw, parents, ceiling, truncated, err := c.fetchChannel(ctx, id, since)
 	if err != nil {
 		return err
 	}
@@ -177,6 +177,7 @@ func (c *Connector) collectChannel(ctx context.Context, ch slackChannel, chType 
 		return err
 	}
 	msgs := parseMessages(all, messageScope{
+		channelName: c.channelName,
 		channelID:   id,
 		channelType: chType,
 		ownerID:     state.owner.rawID,
@@ -184,7 +185,7 @@ func (c *Connector) collectChannel(ctx context.Context, ch slackChannel, chType 
 	})
 	retained := dropSeen(msgs, cursor.Seen)
 	next := advanceCursor(cursor, raw, msgs)
-	next.ThreadsTS = threadWatermark(threadsSince, parents, failed)
+	next.ThreadsTS = threadWatermark(threadsSince, parents, ceiling, failed)
 	state.next[chatRef(id)] = next
 	if len(retained) == 0 {
 		return nil

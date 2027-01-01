@@ -13,19 +13,19 @@ var (
 	mentionPattern = regexp.MustCompile(`<@([A-Za-z0-9_-]+)[|>]`)
 )
 
-func renderText(raw string, people map[string]core.SourcePerson) string {
+func renderText(raw string, people map[string]core.SourcePerson, channelName func(string) string) string {
 	var out strings.Builder
 	last := 0
 	for _, span := range markPattern.FindAllStringIndex(raw, -1) {
 		out.WriteString(mrkdwnDecoder.Replace(raw[last:span[0]]))
-		out.WriteString(renderMark(raw[span[0]+1:span[1]-1], people))
+		out.WriteString(renderMark(raw[span[0]+1:span[1]-1], people, channelName))
 		last = span[1]
 	}
 	out.WriteString(mrkdwnDecoder.Replace(raw[last:]))
 	return out.String()
 }
 
-func renderMark(mark string, people map[string]core.SourcePerson) string {
+func renderMark(mark string, people map[string]core.SourcePerson, channelName func(string) string) string {
 	target, label, _ := strings.Cut(mark, "|")
 	label = mrkdwnDecoder.Replace(label)
 	switch {
@@ -33,7 +33,11 @@ func renderMark(mark string, people map[string]core.SourcePerson) string {
 		id := target[1:]
 		return "@" + strings.TrimPrefix(cmp.Or(people[id].Name, label, id), "@")
 	case strings.HasPrefix(target, "#"):
-		return "#" + cmp.Or(label, target[1:])
+		id := target[1:]
+		if label == "" && channelName != nil {
+			label = channelName(id)
+		}
+		return "#" + cmp.Or(label, id)
 	case strings.HasPrefix(target, "!subteam^"):
 		return "@" + strings.TrimPrefix(cmp.Or(label, strings.TrimPrefix(target, "!subteam^")), "@")
 	case strings.HasPrefix(target, "!date^"):
