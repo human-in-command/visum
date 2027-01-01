@@ -111,3 +111,30 @@ func TestAlertSeveritiesArePublic(t *testing.T) {
 		}
 	}
 }
+
+func TestPreflightBlockingAlertListsEveryBlockingAlert(t *testing.T) {
+	entry, ok := Lookup(CodePreflightBlockingAlert)
+	if !ok {
+		t.Fatalf("%s is missing from locales/errors.json", CodePreflightBlockingAlert)
+	}
+	blocking := map[string]bool{}
+	for _, a := range AlertDocCatalogue().Alerts {
+		if a.Severity == "blocking" {
+			blocking[a.Public] = true
+			if !strings.Contains(entry.Message, "`"+a.Public+"`") {
+				t.Errorf("%s message omits blocking alert %q: %s", CodePreflightBlockingAlert, a.Public, entry.Message)
+			}
+		}
+	}
+	open := strings.Index(entry.Message, "(")
+	closeIdx := strings.Index(entry.Message, ")")
+	if open < 0 || closeIdx <= open {
+		t.Fatalf("%s message has no parenthesized list: %s", CodePreflightBlockingAlert, entry.Message)
+	}
+	for _, part := range strings.Split(entry.Message[open+1:closeIdx], ",") {
+		name := strings.Trim(strings.TrimSpace(part), "`")
+		if !blocking[name] {
+			t.Errorf("%s lists %q which is not a blocking alert in locales/alerts.json", CodePreflightBlockingAlert, name)
+		}
+	}
+}

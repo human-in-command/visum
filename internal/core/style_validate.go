@@ -331,25 +331,34 @@ type StyleCorrections struct {
 	HasExamples bool
 }
 
+var StyleCorrectableFields = append(append([]string{}, StyleFields...), styleProposalTrustName)
+
 func ParseStyleCorrections(items []string, tr *Translator) (StyleCorrections, error) {
 	tr = translatorOrEnglish(tr)
 	out := StyleCorrections{}
-	correctable := append(append([]string{}, StyleFields...), styleProposalTrustName)
 	for _, item := range items {
 		field, value, found := strings.Cut(item, "=")
 		if !found {
 			return StyleCorrections{}, fmt.Errorf("%s", tr.T("msg.services_style.correct_format", StringParam("valeur", item))) //nolint:misspell // message parameter name, shared with Python
 		}
 		field = strings.TrimSpace(field)
-		if !containsString(correctable, field) {
+		if !containsString(StyleCorrectableFields, field) {
 			return StyleCorrections{}, fmt.Errorf("%s", tr.T("msg.services_style.correct_unknown_field",
-				StringParam("champ", field), StringParam("attendus", strings.Join(correctable, ", ")))) //nolint:misspell // message parameter names, shared with Python
+				StringParam("champ", field), StringParam("attendus", styleFieldWords(StyleCorrectableFields)))) //nolint:misspell // message parameter names, shared with Python
 		}
 		if err := setStyleCorrection(&out, field, value, tr); err != nil {
 			return StyleCorrections{}, err
 		}
 	}
 	return out, nil
+}
+
+func styleFieldWords(stored []string) string {
+	words := make([]string, len(stored))
+	for i, field := range stored {
+		words[i] = FieldWord(field)
+	}
+	return strings.Join(words, ", ")
 }
 
 func setStyleCorrection(out *StyleCorrections, field, value string, tr *Translator) error {

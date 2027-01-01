@@ -415,6 +415,7 @@ func demoMeeting(ctx context.Context, db *store.DB, instant time.Time, ids map[s
 		field("debut", isoAt(instant, day+time.Hour)), field("fin", isoAt(instant, day+2*time.Hour)),
 		field("organisateur_id", ids["daniel-okafor"]), field("organisateur_nom", "Daniel Okafor"),
 		field("en_ligne", int64(1)), field("reponse_titulaire", "notResponded"),
+		field("vu_le", isoAt(instant, 0)),
 		field("canal_id", agendaID), field("espace_id", spaceID))
 	if err != nil {
 		return err

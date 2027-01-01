@@ -139,8 +139,16 @@ func TestParseStyleCorrectionsAndAddressFromFact(t *testing.T) {
 	if _, err := ParseStyleCorrections([]string{"no-equals"}, tr); err == nil {
 		t.Fatal("an item without = is refused")
 	}
-	if _, err := ParseStyleCorrections([]string{"unknown-field=x"}, tr); err == nil {
+	if _, err := ParseStyleCorrections([]string{"confidence=high"}, tr); err == nil {
 		t.Fatal("an unknown correction field is refused")
+	} else {
+		wantList := "address_form, register, length, emojis, opening, closing, language, notes, examples, trust"
+		if !strings.Contains(err.Error(), `unknown field "confidence"`) || !strings.Contains(err.Error(), wantList) {
+			t.Fatalf("unknown field refusal = %q, want field name and English list %q", err.Error(), wantList)
+		}
+		if strings.Contains(err.Error(), "tutoiement") || strings.Contains(err.Error(), "confiance") {
+			t.Fatalf("unknown field refusal leaks French names: %q", err.Error())
+		}
 	}
 	if _, err := ParseStyleCorrections([]string{"exemples=[bad json"}, tr); err == nil {
 		t.Fatal("unreadable JSON examples are refused")

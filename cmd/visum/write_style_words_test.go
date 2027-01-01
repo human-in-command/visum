@@ -54,4 +54,13 @@ func TestStyleCorrectionsStored(t *testing.T) {
 	if len(refusals) != 2 || !strings.Contains(all, `"short"`) || !strings.Contains(all, `"informal_address"`) {
 		t.Errorf("refusals = %q", refusals)
 	}
+	for _, raw := range []string{"address=x", "confidence=high"} {
+		got, err := correctionKey(raw)
+		if err != nil || got != raw {
+			t.Errorf("correctionKey(%q) = %q, %v; want %q unchanged", raw, got, err, raw)
+		}
+	}
+	if _, err := correctionKey("tutoiement=tu"); err == nil || !strings.Contains(err.Error(), "address_form") { //nolint:misspell // former word
+		t.Errorf("correctionKey(tutoiement=tu): err = %v, want refusal naming address_form", err)
+	}
 }

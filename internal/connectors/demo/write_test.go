@@ -159,12 +159,58 @@ func TestDemoMarkNeedsItsAuthorization(t *testing.T) {
 
 func TestCalendarWriteIsRecordedAsSimulated(t *testing.T) {
 	writes := demo.NewWrites(translator(t))
-	block := core.CalendarWrite{Operation: core.CalendarCreate}
+	start, end := "2026-04-02T09:00:00Z", "2026-04-02T10:00:00Z"
+	shown, topic, teams := "tentative", "Focus slot", true
+	block := core.CalendarWrite{
+		Operation: core.CalendarCreate,
+		Fields:    core.CalendarFields{Subject: &topic, Start: &start, End: &end, ShownAs: &shown},
+	}
 	receipt, err := writes.WriteCalendar(context.Background(),
 		authorized(t)(core.PreflightActionAgenda, core.WriteCalendarRef("")), block)
-	if err != nil || !demo.IsSimulated(receipt.EventRef) || receipt.Status != 0 || receipt.Event != nil {
-		t.Errorf("want a simulated reference only, got %+v, %v", receipt, err)
+	if err != nil || !demo.IsSimulated(receipt.EventRef) || receipt.Status != 0 || receipt.Event == nil {
+		t.Fatalf("want a simulated reference and event, got %+v, %v", receipt, err)
 	}
+	ev := receipt.Event
+	if ev.Ref != receipt.EventRef || ev.Subject != core.BlockSubject(topic) || ev.Start != start || ev.End != end ||
+		!ev.OwnerOrganizes || ev.OrganizerName != demo.OwnerName || ev.OrganizerMail != demo.OwnerMail ||
+		ev.OwnerAnswer != "organizer" || ev.ShownAs != shown || ev.Online || ev.AgendaID != "" ||
+		ev.Signature == "" || len(ev.Attendees) != 0 {
+		t.Errorf("block event: %+v", ev)
+	}
+
+	meetingTopic := "Project sync"
+	meeting := core.CalendarWrite{
+		Operation: core.CalendarMeeting,
+		Fields: core.CalendarFields{
+			Subject: &meetingTopic, Start: &start, End: &end, Teams: &teams,
+			Invitees: []core.CalendarInvitee{
+				{Address: "Daniel.Okafor@brightwater-foods.example", Role: core.InviteeRequired},
+				{Address: "priya.raman@larkspur.example", Role: core.InviteeOptional},
+			},
+		},
+	}
+	receipt, err = writes.WriteCalendar(context.Background(),
+		authorized(t)(core.PreflightActionAgenda, core.WriteCalendarRef("")), meeting)
+	if err != nil || !demo.IsSimulated(receipt.EventRef) || receipt.Event == nil {
+		t.Fatalf("meeting receipt: %+v, %v", receipt, err)
+	}
+	ev = receipt.Event
+	if ev.Ref != receipt.EventRef || ev.Subject != meetingTopic || !ev.OwnerOrganizes ||
+		ev.OwnerAnswer != "organizer" || ev.ShownAs != "busy" || !ev.Online || len(ev.Attendees) != 2 ||
+		ev.Attendees[0] != (core.SourceAttendee{Mail: "daniel.okafor@brightwater-foods.example", Role: core.InviteeRequired}) ||
+		ev.Attendees[1] != (core.SourceAttendee{Mail: "priya.raman@larkspur.example", Role: core.InviteeOptional}) {
+		t.Errorf("meeting event: %+v", ev)
+	}
+
+	for _, op := range []string{core.CalendarReply, core.CalendarModify, core.CalendarDelete} {
+		existing := core.CalendarWrite{Operation: op, EventRef: "demo-ev-1"}
+		receipt, err = writes.WriteCalendar(context.Background(),
+			authorized(t)(core.PreflightActionAgenda, core.WriteCalendarRef("demo-ev-1")), existing)
+		if err != nil || !demo.IsSimulated(receipt.EventRef) || receipt.Event != nil {
+			t.Errorf("%s: want simulated reference without event, got %+v, %v", op, receipt, err)
+		}
+	}
+
 	_, err = writes.WriteCalendar(context.Background(), core.WriteAuthorization{}, block)
 	var refused *core.RefusalsError
 	if !errors.As(err, &refused) || refused.Exit() != 3 {
