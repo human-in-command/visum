@@ -56,9 +56,16 @@ const reachSealedDrop = "DELETE FROM temp." + reachPersonTable + " WHERE id IN (
 	" UNION SELECT p.id FROM main.personne p JOIN merged ON merged.id=p.fusionnee_dans_id) SELECT id FROM merged)"
 
 // reachCaseFill fills the table of the cases in reach: the ones that hold a message of a conversation in reach. A case
-// with no such message is not shown, even when it names a person in reach.
-const reachCaseFill = "INSERT INTO temp." + reachCaseTable + " (id) " +
-	"SELECT DISTINCT dossier_id FROM temp.message WHERE dossier_id IS NOT NULL"
+// with no such message is not shown, even when it names a person in reach, nor one about sealed persons alone.
+var reachCaseFill = "INSERT INTO temp." + reachCaseTable + " (id) " +
+	"SELECT DISTINCT m.dossier_id FROM main.message m WHERE m.dossier_id IS NOT NULL AND +m.canal_id IN " +
+	reachChannels + " AND ((" + channelUnsealed("m.canal_id") + " AND " + authorUnsealed("m") + ") OR " +
+	"EXISTS (SELECT 1 FROM main.dossier_personne dp JOIN main.personne p ON p.id=dp.personne_id " +
+	"WHERE dp.dossier_id=m.dossier_id AND p.est_titulaire=0 AND " + participantUnsealed("p.id") + "))"
+
+// Runs after the fills: a sealed conversation still counts for the cases it shares with other people.
+const reachSealedChannelDrop = "DELETE FROM temp." + reachChannelTable + " WHERE id IN (SELECT id FROM temp." +
+	reachSealedChannelTable + ")"
 
 // The conversation cut must already be in place on the connection.
 func reachPeopleStatements() []string {
@@ -70,7 +77,7 @@ func reachPeopleStatements() []string {
 	for _, v := range reachPeopleViews {
 		stmts = append(stmts, v.create())
 	}
-	return stmts
+	return append(stmts, reachSealedChannelDrop)
 }
 
 // Runs once the people are cut.

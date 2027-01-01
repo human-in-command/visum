@@ -38,8 +38,16 @@ const (
 	reachAccounts = "(SELECT id FROM temp." + reachAccountTable + ")"
 )
 
+// A sealed conversation leaves the conversations of the reach; this takes the other sealed messages out.
+func authorUnsealed(alias string) string {
+	return participantUnsealed(alias+".auteur_personne_id") + " AND NOT (substr(COALESCE(" + alias +
+		".ref_message,''),1,4)='evt:' AND NOT " + addressUnsealed(alias+".auteur_mail") + ") AND +" + alias +
+		".id NOT IN (SELECT id FROM " + closedEventMessagesTable + ")"
+}
+
 func messageInReach(column string) string {
-	return "EXISTS (SELECT 1 FROM main.message m WHERE m.id=" + column + " AND +m.canal_id IN " + reachChannels + ")"
+	return "EXISTS (SELECT 1 FROM main.message m WHERE m.id=" + column + " AND +m.canal_id IN " + reachChannels +
+		" AND " + authorUnsealed("m") + ")"
 }
 
 func proposalInReach(column string) string {
@@ -115,7 +123,7 @@ var reachViews = []reachView{
 	{"canal", "+t.id IN " + reachChannels},
 	{"canal_membre", "+t.canal_id IN " + reachChannels + " AND " + participantUnsealed("t.personne_id") + " AND " +
 		addressUnsealed("t.mail")},
-	{"message", "+t.canal_id IN " + reachChannels},
+	{"message", "+t.canal_id IN " + reachChannels + " AND " + authorUnsealed("t")},
 	{"message_destinataire", messageInReach("t.message_id") + " AND " + participantUnsealed("t.personne_id") +
 		" AND " + addressUnsealed("t.mail")},
 	{"message_reaction", messageInReach("t.message_id") + " AND " + participantUnsealed("t.personne_id")},

@@ -20,20 +20,3 @@ func (d *DB) ReachHidesPerson(ctx context.Context, personID int64) (bool, error)
 	}
 	return d.AnyPersonSealed(ctx, []int64{personID})
 }
-
-// ReachHidesMessage says a key with a reach is answered as if this message did not exist: a sealed one. The cut of
-// the reach decides the rest.
-func (d *DB) ReachHidesMessage(ctx context.Context, messageID int64) (bool, error) {
-	if d.reach == nil {
-		return false, nil
-	}
-	return d.countsSome(ctx, "SELECT COUNT(*) FROM message WHERE id=? AND "+sealedMessageCondition("message"), messageID)
-}
-
-// ReachHidesChannel says a key with a reach is answered as if this conversation did not exist: a sealed one.
-func (d *DB) ReachHidesChannel(ctx context.Context, channelID int64) (bool, error) {
-	if d.reach == nil {
-		return false, nil
-	}
-	return d.countsSome(ctx, "SELECT COUNT(*) FROM canal WHERE id=? AND "+sealedChannelCondition("canal"), channelID)
-}
