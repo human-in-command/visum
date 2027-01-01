@@ -44,7 +44,7 @@ func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.
 	}
 
 	after := normalizeAfterISO(query.After)
-	rawMsgs, _, err := c.listRawMessages(ctx, chatID, maxMessagePages, limit, after, "")
+	rawMsgs, _, err := c.listRawMessages(ctx, chatID, maxMessagePages, limit, after, query.Until)
 	if err != nil {
 		return nil, err
 	}
@@ -62,6 +62,7 @@ func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.
 		}
 		msgs = filtered
 	}
+	msgs = wire.NotAfter(msgs, query.Until)
 	if len(msgs) > limit {
 		msgs = msgs[len(msgs)-limit:]
 	}

@@ -105,7 +105,7 @@ func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.
 	if limit > defaultPageSize {
 		limit = defaultPageSize
 	}
-	rawMsgs, _, err := c.listRawMessages(ctx, jid, maxMessagePages, limit, query.After)
+	rawMsgs, _, err := c.listRawMessages(ctx, jid, maxMessagePages, limit, query.After, query.Until)
 	if err != nil {
 		return nil, err
 	}
@@ -121,6 +121,7 @@ func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.
 			msgs = filtered
 		}
 	}
+	msgs = wire.NotAfter(msgs, query.Until)
 	if len(msgs) > limit {
 		msgs = msgs[len(msgs)-limit:]
 	}
@@ -256,11 +257,14 @@ func (c *Connector) listRawChats(ctx context.Context, maxPages int) ([]map[strin
 }
 
 func (c *Connector) listRawMessages(
-	ctx context.Context, chatJID string, maxPages, limit int, startTime string,
+	ctx context.Context, chatJID string, maxPages, limit int, startTime, endTime string,
 ) ([]map[string]any, bool, error) {
 	base := url.Values{}
 	if startTime != "" {
 		base.Set("start_time", startTime)
+	}
+	if endTime != "" {
+		base.Set("end_time", endTime)
 	}
 	if limit < 1 {
 		limit = 1

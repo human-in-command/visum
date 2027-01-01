@@ -27,7 +27,7 @@ func (c *Connector) ListAttachments(ctx context.Context, messageRef string) ([]c
 		if jid == "" || isIgnoredJID(jid) {
 			continue
 		}
-		rawMsgs, _, msgErr := c.listRawMessages(ctx, jid, 1, defaultPageSize, "")
+		rawMsgs, _, msgErr := c.listRawMessages(ctx, jid, 1, defaultPageSize, "", "")
 		if msgErr != nil {
 			continue
 		}
@@ -122,7 +122,7 @@ func (c *Connector) readJSONAttachment(
 func (c *Connector) findAttachmentMeta(
 	ctx context.Context, chatJID, messageRef, fileID string,
 ) *core.SourceFile {
-	rawMsgs, _, err := c.listRawMessages(ctx, chatJID, 1, defaultPageSize, "")
+	rawMsgs, _, err := c.listRawMessages(ctx, chatJID, 1, defaultPageSize, "", "")
 	if err != nil {
 		return nil
 	}

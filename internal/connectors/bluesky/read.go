@@ -5,6 +5,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
 )
 
@@ -52,6 +53,7 @@ func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.
 		}
 		msgs = append(msgs, msg)
 	}
+	msgs = wire.NotAfter(msgs, query.Until)
 	if len(msgs) > limit {
 		msgs = msgs[len(msgs)-limit:]
 	}

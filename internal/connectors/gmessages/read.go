@@ -43,6 +43,7 @@ func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.
 		}
 		msgs = kept
 	}
+	msgs = wire.NotAfter(msgs, query.Until)
 	if len(msgs) > limit {
 		msgs = msgs[len(msgs)-limit:]
 	}

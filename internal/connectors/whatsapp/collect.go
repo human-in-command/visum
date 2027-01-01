@@ -129,7 +129,7 @@ func (c *Connector) collectChats(ctx context.Context, rawChats []map[string]any,
 // inside the margin would never get past it: the chat is then read from its cursor.
 func (c *Connector) listLate(ctx context.Context, jid string, prev chatCursor) ([]map[string]any, bool, error) {
 	from := readFrom(prev)
-	rawMsgs, cut, err := c.listRawMessages(ctx, jid, maxMessagePages, defaultPageSize, from)
+	rawMsgs, cut, err := c.listRawMessages(ctx, jid, maxMessagePages, defaultPageSize, from, "")
 	if err != nil || !cut || from == prev.TS {
 		return rawMsgs, cut, err
 	}
@@ -138,7 +138,7 @@ func (c *Connector) listLate(ctx context.Context, jid string, prev chatCursor) (
 	if !first || !last || msg.ReceivedAt >= end.ReceivedAt {
 		return rawMsgs, cut, nil
 	}
-	return c.listRawMessages(ctx, jid, maxMessagePages, defaultPageSize, prev.TS)
+	return c.listRawMessages(ctx, jid, maxMessagePages, defaultPageSize, prev.TS, "")
 }
 
 func readFrom(prev chatCursor) string {
@@ -195,7 +195,7 @@ func (c *Connector) collectReactions(ctx context.Context, request core.CollectRe
 		if jid == "" || isIgnoredJID(jid) {
 			continue
 		}
-		rawMsgs, _, err := c.listRawMessages(ctx, jid, 1, defaultReadChatLimit, "")
+		rawMsgs, _, err := c.listRawMessages(ctx, jid, 1, defaultReadChatLimit, "", "")
 		if err != nil {
 			state.warnings = append(state.warnings, "whatsapp "+jid+" : "+err.Error())
 			state.ignoredChats = append(state.ignoredChats, ref)
