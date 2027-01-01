@@ -31,7 +31,7 @@ func senderBackfillVerb(native nativeRead, v *leafValues, internal string, wantJ
 		fld("ecritures_lues", core.IntValue(int64(result.WritesScanned))), //nolint:misspell // internal key, translated at the boundary
 		fld("messages", core.IntValue(int64(result.Messages))),
 		fld("poses_ou_corriges", core.ObjectValue(result.SetOrCorrected)), //nolint:misspell // internal key, translated at the boundary
-		fld("comptes", core.ObjectValue(result.Counts)),                   //nolint:misspell // internal key, translated at the boundary
+		fld("totaux", core.ObjectValue(result.Counts)),                    //nolint:misspell // internal key, translated at the boundary
 		fld("assistant_presume", presumedItemsValue(result.Presumed)),
 	)
 	if result.ToConfirm != "" {

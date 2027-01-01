@@ -472,11 +472,11 @@ func TestThePresumedAgentIsNamedInEnglish(t *testing.T) {
 	counts.Set(SenderPresumedAgent, IntValue(1))
 	data := NewOrderedObject()
 	data.Set("emetteur", StringValue(SenderPresumedAgent))
-	data.Set("comptes", ObjectValue(counts))
+	data.Set("totaux", ObjectValue(counts))
 	out := Translate(ObjectValue(data), tr)
 
 	sender, _ := out.Object.Get("sender")
-	byName, _ := out.Object.Get("accounts")
+	byName, _ := out.Object.Get("counts")
 	if _, found := byName.Object.Get("assistant_presumed"); !found || sender.Text != "assistant_presumed" {
 		t.Fatalf("translated sender %q and counts %v", sender.Text, byName.Object.Fields())
 	}
