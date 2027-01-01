@@ -321,10 +321,18 @@ type openRenderInput struct {
 	qualReq      *core.QualificationRequest
 	qualDeferred bool
 	toKnow       store.ToKnowBlock
+	notes        store.MessageNotes
 }
 
 func (r *preflightOpenRun) insertAndRender(ctx context.Context, in openRenderInput) int {
 	tr := r.native.rt.tr
+	if r.msg != nil && r.action != core.PreflightActionAgenda {
+		notes, err := r.native.db.MessageNotes(ctx, r.msg.ID, r.native.rt.loc, tr)
+		if err != nil {
+			return r.failStore(err)
+		}
+		in.notes = notes
+	}
 	expiresAt := core.PreflightExpiry(r.native.now, core.PreflightDurationMinutes)
 	outputMode := core.PreflightOutputModeValue(in.modeRes.Mode, in.modeRes.MandateValue, r.action, tr)
 	casesVal := preflightCasesValue(in.bundle.Cases)
@@ -514,8 +522,12 @@ func (r *preflightOpenRun) buildOutputValue(pid int64, expiresAt string, recipNa
 		fld("mode", outputMode),                                             //nolint:misspell // internal key, translated at the boundary
 		fld("style", core.ListValue(in.bundle.Styles)),                      //nolint:misspell // internal key, translated at the boundary
 		fld("a_savoir", core.ObjectValue(tr.AdviseToKnow(in.toKnow.Block))), //nolint:misspell // internal key, translated at the boundary
-		fld("dossiers", casesVal),                                           //nolint:misspell // internal key, translated at the boundary
-		fld("alertes", alertsVal),                                           //nolint:misspell // internal key, translated at the boundary
+	)
+	shown := core.NewOrderedObject(fields...)
+	setMessageNotes(&shown, in.notes)
+	fields = append(shown.Fields(),
+		fld("dossiers", casesVal), //nolint:misspell // internal key, translated at the boundary
+		fld("alertes", alertsVal), //nolint:misspell // internal key, translated at the boundary
 		fld("a_demander_au_titulaire", stringListValue(in.toAsk)),
 	)
 	if in.bundle.ActivityPreview != nil {
