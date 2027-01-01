@@ -3606,8 +3606,8 @@ reply drafts proposed to the owner, and the owner's decisions
 positional arguments:
   <verb>
   decide                log the owner's answer (owner's approval) and compute the verdict
-  drop                  put away drafts that are no longer wanted (nothing is sent, no approval
-                        needed)
+  drop                  put away drafts, or approved texts not sent yet, that are no longer wanted
+                        (nothing is sent, no approval needed)
   list                  the replies proposed (--all: every entry of the decision log)
   show                  inspect a proposal, the owner's answers, and sends
 
@@ -3619,7 +3619,7 @@ visum: error: the following arguments are required: <verb>
   fix: `visum --help`, `visum <object> <verb> --help`
 Verbs of `proposal`:
   decide                log the owner's answer (owner's approval) and compute the verdict
-  drop                  put away drafts that are no longer wanted
+  drop                  put away drafts, or approved texts not sent yet, that are no longer wanted
   list                  the replies proposed (--all: every entry of the decision log)
   show                  inspect a proposal, the owner's answers, and sends
 $ visum proposal nope
@@ -3667,7 +3667,8 @@ $ visum proposal drop --help
 [exit 0]
 usage: visum proposal drop [-h] [--messages {closed,to_reply}] [--reason REASON] id ...
 
-put away drafts that are no longer wanted (nothing is sent, no approval needed)
+put away drafts, or approved texts not sent yet, that are no longer wanted (nothing is sent, no
+approval needed)
 
 positional arguments:
   id ...                proposal id

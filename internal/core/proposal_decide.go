@@ -25,6 +25,21 @@ func ProposalNotDecidable(id int64, state, action string, tr *Translator) error 
 		IntParam("id", id), StringParam("etat", tr.Value(state)), StringParam("action", tr.Value(action)))} //nolint:misspell // locale parameter names
 }
 
+func ProposalNotDroppable(id int64, state, action string, tr *Translator) error {
+	return &AppError{Code: "etat_conflit", Reason: tr.T("msg.services_envoi.drop_bad_state", //nolint:misspell // internal error code
+		IntParam("id", id), StringParam("etat", tr.Value(state)), StringParam("action", tr.Value(action)))} //nolint:misspell // locale parameter names
+}
+
+func ProposalAlreadyDecided(id int64, state, action string, keyMayDrop bool, tr *Translator) error {
+	failure := &AppError{Code: "etat_conflit", Reason: tr.T("msg.services_envoi.decide_bad_state", //nolint:misspell // internal error code
+		IntParam("id", id), StringParam("etat", tr.Value(state)), StringParam("action", tr.Value(action)))} //nolint:misspell // locale parameter names
+	failure.Fix = tr.T("msg.services_brouillon.drop_by_owner_or_creator")
+	if keyMayDrop {
+		failure.Fix = tr.T("msg.services_envoi.decide_taken_back_fix", IntParam("id", id))
+	}
+	return failure
+}
+
 func ProposalNotSendable(id int64, state, answer string, tr *Translator) error {
 	if answer == AnswerRefused || answer == AnswerNoFollowUp {
 		state = answer

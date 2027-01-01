@@ -26,6 +26,7 @@ Cette page dit franchement ce qu’il ne fait pas, ou pas encore. Ce qui est pr�
   - Un pré-vol ouvert avant le sceau ne peut plus être confirmé ni envoyé, même pour quelqu'un d'autre : rouvrez-le. Vous lisez encore son résumé, sans son contexte.
   - `person merge` refuse d'absorber une fiche dans une fiche moins fermée, et `person identity-unlink` refuse de détacher une de ses adresses.
 - **Visum ne sait pas de quel texte parle votre accord.** Avec `[approval] verify = notes` ou `bridge`, il vérifie que le message est de vous, qu'il a moins de 24 heures et qu'il ne sert qu'une fois, pas ce à quoi il répond. Un texte reconfirmé après votre oui part avec ce oui : relisez le dernier texte que votre agent vous montre.
+- **Un accord repris compte encore pour proposer un mandat.** `visum proposal drop` retire un accord enregistré et pas envoyé, qui ne compte plus comme verdict juste, mais les candidats au mandat que Visum suggère comptent toujours la réponse. Tout mandat, c'est vous qui l'approuvez.
 
 ## Mode automatique
 

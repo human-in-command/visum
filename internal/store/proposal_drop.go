@@ -36,6 +36,7 @@ type ProposalDropInput struct {
 	Reason        string
 	By            string
 	Now           string
+	Translator    *core.Translator
 }
 
 type ProposalDropItem struct {
@@ -79,8 +80,9 @@ func statusReasonOnConn(ctx context.Context, c *sql.Conn, reason *string) (*stri
 	return &full, nil
 }
 
-// Every proposal is checked present, open and asked to the owner before any write.
-func loadDroppableProposals(ctx context.Context, c *sql.Conn, ids []int64) ([]map[string]any, error) {
+// Every proposal is checked present and droppable, with no send of its own, before any write.
+func (d *DB) loadDroppableProposals(ctx context.Context, c *sql.Conn, ids []int64,
+	tr *core.Translator) ([]map[string]any, error) {
 	rows := make([]map[string]any, 0, len(ids))
 	for _, id := range ids {
 		row, err := oneRow(ctx, c, "SELECT * FROM proposition WHERE id=?", id)
@@ -94,8 +96,15 @@ func loadDroppableProposals(ctx context.Context, c *sql.Conn, ids []int64) ([]ma
 	}
 	for _, row := range rows {
 		state, action := rowString(row, "etat"), rowString(row, "action")
-		if !core.ProposalDecidable(state, action) {
+		answer, err := lastAnswerOnConn(ctx, c, mustInt(row, "id"))
+		if err != nil {
+			return nil, err
+		}
+		if !core.ProposalDroppable(state, action, answer) {
 			return nil, &ProposalDropConflictError{ID: mustInt(row, "id"), State: state, Action: action}
+		}
+		if err := d.refuseReservedProposal(ctx, c, mustInt(row, "id"), tr); err != nil {
+			return nil, err
 		}
 	}
 	return rows, nil
@@ -106,14 +115,14 @@ func (d *DB) DropProposals(ctx context.Context, in ProposalDropInput) ([]Proposa
 		return nil, errors.New("at least one proposal id is required")
 	}
 	if err := d.readConn(ctx, func(c *sql.Conn) error {
-		_, err := loadDroppableProposals(ctx, c, in.IDs)
+		_, err := d.loadDroppableProposals(ctx, c, in.IDs, in.Translator)
 		return err
 	}); err != nil {
 		return nil, err
 	}
 	out := make([]ProposalDropItem, 0, len(in.IDs))
 	err := d.tx(ctx, func(c *sql.Conn) error {
-		rows, err := loadDroppableProposals(ctx, c, in.IDs)
+		rows, err := d.loadDroppableProposals(ctx, c, in.IDs, in.Translator)
 		if err != nil {
 			return err
 		}
@@ -123,6 +132,11 @@ func (d *DB) DropProposals(ctx context.Context, in ProposalDropInput) ([]Proposa
 			if _, err := d.updateTracedOnConn(ctx, c, "proposition", id, in.By, 0,
 				Field{Name: "etat", Value: core.ProposalStateDropped}); err != nil {
 				return err
+			}
+			if rowString(row, "etat") == core.ProposalStateDecided {
+				if err := d.withdrawDecisionOnConn(ctx, c, id, in.By); err != nil {
+					return err
+				}
 			}
 			if in.Reason != "" {
 				if err := d.historizeOnConn(ctx, c, "proposition", id, dropReasonField, nil, in.Reason, in.By, 0); err != nil {
@@ -143,4 +157,23 @@ func (d *DB) DropProposals(ctx context.Context, in ProposalDropInput) ([]Proposa
 		return nil
 	})
 	return out, err
+}
+
+func (d *DB) withdrawDecisionOnConn(ctx context.Context, c *sql.Conn, proposalID int64, by string) error {
+	right, err := rowMap(ctx, c, "SELECT id FROM reponse_titulaire WHERE proposition_id=? AND verdict=?",
+		proposalID, core.VerdictRight)
+	if err != nil {
+		return err
+	}
+	for _, answer := range right {
+		if _, err := d.updateTracedOnConn(ctx, c, "reponse_titulaire", mustInt(answer, "id"), by, 0,
+			Field{Name: "verdict", Value: core.VerdictToObserve}); err != nil {
+			return err
+		}
+	}
+	if _, err := c.ExecContext(ctx, "UPDATE main.preflight SET etat='annule' WHERE etat IN ('ouvert','confirme') "+
+		"AND json_extract(contexte, '$.'||?)=?", core.BoundProposalKey, proposalID); err != nil {
+		return fmt.Errorf("cancel the pre-flights of proposal #%d: %w", proposalID, err)
+	}
+	return nil
 }

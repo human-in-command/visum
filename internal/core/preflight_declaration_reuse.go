@@ -5,7 +5,7 @@ package core
 const CodeTopicMissing = "topic_missing"
 
 const (
-	boundProposalKey = "proposition_liee"
+	BoundProposalKey = "proposition_liee"
 	boundTextKey     = "texte_lie"
 )
 
@@ -52,13 +52,13 @@ func BindProposal(p ProposalToBind, tr *Translator) (BoundProposal, error) {
 }
 
 func SetBoundProposal(context *OrderedObject, bound BoundProposal) {
-	context.Set(boundProposalKey, IntValue(bound.ID))
+	context.Set(BoundProposalKey, IntValue(bound.ID))
 	context.Set(boundTextKey, StringValue(bound.Text))
 }
 
 // False when the context is bound to no proposal.
 func BoundProposalOf(context OrderedObject) (BoundProposal, bool) {
-	id, hasID := context.Get(boundProposalKey)
+	id, hasID := context.Get(BoundProposalKey)
 	text, hasText := context.Get(boundTextKey)
 	if !hasID || !hasText || id.Kind != ValueInt || text.Kind != ValueString {
 		return BoundProposal{}, false

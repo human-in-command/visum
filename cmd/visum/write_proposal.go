@@ -42,6 +42,7 @@ func proposalDropVerb(native nativeRead, v *leafValues, internal string, wantJSO
 		Reason:        v.text("raison"),
 		By:            v.globals.actor,
 		Now:           nowISO(native),
+		Translator:    native.rt.tr,
 	})
 	if err != nil {
 		return proposalDropFailure(native, internal, err, wantJSON, stdout, stderr)
@@ -70,10 +71,10 @@ func proposalDropFailure(native nativeRead, internal string, err error, wantJSON
 	var conflict *store.ProposalDropConflictError
 	if errors.As(err, &conflict) {
 		return writeAppFailure(native, internal,
-			core.ProposalNotDecidable(conflict.ID, conflict.State, conflict.Action, native.rt.tr),
+			core.ProposalNotDroppable(conflict.ID, conflict.State, conflict.Action, native.rt.tr),
 			wantJSON, stdout, stderr)
 	}
-	return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 }
 
 func proposalDropResultValue(items []store.ProposalDropItem) core.Value {
@@ -124,8 +125,7 @@ func proposalDecideVerb(native nativeRead, v *leafValues, internal string, wantJ
 	}
 	tr := native.rt.tr
 	if !core.ProposalDecidable(facts.State, facts.Action) {
-		return writeAppFailure(native, internal, core.ProposalNotDecidable(id, facts.State, facts.Action, tr),
-			wantJSON, stdout, stderr)
+		return refuseNotDecidable(native, internal, facts, wantJSON, stdout, stderr)
 	}
 	answer := v.choice("reponse")
 	finalText, err := core.DecisionText(answer, facts.Text, v.text("texte_final"), tr)
@@ -166,10 +166,18 @@ func proposalDecideFailure(native nativeRead, internal string, id int64, err err
 		if ferr != nil {
 			return failUsage(native, internal, ferr.Error(), wantJSON, stdout, stderr)
 		}
-		return writeAppFailure(native, internal, core.ProposalNotDecidable(id, facts.State, facts.Action, native.rt.tr),
-			wantJSON, stdout, stderr)
+		return refuseNotDecidable(native, internal, facts, wantJSON, stdout, stderr)
 	}
 	return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+}
+
+func refuseNotDecidable(native nativeRead, internal string, facts store.ProposalDecisionFacts, wantJSON bool,
+	stdout, stderr io.Writer) int {
+	refusal := core.ProposalNotDecidable(facts.ID, facts.State, facts.Action, native.rt.tr)
+	if core.DecidedYes(facts.State, facts.Action, facts.Answer) {
+		refusal = core.ProposalAlreadyDecided(facts.ID, facts.State, facts.Action, facts.KeyMayDrop, native.rt.tr)
+	}
+	return writeAppFailure(native, internal, refusal, wantJSON, stdout, stderr)
 }
 
 // false: the approval is refused and the exit code is already written.

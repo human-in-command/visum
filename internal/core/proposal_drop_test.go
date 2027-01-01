@@ -1,7 +1,9 @@
 package core
 
 import (
+	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -51,6 +53,45 @@ func TestDroppedProposalIDReadsTheExactCodeOnly(t *testing.T) {
 		"my note: proposal_dropped #5", "proposal_dropped #99999999999999999999"} {
 		if id, ok := DroppedProposalID(other); ok {
 			t.Errorf("%q is read as the drop of #%d", other, id)
+		}
+	}
+}
+
+func TestProposalDroppable(t *testing.T) {
+	for _, c := range []struct {
+		name, state, answer string
+		want                bool
+	}{
+		{"open draft", ProposalStateOpen, "", true},
+		{"yes as is, not sent", ProposalStateDecided, AnswerValidatedAsIs, true},
+		{"yes corrected, not sent", ProposalStateDecided, AnswerCorrected, true},
+		{"refused: taking it back would widen what may leave", ProposalStateDecided, AnswerRefused, false},
+		{"no follow up", ProposalStateDecided, AnswerNoFollowUp, false},
+		{"sent", ProposalStateSent, AnswerValidatedAsIs, false},
+		{"already dropped", ProposalStateDropped, AnswerValidatedAsIs, false},
+	} {
+		if got := ProposalDroppable(c.state, proposalActionPropose, c.answer); got != c.want {
+			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+	if ProposalDroppable(ProposalStateDecided, "rien", AnswerValidatedAsIs) {
+		t.Error("an entry never asked to the owner has no yes to take back")
+	}
+}
+
+func TestProposalAlreadyDecidedNamesTheWayBack(t *testing.T) {
+	tr, err := NewTranslator("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		mayDrop bool
+		want    string
+	}{{true, "`visum proposal drop 7`"}, {false, "this key cannot"}} {
+		var failure *AppError
+		got := ProposalAlreadyDecided(7, ProposalStateDecided, proposalActionPropose, c.mayDrop, tr)
+		if !errors.As(got, &failure) || !strings.Contains(failure.Fix, c.want) {
+			t.Errorf("may drop %v: %v", c.mayDrop, got)
 		}
 	}
 }

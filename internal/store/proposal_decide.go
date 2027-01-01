@@ -19,6 +19,8 @@ type ProposalDecisionFacts struct {
 	Text       *string
 	Judgment   *string // the automatic-send judgment, "yes" or "no" in its stored spelling
 	QuestionAt string
+	Answer     string
+	KeyMayDrop bool
 }
 
 func (d *DB) ProposalDecisionFactsOf(ctx context.Context, id int64) (ProposalDecisionFacts, error) {
@@ -40,11 +42,21 @@ func (d *DB) ProposalDecisionFactsOf(ctx context.Context, id int64) (ProposalDec
 		if err != nil {
 			return fmt.Errorf("read when proposal #%d was asked: %w", id, err)
 		}
-		facts = ProposalDecisionFacts{ID: id, State: rowString(row, "etat"), Action: rowString(row, "action"),
+		answer, err := lastAnswerOnConn(ctx, c, id)
+		if err != nil {
+			return err
+		}
+		creator, _ := mapInt(row, creatorKeyColumn)
+		facts = ProposalDecisionFacts{Answer: answer, KeyMayDrop: core.MayDropDraft(creator, d.keyCaller), ID: id, State: rowString(row, "etat"), Action: rowString(row, "action"),
 			Text: textPtr(row, "texte"), Judgment: textPtr(row, "jugement_auto"), QuestionAt: question}
 		return nil
 	})
 	return facts, err
+}
+
+func lastAnswerOnConn(ctx context.Context, c *sql.Conn, proposalID int64) (string, error) {
+	row, err := oneRow(ctx, c, "SELECT reponse FROM reponse_titulaire WHERE proposition_id=? ORDER BY id DESC LIMIT 1", proposalID)
+	return rowString(row, "reponse"), err
 }
 
 // An approval serves once: an answer, a mail send or another gated write (#742).

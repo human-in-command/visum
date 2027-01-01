@@ -20,6 +20,15 @@ func DroppedProposalID(reason string) (int64, bool) {
 	return id, err == nil
 }
 
+func ProposalDroppable(state, action, answer string) bool {
+	return ProposalDecidable(state, action) || DecidedYes(state, action, answer)
+}
+
+func DecidedYes(state, action, answer string) bool {
+	return state == ProposalStateDecided && action == proposalActionPropose &&
+		(answer == AnswerValidatedAsIs || answer == AnswerCorrected)
+}
+
 func DedupeProposalIDs(ids []int64) []int64 {
 	return dedupeInt64s(ids)
 }
