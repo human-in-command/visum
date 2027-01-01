@@ -173,8 +173,8 @@ main() {
     fi
 
     if [ -n "$visum_installed_ver" ]; then
-        visum_db=$(visum_resolve_db)
-        if [ -f "$visum_db" ]; then
+        visum_db="${HOME}/.local/state/assistant/assistant.db"
+        if visum_db_path_chosen || [ -f "$visum_db" ]; then
             printf '%s\n' "Backing up existing database before updating..."
             if ! "$visum_target" backup >/dev/null; then
                 printf '%s\n' "Error: database backup failed. Visum was not replaced." >&2
@@ -250,33 +250,11 @@ visum_semver_cmp() {
     }'
 }
 
-visum_resolve_db() {
-    if [ -n "${ASSISTANT_DB:-}" ]; then
-        printf '%s\n' "$ASSISTANT_DB"
-        return 0
-    fi
+# A path the owner chose is read by Visum alone: it accepts more ways to write it than this script could follow.
+visum_db_path_chosen() {
+    [ -z "${ASSISTANT_DB:-}" ] || return 0
     visum_conf="${ASSISTANT_CONF:-${HOME}/.config/assistant/assistant.ini}"
-    if [ -f "$visum_conf" ]; then
-        # [base] chemin too: the file of an installation being upgraded is not converted yet.
-        visum_ini_db=$(awk '
-            /^[[:space:]]*\[/ { in_db = ($0 ~ /^[[:space:]]*\[(database|base)\][[:space:]]*$/) ? 1 : 0; next }
-            in_db && /^[[:space:]]*(path|chemin)[[:space:]]*=/ {
-                sub(/^[[:space:]]*(path|chemin)[[:space:]]*=[[:space:]]*/, "");
-                sub(/[[:space:]]*$/, "");
-                print;
-                exit
-            }
-        ' "$visum_conf" 2>/dev/null || true)
-        if [ -n "$visum_ini_db" ]; then
-            # shellcheck disable=SC2088
-            case "$visum_ini_db" in
-                "~/"*) printf '%s/%s\n' "$HOME" "${visum_ini_db#"~/"}" ;;
-                *)     printf '%s\n' "$visum_ini_db" ;;
-            esac
-            return 0
-        fi
-    fi
-    printf '%s/.local/state/assistant/assistant.db\n' "$HOME"
+    [ -f "$visum_conf" ] && LC_ALL=C grep -Eiq '^[^#;=:]*(path|chemin)[^=:]*[=:]' "$visum_conf"
 }
 
 visum_ensure_rc_path() {

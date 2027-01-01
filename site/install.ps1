@@ -39,48 +39,32 @@ function Invoke-VisumNative {
     return @{ Output = $out; ExitCode = $code }
 }
 
-function Resolve-VisumDbPath {
+# A path the owner chose is read by Visum alone: it accepts more ways to write it than this script could follow.
+function Test-VisumDbPathChosen {
     if ($env:ASSISTANT_DB) {
-        return $env:ASSISTANT_DB
+        return $true
     }
     $conf = if ($env:ASSISTANT_CONF) { $env:ASSISTANT_CONF } else { Join-Path $env:APPDATA 'assistant\assistant.ini' }
-    if (Test-Path -LiteralPath $conf) {
-        # [base] chemin too: the file of an installation being upgraded is not converted yet.
-        $inBase = $false
-        foreach ($line in (Get-Content -LiteralPath $conf -ErrorAction SilentlyContinue)) {
-            $trimmed = $line.Trim()
-            if ($trimmed -match '^\[(.+)\]$') {
-                $inBase = ($Matches[1].Trim() -in @('database', 'base'))
-                continue
-            }
-            if ($inBase -and $trimmed -match '^(?:path|chemin)\s*=\s*(.+)$') {
-                $p = $Matches[1].Trim()
-                if ($p.StartsWith('~/') -or $p.StartsWith('~\')) {
-                    return (Join-Path $env:USERPROFILE $p.Substring(2))
-                }
-                return $p
-            }
-        }
+    if (-not (Test-Path -LiteralPath $conf)) {
+        return $false
     }
-    return (Join-Path $env:LOCALAPPDATA 'assistant\assistant.db')
+    return (@(Get-Content -LiteralPath $conf) -match '^[^#;=:]*(path|chemin)[^=:]*[=:]').Count -gt 0
 }
 
 # Before 1.6.0, the default database could be written at <DRIVE>:\AppData\Local\assistant.
 function Find-VisumDatabases {
-    $dbPath = Resolve-VisumDbPath
+    $dbPath = Join-Path $env:LOCALAPPDATA 'assistant\assistant.db'
     $found = @()
     if (Test-Path -LiteralPath $dbPath) {
         $found += $dbPath
     }
-    if ($dbPath -ieq (Join-Path $env:LOCALAPPDATA 'assistant\assistant.db')) {
-        foreach ($drive in [IO.DriveInfo]::GetDrives()) {
-            if ($drive.DriveType -ne [IO.DriveType]::Fixed -or -not $drive.IsReady) {
-                continue
-            }
-            $candidate = $drive.Name + 'AppData\Local\assistant\assistant.db'
-            if (($candidate -ine $dbPath) -and (Test-Path -LiteralPath $candidate)) {
-                $found += $candidate
-            }
+    foreach ($drive in [IO.DriveInfo]::GetDrives()) {
+        if ($drive.DriveType -ne [IO.DriveType]::Fixed -or -not $drive.IsReady) {
+            continue
+        }
+        $candidate = $drive.Name + 'AppData\Local\assistant\assistant.db'
+        if (($candidate -ine $dbPath) -and (Test-Path -LiteralPath $candidate)) {
+            $found += $candidate
         }
     }
     return $found
@@ -344,17 +328,17 @@ function Invoke-VisumInstall {
         }
 
         if ($installedVer) {
-            $databases = @(Find-VisumDatabases)
+            $databases = @(if (Test-VisumDbPathChosen) { '' } else { Find-VisumDatabases })
             foreach ($db in $databases) {
-                Write-Host "Backing up existing database before updating: $db"
-                $bkp = Invoke-VisumNative -Exe $target -ExeArgs @('--db', $db, 'backup')
+                Write-Host "Backing up existing database before updating: $(if ($db) { $db } else { 'the one your settings name' })"
+                $bkp = Invoke-VisumNative -Exe $target -ExeArgs $(if ($db) { @('--db', $db, 'backup') } else { @('backup') })
                 if ($bkp.ExitCode -ne 0) {
-                    Write-Host "Error: backup of $db failed. Visum was not replaced." -ForegroundColor Red
+                    Write-Host "Error: the backup failed. Visum was not replaced." -ForegroundColor Red
                     return
                 }
             }
             if ($databases.Count -eq 0) {
-                Write-Host "No database found at $(Resolve-VisumDbPath): nothing to back up."
+                Write-Host "No database found at $(Join-Path $env:LOCALAPPDATA 'assistant\assistant.db'): nothing to back up."
             }
         }
 
