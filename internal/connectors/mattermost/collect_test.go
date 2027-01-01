@@ -73,7 +73,7 @@ func TestCollectFirstPassSecondPassAndScopes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first collect: %v", err)
 	}
-	if !first.FirstPass || !slices.Equal(first.InitialSections, []string{"chats"}) {
+	if !first.FirstPass || !slices.Equal(first.InitialSections, []string{"chats", core.SectionForChannelType(core.ChannelTypeTeam)}) {
 		t.Fatalf("expected first pass chats: %+v", first)
 	}
 	if len(first.Channels) != 1 || first.Channels[0].Title != "Alex Test" {

@@ -58,7 +58,7 @@ func TestCollectFirstPassReadsThreadsAndNames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("collect: %v", err)
 	}
-	if !col.FirstPass || !slices.Equal(col.InitialSections, []string{"chats"}) {
+	if !col.FirstPass || !slices.Equal(col.InitialSections, []string{"chats", "canaux_equipe"}) {
 		t.Fatalf("first pass markers: FirstPass=%v sections=%v", col.FirstPass, col.InitialSections)
 	}
 	if len(col.Channels) != 2 || len(col.Messages) != 3 || len(col.Warnings) != 0 {

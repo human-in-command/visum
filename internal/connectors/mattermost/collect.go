@@ -78,7 +78,7 @@ func (c *Connector) Collect(ctx context.Context, request core.CollectRequest) (c
 		FirstPass: initial,
 	}
 	if initial {
-		out.InitialSections = []string{"chats"}
+		out.InitialSections = []string{"chats", core.SectionForChannelType(core.ChannelTypeTeam)}
 	}
 	return out, nil
 }
