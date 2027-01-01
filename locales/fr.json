@@ -487,6 +487,8 @@
   "refus.parole.auteur_faux_remede_pont": "demander l'accord du titulaire, puis passer `--approval « fil N msg M »` (un message du titulaire dans le fil de contrôle)",
   "refus.parole.deja_servie": "cette parole a déjà autorisé une autre écriture : une parole ne sert qu'une fois ; redemander au titulaire, puis citer son nouveau message",
   "refus.parole.deja_utilisee": "cette parole a déjà servi à une autre décision",
+  "refus.parole.non_attendue": "cette écriture d'agenda vient d'être confirmée, trop récemment pour que le titulaire ait lu ce qui partirait (titre, date, personnes, texte) : rien n'est enregistré",
+  "refus.parole.non_attendue_fix": "montrer au titulaire ce qui partirait (`to_show` : titre, date, personnes, texte) et attendre sa réponse, puis relancer cette même commande : le pre-flight confirmé reste valable, ne rien refaire",
   "refus.parole.deja_utilisee_surcharge": "cette parole a déjà servi à une autre surcharge de marque",
   "refus.parole.hors_fil": "la parole est au fil {fil}, la proposition a été posée au fil du titulaire ({fil_titulaire})",
   "refus.parole.hors_fil_surcharge": "la parole est au fil {fil}, hors du fil du titulaire ({fil_titulaire})",

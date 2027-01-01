@@ -48,6 +48,9 @@ func preflightApproveVerb(native nativeRead, v *leafValues, internal string, wan
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
+	if code, ok := refuseUnawaitedAnswer(native, v, internal, facts.ConfirmedAt, wantJSON, stdout, stderr); !ok {
+		return code
+	}
 	approval, outcome := requireApproval(native, v, internal, textOptPtr(v, "parole"), wantJSON, stdout, stderr) //nolint:misspell // internal dest name
 	if outcome != nil {
 		return outcome.code
@@ -76,6 +79,19 @@ func preflightApproveVerb(native nativeRead, v *leafValues, internal string, wan
 		fld("a_montrer", toShow),
 		fld("suite", core.StringValue(tr.M("msg.services_agenda.next_write_approved", core.StringParam("ref", reference)))), //nolint:misspell // internal key, translated at the boundary
 	), nil, wantJSON, stdout, stderr)
+}
+
+func refuseUnawaitedAnswer(native nativeRead, v *leafValues, internal, confirmedAt string, wantJSON bool,
+	stdout, stderr io.Writer) (int, bool) {
+	plan, err := core.PlanApproval(native.conf.Opt("approval", "verify"), native.conf.Opt("notification", "mode"),
+		textOptPtr(v, "parole"), native.rt.tr) //nolint:misspell // internal dest name
+	if err != nil || plan.Step != core.ApprovalDeclare {
+		return 0, true
+	}
+	if err := core.CheckAnswerAwaited(confirmedAt, nowISO(native), native.rt.tr); err != nil {
+		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr), false
+	}
+	return 0, true
 }
 
 func refuseYesApproval(native nativeRead, internal string, approvalID int64, confirmedAt string,

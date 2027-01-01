@@ -487,6 +487,8 @@
   "refus.parole.auteur_faux_remede_pont": "ask the owner for an approval, then pass `--approval \"thread N msg M\"` (a message the owner wrote in the control thread)",
   "refus.parole.deja_servie": "this approval already authorized another write: each approval is used once; ask the owner again, then cite their new message",
   "refus.parole.deja_utilisee": "this approval has already been used for another decision",
+  "refus.parole.non_attendue": "this calendar write was confirmed a moment ago, too recently for the owner to have read what would leave (title, date, people, text): nothing was recorded",
+  "refus.parole.non_attendue_fix": "show the owner what would leave (`to_show`: title, date, people, text) and wait for their answer, then run this same command again: the confirmed pre-flight still stands, redo nothing",
   "refus.parole.deja_utilisee_surcharge": "this approval has already been used for another tag override",
   "refus.parole.hors_fil": "the approval is in thread {fil}, while the proposal was asked in the owner's thread ({fil_titulaire})",
   "refus.parole.hors_fil_surcharge": "the approval is in thread {fil}, outside the owner's thread ({fil_titulaire})",

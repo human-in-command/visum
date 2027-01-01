@@ -1871,6 +1871,7 @@
   "parole": "approval",
   "parole_absente": "approval_missing",
   "parole_anterieure": "approval_predates",
+  "reponse_non_attendue": "answer_not_awaited",
   "parole_deja_utilisee": "approval_already_used",
   "parole_hors_fil": "approval_outside_thread",
   "parole_hors_mode": "approval_outside_mode",

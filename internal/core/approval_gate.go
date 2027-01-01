@@ -36,6 +36,7 @@ const (
 	CodeApprovalOutsideThread = "approval_outside_thread"
 	CodeApprovalPredates      = "approval_predates"
 	CodeApprovalAlreadyUsed   = "approval_already_used"
+	CodeAnswerNotAwaited      = "answer_not_awaited"
 	codeConfigInvalid         = "config_invalid"
 	codeStateConflict         = "state_conflict"
 	codeMandateNotFound       = "mandate_not_found"
