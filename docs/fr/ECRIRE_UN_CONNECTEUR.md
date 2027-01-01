@@ -25,6 +25,8 @@ Exemples à lire à côté de ce guide, du plus petit connecteur de chats au plu
 
 - **Bibliothèque standard seulement**, aucune dépendance nouvelle. Le HTTP passe par le client partagé (`internal/connectors/client.go`).
 - **Un adaptateur exécute et rapporte des faits.** Il ne décide jamais si une écriture est permise : ce sont les règles pures de `internal/core`.
+- **Chacun garde la main sur ses messages.** Ils vont du compte de la personne à son propre ordinateur. Un connecteur ne les fait jamais passer par les serveurs d'un tiers, quoi que ce tiers promette. Un pont tourne sur la machine de la personne.
+- **Rien à acheter, rien de fermé.** Un pont ou un outil dont un connecteur a besoin est un logiciel libre, que chacun peut lire et vérifier, et ne coûte rien, à l'essai comme à l'usage.
 - **Aucun test ne touche le réseau, un vrai compte, une base ou un serveur.** Les jeux d'essai sont synthétiques.
 - **Les secrets vivent seulement dans le coffre SQLite**, jamais dans un fichier du dépôt, un journal ou un message d'erreur.
 - Un nouveau connecteur est une contribution publique : suivre les règles de contribution de l'organisation (`CONTRIBUTING.md` et `AI_POLICY.md` dans `human-in-command/.github`) et [`AGENT_GUIDES/workflow.md`](../../AGENT_GUIDES/workflow.md).

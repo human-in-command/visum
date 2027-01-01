@@ -25,6 +25,8 @@ Examples to read beside this guide, from the smallest chat connector to the larg
 
 - **Standard library only**, no new dependency. HTTP goes through the shared client (`internal/connectors/client.go`).
 - **An adapter executes and reports facts.** It never decides whether a write is allowed: the pure rules of `internal/core` do.
+- **People keep control of their messages.** They go from the person's own account to the person's own computer. A connector never passes them through the servers of a third party, whatever that party promises. A bridge runs on the person's machine.
+- **Nothing to buy, nothing closed.** A bridge or a tool that a connector needs is free software, which anyone can read and check, and costs nothing, to try it as to use it.
 - **No test touches the network, a real account, a database or a server.** Fixtures are synthetic.
 - **Secrets live in the SQLite vault only**, never in a file of the repository, a log or an error message.
 - A new connector is a public contribution: follow the contribution rules of the organization (`CONTRIBUTING.md` and `AI_POLICY.md` in `human-in-command/.github`) and [`AGENT_GUIDES/workflow.md`](../../AGENT_GUIDES/workflow.md).
