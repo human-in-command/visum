@@ -373,6 +373,24 @@ All timestamps are displayed in local time (`[general] timezone` in `assistant.i
 
 **Reply already sent** (#1353): `preflight open --proposal N` raises `reply_already_sent`, which never blocks, when since the owner decided the draft a reply to the same message was sent, or the owner replied by hand in the conversation (for a draft not sent yet). `proposal show` then gives `later_reply` (`at`, `proposal_id`; `group` when a hand-written reply in a group may answer someone else).
 
+### Style import file
+
+The file of `style import` is a JSON list of proposals, written with the names and words that `style list --json` returns. A former French name or word is refused, and the refusal names the new one.
+
+- `person` (required): an id, a slug or an exact name, or `"*"` for the default style.
+- Scope, all optional: `group`, `channel` or `channel_type` (`conversation_mail`, `one_on_one_chat`, `group_chat`, `team_channel`, `notes`, `agenda`), `topic` (its slug).
+- `address_form`: `informal_address`, `formal_address`, `variable`, `unknown`.
+- `register`: `casual`, `cordial`, `neutral`, `formal`, `technical`, `unknown`.
+- `length`: `short`, `medium`, `detailed`, `variable`, `unknown`.
+- `emojis`: `never`, `rare`, `frequent`, `unknown`.
+- `trust`: `low`, `medium`, `high`.
+- Free text: `opening`, `closing`, `language`, `notes`, and `examples` (a list of strings).
+
+```json
+[{"person": "sam-example", "channel_type": "one_on_one_chat", "address_form": "informal_address",
+  "length": "short", "emojis": "rare", "opening": "Hi Sam", "examples": ["Hi Sam, done."]}]
+```
+
 ### Socket mode (`visum serve`)
 
 For an agent that runs as another OS user than the one that owns the database and the tokens (#338, #679). Zero network port: a local Unix-domain socket only.

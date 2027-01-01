@@ -485,6 +485,24 @@ jamais ignorée ; avec `--line`, elles s'écrivent dans la ligne.
 
 **Limite de `sender`** : Graph ne distingue pas l'auteur réel (tout message posté avec le jeton du titulaire est signé le nom du titulaire, agent compris). L'application ne reconnaît que ses propres envois (id Graph dans `send`), la marque « 🤖 Assistant » et, en présumé, les écritures non expliquées de `ecritures.log` (une ligne expliquée par un envoi tracé dont la référence est connue ne couvre que cet envoi et ne jette plus de doute sur les messages voisins du titulaire ; le doute demeure pour une ligne sans envoi tracé ou un envoi sans référence connue) ; un agent qui écrit sans trace ni marque reste vu comme `owner`.
 
+### Fichier de l'import de style
+
+Le fichier de `style import` est une liste JSON de propositions, écrite avec les noms et les mots que rend `style list --json`. Un ancien nom ou mot français est refusé, et le refus nomme le nouveau.
+
+- `person` (obligatoire) : un id, un slug ou un nom exact, ou `"*"` pour le style par défaut.
+- Périmètre, tout facultatif : `group`, `channel` ou `channel_type` (`conversation_mail`, `one_on_one_chat`, `group_chat`, `team_channel`, `notes`, `agenda`), `topic` (son slug).
+- `address_form` : `informal_address`, `formal_address`, `variable`, `unknown`.
+- `register` : `casual`, `cordial`, `neutral`, `formal`, `technical`, `unknown`.
+- `length` : `short`, `medium`, `detailed`, `variable`, `unknown`.
+- `emojis` : `never`, `rare`, `frequent`, `unknown`.
+- `trust` : `low`, `medium`, `high`.
+- Texte libre : `opening`, `closing`, `language`, `notes`, et `examples` (une liste de chaînes).
+
+```json
+[{"person": "sam-example", "channel_type": "one_on_one_chat", "address_form": "informal_address",
+  "length": "short", "emojis": "rare", "opening": "Salut Sam", "examples": ["Salut Sam, c'est fait."]}]
+```
+
 ### Mode socket (`visum serve`)
 
 Pour un agent qui tourne sous un autre utilisateur du système que celui qui possède la base et les jetons (#338, #679). Aucun port réseau : une socket de domaine Unix locale seulement.
