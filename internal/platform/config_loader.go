@@ -84,9 +84,27 @@ func LoadConfigFrom(path string) (*core.INIFile, error) {
 		return nil, fmt.Errorf("%s: retired settings are refused, never read as before: %s",
 			path, joinSentences(retired))
 	}
+	migration, err := core.PlanConfigMigration(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if migration.Pending() {
+		return nil, unmigrated(path, migration)
+	}
+	core.StoredValues(file)
 	merged.Overlay(file)
 	core.ApplyAccountDefaults(merged)
 	return merged, nil
+}
+
+func unmigrated(path string, migration core.ConfigMigration) error {
+	refusal := &core.ConfigUnmigratedError{Path: path, Migration: migration}
+	if len(migration.Output) > 0 {
+		if migrated, err := core.ParseINI(migration.Output); err == nil {
+			refusal.Language = migrated.Opt("general", core.KeyLanguage)
+		}
+	}
+	return refusal
 }
 
 func joinSentences(sentences []string) string {

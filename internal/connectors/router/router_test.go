@@ -34,7 +34,7 @@ func (f *fakeRunner) run(_ context.Context, argv []string, timeout time.Duration
 func testConf(pairs ...string) *core.INIFile {
 	f := core.NewINI()
 	for i := 0; i+1 < len(pairs); i += 2 {
-		_ = f.Set("routage", pairs[i], pairs[i+1])
+		_ = f.Set(core.SectionRouting, pairs[i], pairs[i+1])
 	}
 	return f
 }
@@ -176,7 +176,7 @@ func TestWithQueryAndResolve(t *testing.T) {
 		t.Fatalf("a hostile query stays one inert argument: %v", argv)
 	}
 	fake := &fakeRunner{}
-	external, active, fallback, err := Resolve(testConf("routeur", "mytool", "commande", "dirtool who", "repli", "base"), fake.run)
+	external, active, fallback, err := Resolve(testConf("router", "mytool", "command", "dirtool who", "fallback", "base"), fake.run)
 	if err != nil || external == nil || active != "mytool" || fallback != "base" {
 		t.Fatalf("resolve named command router: %v %q %q (%v)", external, active, fallback, err)
 	}
@@ -184,10 +184,10 @@ func TestWithQueryAndResolve(t *testing.T) {
 	if err != nil || external != nil || active != "base" {
 		t.Fatalf("default is the base: %v %q (%v)", external, active, err)
 	}
-	if _, _, _, err := Resolve(testConf("routeur", "some.module"), fake.run); err == nil {
+	if _, _, _, err := Resolve(testConf("router", "some.module"), fake.run); err == nil {
 		t.Fatal("a module router is refused, never imported")
 	}
-	if _, _, _, err := Resolve(testConf("routeur", "unknown-name"), fake.run); err == nil {
+	if _, _, _, err := Resolve(testConf("router", "unknown-name"), fake.run); err == nil {
 		t.Fatal("an unknown router is a config error")
 	}
 }

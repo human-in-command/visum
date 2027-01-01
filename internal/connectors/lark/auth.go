@@ -221,7 +221,7 @@ func zone(config core.Config) *time.Location {
 	if config == nil {
 		return nil
 	}
-	name, _ := config.Value("general", "fuseau")
+	name, _ := config.Value("general", core.KeyTimezone)
 	loc, err := core.LoadLocation(name)
 	if err != nil {
 		return nil

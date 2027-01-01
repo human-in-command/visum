@@ -6,7 +6,7 @@ import (
 )
 
 func TestAccountWithoutProviderIsTheLegacyConnector(t *testing.T) {
-	spaces, err := ReadSpaces(mustParseINI(t, "[compte.perso]\nidentifiant = a@example.test\n"))
+	spaces, err := ReadSpaces(mustParseINI(t, "[account.perso]\nidentifier = a@example.test\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -16,7 +16,7 @@ func TestAccountWithoutProviderIsTheLegacyConnector(t *testing.T) {
 }
 
 func TestAccountWithAProviderIsReadAsItsProvider(t *testing.T) {
-	spaces, err := ReadSpaces(mustParseINI(t, "[compte.perso]\nprovider = imap\nidentifiant = a@example.test\n"))
+	spaces, err := ReadSpaces(mustParseINI(t, "[account.perso]\nprovider = imap\nidentifier = a@example.test\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestLegacyProviderWarningsNameEachSectionWithoutProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conf := mustParseINI(t, "[compte.perso]\nidentifiant = a@example.test\n\n[compte.pro]\nprovider = gmail\n\n[compte.labo]\nprovider =\n")
+	conf := mustParseINI(t, "[account.perso]\nidentifier = a@example.test\n\n[account.pro]\nprovider = gmail\n\n[account.labo]\nprovider =\n")
 	warnings := LegacyProviderWarnings(conf, "assistant.ini", tr)
 	if len(warnings) != 2 {
 		t.Fatalf("warnings = %v, want one for perso and one for labo", warnings)
@@ -68,7 +68,7 @@ func TestCalendarsOfKeepsTheGmailSettingForGmailAccountsOnly(t *testing.T) {
 }
 
 func TestSendModeDefaultComesFromTheCatalog(t *testing.T) {
-	spaces, err := ReadSpaces(mustParseINI(t, "[compte.a]\nprovider = m365\n\n[compte.b]\nprovider = gmail\n\n[compte.c]\nprovider = imap\n"))
+	spaces, err := ReadSpaces(mustParseINI(t, "[account.a]\nprovider = m365\n\n[account.b]\nprovider = gmail\n\n[account.c]\nprovider = imap\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

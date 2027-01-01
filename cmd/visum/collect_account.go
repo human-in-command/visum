@@ -41,10 +41,10 @@ func (r *collectRun) answer(ctx context.Context) int {
 			return c.appFailure(err)
 		}
 		target := r.plan.Targets[0]
-		report.Set("fait", core.BoolValue(true))                     //nolint:misspell // internal key, translated at the boundary
-		report.Set("voie", core.StringValue(r.plan.Route))           //nolint:misspell // internal key, translated at the boundary
-		report.Set("compte", core.StringValue(target.Account.Slug))  //nolint:misspell // internal key, translated at the boundary
-		report.Set("espace", core.StringValue(target.Account.Space)) //nolint:misspell // internal key, translated at the boundary
+		report.Set("fait", core.BoolValue(true))                               //nolint:misspell // internal key, translated at the boundary
+		report.Set("voie", core.StringValue(r.plan.Route))                     //nolint:misspell // internal key, translated at the boundary
+		report.Set(core.SectionAccount, core.StringValue(target.Account.Slug)) //nolint:misspell // internal key, translated at the boundary
+		report.Set(core.SectionSpace, core.StringValue(target.Account.Space))  //nolint:misspell // internal key, translated at the boundary
 		report.Set("gap_fills", r.gapFills(ctx))
 		if marks := r.marks(ctx); marks.Kind != core.ValueNull {
 			report.Set("marks", marks)
@@ -95,7 +95,7 @@ func (r *collectRun) runMany(ctx context.Context) core.Value {
 				fld("provider", core.StringValue(target.Account.Provider)), fld("erreur", core.StringValue(message))) //nolint:misspell // internal key, translated at the boundary
 			r.noteFailure(slug, accountErrorCode(err), message)
 		} else {
-			report.Set("espace", core.StringValue(target.Account.Space)) //nolint:misspell // internal key, translated at the boundary
+			report.Set(core.SectionSpace, core.StringValue(target.Account.Space)) //nolint:misspell // internal key, translated at the boundary
 			report.Set("provider", core.StringValue(target.Account.Provider))
 			message = reportError(report)
 		}
@@ -221,24 +221,24 @@ func (r *collectRun) passConfig(target core.PlanTarget, indexes bool) store.Pass
 	calendars := core.CalendarsOf(target.Account, gmailCalendars(conf))
 	noteChats := target.Account.ChatsNotes
 	if noteChats == "" {
-		noteChats = conf.Opt(section, "chats_notes")
+		noteChats = conf.Opt(section, core.KeyNotesChats)
 	}
 	schedules, _ := core.ReadScheduleTable(conf)
 	cfg := store.PassConfig{
 		Mode: r.mode, DryRun: c.dryRun, Conversation: c.teams && !c.v.flag("sans_conversation"), //nolint:misspell // internal dest name
 		PassOptions: opts.PassOptions, ForceTeamChannels: opts.ForceTeamChannels,
-		MailLimit: confIntValue(conf, section, "top_mails", 25), CalendarDays: confIntValue(conf, section, "jours_agenda", 14),
-		TeamChannelDays:        confIntValue(conf, section, "jours_canaux_equipe", 14),
-		TeamChannelIntervalMin: confIntValue(conf, section, "canaux_equipe_intervalle_min", 5),
+		MailLimit: confIntValue(conf, section, "top_mails", 25), CalendarDays: confIntValue(conf, section, core.KeyCalendarDays, 14),
+		TeamChannelDays:        confIntValue(conf, section, core.KeyTeamChannelDays, 14),
+		TeamChannelIntervalMin: confIntValue(conf, section, core.KeyTeamChannelIntervalMin, 5),
 		Calendars:              calendars, NoteChatsRaw: noteChats,
-		ReactionLimit:       confIntValue(conf, section, "reactions_par_passe", 2),
-		ReactionIntervalMin: confIntValue(conf, section, "reactions_intervalle_min", 10),
-		ReactionDays:        confIntValue(conf, section, "reactions_jours", 14),
+		ReactionLimit:       confIntValue(conf, section, core.KeyReactionsPerPass, 2),
+		ReactionIntervalMin: confIntValue(conf, section, core.KeyReactionIntervalMin, 10),
+		ReactionDays:        confIntValue(conf, section, core.KeyReactionDays, 14),
 		AccountID:           rowID(synced.AccountID), SpaceID: rowID(synced.SpaceID),
 		WindowStartHour: c.window.StartHour, WindowEndHour: c.window.EndHour, WindowWeekdaysOnly: c.window.WeekdaysOnly,
-		ConversationPauseSec: confIntValue(conf, section, "conversation_secondes", 15), LoopMaxSeconds: r.plan.LimitSec,
+		ConversationPauseSec: confIntValue(conf, section, core.KeyConversationSeconds, 15), LoopMaxSeconds: r.plan.LimitSec,
 		SpacesBySlug: c.bySlug, Schedules: schedules, Location: c.native.rt.loc,
-		DefaultCountryCode: conf.Opt("general", "default_country_code"), DefaultMark: conf.Opt("general", "marque_defaut"),
+		DefaultCountryCode: conf.Opt("general", "default_country_code"), DefaultMark: conf.Opt("general", core.KeyDefaultMark),
 		WriteJournal: readWriteJournal(c.native), Translator: c.native.rt.tr, Notifier: r.notifier,
 		Now:       func() string { return core.ToUTCISO(time.Now()) },
 		OnWarning: func(w string) { c.warnings = append(c.warnings, w) },
@@ -250,7 +250,7 @@ func (r *collectRun) passConfig(target core.PlanTarget, indexes bool) store.Pass
 }
 
 func gmailCalendars(conf *core.INIFile) string {
-	if v, ok := conf.Value("gmail", "agendas"); ok {
+	if v, ok := conf.Value("gmail", core.KeyCalendars); ok {
 		return v
 	}
 	return "*"

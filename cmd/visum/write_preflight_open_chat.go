@@ -53,10 +53,10 @@ func defaultChatSystem(conf *core.INIFile) string {
 	if conf == nil {
 		return ""
 	}
-	if active := strings.ToLower(strings.TrimSpace(firstCSV(conf.Opt("connecteurs", "actifs")))); active != "" { //nolint:misspell // INI section/key shared with Python
+	if active := strings.ToLower(strings.TrimSpace(firstCSV(conf.Opt(core.SectionConnectors, core.KeyActive)))); active != "" { //nolint:misspell // INI section/key shared with Python
 		return active
 	}
-	if module := strings.ToLower(strings.TrimSpace(conf.Opt("connecteur", "module"))); module != "" { //nolint:misspell // INI section/key shared with Python
+	if module := strings.ToLower(strings.TrimSpace(conf.Opt(core.SectionConnector, "module"))); module != "" { //nolint:misspell // INI section/key shared with Python
 		return module
 	}
 	return ""

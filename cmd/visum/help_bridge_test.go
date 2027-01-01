@@ -94,7 +94,7 @@ func TestBridgeHelpPageIsInBothLanguages(t *testing.T) {
 			t.Fatal(err)
 		}
 		page := renderBridgeHelp(tr)
-		for _, want := range []string{"[bridge] cmd", "owner_channel", "owner_author", "timeout_s", "commande_reveil",
+		for _, want := range []string{"[bridge] cmd", "owner_channel", "owner_author", "timeout_s", "wakeup_command",
 			"help bridge", `"action": "wake"`, `"action": "post"`, `"action": "ask"`, `"action": "read"`} {
 			if !strings.Contains(page, want) {
 				t.Errorf("%s: the page misses %q", lang, want)

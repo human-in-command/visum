@@ -154,16 +154,13 @@ func loadRuntime(prog0 string, commandInternal string, argv []string, wantJSON b
 			}
 		}
 		tr.Prog = core.ProgramName(prog0)
-		reason := err.Error()
-		if servedBySocket {
-			reason = tr.T("erreur.config.served")
-		}
-		code := writeFailure(commandInternal, &core.AppError{Code: "config_invalide", Reason: reason},
+		failure := configLoadFailure(err, servedBySocket, tr)
+		code := writeFailure(commandInternal, failure,
 			time.Now(), time.Local, tr, wantJSON, stdout, stderr)
 		return runtimeConfig{}, code, false
 	}
 	lang, err := core.ResolveLanguage(os.Getenv(core.EnvVisumLang), os.Getenv(core.EnvAssistantLang),
-		conf.Opt("general", "langue"))
+		conf.Opt("general", core.KeyLanguage))
 	if err != nil {
 		tr, _ := core.NewTranslator(core.DefaultLanguage)
 		tr.Prog = core.ProgramName(prog0)
@@ -181,7 +178,7 @@ func loadRuntime(prog0 string, commandInternal string, argv []string, wantJSON b
 		tr, _ = core.NewTranslator(core.DefaultLanguage)
 	}
 	tr.Prog = core.ProgramName(prog0)
-	loc, err := core.LoadLocation(conf.Opt("general", "fuseau"))
+	loc, err := core.LoadLocation(conf.Opt("general", core.KeyTimezone))
 	if err != nil {
 		reason := tr.T("erreur.config.fuseau", core.StringParam("detail", err.Error()))
 		if servedBySocket {
@@ -194,6 +191,32 @@ func loadRuntime(prog0 string, commandInternal string, argv []string, wantJSON b
 	warnings := confWarningsOf(conf, tr)
 	sayMigrationProgress(tr, stderr)
 	return runtimeConfig{conf: conf, tr: tr, loc: loc, lang: lang, prog: tr.Prog, confWarnings: warnings}, 0, true
+}
+
+func configLoadFailure(err error, servedBySocket bool, tr *core.Translator) *core.AppError {
+	failure := &core.AppError{Code: "config_invalide", Reason: err.Error()}
+	var unmigrated *core.ConfigUnmigratedError
+	if !errors.As(err, &unmigrated) {
+		if servedBySocket {
+			failure.Reason = tr.T("erreur.config.served")
+		}
+		return failure
+	}
+	if lang, lerr := core.ResolveLanguage(os.Getenv(core.EnvVisumLang), os.Getenv(core.EnvAssistantLang),
+		unmigrated.Language); lerr == nil {
+		if created, cerr := core.NewTranslator(lang); cerr == nil {
+			created.Prog = tr.Prog
+			*tr = *created
+		}
+	}
+	failure.Fix = tr.Prog + " config migrate --write"
+	if servedBySocket {
+		failure.Reason = tr.T("erreur.config.served_unmigrated")
+		return failure
+	}
+	failure.Reason = tr.T("erreur.config.unmigrated", core.StringParam("chemin", unmigrated.Path),
+		core.StringParam("noms", strings.Join(unmigrated.Names(), "; ")))
+	return failure
 }
 
 func writeFailure(commandInternal string, failure core.Failure, now time.Time, loc *time.Location,

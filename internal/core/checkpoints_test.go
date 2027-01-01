@@ -66,13 +66,13 @@ func TestCheckpointUnreadableValuesAreRefused(t *testing.T) {
 func persoTable(t *testing.T) *ScheduleTable {
 	t.Helper()
 	f := mustParseINI(t, `
-[espace.personal]
+[space.personal]
 checkpoint_times = 19:00
 checkpoint_days = mon-sun
 checkpoint_weekly_review = sun 19:00
-[compte.nadia-gmail]
-espace = personal
-[compte.marc-pro]
+[account.nadia-gmail]
+space = personal
+[account.marc-pro]
 checkpoint_times = 12:30
 `)
 	table, err := ReadScheduleTable(f)

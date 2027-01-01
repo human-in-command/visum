@@ -9,28 +9,28 @@ import (
 func sourceReadsConf(t *testing.T) *INIFile {
 	t.Helper()
 	conf, err := ParseINI([]byte(`
-[espace.pro]
-categorie = pro
+[space.pro]
+category = work
 
-[espace.perso]
-categorie = perso
+[space.perso]
+category = personal
 
-[compte.work]
-espace = pro
+[account.work]
+space = pro
 provider = m365
 
-[compte.home]
-espace = perso
+[account.home]
+space = perso
 provider = gmail
 
-[compte.family]
-espace = perso
+[account.family]
+space = perso
 provider = gmail
 
-[compte.old]
-espace = perso
+[account.old]
+space = perso
 provider = gmail
-actif = 0
+active = 0
 `))
 	if err != nil {
 		t.Fatalf("ParseINI: %v", err)

@@ -202,7 +202,7 @@ func resolveDefaultTarget(conf *INIFile, spaces SpaceAccounts, bySlug map[string
 		acct := active[0]
 		return ConnectionTarget{Provider: acct.Provider, Account: &acct, HasFilter: hasFilter}, nil
 	}
-	if mod := strings.TrimSpace(conf.Opt("connecteur", "module")); mod != "" {
+	if mod := strings.TrimSpace(conf.Opt(SectionConnector, "module")); mod != "" {
 		return ConnectionTarget{Provider: mod, Account: nil, HasFilter: hasFilter}, nil
 	}
 	return ConnectionTarget{Provider: LegacyConnector, Account: nil, HasFilter: hasFilter}, nil

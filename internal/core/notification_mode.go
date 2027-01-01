@@ -53,12 +53,12 @@ func ConfiguredNotificationMode(f *INIFile, tr *Translator) (string, error) {
 	return ResolveNotificationMode(raw, Microsoft365Configured(f), tr)
 }
 
-// A declared chats_notes, even an empty one, is never replaced by the default.
+// A declared notes_chats, even an empty one, is never replaced by the default.
 func ApplyAccountDefaults(f *INIFile) {
-	if _, declared := f.Value(CollectSection, "chats_notes"); declared || !Microsoft365Configured(f) {
+	if _, declared := f.Value(CollectSection, KeyNotesChats); declared || !Microsoft365Configured(f) {
 		return
 	}
-	_ = f.Set(CollectSection, "chats_notes", NotesChatDefault)
+	_ = f.Set(CollectSection, KeyNotesChats, NotesChatDefault)
 }
 
 // A configuration error for the wake-ups only: the collection warns and carries on, never refuses.

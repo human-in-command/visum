@@ -249,19 +249,19 @@ func ReadScheduleTable(f *INIFile) (*ScheduleTable, error) {
 	table := &ScheduleTable{Default: base, Spaces: map[string]ScheduleOverride{}, Accounts: map[string]AccountSchedule{}}
 	for _, section := range f.Sections() {
 		nature, slug, found := strings.Cut(section, ".")
-		if !found || (nature != "espace" && nature != "compte") || strings.TrimSpace(slug) == "" {
+		if !found || (nature != SectionSpace && nature != SectionAccount) || strings.TrimSpace(slug) == "" {
 			continue
 		}
 		o, err := parseOverride(f, section, ScheduleKeys, CheckpointPrefix)
 		if err != nil {
 			return nil, err
 		}
-		if nature == "espace" {
+		if nature == SectionSpace {
 			table.Spaces[strings.TrimSpace(slug)] = o
 			continue
 		}
 		table.Accounts[strings.TrimSpace(slug)] = AccountSchedule{
-			Space:    orDefault(strings.TrimSpace(f.Opt(section, "espace")), "defaut"),
+			Space:    orDefault(strings.TrimSpace(f.Opt(section, KeySpace)), "defaut"),
 			Override: o,
 		}
 	}

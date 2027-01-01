@@ -464,16 +464,16 @@ func settingsConnectionRights(res *store.ConnectionStateResult) core.OrderedObje
 	}
 	switch res.Provider {
 	case "imap":
-		rights.Set("compte", core.StringValue(res.Account))
+		rights.Set(core.SectionAccount, core.StringValue(res.Account))
 		rights.Set("envoi", core.StringValue(res.Send))
 	case "jmap":
 		if res.Account != "" {
-			rights.Set("compte", core.StringValue(res.Account))
+			rights.Set(core.SectionAccount, core.StringValue(res.Account))
 		}
 		rights.Set("envoi", core.StringValue(res.Send))
 	case "caldav":
 		if res.Account != "" {
-			rights.Set("compte", core.StringValue(res.Account))
+			rights.Set(core.SectionAccount, core.StringValue(res.Account))
 		}
 		rights.Set("envoi", core.StringValue(res.Send))
 	case "mattermost":
@@ -486,7 +486,7 @@ func settingsConnectionRights(res *store.ConnectionStateResult) core.OrderedObje
 		rights.Set("envoi", core.StringValue(res.Send))
 		rights.Set("telephone", nullableTextValue(nonEmptyPtr(res.Phone)))
 	default:
-		rights.Set("compte", nullableTextValue(nonEmptyPtr(res.Phone)))
+		rights.Set(core.SectionAccount, nullableTextValue(nonEmptyPtr(res.Phone)))
 		rights.Set("envoi", core.StringValue(res.Send))
 	}
 	return rights

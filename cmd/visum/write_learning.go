@@ -136,8 +136,8 @@ func learningResetVerb(native nativeRead, v *leafValues, internal string, wantJS
 }
 
 func learningMarkDoneVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
-	cooldown := int64(confIntValue(native.conf, "apprentissage", "cooldown_jours", core.LearningCooldownDays)) //nolint:misspell // section and key names, shared with Python
-	if c := int64OptPtr(v, "jours_cooldown"); c != nil {                                                       //nolint:misspell // internal dest name
+	cooldown := int64(confIntValue(native.conf, core.SectionLearning, core.KeyCooldownDays, core.LearningCooldownDays)) //nolint:misspell // section and key names, shared with Python
+	if c := int64OptPtr(v, "jours_cooldown"); c != nil {                                                                //nolint:misspell // internal dest name
 		cooldown = *c
 	}
 	if !core.ValidateLearningCooldownDays(cooldown) || cooldown > math.MaxInt32 {
@@ -147,9 +147,9 @@ func learningMarkDoneVerb(native nativeRead, v *leafValues, internal string, wan
 	now := nowISO(native)
 	opts := store.LearningSignalOptions{
 		NowISO:            now,
-		DefaultWindowDays: confIntValue(native.conf, "apprentissage", "fenetre_jours", 0),    //nolint:misspell // section and key names, shared with Python
-		DefaultCap:        confIntValue(native.conf, "apprentissage", "plafond", 0),          //nolint:misspell // section and key names, shared with Python
-		IntervalDays:      confIntValue(native.conf, "apprentissage", "intervalle_jours", 0), //nolint:misspell // section and key names, shared with Python
+		DefaultWindowDays: confIntValue(native.conf, core.SectionLearning, core.KeyWindowDays, 0),   //nolint:misspell // section and key names, shared with Python
+		DefaultCap:        confIntValue(native.conf, core.SectionLearning, core.KeyCap, 0),          //nolint:misspell // section and key names, shared with Python
+		IntervalDays:      confIntValue(native.conf, core.SectionLearning, core.KeyIntervalDays, 0), //nolint:misspell // section and key names, shared with Python
 		EmbeddingModel:    learningEmbeddingModel(native),
 		Location:          native.rt.loc,
 		Translator:        native.rt.tr,

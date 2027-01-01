@@ -31,7 +31,7 @@ const (
 type utcConfig struct{}
 
 func (utcConfig) Value(section, key string) (string, bool) {
-	if section == "general" && key == "fuseau" {
+	if section == "general" && key == "timezone" {
 		return "UTC", true
 	}
 	return "", false

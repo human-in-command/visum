@@ -74,7 +74,7 @@ func TestHotQualificationEnabled(t *testing.T) {
 	if HotQualificationEnabled(nil, "pro") {
 		t.Fatal("nil config must disable hot qualification")
 	}
-	conf, err := ParseINI([]byte("[preflight]\nqualification_a_chaud = 1\n[espace.perso]\nqualification_a_chaud = 0\n"))
+	conf, err := ParseINI([]byte("[preflight]\njust_in_time_qualification = 1\n[space.perso]\njust_in_time_qualification = 0\n"))
 	if err != nil {
 		t.Fatalf("parse ini: %v", err)
 	}
@@ -84,7 +84,7 @@ func TestHotQualificationEnabled(t *testing.T) {
 	if HotQualificationEnabled(conf, "perso") {
 		t.Fatal("space override = 0 must disable hot qualification for that space")
 	}
-	offConf, _ := ParseINI([]byte("[preflight]\nqualification_a_chaud = 0\n[espace.pro]\nqualification_a_chaud = yes\n"))
+	offConf, _ := ParseINI([]byte("[preflight]\njust_in_time_qualification = 0\n[space.pro]\njust_in_time_qualification = yes\n"))
 	if !HotQualificationEnabled(offConf, "pro") {
 		t.Fatal("space override = yes must enable hot qualification for that space")
 	}

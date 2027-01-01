@@ -8,15 +8,15 @@ import (
 
 const wakeConfigExample = `[notification]
 mode = command
-commande_reveil = my-agent -p
+wakeup_command = my-agent -p
 detach = 1`
 
 // The program takes the prompt as its last argument.
 var wakeCommandLines = []string{
-	`commande_reveil = my-agent -p`,
-	`commande_reveil = my-agent exec`,
-	`commande_reveil = my-agent run --message`,
-	`commande_reveil = "/opt/my agent/bin/my-agent" -p`,
+	`wakeup_command = my-agent -p`,
+	`wakeup_command = my-agent exec`,
+	`wakeup_command = my-agent run --message`,
+	`wakeup_command = "/opt/my agent/bin/my-agent" -p`,
 }
 
 var wakeFirstCalls = []string{"visum welcome --short", "visum wakeup show N --json"}

@@ -59,7 +59,7 @@ func appendCheckpointBlocks(obj *core.OrderedObject, extras *store.CheckpointExt
 	}
 	obj.Set("synthese_lecture", readingValue(extras.Reading)) //nolint:misspell // internal key, translated at the boundary
 	if extras.WeeklyReview != nil {
-		obj.Set("apprentissage", weeklyReviewValue(*extras.WeeklyReview, native.rt.tr)) //nolint:misspell // internal key, translated at the boundary
+		obj.Set(core.SectionLearning, weeklyReviewValue(*extras.WeeklyReview, native.rt.tr)) //nolint:misspell // internal key, translated at the boundary
 	}
 	dues := make([]core.Value, len(extras.DueRetries))
 	for i, summary := range extras.DueRetries {

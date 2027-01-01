@@ -112,8 +112,8 @@ func TestWelcomeReviewListKeepsEveryCheckInOrder(t *testing.T) {
 		MailFieldsMissing: 2,
 		MandatesToVerify:  []int64{9},
 		MissingCommands: []ReviewCommand{
-			{Setting: "[routage] commande", Program: "router-a"},
-			{Setting: "[notification] commande_reveil", Program: "wake-b"},
+			{Setting: "[routing] command", Program: "router-a"},
+			{Setting: "[notification] wakeup_command", Program: "wake-b"},
 		},
 	})
 	kinds := make([]string, 0, len(items))
@@ -177,7 +177,7 @@ func TestWelcomeReviewListFilteredAndIgnoreField(t *testing.T) {
 		MandatesToVerify:  []int64{3},
 		MissingCommands: []ReviewCommand{
 			{Setting: "[bridge] cmd", Program: "bridge-a"},
-			{Setting: "[routage] commande", Program: "router-b"},
+			{Setting: "[routing] command", Program: "router-b"},
 		},
 	}
 	items := WelcomeReviewListFiltered(testTranslator(t), facts, "1.6.0", map[string]string{

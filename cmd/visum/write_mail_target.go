@@ -28,7 +28,7 @@ func readMailSpaces(native nativeRead, isTrial bool) (*core.INIFile, core.SpaceA
 	if isTrial {
 		tz := ""
 		if conf != nil {
-			tz = conf.Opt("general", "fuseau")
+			tz = conf.Opt("general", core.KeyTimezone)
 		}
 		conf = core.DemoINI(native.rt.lang, tz)
 		spaces, _ = readHeldSpaces(native, conf)

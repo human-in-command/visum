@@ -22,7 +22,7 @@ func mustParseINI(t *testing.T, text string) *INIFile {
 }
 
 func TestParseINIBasics(t *testing.T) {
-	f := mustParseINI(t, "[General]\nFuseau = Europe/Paris\nlangue: fr\n# comment\n; also a comment\n")
+	f := mustParseINI(t, "[General]\nFuseau = Europe/Paris\nlanguage: fr\n# comment\n; also a comment\n")
 	if v, ok := f.Value("General", "fuseau"); !ok || v != "Europe/Paris" {
 		t.Errorf("keys are lower-cased and `=`/`:` delimit: got %q, %v", v, ok)
 	}
@@ -45,8 +45,8 @@ func TestParseINIFirstDelimiterWins(t *testing.T) {
 }
 
 func TestParseINIContinuationAndRefusals(t *testing.T) {
-	f := mustParseINI(t, "[mail]\njamais_ecrire = a@example.com\n\tb@example.com\n")
-	if v := f.Opt("mail", "jamais_ecrire"); v != "a@example.com\nb@example.com" {
+	f := mustParseINI(t, "[mail]\nnever_write = a@example.com\n\tb@example.com\n")
+	if v := f.Opt("mail", "never_write"); v != "a@example.com\nb@example.com" {
 		t.Errorf("indented lines continue the value: %q", v)
 	}
 	for _, bad := range []string{
@@ -105,50 +105,50 @@ func TestRetiredSettingsAreRefusedNeverRead(t *testing.T) {
 
 func TestDefaultINIPerSystem(t *testing.T) {
 	linux := DefaultINI(SystemLinux)
-	if v := linux.Opt("recherche", "actif"); v != "1" {
+	if v := linux.Opt("search", "active"); v != "1" {
 		t.Errorf("semantic search is on under Linux: %q", v)
 	}
-	if v := linux.Opt("base", "chemin"); v != "~/.local/state/assistant/assistant.db" {
+	if v := linux.Opt("database", "path"); v != "~/.local/state/assistant/assistant.db" {
 		t.Errorf("POSIX base path is the historical string: %q", v)
 	}
 	windows := DefaultINI(SystemWindows)
-	if v := windows.Opt("recherche", "actif"); v != "0" {
+	if v := windows.Opt("search", "active"); v != "0" {
 		t.Errorf("semantic search is cut under Windows: %q", v)
 	}
-	if v := windows.Opt("base", "chemin"); v != "" {
+	if v := windows.Opt("database", "path"); v != "" {
 		t.Errorf("windows base path without env is empty, never drive-relative: %q", v)
 	}
-	if v := windows.Opt(CollectSection, "heure_debut"); v != "8" {
+	if v := windows.Opt(CollectSection, "start_hour"); v != "8" {
 		t.Errorf("collection defaults: %q", v)
 	}
 	winWithEnv := DefaultINIWithEnv(SystemWindows, map[string]string{"LOCALAPPDATA": `C:\Users\100%\AppData\Local`}, "")
-	if v := winWithEnv.Opt("base", "chemin"); v != `C:\Users\100%\AppData\Local\assistant\assistant.db` {
+	if v := winWithEnv.Opt("database", "path"); v != `C:\Users\100%\AppData\Local\assistant\assistant.db` {
 		t.Errorf("windows base path with env: %q", v)
 	}
 	winFallback := DefaultINIWithEnv(SystemWindows, map[string]string{"USERPROFILE": `D:\Users\dana`}, "")
-	if v := winFallback.Opt("base", "chemin"); v != `D:\Users\dana\AppData\Local\assistant\assistant.db` {
+	if v := winFallback.Opt("database", "path"); v != `D:\Users\dana\AppData\Local\assistant\assistant.db` {
 		t.Errorf("windows base path with USERPROFILE fallback: %q", v)
 	}
 }
 
 func TestDemoINIIsIsolated(t *testing.T) {
 	demo := DemoINI("fr", "Europe/Paris")
-	if v := demo.Opt("connecteur", "module"); v != "demo" {
+	if v := demo.Opt("connector", "module"); v != "demo" {
 		t.Errorf("demo connector: %q", v)
 	}
-	if v := demo.Opt("connecteurs", "actifs"); v != "" {
+	if v := demo.Opt("connectors", "active"); v != "" {
 		t.Errorf("no active provider is carried over: %q", v)
 	}
-	if v := demo.Opt("recherche", "actif"); v != "0" {
+	if v := demo.Opt("search", "active"); v != "0" {
 		t.Errorf("semantic search is cut in the trial base: %q", v)
 	}
-	if demo.HasSection("espace.perso") || demo.HasSection("compte.acc-1") {
+	if demo.HasSection("space.perso") || demo.HasSection("account.acc-1") {
 		t.Errorf("the demo configuration holds sections of its own: %v", demo.Sections())
 	}
 	if v := demo.Opt("bridge", "cmd"); v != "" {
 		t.Errorf("no bridge of the workstation is carried over: %q", v)
 	}
-	if v := demo.Opt("general", "langue"); v != "fr" {
+	if v := demo.Opt("general", "language"); v != "fr" {
 		t.Errorf("the chosen language stays: %q", v)
 	}
 }

@@ -20,13 +20,13 @@ const (
 	codeExternal      = "externe"         //nolint:misspell // catalogue internal code
 )
 
-// DefaultTimeoutSeconds is the router delay when [routage] delai_s says nothing. //nolint:misspell // configuration names, shared with Python
+// DefaultTimeoutSeconds is the router delay when [routing] timeout_s says nothing.
 const DefaultTimeoutSeconds = 15
 
 const QueryPlaceholder = "{query}"
 
-// routingSection is the [routage] configuration section. //nolint:misspell // configuration names, shared with Python
-const routingSection = "routage" //nolint:misspell // configuration section name, shared with Python
+// routingSection is the [routing] configuration section.
+const routingSection = core.SectionRouting
 
 type CommandRouter struct {
 	name            string
@@ -67,12 +67,12 @@ func New(name, commandText, projectsText string, opts ...Option) (*CommandRouter
 	for _, opt := range opts {
 		opt(router)
 	}
-	command, err := splitRouterCommand(commandText, "commande")
+	command, err := splitRouterCommand(commandText, core.KeyCommand)
 	if err != nil {
 		return nil, err
 	}
 	router.command = command
-	projects, err := splitRouterCommand(projectsText, "commande_projets")
+	projects, err := splitRouterCommand(projectsText, core.KeyProjectsCommand)
 	if err != nil {
 		return nil, err
 	}
@@ -80,16 +80,16 @@ func New(name, commandText, projectsText string, opts ...Option) (*CommandRouter
 	return router, nil
 }
 
-// NewFromConfig builds the named router from [routage]: `commande`, `commande_projets`, `delai_s`. //nolint:misspell // configuration names, shared with Python
+// NewFromConfig builds the named router from [routing]: `command`, `projects_command`, `timeout_s`.
 func NewFromConfig(conf core.Config, name string, opts ...Option) (*CommandRouter, error) {
-	commandText, _ := confValue(conf, "commande")
-	projectsText, _ := confValue(conf, "commande_projets")
+	commandText, _ := confValue(conf, core.KeyCommand)
+	projectsText, _ := confValue(conf, core.KeyProjectsCommand)
 	timeoutSeconds := DefaultTimeoutSeconds
-	if raw, present := confValue(conf, "delai_s"); present && raw != "" {
+	if raw, present := confValue(conf, core.KeyTimeoutS); present && raw != "" {
 		seconds, err := strconv.Atoi(raw)
 		if err != nil {
 			return nil, &core.AppError{Code: codeConfigInvalid,
-				Reason: fmt.Sprintf("invalid [routage] delai_s setting: %q", raw)}
+				Reason: fmt.Sprintf("invalid [routing] timeout_s setting: %q", raw)}
 		}
 		timeoutSeconds = seconds
 	}
@@ -115,7 +115,7 @@ func splitRouterCommand(text, key string) ([]string, error) {
 	argv, err := bridge.SplitCommand(text)
 	if err != nil {
 		return nil, &core.AppError{Code: codeConfigInvalid,
-			Reason: fmt.Sprintf("invalid [routage] %s setting (%s)", key, err.Error())}
+			Reason: fmt.Sprintf("invalid [routing] %s setting (%s)", key, err.Error())}
 	}
 	if len(argv) == 0 {
 		return nil, nil
@@ -197,7 +197,7 @@ func (r *CommandRouter) Projects(ctx context.Context) ([]core.ExternalProject, b
 func (r *CommandRouter) WhoHandles(ctx context.Context, request core.RoutingRequest) (core.ExternalOutcome, error) {
 	if len(r.command) == 0 {
 		return core.ExternalOutcome{}, &core.AppError{Code: codeExternal,
-			Reason: fmt.Sprintf("router “%s”: [routage] commande is not set", r.name)}
+			Reason: fmt.Sprintf("router “%s”: [routing] command is not set", r.name)}
 	}
 	var queries []string
 	for _, query := range core.RoutingQueries(request) {
@@ -236,11 +236,11 @@ func (r *CommandRouter) WhoHandles(ctx context.Context, request core.RoutingRequ
 // nil for the local base; the fallback name is "" when none stands.
 // A dotted module name is refused: the Go binary loads no router module.
 func Resolve(conf core.Config, run Runner) (core.ExternalRouter, string, string, error) {
-	active, _ := confValue(conf, "routeur")
+	active, _ := confValue(conf, core.KeyRouter)
 	if active == "" {
 		active = "base"
 	}
-	repli, _ := confValue(conf, "repli")
+	repli, _ := confValue(conf, core.KeyFallback)
 	if repli == "" {
 		repli = "base"
 	}
@@ -251,7 +251,7 @@ func Resolve(conf core.Config, run Runner) (core.ExternalRouter, string, string,
 	if active == "base" {
 		return nil, active, fallback, nil
 	}
-	commandText, hasCommand := confValue(conf, "commande")
+	commandText, hasCommand := confValue(conf, core.KeyCommand)
 	if active == "commande" || hasCommand && commandText != "" {
 		router, err := NewFromConfig(conf, active, WithRunner(run))
 		if err != nil {
@@ -261,8 +261,8 @@ func Resolve(conf core.Config, run Runner) (core.ExternalRouter, string, string,
 	}
 	if strings.Contains(active, ".") {
 		return nil, active, fallback, &core.AppError{Code: codeConfigInvalid,
-			Reason: fmt.Sprintf("router “%s”: module routers are not loaded by this binary; name a command router with [routage] commande set", active)}
+			Reason: fmt.Sprintf("router “%s”: module routers are not loaded by this binary; name a command router with [routing] command set", active)}
 	}
 	return nil, active, fallback, &core.AppError{Code: codeConfigInvalid,
-		Reason: fmt.Sprintf("unknown router “%s”: base, commande, or a name with [routage] commande set", active)}
+		Reason: fmt.Sprintf("unknown router “%s”: base, commande, or a name with [routing] command set", active)}
 }

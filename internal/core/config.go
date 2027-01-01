@@ -269,7 +269,7 @@ type RetiredSetting struct {
 }
 
 var RetiredSettings = []RetiredSetting{
-	{Section: "general", Option: "lang", Replacement: "[general] langue"},
+	{Section: "general", Option: "lang", Replacement: "[general] language"},
 	{Section: "notification", Option: "bridge_cmd", Replacement: "[bridge] cmd"},
 	{Section: "notification", Option: "mode", Value: "commande", Replacement: "[notification] mode = command"},
 }
@@ -303,13 +303,13 @@ type defaultEntries struct {
 // No secret here: the defaults hold nothing an owner is forced to guess.
 var defaultSections = []defaultEntries{
 	{"general", []struct{ key, value string }{
-		{"fuseau", ""},
-		{"langue", "en"},
-		{"marque_defaut", "marquee"},
+		{KeyTimezone, ""},
+		{KeyLanguage, "en"},
+		{KeyDefaultMark, "marquee"},
 		{"default_country_code", ""},
 	}},
-	{"connecteur", []struct{ key, value string }{{"module", "m365"}}},
-	{"connecteurs", []struct{ key, value string }{{"actifs", ""}}},
+	{SectionConnector, []struct{ key, value string }{{"module", "m365"}}},
+	{SectionConnectors, []struct{ key, value string }{{KeyActive, ""}}},
 	{"bridge", []struct{ key, value string }{
 		{"cmd", ""},
 		{"channel", ""},
@@ -326,42 +326,42 @@ var defaultSections = []defaultEntries{
 	}},
 	{"case", []struct{ key, value string }{{"waiting_owner_days", "5"}}},
 	{"notification", []struct{ key, value string }{
-		{"commande_reveil", ""},
-		{"delai_s", "30"},
-		{"plafond_heure", "20"},
+		{KeyWakeupCommand, ""},
+		{KeyTimeoutS, "30"},
+		{KeyHourlyCap, "20"},
 	}},
 	{CollectSection, []struct{ key, value string }{
-		{"heure_debut", "8"}, {"heure_fin", "20"}, {"jours_ouvres_seulement", "1"},
-		{"top_mails", "25"}, {"jours_agenda", "14"},
-		{"jours_canaux_equipe", "14"}, {"canaux_equipe_intervalle_min", "5"},
-		{"conversation_secondes", "15"}, {"conversation_minutes", "15"},
-		{"reactions_par_passe", "2"}, {"reactions_intervalle_min", "10"}, {"reactions_jours", "14"},
+		{KeyStartHour, "8"}, {KeyEndHour, "20"}, {KeyWorkingDaysOnly, "1"},
+		{"top_mails", "25"}, {KeyCalendarDays, "14"},
+		{KeyTeamChannelDays, "14"}, {KeyTeamChannelIntervalMin, "5"},
+		{KeyConversationSeconds, "15"}, {"conversation_minutes", "15"},
+		{KeyReactionsPerPass, "2"}, {KeyReactionIntervalMin, "10"}, {KeyReactionDays, "14"},
 	}},
-	{"recherche", []struct{ key, value string }{
-		{"actif", "1"},
+	{SectionSearch, []struct{ key, value string }{
+		{KeyActive, "1"},
 		{"runtime", "~/.local/share/assistant/onnxruntime"},
-		{"modeles", "~/.local/share/assistant/modeles"},
-		{"modele", "multilingual-e5-small"},
+		{KeyModelsDir, "~/.local/share/assistant/modeles"},
+		{KeyModel, "multilingual-e5-small"},
 		{"threads", "2"}, {"nice", "15"},
-		{"lot", "8"}, {"pause_ms", "100"},
-		{"budget_passe_s", "20"},
+		{KeyBatch, "8"}, {"pause_ms", "100"},
+		{KeyPassBudgetS, "20"},
 		{"timeout_s", "120"},
 	}},
 	{"preflight", []struct{ key, value string }{
-		{"qualification_a_chaud", "0"},
+		{KeyJustInTimeQualification, "0"},
 		{"collection_freshness_min", "60"},
 	}},
-	{"apprentissage", []struct{ key, value string }{
-		{"intervalle_jours", "3"},
-		{"fenetre_jours", "30"},
-		{"plafond", "5"},
-		{"cooldown_jours", "14"},
+	{SectionLearning, []struct{ key, value string }{
+		{KeyIntervalDays, "3"},
+		{KeyWindowDays, "30"},
+		{KeyCap, "5"},
+		{KeyCooldownDays, "14"},
 	}},
 	{"mail", []struct{ key, value string }{
-		{"jamais_ecrire", ""},
-		{"extensions_interdites", "exe,bat,cmd,com,scr,msi,ps1,vbs,jar,dll,lnk,apk"},
+		{KeyNeverWrite, ""},
+		{KeyForbiddenExtensions, "exe,bat,cmd,com,scr,msi,ps1,vbs,jar,dll,lnk,apk"},
 	}},
-	{"gmail", []struct{ key, value string }{{"agendas", "*"}}},
+	{"gmail", []struct{ key, value string }{{KeyCalendars, "*"}}},
 }
 
 // Under Windows the semantic search is cut: it runs a child process only on Linux and macOS.
@@ -377,15 +377,15 @@ func DefaultINIWithEnv(system System, env map[string]string, home string) *INIFi
 			_ = s.setOrdered(opt.key, opt.value)
 		}
 	}
-	base := f.ensureSection("base")
+	base := f.ensureSection(SectionDatabase)
 	chemin := "~/.local/state/assistant/assistant.db"
 	if system == SystemWindows {
 		chemin = DatabasePath(system, env, home)
 	}
-	_ = base.setOrdered("chemin", chemin)
+	_ = base.setOrdered(KeyPath, chemin)
 	if system == SystemWindows {
-		recherche := f.section("recherche")
-		_ = recherche.setOrdered("actif", "0")
+		recherche := f.section(SectionSearch)
+		_ = recherche.setOrdered(KeyActive, "0")
 	}
 	return f
 }
@@ -394,10 +394,10 @@ func DefaultINIWithEnv(system System, env map[string]string, home string) *INIFi
 // Only the language and the zone stay.
 func DemoINI(lang, timezone string) *INIFile {
 	f := DefaultINI(SystemLinux)
-	_ = f.Set("general", "langue", lang)
-	_ = f.Set("general", "fuseau", timezone)
-	_ = f.Set("connecteur", "module", "demo")
-	_ = f.Set("connecteurs", "actifs", "")
-	_ = f.Set("recherche", "actif", "0")
+	_ = f.Set("general", KeyLanguage, lang)
+	_ = f.Set("general", KeyTimezone, timezone)
+	_ = f.Set(SectionConnector, "module", "demo")
+	_ = f.Set(SectionConnectors, KeyActive, "")
+	_ = f.Set(SectionSearch, KeyActive, "0")
 	return f
 }

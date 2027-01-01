@@ -120,7 +120,7 @@ func openAccount(t *testing.T, transport http.RoundTripper, token *core.Connecto
 type utcConfig struct{ contracttest.NoConfig }
 
 func (utcConfig) Value(section, key string) (string, bool) {
-	if section == "general" && key == "fuseau" {
+	if section == "general" && key == "timezone" {
 		return "UTC", true
 	}
 	return "", false

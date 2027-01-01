@@ -263,7 +263,7 @@ func RequireLevel(f *INIFile, provider, account string, part Part, need PartLeve
 	}
 	for _, one := range counted {
 		if !one.Parts.Allows(part, need) {
-			keys = append(keys, "[compte."+one.Slug+"] "+string(part))
+			keys = append(keys, "["+SectionAccount+"."+one.Slug+"] "+string(part))
 		}
 	}
 	fix := "msg.levels.fix"

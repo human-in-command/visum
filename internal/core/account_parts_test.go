@@ -15,8 +15,8 @@ func partsFile(t *testing.T, text string) *INIFile {
 }
 
 func TestAccountPartsAreReadAndAbsentOnesStayEmpty(t *testing.T) {
-	spaces, err := ReadSpaces(partsFile(t, "[compte.alpha]\nprovider = m365\nmail = Draft\nchat = off\n"+
-		"[compte.beta]\nprovider = gmail\n"))
+	spaces, err := ReadSpaces(partsFile(t, "[account.alpha]\nprovider = m365\nmail = Draft\nchat = off\n"+
+		"[account.beta]\nprovider = gmail\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,12 +30,12 @@ func TestAccountPartsAreReadAndAbsentOnesStayEmpty(t *testing.T) {
 
 func TestAccountPartsRefuseWhatDoesNotExist(t *testing.T) {
 	for _, one := range []struct{ name, text, key string }{
-		{"unknown value", "provider = m365\nmail = write\n", "[compte.alpha] mail"},
-		{"empty value", "provider = m365\ncalendar =\n", "[compte.alpha] calendar"},
-		{"connector without levels", "provider = gmail\nmail = read\n", "[compte.alpha] mail"},
-		{"part the connector lacks", "provider = imap\nchat = off\n", "[compte.alpha] chat"},
+		{"unknown value", "provider = m365\nmail = write\n", "[account.alpha] mail"},
+		{"empty value", "provider = m365\ncalendar =\n", "[account.alpha] calendar"},
+		{"connector without levels", "provider = gmail\nmail = read\n", "[account.alpha] mail"},
+		{"part the connector lacks", "provider = imap\nchat = off\n", "[account.alpha] chat"},
 	} {
-		f := partsFile(t, "[compte.alpha]\n"+one.text)
+		f := partsFile(t, "[account.alpha]\n"+one.text)
 		spaces, err := ReadSpaces(f)
 		if err != nil {
 			t.Fatalf("%s: the other connectors go on: %v", one.name, err)
@@ -71,8 +71,8 @@ func TestLevelsAllow(t *testing.T) {
 }
 
 func TestAccountsSharingAConnectionHoldTheNarrowestLevel(t *testing.T) {
-	f := partsFile(t, "[compte.alpha]\nprovider = m365\nmail = send\nchat = read\n"+
-		"[compte.beta]\nprovider = m365\nmail = read\n[compte.gamma]\nprovider = m365\n")
+	f := partsFile(t, "[account.alpha]\nprovider = m365\nmail = send\nchat = read\n"+
+		"[account.beta]\nprovider = m365\nmail = read\n[account.gamma]\nprovider = m365\n")
 	got, err := ProviderParts(f, "m365")
 	if err != nil {
 		t.Fatal(err)
@@ -91,8 +91,8 @@ func TestTheOrderOfTheAccountsNeverWidensALevel(t *testing.T) {
 	narrow := "provider = m365\nmail = off\ncalendar = read\nchat = off\n"
 	want := AccountParts{Mail: LevelOff, Calendar: LevelRead, Chat: LevelOff}
 	for _, ini := range []string{
-		"[compte.alpha]\n" + wide + "[compte.beta]\n" + narrow,
-		"[compte.alpha]\n" + narrow + "[compte.beta]\n" + wide,
+		"[account.alpha]\n" + wide + "[account.beta]\n" + narrow,
+		"[account.alpha]\n" + narrow + "[account.beta]\n" + wide,
 	} {
 		got, err := ProviderParts(partsFile(t, ini), "m365")
 		if err != nil {
@@ -105,7 +105,7 @@ func TestTheOrderOfTheAccountsNeverWidensALevel(t *testing.T) {
 }
 
 func TestAccountsSayingTheSameGiveNoWarning(t *testing.T) {
-	f := partsFile(t, "[compte.alpha]\nprovider = m365\nmail = read\n[compte.beta]\nprovider = m365\nmail = read\n")
+	f := partsFile(t, "[account.alpha]\nprovider = m365\nmail = read\n[account.beta]\nprovider = m365\nmail = read\n")
 	if warnings := DifferingPartsWarnings(f, "assistant.ini", englishTranslator(t)); len(warnings) != 0 {
 		t.Fatal(warnings)
 	}

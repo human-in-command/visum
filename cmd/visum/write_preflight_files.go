@@ -377,7 +377,7 @@ func mailForbiddenExtensions(conf *core.INIFile) []string {
 	if conf == nil {
 		return core.ParseForbiddenExtensions("")
 	}
-	return core.ParseForbiddenExtensions(conf.Opt("mail", "extensions_interdites"))
+	return core.ParseForbiddenExtensions(conf.Opt("mail", core.KeyForbiddenExtensions))
 }
 
 func (r *messageRun) prepareChatInlineImages(text string, caps core.ConnectorCapabilities) ([]core.InspectedAttachment, *string, int, bool) {
@@ -438,7 +438,7 @@ func (r *messageRun) prepareMailConfirmation(text string) (*mailConfirmOutcome, 
 	}
 	var blocklist string
 	if r.native.conf != nil {
-		blocklist = r.native.conf.Opt("mail", "jamais_ecrire")
+		blocklist = r.native.conf.Opt("mail", core.KeyNeverWrite)
 	}
 	if refusals := core.CheckMailBlocklist(decl, blocklist, tr); len(refusals) > 0 {
 		return nil, r.fail(core.NewRefusals(refusals...)), true

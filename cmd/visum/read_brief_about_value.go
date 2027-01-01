@@ -139,7 +139,7 @@ func briefAboutDiscussionValue(discussion store.AboutDiscussion) core.Value {
 		fld("titre", nullableTextValue(discussion.Title)), //nolint:misspell // internal key, translated at the boundary
 	)
 	if discussion.Space != "" {
-		obj.Set("espace", core.StringValue(discussion.Space)) //nolint:misspell // internal key, translated at the boundary
+		obj.Set(core.SectionSpace, core.StringValue(discussion.Space)) //nolint:misspell // internal key, translated at the boundary
 	}
 	if discussion.State != "" {
 		obj.Set("etat", core.StringValue(discussion.State)) //nolint:misspell // internal key, translated at the boundary

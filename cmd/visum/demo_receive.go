@@ -94,7 +94,7 @@ func receiveDemo(rt runtimeConfig, folder, account, text string) (core.Value, co
 	}
 
 	now := time.Now().UTC()
-	conf := core.DemoINI(rt.lang, rt.conf.Opt("general", "fuseau"))
+	conf := core.DemoINI(rt.lang, rt.conf.Opt("general", core.KeyTimezone))
 	native := nativeRead{rt: rt, db: db, conf: conf, now: now}
 	wake, err := withKeyChannels(ctx, native, nil)
 	if err != nil {

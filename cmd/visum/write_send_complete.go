@@ -57,7 +57,7 @@ func (r *sendRun) complete(ctx context.Context, c *sendCheck, d *sendDelivery, r
 	plan sendReportPlan) int {
 	tr := r.native.rt.tr
 	hot := core.HotChatMinutes
-	if minutes, ok := r.native.conf.Int("collecte", "conversation_minutes"); ok {
+	if minutes, ok := r.native.conf.Int(core.CollectSection, "conversation_minutes"); ok {
 		hot = minutes
 	}
 	messageID := intField(r.target.Message, "id")

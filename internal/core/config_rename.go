@@ -15,7 +15,7 @@ type ValueRename struct{ Section, Key, Old, New string }
 var SectionRenames = []SectionRename{
 	{"espace", SectionSpace},
 	{"compte", SectionAccount},
-	{"collecte", CollectSection},
+	{"collecte", CollectSection}, //nolint:misspell // former French names
 	{"recherche", SectionSearch},
 	{"apprentissage", SectionLearning},
 	{"routage", SectionRouting}, //nolint:misspell // the former French section name
@@ -28,7 +28,7 @@ var KeyRenames = slices.Concat(
 	renamedKeys("general", "fuseau", KeyTimezone, "langue", KeyLanguage, "marque_defaut", KeyDefaultMark),
 	renamedKeys("connecteurs", "actifs", KeyActive),
 	renamedKeys("notification", "commande_reveil", KeyWakeupCommand, "delai_s", KeyTimeoutS, "plafond_heure", KeyHourlyCap),
-	renamedKeys("collecte", "heure_debut", KeyStartHour, "heure_fin", KeyEndHour,
+	renamedKeys("collecte", "heure_debut", KeyStartHour, "heure_fin", KeyEndHour, //nolint:misspell // former French names
 		"jours_ouvres_seulement", KeyWorkingDaysOnly, "jours_agenda", KeyCalendarDays,
 		"jours_canaux_equipe", KeyTeamChannelDays, "canaux_equipe_intervalle_min", KeyTeamChannelIntervalMin,
 		"conversation_secondes", KeyConversationSeconds, "reactions_par_passe", KeyReactionsPerPass,
@@ -68,7 +68,7 @@ var ValueRenames = slices.Concat(
 	},
 	renamedBooleans("espace", "actif", "jours_ouvres_seulement", "qualification_a_chaud"),
 	renamedBooleans("compte", "actif", "jours_ouvres_seulement", "qualification_a_chaud"),
-	renamedBooleans("collecte", "jours_ouvres_seulement"),
+	renamedBooleans("collecte", "jours_ouvres_seulement"), //nolint:misspell // former French names
 	renamedBooleans("recherche", "actif"),
 	renamedBooleans("preflight", "qualification_a_chaud"),
 )
@@ -269,6 +269,8 @@ func (c ConfigChange) Describe() string {
 		return c.Old + " -> " + c.New
 	case ConfigKeyChange:
 		return "[" + c.Section + "] " + c.Old + " -> " + c.New
+	case ConfigValueChange:
+		fallthrough
 	default:
 		return "[" + c.Section + "] " + c.Key + ": " + c.Old + " -> " + c.New
 	}

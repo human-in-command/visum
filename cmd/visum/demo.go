@@ -146,7 +146,7 @@ func refusedRealDatabase(rt runtimeConfig, target string) bool {
 	if def := core.DatabasePath(core.GoSystem(runtime.GOOS), environMap(), platform.HomeDir()); def != "" {
 		candidates = append(candidates, absolutePath(def))
 	}
-	if configured := rt.conf.Opt("base", "chemin"); strings.TrimSpace(configured) != "" {
+	if configured := rt.conf.Opt(core.SectionDatabase, core.KeyPath); strings.TrimSpace(configured) != "" {
 		candidates = append(candidates, absolutePath(expandUser(configured)))
 	}
 	for _, candidate := range candidates {

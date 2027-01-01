@@ -105,8 +105,8 @@ func (c *seedCall) execute(ctx context.Context) int {
 			return c.failure(noAccountReadError(c.native.rt.tr,
 				[]accountFailure{{account: accounts[0].Slug, code: passErrorCode(text), text: text}}))
 		}
-		report.Set("fait", core.BoolValue(true))                 //nolint:misspell // internal key, translated at the boundary
-		report.Set("compte", core.StringValue(accounts[0].Slug)) //nolint:misspell // internal key, translated at the boundary
+		report.Set("fait", core.BoolValue(true))                            //nolint:misspell // internal key, translated at the boundary
+		report.Set(core.SectionAccount, core.StringValue(accounts[0].Slug)) //nolint:misspell // internal key, translated at the boundary
 		return c.succeed(core.ObjectValue(report))
 	}
 	many, failed := c.runMany(ctx, accounts)
@@ -161,26 +161,26 @@ func (c *seedCall) seedPassConfig(account core.Compte) store.PassConfig {
 	calendars := core.CalendarsOf(account, gmailCalendars(conf))
 	noteChats := account.ChatsNotes
 	if noteChats == "" {
-		noteChats = conf.Opt(section, "chats_notes") //nolint:misspell // stored setting name shared with Python
+		noteChats = conf.Opt(section, core.KeyNotesChats) //nolint:misspell // stored setting name shared with Python
 	}
 	schedules, _ := core.ReadScheduleTable(conf)
 	start, end, weekdays, _ := core.CollectionWindow(conf)
 	return store.PassConfig{
 		Mode: "reel", DryRun: c.dryRun, Seed: true, Conversation: false, //nolint:misspell // stored mode shared with Python
-		MailLimit:              confIntValue(conf, section, "top_mails", 25),           //nolint:misspell // stored setting name shared with Python
-		CalendarDays:           confIntValue(conf, section, "jours_agenda", 14),        //nolint:misspell // stored setting name shared with Python
-		TeamChannelDays:        confIntValue(conf, section, "jours_canaux_equipe", 14), //nolint:misspell // stored setting name shared with Python
-		TeamChannelIntervalMin: 0,                                                      // a seed pass rereads every team channel: no interval holds it back
+		MailLimit:              confIntValue(conf, section, "top_mails", 25),             //nolint:misspell // stored setting name shared with Python
+		CalendarDays:           confIntValue(conf, section, core.KeyCalendarDays, 14),    //nolint:misspell // stored setting name shared with Python
+		TeamChannelDays:        confIntValue(conf, section, core.KeyTeamChannelDays, 14), //nolint:misspell // stored setting name shared with Python
+		TeamChannelIntervalMin: 0,                                                        // a seed pass rereads every team channel: no interval holds it back
 		Calendars:              calendars, NoteChatsRaw: noteChats,
-		ReactionLimit:       confIntValue(conf, section, "reactions_par_passe", 2),       //nolint:misspell // stored setting name shared with Python
-		ReactionIntervalMin: confIntValue(conf, section, "reactions_intervalle_min", 10), //nolint:misspell // stored setting name shared with Python
-		ReactionDays:        confIntValue(conf, section, "reactions_jours", 14),          //nolint:misspell // stored setting name shared with Python
+		ReactionLimit:       confIntValue(conf, section, core.KeyReactionsPerPass, 2),     //nolint:misspell // stored setting name shared with Python
+		ReactionIntervalMin: confIntValue(conf, section, core.KeyReactionIntervalMin, 10), //nolint:misspell // stored setting name shared with Python
+		ReactionDays:        confIntValue(conf, section, core.KeyReactionDays, 14),        //nolint:misspell // stored setting name shared with Python
 		AccountID:           rowID(synced.AccountID), SpaceID: rowID(synced.SpaceID),
 		WindowStartHour: start, WindowEndHour: end, WindowWeekdaysOnly: weekdays,
-		ConversationPauseSec: confIntValue(conf, section, "conversation_secondes", 15), //nolint:misspell // stored setting name shared with Python
+		ConversationPauseSec: confIntValue(conf, section, core.KeyConversationSeconds, 15), //nolint:misspell // stored setting name shared with Python
 		LoopMaxSeconds:       core.DefaultLoopMaxSeconds,
 		SpacesBySlug:         c.bySlug, Schedules: schedules, Location: c.native.rt.loc,
-		DefaultCountryCode: conf.Opt("general", "default_country_code"), DefaultMark: conf.Opt("general", "marque_defaut"), //nolint:misspell // stored setting name shared with Python
+		DefaultCountryCode: conf.Opt("general", "default_country_code"), DefaultMark: conf.Opt("general", core.KeyDefaultMark), //nolint:misspell // stored setting name shared with Python
 		WriteJournal: readWriteJournal(c.native), Translator: c.native.rt.tr,
 		Now:       func() string { return core.ToUTCISO(time.Now()) },
 		OnWarning: func(w string) { c.warnings = append(c.warnings, w) },

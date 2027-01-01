@@ -39,10 +39,10 @@ func confIntValue(conf *core.INIFile, section, key string, fallback int) int {
 }
 
 func learningOptionsOf(native nativeRead, opts *store.ToHandleOptions) {
-	opts.LearningWindowDays = confIntValue(native.conf, "apprentissage", "fenetre_jours", core.LearningWindowDays)
-	opts.LearningCap = confIntValue(native.conf, "apprentissage", "plafond", core.LearningDefaultCap)
-	opts.LearningIntervalDays = confIntValue(native.conf, "apprentissage", "intervalle_jours", core.LearningMaintenanceIntervalDays)
-	opts.EmbeddingModel = strings.TrimSpace(native.conf.Opt("recherche", "modele"))
+	opts.LearningWindowDays = confIntValue(native.conf, core.SectionLearning, core.KeyWindowDays, core.LearningWindowDays)
+	opts.LearningCap = confIntValue(native.conf, core.SectionLearning, core.KeyCap, core.LearningDefaultCap)
+	opts.LearningIntervalDays = confIntValue(native.conf, core.SectionLearning, core.KeyIntervalDays, core.LearningMaintenanceIntervalDays)
+	opts.EmbeddingModel = strings.TrimSpace(native.conf.Opt(core.SectionSearch, core.KeyModel))
 	if opts.EmbeddingModel == "" {
 		opts.EmbeddingModel = "multilingual-e5-small"
 	}
@@ -81,7 +81,7 @@ func runToHandle(argv []string, req request, prog0 string, stdout, stderr io.Wri
 	tr := native.rt.tr
 	opts := store.ToHandleOptions{
 		NowISO: core.ToUTCISO(native.now), Location: native.rt.loc, Translator: tr,
-		Limit: args.limit, All: parsed.all, DefaultMark: native.rt.conf.Opt("general", "marque_defaut"),
+		Limit: args.limit, All: parsed.all, DefaultMark: native.rt.conf.Opt("general", core.KeyDefaultMark),
 	}
 	learningOptionsOf(native, &opts)
 	// --why names its messages: --space cuts the lists only

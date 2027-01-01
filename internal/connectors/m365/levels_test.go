@@ -55,7 +55,7 @@ func TestRequestNeed(t *testing.T) {
 
 func levelled(t *testing.T, text string) *Connector {
 	t.Helper()
-	config, err := core.ParseINI([]byte("[compte.work]\nprovider = m365\n" + text))
+	config, err := core.ParseINI([]byte("[account.work]\nprovider = m365\n" + text))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -56,9 +56,9 @@ type reviewCommandSetting struct {
 }
 
 var welcomeReviewCommandSettings = []reviewCommandSetting{
-	{"[routage] commande", configuredArgv("routage", "commande")},
+	{"[routing] command", configuredArgv(core.SectionRouting, core.KeyCommand)},
 	{"[bridge] cmd", bridge.BridgeCommand},
-	{"[notification] commande_reveil", configuredArgv("notification", "commande_reveil")},
+	{"[notification] wakeup_command", configuredArgv("notification", core.KeyWakeupCommand)},
 }
 
 func configuredArgv(section, key string) func(core.Config) ([]string, error) {

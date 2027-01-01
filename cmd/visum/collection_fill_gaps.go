@@ -104,7 +104,7 @@ func (fc *gapFillContext) resolve(ctx context.Context, gap core.RecordedGap) (st
 		},
 		OwnerAddresses: owner.Addresses, OwnerPhones: owner.Phones,
 		DefaultCountryCode: native.conf.Opt("general", "default_country_code"),
-		DefaultMark:        native.conf.Opt("general", "marque_defaut"), //nolint:misspell // stored setting name shared with Python
+		DefaultMark:        native.conf.Opt("general", core.KeyDefaultMark), //nolint:misspell // stored setting name shared with Python
 		WriteJournal:       readWriteJournal(native), Location: native.rt.loc, Translator: native.rt.tr,
 	}
 	schedules, _ := core.ReadScheduleTable(native.conf)

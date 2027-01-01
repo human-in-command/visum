@@ -252,9 +252,9 @@ func connectorLabel(native nativeRead) string {
 	if value, found, err := native.db.Setting(context.Background(), demoMarkerKey); err == nil && found && value == "1" {
 		return "demo"
 	}
-	name := strings.ToLower(strings.TrimSpace(firstCSV(native.rt.conf.Opt("connecteurs", "actifs"))))
+	name := strings.ToLower(strings.TrimSpace(firstCSV(native.rt.conf.Opt(core.SectionConnectors, core.KeyActive))))
 	if name == "" {
-		name = strings.ToLower(strings.TrimSpace(native.rt.conf.Opt("connecteur", "module")))
+		name = strings.ToLower(strings.TrimSpace(native.rt.conf.Opt(core.SectionConnector, "module")))
 	}
 	if name == "" {
 		name = core.LegacyConnector

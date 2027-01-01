@@ -4,6 +4,7 @@ package main
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -84,8 +85,11 @@ func catalogueEntryFor(public string) (catalogueEntry, bool) {
 // A language that does not normalize falls back to English.
 func helpTranslator() *core.Translator {
 	configLang := ""
+	var unmigrated *core.ConfigUnmigratedError
 	if conf, err := platform.LoadConfig(); err == nil {
-		configLang = conf.Opt("general", "langue")
+		configLang = conf.Opt("general", core.KeyLanguage)
+	} else if errors.As(err, &unmigrated) {
+		configLang = unmigrated.Language
 	}
 	lang, err := core.ResolveLanguage(os.Getenv(core.EnvVisumLang), os.Getenv(core.EnvAssistantLang), configLang)
 	if err != nil {

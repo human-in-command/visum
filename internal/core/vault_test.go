@@ -132,30 +132,30 @@ func TestReadSettingsLines(t *testing.T) {
 func TestResolveConnectionTarget(t *testing.T) {
 	tr := testTranslator(t)
 	iniText := `
-[espace.pro]
-categorie = pro
-actif = 1
+[space.pro]
+category = work
+active = 1
 
-[espace.perso]
-categorie = perso
-actif = 1
+[space.perso]
+category = personal
+active = 1
 
-[compte.work_m365]
-espace = pro
+[account.work_m365]
+space = pro
 provider = m365
-actif = 1
+active = 1
 
-[compte.gmail_one]
-espace = perso
+[account.gmail_one]
+space = perso
 provider = gmail
-dossier = ~/gmail-one
-actif = 1
+folder = ~/gmail-one
+active = 1
 
-[compte.gmail_two]
-espace = perso
+[account.gmail_two]
+space = perso
 provider = gmail
-dossier = ~/gmail-two
-actif = 1
+folder = ~/gmail-two
+active = 1
 `
 	conf, err := ParseINI([]byte(iniText))
 	if err != nil {
@@ -199,9 +199,9 @@ actif = 1
 
 func TestLegacyCredentialFiles(t *testing.T) {
 	conf, err := ParseINI([]byte(`
-[compte.g1]
+[account.g1]
 provider = gmail
-dossier = ~/creds/g1
+folder = ~/creds/g1
 `))
 	if err != nil {
 		t.Fatalf("ParseINI: %v", err)

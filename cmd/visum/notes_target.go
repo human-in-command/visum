@@ -1,4 +1,4 @@
-// each stored channel is matched to its account, whose chats_notes decides, never the first account's
+// each stored channel is matched to its account, whose notes_chats decides, never the first account's
 // connector: a Microsoft 365 account configured after another one lost its notes chat that way
 
 package main

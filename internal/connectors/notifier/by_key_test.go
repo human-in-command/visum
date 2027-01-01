@@ -15,7 +15,7 @@ func TestEachKeyRunsItsOwnCommand(t *testing.T) {
 		ran = append(ran, argv)
 		return CommandResult{}, nil
 	}
-	c := conf(t, "notification", "mode", "command", "notification", "commande_reveil", "main-agent")
+	c := conf(t, "notification", "mode", "command", "notification", "wakeup_command", "main-agent")
 	main, err := New(c, Options{Translator: translator(t), CommandRun: run})
 	if err != nil {
 		t.Fatal(err)

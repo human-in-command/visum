@@ -121,7 +121,7 @@ func TestUnknownAndMissingCommand(t *testing.T) {
 
 func TestExternalRouterModuleIsRefused(t *testing.T) {
 	conf := core.NewINI()
-	if err := conf.Set("routage", "routeur", "my.module"); err != nil {
+	if err := conf.Set(core.SectionRouting, core.KeyRouter, "my.module"); err != nil {
 		t.Fatal(err)
 	}
 	_, _, _, err := router.Resolve(conf, nil)

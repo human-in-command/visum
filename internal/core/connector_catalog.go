@@ -56,7 +56,7 @@ type ConnectorDescriptor struct {
 	Mentions       bool
 	InVault        bool
 	AppKeys        []string
-	DirectSend     bool // the others draft first (`envoi_mode`)
+	DirectSend     bool // the others draft first (`send_mode`)
 	Routed         bool
 	RoutedSend     bool
 	PlainText      bool // never MIME mail (`TEXTE_BRUT`)

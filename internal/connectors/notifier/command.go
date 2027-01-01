@@ -57,7 +57,7 @@ func (c *CommandNotifier) env(environ []string) []string {
 }
 
 func WakeArgv(conf core.Config, line string, tr *core.Translator) ([]string, error) {
-	raw, _ := conf.Value("notification", "commande_reveil")
+	raw, _ := conf.Value("notification", core.KeyWakeupCommand)
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return nil, &core.AppError{Code: "config_invalid", Reason: tr.T("msg.notification.wake_command_missing")}
@@ -93,7 +93,7 @@ func (c *CommandNotifier) Try(ctx context.Context, text string) (CommandOutcome,
 	if err != nil {
 		return CommandOutcome{}, err
 	}
-	raw, present := c.Conf.Value("notification", "delai_s")
+	raw, present := c.Conf.Value("notification", core.KeyTimeoutS)
 	seconds, err := core.NotificationCommandDelay(raw, present, c.Tr)
 	if err != nil {
 		return CommandOutcome{}, err

@@ -60,7 +60,7 @@ func effectiveConf(ctx context.Context, db *store.DB, rt runtimeConfig) (*core.I
 		return nil, err
 	}
 	if isTrial == "1" {
-		confFile = core.DemoINI(rt.lang, rt.conf.Opt("general", "fuseau"))
+		confFile = core.DemoINI(rt.lang, rt.conf.Opt("general", core.KeyTimezone))
 	}
 	rows, err := db.SettingRows(ctx, core.SettingPrefix)
 	if err != nil {
@@ -108,7 +108,7 @@ func activeSystemOf(conf *core.INIFile) string {
 	if spaces, err := core.ReadSpaces(conf); err == nil && len(spaces.Accounts) > 0 {
 		return spaces.Accounts[0].Provider
 	}
-	return strings.TrimSpace(conf.Opt("connecteur", "module"))
+	return strings.TrimSpace(conf.Opt(core.SectionConnector, "module"))
 }
 
 func activeAccountSlugs(conf *core.INIFile, system string) []string {
@@ -131,7 +131,7 @@ func activeAccountSlugs(conf *core.INIFile, system string) []string {
 
 func notesRefs(conf *core.INIFile) []string {
 	refs := []string{}
-	for _, ref := range strings.Split(conf.Opt(core.CollectSection, "chats_notes"), ",") {
+	for _, ref := range strings.Split(conf.Opt(core.CollectSection, core.KeyNotesChats), ",") {
 		if ref = strings.TrimSpace(ref); ref != "" {
 			refs = append(refs, ref)
 		}

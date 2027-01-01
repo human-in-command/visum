@@ -13,7 +13,7 @@ import (
 )
 
 func learningEmbeddingModel(native nativeRead) string {
-	model := strings.TrimSpace(native.conf.Opt("recherche", "modele")) //nolint:misspell // section, key and value names, shared with Python
+	model := strings.TrimSpace(native.conf.Opt(core.SectionSearch, core.KeyModel)) //nolint:misspell // section, key and value names, shared with Python
 	if model == "" {
 		return "multilingual-e5-small"
 	}
@@ -395,13 +395,13 @@ func learningSignalsVerb(native nativeRead, v *leafValues, internal string, want
 	stdout, stderr io.Writer) int {
 	opts := store.LearningSignalOptions{
 		NowISO:            nowISO(native),
-		WindowDays:        v.limitPtr("fenetre"),                                             //nolint:misspell // internal dest name
-		Limit:             v.limitPtr("limite"),                                              //nolint:misspell // internal dest name
-		Family:            v.choice("famille"),                                               //nolint:misspell // internal dest name
-		IncludeMasked:     v.flag("tous"),                                                    //nolint:misspell // internal dest name
-		DefaultWindowDays: confIntValue(native.conf, "apprentissage", "fenetre_jours", 0),    //nolint:misspell // section and key names, shared with Python
-		DefaultCap:        confIntValue(native.conf, "apprentissage", "plafond", 0),          //nolint:misspell // section and key names, shared with Python
-		IntervalDays:      confIntValue(native.conf, "apprentissage", "intervalle_jours", 0), //nolint:misspell // section and key names, shared with Python
+		WindowDays:        v.limitPtr("fenetre"),                                                    //nolint:misspell // internal dest name
+		Limit:             v.limitPtr("limite"),                                                     //nolint:misspell // internal dest name
+		Family:            v.choice("famille"),                                                      //nolint:misspell // internal dest name
+		IncludeMasked:     v.flag("tous"),                                                           //nolint:misspell // internal dest name
+		DefaultWindowDays: confIntValue(native.conf, core.SectionLearning, core.KeyWindowDays, 0),   //nolint:misspell // section and key names, shared with Python
+		DefaultCap:        confIntValue(native.conf, core.SectionLearning, core.KeyCap, 0),          //nolint:misspell // section and key names, shared with Python
+		IntervalDays:      confIntValue(native.conf, core.SectionLearning, core.KeyIntervalDays, 0), //nolint:misspell // section and key names, shared with Python
 		EmbeddingModel:    learningEmbeddingModel(native),
 		Location:          native.rt.loc,
 		Translator:        native.rt.tr,

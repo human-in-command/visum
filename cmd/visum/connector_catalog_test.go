@@ -259,14 +259,14 @@ func TestConnectorLabelOfAnUnknownNameIsTheNameGiven(t *testing.T) {
 }
 
 func TestActiveSystemNamesNoConnectorWhenNoneIsConfigured(t *testing.T) {
-	conf, err := core.ParseINI([]byte("[espace.s]\nheure_debut = morning\n"))
+	conf, err := core.ParseINI([]byte("[space.s]\nstart_hour = morning\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := activeSystemOf(conf); got != "" {
 		t.Errorf("activeSystemOf = %q, want no connector", got)
 	}
-	conf, err = core.ParseINI([]byte("[espace.s]\nheure_debut = morning\n\n[connecteur]\nmodule = gmail\n"))
+	conf, err = core.ParseINI([]byte("[space.s]\nstart_hour = morning\n\n[connector]\nmodule = gmail\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

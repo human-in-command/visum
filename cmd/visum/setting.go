@@ -103,7 +103,7 @@ func runSetting(argv []string, req request, prog0 string, stdout, stderr io.Writ
 	if isTrial, _, derr := db.Setting(run.ctx, "demo"); derr != nil {
 		return run.fail(derr.Error())
 	} else if isTrial == "1" {
-		run.confFile = core.DemoINI(rt.lang, rt.conf.Opt("general", "fuseau"))
+		run.confFile = core.DemoINI(rt.lang, rt.conf.Opt("general", core.KeyTimezone))
 	}
 	run.adapter = &settingStoreAdapter{db: db, ctx: run.ctx}
 

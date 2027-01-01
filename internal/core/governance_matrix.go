@@ -36,7 +36,7 @@ func normalizeDefaultMark(value string) (string, error) {
 		return MarkMarquee, nil
 	}
 	if v != MarkMarquee && v != MarkNinja {
-		return "", fmt.Errorf("unknown default mark %q (want marquee or ninja)", value)
+		return "", fmt.Errorf("unknown default mark %q (want %s)", value, fileWords("general", "marque_defaut", "marquee", "ninja"))
 	}
 	return v, nil
 }

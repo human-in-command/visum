@@ -34,7 +34,7 @@ type keyConf struct {
 }
 
 func (k keyConf) Value(section, key string) (string, bool) {
-	if section == "notification" && key == "commande_reveil" {
+	if section == "notification" && key == core.KeyWakeupCommand {
 		return k.command, true
 	}
 	return k.Config.Value(section, key)

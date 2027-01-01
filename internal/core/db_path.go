@@ -53,7 +53,7 @@ func ResolveDatabasePath(system System, env map[string]string, home string, conf
 	}
 	configured := ""
 	if conf != nil {
-		configured = strings.TrimSpace(conf.Opt("base", "chemin"))
+		configured = strings.TrimSpace(conf.Opt(SectionDatabase, KeyPath))
 	}
 	defaultPath, defaultErr := DefaultDatabasePath(system, env, home, tr)
 	if configured == "" || (system != SystemWindows && configured == posixDefaultBaseSetting) {

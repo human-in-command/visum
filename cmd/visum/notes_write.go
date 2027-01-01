@@ -42,7 +42,7 @@ func (e notesHTTPFailure) Error() string { return e.reason }
 func (n notesWriter) SendNotes(ctx context.Context, text, nature string) (core.NotesResult, error) {
 	tr := n.native.rt.tr
 	mode, modeErr := core.ConfiguredNotificationMode(n.native.conf, tr)
-	if reason := core.NotesLineBlocked(mode, modeErr, n.native.conf.Opt("collecte", "chats_notes"), tr); reason != "" {
+	if reason := core.NotesLineBlocked(mode, modeErr, n.native.conf.Opt(core.CollectSection, core.KeyNotesChats), tr); reason != "" {
 		return core.NotesResult{Reason: reason}, nil
 	}
 	if mode == "bridge" {
@@ -53,7 +53,7 @@ func (n notesWriter) SendNotes(ctx context.Context, text, nature string) (core.N
 	if text == "" {
 		return core.NotesResult{Reason: tr.T("msg.notification.empty")}, nil
 	}
-	ref, err := core.NotesChatRef(n.native.conf.Opt("collecte", "chats_notes"), tr)
+	ref, err := core.NotesChatRef(n.native.conf.Opt(core.CollectSection, core.KeyNotesChats), tr)
 	if err != nil {
 		return core.NotesResult{Reason: err.Error()}, nil //nolint:nilerr // a configuration answer is a line not sent, never an error
 	}
@@ -104,7 +104,7 @@ func (n notesWriter) gate(ctx context.Context, channelID int64) (string, int, er
 	if err != nil {
 		return "", 0, err
 	}
-	raw, present := n.native.conf.Value("notification", "plafond_heure")
+	raw, present := n.native.conf.Value("notification", core.KeyHourlyCap)
 	limit, err := core.NotificationHourlyCap(raw, present, tr)
 	if err != nil {
 		return "", 0, err

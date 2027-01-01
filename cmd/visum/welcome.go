@@ -120,12 +120,12 @@ func welcomeOptions(native nativeRead, short bool) (store.WelcomeOptions, string
 	tr := native.rt.tr
 	opts := store.WelcomeOptions{
 		NowISO: core.ToUTCISO(native.now), Location: native.rt.loc, Translator: tr,
-		Short: short, DefaultMark: native.rt.conf.Opt("general", "marque_defaut"),
+		Short: short, DefaultMark: native.rt.conf.Opt("general", core.KeyDefaultMark),
 	}
-	opts.LearningWindowDays = confIntValue(native.conf, "apprentissage", "fenetre_jours", core.LearningWindowDays)
-	opts.LearningCap = confIntValue(native.conf, "apprentissage", "plafond", core.LearningDefaultCap)
-	opts.LearningIntervalDays = confIntValue(native.conf, "apprentissage", "intervalle_jours", core.LearningMaintenanceIntervalDays)
-	opts.EmbeddingModel = strings.TrimSpace(native.conf.Opt("recherche", "modele"))
+	opts.LearningWindowDays = confIntValue(native.conf, core.SectionLearning, core.KeyWindowDays, core.LearningWindowDays)
+	opts.LearningCap = confIntValue(native.conf, core.SectionLearning, core.KeyCap, core.LearningDefaultCap)
+	opts.LearningIntervalDays = confIntValue(native.conf, core.SectionLearning, core.KeyIntervalDays, core.LearningMaintenanceIntervalDays)
+	opts.EmbeddingModel = strings.TrimSpace(native.conf.Opt(core.SectionSearch, core.KeyModel))
 	if opts.EmbeddingModel == "" {
 		opts.EmbeddingModel = "multilingual-e5-small"
 	}
@@ -211,8 +211,8 @@ func welcomeData(result store.WelcomeResult, native nativeRead, approvalMode str
 	}
 	obj.Set("styles_a_valider", core.IntValue(int64(result.StylesToValidate))) //nolint:misspell // internal key, translated at the boundary
 	obj.Set("envois_incertains", welcomeUncertainValue(result.Uncertain))      //nolint:misspell // internal key, translated at the boundary
-	obj.Set("recherche", core.StringValue(searchLineOf(native, tr)))
-	obj.Set("apprentissage", welcomeLearningValue(result.Learning, short, tr))
+	obj.Set(core.SectionSearch, core.StringValue(searchLineOf(native, tr)))
+	obj.Set(core.SectionLearning, welcomeLearningValue(result.Learning, short, tr))
 	preflight := make([]core.Value, 0, 8)
 	for i := 1; i <= 8; i++ {
 		preflight = append(preflight, core.StringValue(tr.AdviseText(tr.T(fmt.Sprintf("accueil.preflight.%d", i)))))

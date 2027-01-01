@@ -42,7 +42,7 @@ func (r *collectRun) writeMarks(ctx context.Context) (core.Value, error) {
 	if gate.SentLastHour, err = db.MarkAttemptsSince(ctx, core.ToUTCISO(time.Now().Add(-time.Hour))); err != nil {
 		return core.NullValue(), err
 	}
-	raw, present := c.native.conf.Value("notification", "plafond_heure")
+	raw, present := c.native.conf.Value("notification", core.KeyHourlyCap)
 	if gate.HourlyCap, err = core.NotificationHourlyCap(raw, present, tr); err != nil {
 		return core.NullValue(), err
 	}

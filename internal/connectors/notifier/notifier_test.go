@@ -47,8 +47,8 @@ func (f *fakeCommand) run(_ context.Context, argv []string, timeout time.Duratio
 
 func TestCommandWakeAppendsLineAndNeverUsesAShell(t *testing.T) {
 	fake := &fakeCommand{result: CommandResult{Stdout: " done \n"}}
-	n := &CommandNotifier{Conf: conf(t, "notification", "commande_reveil", `my-agent --flag "two words"`,
-		"notification", "delai_s", "12"), Run: fake.run, Tr: translator(t)}
+	n := &CommandNotifier{Conf: conf(t, "notification", "wakeup_command", `my-agent --flag "two words"`,
+		"notification", "timeout_s", "12"), Run: fake.run, Tr: translator(t)}
 	ok, detail, err := n.Wake(context.Background(), "  wake 5 ")
 	if err != nil || !ok || detail != "done" {
 		t.Fatalf("Wake = %v, %q, %v", ok, detail, err)
@@ -77,7 +77,7 @@ func TestCommandWakeFailuresAreFactsNotLostWakeups(t *testing.T) {
 	}
 	for _, c := range cases {
 		fake := &fakeCommand{result: c.result, err: c.err}
-		n := &CommandNotifier{Conf: conf(t, "notification", "commande_reveil", "my-agent"), Run: fake.run, Tr: translator(t)}
+		n := &CommandNotifier{Conf: conf(t, "notification", "wakeup_command", "my-agent"), Run: fake.run, Tr: translator(t)}
 		ok, detail, err := n.Wake(context.Background(), "wake 1")
 		if err != nil || ok || !strings.Contains(detail, c.want) {
 			t.Errorf("%s: Wake = %v, %q, %v", c.name, ok, detail, err)
@@ -88,14 +88,14 @@ func TestCommandWakeFailuresAreFactsNotLostWakeups(t *testing.T) {
 func TestCommandWakeRefusesBeforeAnyRun(t *testing.T) {
 	fake := &fakeCommand{}
 	tr := translator(t)
-	empty := &CommandNotifier{Conf: conf(t, "notification", "commande_reveil", "x"), Run: fake.run, Tr: tr}
+	empty := &CommandNotifier{Conf: conf(t, "notification", "wakeup_command", "x"), Run: fake.run, Tr: tr}
 	if ok, detail, err := empty.Wake(context.Background(), "  "); ok || detail == "" || err != nil {
 		t.Errorf("empty line: %v %q %v", ok, detail, err)
 	}
 	for name, pairs := range map[string][]string{
 		"no command":    {"notification", "mode", "command"},
-		"unreadable":    {"notification", "commande_reveil", `a "b`},
-		"delay not int": {"notification", "commande_reveil", "x", "notification", "delai_s", "soon"},
+		"unreadable":    {"notification", "wakeup_command", `a "b`},
+		"delay not int": {"notification", "wakeup_command", "x", "notification", "timeout_s", "soon"},
 	} {
 		n := &CommandNotifier{Conf: conf(t, pairs...), Run: fake.run, Tr: tr}
 		var app *core.AppError

@@ -17,10 +17,10 @@ func TestLoadConfigMissingFileIsTheDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a missing file is not an error: %v", err)
 	}
-	if v := f.Opt(core.CollectSection, "heure_debut"); v != "8" {
+	if v := f.Opt(core.CollectSection, "start_hour"); v != "8" {
 		t.Errorf("the defaults hold: %q", v)
 	}
-	if v := f.Opt("general", "langue"); v != "en" {
+	if v := f.Opt("general", "language"); v != "en" {
 		t.Errorf("the language default: %q", v)
 	}
 }
@@ -28,7 +28,7 @@ func TestLoadConfigMissingFileIsTheDefaults(t *testing.T) {
 func TestLoadConfigLaysTheFileOverTheDefaults(t *testing.T) {
 	dir := t.TempDir()
 	ini := filepath.Join(dir, "assistant.ini")
-	if err := os.WriteFile(ini, []byte("["+core.CollectSection+"]\nheure_debut = 7\n"), 0o600); err != nil {
+	if err := os.WriteFile(ini, []byte("["+core.CollectSection+"]\nstart_hour = 7\n"), 0o600); err != nil {
 		t.Fatalf("write: %v", err)
 	}
 	t.Setenv(ConfEnvVar, ini)
@@ -36,10 +36,10 @@ func TestLoadConfigLaysTheFileOverTheDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if v := f.Opt(core.CollectSection, "heure_debut"); v != "7" {
+	if v := f.Opt(core.CollectSection, "start_hour"); v != "7" {
 		t.Errorf("the file wins: %q", v)
 	}
-	if v := f.Opt(core.CollectSection, "heure_fin"); v != "20" {
+	if v := f.Opt(core.CollectSection, "end_hour"); v != "20" {
 		t.Errorf("the defaults fill the rest: %q", v)
 	}
 }
@@ -116,7 +116,67 @@ func TestLoadConfigFromEmptyPathReturnsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("empty config path should return defaults: %v", err)
 	}
-	if v := f.Opt("general", "langue"); v != "en" {
+	if v := f.Opt("general", "language"); v != "en" {
 		t.Errorf("default language: %q", v)
+	}
+}
+
+func TestLoadConfigRefusesAnUnmigratedFile(t *testing.T) {
+	ini := filepath.Join(t.TempDir(), "assistant.ini")
+	for _, content := range []string{
+		"[collecte]\nheure_debut = 7\n", "[space.a]\nactive = non\n", "[account.a]\nsend_mode = brouillon\n", //nolint:misspell // former French names
+	} {
+		if err := os.WriteFile(ini, []byte(content), 0o600); err != nil {
+			t.Fatalf("write: %v", err)
+		}
+		f, err := LoadConfigFrom(ini)
+		var unmigrated *core.ConfigUnmigratedError
+		if f != nil || !errors.As(err, &unmigrated) {
+			t.Errorf("%q: %v", content, err)
+		}
+	}
+}
+
+func TestLoadConfigGivesTheReadersTheStoredWords(t *testing.T) {
+	ini := filepath.Join(t.TempDir(), "assistant.ini")
+	if err := os.WriteFile(ini, []byte("[account.a]\nsend_mode = draft\n"), 0o600); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	f, err := LoadConfigFrom(ini)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if v := f.Opt("account.a", core.KeySendMode); v != "brouillon" {
+		t.Errorf("send mode: %q", v)
+	}
+}
+
+func TestReplaceWithBackupKeepsBothFilesAndTheirRights(t *testing.T) {
+	ini := filepath.Join(t.TempDir(), "assistant.ini")
+	if err := os.WriteFile(ini, []byte("old"), 0o600); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	if err := os.Chmod(ini, 0o640); err != nil {
+		t.Fatalf("chmod: %v", err)
+	}
+	for i, want := range []string{ini + ".bak", ini + ".bak.1"} {
+		backup, err := ReplaceWithBackup(ini, []byte("new"))
+		if err != nil {
+			t.Fatalf("replace %d: %v", i, err)
+		}
+		real, err := filepath.EvalSymlinks(want)
+		if err != nil || backup != real {
+			t.Errorf("backup %q, want %q (%v)", backup, want, err)
+		}
+	}
+	for path, content := range map[string]string{ini: "new", ini + ".bak": "old", ini + ".bak.1": "new"} {
+		data, err := os.ReadFile(path)
+		if err != nil || string(data) != content {
+			t.Errorf("%s: %q %v", path, data, err)
+		}
+		info, err := os.Stat(path)
+		if err == nil && runtime.GOOS != "windows" && info.Mode().Perm() != 0o640 {
+			t.Errorf("%s: rights %v", path, info.Mode().Perm())
+		}
 	}
 }

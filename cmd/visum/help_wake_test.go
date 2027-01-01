@@ -47,7 +47,7 @@ func TestWakeHelpLinesAreReadByTheWakeCommand(t *testing.T) {
 
 func TestWakeupTestPlanMatchesWakeArgv(t *testing.T) {
 	tr := helpPageTranslators(t)["en"]
-	conf := wakeConf(t, "mode = command", `commande_reveil = my-agent --flag "two words; $x"`)
+	conf := wakeConf(t, "mode = command", `wakeup_command = my-agent --flag "two words; $x"`)
 	plan, err := planWakeupTest(conf, nil, tr)
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestWakeupTestPlanMatchesWakeArgv(t *testing.T) {
 		t.Errorf("plan argv = %q, wake argv = %q", plan.argv, want)
 	}
 	if _, err := planWakeupTest(wakeConf(t, "mode = command"), nil, tr); err == nil ||
-		!strings.Contains(err.Error(), "commande_reveil") {
+		!strings.Contains(err.Error(), "wakeup_command") {
 		t.Errorf("missing command = %v", err)
 	}
 }
@@ -69,7 +69,7 @@ func TestWakeupTestPlanMatchesWakeArgv(t *testing.T) {
 func TestWakeupTestTriesTheCommandWhateverTheMode(t *testing.T) {
 	tr := helpPageTranslators(t)["en"]
 	for _, mode := range []string{"none", "nonsense"} {
-		plan, err := planWakeupTest(wakeConf(t, "mode = "+mode, "commande_reveil = my-agent"), nil, tr)
+		plan, err := planWakeupTest(wakeConf(t, "mode = "+mode, "wakeup_command = my-agent"), nil, tr)
 		if err != nil || len(plan.argv) != 2 || len(plan.warnings) != 1 {
 			t.Errorf("mode %s: %+v, %v", mode, plan, err)
 		}

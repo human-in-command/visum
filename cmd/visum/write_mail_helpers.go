@@ -237,7 +237,7 @@ func mailBlocklist(conf *core.INIFile) []string {
 	if conf == nil {
 		return nil
 	}
-	if raw := conf.Opt("mail", "jamais_ecrire"); raw != "" { //nolint:misspell // INI key shared with Python
+	if raw := conf.Opt("mail", core.KeyNeverWrite); raw != "" { //nolint:misspell // INI key shared with Python
 		return []string{raw}
 	}
 	return nil

@@ -268,7 +268,7 @@ func historyConfigOf(native nativeRead, v *leafValues, ctx context.Context, o hi
 		},
 		OwnerAddresses: owner.Addresses, OwnerPhones: owner.Phones,
 		DefaultCountryCode: native.conf.Opt("general", "default_country_code"),
-		DefaultMark:        native.conf.Opt("general", "marque_defaut"), //nolint:misspell // stored setting name shared with Python
+		DefaultMark:        native.conf.Opt("general", core.KeyDefaultMark), //nolint:misspell // stored setting name shared with Python
 		WriteJournal:       readWriteJournal(native), Location: native.rt.loc, Translator: native.rt.tr,
 	}
 	if cfg.Progress {
@@ -409,7 +409,7 @@ func historyAnswer(native nativeRead, internal, account string, report store.His
 		return succeed(native, internal, historyBusyValue(native), warnings, wantJSON, stdout, stderr)
 	}
 	data := historyReportObject(native, report)
-	data.Set("compte", core.StringValue(account)) //nolint:misspell // internal key, translated at the boundary
+	data.Set(core.SectionAccount, core.StringValue(account)) //nolint:misspell // internal key, translated at the boundary
 	return succeed(native, internal, core.ObjectValue(data), warnings, wantJSON, stdout, stderr)
 }
 

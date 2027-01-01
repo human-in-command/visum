@@ -11,7 +11,7 @@ func accountsINI(t *testing.T, providers ...string) *INIFile {
 	t.Helper()
 	f := NewINI()
 	for i, provider := range providers {
-		if err := f.Set(fmt.Sprintf("compte.c%d", i), "provider", provider); err != nil {
+		if err := f.Set(fmt.Sprintf("account.c%d", i), "provider", provider); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -43,7 +43,7 @@ func TestAbsentModeFollowsTheMicrosoft365Account(t *testing.T) {
 func TestAbsentModeWithoutAccountsSettingIsNone(t *testing.T) {
 	tr := approvalTestTranslator(t)
 	f := NewINI()
-	if err := f.Set("connecteur", "module", "gmail"); err != nil {
+	if err := f.Set("connector", "module", "gmail"); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := ConfiguredNotificationMode(f, tr); err != nil || got != NotificationModeNone {
@@ -86,25 +86,25 @@ func TestNoneIsAcceptedAndUnknownValuesStayRefused(t *testing.T) {
 func TestChatsNotesDefaultOnlyWithMicrosoft365(t *testing.T) {
 	gmail := accountsINI(t, "gmail")
 	ApplyAccountDefaults(gmail)
-	if _, declared := gmail.Value(CollectSection, "chats_notes"); declared {
+	if _, declared := gmail.Value(CollectSection, "notes_chats"); declared {
 		t.Error("a Gmail-only configuration must get no notes chat default")
 	}
 
 	m365 := accountsINI(t, "m365")
 	ApplyAccountDefaults(m365)
-	if got := m365.Opt(CollectSection, "chats_notes"); got != NotesChatDefault {
+	if got := m365.Opt(CollectSection, "notes_chats"); got != NotesChatDefault {
 		t.Errorf("Microsoft 365 default: %q", got)
 	}
 }
 
 func TestDeclaredChatsNotesIsNeverReplaced(t *testing.T) {
 	f := accountsINI(t, "m365")
-	if err := f.Set(CollectSection, "chats_notes", ""); err != nil {
+	if err := f.Set(CollectSection, "notes_chats", ""); err != nil {
 		t.Fatal(err)
 	}
 	ApplyAccountDefaults(f)
-	if got := f.Opt(CollectSection, "chats_notes"); got != "" {
-		t.Errorf("a declared empty chats_notes must stay empty, got %q", got)
+	if got := f.Opt(CollectSection, "notes_chats"); got != "" {
+		t.Errorf("a declared empty notes_chats must stay empty, got %q", got)
 	}
 }
 
@@ -127,7 +127,7 @@ func TestNotesLineIsNeverAnErrorWhenNoChannelIsThere(t *testing.T) {
 
 func TestNotesModeWithoutMicrosoft365IsDetected(t *testing.T) {
 	gmail := NewINI()
-	if err := gmail.Set("connecteur", "module", "gmail"); err != nil {
+	if err := gmail.Set("connector", "module", "gmail"); err != nil {
 		t.Fatal(err)
 	}
 	if err := gmail.Set("notification", "mode", " NOTES "); err != nil {
@@ -144,7 +144,7 @@ func TestNotesModeWithoutMicrosoft365IsDetected(t *testing.T) {
 		t.Error("explicit notes with the default Microsoft 365 module is a normal install")
 	}
 	absent := NewINI()
-	if err := absent.Set("connecteur", "module", "gmail"); err != nil {
+	if err := absent.Set("connector", "module", "gmail"); err != nil {
 		t.Fatal(err)
 	}
 	if NotesModeWithoutMicrosoft365(absent) {

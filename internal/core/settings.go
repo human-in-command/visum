@@ -28,13 +28,13 @@ type Setting struct {
 var Settings = []Setting{
 	{
 		Name: "wake_hours", Type: "hours", Default: "8-20", Phrase: "msg.reglages.wake_hours",
-		HasINI: true, INISection: CollectSection, INIKeys: []string{"heure_debut", "heure_fin"},
-		SpaceKeys: []string{"heure_debut", "heure_fin"},
+		HasINI: true, INISection: CollectSection, INIKeys: []string{KeyStartHour, KeyEndHour},
+		SpaceKeys: []string{KeyStartHour, KeyEndHour},
 	},
 	{
 		Name: "wake_days", Type: "days", Default: "mon-fri", Phrase: "msg.reglages.wake_days",
-		HasINI: true, INISection: CollectSection, INIKeys: []string{"jours_ouvres_seulement"},
-		SpaceKeys: []string{"jours_ouvres_seulement"},
+		HasINI: true, INISection: CollectSection, INIKeys: []string{KeyWorkingDaysOnly},
+		SpaceKeys: []string{KeyWorkingDaysOnly},
 	},
 	{
 		Name: "checkpoint_times", Type: "times", Default: DefaultCheckpointText["times"],
@@ -204,14 +204,14 @@ func SettingToINI(s *Setting, value string) []string {
 func DeclaredSpaces(f *INIFile) []string {
 	out := []string{}
 	for _, section := range f.Sections() {
-		if slug, ok := strings.CutPrefix(section, "espace."); ok {
+		if slug, ok := strings.CutPrefix(section, SectionSpace+"."); ok {
 			out = append(out, slug)
 		}
 	}
 	return out
 }
 
-func spaceSection(space string) string { return "espace." + space }
+func spaceSection(space string) string { return SectionSpace + "." + space }
 
 // "", false when it says nothing. A value the type does not accept is shown as written, never as valid.
 func ReadSettingINI(f *INIFile, s *Setting, space string) (string, bool) {
@@ -306,11 +306,11 @@ func dropOverriddenKeys(out *INIFile, s *Setting, set map[SettingSpot]string) {
 
 func settingSpaceOfSection(f *INIFile, section string) (string, bool) {
 	nature, slug, found := strings.Cut(section, ".")
-	if !found || (nature != "espace" && nature != "compte") {
+	if !found || (nature != SectionSpace && nature != SectionAccount) {
 		return "", false
 	}
-	if nature == "compte" {
-		return orDefault(strings.TrimSpace(f.Opt(section, "espace")), "defaut"), true
+	if nature == SectionAccount {
+		return orDefault(strings.TrimSpace(f.Opt(section, KeySpace)), "defaut"), true
 	}
 	return slug, true
 }

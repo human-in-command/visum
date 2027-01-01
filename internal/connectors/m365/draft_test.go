@@ -54,7 +54,7 @@ func TestWithoutADraftASendAboveTheLevelAsksNothing(t *testing.T) {
 
 func TestAnAccountWithoutKeysSendsAsBefore(t *testing.T) {
 	const created, path = `{"id":"draft-1"}`, "/me/messages/draft-1"
-	opened, provider := draftingAccount(t, "envoi_mode = brouillon\n", answer(201, created), answer(200, draftToAlex),
+	opened, provider := draftingAccount(t, "send_mode = draft\n", answer(201, created), answer(200, draftToAlex),
 		answer(200, noFile), answer(202, ""))
 	if _, err := opened.WriteMail(context.Background(),
 		permitted(t, core.PreflightActionMail, core.WriteMailRef(core.MailCreate)), simpleMail()); err != nil {

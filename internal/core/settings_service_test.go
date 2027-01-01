@@ -37,7 +37,7 @@ func (s *memorySettingStore) DeleteSetting(key, by string) (bool, error) {
 }
 
 func TestSettingTargetRefusals(t *testing.T) {
-	f := mustParseINI(t, "[espace.home]\n")
+	f := mustParseINI(t, "[space.home]\n")
 	for _, c := range []struct{ name, space string }{
 		{"phase", ""},
 		{"auto_suspendu", ""},
@@ -88,7 +88,7 @@ func TestSetListReset(t *testing.T) {
 	if err != nil || len(lines) != 1 || lines[0].Origin != OriginDefault {
 		t.Errorf("after reset the default holds: %+v %v", lines, err)
 	}
-	spaceINI := mustParseINI(t, "[espace.home]\n")
+	spaceINI := mustParseINI(t, "[space.home]\n")
 	if _, err := SetSetting(store, spaceINI, "wake_hours", "9-18", "home", "owner@example.com"); err != nil {
 		t.Fatalf("set for a space: %v", err)
 	}

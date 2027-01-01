@@ -16,7 +16,7 @@ func TestReadSpacesSingleConnectorFallback(t *testing.T) {
 	if len(sa.Accounts) != 1 || sa.Accounts[0].Slug != "m365" || sa.Accounts[0].SendMode != "direct" {
 		t.Errorf("implicit m365 account: %+v", sa.Accounts)
 	}
-	f2 := mustParseINI(t, "[connecteurs]\nactifs = gmail, m365, gmail\n[gmail]\nagendas = cal-1\n")
+	f2 := mustParseINI(t, "[connectors]\nactive = gmail, m365, gmail\n[gmail]\ncalendars = cal-1\n")
 	sa2, err := ReadSpaces(f2)
 	if err != nil {
 		t.Fatalf("read spaces: %v", err)
@@ -31,21 +31,21 @@ func TestReadSpacesSingleConnectorFallback(t *testing.T) {
 
 func TestReadSpacesSectionsWin(t *testing.T) {
 	f := mustParseINI(t, `
-[espace.perso]
-categorie = perso
-nom = Maison
-heure_debut = 9
-heure_fin = 22
-jours_ouvres_seulement = 0
-[compte.acc-1]
-espace = perso
+[space.perso]
+category = personal
+name = Maison
+start_hour = 9
+end_hour = 22
+working_days_only = 0
+[account.acc-1]
+space = perso
 provider = gmail
-identifiant = someone@example.com
-envoi_mode = brouillon
-[compte.acc-2]
-espace = undeclared
-[compte.acc-3]
-envoi_mode = direct
+identifier = someone@example.com
+send_mode = draft
+[account.acc-2]
+space = undeclared
+[account.acc-3]
+send_mode = direct
 `)
 	sa, err := ReadSpaces(f)
 	if err != nil {
@@ -78,13 +78,13 @@ envoi_mode = direct
 }
 
 func TestReadSpacesClosedLists(t *testing.T) {
-	if _, err := ReadSpaces(mustParseINI(t, "[espace.s]\ncategorie = work\n")); err == nil {
+	if _, err := ReadSpaces(mustParseINI(t, "[space.s]\ncategory = work\n")); err == nil {
 		t.Error("an unknown category was accepted")
 	}
-	if _, err := ReadSpaces(mustParseINI(t, "[compte.a]\nenvoi_mode = telepathy\n")); err == nil {
+	if _, err := ReadSpaces(mustParseINI(t, "[account.a]\nsend_mode = telepathy\n")); err == nil {
 		t.Error("an unknown send mode was accepted")
 	}
-	if _, err := ReadSpaces(mustParseINI(t, "[espace.s]\nheure_debut = morning\n")); err == nil {
+	if _, err := ReadSpaces(mustParseINI(t, "[space.s]\nstart_hour = morning\n")); err == nil {
 		t.Error("an unreadable hour was accepted")
 	}
 }
@@ -124,20 +124,20 @@ func TestAccountFor(t *testing.T) {
 
 func TestFilterAccounts(t *testing.T) {
 	sa, err := ReadSpaces(mustParseINI(t, `
-[espace.home]
-categorie = perso
-[espace.work]
-[compte.acc-1]
-espace = home
+[space.home]
+category = personal
+[space.work]
+[account.acc-1]
+space = home
 provider = gmail
-identifiant = someone@example.com
-[compte.acc-2]
-espace = work
+identifier = someone@example.com
+[account.acc-2]
+space = work
 provider = m365
-[compte.acc-3]
-espace = work
+[account.acc-3]
+space = work
 provider = m365
-actif = 0
+active = 0
 `))
 	if err != nil {
 		t.Fatalf("read spaces: %v", err)
@@ -181,12 +181,12 @@ func TestCollectionWindow(t *testing.T) {
 	if err != nil || start != 8 || end != 20 || !weekdaysOnly {
 		t.Errorf("defaults: %d-%d %v %v", start, end, weekdaysOnly, err)
 	}
-	f := mustParseINI(t, "["+CollectSection+"]\nheure_debut = 7\nheure_fin = 23\njours_ouvres_seulement = 0\n")
+	f := mustParseINI(t, "["+CollectSection+"]\nstart_hour = 7\nend_hour = 23\nworking_days_only = 0\n")
 	start, end, weekdaysOnly, err = CollectionWindow(f)
 	if err != nil || start != 7 || end != 23 || weekdaysOnly {
 		t.Errorf("overrides: %d-%d %v %v", start, end, weekdaysOnly, err)
 	}
-	if _, _, _, err = CollectionWindow(mustParseINI(t, "["+CollectSection+"]\nheure_debut = dawn\n")); err == nil {
+	if _, _, _, err = CollectionWindow(mustParseINI(t, "["+CollectSection+"]\nstart_hour = dawn\n")); err == nil {
 		t.Error("an unreadable hour is refused")
 	}
 }
@@ -248,18 +248,18 @@ func TestHasActiveSpace(t *testing.T) {
 
 func TestReadSpacesEdgeCases(t *testing.T) {
 	f := mustParseINI(t, `
-[espace.]
-categorie = pro
-[espace.team]
-categorie = pro
-nom = Team
-jours_ouvres_seulement = 1
-[compte.]
+[space.]
+category = work
+[space.team]
+category = work
+name = Team
+working_days_only = 1
+[account.]
 provider = gmail
-[compte.custom]
-espace = ops
+[account.custom]
+space = ops
 provider = imap
-envoi_mode =
+send_mode =
 `)
 	sa, err := ReadSpaces(f)
 	if err != nil {
@@ -277,10 +277,10 @@ envoi_mode =
 	if len(sa.Accounts) != 1 || sa.Accounts[0].Slug != "custom" || sa.Accounts[0].SendMode != "brouillon" {
 		t.Errorf("accounts = %+v", sa.Accounts)
 	}
-	if _, err := ReadSpaces(mustParseINI(t, "[espace.s]\ncategorie = nope\n")); err == nil || err.Error() == "" {
+	if _, err := ReadSpaces(mustParseINI(t, "[space.s]\ncategory = nope\n")); err == nil || err.Error() == "" {
 		t.Error("expected unknown category error")
 	}
-	if _, err := ReadSpaces(mustParseINI(t, "[compte.a]\nenvoi_mode = nope\n")); err == nil || err.Error() == "" {
+	if _, err := ReadSpaces(mustParseINI(t, "[account.a]\nsend_mode = nope\n")); err == nil || err.Error() == "" {
 		t.Error("expected unknown send mode error")
 	}
 }

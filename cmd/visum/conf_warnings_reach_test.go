@@ -10,7 +10,7 @@ import (
 )
 
 func TestConfWarningsStopAtTheGateAndAtAReach(t *testing.T) {
-	said := []string{"[compte.home] names no provider"}
+	said := []string{"[account.home] names no provider"}
 	for name, c := range map[string]struct {
 		err  error
 		want int

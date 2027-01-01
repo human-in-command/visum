@@ -121,7 +121,7 @@ func TestPlanConfigMigrationRefusesBothNames(t *testing.T) {
 	for _, file := range []string{
 		"[general]\nlangue = fr\nlanguage = en\n",
 		"[notification]\ndelai_s = 3\ntimeout_s = 4\n",
-		"[collecte]\nheure_debut = 8\n[collect]\nheure_fin = 20\n",
+		"[collecte]\nheure_debut = 8\n[collect]\nheure_fin = 20\n", //nolint:misspell // former French names
 		"[space.acme]\nname = A\n[espace.acme]\nnom = B\n",
 	} {
 		m, err := PlanConfigMigration([]byte(file))

@@ -23,7 +23,7 @@ func (r *preflightOpenRun) buildAndPersist(ctx context.Context, topic *store.Pre
 	}
 	defaultMark := ""
 	if r.native.conf != nil {
-		defaultMark = r.native.conf.Opt("general", "marque_defaut") //nolint:misspell // INI key shared with Python
+		defaultMark = r.native.conf.Opt("general", core.KeyDefaultMark) //nolint:misspell // INI key shared with Python
 	}
 	isMail := r.mailPrep != nil
 	mailOp := ""

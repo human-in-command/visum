@@ -29,7 +29,7 @@ func TestTheClosedListOfSettings(t *testing.T) {
 
 func TestNothingThatWidensTheSends(t *testing.T) {
 	for _, name := range []string{"phase", "auto_suspendu", "mode_" + CollectSection, "titulaire_nom",
-		"adresses_titulaire", "envoi_mode"} {
+		"adresses_titulaire", "send_mode"} {
 		if _, ok := SettingByName(name); ok {
 			t.Errorf("%q is a personal setting: it must keep its own command", name)
 		}
@@ -42,7 +42,7 @@ func TestNothingThatWidensTheSends(t *testing.T) {
 		}
 		for _, key := range s.SpaceKeys {
 			switch key {
-			case "heure_debut", "heure_fin", "jours_ouvres_seulement", "checkpoint_times":
+			case "start_hour", "end_hour", "working_days_only", "checkpoint_times":
 			default:
 				t.Errorf("%s overrides space key %q", s.Name, key)
 			}
@@ -214,11 +214,11 @@ func TestAccessModeSetThenINIThenDefault(t *testing.T) {
 }
 
 func TestOneSpace(t *testing.T) {
-	conf := withDefaults(t, `[espace.home]
-heure_fin = 22
-[espace.work]
-[compte.acc-1]
-espace = home
+	conf := withDefaults(t, `[space.home]
+end_hour = 22
+[space.work]
+[account.acc-1]
+space = home
 provider = gmail
 `)
 	find := func(set map[SettingSpot]string, name, space string) *SettingLine {
@@ -248,7 +248,7 @@ provider = gmail
 		t.Errorf("the space's set value: %+v", line)
 	}
 	applied := ApplySettings(conf, set)
-	if applied.HasSection("espace.gone") {
+	if applied.HasSection("space.gone") {
 		t.Error("a space no longer declared is left out")
 	}
 	table, err := ReadScheduleTable(applied)
@@ -265,21 +265,21 @@ provider = gmail
 }
 
 func TestAValueSetForAllWinsOverTheFileOfEachSpace(t *testing.T) {
-	conf := withDefaults(t, `[espace.home]
-heure_debut = 7
-heure_fin = 23
-jours_ouvres_seulement = 0
+	conf := withDefaults(t, `[space.home]
+start_hour = 7
+end_hour = 23
+working_days_only = 0
 checkpoint_times = 19:00
-[espace.work]
-heure_debut = 7
-heure_fin = 23
-jours_ouvres_seulement = 0
+[space.work]
+start_hour = 7
+end_hour = 23
+working_days_only = 0
 checkpoint_times = 10:00
-[compte.acc-1]
-espace = home
+[account.acc-1]
+space = home
 checkpoint_times = 21:00
-[compte.acc-2]
-espace = work
+[account.acc-2]
+space = work
 `)
 	set := map[SettingSpot]string{
 		{Name: "wake_hours"}: "9-19", {Name: "wake_days"}: "mon-fri", {Name: "checkpoint_times"}: "08:00",

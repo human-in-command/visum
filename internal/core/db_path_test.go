@@ -175,7 +175,7 @@ func TestResolveDatabasePath(t *testing.T) {
 	}
 
 	explicitINI := DefaultINIWithEnv(SystemWindows, winEnv, "")
-	_ = explicitINI.Set("base", "chemin", `E:\custom\assistant.db`)
+	_ = explicitINI.Set("database", "path", `E:\custom\assistant.db`)
 	got, err = ResolveDatabasePath(SystemWindows, winEnv, "", explicitINI, "", nil, tr)
 	if err != nil || got.IsDefault || got.Path != `E:\custom\assistant.db` {
 		t.Errorf("explicit ini path: %+v, %v", got, err)
@@ -191,7 +191,7 @@ func TestResolveDatabasePath(t *testing.T) {
 	}
 
 	tildeINI := DefaultINI(SystemLinux)
-	_ = tildeINI.Set("base", "chemin", "~/custom/assistant.db")
+	_ = tildeINI.Set("database", "path", "~/custom/assistant.db")
 	if _, err := ResolveDatabasePath(SystemLinux, nil, "", tildeINI, "", nil, tr); err == nil {
 		t.Error("unexpanded tilde path should fail")
 	}

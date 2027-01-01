@@ -170,11 +170,11 @@ func collectionWindow(conf *core.INIFile) (start, end int, weekdaysOnly bool, st
 	if err != nil {
 		return 0, 0, false, "", "", err
 	}
-	startText = conf.Opt(core.CollectSection, "heure_debut") //nolint:misspell // stored key name, shared with Python
+	startText = conf.Opt(core.CollectSection, core.KeyStartHour) //nolint:misspell // stored key name, shared with Python
 	if startText == "" {
 		startText = "8"
 	}
-	endText = conf.Opt(core.CollectSection, "heure_fin") //nolint:misspell // stored key name, shared with Python
+	endText = conf.Opt(core.CollectSection, core.KeyEndHour) //nolint:misspell // stored key name, shared with Python
 	if endText == "" {
 		endText = "20"
 	}

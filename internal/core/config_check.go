@@ -17,43 +17,42 @@ type UnknownSetting struct {
 var extraKnownKeys = map[string][]string{
 	"general": {SettingAccessMode},
 	// No built-in default: they follow the accounts (notification_mode.go).
-	"notification": {"mode", SettingWakeDetach},
-	CollectSection: {"chats_notes"},
-	"base":         {"chemin"},
-	"routage":      {"routeur", "repli", "commande", "commande_projets", "delai_s", "dossiers", "poste_principal"}, //nolint:misspell // existing assistant.ini names
-	"welcome":      {"extra_file"},
+	"notification":  {"mode", SettingWakeDetach},
+	CollectSection:  {KeyNotesChats},
+	SectionDatabase: {KeyPath},
+	SectionRouting: {KeyRouter, KeyFallback, KeyCommand, KeyProjectsCommand, KeyTimeoutS, KeyFolders,
+		KeyMainMachine},
+	"welcome": {"extra_file"},
 }
 
 var dynamicSections = map[string][]string{
-	"espace": {"nom", "categorie", "actif", "heure_debut", "heure_fin", "jours_ouvres_seulement",
-		"qualification_a_chaud", "chats_notes"},
-	"compte": {"espace", "provider", "identifiant", "envoi_mode", "actif", "dossier", "agendas", "chats_notes",
-		"heure_debut", "heure_fin", "jours_ouvres_seulement", "qualification_a_chaud",
+	SectionSpace: {KeyName, KeyCategory, KeyActive, KeyStartHour, KeyEndHour, KeyWorkingDaysOnly,
+		KeyJustInTimeQualification, KeyNotesChats},
+	SectionAccount: {KeySpace, "provider", KeyIdentifier, KeySendMode, KeyActive, KeyFolder, KeyCalendars,
+		KeyNotesChats, KeyStartHour, KeyEndHour, KeyWorkingDaysOnly, KeyJustInTimeQualification,
 		string(PartMail), string(PartCalendar), string(PartChat)},
 }
 
 var keyAliases = map[string]map[string]string{
 	"notification": {
-		"command": "commande_reveil", "wake_command": "commande_reveil", "wake_cmd": "commande_reveil",
-		"wakeup_command": "commande_reveil", "commande": "commande_reveil", "cmd": "commande_reveil",
-		"timeout": "delai_s", "timeout_s": "delai_s", "delay_s": "delai_s",
-		"hourly_cap": "plafond_heure", "max_per_hour": "plafond_heure",
+		"command": KeyWakeupCommand, "wake_command": KeyWakeupCommand, "wake_cmd": KeyWakeupCommand,
+		"commande": KeyWakeupCommand, "cmd": KeyWakeupCommand,
+		"timeout": KeyTimeoutS, "delay_s": KeyTimeoutS,
+		"max_per_hour": KeyHourlyCap,
 	},
 	"bridge": {
 		"command": "cmd", "commande": "cmd", "timeout": "timeout_s",
 		"owner_thread": "owner_channel", "owner_chat": "owner_channel", "owner": "owner_author",
 		"author": "owner_author", "thread": "owner_channel",
 	},
-	"general": {"language": "langue", "lang": "langue", "timezone": "fuseau", "tz": "fuseau"},
+	"general": {"lang": KeyLanguage, "tz": KeyTimezone},
 }
 
 var sectionAliases = map[string]string{
 	"notifications": "notification", "notify": "notification", "wakeup": "notification",
 	"language": "general", "settings": "general",
-	"space": "espace", "spaces": "espace", "account": "compte", "accounts": "compte",
-	"collect": CollectSection, "collection": CollectSection,
-	"search": "recherche", "learning": "apprentissage", "connector": "connecteur", "connectors": "connecteurs",
-	"checkpoint": "checkpoints", "routing": "routage", //nolint:misspell // existing assistant.ini section name
+	"spaces": SectionSpace, "accounts": SectionAccount, "collection": CollectSection,
+	"db": SectionDatabase, "checkpoint": "checkpoints",
 }
 
 func knownSettings() map[string]map[string]bool {
@@ -165,7 +164,7 @@ func suggestSection(section string, known map[string]map[string]bool) string {
 		names = append(names, fixed)
 	}
 	if dotted {
-		names = []string{"espace", "compte"}
+		names = []string{SectionSpace, SectionAccount}
 	}
 	sort.Strings(names)
 	if near := closest(lowered, names); near != "" {

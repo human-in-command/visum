@@ -82,11 +82,11 @@ func parseINIInt(v string) (int, error) {
 }
 
 func CollectionWindow(f *INIFile) (start, end int, weekdaysOnly bool, err error) {
-	startOpt, err := intINIOpt(f, CollectSection, "heure_debut")
+	startOpt, err := intINIOpt(f, CollectSection, KeyStartHour)
 	if err != nil {
 		return 0, 0, false, err
 	}
-	endOpt, err := intINIOpt(f, CollectSection, "heure_fin")
+	endOpt, err := intINIOpt(f, CollectSection, KeyEndHour)
 	if err != nil {
 		return 0, 0, false, err
 	}
@@ -97,7 +97,7 @@ func CollectionWindow(f *INIFile) (start, end int, weekdaysOnly bool, err error)
 	if endOpt != nil {
 		end = *endOpt
 	}
-	weekdaysOnly = BoolINI(f.Opt(CollectSection, "jours_ouvres_seulement"), true)
+	weekdaysOnly = BoolINI(f.Opt(CollectSection, KeyWorkingDaysOnly), true)
 	return start, end, weekdaysOnly, nil
 }
 
@@ -124,7 +124,7 @@ func defaultSpace(slug string) Espace {
 	return Espace{Slug: slug, Name: capitalize(slug), Category: "pro", Active: true}
 }
 
-// The [espace.*] and [compte.*] sections win over the legacy keys whenever any exists.
+// The [space.*] and [account.*] sections win over the legacy keys whenever any exists.
 func ReadSpaces(f *INIFile) (SpaceAccounts, error) {
 	out := SpaceAccounts{}
 	espaces := map[string]int{}
@@ -152,7 +152,7 @@ func ReadSpaces(f *INIFile) (SpaceAccounts, error) {
 
 func readSpaceSections(f *INIFile, addSpace func(Espace)) error {
 	for _, section := range f.Sections() {
-		slug, ok := strings.CutPrefix(section, "espace.")
+		slug, ok := strings.CutPrefix(section, SectionSpace+".")
 		slug = strings.TrimSpace(slug)
 		if !ok || slug == "" {
 			continue
@@ -167,25 +167,25 @@ func readSpaceSections(f *INIFile, addSpace func(Espace)) error {
 }
 
 func parseSpaceSection(f *INIFile, section, slug string) (Espace, error) {
-	cat := strings.ToLower(strings.TrimSpace(orDefault(f.Opt(section, "categorie"), "pro")))
+	cat := strings.ToLower(strings.TrimSpace(orDefault(f.Opt(section, KeyCategory), "pro")))
 	if !containsString(SpaceCategories, cat) {
 		return Espace{}, fmt.Errorf("space %q: unknown category %q (expected one of %s)",
-			slug, cat, strings.Join(SpaceCategories, "|"))
+			slug, cat, fileWords("espace", "categorie", SpaceCategories...))
 	}
 	e := Espace{
 		Slug:     slug,
-		Name:     orDefault(strings.TrimSpace(f.Opt(section, "nom")), slug),
+		Name:     orDefault(strings.TrimSpace(f.Opt(section, KeyName)), slug),
 		Category: cat,
-		Active:   BoolINI(f.Opt(section, "actif"), true),
+		Active:   BoolINI(f.Opt(section, KeyActive), true),
 	}
 	var err error
-	if e.HourStart, err = intINIOpt(f, section, "heure_debut"); err != nil {
+	if e.HourStart, err = intINIOpt(f, section, KeyStartHour); err != nil {
 		return Espace{}, err
 	}
-	if e.HourEnd, err = intINIOpt(f, section, "heure_fin"); err != nil {
+	if e.HourEnd, err = intINIOpt(f, section, KeyEndHour); err != nil {
 		return Espace{}, err
 	}
-	if jo := strings.TrimSpace(f.Opt(section, "jours_ouvres_seulement")); jo != "" {
+	if jo := strings.TrimSpace(f.Opt(section, KeyWorkingDaysOnly)); jo != "" {
 		b := BoolINI(jo, true)
 		e.WeekdaysOnly = &b
 	}
@@ -195,7 +195,7 @@ func parseSpaceSection(f *INIFile, section, slug string) (Espace, error) {
 func readAccountSections(f *INIFile, espaces map[string]int, addSpace func(Espace)) ([]Compte, error) {
 	var accounts []Compte
 	for _, section := range f.Sections() {
-		slug, ok := strings.CutPrefix(section, "compte.")
+		slug, ok := strings.CutPrefix(section, SectionAccount+".")
 		slug = strings.TrimSpace(slug)
 		if !ok || slug == "" {
 			continue
@@ -210,15 +210,15 @@ func readAccountSections(f *INIFile, espaces map[string]int, addSpace func(Espac
 }
 
 func parseAccountSection(f *INIFile, section, slug string, espaces map[string]int, addSpace func(Espace)) (Compte, error) {
-	espSlug := orDefault(strings.TrimSpace(f.Opt(section, "espace")), "defaut")
+	espSlug := orDefault(strings.TrimSpace(f.Opt(section, KeySpace)), "defaut")
 	if _, seen := espaces[espSlug]; !seen {
 		addSpace(defaultSpace(espSlug))
 	}
 	provider := accountProvider(f, section)
-	sendMode := strings.ToLower(orDefault(strings.TrimSpace(f.Opt(section, "envoi_mode")), defaultSendMode(provider)))
+	sendMode := strings.ToLower(orDefault(strings.TrimSpace(f.Opt(section, KeySendMode)), defaultSendMode(provider)))
 	if !containsString(SendModes, sendMode) {
 		return Compte{}, fmt.Errorf("account %q: unknown send mode %q (expected one of %s)",
-			slug, sendMode, strings.Join(SendModes, "|"))
+			slug, sendMode, fileWords("compte", "envoi_mode", SendModes...))
 	}
 	parts, perr := readAccountParts(f, section, slug, provider)
 	if perr != nil {
@@ -230,12 +230,12 @@ func parseAccountSection(f *INIFile, section, slug string, espaces map[string]in
 		Slug:       slug,
 		Space:      espSlug,
 		Provider:   provider,
-		Identity:   strings.TrimSpace(f.Opt(section, "identifiant")),
+		Identity:   strings.TrimSpace(f.Opt(section, KeyIdentifier)),
 		SendMode:   sendMode,
-		Active:     BoolINI(f.Opt(section, "actif"), true),
-		CredFolder: strings.TrimSpace(f.Opt(section, "dossier")),
-		Agendas:    strings.TrimSpace(f.Opt(section, "agendas")),
-		ChatsNotes: strings.TrimSpace(f.Opt(section, "chats_notes")),
+		Active:     BoolINI(f.Opt(section, KeyActive), true),
+		CredFolder: strings.TrimSpace(f.Opt(section, KeyFolder)),
+		Agendas:    strings.TrimSpace(f.Opt(section, KeyCalendars)),
+		ChatsNotes: strings.TrimSpace(f.Opt(section, KeyNotesChats)),
 	}, nil
 }
 
@@ -265,7 +265,7 @@ func readLegacyAccounts(f *INIFile, espaces map[string]int, addSpace func(Espace
 			SendMode: defaultSendMode(prov),
 		}
 		if prov == "gmail" {
-			c.Agendas = orDefault(f.Opt("gmail", "agendas"), "*")
+			c.Agendas = orDefault(f.Opt("gmail", KeyCalendars), "*")
 		}
 		accounts = append(accounts, c)
 	}
@@ -273,9 +273,9 @@ func readLegacyAccounts(f *INIFile, espaces map[string]int, addSpace func(Espace
 }
 
 func legacyProviders(f *INIFile) []string {
-	actifsCSV := strings.TrimSpace(f.Opt("connecteurs", "actifs"))
+	actifsCSV := strings.TrimSpace(f.Opt(SectionConnectors, KeyActive))
 	if actifsCSV == "" {
-		return []string{strings.TrimSpace(orDefault(f.Opt("connecteur", "module"), LegacyConnector))}
+		return []string{strings.TrimSpace(orDefault(f.Opt(SectionConnector, "module"), LegacyConnector))}
 	}
 	var providers []string
 	for _, p := range strings.Split(actifsCSV, ",") {
@@ -293,7 +293,7 @@ func accountProvider(f *INIFile, section string) string {
 func LegacyProviderWarnings(f *INIFile, path string, tr *Translator) []string {
 	var out []string
 	for _, section := range f.Sections() {
-		slug, ok := strings.CutPrefix(section, "compte.")
+		slug, ok := strings.CutPrefix(section, SectionAccount+".")
 		slug = strings.TrimSpace(slug)
 		if !ok || slug == "" || strings.TrimSpace(f.Opt(section, "provider")) != "" {
 			continue

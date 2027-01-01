@@ -54,7 +54,7 @@ func repoCompleteVerb(native nativeRead, v *leafValues, internal string, wantJSO
 
 // Empty means no folder is read.
 func folderPatterns(native nativeRead) []string {
-	raw := native.conf.Opt("routage", "dossiers") //nolint:misspell // configuration name, shared with Python
+	raw := native.conf.Opt(core.SectionRouting, core.KeyFolders) //nolint:misspell // configuration name, shared with Python
 	out := []string{}
 	for _, pattern := range strings.Split(raw, ",") {
 		if trimmed := strings.TrimSpace(pattern); trimmed != "" {
@@ -65,7 +65,7 @@ func folderPatterns(native nativeRead) []string {
 }
 
 func mainMachine(native nativeRead) string {
-	if named := native.conf.Opt("routage", "poste_principal"); named != "" { //nolint:misspell // configuration name, shared with Python
+	if named := native.conf.Opt(core.SectionRouting, core.KeyMainMachine); named != "" { //nolint:misspell // configuration name, shared with Python
 		return named
 	}
 	host, err := os.Hostname()
@@ -77,7 +77,7 @@ func mainMachine(native nativeRead) string {
 
 // A failing router gives a warning and no inventory, not a failed command.
 func externalInventory(ctx context.Context, native nativeRead, warnings *[]string) []core.ProjectMachineView {
-	name := strings.TrimSpace(native.conf.Opt("routage", "routeur"))
+	name := strings.TrimSpace(native.conf.Opt(core.SectionRouting, core.KeyRouter))
 	if name == "" || name == "base" {
 		return []core.ProjectMachineView{}
 	}

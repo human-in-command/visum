@@ -15,16 +15,16 @@ import (
 )
 
 func searchONNXSettings(conf *core.INIFile) onnx.Settings {
-	runtimeDir := expandUser(orDefault(conf.Opt("recherche", "runtime"), "~/.local/share/assistant/onnxruntime"))
-	modelsDir := expandUser(orDefault(conf.Opt("recherche", "modeles"), "~/.local/share/assistant/modeles"))
-	model := orDefault(strings.TrimSpace(conf.Opt("recherche", "modele")), core.DefaultSearchModel)
-	threads := confIntValue(conf, "recherche", "threads", 2)
-	nice := confIntValue(conf, "recherche", "nice", 15)
-	batchSize := confIntValue(conf, "recherche", "lot", 8)
-	pauseMS := confIntValue(conf, "recherche", "pause_ms", 100)
-	budgetPass := confFloatValue(conf, "recherche", "budget_passe_s", 20.0)
-	timeoutS := confFloatValue(conf, "recherche", "timeout_s", 120.0)
-	active := core.BoolINI(conf.Opt("recherche", "actif"), true)
+	runtimeDir := expandUser(orDefault(conf.Opt(core.SectionSearch, "runtime"), "~/.local/share/assistant/onnxruntime"))
+	modelsDir := expandUser(orDefault(conf.Opt(core.SectionSearch, core.KeyModelsDir), "~/.local/share/assistant/modeles"))
+	model := orDefault(strings.TrimSpace(conf.Opt(core.SectionSearch, core.KeyModel)), core.DefaultSearchModel)
+	threads := confIntValue(conf, core.SectionSearch, "threads", 2)
+	nice := confIntValue(conf, core.SectionSearch, "nice", 15)
+	batchSize := confIntValue(conf, core.SectionSearch, core.KeyBatch, 8)
+	pauseMS := confIntValue(conf, core.SectionSearch, "pause_ms", 100)
+	budgetPass := confFloatValue(conf, core.SectionSearch, core.KeyPassBudgetS, 20.0)
+	timeoutS := confFloatValue(conf, core.SectionSearch, "timeout_s", 120.0)
+	active := core.BoolINI(conf.Opt(core.SectionSearch, core.KeyActive), true)
 	return onnx.Settings{
 		RuntimeDir:  runtimeDir,
 		ModelDir:    filepath.Join(modelsDir, model),

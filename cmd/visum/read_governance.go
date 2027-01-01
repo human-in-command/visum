@@ -11,7 +11,7 @@ import (
 )
 
 func defaultMarkOf(native nativeRead) string {
-	return native.rt.conf.Opt("general", "marque_defaut") //nolint:misspell // section and key names, shared with Python
+	return native.rt.conf.Opt("general", core.KeyDefaultMark) //nolint:misspell // section and key names, shared with Python
 }
 
 func textOptPtr(v *leafValues, dest string) *string {

@@ -81,12 +81,12 @@ func HotQualificationEnabled(conf *INIFile, spaceSlug string) bool {
 		return false
 	}
 	if spaceSlug != "" {
-		section := "espace." + spaceSlug //nolint:misspell // INI section prefix shared with Python
-		if val, ok := conf.Value(section, "qualification_a_chaud"); ok {
+		section := spaceSection(spaceSlug)
+		if val, ok := conf.Value(section, KeyJustInTimeQualification); ok {
 			return BoolINI(val, false)
 		}
 	}
-	return BoolINI(conf.Opt("preflight", "qualification_a_chaud"), false)
+	return BoolINI(conf.Opt("preflight", KeyJustInTimeQualification), false)
 }
 
 func PreflightModeImplication(mode SendMode, action string, tr *Translator) string {

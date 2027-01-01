@@ -43,7 +43,7 @@ func (f *fakeWakeHost) Start(argv []string) (core.WakeRun, error) {
 
 func TestDetachedWakeKeepsOneRun(t *testing.T) {
 	host := &fakeWakeHost{}
-	n := &DetachedNotifier{Conf: conf(t, "notification", "commande_reveil", "my-agent -p"), Host: host,
+	n := &DetachedNotifier{Conf: conf(t, "notification", "wakeup_command", "my-agent -p"), Host: host,
 		Tr: translator(t)}
 	ok, held, _, err := n.WakeAfterHeld(context.Background(), "wakeup 1: urgent", 0)
 	if err != nil || !ok || held {
@@ -66,7 +66,7 @@ func TestDetachedWakeKeepsOneRun(t *testing.T) {
 
 func TestDetachedWakeThatDoesNotStartIsNotStarted(t *testing.T) {
 	host := &fakeWakeHost{startErr: errors.New("no user bus")}
-	n := &DetachedNotifier{Conf: conf(t, "notification", "commande_reveil", "my-agent"), Host: host,
+	n := &DetachedNotifier{Conf: conf(t, "notification", "wakeup_command", "my-agent"), Host: host,
 		Tr: translator(t)}
 	ok, held, detail, err := n.WakeAfterHeld(context.Background(), "wakeup 1: urgent", 0)
 	if err != nil || ok || held || detail == "" || host.marker != nil {
@@ -76,7 +76,7 @@ func TestDetachedWakeThatDoesNotStartIsNotStarted(t *testing.T) {
 
 func TestDetachedWakeStaysStartedWhenTheMarkerIsNotWritten(t *testing.T) {
 	host := &fakeWakeHost{writeErr: errors.New("disk full")}
-	n := &DetachedNotifier{Conf: conf(t, "notification", "commande_reveil", "my-agent"), Host: host,
+	n := &DetachedNotifier{Conf: conf(t, "notification", "wakeup_command", "my-agent"), Host: host,
 		Tr: translator(t)}
 	ok, held, detail, err := n.WakeAfterHeld(context.Background(), "wakeup 1: urgent", 0)
 	if err != nil || !ok || held || len(host.started) != 1 || !strings.Contains(detail, "disk full") {
@@ -93,7 +93,7 @@ func TestDetachChoosesTheChannelWithoutTimeout(t *testing.T) {
 	for detach, wantWaited := range map[string]bool{"": true, "0": true, "1": false} {
 		waited = false
 		host := &fakeWakeHost{}
-		pairs := []string{"notification", "mode", "command", "notification", "commande_reveil", "my-agent"}
+		pairs := []string{"notification", "mode", "command", "notification", "wakeup_command", "my-agent"}
 		if detach != "" {
 			pairs = append(pairs, "notification", "detach", detach)
 		}

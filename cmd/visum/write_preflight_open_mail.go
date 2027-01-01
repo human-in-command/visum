@@ -305,7 +305,7 @@ func resolveMailDraft(ctx context.Context, native nativeRead, v *leafValues, pla
 	}
 	blocklist := ""
 	if native.conf != nil {
-		blocklist = native.conf.Opt("mail", "jamais_ecrire") //nolint:misspell // INI key shared with Python
+		blocklist = native.conf.Opt("mail", core.KeyNeverWrite) //nolint:misspell // INI key shared with Python
 	}
 	if refusals := core.CheckMailBlocklist(calc.MailRecipients, blocklist, tr); len(refusals) > 0 {
 		return core.ResolvedRecipients{}, nil, nil, "", core.NewRefusals(refusals...)
