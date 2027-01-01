@@ -81,7 +81,7 @@ var ConnectorCatalog = []ConnectorDescriptor{
 			"FROM_EMAIL", "IMAP_AUTHSERV_ID", "IMAP_CA_CERT", "SMTP_CA_CERT", "ENVOI",
 		},
 		SendClosedKey: "msg.imap_connecteur.draft_mode"},
-	{Name: "jmap", Mails: true, Tools: sameTool("jmap"), Label: "JMAP (Fastmail)", State: StateJMAP, InVault: true, Marks: []MarkKind{MarkFlag},
+	{Name: "jmap", Mails: true, ReadBack: true, Tools: sameTool("jmap"), Label: "JMAP (Fastmail)", State: StateJMAP, InVault: true, Marks: []MarkKind{MarkFlag},
 		AppKeys:       []string{"JMAP_TOKEN", "JMAP_SESSION_URL", "FROM_EMAIL", "ENVOI"},
 		SendClosedKey: "msg.jmap.draft_mode"},
 	{Name: "caldav", Agendas: true, Tools: sameTool("caldav"), Label: "CalDAV", State: StateCalDAV, InVault: true,

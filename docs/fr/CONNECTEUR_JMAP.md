@@ -95,5 +95,5 @@ visum state                                     # vérifier la santé du compte 
   - **Pas de discussions** : connecteur mail uniquement (`visum collect --teams` l'ignore).
   - **Pas d'agenda** : les agendas JMAP ne sont pas pris en charge (voir CalDAV si besoin).
   - **Pas d'images inline** : les images intégrées dans les mails sortants sont refusées.
-  - **Pas encore de rattrapage d'historique fenêtré** : `ReadBack` est désactivé (`false`), le comblement de trous fenêtré n'est pas encore pris en charge.
+  - **Rattrapage d'historique fenêtré** : les trous de courriels enregistrés peuvent être comblés avec `visum collection fill-gaps`. `ReadBack` est activé pour cet historique fenêtré.
   - **Pas encore testé sur compte réel** : vérifié uniquement hors ligne sur fixtures synthétiques et suite contractuelle.

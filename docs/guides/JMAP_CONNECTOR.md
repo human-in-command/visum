@@ -95,5 +95,5 @@ visum state                                     # verify account health and curs
   - **No chats**: mail-only connector (`visum collect --teams` skips it).
   - **No calendar**: JMAP Calendars are not implemented (see CalDAV support if needed).
   - **No inline images**: inline image attachments in outbound mail are refused.
-  - **No windowed history backfill yet**: `ReadBack` is disabled (`false`), so gap-fill windowing is not supported yet.
+  - **Windowed history backfill**: recorded mail gaps can be filled with `visum collection fill-gaps`. `ReadBack` is enabled for windowed history.
   - **Not tested on a real account yet**: verified offline against synthetic fixtures and the contract suite only.
