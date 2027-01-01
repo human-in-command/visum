@@ -88,7 +88,8 @@ Setup and tools:
   routing               who handles a topic: the router and its coverage
   route                 who handles a topic, person or message: repository, machine, agent
   mode                  the send-mode rules, and which one applies to a conversation
-  checkpoint            the fixed moments when the agent takes stock of what is pending
+  checkpoint            the fixed moments when the agent takes stock of what is pending; to read a
+                        checkpoint before closing it: `visum to-handle --checkpoint`
   setting               personal settings: wake hours, checkpoint times, delays
   report                reports to the owner on what was sent automatically
 $ visum nope
@@ -1045,7 +1046,8 @@ $ visum checkpoint --help
 [exit 0]
 usage: visum checkpoint [-h] <verb> ...
 
-the fixed moments when the agent takes stock of what is pending
+the fixed moments when the agent takes stock of what is pending; to read a checkpoint before closing
+it: `visum to-handle --checkpoint`
 
 positional arguments:
   <verb>
