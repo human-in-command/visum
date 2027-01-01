@@ -191,7 +191,7 @@ Les notifications de code et les promotions lisent des champs de courriel posés
 - **Une rafale, une réponse** : le réveil attend le calme de la discussion ; `propose` vise le dernier message de la
   rafale (`--exact` pour garder le message demandé). Un envoi réussi (`send` ou `mail reply`) clôt tous les messages
   `proposed` couverts par la proposition (statut `sent`, motif `burst_of_send #ID`) : inutile de clore les précédents
-  à la main. Si le pre-flight dit `discussion_a_bouge`, lire les nouveaux textes, juger, reconfirmer. S'il dit `owner_wrote`, le titulaire y a
+  à la main. Si le pre-flight dit `conversation_moved`, lire les nouveaux textes, juger, reconfirmer. S'il dit `owner_wrote`, le titulaire y a
   écrit lui-même : vérifier qu'une réponse reste utile, puis ouvrir un nouveau pre-flight (jamais d'envoi automatique : proposer).
 - **Les réponses écrites par le titulaire lui-même** ne closent jamais un message : ceux qu'elles couvrent peut-être passent
   `to_confirm`, au point de reprise. **Les trancher soi-même, sans interroger le titulaire** : lire la réponse

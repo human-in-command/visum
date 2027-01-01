@@ -145,22 +145,6 @@ func TestDecidedCodes(t *testing.T) {
 	}
 }
 
-// The codes published before the catalogue keep their original name as their public one: a calling script relies on it.
-func TestHistoricalCodesKeepTheirName(t *testing.T) {
-	for _, c := range []struct {
-		name string
-		exit int
-	}{
-		{"discussion_a_bouge", ExitConflict},
-	} {
-		e, ok := Lookup(c.name)
-		if !ok || e.Internal != c.name || e.Public != c.name || ExitCode(c.name) != c.exit {
-			t.Errorf("historical code %s: got %+v, found %t, exit %d; want exit %d",
-				c.name, e, ok, ExitCode(c.name), c.exit)
-		}
-	}
-}
-
 func TestAnUnknownCodeIsNotInTheCatalogue(t *testing.T) {
 	if _, ok := Lookup("not_in_catalogue"); ok {
 		t.Error("an unknown code is in the catalogue")

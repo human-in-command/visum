@@ -3785,7 +3785,7 @@ writes nothing
 
 options:
   -h, --help             show this help message and exit
-  --message MESSAGE      message id in the database (with a Graph identifier)
+  --message MESSAGE      message id in the database (with a remote identifier)
   --reaction REACTION    emoji or like|heart|laugh|surprised|sad|angry
   --remove               remove reaction or window
   --approval APPROVAL    the owner's approval: where and when they said yes (e.g. "notes <id>",

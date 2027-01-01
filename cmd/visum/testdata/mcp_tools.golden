@@ -4764,7 +4764,7 @@ react (👍, ✅...) to a Teams message without sending text, according to the m
   },
   "message": {
    "type": "integer",
-   "description": "message id in the database (with a Graph identifier)"
+   "description": "message id in the database (with a remote identifier)"
   },
   "preflight": {
    "type": "string",

@@ -10,7 +10,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
  "fix": "open a new pre-flight: …"}, "refusal": {…}, "refusals": […]}
 ```
 
-- `code`: stable; a published code is never renamed. Some older codes keep their original internal name (`discussion_a_bouge`).
+- `code`: stable; a published code changes only in a new major version.
 - `exit`: the process exit code (table below).
 - `message`: what the code means (English, stable); `reason`: what happened in this call (in the configured language).
 - `fix`: what to do next, with the command to run when there is one (`null` when there is nothing to do but read `reason`).
@@ -97,7 +97,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `mandate_without_approval` | The mandate has no owner approval. | ask the owner; `visum mandate list` shows the mandates to a key not limited to spaces or accounts |
 | `manual_mark` | The signature mark must never be written by hand. | remove it: Visum adds it |
 | `message_already_sent` | This message was already answered by Visum. | — |
-| `message_without_graph_id` | The message has no remote id: it cannot be reacted to. | — |
+| `message_without_remote_id` | The message has no remote id: it cannot be reacted to. | — |
 | `message_too_long` | The message exceeds the chat size limit. | shorten the text |
 | `mode_never` | The action matrix forbids any reply in this context. | escalate to the owner with a draft |
 | `nature_mismatch` | The two records are not of the same nature. | — |
@@ -184,7 +184,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `message_claimed` | Another caller holds the claim on this message. | leave the message to its holder, or wait until the expiry `reason` gives; the owner releases any claim from the console: `visum message claim N --release` |
 | `already_exists` | An object with this name already exists. | reuse it, or pick another name |
 | `conversation_not_reread` | An automatic send was refused: the conversation could not be read again at its source first. | retry later, or propose the message to the owner (`visum propose`) |
-| `discussion_a_bouge` | The conversation moved since the pre-flight: new messages from others arrived. | read the new messages in `reason`, adapt the text, then `visum preflight confirm PF-N` again |
+| `conversation_moved` | The conversation moved since the pre-flight: new messages from others arrived. | read the new messages in `reason`, adapt the text, then `visum preflight confirm PF-N` again |
 | `owner_wrote` | The owner wrote in the conversation since the pre-flight was opened, or, for an automatic send, after the message being answered. | read the messages in `reason`: the owner may have answered already; if a message is still needed, propose it (`visum propose`) when sending would be automatic, otherwise open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_expired` | The pre-flight expired (20 minutes). | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `state_conflict` | The object is not in the state this action needs (already closed, decided, removed…). | re-read the object (`show` verb), then choose the action its state allows |

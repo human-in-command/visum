@@ -44,7 +44,7 @@ type Family struct {
 
 type Code struct {
 	Internal string `json:"internal"`
-	Public   string `json:"code"` // public and stable: a published code is never renamed
+	Public   string `json:"code"` // public and stable: a published code changes only in a new major version
 	Family   string `json:"family"`
 	Message  string `json:"message"`
 	Fix      string `json:"fix"` // what to do next; "" when there is nothing to do but read `reason`

@@ -27,10 +27,9 @@ const (
 // In the list of refusals each blocking alert is `code:alert` under this internal name; the error carries the public code.
 const codeBlockingAlertSubcoded = "preflight_alerte_bloquante" //nolint:misspell // internal name shared with Python
 
-// CodeConversationMoved keeps its original name: a published code is never renamed.
 const (
 	CodePreflightExpired       = "preflight_expired"
-	CodeConversationMoved      = "discussion_a_bouge"
+	CodeConversationMoved      = "conversation_moved"
 	CodeConversationNotReread  = "conversation_not_reread"
 	CodeOwnerWroteConversation = "owner_wrote"
 )
