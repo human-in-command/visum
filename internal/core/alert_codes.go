@@ -115,7 +115,7 @@ type AlertCatalogue struct {
 
 type Alert struct {
 	Internal string `json:"internal"`
-	Public   string `json:"code"` // stable: a published code is never renamed
+	Public   string `json:"code"` // stable: a published code changes only in a new major version
 	Severity string `json:"severity"`
 	Meaning  string `json:"meaning"`
 }

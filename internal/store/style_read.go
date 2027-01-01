@@ -80,8 +80,9 @@ func styleViewOf(row map[string]any, tr *core.Translator) StyleLineView {
 		topic = &text
 	}
 	channel := noms.ChannelTitle
-	if channel == nil {
-		channel = noms.ChannelType
+	if channel == nil && noms.ChannelType != nil {
+		word := core.StateWord(*noms.ChannelType)
+		channel = &word
 	}
 	if channel == nil {
 		text := tr.T("msg.services_style.all")

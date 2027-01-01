@@ -243,6 +243,10 @@ func parseAgendaOpenFields(v *leafValues, native nativeRead, op string, plan *ag
 		fields.End = &iso
 	}
 	if raw := v.text("montre_comme"); raw != "" { //nolint:misspell // internal dest name
+		if !slices.Contains(core.CalendarShownAs, raw) {
+			return &core.AppError{Reason: tr.T("msg.services_agenda.shown_as_choices",
+				core.StringParam("choices", strings.Join(core.CalendarShownAs, "|")))}
+		}
 		s := raw
 		fields.ShownAs = &s
 	}
@@ -530,10 +534,16 @@ func shownRecipients(ctx context.Context, db *store.DB, data store.AgendaAnalysi
 	return core.AgendaDefaultRecipients(shown, data.OwnerPersonIDs), nil
 }
 
+var agendaModifyFieldNames = []string{"start", "end", "day", "shown_as", "topic", "body", "location", "private"}
+
 func checkAgendaFieldNames(raw string) error {
 	for _, token := range strings.Split(raw, ",") {
-		if public, ok := core.StoredScheduleFields[strings.TrimSpace(token)]; ok {
-			return fmt.Errorf("invalid value '%s' (choose from: %s)", strings.TrimSpace(token), public)
+		name := strings.TrimSpace(token)
+		if public, ok := core.StoredScheduleFields[name]; ok {
+			return fmt.Errorf("invalid value '%s' (choose from: %s)", name, public)
+		}
+		if name != "" && name != "shown-as" && !slices.Contains(agendaModifyFieldNames, name) {
+			return fmt.Errorf("invalid value '%s' (choose from: %s)", name, strings.Join(agendaModifyFieldNames, ", "))
 		}
 	}
 	return nil

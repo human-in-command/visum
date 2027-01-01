@@ -10,7 +10,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
  "fix": "open a new pre-flight: …"}, "refusal": {…}, "refusals": […]}
 ```
 
-- `code`: stable; a published code is never renamed. Some older codes keep their original internal name (`discussion_a_bouge`).
+- `code`: stable; a published code changes only in a new major version.
 - `exit`: the process exit code (table below).
 - `message`: what the code means (English, stable); `reason`: what happened in this call (in the configured language).
 - `fix`: what to do next, with the command to run when there is one (`null` when there is nothing to do but read `reason`).
@@ -49,11 +49,11 @@ Every failed command carries an error code. With `--json`, the envelope is:
 
 | Code | Meaning | Fix |
 |---|---|---|
-| `agenda_decision_contraire` | The answer contradicts a recorded meeting decision. | `visum agenda decisions`; a key limited to spaces or accounts asks the owner |
-| `agenda_evenement_annule` | The event is cancelled. | — |
-| `agenda_evenement_bloc` | The event is a focus block, not an invitation. | — |
-| `agenda_pas_un_bloc` | The event is neither organized by the owner nor a focus block. | — |
-| `agenda_titulaire_organisateur` | The owner organizes this event: answering it makes no sense. | — |
+| `agenda_opposite_decision` | The answer contradicts a recorded meeting decision. | `visum agenda decisions`; a key limited to spaces or accounts asks the owner |
+| `agenda_event_cancelled` | The event is cancelled. | — |
+| `agenda_event_is_block` | The event is a focus block, not an invitation. | — |
+| `agenda_not_a_block` | The event is neither organized by the owner nor a focus block. | — |
+| `agenda_owner_organizes` | The owner organizes this event: answering it makes no sense. | — |
 | `agenda_uncertain` | A previous calendar write is uncertain. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`; a key limited to spaces or accounts cannot, so it asks the owner |
 | `admin_key_reach` | An admin client key takes no reach: it could give another key more than it reads itself. | give the key another role, or remove its reach: `visum client-key scope ID --clear` |
 | `role_refused` | The role of the client key does not reach this command. | call with a key of the role named in `fix`, or ask the owner: `fix` names what they run |
@@ -97,10 +97,10 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `mandate_without_approval` | The mandate has no owner approval. | ask the owner; `visum mandate list` shows the mandates to a key not limited to spaces or accounts |
 | `manual_mark` | The signature mark must never be written by hand. | remove it: Visum adds it |
 | `message_already_sent` | This message was already answered by Visum. | — |
-| `message_sans_id_graph` | The message has no remote id: it cannot be reacted to. | — |
+| `message_without_remote_id` | The message has no remote id: it cannot be reacted to. | — |
 | `message_too_long` | The message exceeds the chat size limit. | shorten the text |
 | `mode_never` | The action matrix forbids any reply in this context. | escalate to the owner with a draft |
-| `nature_differente` | The two records are not of the same nature. | — |
+| `nature_mismatch` | The two records are not of the same nature. | — |
 | `owner` | The owner cannot be merged. | — |
 | `owner_reaction` | The owner already reacted to this message: no proposal is made. | — |
 | `person_sealed` | This person is sealed: no message may be read, stored, or sent. | — |
@@ -109,7 +109,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `preflight_action_different` | The write is not the action declared at pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_already_used` | The pre-flight was already consumed: each one authorizes a single write. | check the first write happened (`visum preflight show PF-N`); a new write needs a new pre-flight |
 | `preflight_attachments_different` | The attachments differ from the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
-| `preflight_blocking_alert` | A blocking alert of the pre-flight forbids confirming it. `subcode` is the alert (`mode_jamais`, `sujet_ne_pas_traiter`, `sujet_titulaire_seul`, `mail_hors_titulaire`, `destinataires_incoherents`). | escalate to the owner with a draft: `visum propose` |
+| `preflight_blocking_alert` | A blocking alert of the pre-flight forbids confirming it. `subcode` is the alert (`mode_never`, `topic_do_not_handle`, `topic_owner_only`, `mail_without_owner`, `recipients_inconsistent`). | escalate to the owner with a draft: `visum propose` |
 | `preflight_channel_different` | The write targets another channel than the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_event_different` | The write targets another calendar event than the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_mail_different` | The mail operation or source mail differs from the pre-flight. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
@@ -130,13 +130,13 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `proposal_not_validated` | The proposal is not approved by the owner (open, refused or already sent). | `visum proposal show ID` |
 | `proposal_with_message` | The proposal answers a message: it is sent as a reply, not as a new chat. | — |
 | `qualification_required` | A recipient or the topic must be qualified first (trust, role, framing). | answer the questions in `reason` with the owner, record them, then reopen the pre-flight |
-| `reaction_incertaine` | A previous reaction is uncertain. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`; a key limited to spaces or accounts cannot, so it asks the owner |
+| `reaction_uncertain` | A previous reaction is uncertain. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`; a key limited to spaces or accounts cannot, so it asks the owner |
 | `recipient_forbidden` | A recipient is on the blacklist. | remove the recipient |
 | `recipient_missing` | The mail has no primary recipient. | add `--to` |
 | `recipients_mismatch` | The draft re-read before sending does not have the declared recipients: nothing was sent. | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `same_person` | A person cannot be merged into itself. | — |
 | `send_report_required` | This automatic send must be reported to the owner right after it: `--no-bridge` is refused. | send again without `--no-bridge`; the owner changes the supervision of the mandate, not the agent |
-| `sans_pont` | This feature needs a control bridge (`[notification] mode = bridge`). | — |
+| `without_bridge` | This feature needs a control bridge (`[notification] mode = bridge`). | — |
 | `schema_not_covered` | The merge does not cover every column referring to a person (Visum update needed). | — |
 | `send_already_reserved` | A send is already reserved for this proposal. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`; a key limited to spaces or accounts cannot, so it asks the owner |
 | `send_uncertain` | A previous send is uncertain: it may have left. | check at the source, then settle it: `visum delivery uncertain`, `visum delivery resolve`; a key limited to spaces or accounts cannot, so it asks the owner |
@@ -184,7 +184,7 @@ Every failed command carries an error code. With `--json`, the envelope is:
 | `message_claimed` | Another caller holds the claim on this message. | leave the message to its holder, or wait until the expiry `reason` gives; the owner releases any claim from the console: `visum message claim N --release` |
 | `already_exists` | An object with this name already exists. | reuse it, or pick another name |
 | `conversation_not_reread` | An automatic send was refused: the conversation could not be read again at its source first. | retry later, or propose the message to the owner (`visum propose`) |
-| `discussion_a_bouge` | The conversation moved since the pre-flight: new messages from others arrived. | read the new messages in `reason`, adapt the text, then `visum preflight confirm PF-N` again |
+| `conversation_moved` | The conversation moved since the pre-flight: new messages from others arrived. | read the new messages in `reason`, adapt the text, then `visum preflight confirm PF-N` again |
 | `owner_wrote` | The owner wrote in the conversation since the pre-flight was opened, or, for an automatic send, after the message being answered. | read the messages in `reason`: the owner may have answered already; if a message is still needed, propose it (`visum propose`) when sending would be automatic, otherwise open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `preflight_expired` | The pre-flight expired (20 minutes). | open a new pre-flight: `visum preflight open`, then `visum preflight confirm PF-N` |
 | `state_conflict` | The object is not in the state this action needs (already closed, decided, removed…). | re-read the object (`show` verb), then choose the action its state allows |

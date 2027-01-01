@@ -23,7 +23,7 @@ const (
 	CodeUnsupportedChannel        = "unsupported_channel"
 	CodeContentBlocked            = "content_blocked"
 	CodeQualificationRequired     = "qualification_required"
-	CodeReactionWithoutSourceID   = "message_sans_id_graph"
-	CodeReactionUncertain         = "reaction_incertaine"
+	CodeReactionWithoutSourceID   = "message_without_remote_id"
+	CodeReactionUncertain         = "reaction_uncertain"
 	CodePersonSealed              = "person_sealed"
 )

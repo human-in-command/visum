@@ -63,7 +63,7 @@ Every outbound write — message, reaction, email, or calendar change — must p
 3. **Execute + Live Re-Check** — Before touching any external API, Visum verifies:
    - Byte-for-byte **SHA-256 match** (any silent edit after approval is refused, exit `3`),
    - The **owner's approval** (`--approval`): declarative by default (`[approval] verify = none`), or verified in code against a real message written by the owner (`[approval] verify = notes | bridge`),
-   - **Live thread check** (`discussion_a_bouge`, exit `6`: refuses if someone replied while the agent was drafting),
+   - **Live thread check** (`conversation_moved`, exit `6`: refuses if someone replied while the agent was drafting),
    - **Live group membership check** (refuses if an unexpected participant joined the chat),
    - **Emergency kill switch** (`visum auto suspend` immediately halts all automated sends).
 

@@ -411,7 +411,7 @@ func (r *preflightOpenRun) resolveAgendaAndCheckNative(ctx context.Context) (int
 		r.channelRef = strconv.FormatInt(r.channel.ID, 10)
 	}
 	r.defaultTopic = r.v.text("sujet") == "" //nolint:misspell // internal dest name
-	r.agendaDefaultTopic = "agenda : " + outcome.prepared.Operation
+	r.agendaDefaultTopic = core.AgendaDefaultTopic(outcome.prepared.Operation)
 	r.agendaDefaultRecip = outcome.prepared.DefaultRecipients
 	prep := outcome.prepared
 	r.agendaPrep = &prep

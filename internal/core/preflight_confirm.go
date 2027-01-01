@@ -200,7 +200,7 @@ func ConfirmAgenda(c AgendaConfirmation, tr *Translator) (BoundText, error) {
 func CancelConflict(reference, state string, tr *Translator) error {
 	return &AppError{Code: "etat_conflit", //nolint:misspell // internal error code shared with Python
 		Reason: tr.T("msg.services_preflight.nothing_to_cancel",
-			StringParam("ref", reference), StringParam("etat", state))}
+			StringParam("ref", reference), StringParam("etat", tr.Value(state)))}
 }
 
 func ConfirmedNext(reference string, tr *Translator) string {

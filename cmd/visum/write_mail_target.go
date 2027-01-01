@@ -60,7 +60,7 @@ func resolveMailCreateTarget(ctx context.Context, native nativeRead, v *leafValu
 		if err := requireRoutedAccount(ctx, native, accCfg); err != nil {
 			return mailOpenPlan{}, err
 		}
-		if accountID, err = native.db.AccountIDBySlug(ctx, accCfg.Slug); err != nil {
+		if accountID, err = channelAccountID(ctx, native, accCfg.Slug, isTrial); err != nil {
 			return mailOpenPlan{}, err
 		}
 	}
@@ -71,6 +71,16 @@ func resolveMailCreateTarget(ctx context.Context, native nativeRead, v *leafValu
 	return mailOpenPlan{
 		operation: core.MailCreate, provider: prov, accountCfg: accCfg, spaces: spaces, native: true, channel: channel,
 	}, nil
+}
+
+func channelAccountID(ctx context.Context, native nativeRead, slug string, trial bool) (*int64, error) {
+	if trial {
+		reach, err := trialReachAccount(ctx, native, "")
+		if err != nil || reach == nil {
+			return nil, err
+		}
+	}
+	return native.db.AccountIDBySlug(ctx, slug)
 }
 
 func resolveMailChannelTarget(ctx context.Context, native nativeRead, mailOp string, isTrial bool,

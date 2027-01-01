@@ -236,7 +236,7 @@ func (r *sendRun) checkSealedTarget() error {
 	tr := r.native.rt.tr
 	if r.sealed.ConfirmedText == "" {
 		return core.NewRefusals(core.Refusal{Code: core.CodePreflightNotConfirmed, Rule: tr.T("regle.preflight"),
-			Reason: tr.T("preflight.non_confirme", core.StringParam("etat", r.sealed.State))})
+			Reason: tr.T("preflight.non_confirme", core.StringParam("etat", tr.Value(r.sealed.State)))})
 	}
 	action := r.sealed.Action
 	if action == core.PreflightActionMessage || (action == core.PreflightActionMail && r.sealed.MailOperation == "") {

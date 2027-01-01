@@ -220,7 +220,7 @@ func QualifyPerson(card PersonCard, ctx QualificationContext, tr *Translator) *P
 		missing = append(missing, field)
 		*into = value
 		if value != "" {
-			deduced = append(deduced, field+"="+value)
+			deduced = append(deduced, deducedWords(field, value, tr))
 		}
 	}
 	if !roleKnown(card) {
@@ -243,10 +243,24 @@ func QualifyPerson(card PersonCard, ctx QualificationContext, tr *Translator) *P
 		commands = append(commands, trustCommand(slug, kept.Trust, tr))
 	}
 	if containsString(missing, QualificationFieldRole) {
-		commands = append(commands, factCommand(slug, kept.Role, tr))
+		role := kept.Role
+		if tr.Language() == LangEnglish {
+			role = PublicQualificationWord(role)
+		}
+		commands = append(commands, factCommand(slug, role, tr))
 	}
 	return &PersonToQualify{Slug: slug, PersonID: cloneInt64Ptr(card.ID), Name: name, Identifier: identifier,
 		MissingFields: missing, Suggestion: kept, Questions: []string{question}, NextCommands: commands}
+}
+
+func deducedWords(field, value string, tr *Translator) string {
+	if tr.Language() != LangEnglish {
+		return field + "=" + value
+	}
+	if value == toneFormal || value == toneInformal || value == linkFamily {
+		value = PublicQualificationWord(value)
+	}
+	return PublicQualificationWord(field) + "=" + tr.Name(CategoryValues, value)
 }
 
 func trustCommand(slug, level string, tr *Translator) string {

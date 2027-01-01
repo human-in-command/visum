@@ -49,7 +49,7 @@ Every outbound write (chat message, reaction, email draft/send, calendar change)
 2. **`preflight confirm PF-N`**: binds the exact outbound payload (text, subject, attachments) via **SHA-256** and records a **group-membership fingerprint** for group chats.
 3. **Execution (`send`, `react`, `mail …`, `agenda …`)**: requires `--preflight PF-N`. The pre-flight token is **single-use** (consumed inside the reservation transaction), valid for **20 minutes**, and refuses execution (exit code `3`; `6` for an expired pre-flight or a moved conversation, see [`docs/reference/ERRORS.md`](../docs/reference/ERRORS.md)) if:
    - the text, channel, recipients, or action differs from the confirmed hash;
-   - the conversation moved since confirmation (`discussion_a_bouge` live check);
+   - the conversation moved since confirmation (`conversation_moved` live check);
    - group chat membership changed since confirmation (`membre_inattendu`, `preflight_membres_differents`).
 
 ### 3. Owner Approval (`--approval`) & Mandates

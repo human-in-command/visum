@@ -485,6 +485,24 @@ jamais ignorée ; avec `--line`, elles s'écrivent dans la ligne.
 
 **Limite de `sender`** : Graph ne distingue pas l'auteur réel (tout message posté avec le jeton du titulaire est signé le nom du titulaire, agent compris). L'application ne reconnaît que ses propres envois (id Graph dans `send`), la marque « 🤖 Assistant » et, en présumé, les écritures non expliquées de `ecritures.log` (une ligne expliquée par un envoi tracé dont la référence est connue ne couvre que cet envoi et ne jette plus de doute sur les messages voisins du titulaire ; le doute demeure pour une ligne sans envoi tracé ou un envoi sans référence connue) ; un agent qui écrit sans trace ni marque reste vu comme `owner`.
 
+### Fichier de l'import de style
+
+Le fichier de `style import` est une liste JSON de propositions, écrite avec les noms et les mots que rend `style list --json`. Un ancien nom ou mot français est refusé, et le refus nomme le nouveau.
+
+- `person` (obligatoire) : un id, un slug ou un nom exact, ou `"*"` pour le style par défaut.
+- Périmètre, tout facultatif : `group`, `channel` ou `channel_type` (`conversation_mail`, `one_on_one_chat`, `group_chat`, `team_channel`, `notes`, `agenda`), `topic` (son slug).
+- `address_form` : `informal_address`, `formal_address`, `variable`, `unknown`.
+- `register` : `casual`, `cordial`, `neutral`, `formal`, `technical`, `unknown`.
+- `length` : `short`, `medium`, `detailed`, `variable`, `unknown`.
+- `emojis` : `never`, `rare`, `frequent`, `unknown`.
+- `trust` : `low`, `medium`, `high`.
+- Texte libre : `opening`, `closing`, `language`, `notes`, et `examples` (une liste de chaînes).
+
+```json
+[{"person": "sam-example", "channel_type": "one_on_one_chat", "address_form": "informal_address",
+  "length": "short", "emojis": "rare", "opening": "Salut Sam", "examples": ["Salut Sam, c'est fait."]}]
+```
+
 ### Mode socket (`visum serve`)
 
 Pour un agent qui tourne sous un autre utilisateur du système que celui qui possède la base et les jetons (#338, #679). Aucun port réseau : une socket de domaine Unix locale seulement.
@@ -714,16 +732,16 @@ bougé, envoi unique), pas contre un agent malveillant. Pour cela, activer `veri
     au même `wakeup show` ; un réveil lu, le suivant part dans un réveil neuf, signé aussitôt.
 - **La discussion a bougé** (indicatif) : `preflight confirm`, `send`, `mail create`, `mail reply`, `mail forward` et `react` (hors `--dry-run`) relisent le canal
   du pre-flight chez son compte, quel que soit le connecteur (`lire_chat`, `lire_conversation` pour un mail ; **lecture seule**, hors canaux pseudo) et contrôlent en base locale les nouveaux messages cross-canal (même `person_id`) ou sur le même sujet (`sujet_id`) arrivés après `preflight open`, que l'agent n'a pas déjà vus (`preflight.messages_vus`).
-  S'il y en a : refus **`discussion_a_bouge`** (code 6) qui porte leurs **textes entiers** (secrets masqués ; borne de sécurité de
+  S'il y en a : refus **`conversation_moved`** (code 6) qui porte leurs **textes entiers** (secrets masqués ; borne de sécurité de
   6 000 caractères par message, signalée), enregistrés comme montrés (`seen_messages`, `reread_at`, `to_reconfirm`) ; `preflight confirm`
   ne change alors rien d'autre (état et texte confirmés inchangés). Pour avancer : relancer `preflight confirm` (mêmes mots ou
   nouveaux) — la nouvelle empreinte remet le pre-flight `confirmed` à jour ; `send` / `mail …` / `react` refusent tant que le pre-flight
   n'a pas été reconfirmé APRÈS la lecture. C'est un indicatif : l'agent juge, rien d'autre n'est bloqué ; discussion
   impossible à relire = envoi automatique refusé (`conversation_not_reread`), envoi validé par le titulaire maintenu avec un
   avertissement ; jamais pour le chat de notes ni un agenda ; `--dry-run` relit, rapporte
-  (`discussion_a_bouge`) et n'exige ni n'écrit rien. Fonctions pures : `internal/core/preflight_*.go` (`messages_a_montrer`, `decision_bouge`), `internal/core/messages_activity.go` (`selectionner_activite`, `evaluer_fraicheur_collecte`).
+  (`conversation_moved`) et n'exige ni n'écrit rien. Fonctions pures : `internal/core/preflight_*.go` (`messages_a_montrer`, `decision_bouge`), `internal/core/messages_activity.go` (`selectionner_activite`, `evaluer_fraicheur_collecte`).
   En mode `auto`, une réponse ou une réaction est aussi refusée (`owner_wrote`) si le titulaire a écrit après le message visé.
-- **Contrôle cross-canal et même sujet (`cross_channel_activity`, `collection_freshness`)** : contrôle déterministe sur faits certains uniquement (`internal/core/messages_activity.go`, sans migration SQLite) câblé sur `preflight open`, `propose` et `controle_bouge` (`preflight confirm`, `send`, `mail create`, `mail reply`, `mail forward`, `react` — réponses, nouveaux chats et `mail-nouveau` compris). Correspondance stricte par `person_id` sur les autres canaux (messages écrits par ou adressés à la personne via `message_destinataire` ou chat 1-à-1) et par `sujet_id` sur tout canal hors notes/agenda (y compris avec d'autres participants) — jamais de recherche floue par nom d'affichage ou objet ressemblant. `preflight open` et `propose` remontent de façon concise (`cross_channel_activity` : id, canal, date, auteur, raisons, extrait, `visum message show ID`) les messages récents. Après `preflight open`, tout nouveau message correspondant en base locale déclenche `discussion_a_bouge` (code 6) exigeant une reconfirmation. Si la dernière passe de collecte terminée (`passe`) d'une source dépasse `[preflight] collection_freshness_min` (60 minutes par défaut), Visum avertit visiblement (`collection_freshness`, `visum collect`) et **ne bloque jamais** sur un seuil de fraîcheur de collecte.
+- **Contrôle cross-canal et même sujet (`cross_channel_activity`, `collection_freshness`)** : contrôle déterministe sur faits certains uniquement (`internal/core/messages_activity.go`, sans migration SQLite) câblé sur `preflight open`, `propose` et `controle_bouge` (`preflight confirm`, `send`, `mail create`, `mail reply`, `mail forward`, `react` — réponses, nouveaux chats et `mail-nouveau` compris). Correspondance stricte par `person_id` sur les autres canaux (messages écrits par ou adressés à la personne via `message_destinataire` ou chat 1-à-1) et par `sujet_id` sur tout canal hors notes/agenda (y compris avec d'autres participants) — jamais de recherche floue par nom d'affichage ou objet ressemblant. `preflight open` et `propose` remontent de façon concise (`cross_channel_activity` : id, canal, date, auteur, raisons, extrait, `visum message show ID`) les messages récents. Après `preflight open`, tout nouveau message correspondant en base locale déclenche `conversation_moved` (code 6) exigeant une reconfirmation. Si la dernière passe de collecte terminée (`passe`) d'une source dépasse `[preflight] collection_freshness_min` (60 minutes par défaut), Visum avertit visiblement (`collection_freshness`, `visum collect`) et **ne bloque jamais** sur un seuil de fraîcheur de collecte.
 - **Texte lu dans un fichier (`--file`)** : mêmes règles de chemin qu'une pièce jointe (dossiers bloqués, liens, noms de secret) :
   `attachment_forbidden`.
 - **Membres confirmés au pre-flight** : répondre dans un **chat de groupe existant** (chat de réunion,
@@ -1544,7 +1562,7 @@ retient, un bloc posé en attendant l'invitation officielle se relie à elle (si
   `never`). `agenda modify` et `agenda delete` portent sur les blocs de l'assistant **et** sur tout événement organisé par le titulaire (sur tous
   les connecteurs d'agenda qui le gèrent, Microsoft 365 et Google Calendar), avec pre-flight confirmé et accord du titulaire enregistré par `preflight approve` (vérifié quand
   `[approval] verify` est actif) ; le sujet d'un événement hors bloc n'est pas marqué `[Bloc assistant]`. Une réunion organisée par autrui se
-  décline (`agenda reply --answer decline`), elle ne se modifie ni ne se supprime (`agenda_pas_un_bloc`). Supprimer un événement avec des
+  décline (`agenda reply --answer decline`), elle ne se modifie ni ne se supprime (`agenda_not_a_block`). Supprimer un événement avec des
   participants annule la réunion pour eux (et la modifier les prévient) : le pre-flight le signale en alerte avant l'accord. **Engagement
   calculé par le code** (la déclaration ne peut pas être plus basse) : accepter, répondre « provisoire », créer un bloc, déplacer un événement =
   `yes` (refusé sans mandat portant `commitment`) ; décliner, supprimer un bloc ou un événement, ne pas répondre = `no`, sauf décliner alors que la décision dite

@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"strconv"
 	"strings"
 )
@@ -21,6 +22,33 @@ var StoredScheduleFields = map[string]string{"debut": "start", "fin": "end", "mo
 var linkObjectNames = map[string]string{
 	"envoi": "send", "evenement": "event", "journal": "log", "note": "note", "preflight": "preflight", //nolint:misspell // stored table names, shared with Python
 	"proposition": "proposal", "rule": "rule", "style_titulaire": "style", //nolint:misspell // stored table names, shared with Python
+}
+
+func AgendaDefaultTopic(operation string) string {
+	return "calendar: " + cmp.Or(agendaTopicOperations[operation], operation)
+}
+
+func PublicTopicText(text string) string {
+	if operation, found := strings.CutPrefix(text, "agenda : "); found && agendaTopicOperations[operation] != "" {
+		return AgendaDefaultTopic(operation)
+	}
+	return text
+}
+
+var agendaTopicOperations = map[string]string{
+	CalendarReply: "reply", CalendarCreate: "create", CalendarModify: "modify", CalendarDelete: "delete", CalendarMeeting: "meeting",
+}
+
+var qualificationWords = map[string]string{
+	QualificationFieldTrust: "trust", QualificationFieldTone: "tone", QualificationFieldRole: "role_link",
+	toneFormal: "formal_address", toneInformal: "informal_address", linkFamily: "family",
+}
+
+func PublicQualificationWord(word string) string {
+	if public, ok := qualificationWords[word]; ok {
+		return public
+	}
+	return word
 }
 
 func PublicAttendeeLabels(labels []string) []string {

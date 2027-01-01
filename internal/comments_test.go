@@ -38,7 +38,7 @@ var commentCeilings = map[string]int{
 	"internal/connectors/smsgateway":               25,
 	"internal/connectors/whatsapp":                 21,
 	"internal/connectors/wire":                     32,
-	"internal/core":                                1844,
+	"internal/core":                                1842,
 	"internal/ipc":                                 31,
 	"internal/mcp":                                 19,
 	"internal/onnx":                                20,
