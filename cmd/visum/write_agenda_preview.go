@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors/caldav"
+	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/connectors/gmail"
 	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
@@ -140,6 +141,8 @@ func (c *agendaWriteCall) buildPreview() (core.CalendarRequestPreview, int, bool
 	var preview core.CalendarRequestPreview
 	var err error
 	switch {
+	case c.trial && c.provider == demo.Name:
+		preview = core.CalendarRequestPreview{Method: "SIMULATED", Path: demo.Name}
 	case c.trial:
 		err = trialNoCalendar(tr)
 	case c.provider == m365.Name:

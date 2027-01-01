@@ -400,7 +400,7 @@ func (r *preflightOpenRun) resolveAgendaAndCheckNative(ctx context.Context) (int
 	if done {
 		return code, true
 	}
-	outcome, err := executeAgendaOpen(ctx, r.native, plan)
+	outcome, err := executeAgendaOpen(ctx, r.native, r.v, plan)
 	if err != nil {
 		return r.fail(err), true
 	}

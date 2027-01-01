@@ -6,6 +6,7 @@ import (
 	"context"
 	"unicode/utf8"
 
+	"github.com/human-in-command/visum/internal/connectors/demo"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -51,6 +52,12 @@ func (c *agendaWriteCall) deliver(ctx context.Context, flow core.CalendarWriteFl
 
 // Opened before anything is reserved.
 func (c *agendaWriteCall) openCalendarWriter() (calendarWriter, int, bool) {
+	if c.trial && c.provider == demo.Name {
+		return struct {
+			*demo.Connector
+			demo.Writes
+		}{&demo.Connector{}, demo.NewWrites(c.native.rt.tr)}, 0, false
+	}
 	conn, err := openNamedConnector(c.native, c.provider, c.accountCfg)
 	if err != nil {
 		return nil, c.fail(err), true
@@ -158,12 +165,17 @@ func (c *agendaWriteCall) completeCalendarWrite(ctx context.Context, d *agendaDe
 	receipt core.CalendarReceipt) int {
 	tr := c.native.rt.tr
 	done := core.CalendarDone{Operation: c.op, SendID: d.sendID, Status: receipt.Status, Approval: d.shown,
-		Journal: c.journal(core.CalendarJournalKind(c.op), d.approval), MeetingLink: receipt.MeetingLink}
-	if c.op == core.CalendarCreate || c.op == core.CalendarMeeting {
+		Journal:     c.journal(demoJournalKind(c.provider, core.CalendarJournalKind(c.op)), d.approval),
+		MeetingLink: receipt.MeetingLink}
+	simulated := ""
+	if c.trial && demo.IsSimulated(receipt.EventRef) {
+		simulated = receipt.EventRef
+	} else if c.op == core.CalendarCreate || c.op == core.CalendarMeeting {
 		done.CreatedRef = receipt.EventRef
 	}
 	owed, err := c.native.db.CompleteAgendaSend(ctx, store.AgendaCompletion{SendID: d.sendID,
 		PreflightID: d.flow.Preflight.ID, Operation: c.op, EventID: c.eventID(), CreatedRef: done.CreatedRef,
+		Simulated: simulated,
 		TargetRef: c.write.EventRef, Status: receipt.Status, Answer: c.answer, Fields: c.fields,
 		ApprovalID: c.approvalID, By: cmp.Or(c.v.globals.actor, "assistant"), Now: nowISO(c.native), Translator: tr})
 	if err != nil {
@@ -172,13 +184,19 @@ func (c *agendaWriteCall) completeCalendarWrite(ctx context.Context, d *agendaDe
 	if done.Deferred = owed; owed != nil {
 		c.warnings = append(c.warnings, owed.Reminder)
 	}
-	switch c.op {
-	case core.CalendarMeeting:
+	switch {
+	case simulated != "":
+	case c.op == core.CalendarMeeting:
 		done.Next = c.storeMeeting(ctx, receipt.Event)
-	case core.CalendarCreate:
+	case c.op == core.CalendarCreate:
 		done.Next = tr.M("msg.services_agenda.block_next")
 	}
 	core.AddCalendarDone(&d.summary, done)
+	if simulated != "" {
+		d.summary.Set("suite", core.StringValue(tr.T("msg.demo.calendar_unchanged")))
+		d.summary.Set(simulatedKey, core.BoolValue(true))
+		d.summary.Set(simulationNoteMark, core.NullValue())
+	}
 	return succeed(c.native, c.internal, core.ObjectValue(d.summary), c.warnings, c.wantJSON, c.stdout, c.stderr)
 }
 

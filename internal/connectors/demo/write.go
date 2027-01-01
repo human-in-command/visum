@@ -21,6 +21,8 @@ var _ core.ConnectorWrite = Writes{}
 
 var _ core.ConnectorReactions = Writes{}
 
+var _ core.ConnectorCalendarWrite = Writes{}
+
 func NewWrites(tr *core.Translator) Writes { return Writes{tr: tr} }
 
 // Built from the pre-flight it consumed (single use: one reference per write).
@@ -53,6 +55,15 @@ func (w Writes) React(_ context.Context, authorization core.WriteAuthorization,
 		return core.WriteReceipt{}, err
 	}
 	return core.WriteReceipt{MessageRef: SimulatedRef(authorization, reaction.ChatRef)}, nil
+}
+
+func (w Writes) WriteCalendar(_ context.Context, authorization core.WriteAuthorization,
+	write core.CalendarWrite) (core.CalendarReceipt, error) {
+	target := core.WriteCalendarRef(write.EventRef)
+	if err := authorization.Permit(core.PreflightActionAgenda, target, w.tr); err != nil {
+		return core.CalendarReceipt{}, err
+	}
+	return core.CalendarReceipt{EventRef: SimulatedRef(authorization, target)}, nil
 }
 
 var _ core.ConnectorMailWrite = Writes{}

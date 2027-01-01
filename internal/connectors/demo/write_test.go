@@ -156,3 +156,18 @@ func TestDemoMarkNeedsItsAuthorization(t *testing.T) {
 		t.Errorf("refused: %v", err)
 	}
 }
+
+func TestCalendarWriteIsRecordedAsSimulated(t *testing.T) {
+	writes := demo.NewWrites(translator(t))
+	block := core.CalendarWrite{Operation: core.CalendarCreate}
+	receipt, err := writes.WriteCalendar(context.Background(),
+		authorized(t)(core.PreflightActionAgenda, core.WriteCalendarRef("")), block)
+	if err != nil || !demo.IsSimulated(receipt.EventRef) || receipt.Status != 0 || receipt.Event != nil {
+		t.Errorf("want a simulated reference only, got %+v, %v", receipt, err)
+	}
+	_, err = writes.WriteCalendar(context.Background(), core.WriteAuthorization{}, block)
+	var refused *core.RefusalsError
+	if !errors.As(err, &refused) || refused.Exit() != 3 {
+		t.Errorf("want a guardrail refusal (exit 3), got %v", err)
+	}
+}

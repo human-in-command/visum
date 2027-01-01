@@ -9,7 +9,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/human-in-command/visum/internal/connectors/caldav"
 	"github.com/human-in-command/visum/internal/connectors/demo"
+	"github.com/human-in-command/visum/internal/connectors/gmail"
+	"github.com/human-in-command/visum/internal/connectors/m365"
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
@@ -386,13 +389,31 @@ func routeAgendaFromEvent(ctx context.Context, native nativeRead, accounts []cor
 	return false, nil
 }
 
-func executeAgendaOpen(ctx context.Context, native nativeRead, plan agendaOpenPlan) (agendaOpenOutcome, error) {
+func refuseUnwritableCalendar(ctx context.Context, native nativeRead, v *leafValues,
+	event *core.AgendaEvent) error {
+	trial, err := trialDatabase(ctx, native)
+	if err != nil || trial {
+		return err
+	}
+	write := &agendaWriteCall{agendaCall: agendaCall{native: native, v: v}, event: event}
+	system, _, err := write.routeProvider(ctx)
+	if err == nil && system != m365.Name && system != gmail.Name && system != caldav.Name {
+		return core.CalendarCapabilityMissing(system, "requete_agenda", native.rt.tr) //nolint:misspell // catalogue key
+	}
+	return nil
+}
+
+func executeAgendaOpen(ctx context.Context, native nativeRead, v *leafValues,
+	plan agendaOpenPlan) (agendaOpenOutcome, error) {
 	if err := refuseSealedCalendar(ctx, native, plan.operation, plan.event, plan.invitees); err != nil {
 		return agendaOpenOutcome{}, err
 	}
 	tr := native.rt.tr
 	now := nowISO(native)
 	if err := requireRoutedAccount(ctx, native, plan.accountCfg); err != nil {
+		return agendaOpenOutcome{}, err
+	}
+	if err := refuseUnwritableCalendar(ctx, native, v, plan.event); err != nil {
 		return agendaOpenOutcome{}, err
 	}
 	data, err := native.db.AgendaAnalysisData(ctx, plan.event, plan.invitees, plan.inviteeDetails, now, native.rt.loc, tr)

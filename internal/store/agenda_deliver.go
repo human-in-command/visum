@@ -5,6 +5,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
@@ -78,6 +79,7 @@ type AgendaCompletion struct {
 	Operation   string
 	EventID     *int64
 	CreatedRef  string
+	Simulated   string
 	TargetRef   string
 	Status      int
 	Answer      string
@@ -97,15 +99,17 @@ func (d *DB) CompleteAgendaSend(ctx context.Context, in AgendaCompletion) (*core
 			status = 200
 		}
 		var created any
-		if in.CreatedRef != "" {
-			created = in.CreatedRef
+		if ref := cmp.Or(in.Simulated, in.CreatedRef); ref != "" {
+			created = ref
 		}
 		if err := updateReservedSend(ctx, c, in.SendID, "UPDATE main.envoi SET http=?, le=?, ref_message=? WHERE id=?",
 			status, in.Now, created, in.SendID); err != nil {
 			return err
 		}
-		if err := d.followCalendarWriteOnConn(ctx, c, in); err != nil {
-			return err
+		if in.Simulated == "" {
+			if err := d.followCalendarWriteOnConn(ctx, c, in); err != nil {
+				return err
+			}
 		}
 		var err error
 		owed, err = attachSendQualificationsOnConn(ctx, c, in.PreflightID, in.SendID, in.Now, in.Translator)
