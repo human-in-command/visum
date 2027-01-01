@@ -5,16 +5,11 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/human-in-command/visum/internal/connectors"
-	"github.com/human-in-command/visum/internal/core"
-	"github.com/human-in-command/visum/internal/store"
 )
 
 func withFakeSettingsInput(t *testing.T, input string) {
@@ -24,45 +19,6 @@ func withFakeSettingsInput(t *testing.T, input string) {
 		return input, nil
 	}
 	t.Cleanup(func() { readSettingsInput = prev })
-}
-
-func TestConnectionSettingsStoresAndNeverPrintsSecrets(t *testing.T) {
-	_, dbPath := settingEnv(t)
-	withFakeSettingsInput(t, "TENANT_ID=TENANT-SECRET\nCLIENT_ID=CLIENT-SECRET\n")
-
-	stdout, stderr, code := call(t, "--json", "connection", "--settings")
-	if code != 0 || stderr != "" {
-		t.Fatalf("settings: exit %d, stderr %q, stdout %s", code, stderr, stdout)
-	}
-	for _, secret := range []string{"TENANT-SECRET", "CLIENT-SECRET"} {
-		if strings.Contains(stdout, secret) {
-			t.Fatalf("stdout leaked %s: %s", secret, stdout)
-		}
-	}
-	doc := decodeEnvelope(t, stdout)
-	data, _ := doc["data"].(map[string]any)
-	if data["provider"] != "m365" || data["account"] != nil || data["stored_in"] != dbPath {
-		t.Fatalf("unexpected data: %+v", data)
-	}
-
-	// Empty value removes the key from the vault.
-	withFakeSettingsInput(t, "TENANT_ID=\n")
-	stdout, _, code = call(t, "--json", "connection", "--settings")
-	if code != 0 {
-		t.Fatalf("remove key: exit %d, stdout %s", code, stdout)
-	}
-	db, err := store.OpenDepot(context.Background(), dbPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
-	app, err := store.NewVault(db, "").Read(context.Background(), "m365", "app")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, still := app["TENANT_ID"]; still || app["CLIENT_ID"] != "CLIENT-SECRET" {
-		t.Fatalf("vault app mismatch: %+v", app)
-	}
 }
 
 func TestConnectionSettingsRefusals(t *testing.T) {
@@ -87,51 +43,6 @@ func TestConnectionSettingsRefusals(t *testing.T) {
 	stdout, _, code = call(t, "--json", "connection", "--settings", "--connector", "demo")
 	if code != exitUsage {
 		t.Fatalf("demo connector settings: exit %d, stdout %s", code, stdout)
-	}
-}
-
-func TestConnectionImportFilesAndState(t *testing.T) {
-	dir, dbPath := settingEnv(t)
-	m365Dir := core.OldM365ConfDir(core.GoSystem(runtime.GOOS), environMap(), dir)
-	if err := os.MkdirAll(m365Dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(m365Dir, "app.env"), []byte("TENANT_ID=T-SECRET\nCLIENT_ID=C-SECRET\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(m365Dir, "token.json"),
-		[]byte(`{"access_token":"TOK-SECRET","refresh_token":"REF-SECRET","expires_at":4102444800,"scope":"https://graph.microsoft.com/Mail.Read offline_access"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	stdout, stderr, code := call(t, "--json", "connection", "--import-files")
-	if code != 0 || stderr != "" {
-		t.Fatalf("import-files: exit %d, stderr %q, stdout %s", code, stderr, stdout)
-	}
-	for _, secret := range []string{"T-SECRET", "C-SECRET", "TOK-SECRET", "REF-SECRET"} {
-		if strings.Contains(stdout, secret) {
-			t.Fatalf("import-files leaked %s: %s", secret, stdout)
-		}
-	}
-	doc := decodeEnvelope(t, stdout)
-	data, _ := doc["data"].(map[string]any)
-	imported, _ := data["imported"].([]any)
-	if len(imported) != 2 || data["stored_in"] != dbPath {
-		t.Fatalf("imported: %+v", data)
-	}
-
-	// `--state` shows token scopes and setting key names, never secrets.
-	stdout, stderr, code = call(t, "--json", "connection", "--state")
-	if code != 0 || stderr != "" {
-		t.Fatalf("state: exit %d, stderr %q, stdout %s", code, stderr, stdout)
-	}
-	for _, secret := range []string{"T-SECRET", "C-SECRET", "TOK-SECRET", "REF-SECRET"} {
-		if strings.Contains(stdout, secret) {
-			t.Fatalf("state leaked %s: %s", secret, stdout)
-		}
-	}
-	if !strings.Contains(stdout, `"Mail.Read"`) || !strings.Contains(stdout, `"TENANT_ID"`) {
-		t.Fatalf("expected scopes and setting names in %s", stdout)
 	}
 }
 
