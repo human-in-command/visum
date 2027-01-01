@@ -400,18 +400,36 @@ func caseProfileValue(profile store.CaseProfile) core.Value {
 		)
 	}
 	obj.Set("messages", core.ListValue(messages))
-	notes := make([]core.Value, len(profile.Notes))
-	for i, note := range profile.Notes {
-		notes[i] = objectOf(
+	obj.Set("notes", caseNotesValue(profile.Notes, false))
+	return core.ObjectValue(obj)
+}
+
+func caseNotesValue(lines []store.CaseNoteLine, withObject bool) core.Value {
+	notes := make([]core.Value, len(lines))
+	for i, note := range lines {
+		fields := []core.Field{}
+		if withObject {
+			fields = append(fields, fld("objet_table", core.StringValue(note.Object))) //nolint:misspell // internal key, translated at the boundary
+		}
+		notes[i] = objectOf(append(fields,
 			fld("texte", core.StringValue(note.Text)),    //nolint:misspell // internal key, translated at the boundary
 			fld("auteur", core.StringValue(note.Author)), //nolint:misspell // internal key, translated at the boundary
 			fld("source", nullableTextValue(note.Source)),
 			fld("parole", nullableTextValue(note.Approval)), //nolint:misspell // internal key, translated at the boundary
 			fld("du", nullableTextValue(note.From)),         //nolint:misspell // internal key, translated at the boundary
-		)
+		)...)
 	}
-	obj.Set("notes", core.ListValue(notes))
-	return core.ObjectValue(obj)
+	return core.ListValue(notes)
+}
+
+func setMessageNotes(obj *core.OrderedObject, notes store.MessageNotes) {
+	if len(notes.Lines) == 0 {
+		return
+	}
+	obj.Set("notes", caseNotesValue(notes.Lines, true))
+	if notes.More != nil {
+		obj.Set("autres_notes", core.StringValue(*notes.More)) //nolint:misspell // internal key, translated at the boundary
+	}
 }
 
 func groupAddLeaf() verbDecl {

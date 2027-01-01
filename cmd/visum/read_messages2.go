@@ -58,7 +58,8 @@ func messageModeValue(mode *core.SendMode) core.Value {
 }
 
 // frais is the `--fresh` reread, nil when the caller read none.
-func messageShowValue(result store.MessageShowResult, frais *core.Value, native nativeRead) core.Value {
+func messageShowValue(result store.MessageShowResult, notes store.MessageNotes, frais *core.Value,
+	native nativeRead) core.Value {
 	obj := messageSummaryObject(result.MessageSummaryLine, true)
 	obj.Set("edited_at", nullableTextValue(result.EditedLocal))
 	if result.FollowRule != nil {
@@ -125,6 +126,7 @@ func messageShowValue(result store.MessageShowResult, frais *core.Value, native 
 	}
 	obj.Set("reactions", core.ListValue(reactions))
 	obj.Set("discussion", recentConversationValue(result.RecentConversation, native)) //nolint:misspell // internal key, translated at the boundary
+	setMessageNotes(&obj, notes)
 	if frais != nil {
 		obj.Set("frais", frais.Clone()) //nolint:misspell // internal key, translated at the boundary
 	}
@@ -236,7 +238,7 @@ func afficheAuthor(item store.RecentMessageLine, native nativeRead) string {
 	return *item.Author
 }
 
-func contextMessageValue(result store.ContextMessageResult, native nativeRead) core.Value {
+func contextMessageValue(result store.ContextMessageResult, notes store.MessageNotes, native nativeRead) core.Value {
 	obj := core.NewOrderedObject()
 	message := messageSummaryObject(result.Message.MessageSummaryLine, false)
 	if result.Message.SourceRead != nil {
@@ -253,6 +255,7 @@ func contextMessageValue(result store.ContextMessageResult, native nativeRead) c
 		message.Set("pieces_non_listees", core.StringValue(native.rt.tr.T("msg.services_memoire.attachments_not_listed", //nolint:misspell // internal key and message key
 			core.IntParam("id", result.Message.ID))))
 	}
+	setMessageNotes(&message, notes)
 	obj.Set("message", core.ObjectValue(message))
 	if len(result.RecentConversation) > 0 {
 		obj.Set("discussion_recente", recentConversationValue(result.RecentConversation, native)) //nolint:misspell // internal key, translated at the boundary

@@ -30,7 +30,8 @@ func wakeupShownMessageValue(m store.WakeupShownMessage, native nativeRead) core
 		before[i] = previousMessageValue(prev, native)
 	}
 	obj.Set("avant", core.ListValue(before)) //nolint:misspell // internal key, translated at the boundary
-	obj.Set("liens", objectOf(               //nolint:misspell // internal key, translated at the boundary
+	setMessageNotes(&obj, m.Notes)
+	obj.Set("liens", objectOf( //nolint:misspell // internal key, translated at the boundary
 		fld("source_message", nullableTextValue(m.Row.RefMessage)),
 		fld("source_conversation", nullableTextValue(m.Row.RefConversation)),
 	))

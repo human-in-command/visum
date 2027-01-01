@@ -39,6 +39,15 @@ func briefFormVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	if len(lastMessages) > 0 {
 		fields = append(fields, fld("derniers_messages", core.ListValue(lastMessages))) //nolint:misspell // internal key, translated at the boundary
 	}
+	if form.message != nil {
+		notes, err := native.db.MessageNotes(ctx, store.BriefRowInt(form.message, "id"), native.rt.loc, native.rt.tr)
+		if err != nil {
+			return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+		}
+		shown := core.NewOrderedObject(fields...)
+		setMessageNotes(&shown, notes)
+		fields = shown.Fields()
+	}
 	if form.message != nil && !slices.Contains(form.moments, "meeting") {
 		// A meeting rule that holds but was not shown is said; a failed read says nothing, on purpose.
 		if held, herr := native.db.BriefMeetingRuleHeld(ctx, form.sit, form.opts, block.Trace); herr == nil && held {

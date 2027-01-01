@@ -15,7 +15,7 @@ func TestMessageShowMailFields(t *testing.T) {
 	}
 	native := nativeRead{rt: runtimeConfig{tr: tr}}
 	shown := func(mail *core.SourceMailFacts) string {
-		text, err := core.EncodeJSON(messageShowValue(store.MessageShowResult{Mail: mail}, nil, native), false)
+		text, err := core.EncodeJSON(messageShowValue(store.MessageShowResult{Mail: mail}, store.MessageNotes{}, nil, native), false)
 		if err != nil {
 			t.Fatal(err)
 		}

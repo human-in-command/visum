@@ -148,6 +148,10 @@ func messageShowVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	if err != nil {
 		return messageFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
+	notes, err := native.db.MessageNotes(ctx, id, native.rt.loc, native.rt.tr)
+	if err != nil {
+		return messageFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
 	var frais *core.Value
 	var warnings []string
 	if v.flag("frais") { //nolint:misspell // internal dest name
@@ -176,7 +180,7 @@ func messageShowVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	if hidden {
 		warnings = []string{native.rt.tr.T("msg.sealed.participant_not_shown")}
 	}
-	return succeed(native, internal, messageShowValue(result, frais, native), warnings, wantJSON, stdout, stderr)
+	return succeed(native, internal, messageShowValue(result, notes, frais, native), warnings, wantJSON, stdout, stderr)
 }
 
 func messageSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {
@@ -248,7 +252,11 @@ func contextMessageVerb(native nativeRead, v *leafValues, internal string, wantJ
 	if err != nil {
 		return messageFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
-	return succeed(native, internal, contextMessageValue(result, native), nil, wantJSON, stdout, stderr)
+	notes, err := native.db.MessageNotes(context.Background(), id, native.rt.loc, native.rt.tr)
+	if err != nil {
+		return messageFailure(native, internal, err, wantJSON, stdout, stderr)
+	}
+	return succeed(native, internal, contextMessageValue(result, notes, native), nil, wantJSON, stdout, stderr)
 }
 
 func contextPersonVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {

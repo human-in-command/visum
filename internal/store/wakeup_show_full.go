@@ -63,6 +63,11 @@ func (d *DB) WakeupShowFull(ctx context.Context, in WakeupShowInput) (WakeupShow
 	out := WakeupShowResult{Wakeup: data.Wakeup, Context: wakeCtx,
 		FirstCall: data.Wakeup.AcknowledgedAt == nil && data.Wakeup.ForCaller,
 		Messages:  shapeWakeupMessages(data, summaries, wakeCtx.MergeHints, tr)}
+	for i := range out.Messages {
+		if out.Messages[i].Notes, err = d.MessageNotes(ctx, out.Messages[i].Row.ID, in.Location, tr); err != nil {
+			return WakeupShowResult{}, err
+		}
+	}
 	rendered := make([]int64, len(data.Messages))
 	for i, m := range data.Messages {
 		rendered[i] = m.ID

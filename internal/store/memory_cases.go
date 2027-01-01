@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/human-in-command/visum/internal/core"
 )
 
 type CaseSummaryLine struct {
@@ -117,6 +119,7 @@ type CaseMessageLine struct {
 }
 
 type CaseNoteLine struct {
+	Object   string  `json:"-"`
 	Text     string  `json:"text"`
 	Author   string  `json:"author"`
 	Source   *string `json:"source"`
@@ -263,21 +266,53 @@ func readCaseMessages(ctx context.Context, c *sql.Conn, caseID int64, loc *time.
 }
 
 func readCaseNotes(ctx context.Context, c *sql.Conn, caseID int64, loc *time.Location, profile *CaseProfile) error {
-	noteRows, err := rowMap(ctx, c, "SELECT * FROM note WHERE objet_table='dossier' AND objet_id=? AND valide_au IS NULL AND "+
-		unsealedNoteCondition("note")+" ORDER BY id", caseID)
+	notes, err := readNoteLines(ctx, c, "objet_table='dossier' AND objet_id=?", "ORDER BY id", loc, caseID)
+	profile.Notes = append(profile.Notes, notes...)
+	return err
+}
+
+func readNoteLines(ctx context.Context, c *sql.Conn, objects, order string, loc *time.Location,
+	args ...any) ([]CaseNoteLine, error) {
+	noteRows, err := rowMap(ctx, c, "SELECT * FROM note WHERE ("+objects+") AND valide_au IS NULL AND "+
+		unsealedNoteCondition("note")+" "+order, args...)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	notes := make([]CaseNoteLine, 0, len(noteRows))
 	for _, note := range noteRows {
 		approval, err := approvalLabel(ctx, c, mustInt(note, "parole_id"))
 		if err != nil {
-			return err
+			return nil, err
 		}
-		profile.Notes = append(profile.Notes, CaseNoteLine{
-			Text: rowString(note, "texte"), Author: rowString(note, "auteur"),
+		object, _ := englishScopeTable(rowString(note, "objet_table"))
+		notes = append(notes, CaseNoteLine{
+			Object: object,
+			Text:   rowString(note, "texte"), Author: rowString(note, "auteur"),
 			Source: textPtr(note, "source"), Approval: approval,
 			From: localPtr(rowString(note, "valide_du"), loc),
 		})
 	}
-	return nil
+	return notes, nil
+}
+
+type MessageNotes struct {
+	Lines []CaseNoteLine
+	More  *string
+}
+
+func (d *DB) MessageNotes(ctx context.Context, messageID int64, loc *time.Location,
+	tr *core.Translator) (MessageNotes, error) {
+	var notes []CaseNoteLine
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		var err error
+		notes, err = readNoteLines(ctx, c, "(objet_table='message' AND objet_id=?) OR "+
+			"(objet_table='canal' AND objet_id=(SELECT canal_id FROM message WHERE id=?))", "ORDER BY objet_table='message' DESC, id DESC", loc,
+			messageID, messageID)
+		return err
+	})
+	if err != nil {
+		return MessageNotes{}, err
+	}
+	lines, more := briefListCut(notes, core.ViewShortList, tr)
+	return MessageNotes{Lines: lines, More: more}, nil
 }

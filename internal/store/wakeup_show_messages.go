@@ -22,6 +22,7 @@ type WakeupShownMessage struct {
 	Quote    *MessageQuoteCut
 	Previous []WakeupShownPrevious
 	Hints    []MergeHint
+	Notes    MessageNotes
 }
 
 // An agent is never presented as the owner. "" when the message names nobody.
