@@ -64,6 +64,9 @@ func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.
 			params.Set("latest", c.latestBound())
 		}
 	}
+	if until, parseErr := core.ParseUTC(query.Until); parseErr == nil {
+		params.Set("latest", strconv.FormatInt(until.Unix(), 10)+".000000")
+	}
 	var reply messagesReply
 	if err := c.getJSON(ctx, conversationsHistoryMethod, params, &reply); err != nil {
 		return nil, err

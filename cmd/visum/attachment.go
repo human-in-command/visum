@@ -266,11 +266,11 @@ func readMessageAtSource(ctx context.Context, native nativeRead, conn core.Conne
 		return reader.ReadTeamChannelMessage(ctx, channel.Ref, message.MessageRef,
 			teamReplyParentRef(ctx, native, channel, message))
 	}
-	after, err := instantMinusOneSecond(message.ReceivedAt)
+	after, until, err := secondAround(message.ReceivedAt)
 	if err != nil {
 		return nil, err
 	}
-	messages, err := conn.ReadChat(ctx, core.ChatQuery{Ref: channel.Ref, After: after, Limit: 20})
+	messages, err := conn.ReadChat(ctx, core.ChatQuery{Ref: channel.Ref, After: after, Until: until, Limit: 20})
 	if err != nil {
 		return nil, err
 	}
@@ -351,12 +351,12 @@ func refreshMovedMail(ctx context.Context, native nativeRead, conn core.Connecto
 	return native.db.MessageForListing(ctx, message.ID)
 }
 
-func instantMinusOneSecond(stored string) (string, error) {
+func secondAround(stored string) (before, after string, err error) {
 	at, err := core.ParseUTC(stored)
 	if err != nil {
-		return "", fmt.Errorf("read the received instant: %w", err)
+		return "", "", fmt.Errorf("read the received instant: %w", err)
 	}
-	return core.ToUTCISO(at.Add(-time.Second)), nil
+	return core.ToUTCISO(at.Add(-time.Second)), core.ToUTCISO(at.Add(time.Second)), nil
 }
 
 func piecesDirectory() (string, error) {

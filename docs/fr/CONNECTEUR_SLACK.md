@@ -2,7 +2,7 @@
 
 # Connecteur Slack (`slack`)
 
-> **État de vérification** : essayé sur un espace Slack de test à deux membres fictifs : mise en place, première passe, collecte, réponses en fil, mentions, liens, historique, un envoi en privé et les erreurs. **Non essayés** : les conversations de groupe, un grand espace, les limites de débit. La lecture d'un canal de plus de 100 messages sur la fenêtre de trois jours n'a été vérifiée que sur des jeux de test synthétiques.
+> **État de vérification** : essayé sur un espace Slack de test à deux membres fictifs : mise en place, première passe, collecte (dont un canal de plus de 250 messages, avec 120 nouveaux entre deux passes), réponses en fil, mentions, liens, historique, un envoi en privé et les erreurs. **Non essayés** : les conversations de groupe, un grand espace, les limites de débit.
 
 Connecte Visum à un espace **Slack** via la Web API Slack en utilisant uniquement la bibliothèque standard Go (`internal/connectors/slack/`), à travers le client REST partagé (`internal/connectors/client.go`).
 

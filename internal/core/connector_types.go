@@ -222,6 +222,7 @@ type Collection struct {
 type ChatQuery struct {
 	Ref   string
 	After string
+	Until string
 	Limit int
 }
 

@@ -2,7 +2,7 @@
 
 # Slack Connector (`slack`)
 
-> **Verification status**: tried on a real Slack test workspace with two fictitious members: setup, first pass, collection, thread replies, mentions, links, history, one private send and errors. **Not tried**: group conversations, a large workspace, rate limits. The reading of a channel with more than 100 messages in the three-day window has been checked on synthetic fixtures only.
+> **Verification status**: tried on a real Slack test workspace with two fictitious members: setup, first pass, collection (including a channel of more than 250 messages, 120 of them new between two passes), thread replies, mentions, links, history, one private send and errors. **Not tried**: group conversations, a large workspace, rate limits.
 
 Connects Visum to a **Slack** workspace over the Slack Web API using only the Go standard library (`internal/connectors/slack/`), through the shared REST client (`internal/connectors/client.go`).
 
