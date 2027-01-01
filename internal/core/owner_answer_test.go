@@ -16,8 +16,8 @@ func TestCheckAnswerAwaited(t *testing.T) {
 		refused                bool
 	}{
 		{"same second", confirmed, confirmed, true},
-		{"a few seconds later", confirmed, "2026-10-20T08:00:07Z", true},
-		{"at the floor", confirmed, "2026-10-20T08:00:08Z", false},
+		{"a few seconds later", confirmed, "2026-10-20T08:00:02Z", true},
+		{"at the floor", confirmed, "2026-10-20T08:00:03Z", false},
 		{"long after", confirmed, "2026-10-20T09:00:00Z", false},
 		{"clock gone back", confirmed, "2026-10-20T07:59:59Z", false},
 		{"no date", "", confirmed, false},
