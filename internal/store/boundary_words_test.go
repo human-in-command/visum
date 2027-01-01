@@ -32,7 +32,6 @@ var keptAsStored = map[string]string{
 	"ecriture":        "channel rights, never printed",
 	"mot":             "frozen urgency rule type, never printed",
 	"defaut_confirme": "follow rule origin, never printed",
-	"revoque":         "mandate state still printed in French",
 }
 
 func TestEveryClosedWordHasAnEnglishName(t *testing.T) {
