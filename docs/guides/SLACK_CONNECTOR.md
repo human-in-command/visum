@@ -8,7 +8,7 @@ Connects Visum to a **Slack** workspace over the Slack Web API using only the Go
 
 This connector is **optional**: it composes beside other connectors in the same Visum database and the same `assistant.ini`.
 
-Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates and writing styles. Plain text only, up to `4000` runes, and **direct sending stays closed until the owner sets `ENVOI=direct`** in the vault.
+Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates and writing styles. Plain text only, up to `4000` runes, and **direct sending stays closed until the owner sets `SEND_MODE=direct`** in the vault.
 
 ## Slack prerequisites
 
@@ -27,7 +27,7 @@ Add these scopes under **User Token Scopes** (not bot scopes):
 | List conversations (all four are required: Visum asks for the four types in one call) | `channels:read`, `groups:read`, `im:read`, `mpim:read` |
 | Read history and threads | `channels:history`, `groups:history`, `im:history`, `mpim:history` |
 | Resolve display names (recommended; without it a person shows as `sl:<user_id>`) | `users:read` |
-| Send, only when `ENVOI=direct` is set | `chat:write` |
+| Send, only when `SEND_MODE=direct` is set | `chat:write` |
 
 A missing history scope stops the whole collection pass with an authentication error, not only the channels of that type.
 
@@ -67,7 +67,7 @@ Accepted keys, one `KEY=value` per line on stdin:
 
 - `SLACK_TOKEN` (required): your User OAuth Token. Stored only in the SQLite vault and never displayed or logged.
 - `SLACK_API_URL` (optional, default `https://slack.com/api`): base URL of the Web API. Must use `https://` (or `http://` on local loopback, private network, or Tailscale), with no embedded credentials, query string, or fragment.
-- `ENVOI` (optional): set to `direct` only when the owner deliberately opens direct sending; anything else keeps it closed.
+- `SEND_MODE` (optional): set to `direct` only when the owner deliberately opens direct sending; anything else keeps it closed.
 
 Check the stored connection state (read-only, never prints the token; it does not call Slack):
 
@@ -87,11 +87,11 @@ The scheduled chat pass of the [install guide](INSTALL.md) runs the same command
 
 ## Write safety and opening direct send
 
-Direct sending is **closed by default**: the connector posts nothing until the owner sets `ENVOI=direct`. The pre-flight and `visum send` still read from Slack (account, members, conversation) before the refusal.
+Direct sending is **closed by default**: the connector posts nothing until the owner sets `SEND_MODE=direct`. The pre-flight and `visum send` still read from Slack (account, members, conversation) before the refusal.
 
 **Visum does not write in a channel** (public or private), neither a new message nor a reply: only one-to-one and group chats can be targeted, because a channel message is read by everyone in it.
 
-Even with `ENVOI=direct`, a send goes through the usual guardrails: SHA-256 Pre-Flight (`visum preflight open`, `visum preflight confirm`), then `--approval` or an active mandate. Plain text is capped at `4000` runes.
+Even with `SEND_MODE=direct`, a send goes through the usual guardrails: SHA-256 Pre-Flight (`visum preflight open`, `visum preflight confirm`), then `--approval` or an active mandate. Plain text is capped at `4000` runes.
 
 **Replies land at the root of the conversation.** `visum send` passes the conversation reference (`sl:<channel_id>`) to the connector, so answering a message that sits in a Slack thread does not post into that thread. The connector itself accepts a `sl:<channel_id>:<thread_ts>` target (`thread_ts`), but no Visum command passes one today.
 

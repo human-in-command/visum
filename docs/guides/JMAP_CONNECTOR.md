@@ -63,9 +63,9 @@ Optional keys (one `KEY=VALUE` per line, no comment on the line: everything afte
 |---|---|---|
 | `JMAP_SESSION_URL` | `https://api.fastmail.com/jmap/session` | JMAP session discovery URL (`https://` or local loopback `http://`) |
 | `FROM_EMAIL` | session identity | sender address when multiple identities exist in the JMAP session |
-| `ENVOI` | `brouillon` | `brouillon` (safe default) or `direct` (only on explicit owner instruction) |
+| `SEND_MODE` | `draft` | `draft` (safe default) or `direct` (only on explicit owner instruction) |
 
-Running `--settings` again changes only the keys you type; an empty value (`ENVOI=`) removes a key. Unknown keys are refused.
+Running `--settings` again changes only the keys you type; an empty value (`SEND_MODE=`) removes a key. Unknown keys are refused.
 
 > **Security**: `JMAP_TOKEN` is never returned by `visum connection --state` (which lists only the names of the stored keys), never logged, and never included in error messages; `visum backup` copies it with the rest of the database. Prefer a dedicated **API token** scoped to Mail rather than a broad account credential.
 
@@ -80,8 +80,8 @@ visum state                                     # verify account health and curs
 
 ## 5. Send Safety & Pre-Flight
 
-- **Draft mode by default**: when `ENVOI` is absent or set to `brouillon`, `visum send` (and direct reply/forward/new mail writes) creates a JMAP draft (`Email/set` with `$draft` in the Drafts mailbox) and never submits it.
-- **Direct sending**: only the owner may enable direct sending by setting `ENVOI=direct` via `visum connection --settings --connector jmap` (and matching `send_mode = direct` in `assistant.ini` if configured).
+- **Draft mode by default**: when `SEND_MODE` is absent or set to `draft`, `visum send` (and direct reply/forward/new mail writes) creates a JMAP draft (`Email/set` with `$draft` in the Drafts mailbox) and never submits it.
+- **Direct sending**: only the owner may enable direct sending by setting `SEND_MODE=direct` via `visum connection --settings --connector jmap` (and matching `send_mode = direct` in `assistant.ini` if configured).
 - **SHA-256 Pre-Flight & draft read-back**: every outbound mail still requires `visum preflight open` -> `visum preflight confirm` -> `--preflight PF-N`. Before calling `EmailSubmission/set`, the connector creates the draft, reads it back via `Email/get`, and verifies that recipients (`To`, `Cc`, `Bcc`), subject, and attachments match the declared pre-flight. If anything differs, submission is aborted.
 
 ## 6. Capabilities and Limits

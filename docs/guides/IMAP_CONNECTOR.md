@@ -72,9 +72,9 @@ Optional keys (one `KEY=VALUE` per line, no comment on the line: everything afte
 | `IMAP_AUTHSERV_ID` | empty | the server that stamps your provider's mail; without it DMARC reads `absent`: see [Naming the server that checks DMARC](#naming-the-server-that-checks-dmarc) |
 | `IMAP_CA_CERT` | empty | path to a PEM file holding a trusted CA certificate for IMAP TLS (and SMTP when `SMTP_CA_CERT` is empty) |
 | `SMTP_CA_CERT` | empty | path to a PEM file holding a trusted CA certificate for SMTP TLS; falls back to `IMAP_CA_CERT` |
-| `ENVOI` | `brouillon` | `brouillon` (safe default) or `direct` (only on explicit owner instruction) |
+| `SEND_MODE` | `draft` | `draft` (safe default) or `direct` (only on explicit owner instruction) |
 
-Running `--settings` again changes only the keys you type; an empty value (`ENVOI=`) removes a key. Unknown keys are refused.
+Running `--settings` again changes only the keys you type; an empty value (`SEND_MODE=`) removes a key. Unknown keys are refused.
 
 > **Security**: `IMAP_PASSWORD` and `SMTP_PASSWORD` are never returned by `visum connection --state` (which lists only the names of the stored keys), never logged, and never included in error messages; `visum backup` copies them with the rest of the database. Always prefer an **app-specific password** over your main account password.
 >
@@ -147,10 +147,10 @@ Every write builds the RFC-5322 / MIME payload, **parses it back in memory**, an
 |---|---|---|
 | `… --dry-run` | nothing | evaluates guardrails and shows planned calls, writes nothing |
 | `… --draft` | confirmed pre-flight **and** validated proposal or consent (`--approval`) | MIME verified, appended to `IMAP_DRAFTS_FOLDER` (`\Draft`) — **not sent**; single-use per pre-flight |
-| without `--draft`, `ENVOI=brouillon` | — | refused with `draft_mode` |
-| without `--draft`, `ENVOI=direct` | confirmed pre-flight **and** validated proposal or consent (`--approval`) | MIME verified, sent via SMTP (and appended to `IMAP_SENT_FOLDER` if configured); never replayed on uncertain error. If the server refuses some of the recipients, the send is recorded as sent, `refused_recipients` lists them and the original message goes back to `to_reply` |
+| without `--draft`, `SEND_MODE=draft` | — | refused with `draft_mode` |
+| without `--draft`, `SEND_MODE=direct` | confirmed pre-flight **and** validated proposal or consent (`--approval`) | MIME verified, sent via SMTP (and appended to `IMAP_SENT_FOLDER` if configured); never replayed on uncertain error. If the server refuses some of the recipients, the send is recorded as sent, `refused_recipients` lists them and the original message goes back to `to_reply` |
 
-`ENVOI=direct` should only be enabled on explicit instruction from the account owner.
+`SEND_MODE=direct` should only be enabled on explicit instruction from the account owner.
 
 **Inbox marking** (off by default, `setting set marking 1`, or `message mark`): sets `\Flagged`. The flag is read under `EXAMINE`; only when it differs is the folder opened with `SELECT`, for that one `UID STORE`.
 

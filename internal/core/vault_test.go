@@ -222,3 +222,50 @@ folder = ~/creds/g1
 		t.Fatalf("unexpected legacy files: %+v", files)
 	}
 }
+
+func TestValidateAppSettingsSendMode(t *testing.T) {
+	tr := testTranslator(t)
+
+	for input, stored := range map[string]string{
+		"SEND_MODE=draft":     "brouillon", //nolint:misspell // stored setting value
+		"send_mode= Draft ":   "brouillon", //nolint:misspell // stored setting value
+		"SEND_MODE=DIRECT":    "direct",
+		"SEND_MODE=":          "",
+		"SEND_MODE=\"draft\"": "brouillon", //nolint:misspell // stored setting value
+	} {
+		values, err := ValidateAppSettings("gmail", input, tr)
+		if err != nil {
+			t.Fatalf("%q refused: %v", input, err)
+		}
+		if got, present := values["ENVOI"]; !present || got != stored || len(values) != 1 {
+			t.Fatalf("%q stored as %v, want ENVOI=%q", input, values, stored)
+		}
+	}
+
+	for _, tc := range []struct {
+		provider, input string
+		want            []string
+		forbid          string
+	}{
+		{"gmail", "ENVOI=direct", []string{"ENVOI", "SEND_MODE"}, ""},
+		{"gmail", "envoi=", []string{"ENVOI", "SEND_MODE"}, ""},
+		{"gmail", "SEND_MODE=brouillon", []string{"SEND_MODE", "draft", "direct"}, "brouillon"}, //nolint:misspell // refused old value
+		{"gmail", "SEND_MODE=TOP-SECRET", []string{"SEND_MODE", "draft", "direct"}, "TOP-SECRET"},
+		{"gmail", "BOGUS=x", []string{"BOGUS", "SEND_MODE"}, "ENVOI"},
+		{"m365", "SEND_MODE=direct", []string{"SEND_MODE", "TENANT_ID"}, ""},
+	} {
+		values, err := ValidateAppSettings(tc.provider, tc.input, tr)
+		var appErr *AppError
+		if values != nil || !errors.As(err, &appErr) || appErr.Code != "usage" {
+			t.Fatalf("%q: expected a usage refusal and nothing to store, got %v %v", tc.input, values, err)
+		}
+		for _, want := range tc.want {
+			if !strings.Contains(err.Error(), want) {
+				t.Fatalf("%q: refusal %q misses %q", tc.input, err.Error(), want)
+			}
+		}
+		if tc.forbid != "" && strings.Contains(err.Error(), tc.forbid) {
+			t.Fatalf("%q: refusal %q contains %q", tc.input, err.Error(), tc.forbid)
+		}
+	}
+}

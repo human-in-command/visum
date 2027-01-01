@@ -63,9 +63,9 @@ Clés facultatives (une ligne `CLE=VALEUR` chacune, sans commentaire sur la lign
 |---|---|---|
 | `JMAP_SESSION_URL` | `https://api.fastmail.com/jmap/session` | URL de découverte de session JMAP (`https://` ou `http://` local loopback) |
 | `FROM_EMAIL` | identité de session | adresse d'expédition lorsque plusieurs identités existent dans la session JMAP |
-| `ENVOI` | `brouillon` | `brouillon` (défaut sûr) ou `direct` (uniquement sur ordre explicite du titulaire) |
+| `SEND_MODE` | `draft` | `draft` (défaut sûr) ou `direct` (uniquement sur ordre explicite du titulaire) |
 
-Relancer `--settings` ne change que les clés saisies ; une valeur vide (`ENVOI=`) retire la clé. Une clé inconnue est refusée.
+Relancer `--settings` ne change que les clés saisies ; une valeur vide (`SEND_MODE=`) retire la clé. Une clé inconnue est refusée.
 
 > **Sécurité** : `JMAP_TOKEN` n'est jamais renvoyé par `visum connection --state` (qui ne liste que les noms des clés rangées), jamais journalisé et jamais inclus dans un message d'erreur ; `visum backup` le copie avec le reste de la base. Préférez un **jeton API dédié** limité au courriel plutôt qu'un identifiant global du compte.
 
@@ -80,8 +80,8 @@ visum state                                     # vérifier la santé du compte 
 
 ## 5. Sécurité d'envoi et pré-vol
 
-- **Mode brouillon par défaut** : lorsque `ENVOI` est absent ou vaut `brouillon`, `visum send` (ainsi que les réponses, transferts et nouveaux mails) crée un brouillon JMAP (`Email/set` avec `$draft` dans la boîte Brouillons) et ne le soumet jamais.
-- **Envoi direct** : seul le titulaire peut ouvrir l'envoi direct en posant `ENVOI=direct` via `visum connection --settings --connector jmap` (et `send_mode = direct` dans `assistant.ini` le cas échéant).
+- **Mode brouillon par défaut** : lorsque `SEND_MODE` est absent ou vaut `draft`, `visum send` (ainsi que les réponses, transferts et nouveaux mails) crée un brouillon JMAP (`Email/set` avec `$draft` dans la boîte Brouillons) et ne le soumet jamais.
+- **Envoi direct** : seul le titulaire peut ouvrir l'envoi direct en posant `SEND_MODE=direct` via `visum connection --settings --connector jmap` (et `send_mode = direct` dans `assistant.ini` le cas échéant).
 - **Pré-vol SHA-256 et relecture du brouillon** : chaque envoi sortant reste soumis à `visum preflight open` -> `visum preflight confirm` -> `--preflight PF-N`. Avant d'appeler `EmailSubmission/set`, le connecteur crée le brouillon, le relit via `Email/get` et vérifie que les destinataires (`To`, `Cc`, `Bcc`), l'objet et les pièces jointes correspondent exactement au pré-vol déclaré. En cas d'écart, la soumission est annulée.
 
 ## 6. Capacités et limites

@@ -6,7 +6,7 @@ Connects Visum to **Lark** (international) or **Feishu** (mainland China) over t
 
 This connector is **100% optional**: it composes freely beside Microsoft 365, Gmail, IMAP, SMS, WhatsApp, and Google Messages accounts in the same Visum database and the same `assistant.ini`.
 
-Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates and writing styles. Plain text only (`TEXTE_BRUT = True`, `TEXTE_MAX = 4096`), no inline images, no mail, no calendar, no reactions, no new chat creation (`OpenChat`), and **direct sending stays closed until the owner sets `ENVOI=direct`** in the vault.
+Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates and writing styles. Plain text only, up to 4096 characters, no inline images, no mail, no calendar, no reactions, no new chat creation (`OpenChat`), and **direct sending stays closed until the owner sets `SEND_MODE=direct`** in the vault.
 
 ## ⚠️ Not yet tested on a real account
 
@@ -80,7 +80,7 @@ Accepted keys, one `KEY=value` per line on stdin:
 - `CLIENT_SECRET` (required): your Lark/Feishu App Secret
 - `LARK_DOMAIN` (optional): `lark` (default) or `feishu`
 - `LARK_REDIRECT_URI` (optional): defaults to `http://127.0.0.1:8789/callback`
-- `ENVOI` (optional): `direct` only when the owner deliberately opens direct sending; anything else keeps sends closed
+- `SEND_MODE` (optional): `direct` only when the owner deliberately opens direct sending; anything else keeps sends closed
 
 ### 3. Sign in with OAuth 2.0 PKCE
 
@@ -112,10 +112,10 @@ Direct sending is **closed by default**. When closed, `visum send` refuses with 
 
 Only the owner can open direct sending:
 
-1. Set `ENVOI=direct` via `visum connection --settings --connector lark`.
+1. Set `SEND_MODE=direct` via `visum connection --settings --connector lark`.
 2. Re-run `visum connection --connector lark` so OAuth consent includes `im:message` and `im:message.send_as_user`.
 
-Even with `ENVOI=direct`, every outbound message goes through `visum preflight open` → `visum preflight confirm` → `visum send --proposal ID --preflight PF-N`, and `ReadChat` re-reads the conversation live before sending.
+Even with `SEND_MODE=direct`, every outbound message goes through `visum preflight open` → `visum preflight confirm` → `visum send --proposal ID --preflight PF-N`, and `ReadChat` re-reads the conversation live before sending.
 
 ## Capabilities and limits
 

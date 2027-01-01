@@ -8,7 +8,7 @@ Connecte Visum à une passerelle **Android SMS Gateway** auto-hébergée en HTTP
 
 Ce connecteur est **100 % optionnel**. Il se compose librement à côté des comptes Microsoft 365, Gmail et IMAP dans la même installation : rien n'impose son usage, et le désactiver ne touche jamais les autres comptes.
 
-Mêmes garde-fous `preflight` (SHA-256), même parole du titulaire (`--approval`), mêmes mandats et styles d'écriture que les autres connecteurs. Texte brut uniquement (`TEXTE_BRUT = True`, `TEXTE_MAX = 1600`), images refusées, pas de création de groupe, et **l'envoi direct reste fermé tant que le titulaire ne pose pas `ENVOI=direct`** dans le coffre (voir ci-dessous).
+Mêmes garde-fous `preflight` (SHA-256), même parole du titulaire (`--approval`), mêmes mandats et styles d'écriture que les autres connecteurs. Texte brut uniquement, jusqu'à 1600 caractères, images refusées, pas de création de groupe, et **l'envoi direct reste fermé tant que le titulaire ne pose pas `SEND_MODE=direct`** dans le coffre (voir ci-dessous).
 
 ## Installation pas à pas (humains et agents IA, sur n'importe quel poste)
 
@@ -35,7 +35,7 @@ Dans `~/.config/assistant/assistant.ini` on déclare le compte (étape 4) ; les 
 visum connection --settings --connector sms_gateway
 ```
 
-Clés admises : `SMS_GATEWAY_URL` (l'adresse du serveur local de l'étape 1), `SMS_GATEWAY_USER`, `SMS_GATEWAY_PASSWORD`, `SMS_GATEWAY_PHONE` (le numéro propre du téléphone, en forme E.164 telle que `+33...`, utilisé pour reconnaître le titulaire), et `ENVOI`. Laisser `ENVOI` sans valeur, ou avec une valeur autre que `direct`, pendant les essais : alors chaque envoi est refusé avec une explication. Seul le titulaire ouvre l'envoi direct, en posant `ENVOI=direct` ici.
+Clés admises : `SMS_GATEWAY_URL` (l'adresse du serveur local de l'étape 1), `SMS_GATEWAY_USER`, `SMS_GATEWAY_PASSWORD`, `SMS_GATEWAY_PHONE` (le numéro propre du téléphone, en forme E.164 telle que `+33...`, utilisé pour reconnaître le titulaire), et `SEND_MODE`. Laisser `SEND_MODE` sans valeur, ou avec une valeur autre que `direct`, pendant les essais : alors chaque envoi est refusé avec une explication. Seul le titulaire ouvre l'envoi direct, en posant `SEND_MODE=direct` ici.
 
 ### 4. Déclarer le compte
 

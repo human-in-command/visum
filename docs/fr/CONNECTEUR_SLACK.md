@@ -8,7 +8,7 @@ Connecte Visum à un espace **Slack** via la Web API Slack en utilisant uniqueme
 
 Ce connecteur est **optionnel** : il se compose aux côtés des autres connecteurs dans la même base Visum et le même `assistant.ini`.
 
-Mêmes garde-fous `preflight` (SHA-256), même validation du titulaire (`--approval`), mêmes mandats et styles. Texte brut uniquement, jusqu'à `4000` caractères, et **l'envoi direct reste fermé tant que le titulaire ne pose pas `ENVOI=direct`** dans le coffre.
+Mêmes garde-fous `preflight` (SHA-256), même validation du titulaire (`--approval`), mêmes mandats et styles. Texte brut uniquement, jusqu'à `4000` caractères, et **l'envoi direct reste fermé tant que le titulaire ne pose pas `SEND_MODE=direct`** dans le coffre.
 
 ## Prérequis Slack
 
@@ -27,7 +27,7 @@ Ajouter ces droits dans **User Token Scopes** (et non dans les droits du bot) :
 | Lister les conversations (les quatre sont requis : Visum demande les quatre types en un seul appel) | `channels:read`, `groups:read`, `im:read`, `mpim:read` |
 | Lire l'historique et les fils | `channels:history`, `groups:history`, `im:history`, `mpim:history` |
 | Résoudre les noms d'affichage (recommandé ; sans ce droit une personne apparaît sous `sl:<user_id>`) | `users:read` |
-| Envoyer, seulement si `ENVOI=direct` est posé | `chat:write` |
+| Envoyer, seulement si `SEND_MODE=direct` est posé | `chat:write` |
 
 Un droit d'historique manquant arrête toute la passe de collecte avec une erreur d'authentification, et pas seulement les canaux de ce type.
 
@@ -67,7 +67,7 @@ Clés admises, une ligne `CLE=VALEUR` par ligne sur l'entrée standard :
 
 - `SLACK_TOKEN` (obligatoire) : votre User OAuth Token. Stocké uniquement dans le coffre SQLite, jamais affiché ni journalisé.
 - `SLACK_API_URL` (optionnel, par défaut `https://slack.com/api`) : URL de base de la Web API. Doit utiliser `https://` (ou `http://` sur boucle locale, réseau privé ou Tailscale), sans identifiants intégrés, sans paramètres de requête ni fragment.
-- `ENVOI` (optionnel) : `direct` uniquement lorsque le titulaire ouvre délibérément l'envoi direct ; toute autre valeur le garde fermé.
+- `SEND_MODE` (optionnel) : `direct` uniquement lorsque le titulaire ouvre délibérément l'envoi direct ; toute autre valeur le garde fermé.
 
 Vérifier l'état enregistré (lecture seule, n'affiche jamais le jeton ; aucun appel à Slack) :
 
@@ -87,11 +87,11 @@ La passe de chat planifiée du [guide d'installation](INSTALLER.md) lance la mê
 
 ## Sécurité d'envoi et ouverture de l'envoi direct
 
-L'envoi direct est **fermé par défaut** : le connecteur ne poste rien tant que le titulaire ne pose pas `ENVOI=direct`. Le pré-vol et `visum send` lisent tout de même Slack (compte, membres, conversation) avant le refus.
+L'envoi direct est **fermé par défaut** : le connecteur ne poste rien tant que le titulaire ne pose pas `SEND_MODE=direct`. Le pré-vol et `visum send` lisent tout de même Slack (compte, membres, conversation) avant le refus.
 
 **Visum n'écrit pas dans un canal** (public ou privé), ni un nouveau message ni une réponse : seuls les échanges à deux et les groupes peuvent être visés, car un message de canal est lu par tous ses membres.
 
-Même avec `ENVOI=direct`, un envoi passe par les garde-fous habituels : Pre-Flight SHA-256 (`visum preflight open`, `visum preflight confirm`), puis `--approval` ou un mandat actif. Le texte brut est plafonné à `4000` caractères.
+Même avec `SEND_MODE=direct`, un envoi passe par les garde-fous habituels : Pre-Flight SHA-256 (`visum preflight open`, `visum preflight confirm`), puis `--approval` ou un mandat actif. Le texte brut est plafonné à `4000` caractères.
 
 **Les réponses arrivent à la racine de la conversation.** `visum send` transmet au connecteur la référence de la conversation (`sl:<channel_id>`) : répondre à un message situé dans un fil Slack ne poste donc pas dans ce fil. Le connecteur lui-même accepte une cible `sl:<channel_id>:<thread_ts>` (`thread_ts`), mais aucune commande Visum n'en transmet aujourd'hui.
 

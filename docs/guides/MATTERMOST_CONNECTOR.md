@@ -8,7 +8,7 @@ Connects Visum to a **Mattermost** server over the official REST API v4 using on
 
 This connector is **optional**: it composes freely beside Microsoft 365, Gmail, IMAP, JMAP, CalDAV, SMS, WhatsApp, Google Messages, and Lark accounts in the same Visum database and the same `assistant.ini`.
 
-Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates and writing styles. Plain text only (`TEXTE_BRUT = True`, `TEXTE_MAX = 4000`), no inline images, no attachments, no reactions, no mail, no calendar, no new channel creation (`OpenChat`), and **direct sending stays closed until the owner sets `ENVOI=direct`** in the vault.
+Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates and writing styles. Plain text only, up to 4000 characters, no inline images, no attachments, no reactions, no mail, no calendar, no new channel creation (`OpenChat`), and **direct sending stays closed until the owner sets `SEND_MODE=direct`** in the vault.
 
 ## Server prerequisites
 
@@ -54,7 +54,7 @@ Accepted keys, one `KEY=value` per line on stdin:
 
 - `MATTERMOST_URL` (required): base URL of your Mattermost server (trailing `/api/v4` is stripped if present). Must use `https://` (or `http://` on local loopback, private network, or Tailscale), with no embedded credentials, query string, or fragment.
 - `MATTERMOST_TOKEN` (required): your Mattermost Personal Access Token. Stored only in the SQLite vault and never displayed or logged.
-- `ENVOI` (optional): set to `direct` only when the owner deliberately opens direct sending; anything else keeps direct sending closed (`brouillon`).
+- `SEND_MODE` (optional): set to `direct` only when the owner deliberately opens direct sending; anything else keeps direct sending closed (`draft`).
 
 Check the stored connection state (read-only, never prints secrets or tokens):
 
@@ -74,9 +74,9 @@ The scheduled chat pass of the [install guide](INSTALL.md) runs the same command
 
 ## Write safety and opening direct send
 
-Direct sending is **closed by default**. When closed, `visum send` refuses with zero HTTP calls until the owner enables direct sending with `ENVOI=direct` via `visum connection --settings --connector mattermost`.
+Direct sending is **closed by default**. When closed, `visum send` refuses with zero HTTP calls until the owner enables direct sending with `SEND_MODE=direct` via `visum connection --settings --connector mattermost`.
 
-Even with `ENVOI=direct`, every outbound message goes through `visum preflight open`, `visum preflight confirm`, and `visum send --proposal ID --preflight PF-N`, and `ReadChat` re-reads the channel live before sending.
+Even with `SEND_MODE=direct`, every outbound message goes through `visum preflight open`, `visum preflight confirm`, and `visum send --proposal ID --preflight PF-N`, and `ReadChat` re-reads the channel live before sending.
 
 **Replies land at the root of the channel.** `visum send` passes the conversation reference (`mm:<channel_id>`) to the connector, so answering a message that sits in a Mattermost thread does not post into that thread. The connector itself accepts a `mm:<channel_id>:<root_id>` target (`root_id`), but no Visum command passes one today. Plain text is capped at `4000` runes.
 

@@ -59,7 +59,7 @@ Capacités à décider pour une source de chats : `Chats: true` ; `RoutesByChann
 - L'adaptateur lit ses réglages dans le coffre par l'`Environment` avec lequel il est ouvert (`Secrets`, `Config`, `Clock`, `Translator`, `Transport`). Il ne lit **aucune variable d'environnement, aucun fichier et aucune horloge à lui**, et `Open` ne fait **aucun appel réseau**.
 - Les réglages sont enregistrés par `visum connection --settings --connector <nom>`. Les clés acceptées sont les `AppKeys` de votre entrée dans la table des connecteurs (`internal/core/connector_catalog.go`, voir la liste de contrôle).
 - Tout masquer : donnez à votre connecteur et à ses réglages des méthodes `String`, `GoString`, `Format` et `MarshalText` qui n'impriment aucun champ (voir `whatsapp.Connector`), et ne mettez jamais un secret dans la raison d'une `ConnectorError`. La suite de contrat plante des secrets synthétiques (`Suite.SecretSettings`) et échoue si l'un apparaît dans une erreur ou un journal.
-- `ENVOI` est le réglage usuel qui ouvre l'envoi direct. Un connecteur de chats est **fermé par défaut** : il n'envoie que si le titulaire pose `ENVOI=direct` (voir `DraftOnly` et le `SendClosedKey` de votre entrée de la table plus bas).
+- `SEND_MODE` est le réglage usuel qui ouvre l'envoi direct. Un connecteur de chats est **fermé par défaut** : il n'envoie que si le titulaire pose `SEND_MODE=direct` (voir `DraftOnly` et le `SendClosedKey` de votre entrée de la table plus bas).
 
 ## 3. Collecte et curseurs
 
@@ -109,14 +109,14 @@ Un connecteur se déclare **une seule fois**, dans la table des connecteurs `cor
 |---|---|---|
 | 1 | `internal/connectors/<pkg>/` | l'adaptateur : `Name`, `Label`, `RefPrefix`, `Open`, `Register(registry, tr)` (il appelle `RegisterWithCapabilities(Name, Open, capabilities, tr)` pour que le registre réponde à `SupportsChats` sans ouvrir de compte) |
 | 2 | `cmd/visum/open_connector.go` : `newConnectorRegistry` | `<pkg>.Register` dans la liste |
-| 3 | `internal/core/connector_catalog.go` : `ConnectorCatalog` | **une entrée** : `Name`, `Label`, `State` (comment l'état de connexion et les droits se lisent), `Chats`, `ChatPrefix`, `CanCreateGroup`, `Mentions`, `InVault` et `AppKeys` (les clés que `connection --settings` accepte), `Routed`, `RoutedSend`, `PlainText` et `MaxTextRunes`, `ReactionNames`, `SendClosedKey` (la phrase qu'un envoi donne quand l'envoi direct est fermé, `msg.<nom>.send_disabled`, pour un connecteur qui a `ENVOI`) |
+| 3 | `internal/core/connector_catalog.go` : `ConnectorCatalog` | **une entrée** : `Name`, `Label`, `State` (comment l'état de connexion et les droits se lisent), `Chats`, `ChatPrefix`, `CanCreateGroup`, `Mentions`, `InVault` et `AppKeys` (les clés que `connection --settings` accepte), `Routed`, `RoutedSend`, `PlainText` et `MaxTextRunes`, `ReactionNames`, `SendClosedKey` (la phrase qu'un envoi donne quand l'envoi direct est fermé, `msg.<nom>.send_disabled`, pour un connecteur qui a `SEND_MODE`) |
 | 4 | `locales/en.json` et `locales/fr.json` | chaque clé `msg.<nom>.*` utilisée, dans les deux fichiers, mêmes clés : `settings_missing`, `send_disabled`, `unsupported`, `invalid_target`, les messages d'appels prévus et de connexion |
 | 5 | le test de la suite de contrat de votre paquet | voir plus bas |
 | 6 | `docs/guides/<NOM>_CONNECTOR.md`, `docs/fr/CONNECTEUR_<NOM>.md`, `AGENT_GUIDES/connectors.md` (tableau des connecteurs intégrés), `docs/reference/REFERENCE.md` (Connecteurs) | le guide d'activation et les lignes qui énumèrent les connecteurs |
 
 Quelques listes gardent une vraie logique et restent écrites à la main ; vous n'y ajoutez votre cas que si son `State` l'exige :
 
-- `internal/store/vault_rights.go` : `appRights`, le cas qui lit les droits des réglages stockés (`<nom>:read`, `<nom>:send` quand `ENVOI=direct`), pour un `State` `StateIMAP`, `StateSMS` ou `StateBridge` ;
+- `internal/store/vault_rights.go` : `appRights`, le cas qui lit les droits des réglages stockés (`<nom>:read`, `<nom>:send` quand `SEND_MODE=direct`), pour un `State` `StateIMAP`, `StateSMS` ou `StateBridge` ;
 - `internal/store/vault_connection.go` : `bridgeConnectionState`, les réglages requis et le contrôle de l'URL (`connection --state`) d'un connecteur configuré par URL et jeton (`StateBridge`) ;
 - `cmd/visum/connection.go` : `renderConnectionState` et `settingsConnectionRights`, seulement si la réponse de `connection` de votre connecteur doit différer de la générique ;
 - `cmd/visum/read_agenda.go` : `connectorLabelFor`, qui reconnaît le nom configuré par sous-chaîne et répond le `Label` de la table.
@@ -138,7 +138,7 @@ La suite prouve l'adaptateur seul, pas que Visum garde votre curseur ni garde vo
 1. `connection --settings` enregistre les réglages synthétiques ; `connection --state` montre des droits valides et aucun secret.
 2. `collect --teams` deux fois : le second appel doit partir du curseur du premier (votre faux serveur voit le nouveau décalage ou la nouvelle date), et les chats et messages sont rangés une fois.
 3. `propose` une réponse, `proposal decide`, `preflight open`, `preflight confirm`, `send` : l'envoi atteint le faux serveur exactement une fois et `message_ref` porte votre préfixe. Rejouer le même `send` est refusé.
-4. Avec l'envoi direct fermé (`ENVOI` absent), l'envoi est refusé avec la phrase que nomme le `SendClosedKey` de l'entrée de la table.
+4. Avec l'envoi direct fermé (`SEND_MODE` absent), l'envoi est refusé avec la phrase que nomme le `SendClosedKey` de l'entrée de la table.
 5. Réseau coupé, chaque erreur est claire et ne montre aucun secret.
 6. `visum state` ne signale aucun écart du journal des écritures.
 

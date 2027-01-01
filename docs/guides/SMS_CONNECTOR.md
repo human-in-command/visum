@@ -8,7 +8,7 @@ Connects Visum to a self-hosted **Android SMS Gateway** over HTTP/HTTPS, using o
 
 This connector is **100% optional**. It composes freely next to Microsoft 365, Gmail, and IMAP accounts in the same install: nothing forces its use, and disabling it never affects the other accounts.
 
-Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates and writing styles as every other connector. Plain text only (`TEXTE_BRUT = True`, `TEXTE_MAX = 1600`), no inline images, no group creation, and **direct sending stays closed until the owner sets `ENVOI=direct`** in the vault (see below).
+Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates and writing styles as every other connector. Plain text only, up to 1600 characters, no inline images, no group creation, and **direct sending stays closed until the owner sets `SEND_MODE=direct`** in the vault (see below).
 
 ## Step-by-step setup (humans and AI agents, any workstation)
 
@@ -35,7 +35,7 @@ In `~/.config/assistant/assistant.ini` you declare the account (step 4); the sec
 visum connection --settings --connector sms_gateway
 ```
 
-Accepted keys: `SMS_GATEWAY_URL` (the local server address from step 1), `SMS_GATEWAY_USER`, `SMS_GATEWAY_PASSWORD`, `SMS_GATEWAY_PHONE` (the phone's own number, in E.164 form such as `+33...`, used to recognise the owner), and `ENVOI`. Leave `ENVOI` unset or set to a value other than `direct` while testing: then every send is refused with an explanation. Only the owner turns direct sending on, by setting `ENVOI=direct` here.
+Accepted keys: `SMS_GATEWAY_URL` (the local server address from step 1), `SMS_GATEWAY_USER`, `SMS_GATEWAY_PASSWORD`, `SMS_GATEWAY_PHONE` (the phone's own number, in E.164 form such as `+33...`, used to recognise the owner), and `SEND_MODE`. Leave `SEND_MODE` unset or set to a value other than `direct` while testing: then every send is refused with an explanation. Only the owner turns direct sending on, by setting `SEND_MODE=direct` here.
 
 ### 4. Declare the account
 

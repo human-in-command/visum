@@ -8,9 +8,9 @@ Connects Visum to a self-hosted Google Messages bridge over loopback HTTP/HTTPS 
 
 This connector is **100 % optional**: it composes freely beside Microsoft 365, Gmail, IMAP, SMS Gateway, and WhatsApp accounts in the same Visum database and the same `assistant.ini`. **The bridge runs beside Visum, never inside it** — Visum ships no Google Messages protocol code, no pairing session, and no media cache of its own.
 
-Compared to the Android SMS Gateway connector (`sms_gateway`), `gmessages` collects **SMS, MMS, and RCS** conversations (1-on-1 and existing groups), reports **read/unread state** from the phone (`source_read`), collects **messages typed directly on the phone** (`de_titulaire = 1`), and supports **bounded historical backfill** (`visum collection history`).
+Compared to the Android SMS Gateway connector (`sms_gateway`), `gmessages` collects **SMS, MMS, and RCS** conversations (1-on-1 and existing groups), reports **read/unread state** from the phone (`source_read`), collects **messages typed directly on the phone**, and supports **bounded historical backfill** (`visum collection history`).
 
-Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates and writing styles. Plain text only (`TEXTE_BRUT = True`, `TEXTE_MAX = 4096`), no inline images, no mail, no reactions, no group creation, and **direct sending stays closed until the owner sets `ENVOI=direct`** in the vault.
+Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates and writing styles. Plain text only, up to 4096 characters, no inline images, no mail, no reactions, no group creation, and **direct sending stays closed until the owner sets `SEND_MODE=direct`** in the vault.
 
 ## ⚠️ Read this first: risks and privacy boundaries
 
@@ -64,8 +64,8 @@ Accepted keys, one `KEY=value` per line on stdin:
 
 - `GMESSAGES_URL`: loopback bridge URL (e.g. `http://127.0.0.1:8765`). Plain `http://` is allowed only for loopback (`127.0.0.1`, `localhost`, `::1`), RFC 1918 private networks, `100.64.0.0/10`, and `*.ts.net`; any public host requires `https://`, and credentials in the URL are always refused (`rest.verifier_url` in `internal/connectors/client.go`).
 - `GMESSAGES_TOKEN`: mandatory Bearer token (`Authorization: Bearer <token>`, at least 16 bytes on the bridge). Stored only in SQLite `secret`, never printed, logged, or included in error messages.
-- `GMESSAGES_PHONE`: optional owner phone number in E.164 (e.g. `+33639980101`), used offline by `moi()` alongside SIM numbers reported by the bridge.
-- `ENVOI`: set `ENVOI=direct` only when the owner deliberately opens direct sending; any other value keeps sending closed.
+- `GMESSAGES_PHONE`: optional owner phone number in E.164 (e.g. `+33639980101`), used offline, alongside SIM numbers reported by the bridge, to recognise the owner.
+- `SEND_MODE`: set `SEND_MODE=direct` only when the owner deliberately opens direct sending; any other value keeps sending closed.
 
 ### 4. Verify the paired session (read-only)
 
@@ -123,10 +123,10 @@ Messages newer than or equal to the live collection cursor are left to regular c
 
 - **Collection** lists inbox conversations (`GET /chats?folder=inbox`, cursor-paginated and bounded) and stops at the first page that ends on a conversation that did not change, unless a conversation due for a new read, or a change the bridge reports, lies lower; the first pass, then one pass an hour, lists everything, and so does every pass while the messages of a conversation fail to read. It then fetches messages (`GET /chats/{conversation_id}/messages`, cursor-paginated with `since`) for new or changed conversations. The first pass is closed bootstrap (`sections_initiales = ["chats"]`), never waking anyone for old messages. Deleted, spam, blocked, and trash conversations, as well as tombstones and deleted messages, are skipped. One failing conversation warns and freezes only its own cursor; all others continue.
 - **Read/unread state (`source_read` / `source_unread`)** is collected without ever marking conversations read on the phone (no `GET` route calls `POST /chats/{id}/read`). When the owner reads a conversation on the phone or marks it unread, Visum records the updated state (visible in `visum to-handle`, `visum wakeup show N`, `visum context message ID`, and `visum message show ID --json`) without closing the message automatically: reading a text is a fact, not a reply.
-- **Messages sent from the phone** (`is_from_me`) are collected as the owner's (`de_titulaire = 1`, `emetteur = "titulaire"`), closed as owner messages without waking the agent, and recognized as owner replies covering preceding incoming messages.
+- **Messages sent from the phone** (`is_from_me`) are collected as the owner's, closed as owner messages without waking the agent, and recognized as owner replies covering preceding incoming messages.
 - **Sender attribution and contact names** match on the identifier, never on display names: an E.164 phone number when the sender has one (`internal/core/memory_phone.go`), else the cleaned identifier itself as a messaging id (`gm:<id>`). No sender is sorted by its shape ([#355](https://github.com/human-in-command/visum/issues/355)): a short code, an alphanumeric sender or a toll-free number gets a contact record created `human` like any other; the agent proposes which records look like services and you decide (see below). When a contact display name is known by the phone (`participants[].name` / `first_name`, or `chat.name` on a 1-on-1 conversation when not a raw phone number), it is used to name the record while identity matching stays strictly on the identifier.
 - **Attachments** (MMS/RCS photos, audio, documents) are collected as pieces and downloaded on demand (`GET /chats/{conversation_id}/messages/{message_id}/attachments/{part_id}`), decrypted by the bridge, capped at 25 MiB, and written via `rest.ecrire_piece` (`0600` files in `0700` directories, no overwrites, forbidden extensions refused).
-- **Sending** executes a single `POST /send` per message (`conversation_id` for existing 1-on-1 or group chats, `phone` for new 1-on-1 chats) with an `Idempotency-Key` derived from the confirmed pre-flight, and never replays blindly. Sending is refused with zero HTTP calls until `ENVOI=direct` is set in the vault.
+- **Sending** executes a single `POST /send` per message (`conversation_id` for existing 1-on-1 or group chats, `phone` for new 1-on-1 chats) with an `Idempotency-Key` derived from the confirmed pre-flight, and never replays blindly. Sending is refused with zero HTTP calls until `SEND_MODE=direct` is set in the vault.
   - `200 OK` with a final `message_id` succeeds.
   - `202 Accepted` (`pending: true`, `message_id: null`), `5xx`, timeouts, or network cuts raise `ErreurEnvoiIncertain` (`write_uncertain`, exit `4`), locking the send reservation so Visum never double-sends; check on the phone and settle with `visum delivery uncertain` / `visum delivery resolve`.
   - `4xx` responses are certain failures (`401` -> exit `7`, `429` -> exit `8`).
@@ -149,7 +149,7 @@ The two halves can be updated in either order. A current Visum with bridge `0.1.
 
 ## Phone identities & routing
 
-Multi-account routing reuses the shared phone rules (`internal/core/memory_phone.go`): `gmessages` advertises `PREFIXE = "gm"`, `ENVOI_PAR_CANAL = True`, `TEXTE_BRUT = True`, and `TEXTE_MAX = 4096`. Existing 1-on-1 and group chats route by their stored `gm:<conversation_id>` channel; starting a brand-new 1-on-1 conversation requires a unique E.164 phone number on the person record (ambiguity or missing phone is refused, never guessed).
+Multi-account routing reuses the shared phone rules (`internal/core/memory_phone.go`): `gmessages` uses the `gm` channel prefix, sends by conversation, and takes plain text only, up to 4096 characters. Existing 1-on-1 and group chats route by their stored `gm:<conversation_id>` channel; starting a brand-new 1-on-1 conversation requires a unique E.164 phone number on the person record (ambiguity or missing phone is refused, never guessed).
 
 ## Correcting already-created records
 

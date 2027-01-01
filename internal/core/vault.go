@@ -62,6 +62,40 @@ func ReadEnvText(text string, upper bool) map[string]string {
 	return env
 }
 
+const (
+	storedSendSetting = "ENVOI"
+	publicSendSetting = "SEND_MODE"
+)
+
+func PublicSettingNames(stored []string) []string {
+	out := slices.Clone(stored)
+	if i := slices.Index(out, storedSendSetting); i >= 0 {
+		out[i] = publicSendSetting
+	}
+	return out
+}
+
+func storeSendSetting(values map[string]string, tr *Translator) error {
+	value, typed := values[publicSendSetting]
+	if !typed {
+		return nil
+	}
+	stored := ""
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "":
+	case "draft":
+		stored = "brouillon" //nolint:misspell // stored setting value
+	case "direct":
+		stored = "direct"
+	default:
+		return &AppError{Code: "usage", Reason: tr.T("msg.coffre.send_mode_value",
+			StringParam("key", publicSendSetting))}
+	}
+	delete(values, publicSendSetting)
+	values[storedSendSetting] = stored
+	return nil
+}
+
 // Refusals name only key names, never a value: settings are secrets.
 func ValidateAppSettings(provider, text string, tr *Translator) (map[string]string, error) {
 	allowed := AllowedAppKeys(provider)
@@ -76,6 +110,11 @@ func ValidateAppSettings(provider, text string, tr *Translator) (map[string]stri
 	if len(values) == 0 {
 		return nil, &AppError{Code: "usage", Reason: tr.T("msg.coffre.settings_empty")}
 	}
+	if _, typed := values[storedSendSetting]; typed && slices.Contains(allowed, storedSendSetting) {
+		return nil, &AppError{Code: "usage", Reason: tr.T("msg.coffre.setting_renamed",
+			StringParam("old", storedSendSetting), StringParam("new", publicSendSetting))}
+	}
+	allowed = PublicSettingNames(allowed)
 	unknown := []string{}
 	for key := range values {
 		if !slices.Contains(allowed, key) {
@@ -90,6 +129,9 @@ func ValidateAppSettings(provider, text string, tr *Translator) (map[string]stri
 				StringParam("cles", strings.Join(unknown, ", ")),   //nolint:misspell // locale parameter name
 				StringParam("admis", strings.Join(allowed, ", "))), //nolint:misspell // locale parameter name
 		}
+	}
+	if err := storeSendSetting(values, tr); err != nil {
+		return nil, err
 	}
 	return values, nil
 }

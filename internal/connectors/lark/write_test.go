@@ -31,7 +31,7 @@ func TestWriteGuardsDisabledAndFailureClassification(t *testing.T) {
 			Body:    "Hello",
 		})
 		var ce *core.ConnectorError
-		if !errors.As(err, &ce) || ce.Code != core.CodeExternal || !strings.Contains(ce.Reason, "ENVOI=direct") || calls != 0 {
+		if !errors.As(err, &ce) || ce.Code != core.CodeExternal || !strings.Contains(ce.Reason, "SEND_MODE=direct") || calls != 0 {
 			t.Fatalf("expected send_disabled with 0 calls, got err=%v calls=%d", err, calls)
 		}
 		if core.WriteMayHaveLeft(err) {

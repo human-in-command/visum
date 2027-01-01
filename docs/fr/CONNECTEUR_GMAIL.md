@@ -81,12 +81,12 @@ Lancer `visum connection --settings --connector gmail`, saisir chaque ligne (la 
 ```
 CLIENT_ID=…
 CLIENT_SECRET=…
-ENVOI=brouillon
+SEND_MODE=draft
 ```
 
 Les réglages et le jeton OAuth sont rangés dans la table `secret` de `assistant.db` (en 600), jamais dans un fichier ;
 aucune commande ne les affiche et `visum backup` les emporte. Un second compte Gmail (`[account.<slug>]` avec son propre
-`folder`) a ses propres lignes : ajouter `--account <slug>`. Une valeur vide retire la clé (`ENVOI=` revient au mode
+`folder`) a ses propres lignes : ajouter `--account <slug>`. Une valeur vide retire la clé (`SEND_MODE=` revient au mode
 brouillon).
 
 Mise à jour d'une version antérieure : la première commande verse `~/.config/assistant/gmail/app.env` et `token.json`
@@ -122,10 +122,10 @@ visum mail reply --message ID --text "…" --preflight PF-N --approval "fil N ms
 |---|---|---|
 | `… --dry-run` | rien | montre les refus et les appels, n'écrit rien |
 | `… --draft` | pre-flight confirmé **et** proposition validée ou parole | brouillon relu et comparé, **non envoyé** ; une seule fois par pre-flight |
-| sans `--draft`, `ENVOI=brouillon` | — | refus `draft_mode` |
-| sans `--draft`, `ENVOI=direct` | pre-flight confirmé et proposition validée ou parole | brouillon, relecture, envoi ; jamais rejoué |
+| sans `--draft`, `SEND_MODE=draft` | — | refus `draft_mode` |
+| sans `--draft`, `SEND_MODE=direct` | pre-flight confirmé et proposition validée ou parole | brouillon, relecture, envoi ; jamais rejoué |
 
-`ENVOI=direct` ne se pose que sur ordre du titulaire.
+`SEND_MODE=direct` ne se pose que sur ordre du titulaire.
 
 ### Commandes Google Calendar multi-agendas
 

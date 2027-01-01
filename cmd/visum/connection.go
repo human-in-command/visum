@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/human-in-command/visum/internal/connectors"
@@ -181,7 +182,7 @@ func connectionVaultWrite(ctx context.Context, native nativeRead, v *leafValues,
 	data := objectOf(
 		fld("provider", core.StringValue(target.Provider)),
 		fld("compte", nullableTextValue(nonEmptyPtr(vaultAccount))),
-		fld("reglages", stringListValue(kept)),                  //nolint:misspell // internal key, translated at the boundary
+		fld("reglages", settingNamesValue(kept)),                //nolint:misspell // internal key, translated at the boundary
 		fld("stockage", nullableTextValue(nonEmptyPtr(dbPath))), //nolint:misspell // internal key, translated at the boundary
 	)
 	return succeed(native, internal, data, warnings, wantJSON, stdout, stderr)
@@ -380,6 +381,10 @@ func finishNativeSignIn(ctx context.Context, native nativeRead, internal, provid
 	return succeed(native, internal, core.ObjectValue(data), levelWarnings(native), wantJSON, stdout, stderr)
 }
 
+func settingNamesValue(stored []string) core.Value {
+	return stringListValue(slices.Sorted(slices.Values(core.PublicSettingNames(stored))))
+}
+
 // Never the token itself.
 func m365ConnectionRights(res *store.ConnectionStateResult) core.OrderedObject {
 	return core.NewOrderedObject(
@@ -417,37 +422,37 @@ func renderConnectionState(res *store.ConnectionStateResult) core.Value {
 		)
 	case "m365":
 		obj := m365ConnectionRights(res)
-		obj.Set("reglages", stringListValue(res.Settings)) //nolint:misspell // internal key, translated at the boundary
+		obj.Set("reglages", settingNamesValue(res.Settings)) //nolint:misspell // internal key, translated at the boundary
 		return core.ObjectValue(obj)
 	case "gmail":
 		obj := gmailConnectionRights(res)
 		obj.Set("envoi", core.StringValue(res.Send))
-		obj.Set("reglages", stringListValue(res.Settings)) //nolint:misspell // internal key, translated at the boundary
+		obj.Set("reglages", settingNamesValue(res.Settings)) //nolint:misspell // internal key, translated at the boundary
 		return core.ObjectValue(obj)
 	case "lark":
 		obj := m365ConnectionRights(res)
 		obj.Set("envoi", core.StringValue(res.Send))
-		obj.Set("reglages", stringListValue(res.Settings)) //nolint:misspell // internal key, translated at the boundary
+		obj.Set("reglages", settingNamesValue(res.Settings)) //nolint:misspell // internal key, translated at the boundary
 		return core.ObjectValue(obj)
 	case "imap", "jmap", "caldav", "mattermost", "bluesky", "slack":
 		return objectOf(
 			fld("connecte", core.BoolValue(res.Connected)),
 			fld("droits", core.ObjectValue(settingsConnectionRights(res))),
 			fld("stockage", nullableTextValue(nonEmptyPtr(res.StoredIn))), //nolint:misspell // internal key, translated at the boundary
-			fld("reglages", stringListValue(res.Settings)),                //nolint:misspell // internal key, translated at the boundary
+			fld("reglages", settingNamesValue(res.Settings)),              //nolint:misspell // internal key, translated at the boundary
 		)
 	case "sms_gateway":
 		return objectOf(
 			fld("connecte", core.BoolValue(res.Connected)),
 			fld("droits", core.ObjectValue(settingsConnectionRights(res))),
-			fld("reglages", stringListValue(res.Settings)), //nolint:misspell // internal key, translated at the boundary
+			fld("reglages", settingNamesValue(res.Settings)), //nolint:misspell // internal key, translated at the boundary
 		)
 	default:
 		return objectOf(
 			fld("connecte", core.BoolValue(false)),
 			fld("droits", core.ObjectValue(settingsConnectionRights(res))),
 			fld("erreur", nullableTextValue(res.Err)),
-			fld("reglages", stringListValue(res.Settings)), //nolint:misspell // internal key, translated at the boundary
+			fld("reglages", settingNamesValue(res.Settings)), //nolint:misspell // internal key, translated at the boundary
 		)
 	}
 }

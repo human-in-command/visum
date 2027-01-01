@@ -77,10 +77,10 @@ Run `visum connection --settings --connector gmail`, type each line (input is hi
 ```
 CLIENT_ID=…
 CLIENT_SECRET=…
-ENVOI=brouillon
+SEND_MODE=draft
 ```
 
-The settings and the OAuth token are stored in the `secret` table of `assistant.db` (mode `600`), never in a file; no command prints them and `visum backup` carries them. A second Gmail account (`[account.<slug>]` with its own `folder`) gets its own rows: add `--account <slug>`. An empty value removes a key (`ENVOI=` goes back to draft mode).
+The settings and the OAuth token are stored in the `secret` table of `assistant.db` (mode `600`), never in a file; no command prints them and `visum backup` carries them. A second Gmail account (`[account.<slug>]` with its own `folder`) gets its own rows: add `--account <slug>`. An empty value removes a key (`SEND_MODE=` goes back to draft mode).
 
 Upgrading from an older version: the first command moves `~/.config/assistant/gmail/app.env` and `token.json` (or those of an account's `folder`, or of `ASSISTANT_GMAIL_DIR`) into the database and renames them `*.migre`; delete those copies once everything works.
 
@@ -111,10 +111,10 @@ visum mail reply --message ID --text "…" --preflight PF-N --approval "notes <i
 |---|---|---|
 | `… --dry-run` | nothing | shows refusals and planned calls, writes nothing |
 | `… --draft` | confirmed pre-flight **and** validated proposal or authorization | draft created, read back, and compared — **not sent**; single-use per pre-flight |
-| without `--draft`, `ENVOI=brouillon` | — | refused with `draft_mode` |
-| without `--draft`, `ENVOI=direct` | confirmed pre-flight and validated proposal or authorization | draft, read-back, send; never replayed |
+| without `--draft`, `SEND_MODE=draft` | — | refused with `draft_mode` |
+| without `--draft`, `SEND_MODE=direct` | confirmed pre-flight and validated proposal or authorization | draft, read-back, send; never replayed |
 
-`ENVOI=direct` is only enabled on explicit instruction from the account holder.
+`SEND_MODE=direct` is only enabled on explicit instruction from the account holder.
 
 ### Multi-calendar Google Calendar commands
 

@@ -8,7 +8,7 @@ Connecte Visum à un serveur **Mattermost** via l'API REST v4 officielle en util
 
 Ce connecteur est **optionnel** : il se compose librement aux côtés des comptes Microsoft 365, Gmail, IMAP, JMAP, CalDAV, SMS, WhatsApp, Google Messages et Lark dans la même base Visum et le même `assistant.ini`.
 
-Mêmes garde-fous `preflight` (SHA-256), même validation du titulaire (`--approval`), mêmes mandats et styles. Texte brut uniquement (`TEXTE_BRUT = True`, `TEXTE_MAX = 4000`), pas d'images en ligne, pas de pièces jointes, pas de réactions, pas de mail, pas d'agenda, pas d'ouverture de nouveaux canaux (`OpenChat`), et **l'envoi direct reste fermé tant que le titulaire ne pose pas `ENVOI=direct`** dans le coffre.
+Mêmes garde-fous `preflight` (SHA-256), même validation du titulaire (`--approval`), mêmes mandats et styles. Texte brut uniquement, jusqu'à 4000 caractères, pas d'images en ligne, pas de pièces jointes, pas de réactions, pas de mail, pas d'agenda, pas d'ouverture de nouveaux canaux (`OpenChat`), et **l'envoi direct reste fermé tant que le titulaire ne pose pas `SEND_MODE=direct`** dans le coffre.
 
 ## Prérequis côté serveur
 
@@ -54,7 +54,7 @@ Clés admises, une ligne `CLE=VALEUR` par ligne sur l'entrée standard :
 
 - `MATTERMOST_URL` (obligatoire) : URL de base du serveur Mattermost (un suffixe `/api/v4` éventuel est retiré). Doit utiliser `https://` (ou `http://` sur boucle locale, réseau privé ou Tailscale), sans identifiants intégrés, sans paramètres de requête ni fragment.
 - `MATTERMOST_TOKEN` (obligatoire) : le Personal Access Token Mattermost. Stocké uniquement dans le coffre SQLite, jamais affiché ni journalisé.
-- `ENVOI` (optionnel) : `direct` uniquement lorsque le titulaire ouvre délibérément l'envoi direct ; toute autre valeur garde l'envoi fermé (`brouillon`).
+- `SEND_MODE` (optionnel) : `direct` uniquement lorsque le titulaire ouvre délibérément l'envoi direct ; toute autre valeur garde l'envoi fermé (`draft`).
 
 Vérifier l'état enregistré (lecture seule, n'affiche jamais ni secret ni jeton) :
 
@@ -74,9 +74,9 @@ La passe de chat planifiée du [guide d'installation](INSTALLER.md) lance la mê
 
 ## Sécurité d'envoi et ouverture de l'envoi direct
 
-L'envoi direct est **fermé par défaut**. Tant qu'il est fermé, `visum send` refuse sans aucun appel HTTP jusqu'à ce que le titulaire pose `ENVOI=direct` via `visum connection --settings --connector mattermost`.
+L'envoi direct est **fermé par défaut**. Tant qu'il est fermé, `visum send` refuse sans aucun appel HTTP jusqu'à ce que le titulaire pose `SEND_MODE=direct` via `visum connection --settings --connector mattermost`.
 
-Même avec `ENVOI=direct`, chaque message sortant passe par `visum preflight open`, `visum preflight confirm` et `visum send --proposal ID --preflight PF-N`, et `ReadChat` relit le canal à la source avant l'envoi.
+Même avec `SEND_MODE=direct`, chaque message sortant passe par `visum preflight open`, `visum preflight confirm` et `visum send --proposal ID --preflight PF-N`, et `ReadChat` relit le canal à la source avant l'envoi.
 
 **Les réponses arrivent à la racine du canal.** `visum send` passe au connecteur la référence de la conversation (`mm:<channel_id>`) : répondre à un message qui se trouve dans un fil Mattermost ne publie donc pas dans ce fil. Le connecteur sait recevoir une cible `mm:<channel_id>:<root_id>` (`root_id`), mais aucune commande Visum n'en passe aujourd'hui. Le texte brut est plafonné à `4000` caractères.
 

@@ -6,7 +6,7 @@ Connecte Visum à **Lark** (international) ou **Feishu** (Chine continentale) vi
 
 Ce connecteur est **100 % optionnel** : il se compose librement à côté des comptes Microsoft 365, Gmail, IMAP, SMS, WhatsApp et Google Messages dans la même base Visum et le même `assistant.ini`.
 
-Mêmes garde-fous `preflight` (SHA-256), même parole du titulaire (`--approval`), mêmes mandats et styles. Texte brut uniquement (`TEXTE_BRUT = True`, `TEXTE_MAX = 4096`), pas d’images en ligne, pas de mail, pas d’agenda, pas de réactions, pas d’ouverture de nouveau fil (`OpenChat`), et **l’envoi direct reste fermé tant que le titulaire ne pose pas `ENVOI=direct`** dans le coffre.
+Mêmes garde-fous `preflight` (SHA-256), même parole du titulaire (`--approval`), mêmes mandats et styles. Texte brut uniquement, jusqu'à 4096 caractères, pas d’images en ligne, pas de mail, pas d’agenda, pas de réactions, pas d’ouverture de nouveau fil (`OpenChat`), et **l’envoi direct reste fermé tant que le titulaire ne pose pas `SEND_MODE=direct`** dans le coffre.
 
 ## ⚠️ Pas encore testé sur un compte réel
 
@@ -80,7 +80,7 @@ Clés admises, une ligne `CLE=VALEUR` par ligne sur l’entrée standard :
 - `CLIENT_SECRET` (obligatoire) : l’App Secret Lark/Feishu
 - `LARK_DOMAIN` (optionnel) : `lark` (par défaut) ou `feishu`
 - `LARK_REDIRECT_URI` (optionnel) : par défaut `http://127.0.0.1:8789/callback`
-- `ENVOI` (optionnel) : `direct` uniquement lorsque le titulaire ouvre délibérément l’envoi direct ; toute autre valeur garde les envois fermés
+- `SEND_MODE` (optionnel) : `direct` uniquement lorsque le titulaire ouvre délibérément l’envoi direct ; toute autre valeur garde les envois fermés
 
 ### 3. Se connecter en OAuth 2.0 PKCE
 
@@ -112,10 +112,10 @@ L’envoi direct est **fermé par défaut**. Tant qu’il est fermé, `visum sen
 
 Seul le titulaire peut l’ouvrir :
 
-1. Poser `ENVOI=direct` via `visum connection --settings --connector lark`.
+1. Poser `SEND_MODE=direct` via `visum connection --settings --connector lark`.
 2. Relancer `visum connection --connector lark` pour accorder les scopes `im:message` et `im:message.send_as_user`.
 
-Même avec `ENVOI=direct`, chaque message sortant reste protégé par `visum preflight open` → `visum preflight confirm` → `visum send --proposal ID --preflight PF-N`, et `ReadChat` relit la conversation à la source avant l’envoi.
+Même avec `SEND_MODE=direct`, chaque message sortant reste protégé par `visum preflight open` → `visum preflight confirm` → `visum send --proposal ID --preflight PF-N`, et `ReadChat` relit la conversation à la source avant l’envoi.
 
 ## Capacités et limites
 

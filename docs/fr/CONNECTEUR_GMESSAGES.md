@@ -8,9 +8,9 @@ Connecte Visum à un pont Google Messages auto-hébergé en HTTP/HTTPS local, av
 
 Ce connecteur est **100 % optionnel** : il se compose librement à côté des comptes Microsoft 365, Gmail, IMAP, SMS Gateway et WhatsApp, dans la même base Visum et le même `assistant.ini`. **Le pont tourne à côté de Visum, jamais dans Visum** — Visum n’embarque ni protocole Google Messages, ni session d’appairage, ni cache de médias propre.
 
-Par rapport au connecteur Android SMS Gateway (`sms_gateway`), `gmessages` collecte les conversations **SMS, MMS et RCS** (1-à-1 et groupes existants), reprend **l’état lu/non lu** du téléphone (`source_read`), reprend **les messages envoyés depuis le téléphone** (`de_titulaire = 1`), et permet un **rattrapage historique borné** (`visum collection history`).
+Par rapport au connecteur Android SMS Gateway (`sms_gateway`), `gmessages` collecte les conversations **SMS, MMS et RCS** (1-à-1 et groupes existants), reprend **l’état lu/non lu** du téléphone (`source_read`), reprend **les messages envoyés depuis le téléphone**, et permet un **rattrapage historique borné** (`visum collection history`).
 
-Mêmes garde-fous `preflight` (SHA-256), même parole du titulaire (`--approval`), mêmes mandats et styles. Texte brut uniquement (`TEXTE_BRUT = True`, `TEXTE_MAX = 4096`), pas d’images en ligne, pas de mail, pas de réactions, pas de création de groupe, et **l’envoi direct reste fermé tant que le titulaire ne pose pas `ENVOI=direct`** dans le coffre.
+Mêmes garde-fous `preflight` (SHA-256), même parole du titulaire (`--approval`), mêmes mandats et styles. Texte brut uniquement, jusqu'à 4096 caractères, pas d’images en ligne, pas de mail, pas de réactions, pas de création de groupe, et **l’envoi direct reste fermé tant que le titulaire ne pose pas `SEND_MODE=direct`** dans le coffre.
 
 ## ⚠️ À lire d’abord : risques et frontières de confidentialité
 
@@ -64,8 +64,8 @@ Clés admises, une ligne `CLE=VALEUR` par ligne sur l’entrée standard :
 
 - `GMESSAGES_URL` : URL loopback du pont (par exemple `http://127.0.0.1:8765`). `http://` n’est autorisé que vers loopback (`127.0.0.1`, `localhost`, `::1`), les réseaux privés RFC 1918, `100.64.0.0/10` et `*.ts.net` ; tout hôte public exige `https://`, et les identifiants dans l’URL sont toujours refusés (`rest.verifier_url` dans `internal/connectors/client.go`).
 - `GMESSAGES_TOKEN` : jeton Bearer obligatoire (`Authorization: Bearer <token>`, au moins 16 octets côté pont). Stocké uniquement dans la table SQLite `secret`, jamais affiché, journalisé ni inclus dans une erreur.
-- `GMESSAGES_PHONE` : numéro E.164 optionnel du titulaire (par exemple `+33639980101`), utilisé hors ligne par `moi()` en complément des numéros SIM remontés par le pont.
-- `ENVOI` : poser `ENVOI=direct` uniquement lorsque le titulaire ouvre délibérément l’envoi direct ; toute autre valeur garde l’envoi fermé.
+- `GMESSAGES_PHONE` : numéro E.164 optionnel du titulaire (par exemple `+33639980101`), utilisé hors ligne, en complément des numéros SIM remontés par le pont, pour reconnaître le titulaire.
+- `SEND_MODE` : poser `SEND_MODE=direct` uniquement lorsque le titulaire ouvre délibérément l’envoi direct ; toute autre valeur garde l’envoi fermé.
 
 ### 4. Vérifier la session appairée (lecture seule)
 
@@ -123,10 +123,10 @@ Les messages plus récents que le curseur de collecte courante sont laissés à 
 
 - **Collecte** : liste les conversations de la boîte de réception (`GET /chats?folder=inbox`, pagination par curseur bornée) et s'arrête à la première page qui finit sur une conversation inchangée, sauf si une conversation à relire, ou un changement signalé par le pont, se trouve plus bas ; la première passe, puis une passe par heure, liste tout, de même que chaque passe tant que les messages d'une conversation échouent à la lecture. Elle lit ensuite les messages (`GET /chats/{conversation_id}/messages`, pagination par curseur avec `since`) pour les conversations nouvelles ou modifiées. La première passe est un amorçage clos (`sections_initiales = ["chats"]`), sans réveil pour les anciens messages. Les conversations supprimées, indésirables, bloquées ou en corbeille, ainsi que les événements système (tombstones) et messages supprimés, sont écartés. Une conversation en échec avertit et gèle uniquement son propre curseur ; les autres continuent.
 - **État lu/non lu (`source_read` / `source_unread`)** : collecté sans jamais marquer les conversations comme lues sur le téléphone (aucune route `GET` n’appelle `POST /chats/{id}/read`). Quand le titulaire lit une conversation sur le téléphone ou la marque non lue, Visum met à jour cet état (visible dans `visum to-handle`, `visum wakeup show N`, `visum context message ID` et `visum message show ID --json`) sans clore le message automatiquement : avoir lu un message est un fait, pas une réponse.
-- **Messages envoyés depuis le téléphone** (`is_from_me`) : collectés comme ceux du titulaire (`de_titulaire = 1`, `emetteur = "titulaire"`), clos comme messages du titulaire sans réveiller l’agent, et reconnus comme réponses couvrant les messages entrants précédents.
+- **Messages envoyés depuis le téléphone** (`is_from_me`) : collectés comme ceux du titulaire, clos comme messages du titulaire sans réveiller l’agent, et reconnus comme réponses couvrant les messages entrants précédents.
 - **Attribution des auteurs et noms de contacts** : par identifiant, jamais par nom affiché : le numéro E.164 quand l’expéditeur en a un (`internal/core/memory_phone.go`), sinon l’identifiant nettoyé lui-même comme identifiant de messagerie (`gm:<id>`). Aucun expéditeur n’est trié d’après sa forme ([#355](https://github.com/human-in-command/visum/issues/355)) : un numéro court, un expéditeur alphanumérique ou un numéro vert reçoit une fiche créée `human` comme les autres ; l’agent propose les fiches qui ressemblent à des services et vous décidez (voir plus bas). Quand le téléphone connaît le nom du contact (`participants[].name` / `first_name`, ou `chat.name` sur un chat 1-à-1 s’il ne s’agit pas d’un numéro brut), ce nom est repris sur la fiche tandis que le rattachement d’identité reste strictement sur l’identifiant.
 - **Pièces jointes** (photos, audio, documents MMS/RCS) : collectées comme pièces et téléchargées à la demande (`GET /chats/{conversation_id}/messages/{message_id}/attachments/{part_id}`), déchiffrées par le pont, bornées à 25 Mio et écrites via `rest.ecrire_piece` (fichiers `0600` dans des dossiers `0700`, sans écrasement, extensions interdites refusées).
-- **Envois** : un seul `POST /send` par message (`conversation_id` pour les chats 1-à-1 ou groupes existants, `phone` pour un nouveau 1-à-1) avec un `Idempotency-Key` dérivé du pre-flight confirmé, sans jamais rejouer aveuglément. L’envoi est refusé sans aucun appel réseau tant que `ENVOI=direct` n’est pas posé dans le coffre.
+- **Envois** : un seul `POST /send` par message (`conversation_id` pour les chats 1-à-1 ou groupes existants, `phone` pour un nouveau 1-à-1) avec un `Idempotency-Key` dérivé du pre-flight confirmé, sans jamais rejouer aveuglément. L’envoi est refusé sans aucun appel réseau tant que `SEND_MODE=direct` n’est pas posé dans le coffre.
   - `200 OK` avec un `message_id` final réussit.
   - `202 Accepted` (`pending: true`, `message_id: null`), `5xx`, délai dépassé ou coupure réseau lèvent `ErreurEnvoiIncertain` (`write_uncertain`, sortie `4`), verrouillant la réservation pour empêcher tout double envoi ; vérifier sur le téléphone puis trancher avec `visum delivery uncertain` / `visum delivery resolve`.
   - Les réponses `4xx` sont des échecs certains (`401` -> sortie `7`, `429` -> sortie `8`).
@@ -149,7 +149,7 @@ Les deux moitiés se mettent à jour dans l'ordre qu'on veut. Un Visum à jour a
 
 ## Numéros & routage
 
-Le routage multi-comptes réutilise les règles téléphoniques partagées (`internal/core/memory_phone.go`) : `gmessages` annonce `PREFIXE = "gm"`, `ENVOI_PAR_CANAL = True`, `TEXTE_BRUT = True` et `TEXTE_MAX = 4096`. Les conversations 1-à-1 et groupes existants sont routés par leur canal `gm:<conversation_id>` ; démarrer une nouvelle conversation 1-à-1 exige un unique numéro E.164 sur la fiche personne (ambiguïté ou absence = refus, jamais une devinette).
+Le routage multi-comptes réutilise les règles téléphoniques partagées (`internal/core/memory_phone.go`) : `gmessages` utilise le préfixe de canal `gm`, envoie par conversation et n'accepte que le texte brut, jusqu'à 4096 caractères. Les conversations 1-à-1 et groupes existants sont routés par leur canal `gm:<conversation_id>` ; démarrer une nouvelle conversation 1-à-1 exige un unique numéro E.164 sur la fiche personne (ambiguïté ou absence = refus, jamais une devinette).
 
 ## Corriger des fiches déjà créées
 

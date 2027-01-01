@@ -24,7 +24,7 @@ func connectionProbe(ctx context.Context, native nativeRead, internal string, ta
 		return writeAppFailure(native, internal, err, wantJSON, stdout, stderr)
 	}
 	if stateOnly {
-		data.Set("reglages", stringListValue(res.Settings)) //nolint:misspell // internal key, translated at the boundary
+		data.Set("reglages", settingNamesValue(res.Settings)) //nolint:misspell // internal key, translated at the boundary
 	}
 	return succeed(native, internal, core.ObjectValue(data), warnings, wantJSON, stdout, stderr)
 }
