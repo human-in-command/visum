@@ -52,7 +52,7 @@ func claimCallerOf(ctx context.Context, native nativeRead, globals globalOpts) (
 		storedHash = ""
 	}
 	if err := core.VerifyClientKey(presented, storedHash, revokedAt); err != nil {
-		return core.ClaimCaller{}, err
+		return core.ClaimCaller{}, core.LocalizeKeyRefusal(err, native.rt.tr)
 	}
 	return core.ClaimCaller{KeyID: rec.ID, Admin: rec.Role == core.RoleAdmin}, nil
 }

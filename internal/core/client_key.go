@@ -84,9 +84,27 @@ func VerifyClientKey(plain, storedHash, revokedAt string) error {
 		return &AppError{Code: codeClientKeyRequired, Reason: "no client key presented"}
 	}
 	if subtle.ConstantTimeCompare([]byte(HashClientKey(plain)), []byte(storedHash)) != 1 || revokedAt != "" {
-		return &AppError{Code: codeClientKeyInvalid, Reason: "the client key matches no active key"}
+		return invalidClientKey()
 	}
 	return nil
+}
+
+func invalidClientKey() *AppError {
+	return &AppError{Code: codeClientKeyInvalid, Reason: "the client key matches no active key"}
+}
+
+func LocalizeKeyRefusal(err error, tr *Translator) error {
+	var refused *AppError
+	if tr == nil || !errors.As(err, &refused) {
+		return err
+	}
+	switch refused.Code {
+	case codeClientKeyRequired:
+		refused.Reason = tr.T("msg.client_key.required")
+	case codeClientKeyInvalid:
+		refused.Reason = tr.T("msg.client_key.invalid")
+	}
+	return err
 }
 
 // Empty (stored NULL) with neither a key nor a socket uid, the default open mode.

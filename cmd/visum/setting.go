@@ -155,7 +155,7 @@ func parseSettingLeaf(argv, rest []string, public string, scan settingScan,
 func (run *settingRun) admit(public string) (int, bool) {
 	servedBySocket, peerUID := servedIdentity(os.Getenv)
 	presentedKey := resolvePresentedClientKey(run.parsed.globals.clientKey, os.Getenv)
-	keyRec, gerr := enforceClientKeyGate(run.ctx, run.db, run.rt.conf, "setting", presentedKey, servedBySocket)
+	keyRec, gerr := enforceClientKeyGate(run.ctx, run.db, run.rt.conf, "setting", presentedKey, servedBySocket, run.rt.tr)
 	if gerr == nil {
 		gerr = authorizeClientKey(run.ctx, run.db, run.rt, keyRec, public) // no setting leaf is reach-aware
 	}

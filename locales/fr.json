@@ -2456,6 +2456,8 @@
   "msg.key_advice.sign_in": "c'est au titulaire de se connecter : lui demander de lancer {commands}, ce n'est pas pour cette clé",
   "msg.key_advice.said": "demander au titulaire de le faire|demander au titulaire de lancer|demande au titulaire|seul le titulaire|le titulaire lance|le titulaire se connecte|le titulaire doit se connecter|sans limite d'espaces ou de comptes",
   "msg.client_key.can_ask_owner_unlock": "demander au titulaire de lancer `{prog} {command}` : ce n'est pas pour cette clé",
+  "msg.client_key.required": "aucune clé client présentée",
+  "msg.client_key.invalid": "la clé client ne correspond à aucune clé active",
   "msg.client_key.role_refused": "la clé client « {label} » a le rôle « {role} » : `{leaf}` demande le rôle {needed}",
   "msg.client_key.role_refused_owner_fix": "seul le titulaire lance ceci : `{prog} {leaf}` sur son propre terminal, sans clé (ni `--client-key`, ni `VISUM_CLIENT_KEY`)",
   "msg.client_key.role_refused_ask_owner_fix": "demander au titulaire de lancer `{prog} {leaf}` : ce n'est pas pour cette clé",

@@ -39,7 +39,7 @@ func servedIdentity(getenv func(string) string) (servedBySocket bool, peerUID st
 // Runs before any user data is read or written. (nil, nil) means no key was asked: open mode, except
 // `client-key` through the socket (#795). confFile is as the file gives it: the database row overrides it.
 func enforceClientKeyGate(ctx context.Context, db *store.DB, confFile *core.INIFile, command,
-	presentedKey string, servedBySocket bool) (*store.ClientKeyRecord, error) {
+	presentedKey string, servedBySocket bool, tr *core.Translator) (*store.ClientKeyRecord, error) {
 	raw, found, err := db.Setting(ctx, core.SettingKey(core.SettingAccessMode, ""))
 	if err != nil {
 		return nil, err
@@ -49,7 +49,7 @@ func enforceClientKeyGate(ctx context.Context, db *store.DB, confFile *core.INIF
 		return nil, nil
 	}
 	if presentedKey == "" {
-		return nil, core.VerifyClientKey("", "", "") // client_key_required, exit 7
+		return nil, core.LocalizeKeyRefusal(core.VerifyClientKey("", "", ""), tr) // client_key_required, exit 7
 	}
 	rec, storedHash, found, err := db.LookupClientKeyByHash(ctx, core.HashClientKey(presentedKey))
 	if err != nil {
@@ -63,7 +63,7 @@ func enforceClientKeyGate(ctx context.Context, db *store.DB, confFile *core.INIF
 		storedHash = "" // an unknown key and a revoked one answer the same client_key_invalid
 	}
 	if err := core.VerifyClientKey(presentedKey, storedHash, revokedAt); err != nil {
-		return nil, err
+		return nil, core.LocalizeKeyRefusal(err, tr)
 	}
 	return &rec, nil
 }

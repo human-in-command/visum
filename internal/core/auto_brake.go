@@ -15,7 +15,7 @@ type BrakeFacts struct {
 // Nil when the send may still be reserved.
 func BrakeRefusal(f BrakeFacts, tr *Translator) error {
 	if f.KeyRevoked {
-		return &AppError{Code: codeClientKeyInvalid, Reason: "the client key matches no active key"}
+		return LocalizeKeyRefusal(invalidClientKey(), tr)
 	}
 	refusals := []Refusal{}
 	if f.Suspension.On() {

@@ -29,7 +29,7 @@ func openNativeOn(rt runtimeConfig, internal string, argv []string, globals glob
 	if err != nil {
 		return nativeRead{}, err
 	}
-	keyRec, gerr := enforceClientKeyGate(ctx, db, rt.conf, scan(argv).command, presented, servedBySocket)
+	keyRec, gerr := enforceClientKeyGate(ctx, db, rt.conf, scan(argv).command, presented, servedBySocket, rt.tr)
 	if gerr == nil {
 		gerr = authorizeClientKey(ctx, db, rt, keyRec, catalogueLeafOf(internal))
 	}

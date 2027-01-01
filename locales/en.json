@@ -2456,6 +2456,8 @@
   "msg.key_advice.sign_in": "the owner signs in: ask them to run {commands}, not for this key",
   "msg.key_advice.said": "ask the owner to do it|ask the owner to run|asks the owner|only the owner|the owner runs|the owner signs in|the owner must log in|not limited to spaces or accounts",
   "msg.client_key.can_ask_owner_unlock": "ask the owner to run `{prog} {command}`: it is not for this key",
+  "msg.client_key.required": "no client key presented",
+  "msg.client_key.invalid": "the client key matches no active key",
   "msg.client_key.role_refused": "the client key \"{label}\" has the role \"{role}\": `{leaf}` needs the role {needed}",
   "msg.client_key.role_refused_owner_fix": "only the owner runs this: `{prog} {leaf}` on their own terminal, without a key (no `--client-key`, no `VISUM_CLIENT_KEY`)",
   "msg.client_key.role_refused_ask_owner_fix": "ask the owner to run `{prog} {leaf}`: it is not for this key",

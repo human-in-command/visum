@@ -109,7 +109,7 @@ func readMCPListing(ctx context.Context, argv []string, prog0, dbPath, presented
 	}
 	defer func() { _ = db.Close() }()
 	servedBySocket, _ := servedIdentity(os.Getenv)
-	rec, gerr := enforceClientKeyGate(ctx, db, rt.conf, "mcp", presented, servedBySocket)
+	rec, gerr := enforceClientKeyGate(ctx, db, rt.conf, "mcp", presented, servedBySocket, rt.tr)
 	switch {
 	case gerr != nil:
 		var refused core.Failure
