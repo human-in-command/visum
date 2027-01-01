@@ -22,3 +22,13 @@ func TestNoSearchResultDatesTheMessagesOfASealedPerson(t *testing.T) {
 		t.Error(searchMetaPersonSQL)
 	}
 }
+
+func TestAReachDropsTheSealedConversationsLast(t *testing.T) {
+	statements := reachPeopleStatements()
+	if statements[len(statements)-1] != reachSealedChannelDrop || !slices.Contains(statements, reachCaseFill) {
+		t.Fatalf("the sealed conversations leave after the cases are filled: %v", statements)
+	}
+	if !strings.Contains(messageInReach("t.message_id"), authorUnsealed("m")) {
+		t.Error(messageInReach("t.message_id"))
+	}
+}

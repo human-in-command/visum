@@ -21,7 +21,7 @@ const (
 
 var reachNoteObjects = []struct{ table, seen string }{
 	{"personne", "+t.objet_id IN " + reachPeople},
-	{"dossier", "+t.objet_id IN (SELECT dossier_id FROM temp.message WHERE dossier_id IS NOT NULL)"},
+	{"dossier", "+t.objet_id IN (SELECT id FROM temp." + reachCaseTable + ")"},
 	{"sujet", "+t.objet_id IN " + reachOwnTopics},
 	{"message", "+t.objet_id IN (SELECT id FROM temp.message)"},
 	{"canal", "+t.objet_id IN " + reachChannels},

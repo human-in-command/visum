@@ -13,8 +13,10 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-const caseOutsideReachSQL = "SELECT m.id FROM main.message m WHERE m.dossier_id=? " +
-	"AND m.id NOT IN (SELECT id FROM temp.message WHERE dossier_id=?) LIMIT 1"
+// A sealed message holds nothing back: it answers as one that does not exist, and closing the case leaves it alone.
+var caseOutsideReachSQL = "SELECT m.id FROM main.message m WHERE m.dossier_id=? " +
+	"AND m.id NOT IN (SELECT id FROM temp.message WHERE dossier_id=?) AND " + authorUnsealed("m") +
+	" AND " + channelUnsealed("m.canal_id") + " LIMIT 1"
 
 // Reads `main`: the holder may be out of reach.
 const phoneOutsideReachSQL = "SELECT id FROM main.identite WHERE type='telephone' AND valeur=? AND valide_au IS NULL LIMIT 1"
