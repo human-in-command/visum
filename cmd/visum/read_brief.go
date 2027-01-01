@@ -84,6 +84,13 @@ func briefDayVerb(ctx context.Context, native nativeRead, parsed *leafValues, in
 	if err != nil {
 		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
 	}
+	trial, err := trialDatabase(ctx, native)
+	if err != nil {
+		return failUsage(native, internal, err.Error(), wantJSON, stdout, stderr)
+	}
+	for i := range result.SentToday {
+		result.SentToday[i].Simulated = trial
+	}
 	said := ""
 	if result.DeferredQualification != nil {
 		said = native.rt.tr.AdviseCommands(result.DeferredQualification.NextCommands)
@@ -162,6 +169,10 @@ func setBriefDayPending(obj *core.OrderedObject, result store.BriefDayResult) {
 		obj.Set("brouillons", briefListValue(result.Drafts, briefDraftValue)) //nolint:misspell // internal key, translated at the boundary
 	}
 	setBriefMore(obj, "brouillons_autres", result.MoreDrafts) //nolint:misspell // internal key, translated at the boundary
+	if len(result.SentToday) > 0 {
+		obj.Set("envoyes_du_jour", briefListValue(result.SentToday, briefSentValue)) //nolint:misspell // internal key, translated at the boundary
+	}
+	setBriefMore(obj, "envoyes_du_jour_autres", result.MoreSentToday) //nolint:misspell // internal key, translated at the boundary
 }
 
 func briefListValue[T any](items []T, value func(T) core.Value) core.Value {
@@ -209,9 +220,22 @@ func briefToReadValue(entry store.BriefToReadLine) core.Value {
 }
 
 func briefDraftValue(draft store.BriefDraftLine) core.Value {
-	return objectOf(
+	obj := core.NewOrderedObject(
 		fld("proposition", core.IntValue(draft.Proposal)),         //nolint:misspell // internal key, translated at the boundary
 		fld("destinataires", nullableTextValue(draft.Recipients)), //nolint:misspell // internal key, translated at the boundary
+	)
+	if draft.Note != "" {
+		obj.Set("note", core.StringValue(draft.Note))
+	}
+	return core.ObjectValue(obj)
+}
+
+func briefSentValue(line store.BriefSentLine) core.Value {
+	return objectOf(
+		fld("proposition", ptrIntValue(line.Proposal)),           //nolint:misspell // internal key, translated at the boundary
+		fld("destinataires", nullableTextValue(line.Recipients)), //nolint:misspell // internal key, translated at the boundary
+		fld("le", nullableTextValue(line.AtLocal)),               //nolint:misspell // internal key, translated at the boundary
+		fld("simule", core.BoolValue(line.Simulated)),            //nolint:misspell // internal key, translated at the boundary
 	)
 }
 
