@@ -170,7 +170,7 @@ visum client-key list
 `--space`, `--account` et `--topic` réveillent une clé pour ce qui les concerne. `--reason` la réveille pour une cause, quel que soit le compte : `owner` (le titulaire écrit dans la conversation de notes), `auto_channel` (un message couvert par un de ses mandats), `urgent`, `incoming_message`, `topic_to_scope` (un sujet nouveau à cadrer), `checkpoint` (le point programmé) et `health` (la collecte va mal). Répète-le pour en donner plusieurs. Abonne chaque agent qui doit fermer un réveil, le lecteur compris.
 
 - Une clé abonnée ne voit plus **que ses propres** réveils, à partir de là. Ceux déjà ouverts restent sur le chemin principal : sur la base d'essai, les deux réveils de la démo ne se montrent donc plus aux deux agents.
-- Une clé limitée, ou un lecteur, ne ferme un réveil qu'une fois abonné, et un point (`checkpoint close`) qu'une fois abonné à `checkpoint`. Chacun ne ferme que les siens.
+- Une clé limitée, ou un lecteur, ne ferme un réveil qu'une fois abonné, et un point (`checkpoint close`) qu'une fois abonné à `checkpoint`. Chacun ne ferme que les siens. L'agent maison ci-dessus n'a pas de point : s'il doit en clore un, le titulaire ajoute `visum client-key subscribe 3 --reason checkpoint`.
 - Une clé abonnée à `checkpoint` reçoit son propre point, limité à sa portée. Les réveils de santé vont au chemin principal, jamais à une clé limitée.
 - Sans `wake --command`, une clé abonnée est réveillée par le canal principal, son libellé en tête. Voir [DECLENCHEMENT.md](DECLENCHEMENT.md).
 
@@ -254,6 +254,15 @@ visum rule list --client-key "$HOME_KEY"     # la montre
 visum rule list --client-key "$WORK_KEY"     # non ; les deux réponses préviennent que les règles visant hors de la portée sont laissées de côté
 visum note list --client-key "$WORK_KEY"     # seulement les notes sur ce que l'agent pro atteint
 ```
+
+`rule add` revient au titulaire : une clé `sender` ou `drafter` est refusée (`role_refused`). Quand le titulaire donne à un tel agent une consigne durable sur une personne, l'agent l'enregistre sur cette personne, avec ses mots, et donne au titulaire la commande `rule add` si elle doit valoir comme règle :
+
+```bash
+visum person fact nina-morgan --attribute instruction --value "Ne jamais répondre à Nina sans me demander." \
+  --source stated_by_owner --approval "dit dans la cuisine, 24/12" --client-key "$HOME_KEY"
+```
+
+Chaque agent qui atteint cette personne la lit sous `to_know` quand il prépare une réponse. Elle n'est ni dans `welcome` ni dans `brief --today` : un agent qui passe la main la dit.
 
 Les sujets sont communs : chaque agent peut classer sous n'importe lequel, par son nom exact. `topic list` montre à un agent les sujets de ses espaces, ceux que portent ses messages et ceux que personne n'a encore utilisés. Pour réserver un sujet à certains agents, le titulaire le rattache à leurs espaces ; pour les autres, il n'existe alors plus :
 

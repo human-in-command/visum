@@ -170,7 +170,7 @@ visum client-key list
 `--space`, `--account` and `--topic` wake a key for what concerns them. `--reason` wakes it for one cause, whatever the account: `owner` (the owner writes in the notes chat), `auto_channel` (a message one of its mandates covers), `urgent`, `incoming_message`, `topic_to_scope` (a new topic to frame), `checkpoint` (the scheduled digest) and `health` (collection trouble). Repeat it for several. Subscribe every agent that must close a wake-up, the reader included.
 
 - A subscribed key sees **only its own** wake-ups, from then on. Those already open stay on the main path, so on the trial database the two demo wake-ups no longer show to the two agents.
-- A limited key, or a reader, closes a wake-up only once it has a subscription, and a checkpoint (`checkpoint close`) only once it is subscribed to `checkpoint`. It closes its own only.
+- A limited key, or a reader, closes a wake-up only once it has a subscription, and a checkpoint (`checkpoint close`) only once it is subscribed to `checkpoint`. It closes its own only. The home agent above has no checkpoint: if it should close one, the owner adds `visum client-key subscribe 3 --reason checkpoint`.
 - A key subscribed to `checkpoint` gets its own checkpoint, cut to its reach. Health wake-ups go to the main path, never to a limited key.
 - Without `wake --command`, a subscribed key is woken through the main channel, its label in front. See [TRIGGERS.md](TRIGGERS.md#several-agents-one-wake-up-path-per-client-key).
 
@@ -254,6 +254,15 @@ visum rule list --client-key "$HOME_KEY"     # shows it
 visum rule list --client-key "$WORK_KEY"     # does not; both answers warn that rules aimed outside the reach are left out
 visum note list --client-key "$WORK_KEY"     # only notes about what the work agent reaches
 ```
+
+`rule add` is the owner's: a `sender` or `drafter` key is refused (`role_refused`). When the owner gives such an agent a standing instruction about a person, the agent records it on that person, in their words, and gives the owner the `rule add` command if it should hold as a rule:
+
+```bash
+visum person fact nina-morgan --attribute instruction --value "Never answer Nina without asking me." \
+  --source stated_by_owner --approval "said in the kitchen, 24/12" --client-key "$HOME_KEY"
+```
+
+Every agent that reaches this person reads it under `to_know` when it prepares a reply. It is not in `welcome` nor in `brief --today`: an agent that hands its day over says it.
 
 Topics are shared: every agent may file under any of them, by its exact name. `topic list` shows an agent the topics of its spaces, those its messages carry and those nobody used yet. To keep one topic to some agents, the owner attaches it to their spaces; to the others it then does not exist:
 
