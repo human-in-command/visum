@@ -15,6 +15,10 @@ func (c *Connector) ListHistoryChats(ctx context.Context) ([]core.HistoryChat, b
 	if err != nil {
 		return nil, false, err
 	}
+	owner, err := c.ownerDetails(ctx)
+	if err != nil {
+		return nil, false, err
+	}
 	seen := map[string]bool{}
 	out := make([]core.HistoryChat, 0, len(rawChannels))
 	for _, ch := range rawChannels {
@@ -24,7 +28,7 @@ func (c *Connector) ListHistoryChats(ctx context.Context) ([]core.HistoryChat, b
 			continue
 		}
 		seen[id] = true
-		channel, ok, err := c.channelOf(ctx, ch, chType)
+		channel, ok, err := c.channelOf(ctx, ch, chType, owner.rawID)
 		if err != nil {
 			return nil, false, err
 		}
@@ -35,12 +39,14 @@ func (c *Connector) ListHistoryChats(ctx context.Context) ([]core.HistoryChat, b
 	return out, false, nil
 }
 
-func (c *Connector) channelOf(ctx context.Context, ch slackChannel, chType string) (core.SourceChannel, bool, error) {
+func (c *Connector) channelOf(
+	ctx context.Context, ch slackChannel, chType, ownerID string,
+) (core.SourceChannel, bool, error) {
 	people, err := c.peopleFor(ctx, ch.User)
 	if err != nil {
 		return core.SourceChannel{}, false, err
 	}
-	members, title := directMembers(ch, chType, people)
+	members, title := directMembers(ch, chType, people, ownerID)
 	channel, ok := parseChannel(ch, members, title)
 	return channel, ok, nil
 }

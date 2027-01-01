@@ -10,6 +10,7 @@ import (
 
 func TestListHistoryChatsSkipsArchivedAndNamesDirectMessages(t *testing.T) {
 	routes := map[string]fakeAnswer{
+		"auth.test": okAnswer(testOwnerUser),
 		"users.conversations": okAnswer(`{"ok":true,"channels":[` +
 			`{"id":"C_1","name":"project","is_channel":true},` +
 			`{"id":"C_9","name":"old","is_channel":true,"is_archived":true},` +

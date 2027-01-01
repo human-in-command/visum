@@ -26,8 +26,9 @@ const (
 )
 
 type chatCursor struct {
-	OldestTS string   `json:"oldest_ts,omitempty"`
-	Seen     []string `json:"vus,omitempty"` //nolint:misspell // cursor key shared with other connectors
+	OldestTS  string   `json:"oldest_ts,omitempty"`
+	Seen      []string `json:"vus,omitempty"` //nolint:misspell // cursor key shared with other connectors
+	ThreadsTS string   `json:"fils_ts,omitempty"`
 }
 
 type collectState struct {
@@ -155,19 +156,23 @@ func (c *Connector) collectChannel(ctx context.Context, ch slackChannel, chType 
 	if !isValidTS(since) {
 		since = ""
 	}
-	raw, truncated, err := c.fetchHistory(ctx, id, since)
+	threadsSince := cursor.ThreadsTS
+	if !isValidTS(threadsSince) {
+		threadsSince = since
+	}
+	raw, parents, truncated, err := c.fetchChannel(ctx, id, since)
 	if err != nil {
 		return err
 	}
 	if truncated {
 		state.warnings = append(state.warnings, truncationWarning(id, maxHistoryPages))
 	}
-	replies, err := c.fetchReplies(ctx, id, raw, since, state)
+	replies, failed, err := c.fetchReplies(ctx, id, parents, threadsSince, state)
 	if err != nil {
 		return err
 	}
-	all := append(slices.Clone(raw), replies...)
-	people, err := c.peopleFor(ctx, append(senderIDs(all), ch.User)...)
+	all := mergeByTS(raw, replies)
+	people, err := c.peopleFor(ctx, append(append(senderIDs(all), mentionedIDs(all)...), ch.User)...)
 	if err != nil {
 		return err
 	}
@@ -178,12 +183,14 @@ func (c *Connector) collectChannel(ctx context.Context, ch slackChannel, chType 
 		people:      people,
 	})
 	retained := dropSeen(msgs, cursor.Seen)
-	state.next[chatRef(id)] = advanceCursor(cursor, raw, msgs)
+	next := advanceCursor(cursor, raw, msgs)
+	next.ThreadsTS = threadWatermark(threadsSince, parents, failed)
+	state.next[chatRef(id)] = next
 	if len(retained) == 0 {
 		return nil
 	}
 	state.messages = append(state.messages, retained...)
-	members, title := directMembers(ch, chType, people)
+	members, title := directMembers(ch, chType, people, state.owner.rawID)
 	channel, ok := parseChannel(ch, members, title)
 	if !ok {
 		return nil
@@ -229,8 +236,9 @@ func truncationWarning(scope string, pages int) string {
 
 func (c *Connector) fetchReplies(
 	ctx context.Context, channelID string, parents []slackMessage, oldest string, state *collectState,
-) ([]slackMessage, error) {
+) ([]slackMessage, bool, error) {
 	var out []slackMessage
+	failed := false
 	for _, parent := range parents {
 		if parent.ReplyCount <= 0 || !isValidTS(parent.TS) || !threadHasNew(parent, oldest) {
 			continue
@@ -238,8 +246,9 @@ func (c *Connector) fetchReplies(
 		replies, truncated, err := c.fetchThread(ctx, channelID, parent.TS, oldest)
 		if err != nil {
 			if isGlobalError(ctx, err) {
-				return nil, err
+				return nil, false, err
 			}
+			failed = true
 			state.warnings = append(state.warnings, "slack "+channelID+" thread "+parent.TS+": "+err.Error())
 			continue
 		}
@@ -247,12 +256,12 @@ func (c *Connector) fetchReplies(
 			state.warnings = append(state.warnings, truncationWarning(channelID+" thread "+parent.TS, maxReplyPages))
 		}
 		for _, reply := range replies {
-			if reply.TS != parent.TS {
+			if reply.TS != parent.TS && (oldest == "" || compareTS(reply.TS, oldest) > 0) {
 				out = append(out, reply)
 			}
 		}
 	}
-	return out, nil
+	return out, failed, nil
 }
 
 func (c *Connector) fetchThread(ctx context.Context, channelID, threadTS, oldest string) ([]slackMessage, bool, error) {
@@ -267,11 +276,18 @@ func threadHasNew(parent slackMessage, oldest string) bool {
 	return oldest == "" || parent.LatestReply == "" || compareTS(parent.LatestReply, oldest) > 0
 }
 
-func directMembers(ch slackChannel, chType string, people map[string]core.SourcePerson) ([]core.SourcePerson, string) {
+var systemUsers = map[string]bool{"USLACKBOT": true, "USLACK": true}
+
+func directMembers(
+	ch slackChannel, chType string, people map[string]core.SourcePerson, ownerID string,
+) ([]core.SourcePerson, string) {
 	if chType != core.ChannelTypeChat1a1 || !isValidID(strings.TrimSpace(ch.User)) {
 		return nil, ""
 	}
 	person := people[strings.TrimSpace(ch.User)]
+	if id := strings.TrimSpace(ch.User); id == ownerID || systemUsers[id] {
+		return nil, person.Name
+	}
 	return []core.SourcePerson{person}, person.Name
 }
 

@@ -68,7 +68,7 @@ func TestCollectFirstPassReadsThreadsAndNames(t *testing.T) {
 	for _, msg := range col.Messages {
 		bodies = append(bodies, msg.Body)
 	}
-	if !slices.Equal(bodies, []string{"Ping <@U_OWNER>", "ok", "hello"}) {
+	if !slices.Equal(bodies, []string{"Ping @camille", "ok", "hello"}) {
 		t.Fatalf("messages not sorted by receipt: %v", bodies)
 	}
 	reply := col.Messages[1]
@@ -121,7 +121,7 @@ func TestCollectSecondPassStartsFromTheCursor(t *testing.T) {
 		t.Fatalf("the thread is read once, calls=%v", fake.calls)
 	}
 	history := fake.queries["conversations.history"]
-	if got := history[0].Get("oldest"); got != "1768464000.000100" {
+	if got := history[0].Get("oldest"); got != "1768204800.000000" {
 		t.Fatalf("history oldest = %q", got)
 	}
 	if history[0].Get("inclusive") != "false" {

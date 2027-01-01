@@ -68,6 +68,7 @@ func TestSlackContract(t *testing.T) {
 					contractGet("conversations.history", "?channel=C_1&limit=100",
 						`{"ok":true,"messages":[{"type":"message","ts":"1768464000.000100","user":"U_ALEX","text":"Ping <@U_OWNER>"}],"has_more":false}`),
 					contractGet("users.info", "?user=U_ALEX", testAlexUser),
+					contractGet("users.info", "?user=U_OWNER", testOwnerInfo),
 				},
 				Call: func(ctx context.Context, c core.ConnectorRead) (any, error) {
 					return c.Collect(ctx, core.CollectRequest{})

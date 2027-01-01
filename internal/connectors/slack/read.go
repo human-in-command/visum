@@ -143,7 +143,7 @@ func (c *Connector) resolveChannelType(ctx context.Context, channelID string) (s
 func (c *Connector) parseWithPeople(
 	ctx context.Context, raw []slackMessage, channelID, chType, ownerID string,
 ) ([]core.SourceMessage, error) {
-	people, err := c.peopleFor(ctx, senderIDs(raw)...)
+	people, err := c.peopleFor(ctx, append(senderIDs(raw), mentionedIDs(raw)...)...)
 	if err != nil {
 		return nil, err
 	}

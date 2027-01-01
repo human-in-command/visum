@@ -275,7 +275,7 @@ func parseMessage(msg slackMessage, scope messageScope) (core.SourceMessage, boo
 		Author:        author,
 		FromOwner:     scope.ownerID != "" && userID == scope.ownerID,
 		ReceivedAt:    core.ToUTCISO(tsTime),
-		Body:          wire.TruncateRunes(mrkdwnDecoder.Replace(msg.Text), core.SourceBodyMaxRunes),
+		Body:          wire.TruncateRunes(renderText(msg.Text, scope.people), core.SourceBodyMaxRunes),
 		MentionsOwner: computeMentionsOwner(scope.channelType, scope.ownerID, msg.Text),
 		EditedAt:      editedAt,
 	}, true
