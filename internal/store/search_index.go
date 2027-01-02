@@ -150,58 +150,52 @@ func (d *DB) checkIndexGuards(ctx context.Context, cfg normalizedIndexOpts, repo
 }
 
 type indexPlanData struct {
-	docs    []core.IndexedDocument
-	toDo    []core.IndexedDocument
-	toSplit []core.IndexedDocument
-	counts  core.IndexingCounts
-	orphans []core.SearchKey
-	lost    []core.SearchKey
-	splits  map[core.SearchKey]string
+	docCount int
+	toDo     []core.IndexedDocument
+	toSplit  []core.IndexedDocument
+	counts   core.IndexingCounts
+	orphans  []core.SearchKey
+	lost     []core.SearchKey
+	splits   map[core.SearchKey]string
 }
 
 func (d *DB) buildIndexPlan(ctx context.Context, model string) (indexPlanData, error) {
-	var docs []core.IndexedDocument
-	var existing map[core.SearchKey]string
-	var splits map[core.SearchKey]string
+	var plan core.SearchIndexPlan
 	err := d.storedReadConn(ctx, func(c *sql.Conn) error {
-		var qerr error
-		docs, qerr = d.loadAllSearchDocuments(ctx, c)
+		fiches, qerr := d.loadAllSearchFiches(ctx, c)
 		if qerr != nil {
 			return qerr
 		}
-		existing, qerr = readSearchExistingHashes(ctx, c, model)
+		existing, qerr := readSearchExistingHashes(ctx, c, model)
 		if qerr != nil {
 			return qerr
 		}
-		splits, qerr = readSearchSplitSources(ctx, c, model)
-		return qerr
+		splits, qerr := readSearchSplitSources(ctx, c, model)
+		if qerr != nil {
+			return qerr
+		}
+		planner := core.NewSearchIndexPlanner(existing, splits)
+		for _, doc := range fiches {
+			planner.AddDocument(doc)
+		}
+		if qerr := streamSearchMessages(ctx, c, "ORDER BY recu_le DESC, id DESC", planner.AddMessage); qerr != nil {
+			return qerr
+		}
+		plan = planner.Finish()
+		return nil
 	})
 	if err != nil {
 		return indexPlanData{}, fmt.Errorf("plan search indexing: %w", err)
 	}
-	toDo, counts, orphans := core.IndexingPlan(docs, existing)
-	headSet := map[core.SearchKey]bool{}
-	docSet := map[core.SearchKey]bool{}
-	for _, doc := range toDo {
-		headSet[core.SearchKey{Table: doc.Table, ID: doc.ID}] = true
-	}
-	toSplit := []core.IndexedDocument{}
-	for _, doc := range docs {
-		key := core.SearchKey{Table: doc.Table, ID: doc.ID}
-		docSet[key] = true
-		if !headSet[key] && splits[key] != doc.Source {
-			toSplit = append(toSplit, doc)
-		}
-	}
 	return indexPlanData{
-		docs: docs, toDo: toDo, toSplit: toSplit, counts: counts,
-		orphans: orphans, lost: collectLostSearchKeys(orphans, splits, docSet), splits: splits,
+		docCount: plan.DocCount, toDo: plan.ToDo, toSplit: plan.ToSplit, counts: plan.Counts,
+		orphans: plan.Orphans, lost: plan.Lost, splits: plan.Splits,
 	}, nil
 }
 
 func applyIndexPlanCounts(report *SearchIndexReport, plan indexPlanData) {
 	report.HasCounts = true
-	report.Documents = len(plan.docs)
+	report.Documents = plan.docCount
 	report.New = plan.counts.New
 	report.Modified = plan.counts.Modified
 	report.Unchanged = plan.counts.Unchanged

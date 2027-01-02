@@ -182,7 +182,7 @@ func (d *DB) SearchState(ctx context.Context, model string, loc *time.Location) 
 	var report SearchStateReport
 	report.Model = model
 	err := d.storedReadConn(ctx, func(c *sql.Conn) error {
-		docs, qerr := d.loadAllSearchDocuments(ctx, c)
+		fiches, qerr := d.loadAllSearchFiches(ctx, c)
 		if qerr != nil {
 			return qerr
 		}
@@ -194,21 +194,35 @@ func (d *DB) SearchState(ctx context.Context, model string, loc *time.Location) 
 		if qerr != nil {
 			return qerr
 		}
-		toDo, counts, orphans := core.IndexingPlan(docs, existing)
-		toSplit, byType, order := summarizeSearchState(docs, toDo, splits)
+		census := core.NewSearchStateCensus(existing, splits)
+		for _, doc := range fiches {
+			census.AddDocument(doc)
+		}
+		if qerr := streamSearchMessages(ctx, c, "", census.AddMessage); qerr != nil {
+			return qerr
+		}
+		summary := census.Finish()
 		var vecBytes int64
 		if qerr := c.QueryRowContext(ctx,
 			"SELECT COALESCE(SUM(LENGTH(vecteur)),0) FROM embedding WHERE modele=?", model).Scan(&vecBytes); qerr != nil {
 			return fmt.Errorf("read vector bytes: %w", qerr)
 		}
-		report.Documents = len(docs)
-		report.Indexed = len(docs) - len(toDo)
-		report.Pending = len(toDo)
-		report.ToSplit = toSplit
-		report.ModifiedToReindex = counts.Modified
-		report.Orphans = len(orphans)
+		byType := make(map[string]SearchTypeCount, len(summary.ByType))
+		for table, entry := range summary.ByType {
+			byType[table] = SearchTypeCount{
+				Documents: entry.Documents,
+				Indexed:   entry.Indexed,
+				Pending:   entry.Pending,
+			}
+		}
+		report.Documents = summary.Documents
+		report.Indexed = summary.Indexed
+		report.Pending = summary.Pending
+		report.ToSplit = summary.ToSplit
+		report.ModifiedToReindex = summary.ModifiedToReindex
+		report.Orphans = summary.Orphans
 		report.ByType = byType
-		report.ByTypeOrder = order
+		report.ByTypeOrder = summary.ByTypeOrder
 		report.VectorBytes = vecBytes
 		report.LastBatch = readLastBatchState(ctx, c, loc)
 		report.LastFailure = readLastFailureState(ctx, c, loc)
@@ -218,40 +232,6 @@ func (d *DB) SearchState(ctx context.Context, model string, loc *time.Location) 
 		return SearchStateReport{}, fmt.Errorf("read search state: %w", err)
 	}
 	return report, nil
-}
-
-func summarizeSearchState(
-	docs []core.IndexedDocument,
-	toDo []core.IndexedDocument,
-	splits map[core.SearchKey]string,
-) (int, map[string]SearchTypeCount, []string) {
-	pendingSet := make(map[core.SearchKey]bool, len(toDo))
-	for _, doc := range toDo {
-		pendingSet[core.SearchKey{Table: doc.Table, ID: doc.ID}] = true
-	}
-	toSplit := 0
-	byType := map[string]SearchTypeCount{}
-	order := []string{}
-	for _, doc := range docs {
-		key := core.SearchKey{Table: doc.Table, ID: doc.ID}
-		if !pendingSet[key] && splits[key] != doc.Source {
-			toSplit++
-		}
-		if _, seen := byType[doc.Table]; !seen {
-			order = append(order, doc.Table)
-		}
-		entry := byType[doc.Table]
-		entry.Documents++
-		if pendingSet[key] {
-			entry.Pending++
-		}
-		byType[doc.Table] = entry
-	}
-	for table, entry := range byType {
-		entry.Indexed = entry.Documents - entry.Pending
-		byType[table] = entry
-	}
-	return toSplit, byType, order
 }
 
 func readEmbeddingStateRow(ctx context.Context, c *sql.Conn, key string) (string, string, bool) {
@@ -289,21 +269,26 @@ func readLastFailureState(ctx context.Context, c *sql.Conn, loc *time.Location) 
 	return &failure
 }
 
-func (d *DB) loadAllSearchDocuments(ctx context.Context, c *sql.Conn) ([]core.IndexedDocument, error) {
-	docs, err := d.loadAllSearchFiches(ctx, c)
-	if err != nil {
-		return nil, err
+func streamSearchMessages(ctx context.Context, c *sql.Conn, orderBy string,
+	visit func(id int64, subject, body string)) (err error) {
+	query := "SELECT id, objet, corps_texte FROM message WHERE " + unsealedMessageCondition("message")
+	if orderBy != "" {
+		query += " " + orderBy
 	}
-	msgRows, err := rowMap(ctx, c, "SELECT id, objet, corps_texte FROM message WHERE "+unsealedMessageCondition("message")+" ORDER BY recu_le DESC, id DESC")
+	rows, err := c.QueryContext(ctx, query)
 	if err != nil {
-		return nil, err
+		return fmt.Errorf("read the messages to index: %w", err)
 	}
-	for _, row := range msgRows {
-		if doc, ok := core.MessageDocument(mustInt(row, "id"), rowTextValue(row, "objet"), rowTextValue(row, "corps_texte")); ok {
-			docs = append(docs, doc)
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	var id int64
+	var subject, body sql.NullString
+	for rows.Next() {
+		if err := rows.Scan(&id, &subject, &body); err != nil {
+			return fmt.Errorf("read a message to index: %w", err)
 		}
+		visit(id, subject.String, body.String)
 	}
-	return docs, nil
+	return rows.Err()
 }
 
 func (d *DB) loadAllSearchFiches(ctx context.Context, c *sql.Conn) ([]core.IndexedDocument, error) {
@@ -381,51 +366,57 @@ func countSearchMessages(ctx context.Context, c *sql.Conn, existing map[core.Sea
 }
 
 func readSearchExistingHashes(ctx context.Context, c *sql.Conn, model string) (map[core.SearchKey]string, error) {
-	rows, err := rowMap(ctx, c, "SELECT objet_table, objet_id, hash_texte FROM embedding WHERE modele=?", model)
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[core.SearchKey]string, len(rows))
-	for _, row := range rows {
-		out[core.SearchKey{Table: rowTextValue(row, "objet_table"), ID: mustInt(row, "objet_id")}] = rowTextValue(row, "hash_texte")
-	}
-	return out, nil
+	return readSearchKeyStrings(ctx, c, "SELECT objet_table, objet_id, hash_texte FROM embedding WHERE modele=?", model)
 }
 
 func readSearchSplitSources(ctx context.Context, c *sql.Conn, model string) (map[core.SearchKey]string, error) {
-	rows, err := rowMap(ctx, c, "SELECT objet_table, objet_id, source FROM embedding_objet WHERE modele=?", model)
+	return readSearchKeyStrings(ctx, c, "SELECT objet_table, objet_id, source FROM embedding_objet WHERE modele=?", model)
+}
+
+func readSearchKeyStrings(ctx context.Context, c *sql.Conn, query, model string) (_ map[core.SearchKey]string, err error) {
+	rows, err := c.QueryContext(ctx, query, model)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[core.SearchKey]string, len(rows))
-	for _, row := range rows {
-		out[core.SearchKey{Table: rowTextValue(row, "objet_table"), ID: mustInt(row, "objet_id")}] = rowTextValue(row, "source")
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	out := map[core.SearchKey]string{}
+	var table, value sql.NullString
+	var id sql.NullInt64
+	for rows.Next() {
+		if err := rows.Scan(&table, &id, &value); err != nil {
+			return nil, err
+		}
+		out[core.SearchKey{Table: internSearchTable(table.String), ID: id.Int64}] = value.String
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
 
-func collectLostSearchKeys(orphans []core.SearchKey, splits map[core.SearchKey]string, docSet map[core.SearchKey]bool) []core.SearchKey {
-	seen := map[core.SearchKey]bool{}
-	out := []core.SearchKey{}
-	for _, k := range orphans {
-		if !seen[k] {
-			seen[k] = true
-			out = append(out, k)
-		}
+func internSearchTable(table string) string {
+	switch table {
+	case "message":
+		return "message"
+	case "personne":
+		return "personne"
+	case "sujet":
+		return "sujet"
+	case "dossier":
+		return "dossier"
+	case "rule":
+		return "rule"
+	case "note":
+		return "note"
+	case "journal":
+		return "journal"
+	case "proposition":
+		return "proposition"
+	case "evenement":
+		return "evenement"
+	default:
+		return table
 	}
-	for k := range splits {
-		if !docSet[k] && !seen[k] {
-			seen[k] = true
-			out = append(out, k)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Table != out[j].Table {
-			return out[i].Table < out[j].Table
-		}
-		return out[i].ID < out[j].ID
-	})
-	return out
 }
 
 func (d *DB) deleteOrphanEmbeddings(ctx context.Context, model string, lost []core.SearchKey) error {
