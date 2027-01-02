@@ -6,7 +6,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -244,14 +246,37 @@ func hiddenTitlesOnConn(ctx context.Context, c *sql.Conn) (hidden map[int64]stri
 	return hidden, rows.Err()
 }
 
+const shownTitleBatch = 450
+
+type shownTitleInsert struct {
+	query string
+	args  []any
+}
+
+func shownTitleInserts(hidden map[int64]string) []shownTitleInsert {
+	var out []shownTitleInsert
+	for batch := range slices.Chunk(slices.Sorted(maps.Keys(hidden)), shownTitleBatch) {
+		args := make([]any, 0, 2*len(batch))
+		for _, id := range batch {
+			args = append(args, id, hidden[id])
+		}
+		out = append(out, shownTitleInsert{
+			query: "INSERT INTO " + shownTitleTable + " (id, titre) VALUES " +
+				strings.TrimSuffix(strings.Repeat("(?,?),", len(batch)), ","),
+			args: args,
+		})
+	}
+	return out
+}
+
 func listShownTitlesOnConn(ctx context.Context, c *sql.Conn) error {
 	hidden, err := hiddenTitlesOnConn(ctx, c)
 	if err != nil {
 		return fmt.Errorf("read the titles of the mail conversations: %w", err)
 	}
-	for id, shown := range hidden {
-		if _, err := c.ExecContext(ctx, "INSERT INTO "+shownTitleTable+" (id, titre) VALUES (?,?)", id, shown); err != nil {
-			return fmt.Errorf("hide the title of conversation #%d: %w", id, err)
+	for _, batch := range shownTitleInserts(hidden) {
+		if _, err := c.ExecContext(ctx, batch.query, batch.args...); err != nil {
+			return fmt.Errorf("hide the titles of the mail conversations: %w", err)
 		}
 	}
 	if len(hidden) == 0 {

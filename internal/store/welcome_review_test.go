@@ -19,8 +19,8 @@ func TestMailFieldsMissingSQLPreservesGuards(t *testing.T) {
 		t.Fatalf("limited-key reach view bypassed by main. prefix in %q", withoutUnsealed)
 	}
 	for _, want := range []string{
-		"WITH missing(id) AS MATERIALIZED (",
-		"LEFT JOIN message_mail mm ON mm.message_id=m.id",
+		"SELECT COUNT(*) FILTER (WHERE ",
+		"FROM message m LEFT JOIN message_mail mm ON mm.message_id=m.id",
 		"c.type='conversation_mail' AND m.ref_message IS NOT NULL",
 		"mm.message_id IS NULL OR (mm.parser_version<? AND mm.reread_state IS NULL)",
 	} {

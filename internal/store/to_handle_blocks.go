@@ -104,11 +104,11 @@ type NoReplyEntry struct {
 	Next          string
 }
 
-const noReplyTicketSQL = `COALESCE(
-    (SELECT j.ticket FROM journal j WHERE j.ticket IS NOT NULL AND (j.message_id=m.id OR j.dossier_id=m.dossier_id)
-     ORDER BY j.id DESC LIMIT 1),
-    (SELECT l.valeur FROM lien l WHERE l.systeme IN ('tracker','forge') AND ((l.objet_table='message' AND l.objet_id=m.id)
-     OR (l.objet_table='dossier' AND l.objet_id=m.dossier_id)) ORDER BY l.id DESC LIMIT 1))`
+const (
+	noReplyTicketSQL = `COALESCE((SELECT j.ticket FROM journal j WHERE j.ticket IS NOT NULL AND (j.message_id=m.id OR j.dossier_id=m.dossier_id) ORDER BY j.id DESC LIMIT 1),
+    (SELECT l.valeur FROM lien l WHERE l.systeme IN ('tracker','forge') AND ((l.objet_table='message' AND l.objet_id=m.id) OR (l.objet_table='dossier' AND l.objet_id=m.dossier_id)) ORDER BY l.id DESC LIMIT 1))`
+	noReplyAnyTicketSQL = `SELECT EXISTS (SELECT 1 FROM journal WHERE ticket IS NOT NULL) OR EXISTS (SELECT 1 FROM lien WHERE systeme IN ('tracker','forge'))`
+)
 
 // The instant is bound twice: messages with a status since then are found first, so the conditions
 // are not read for every closed message (#892).
@@ -141,6 +141,13 @@ func closedNoReplyVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time
 	now, err := core.ParseUTC(nowISO)
 	if err != nil {
 		return nil, err
+	}
+	var ticketed bool
+	if err := c.QueryRowContext(ctx, noReplyAnyTicketSQL).Scan(&ticketed); err != nil {
+		return nil, fmt.Errorf("check for tickets: %w", err)
+	}
+	if !ticketed {
+		return []NoReplyEntry{}, nil
 	}
 	since := core.ToUTCISO(now.AddDate(0, 0, -7))
 	rows, err := rowMap(ctx, c, noReplySQL(), since, since, core.ReadingSeenReason)
