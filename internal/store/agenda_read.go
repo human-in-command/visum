@@ -147,20 +147,31 @@ func agendaEventsQuery(ctx context.Context, c *sql.Conn, startISO, endISO, nowIS
 	if err != nil {
 		return nil, err
 	}
-	seal, err := agendaSealOnConn(ctx, c)
-	if err != nil {
-		return nil, err
-	}
-	if err := seal.loadOnConn(ctx, c); err != nil {
-		return nil, err
-	}
-	out := []core.AgendaEvent{}
+	out := make([]core.AgendaEvent, 0, len(living))
 	for _, ev := range living {
 		if includeCancelled || !ev.Cancelled {
-			if err := seal.maskOnConn(ctx, c, &ev); err != nil {
-				return nil, err
-			}
 			out = append(out, ev)
+		}
+	}
+	if len(out) == 0 {
+		return out, nil
+	}
+	seal, err := agendaSealOnConn(ctx, c)
+	if err != nil || seal == nil {
+		return out, err
+	}
+	ids := make([]int64, len(out))
+	for i, ev := range out {
+		ids[i] = ev.ID
+	}
+	closed, err := closedEventSubsetOnConn(ctx, c, seal, ids)
+	if err != nil || len(closed) == 0 {
+		return out, err
+	}
+	seal.closed = closed
+	for i := range out {
+		if err := seal.maskOnConn(ctx, c, &out[i]); err != nil {
+			return nil, err
 		}
 	}
 	return out, nil
