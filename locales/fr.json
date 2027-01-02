@@ -3320,6 +3320,7 @@
   "refus.parole.agenda_anterieure": "l'accord ({dite_le}) n'est pas postérieur à la confirmation du pre-flight ({confirme_le}) : il ne peut pas répondre à ce qui a été montré",
   "hint.checkpoint": "pour lire un point : `visum to-handle --checkpoint` ; puis `visum checkpoint close`",
   "hint.message-list": "pour trouver un message : `visum message search`",
+  "hint.message-read": "pour lire un message : `visum message show <id>`",
   "hint.delivery-list": "pour voir les envois au sort inconnu : `visum delivery uncertain`",
   "hint.register-list": "pour lire le journal des décisions : `visum register show`"
 }
