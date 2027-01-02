@@ -102,7 +102,7 @@ func (x exchange) statusFailure(status int, header http.Header, now func() time.
 		failure.Code = core.CodeAuthRequired
 	case status == http.StatusTooManyRequests:
 		failure.Code = core.CodeRateLimited
-		failure.RetryAfter = retryAfter(header, now)
+		failure.RetryAfter = ParseRetryAfter(header, now)
 	case status >= 300 && status < 400:
 		failure.Reason = x.tr.T("msg.rest.redirect_refused", code, x.param())
 	case x.write && (status >= 500 || status < 200):
@@ -132,13 +132,16 @@ func (x exchange) tooLarge(status int, limit int64) *core.ConnectorError {
 }
 
 // Retry-After is a number of seconds or a date; nil when absent or makes no sense.
-func retryAfter(header http.Header, now func() time.Time) *float64 {
+func ParseRetryAfter(header http.Header, now func() time.Time) *float64 {
 	text := strings.TrimSpace(header.Get("Retry-After"))
 	if text == "" {
 		return nil
 	}
 	seconds, err := strconv.ParseFloat(text, 64)
 	if err != nil {
+		if now == nil {
+			now = time.Now
+		}
 		until, dateErr := http.ParseTime(text)
 		if dateErr != nil {
 			return nil
