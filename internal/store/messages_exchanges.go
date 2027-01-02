@@ -434,14 +434,43 @@ func partialMessages(list []core.ExchangeCandidate) []core.PartialMessage {
 	return out
 }
 
-func (d *DB) fillExchangeEntries(ctx context.Context, c *sql.Conn, result *ExchangesResult, retained []core.ExchangeCandidate, loc *time.Location) error {
+func exchangeEntriesBatchSQL(n int) string {
+	return "SELECT m.*, c.type AS canal_type, c.titre AS canal_titre, c.ref_externe AS canal_ref " +
+		"FROM message m JOIN canal c ON c.id=m.canal_id WHERE m.id IN (" + placeHolders(n) + ")"
+}
+
+func loadExchangeRowsByID(ctx context.Context, c *sql.Conn, retained []core.ExchangeCandidate) (map[int64]map[string]any, error) {
+	ids := make([]int64, 0, len(retained))
+	seen := make(map[int64]bool, len(retained))
 	for _, candidate := range retained {
-		row, err := oneRow(ctx, c,
-			"SELECT m.*, c.type AS canal_type, c.titre AS canal_titre, c.ref_externe AS canal_ref "+
-				"FROM message m JOIN canal c ON c.id=m.canal_id WHERE m.id=?", candidate.ID)
-		if err != nil {
-			return err
+		if !seen[candidate.ID] {
+			seen[candidate.ID] = true
+			ids = append(ids, candidate.ID)
 		}
+	}
+	byID := make(map[int64]map[string]any, len(ids))
+	for _, chunk := range core.ChunkSlice(ids, 500) {
+		rows, err := rowMap(ctx, c, exchangeEntriesBatchSQL(len(chunk)), int64Args(chunk)...)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			byID[mustInt(row, "id")] = row
+		}
+	}
+	return byID, nil
+}
+
+func (d *DB) fillExchangeEntries(ctx context.Context, c *sql.Conn, result *ExchangesResult, retained []core.ExchangeCandidate, loc *time.Location) error {
+	if len(retained) == 0 {
+		return nil
+	}
+	byID, err := loadExchangeRowsByID(ctx, c, retained)
+	if err != nil {
+		return err
+	}
+	for _, candidate := range retained {
+		row := byID[candidate.ID]
 		if row == nil {
 			continue
 		}
