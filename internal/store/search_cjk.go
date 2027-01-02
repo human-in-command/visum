@@ -130,28 +130,101 @@ func unitWordWeights(words []string) *core.WeightedWords {
 	return core.NewWeightedWordsOrdered(words, weights, false)
 }
 
+func hasCJKIndexOnConn(ctx context.Context, c *sql.Conn) (bool, error) {
+	var one int
+	err := c.QueryRowContext(ctx, "SELECT 1 FROM message_cjk_fts LIMIT 1").Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func searchWordCountSQL(ftsExpr, cjkExpr string, includeCJK bool) string {
+	if !includeCJK {
+		return "SELECT COUNT(*) FROM " + ftsExpr + " WHERE message_fts MATCH ?"
+	}
+	return "SELECT COUNT(*) FROM (" +
+		"SELECT message_fts.rowid AS id FROM " + ftsExpr + " WHERE message_fts MATCH ? " +
+		"UNION " +
+		"SELECT message_cjk_fts.rowid AS id FROM " + cjkExpr + " WHERE message_cjk_fts MATCH ?" +
+		")"
+}
+
+func searchWordIDsSQL(ftsExpr, cjkExpr string, includeCJK bool) string {
+	if !includeCJK {
+		return "SELECT message_fts.rowid AS id FROM " + ftsExpr + " WHERE message_fts MATCH ?"
+	}
+	return "SELECT message_fts.rowid AS id FROM " + ftsExpr + " WHERE message_fts MATCH ? " +
+		"UNION " +
+		"SELECT message_cjk_fts.rowid AS id FROM " + cjkExpr + " WHERE message_cjk_fts MATCH ?"
+}
+
+func searchLexicalSQL(ftsExpr, cjkExpr string, includeCJK bool) string {
+	if !includeCJK {
+		return "SELECT message_fts.rowid AS id FROM " + ftsExpr +
+			" WHERE message_fts MATCH ? ORDER BY bm25(message_fts), message_fts.rowid LIMIT ?"
+	}
+	return "SELECT id FROM (" +
+		"SELECT message_fts.rowid AS id, bm25(message_fts) AS score FROM " + ftsExpr + " WHERE message_fts MATCH ? " +
+		"UNION ALL " +
+		"SELECT message_cjk_fts.rowid AS id, bm25(message_cjk_fts) AS score FROM " + cjkExpr + " WHERE message_cjk_fts MATCH ?" +
+		") GROUP BY id ORDER BY MIN(score), id LIMIT ?"
+}
+
 func (d *DB) countSearchWordOnConn(ctx context.Context, c *sql.Conn, word string) int64 {
+	return d.countSearchWordsOnConn(ctx, c, []string{word})[word]
+}
+
+func (d *DB) countSearchWordsOnConn(ctx context.Context, c *sql.Conn, words []string) map[string]int64 {
+	counts := make(map[string]int64, len(words))
+	if len(words) == 0 {
+		return counts
+	}
+	dirty, derr := hasDirtyCJK(ctx, c)
+	if derr != nil {
+		dirty = false
+	}
+	hasCJK, cerr := hasCJKIndexOnConn(ctx, c)
+	if cerr != nil {
+		hasCJK = true
+	}
+	var dirtyRows []dirtyCJKRow
+	var dirtyLoadErr error
+	if dirty {
+		dirtyRows, dirtyLoadErr = loadDirtyCJKRows(ctx, c)
+	}
+	for _, word := range words {
+		if _, done := counts[word]; done {
+			continue
+		}
+		counts[word] = d.countOneSearchWordOnConn(ctx, c, word, hasCJK, dirty, dirtyRows, dirtyLoadErr)
+	}
+	return counts
+}
+
+func (d *DB) countOneSearchWordOnConn(ctx context.Context, c *sql.Conn, word string,
+	hasCJK, dirty bool, dirtyRows []dirtyCJKRow, dirtyLoadErr error) int64 {
 	ftsQuery := core.LexicalQuery([]string{word})
-	dirty, err := hasDirtyCJK(ctx, c)
-	if err != nil || !dirty {
+	if !dirty {
+		args := []any{ftsQuery}
+		if hasCJK {
+			args = append(args, ftsQuery)
+		}
 		var count int64
-		if scanErr := c.QueryRowContext(ctx,
-			"SELECT COUNT(*) FROM ("+
-				"SELECT message_fts.rowid AS id FROM "+d.messageFTS()+" WHERE message_fts MATCH ? "+
-				"UNION "+
-				"SELECT message_cjk_fts.rowid AS id FROM "+d.messageCJKFTS()+" WHERE message_cjk_fts MATCH ?"+
-				")",
-			ftsQuery, ftsQuery).Scan(&count); scanErr != nil {
+		if err := c.QueryRowContext(ctx,
+			searchWordCountSQL(d.messageFTS(), d.messageCJKFTS(), hasCJK), args...).Scan(&count); err != nil {
 			return 0
 		}
 		return count
 	}
-	ids, qerr := d.searchWordIDsOnConn(ctx, c, ftsQuery)
+	ids, qerr := d.searchWordIDsOnConn(ctx, c, ftsQuery, hasCJK)
 	if qerr != nil {
 		return 0
 	}
-	dirtyRows, derr := loadDirtyCJKRows(ctx, c)
-	if derr != nil {
+	if dirtyLoadErr != nil {
 		return int64(len(ids))
 	}
 	weighted := unitWordWeights([]string{word})
@@ -163,12 +236,12 @@ func (d *DB) countSearchWordOnConn(ctx context.Context, c *sql.Conn, word string
 	return int64(len(ids))
 }
 
-func (d *DB) searchWordIDsOnConn(ctx context.Context, c *sql.Conn, ftsQuery string) (map[int64]bool, error) {
-	rows, err := c.QueryContext(ctx,
-		"SELECT message_fts.rowid AS id FROM "+d.messageFTS()+" WHERE message_fts MATCH ? "+
-			"UNION "+
-			"SELECT message_cjk_fts.rowid AS id FROM "+d.messageCJKFTS()+" WHERE message_cjk_fts MATCH ?",
-		ftsQuery, ftsQuery)
+func (d *DB) searchWordIDsOnConn(ctx context.Context, c *sql.Conn, ftsQuery string, includeCJK bool) (map[int64]bool, error) {
+	args := []any{ftsQuery}
+	if includeCJK {
+		args = append(args, ftsQuery)
+	}
+	rows, err := c.QueryContext(ctx, searchWordIDsSQL(d.messageFTS(), d.messageCJKFTS(), includeCJK), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -186,28 +259,9 @@ func (d *DB) searchWordIDsOnConn(ctx context.Context, c *sql.Conn, ftsQuery stri
 
 func (d *DB) searchLexicalOnConn(ctx context.Context, c *sql.Conn, words []string, limit int) ([]core.SearchKey, error) {
 	ftsQuery := core.LexicalQuery(words)
-	out := []core.SearchKey{}
-	seen := map[int64]bool{}
-	rows, qerr := c.QueryContext(ctx,
-		"SELECT id FROM ("+
-			"SELECT message_fts.rowid AS id, bm25(message_fts) AS score FROM "+d.messageFTS()+" WHERE message_fts MATCH ? "+
-			"UNION ALL "+
-			"SELECT message_cjk_fts.rowid AS id, bm25(message_cjk_fts) AS score FROM "+d.messageCJKFTS()+" WHERE message_cjk_fts MATCH ?"+
-			") GROUP BY id ORDER BY MIN(score), id LIMIT ?",
-		ftsQuery, ftsQuery, limit)
-	if qerr == nil {
-		defer func() { _ = rows.Close() }()
-		for rows.Next() {
-			var id int64
-			if serr := rows.Scan(&id); serr != nil {
-				return nil, fmt.Errorf("read a lexical candidate: %w", serr)
-			}
-			seen[id] = true
-			out = append(out, core.SearchKey{Table: "message", ID: id})
-		}
-		if err := rows.Err(); err != nil {
-			return nil, err
-		}
+	out, seen, err := d.queryLexicalKeysOnConn(ctx, c, ftsQuery, limit)
+	if err != nil {
+		return nil, err
 	}
 	dirty, derr := hasDirtyCJK(ctx, c)
 	if derr != nil {
@@ -221,6 +275,36 @@ func (d *DB) searchLexicalOnConn(ctx context.Context, c *sql.Conn, words []strin
 		return nil, derr
 	}
 	return appendDirtyLexicalCandidates(out, seen, dirtyRows, words, limit), nil
+}
+
+func (d *DB) queryLexicalKeysOnConn(ctx context.Context, c *sql.Conn, ftsQuery string, limit int) ([]core.SearchKey, map[int64]bool, error) {
+	out := []core.SearchKey{}
+	seen := map[int64]bool{}
+	hasCJK, cerr := hasCJKIndexOnConn(ctx, c)
+	if cerr != nil {
+		hasCJK = true
+	}
+	args := []any{ftsQuery, limit}
+	if hasCJK {
+		args = []any{ftsQuery, ftsQuery, limit}
+	}
+	rows, qerr := c.QueryContext(ctx, searchLexicalSQL(d.messageFTS(), d.messageCJKFTS(), hasCJK), args...)
+	if qerr != nil {
+		return out, seen, nil
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id int64
+		if serr := rows.Scan(&id); serr != nil {
+			return nil, nil, fmt.Errorf("read a lexical candidate: %w", serr)
+		}
+		seen[id] = true
+		out = append(out, core.SearchKey{Table: "message", ID: id})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	return out, seen, nil
 }
 
 func appendDirtyLexicalCandidates(out []core.SearchKey, seen map[int64]bool,
@@ -285,14 +369,21 @@ func (d *DB) messageSearchOnConn(ctx context.Context, c *sql.Conn, text, ftsQuer
 	if err != nil {
 		return nil, err
 	}
-	cjkRows, err := rowMap(ctx, c,
-		"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type "+
-			"FROM message_cjk_fts JOIN message m ON m.id=message_cjk_fts.rowid "+
-			"LEFT JOIN canal c ON c.id=m.canal_id WHERE message_cjk_fts MATCH ? AND "+
-			unsealedMessageCondition("m")+" ORDER BY m.recu_le DESC, m.id DESC LIMIT ?",
-		ftsQuery, limit)
+	hasCJK, err := hasCJKIndexOnConn(ctx, c)
 	if err != nil {
 		return nil, err
+	}
+	var cjkRows []map[string]any
+	if hasCJK {
+		cjkRows, err = rowMap(ctx, c,
+			"SELECT m.*, c.titre AS canal_titre, c.type AS canal_type "+
+				"FROM message_cjk_fts JOIN message m ON m.id=message_cjk_fts.rowid "+
+				"LEFT JOIN canal c ON c.id=m.canal_id WHERE message_cjk_fts MATCH ? AND "+
+				unsealedMessageCondition("m")+" ORDER BY m.recu_le DESC, m.id DESC LIMIT ?",
+			ftsQuery, limit)
+		if err != nil {
+			return nil, err
+		}
 	}
 	candidates := make([]messageSearchCandidate, 0, len(ftsRows)+len(cjkRows))
 	seen := make(map[int64]bool, len(ftsRows)+len(cjkRows))
@@ -360,12 +451,19 @@ func (d *DB) mailSearchLocalOnConn(ctx context.Context, c *sql.Conn, query, ftsQ
 	if err != nil {
 		return nil, err
 	}
-	cjkRows, err := rowMap(ctx, c,
-		"SELECT m.* FROM message_cjk_fts JOIN message m ON m.id=message_cjk_fts.rowid "+
-			"JOIN canal c ON c.id=m.canal_id WHERE c.type='conversation_mail' AND message_cjk_fts MATCH ? AND "+
-			unsealedMessageCondition("m")+" ORDER BY m.recu_le DESC, m.id DESC LIMIT ?", ftsQuery, max)
+	hasCJK, err := hasCJKIndexOnConn(ctx, c)
 	if err != nil {
 		return nil, err
+	}
+	var cjkRows []map[string]any
+	if hasCJK {
+		cjkRows, err = rowMap(ctx, c,
+			"SELECT m.* FROM message_cjk_fts JOIN message m ON m.id=message_cjk_fts.rowid "+
+				"JOIN canal c ON c.id=m.canal_id WHERE c.type='conversation_mail' AND message_cjk_fts MATCH ? AND "+
+				unsealedMessageCondition("m")+" ORDER BY m.recu_le DESC, m.id DESC LIMIT ?", ftsQuery, max)
+		if err != nil {
+			return nil, err
+		}
 	}
 	merged := make([]map[string]any, 0, len(ftsRows)+len(cjkRows))
 	seen := make(map[int64]bool, len(ftsRows)+len(cjkRows))

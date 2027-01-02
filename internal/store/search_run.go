@@ -109,10 +109,7 @@ func (d *DB) prepareSearch(ctx context.Context, opts SearchOptions, req searchRe
 		if qerr := c.QueryRowContext(ctx, "SELECT COUNT(*) AS n FROM message").Scan(&ground.totalMessages); qerr != nil {
 			return fmt.Errorf("count the messages: %w", qerr)
 		}
-		ground.wordCounts = map[string]int64{}
-		for _, word := range req.words {
-			ground.wordCounts[word] = d.countSearchWordOnConn(ctx, c, word)
-		}
+		ground.wordCounts = d.countSearchWordsOnConn(ctx, c, req.words)
 		return nil
 	})
 	if err != nil {
