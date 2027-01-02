@@ -269,14 +269,18 @@ func localDayBounds(now time.Time, loc *time.Location) (string, string, error) {
 	return core.ToUTCISO(startLocal), core.ToUTCISO(endLocal), nil
 }
 
+func dueTriageSQL() string {
+	return "SELECT m.*, d.ne_jamais_relancer AS ne_jamais_relancer, d.etat AS dossier_etat FROM message m " +
+		"LEFT JOIN dossier d ON d.id=m.dossier_id WHERE m.statut IN ('a_repondre','propose') AND " +
+		unsealedMessageCondition("m")
+}
+
 func dueTriageRows(ctx context.Context, c *sql.Conn, d *DB, opts ToHandleOptions) ([]TriageRow, error) {
 	days, err := replyLateDays(ctx, c)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := rowMap(ctx, c,
-		"SELECT m.*, d.ne_jamais_relancer AS ne_jamais_relancer, d.etat AS dossier_etat FROM message m "+
-			"LEFT JOIN dossier d ON d.id=m.dossier_id WHERE m.statut IN ('a_repondre','propose','envoye') AND "+unsealedMessageCondition("m"))
+	rows, err := rowMap(ctx, c, dueTriageSQL())
 	if err != nil {
 		return nil, err
 	}

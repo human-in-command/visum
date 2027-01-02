@@ -286,12 +286,16 @@ func checkpointNotUrgentCountOnConn(ctx context.Context, c *sql.Conn, family str
 	return core.PendingCheckpointCount(entries, signaled), nil
 }
 
+func checkpointFollowUpsDueSQL() string {
+	return "SELECT m.id, m.canal_id, m.statut, m.echeance_relance, COALESCE(d.ne_jamais_relancer,0) AS ne_jamais_relancer " +
+		"FROM message m LEFT JOIN main.dossier d ON d.id=m.dossier_id " +
+		"WHERE m.echeance_relance IS NOT NULL AND m.statut IN ('nouveau','a_lire','a_repondre','propose') AND " +
+		unsealedMessageCondition("m")
+}
+
 func checkpointFollowUpsDueOnConn(ctx context.Context, c *sql.Conn, nowISO string,
 	keep func(*int64) bool, window *checkpointWindow) (int64, error) {
-	fuRows, err := rowMap(ctx, c,
-		"SELECT m.id, m.canal_id, m.statut, m.echeance_relance, COALESCE(d.ne_jamais_relancer,0) AS ne_jamais_relancer "+
-			"FROM message m LEFT JOIN main.dossier d ON d.id=m.dossier_id "+
-			"WHERE m.echeance_relance IS NOT NULL AND m.statut NOT IN ('clos','ignore','envoye') AND "+unsealedMessageCondition("m"))
+	fuRows, err := rowMap(ctx, c, checkpointFollowUpsDueSQL())
 	if err != nil {
 		return 0, err
 	}
@@ -312,16 +316,37 @@ func checkpointFollowUpsDueOnConn(ctx context.Context, c *sql.Conn, nowISO strin
 	return int64(len(dueFU)), nil
 }
 
+func checkpointCaseChannelsSQL(n int) string {
+	return "SELECT DISTINCT m.dossier_id, m.canal_id FROM message m WHERE " +
+		"m.dossier_id IS NOT NULL AND m.dossier_id IN (" + placeHolders(n) + ") AND " +
+		unsealedMessageCondition("m")
+}
+
+func checkpointCaseChannelsOnConn(ctx context.Context, c *sql.Conn, caseIDs []int64) ([]map[string]any, error) {
+	held := []map[string]any{}
+	for _, chunk := range core.ChunkSlice(caseIDs, 500) {
+		rows, err := rowMap(ctx, c, checkpointCaseChannelsSQL(len(chunk)), int64Args(chunk)...)
+		if err != nil {
+			return nil, err
+		}
+		held = append(held, rows...)
+	}
+	return held, nil
+}
+
 // A nil keep counts every case due.
 func checkpointCasesDueOnConn(ctx context.Context, c *sql.Conn, nowISO string, keep func(*int64) bool) (int64, error) {
 	caseRows, err := rowMap(ctx, c,
 		"SELECT id, etat, echeance FROM dossier WHERE etat='attente_titulaire' AND echeance IS NOT NULL")
-	if err != nil {
+	if err != nil || len(caseRows) == 0 {
 		return 0, err
 	}
 	if keep != nil {
-		held, err := rowMap(ctx, c, "SELECT DISTINCT m.dossier_id, m.canal_id FROM message m WHERE "+
-			"m.dossier_id IS NOT NULL AND "+unsealedMessageCondition("m"))
+		caseIDs := make([]int64, 0, len(caseRows))
+		for _, row := range caseRows {
+			caseIDs = append(caseIDs, mustInt(row, "id"))
+		}
+		held, err := checkpointCaseChannelsOnConn(ctx, c, caseIDs)
 		if err != nil {
 			return 0, err
 		}
@@ -370,27 +395,23 @@ func keptRows(rows []map[string]any, keep func(*int64) bool) []map[string]any {
 	return slices.DeleteFunc(rows, func(r map[string]any) bool { return !keep(intPtr(r, "canal_id")) })
 }
 
-func checkpointNextStepsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput,
-	keep func(*int64) bool, window *checkpointWindow) (int64, error) {
-	suites, err := suitesVue(ctx, c, in.Now, in.Zone, defaultPassTranslator(), nil)
-	if err != nil || (keep == nil && window == nil) {
-		return int64(len(suites)), err
-	}
-	rows, err := rowMap(ctx, c, "SELECT id, canal_id, echeance_relance FROM message WHERE echeance_relance IS NOT NULL")
-	if err != nil {
-		return 0, err
-	}
-	kept := map[int64]bool{}
-	for _, row := range keptRows(rows, keep) {
-		kept[mustInt(row, "id")] = window.holds(rowString(row, "echeance_relance"))
-	}
+func countFilteredSuites(suites []dueSuiteRow, keep func(*int64) bool, window *checkpointWindow) int64 {
 	var n int64
 	for _, suite := range suites {
-		if kept[suite.MessageID] {
+		if (keep == nil || keep(suite.channel)) && window.holds(suite.dueISO) {
 			n++
 		}
 	}
-	return n, nil
+	return n
+}
+
+func checkpointNextStepsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput,
+	keep func(*int64) bool, window *checkpointWindow) (int64, error) {
+	suites, err := dueSuiteRows(ctx, c, in.Now, in.Zone, defaultPassTranslator(), nil)
+	if err != nil || len(suites) == 0 {
+		return 0, err
+	}
+	return countFilteredSuites(suites, keep, window), nil
 }
 
 func readingIDsToShowOnConn(ctx context.Context, c *sql.Conn, pairs []TriagePair) ([]int64, error) {

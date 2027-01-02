@@ -23,15 +23,23 @@ type SuiteEntry struct {
 	Next       string
 }
 
-var suitesSQL = `SELECT m.id, m.canal_id, m.auteur_nom, m.echeance_relance, c.titre, j.titre AS a_faire, j.ticket
-    FROM message m JOIN canal c ON c.id=m.canal_id
-    JOIN historique h ON h.id=(SELECT MAX(id) FROM historique WHERE table_nom='message' AND ligne_id=m.id AND champ='suite')
-    JOIN journal j ON j.id=CAST(h.apres AS INTEGER)
+var suitesSQL = `WITH latest_suite(ligne_id, max_id) AS MATERIALIZED (
+    SELECT ligne_id, MAX(id) FROM historique WHERE table_nom='message' AND champ='suite' GROUP BY ligne_id
+)
+SELECT m.id, m.canal_id, m.auteur_nom, m.echeance_relance, c.titre, j.titre AS a_faire, j.ticket
+    FROM latest_suite ls CROSS JOIN historique h ON h.id=ls.max_id CROSS JOIN message m ON m.id=ls.ligne_id
+    CROSS JOIN canal c ON c.id=m.canal_id CROSS JOIN journal j ON j.id=CAST(h.apres AS INTEGER)
     WHERE m.echeance_relance IS NOT NULL AND m.statut IN ('clos','ignore','envoye')
       AND ` + unsealedMessageCondition("m") + ` AND ` + unsealedJournalCondition("j") + ` ORDER BY m.echeance_relance, m.id`
 
-func suitesVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator,
-	scope *core.SpaceScope) ([]SuiteEntry, error) {
+type dueSuiteRow struct {
+	entry   SuiteEntry
+	channel *int64
+	dueISO  string
+}
+
+func dueSuiteRows(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator,
+	scope *core.SpaceScope) ([]dueSuiteRow, error) {
 	now, err := core.ParseUTC(nowISO)
 	if err != nil {
 		return nil, err
@@ -42,9 +50,10 @@ func suitesVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Locati
 		return nil, err
 	}
 	rows = scopedRows(rows, "canal_id", scope)
-	out := []SuiteEntry{}
+	out := make([]dueSuiteRow, 0, len(rows))
 	for _, row := range rows {
-		dueAt, err := core.ParseUTC(rowString(row, "echeance_relance"))
+		dueISO := rowString(row, "echeance_relance")
+		dueAt, err := core.ParseUTC(dueISO)
 		if err != nil {
 			return nil, fmt.Errorf("read a follow-up day: %w", err)
 		}
@@ -52,12 +61,26 @@ func suitesVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Locati
 			continue
 		}
 		suiteID := mustInt(row, "id")
-		out = append(out, SuiteEntry{
-			MessageID: suiteID, Title: textPtr(row, "titre"),
-			Author: textPtr(row, "auteur_nom"), ToDo: textPtr(row, "a_faire"),
-			Ticket: textPtr(row, "ticket"), RetryLocal: textValue(localPtr(rowString(row, "echeance_relance"), loc)),
-			Next: tr.M("msg.services_suite.next", core.IntParam("id", suiteID)),
-		})
+		entry := SuiteEntry{
+			MessageID: suiteID, Title: textPtr(row, "titre"), Author: textPtr(row, "auteur_nom"),
+			ToDo: textPtr(row, "a_faire"), Ticket: textPtr(row, "ticket"),
+			RetryLocal: textValue(localPtr(dueISO, loc)),
+			Next:       tr.M("msg.services_suite.next", core.IntParam("id", suiteID)),
+		}
+		out = append(out, dueSuiteRow{entry: entry, channel: intPtr(row, "canal_id"), dueISO: dueISO})
+	}
+	return out, nil
+}
+
+func suitesVue(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator,
+	scope *core.SpaceScope) ([]SuiteEntry, error) {
+	rows, err := dueSuiteRows(ctx, c, nowISO, loc, tr, scope)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]SuiteEntry, len(rows))
+	for i, row := range rows {
+		out[i] = row.entry
 	}
 	return out, nil
 }

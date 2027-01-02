@@ -59,25 +59,56 @@ func checkpointWindowOnConn(ctx context.Context, c *sql.Conn, in wakeupContextIn
 	return &w, nil
 }
 
+func checkpointWindowNewMessagesSQL(n int) string {
+	return "SELECT id FROM main.message WHERE id IN (" + placeHolders(n) + ") AND passe_id>? AND (?=0 OR passe_id<=?)"
+}
+
+func pairMessageIDs(pairs []TriagePair) []int64 {
+	seen := make(map[int64]bool, len(pairs))
+	ids := make([]int64, 0, len(pairs))
+	for _, p := range pairs {
+		if !seen[p.Message.ID] {
+			seen[p.Message.ID] = true
+			ids = append(ids, p.Message.ID)
+		}
+	}
+	return ids
+}
+
+func (w *checkpointWindow) arrivedPairIDsOnConn(ctx context.Context, c *sql.Conn, pairs []TriagePair) (map[int64]bool, error) {
+	arrived := map[int64]bool{}
+	for _, chunk := range core.ChunkSlice(pairMessageIDs(pairs), 500) {
+		args := append(int64Args(chunk), w.sincePass, w.untilPass, w.untilPass)
+		rows, err := rowMap(ctx, c, checkpointWindowNewMessagesSQL(len(chunk)), args...)
+		if err != nil {
+			return nil, fmt.Errorf("read the new messages: %w", err)
+		}
+		for _, row := range rows {
+			arrived[mustInt(row, "id")] = true
+		}
+	}
+	return arrived, nil
+}
+
 func (w *checkpointWindow) newsOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, pairs []TriagePair,
 	keep func(*int64) bool, total core.CheckpointBacklog) (*core.CheckpointBacklog, error) {
 	if w == nil {
 		return nil, nil
 	}
-	rows, err := rowMap(ctx, c, "SELECT id FROM main.message WHERE passe_id>? AND (?=0 OR passe_id<=?)",
-		w.sincePass, w.untilPass, w.untilPass)
-	if err != nil {
-		return nil, fmt.Errorf("read the new messages: %w", err)
-	}
-	arrived := map[int64]bool{}
-	for _, row := range rows {
-		arrived[mustInt(row, "id")] = true
-	}
 	news := &core.CheckpointBacklog{}
-	ofNew := slices.DeleteFunc(slices.Clone(pairs), func(p TriagePair) bool { return !arrived[p.Message.ID] })
-	if news.NotUrgent, err = checkpointNotUrgentCountOnConn(ctx, c, in.Family, ofNew); err != nil {
-		return nil, err
+	if len(pairs) > 0 {
+		arrived, err := w.arrivedPairIDsOnConn(ctx, c, pairs)
+		if err != nil {
+			return nil, err
+		}
+		ofNew := slices.DeleteFunc(slices.Clone(pairs), func(p TriagePair) bool { return !arrived[p.Message.ID] })
+		if len(ofNew) > 0 {
+			if news.NotUrgent, err = checkpointNotUrgentCountOnConn(ctx, c, in.Family, ofNew); err != nil {
+				return nil, err
+			}
+		}
 	}
+	var err error
 	if news.FollowUpsDue, err = checkpointFollowUpsDueOnConn(ctx, c, in.Now, keep, w); err != nil {
 		return nil, err
 	}
