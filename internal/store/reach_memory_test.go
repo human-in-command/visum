@@ -49,8 +49,62 @@ func TestReachCutsThePeopleForEveryCommandAndTheRestOfTheMemoryWhenAsked(t *test
 }
 
 func TestPeopleInReachIncludeTheOrganisersOfItsMeetings(t *testing.T) {
-	if !strings.Contains(reachPersonFill, "SELECT organisateur_id FROM temp.evenement ") {
-		t.Errorf("the organiser of a meeting in reach is a person in reach: %s", reachPersonFill)
+	joined := strings.Join(reachPersonFillStatements(), "\n")
+	if !strings.Contains(joined, "SELECT t.organisateur_id FROM temp."+reachEventTable+
+		" e CROSS JOIN main.evenement t ON t.id=e.id WHERE t.organisateur_id IS NOT NULL") {
+		t.Errorf("the organiser of a meeting in reach is a person in reach: %s", joined)
+	}
+	for _, want := range []string{
+		"SELECT 1 FROM temp." + reachChannelTable + " LIMIT 1",
+		"main.message m WHERE m.auteur_personne_id=p.id AND +m.canal_id IN " + reachChannels + " AND " + authorUnsealed("m"),
+		"main.message_destinataire t WHERE t.personne_id IS NOT NULL AND +t.personne_id NOT IN " + reachPeople +
+			" AND " + participantUnsealed("t.personne_id") + " AND " + addressUnsealed("t.mail") + " AND " +
+			messageInReach("t.message_id"),
+		"main.message_reaction t WHERE t.personne_id IS NOT NULL AND +t.personne_id NOT IN " + reachPeople +
+			" AND " + participantUnsealed("t.personne_id") + " AND " + messageInReach("t.message_id"),
+	} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("missing %q in reachPersonFillStatements:\n%s", want, joined)
+		}
+	}
+}
+
+func TestReachTopicsQueryReadsTheCutMessagesWithoutRecomputingSealedChannels(t *testing.T) {
+	if !strings.Contains(reachTopicsQuery, "FROM temp.message m WHERE m.sujet_id=s.id") {
+		t.Errorf("reachTopicsQuery must read temp.message: %s", reachTopicsQuery)
+	}
+	if !strings.Contains(reachTopicsQuery, "FROM main.message a WHERE a.sujet_id=s.id") ||
+		!strings.Contains(reachTopicsQuery, "FROM main.sujet s") {
+		t.Errorf("reachTopicsQuery must name main.message and main.sujet: %s", reachTopicsQuery)
+	}
+	if strings.Contains(reachTopicsQuery, sealedChannelIDsSQL()) ||
+		strings.Contains(reachTopicsQuery, unsealedMessageCondition("m")) {
+		t.Errorf("reachTopicsQuery must not recompute sealed channels: %s", reachTopicsQuery)
+	}
+}
+
+func TestSealedTableStatementsIndexAddressesAndScanEachTableAtMostOnce(t *testing.T) {
+	stmts := sealedTableStatements()
+	joined := strings.Join(stmts, "\n")
+	wantIndex := "CREATE INDEX temp." + reachSealedAddressTable + "_a ON " + reachSealedAddressTable + " (adresse, le)"
+	if !strings.Contains(joined, wantIndex) {
+		t.Errorf("missing covering index on sealed addresses: %s", joined)
+	}
+	if strings.Contains(joined, "FROM temp."+reachSealedAddressTable+" s CROSS JOIN main.") {
+		t.Errorf("sealed addresses must not drive a cross join over main tables:\n%s", joined)
+	}
+	guard := "FROM (SELECT 1 FROM temp." + reachSealedAddressTable + " LIMIT 1) g CROSS JOIN "
+	for _, want := range []string{
+		guard + "main.canal_membre x CROSS JOIN temp." + reachSealedAddressTable +
+			" s ON s.adresse=lower(x.mail) WHERE x.mail IS NOT NULL",
+		guard + "main.message x CROSS JOIN temp." + reachSealedAddressTable +
+			" s ON s.adresse=lower(x.auteur_mail) WHERE x.auteur_mail IS NOT NULL",
+		guard + "main.message_destinataire d CROSS JOIN temp." + reachSealedAddressTable +
+			" s ON s.adresse=lower(d.mail) CROSS JOIN main.message x ON x.id=d.message_id WHERE d.mail IS NOT NULL",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("missing %q in sealedTableStatements:\n%s", want, joined)
+		}
 	}
 }
 

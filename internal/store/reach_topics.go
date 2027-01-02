@@ -40,6 +40,9 @@ func (d *DB) namedTopic() string {
 	return " AND " + d.reachTopicCondition("sujet")
 }
 
+const reachTopicsQuery = "SELECT s.id, EXISTS (SELECT 1 FROM temp.message m WHERE m.sujet_id=s.id) AS ici, " +
+	"EXISTS (SELECT 1 FROM main.message a WHERE a.sujet_id=s.id) AS pris FROM main.sujet s"
+
 // Runs once the messages are cut.
 func (d *DB) cutTopicsOnConn(ctx context.Context, c *sql.Conn) error {
 	attached := map[int64][]int64{}
@@ -51,9 +54,7 @@ func (d *DB) cutTopicsOnConn(ctx context.Context, c *sql.Conn) error {
 		id := mustInt(row, "sujet_id")
 		attached[id] = append(attached[id], mustInt(row, "espace_id"))
 	}
-	topics, err := rowMap(ctx, c, "SELECT s.id, EXISTS (SELECT 1 FROM temp.message m WHERE m.sujet_id=s.id AND "+
-		unsealedMessageCondition("m")+") AS ici, EXISTS (SELECT 1 FROM main.message a WHERE a.sujet_id=s.id) AS pris "+
-		"FROM main.sujet s")
+	topics, err := rowMap(ctx, c, reachTopicsQuery)
 	if err != nil {
 		return fmt.Errorf("read the use of the topics: %w", err)
 	}

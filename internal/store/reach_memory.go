@@ -40,14 +40,34 @@ var reachMemoryViews = []reachView{
 }
 
 // Runs once the cut views are in place: the people in reach are read from them.
-const reachPersonFill = "INSERT INTO temp." + reachPersonTable + " (id) " +
-	"SELECT auteur_personne_id FROM temp.message WHERE auteur_personne_id IS NOT NULL " +
-	"UNION SELECT personne_id FROM temp.message_destinataire WHERE personne_id IS NOT NULL " +
-	"UNION SELECT personne_id FROM temp.message_reaction WHERE personne_id IS NOT NULL " +
-	"UNION SELECT personne_id FROM temp.canal_membre WHERE personne_id IS NOT NULL " +
-	"UNION SELECT personne_id FROM temp.evenement_participant WHERE personne_id IS NOT NULL " +
-	"UNION SELECT organisateur_id FROM temp.evenement WHERE organisateur_id IS NOT NULL " +
-	"UNION SELECT id FROM main.personne WHERE est_titulaire=1"
+func reachPersonFillStatements() []string {
+	anyChannel := " FROM (SELECT 1 FROM temp." + reachChannelTable + " LIMIT 1) g CROSS JOIN "
+	return []string{
+		"INSERT INTO temp." + reachPersonTable + " (id) " +
+			"SELECT id FROM main.personne WHERE est_titulaire=1 " +
+			"UNION SELECT t.personne_id FROM temp." + reachChannelTable +
+			" c CROSS JOIN main.canal_membre t ON t.canal_id=c.id " +
+			"WHERE t.personne_id IS NOT NULL AND " + participantUnsealed("t.personne_id") + " AND " +
+			addressUnsealed("t.mail") + " " +
+			"UNION SELECT t.organisateur_id FROM temp." + reachEventTable +
+			" e CROSS JOIN main.evenement t ON t.id=e.id WHERE t.organisateur_id IS NOT NULL " +
+			"UNION SELECT t.personne_id FROM (SELECT 1 FROM temp." + reachEventTable +
+			" LIMIT 1) g CROSS JOIN main.evenement_participant t WHERE t.personne_id IS NOT NULL AND " +
+			"+t.evenement_id IN " + reachEvents + " AND " + participantUnsealed("t.personne_id") + " AND " +
+			addressUnsealed("t.mail"),
+		"INSERT OR IGNORE INTO temp." + reachPersonTable + " (id) SELECT p.id" + anyChannel + "main.personne p " +
+			"WHERE +p.id NOT IN " + reachPeople + " AND " + participantUnsealed("p.id") + " AND EXISTS (" +
+			"SELECT 1 FROM main.message m WHERE m.auteur_personne_id=p.id AND +m.canal_id IN " + reachChannels +
+			" AND " + authorUnsealed("m") + ")",
+		"INSERT OR IGNORE INTO temp." + reachPersonTable + " (id) SELECT t.personne_id" + anyChannel +
+			"main.message_destinataire t WHERE t.personne_id IS NOT NULL AND +t.personne_id NOT IN " + reachPeople +
+			" AND " + participantUnsealed("t.personne_id") + " AND " + addressUnsealed("t.mail") + " AND " +
+			messageInReach("t.message_id"),
+		"INSERT OR IGNORE INTO temp." + reachPersonTable + " (id) SELECT t.personne_id" + anyChannel +
+			"main.message_reaction t WHERE t.personne_id IS NOT NULL AND +t.personne_id NOT IN " + reachPeople +
+			" AND " + participantUnsealed("t.personne_id") + " AND " + messageInReach("t.message_id"),
+	}
+}
 
 // reachSealedDrop takes the sealed persons out of the people in reach, with the cards merged into them: a key with a
 // reach is answered for them as for a person that does not exist, by every command.
@@ -69,8 +89,9 @@ const reachSealedChannelDrop = "DELETE FROM temp." + reachChannelTable + " WHERE
 
 // The conversation cut must already be in place on the connection.
 func reachPeopleStatements() []string {
-	stmts := []string{"CREATE TEMP TABLE " + reachPersonTable + " (id INTEGER PRIMARY KEY)", reachPersonFill,
-		reachMergedFill()}
+	stmts := append([]string{"CREATE TEMP TABLE " + reachPersonTable + " (id INTEGER PRIMARY KEY)"},
+		reachPersonFillStatements()...)
+	stmts = append(stmts, reachMergedFill())
 	stmts = append(stmts, reachMergedHiddenStatements()...)
 	stmts = append(stmts, reachSealedDrop,
 		"CREATE TEMP TABLE "+reachCaseTable+" (id INTEGER PRIMARY KEY)", reachCaseFill)

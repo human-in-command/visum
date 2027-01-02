@@ -17,7 +17,8 @@ const sealedSinceSQL = "WITH RECURSIVE merged(id, le) AS (SELECT id, datetime(sc
 
 func sealedTableStatements() []string {
 	cards := " FROM temp." + reachSealedTable + " s CROSS JOIN "
-	addresses := " FROM temp." + reachSealedAddressTable + " s CROSS JOIN "
+	anyAddress := " FROM (SELECT 1 FROM temp." + reachSealedAddressTable + " LIMIT 1) g CROSS JOIN "
+	byAddress := " CROSS JOIN temp." + reachSealedAddressTable + " s ON s.adresse=lower(%s)"
 	fill := "INSERT OR IGNORE INTO temp." + reachSealedMemberTable + " (canal_id, le) SELECT x.canal_id, s.le"
 	received := "main.message_destinataire d ON %s CROSS JOIN main.message x ON x.id=d.message_id"
 	// a conversation not created yet names its people in its reference
@@ -31,13 +32,16 @@ func sealedTableStatements() []string {
 		"CREATE TEMP TABLE " + reachSealedAddressTable + " (adresse TEXT, le TEXT)",
 		"INSERT INTO temp." + reachSealedAddressTable + " (adresse, le) SELECT lower(i.valeur), s.le" + cards +
 			"main.identite i ON i.personne_id=s.id WHERE i.type='mail'",
+		"CREATE INDEX temp." + reachSealedAddressTable + "_a ON " + reachSealedAddressTable + " (adresse, le)",
 		"CREATE TEMP TABLE " + reachSealedMemberTable + " (canal_id INTEGER, le TEXT, PRIMARY KEY (canal_id, le))",
 		fill + cards + "main.canal_membre x ON x.personne_id=s.id",
-		fill + addresses + "main.canal_membre x ON lower(x.mail)=s.adresse",
+		fill + anyAddress + "main.canal_membre x" + fmt.Sprintf(byAddress, "x.mail") + " WHERE x.mail IS NOT NULL",
 		fill + cards + "main.message x ON x.auteur_personne_id=s.id",
-		fill + addresses + "main.message x ON lower(x.auteur_mail)=s.adresse",
+		fill + anyAddress + "main.message x" + fmt.Sprintf(byAddress, "x.auteur_mail") +
+			" WHERE x.auteur_mail IS NOT NULL",
 		fill + cards + fmt.Sprintf(received, "d.personne_id=s.id"),
-		fill + addresses + fmt.Sprintf(received, "lower(d.mail)=s.adresse"),
+		fill + anyAddress + "main.message_destinataire d" + fmt.Sprintf(byAddress, "d.mail") +
+			" CROSS JOIN main.message x ON x.id=d.message_id WHERE d.mail IS NOT NULL",
 		pseudo,
 	}
 }
