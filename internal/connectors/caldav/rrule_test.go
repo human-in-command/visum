@@ -54,6 +54,47 @@ func wantWarnings(t *testing.T, got []string, want ...string) {
 	}
 }
 
+func TestRRuleRejectsMalformedClauses(t *testing.T) {
+	for _, clause := range []string{
+		"INTERVAL=", "INTERVAL=0", "INTERVAL=-1", "INTERVAL=1.5", "INTERVAL=+1",
+		"COUNT=", "COUNT=0", "COUNT=-1", "COUNT=abc", "COUNT=+1", "COUNT",
+		"BYDAY=", "BYDAY=M", "BYDAY=BOGUS", "BYDAY=MO,XX", "BYDAY=MO,",
+		"BYDAY=xMO", "BYDAY=0MO", "BYDAY=-54MO", "BYDAY=54TU", "BYDAY=001MO",
+		"BYMONTHDAY=", "BYMONTHDAY=1,bad", "BYMONTHDAY=0", "BYMONTHDAY=-32", "BYMONTHDAY=32",
+		"BYMONTH=", "BYMONTH=1,", "BYMONTH=bad", "BYMONTH=0", "BYMONTH=13", "BYMONTH=+1", "BYMONTH=001",
+		"BYSETPOS=1,bad", "BYSETPOS=367",
+		"UNTIL=", "UNTIL=not-a-date", "UNTIL=20260229", "UNTIL=20260131T120000.5Z",
+		"FREQ=DAILY", "COUNT=1;count=2",
+		"COUNT=3;UNTIL=20260131", "UNTIL=20260131;COUNT=3",
+	} {
+		if parseRRule("FREQ=YEARLY;" + clause).supported {
+			t.Errorf("accepted %q", clause)
+		}
+	}
+}
+
+func TestRRuleAcceptsClauseBoundaries(t *testing.T) {
+	for _, raw := range []string{
+		"FREQ=DAILY;INTERVAL=1;COUNT=1",
+		"FREQ=YEARLY;BYDAY=-53MO,+53TU",
+		"FREQ=MONTHLY;BYMONTHDAY=-31,+31",
+		"FREQ=YEARLY;BYMONTH=1,12",
+		"FREQ=DAILY;UNTIL=20280229",
+		"FREQ=DAILY;UNTIL=20260131T120000Z",
+	} {
+		if !parseRRule(raw).supported {
+			t.Errorf("rejected %q", raw)
+		}
+	}
+}
+
+func TestInvalidCountWarnsInsteadOfRepeating(t *testing.T) {
+	events, warnings := expand(t, day(2026, 1, 1), day(2026, 1, 5),
+		utcSeries("20260101T080000Z", "FREQ=DAILY;COUNT=0"))
+	wantStarts(t, events, "2026-01-01T08:00:00Z")
+	wantWarnings(t, warnings, "caldav: unsupported recurrence rule on event s-1")
+}
+
 func TestRRuleFilters(t *testing.T) {
 	for name, tc := range map[string]struct {
 		start, rrule string

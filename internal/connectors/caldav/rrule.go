@@ -42,51 +42,56 @@ var icalWeekdayMap = map[string]time.Weekday{
 }
 
 func parseRRule(raw string) parsedRRule {
-	rule := parsedRRule{interval: 1, weekStart: time.Monday, supported: true}
+	rule := parsedRRule{interval: 1, weekStart: time.Monday}
+	seen := make(map[string]bool)
 	for _, part := range strings.Split(strings.TrimSpace(raw), ";") {
 		k, v, ok := strings.Cut(part, "=")
-		if !ok {
-			continue
+		key := strings.ToUpper(strings.TrimSpace(k))
+		if !ok || seen[key] {
+			return rule
 		}
+		seen[key] = true
 		val := strings.ToUpper(strings.TrimSpace(v))
-		switch strings.ToUpper(strings.TrimSpace(k)) {
+		switch key {
 		case "FREQ":
 			rule.freq = val
 		case "INTERVAL":
-			if n, err := strconv.Atoi(val); err == nil && n > 0 {
-				rule.interval = n
-			}
+			rule.interval, ok = positiveRRuleInt(val)
 		case "COUNT":
-			if n, err := strconv.Atoi(val); err == nil && n > 0 {
-				rule.count = n
-			}
+			rule.count, ok = positiveRRuleInt(val)
 		case "UNTIL":
+			_, _, err := parseICalTime(val, nil, time.UTC)
+			ok = err == nil && !strings.ContainsAny(val, ".,")
 			rule.untilRaw = val
 		case "BYDAY":
 			rule.byDay = parseByDayList(val)
+			ok = len(rule.byDay) > 0
 		case "BYMONTHDAY":
-			rule.byMonthDay = parseIntList(val)
+			rule.byMonthDay = parseRRuleIntList(val, -31, 31)
+			ok = len(rule.byMonthDay) > 0
 		case "BYMONTH":
-			rule.byMonth = parseIntList(val)
+			rule.byMonth = parseRRuleIntList(val, 1, 12)
+			ok = len(rule.byMonth) > 0
 		case "BYSETPOS":
-			rule.bySetPos = parseIntList(val)
-			if len(rule.bySetPos) == 0 || slices.Contains(rule.bySetPos, 0) {
-				rule.supported = false
-			}
+			rule.bySetPos = parseRRuleIntList(val, -366, 366)
+			ok = len(rule.bySetPos) > 0
 		case "WKST":
-			if day, ok := icalWeekdayMap[val]; ok {
-				rule.weekStart = day
-			} else {
-				rule.supported = false
-			}
+			rule.weekStart, ok = icalWeekdayMap[val]
 		default:
-			rule.supported = false
+			return rule
+		}
+		if !ok {
+			return rule
 		}
 	}
-	if !slices.Contains([]string{"DAILY", "WEEKLY", "MONTHLY", "YEARLY"}, rule.freq) {
-		rule.supported = false
-	}
+	rule.supported = (rule.count == 0 || rule.untilRaw == "") &&
+		slices.Contains([]string{"DAILY", "WEEKLY", "MONTHLY", "YEARLY"}, rule.freq)
 	return rule
+}
+
+func positiveRRuleInt(val string) (int, bool) {
+	n, err := strconv.ParseUint(val, 10, strconv.IntSize-1)
+	return int(n), err == nil && n > 0
 }
 
 func parseByDayList(val string) []byDayRule {
@@ -94,16 +99,17 @@ func parseByDayList(val string) []byDayRule {
 	for _, item := range strings.Split(val, ",") {
 		item = strings.TrimSpace(item)
 		if len(item) < 2 {
-			continue
+			return nil
 		}
 		wd, ok := icalWeekdayMap[item[len(item)-2:]]
 		if !ok {
-			continue
+			return nil
 		}
 		ord := 0
 		if len(item) > 2 {
-			if n, err := strconv.Atoi(item[:len(item)-2]); err == nil {
-				ord = n
+			ord, ok = parseRRuleNumber(item[:len(item)-2], -53, 53)
+			if !ok {
+				return nil
 			}
 		}
 		out = append(out, byDayRule{ord: ord, weekday: wd})
@@ -111,12 +117,28 @@ func parseByDayList(val string) []byDayRule {
 	return out
 }
 
-func parseIntList(val string) []int {
+func parseRRuleNumber(item string, low, high int) (int, bool) {
+	n, err := strconv.Atoi(item)
+	if err != nil || n == 0 || n < low || n > high {
+		return 0, false
+	}
+	if item[0] == '+' || item[0] == '-' {
+		if low > 0 {
+			return 0, false
+		}
+		item = item[1:]
+	}
+	return n, len(item) <= len(strconv.Itoa(high))
+}
+
+func parseRRuleIntList(val string, low, high int) []int {
 	var out []int
 	for _, item := range strings.Split(val, ",") {
-		if n, err := strconv.Atoi(strings.TrimSpace(item)); err == nil {
-			out = append(out, n)
+		n, ok := parseRRuleNumber(strings.TrimSpace(item), low, high)
+		if !ok {
+			return nil
 		}
+		out = append(out, n)
 	}
 	return out
 }
