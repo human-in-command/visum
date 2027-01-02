@@ -137,13 +137,15 @@ func rankSearchDocuments(docs map[core.SearchKey]core.IndexedDocument, semantics
 		byWords: map[core.SearchKey]bool{},
 	}
 	scale := core.ScaleOfCosines(bestValues(semantics.best))
+	scratchCosines := map[int]float64{}
 	for key, doc := range docs {
+		cosines := semantics.cosinesInto(key, scratchCosines)
 		var texts map[int]string
 		if weighted.Part(core.FullDocumentText(doc)) > 0 {
 			out.byWords[key] = true
-			texts = searchDocTexts(doc, semantics.cosines[key])
+			texts = searchDocTexts(doc, cosines)
 		}
-		note, rank, _ := core.ScoreObject(semantics.cosines[key], texts, weighted, scale)
+		note, rank, _ := core.ScoreObject(cosines, texts, weighted, scale)
 		if note > 0 {
 			out.notes[key] = note
 			out.ranks[key] = rank

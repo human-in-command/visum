@@ -215,3 +215,91 @@ func TestFlaggedCoverageAccounts(t *testing.T) {
 		t.Fatalf("no now: got %v", flagged)
 	}
 }
+
+func syntheticVector(dim int, phase float64) []float32 {
+	out := make([]float32, dim)
+	for i := range out {
+		out[i] = float32(math.Sin(float64(i+1)*0.173+phase) * math.Cos(float64(i+1)*0.071-phase))
+	}
+	return out
+}
+
+func TestDotProductBytesParity(t *testing.T) {
+	q384 := NormalizeVector(syntheticVector(384, 0.25))
+	v384 := NormalizeVector(syntheticVector(384, -1.1))
+	v512 := syntheticVector(512, 0.9)
+	v128 := syntheticVector(128, -0.4)
+	negZero := float32(math.Copysign(0, -1))
+	qNaN := math.Float32frombits(0x7fc00123)
+
+	cases := []struct {
+		name  string
+		query []float32
+		raw   []byte
+	}{
+		{name: "both_nil", query: nil, raw: nil},
+		{name: "both_empty", query: []float32{}, raw: []byte{}},
+		{name: "query_empty", query: []float32{}, raw: EncodeVector([]float32{1, -2, 3})},
+		{name: "raw_empty", query: []float32{1, -2, 3}, raw: []byte{}},
+		{name: "dim384_normalized", query: q384, raw: EncodeVector(v384)},
+		{name: "dim384_unnormalized", query: syntheticVector(384, 2.3), raw: EncodeVector(syntheticVector(384, -3.7))},
+		{name: "query_shorter_384_vs_512", query: q384, raw: EncodeVector(v512)},
+		{name: "query_longer_384_vs_128", query: q384, raw: EncodeVector(v128)},
+		{name: "query_shorter_small", query: []float32{1.5, -2.25}, raw: EncodeVector([]float32{-3.5, 4.0, 99.0, float32(math.NaN())})},
+		{name: "query_longer_small", query: []float32{1.5, -2.25, 99.0, float32(math.NaN())}, raw: EncodeVector([]float32{-3.5, 4.0})},
+		{name: "negative_values", query: []float32{-1.25, -3.5, -0.125, -1e-20}, raw: EncodeVector([]float32{2.5, -0.75, 8.0, -1e-20})},
+		{name: "signed_zero", query: []float32{negZero, 0}, raw: EncodeVector([]float32{0, negZero})},
+		{name: "nan_in_raw", query: []float32{1, 2, 3}, raw: EncodeVector([]float32{1, float32(math.NaN()), 3})},
+		{name: "nan_payload_in_raw", query: []float32{1, 2}, raw: EncodeVector([]float32{qNaN, 1})},
+		{name: "nan_in_query", query: []float32{1, float32(math.NaN()), 3}, raw: EncodeVector([]float32{1, 2, 3})},
+		{name: "inf_values", query: []float32{float32(math.Inf(1)), -1}, raw: EncodeVector([]float32{2, float32(math.Inf(-1))})},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			decoded, err := DecodeVector(tc.raw)
+			if err != nil {
+				t.Fatalf("DecodeVector: %v", err)
+			}
+			want := DotProduct(tc.query, decoded)
+			got, err := DotProductBytes(tc.query, tc.raw)
+			if err != nil {
+				t.Fatalf("DotProductBytes: %v", err)
+			}
+			if math.Float64bits(got) != math.Float64bits(want) {
+				t.Errorf("got %v (0x%016x), want %v (0x%016x)", got, math.Float64bits(got), want, math.Float64bits(want))
+			}
+		})
+	}
+}
+
+func TestDotProductBytesInvalidLength(t *testing.T) {
+	query := NormalizeVector(syntheticVector(384, 0.1))
+	for _, length := range []int{1, 2, 3, 5, 7, 384*4 + 1, 384*4 + 3} {
+		raw := make([]byte, length)
+		if _, err := DotProductBytes(query, raw); !errors.Is(err, ErrInvalidVector) {
+			t.Errorf("length %d with query: got err %v, want ErrInvalidVector", length, err)
+		}
+		if _, err := DotProductBytes(nil, raw); !errors.Is(err, ErrInvalidVector) {
+			t.Errorf("length %d with nil query: got err %v, want ErrInvalidVector", length, err)
+		}
+	}
+}
+
+var benchmarkDotProductBytesSink float64
+
+func BenchmarkDotProductBytes(b *testing.B) {
+	query := NormalizeVector(syntheticVector(384, 0.25))
+	raw := EncodeVector(NormalizeVector(syntheticVector(384, -1.1)))
+	b.ReportAllocs()
+	b.ResetTimer()
+	var total float64
+	for i := 0; i < b.N; i++ {
+		score, err := DotProductBytes(query, raw)
+		if err != nil {
+			b.Fatal(err)
+		}
+		total += score
+	}
+	benchmarkDotProductBytesSink = total
+}

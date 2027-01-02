@@ -141,6 +141,27 @@ func DotProduct(a, b []float32) float64 {
 	return sum
 }
 
+func DotProductBytes(query []float32, raw []byte) (float64, error) {
+	if len(raw)%4 != 0 {
+		return 0, fmt.Errorf("%w: %d bytes", ErrInvalidVector, len(raw))
+	}
+	n := len(query)
+	if count := len(raw) / 4; count < n {
+		n = count
+	}
+	if n == 0 {
+		return 0, nil
+	}
+	raw = raw[:4*n]
+	var sum float64
+	for _, q := range query[:n] {
+		value := math.Float32frombits(binary.LittleEndian.Uint32(raw))
+		raw = raw[4:]
+		sum += float64(q) * float64(value)
+	}
+	return sum, nil
+}
+
 type VectorRow struct {
 	Key    SearchKey
 	Rank   int
@@ -150,7 +171,7 @@ type VectorRow struct {
 func CosineScores(query []float32, rows []VectorRow) (map[SearchKey]map[int]float64, error) {
 	out := make(map[SearchKey]map[int]float64, len(rows))
 	for _, row := range rows {
-		vector, err := DecodeVector(row.Vector)
+		score, err := DotProductBytes(query, row.Vector)
 		if err != nil {
 			return nil, fmt.Errorf("decode the vector of %s %d: %w", row.Key.Table, row.Key.ID, err)
 		}
@@ -159,7 +180,7 @@ func CosineScores(query []float32, rows []VectorRow) (map[SearchKey]map[int]floa
 			scores = map[int]float64{}
 			out[row.Key] = scores
 		}
-		scores[row.Rank] = DotProduct(query, vector)
+		scores[row.Rank] = score
 	}
 	return out, nil
 }

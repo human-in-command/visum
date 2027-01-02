@@ -159,9 +159,10 @@ func (d *DB) SearchEmbeddingCount(ctx context.Context, model string) (int64, err
 	return count, nil
 }
 
-func (d *DB) SearchEmbeddingRows(ctx context.Context, model string, tables []string) ([]core.VectorRow, error) {
+func (d *DB) StreamSearchEmbeddingRows(ctx context.Context, model string, tables []string,
+	visit func(key core.SearchKey, rank int, vector []byte) error) error {
 	if len(tables) == 0 {
-		return []core.VectorRow{}, nil
+		return nil
 	}
 	args := make([]any, 0, len(tables)+1)
 	args = append(args, model)
@@ -170,48 +171,65 @@ func (d *DB) SearchEmbeddingRows(ctx context.Context, model string, tables []str
 	}
 	query := "SELECT objet_table, objet_id, %s AS rang, vecteur FROM %s WHERE modele=? AND objet_table IN (%s)" +
 		searchEmbeddingSealedExclusionSQL(tables) + d.reachEmbeddingExclusionSQL(tables)
-	out := []core.VectorRow{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		for _, spec := range []struct{ rang, table string }{
 			{"NULL", "embedding"},
 			{"rang", "embedding_passage"},
 		} {
-			var qerr error
-			out, qerr = appendVectorRows(ctx, c, out,
-				fmt.Sprintf(query, spec.rang, spec.table, placeHolders(len(tables))), args...)
-			if qerr != nil {
+			if qerr := streamVectorRows(ctx, c,
+				fmt.Sprintf(query, spec.rang, spec.table, placeHolders(len(tables))), args, visit); qerr != nil {
 				return qerr
 			}
 		}
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("read the embedding vectors: %w", err)
+		return fmt.Errorf("read the embedding vectors: %w", err)
+	}
+	return nil
+}
+
+func (d *DB) SearchEmbeddingRows(ctx context.Context, model string, tables []string) ([]core.VectorRow, error) {
+	out := []core.VectorRow{}
+	err := d.StreamSearchEmbeddingRows(ctx, model, tables, func(key core.SearchKey, rank int, vector []byte) error {
+		var copied []byte
+		if vector != nil {
+			copied = make([]byte, len(vector))
+			copy(copied, vector)
+		}
+		out = append(out, core.VectorRow{Key: key, Rank: rank, Vector: copied})
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return out, nil
 }
 
-// appendVectorRows reads vectors straight into their rows: there is one per passage of the whole index.
-func appendVectorRows(ctx context.Context, c *sql.Conn, out []core.VectorRow, query string,
-	args ...any) (_ []core.VectorRow, err error) {
+// streamVectorRows streams vector blobs without retaining the whole index in memory.
+func streamVectorRows(ctx context.Context, c *sql.Conn, query string, args []any,
+	visit func(key core.SearchKey, rank int, vector []byte) error) (err error) {
 	rows, err := c.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", firstLine(query), err)
+		return fmt.Errorf("%s: %w", firstLine(query), err)
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
+	var key core.SearchKey
+	var rank sql.NullInt64
+	var raw sql.RawBytes
 	for rows.Next() {
-		var row core.VectorRow
-		var rank sql.NullInt64
-		if err := rows.Scan(&row.Key.Table, &row.Key.ID, &rank, &row.Vector); err != nil {
-			return nil, fmt.Errorf("read a vector: %w", err)
+		if err := rows.Scan(&key.Table, &key.ID, &rank, &raw); err != nil {
+			return fmt.Errorf("read a vector: %w", err)
 		}
-		row.Rank = core.SearchHeadRank
+		rowRank := core.SearchHeadRank
 		if rank.Valid {
-			row.Rank = int(rank.Int64)
+			rowRank = int(rank.Int64)
 		}
-		out = append(out, row)
+		if err := visit(key, rowRank, raw); err != nil {
+			return err
+		}
 	}
-	return out, rows.Err()
+	return rows.Err()
 }
 
 // Sealed vectors never enter a search's ranking (#695): sealed message vectors would also crowd

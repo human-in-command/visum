@@ -140,11 +140,70 @@ func (d *DB) searchQueryVector(ctx context.Context, opts SearchOptions, model st
 	}
 }
 
+type rankedCosine struct {
+	rank  int
+	prev  int
+	score float64
+}
+
 type searchSemantics struct {
 	queryVector []float32
 	reason      *string
-	cosines     map[core.SearchKey]map[int]float64
 	best        map[core.SearchKey]float64
+	rankHead    map[core.SearchKey]int
+	rankEntries []rankedCosine
+}
+
+func (s *searchSemantics) record(key core.SearchKey, rank int, score float64) {
+	prevBest, seen := s.best[key]
+	if !seen {
+		top := math.Inf(-1)
+		if score > top {
+			top = score
+		}
+		s.best[key] = top
+		if rank != core.SearchHeadRank || math.IsNaN(score) {
+			s.appendRank(key, rank, score)
+		}
+		return
+	}
+	if _, hasEntries := s.rankHead[key]; !hasEntries {
+		s.appendRank(key, core.SearchHeadRank, prevBest)
+	}
+	s.appendRank(key, rank, score)
+	if score > prevBest {
+		s.best[key] = score
+	}
+}
+
+func (s *searchSemantics) appendRank(key core.SearchKey, rank int, score float64) {
+	if s.rankHead == nil {
+		s.rankHead = map[core.SearchKey]int{}
+	}
+	prev, ok := s.rankHead[key]
+	if !ok {
+		prev = -1
+	}
+	s.rankHead[key] = len(s.rankEntries)
+	s.rankEntries = append(s.rankEntries, rankedCosine{rank: rank, prev: prev, score: score})
+}
+
+func (s searchSemantics) cosinesInto(key core.SearchKey, scratch map[int]float64) map[int]float64 {
+	clear(scratch)
+	if head, ok := s.rankHead[key]; ok {
+		for idx := head; idx >= 0; idx = s.rankEntries[idx].prev {
+			entry := s.rankEntries[idx]
+			if _, seen := scratch[entry.rank]; !seen {
+				scratch[entry.rank] = entry.score
+			}
+		}
+		return scratch
+	}
+	if score, ok := s.best[key]; ok {
+		scratch[core.SearchHeadRank] = score
+		return scratch
+	}
+	return nil
 }
 
 func (d *DB) searchSemantics(ctx context.Context, opts SearchOptions, req searchRequest,
@@ -156,35 +215,25 @@ func (d *DB) searchSemantics(ctx context.Context, opts SearchOptions, req search
 	out := searchSemantics{
 		queryVector: queryVector,
 		reason:      reason,
-		cosines:     map[core.SearchKey]map[int]float64{},
 		best:        map[core.SearchKey]float64{},
 	}
 	if queryVector == nil {
 		return out, nil
 	}
-	rows, err := d.SearchEmbeddingRows(ctx, req.model, req.types)
-	if err != nil {
-		return searchSemantics{}, err
-	}
-	kept := make([]core.VectorRow, 0, len(rows))
-	for _, row := range rows {
-		if admitted(row.Key) {
-			kept = append(kept, row)
-		}
-	}
-	scores, err := core.CosineScores(queryVector, kept)
-	if err != nil {
-		return searchSemantics{}, err
-	}
-	out.cosines = scores
-	for key, perRank := range scores {
-		top := math.Inf(-1)
-		for _, score := range perRank {
-			if score > top {
-				top = score
+	err = d.StreamSearchEmbeddingRows(ctx, req.model, req.types,
+		func(key core.SearchKey, rank int, raw []byte) error {
+			if !admitted(key) {
+				return nil
 			}
-		}
-		out.best[key] = top
+			score, derr := core.DotProductBytes(queryVector, raw)
+			if derr != nil {
+				return fmt.Errorf("decode the vector of %s %d: %w", key.Table, key.ID, derr)
+			}
+			out.record(key, rank, score)
+			return nil
+		})
+	if err != nil {
+		return searchSemantics{}, err
 	}
 	return out, nil
 }
