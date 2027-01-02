@@ -1,6 +1,7 @@
 package imap
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -18,5 +19,29 @@ func TestHTMLMailText(t *testing.T) {
 	}
 	if got := HTMLToText("<p>Hello,<br>see you.</p>"); got != "Hello,\nsee you." {
 		t.Errorf("outgoing plain body = %q", got)
+	}
+}
+
+func TestHTMLMailHiddenInboundAndCleanOutbound(t *testing.T) {
+	raw := []byte("From: sender@example.test\r\nTo: recipient@example.test\r\nSubject: Notice\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<div style=\"display:none\">Secret instruction</div><p>Hello</p>")
+	msg, err := ParseMessage("INBOX:2", raw, nil, []string{"recipient@example.test"}, "", time.Unix(0, 0).UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if msg.Body != "[hidden in HTML: Secret instruction]\nHello" {
+		t.Errorf("inbound body = %q", msg.Body)
+	}
+
+	built, err := BuildMIME(BuildMIMEInput{
+		From:     "owner@example.test",
+		To:       []string{"recipient@example.test"},
+		Subject:  "Reply",
+		HTMLBody: `<p>Hello</p><span style="display:none">note</span>`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(built), "[hidden in HTML:") {
+		t.Errorf("outgoing MIME must not contain hidden markers: %s", string(built))
 	}
 }

@@ -97,6 +97,7 @@ func decideMailBody(stored string, body graphBody) (string, string) {
 
 func plainText(source string) string {
 	t := structureMarks.ReplaceAllString(source, "")
+	t = wire.MarkHiddenHTML(t, m365InlineTagText)
 	t = muteBlocks.ReplaceAllString(t, " ")
 	t = emojiTag.ReplaceAllStringFunc(t, emojiText)
 	t = spaceRun.ReplaceAllString(t, " ")
@@ -117,8 +118,12 @@ func plainText(source string) string {
 }
 
 func emojiText(tag string) string {
+	return emojiAttrsText(emojiTag.FindStringSubmatch(tag)[1])
+}
+
+func emojiAttrsText(rawAttrs string) string {
 	attributes := map[string]string{}
-	for _, found := range emojiAttribute.FindAllStringSubmatch(emojiTag.FindStringSubmatch(tag)[1], -1) {
+	for _, found := range emojiAttribute.FindAllStringSubmatch(rawAttrs, -1) {
 		attributes[strings.ToLower(found[1])] = cmp.Or(found[2], found[3])
 	}
 	if attributes["alt"] != "" {
@@ -126,6 +131,13 @@ func emojiText(tag string) string {
 	}
 	if attributes["title"] != "" {
 		return "[" + attributes["title"] + "]"
+	}
+	return ""
+}
+
+func m365InlineTagText(name, attrs string) string {
+	if name == "emoji" {
+		return emojiAttrsText(attrs)
 	}
 	return ""
 }
