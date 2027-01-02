@@ -96,22 +96,35 @@ func (c *Connector) readHistoryPage(ctx context.Context, sess sessionInfo, filte
 	return page, cursor, nil
 }
 
+func historyPageError(page emailPage) error {
+	return fmt.Errorf(
+		"unreadable JMAP history query (ids=%d emails=%d not_found=%d last=%t)",
+		len(page.ids), len(page.emails), len(page.notFound), page.last,
+	)
+}
+
 func validateHistoryPage(page emailPage) error {
-	if page.ids == nil || len(page.ids) != len(page.emails) || (!page.last && len(page.ids) == 0) {
-		return fmt.Errorf("unreadable JMAP history query")
+	if page.ids == nil || len(page.ids) != len(page.emails)+len(page.notFound) || (!page.last && len(page.ids) == 0) {
+		return historyPageError(page)
 	}
 	ids := make(map[string]bool, len(page.ids))
 	for _, id := range page.ids {
 		if id == "" || ids[id] {
-			return fmt.Errorf("unreadable JMAP history query")
+			return historyPageError(page)
 		}
 		ids[id] = true
 	}
 	for _, em := range page.emails {
 		if !ids[em.ID] {
-			return fmt.Errorf("unreadable JMAP history query")
+			return historyPageError(page)
 		}
 		delete(ids, em.ID)
+	}
+	for _, id := range page.notFound {
+		if !ids[id] {
+			return historyPageError(page)
+		}
+		delete(ids, id)
 	}
 	return nil
 }
@@ -140,6 +153,10 @@ func makeHistoryPage(page emailPage, cursor historyCursor, start, end string, ow
 			seenChannels[msg.ChannelRef] = true
 			out.Channels = append(out.Channels, core.SourceChannel{Ref: msg.ChannelRef, Type: core.ChannelMail, Title: msg.Subject})
 		}
+	}
+	if out.Oldest != "" && out.Oldest < start {
+		out.Done = true
+		out.Next = ""
 	}
 	return out, nil
 }

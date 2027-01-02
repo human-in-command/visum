@@ -285,10 +285,11 @@ func (c *Connector) getEmailsByIDsWithMode(
 }
 
 type emailPage struct {
-	ids    []string
-	emails []jmapEmail
-	state  string
-	last   bool
+	ids      []string
+	emails   []jmapEmail
+	notFound []string
+	state    string
+	last     bool
 }
 
 func (c *Connector) queryAndGetEmails(
@@ -341,8 +342,9 @@ func (c *Connector) queryAndGetEmails(
 		return emailPage{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "unreadable Email/query response"}
 	}
 	var out struct {
-		State string      `json:"state"`
-		List  []jmapEmail `json:"list"`
+		State    string      `json:"state"`
+		List     []jmapEmail `json:"list"`
+		NotFound []string    `json:"notFound"`
 	}
 	if json.Unmarshal(results[1].Data, &out) != nil {
 		return emailPage{}, &core.ConnectorError{Code: core.CodeExternal, Reason: "unreadable Email/get response"}
@@ -350,5 +352,11 @@ func (c *Connector) queryAndGetEmails(
 	if listed.Limit > 0 {
 		limit = min(limit, listed.Limit)
 	}
-	return emailPage{ids: listed.IDs, emails: out.List, state: out.State, last: len(listed.IDs) < limit}, nil
+	return emailPage{
+		ids:      listed.IDs,
+		emails:   out.List,
+		notFound: out.NotFound,
+		state:    out.State,
+		last:     len(listed.IDs) < limit,
+	}, nil
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/human-in-command/visum/internal/connectors/contracttest"
@@ -235,4 +236,165 @@ func TestPageHistoryWindowRejectsNonAdvancingAnchor(t *testing.T) {
 	if problems := tape.Problems(); len(problems) != 0 {
 		t.Fatalf("unexpected exchanges: %v", problems)
 	}
+}
+
+func TestPageHistoryWindowNotFoundAccepted(t *testing.T) {
+	const start = "2026-01-01T00:00:00Z"
+	const end = "2026-01-02T00:00:00Z"
+	kept := sampleEmail("kept", "T1", "mb-inbox", end, "Kept")
+
+	t.Run("mixed list and notFound including last id", func(t *testing.T) {
+		ex := jsonEx(http.MethodPost, testAPIURL, false, map[string]any{
+			"methodResponses": [][]any{
+				{"Email/query", map[string]any{"ids": []string{"kept", "gone"}, "limit": 2}, "q0"},
+				{"Email/get", map[string]any{
+					"state":    "state",
+					"list":     []jmapEmail{kept},
+					"notFound": []string{"gone"},
+				}, "em0"},
+			},
+		})
+		ex.RequestJSON = historyRequest(t, 0)
+		tape := contracttest.NewTape(sessionExchange(), mailboxExchange(), identityExchange(), ex)
+		c, _ := openTestConnector(t, baseTestSettings(false), tape)
+		p, err := c.PageHistoryWindow(context.Background(), mailGapChannel, start, end, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Done || p.Next != "1:gone" || len(p.Messages) != 1 || p.Messages[0].Ref != "jmap:kept" {
+			t.Fatalf("unexpected page: %+v", p)
+		}
+		if problems := tape.Problems(); len(problems) != 0 {
+			t.Fatalf("unexpected exchanges: %v", problems)
+		}
+	})
+
+	t.Run("all notFound", func(t *testing.T) {
+		ex := jsonEx(http.MethodPost, testAPIURL, false, map[string]any{
+			"methodResponses": [][]any{
+				{"Email/query", map[string]any{"ids": []string{"gone1", "gone2"}, "limit": 2}, "q0"},
+				{"Email/get", map[string]any{
+					"state":    "state",
+					"list":     []jmapEmail{},
+					"notFound": []string{"gone1", "gone2"},
+				}, "em0"},
+			},
+		})
+		ex.RequestJSON = historyRequest(t, 0)
+		tape := contracttest.NewTape(sessionExchange(), mailboxExchange(), identityExchange(), ex)
+		c, _ := openTestConnector(t, baseTestSettings(false), tape)
+		p, err := c.PageHistoryWindow(context.Background(), mailGapChannel, start, end, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Done || p.Next != "1:gone2" || len(p.Messages) != 0 || p.Oldest != "" {
+			t.Fatalf("unexpected page: %+v", p)
+		}
+		if problems := tape.Problems(); len(problems) != 0 {
+			t.Fatalf("unexpected exchanges: %v", problems)
+		}
+	})
+}
+
+func TestValidateHistoryPageRejectsWithCounts(t *testing.T) {
+	a := sampleEmail("a", "T1", "mb-inbox", "2026-01-01T12:00:00Z", "A")
+	cases := []struct {
+		name string
+		page emailPage
+		want string
+	}{
+		{
+			name: "missing id not in notFound",
+			page: emailPage{ids: []string{"a", "b"}, emails: []jmapEmail{a}, last: true},
+			want: "ids=2 emails=1 not_found=0 last=true",
+		},
+		{
+			name: "duplicate in notFound",
+			page: emailPage{ids: []string{"a", "b"}, emails: []jmapEmail{}, notFound: []string{"a", "a"}, last: false},
+			want: "ids=2 emails=0 not_found=2 last=false",
+		},
+		{
+			name: "overlap between list and notFound",
+			page: emailPage{ids: []string{"a", "b"}, emails: []jmapEmail{a}, notFound: []string{"a"}, last: true},
+			want: "ids=2 emails=1 not_found=1 last=true",
+		},
+		{
+			name: "unknown id in notFound",
+			page: emailPage{ids: []string{"a", "b"}, emails: []jmapEmail{a}, notFound: []string{"unknown"}, last: false},
+			want: "ids=2 emails=1 not_found=1 last=false",
+		},
+		{
+			name: "extra id in notFound",
+			page: emailPage{ids: []string{"a"}, emails: []jmapEmail{a}, notFound: []string{"b"}, last: true},
+			want: "ids=1 emails=1 not_found=1 last=true",
+		},
+		{
+			name: "duplicate in list",
+			page: emailPage{ids: []string{"a", "b"}, emails: []jmapEmail{a, a}, last: true},
+			want: "ids=2 emails=2 not_found=0 last=true",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateHistoryPage(tc.page)
+			if err == nil {
+				t.Fatalf("expected error for %s", tc.name)
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error %q does not contain %q", err.Error(), tc.want)
+			}
+		})
+	}
+}
+
+func TestPageHistoryWindowStopsWhenOldestPrecedesStart(t *testing.T) {
+	const start = "2026-01-01T00:00:00Z"
+	const end = "2026-01-02T00:00:00Z"
+	inside := sampleEmail("inside", "T1", "mb-inbox", "2026-01-01T12:00:00Z", "Inside")
+	beforeStart := sampleEmail("older", "T2", "mb-inbox", "2025-12-31T23:59:59Z", "Older")
+
+	t.Run("stops when oldest is before start on non-last page", func(t *testing.T) {
+		ex := jsonEx(http.MethodPost, testAPIURL, false, map[string]any{
+			"methodResponses": [][]any{
+				{"Email/query", map[string]any{"ids": []string{"inside", "older"}, "limit": 2}, "q0"},
+				{"Email/get", map[string]any{"state": "state", "list": []jmapEmail{inside, beforeStart}}, "em0"},
+			},
+		})
+		ex.RequestJSON = historyRequest(t, 0)
+		tape := contracttest.NewTape(sessionExchange(), mailboxExchange(), identityExchange(), ex)
+		c, _ := openTestConnector(t, baseTestSettings(false), tape)
+		p, err := c.PageHistoryWindow(context.Background(), mailGapChannel, start, end, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !p.Done || p.Next != "" || len(p.Messages) != 1 || p.Messages[0].Ref != "jmap:inside" {
+			t.Fatalf("expected stopped page with only inside mail, got %+v", p)
+		}
+		if problems := tape.Problems(); len(problems) != 0 {
+			t.Fatalf("unexpected exchanges: %v", problems)
+		}
+	})
+
+	t.Run("continues when all emails are at or after start on non-last page", func(t *testing.T) {
+		atStart := sampleEmail("at-start", "T2", "mb-inbox", start, "At start")
+		ex := jsonEx(http.MethodPost, testAPIURL, false, map[string]any{
+			"methodResponses": [][]any{
+				{"Email/query", map[string]any{"ids": []string{"inside", "at-start"}, "limit": 2}, "q0"},
+				{"Email/get", map[string]any{"state": "state", "list": []jmapEmail{inside, atStart}}, "em0"},
+			},
+		})
+		ex.RequestJSON = historyRequest(t, 0)
+		tape := contracttest.NewTape(sessionExchange(), mailboxExchange(), identityExchange(), ex)
+		c, _ := openTestConnector(t, baseTestSettings(false), tape)
+		p, err := c.PageHistoryWindow(context.Background(), mailGapChannel, start, end, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Done || p.Next == "" || len(p.Messages) != 2 {
+			t.Fatalf("expected continuing page, got %+v", p)
+		}
+		if problems := tape.Problems(); len(problems) != 0 {
+			t.Fatalf("unexpected exchanges: %v", problems)
+		}
+	})
 }

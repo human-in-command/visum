@@ -3210,6 +3210,7 @@
   "msg.jmap.invalid_session_url": "URL de session JMAP invalide : utilisez https:// ou une adresse locale http://",
   "msg.jmap.account_not_found": "aucun compte de messagerie JMAP trouvé dans la session",
   "msg.jmap.identity_not_found": "aucune identité d'envoi JMAP trouvée pour ce compte",
+  "msg.jmap.owner_address_not_found": "aucune adresse e-mail du titulaire trouvée pour ce compte JMAP (renseignez FROM_EMAIL si le serveur n'expose aucune identité)",
   "msg.jmap.mailbox_not_found": "boîte JMAP requise ({role}) introuvable",
   "msg.jmap.attachment_not_found": "pièce jointe JMAP {id} introuvable",
   "msg.jmap.draft_not_created": "le brouillon JMAP n'a pas été créé ({detail})",

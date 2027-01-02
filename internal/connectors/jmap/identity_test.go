@@ -3,7 +3,9 @@ package jmap
 import (
 	"context"
 	"errors"
+	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/human-in-command/visum/internal/connectors/contracttest"
@@ -91,5 +93,28 @@ func TestWildcardFromSettingIsRefused(t *testing.T) {
 	rights, err := c.Rights(context.Background())
 	if err != nil || rights.Valid {
 		t.Fatalf("expected the wildcard sender to be refused, got %+v, %v", rights, err)
+	}
+}
+
+func TestRequireOwnerAddressesMentionsFromEmailWhenNoIdentity(t *testing.T) {
+	sess := jsonEx(http.MethodGet, testSessionURL, false, map[string]any{
+		"capabilities": map[string]any{urnCore: map[string]any{}, urnMail: map[string]any{}, urnSubmission: map[string]any{}},
+		"primaryAccounts": map[string]string{
+			urnMail:       "acc-1",
+			urnSubmission: "acc-1",
+		},
+		"username":    "camille",
+		"apiUrl":      testAPIURL,
+		"downloadUrl": testDownload,
+		"uploadUrl":   testUpload,
+	})
+	c, _ := openTestConnector(t, settingsWithoutFrom(), contracttest.NewTape(
+		sess,
+		identitiesExchange(),
+	))
+	_, err := c.requireOwnerAddresses(context.Background())
+	var ce *core.ConnectorError
+	if !errors.As(err, &ce) || ce.Code != core.CodeExternal || !strings.Contains(ce.Reason, "FROM_EMAIL") {
+		t.Fatalf("expected ConnectorError mentioning FROM_EMAIL, got %v", err)
 	}
 }

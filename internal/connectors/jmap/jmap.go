@@ -258,7 +258,7 @@ func (c *Connector) requireOwnerAddresses(ctx context.Context) ([]string, error)
 		return nil, err
 	}
 	if len(addresses) == 0 {
-		return nil, &core.ConnectorError{Code: core.CodeExternal, Reason: c.tr.M("msg.jmap.identity_not_found")}
+		return nil, &core.ConnectorError{Code: core.CodeExternal, Reason: c.tr.M("msg.jmap.owner_address_not_found")}
 	}
 	return addresses, nil
 }

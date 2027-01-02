@@ -3210,6 +3210,7 @@
   "msg.jmap.invalid_session_url": "invalid JMAP session URL: use https:// or a local loopback http:// address",
   "msg.jmap.account_not_found": "no JMAP mail account found in session",
   "msg.jmap.identity_not_found": "no JMAP sending identity found for this account",
+  "msg.jmap.owner_address_not_found": "no owner email address found for this JMAP account (set FROM_EMAIL if the server exposes no identity)",
   "msg.jmap.mailbox_not_found": "required JMAP mailbox ({role}) not found",
   "msg.jmap.attachment_not_found": "JMAP attachment {id} not found",
   "msg.jmap.draft_not_created": "the JMAP draft was not created ({detail})",
