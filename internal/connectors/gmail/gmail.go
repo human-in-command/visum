@@ -44,6 +44,9 @@ func Register(registry *connectors.Registry, tr *core.Translator) error {
 
 func Open(environment connectors.Environment) (core.ConnectorRead, error) {
 	limits, stats := &throttle{}, &callStats{}
+	if environment.Clock != nil {
+		limits.now = environment.Clock.Now
+	}
 	environment.Sleep = stats.counting(environment.Wait)
 	if environment.Transport != nil {
 		environment.Transport = throttleWatch{next: environment.Transport, throttle: limits, stats: stats}

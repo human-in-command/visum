@@ -283,7 +283,7 @@ func TestRetryAfter(t *testing.T) {
 		"Thu, 15 Jan 2026 09:30:30 GMT": "30", "Thu, 15 Jan 2026 09:00:00 GMT": "0",
 	} {
 		got := "none"
-		if seconds := retryAfter(http.Header{"Retry-After": {text}}, stoppedClock{}.Now); seconds != nil {
+		if seconds := ParseRetryAfter(http.Header{"Retry-After": {text}}, stoppedClock{}.Now); seconds != nil {
 			got = fmt.Sprint(*seconds)
 		}
 		if got != want {

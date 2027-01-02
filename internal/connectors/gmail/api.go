@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/human-in-command/visum/internal/connectors"
 	"github.com/human-in-command/visum/internal/core"
@@ -41,14 +42,15 @@ type throttle struct {
 	mu      sync.Mutex
 	seen    bool
 	longest float64
+	now     func() time.Time
 }
 
 func (t *throttle) note(header http.Header) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.seen = true
-	if wait, err := strconv.ParseFloat(strings.TrimSpace(header.Get("Retry-After")), 64); err == nil && wait > t.longest {
-		t.longest = wait
+	if wait := connectors.ParseRetryAfter(header, t.now); wait != nil && *wait > t.longest {
+		t.longest = *wait
 	}
 }
 
