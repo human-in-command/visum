@@ -27,6 +27,7 @@ This page says plainly what it does not do, or not yet. Planned work: [ROADMAP.m
   - `person merge` refuses to absorb a card into a less closed one, and `person identity-unlink` refuses to detach one of their addresses.
 - **Visum cannot tell which text your approval is about.** With `[approval] verify = notes` or `bridge`, it checks that the message is yours, less than 24 hours old and used once, not what it answers. A text confirmed again after your yes leaves with that yes: read the text your agent shows you last.
 - **A yes you take back still counts to suggest a mandate.** `visum proposal drop` withdraws a yes recorded and not sent, and it no longer counts as a right verdict, but the candidates Visum suggests for a mandate still count the answer. You approve any mandate yourself.
+- **Hidden text in HTML messages is marked only for common HTML and CSS patterns.** When reading incoming HTML (IMAP, JMAP, Gmail and Microsoft 365: emails, Microsoft Teams messages and attached emails in Microsoft 365), Visum marks text hidden by common elements or styles (`[hidden in HTML: ...]`) and drops pure invisible preview padding. Visum does not run a full layout engine, so text hidden in less common ways may still reach the agent unmarked. Stored messages keep the text extracted when they were collected; `visum message show ID --fresh` re-reads from the source. Outbound writes stay guarded independently by pre-flight, approvals, seals and mandates.
 
 ## Automatic mode
 

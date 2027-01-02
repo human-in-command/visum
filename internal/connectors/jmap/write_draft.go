@@ -150,7 +150,7 @@ func buildDraftObject(spec draftSpec, attachments []map[string]any) map[string]a
 		}
 		return out
 	}
-	plainText := htmlToText(spec.htmlBody)
+	plainText := wire.HTMLToPlainText(spec.htmlBody)
 	obj := map[string]any{
 		"mailboxIds": map[string]bool{spec.draftMailbox: true},
 		"keywords":   map[string]bool{"$draft": true, "$seen": true},

@@ -7,9 +7,10 @@ import (
 )
 
 type htmlTextTag struct {
-	name    string
-	attrs   string
-	closing bool
+	name        string
+	attrs       string
+	closing     bool
+	selfClosing bool
 }
 
 type htmlTextCell struct {
@@ -28,21 +29,56 @@ type htmlPlainText struct {
 
 type htmlTextReader struct {
 	text       htmlPlainText
+	hiddenText htmlPlainText
+	hidden     htmlHiddenStack
+	markHidden bool
 	inHead     bool
 	missingEnd map[string]bool
 }
 
 func HTMLToText(source string) string {
-	reader := htmlTextReader{missingEnd: map[string]bool{}}
+	return htmlToText(source, true)
+}
+
+func HTMLToPlainText(source string) string {
+	return htmlToText(source, false)
+}
+
+func htmlToText(source string, markHidden bool) string {
+	reader := htmlTextReader{
+		missingEnd: map[string]bool{},
+		markHidden: markHidden,
+	}
+	if markHidden {
+		reader.hidden = newHTMLHiddenStack(source)
+	}
 	for source != "" {
 		source = reader.consume(source)
 	}
+	reader.flushHidden()
 	return strings.TrimSpace(reader.text.out.String())
 }
 
 func (r *htmlTextReader) write(source string) {
-	if !r.inHead {
-		r.text.write(source)
+	if r.inHead {
+		return
+	}
+	if r.markHidden && r.hidden.isHidden() {
+		r.hiddenText.write(source)
+		return
+	}
+	r.text.write(source)
+}
+
+func (r *htmlTextReader) flushHidden() {
+	if !r.markHidden || r.hiddenText.out.Len() == 0 {
+		r.hiddenText = htmlPlainText{}
+		return
+	}
+	marker := formatHiddenMarker(r.hiddenText.out.String())
+	r.hiddenText = htmlPlainText{}
+	if marker != "" {
+		r.text.writeLiteral(marker)
 	}
 }
 
@@ -94,19 +130,91 @@ func (r *htmlTextReader) skipBlock(source, name string) string {
 
 func (r *htmlTextReader) consumeTag(source string, tag htmlTextTag) string {
 	switch {
+	case tag.name == "":
+		return source
 	case tag.name == "head":
 		r.inHead = !tag.closing
+		return source
 	case tag.name == "body" && !tag.closing:
 		r.inHead = false
+		if r.markHidden {
+			r.consumeOpenTag(tag)
+		}
+		return source
 	case !tag.closing && (tag.name == "script" || tag.name == "style" || tag.name == "title"):
 		return r.skipBlock(source, tag.name)
 	case r.inHead && !tag.closing && (tag.name == "p" || tag.name == "div" || tag.name == "table"):
 		r.inHead = false
+	case r.inHead:
+		return source
+	}
+	if !r.markHidden {
 		r.text.tag(tag)
-	case !r.inHead:
+		return source
+	}
+	r.consumeMarkedTag(tag)
+	return source
+}
+
+func (r *htmlTextReader) consumeMarkedTag(tag htmlTextTag) {
+	if tag.closing {
+		wasHidden := r.hidden.isHidden()
+		r.hidden.pop(tag.name)
+		nowHidden := r.hidden.isHidden()
+		if wasHidden && !nowHidden {
+			r.flushHidden()
+		}
+		if !wasHidden || !nowHidden {
+			r.text.tag(tag)
+		} else {
+			r.hiddenText.tag(tag)
+		}
+		return
+	}
+	if htmlVoidTags[tag.name] {
+		r.consumeVoidTag(tag)
+		return
+	}
+	r.consumeOpenTag(tag)
+}
+
+func (r *htmlTextReader) consumeVoidTag(tag htmlTextTag) {
+	if r.hidden.isHidden() {
+		r.hiddenText.tag(tag)
+		return
+	}
+	if tag.name == "img" {
+		attrs := parseHTMLAttrs(tag.attrs)
+		if r.hidden.evalChild(tag, attrs).isHidden() {
+			if attrs.alt != "" {
+				if marker := formatHiddenMarker(core.UnescapeHTML(attrs.alt)); marker != "" {
+					r.text.writeLiteral(marker)
+				}
+			}
+			return
+		}
+	}
+	r.text.tag(tag)
+}
+
+func (r *htmlTextReader) consumeOpenTag(tag htmlTextTag) {
+	attrs := parseHTMLAttrs(tag.attrs)
+	wasHidden := r.hidden.isHidden()
+	r.hidden.push(tag, attrs)
+	nowHidden := r.hidden.isHidden()
+	switch {
+	case wasHidden && !nowHidden:
+		r.flushHidden()
+		r.text.tag(tag)
+	case !wasHidden && nowHidden:
+		if tag.name != "pre" {
+			r.text.tag(tag)
+		}
+	case nowHidden:
+		r.hiddenText.tag(tag)
+	default:
 		r.text.tag(tag)
 	}
-	return source
 }
 
 func htmlTextSpace(c byte) bool {
@@ -136,7 +244,7 @@ func readHTMLTextTag(source string) (htmlTextTag, int) {
 	}
 	i := start
 	if source[i] == '!' || source[i] == '?' {
-		end := htmlTextTagEnd(source, i+1)
+		end, _ := htmlTextTagEnd(source, i+1)
 		if end < 0 {
 			return tag, 0
 		}
@@ -152,18 +260,24 @@ func readHTMLTextTag(source string) (htmlTextTag, int) {
 		}
 		i++
 	}
-	end := htmlTextTagEnd(source, i)
+	end, selfClosing := htmlTextTagEnd(source, i)
 	if end < 0 {
 		return tag, 0
 	}
 	tag.name = strings.ToLower(source[start:i])
-	tag.attrs = source[i:end]
+	tag.selfClosing = !tag.closing && selfClosing
+	attrs := source[i:end]
+	if tag.selfClosing {
+		attrs = strings.TrimRight(attrs, " \t\r\n\f")
+		attrs = strings.TrimSuffix(attrs, "/")
+	}
+	tag.attrs = attrs
 	return tag, end + 1
 }
 
-func htmlTextTagEnd(source string, start int) int {
+func htmlTextTagEnd(source string, start int) (int, bool) {
 	var quote byte
-	valueStart, unquoted := false, false
+	valueStart, unquoted, slashPending := false, false, false
 	for i := start; i < len(source); i++ {
 		c := source[i]
 		if quote != 0 {
@@ -174,15 +288,16 @@ func htmlTextTagEnd(source string, start int) int {
 		}
 		switch {
 		case c == '>':
-			return i
+			return i, slashPending
 		case c == '<':
-			return -1
+			return -1, false
 		case htmlTextSpace(c):
 			unquoted = false
 		case unquoted:
 			continue
 		case valueStart:
 			valueStart = false
+			slashPending = false
 			if c == '\'' || c == '"' {
 				quote = c
 			} else {
@@ -190,9 +305,14 @@ func htmlTextTagEnd(source string, start int) int {
 			}
 		case c == '=':
 			valueStart = true
+			slashPending = false
+		case c == '/':
+			slashPending = true
+		default:
+			slashPending = false
 		}
 	}
-	return -1
+	return -1, false
 }
 
 func skipHTMLTextBlock(source, name string) (string, bool) {
@@ -211,28 +331,7 @@ func skipHTMLTextBlock(source, name string) (string, bool) {
 }
 
 func htmlTextImageAlt(attrs string) string {
-	for attrs != "" {
-		attrs = strings.TrimLeft(attrs, " \t\r\n\f/")
-		if attrs == "" {
-			break
-		}
-		end := strings.IndexAny(attrs, " \t\r\n\f=")
-		if end < 0 {
-			break
-		}
-		name := attrs[:end]
-		attrs = strings.TrimLeft(attrs[end:], " \t\r\n\f")
-		if attrs == "" || attrs[0] != '=' {
-			continue
-		}
-		attrs = strings.TrimLeft(attrs[1:], " \t\r\n\f")
-		value, rest := htmlTextAttributeValue(attrs)
-		if strings.EqualFold(name, "alt") {
-			return value
-		}
-		attrs = rest
-	}
-	return ""
+	return parseHTMLAttrs(attrs).alt
 }
 
 func htmlTextAttributeValue(attrs string) (string, string) {
@@ -329,6 +428,18 @@ func (t *htmlPlainText) flush() {
 	}
 	t.lines = 0
 	t.space = false
+}
+
+func (t *htmlPlainText) writeLiteral(s string) {
+	if s == "" {
+		return
+	}
+	if t.out.Len() > 0 && t.lines == 0 {
+		t.space = true
+	}
+	t.flush()
+	t.out.WriteString(s)
+	t.space = true
 }
 
 func (t *htmlPlainText) write(source string) {
