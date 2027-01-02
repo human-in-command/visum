@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -132,6 +133,15 @@ func (d *DB) RecordRateLimit(ctx context.Context, passKind string, http429Count 
 	if nowISO == "" {
 		nowISO = d.nowISO()
 	}
+	if http429Count <= 0 {
+		current, err := d.readBackoffSecondsDirect(ctx, rateLimitSecondsKey(passKind))
+		if err != nil {
+			return RateLimitOutcome{}, err
+		}
+		if shouldSkipRateLimitTx(http429Count, current) {
+			return RateLimitOutcome{}, nil
+		}
+	}
 	var out RateLimitOutcome
 	err := d.tx(ctx, func(c *sql.Conn) error {
 		var rerr error
@@ -141,10 +151,38 @@ func (d *DB) RecordRateLimit(ctx context.Context, passKind string, http429Count 
 	return out, err
 }
 
+func rateLimitSecondsKey(passKind string) string {
+	return "recul_" + passKind + "_s"
+}
+
+func rateLimitUntilKey(passKind string) string {
+	return "recul_" + passKind + "_jusqua"
+}
+
+func shouldSkipRateLimitTx(http429Count, current int) bool {
+	return http429Count <= 0 && current <= 0
+}
+
+func (d *DB) readBackoffSecondsDirect(ctx context.Context, keySec string) (int, error) {
+	d.db.SetMaxOpenConns(1)
+	var curRaw any
+	err := d.db.QueryRowContext(ctx, "SELECT valeur FROM main.reglage WHERE cle=?", keySec).Scan(&curRaw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("read the setting %s: %w", keySec, err)
+	}
+	if curRaw == nil {
+		return 0, nil
+	}
+	return parseNonNegativeInt(valueText(curRaw)), nil
+}
+
 func (d *DB) recordRateLimitOnConn(ctx context.Context, c *sql.Conn, passKind string,
 	http429Count int, retryAfterMax float64, nowISO string) (RateLimitOutcome, error) {
-	keySec := "recul_" + passKind + "_s"
-	keyUntil := "recul_" + passKind + "_jusqua"
+	keySec := rateLimitSecondsKey(passKind)
+	keyUntil := rateLimitUntilKey(passKind)
 	current, err := readBackoffSecondsOnConn(ctx, c, keySec)
 	if err != nil {
 		return RateLimitOutcome{}, err
