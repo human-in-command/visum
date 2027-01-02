@@ -322,6 +322,37 @@ func messageSourceRead(ctx context.Context, c *sql.Conn, messageID int64) (*bool
 	return &read, nil
 }
 
+func messageEchoCandidatesSQL(typeCount int) string {
+	return "SELECT m.id, m.corps_texte, m.recu_le, m.auteur_nom, c.type AS canal_type FROM canal c " +
+		"CROSS JOIN message m ON m.canal_id=c.id WHERE c.type IN (" + placeHolders(typeCount) +
+		") AND m.recu_le BETWEEN ? AND ? AND " + unsealedMessageCondition("m")
+}
+
+func loadEchoCandidatesOnConn(ctx context.Context, c *sql.Conn, types []string, from, to string) (candidates []core.EchoCandidate, err error) {
+	args := make([]any, 0, len(types)+2)
+	for _, channelType := range types {
+		args = append(args, channelType)
+	}
+	args = append(args, from, to)
+	rows, err := c.QueryContext(ctx, messageEchoCandidatesSQL(len(types)), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var id int64
+		var body, receivedAt, authorName, channelType sql.NullString
+		if err := rows.Scan(&id, &body, &receivedAt, &authorName, &channelType); err != nil {
+			return nil, err
+		}
+		candidates = append(candidates, core.EchoCandidate{
+			ID: id, ChannelType: channelType.String,
+			ReceivedAt: receivedAt.String, AuthorName: authorName.String, Body: body.String,
+		})
+	}
+	return candidates, rows.Err()
+}
+
 func (d *DB) messageEchoOf(ctx context.Context, c *sql.Conn, row map[string]any) (*int64, error) {
 	info, ok := core.DetectEcho(core.EchoMessage{
 		AuthorMail: rowString(row, "auteur_mail"), Subject: rowString(row, "objet"),
@@ -338,25 +369,9 @@ func (d *DB) messageEchoOf(ctx context.Context, c *sql.Conn, row map[string]any)
 	if err != nil {
 		return nil, fmt.Errorf("read the echo window of message %d: %w", mustInt(row, "id"), err)
 	}
-	args := []any{}
-	for _, channelType := range types {
-		args = append(args, channelType)
-	}
-	args = append(args, from, to)
-	rows, err := rowMap(ctx, c,
-		"SELECT m.id, m.corps_texte, m.recu_le, m.auteur_nom, c.type AS canal_type FROM message m "+
-			"JOIN canal c ON c.id=m.canal_id WHERE c.type IN ("+placeHolders(len(types))+") AND m.recu_le BETWEEN ? AND ? AND "+unsealedMessageCondition("m"),
-		args...)
+	candidates, err := loadEchoCandidatesOnConn(ctx, c, types, from, to)
 	if err != nil {
 		return nil, err
-	}
-	candidates := make([]core.EchoCandidate, 0, len(rows))
-	for _, candidate := range rows {
-		candidates = append(candidates, core.EchoCandidate{
-			ID: mustInt(candidate, "id"), ChannelType: rowString(candidate, "canal_type"),
-			ReceivedAt: rowString(candidate, "recu_le"), AuthorName: rowString(candidate, "auteur_nom"),
-			Body: rowString(candidate, "corps_texte"),
-		})
 	}
 	original, found := core.FindEchoOriginal(info, rowString(row, "recu_le"), candidates)
 	if !found {
