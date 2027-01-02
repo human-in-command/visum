@@ -7,44 +7,62 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 )
 
+func mailFieldLinesSQL(withAccount bool) string {
+	acct := ""
+	if withAccount {
+		acct = " AND (c.compte_id=? OR c.compte_id IS NULL)"
+	}
+	return `WITH missing(id, ref_message, recu_le) AS MATERIALIZED (
+		SELECT m.id, m.ref_message, m.recu_le
+		FROM message m LEFT JOIN message_mail mm ON mm.message_id=m.id
+		CROSS JOIN canal c ON c.id=m.canal_id
+		WHERE c.systeme=? AND c.type='conversation_mail' AND m.ref_message IS NOT NULL
+		  AND (mm.message_id IS NULL OR (mm.parser_version<? AND mm.reread_state IS NULL))` + acct + `
+	) SELECT missing.id, missing.ref_message, missing.recu_le,
+	         CASE WHEN ` + sealedMessageCondition("m") + ` THEN 1 ELSE 0 END AS sealed
+	  FROM missing CROSS JOIN message m ON m.id=missing.id`
+}
+
 // With accountID, only its channels and the historical ones without an account.
 // Sealed mails are only counted (second result): skipped, never read.
 func (d *DB) MailFieldLines(ctx context.Context, provider string, accountID *int64) ([]core.RefetchMailLine, int, error) {
-	var lines []core.RefetchMailLine
+	lines := []core.RefetchMailLine{}
 	sealed := 0
-	err := d.readConn(ctx, func(c *sql.Conn) error {
-		from := `FROM message m JOIN canal c ON c.id=m.canal_id
-			LEFT JOIN message_mail mm ON mm.message_id=m.id
-			WHERE c.systeme=? AND c.type='conversation_mail' AND m.ref_message IS NOT NULL
-			  AND (mm.message_id IS NULL OR (mm.parser_version<? AND mm.reread_state IS NULL))`
+	err := d.readConn(ctx, func(c *sql.Conn) (err error) {
 		args := []any{provider, core.MailParserVersion}
 		if accountID != nil {
-			from += " AND (c.compte_id=? OR c.compte_id IS NULL)"
 			args = append(args, *accountID)
 		}
-		rows, err := rowMap(ctx, c, "SELECT m.id, m.ref_message, m.recu_le "+from+" AND "+unsealedMessageCondition("m"), args...)
+		rows, err := c.QueryContext(ctx, mailFieldLinesSQL(accountID != nil), args...)
 		if err != nil {
 			return err
 		}
-		lines = make([]core.RefetchMailLine, 0, len(rows))
-		for _, row := range rows {
-			lines = append(lines, core.RefetchMailLine{ID: mustInt(row, "id"),
-				Ref: rowString(row, "ref_message"), ReceivedAt: rowString(row, "recu_le")})
+		defer func() {
+			if cerr := rows.Close(); cerr != nil {
+				err = errors.Join(err, cerr)
+			}
+		}()
+		for rows.Next() {
+			var id int64
+			var ref, recu sql.NullString
+			var isSealed int64
+			if err := rows.Scan(&id, &ref, &recu, &isSealed); err != nil {
+				return err
+			}
+			if isSealed != 0 {
+				sealed++
+				continue
+			}
+			lines = append(lines, core.RefetchMailLine{ID: id, Ref: ref.String, ReceivedAt: recu.String})
 		}
-		count, err := rowMap(ctx, c, "SELECT COUNT(*) AS n "+from+" AND "+sealedMessageCondition("m"), args...)
-		if err != nil {
-			return err
-		}
-		if len(count) > 0 {
-			sealed = int(mustInt(count[0], "n"))
-		}
-		return nil
+		return rows.Err()
 	})
 	return lines, sealed, err
 }

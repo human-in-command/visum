@@ -14,23 +14,29 @@ import (
 // Placeholder for an unattached non-owner member of a chat.
 const unknownChatMemberID int64 = 0
 
+func knownPairChatsSQL(withAccount bool) string {
+	query := "WITH ch(id) AS MATERIALIZED (" +
+		"SELECT canal_id FROM canal_membre WHERE personne_id=? AND parti_le IS NULL " +
+		"UNION SELECT canal_id FROM message WHERE auteur_personne_id=?" +
+		") SELECT c.id, c.type, c.ref_externe, " +
+		"(SELECT MAX(recu_le) FROM message m WHERE m.canal_id=c.id) AS dernier, " +
+		"EXISTS (SELECT 1 FROM message m WHERE m.canal_id=c.id AND m.de_titulaire=0) AS autrui " +
+		"FROM ch CROSS JOIN canal c ON c.id=ch.id WHERE c.systeme=? AND c.type='chat_1a1'"
+	if withAccount {
+		query += " AND (c.compte_id=? OR c.compte_id IS NULL)"
+	}
+	return query + " ORDER BY c.id"
+}
+
 func (d *DB) KnownPairChats(ctx context.Context, personID int64, system string, accountID *int64) ([]core.KnownChat, error) {
 	var out []core.KnownChat
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		query := "SELECT c.id, c.type, c.ref_externe, " +
-			"(SELECT MAX(recu_le) FROM message m WHERE m.canal_id=c.id) AS dernier, " +
-			"EXISTS (SELECT 1 FROM message m WHERE m.canal_id=c.id AND m.de_titulaire=0) AS autrui " +
-			"FROM canal c WHERE c.systeme=? AND c.type='chat_1a1'"
-		params := []any{system}
+		params := []any{personID, personID, system}
 		if accountID != nil {
-			query += " AND (c.compte_id=? OR c.compte_id IS NULL)"
 			params = append(params, *accountID)
 		}
-		query += " AND (c.id IN (SELECT canal_id FROM canal_membre WHERE personne_id=? AND parti_le IS NULL) " +
-			"OR c.id IN (SELECT canal_id FROM message WHERE auteur_personne_id=?))"
-		params = append(params, personID, personID)
-		rows, err := rowMap(ctx, c, query, params...)
-		if err != nil {
+		rows, err := rowMap(ctx, c, knownPairChatsSQL(accountID != nil), params...)
+		if err != nil || len(rows) == 0 {
 			return err
 		}
 		ownerMails, err := ownerAddressesInDBOnConn(ctx, c)
@@ -104,6 +110,14 @@ func anyNonOwnerMail(mails []string, ownerMails map[string]bool) bool {
 	return slices.ContainsFunc(mails, func(mail string) bool { return mail == "" || !ownerMails[strings.ToLower(mail)] })
 }
 
+func knownGroupChatsSQL(personCount int) string {
+	return "WITH ch(id) AS MATERIALIZED (" +
+		"SELECT DISTINCT canal_id FROM canal_membre WHERE parti_le IS NULL AND personne_id IN (" +
+		placeHolders(personCount) + ")) " +
+		"SELECT c.id, c.type, c.ref_externe, c.titre FROM ch CROSS JOIN canal c ON c.id=ch.id " +
+		"WHERE c.systeme=? AND c.type='chat_groupe' ORDER BY c.id"
+}
+
 func (d *DB) KnownGroupChats(ctx context.Context, personIDs []int64, system string) ([]core.KnownGroupRef, error) {
 	if len(personIDs) == 0 {
 		return nil, nil
@@ -114,11 +128,8 @@ func (d *DB) KnownGroupChats(ctx context.Context, personIDs []int64, system stri
 	}
 	var out []core.KnownGroupRef
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		params := append([]any{system}, intArgs(personIDs)...)
-		rows, err := rowMap(ctx, c,
-			"SELECT c.id, c.type, c.ref_externe, c.titre FROM canal c WHERE c.systeme=? AND c.type='chat_groupe' "+
-				"AND c.id IN (SELECT canal_id FROM canal_membre WHERE parti_le IS NULL AND personne_id IN ("+
-				placeHolders(len(personIDs))+"))", params...)
+		params := append(intArgs(personIDs), system)
+		rows, err := rowMap(ctx, c, knownGroupChatsSQL(len(personIDs)), params...)
 		if err != nil {
 			return err
 		}

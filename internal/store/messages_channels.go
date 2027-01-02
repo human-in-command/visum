@@ -83,8 +83,17 @@ var channelMessageCountSQL = "(SELECT COUNT(*) FROM message m WHERE m.canal_id=c
 	unsealedMessageCondition("m") + ") AS messages"
 
 // Sealed messages stay out, as in channelMessageCountSQL.
-var channelLastMessageSQL = "(SELECT MAX(recu_le) FROM message m WHERE m.canal_id=c.id AND " +
-	unsealedMessageCondition("m") + ") AS dernier"
+var channelLastMessageSQL = "(SELECT m.recu_le FROM message m WHERE m.canal_id=c.id AND " +
+	unsealedMessageCondition("m") + " ORDER BY m.recu_le DESC LIMIT 1) AS dernier"
+
+func channelListSQL(where string) string {
+	return "WITH ranked AS MATERIALIZED (" +
+		"SELECT c.id, c.systeme, c.type, c.titre, c.ref_externe, c.chaud_jusqu_a, c.reactif_jusqu_a, " +
+		channelLastMessageSQL +
+		" FROM canal c WHERE " + where + " ORDER BY dernier DESC, c.id ASC LIMIT ?" +
+		") SELECT c.id, c.systeme, c.type, c.titre, c.ref_externe, c.chaud_jusqu_a, c.reactif_jusqu_a, " +
+		channelMessageCountSQL + ", c.dernier FROM ranked c ORDER BY c.dernier DESC, c.id ASC"
+}
 
 // A sealed conversation and its title never reach the listing.
 func channelListConds(channelType, search *string) ([]string, []any) {
@@ -110,11 +119,7 @@ func (d *DB) ChannelList(ctx context.Context, opts ChannelListOptions) (ChannelL
 	now := d.governanceNow(opts.Now)
 	result := ChannelListResult{Channels: []ChannelLine{}}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c,
-			"SELECT c.id, c.systeme, c.type, c.titre, c.ref_externe, c.chaud_jusqu_a, c.reactif_jusqu_a, "+
-				channelMessageCountSQL+", "+channelLastMessageSQL+
-				" FROM canal c WHERE "+where+" ORDER BY dernier DESC LIMIT ?",
-			append(append([]any{}, args...), limit)...)
+		rows, err := rowMap(ctx, c, channelListSQL(where), append(append([]any{}, args...), limit)...)
 		if err != nil {
 			return err
 		}

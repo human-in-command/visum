@@ -309,16 +309,8 @@ func channelAttachCountsOnConn(ctx context.Context, c *sql.Conn, ownerAddresses 
 	if err != nil {
 		return core.OrderedObject{}, err
 	}
-	ownerMessages, err := count("SELECT COUNT(*) AS n FROM message m JOIN canal c ON c.id=m.canal_id " +
-		"WHERE c.type='chat_1a1' AND m.emetteur='titulaire'")
-	if err != nil {
-		return core.OrderedObject{}, err
-	}
-	ownerWithContact, err := count("SELECT COUNT(*) AS n FROM message m JOIN canal c ON c.id=m.canal_id " +
-		"WHERE c.type='chat_1a1' AND m.emetteur='titulaire' " +
-		"AND EXISTS (SELECT 1 FROM canal_membre cm WHERE cm.canal_id=c.id AND cm.parti_le IS NULL " +
-		"AND cm.personne_id IS NOT NULL AND cm.personne_id NOT IN (" + marks + "))")
-	if err != nil {
+	var ownerMessages, ownerWithContact int64
+	if err := c.QueryRowContext(ctx, ownerChatMessageCountsSQL(marks)).Scan(&ownerMessages, &ownerWithContact); err != nil {
 		return core.OrderedObject{}, err
 	}
 	groupFree, err := count("SELECT COUNT(*) AS n FROM canal_membre cm JOIN canal c ON c.id=cm.canal_id " +
@@ -334,6 +326,13 @@ func channelAttachCountsOnConn(ctx context.Context, c *sql.Conn, ownerAddresses 
 	out.Set("messages_titulaire_1a1_avec_interlocuteur", core.IntValue(ownerWithContact)) //nolint:misspell // internal key, translated at the boundary
 	out.Set("groupes_membres_non_rattaches", core.IntValue(groupFree))                    //nolint:misspell // internal key, translated at the boundary
 	return out, nil
+}
+
+func ownerChatMessageCountsSQL(marks string) string {
+	return "SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN EXISTS (" +
+		"SELECT 1 FROM canal_membre cm WHERE cm.canal_id=c.id AND cm.parti_le IS NULL " +
+		"AND cm.personne_id IS NOT NULL AND cm.personne_id NOT IN (" + marks + ")) THEN 1 ELSE 0 END), 0) AS with_contact " +
+		"FROM message m JOIN canal c ON c.id=m.canal_id WHERE c.type='chat_1a1' AND m.emetteur='titulaire'"
 }
 
 func channelAuthorsOnConn(ctx context.Context, c *sql.Conn, canalID int64,

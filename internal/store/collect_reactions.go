@@ -52,15 +52,22 @@ func (d *DB) ChatsForReactions(ctx context.Context, system string, accountID int
 	return core.ChatsToReread(candidates, reread, nowISO, cfg.MaxPerPass, cfg.IntervalMinutes)
 }
 
+func reactionChatCandidatesSQL() string {
+	branch := func(status string) string {
+		return "SELECT m.canal_id, m.recu_le FROM message m WHERE m.statut='" + status +
+			"' AND m.recu_le>=? AND m.de_titulaire=0 AND COALESCE(m.emetteur,'autrui')='autrui'"
+	}
+	return "WITH open_msg(canal_id, recu_le) AS MATERIALIZED (" +
+		branch("nouveau") + " UNION ALL " + branch("a_lire") + " UNION ALL " +
+		branch("a_repondre") + " UNION ALL " + branch("propose") +
+		") SELECT c.ref_externe AS ref, MAX(om.recu_le) AS dernier " +
+		"FROM open_msg om CROSS JOIN canal c ON c.id=om.canal_id " +
+		"WHERE c.systeme=? AND c.type IN ('chat_1a1','chat_groupe') GROUP BY c.id"
+}
+
 func loadReactionChatCandidatesOnConn(ctx context.Context, c *sql.Conn, system string,
 	accountID int64, since string) ([]core.ReactionCandidate, map[string]string, error) {
-	rows, err := rowMap(ctx, c,
-		"SELECT c.ref_externe AS ref, MAX(m.recu_le) AS dernier FROM message m "+
-			"JOIN canal c ON c.id=m.canal_id "+
-			"WHERE c.systeme=? AND c.type IN ('chat_1a1','chat_groupe') AND m.de_titulaire=0 "+
-			"AND COALESCE(m.emetteur,'autrui')='autrui' "+
-			"AND m.statut IN ('nouveau','a_lire','a_repondre','propose') AND m.recu_le>=? "+
-			"GROUP BY c.id", system, since)
+	rows, err := rowMap(ctx, c, reactionChatCandidatesSQL(), since, since, since, since, system)
 	if err != nil {
 		return nil, nil, err
 	}
