@@ -103,7 +103,7 @@ func (r *aboutRun) nothingFound(result AboutResult, found aboutFound) (AboutResu
 	}
 	result.People = similar
 	for _, near := range found.nearby {
-		line, lerr := r.messageLine(near.id, 0, nil)
+		line, lerr := r.messageLineFromRow(r.resultRows[near.id], 0, nil)
 		if lerr != nil {
 			return result, lerr
 		}

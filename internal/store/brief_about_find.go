@@ -2,6 +2,8 @@
 package store
 
 import (
+	"database/sql"
+	"errors"
 	"sort"
 	"strings"
 	"time"
@@ -28,31 +30,55 @@ type aboutFound struct {
 	aside     map[int64]bool
 }
 
-func (r *aboutRun) peopleNamed(text string) ([]AboutPersonRef, error) {
-	rows, err := rowMap(r.ctx, r.c,
-		"SELECT p.id, p.nom, p.slug, p.est_titulaire, a.alias FROM personne p LEFT JOIN personne_alias a "+
+func (r *aboutRun) loadPeople() (people []core.AboutPerson, names map[int64]string, err error) {
+	if r.peopleLoaded {
+		return r.peopleList, r.peopleNames, nil
+	}
+	rows, err := r.c.QueryContext(r.ctx,
+		"SELECT p.id, p.nom, p.slug, a.alias FROM personne p LEFT JOIN personne_alias a "+
 			"ON a.personne_id=p.id WHERE p.archive_le IS NULL AND p.fusionnee_dans_id IS NULL "+
 			"AND p.nature='humain' AND p.est_titulaire=0 AND "+r.db.reachPersonCondition("p")+" ORDER BY p.id")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	people := []core.AboutPerson{}
-	names := map[int64]string{}
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	people = []core.AboutPerson{}
+	names = map[int64]string{}
 	index := map[int64]int{}
-	for _, row := range rows {
-		id := mustInt(row, "id")
+	for rows.Next() {
+		var id int64
+		var nom, slug, alias sql.NullString
+		if scanErr := rows.Scan(&id, &nom, &slug, &alias); scanErr != nil {
+			return nil, nil, scanErr
+		}
 		at, known := index[id]
 		if !known {
 			at = len(people)
 			index[id] = at
 			people = append(people, core.AboutPerson{ID: id})
-			names[id] = rowString(row, "nom")
+			names[id] = nom.String
 		}
-		for _, column := range []string{"nom", "slug", "alias"} {
-			if value := rowString(row, column); value != "" {
+		for _, value := range []string{nom.String, slug.String, alias.String} {
+			if value != "" {
 				people[at].Names = append(people[at].Names, value)
 			}
 		}
+	}
+	if rowErr := rows.Err(); rowErr != nil {
+		return nil, nil, rowErr
+	}
+	r.peopleLoaded, r.peopleList, r.peopleNames = true, people, names
+	return people, names, nil
+}
+
+func (r *aboutRun) peopleNamed(text string) ([]AboutPersonRef, error) {
+	people, names, err := r.loadPeople()
+	if err != nil {
+		return nil, err
 	}
 	out := []AboutPersonRef{}
 	for _, id := range core.AboutPeopleNamed(text, people) {
@@ -106,19 +132,22 @@ func (r *aboutRun) card(person AboutPersonRef) (AboutCard, error) {
 }
 
 func (r *aboutRun) messages() (aboutFound, error) {
-	found := aboutFound{aside: map[int64]bool{}}
-	oneWay, err := r.oneWayMessages()
+	found := aboutFound{aside: map[int64]bool{}, automated: []AboutAutomated{}}
+	if len(r.answer.Results) == 0 {
+		return found, nil
+	}
+	rowsByID, err := r.resultMessages()
+	if err != nil {
+		return found, err
+	}
+	r.resultRows = rowsByID
+	oneWay, err := r.oneWayMessages(rowsByID)
 	if err != nil {
 		return found, err
 	}
 	senders := aboutSenders{byName: map[string][]aboutSaid{}}
 	for _, item := range r.answer.Results {
-		row, qerr := oneRow(r.ctx, r.c, "SELECT id, canal_id, recu_le, objet, corps_texte, auteur_nom, auteur_mail "+
-			"FROM message WHERE id=? AND "+unsealedMessageCondition("message"), item.ID)
-		if qerr != nil {
-			return found, qerr
-		}
-		if row != nil {
+		if row := rowsByID[item.ID]; row != nil {
 			r.sortResult(&found, &senders, row, item, oneWay)
 		}
 	}
@@ -127,6 +156,31 @@ func (r *aboutRun) messages() (aboutFound, error) {
 	}
 	found.automated = senders.summary()
 	return found, nil
+}
+
+func (r *aboutRun) resultMessages() (map[int64]map[string]any, error) {
+	ids := make([]int64, 0, len(r.answer.Results))
+	seen := make(map[int64]bool, len(r.answer.Results))
+	for _, item := range r.answer.Results {
+		if !seen[item.ID] {
+			seen[item.ID] = true
+			ids = append(ids, item.ID)
+		}
+	}
+	byID := make(map[int64]map[string]any, len(ids))
+	for _, chunk := range core.ChunkSlice(ids, 500) {
+		rows, err := rowMap(r.ctx, r.c,
+			"SELECT "+aboutMessageCols+", auteur_personne_id FROM message WHERE id IN ("+
+				placeHolders(len(chunk))+") AND "+unsealedMessageCondition("message"),
+			intArgs(chunk)...)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			byID[mustInt(row, "id")] = row
+		}
+	}
+	return byID, nil
 }
 
 type aboutSenders struct {
@@ -206,43 +260,154 @@ func firstText(values ...string) string {
 }
 
 // One-way: writing in three conversations or more, the owner in none.
-func (r *aboutRun) oneWayMessages() (map[int64]bool, error) {
-	ownerRows, err := rowMap(r.ctx, r.c, "SELECT DISTINCT canal_id FROM message WHERE de_titulaire=1 OR emetteur IN "+
-		"('titulaire','assistant','assistant_presume')")
+func (r *aboutRun) oneWayMessages(rowsByID map[int64]map[string]any) (map[int64]bool, error) {
+	authors, mailMsgs := r.unknownMailAuthors(rowsByID)
+	if len(authors) == 0 {
+		return map[int64]bool{}, nil
+	}
+	byAuthor, err := r.authorMailChannels(authors)
 	if err != nil {
 		return nil, err
 	}
-	owner := map[int64]bool{}
-	for _, row := range ownerRows {
-		owner[mustInt(row, "canal_id")] = true
+	candidates, channels := oneWayCandidates(byAuthor)
+	if len(candidates) == 0 {
+		return map[int64]bool{}, nil
 	}
-	rows, err := rowMap(r.ctx, r.c, "SELECT m.id, m.canal_id, m.auteur_personne_id FROM message m JOIN canal c ON c.id=m.canal_id "+
-		"WHERE c.type='conversation_mail' AND m.auteur_personne_id IS NOT NULL")
+	owner, err := r.ownerChannels(channels)
 	if err != nil {
 		return nil, err
 	}
-	byAuthor := map[int64][]aboutNear{}
-	for _, row := range rows {
-		author := mustInt(row, "auteur_personne_id")
-		if !r.known[author] {
-			byAuthor[author] = append(byAuthor[author], aboutNear{id: mustInt(row, "id"), channel: mustInt(row, "canal_id")})
+	oneWayAuthor := map[int64]bool{}
+	for _, author := range candidates {
+		if !touchesAny(byAuthor[author], owner) {
+			oneWayAuthor[author] = true
 		}
 	}
 	out := map[int64]bool{}
-	for _, mails := range byAuthor {
-		channels := map[int64]bool{}
-		touchesOwner := false
-		for _, mail := range mails {
-			channels[mail.channel] = true
-			touchesOwner = touchesOwner || owner[mail.channel]
-		}
-		if len(channels) >= core.AboutOneWayThreads && !touchesOwner {
-			for _, mail := range mails {
-				out[mail.id] = true
-			}
+	for id, author := range mailMsgs {
+		if oneWayAuthor[author] {
+			out[id] = true
 		}
 	}
 	return out, nil
+}
+
+func (r *aboutRun) unknownMailAuthors(rowsByID map[int64]map[string]any) ([]int64, map[int64]int64) {
+	seen := map[int64]bool{}
+	authors := []int64{}
+	mailMsgs := map[int64]int64{}
+	for id, row := range rowsByID {
+		if r.automatedIDs[id] || r.scope.channels[mustInt(row, "canal_id")].Type != core.ChannelMail {
+			continue
+		}
+		author, ok := mapInt(row, "auteur_personne_id")
+		if !ok || r.known[author] {
+			continue
+		}
+		mailMsgs[id] = author
+		if !seen[author] {
+			seen[author] = true
+			authors = append(authors, author)
+		}
+	}
+	return authors, mailMsgs
+}
+
+func oneWayCandidates(byAuthor map[int64]map[int64]bool) ([]int64, []int64) {
+	candidates := []int64{}
+	seenChannels := map[int64]bool{}
+	channels := []int64{}
+	for author, authorChannels := range byAuthor {
+		if len(authorChannels) < core.AboutOneWayThreads {
+			continue
+		}
+		candidates = append(candidates, author)
+		for cid := range authorChannels {
+			if !seenChannels[cid] {
+				seenChannels[cid] = true
+				channels = append(channels, cid)
+			}
+		}
+	}
+	return candidates, channels
+}
+
+func (r *aboutRun) authorMailChannels(authors []int64) (map[int64]map[int64]bool, error) {
+	byAuthor := map[int64]map[int64]bool{}
+	for _, chunk := range core.ChunkSlice(authors, 500) {
+		if err := r.collectAuthorMailChannels(chunk, byAuthor); err != nil {
+			return nil, err
+		}
+	}
+	return byAuthor, nil
+}
+
+func (r *aboutRun) collectAuthorMailChannels(chunk []int64, byAuthor map[int64]map[int64]bool) (err error) {
+	rows, err := r.c.QueryContext(r.ctx,
+		"SELECT DISTINCT m.auteur_personne_id, m.canal_id FROM message m JOIN canal c ON c.id=m.canal_id "+
+			"WHERE c.type='conversation_mail' AND m.auteur_personne_id IN ("+placeHolders(len(chunk))+")",
+		intArgs(chunk)...)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	for rows.Next() {
+		var author, channel int64
+		if scanErr := rows.Scan(&author, &channel); scanErr != nil {
+			return scanErr
+		}
+		if byAuthor[author] == nil {
+			byAuthor[author] = map[int64]bool{}
+		}
+		byAuthor[author][channel] = true
+	}
+	return rows.Err()
+}
+
+func (r *aboutRun) ownerChannels(channels []int64) (map[int64]bool, error) {
+	owner := map[int64]bool{}
+	for _, chunk := range core.ChunkSlice(channels, 500) {
+		if err := r.collectOwnerChannels(chunk, owner); err != nil {
+			return nil, err
+		}
+	}
+	return owner, nil
+}
+
+func (r *aboutRun) collectOwnerChannels(chunk []int64, owner map[int64]bool) (err error) {
+	rows, err := r.c.QueryContext(r.ctx,
+		"SELECT DISTINCT canal_id FROM message WHERE canal_id IN ("+placeHolders(len(chunk))+") "+
+			"AND (de_titulaire=1 OR emetteur IN ('titulaire','assistant','assistant_presume'))",
+		intArgs(chunk)...)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	for rows.Next() {
+		var channel int64
+		if scanErr := rows.Scan(&channel); scanErr != nil {
+			return scanErr
+		}
+		owner[channel] = true
+	}
+	return rows.Err()
+}
+
+func touchesAny(channels, owner map[int64]bool) bool {
+	for cid := range channels {
+		if owner[cid] {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *aboutRun) ofPerson() ([]int64, error) {
@@ -333,14 +498,16 @@ func (r *aboutRun) similarPeople(closeNames []string) ([]AboutPersonRef, error) 
 	for _, id := range scored {
 		names[id] = personNameOf(byID[id])
 	}
-	for _, name := range closeNames {
-		named, nerr := r.peopleNamed(name)
+	if len(closeNames) > 0 {
+		people, byPerson, nerr := r.loadPeople()
 		if nerr != nil {
 			return nil, nerr
 		}
-		for _, person := range named {
-			list = append(list, person.ID)
-			names[person.ID] = person.Name
+		for _, name := range closeNames {
+			for _, id := range core.AboutPeopleNamed(name, people) {
+				list = append(list, id)
+				names[id] = byPerson[id]
+			}
 		}
 	}
 	out := []AboutPersonRef{}

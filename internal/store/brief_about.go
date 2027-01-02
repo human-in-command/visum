@@ -196,31 +196,70 @@ func (d *DB) aboutScope(ctx context.Context, words []string, opts AboutOptions) 
 		scope.counts[word] = n
 	}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		rows, qerr := rowMap(ctx, c, "SELECT id, titre, type, espace_id FROM canal WHERE "+
-			unsealedChannelCondition("canal"))
+		hidden, qerr := aboutScopeChannels(ctx, c, opts.SpaceID, &scope)
 		if qerr != nil {
 			return qerr
 		}
-		for _, row := range rows {
-			channel := aboutChannel{ID: mustInt(row, "id"), Title: textPtr(row, "titre"),
-				Type: rowString(row, "type"), SpaceID: intPtr(row, "espace_id")}
-			scope.channels[channel.ID] = channel
-			if channel.Type != "agenda" && (opts.SpaceID == nil || (channel.SpaceID != nil && *channel.SpaceID == *opts.SpaceID)) {
-				scope.visible[channel.ID] = true
-			}
-		}
-		messages, qerr := rowMap(ctx, c, "SELECT id, canal_id FROM message")
-		if qerr != nil {
-			return qerr
-		}
-		for _, row := range messages {
-			if !scope.visible[mustInt(row, "canal_id")] {
-				scope.elsewhere[core.SearchKey{Table: "message", ID: mustInt(row, "id")}] = true
-			}
-		}
-		return nil
+		return loadElsewhereMessages(ctx, c, hidden, scope.elsewhere)
 	})
 	return scope, err
+}
+
+func aboutScopeChannels(ctx context.Context, c *sql.Conn, spaceID *int64, scope *aboutScope) ([]int64, error) {
+	rows, err := rowMap(ctx, c, "SELECT id, titre, type, espace_id, CASE WHEN "+
+		unsealedChannelCondition("canal")+" THEN 1 ELSE 0 END AS unsealed FROM canal")
+	if err != nil {
+		return nil, err
+	}
+	hidden := []int64{}
+	for _, row := range rows {
+		id := mustInt(row, "id")
+		if mustInt(row, "unsealed") == 0 {
+			hidden = append(hidden, id)
+			continue
+		}
+		channel := aboutChannel{ID: id, Title: textPtr(row, "titre"),
+			Type: rowString(row, "type"), SpaceID: intPtr(row, "espace_id")}
+		scope.channels[channel.ID] = channel
+		if channel.Type != "agenda" && (spaceID == nil || (channel.SpaceID != nil && *channel.SpaceID == *spaceID)) {
+			scope.visible[channel.ID] = true
+		} else {
+			hidden = append(hidden, id)
+		}
+	}
+	return hidden, nil
+}
+
+func loadElsewhereMessages(ctx context.Context, c *sql.Conn, channels []int64,
+	elsewhere map[core.SearchKey]bool) error {
+	for _, chunk := range core.ChunkSlice(channels, 500) {
+		if err := collectElsewhereChunk(ctx, c, chunk, elsewhere); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func collectElsewhereChunk(ctx context.Context, c *sql.Conn, chunk []int64,
+	elsewhere map[core.SearchKey]bool) (err error) {
+	rows, err := c.QueryContext(ctx,
+		"SELECT id FROM message WHERE canal_id IN ("+placeHolders(len(chunk))+")", intArgs(chunk)...)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	for rows.Next() {
+		var id int64
+		if scanErr := rows.Scan(&id); scanErr != nil {
+			return scanErr
+		}
+		elsewhere[core.SearchKey{Table: "message", ID: id}] = true
+	}
+	return rows.Err()
 }
 
 func (d *DB) aboutStates(ctx context.Context, opts AboutOptions, people *knownPeople) (map[int64]string, error) {
@@ -259,6 +298,12 @@ type aboutRun struct {
 	known        map[int64]bool
 	states       map[int64]string
 	personID     int64
+	resultRows   map[int64]map[string]any
+	peopleLoaded bool
+	peopleList   []core.AboutPerson
+	peopleNames  map[int64]string
+	spacesLoaded bool
+	spaceNames   map[int64]string
 }
 
 func (r *aboutRun) sortedVisibleDesc() []int64 {

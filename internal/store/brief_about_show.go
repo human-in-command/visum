@@ -4,11 +4,15 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
 )
+
+const aboutMessageCols = "id, canal_id, recu_le, objet, corps_texte, de_titulaire, emetteur, auteur_nom, auteur_mail"
 
 // The text carries neither the quoted end (for `conversation_mail`) nor the secrets; the subject stands in
 // when nothing is left. words 0 is the default length.
@@ -57,10 +61,9 @@ func briefMessageLine(ctx context.Context, c *sql.Conn, row map[string]any, chan
 }
 
 // Without the quoted end nor the secrets; words 0 is the default length.
-func (r *aboutRun) messageLine(id int64, words int, said func(string) bool) (AboutMessage, error) {
-	row, err := oneRow(r.ctx, r.c, readableMessageByIDSQL(), id)
-	if err != nil || row == nil {
-		return AboutMessage{}, err
+func (r *aboutRun) messageLineFromRow(row map[string]any, words int, said func(string) bool) (AboutMessage, error) {
+	if row == nil {
+		return AboutMessage{}, nil
 	}
 	line, err := briefMessageLine(r.ctx, r.c, row, r.scope.channels[mustInt(row, "canal_id")].Type, words, said, r.opts.Location, r.opts.Translator)
 	if err != nil {
@@ -99,7 +102,7 @@ func readableBodyOnConn(ctx context.Context, c *sql.Conn, row map[string]any, bo
 
 // nil when the conversation holds no message of anyone.
 func (r *aboutRun) discussion(id int64, atCore bool, found aboutFound, sure bool) (*AboutDiscussion, error) {
-	rows, err := rowMap(r.ctx, r.c, "SELECT id FROM message WHERE canal_id=? AND emetteur IS NOT NULL AND "+unsealedMessageCondition("message")+" "+
+	rows, err := rowMap(r.ctx, r.c, "SELECT "+aboutMessageCols+" FROM message WHERE canal_id=? AND emetteur IS NOT NULL AND "+unsealedMessageCondition("message")+" "+
 		"ORDER BY recu_le DESC, id DESC LIMIT ?", id, core.AboutHistoryMessages)
 	if err != nil || len(rows) == 0 {
 		return nil, err
@@ -113,10 +116,11 @@ func (r *aboutRun) discussion(id int64, atCore bool, found aboutFound, sure bool
 	if atCore {
 		count, words = core.AboutMessagesFew, core.ViewWords
 	}
-	shown := ids[:min(count, len(ids))]
-	messages := make([]AboutMessage, 0, len(shown))
-	for i := len(shown) - 1; i >= 0; i-- {
-		line, lerr := r.messageLine(shown[i], words, r.said)
+	shownCount := min(count, len(ids))
+	shown := ids[:shownCount]
+	messages := make([]AboutMessage, 0, shownCount)
+	for i := shownCount - 1; i >= 0; i-- {
+		line, lerr := r.messageLineFromRow(rows[i], words, r.said)
 		if lerr != nil {
 			return nil, lerr
 		}
@@ -130,19 +134,51 @@ func (r *aboutRun) discussion(id int64, atCore bool, found aboutFound, sure bool
 		Conversation: id, Title: channel.Title, Messages: messages, LastWord: messages[len(messages)-1].Author,
 		State: r.states[id], Uncertain: !sure && !r.said(title),
 	}
-	if channel.SpaceID != nil {
-		space, serr := oneRow(r.ctx, r.c, "SELECT nom FROM espace WHERE id=?", *channel.SpaceID)
-		if serr != nil {
-			return nil, serr
-		}
-		if space != nil {
-			discussion.Space = rowString(space, "nom")
-		}
+	space, serr := r.spaceName(channel.SpaceID)
+	if serr != nil {
+		return nil, serr
 	}
+	discussion.Space = space
 	if err := r.followNote(discussion, ids); err != nil {
 		return nil, err
 	}
 	return discussion, r.passage(discussion, shown, found, sure, title)
+}
+
+func (r *aboutRun) spaceName(spaceID *int64) (string, error) {
+	if spaceID == nil {
+		return "", nil
+	}
+	if !r.spacesLoaded {
+		names, err := r.loadSpaceNames()
+		if err != nil {
+			return "", err
+		}
+		r.spacesLoaded, r.spaceNames = true, names
+	}
+	return r.spaceNames[*spaceID], nil
+}
+
+func (r *aboutRun) loadSpaceNames() (names map[int64]string, err error) {
+	rows, err := r.c.QueryContext(r.ctx, "SELECT id, nom FROM espace")
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	names = map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var name sql.NullString
+		if scanErr := rows.Scan(&id, &name); scanErr != nil {
+			return nil, scanErr
+		}
+		names[id] = name.String
+	}
+	return names, rows.Err()
 }
 
 func (r *aboutRun) passage(discussion *AboutDiscussion, shown []int64, found aboutFound, sure bool, title string) error {
@@ -168,19 +204,19 @@ func (r *aboutRun) passage(discussion *AboutDiscussion, shown []int64, found abo
 	}
 	switch {
 	case hit != nil && (r.personID == 0 || !sure) && !seen:
-		line, err := r.messageLine(hit.id, 0, nil)
+		line, err := r.messageLineFromRow(r.resultRows[hit.id], 0, nil)
 		if err != nil {
 			return err
 		}
 		line.Excerpt = core.WordsAround(hit.passage, r.said, core.ViewOwnerWords)
 		discussion.Passage = &line
 	case r.personID != 0 && sure:
-		row, err := oneRow(r.ctx, r.c, "SELECT id FROM message WHERE canal_id=? AND auteur_personne_id=? AND "+unsealedMessageCondition("message")+" "+
+		row, err := oneRow(r.ctx, r.c, "SELECT "+aboutMessageCols+" FROM message WHERE canal_id=? AND auteur_personne_id=? AND "+unsealedMessageCondition("message")+" "+
 			"ORDER BY recu_le DESC, id DESC LIMIT 1", discussion.Conversation, r.personID)
 		if err != nil || row == nil || shownSet[mustInt(row, "id")] {
 			return err
 		}
-		line, err := r.messageLine(mustInt(row, "id"), 0, nil)
+		line, err := r.messageLineFromRow(row, 0, nil)
 		if err != nil {
 			return err
 		}
@@ -190,32 +226,11 @@ func (r *aboutRun) passage(discussion *AboutDiscussion, shown []int64, found abo
 }
 
 func (r *aboutRun) followNote(discussion *AboutDiscussion, ids []int64) error {
-	for _, id := range ids {
-		history, err := oneRow(r.ctx, r.c, "SELECT apres FROM historique WHERE table_nom='message' AND ligne_id=? "+
-			"AND champ='suite' ORDER BY id DESC LIMIT 1", id)
-		if err != nil {
-			return err
-		}
-		if history == nil || rowString(history, "apres") == "" {
-			continue
-		}
-		journal, err := oneRow(r.ctx, r.c, "SELECT titre, ticket FROM journal WHERE id=?", rowString(history, "apres"))
-		if err != nil {
-			return err
-		}
-		if journal != nil {
-			discussion.ToDo = textPtr(journal, "titre")
-			if discussion.ToDo == nil {
-				empty := ""
-				discussion.ToDo = &empty
-			}
-		}
+	if err := r.followToDo(discussion, ids); err != nil {
+		return err
 	}
-	marks := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
-	args := make([]any, len(ids))
-	for i, id := range ids {
-		args[i] = id
-	}
+	marks := placeHolders(len(ids))
+	args := intArgs(ids)
 	ticket, err := oneRow(r.ctx, r.c, "SELECT ticket FROM journal WHERE ticket IS NOT NULL AND message_id IN ("+marks+
 		") ORDER BY id DESC LIMIT 1", args...)
 	if err != nil {
@@ -233,4 +248,99 @@ func (r *aboutRun) followNote(discussion *AboutDiscussion, ids []int64) error {
 		discussion.Ticket = &value
 	}
 	return nil
+}
+
+func (r *aboutRun) followToDo(discussion *AboutDiscussion, ids []int64) error {
+	latest, err := r.latestFollowAfter(ids)
+	if err != nil {
+		return err
+	}
+	journalIDs := []int64{}
+	seen := map[int64]bool{}
+	for _, id := range ids {
+		jid, ok := followJournalID(latest[id])
+		if ok && !seen[jid] {
+			seen[jid] = true
+			journalIDs = append(journalIDs, jid)
+		}
+	}
+	if len(journalIDs) == 0 {
+		return nil
+	}
+	titles, err := r.journalTitles(journalIDs)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		jid, ok := followJournalID(latest[id])
+		if !ok {
+			continue
+		}
+		if title, found := titles[jid]; found {
+			value := title
+			discussion.ToDo = &value
+		}
+	}
+	return nil
+}
+
+func (r *aboutRun) latestFollowAfter(ids []int64) (latest map[int64]string, err error) {
+	rows, err := r.c.QueryContext(r.ctx,
+		"SELECT ligne_id, apres FROM historique WHERE table_nom='message' AND champ='suite' "+
+			"AND ligne_id IN ("+placeHolders(len(ids))+") ORDER BY id DESC", intArgs(ids)...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	latest = map[int64]string{}
+	for rows.Next() {
+		var lineID int64
+		var after sql.NullString
+		if scanErr := rows.Scan(&lineID, &after); scanErr != nil {
+			return nil, scanErr
+		}
+		if _, seen := latest[lineID]; !seen {
+			latest[lineID] = after.String
+		}
+	}
+	return latest, rows.Err()
+}
+
+func (r *aboutRun) journalTitles(ids []int64) (titles map[int64]string, err error) {
+	titles = map[int64]string{}
+	rows, err := r.c.QueryContext(r.ctx,
+		"SELECT id, titre FROM journal WHERE id IN ("+placeHolders(len(ids))+")", intArgs(ids)...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	for rows.Next() {
+		var id int64
+		var title sql.NullString
+		if scanErr := rows.Scan(&id, &title); scanErr != nil {
+			return nil, scanErr
+		}
+		titles[id] = title.String
+	}
+	return titles, rows.Err()
+}
+
+func followJournalID(after string) (int64, bool) {
+	trimmed := strings.TrimSpace(after)
+	if trimmed == "" {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(trimmed, 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	return id, true
 }
