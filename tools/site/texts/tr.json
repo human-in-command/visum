@@ -43,7 +43,7 @@
   },
   "bar": {
     "notAi": "Visum yapay zekâ değildir: çalışan sizinki, sizin kurallarınızla.",
-    "agents": "Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe veya yerel modeller (Ollama, vLLM; CLI / MCP).",
+    "agents": "Claude Code, Codex, Gemini, Cursor, OpenCode, GitHub Copilot, Pi, Mistral Vibe veya yerel modeller (Ollama, vLLM; CLI / MCP).",
     "channels": "Microsoft 365, Gmail, IMAP, JMAP, CalDAV, Slack, Mattermost, Bluesky, Lark, SMS, WhatsApp, Google Messages.",
     "connectors": "Başka bağlayıcılar da yazılabilir.",
     "local": "Makinenize kurulan özgür yazılım, yerel bir veritabanıyla."
@@ -139,8 +139,8 @@
   "architecture": {
     "h2Line1": "Kendi makinenizde,",
     "h2Line2": "kurallarınızla.",
-    "lead": "Yapay zekâ ajanınız {code} komutunu çağırır. Visum ve SQLite dosyası yerelde kalır: açık port yok, içinde dil modeli yok, üçüncü taraf e-posta SaaS’ı yok.",
-    "alt": "Yapay zekâ ajanınız Visum’u çalıştırır. Visum ve SQLite dosyası makinenizdedir; Visum Microsoft 365, Gmail, IMAP kutularınızı ve telefonunuzu (SMS, WhatsApp, Google Messages) okur ve vizenizle gönderir."
+    "lead": "Yapay zekâ ajanınız {code} veya {mcp} komutunu çağırır. Visum ve SQLite dosyası yerelde kalır: açık port yok, içinde dil modeli yok, üçüncü taraf e-posta SaaS’ı yok.",
+    "alt": "Yapay zekâ ajanınız Visum’u CLI (visum --json) veya MCP (visum mcp) ile çalıştırır. Visum ve SQLite dosyası makinenizdedir; Visum e-postanızı (Microsoft 365, Gmail, IMAP, JMAP), takviminizi (Microsoft 365, Google, CalDAV), sohbetlerinizi (Teams, Slack, Mattermost, Bluesky, Lark) ve telefonunuzu (SMS, WhatsApp, Google Messages) okur ve vizenizle gönderir."
   },
   "day": {
     "h2Line1": "Ajanınıza sorun:",
@@ -326,19 +326,20 @@
     "reference": "Başvuru",
     "errors": "Hata kodları",
     "limits": "Sınırlar",
-    "marks": "Microsoft 365, Teams, Gmail, WhatsApp ve Google Messages, ilgili sahiplerinin ticari markalarıdır. Visum bunların hiçbiriyle bağlantılı değildir."
+    "marks": "Microsoft 365, Teams, Gmail, Slack, Mattermost, Bluesky, Lark, WhatsApp ve Google Messages, ilgili sahiplerinin ticari markalarıdır. Visum bunların hiçbiriyle bağlantılı değildir."
   },
   "diagram": {
     "agent": "Yapay zekâ ajanınız",
-    "runs": "{code} çalıştırır",
+    "localModels": "veya yerel modeller (Ollama, vLLM)",
+    "runs": "{code} veya {mcp} çalıştırır",
     "machine": "Kendi makinenizde",
     "visumBody": "Kurallarınız, mühür, denetimler. Açık port yok, içinde dil modeli yok.",
     "fileTitle": "Tek bir SQLite dosyası",
     "fileBody": "Kişiler, üslup, mesajlar, sözler. Arama da burada yapılır.",
     "sends": "okur, vizenizle gönderir",
-    "m365Body": "Teams, Outlook, takvim",
-    "gmailBody": "E-posta, Google Takvim",
-    "imapBody": "Diğer posta kutuları",
+    "mailTitle": "E-posta",
+    "calendarTitle": "Takvim",
+    "chatTitle": "Sohbet",
     "phoneTitle": "Telefonunuz"
   }
 }

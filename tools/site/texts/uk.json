@@ -43,7 +43,7 @@
   },
   "bar": {
     "notAi": "Visum — не ШІ: працює ваш ШІ, за вашими правилами.",
-    "agents": "Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe або локальні моделі (Ollama, vLLM; CLI / MCP).",
+    "agents": "Claude Code, Codex, Gemini, Cursor, OpenCode, GitHub Copilot, Pi, Mistral Vibe або локальні моделі (Ollama, vLLM; CLI / MCP).",
     "channels": "Microsoft 365, Gmail, IMAP, JMAP, CalDAV, Slack, Mattermost, Bluesky, Lark, SMS, WhatsApp, Google Messages.",
     "connectors": "Можна написати й інші конектори.",
     "local": "Вільна програма на вашому комп’ютері, з локальною базою даних."
@@ -139,8 +139,8 @@
   "architecture": {
     "h2Line1": "На вашому комп’ютері,",
     "h2Line2": "за вашими правилами.",
-    "lead": "Ваш ШІ-агент викликає {code}. Visum і його файл SQLite лишаються локально: жодних відкритих портів, жодної мовної моделі всередині, жодного стороннього поштового SaaS.",
-    "alt": "Ваш ШІ-агент запускає Visum. Visum і його файл SQLite — на вашому комп’ютері; Visum читає Microsoft 365, Gmail, скриньки IMAP і ваш телефон (SMS, WhatsApp, Google Messages) та надсилає з вашою візою."
+    "lead": "Ваш ШІ-агент викликає {code} або {mcp}. Visum і його файл SQLite лишаються локально: жодних відкритих портів, жодної мовної моделі всередині, жодного стороннього поштового SaaS.",
+    "alt": "Ваш ШІ-агент запускає Visum через CLI (visum --json) або MCP (visum mcp). Visum і його файл SQLite — на вашому комп’ютері; Visum читає пошту (Microsoft 365, Gmail, IMAP, JMAP), календар (Microsoft 365, Google, CalDAV), чати (Teams, Slack, Mattermost, Bluesky, Lark) і ваш телефон (SMS, WhatsApp, Google Messages) та надсилає з вашою візою."
   },
   "day": {
     "h2Line1": "Запитайте агента,",
@@ -326,19 +326,20 @@
     "reference": "Довідник",
     "errors": "Коди помилок",
     "limits": "Обмеження",
-    "marks": "Microsoft 365, Teams, Gmail, WhatsApp і Google Messages — торговельні марки їхніх власників. Visum не пов’язаний із жодним із них."
+    "marks": "Microsoft 365, Teams, Gmail, Slack, Mattermost, Bluesky, Lark, WhatsApp і Google Messages — торговельні марки їхніх власників. Visum не пов’язаний із жодним із них."
   },
   "diagram": {
     "agent": "Ваш ШІ-агент",
-    "runs": "запускає {code}",
+    "localModels": "або локальні моделі (Ollama, vLLM)",
+    "runs": "запускає {code} або {mcp}",
     "machine": "На вашому комп’ютері",
     "visumBody": "Ваші правила, печатка, перевірки. Жодних відкритих портів, жодної мовної моделі всередині.",
     "fileTitle": "Один файл SQLite",
     "fileBody": "Люди, тон, повідомлення, обіцянки. Пошук теж відбувається тут.",
     "sends": "читає й надсилає з вашою візою",
-    "m365Body": "Teams, Outlook, календар",
-    "gmailBody": "Пошта, Google Календар",
-    "imapBody": "Інші скриньки",
+    "mailTitle": "Пошта",
+    "calendarTitle": "Календар",
+    "chatTitle": "Чати",
     "phoneTitle": "Ваш телефон"
   }
 }

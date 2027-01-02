@@ -149,17 +149,18 @@ Find any promise, past follow-up, or buried exchange from six months ago by exac
 
 ## What it connects to
 
-- **Switch AI models anytime and keep your memory and rules**: works with **Claude Code**, **Cursor**, **GitHub Copilot**, **Gemini**, **Codex**, local models (**Ollama**, **vLLM**), or any CLI-capable agent.
+- **Switch AI models anytime and keep your memory and rules**: works with **Claude Code**, **Codex**, **Gemini**, **Cursor**, **OpenCode**, **GitHub Copilot**, **Pi**, **Mistral Vibe**, local models (**Ollama**, **vLLM**), or any agent that runs a command (`visum --json`) or speaks MCP (`visum mcp`).
 - **Channels**: **Microsoft 365** (Teams 1:1/group/self-notes + team channels read-only, Outlook email, Calendar, reactions, attachments), **Google / Gmail & Calendar** (threads, search, multi-calendar, **draft-first safety by default**), and **standard IMAP / SMTP** (Fastmail, Proton Bridge, iCloud, self-hosted, **draft-first safety by default**; tried end-to-end on local Dovecot + Postfix, *not tried on a hosted mailbox yet*) ship today, built into the binary.
+- **More mail, calendar and chat**: **JMAP**, **CalDAV**, **Slack**, **Mattermost**, **Bluesky** (direct messages) and **Lark** (Feishu) are built in too; what each one does and what was tried is in [LIMITATIONS.md](LIMITATIONS.md).
 - **Phone messaging (optional, through bridges you host)**: **SMS** via [android-sms-gateway](https://github.com/capcom6/android-sms-gateway) (capcom6), **WhatsApp** via [GOWA](https://github.com/aldinokemal/go-whatsapp-web-multidevice), and **Google Messages** (SMS, MMS, RCS) via `visum-gmessages-bridge`, built on [mautrix/gmessages](https://github.com/mautrix/gmessages). Plain text, direct sending closed until the owner opens it; WhatsApp and Google Messages rely on unofficial clients ([LIMITATIONS.md](LIMITATIONS.md)).
-- **Open Connector Roadmap**: The modular connector layer makes adding new channels straightforward — **Lark**, **Slack**, and **Discord** are open for PRs (the MCP server ships via `visum mcp`). See [.github/CONTRIBUTING.md](../../.github/CONTRIBUTING.md).
+- **Open Connector Roadmap**: The modular connector layer makes adding new channels straightforward: see [WRITE_A_CONNECTOR.md](../guides/WRITE_A_CONNECTOR.md) and [.github/CONTRIBUTING.md](../../.github/CONTRIBUTING.md).
 
 ---
 
 ## Where it runs
 
 <p align="center">
-  <img src="../assets/visum-architecture.png" alt="Your AI agent runs Visum. Visum and its SQLite file are on your machine; Visum reads Microsoft 365, Gmail and your phone (SMS, WhatsApp, Google Messages), and sends with your visa." width="100%">
+  <img src="../assets/visum-architecture.png" alt="Your AI agent runs Visum over CLI or stdio MCP. Visum and its SQLite file stay on your machine; Visum connects to mail, chat, calendar, and phone accounts, and sends with your visa." width="100%">
 </p>
 
 - **Zero-Port, Zero-LLM Core**: no open TCP port, no background web server, no model weights inside the core, and zero third-party mail SaaS storing your inbox. A single Go binary (`CGO_ENABLED=0`) with SQLite built in: nothing else to install.

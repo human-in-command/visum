@@ -30,7 +30,7 @@
 
 <p align="center">
   <strong>Mémoire relationnelle SQLite locale</strong> et <strong>garde d'envoi vérifiée en code (<code>exit 3</code>)</strong> pour mails, messageries et agenda : zéro IA embarquée, zéro token consommé par Visum, zéro SaaS mail tiers stockant votre boîte.<br>
-  Fonctionne avec Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe et les modèles locaux (Ollama, vLLM) en CLI (<code>visum --json</code>) ou en MCP local stdio (<code>visum mcp</code>) ; les limites vivent dans la plateforme configurable, pas dans des prompts alourdis.
+  Fonctionne avec Claude Code, Codex, Gemini, Cursor, OpenCode, GitHub Copilot, Pi, Mistral Vibe et les modèles locaux (Ollama, vLLM) en CLI (<code>visum --json</code>) ou en MCP local stdio (<code>visum mcp</code>) ; les limites vivent dans la plateforme configurable, pas dans des prompts alourdis.
 </p>
 
 <p align="center">
@@ -174,7 +174,7 @@ Architecture, mémoire SQLite, recherche hybride FTS5 + ONNX local et autonomie 
 
 ## Licence
 
-Microsoft 365, Teams, Gmail, WhatsApp et Google Messages sont des marques de leurs propriétaires respectifs. Visum n’est affilié à aucun d’eux.
+Microsoft 365, Teams, Gmail, Slack, Mattermost, Bluesky, Lark, WhatsApp et Google Messages sont des marques de leurs propriétaires respectifs. Visum n’est affilié à aucun d’eux.
 
 **Visum** est distribué sous la **GNU Affero General Public License v3.0 (AGPL-3.0)** — voir [LICENSE](../../LICENSE).
 

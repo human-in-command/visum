@@ -5,7 +5,7 @@
   python3 tools/site/pictures.py fr ja       # only these ones
 
 assets/share*.png is what a link to the page shows; assets/diagram-*.webp is the architecture, for the
-Human in Command home page. Needs Chromium (CHROMIUM=/path/to/chrome if it is not found) and ImageMagick.
+Human in Command home page; docs/assets/visum-architecture*.png is the same one, for the two README files. Needs Chromium (CHROMIUM=/path/to/chrome if it is not found) and ImageMagick.
 The pictures are committed: neither the build nor the tests draw them.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
-from build import LANGUAGES, Language, share_file
+from build import GUIDES, LANGUAGES, Language, share_file
 
 WORKERS = 3
 # Chromium waits for an image to load before the shot, but not for its decode().
@@ -37,6 +37,18 @@ class Picture:
     style: str
     encoding: tuple[str, ...]
     file: Callable[[Language], str]
+    languages: tuple[Language, ...] = LANGUAGES
+
+
+ARCHITECTURE = """
+.arch{position:fixed;inset:0;max-width:none;margin:0;border:0;border-radius:0;display:grid;align-items:center}
+"""
+# The home page gives its picture a fixed shape: less air keeps every line inside, in every language.
+TIGHT = ".map{align-self:start;padding-bottom:0}.m-agent{padding-bottom:36px}.m-run{margin-top:20px}.m-box{padding:28px 30px 44px calc(var(--x) - 5cqw - var(--n)/2)}.m-send{padding-top:24px}"
+
+
+def readme_file(language: Language) -> str:
+    return f"../../docs/assets/visum-architecture{'' if language.code == 'en' else '-' + language.code}.png"
 
 
 PICTURES = (
@@ -47,9 +59,9 @@ PICTURES = (
 .rings li{grid-template:"ring" auto "cap" auto/1fr}.rings h2{padding:56px 0 0;font-size:22px;white-space:nowrap}.rings h2 b{font-size:40px}
 :root:is(:lang(zh),:lang(ja),:lang(ko),:lang(uk),:lang(tr)) .rings h2 b{font-size:36px}:root:lang(ru) .rings h2 b{font-size:33px}
 """, ("-colors", "256", "-define", "png:format=png8"), share_file),
-    Picture("diagram", ".arch", 960, 620, 2, """
-.arch{position:fixed;inset:0;max-width:none;margin:0;border:0;border-radius:0;display:grid;align-items:center}
-""", ("-quality", "86"), lambda language: f"diagram-{language.code}.webp"),
+    Picture("diagram", ".arch", 960, 620, 2, ARCHITECTURE + TIGHT, ("-quality", "86"), lambda language: f"diagram-{language.code}.webp"),
+    Picture("readme", ".arch", 1120, 720, 2, ARCHITECTURE, ("-colors", "256", "-define", "png:format=png8"), readme_file,
+            tuple(language for language in LANGUAGES if language.code in GUIDES)),
 )
 
 
@@ -82,7 +94,7 @@ def draw(chromium: str, site: pathlib.Path, work: pathlib.Path, language: Langua
 
 def main(codes: list[str]) -> int:
     site = pathlib.Path(__file__).resolve().parents[2] / "site"
-    chosen = [(language, picture) for language in LANGUAGES if not codes or language.code in codes for picture in PICTURES]
+    chosen = [(language, picture) for language in LANGUAGES if not codes or language.code in codes for picture in PICTURES if language in picture.languages]
     chromium = browser()
     with tempfile.TemporaryDirectory(prefix="visum-pictures-") as folder:
         work = pathlib.Path(folder)

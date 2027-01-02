@@ -43,7 +43,7 @@
   },
   "bar": {
     "notAi": "Visum 不是 AI：做事的是你自己的 AI，照你的規則。",
-    "agents": "Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe，或本機模型（Ollama、vLLM；CLI / MCP）。",
+    "agents": "Claude Code、Codex、Gemini、Cursor、OpenCode、GitHub Copilot、Pi、Mistral Vibe，或本機模型（Ollama、vLLM；CLI / MCP）。",
     "channels": "Microsoft 365、Gmail、IMAP、JMAP、CalDAV、Slack、Mattermost、Bluesky、Lark、SMS、WhatsApp、Google Messages。",
     "connectors": "還可以撰寫更多連接器。",
     "local": "自由軟體，安裝在你自己的電腦上，資料庫在本機。"
@@ -139,8 +139,8 @@
   "architecture": {
     "h2Line1": "在你的電腦上，",
     "h2Line2": "照你的規則。",
-    "lead": "你的 AI 代理呼叫 {code}。Visum 及其 SQLite 檔案都留在本機：不開放任何連接埠，內部沒有任何語言模型，不經第三方郵件 SaaS。",
-    "alt": "你的 AI 代理執行 Visum。Visum 及其 SQLite 檔案在你的電腦上；Visum 讀取 Microsoft 365、Gmail、你的 IMAP 信箱和手機（簡訊、WhatsApp、Google Messages），並憑你的簽證傳送。"
+    "lead": "你的 AI 代理呼叫 {code} 或 {mcp}。Visum 及其 SQLite 檔案都留在本機：不開放任何連接埠，內部沒有任何語言模型，不經第三方郵件 SaaS。",
+    "alt": "你的 AI 代理透過 CLI（visum --json）或 MCP（visum mcp）執行 Visum。Visum 及其 SQLite 檔案在你的電腦上；Visum 讀取你的郵件（Microsoft 365、Gmail、IMAP、JMAP）、行事曆（Microsoft 365、Google、CalDAV）、聊天（Teams、Slack、Mattermost、Bluesky、Lark）和手機（簡訊、WhatsApp、Google Messages），並憑你的簽證傳送。"
   },
   "day": {
     "h2Line1": "問問你的代理，",
@@ -326,19 +326,20 @@
     "reference": "參考文件",
     "errors": "錯誤代碼",
     "limits": "已知限制",
-    "marks": "Microsoft 365、Teams、Gmail、WhatsApp 和 Google Messages 是其各自擁有者的商標。Visum 與它們均無關聯。"
+    "marks": "Microsoft 365、Teams、Gmail、Slack、Mattermost、Bluesky、Lark、WhatsApp 和 Google Messages 是其各自擁有者的商標。Visum 與它們均無關聯。"
   },
   "diagram": {
     "agent": "你的 AI 代理",
-    "runs": "執行 {code}",
+    "localModels": "或本機模型（Ollama、vLLM）",
+    "runs": "執行 {code} 或 {mcp}",
     "machine": "在你的電腦上",
     "visumBody": "你的規則、封存、各項檢查。不開放連接埠，內部沒有語言模型。",
     "fileTitle": "一個 SQLite 檔案",
     "fileBody": "人、語氣、訊息、承諾。搜尋也在這裡進行。",
     "sends": "讀取，並憑你的簽證傳送",
-    "m365Body": "Teams、Outlook、行事曆",
-    "gmailBody": "郵件、Google 日曆",
-    "imapBody": "其他信箱",
+    "mailTitle": "郵件",
+    "calendarTitle": "行事曆",
+    "chatTitle": "聊天",
     "phoneTitle": "你的手機"
   }
 }

@@ -99,16 +99,16 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
 <section class="dark" id="architecture"><div class="wrap">
   <div class="sh"><h2>{{architecture.h2Line1}} <em>{{architecture.h2Line2}}</em></h2><p>{{architecture.lead}}</p></div>
   <div class="arch" role="img" aria-label="{{architecture.alt}}"><div class="map">
-    <div class="m-agent"><p class="m-t">{{diagram.agent}}</p><p>Claude Code, Codex, Gemini, Cursor, GitHub Copilot</p><p class="m-run">{{diagram.runs}}</p></div>
+    <div class="m-agent"><p class="m-t">{{diagram.agent}}</p><p>Claude Code, Codex, Gemini, Cursor, OpenCode, GitHub&nbsp;Copilot, Pi, Mistral&nbsp;Vibe {{diagram.localModels}}</p><p class="m-run">{{diagram.runs}}</p></div>
     <div class="m-box"><p class="m-tag">{{diagram.machine}}</p>
       <div class="m-ring"><i class="node"><svg class="vv" aria-hidden="true"><use href="#v"/></svg></i><div><p class="m-t">Visum</p><p>{{diagram.visumBody}}</p></div></div>
       <div class="m-ring"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></i><div><p class="m-t">{{diagram.fileTitle}}</p><p>{{diagram.fileBody}}</p></div></div>
     </div>
     <p class="m-send">{{diagram.sends}}</p>
     <ul class="m-out">
-      <li><p class="m-t">Microsoft 365</p><p>{{diagram.m365Body}}</p></li>
-      <li><p class="m-t">Gmail</p><p>{{diagram.gmailBody}}</p></li>
-      <li><p class="m-t">IMAP</p><p>{{diagram.imapBody}}</p></li>
+      <li><p class="m-t">{{diagram.mailTitle}}</p><p>Microsoft&nbsp;365, Gmail, IMAP, JMAP</p></li>
+      <li><p class="m-t">{{diagram.calendarTitle}}</p><p>Microsoft&nbsp;365, Google, CalDAV</p></li>
+      <li><p class="m-t">{{diagram.chatTitle}}</p><p>Teams, Slack, Mattermost, Bluesky, Lark</p></li>
       <li><p class="m-t">{{diagram.phoneTitle}}</p><p>SMS, WhatsApp, Google Messages</p></li>
     </ul>
   </div></div>

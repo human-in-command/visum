@@ -77,6 +77,7 @@ TOKENS = {
     "{em}": "<em>", "{/em}": "</em>",
     "{i}": '<i lang="la">', "{/i}": "</i>",
     "{link}": '<a href="https://github.com/human-in-command/visum/releases/latest">', "{/link}": "</a>",
+    "{mcp}": "<code>visum mcp</code>",
     "{s}": '<s class="cut" data-at="10.7">', "{/s}": "</s>",
     "{skill}": '<a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">', "{/skill}": "</a>",
     "{strong}": "<strong>", "{/strong}": "</strong>",

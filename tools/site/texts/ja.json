@@ -43,7 +43,7 @@
   },
   "bar": {
     "notAi": "Visum は AI ではありません。働くのはあなたの AI、ルールもあなたのもの。",
-    "agents": "Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe、またはローカルモデル（Ollama、vLLM；CLI / MCP）。",
+    "agents": "Claude Code、Codex、Gemini、Cursor、OpenCode、GitHub Copilot、Pi、Mistral Vibe、またはローカルモデル（Ollama、vLLM；CLI / MCP）。",
     "channels": "Microsoft 365、Gmail、IMAP、JMAP、CalDAV、Slack、Mattermost、Bluesky、Lark、SMS、WhatsApp、Google Messages。",
     "connectors": "コネクタは追加で作れます。",
     "local": "お使いのマシンに入れる自由ソフトウェア。データベースもローカルです。"
@@ -139,8 +139,8 @@
   "architecture": {
     "h2Line1": "お使いのマシンで、",
     "h2Line2": "あなたのルールで。",
-    "lead": "AI エージェントが {code} を呼び出します。Visum とその SQLite ファイルはローカルにとどまります。開いたポートはなく、言語モデルは内蔵せず、第三者のメール SaaS も使いません。",
-    "alt": "AI エージェントが Visum を実行します。Visum とその SQLite ファイルはお使いのマシンにあります。Visum は Microsoft 365、Gmail、IMAP メールボックス、電話（SMS、WhatsApp、Google Messages）を読み、あなたのビザを得て送信します。"
+    "lead": "AI エージェントが {code} または {mcp} を呼び出します。Visum とその SQLite ファイルはローカルにとどまります。開いたポートはなく、言語モデルは内蔵せず、第三者のメール SaaS も使いません。",
+    "alt": "AI エージェントが CLI（visum --json）または MCP（visum mcp）で Visum を実行します。Visum とその SQLite ファイルはお使いのマシンにあります。Visum はメール（Microsoft 365、Gmail、IMAP、JMAP）、カレンダー（Microsoft 365、Google、CalDAV）、チャット（Teams、Slack、Mattermost、Bluesky、Lark）、電話（SMS、WhatsApp、Google Messages）を読み、あなたのビザを得て送信します。"
   },
   "day": {
     "h2Line1": "エージェントに聞いてみる、",
@@ -326,19 +326,20 @@
     "reference": "リファレンス",
     "errors": "エラーコード",
     "limits": "制限事項",
-    "marks": "Microsoft 365、Teams、Gmail、WhatsApp、Google Messages は、それぞれの権利者の商標です。Visum はいずれとも提携していません。"
+    "marks": "Microsoft 365、Teams、Gmail、Slack、Mattermost、Bluesky、Lark、WhatsApp、Google Messages は、それぞれの権利者の商標です。Visum はいずれとも提携していません。"
   },
   "diagram": {
     "agent": "あなたの AI エージェント",
-    "runs": "{code} を実行",
+    "localModels": "またはローカルモデル（Ollama、vLLM）",
+    "runs": "{code} または {mcp} を実行",
     "machine": "お使いのマシン上",
     "visumBody": "ルール、封、各種チェック。開いたポートも内蔵の言語モデルもありません。",
     "fileTitle": "SQLite ファイル一つ",
     "fileBody": "人、口調、メッセージ、約束。検索もここで行います。",
     "sends": "読み取り、あなたのビザを得て送信",
-    "m365Body": "Teams、Outlook、予定表",
-    "gmailBody": "メール、Google カレンダー",
-    "imapBody": "その他のメールボックス",
+    "mailTitle": "メール",
+    "calendarTitle": "カレンダー",
+    "chatTitle": "チャット",
     "phoneTitle": "あなたの電話"
   }
 }

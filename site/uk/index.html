@@ -99,7 +99,7 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
     <li><h2><span data-at="4.6">Агент забуває.</span> <b data-at="5.4">Visum нагадує.</b></h2><div class="say"><p class="you" data-at="5.5">Daniel написав вам.</p><p class="you" data-at="5.5">Ви обіцяли новини.</p></div><i class="ring" aria-hidden="true"></i></li>
     <li><h2><span data-at="8.2">Агент поспішає.</span> <b data-at="9.3">Visum притримує.</b></h2><div class="say"><p class="ag" data-at="8.5">«<s class="cut" data-at="10.7">Доставимо в п’ятницю.</s>»</p><p class="you it" data-at="10.2">Ви: «без дати»</p><p class="ag" data-at="11.5">«Щодо дати я напишу вам пізніше.»</p><p class="you it" data-at="12.8">Ви: «бачу, давай»</p></div><i class="ring" aria-hidden="true"><svg><use href="#v"/></svg></i></li>
 </ol></div></div>
-<div class="bar"><div class="wrap"><b>Visum — не ШІ: працює ваш ШІ, за вашими правилами.</b><span>Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe або локальні моделі (Ollama, vLLM; CLI / MCP).</span><span>Microsoft 365, Gmail, IMAP, JMAP, CalDAV, Slack, Mattermost, Bluesky, Lark, SMS, WhatsApp, Google Messages. Можна написати й інші конектори. Вільна програма на вашому комп’ютері, з локальною базою даних.</span><button type="button" id="film" data-skip="Пропустити" data-again="Ще раз" hidden></button></div></div>
+<div class="bar"><div class="wrap"><b>Visum — не ШІ: працює ваш ШІ, за вашими правилами.</b><span>Claude Code, Codex, Gemini, Cursor, OpenCode, GitHub Copilot, Pi, Mistral Vibe або локальні моделі (Ollama, vLLM; CLI / MCP).</span><span>Microsoft 365, Gmail, IMAP, JMAP, CalDAV, Slack, Mattermost, Bluesky, Lark, SMS, WhatsApp, Google Messages. Можна написати й інші конектори. Вільна програма на вашому комп’ютері, з локальною базою даних.</span><button type="button" id="film" data-skip="Пропустити" data-again="Ще раз" hidden></button></div></div>
 </header>
 
 <section class="dark" id="flow"><div class="wrap">
@@ -121,18 +121,18 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
 </div></section>
 
 <section class="dark" id="architecture"><div class="wrap">
-  <div class="sh"><h2>На вашому комп’ютері, <em>за вашими правилами.</em></h2><p>Ваш ШІ-агент викликає <code>visum --json</code>. Visum і його файл SQLite лишаються локально: жодних відкритих портів, жодної мовної моделі всередині, жодного стороннього поштового SaaS.</p></div>
-  <div class="arch" role="img" aria-label="Ваш ШІ-агент запускає Visum. Visum і його файл SQLite — на вашому комп’ютері; Visum читає Microsoft 365, Gmail, скриньки IMAP і ваш телефон (SMS, WhatsApp, Google Messages) та надсилає з вашою візою."><div class="map">
-    <div class="m-agent"><p class="m-t">Ваш ШІ-агент</p><p>Claude Code, Codex, Gemini, Cursor, GitHub Copilot</p><p class="m-run">запускає <code>visum --json</code></p></div>
+  <div class="sh"><h2>На вашому комп’ютері, <em>за вашими правилами.</em></h2><p>Ваш ШІ-агент викликає <code>visum --json</code> або <code>visum mcp</code>. Visum і його файл SQLite лишаються локально: жодних відкритих портів, жодної мовної моделі всередині, жодного стороннього поштового SaaS.</p></div>
+  <div class="arch" role="img" aria-label="Ваш ШІ-агент запускає Visum через CLI (visum --json) або MCP (visum mcp). Visum і його файл SQLite — на вашому комп’ютері; Visum читає пошту (Microsoft 365, Gmail, IMAP, JMAP), календар (Microsoft 365, Google, CalDAV), чати (Teams, Slack, Mattermost, Bluesky, Lark) і ваш телефон (SMS, WhatsApp, Google Messages) та надсилає з вашою візою."><div class="map">
+    <div class="m-agent"><p class="m-t">Ваш ШІ-агент</p><p>Claude Code, Codex, Gemini, Cursor, OpenCode, GitHub&nbsp;Copilot, Pi, Mistral&nbsp;Vibe або локальні моделі (Ollama, vLLM)</p><p class="m-run">запускає <code>visum --json</code> або <code>visum mcp</code></p></div>
     <div class="m-box"><p class="m-tag">На вашому комп’ютері</p>
       <div class="m-ring"><i class="node"><svg class="vv" aria-hidden="true"><use href="#v"/></svg></i><div><p class="m-t">Visum</p><p>Ваші правила, печатка, перевірки. Жодних відкритих портів, жодної мовної моделі всередині.</p></div></div>
       <div class="m-ring"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></i><div><p class="m-t">Один файл SQLite</p><p>Люди, тон, повідомлення, обіцянки. Пошук теж відбувається тут.</p></div></div>
     </div>
     <p class="m-send">читає й надсилає з вашою візою</p>
     <ul class="m-out">
-      <li><p class="m-t">Microsoft 365</p><p>Teams, Outlook, календар</p></li>
-      <li><p class="m-t">Gmail</p><p>Пошта, Google Календар</p></li>
-      <li><p class="m-t">IMAP</p><p>Інші скриньки</p></li>
+      <li><p class="m-t">Пошта</p><p>Microsoft&nbsp;365, Gmail, IMAP, JMAP</p></li>
+      <li><p class="m-t">Календар</p><p>Microsoft&nbsp;365, Google, CalDAV</p></li>
+      <li><p class="m-t">Чати</p><p>Teams, Slack, Mattermost, Bluesky, Lark</p></li>
       <li><p class="m-t">Ваш телефон</p><p>SMS, WhatsApp, Google Messages</p></li>
     </ul>
   </div></div>
@@ -297,6 +297,6 @@ visum --db visum-demo/demo.db brief --today</code></pre>
 </div></section>
 </main>
 
-<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum, вільна програма, GNU AGPL-3.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/REFERENCE.md">Довідник</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md">Коди помилок</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/LIMITATIONS.md">Обмеження</a><a href="https://github.com/human-in-command">Human in Command</a><p class="marks">Microsoft 365, Teams, Gmail, WhatsApp і Google Messages — торговельні марки їхніх власників. Visum не пов’язаний із жодним із них.</p></div></footer>
+<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum, вільна програма, GNU AGPL-3.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/REFERENCE.md">Довідник</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md">Коди помилок</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/LIMITATIONS.md">Обмеження</a><a href="https://github.com/human-in-command">Human in Command</a><p class="marks">Microsoft 365, Teams, Gmail, Slack, Mattermost, Bluesky, Lark, WhatsApp і Google Messages — торговельні марки їхніх власників. Visum не пов’язаний із жодним із них.</p></div></footer>
 </body>
 </html>

@@ -43,7 +43,7 @@
   },
   "bar": {
     "notAi": "Visum은 AI가 아니에요. 일하는 건 당신의 AI, 규칙도 당신 것이에요.",
-    "agents": "Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe 또는 로컬 모델(Ollama, vLLM; CLI / MCP).",
+    "agents": "Claude Code, Codex, Gemini, Cursor, OpenCode, GitHub Copilot, Pi, Mistral Vibe 또는 로컬 모델(Ollama, vLLM; CLI / MCP).",
     "channels": "Microsoft 365, Gmail, IMAP, JMAP, CalDAV, Slack, Mattermost, Bluesky, Lark, SMS, WhatsApp, Google Messages.",
     "connectors": "커넥터는 더 만들 수 있어요.",
     "local": "내 컴퓨터에 설치하는 자유 소프트웨어, 데이터베이스도 로컬이에요."
@@ -139,8 +139,8 @@
   "architecture": {
     "h2Line1": "내 컴퓨터에서,",
     "h2Line2": "내 규칙대로.",
-    "lead": "AI 에이전트가 {code}를 호출해요. Visum과 SQLite 파일은 로컬에 남아요. 열린 포트도, 내장된 언어 모델도, 외부 메일 SaaS도 없어요.",
-    "alt": "AI 에이전트가 Visum을 실행해요. Visum과 SQLite 파일은 내 컴퓨터에 있어요. Visum은 Microsoft 365, Gmail, IMAP 메일함, 휴대전화(SMS, WhatsApp, Google Messages)를 읽고, 내 비자를 받아 보내요."
+    "lead": "AI 에이전트가 {code} 또는 {mcp}를 호출해요. Visum과 SQLite 파일은 로컬에 남아요. 열린 포트도, 내장된 언어 모델도, 외부 메일 SaaS도 없어요.",
+    "alt": "AI 에이전트가 CLI(visum --json) 또는 MCP(visum mcp)로 Visum을 실행해요. Visum과 SQLite 파일은 내 컴퓨터에 있어요. Visum은 메일(Microsoft 365, Gmail, IMAP, JMAP), 캘린더(Microsoft 365, Google, CalDAV), 채팅(Teams, Slack, Mattermost, Bluesky, Lark), 휴대전화(SMS, WhatsApp, Google Messages)를 읽고, 내 비자를 받아 보내요."
   },
   "day": {
     "h2Line1": "에이전트에게 물어보세요,",
@@ -326,19 +326,20 @@
     "reference": "레퍼런스",
     "errors": "오류 코드",
     "limits": "한계",
-    "marks": "Microsoft 365, Teams, Gmail, WhatsApp, Google Messages는 각 소유자의 상표예요. Visum은 이들 중 어느 곳과도 제휴 관계가 없어요."
+    "marks": "Microsoft 365, Teams, Gmail, Slack, Mattermost, Bluesky, Lark, WhatsApp, Google Messages는 각 소유자의 상표예요. Visum은 이들 중 어느 곳과도 제휴 관계가 없어요."
   },
   "diagram": {
     "agent": "내 AI 에이전트",
-    "runs": "{code} 실행",
+    "localModels": "또는 로컬 모델(Ollama, vLLM)",
+    "runs": "{code} 또는 {mcp} 실행",
     "machine": "내 컴퓨터에서",
     "visumBody": "내 규칙, 봉인, 검사. 열린 포트도, 내장된 언어 모델도 없어요.",
     "fileTitle": "SQLite 파일 하나",
     "fileBody": "사람, 말투, 메시지, 약속. 검색도 여기서 해요.",
     "sends": "읽고, 내 비자를 받아 보내요",
-    "m365Body": "Teams, Outlook, 일정",
-    "gmailBody": "메일, Google 캘린더",
-    "imapBody": "다른 메일함",
+    "mailTitle": "메일",
+    "calendarTitle": "캘린더",
+    "chatTitle": "채팅",
     "phoneTitle": "내 휴대전화"
   }
 }

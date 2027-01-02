@@ -99,7 +99,7 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
     <li><h2><span data-at="4.6">代理忘了。</span> <b data-at="5.4">Visum 提醒。</b></h2><div class="say"><p class="you" data-at="5.5">Daniel 傳訊息給你了。</p><p class="you" data-at="5.5">你還欠他一個進度。</p></div><i class="ring" aria-hidden="true"></i></li>
     <li><h2><span data-at="8.2">代理太心急。</span> <b data-at="9.3">Visum 攔下。</b></h2><div class="say"><p class="ag" data-at="8.5">「<s class="cut" data-at="10.7">我們週五交付。</s>」</p><p class="you it" data-at="10.2">你：「別寫日期」</p><p class="ag" data-at="11.5">「交付日期我再回覆您。」</p><p class="you it" data-at="12.8">你：「看過了，送出吧」</p></div><i class="ring" aria-hidden="true"><svg><use href="#v"/></svg></i></li>
 </ol></div></div>
-<div class="bar"><div class="wrap"><b>Visum 不是 AI：做事的是你自己的 AI，照你的規則。</b><span>Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe，或本機模型（Ollama、vLLM；CLI / MCP）。</span><span>Microsoft 365、Gmail、IMAP、JMAP、CalDAV、Slack、Mattermost、Bluesky、Lark、SMS、WhatsApp、Google Messages。還可以撰寫更多連接器。自由軟體，安裝在你自己的電腦上，資料庫在本機。</span><button type="button" id="film" data-skip="略過" data-again="重看" hidden></button></div></div>
+<div class="bar"><div class="wrap"><b>Visum 不是 AI：做事的是你自己的 AI，照你的規則。</b><span>Claude Code、Codex、Gemini、Cursor、OpenCode、GitHub Copilot、Pi、Mistral Vibe，或本機模型（Ollama、vLLM；CLI / MCP）。</span><span>Microsoft 365、Gmail、IMAP、JMAP、CalDAV、Slack、Mattermost、Bluesky、Lark、SMS、WhatsApp、Google Messages。還可以撰寫更多連接器。自由軟體，安裝在你自己的電腦上，資料庫在本機。</span><button type="button" id="film" data-skip="略過" data-again="重看" hidden></button></div></div>
 </header>
 
 <section class="dark" id="flow"><div class="wrap">
@@ -121,18 +121,18 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
 </div></section>
 
 <section class="dark" id="architecture"><div class="wrap">
-  <div class="sh"><h2>在你的電腦上， <em>照你的規則。</em></h2><p>你的 AI 代理呼叫 <code>visum --json</code>。Visum 及其 SQLite 檔案都留在本機：不開放任何連接埠，內部沒有任何語言模型，不經第三方郵件 SaaS。</p></div>
-  <div class="arch" role="img" aria-label="你的 AI 代理執行 Visum。Visum 及其 SQLite 檔案在你的電腦上；Visum 讀取 Microsoft 365、Gmail、你的 IMAP 信箱和手機（簡訊、WhatsApp、Google Messages），並憑你的簽證傳送。"><div class="map">
-    <div class="m-agent"><p class="m-t">你的 AI 代理</p><p>Claude Code, Codex, Gemini, Cursor, GitHub Copilot</p><p class="m-run">執行 <code>visum --json</code></p></div>
+  <div class="sh"><h2>在你的電腦上， <em>照你的規則。</em></h2><p>你的 AI 代理呼叫 <code>visum --json</code> 或 <code>visum mcp</code>。Visum 及其 SQLite 檔案都留在本機：不開放任何連接埠，內部沒有任何語言模型，不經第三方郵件 SaaS。</p></div>
+  <div class="arch" role="img" aria-label="你的 AI 代理透過 CLI（visum --json）或 MCP（visum mcp）執行 Visum。Visum 及其 SQLite 檔案在你的電腦上；Visum 讀取你的郵件（Microsoft 365、Gmail、IMAP、JMAP）、行事曆（Microsoft 365、Google、CalDAV）、聊天（Teams、Slack、Mattermost、Bluesky、Lark）和手機（簡訊、WhatsApp、Google Messages），並憑你的簽證傳送。"><div class="map">
+    <div class="m-agent"><p class="m-t">你的 AI 代理</p><p>Claude Code, Codex, Gemini, Cursor, OpenCode, GitHub&nbsp;Copilot, Pi, Mistral&nbsp;Vibe 或本機模型（Ollama、vLLM）</p><p class="m-run">執行 <code>visum --json</code> 或 <code>visum mcp</code></p></div>
     <div class="m-box"><p class="m-tag">在你的電腦上</p>
       <div class="m-ring"><i class="node"><svg class="vv" aria-hidden="true"><use href="#v"/></svg></i><div><p class="m-t">Visum</p><p>你的規則、封存、各項檢查。不開放連接埠，內部沒有語言模型。</p></div></div>
       <div class="m-ring"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></i><div><p class="m-t">一個 SQLite 檔案</p><p>人、語氣、訊息、承諾。搜尋也在這裡進行。</p></div></div>
     </div>
     <p class="m-send">讀取，並憑你的簽證傳送</p>
     <ul class="m-out">
-      <li><p class="m-t">Microsoft 365</p><p>Teams、Outlook、行事曆</p></li>
-      <li><p class="m-t">Gmail</p><p>郵件、Google 日曆</p></li>
-      <li><p class="m-t">IMAP</p><p>其他信箱</p></li>
+      <li><p class="m-t">郵件</p><p>Microsoft&nbsp;365, Gmail, IMAP, JMAP</p></li>
+      <li><p class="m-t">行事曆</p><p>Microsoft&nbsp;365, Google, CalDAV</p></li>
+      <li><p class="m-t">聊天</p><p>Teams, Slack, Mattermost, Bluesky, Lark</p></li>
       <li><p class="m-t">你的手機</p><p>SMS, WhatsApp, Google Messages</p></li>
     </ul>
   </div></div>
@@ -297,6 +297,6 @@ visum --db visum-demo/demo.db brief --today</code></pre>
 </div></section>
 </main>
 
-<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum，自由軟體，GNU AGPL-3.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/REFERENCE.md">參考文件</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md">錯誤代碼</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/LIMITATIONS.md">已知限制</a><a href="https://github.com/human-in-command">Human in Command</a><p class="marks">Microsoft 365、Teams、Gmail、WhatsApp 和 Google Messages 是其各自擁有者的商標。Visum 與它們均無關聯。</p></div></footer>
+<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum，自由軟體，GNU AGPL-3.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/REFERENCE.md">參考文件</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md">錯誤代碼</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/LIMITATIONS.md">已知限制</a><a href="https://github.com/human-in-command">Human in Command</a><p class="marks">Microsoft 365、Teams、Gmail、Slack、Mattermost、Bluesky、Lark、WhatsApp 和 Google Messages 是其各自擁有者的商標。Visum 與它們均無關聯。</p></div></footer>
 </body>
 </html>

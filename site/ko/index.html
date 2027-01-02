@@ -99,7 +99,7 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
     <li><h2><span data-at="4.6">에이전트는 잊어요.</span> <b data-at="5.4">Visum이 알려요.</b></h2><div class="say"><p class="you" data-at="5.5">Daniel이 메시지를 보냈어요.</p><p class="you" data-at="5.5">진행 상황을 알려야 해요.</p></div><i class="ring" aria-hidden="true"></i></li>
     <li><h2><span data-at="8.2">에이전트가 서둘러요.</span> <b data-at="9.3">Visum이 붙잡아요.</b></h2><div class="say"><p class="ag" data-at="8.5">“<s class="cut" data-at="10.7">금요일에 납품합니다.</s>”</p><p class="you it" data-at="10.2">나: “날짜는 빼”</p><p class="ag" data-at="11.5">“날짜는 다시 말씀드리겠습니다.”</p><p class="you it" data-at="12.8">나: “봤어, 보내”</p></div><i class="ring" aria-hidden="true"><svg><use href="#v"/></svg></i></li>
 </ol></div></div>
-<div class="bar"><div class="wrap"><b>Visum은 AI가 아니에요. 일하는 건 당신의 AI, 규칙도 당신 것이에요.</b><span>Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe 또는 로컬 모델(Ollama, vLLM; CLI / MCP).</span><span>Microsoft 365, Gmail, IMAP, JMAP, CalDAV, Slack, Mattermost, Bluesky, Lark, SMS, WhatsApp, Google Messages. 커넥터는 더 만들 수 있어요. 내 컴퓨터에 설치하는 자유 소프트웨어, 데이터베이스도 로컬이에요.</span><button type="button" id="film" data-skip="건너뛰기" data-again="다시 보기" hidden></button></div></div>
+<div class="bar"><div class="wrap"><b>Visum은 AI가 아니에요. 일하는 건 당신의 AI, 규칙도 당신 것이에요.</b><span>Claude Code, Codex, Gemini, Cursor, OpenCode, GitHub Copilot, Pi, Mistral Vibe 또는 로컬 모델(Ollama, vLLM; CLI / MCP).</span><span>Microsoft 365, Gmail, IMAP, JMAP, CalDAV, Slack, Mattermost, Bluesky, Lark, SMS, WhatsApp, Google Messages. 커넥터는 더 만들 수 있어요. 내 컴퓨터에 설치하는 자유 소프트웨어, 데이터베이스도 로컬이에요.</span><button type="button" id="film" data-skip="건너뛰기" data-again="다시 보기" hidden></button></div></div>
 </header>
 
 <section class="dark" id="flow"><div class="wrap">
@@ -121,18 +121,18 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
 </div></section>
 
 <section class="dark" id="architecture"><div class="wrap">
-  <div class="sh"><h2>내 컴퓨터에서, <em>내 규칙대로.</em></h2><p>AI 에이전트가 <code>visum --json</code>를 호출해요. Visum과 SQLite 파일은 로컬에 남아요. 열린 포트도, 내장된 언어 모델도, 외부 메일 SaaS도 없어요.</p></div>
-  <div class="arch" role="img" aria-label="AI 에이전트가 Visum을 실행해요. Visum과 SQLite 파일은 내 컴퓨터에 있어요. Visum은 Microsoft 365, Gmail, IMAP 메일함, 휴대전화(SMS, WhatsApp, Google Messages)를 읽고, 내 비자를 받아 보내요."><div class="map">
-    <div class="m-agent"><p class="m-t">내 AI 에이전트</p><p>Claude Code, Codex, Gemini, Cursor, GitHub Copilot</p><p class="m-run"><code>visum --json</code> 실행</p></div>
+  <div class="sh"><h2>내 컴퓨터에서, <em>내 규칙대로.</em></h2><p>AI 에이전트가 <code>visum --json</code> 또는 <code>visum mcp</code>를 호출해요. Visum과 SQLite 파일은 로컬에 남아요. 열린 포트도, 내장된 언어 모델도, 외부 메일 SaaS도 없어요.</p></div>
+  <div class="arch" role="img" aria-label="AI 에이전트가 CLI(visum --json) 또는 MCP(visum mcp)로 Visum을 실행해요. Visum과 SQLite 파일은 내 컴퓨터에 있어요. Visum은 메일(Microsoft 365, Gmail, IMAP, JMAP), 캘린더(Microsoft 365, Google, CalDAV), 채팅(Teams, Slack, Mattermost, Bluesky, Lark), 휴대전화(SMS, WhatsApp, Google Messages)를 읽고, 내 비자를 받아 보내요."><div class="map">
+    <div class="m-agent"><p class="m-t">내 AI 에이전트</p><p>Claude Code, Codex, Gemini, Cursor, OpenCode, GitHub&nbsp;Copilot, Pi, Mistral&nbsp;Vibe 또는 로컬 모델(Ollama, vLLM)</p><p class="m-run"><code>visum --json</code> 또는 <code>visum mcp</code> 실행</p></div>
     <div class="m-box"><p class="m-tag">내 컴퓨터에서</p>
       <div class="m-ring"><i class="node"><svg class="vv" aria-hidden="true"><use href="#v"/></svg></i><div><p class="m-t">Visum</p><p>내 규칙, 봉인, 검사. 열린 포트도, 내장된 언어 모델도 없어요.</p></div></div>
       <div class="m-ring"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></i><div><p class="m-t">SQLite 파일 하나</p><p>사람, 말투, 메시지, 약속. 검색도 여기서 해요.</p></div></div>
     </div>
     <p class="m-send">읽고, 내 비자를 받아 보내요</p>
     <ul class="m-out">
-      <li><p class="m-t">Microsoft 365</p><p>Teams, Outlook, 일정</p></li>
-      <li><p class="m-t">Gmail</p><p>메일, Google 캘린더</p></li>
-      <li><p class="m-t">IMAP</p><p>다른 메일함</p></li>
+      <li><p class="m-t">메일</p><p>Microsoft&nbsp;365, Gmail, IMAP, JMAP</p></li>
+      <li><p class="m-t">캘린더</p><p>Microsoft&nbsp;365, Google, CalDAV</p></li>
+      <li><p class="m-t">채팅</p><p>Teams, Slack, Mattermost, Bluesky, Lark</p></li>
       <li><p class="m-t">내 휴대전화</p><p>SMS, WhatsApp, Google Messages</p></li>
     </ul>
   </div></div>
@@ -297,6 +297,6 @@ visum --db visum-demo/demo.db brief --today</code></pre>
 </div></section>
 </main>
 
-<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum, 자유 소프트웨어, GNU AGPL-3.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/REFERENCE.md">레퍼런스</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md">오류 코드</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/LIMITATIONS.md">한계</a><a href="https://github.com/human-in-command">Human in Command</a><p class="marks">Microsoft 365, Teams, Gmail, WhatsApp, Google Messages는 각 소유자의 상표예요. Visum은 이들 중 어느 곳과도 제휴 관계가 없어요.</p></div></footer>
+<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum, 자유 소프트웨어, GNU AGPL-3.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/REFERENCE.md">레퍼런스</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md">오류 코드</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/LIMITATIONS.md">한계</a><a href="https://github.com/human-in-command">Human in Command</a><p class="marks">Microsoft 365, Teams, Gmail, Slack, Mattermost, Bluesky, Lark, WhatsApp, Google Messages는 각 소유자의 상표예요. Visum은 이들 중 어느 곳과도 제휴 관계가 없어요.</p></div></footer>
 </body>
 </html>

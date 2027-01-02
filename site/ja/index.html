@@ -99,7 +99,7 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
     <li><h2><span data-at="4.6">エージェントは忘れる。</span> <b data-at="5.4">Visum が知らせる。</b></h2><div class="say"><p class="you" data-at="5.5">Daniel から連絡です。</p><p class="you" data-at="5.5">近況報告の約束があります。</p></div><i class="ring" aria-hidden="true"></i></li>
     <li><h2><span data-at="8.2">エージェントは急ぐ。</span> <b data-at="9.3">Visum が止める。</b></h2><div class="say"><p class="ag" data-at="8.5">「<s class="cut" data-at="10.7">金曜日に納品します。</s>」</p><p class="you it" data-at="10.2">あなた：「日付はなしで」</p><p class="ag" data-at="11.5">「日程は改めてご連絡します。」</p><p class="you it" data-at="12.8">あなた：「見た、送って」</p></div><i class="ring" aria-hidden="true"><svg><use href="#v"/></svg></i></li>
 </ol></div></div>
-<div class="bar"><div class="wrap"><b>Visum は AI ではありません。働くのはあなたの AI、ルールもあなたのもの。</b><span>Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe、またはローカルモデル（Ollama、vLLM；CLI / MCP）。</span><span>Microsoft 365、Gmail、IMAP、JMAP、CalDAV、Slack、Mattermost、Bluesky、Lark、SMS、WhatsApp、Google Messages。コネクタは追加で作れます。お使いのマシンに入れる自由ソフトウェア。データベースもローカルです。</span><button type="button" id="film" data-skip="スキップ" data-again="もう一度" hidden></button></div></div>
+<div class="bar"><div class="wrap"><b>Visum は AI ではありません。働くのはあなたの AI、ルールもあなたのもの。</b><span>Claude Code、Codex、Gemini、Cursor、OpenCode、GitHub Copilot、Pi、Mistral Vibe、またはローカルモデル（Ollama、vLLM；CLI / MCP）。</span><span>Microsoft 365、Gmail、IMAP、JMAP、CalDAV、Slack、Mattermost、Bluesky、Lark、SMS、WhatsApp、Google Messages。コネクタは追加で作れます。お使いのマシンに入れる自由ソフトウェア。データベースもローカルです。</span><button type="button" id="film" data-skip="スキップ" data-again="もう一度" hidden></button></div></div>
 </header>
 
 <section class="dark" id="flow"><div class="wrap">
@@ -121,18 +121,18 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
 </div></section>
 
 <section class="dark" id="architecture"><div class="wrap">
-  <div class="sh"><h2>お使いのマシンで、 <em>あなたのルールで。</em></h2><p>AI エージェントが <code>visum --json</code> を呼び出します。Visum とその SQLite ファイルはローカルにとどまります。開いたポートはなく、言語モデルは内蔵せず、第三者のメール SaaS も使いません。</p></div>
-  <div class="arch" role="img" aria-label="AI エージェントが Visum を実行します。Visum とその SQLite ファイルはお使いのマシンにあります。Visum は Microsoft 365、Gmail、IMAP メールボックス、電話（SMS、WhatsApp、Google Messages）を読み、あなたのビザを得て送信します。"><div class="map">
-    <div class="m-agent"><p class="m-t">あなたの AI エージェント</p><p>Claude Code, Codex, Gemini, Cursor, GitHub Copilot</p><p class="m-run"><code>visum --json</code> を実行</p></div>
+  <div class="sh"><h2>お使いのマシンで、 <em>あなたのルールで。</em></h2><p>AI エージェントが <code>visum --json</code> または <code>visum mcp</code> を呼び出します。Visum とその SQLite ファイルはローカルにとどまります。開いたポートはなく、言語モデルは内蔵せず、第三者のメール SaaS も使いません。</p></div>
+  <div class="arch" role="img" aria-label="AI エージェントが CLI（visum --json）または MCP（visum mcp）で Visum を実行します。Visum とその SQLite ファイルはお使いのマシンにあります。Visum はメール（Microsoft 365、Gmail、IMAP、JMAP）、カレンダー（Microsoft 365、Google、CalDAV）、チャット（Teams、Slack、Mattermost、Bluesky、Lark）、電話（SMS、WhatsApp、Google Messages）を読み、あなたのビザを得て送信します。"><div class="map">
+    <div class="m-agent"><p class="m-t">あなたの AI エージェント</p><p>Claude Code, Codex, Gemini, Cursor, OpenCode, GitHub&nbsp;Copilot, Pi, Mistral&nbsp;Vibe またはローカルモデル（Ollama、vLLM）</p><p class="m-run"><code>visum --json</code> または <code>visum mcp</code> を実行</p></div>
     <div class="m-box"><p class="m-tag">お使いのマシン上</p>
       <div class="m-ring"><i class="node"><svg class="vv" aria-hidden="true"><use href="#v"/></svg></i><div><p class="m-t">Visum</p><p>ルール、封、各種チェック。開いたポートも内蔵の言語モデルもありません。</p></div></div>
       <div class="m-ring"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></i><div><p class="m-t">SQLite ファイル一つ</p><p>人、口調、メッセージ、約束。検索もここで行います。</p></div></div>
     </div>
     <p class="m-send">読み取り、あなたのビザを得て送信</p>
     <ul class="m-out">
-      <li><p class="m-t">Microsoft 365</p><p>Teams、Outlook、予定表</p></li>
-      <li><p class="m-t">Gmail</p><p>メール、Google カレンダー</p></li>
-      <li><p class="m-t">IMAP</p><p>その他のメールボックス</p></li>
+      <li><p class="m-t">メール</p><p>Microsoft&nbsp;365, Gmail, IMAP, JMAP</p></li>
+      <li><p class="m-t">カレンダー</p><p>Microsoft&nbsp;365, Google, CalDAV</p></li>
+      <li><p class="m-t">チャット</p><p>Teams, Slack, Mattermost, Bluesky, Lark</p></li>
       <li><p class="m-t">あなたの電話</p><p>SMS, WhatsApp, Google Messages</p></li>
     </ul>
   </div></div>
@@ -297,6 +297,6 @@ visum --db visum-demo/demo.db brief --today</code></pre>
 </div></section>
 </main>
 
-<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum、自由ソフトウェア、GNU AGPL-3.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/REFERENCE.md">リファレンス</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md">エラーコード</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/LIMITATIONS.md">制限事項</a><a href="https://github.com/human-in-command">Human in Command</a><p class="marks">Microsoft 365、Teams、Gmail、WhatsApp、Google Messages は、それぞれの権利者の商標です。Visum はいずれとも提携していません。</p></div></footer>
+<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum、自由ソフトウェア、GNU AGPL-3.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/REFERENCE.md">リファレンス</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md">エラーコード</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/LIMITATIONS.md">制限事項</a><a href="https://github.com/human-in-command">Human in Command</a><p class="marks">Microsoft 365、Teams、Gmail、Slack、Mattermost、Bluesky、Lark、WhatsApp、Google Messages は、それぞれの権利者の商標です。Visum はいずれとも提携していません。</p></div></footer>
 </body>
 </html>

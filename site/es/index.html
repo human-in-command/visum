@@ -98,7 +98,7 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
     <li><h2><span data-at="4.6">El agente olvida.</span> <b data-at="5.4">Visum avisa.</b></h2><div class="say"><p class="you" data-at="5.5">Daniel te ha escrito.</p><p class="you" data-at="5.5">Le debes una actualización.</p></div><i class="ring" aria-hidden="true"></i></li>
     <li><h2><span data-at="8.2">El agente se precipita.</span> <b data-at="9.3">Visum lo retiene.</b></h2><div class="say"><p class="ag" data-at="8.5">«<s class="cut" data-at="10.7">Entregamos el viernes.</s>»</p><p class="you it" data-at="10.2">Tú: «sin fecha»</p><p class="ag" data-at="11.5">«Volveré a escribirle sobre la fecha.»</p><p class="you it" data-at="12.8">Tú: «visto, adelante»</p></div><i class="ring" aria-hidden="true"><svg><use href="#v"/></svg></i></li>
 </ol></div></div>
-<div class="bar"><div class="wrap"><b>Visum no es una IA: trabaja la tuya, bajo tus reglas.</b><span>Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe o modelos locales (Ollama, vLLM), por CLI o MCP (visum mcp).</span><span>Microsoft 365, Gmail, IMAP, JMAP, CalDAV, Slack, Mattermost, Bluesky, Lark, SMS, WhatsApp, Google Messages. Se pueden escribir otros conectores. Software libre, instalado en tu equipo, con una base de datos local.</span><button type="button" id="film" data-skip="Omitir" data-again="Ver de nuevo" hidden></button></div></div>
+<div class="bar"><div class="wrap"><b>Visum no es una IA: trabaja la tuya, bajo tus reglas.</b><span>Claude Code, Codex, Gemini, Cursor, OpenCode, GitHub Copilot, Pi, Mistral Vibe o modelos locales (Ollama, vLLM), por CLI o MCP (visum mcp).</span><span>Microsoft 365, Gmail, IMAP, JMAP, CalDAV, Slack, Mattermost, Bluesky, Lark, SMS, WhatsApp, Google Messages. Se pueden escribir otros conectores. Software libre, instalado en tu equipo, con una base de datos local.</span><button type="button" id="film" data-skip="Omitir" data-again="Ver de nuevo" hidden></button></div></div>
 </header>
 
 <section class="dark" id="flow"><div class="wrap">
@@ -120,18 +120,18 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
 </div></section>
 
 <section class="dark" id="architecture"><div class="wrap">
-  <div class="sh"><h2>En tu equipo, <em>bajo tus reglas.</em></h2><p>Tu agente de IA llama a <code>visum --json</code>. Visum y su archivo SQLite se quedan en local: ningún puerto abierto, ningún modelo de lenguaje dentro, ningún SaaS de correo de terceros.</p></div>
-  <div class="arch" role="img" aria-label="Tu agente de IA ejecuta Visum. Visum y su archivo SQLite están en tu equipo; Visum lee Microsoft 365, Gmail, tus buzones IMAP y tu teléfono (SMS, WhatsApp, Google Messages), y envía con tu visa."><div class="map">
-    <div class="m-agent"><p class="m-t">Tu agente de IA</p><p>Claude Code, Codex, Gemini, Cursor, GitHub Copilot</p><p class="m-run">ejecuta <code>visum --json</code></p></div>
+  <div class="sh"><h2>En tu equipo, <em>bajo tus reglas.</em></h2><p>Tu agente de IA llama a <code>visum --json</code> o <code>visum mcp</code>. Visum y su archivo SQLite se quedan en local: ningún puerto abierto, ningún modelo de lenguaje dentro, ningún SaaS de correo de terceros.</p></div>
+  <div class="arch" role="img" aria-label="Tu agente de IA ejecuta Visum por CLI (visum --json) o MCP (visum mcp). Visum y su archivo SQLite están en tu equipo; Visum lee tu correo (Microsoft 365, Gmail, IMAP, JMAP), tu calendario (Microsoft 365, Google, CalDAV), tus chats (Teams, Slack, Mattermost, Bluesky, Lark) y tu teléfono (SMS, WhatsApp, Google Messages), y envía con tu visa."><div class="map">
+    <div class="m-agent"><p class="m-t">Tu agente de IA</p><p>Claude Code, Codex, Gemini, Cursor, OpenCode, GitHub&nbsp;Copilot, Pi, Mistral&nbsp;Vibe o modelos locales (Ollama, vLLM)</p><p class="m-run">ejecuta <code>visum --json</code> o <code>visum mcp</code></p></div>
     <div class="m-box"><p class="m-tag">En tu equipo</p>
       <div class="m-ring"><i class="node"><svg class="vv" aria-hidden="true"><use href="#v"/></svg></i><div><p class="m-t">Visum</p><p>Tus reglas, el sello, los controles. Ningún puerto abierto, ningún modelo de lenguaje dentro.</p></div></div>
       <div class="m-ring"><i class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></i><div><p class="m-t">Un archivo SQLite</p><p>Personas, tono, mensajes, promesas. La búsqueda también se hace aquí.</p></div></div>
     </div>
     <p class="m-send">lee, y envía con tu visa</p>
     <ul class="m-out">
-      <li><p class="m-t">Microsoft 365</p><p>Teams, Outlook, agenda</p></li>
-      <li><p class="m-t">Gmail</p><p>Correo, Google Calendar</p></li>
-      <li><p class="m-t">IMAP</p><p>Otros buzones</p></li>
+      <li><p class="m-t">Correo</p><p>Microsoft&nbsp;365, Gmail, IMAP, JMAP</p></li>
+      <li><p class="m-t">Calendario</p><p>Microsoft&nbsp;365, Google, CalDAV</p></li>
+      <li><p class="m-t">Chat</p><p>Teams, Slack, Mattermost, Bluesky, Lark</p></li>
       <li><p class="m-t">Tu teléfono</p><p>SMS, WhatsApp, Google Messages</p></li>
     </ul>
   </div></div>
@@ -296,6 +296,6 @@ visum --db visum-demo/demo.db brief --today</code></pre>
 </div></section>
 </main>
 
-<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum, software libre, GNU AGPL-3.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/REFERENCE.md">Referencia</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md">Códigos de error</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/LIMITATIONS.md">Límites</a><a href="https://github.com/human-in-command">Human in Command</a><p class="marks">Microsoft 365, Teams, Gmail, WhatsApp y Google Messages son marcas de sus respectivos propietarios. Visum no está afiliado a ninguno de ellos.</p></div></footer>
+<footer class="foot"><div class="wrap"><svg width="30" height="30" aria-hidden="true"><use href="#v"/></svg><span>Visum, software libre, GNU AGPL-3.0</span><span class="sp"></span><a href="https://github.com/human-in-command/visum">GitHub</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/REFERENCE.md">Referencia</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/ERRORS.md">Códigos de error</a><a href="https://github.com/human-in-command/visum/blob/main/docs/reference/LIMITATIONS.md">Límites</a><a href="https://github.com/human-in-command">Human in Command</a><p class="marks">Microsoft 365, Teams, Gmail, Slack, Mattermost, Bluesky, Lark, WhatsApp y Google Messages son marcas de sus respectivos propietarios. Visum no está afiliado a ninguno de ellos.</p></div></footer>
 </body>
 </html>

@@ -43,7 +43,7 @@
   },
   "bar": {
     "notAi": "Visum ist keine KI: Ihre KI arbeitet, nach Ihren Regeln.",
-    "agents": "Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe oder lokale Modelle (Ollama, vLLM), per CLI oder MCP (visum mcp).",
+    "agents": "Claude Code, Codex, Gemini, Cursor, OpenCode, GitHub Copilot, Pi, Mistral Vibe oder lokale Modelle (Ollama, vLLM), per CLI oder MCP (visum mcp).",
     "channels": "Microsoft 365, Gmail, IMAP, JMAP, CalDAV, Slack, Mattermost, Bluesky, Lark, SMS, WhatsApp, Google Messages.",
     "connectors": "Weitere Konnektoren lassen sich schreiben.",
     "local": "Freie Software, auf Ihrem Rechner installiert, mit lokaler Datenbank."
@@ -139,8 +139,8 @@
   "architecture": {
     "h2Line1": "Auf Ihrem Rechner,",
     "h2Line2": "nach Ihren Regeln.",
-    "lead": "Ihr KI-Agent ruft {code} auf. Visum und seine SQLite-Datei bleiben lokal: kein offener Port, kein Sprachmodell darin, kein Mail-SaaS von Dritten.",
-    "alt": "Ihr KI-Agent startet Visum. Visum und seine SQLite-Datei liegen auf Ihrem Rechner; Visum liest Microsoft 365, Gmail, Ihre IMAP-Postfächer und Ihr Telefon (SMS, WhatsApp, Google Messages) und sendet mit Ihrem Visum."
+    "lead": "Ihr KI-Agent ruft {code} oder {mcp} auf. Visum und seine SQLite-Datei bleiben lokal: kein offener Port, kein Sprachmodell darin, kein Mail-SaaS von Dritten.",
+    "alt": "Ihr KI-Agent startet Visum per CLI (visum --json) oder MCP (visum mcp). Visum und seine SQLite-Datei liegen auf Ihrem Rechner; Visum liest Ihre E-Mails (Microsoft 365, Gmail, IMAP, JMAP), Ihren Kalender (Microsoft 365, Google, CalDAV), Ihre Chats (Teams, Slack, Mattermost, Bluesky, Lark) und Ihr Telefon (SMS, WhatsApp, Google Messages) und sendet mit Ihrem Visum."
   },
   "day": {
     "h2Line1": "Fragen Sie Ihren Agenten,",
@@ -326,19 +326,20 @@
     "reference": "Referenz",
     "errors": "Fehlercodes",
     "limits": "Grenzen",
-    "marks": "Microsoft 365, Teams, Gmail, WhatsApp und Google Messages sind Marken ihrer jeweiligen Inhaber. Visum ist mit keinem von ihnen verbunden."
+    "marks": "Microsoft 365, Teams, Gmail, Slack, Mattermost, Bluesky, Lark, WhatsApp und Google Messages sind Marken ihrer jeweiligen Inhaber. Visum ist mit keinem von ihnen verbunden."
   },
   "diagram": {
     "agent": "Ihr KI-Agent",
-    "runs": "startet {code}",
+    "localModels": "oder lokale Modelle (Ollama, vLLM)",
+    "runs": "startet {code} oder {mcp}",
     "machine": "Auf Ihrem Rechner",
     "visumBody": "Ihre Regeln, das Siegel, die Prüfungen. Kein offener Port, kein Sprachmodell darin.",
     "fileTitle": "Eine SQLite-Datei",
     "fileBody": "Personen, Ton, Nachrichten, Zusagen. Auch die Suche läuft hier.",
     "sends": "liest und sendet mit Ihrem Visum",
-    "m365Body": "Teams, Outlook, Kalender",
-    "gmailBody": "E-Mail, Google Kalender",
-    "imapBody": "Andere Postfächer",
+    "mailTitle": "E-Mail",
+    "calendarTitle": "Kalender",
+    "chatTitle": "Chat",
     "phoneTitle": "Ihr Telefon"
   }
 }
