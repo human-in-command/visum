@@ -78,7 +78,7 @@ func buildOutgoingMIME(in outgoingMIMEInput, tr *core.Translator) ([]byte, error
 	}
 	var buf bytes.Buffer
 	writeOutgoingHeaders(&buf, in)
-	plainText := htmlToPlainText(in.HTMLBody)
+	plainText := wire.HTMLToPlainText(in.HTMLBody)
 	if plainText == "" {
 		plainText = " "
 	}

@@ -135,7 +135,7 @@ func splitMIMEType(raw string) (string, string) {
 func BuildMIME(in BuildMIMEInput) ([]byte, error) {
 	var buf bytes.Buffer
 	writeMIMEHeaders(&buf, in)
-	plainText := HTMLToText(in.HTMLBody)
+	plainText := wire.HTMLToPlainText(in.HTMLBody)
 	if len(in.Files) == 0 {
 		if err := writeAlternativeOnly(&buf, plainText, in.HTMLBody); err != nil {
 			return nil, err
