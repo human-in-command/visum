@@ -122,14 +122,14 @@ type ingestBatch struct {
 
 	ownerLoaded      bool
 	ownerIDVal       *int64
-	knownLoaded      bool
-	known            map[int64]bool
 	unconfirmedReady bool
 	unconfirmedIDs   map[int64]bool
 	origins          map[int64]channelOrigin
 	followChannels   map[int64]followChannelMeta
 
 	// Mutable caches rolled back on savepoint failure.
+	knownCache    map[int64]bool
+	identCache    map[string]*int64
 	authors       map[string]int64
 	created       map[int64]bool
 	groups        map[int64][]int64
@@ -156,6 +156,8 @@ type followChannelMeta struct {
 type batchSnapshot struct {
 	origins        map[int64]channelOrigin
 	followChannels map[int64]followChannelMeta
+	knownCache     map[int64]bool
+	identCache     map[string]*int64
 	authors        map[string]int64
 	created        map[int64]bool
 	groups         map[int64][]int64
@@ -176,6 +178,8 @@ func (b *ingestBatch) snapshot() batchSnapshot {
 	return batchSnapshot{
 		origins:        maps.Clone(b.origins),
 		followChannels: maps.Clone(b.followChannels),
+		knownCache:     maps.Clone(b.knownCache),
+		identCache:     maps.Clone(b.identCache),
 		authors:        maps.Clone(b.authors),
 		created:        maps.Clone(b.created),
 		groups:         groups,
@@ -192,6 +196,8 @@ func (b *ingestBatch) snapshot() batchSnapshot {
 func (b *ingestBatch) restore(snap batchSnapshot) {
 	b.origins = snap.origins
 	b.followChannels = snap.followChannels
+	b.knownCache = snap.knownCache
+	b.identCache = snap.identCache
 	b.authors = snap.authors
 	b.created = snap.created
 	b.groups = snap.groups

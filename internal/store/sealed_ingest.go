@@ -49,7 +49,7 @@ func (b *ingestBatch) sealedIdentity(ctx context.Context, c *sql.Conn, mail, acc
 		return out, err
 	}
 	for _, ident := range core.AuthorIdentifiers(mail, accountID, appID, phone, messagingID, b.defaultCountryCode) {
-		pid, err := personByIdentityOnConn(ctx, c, ident.Type, ident.Value)
+		pid, err := b.personByIdentity(ctx, c, ident.Type, ident.Value)
 		if err != nil {
 			return out, err
 		}
@@ -135,23 +135,65 @@ func (b *ingestBatch) conversationParticipants(ctx context.Context, c *sql.Conn,
 	return out, nil
 }
 
+type storedParticipantRow struct {
+	personID       *int64
+	owner          bool
+	unresolvedMail string
+}
+
+func storedParticipantsSQL() string {
+	return "SELECT p.personne_id, COALESCE(pe.est_titulaire,0) AS titulaire, " +
+		"CASE WHEN p.personne_id IS NULL THEN lower(COALESCE(p.mail,'')) ELSE '' END AS mail " +
+		"FROM (" + channelParticipantsSQL("?") + ") p LEFT JOIN personne pe ON pe.id=p.personne_id"
+}
+
+func unresolvedParticipantMails(rows []storedParticipantRow) map[string]bool {
+	var needed map[string]bool
+	for _, r := range rows {
+		if r.personID == nil && r.unresolvedMail != "" {
+			if needed == nil {
+				needed = map[string]bool{}
+			}
+			needed[r.unresolvedMail] = true
+		}
+	}
+	return needed
+}
+
+func buildStoredParticipants(rows []storedParticipantRow, sealed map[int64]bool,
+	ownerMails map[string]bool) []sealedParticipant {
+	out := make([]sealedParticipant, 0, len(rows))
+	for _, r := range rows {
+		owner := r.owner || (r.personID == nil && r.unresolvedMail != "" && ownerMails[r.unresolvedMail])
+		out = append(out, sealedParticipant{
+			Owner:  owner,
+			Sealed: r.personID != nil && sealed[*r.personID],
+		})
+	}
+	return out
+}
+
 func (b *ingestBatch) storedParticipants(ctx context.Context, c *sql.Conn,
 	channelID int64) ([]sealedParticipant, error) {
-	rows, err := rowMap(ctx, c,
-		"SELECT p.personne_id, COALESCE(pe.est_titulaire,0) AS titulaire, "+
-			"(p.personne_id IS NULL AND lower(COALESCE(p.mail,'')) IN ("+ownerMailsSQL+")) AS adresse_titulaire "+
-			"FROM ("+channelParticipantsSQL("?")+") p LEFT JOIN personne pe ON pe.id=p.personne_id",
-		channelID, channelID, channelID)
+	rows, err := rowMap(ctx, c, storedParticipantsSQL(), channelID, channelID, channelID)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]sealedParticipant, 0, len(rows))
+	parsed := make([]storedParticipantRow, 0, len(rows))
 	for _, row := range rows {
-		pid := intPtr(row, "personne_id")
-		out = append(out, sealedParticipant{
-			Owner:  rowIntValue(row, "titulaire") != 0 || rowIntValue(row, "adresse_titulaire") != 0,
-			Sealed: pid != nil && b.sealed[*pid],
+		parsed = append(parsed, storedParticipantRow{
+			personID:       intPtr(row, "personne_id"),
+			owner:          rowIntValue(row, "titulaire") != 0,
+			unresolvedMail: rowString(row, "mail"),
 		})
 	}
-	return out, nil
+	needed := unresolvedParticipantMails(parsed)
+	var ownerMails map[string]bool
+	if len(needed) > 0 {
+		ownerMails, err = ownerMailsForUnresolvedOnConn(ctx, c, needed)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return buildStoredParticipants(parsed, b.sealed, ownerMails), nil
 }

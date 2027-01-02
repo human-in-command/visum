@@ -56,6 +56,8 @@ func (d *DB) emptyIngestBatch(collection core.Collection, opts IngestOptions, no
 		initialSections:    resolveInitialSections(collection, opts.InitialSections),
 		origins:            map[int64]channelOrigin{},
 		followChannels:     map[int64]followChannelMeta{},
+		knownCache:         map[int64]bool{},
+		identCache:         map[string]*int64{},
 		authors:            map[string]int64{},
 		created:            map[int64]bool{},
 		groups:             map[int64][]int64{},

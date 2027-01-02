@@ -236,11 +236,11 @@ func (b *ingestBatch) resolveIncomingFollow(ctx context.Context, c *sql.Conn, m 
 	}
 	known := false
 	if pid != nil && !created {
-		knownSet, err := b.knownPersons(ctx, c)
-		if err != nil {
-			return core.FollowResolution{}, err
+		var kerr error
+		known, kerr = b.isPersonKnown(ctx, c, *pid)
+		if kerr != nil {
+			return core.FollowResolution{}, kerr
 		}
-		known = knownSet[*pid]
 	}
 	accountID := b.accountID
 	if accountID == nil {
@@ -353,6 +353,9 @@ func (b *ingestBatch) insertMessageRecords(ctx context.Context, c *sql.Conn, m c
 	}
 	createUnknown := fromOwner && channelType == core.ChannelMail
 	if err := b.ingestMailAddresses(ctx, c, mid, m.MailFacts, createUnknown, channelID); err != nil {
+		return 0, err
+	}
+	if err := b.updateKnownCacheAfterInsert(ctx, c, channelID, channelType, pid, fromOwner, sender, m.ReceivedAt); err != nil {
 		return 0, err
 	}
 	return mid, nil
@@ -543,7 +546,7 @@ func (b *ingestBatch) followFactsOfIncoming(ctx context.Context, c *sql.Conn, f 
 	if err != nil {
 		return core.FollowStoredFacts{}, err
 	}
-	if reader.known, err = b.knownPersons(ctx, c); err != nil {
+	if reader.known, err = b.knownMapForAuthor(ctx, c, f.AuthorPersonID, created); err != nil {
 		return core.FollowStoredFacts{}, err
 	}
 	facts, err := reader.message(ctx, c, f, m)

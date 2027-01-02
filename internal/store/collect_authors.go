@@ -52,6 +52,52 @@ func personByIdentityOnConn(ctx context.Context, c *sql.Conn, kind, value string
 	return intPtr(row, "personne_id"), nil
 }
 
+func asciiLower(s string) string {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 'A' && s[i] <= 'Z' {
+			buf := []byte(s)
+			for ; i < len(buf); i++ {
+				if buf[i] >= 'A' && buf[i] <= 'Z' {
+					buf[i] += 'a' - 'A'
+				}
+			}
+			return string(buf)
+		}
+	}
+	return s
+}
+
+func identityCacheKey(kind, value string) string {
+	return kind + "\x00" + asciiLower(value)
+}
+
+func cloneInt64Ptr(p *int64) *int64 {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
+}
+
+func (b *ingestBatch) personByIdentity(ctx context.Context, c *sql.Conn, kind, value string) (*int64, error) {
+	if value == "" {
+		return nil, nil
+	}
+	key := identityCacheKey(kind, value)
+	if cached, ok := b.identCache[key]; ok {
+		return cloneInt64Ptr(cached), nil
+	}
+	pid, err := personByIdentityOnConn(ctx, c, kind, value)
+	if err != nil {
+		return nil, err
+	}
+	if b.identCache == nil {
+		b.identCache = map[string]*int64{}
+	}
+	b.identCache[key] = cloneInt64Ptr(pid)
+	return pid, nil
+}
+
 func personNatureOnConn(ctx context.Context, c *sql.Conn, pid int64) (string, error) {
 	row, err := oneRow(ctx, c, "SELECT nature FROM personne WHERE id=?", pid)
 	if err != nil {
@@ -104,6 +150,7 @@ func (b *ingestBatch) linkIdentities(ctx context.Context, c *sql.Conn, pid int64
 		if _, _, err := b.db.versionOnConn(ctx, c, "identite", key, nil, b.now, "code", 0); err != nil {
 			return err
 		}
+		delete(b.identCache, identityCacheKey(ident.Type, ident.Value))
 	}
 	return nil
 }
@@ -224,7 +271,7 @@ func (b *ingestBatch) attachAuthor(ctx context.Context, c *sql.Conn,
 	}
 	resolved := make([]core.ResolvedIdentifier, len(idents))
 	for i, ident := range idents {
-		pid, err := personByIdentityOnConn(ctx, c, ident.Type, ident.Value)
+		pid, err := b.personByIdentity(ctx, c, ident.Type, ident.Value)
 		if err != nil {
 			return nil, false, "", err
 		}
@@ -284,17 +331,102 @@ func (b *ingestBatch) personGroups(ctx context.Context, c *sql.Conn, pid *int64)
 	return groups, nil
 }
 
-func (b *ingestBatch) knownPersons(ctx context.Context, c *sql.Conn) (map[int64]bool, error) {
-	if b.knownLoaded {
-		return b.known, nil
+func isPersonKnownOnConn(ctx context.Context, c *sql.Conn, pid int64) (bool, error) {
+	known, err := knownPeopleForIDs(ctx, c, []int64{pid})
+	if err != nil {
+		return false, err
 	}
-	known, err := searchIDSet(ctx, c, triageKnownSQL)
+	return known[pid], nil
+}
+
+func (b *ingestBatch) isPersonKnown(ctx context.Context, c *sql.Conn, pid int64) (bool, error) {
+	if known, ok := b.knownCache[pid]; ok {
+		return known, nil
+	}
+	known, err := isPersonKnownOnConn(ctx, c, pid)
+	if err != nil {
+		return false, err
+	}
+	if b.knownCache == nil {
+		b.knownCache = map[int64]bool{}
+	}
+	b.knownCache[pid] = known
+	return known, nil
+}
+
+func (b *ingestBatch) knownMapForAuthor(ctx context.Context, c *sql.Conn,
+	pid *int64, created bool) (map[int64]bool, error) {
+	if pid == nil || created {
+		return map[int64]bool{}, nil
+	}
+	known, err := b.isPersonKnown(ctx, c, *pid)
 	if err != nil {
 		return nil, err
 	}
-	b.known = known
-	b.knownLoaded = true
-	return b.known, nil
+	return knownMapFor(*pid, known), nil
+}
+
+func knownMapFor(pid int64, known bool) map[int64]bool {
+	if !known {
+		return map[int64]bool{}
+	}
+	return map[int64]bool{pid: true}
+}
+
+func isTriageReply(fromOwner bool, sender string) bool {
+	switch sender {
+	case core.SenderOwner, core.SenderAgent, core.SenderPresumedAgent:
+		return true
+	case "":
+		return fromOwner
+	default:
+		return false
+	}
+}
+
+func dropUnknownKnownEntries(cache map[int64]bool) {
+	for id, known := range cache {
+		if !known {
+			delete(cache, id)
+		}
+	}
+}
+
+func channelHasOwnerReplyForMessageOnConn(ctx context.Context, c *sql.Conn,
+	channelID int64, channelType, receivedAt string) (bool, error) {
+	if channelType == core.ChannelTypeChat1a1 {
+		row, err := oneRow(ctx, c,
+			"SELECT 1 AS hit FROM message r WHERE r.canal_id=? AND "+triageReplyUnindexed+" LIMIT 1",
+			channelID)
+		return row != nil, err
+	}
+	row, err := oneRow(ctx, c,
+		"SELECT 1 AS hit FROM message r WHERE r.canal_id=? AND r.recu_le>? AND "+triageReplyUnindexed+" LIMIT 1",
+		channelID, receivedAt)
+	return row != nil, err
+}
+
+func (b *ingestBatch) updateKnownCacheAfterInsert(ctx context.Context, c *sql.Conn,
+	channelID int64, channelType string, pid *int64, fromOwner bool, sender, receivedAt string) error {
+	if isTriageReply(fromOwner, sender) {
+		dropUnknownKnownEntries(b.knownCache)
+		return nil
+	}
+	if pid == nil {
+		return nil
+	}
+	known, cached := b.knownCache[*pid]
+	if !cached || known {
+		return nil
+	}
+	replied, err := channelHasOwnerReplyForMessageOnConn(ctx, c, channelID, channelType, receivedAt)
+	if err != nil {
+		return err
+	}
+	if replied {
+		b.knownCache[*pid] = true
+	}
+	return nil
 }
 
 func (b *ingestBatch) autoMandateCoverage(ctx context.Context, c *sql.Conn, channelID int64,
