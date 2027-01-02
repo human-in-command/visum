@@ -257,15 +257,33 @@ func briefOpenWithThem(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, at
 			present[*attendee.PersonID] = true
 		}
 	}
-	spaceRows, err := rowMap(ctx, c, "SELECT id, espace_id FROM canal")
+	eligible, channelIDs := briefOpenEligiblePairs(present, pairs)
+	if len(channelIDs) == 0 {
+		return map[int64][]int64{}, nil
+	}
+	channelSpaces, err := queryIntNullIntMap(ctx, c, channelIDs,
+		"SELECT id, espace_id FROM canal WHERE id IN (", ")")
 	if err != nil {
 		return nil, err
 	}
-	channelSpaces := map[int64]*int64{}
-	for _, row := range spaceRows {
-		channelSpaces[mustInt(row, "id")] = intPtr(row, "espace_id")
-	}
 	ouverts := map[int64][]int64{}
+	for _, pair := range eligible {
+		space := channelSpaces[*pair.Message.ChannelID]
+		if (space == nil) != (ev.SpaceID == nil) || space != nil && ev.SpaceID != nil && *space != *ev.SpaceID {
+			continue
+		}
+		ouverts[*pair.Message.AuthorPersonID] = append(ouverts[*pair.Message.AuthorPersonID], pair.Message.ID)
+	}
+	return ouverts, nil
+}
+
+func briefOpenEligiblePairs(present map[int64]bool, pairs []TriagePair) ([]TriagePair, []int64) {
+	if len(present) == 0 {
+		return nil, nil
+	}
+	eligible := make([]TriagePair, 0)
+	channelIDs := make([]int64, 0)
+	seen := map[int64]bool{}
 	for _, pair := range pairs {
 		author := pair.Message.AuthorPersonID
 		if author == nil || !present[*author] || pair.Message.ChannelID == nil {
@@ -276,13 +294,14 @@ func briefOpenWithThem(ctx context.Context, c *sql.Conn, ev core.AgendaEvent, at
 		default:
 			continue
 		}
-		space := channelSpaces[*pair.Message.ChannelID]
-		if (space == nil) != (ev.SpaceID == nil) || space != nil && ev.SpaceID != nil && *space != *ev.SpaceID {
-			continue
+		eligible = append(eligible, pair)
+		cid := *pair.Message.ChannelID
+		if !seen[cid] {
+			seen[cid] = true
+			channelIDs = append(channelIDs, cid)
 		}
-		ouverts[*author] = append(ouverts[*author], pair.Message.ID)
 	}
-	return ouverts, nil
+	return eligible, channelIDs
 }
 
 func briefMore(tr *core.Translator, n int) *string {
@@ -460,28 +479,75 @@ func briefPointLineOf(ctx context.Context, c *sql.Conn, entry ToHandleConversati
 		id := mustInt(propRow, "id")
 		line.Proposal = &id
 	}
-	for _, id := range entry.IDs {
-		historyRow, err := oneRow(ctx, c, "SELECT apres FROM historique WHERE table_nom='message' AND ligne_id=? AND champ='suite' ORDER BY id DESC LIMIT 1", id)
-		if err != nil {
-			return line, err
-		}
-		if historyRow == nil {
-			continue
-		}
-		journalRow, err := oneRow(ctx, c, "SELECT titre FROM journal WHERE id=? AND "+unsealedJournalCondition("journal"), rowString(historyRow, "apres"))
-		if err != nil {
-			return line, err
-		}
-		if journalRow != nil {
-			line.ToDo = textPtr(journalRow, "titre")
-		}
+	todo, err := briefPointToDoOnConn(ctx, c, entry.IDs)
+	if err != nil {
+		return line, err
 	}
+	line.ToDo = todo
 	ticket, err := briefPointLineOfTicket(ctx, c, entry.IDs)
 	if err != nil {
 		return line, err
 	}
 	line.Ticket = ticket
 	return line, nil
+}
+
+func briefPointToDoOnConn(ctx context.Context, c *sql.Conn, ids []int64) (*string, error) {
+	latest := map[int64]string{}
+	err := queryIntChunks(ctx, c, uniqueInt64s(ids),
+		"SELECT ligne_id, apres FROM historique WHERE table_nom='message' AND champ='suite' AND ligne_id IN (",
+		") ORDER BY id DESC",
+		func(rows *sql.Rows) error {
+			var lineID int64
+			var after sql.NullString
+			if err := rows.Scan(&lineID, &after); err != nil {
+				return err
+			}
+			if _, seen := latest[lineID]; !seen {
+				latest[lineID] = after.String
+			}
+			return nil
+		})
+	if err != nil {
+		return nil, err
+	}
+	journalIDs := briefFollowJournalIDs(ids, latest)
+	if len(journalIDs) == 0 {
+		return nil, nil
+	}
+	titles, err := queryIntNullTextPtrMap(ctx, c, journalIDs,
+		"SELECT id, titre FROM journal WHERE id IN (", ") AND "+unsealedJournalCondition("journal"))
+	if err != nil {
+		return nil, err
+	}
+	return briefSelectPointToDo(ids, latest, titles), nil
+}
+
+func briefFollowJournalIDs(ids []int64, latest map[int64]string) []int64 {
+	seen := map[int64]bool{}
+	out := make([]int64, 0)
+	for _, id := range ids {
+		jid, ok := followJournalID(latest[id])
+		if ok && !seen[jid] {
+			seen[jid] = true
+			out = append(out, jid)
+		}
+	}
+	return out
+}
+
+func briefSelectPointToDo(ids []int64, latest map[int64]string, titles map[int64]*string) *string {
+	var todo *string
+	for _, id := range ids {
+		jid, ok := followJournalID(latest[id])
+		if !ok {
+			continue
+		}
+		if title, found := titles[jid]; found {
+			todo = title
+		}
+	}
+	return todo
 }
 
 func briefMessageBefore(ownerAt string, ownerID int64, lastAt string, lastID int64) bool {

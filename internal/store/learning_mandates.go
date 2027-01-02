@@ -214,31 +214,39 @@ func learningCandidateRowsSQL() string {
 		unsealedCandidateGroupCondition("v_candidats")
 }
 
-func learningNamesOnConn(ctx context.Context, c *sql.Conn) (channels map[int64]map[string]any,
-	personNames, topicLabels map[int64]string, err error) {
-	channelRows, err := rowMap(ctx, c, "SELECT id, titre, type FROM canal")
+type learningChannelInfo struct {
+	title       *string
+	channelType string
+}
+
+func learningNamesOnConn(ctx context.Context, c *sql.Conn, channelIDs, personIDs, topicIDs []int64) (
+	channels map[int64]learningChannelInfo, personNames, topicLabels map[int64]string, err error) {
+	channels = make(map[int64]learningChannelInfo, len(channelIDs))
+	if err = queryIntChunks(ctx, c, channelIDs,
+		"SELECT id, titre, type FROM canal WHERE id IN (", ")",
+		func(rows *sql.Rows) error {
+			var id int64
+			var title, ctype sql.NullString
+			if scanErr := rows.Scan(&id, &title, &ctype); scanErr != nil {
+				return scanErr
+			}
+			info := learningChannelInfo{channelType: ctype.String}
+			if title.Valid {
+				v := title.String
+				info.title = &v
+			}
+			channels[id] = info
+			return nil
+		}); err != nil {
+		return nil, nil, nil, err
+	}
+	personNames, err = queryIntTextMap(ctx, c, personIDs, "SELECT id, nom FROM personne WHERE id IN (", ")")
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	channels = map[int64]map[string]any{}
-	for _, row := range channelRows {
-		channels[mustInt(row, "id")] = row
-	}
-	personRows, err := rowMap(ctx, c, "SELECT id, nom FROM personne")
+	topicLabels, err = queryIntTextMap(ctx, c, topicIDs, "SELECT id, libelle FROM sujet WHERE id IN (", ")")
 	if err != nil {
 		return nil, nil, nil, err
-	}
-	personNames = map[int64]string{}
-	for _, row := range personRows {
-		personNames[mustInt(row, "id")] = rowString(row, "nom")
-	}
-	topicRows, err := rowMap(ctx, c, "SELECT id, libelle FROM sujet")
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	topicLabels = map[int64]string{}
-	for _, row := range topicRows {
-		topicLabels[mustInt(row, "id")] = rowString(row, "libelle")
 	}
 	return channels, personNames, topicLabels, nil
 }
@@ -257,20 +265,22 @@ func learningProposedTriplesOnConn(ctx context.Context, c *sql.Conn) (map[string
 	return proposed, nil
 }
 
-func learningGroupsOnConn(ctx context.Context, c *sql.Conn) (map[int64]map[int64]bool, error) {
-	groupRows, err := rowMap(ctx, c, "SELECT personne_id, groupe_id FROM groupe_membre WHERE valide_au IS NULL")
-	if err != nil {
-		return nil, err
-	}
-	groupsByPerson := map[int64]map[int64]bool{}
-	for _, row := range groupRows {
-		pid, gid := mustInt(row, "personne_id"), mustInt(row, "groupe_id")
-		if groupsByPerson[pid] == nil {
-			groupsByPerson[pid] = map[int64]bool{}
-		}
-		groupsByPerson[pid][gid] = true
-	}
-	return groupsByPerson, nil
+func learningGroupsOnConn(ctx context.Context, c *sql.Conn, personIDs []int64) (map[int64]map[int64]bool, error) {
+	groupsByPerson := make(map[int64]map[int64]bool, len(personIDs))
+	err := queryIntChunks(ctx, c, personIDs,
+		"SELECT personne_id, groupe_id FROM groupe_membre WHERE valide_au IS NULL AND personne_id IN (", ")",
+		func(rows *sql.Rows) error {
+			var pid, gid int64
+			if scanErr := rows.Scan(&pid, &gid); scanErr != nil {
+				return scanErr
+			}
+			if groupsByPerson[pid] == nil {
+				groupsByPerson[pid] = map[int64]bool{}
+			}
+			groupsByPerson[pid][gid] = true
+			return nil
+		})
+	return groupsByPerson, err
 }
 
 func (d *DB) learningMatrixOnConn(ctx context.Context, c *sql.Conn, nowISO string) ([]learningMatrixRow, error) {
@@ -297,7 +307,10 @@ func (d *DB) learningMandateCandidatesOnConn(ctx context.Context, c *sql.Conn, n
 	if err != nil {
 		return nil, err
 	}
-	channels, personNames, topicLabels, err := learningNamesOnConn(ctx, c)
+	channelIDs := distinctRowIntIDs(candidateRows, "canal_id")
+	personIDs := distinctRowIntIDs(candidateRows, "personne_id")
+	topicIDs := distinctRowIntIDs(candidateRows, "sujet_id")
+	channels, personNames, topicLabels, err := learningNamesOnConn(ctx, c, channelIDs, personIDs, topicIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -305,7 +318,7 @@ func (d *DB) learningMandateCandidatesOnConn(ctx context.Context, c *sql.Conn, n
 	if err != nil {
 		return nil, err
 	}
-	groupsByPerson, err := learningGroupsOnConn(ctx, c)
+	groupsByPerson, err := learningGroupsOnConn(ctx, c, personIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -318,8 +331,11 @@ func (d *DB) learningMandateCandidatesOnConn(ctx context.Context, c *sql.Conn, n
 		var channelTitle *string
 		if channelID != nil {
 			if channel, ok := channels[*channelID]; ok {
-				channelType = rowString(channel, "type")
-				channelTitle = textPtr(channel, "titre")
+				channelType = channel.channelType
+				if channel.title != nil {
+					t := *channel.title
+					channelTitle = &t
+				}
 			}
 		}
 		groups := map[int64]bool{}

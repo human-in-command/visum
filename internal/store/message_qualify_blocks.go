@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
 	"time"
 
@@ -109,26 +110,184 @@ func (d *DB) qualifyRules(ctx context.Context, in QualifyBlocksInput, moments []
 	return lines, general, trace, err
 }
 
+const lookupChunkSize = 500
+
+type wakeupChannelInfo struct {
+	channelType string
+	accountID   *int64
+	spaceID     *int64
+}
+
+func wakeupChannelInfoOf(ctype sql.NullString, accID, spaceID sql.NullInt64) wakeupChannelInfo {
+	info := wakeupChannelInfo{channelType: ctype.String}
+	if accID.Valid {
+		v := accID.Int64
+		info.accountID = &v
+	}
+	if spaceID.Valid {
+		v := spaceID.Int64
+		info.spaceID = &v
+	}
+	return info
+}
+
+func distinctRowIntIDs(rows []map[string]any, key string) []int64 {
+	if len(rows) == 0 {
+		return nil
+	}
+	seen := make(map[int64]bool, len(rows))
+	ids := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		id := intPtr(row, key)
+		if id == nil || seen[*id] {
+			continue
+		}
+		seen[*id] = true
+		ids = append(ids, *id)
+	}
+	return ids
+}
+
+func queryIntChunks(ctx context.Context, c *sql.Conn, ids []int64, prefix, suffix string,
+	scan func(*sql.Rows) error) error {
+	for _, chunk := range core.ChunkSlice(ids, lookupChunkSize) {
+		if err := queryIntChunk(ctx, c, chunk, prefix, suffix, scan); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func queryIntChunk(ctx context.Context, c *sql.Conn, chunk []int64, prefix, suffix string,
+	scan func(*sql.Rows) error) (err error) {
+	rows, err := c.QueryContext(ctx, prefix+placeHolders(len(chunk))+suffix, intArgs(chunk)...)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	for rows.Next() {
+		if scanErr := scan(rows); scanErr != nil {
+			return scanErr
+		}
+	}
+	return rows.Err()
+}
+
+func queryIntNullIntMap(ctx context.Context, c *sql.Conn, ids []int64, prefix, suffix string) (map[int64]*int64, error) {
+	out := make(map[int64]*int64, len(ids))
+	err := queryIntChunks(ctx, c, ids, prefix, suffix, func(rows *sql.Rows) error {
+		var id int64
+		var value sql.NullInt64
+		if err := rows.Scan(&id, &value); err != nil {
+			return err
+		}
+		if value.Valid {
+			v := value.Int64
+			out[id] = &v
+		}
+		return nil
+	})
+	return out, err
+}
+
+func queryIntTextMap(ctx context.Context, c *sql.Conn, ids []int64, prefix, suffix string) (map[int64]string, error) {
+	out := make(map[int64]string, len(ids))
+	err := queryIntChunks(ctx, c, ids, prefix, suffix, func(rows *sql.Rows) error {
+		var id int64
+		var value sql.NullString
+		if err := rows.Scan(&id, &value); err != nil {
+			return err
+		}
+		out[id] = value.String
+		return nil
+	})
+	return out, err
+}
+
+func queryIntNullTextPtrMap(ctx context.Context, c *sql.Conn, ids []int64, prefix, suffix string) (map[int64]*string, error) {
+	out := make(map[int64]*string, len(ids))
+	err := queryIntChunks(ctx, c, ids, prefix, suffix, func(rows *sql.Rows) error {
+		var id int64
+		var value sql.NullString
+		if err := rows.Scan(&id, &value); err != nil {
+			return err
+		}
+		if value.Valid {
+			v := value.String
+			out[id] = &v
+		} else {
+			out[id] = nil
+		}
+		return nil
+	})
+	return out, err
+}
+
+func wakeupChannelByIDOnConn(ctx context.Context, c *sql.Conn, channelID int64) (map[int64]wakeupChannelInfo, error) {
+	channels := map[int64]wakeupChannelInfo{}
+	var id int64
+	var ctype sql.NullString
+	var accID, spaceID sql.NullInt64
+	err := c.QueryRowContext(ctx, "SELECT id, type, compte_id, espace_id FROM canal WHERE id=?", channelID).
+		Scan(&id, &ctype, &accID, &spaceID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return channels, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	channels[id] = wakeupChannelInfoOf(ctype, accID, spaceID)
+	return channels, nil
+}
+
+func activePersonGroupsOnConn(ctx context.Context, c *sql.Conn, personIDs []int64) (map[int64][]int64, error) {
+	groups := make(map[int64][]int64, len(personIDs))
+	err := queryIntChunks(ctx, c, personIDs,
+		"SELECT DISTINCT personne_id, groupe_id FROM groupe_membre WHERE valide_au IS NULL AND personne_id IN (",
+		") ORDER BY personne_id, groupe_id",
+		func(rows *sql.Rows) error {
+			var personID, groupID int64
+			if err := rows.Scan(&personID, &groupID); err != nil {
+				return err
+			}
+			groups[personID] = append(groups[personID], groupID)
+			return nil
+		})
+	return groups, err
+}
+
 func qualifyRuleTargets(ctx context.Context, c *sql.Conn, m QualifyMessage) (core.RuleTargetSet, error) {
 	row, channels, err := qualifySituation(ctx, c, m.ID)
 	if err != nil {
 		return core.RuleTargetSet{}, err
 	}
-	return wakeupRuleContextOnConn(ctx, c, row, channels)
+	var authorIDs []int64
+	if authorID := intPtr(row, "auteur_personne_id"); authorID != nil {
+		authorIDs = []int64{*authorID}
+	}
+	groupsByPerson, err := activePersonGroupsOnConn(ctx, c, authorIDs)
+	if err != nil {
+		return core.RuleTargetSet{}, err
+	}
+	return wakeupRuleContext(row, channels, groupsByPerson), nil
 }
 
-func qualifySituation(ctx context.Context, c *sql.Conn, id int64) (map[string]any, map[int64]map[string]any, error) {
+func qualifySituation(ctx context.Context, c *sql.Conn, id int64) (map[string]any, map[int64]wakeupChannelInfo, error) {
 	row, err := oneRow(ctx, c, readableMessageByIDSQL(), id)
 	if err != nil || row == nil {
 		return nil, nil, err
 	}
-	channelRows, err := rowMap(ctx, c, "SELECT * FROM canal")
+	channelID := intPtr(row, "canal_id")
+	if channelID == nil {
+		return row, map[int64]wakeupChannelInfo{}, nil
+	}
+	channels, err := wakeupChannelByIDOnConn(ctx, c, *channelID)
 	if err != nil {
 		return nil, nil, err
-	}
-	channels := make(map[int64]map[string]any, len(channelRows))
-	for _, ch := range channelRows {
-		channels[mustInt(ch, "id")] = ch
 	}
 	return row, channels, nil
 }

@@ -291,16 +291,13 @@ func (d *DB) wakeupClosingRules(ctx context.Context, wakeupID int64, nowISO stri
 			return err
 		}
 		stored := storedRulesOf(loaded)
-		channels, situations, err := wakeupSituationsOnConn(ctx, c, wakeupID)
+		channels, groupsByPerson, situations, err := wakeupSituationsOnConn(ctx, c, wakeupID)
 		if err != nil {
 			return err
 		}
 		seen := map[int64]bool{}
 		for _, m := range situations {
-			ctxSet, err := wakeupRuleContextOnConn(ctx, c, m, channels)
-			if err != nil {
-				return err
-			}
+			ctxSet := wakeupRuleContext(m, channels, groupsByPerson)
 			shown, _ := core.RulesToShow(stored, []string{"closing"}, ctxSet, nowISO, core.ToKnowMaxGeneral)
 			for _, pair := range shown {
 				if seen[pair.Rule.ID] {
@@ -316,36 +313,47 @@ func (d *DB) wakeupClosingRules(ctx context.Context, wakeupID int64, nowISO stri
 	return rules, trace, err
 }
 
-func wakeupSituationsOnConn(ctx context.Context, c *sql.Conn, wakeupID int64) (map[int64]map[string]any, []map[string]any, error) {
-	channelRows, err := rowMap(ctx, c, "SELECT * FROM canal")
-	if err != nil {
-		return nil, nil, err
-	}
-	channels := make(map[int64]map[string]any, len(channelRows))
-	for _, ch := range channelRows {
-		channels[mustInt(ch, "id")] = ch
-	}
+func wakeupSituationsOnConn(ctx context.Context, c *sql.Conn, wakeupID int64) (
+	map[int64]wakeupChannelInfo, map[int64][]int64, []map[string]any, error) {
 	situations, err := rowMap(ctx, c,
 		"SELECT m.* FROM reveil_message rm JOIN message m ON m.id=rm.message_id WHERE rm.reveil_id=? AND "+unsealedMessageCondition("m"), wakeupID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return channels, situations, nil
+	channels, err := wakeupChannelsByIDOnConn(ctx, c, distinctRowIntIDs(situations, "canal_id"))
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	groupsByPerson, err := activePersonGroupsOnConn(ctx, c, distinctRowIntIDs(situations, "auteur_personne_id"))
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return channels, groupsByPerson, situations, nil
 }
 
-func wakeupRuleContextOnConn(ctx context.Context, c *sql.Conn, m map[string]any, channels map[int64]map[string]any) (core.RuleTargetSet, error) {
+func wakeupChannelsByIDOnConn(ctx context.Context, c *sql.Conn, ids []int64) (map[int64]wakeupChannelInfo, error) {
+	channels := make(map[int64]wakeupChannelInfo, len(ids))
+	err := queryIntChunks(ctx, c, ids,
+		"SELECT id, type, compte_id, espace_id FROM canal WHERE id IN (", ")",
+		func(rows *sql.Rows) error {
+			var id int64
+			var ctype sql.NullString
+			var accID, spaceID sql.NullInt64
+			if err := rows.Scan(&id, &ctype, &accID, &spaceID); err != nil {
+				return err
+			}
+			channels[id] = wakeupChannelInfoOf(ctype, accID, spaceID)
+			return nil
+		})
+	return channels, err
+}
+
+func wakeupRuleContext(m map[string]any, channels map[int64]wakeupChannelInfo, groupsByPerson map[int64][]int64) core.RuleTargetSet {
 	var set core.RuleTargetSet
 	if authorID := intPtr(m, "auteur_personne_id"); authorID != nil {
 		set.Person = []int64{*authorID}
-		groupRows, err := rowMap(ctx, c,
-			"SELECT DISTINCT groupe_id FROM groupe_membre WHERE valide_au IS NULL AND personne_id=?", *authorID)
-		if err != nil {
-			return set, err
-		}
-		for _, g := range groupRows {
-			if gid, ok := mapInt(g, "groupe_id"); ok {
-				set.Group = append(set.Group, gid)
-			}
+		if groups := groupsByPerson[*authorID]; len(groups) > 0 {
+			set.Group = groups
 		}
 	}
 	if topicID := intPtr(m, "sujet_id"); topicID != nil {
@@ -356,20 +364,20 @@ func wakeupRuleContextOnConn(ctx context.Context, c *sql.Conn, m map[string]any,
 	}
 	set.Message = []int64{mustInt(m, "id")}
 	if channelID := intPtr(m, "canal_id"); channelID != nil {
-		if ch := channels[*channelID]; ch != nil {
+		if ch, ok := channels[*channelID]; ok {
 			set.Discussion = []int64{*channelID}
-			if ctype := rowString(ch, "type"); ctype != "" {
-				set.ConversationType = []string{ctype}
+			if ch.channelType != "" {
+				set.ConversationType = []string{ch.channelType}
 			}
-			if accID := intPtr(ch, "compte_id"); accID != nil {
-				set.Account = []int64{*accID}
+			if ch.accountID != nil {
+				set.Account = []int64{*ch.accountID}
 			}
-			if spaceID := intPtr(ch, "espace_id"); spaceID != nil {
-				set.Space = []int64{*spaceID}
+			if ch.spaceID != nil {
+				set.Space = []int64{*ch.spaceID}
 			}
 		}
 	}
-	return set, nil
+	return set
 }
 
 func (d *DB) wakeupWhatIsLeft(ctx context.Context, wakeupID int64, tr *core.Translator) (string, error) {
