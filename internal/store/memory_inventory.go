@@ -7,6 +7,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -80,14 +81,12 @@ func readInventoryActivity(ctx context.Context, c *sql.Conn, facts *core.Invento
 	if facts.Messages, err = readInventoryMessages(ctx, c); err != nil {
 		return err
 	}
-	facts.MailRecipients, err = idListMap(ctx, c,
-		"SELECT message_id, personne_id FROM message_destinataire WHERE personne_id IS NOT NULL AND "+addressedRoles,
-		"message_id", "personne_id")
+	facts.MailRecipients, err = idListMap(ctx, c, inventoryMailRecipientsSQL())
 	if err != nil {
 		return err
 	}
 	facts.ChannelMembers, err = idListMap(ctx, c,
-		"SELECT canal_id, personne_id FROM canal_membre WHERE personne_id IS NOT NULL AND parti_le IS NULL", "canal_id", "personne_id")
+		"SELECT canal_id, personne_id FROM canal_membre WHERE personne_id IS NOT NULL AND parti_le IS NULL")
 	if err != nil {
 		return err
 	}
@@ -103,29 +102,63 @@ func readInventoryActivity(ctx context.Context, c *sql.Conn, facts *core.Invento
 	return nil
 }
 
-func readInventoryMessages(ctx context.Context, c *sql.Conn) ([]core.InventoryMessage, error) {
-	rows, err := rowMap(ctx, c, `SELECT m.id, m.canal_id, c.type AS canal_type, m.auteur_personne_id,
+func inventoryMailRecipientsSQL() string {
+	return `
+		WITH sent(id, canal_id) AS MATERIALIZED (
+			SELECT m.id, m.canal_id FROM message m
+			WHERE m.de_titulaire=1 AND (m.emetteur IS NULL OR +m.emetteur='titulaire')
+			UNION ALL
+			SELECT m.id, m.canal_id FROM message m
+			WHERE m.emetteur='titulaire' AND COALESCE(m.de_titulaire,0)<>1
+		)
+		SELECT md.message_id, md.personne_id
+		FROM sent
+		CROSS JOIN canal c ON c.id=sent.canal_id
+		CROSS JOIN message_destinataire md ON md.message_id=sent.id
+		WHERE c.type='conversation_mail' AND md.personne_id IS NOT NULL AND md.` + addressedRoles
+}
+
+func inventoryMessagesSQL() string {
+	return `SELECT m.id, m.canal_id, c.type AS canal_type, m.auteur_personne_id,
 		m.emetteur, m.de_titulaire, m.recu_le, m.sujet_id, m.dossier_id
-		FROM message m JOIN canal c ON c.id=m.canal_id
-		WHERE c.type IN ('conversation_mail','chat_1a1','chat_groupe','canal_equipe') AND `+unsealedMessageCondition("m"))
+		FROM message m CROSS JOIN canal c ON c.id=m.canal_id
+		WHERE c.type IN ('conversation_mail','chat_1a1','chat_groupe','canal_equipe')
+		  AND COALESCE(m.emetteur,'') NOT IN ('assistant','assistant_presume') AND ` + unsealedMessageCondition("m")
+}
+
+func readInventoryMessages(ctx context.Context, c *sql.Conn) (messages []core.InventoryMessage, err error) {
+	rows, err := c.QueryContext(ctx, inventoryMessagesSQL())
 	if err != nil {
 		return nil, err
 	}
-	messages := make([]core.InventoryMessage, 0, len(rows))
-	for _, row := range rows {
-		author, _ := mapInt(row, "auteur_personne_id")
-		msg := core.InventoryMessage{
-			ID: mustInt(row, "id"), ChannelID: mustInt(row, "canal_id"), ChannelType: rowString(row, "canal_type"),
-			AuthorPersonID: author,
-			FromOwner:      mustInt(row, "de_titulaire") != 0,
-			ReceivedAt:     rowString(row, "recu_le"),
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
 		}
-		msg.Sender, msg.SenderKnown = mapText(row, "emetteur")
-		msg.TopicID, msg.TopicKnown = mapInt(row, "sujet_id")
-		msg.CaseID, msg.CaseKnown = mapInt(row, "dossier_id")
-		messages = append(messages, msg)
+	}()
+	messages = []core.InventoryMessage{}
+	for rows.Next() {
+		var (
+			id, channelID       int64
+			channelType         sql.NullString
+			author, deTitulaire sql.NullInt64
+			sender, receivedAt  sql.NullString
+			topicID, caseID     sql.NullInt64
+		)
+		if err := rows.Scan(&id, &channelID, &channelType, &author, &sender, &deTitulaire, &receivedAt, &topicID, &caseID); err != nil {
+			return nil, err
+		}
+		messages = append(messages, core.InventoryMessage{
+			ID: id, ChannelID: channelID, ChannelType: channelType.String,
+			AuthorPersonID: author.Int64,
+			Sender:         sender.String, SenderKnown: sender.Valid,
+			FromOwner:  deTitulaire.Valid && deTitulaire.Int64 != 0,
+			ReceivedAt: receivedAt.String,
+			TopicID:    topicID.Int64, TopicKnown: topicID.Valid,
+			CaseID: caseID.Int64, CaseKnown: caseID.Valid,
+		})
 	}
-	return messages, nil
+	return messages, rows.Err()
 }
 
 func (d *DB) readInventoryKnowledge(ctx context.Context, c *sql.Conn, natureWhere string, facts *core.InventoryFacts) error {
@@ -152,15 +185,15 @@ func (d *DB) readInventoryKnowledge(ctx context.Context, c *sql.Conn, natureWher
 		return err
 	}
 	if facts.PersonTopics, err = multiLabelMap(ctx, c,
-		"SELECT ps.personne_id, s.libelle AS label FROM personne_sujet ps JOIN sujet s ON s.id=ps.sujet_id WHERE ps.valide_au IS NULL AND "+d.reachTopicListed("s"), "personne_id", "label"); err != nil {
+		"SELECT ps.personne_id, s.libelle AS label FROM personne_sujet ps JOIN sujet s ON s.id=ps.sujet_id WHERE ps.valide_au IS NULL AND "+d.reachTopicListed("s")); err != nil {
 		return err
 	}
 	if facts.PersonCases, err = multiLabelMap(ctx, c,
-		"SELECT dp.personne_id, d.titre AS label FROM dossier_personne dp JOIN dossier d ON d.id=dp.dossier_id WHERE "+unsealedCaseCondition("d"), "personne_id", "label"); err != nil {
+		"SELECT dp.personne_id, d.titre AS label FROM dossier_personne dp JOIN dossier d ON d.id=dp.dossier_id WHERE "+unsealedCaseCondition("d")); err != nil {
 		return err
 	}
 	if facts.PersonLinks, err = multiLabelMap(ctx, c,
-		"SELECT objet_id, libelle AS label FROM lien WHERE objet_table='personne' AND libelle IS NOT NULL", "objet_id", "label"); err != nil {
+		"SELECT objet_id, libelle AS label FROM lien WHERE objet_table='personne' AND libelle IS NOT NULL"); err != nil {
 		return err
 	}
 	if facts.Presentations, err = presentationReasons(ctx, c); err != nil {
@@ -174,42 +207,50 @@ func (d *DB) readInventoryKnowledge(ctx context.Context, c *sql.Conn, natureWher
 }
 
 // The order the base answers in is kept on ties by the sort.
-func readInventoryPeople(ctx context.Context, c *sql.Conn, natureWhere string) ([]core.InventoryPerson, error) {
-	rows, err := rowMap(ctx, c, "SELECT * FROM personne WHERE "+natureWhere+" AND est_titulaire=0 AND archive_le IS NULL")
+func readInventoryPeople(ctx context.Context, c *sql.Conn, natureWhere string) (people []core.InventoryPerson, err error) {
+	rows, err := c.QueryContext(ctx, "SELECT id, slug, nom FROM personne WHERE "+natureWhere+" AND est_titulaire=0 AND archive_le IS NULL")
 	if err != nil {
 		return nil, err
 	}
-	people := make([]core.InventoryPerson, 0, len(rows))
-	for _, row := range rows {
-		people = append(people, core.InventoryPerson{ID: mustInt(row, "id"), Slug: rowString(row, "slug"), Name: rowString(row, "nom")})
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	people = []core.InventoryPerson{}
+	for rows.Next() {
+		var id int64
+		var slug, name sql.NullString
+		if err := rows.Scan(&id, &slug, &name); err != nil {
+			return nil, err
+		}
+		people = append(people, core.InventoryPerson{ID: id, Slug: slug.String, Name: name.String})
 	}
-	return people, nil
+	return people, rows.Err()
 }
 
 // The latest trust row wins.
-func readInventoryCards(ctx context.Context, c *sql.Conn, facts *core.InventoryFacts) error {
+func readInventoryCards(ctx context.Context, c *sql.Conn, facts *core.InventoryFacts) (err error) {
 	// that there is a fact, not what it says: a card with one the key is not shown is not called empty
-	faitRows, err := rowMap(ctx, c, "SELECT personne_id FROM main.fait_personne WHERE valide_au IS NULL")
+	rows, err := c.QueryContext(ctx, "SELECT DISTINCT personne_id FROM main.fait_personne WHERE valide_au IS NULL AND personne_id IS NOT NULL")
 	if err != nil {
 		return err
 	}
 	facts.HasFacts = map[int64]bool{}
-	for _, row := range faitRows {
-		if value, ok := mapInt(row, "personne_id"); ok && value != 0 {
-			facts.HasFacts[value] = true
+	for rows.Next() {
+		var pid sql.NullInt64
+		if err := rows.Scan(&pid); err != nil {
+			return errors.Join(err, rows.Close())
+		}
+		if pid.Valid && pid.Int64 != 0 {
+			facts.HasFacts[pid.Int64] = true
 		}
 	}
-	confRows, err := rowMap(ctx, c, "SELECT personne_id, niveau FROM confiance WHERE valide_au IS NULL ORDER BY id")
-	if err != nil {
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return err
 	}
-	facts.Trust = map[int64]string{}
-	for _, row := range confRows {
-		if pid, ok := mapInt(row, "personne_id"); ok {
-			facts.Trust[pid] = rowString(row, "niveau")
-		}
-	}
-	return nil
+	facts.Trust, err = labelMap(ctx, c, "SELECT personne_id, niveau FROM confiance WHERE valide_au IS NULL ORDER BY id")
+	return err
 }
 
 func (d *DB) readInventoryRules(ctx context.Context, c *sql.Conn, facts *core.InventoryFacts) error {

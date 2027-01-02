@@ -4,6 +4,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -126,55 +127,73 @@ func readGroupsOf(ctx context.Context, c *sql.Conn) (map[int64]map[int64]bool, e
 }
 
 // In the order the base answers; a row with either column NULL is skipped.
-func idListMap(ctx context.Context, c *sql.Conn, query, keyCol, valueCol string) (map[int64][]int64, error) {
-	rows, err := rowMap(ctx, c, query)
+func idListMap(ctx context.Context, c *sql.Conn, query string) (out map[int64][]int64, err error) {
+	rows, err := c.QueryContext(ctx, query)
 	if err != nil {
 		return nil, err
 	}
-	out := map[int64][]int64{}
-	for _, row := range rows {
-		if key, ok := mapInt(row, keyCol); ok {
-			if value, ok := mapInt(row, valueCol); ok {
-				out[key] = append(out[key], value)
-			}
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	out = map[int64][]int64{}
+	for rows.Next() {
+		var key, value sql.NullInt64
+		if err := rows.Scan(&key, &value); err != nil {
+			return nil, err
+		}
+		if key.Valid && value.Valid {
+			out[key.Int64] = append(out[key.Int64], value.Int64)
 		}
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
-func labelMap(ctx context.Context, c *sql.Conn, query string) (map[int64]string, error) {
-	rows, err := rowMap(ctx, c, query)
+func labelMap(ctx context.Context, c *sql.Conn, query string) (out map[int64]string, err error) {
+	rows, err := c.QueryContext(ctx, query)
 	if err != nil {
 		return nil, err
 	}
-	out := map[int64]string{}
-	for _, row := range rows {
-		if id, ok := mapInt(row, "id"); ok {
-			out[id] = rowString(row, secondTextKey(row))
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	out = map[int64]string{}
+	for rows.Next() {
+		var id sql.NullInt64
+		var label sql.NullString
+		if err := rows.Scan(&id, &label); err != nil {
+			return nil, err
+		}
+		if id.Valid {
+			out[id.Int64] = label.String
 		}
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
-func secondTextKey(row map[string]any) string {
-	for _, key := range []string{"libelle", "titre"} {
-		if _, ok := row[key]; ok {
-			return key
-		}
-	}
-	return "libelle"
-}
-
-func multiLabelMap(ctx context.Context, c *sql.Conn, query, ownerKey, labelKey string) (map[int64][]string, error) {
-	rows, err := rowMap(ctx, c, query)
+func multiLabelMap(ctx context.Context, c *sql.Conn, query string) (out map[int64][]string, err error) {
+	rows, err := c.QueryContext(ctx, query)
 	if err != nil {
 		return nil, err
 	}
-	out := map[int64][]string{}
-	for _, row := range rows {
-		if pid, ok := mapInt(row, ownerKey); ok {
-			out[pid] = append(out[pid], rowString(row, labelKey))
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	out = map[int64][]string{}
+	for rows.Next() {
+		var pid sql.NullInt64
+		var label sql.NullString
+		if err := rows.Scan(&pid, &label); err != nil {
+			return nil, err
+		}
+		if pid.Valid {
+			out[pid.Int64] = append(out[pid.Int64], label.String)
 		}
 	}
-	return out, nil
+	return out, rows.Err()
 }
