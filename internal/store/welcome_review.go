@@ -15,13 +15,11 @@ const (
 	welcomeReviewIgnorePrefix = "ignore:"
 )
 
-var mailFieldsMissingSQL = "WITH missing(id) AS MATERIALIZED (" +
-	"SELECT m.id FROM message m LEFT JOIN message_mail mm ON mm.message_id=m.id " +
+var mailFieldsMissingSQL = "SELECT COUNT(*) FILTER (WHERE " + unsealedMessageCondition("m") + ") AS n " +
+	"FROM message m LEFT JOIN message_mail mm ON mm.message_id=m.id " +
 	"CROSS JOIN canal c ON c.id=m.canal_id " +
 	"WHERE c.type='conversation_mail' AND m.ref_message IS NOT NULL " +
-	"AND (mm.message_id IS NULL OR (mm.parser_version<? AND mm.reread_state IS NULL))" +
-	") SELECT COUNT(*) AS n FROM missing CROSS JOIN message m ON m.id=missing.id WHERE " +
-	unsealedMessageCondition("m")
+	"AND (mm.message_id IS NULL OR (mm.parser_version<? AND mm.reread_state IS NULL))"
 
 func (d *DB) welcomeReview(ctx context.Context, opts WelcomeOptions, result *WelcomeResult) error {
 	if opts.Short || d.reach != nil {

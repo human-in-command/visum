@@ -22,8 +22,11 @@ func sealedTableStatements() []string {
 	fill := "INSERT OR IGNORE INTO temp." + reachSealedMemberTable + " (canal_id, le) SELECT x.canal_id, s.le"
 	received := "main.message_destinataire d ON %s CROSS JOIN main.message x ON x.id=d.message_id"
 	// a conversation not created yet names its people in its reference
-	pseudo := "INSERT OR IGNORE INTO temp." + reachSealedMemberTable + " (canal_id, le) SELECT c.id, s.le" + cards +
-		"main.canal c ON c.ref_externe='" + core.NewChatRefPrefix + "'||s.id OR (c.ref_externe LIKE '" +
+	pseudo := "WITH pc AS MATERIALIZED (SELECT c.id, c.ref_externe FROM (SELECT 1 FROM temp." + reachSealedTable +
+		" LIMIT 1) g CROSS JOIN main.canal c WHERE c.ref_externe LIKE '" +
+		core.NewChatRefPrefix + "%' OR c.ref_externe LIKE '" + core.NewGroupRefPrefix + "%') " +
+		"INSERT OR IGNORE INTO temp." + reachSealedMemberTable + " (canal_id, le) SELECT c.id, s.le" + cards +
+		"pc c ON c.ref_externe='" + core.NewChatRefPrefix + "'||s.id OR (c.ref_externe LIKE '" +
 		core.NewGroupRefPrefix + "%' AND instr(','||substr(c.ref_externe," +
 		"length('" + core.NewGroupRefPrefix + "')+1)||',', ','||s.id||',')>0)"
 	return []string{
