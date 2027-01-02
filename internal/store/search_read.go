@@ -169,9 +169,14 @@ func (d *DB) StreamSearchEmbeddingRows(ctx context.Context, model string, tables
 	for _, table := range tables {
 		args = append(args, table)
 	}
-	query := "SELECT objet_table, objet_id, %s AS rang, vecteur FROM %s WHERE modele=? AND objet_table IN (%s)" +
-		searchEmbeddingSealedExclusionSQL(tables) + d.reachEmbeddingExclusionSQL(tables)
+	reachClause := d.reachEmbeddingExclusionSQL(tables)
 	err := d.readConn(ctx, func(c *sql.Conn) error {
+		hasSealed, qerr := hasSealedPersonsOnConn(ctx, c)
+		if qerr != nil {
+			return qerr
+		}
+		query := "SELECT objet_table, objet_id, %s AS rang, vecteur FROM %s WHERE modele=? AND objet_table IN (%s)" +
+			searchEmbeddingSealedExclusionFor(tables, hasSealed) + reachClause
 		for _, spec := range []struct{ rang, table string }{
 			{"NULL", "embedding"},
 			{"rang", "embedding_passage"},
@@ -187,6 +192,18 @@ func (d *DB) StreamSearchEmbeddingRows(ctx context.Context, model string, tables
 		return fmt.Errorf("read the embedding vectors: %w", err)
 	}
 	return nil
+}
+
+func hasSealedPersonsOnConn(ctx context.Context, c *sql.Conn) (bool, error) {
+	sealable, err := canSeal(ctx, c)
+	if err != nil || !sealable {
+		return false, err
+	}
+	var hasSealed bool
+	if err := c.QueryRowContext(ctx, "SELECT EXISTS ("+sealedPersonIDsSQL+")").Scan(&hasSealed); err != nil {
+		return false, fmt.Errorf("check for sealed persons: %w", err)
+	}
+	return hasSealed, nil
 }
 
 func (d *DB) SearchEmbeddingRows(ctx context.Context, model string, tables []string) ([]core.VectorRow, error) {
@@ -232,6 +249,32 @@ func streamVectorRows(ctx context.Context, c *sql.Conn, query string, args []any
 	return rows.Err()
 }
 
+func sealedMessageIDsSQL() string {
+	return "SELECT id FROM main.message WHERE auteur_personne_id IN (" + sealedPersonIDsSQL + ") " +
+		"UNION SELECT id FROM main.message WHERE canal_id IN (" + sealedChannelsQuery + ") " +
+		"UNION SELECT id FROM " + closedEventMessagesTable + " " +
+		"UNION SELECT id FROM main.message WHERE ref_message>='evt:' AND ref_message<'evt;' " +
+		"AND lower(COALESCE(auteur_mail,'')) IN (" +
+		"SELECT lower(valeur) FROM main.identite WHERE type='mail' AND personne_id IN (" + sealedPersonIDsSQL + "))"
+}
+
+func searchEmbeddingDanglingNoteSQL() string {
+	return " AND NOT (objet_table='note' AND objet_id IN (SELECT id FROM note sdn WHERE " +
+		"(sdn.objet_table='message' AND NOT EXISTS (SELECT 1 FROM main.message sdm WHERE sdm.id=sdn.objet_id)) OR " +
+		"(sdn.objet_table='piece' AND NOT EXISTS (SELECT 1 FROM main.piece sdpi JOIN main.message sdm ON sdm.id=sdpi.message_id " +
+		"WHERE sdpi.id=sdn.objet_id))))"
+}
+
+func searchEmbeddingSealedExclusionFor(tables []string, hasSealed bool) string {
+	if !hasSealed {
+		if containsString(tables, "note") {
+			return searchEmbeddingDanglingNoteSQL()
+		}
+		return ""
+	}
+	return searchEmbeddingSealedExclusionSQL(tables)
+}
+
 // Sealed vectors never enter a search's ranking (#695): sealed message vectors would also crowd
 // the semantic candidate cap.
 func searchEmbeddingSealedExclusionSQL(tables []string) string {
@@ -239,8 +282,7 @@ func searchEmbeddingSealedExclusionSQL(tables []string) string {
 	for _, table := range tables {
 		switch table {
 		case "message":
-			branches = append(branches, "(objet_table='message' AND objet_id IN "+
-				"(SELECT id FROM message sdm WHERE "+sealedMessageCondition("sdm")+"))")
+			branches = append(branches, "(objet_table='message' AND objet_id IN ("+sealedMessageIDsSQL()+"))")
 		case "note":
 			branches = append(branches, "(objet_table='note' AND objet_id IN "+
 				"(SELECT id FROM note sdn WHERE "+sealedNoteCondition("sdn")+"))")
@@ -261,16 +303,28 @@ func searchEmbeddingSealedExclusionSQL(tables []string) string {
 	return " AND NOT (" + strings.Join(branches, " OR ") + ")"
 }
 
-func searchIDSet(ctx context.Context, c *sql.Conn, query string, args ...any) (map[int64]bool, error) {
-	rows, err := rowMap(ctx, c, query, args...)
+func searchIDSet(ctx context.Context, c *sql.Conn, query string, args ...any) (set map[int64]bool, err error) {
+	rows, err := c.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s: %w", firstLine(query), err)
 	}
-	set := map[int64]bool{}
-	for _, row := range rows {
-		if id, ok := mapInt(row, "id"); ok {
-			set[id] = true
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, fmt.Errorf("close %q: %w", firstLine(query), cerr))
 		}
+	}()
+	set = map[int64]bool{}
+	var id sql.NullInt64
+	for rows.Next() {
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("read %q: %w", firstLine(query), err)
+		}
+		if id.Valid {
+			set[id.Int64] = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read %q: %w", firstLine(query), err)
 	}
 	return set, nil
 }
@@ -300,22 +354,40 @@ func (d *DB) searchFilterSets(ctx context.Context, c *sql.Conn, types []string, 
 	return ok, nil
 }
 
+func searchFilterMessageSQL(hasSince, hasPerson bool) string {
+	unsealed := unsealedMessageCondition("m")
+	if !hasPerson {
+		if hasSince {
+			return "SELECT m.id FROM message m WHERE m.recu_le>=? AND " + unsealed
+		}
+		return "SELECT m.id FROM message m WHERE " + unsealed
+	}
+	sinceClause := ""
+	if hasSince {
+		sinceClause = " AND m.recu_le>=?"
+	}
+	return "SELECT m.id FROM message m WHERE m.auteur_personne_id=?" + sinceClause + " AND " + unsealed +
+		" UNION SELECT m.id FROM message_destinataire md JOIN message m ON m.id=md.message_id WHERE md." +
+		addressedRoles + " AND md.personne_id=?" + sinceClause + " AND " + unsealed +
+		" UNION SELECT m.id FROM message m WHERE m.canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id=?)" +
+		sinceClause + " AND " + unsealed
+}
+
 func searchFilterMessageSet(ctx context.Context, c *sql.Conn, since *string, personID *int64) (map[int64]bool, error) {
-	conditions := []string{}
 	params := []any{}
-	if since != nil {
-		conditions = append(conditions, "m.recu_le>=?")
-		params = append(params, *since)
+	if personID == nil {
+		if since != nil {
+			params = append(params, *since)
+		}
+		return searchIDSet(ctx, c, searchFilterMessageSQL(since != nil, false), params...)
 	}
-	if personID != nil {
-		conditions = append(conditions,
-			"(m.auteur_personne_id=? OR m.id IN (SELECT message_id FROM message_destinataire WHERE "+addressedRoles+" AND personne_id=?) "+
-				"OR m.canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id=?))")
-		params = append(params, *personID, *personID, *personID)
+	for range 3 {
+		params = append(params, *personID)
+		if since != nil {
+			params = append(params, *since)
+		}
 	}
-	conditions = append(conditions, unsealedMessageCondition("m"))
-	return searchIDSet(ctx, c,
-		"SELECT m.id FROM message m WHERE "+strings.Join(conditions, " AND "), params...)
+	return searchIDSet(ctx, c, searchFilterMessageSQL(since != nil, true), params...)
 }
 
 func searchFilterPersonSets(ctx context.Context, c *sql.Conn, types []string, pid int64,
@@ -418,44 +490,50 @@ func (d *DB) SearchAutomatedIDs(ctx context.Context) (map[int64]bool, map[int64]
 	return d.searchAutomatedIDs(ctx, nil)
 }
 
+type automatedCandidate struct {
+	id        int64
+	authorID  int64
+	hasAuthor bool
+}
+
+func searchAutomatedMessagesSQL(hasAutomatedPeople bool, natureCount int) string {
+	filter := "m.source_class='other' AND m.de_titulaire=0"
+	if hasAutomatedPeople {
+		filter += " OR m.auteur_personne_id IN (SELECT id FROM personne WHERE nature IN (" + placeHolders(natureCount) + "))"
+	}
+	return "SELECT m.id, m.auteur_personne_id FROM message m WHERE (" + filter + ") AND " + unsealedMessageCondition("m")
+}
+
 func (d *DB) searchAutomatedIDs(ctx context.Context, peopleKnown *knownPeople) (map[int64]bool, map[int64]bool, error) {
 	messages := map[int64]bool{}
-	people := map[int64]bool{}
+	var people map[int64]bool
+	natures := make([]any, len(core.AutomatedPersonNatures))
+	for i, nature := range core.AutomatedPersonNatures {
+		natures[i] = nature
+	}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		personRows, qerr := rowMap(ctx, c, "SELECT id FROM personne WHERE nature IN ('machine','liste')")
+		var qerr error
+		people, qerr = searchIDSet(ctx, c,
+			"SELECT id FROM personne WHERE nature IN ("+placeHolders(len(natures))+")", natures...)
 		if qerr != nil {
 			return qerr
 		}
-		for _, row := range personRows {
-			if id, ok := mapInt(row, "id"); ok {
-				people[id] = true
-			}
+		var args []any
+		if len(people) > 0 {
+			args = natures
 		}
-		natures := make([]any, len(core.AutomatedPersonNatures))
-		for i, nature := range core.AutomatedPersonNatures {
-			natures[i] = nature
-		}
-		rows, qerr := rowMap(ctx, c,
-			"SELECT m.id, m.auteur_personne_id, m.source_class, m.de_titulaire, pe.nature "+
-				"FROM message m LEFT JOIN personne pe ON pe.id=m.auteur_personne_id WHERE "+
-				"((m.source_class='other' AND m.de_titulaire=0) OR pe.nature IN ("+placeHolders(len(natures))+")) AND "+
-				unsealedMessageCondition("m"), natures...)
+		candidates, qerr := streamAutomatedCandidates(ctx, c,
+			searchAutomatedMessagesSQL(len(people) > 0, len(natures)), args, people, messages)
 		if qerr != nil {
 			return qerr
 		}
-		known, qerr := automatedKnownPeople(ctx, c, peopleKnown, rows)
+		known, qerr := automatedKnownPeople(ctx, c, peopleKnown, candidates)
 		if qerr != nil {
 			return qerr
 		}
-		for _, row := range rows {
-			id, _ := mapInt(row, "id")
-			authorID, _ := mapInt(row, "auteur_personne_id")
-			promotion := rowTextValue(row, "source_class") == "other" &&
-				rowIntValue(row, "de_titulaire") == 0 &&
-				!known[authorID]
-			nature := rowTextValue(row, "nature")
-			if promotion || containsString(core.AutomatedPersonNatures, nature) { // visum#687: declared nature only
-				messages[id] = true
+		for _, cand := range candidates {
+			if !known[cand.authorID] {
+				messages[cand.id] = true
 			}
 		}
 		return nil
@@ -466,32 +544,55 @@ func (d *DB) searchAutomatedIDs(ctx context.Context, peopleKnown *knownPeople) (
 	return messages, people, nil
 }
 
+func streamAutomatedCandidates(ctx context.Context, c *sql.Conn, query string, args []any,
+	people, messages map[int64]bool) (candidates []automatedCandidate, err error) {
+	rows, err := c.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", firstLine(query), err)
+	}
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, fmt.Errorf("close %q: %w", firstLine(query), cerr))
+		}
+	}()
+	var id int64
+	var authorID sql.NullInt64
+	for rows.Next() {
+		if err := rows.Scan(&id, &authorID); err != nil {
+			return nil, fmt.Errorf("read %q: %w", firstLine(query), err)
+		}
+		if authorID.Valid && people[authorID.Int64] { // visum#687: declared nature only
+			messages[id] = true
+			continue
+		}
+		candidates = append(candidates, automatedCandidate{id: id, authorID: authorID.Int64, hasAuthor: authorID.Valid})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read %q: %w", firstLine(query), err)
+	}
+	return candidates, nil
+}
+
 func automatedKnownPeople(ctx context.Context, c *sql.Conn, peopleKnown *knownPeople,
-	rows []map[string]any) (map[int64]bool, error) {
+	candidates []automatedCandidate) (map[int64]bool, error) {
 	if peopleKnown != nil {
 		return peopleKnown.read(ctx, c)
 	}
-	candidates := automatedOtherAuthors(rows)
-	if len(candidates) == 0 {
+	authors := automatedOtherAuthors(candidates)
+	if len(authors) == 0 {
 		return nil, nil
 	}
 	var local knownPeople
-	return local.readFor(ctx, c, candidates)
+	return local.readFor(ctx, c, authors)
 }
 
-func automatedOtherAuthors(rows []map[string]any) []int64 {
+func automatedOtherAuthors(candidates []automatedCandidate) []int64 {
 	seen := map[int64]bool{}
 	out := []int64{}
-	for _, row := range rows {
-		if rowTextValue(row, "source_class") != "other" || rowIntValue(row, "de_titulaire") != 0 {
-			continue
-		}
-		if containsString(core.AutomatedPersonNatures, rowTextValue(row, "nature")) {
-			continue
-		}
-		if authorID, ok := mapInt(row, "auteur_personne_id"); ok && !seen[authorID] {
-			seen[authorID] = true
-			out = append(out, authorID)
+	for _, cand := range candidates {
+		if cand.hasAuthor && !seen[cand.authorID] {
+			seen[cand.authorID] = true
+			out = append(out, cand.authorID)
 		}
 	}
 	return out

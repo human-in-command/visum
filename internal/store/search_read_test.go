@@ -327,19 +327,83 @@ func TestSearchMetaMissingObject(t *testing.T) {
 
 func TestAutomatedOtherAuthors(t *testing.T) {
 	if got := automatedOtherAuthors(nil); len(got) != 0 {
-		t.Fatalf("empty rows: got %v", got)
+		t.Fatalf("empty candidates: got %v", got)
 	}
-	rows := []map[string]any{
-		{"source_class": "other", "de_titulaire": int64(0), "nature": "humain", "auteur_personne_id": int64(10)},
-		{"source_class": "other", "de_titulaire": int64(0), "nature": "humain", "auteur_personne_id": int64(10)},
-		{"source_class": "other", "de_titulaire": int64(1), "nature": "humain", "auteur_personne_id": int64(11)},
-		{"source_class": "primary", "de_titulaire": int64(0), "nature": "humain", "auteur_personne_id": int64(12)},
-		{"source_class": "other", "de_titulaire": int64(0), "nature": "machine", "auteur_personne_id": int64(13)},
-		{"source_class": "other", "de_titulaire": int64(0), "nature": "liste", "auteur_personne_id": int64(14)},
-		{"source_class": "other", "de_titulaire": int64(0), "nature": nil, "auteur_personne_id": nil},
-		{"source_class": "other", "de_titulaire": int64(0), "nature": nil, "auteur_personne_id": int64(15)},
+	candidates := []automatedCandidate{
+		{id: 1, authorID: 10, hasAuthor: true},
+		{id: 2, authorID: 10, hasAuthor: true},
+		{id: 3, authorID: 0, hasAuthor: false},
+		{id: 4, authorID: 15, hasAuthor: true},
 	}
-	if got := automatedOtherAuthors(rows); !slices.Equal(got, []int64{10, 15}) {
+	if got := automatedOtherAuthors(candidates); !slices.Equal(got, []int64{10, 15}) {
 		t.Fatalf("automatedOtherAuthors: got %v, want [10 15]", got)
+	}
+}
+
+func TestSearchFilterMessageSQLUsesIndexedUnionWithoutMainSchema(t *testing.T) {
+	for _, hasSince := range []bool{false, true} {
+		q := searchFilterMessageSQL(hasSince, true)
+		if strings.Contains(q, "main.message") || strings.Contains(q, "main.message_destinataire") ||
+			strings.Contains(q, "main.canal_membre") {
+			t.Errorf("hasSince=%v: query must not bypass reach views with main.: %s", hasSince, q)
+		}
+		for _, part := range []string{
+			"SELECT m.id FROM message m WHERE m.auteur_personne_id=?",
+			"UNION SELECT m.id FROM message_destinataire md JOIN message m ON m.id=md.message_id WHERE md." +
+				addressedRoles + " AND md.personne_id=?",
+			"UNION SELECT m.id FROM message m WHERE m.canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id=?)",
+			unsealedMessageCondition("m"),
+		} {
+			if !strings.Contains(q, part) {
+				t.Errorf("hasSince=%v: missing %q in %s", hasSince, part, q)
+			}
+		}
+		wantParams := 3
+		if hasSince {
+			wantParams = 6
+		}
+		if got := strings.Count(q, "?"); got != wantParams {
+			t.Errorf("hasSince=%v: got %d params, want %d in %s", hasSince, got, wantParams, q)
+		}
+	}
+	sinceOnly := searchFilterMessageSQL(true, false)
+	if !strings.Contains(sinceOnly, "m.recu_le>=?") || strings.Contains(sinceOnly, "UNION") {
+		t.Errorf("since-only query unexpected: %s", sinceOnly)
+	}
+}
+
+func TestSearchAutomatedMessagesSQLAvoidsPersonJoin(t *testing.T) {
+	withAuto := searchAutomatedMessagesSQL(true, 2)
+	if strings.Contains(withAuto, "LEFT JOIN") {
+		t.Errorf("must not LEFT JOIN personne: %s", withAuto)
+	}
+	if !strings.Contains(withAuto, "m.auteur_personne_id IN (SELECT id FROM personne WHERE nature IN (?,?))") ||
+		!strings.Contains(withAuto, unsealedMessageCondition("m")) {
+		t.Errorf("unexpected automated query with people: %s", withAuto)
+	}
+	withoutAuto := searchAutomatedMessagesSQL(false, 2)
+	if strings.Contains(withoutAuto, "nature IN") || strings.Contains(withoutAuto, "?") {
+		t.Errorf("must omit nature filter when no automated person exists: %s", withoutAuto)
+	}
+}
+
+func TestSearchEmbeddingSealedExclusionForShortCircuitsAndIndexes(t *testing.T) {
+	if got := searchEmbeddingSealedExclusionFor([]string{"message", "journal", "proposition", "dossier"}, false); got != "" {
+		t.Errorf("0 sealed without note must be empty, got %q", got)
+	}
+	noteOnly := searchEmbeddingSealedExclusionFor([]string{"message", "note"}, false)
+	if !strings.Contains(noteOnly, "(objet_table='note'") || strings.Contains(noteOnly, "(objet_table='message'") {
+		t.Errorf("0 sealed with note must only guard dangling notes, got %q", noteOnly)
+	}
+	msgSealed := searchEmbeddingSealedExclusionFor([]string{"message"}, true)
+	for _, part := range []string{
+		"SELECT id FROM main.message WHERE auteur_personne_id IN (" + sealedPersonIDsSQL + ")",
+		"UNION SELECT id FROM main.message WHERE canal_id IN (" + sealedChannelsQuery + ")",
+		"UNION SELECT id FROM " + closedEventMessagesTable,
+		"UNION SELECT id FROM main.message WHERE ref_message>='evt:' AND ref_message<'evt;'",
+	} {
+		if !strings.Contains(msgSealed, part) {
+			t.Errorf("sealed message embedding exclusion missing %q: %s", part, msgSealed)
+		}
 	}
 }
