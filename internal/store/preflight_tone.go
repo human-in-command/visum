@@ -15,18 +15,40 @@ const (
 	toneCacheScanLimit = 50  // stored checks
 )
 
-// The agent's drafts are left out; a space, when there is one, isolates the history.
-func (d *DB) ToneHistory(ctx context.Context, channelType string, spaceID *int64) ([]string, error) {
-	query := "SELECT m.corps_texte FROM message m JOIN canal c ON c.id=m.canal_id WHERE c.type=? AND " +
-		"(m.emetteur='titulaire' OR (m.emetteur IS NULL AND m.de_titulaire=1)) AND m.corps_texte IS NOT NULL " +
-		"AND TRIM(m.corps_texte)<>'' AND " + unsealedMessageCondition("m")
-	args := []any{channelType}
+func toneHistorySQL(channelType string, spaceID *int64) (string, []any) {
+	spaceFilter := ""
+	args := make([]any, 0, 7)
+	args = append(args, channelType)
 	if spaceID != nil {
-		query += " AND c.espace_id=?"
+		spaceFilter = " AND c.espace_id=?"
 		args = append(args, *spaceID)
 	}
-	query += " ORDER BY m.recu_le DESC LIMIT ?"
-	args = append(args, toneHistoryLimit)
+	args = append(args, toneHistoryLimit, channelType)
+	if spaceID != nil {
+		args = append(args, *spaceID)
+	}
+	args = append(args, toneHistoryLimit, toneHistoryLimit)
+	unsealed := unsealedMessageCondition("m")
+	query := "WITH b1(recu_le, id, corps_texte) AS MATERIALIZED (" +
+		"SELECT m.recu_le, m.id, m.corps_texte FROM message m CROSS JOIN canal c ON c.id=m.canal_id " +
+		"WHERE m.de_titulaire=1 AND (m.emetteur IS NULL OR +m.emetteur='titulaire') AND c.type=?" + spaceFilter +
+		" AND m.corps_texte IS NOT NULL AND TRIM(m.corps_texte)<>'' AND " + unsealed +
+		" ORDER BY m.recu_le DESC, m.id DESC LIMIT ?" +
+		"), rem(id, recu_le, corps_texte) AS MATERIALIZED (" +
+		"SELECT m.id, m.recu_le, m.corps_texte FROM message m CROSS JOIN canal c ON c.id=m.canal_id " +
+		"WHERE m.emetteur='titulaire' AND COALESCE(m.de_titulaire,0)<>1 AND c.type=?" + spaceFilter +
+		" AND m.corps_texte IS NOT NULL AND TRIM(m.corps_texte)<>'' " +
+		"AND ((SELECT COUNT(*) FROM b1) < ? OR m.recu_le >= (SELECT MIN(recu_le) FROM b1))" +
+		") SELECT corps_texte FROM (" +
+		"SELECT recu_le, id, corps_texte FROM b1 UNION ALL " +
+		"SELECT r.recu_le, r.id, r.corps_texte FROM rem r CROSS JOIN message m ON m.id=r.id WHERE " + unsealed +
+		") ORDER BY recu_le DESC, id DESC LIMIT ?"
+	return query, args
+}
+
+// The agent's drafts are left out; a space, when there is one, isolates the history.
+func (d *DB) ToneHistory(ctx context.Context, channelType string, spaceID *int64) ([]string, error) {
+	query, args := toneHistorySQL(channelType, spaceID)
 	var texts []string
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		rows, err := rowMap(ctx, c, query, args...)

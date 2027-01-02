@@ -102,59 +102,127 @@ func intArgs(ids []int64) []any {
 	return args
 }
 
-func activityWhere(q ActivityQuery) (string, []any, error) {
-	var branches []string
+type activityWindow struct {
+	bound       string
+	maxOpenID   *int64
+	withCreated bool
+}
+
+func activityChatChannelsCTE(pids []int64, channelID int64) (string, []any) {
+	marks := placeHolders(len(pids))
+	cte := "chat_channels(id) AS MATERIALIZED (" +
+		"SELECT c.id FROM canal c CROSS JOIN canal_membre cm ON cm.canal_id=c.id " +
+		"WHERE c.type='chat_1a1' AND c.id<>? AND cm.personne_id IN (" + marks + ") AND cm.parti_le IS NULL " +
+		"UNION SELECT m.canal_id FROM message m CROSS JOIN canal c ON c.id=m.canal_id " +
+		"WHERE m.auteur_personne_id IN (" + marks + ") AND c.type='chat_1a1' AND c.id<>?)"
+	params := make([]any, 0, 2*len(pids)+2)
+	params = append(params, channelID)
+	params = append(params, intArgs(pids)...)
+	params = append(params, intArgs(pids)...)
+	params = append(params, channelID)
+	return cte, params
+}
+
+func activityPersonBranches(pids []int64, channelID int64, w activityWindow) ([]string, []any) {
+	marks := placeHolders(len(pids))
+	branches := []string{
+		"SELECT m.id FROM message m WHERE m.auteur_personne_id IN (" + marks + ") AND m.canal_id<>?",
+		"SELECT m.id FROM message_destinataire md CROSS JOIN message m ON m.id=md.message_id " +
+			"WHERE md." + addressedRoles + " AND md.personne_id IN (" + marks + ") AND m.canal_id<>?",
+	}
+	params := make([]any, 0, 2*len(pids)+4)
+	params = append(params, intArgs(pids)...)
+	params = append(params, channelID)
+	params = append(params, intArgs(pids)...)
+	params = append(params, channelID)
+	switch {
+	case w.maxOpenID != nil:
+		branches = append(branches,
+			"SELECT m.id FROM chat_channels cc CROSS JOIN message m ON m.canal_id=cc.id WHERE m.recu_le>=?",
+			"SELECT m.id FROM message m WHERE m.id>? AND m.canal_id IN (SELECT id FROM chat_channels)")
+		params = append(params, w.bound, *w.maxOpenID)
+	case !w.withCreated && w.bound != "":
+		branches = append(branches,
+			"SELECT m.id FROM chat_channels cc CROSS JOIN message m ON m.canal_id=cc.id WHERE m.recu_le>=?")
+		params = append(params, w.bound)
+	default:
+		branches = append(branches,
+			"SELECT m.id FROM chat_channels cc CROSS JOIN message m ON m.canal_id=cc.id")
+	}
+	return branches, params
+}
+
+func activityCandidatesSQL(pids, topicIDs []int64, channelID int64, w activityWindow) (string, []any) {
+	var ctes, branches []string
 	var params []any
-	if len(q.PersonIDs) > 0 {
-		marks := placeHolders(len(q.PersonIDs))
-		other := " AND m.canal_id<>?"
-		branches = append(branches, "(m.auteur_personne_id IN ("+marks+")"+other+")",
-			"(m.id IN (SELECT message_id FROM message_destinataire WHERE "+addressedRoles+" AND personne_id IN ("+marks+"))"+other+")",
-			"(c.type='chat_1a1'"+other+" AND (m.canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id IN ("+marks+
-				") AND parti_le IS NULL) OR m.canal_id IN (SELECT canal_id FROM message WHERE auteur_personne_id IN ("+marks+"))))")
-		params = append(params, intArgs(q.PersonIDs)...)
-		params = append(params, q.ChannelID)
-		params = append(params, intArgs(q.PersonIDs)...)
-		params = append(params, q.ChannelID, q.ChannelID)
-		params = append(params, intArgs(q.PersonIDs)...)
-		params = append(params, intArgs(q.PersonIDs)...)
+	if len(pids) > 0 {
+		chatCTE, chatParams := activityChatChannelsCTE(pids, channelID)
+		ctes = append(ctes, chatCTE)
+		params = append(params, chatParams...)
+		personBranches, personParams := activityPersonBranches(pids, channelID, w)
+		branches = append(branches, personBranches...)
+		params = append(params, personParams...)
 	}
-	if len(q.TopicIDs) > 0 {
-		branches = append(branches, "(m.sujet_id IN ("+placeHolders(len(q.TopicIDs))+"))")
-		params = append(params, intArgs(q.TopicIDs)...)
+	if len(topicIDs) > 0 {
+		branches = append(branches, "SELECT m.id FROM message m WHERE m.sujet_id IS NOT NULL AND m.sujet_id IN ("+
+			placeHolders(len(topicIDs))+")")
+		params = append(params, intArgs(topicIDs)...)
 	}
+	ctes = append(ctes, "cand(id) AS MATERIALIZED ("+strings.Join(branches, " UNION ")+")")
+	conds := []string{"c.type NOT IN ('notes','agenda')"}
+	switch {
+	case w.maxOpenID != nil:
+		conds = append(conds, "(m.recu_le>=? OR m.id>?)")
+		params = append(params, w.bound, *w.maxOpenID)
+	case w.withCreated:
+		conds = append(conds, "(m.recu_le>=? OR m.cree_le>=?)")
+		params = append(params, w.bound, w.bound)
+	case w.bound != "":
+		conds = append(conds, "m.recu_le>=?")
+		params = append(params, w.bound)
+	}
+	params = append(params, activityCandidateLimit)
+	query := "WITH " + strings.Join(ctes, ", ") + " " +
+		"SELECT m.id, m.canal_id, c.type AS canal_type, c.titre AS canal_titre, " +
+		"c.ref_externe AS canal_ref, m.ref_message, m.recu_le, m.cree_le, m.auteur_personne_id, " +
+		"COALESCE(m.auteur_nom, pe.nom) AS auteur_nom, m.auteur_mail, m.de_titulaire, m.emetteur, m.sujet_id, " +
+		"m.objet, m.corps_texte FROM cand CROSS JOIN message m ON m.id=cand.id JOIN canal c ON c.id=m.canal_id " +
+		"LEFT JOIN personne pe ON pe.id=m.auteur_personne_id WHERE " + strings.Join(conds, " AND ") + " AND " +
+		unsealedMessageCondition("m") + " ORDER BY m.recu_le DESC, m.id DESC LIMIT ?"
+	return query, params
+}
+
+func activityQuerySQL(q ActivityQuery) (string, []any, error) {
 	opened, err := core.ParseUTC(q.Since)
 	if err != nil {
 		return "", nil, fmt.Errorf("read the activity since %q: %w", q.Since, err)
 	}
 	bound := core.ToUTCISO(opened.Add(-24 * time.Hour))[:19]
-	conds := []string{"c.type NOT IN ('notes','agenda')", "(" + strings.Join(branches, " OR ") + ")"}
-	if q.MaxOpenID != nil {
-		conds = append(conds, "(m.recu_le>=? OR m.id>?)")
-		params = append(params, bound, *q.MaxOpenID)
-	} else {
-		conds = append(conds, "(m.recu_le>=? OR m.cree_le>=?)")
-		params = append(params, bound, bound)
-	}
-	return strings.Join(conds, " AND "), params, nil
+	query, params := activityCandidatesSQL(q.PersonIDs, q.TopicIDs, q.ChannelID, activityWindow{
+		bound:       bound,
+		maxOpenID:   q.MaxOpenID,
+		withCreated: q.MaxOpenID == nil,
+	})
+	return query, params, nil
 }
 
-func (d *DB) activityCandidates(ctx context.Context, q ActivityQuery, tr *core.Translator) ([]core.ActivityCandidate, error) {
-	if len(q.PersonIDs) == 0 && len(q.TopicIDs) == 0 {
-		return nil, nil
+func openActivityQuerySQL(pids, topicIDs []int64, channelID int64, since string) (string, []any, error) {
+	var bound string
+	if since != "" {
+		parsed, err := core.ParseUTC(since)
+		if err != nil {
+			return "", nil, err
+		}
+		bound = core.ToUTCISO(parsed.Add(-24 * time.Hour))[:19]
 	}
-	where, params, err := activityWhere(q)
-	if err != nil {
-		return nil, err
-	}
-	params = append(params, activityCandidateLimit)
+	query, params := activityCandidatesSQL(pids, topicIDs, channelID, activityWindow{bound: bound})
+	return query, params, nil
+}
+
+func (d *DB) readActivityCandidates(ctx context.Context, query string, params []any, tr *core.Translator) ([]core.ActivityCandidate, error) {
 	var out []core.ActivityCandidate
-	err = d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c, "SELECT m.id, m.canal_id, c.type AS canal_type, c.titre AS canal_titre, "+
-			"c.ref_externe AS canal_ref, m.ref_message, m.recu_le, m.cree_le, m.auteur_personne_id, "+
-			"COALESCE(m.auteur_nom, pe.nom) AS auteur_nom, m.auteur_mail, m.de_titulaire, m.emetteur, m.sujet_id, "+
-			"m.objet, m.corps_texte FROM message m JOIN canal c ON c.id=m.canal_id "+
-			"LEFT JOIN personne pe ON pe.id=m.auteur_personne_id WHERE "+where+" AND "+unsealedMessageCondition("m")+" ORDER BY m.recu_le DESC, m.id DESC LIMIT ?", params...)
+	err := d.readConn(ctx, func(c *sql.Conn) error {
+		rows, err := rowMap(ctx, c, query, params...)
 		if err != nil {
 			return err
 		}
@@ -162,6 +230,17 @@ func (d *DB) activityCandidates(ctx context.Context, q ActivityQuery, tr *core.T
 		return err
 	})
 	return out, err
+}
+
+func (d *DB) activityCandidates(ctx context.Context, q ActivityQuery, tr *core.Translator) ([]core.ActivityCandidate, error) {
+	if len(q.PersonIDs) == 0 && len(q.TopicIDs) == 0 {
+		return nil, nil
+	}
+	query, params, err := activityQuerySQL(q)
+	if err != nil {
+		return nil, err
+	}
+	return d.readActivityCandidates(ctx, query, params, tr)
 }
 
 func hydrateActivity(ctx context.Context, c *sql.Conn, rows []map[string]any, tr *core.Translator) ([]core.ActivityCandidate, error) {
@@ -372,49 +451,9 @@ func (d *DB) openActivityCandidates(ctx context.Context, pids, topicIDs []int64,
 	if len(pids) == 0 && len(topicIDs) == 0 {
 		return nil, nil
 	}
-	var branches []string
-	var params []any
-	if len(pids) > 0 {
-		marks := placeHolders(len(pids))
-		other := " AND m.canal_id<>?"
-		branches = append(branches, "(m.auteur_personne_id IN ("+marks+")"+other+")",
-			"(m.id IN (SELECT message_id FROM message_destinataire WHERE "+addressedRoles+" AND personne_id IN ("+marks+"))"+other+")",
-			"(c.type='chat_1a1'"+other+" AND (m.canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id IN ("+marks+
-				") AND parti_le IS NULL) OR m.canal_id IN (SELECT canal_id FROM message WHERE auteur_personne_id IN ("+marks+"))))")
-		params = append(params, intArgs(pids)...)
-		params = append(params, channelID)
-		params = append(params, intArgs(pids)...)
-		params = append(params, channelID, channelID)
-		params = append(params, intArgs(pids)...)
-		params = append(params, intArgs(pids)...)
+	query, params, err := openActivityQuerySQL(pids, topicIDs, channelID, since)
+	if err != nil {
+		return nil, err
 	}
-	if len(topicIDs) > 0 {
-		branches = append(branches, "(m.sujet_id IN ("+placeHolders(len(topicIDs))+"))")
-		params = append(params, intArgs(topicIDs)...)
-	}
-	conds := []string{"c.type NOT IN ('notes','agenda')", "(" + strings.Join(branches, " OR ") + ")"}
-	if since != "" {
-		parsed, err := core.ParseUTC(since)
-		if err != nil {
-			return nil, err
-		}
-		conds = append(conds, "m.recu_le>=?")
-		params = append(params, core.ToUTCISO(parsed.Add(-24 * time.Hour))[:19])
-	}
-	params = append(params, activityCandidateLimit)
-	var out []core.ActivityCandidate
-	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c, "SELECT m.id, m.canal_id, c.type AS canal_type, c.titre AS canal_titre, "+
-			"c.ref_externe AS canal_ref, m.ref_message, m.recu_le, m.cree_le, m.auteur_personne_id, "+
-			"COALESCE(m.auteur_nom, pe.nom) AS auteur_nom, m.auteur_mail, m.de_titulaire, m.emetteur, m.sujet_id, "+
-			"m.objet, m.corps_texte FROM message m JOIN canal c ON c.id=m.canal_id "+
-			"LEFT JOIN personne pe ON pe.id=m.auteur_personne_id WHERE "+strings.Join(conds, " AND ")+" AND "+unsealedMessageCondition("m")+
-			" ORDER BY m.recu_le DESC, m.id DESC LIMIT ?", params...)
-		if err != nil {
-			return err
-		}
-		out, err = hydrateActivity(ctx, c, rows, tr)
-		return err
-	})
-	return out, err
+	return d.readActivityCandidates(ctx, query, params, tr)
 }
