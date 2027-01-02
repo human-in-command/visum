@@ -50,6 +50,33 @@ func (c *Connector) readMailWithMode(ctx context.Context, messageRef string, rea
 	return normalizeEmail(emails[0], ownerAddrs, mailboxRolesMap(mailboxes)), nil
 }
 
+func discardedReadEmail(em jmapEmail, roles map[string]string) bool {
+	return em.Keywords["$draft"] || hasRole(em.MailboxIDs, roles, "junk")
+}
+
+func searchMailFilter(query string, roles map[string]string) map[string]any {
+	filter := map[string]any{"notKeyword": "$draft"}
+	if trimmed := strings.TrimSpace(query); trimmed != "" {
+		filter["text"] = trimmed
+	}
+	var junk []string
+	for id, role := range roles {
+		if role == "junk" {
+			junk = append(junk, id)
+		}
+	}
+	if len(junk) == 0 {
+		return filter
+	}
+	slices.Sort(junk)
+	conditions := make([]any, 0, len(junk)+1)
+	conditions = append(conditions, filter)
+	for _, id := range junk {
+		conditions = append(conditions, map[string]any{"operator": "NOT", "conditions": []any{map[string]any{"inMailbox": id}}})
+	}
+	return map[string]any{"operator": "AND", "conditions": conditions}
+}
+
 func (c *Connector) ReadConversation(ctx context.Context, query core.ChatQuery) ([]core.SourceMessage, error) {
 	isThread, id, ok := parseConversationRef(query.Ref)
 	if !ok {
@@ -85,6 +112,9 @@ func (c *Connector) ReadConversation(ctx context.Context, query core.ChatQuery) 
 			return nil, &core.ConnectorError{Code: core.CodeExternal, Status: 404, StaleReference: true, Reason: "JMAP email not found"}
 		}
 		if !isValidID(emails[0].ThreadID) {
+			if discardedReadEmail(emails[0], roles) {
+				return []core.SourceMessage{}, nil
+			}
 			msg := normalizeEmail(emails[0], ownerAddrs, roles)
 			if query.After != "" && msg.ReceivedAt <= query.After {
 				return []core.SourceMessage{}, nil
@@ -107,6 +137,9 @@ func (c *Connector) ReadConversation(ctx context.Context, query core.ChatQuery) 
 	}
 	messages := make([]core.SourceMessage, 0, len(emails))
 	for _, em := range emails {
+		if discardedReadEmail(em, roles) {
+			continue
+		}
 		msg := normalizeEmail(em, ownerAddrs, roles)
 		if query.After != "" && msg.ReceivedAt <= query.After {
 			continue
@@ -130,21 +163,21 @@ func (c *Connector) SearchMail(ctx context.Context, query string, limit int) ([]
 	if err != nil {
 		return nil, err
 	}
-	filter := map[string]any{}
-	if trimmed := strings.TrimSpace(query); trimmed != "" {
-		filter["text"] = trimmed
-	}
+	roles := mailboxRolesMap(mailboxes)
+	filter := searchMailFilter(query, roles)
 	page, err := c.queryAndGetEmails(ctx, sess, filter, 0, clampLimit(limit, defaultCollectLimit, maxCollectLimit))
 	if err != nil {
 		return nil, err
 	}
-	roles := mailboxRolesMap(mailboxes)
 	ownerAddrs, err := c.resolveOwnerAddresses(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]core.SourceMessage, 0, len(page.emails))
 	for _, em := range page.emails {
+		if discardedReadEmail(em, roles) {
+			continue
+		}
 		out = append(out, normalizeEmail(em, ownerAddrs, roles))
 	}
 	return out, nil
@@ -164,7 +197,7 @@ func (c *Connector) FindMail(ctx context.Context, internetMessageID string) ([]s
 			Name: "Email/query",
 			Args: map[string]any{
 				"accountId": sess.MailAccountID,
-				"filter":    map[string]any{"header": []string{"Message-ID", trimmed}},
+				"filter":    map[string]any{"header": []string{"Message-ID", trimmed}, "notKeyword": "$draft"},
 			},
 			CallID: "q0",
 		},
