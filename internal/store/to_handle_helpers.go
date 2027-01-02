@@ -98,16 +98,7 @@ func (d *DB) fillMessageSide(ctx context.Context, result *ToHandleMessagesResult
 
 func (d *DB) messagesCheckpointExtras(ctx context.Context, triage checkpointTriage,
 	opts ToHandleOptions, label string) (*CheckpointExtras, error) {
-	var channels map[int64]ChannelRow
-	err := d.readConn(ctx, func(c *sql.Conn) error {
-		var err error
-		channels, err = channelRows(ctx, c)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	return d.checkpointExtras(ctx, triage, opts, label, channels)
+	return d.checkpointExtras(ctx, triage, opts, label, nil)
 }
 
 type checkpointReads struct {

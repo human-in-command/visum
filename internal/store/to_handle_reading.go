@@ -68,18 +68,19 @@ func readingSummaryOnConn(ctx context.Context, c *sql.Conn, pairs []TriagePair) 
 }
 
 func (t checkpointTriage) readingSummary(ctx context.Context, c *sql.Conn) (core.ReadingSummary, error) {
-	known, err := t.people.read(ctx, c)
+	authorIDs, channelIDs := readingPairIDs(t.pairs)
+	known, err := t.people.readFor(ctx, c, authorIDs)
 	if err != nil {
 		return core.ReadingSummary{}, err
 	}
-	chanRows, err := rowMap(ctx, c, "SELECT id, titre, type, ref_externe FROM canal")
+	chanRows, err := channelRowsForIDs(ctx, c, channelIDs)
 	if err != nil {
 		return core.ReadingSummary{}, err
 	}
 	channels := make(map[int64]core.ReadingChannel, len(chanRows))
-	for _, row := range chanRows {
-		channels[mustInt(row, "id")] = core.ReadingChannel{
-			Title: textPtr(row, "titre"), Type: rowString(row, "type"), ExternalRef: rowString(row, "ref_externe"),
+	for id, ch := range chanRows {
+		channels[id] = core.ReadingChannel{
+			Title: ch.Title, Type: ch.Type, ExternalRef: textValue(ch.Ref),
 		}
 	}
 	readingPairs := make([]core.ReadingPair, len(t.pairs))
@@ -99,6 +100,23 @@ func (t checkpointTriage) readingSummary(ctx context.Context, c *sql.Conn) (core
 		return core.ReadingSummary{}, err
 	}
 	return core.SummarizeReading(groups, core.ReadingShownCounts(history, groups), core.ReadingGroupsMax), nil
+}
+
+func readingPairIDs(pairs []TriagePair) ([]int64, []int64) {
+	authors := make([]int64, 0, len(pairs))
+	channels := make([]int64, 0, len(pairs))
+	for _, pair := range pairs {
+		if pair.State.State != core.StateToRead {
+			continue
+		}
+		if pair.Message.AuthorPersonID != nil {
+			authors = append(authors, *pair.Message.AuthorPersonID)
+		}
+		if pair.Message.ChannelID != nil {
+			channels = append(channels, *pair.Message.ChannelID)
+		}
+	}
+	return authors, channels
 }
 
 // Only the showings of checkpoints the agent saw (visum#926).

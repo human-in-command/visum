@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"sort"
 	"time"
@@ -98,7 +99,7 @@ func (d *DB) conversationsView(ctx context.Context, pairs []TriagePair, opts ToH
 		Channels: map[int64]ChannelRow{},
 	}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		channels, err := channelRows(ctx, c)
+		channels, err := channelRowsForIDs(ctx, c, pairChannelIDs(pairs))
 		if err != nil {
 			return err
 		}
@@ -248,17 +249,52 @@ func toHandleConversationOf(entry core.ConversationEntry, loc *time.Location, tr
 }
 
 // Sealed conversations are hidden (#695).
-func channelRows(ctx context.Context, c *sql.Conn) (map[int64]ChannelRow, error) {
-	rows, err := rowMap(ctx, c, "SELECT id, titre, type, ref_externe FROM canal WHERE "+unsealedChannelCondition("canal"))
-	if err != nil {
-		return nil, err
+func channelRowsForIDs(ctx context.Context, c *sql.Conn, ids []int64) (map[int64]ChannelRow, error) {
+	out := make(map[int64]ChannelRow, len(ids))
+	unique := uniqueUncheckedIDs(ids, nil)
+	if len(unique) == 0 {
+		return out, nil
 	}
-	out := make(map[int64]ChannelRow, len(rows))
-	for _, row := range rows {
-		id := mustInt(row, "id")
-		out[id] = ChannelRow{ID: id, Title: textPtr(row, "titre"), Type: rowString(row, "type"), Ref: textPtr(row, "ref_externe")}
+	for _, chunk := range core.ChunkSlice(unique, 500) {
+		if err := collectChannelRowsChunk(ctx, c, chunk, out); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
+}
+
+func collectChannelRowsChunk(ctx context.Context, c *sql.Conn, chunk []int64, out map[int64]ChannelRow) (err error) {
+	rows, err := c.QueryContext(ctx,
+		"SELECT id, titre, type, ref_externe FROM canal WHERE id IN ("+placeHolders(len(chunk))+") AND "+
+			unsealedChannelCondition("canal"),
+		intArgs(chunk)...)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	for rows.Next() {
+		var id int64
+		var title, ctype, ref sql.NullString
+		if scanErr := rows.Scan(&id, &title, &ctype, &ref); scanErr != nil {
+			return scanErr
+		}
+		out[id] = ChannelRow{ID: id, Title: scanTextPtr(title), Type: ctype.String, Ref: scanTextPtr(ref)}
+	}
+	return rows.Err()
+}
+
+func pairChannelIDs(pairs []TriagePair) []int64 {
+	ids := make([]int64, 0, len(pairs))
+	for _, pair := range pairs {
+		if pair.Message.ChannelID != nil {
+			ids = append(ids, *pair.Message.ChannelID)
+		}
+	}
+	return ids
 }
 
 // Sealed-only cases are hidden (#695).
@@ -412,27 +448,15 @@ type ToHandleAwaitingResult struct {
 func (d *DB) ToHandleAwaiting(ctx context.Context, sinceISO string, opts ToHandleOptions) (ToHandleAwaitingResult, error) {
 	var result ToHandleAwaitingResult
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		lastRows, err := rowMap(ctx, c, awaitingLastSQL, sinceISO)
+		inputs, err := awaitingLastInputs(ctx, c, sinceISO, opts.Space)
 		if err != nil {
 			return err
 		}
-		byChannel := map[int64]map[string]any{}
-		for _, row := range scopedRows(lastRows, "canal_id", opts.Space) {
-			byChannel[mustInt(row, "canal_id")] = row
-		}
-		deadlines, err := caseDeadlinesByChannel(ctx, c)
-		if err != nil {
-			return err
-		}
-		inputs := make([]core.LastWordInput, 0, len(byChannel))
-		for _, row := range byChannel {
-			inputs = append(inputs, core.LastWordInput{
-				ChannelID: mustInt(row, "canal_id"), Title: textPtr(row, "titre"),
-				ChannelType: rowString(row, "canal_type"), Sender: textPtr(row, "emetteur"),
-				ReceivedAt:      textPtr(row, "recu_le"),
-				MeetingResponse: rowString(row, "meeting_response") != "",
-				Mode:            textPtr(row, "mode"),
-			})
+		var deadlines map[int64]core.CaseDeadline
+		if len(inputs) > 0 {
+			if deadlines, err = caseDeadlinesByChannel(ctx, c); err != nil {
+				return err
+			}
 		}
 		result.Entries = core.LastWordEntries(inputs, sinceISO, opts.NowISO, opts.Location, deadlines)
 		caseRows, err := waitingCaseRows(ctx, c, opts.Space)
@@ -450,12 +474,48 @@ func (d *DB) ToHandleAwaiting(ctx context.Context, sinceISO string, opts ToHandl
 	return result, nil
 }
 
-var awaitingLastSQL = `WITH d AS (SELECT canal_id, MAX(recu_le) AS r FROM message WHERE recu_le >= ?
-        AND ` + unsealedMessageCondition("message") + ` GROUP BY canal_id)
-    SELECT m.id, m.canal_id, m.emetteur, m.recu_le, m.meeting_response, c.titre, c.type AS canal_type,
+func awaitingLastInputs(ctx context.Context, c *sql.Conn, sinceISO string, scope *core.SpaceScope) (inputs []core.LastWordInput, err error) {
+	rows, err := c.QueryContext(ctx, awaitingLastSQL, sinceISO)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	inputs = []core.LastWordInput{}
+	for rows.Next() {
+		var channelID int64
+		var sender, receivedAt, meetingResp, title, channelType, mode sql.NullString
+		if scanErr := rows.Scan(&channelID, &sender, &receivedAt, &meetingResp, &title, &channelType, &mode); scanErr != nil {
+			return nil, scanErr
+		}
+		if scope != nil && !scope.HoldsChannel(&channelID) {
+			continue
+		}
+		inputs = append(inputs, core.LastWordInput{
+			ChannelID: channelID, Title: scanTextPtr(title), ChannelType: channelType.String,
+			Sender: scanTextPtr(sender), ReceivedAt: scanTextPtr(receivedAt),
+			MeetingResponse: meetingResp.String != "", Mode: scanTextPtr(mode),
+		})
+	}
+	return inputs, rows.Err()
+}
+
+var awaitingLastSQL = `WITH last_ids AS MATERIALIZED (
+        SELECT c.id AS canal_id, c.titre, c.type AS canal_type,
+            (SELECT id FROM message
+             WHERE canal_id=c.id AND recu_le>=? AND ` + unsealedMessageCondition("message") + `
+             ORDER BY recu_le DESC, id DESC LIMIT 1) AS last_id
+        FROM canal c
+    )
+    SELECT l.canal_id, m.emetteur, m.recu_le, m.meeting_response, l.titre, l.canal_type,
         (SELECT e.mode FROM envoi e WHERE e.simule=0 AND e.ref_message=m.ref_message ORDER BY e.id DESC LIMIT 1) AS mode
-    FROM d JOIN message m ON m.canal_id=d.canal_id AND m.recu_le=d.r JOIN canal c ON c.id=d.canal_id
-    WHERE ` + unsealedMessageCondition("m") + ` ORDER BY m.id`
+    FROM last_ids l
+    CROSS JOIN message m ON m.id=l.last_id
+    WHERE l.last_id IS NOT NULL AND +m.emetteur IN ('titulaire','assistant','assistant_presume')
+        AND ` + unsealedMessageCondition("m")
 
 var awaitingDeadlinesSQL = `SELECT DISTINCT m.canal_id, d.id, d.echeance FROM message m JOIN dossier d ON d.id=m.dossier_id
     WHERE d.etat IN ('ouvert','attente_titulaire','attente_tiers') AND d.echeance IS NOT NULL AND ` + unsealedMessageCondition("m") + ` AND ` + unsealedCaseCondition("d") + `

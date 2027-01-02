@@ -80,9 +80,12 @@ func (d *DB) TriageSummaries(ctx context.Context, rows []TriageRow, opts TriageS
 	if err != nil {
 		return nil, err
 	}
+	if len(rows) == 0 {
+		return []TriageSummary{}, nil
+	}
 	out := make([]TriageSummary, 0, len(rows))
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		sc, err := d.loadSummaryContext(ctx, c, d.governanceNow(opts.NowISO), defMark, opts.Translator)
+		sc, err := d.loadSummaryContext(ctx, c, rows, d.governanceNow(opts.NowISO), defMark, opts.Translator)
 		if err != nil {
 			return err
 		}
@@ -112,37 +115,24 @@ func (d *DB) TriageSummaries(ctx context.Context, rows []TriageRow, opts TriageS
 	return out, nil
 }
 
-func (d *DB) loadSummaryContext(ctx context.Context, c *sql.Conn, nowISO, defMark string, tr *core.Translator) (summaryContext, error) {
+func (d *DB) loadSummaryContext(ctx context.Context, c *sql.Conn, rows []TriageRow, nowISO, defMark string,
+	tr *core.Translator) (summaryContext, error) {
 	sc := summaryContext{
 		channels: map[int64]summaryChannel{}, groupsByPerson: map[int64][]int64{},
 		ownerByPerson: map[int64]bool{}, mandateApproval: map[int64]*int64{},
 		followByID: map[int64]FollowLine{}, defMark: defMark, tr: tr,
 	}
-	channelRows, err := rowMap(ctx, c, "SELECT * FROM canal")
+	channelIDs, authorIDs := summaryRowIDs(rows)
+	chanRows, err := channelRowsForIDs(ctx, c, channelIDs)
 	if err != nil {
 		return sc, err
 	}
-	for _, row := range channelRows {
-		id := mustInt(row, "id")
-		sc.channels[id] = summaryChannel{title: textPtr(row, "titre"), ctype: textPtr(row, "type"), id: id}
+	for id, ch := range chanRows {
+		ctype := ch.Type
+		sc.channels[id] = summaryChannel{title: ch.Title, ctype: &ctype, id: id}
 	}
-	memberRows, err := rowMap(ctx, c, "SELECT personne_id, groupe_id FROM groupe_membre WHERE valide_au IS NULL")
-	if err != nil {
+	if err := loadSummaryAuthorMaps(ctx, c, authorIDs, sc.groupsByPerson, sc.ownerByPerson); err != nil {
 		return sc, err
-	}
-	for _, row := range memberRows {
-		if pid, ok := mapInt(row, "personne_id"); ok {
-			if gid, ok := mapInt(row, "groupe_id"); ok {
-				sc.groupsByPerson[pid] = append(sc.groupsByPerson[pid], gid)
-			}
-		}
-	}
-	personRows, err := rowMap(ctx, c, "SELECT id, est_titulaire FROM personne")
-	if err != nil {
-		return sc, err
-	}
-	for _, row := range personRows {
-		sc.ownerByPerson[mustInt(row, "id")] = mustInt(row, "est_titulaire") != 0
 	}
 	mandateRows, err := rowMap(ctx, c, "SELECT id, parole_id FROM mandat")
 	if err != nil {
@@ -165,6 +155,87 @@ func (d *DB) loadSummaryContext(ctx context.Context, c *sql.Conn, nowISO, defMar
 	}
 	sc.rules = rules
 	return sc, nil
+}
+
+func summaryRowIDs(rows []TriageRow) ([]int64, []int64) {
+	channels := make([]int64, 0, len(rows))
+	authors := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		if row.ChannelID != nil {
+			channels = append(channels, *row.ChannelID)
+		}
+		if row.AuthorPersonID != nil {
+			authors = append(authors, *row.AuthorPersonID)
+		}
+	}
+	return channels, authors
+}
+
+func loadSummaryAuthorMaps(ctx context.Context, c *sql.Conn, authorIDs []int64,
+	groupsByPerson map[int64][]int64, ownerByPerson map[int64]bool) error {
+	unique := uniqueUncheckedIDs(authorIDs, nil)
+	if len(unique) == 0 {
+		return nil
+	}
+	for _, chunk := range core.ChunkSlice(unique, 500) {
+		if err := collectSummaryGroupsChunk(ctx, c, chunk, groupsByPerson); err != nil {
+			return err
+		}
+		if err := collectSummaryOwnersChunk(ctx, c, chunk, ownerByPerson); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func collectSummaryGroupsChunk(ctx context.Context, c *sql.Conn, chunk []int64,
+	groupsByPerson map[int64][]int64) (err error) {
+	rows, err := c.QueryContext(ctx,
+		"SELECT personne_id, groupe_id FROM groupe_membre WHERE valide_au IS NULL AND personne_id IN ("+
+			placeHolders(len(chunk))+")",
+		intArgs(chunk)...)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	for rows.Next() {
+		var pid, gid sql.NullInt64
+		if scanErr := rows.Scan(&pid, &gid); scanErr != nil {
+			return scanErr
+		}
+		if pid.Valid && gid.Valid {
+			groupsByPerson[pid.Int64] = append(groupsByPerson[pid.Int64], gid.Int64)
+		}
+	}
+	return rows.Err()
+}
+
+func collectSummaryOwnersChunk(ctx context.Context, c *sql.Conn, chunk []int64,
+	ownerByPerson map[int64]bool) (err error) {
+	rows, err := c.QueryContext(ctx,
+		"SELECT id, est_titulaire FROM personne WHERE id IN ("+placeHolders(len(chunk))+")",
+		intArgs(chunk)...)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	for rows.Next() {
+		var id int64
+		var isOwner int64
+		if scanErr := rows.Scan(&id, &isOwner); scanErr != nil {
+			return scanErr
+		}
+		ownerByPerson[id] = isOwner != 0
+	}
+	return rows.Err()
 }
 
 func triageSourceRead(ctx context.Context, c *sql.Conn, ids []int64) (map[int64]bool, error) {

@@ -230,7 +230,7 @@ func triageReadOnConn(ctx context.Context, c *sql.Conn, keyID int64, days int, f
 	if len(rows) == 0 {
 		return []TriagePair{}, nil
 	}
-	common, err := triageCommon(ctx, c, keyID, people)
+	common, err := triageCommonForRows(ctx, c, keyID, people, rows)
 	if err != nil {
 		return nil, err
 	}
