@@ -530,34 +530,41 @@ func currentCheckpointAndHealthIDsOnConn(ctx context.Context, c *sql.Conn, in wa
 
 func resignLinksContextOnConn(ctx context.Context, c *sql.Conn, in wakeupContextInput, keyID int64,
 	wakeupIDs []int64) ([]map[string]any, map[int64]bool, map[int64]bool, error) {
-	args := make([]any, len(wakeupIDs))
-	for i, id := range wakeupIDs {
-		args[i] = id
+	if len(wakeupIDs) == 0 {
+		return nil, map[int64]bool{}, map[int64]bool{}, nil
 	}
-	links, err := rowMap(ctx, c,
-		"SELECT rm.reveil_id, rm.message_id, m.urgence, m.canal_id FROM reveil_message rm "+
-			"JOIN message m ON m.id=rm.message_id "+
-			"WHERE rm.reveil_id IN ("+placeHolders(len(wakeupIDs))+") AND m.statut='nouveau' "+
-			"AND NOT EXISTS (SELECT 1 FROM reveil_message x JOIN reveil r ON r.id=x.reveil_id "+
-			"WHERE x.message_id=rm.message_id AND x.reveil_id>rm.reveil_id AND "+in.Paths.owns("r", keyID)+")",
-		args...)
+	cands, err := rowMap(ctx, c, resignCandidateLinksSQL(len(wakeupIDs)), int64Args(wakeupIDs)...)
+	if err != nil || len(cands) == 0 {
+		return cands, map[int64]bool{}, map[int64]bool{}, err
+	}
+	minRID, candMsgIDs := mustInt(cands[0], "reveil_id"), make([]int64, len(cands))
+	for i, l := range cands {
+		minRID = min(minRID, mustInt(l, "reveil_id"))
+		candMsgIDs[i] = mustInt(l, "message_id")
+	}
+	later, err := resignLaterMaxWakeupsOnConn(ctx, c, minRID, in.Paths.owns("r", keyID), candMsgIDs)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	msgIDs := make([]int64, len(links))
-	for i, l := range links {
-		msgIDs[i] = mustInt(l, "message_id")
+	links, msgIDs := make([]map[string]any, 0, len(cands)), make([]int64, 0, len(cands))
+	for _, l := range cands {
+		mid := mustInt(l, "message_id")
+		if later[mid] > mustInt(l, "reveil_id") {
+			continue
+		}
+		links, msgIDs = append(links, l), append(msgIDs, mid)
+	}
+	if len(links) == 0 {
+		return links, map[int64]bool{}, map[int64]bool{}, nil
 	}
 	answered, err := answeredMessageIDsOnConn(ctx, c, msgIDs)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	urgentChans := []int64{}
-	seenChan := map[int64]bool{}
+	urgentChans, seenChan := []int64{}, map[int64]bool{}
 	for _, l := range links {
 		if rowString(l, "urgence") == "immediate" && !answered[mustInt(l, "message_id")] {
-			cid := mustInt(l, "canal_id")
-			if !seenChan[cid] {
+			if cid := mustInt(l, "canal_id"); !seenChan[cid] {
 				seenChan[cid] = true
 				urgentChans = append(urgentChans, cid)
 			}

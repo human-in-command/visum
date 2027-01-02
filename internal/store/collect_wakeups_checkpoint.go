@@ -268,20 +268,144 @@ func computeCheckpointBacklogOnConn(ctx context.Context, c *sql.Conn, in wakeupC
 	}, nil
 }
 
+func scanInt64SetOnConn(ctx context.Context, c *sql.Conn, out map[int64]bool, query string, args ...any) error {
+	rows, err := c.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		out[id] = true
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	return rows.Err()
+}
+
+func scanInt64NullStringsOnConn(ctx context.Context, c *sql.Conn, out map[int64]string, query string, args ...any) error {
+	rows, err := c.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id int64
+		var val sql.NullString
+		if err := rows.Scan(&id, &val); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		if val.Valid {
+			out[id] = val.String
+		}
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	return rows.Err()
+}
+
+func scanInt64PairMaxOnConn(ctx context.Context, c *sql.Conn, out map[int64]int64, query string, args ...any) error {
+	rows, err := c.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var k, v int64
+		if err := rows.Scan(&k, &v); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		if v > out[k] {
+			out[k] = v
+		}
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	return rows.Err()
+}
+
+func checkpointSignaledIDsSQL(family string, n int) string {
+	return "SELECT DISTINCT rm.message_id FROM reveil_message rm CROSS JOIN reveil r ON r.id=rm.reveil_id " +
+		"WHERE rm.message_id IN (" + placeHolders(n) + ") AND r.motif<>'point' AND " + wakeupDeliveredFilter(family)
+}
+
+func checkpointSignaledIDsOnConn(ctx context.Context, c *sql.Conn, family string, waitingIDs []int64) (map[int64]bool, error) {
+	signaled := map[int64]bool{}
+	for _, chunk := range core.ChunkSlice(waitingIDs, 500) {
+		if err := scanInt64SetOnConn(ctx, c, signaled, checkpointSignaledIDsSQL(family, len(chunk)), int64Args(chunk)...); err != nil {
+			return nil, err
+		}
+	}
+	return signaled, nil
+}
+
+func resignCandidateLinksSQL(n int) string {
+	return "SELECT rm.reveil_id, rm.message_id, m.urgence, m.canal_id FROM reveil_message rm " +
+		"CROSS JOIN message m ON m.id=rm.message_id " +
+		"WHERE rm.reveil_id IN (" + placeHolders(n) + ") AND m.statut='nouveau'"
+}
+
+func resignLaterMaxWakeupSQL(owns string, n int) string {
+	return "SELECT x.message_id, MAX(x.reveil_id) FROM reveil r " +
+		"CROSS JOIN reveil_message x ON x.reveil_id=r.id " +
+		"WHERE r.id>? AND " + owns + " AND +x.message_id IN (" + placeHolders(n) + ") GROUP BY x.message_id"
+}
+
+func resignLaterMaxWakeupsOnConn(ctx context.Context, c *sql.Conn, minWakeupID int64, owns string,
+	msgIDs []int64) (map[int64]int64, error) {
+	later := map[int64]int64{}
+	for _, chunk := range core.ChunkSlice(uniqueInt64s(msgIDs), 500) {
+		args := append([]any{minWakeupID}, int64Args(chunk)...)
+		if err := scanInt64PairMaxOnConn(ctx, c, later, resignLaterMaxWakeupSQL(owns, len(chunk)), args...); err != nil {
+			return nil, err
+		}
+	}
+	return later, nil
+}
+
+func paceLastWakeupsSQL(family, owns string, n int) string {
+	return "SELECT m.canal_id, MAX(r.le) AS le FROM reveil r " +
+		"CROSS JOIN reveil_message rm ON rm.reveil_id=r.id " +
+		"CROSS JOIN message m ON m.id=rm.message_id " +
+		"WHERE " + wakeupFamilyFilter(family) + " AND " + wakeupDeliveredFilter(family) + " AND " + owns +
+		" AND +rm.message_id IN (SELECT id FROM message WHERE canal_id IN (" + placeHolders(n) + ")) " +
+		"GROUP BY m.canal_id"
+}
+
+func paceLastWakeupsOnConn(ctx context.Context, c *sql.Conn, family, owns string,
+	channelIDs []int64) (map[int64]string, error) {
+	lastByChan := map[int64]string{}
+	for _, chunk := range core.ChunkSlice(channelIDs, 500) {
+		if err := scanInt64NullStringsOnConn(ctx, c, lastByChan, paceLastWakeupsSQL(family, owns, len(chunk)), int64Args(chunk)...); err != nil {
+			return nil, err
+		}
+	}
+	return lastByChan, nil
+}
+
 func checkpointNotUrgentCountOnConn(ctx context.Context, c *sql.Conn, family string, pairs []TriagePair) (int64, error) {
-	sigRows, err := rowMap(ctx, c,
-		"SELECT DISTINCT rm.message_id FROM reveil_message rm JOIN reveil r ON r.id=rm.reveil_id "+
-			"WHERE r.motif<>'point' AND "+wakeupDeliveredFilter(family))
+	entries := make([]core.TriageStateEntry, 0, len(pairs))
+	waiting := []int64{}
+	seen := map[int64]bool{}
+	for _, p := range pairs {
+		entries = append(entries, core.TriageStateEntry{MessageID: p.Message.ID, State: p.State.State})
+		if slices.Contains(core.TriageWaitingStates, p.State.State) && !seen[p.Message.ID] {
+			seen[p.Message.ID] = true
+			waiting = append(waiting, p.Message.ID)
+		}
+	}
+	if len(waiting) == 0 {
+		return 0, nil
+	}
+	signaled, err := checkpointSignaledIDsOnConn(ctx, c, family, waiting)
 	if err != nil {
 		return 0, err
-	}
-	signaled := make(map[int64]bool, len(sigRows))
-	for _, r := range sigRows {
-		signaled[mustInt(r, "message_id")] = true
-	}
-	entries := make([]core.TriageStateEntry, len(pairs))
-	for i, p := range pairs {
-		entries[i] = core.TriageStateEntry{MessageID: p.Message.ID, State: p.State.State}
 	}
 	return core.PendingCheckpointCount(entries, signaled), nil
 }

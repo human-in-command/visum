@@ -64,19 +64,57 @@ func (d *DB) WakeupContext(ctx context.Context, wakeupID int64, messages []Wakeu
 	return out, nil
 }
 
+func earlierGroupChannelsSQL(n int) string {
+	return "SELECT DISTINCT m.canal_id FROM reveil r " +
+		"CROSS JOIN reveil_message rm ON rm.reveil_id=r.id " +
+		"CROSS JOIN message m ON m.id=rm.message_id " +
+		"WHERE r.id<? AND " + samePathAs("r") +
+		" AND +rm.message_id IN (SELECT id FROM message WHERE canal_id IN (" + placeHolders(n) + "))"
+}
+
+func groupChannelIDsOnConn(ctx context.Context, c *sql.Conn, channels []int64) ([]int64, error) {
+	if len(channels) == 0 {
+		return nil, nil
+	}
+	found := map[int64]bool{}
+	for _, chunk := range core.ChunkSlice(uniqueInt64s(channels), 500) {
+		q := "SELECT c.id FROM canal c WHERE c.type IN ('chat_groupe','canal_equipe') AND c.id IN (" +
+			placeHolders(len(chunk)) + ")"
+		if err := scanInt64SetOnConn(ctx, c, found, q, int64Args(chunk)...); err != nil {
+			return nil, err
+		}
+	}
+	ids := make([]int64, 0, len(found))
+	for id := range found {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	return ids, nil
+}
+
+func earlierGroupChannelsOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, groupIDs []int64) (map[int64]bool, error) {
+	done := map[int64]bool{}
+	for _, chunk := range core.ChunkSlice(groupIDs, 500) {
+		args := append([]any{wakeupID, wakeupID}, int64Args(chunk)...)
+		if err := scanInt64SetOnConn(ctx, c, done, earlierGroupChannelsSQL(len(chunk)), args...); err != nil {
+			return nil, err
+		}
+	}
+	return done, nil
+}
+
 func newGroupLinesOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, channels []int64,
 	nowISO string, tr *core.Translator) ([]string, error) {
-	earlier, err := rowMap(ctx, c, "SELECT DISTINCT m.canal_id FROM reveil_message rm JOIN message m ON m.id=rm.message_id "+
-		"JOIN reveil r ON r.id=rm.reveil_id WHERE rm.reveil_id<? AND "+samePathAs("r"), wakeupID, wakeupID)
+	groupIDs, err := groupChannelIDsOnConn(ctx, c, channels)
+	if err != nil || len(groupIDs) == 0 {
+		return []string{}, err
+	}
+	done, err := earlierGroupChannelsOnConn(ctx, c, wakeupID, groupIDs)
 	if err != nil {
 		return nil, err
 	}
-	done := map[int64]bool{}
-	for _, row := range earlier {
-		done[mustInt(row, "canal_id")] = true
-	}
-	ids := []int64{}
-	for _, id := range channels {
+	ids := make([]int64, 0, len(groupIDs))
+	for _, id := range groupIDs {
 		if !done[id] {
 			ids = append(ids, id)
 		}
@@ -84,14 +122,10 @@ func newGroupLinesOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, chann
 	if len(ids) == 0 {
 		return []string{}, nil
 	}
-	fresh := make([]any, len(ids))
-	for i, id := range ids {
-		fresh[i] = id
-	}
 	rows, err := rowMap(ctx, c, `SELECT c.id AS canal_id, c.titre, c.type AS canal_type, c.ref_externe, c.compte_id,
     (SELECT s.sujet_id FROM message s WHERE s.canal_id=c.id AND (s.sujet_id IS NOT NULL OR s.dossier_id IS NOT NULL)
      ORDER BY s.recu_le DESC, s.id DESC LIMIT 1) AS sujet_id
-    FROM canal c WHERE c.type IN ('chat_groupe','canal_equipe') AND c.id IN (`+placeHolders(len(fresh))+") ORDER BY c.id", fresh...)
+    FROM canal c WHERE c.type IN ('chat_groupe','canal_equipe') AND c.id IN (`+placeHolders(len(ids))+") ORDER BY c.id", int64Args(ids)...)
 	if err != nil || len(rows) == 0 {
 		return []string{}, err
 	}
@@ -127,7 +161,9 @@ func seenOpenOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, channels [
 	own map[int64]bool) ([]SeenOpenLine, error) {
 	ordered := append([]int64{}, channels...)
 	slices.Sort(ordered)
-	out := []SeenOpenLine{}
+	othersByChan := make(map[int64][]int64, len(ordered))
+	allOthers := []int64{}
+	seenOther := map[int64]bool{}
 	for _, channelID := range ordered {
 		burst, err := channelBurstOnConn(ctx, c, channelID)
 		if err != nil {
@@ -135,28 +171,88 @@ func seenOpenOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, channels [
 		}
 		others := []int64{}
 		for _, id := range burst {
-			if !own[id] {
-				others = append(others, id)
+			if own[id] {
+				continue
+			}
+			others = append(others, id)
+			if !seenOther[id] {
+				seenOther[id] = true
+				allOthers = append(allOthers, id)
 			}
 		}
-		n, err := seenBeforeOnConn(ctx, c, wakeupID, others)
-		if err != nil {
-			return nil, err
+		if len(others) > 0 {
+			othersByChan[channelID] = others
+		}
+	}
+	if len(allOthers) == 0 {
+		return []SeenOpenLine{}, nil
+	}
+	seenIDs, err := seenBeforeIDsOnConn(ctx, c, wakeupID, allOthers)
+	if err != nil {
+		return nil, err
+	}
+	out := []SeenOpenLine{}
+	matchedChans := []int64{}
+	for _, channelID := range ordered {
+		others := othersByChan[channelID]
+		if len(others) == 0 {
+			continue
+		}
+		var n int64
+		counted := map[int64]bool{}
+		for _, id := range others {
+			if seenIDs[id] && !counted[id] {
+				counted[id] = true
+				n++
+			}
 		}
 		if n == 0 {
 			continue
 		}
-		line := SeenOpenLine{ChannelID: channelID, Messages: n}
-		title, err := rowMap(ctx, c, "SELECT titre FROM canal WHERE id=?", channelID)
+		out = append(out, SeenOpenLine{ChannelID: channelID, Messages: n})
+		matchedChans = append(matchedChans, channelID)
+	}
+	if len(matchedChans) == 0 {
+		return out, nil
+	}
+	titles, err := channelTitlesByIDOnConn(ctx, c, matchedChans)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Title = titles[out[i].ChannelID]
+	}
+	return out, nil
+}
+
+func channelTitlesByIDOnConn(ctx context.Context, c *sql.Conn, channelIDs []int64) (map[int64]*string, error) {
+	titles := make(map[int64]*string, len(channelIDs))
+	for _, chunk := range core.ChunkSlice(channelIDs, 500) {
+		rows, err := c.QueryContext(ctx,
+			"SELECT id, titre FROM canal WHERE id IN ("+placeHolders(len(chunk))+")", int64Args(chunk)...)
 		if err != nil {
 			return nil, err
 		}
-		if len(title) > 0 {
-			line.Title = textPtr(title[0], "titre")
+		for rows.Next() {
+			var id int64
+			var title sql.NullString
+			if err := rows.Scan(&id, &title); err != nil {
+				_ = rows.Close()
+				return nil, err
+			}
+			if title.Valid {
+				v := title.String
+				titles[id] = &v
+			}
 		}
-		out = append(out, line)
+		if err := rows.Close(); err != nil {
+			return nil, err
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 	}
-	return out, nil
+	return titles, nil
 }
 
 func channelBurstOnConn(ctx context.Context, c *sql.Conn, channelID int64) ([]int64, error) {
@@ -178,23 +274,21 @@ func channelBurstOnConn(ctx context.Context, c *sql.Conn, channelID int64) ([]in
 	return core.BurstMessageIDs(messages, core.ActiveMessageStatuses, nil)
 }
 
-func seenBeforeOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, ids []int64) (int64, error) {
-	if len(ids) == 0 {
-		return 0, nil
+func seenBeforeIDsSQL(n int) string {
+	return "SELECT DISTINCT rm.message_id FROM reveil r CROSS JOIN reveil_message rm ON rm.reveil_id=r.id " +
+		"WHERE r.pris_en_compte_le IS NOT NULL AND r.id<? AND " + samePathAs("r") +
+		" AND +rm.message_id IN (" + placeHolders(n) + ")"
+}
+
+func seenBeforeIDsOnConn(ctx context.Context, c *sql.Conn, wakeupID int64, ids []int64) (map[int64]bool, error) {
+	seen := map[int64]bool{}
+	for _, chunk := range core.ChunkSlice(ids, 500) {
+		args := append([]any{wakeupID, wakeupID}, int64Args(chunk)...)
+		if err := scanInt64SetOnConn(ctx, c, seen, seenBeforeIDsSQL(len(chunk)), args...); err != nil {
+			return nil, fmt.Errorf("count the messages already seen: %w", err)
+		}
 	}
-	args := []any{wakeupID, wakeupID, wakeupID}
-	for _, id := range ids {
-		args = append(args, id)
-	}
-	var n int64
-	err := c.QueryRowContext(ctx, "SELECT COUNT(DISTINCT rm.message_id) FROM reveil_message rm "+
-		"JOIN reveil r ON r.id=rm.reveil_id WHERE r.pris_en_compte_le IS NOT NULL AND (? IS NULL OR r.id<?) "+
-		"AND "+samePathAs("r")+" "+
-		"AND rm.message_id IN ("+placeHolders(len(ids))+")", args...).Scan(&n)
-	if err != nil {
-		return 0, fmt.Errorf("count the messages already seen: %w", err)
-	}
-	return n, nil
+	return seen, nil
 }
 
 var mergeSuggestionKeys = map[string]string{

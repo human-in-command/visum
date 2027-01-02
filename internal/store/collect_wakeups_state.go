@@ -358,26 +358,36 @@ func loadPostponedMessagesOnConn(ctx context.Context, c *sql.Conn) ([]core.Wakeu
 	return out, nil
 }
 
+func seenMessageIDsSQL(before bool, owns string, n int) string {
+	cond := "r.pris_en_compte_le IS NOT NULL AND "
+	if strings.HasPrefix(owns, "r.client_key_id=") {
+		if before {
+			cond += "r.id<? AND "
+		}
+		return "SELECT DISTINCT rm.message_id FROM reveil r CROSS JOIN reveil_message rm ON rm.reveil_id=r.id " +
+			"WHERE " + cond + owns + " AND +rm.message_id IN (" + placeHolders(n) + ")"
+	}
+	if before {
+		cond += "rm.reveil_id<? AND "
+	}
+	return "SELECT DISTINCT rm.message_id FROM reveil_message rm CROSS JOIN reveil r ON r.id=rm.reveil_id " +
+		"WHERE " + cond + owns + " AND rm.message_id IN (" + placeHolders(n) + ")"
+}
+
 func seenMessageIDsOnConn(ctx context.Context, c *sql.Conn, ids []int64, beforeWakeupID *int64,
 	owns string) (map[int64]bool, error) {
 	if len(ids) == 0 {
 		return map[int64]bool{}, nil
 	}
-	args := make([]any, 0, 2+len(ids))
-	args = append(args, int64PtrOrNil(beforeWakeupID), int64PtrOrNil(beforeWakeupID))
-	for _, id := range ids {
-		args = append(args, id)
-	}
-	rows, err := rowMap(ctx, c,
-		"SELECT DISTINCT rm.message_id FROM reveil_message rm JOIN reveil r ON r.id=rm.reveil_id "+
-			"WHERE r.pris_en_compte_le IS NOT NULL AND (? IS NULL OR r.id<?) "+
-			"AND "+owns+" AND rm.message_id IN ("+placeHolders(len(ids))+")", args...)
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[int64]bool, len(rows))
-	for _, r := range rows {
-		out[mustInt(r, "message_id")] = true
+	out, before := map[int64]bool{}, beforeWakeupID != nil
+	for _, chunk := range core.ChunkSlice(uniqueInt64s(ids), 500) {
+		args := int64Args(chunk)
+		if before {
+			args = append([]any{*beforeWakeupID}, args...)
+		}
+		if err := scanInt64SetOnConn(ctx, c, out, seenMessageIDsSQL(before, owns, len(chunk)), args...); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
@@ -390,7 +400,11 @@ func burstsOnConn(ctx context.Context, c *sql.Conn, messages []core.WakeupMessag
 			chanSet[m.ChannelID] = true
 		}
 	}
-	out := make(map[int64][]core.BurstMessage, len(chanSet))
+	type chanBurst struct {
+		ids      []int64
+		received map[int64]string
+	}
+	byChan, allIDs := make(map[int64]chanBurst, len(chanSet)), []int64{}
 	for cid := range chanSet {
 		rows, err := rowMap(ctx, c,
 			"SELECT id, recu_le, emetteur, de_titulaire, statut, auteur_personne_id FROM message "+
@@ -398,12 +412,10 @@ func burstsOnConn(ctx context.Context, c *sql.Conn, messages []core.WakeupMessag
 		if err != nil {
 			return nil, err
 		}
-		triageMsgs := make([]core.TriageMessage, 0, len(rows))
-		receivedByID := make(map[int64]string, len(rows))
+		triageMsgs, received := make([]core.TriageMessage, 0, len(rows)), make(map[int64]string, len(rows))
 		for _, r := range rows {
-			id := mustInt(r, "id")
-			rec := rowString(r, "recu_le")
-			receivedByID[id] = rec
+			id, rec := mustInt(r, "id"), rowString(r, "recu_le")
+			received[id] = rec
 			triageMsgs = append(triageMsgs, core.TriageMessage{
 				ID: id, ReceivedAt: rec, Sender: rowString(r, "emetteur"),
 				HasSender: r["emetteur"] != nil, FromOwner: rowBool(r, "de_titulaire"),
@@ -414,13 +426,18 @@ func burstsOnConn(ctx context.Context, c *sql.Conn, messages []core.WakeupMessag
 		if err != nil {
 			return nil, err
 		}
-		seen, err := seenMessageIDsOnConn(ctx, c, ids, nil, owns)
-		if err != nil {
-			return nil, err
-		}
-		burst := make([]core.BurstMessage, 0, len(ids))
-		for _, id := range ids {
-			burst = append(burst, core.BurstMessage{ID: id, ReceivedAt: receivedByID[id], Seen: seen[id]})
+		byChan[cid] = chanBurst{ids: ids, received: received}
+		allIDs = append(allIDs, ids...)
+	}
+	seen, err := seenMessageIDsOnConn(ctx, c, allIDs, nil, owns)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64][]core.BurstMessage, len(chanSet))
+	for cid, cb := range byChan {
+		burst := make([]core.BurstMessage, 0, len(cb.ids))
+		for _, id := range cb.ids {
+			burst = append(burst, core.BurstMessage{ID: id, ReceivedAt: cb.received[id], Seen: seen[id]})
 		}
 		out[cid] = burst
 	}
@@ -461,23 +478,17 @@ func pacesOnConn(ctx context.Context, c *sql.Conn, nowISO, family string,
 			EndsAt: rowString(r, "fin_le"), StoppedAt: rowString(r, "arrete_le"),
 		})
 	}
-	args := make([]any, len(groupIDs))
-	for i, id := range groupIDs {
-		args[i] = id
-	}
 	groupRows, err := rowMap(ctx, c,
 		"SELECT c.id AS canal_id, c.titre, c.type AS canal_type, c.ref_externe, c.compte_id, "+
 			"(SELECT s.sujet_id FROM message s WHERE s.canal_id=c.id AND (s.sujet_id IS NOT NULL OR s.dossier_id IS NOT NULL) "+
 			"ORDER BY s.recu_le DESC, s.id DESC LIMIT 1) AS sujet_id "+
 			"FROM canal c WHERE c.type IN ('chat_groupe','canal_equipe') AND c.id IN ("+placeHolders(len(groupIDs))+")",
-		args...)
+		int64Args(groupIDs)...)
 	if err != nil {
 		return nil, err
 	}
-	out := map[int64]core.ConversationPace{}
-	lastSQL := "SELECT MAX(r.le) AS le FROM reveil r JOIN reveil_message rm ON rm.reveil_id=r.id " +
-		"JOIN message m ON m.id=rm.message_id WHERE m.canal_id=? AND " +
-		wakeupFamilyFilter(family) + " AND " + wakeupDeliveredFilter(family) + " AND " + owns
+	matchedMins := map[int64]int{}
+	matchedIDs := []int64{}
 	for _, g := range groupRows {
 		cid := mustInt(g, "canal_id")
 		acct := intPtr(g, "compte_id")
@@ -491,15 +502,19 @@ func pacesOnConn(ctx context.Context, c *sql.Conn, nowISO, family string,
 		if matched == nil {
 			continue
 		}
-		lastRow, lerr := oneRow(ctx, c, lastSQL, cid)
-		if lerr != nil {
-			return nil, lerr
-		}
-		lastAt := ""
-		if lastRow != nil {
-			lastAt = rowString(lastRow, "le")
-		}
-		out[cid] = core.ConversationPace{Minutes: matched.Minutes, LastWakeupAt: lastAt}
+		matchedMins[cid] = matched.Minutes
+		matchedIDs = append(matchedIDs, cid)
+	}
+	if len(matchedIDs) == 0 {
+		return map[int64]core.ConversationPace{}, nil
+	}
+	lastByChan, err := paceLastWakeupsOnConn(ctx, c, family, owns, matchedIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]core.ConversationPace, len(matchedIDs))
+	for _, cid := range matchedIDs {
+		out[cid] = core.ConversationPace{Minutes: matchedMins[cid], LastWakeupAt: lastByChan[cid]}
 	}
 	return out, nil
 }
