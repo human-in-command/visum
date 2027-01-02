@@ -4,6 +4,7 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -159,6 +160,31 @@ type indexPlanData struct {
 	splits   map[core.SearchKey]string
 }
 
+func searchIndexMessagesSQL() string {
+	return "SELECT id, recu_le, objet, corps_texte FROM message WHERE " + unsealedMessageCondition("message")
+}
+
+func streamSearchIndexMessages(ctx context.Context, c *sql.Conn,
+	visit func(id int64, receivedAt string, hasReceivedAt bool, subject, body string)) (err error) {
+	rows, err := c.QueryContext(ctx, searchIndexMessagesSQL())
+	if err != nil {
+		return fmt.Errorf("read the messages to index: %w", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	var id int64
+	var receivedAt, subject, body sql.NullString
+	for rows.Next() {
+		if err := rows.Scan(&id, &receivedAt, &subject, &body); err != nil {
+			return fmt.Errorf("read a message to index: %w", err)
+		}
+		visit(id, receivedAt.String, receivedAt.Valid, subject.String, body.String)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate messages to index: %w", err)
+	}
+	return nil
+}
+
 func (d *DB) buildIndexPlan(ctx context.Context, model string) (indexPlanData, error) {
 	var plan core.SearchIndexPlan
 	err := d.storedReadConn(ctx, func(c *sql.Conn) error {
@@ -178,7 +204,7 @@ func (d *DB) buildIndexPlan(ctx context.Context, model string) (indexPlanData, e
 		for _, doc := range fiches {
 			planner.AddDocument(doc)
 		}
-		if qerr := streamSearchMessages(ctx, c, "ORDER BY recu_le DESC, id DESC", planner.AddMessage); qerr != nil {
+		if qerr := streamSearchIndexMessages(ctx, c, planner.AddMessageAt); qerr != nil {
 			return qerr
 		}
 		plan = planner.Finish()
@@ -332,23 +358,35 @@ func (d *DB) runPassageGroups(ctx context.Context, st indexRunState, emb core.Em
 		count = 0
 		return nil
 	}
-	for _, doc := range candidates {
+	for pos := 0; pos < len(candidates); {
 		if remaining() <= 0 {
 			break
 		}
-		readable := d.readableSearchDoc(ctx, doc)
-		ps := core.PassageTexts(readable)
-		group = append(group, passageGroupItem{doc: doc, passages: ps})
-		count += len(ps)
-		if count >= st.batchSize || len(group) >= searchPassageGroupCap {
+		readyToFlush := false
+		if err := d.storedReadConn(ctx, func(c *sql.Conn) error {
+			for pos < len(candidates) {
+				if remaining() <= 0 {
+					return nil
+				}
+				doc := candidates[pos]
+				pos++
+				readable := readableSearchDocOnConn(ctx, c, doc)
+				ps := core.PassageTexts(readable)
+				group = append(group, passageGroupItem{doc: doc, passages: ps})
+				count += len(ps)
+				if count >= st.batchSize || len(group) >= searchPassageGroupCap {
+					readyToFlush = true
+					return nil
+				}
+			}
+			return nil
+		}); err != nil {
+			return splitDone, err
+		}
+		if readyToFlush || (pos == len(candidates) && remaining() > 0) {
 			if err := flush(); err != nil {
 				return splitDone, err
 			}
-		}
-	}
-	if remaining() > 0 {
-		if err := flush(); err != nil {
-			return splitDone, err
 		}
 	}
 	return splitDone, nil
@@ -391,32 +429,73 @@ func collectPassageTexts(group []passageGroupItem) map[string]string {
 	return textsByHash
 }
 
+func reusablePassageVectorsSQL(n int) string {
+	return "SELECT hash_texte, vecteur FROM embedding_passage WHERE objet_table=? AND objet_id IN (" +
+		placeHolders(n) + ") AND modele=?"
+}
+
+func passageGroupIDsByTable(group []passageGroupItem) ([]string, map[string][]int64) {
+	seen := map[string]map[int64]bool{}
+	byTable := map[string][]int64{}
+	for _, item := range group {
+		if seen[item.doc.Table] == nil {
+			seen[item.doc.Table] = map[int64]bool{}
+		}
+		if !seen[item.doc.Table][item.doc.ID] {
+			seen[item.doc.Table][item.doc.ID] = true
+			byTable[item.doc.Table] = append(byTable[item.doc.Table], item.doc.ID)
+		}
+	}
+	tables := make([]string, 0, len(byTable))
+	for table := range byTable {
+		tables = append(tables, table)
+	}
+	sort.Strings(tables)
+	return tables, byTable
+}
+
 func (d *DB) loadReusablePassageVectors(ctx context.Context, model string, group []passageGroupItem, textsByHash map[string]string) (map[string][]byte, error) {
 	vectorsByHash := map[string][]byte{}
-	if len(textsByHash) == 0 {
+	if len(textsByHash) == 0 || len(group) == 0 {
 		return vectorsByHash, nil
 	}
-	err := d.readConn(ctx, func(c *sql.Conn) error {
-		for _, item := range group {
-			rows, qerr := rowMap(ctx, c,
-				"SELECT hash_texte, vecteur FROM embedding_passage WHERE modele=? AND objet_table=? AND objet_id=?",
-				model, item.doc.Table, item.doc.ID)
-			if qerr != nil {
-				return qerr
-			}
-			for _, row := range rows {
-				h := rowTextValue(row, "hash_texte")
-				if _, needed := textsByHash[h]; !needed {
-					continue
-				}
-				if b, ok := row["vecteur"].([]byte); ok {
-					vectorsByHash[h] = b
+	tables, byTable := passageGroupIDsByTable(group)
+	err := d.readConnAfter(ctx, func(context.Context, *sql.Conn) error { return nil }, func(c *sql.Conn) error {
+		for _, table := range tables {
+			for _, chunk := range core.ChunkSlice(byTable[table], 500) {
+				args := make([]any, 0, len(chunk)+2)
+				args = append(args, table)
+				args = append(args, int64Args(chunk)...)
+				args = append(args, model)
+				if err := scanReusablePassageChunk(ctx, c, reusablePassageVectorsSQL(len(chunk)), args, textsByHash, vectorsByHash); err != nil {
+					return err
 				}
 			}
 		}
 		return nil
 	})
 	return vectorsByHash, err
+}
+
+func scanReusablePassageChunk(ctx context.Context, c *sql.Conn, query string, args []any,
+	textsByHash map[string]string, vectorsByHash map[string][]byte) (err error) {
+	rows, err := c.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	var hashText sql.NullString
+	var vec []byte
+	for rows.Next() {
+		if err := rows.Scan(&hashText, &vec); err != nil {
+			return err
+		}
+		if _, needed := textsByHash[hashText.String]; !needed || vec == nil {
+			continue
+		}
+		vectorsByHash[hashText.String] = bytes.Clone(vec)
+	}
+	return rows.Err()
 }
 
 func sortedMissingPassageHashes(textsByHash map[string]string, vectorsByHash map[string][]byte) []string {
@@ -462,42 +541,49 @@ func (d *DB) writePassageGroupTx(ctx context.Context, model string, group []pass
 	})
 }
 
-func (d *DB) readableSearchDoc(ctx context.Context, doc core.IndexedDocument) core.IndexedDocument {
+func readableSearchDocOnConn(ctx context.Context, c *sql.Conn, doc core.IndexedDocument) core.IndexedDocument {
 	if doc.Table != "message" {
 		return doc
 	}
-	var body string
-	err := d.storedReadConn(ctx, func(c *sql.Conn) error {
-		row, qerr := oneRow(ctx, c,
-			"SELECT m.id, m.canal_id, m.objet, m.corps_texte, m.recu_le, c.type FROM message m JOIN canal c ON c.id=m.canal_id WHERE m.id=? AND "+unsealedMessageCondition("m"),
-			doc.ID)
-		if qerr != nil || row == nil {
-			return qerr
+	var channelID int64
+	var subject, rawBody, receivedAt, chanType sql.NullString
+	err := c.QueryRowContext(ctx,
+		"SELECT m.canal_id, m.objet, m.corps_texte, m.recu_le, c.type FROM message m JOIN canal c ON c.id=m.canal_id WHERE m.id=? AND "+unsealedMessageCondition("m"),
+		doc.ID).Scan(&channelID, &subject, &rawBody, &receivedAt, &chanType)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			doc.Body = ""
 		}
-		rawBody := rowTextValue(row, "corps_texte")
-		if rowTextValue(row, "type") != "conversation_mail" {
-			body = core.StripBanner(rawBody)
-			return nil
-		}
-		prevRows, qerr := rowMap(ctx, c,
-			"SELECT id, corps_texte FROM message WHERE canal_id=? AND id<>? AND recu_le<=? ORDER BY recu_le DESC, id DESC LIMIT 20",
-			mustInt(row, "canal_id"), doc.ID, rowTextValue(row, "recu_le"))
-		if qerr != nil {
-			return qerr
-		}
-		precedents := make([]core.QuotedPrecedent, 0, len(prevRows))
-		for _, prev := range prevRows {
-			precedents = append(precedents, core.QuotedPrecedent{
-				ID: mustInt(prev, "id"), Body: rowTextValue(prev, "corps_texte"),
-			})
-		}
-		clean, _ := readableBody(rawBody, rowTextValue(row, "objet"), precedents)
-		body = core.StripBanner(clean)
-		return nil
-	})
+		return doc
+	}
+	if chanType.String != "conversation_mail" {
+		doc.Body = core.StripBanner(rawBody.String)
+		return doc
+	}
+	precedents, err := readableSearchPrecedentsOnConn(ctx, c, channelID, doc.ID, receivedAt.String)
 	if err != nil {
 		return doc
 	}
-	doc.Body = body
+	clean, _ := readableBody(rawBody.String, subject.String, precedents)
+	doc.Body = core.StripBanner(clean)
 	return doc
+}
+
+func readableSearchPrecedentsOnConn(ctx context.Context, c *sql.Conn, channelID, docID int64, receivedAt string) (precedents []core.QuotedPrecedent, err error) {
+	rows, err := c.QueryContext(ctx,
+		"SELECT id, corps_texte FROM message WHERE canal_id=? AND id<>? AND recu_le<=? ORDER BY recu_le DESC, id DESC LIMIT 20",
+		channelID, docID, receivedAt)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var id int64
+		var prevBody sql.NullString
+		if err := rows.Scan(&id, &prevBody); err != nil {
+			return nil, err
+		}
+		precedents = append(precedents, core.QuotedPrecedent{ID: id, Body: prevBody.String})
+	}
+	return precedents, rows.Err()
 }

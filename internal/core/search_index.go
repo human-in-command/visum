@@ -126,6 +126,13 @@ type SearchIndexPlan struct {
 	Splits   map[SearchKey]string
 }
 
+type indexedMessageOrder struct {
+	slot          int
+	id            int64
+	receivedAt    string
+	hasReceivedAt bool
+}
+
 type SearchIndexPlanner struct {
 	existing   map[SearchKey]string
 	splits     map[SearchKey]string
@@ -135,6 +142,9 @@ type SearchIndexPlanner struct {
 	modified   []IndexedDocument
 	fresh      []IndexedDocument
 	toSplit    []IndexedDocument
+	modOrder   []indexedMessageOrder
+	freshOrder []indexedMessageOrder
+	splitOrder []indexedMessageOrder
 	scratch    []byte
 }
 
@@ -182,6 +192,14 @@ func (p *SearchIndexPlanner) AddDocument(doc IndexedDocument) {
 }
 
 func (p *SearchIndexPlanner) AddMessage(id int64, subject, bodyText string) {
+	p.addMessage(id, "", false, false, subject, bodyText)
+}
+
+func (p *SearchIndexPlanner) AddMessageAt(id int64, receivedAt string, hasReceivedAt bool, subject, bodyText string) {
+	p.addMessage(id, receivedAt, hasReceivedAt, true, subject, bodyText)
+}
+
+func (p *SearchIndexPlanner) addMessage(id int64, receivedAt string, hasReceivedAt, trackOrder bool, subject, bodyText string) {
 	body := StripBanner(bodyText)
 	text, ok := indexedHead(messageHeadPieces(subject, body), MaxSearchChars)
 	if !ok {
@@ -205,6 +223,11 @@ func (p *SearchIndexPlanner) AddMessage(id int64, subject, bodyText string) {
 	if has && existingHash == string(headHex[:]) {
 		p.counts.Unchanged++
 		if splitSource != string(sourceHex[:]) {
+			if trackOrder {
+				p.splitOrder = append(p.splitOrder, indexedMessageOrder{
+					slot: len(p.toSplit), id: id, receivedAt: receivedAt, hasReceivedAt: hasReceivedAt,
+				})
+			}
 			p.toSplit = append(p.toSplit, IndexedDocument{
 				Table: "message", ID: id, Text: text, Hash: string(headHex[:]),
 				Title: cleanTitle, Body: body, Source: string(sourceHex[:]),
@@ -221,14 +244,53 @@ func (p *SearchIndexPlanner) AddMessage(id int64, subject, bodyText string) {
 	}
 	if has {
 		p.counts.Modified++
+		if trackOrder {
+			p.modOrder = append(p.modOrder, indexedMessageOrder{
+				slot: len(p.modified), id: id, receivedAt: receivedAt, hasReceivedAt: hasReceivedAt,
+			})
+		}
 		p.modified = append(p.modified, doc)
 		return
 	}
 	p.counts.New++
+	if trackOrder {
+		p.freshOrder = append(p.freshOrder, indexedMessageOrder{
+			slot: len(p.fresh), id: id, receivedAt: receivedAt, hasReceivedAt: hasReceivedAt,
+		})
+	}
 	p.fresh = append(p.fresh, doc)
 }
 
+func sortPlannerMessages(docs []IndexedDocument, entries []indexedMessageOrder) {
+	if len(entries) < 2 {
+		return
+	}
+	slots := make([]int, len(entries))
+	orig := make([]IndexedDocument, len(entries))
+	for i := range entries {
+		slots[i] = entries[i].slot
+		orig[i] = docs[entries[i].slot]
+		entries[i].slot = i
+	}
+	sort.Slice(entries, func(i, j int) bool {
+		a, b := &entries[i], &entries[j]
+		if a.hasReceivedAt != b.hasReceivedAt {
+			return a.hasReceivedAt
+		}
+		if a.hasReceivedAt && a.receivedAt != b.receivedAt {
+			return a.receivedAt > b.receivedAt
+		}
+		return a.id > b.id
+	})
+	for i, slot := range slots {
+		docs[slot] = orig[entries[i].slot]
+	}
+}
+
 func (p *SearchIndexPlanner) Finish() SearchIndexPlan {
+	sortPlannerMessages(p.modified, p.modOrder)
+	sortPlannerMessages(p.fresh, p.freshOrder)
+	sortPlannerMessages(p.toSplit, p.splitOrder)
 	orphans := sortedSearchKeys(p.existing)
 	lost := make([]SearchKey, 0, len(orphans)+len(p.splits))
 	lost = append(lost, orphans...)

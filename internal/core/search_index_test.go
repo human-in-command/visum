@@ -206,6 +206,96 @@ func TestSearchIndexPlannerLargeBodyCapsScratch(t *testing.T) {
 	}
 }
 
+func TestSearchIndexPlannerAddMessageAtOrdersLikeSQLite(t *testing.T) {
+	fiches := mustFicheFixtures(t)
+	existing := map[SearchKey]string{
+		{Table: fiches[0].Table, ID: fiches[0].ID}: "stale-fiche-0",
+		{Table: fiches[1].Table, ID: fiches[1].ID}: fiches[1].Hash,
+		{Table: fiches[2].Table, ID: fiches[2].ID}: fiches[2].Hash,
+	}
+	splits := map[SearchKey]string{
+		{Table: fiches[1].Table, ID: fiches[1].ID}: "stale-fiche-split",
+		{Table: fiches[2].Table, ID: fiches[2].ID}: fiches[2].Source,
+	}
+	unchangedDoc, ok := MessageDocument(50, "Unchanged", "Already indexed and split message body.")
+	if !ok {
+		t.Fatal("unchanged message rejected")
+	}
+	existing[SearchKey{Table: "message", ID: 50}] = unchangedDoc.Hash
+	splits[SearchKey{Table: "message", ID: 50}] = unchangedDoc.Source
+
+	splitDocA, _ := MessageDocument(201, "Split A", "Unchanged head needing split body A.")
+	splitDocB, _ := MessageDocument(202, "Split B", "Unchanged head needing split body B.")
+	splitDocNull, _ := MessageDocument(203, "Split Null", "Unchanged head needing split body null.")
+	existing[SearchKey{Table: "message", ID: 201}] = splitDocA.Hash
+	existing[SearchKey{Table: "message", ID: 202}] = splitDocB.Hash
+	existing[SearchKey{Table: "message", ID: 203}] = splitDocNull.Hash
+	existing[SearchKey{Table: "message", ID: 301}] = "stale-mod-301"
+	existing[SearchKey{Table: "message", ID: 302}] = "stale-mod-302"
+
+	planner := NewSearchIndexPlanner(existing, splits)
+	for _, doc := range fiches {
+		planner.AddDocument(doc)
+	}
+	planner.AddMessageAt(50, "2027-01-01T00:00:00Z", true, "Unchanged", "Already indexed and split message body.")
+	if len(planner.modOrder) != 0 || len(planner.freshOrder) != 0 || len(planner.splitOrder) != 0 {
+		t.Fatalf("unchanged message must not allocate order slices: got mod=%d fresh=%d split=%d",
+			len(planner.modOrder), len(planner.freshOrder), len(planner.splitOrder))
+	}
+
+	planner.AddMessageAt(101, "", false, "Fresh null low", "Fresh message with NULL recu_le and lower id.")
+	planner.AddMessageAt(105, "", false, "Fresh null high", "Fresh message with NULL recu_le and higher id.")
+	planner.AddMessageAt(102, "", true, "Fresh empty low", "Fresh message with empty non-NULL recu_le lower id.")
+	planner.AddMessageAt(104, "", true, "Fresh empty high", "Fresh message with empty non-NULL recu_le higher id.")
+	planner.AddMessageAt(103, "2027-01-01T10:00:00Z", true, "Fresh tie low", "Fresh message with tied timestamp lower id.")
+	planner.AddMessageAt(106, "2027-01-01T10:00:00Z", true, "Fresh tie high", "Fresh message with tied timestamp higher id.")
+	planner.AddMessageAt(100, "2027-01-02T08:00:00Z", true, "Fresh newest", "Fresh message with newest timestamp.")
+
+	planner.AddMessageAt(301, "", false, "Mod null", "Modified message with NULL recu_le.")
+	planner.AddMessageAt(302, "2026-12-31T00:00:00Z", true, "Mod dated", "Modified message with dated recu_le.")
+
+	planner.AddMessageAt(203, "", false, "Split Null", "Unchanged head needing split body null.")
+	planner.AddMessageAt(201, "", true, "Split A", "Unchanged head needing split body A.")
+	planner.AddMessageAt(202, "2027-01-01T00:00:00Z", true, "Split B", "Unchanged head needing split body B.")
+
+	plan := planner.Finish()
+
+	wantToDo := []SearchKey{
+		{Table: fiches[0].Table, ID: fiches[0].ID},
+		{Table: "message", ID: 302},
+		{Table: "message", ID: 301},
+		{Table: fiches[3].Table, ID: fiches[3].ID},
+		{Table: "message", ID: 100},
+		{Table: "message", ID: 106},
+		{Table: "message", ID: 103},
+		{Table: "message", ID: 104},
+		{Table: "message", ID: 102},
+		{Table: "message", ID: 105},
+		{Table: "message", ID: 101},
+	}
+	gotToDo := make([]SearchKey, len(plan.ToDo))
+	for i, doc := range plan.ToDo {
+		gotToDo[i] = SearchKey{Table: doc.Table, ID: doc.ID}
+	}
+	if !reflect.DeepEqual(gotToDo, wantToDo) {
+		t.Fatalf("ToDo order mismatch:\ngot:  %v\nwant: %v", gotToDo, wantToDo)
+	}
+
+	wantToSplit := []SearchKey{
+		{Table: fiches[1].Table, ID: fiches[1].ID},
+		{Table: "message", ID: 202},
+		{Table: "message", ID: 201},
+		{Table: "message", ID: 203},
+	}
+	gotToSplit := make([]SearchKey, len(plan.ToSplit))
+	for i, doc := range plan.ToSplit {
+		gotToSplit[i] = SearchKey{Table: doc.Table, ID: doc.ID}
+	}
+	if !reflect.DeepEqual(gotToSplit, wantToSplit) {
+		t.Fatalf("ToSplit order mismatch:\ngot:  %v\nwant: %v", gotToSplit, wantToSplit)
+	}
+}
+
 type messageFixture struct {
 	id      int64
 	subject string

@@ -7,6 +7,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"maps"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -99,10 +100,15 @@ func searchLogDocument(row map[string]any) (core.IndexedDocument, bool) {
 	return core.LogDocument(rowIntValue(row, "id"), rowTextValue(row, "titre"), rowTextValue(row, "texte"))
 }
 
+type searchEventRow struct {
+	id        int64
+	subject   string
+	organizer string
+}
+
 func loadSearchEventDocuments(ctx context.Context, c *sql.Conn, admitted searchDocAdmitter, docs map[core.SearchKey]core.IndexedDocument) error {
-	rows, err := rowMap(ctx, c,
-		"SELECT id, sujet, organisateur_nom FROM evenement WHERE annule=0 ORDER BY id")
-	if err != nil {
+	events, err := loadAdmittedSearchEvents(ctx, c, admitted)
+	if err != nil || len(events) == 0 {
 		return err
 	}
 	seal, err := agendaSealOnConn(ctx, c)
@@ -112,18 +118,38 @@ func loadSearchEventDocuments(ctx context.Context, c *sql.Conn, admitted searchD
 	if err := seal.loadOnConn(ctx, c); err != nil {
 		return err
 	}
-	for _, row := range rows {
-		closed, err := seal.closesOnConn(ctx, c, rowIntValue(row, "id"))
+	for _, ev := range events {
+		closed, err := seal.closesOnConn(ctx, c, ev.id)
 		if err != nil {
 			return err
 		}
 		if closed {
 			continue // a closed event is found by nothing it says
 		}
-		doc, ok := core.EventDocument(rowIntValue(row, "id"), rowTextValue(row, "sujet"), rowTextValue(row, "organisateur_nom"))
+		doc, ok := core.EventDocument(ev.id, ev.subject, ev.organizer)
 		addSearchDocument(docs, admitted, doc, ok)
 	}
 	return nil
+}
+
+func loadAdmittedSearchEvents(ctx context.Context, c *sql.Conn, admitted searchDocAdmitter) (events []searchEventRow, err error) {
+	rows, err := c.QueryContext(ctx, "SELECT id, sujet, organisateur_nom FROM evenement WHERE annule=0 ORDER BY id")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var id int64
+		var subject, organizer sql.NullString
+		if err := rows.Scan(&id, &subject, &organizer); err != nil {
+			return nil, err
+		}
+		if !admitted(core.SearchKey{Table: "evenement", ID: id}) {
+			continue
+		}
+		events = append(events, searchEventRow{id: id, subject: subject.String, organizer: organizer.String})
+	}
+	return events, rows.Err()
 }
 
 // Sealed-only cases are hidden (#695): their titles exist solely for sealed persons.
@@ -183,11 +209,15 @@ func (d *DB) loadSearchProposalDocuments(ctx context.Context, c *sql.Conn, admit
 
 // Proposals of sealed conversations or sealed messages are hidden (#695).
 func searchProposalVersionsSQL() string {
-	return "SELECT id, destinataires, texte, reponse, texte_final, message_id, canal_id, etat='envoyee' AS envoyee, " +
-		"EXISTS (SELECT 1 FROM envoi e JOIN message m ON m.ref_message=e.ref_message AND m.canal_id=e.canal_id " +
-		"WHERE e.proposition_id=p.id AND e.simule=0) AS collectee " +
+	return "WITH collected(proposition_id) AS MATERIALIZED (" +
+		"SELECT DISTINCT e.proposition_id FROM envoi e CROSS JOIN message m ON m.ref_message=e.ref_message AND m.canal_id=e.canal_id " +
+		"WHERE e.proposition_id IS NOT NULL AND e.simule=0) " +
+		"SELECT p.id, p.destinataires, p.texte, r.reponse, r.texte_final, p.message_id, p.canal_id, p.etat='envoyee' AS envoyee, " +
+		"col.proposition_id IS NOT NULL AS collectee " +
 		"FROM proposition p LEFT JOIN (SELECT proposition_id AS answered_id, reponse, texte_final, MAX(id) FROM reponse_titulaire " +
-		"GROUP BY proposition_id) r ON r.answered_id=p.id WHERE texte IS NOT NULL AND action<>'rien' AND " + unsealedProposalCondition("p") + " ORDER BY id"
+		"GROUP BY proposition_id) r ON r.answered_id=p.id " +
+		"LEFT JOIN collected col ON col.proposition_id=p.id " +
+		"WHERE p.texte IS NOT NULL AND p.action<>'rien' AND " + unsealedProposalCondition("p") + " ORDER BY p.id"
 }
 
 func (d *DB) loadSearchPersonDocuments(ctx context.Context, c *sql.Conn, admitted searchDocAdmitter, docs map[core.SearchKey]core.IndexedDocument) error {
@@ -260,101 +290,143 @@ func (d *DB) loadSearchPersonParts(ctx context.Context, c *sql.Conn) (*searchPer
 	if p.confidence, err = loadSearchPersonConfidence(ctx, c); err != nil {
 		return nil, err
 	}
-	if p.notes, err = groupSearchRows(ctx, c, "objet_id", searchColumnText("texte"), searchPersonNoteSQL()); err != nil {
+	if p.notes, err = loadSearchPersonTextMap(ctx, c, searchPersonNoteSQL()); err != nil {
 		return nil, err
 	}
-	if p.subjects, err = groupSearchRows(ctx, c, "personne_id", searchPersonSubject,
-		"SELECT ps.personne_id, s.libelle, s.slug, ps.role FROM personne_sujet ps JOIN sujet s ON s.id=ps.sujet_id "+
-			"WHERE ps.valide_au IS NULL ORDER BY ps.personne_id, ps.id"); err != nil {
+	if p.subjects, err = loadSearchPersonSubjects(ctx, c); err != nil {
 		return nil, err
 	}
 	if p.relations, err = loadSearchPersonRelations(ctx, c); err != nil {
 		return nil, err
 	}
-	if p.facts, err = groupSearchRows(ctx, c, "personne_id", searchPersonFact,
-		"SELECT personne_id, attribut, valeur FROM fait_personne WHERE valide_au IS NULL ORDER BY personne_id, id"); err != nil {
+	if p.facts, err = loadSearchPersonFacts(ctx, c); err != nil {
 		return nil, err
 	}
-	if p.aliases, err = groupSearchRows(ctx, c, "personne_id", searchColumnText("alias"),
+	if p.aliases, err = loadSearchPersonTextMap(ctx, c,
 		"SELECT personne_id, alias FROM personne_alias WHERE "+
 			d.shownElement(elementAlias, "id")+" ORDER BY personne_id, id"); err != nil {
 		return nil, err
 	}
-	if p.groups, err = groupSearchRows(ctx, c, "personne_id", searchColumnText("nom"),
+	if p.groups, err = loadSearchPersonTextMap(ctx, c,
 		"SELECT gm.personne_id, g.nom FROM groupe_membre gm JOIN groupe g ON g.id=gm.groupe_id "+
 			"WHERE gm.valide_au IS NULL ORDER BY gm.personne_id, gm.id"); err != nil {
 		return nil, err
 	}
-	if p.cases, err = groupSearchRows(ctx, c, "personne_id", searchColumnText("titre"), searchPersonCaseSQL()); err != nil {
+	if p.cases, err = loadSearchPersonTextMap(ctx, c, searchPersonCaseSQL()); err != nil {
 		return nil, err
 	}
 	return p, nil
 }
 
-func loadSearchPersonConfidence(ctx context.Context, c *sql.Conn) (map[int64]string, error) {
-	rows, err := rowMap(ctx, c, "SELECT personne_id, niveau FROM confiance WHERE valide_au IS NULL ORDER BY personne_id, id")
+func loadSearchPersonConfidence(ctx context.Context, c *sql.Conn) (confidence map[int64]string, err error) {
+	rows, err := c.QueryContext(ctx, "SELECT personne_id, niveau FROM confiance WHERE valide_au IS NULL ORDER BY personne_id, id")
 	if err != nil {
 		return nil, err
 	}
-	confidence := map[int64]string{}
-	for _, row := range rows {
-		if id, ok := mapInt(row, "personne_id"); ok {
-			if _, seen := confidence[id]; !seen {
-				confidence[id] = rowTextValue(row, "niveau")
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	confidence = map[int64]string{}
+	var id sql.NullInt64
+	var level sql.NullString
+	for rows.Next() {
+		if err := rows.Scan(&id, &level); err != nil {
+			return nil, err
+		}
+		if id.Valid {
+			if _, seen := confidence[id.Int64]; !seen {
+				confidence[id.Int64] = level.String
 			}
 		}
 	}
-	return confidence, nil
+	return confidence, rows.Err()
 }
 
-func groupSearchRows[T any](ctx context.Context, c *sql.Conn, idColumn string, value func(row map[string]any) T, query string) (map[int64][]T, error) {
-	rows, err := rowMap(ctx, c, query)
+func loadSearchPersonTextMap(ctx context.Context, c *sql.Conn, query string) (out map[int64][]string, err error) {
+	rows, err := c.QueryContext(ctx, query)
 	if err != nil {
 		return nil, err
 	}
-	out := map[int64][]T{}
-	for _, row := range rows {
-		if id, ok := mapInt(row, idColumn); ok {
-			out[id] = append(out[id], value(row))
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	out = map[int64][]string{}
+	var id sql.NullInt64
+	var text sql.NullString
+	for rows.Next() {
+		if err := rows.Scan(&id, &text); err != nil {
+			return nil, err
+		}
+		if id.Valid {
+			out[id.Int64] = append(out[id.Int64], text.String)
 		}
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
-func searchColumnText(column string) func(row map[string]any) string {
-	return func(row map[string]any) string { return rowTextValue(row, column) }
-}
-
-func searchPersonSubject(row map[string]any) core.PersonSubject {
-	var role string
-	if text := rowTextPtr(row, "role"); text != nil {
-		role = *text
+func loadSearchPersonSubjects(ctx context.Context, c *sql.Conn) (out map[int64][]core.PersonSubject, err error) {
+	rows, err := c.QueryContext(ctx,
+		"SELECT ps.personne_id, s.libelle, s.slug, ps.role FROM personne_sujet ps JOIN sujet s ON s.id=ps.sujet_id "+
+			"WHERE ps.valide_au IS NULL ORDER BY ps.personne_id, ps.id")
+	if err != nil {
+		return nil, err
 	}
-	return core.PersonSubject{Label: rowTextValue(row, "libelle"), Slug: rowTextValue(row, "slug"), Role: role}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	out = map[int64][]core.PersonSubject{}
+	var id sql.NullInt64
+	var label, slug, role sql.NullString
+	for rows.Next() {
+		if err := rows.Scan(&id, &label, &slug, &role); err != nil {
+			return nil, err
+		}
+		if id.Valid {
+			out[id.Int64] = append(out[id.Int64], core.PersonSubject{
+				Label: label.String, Slug: slug.String, Role: role.String,
+			})
+		}
+	}
+	return out, rows.Err()
 }
 
-func searchPersonFact(row map[string]any) core.PersonFact {
-	return core.PersonFact{Attribute: rowTextValue(row, "attribut"), Value: rowTextValue(row, "valeur")}
+func loadSearchPersonFacts(ctx context.Context, c *sql.Conn) (out map[int64][]core.PersonFact, err error) {
+	rows, err := c.QueryContext(ctx,
+		"SELECT personne_id, attribut, valeur FROM fait_personne WHERE valide_au IS NULL ORDER BY personne_id, id")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	out = map[int64][]core.PersonFact{}
+	var id sql.NullInt64
+	var attr, val sql.NullString
+	for rows.Next() {
+		if err := rows.Scan(&id, &attr, &val); err != nil {
+			return nil, err
+		}
+		if id.Valid {
+			out[id.Int64] = append(out[id.Int64], core.PersonFact{Attribute: attr.String, Value: val.String})
+		}
+	}
+	return out, rows.Err()
 }
 
-func loadSearchPersonRelations(ctx context.Context, c *sql.Conn) (map[int64][]string, error) {
-	rows, err := rowMap(ctx, c,
+func loadSearchPersonRelations(ctx context.Context, c *sql.Conn) (relations map[int64][]string, err error) {
+	rows, err := c.QueryContext(ctx,
 		"SELECT r.de_personne_id, r.vers_personne_id, r.type, a.nom AS de_nom, b.nom AS vers_nom "+
 			"FROM relation r JOIN personne a ON a.id=r.de_personne_id JOIN personne b ON b.id=r.vers_personne_id "+
 			"WHERE r.valide_au IS NULL ORDER BY r.id")
 	if err != nil {
 		return nil, err
 	}
-	relations := map[int64][]string{}
-	for _, row := range rows {
-		fromID := rowIntValue(row, "de_personne_id")
-		toID := rowIntValue(row, "vers_personne_id")
-		relations[toID] = append(relations[toID],
-			core.RelationText(rowTextValue(row, "type"), rowTextValue(row, "de_nom"), false))
-		relations[fromID] = append(relations[fromID],
-			core.RelationText(rowTextValue(row, "type"), rowTextValue(row, "vers_nom"), true))
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	relations = map[int64][]string{}
+	var fromID, toID sql.NullInt64
+	var relType, fromName, toName sql.NullString
+	for rows.Next() {
+		if err := rows.Scan(&fromID, &toID, &relType, &fromName, &toName); err != nil {
+			return nil, err
+		}
+		relations[toID.Int64] = append(relations[toID.Int64],
+			core.RelationText(relType.String, fromName.String, false))
+		relations[fromID.Int64] = append(relations[fromID.Int64],
+			core.RelationText(relType.String, toName.String, true))
 	}
-	return relations, nil
+	return relations, rows.Err()
 }
 
 // Notes on sealed persons are hidden (#695).
