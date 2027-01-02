@@ -62,3 +62,9 @@ Release history lives in [GitHub Releases](https://github.com/human-in-command/v
 
 - To test the full release pipeline (including `changelog.json` generation) without publishing a GitHub Release or pushing a container image, trigger `.github/workflows/release.yml` manually via `workflow_dispatch`.
 - Never move or rewrite a published tag or release: fix forward with a new patch version (withdrawing a release is reserved for verified privacy or security incidents).
+
+## MCP Registry Entry
+
+- `deploy/mcp-registry/server.json` is the entry of the [official MCP registry](https://registry.modelcontextprotocol.io). It holds no package: it points to the [MCP section of the install guide](../docs/guides/INSTALL.md#connect-an-mcp-client-optional), because a new user must connect an account from a terminal first.
+- `.github/workflows/mcp-registry.yml` is started by hand, never by a tag. Without `publish` it validates the entry; with `publish`, from `main` only, it publishes it. It signs in through GitHub Actions (OIDC), with no stored secret.
+- A published version cannot be changed: to change the entry, raise its `version` first. It does not have to follow every Visum release.

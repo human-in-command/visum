@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.human-in-command/visum",
+  "title": "Visum",
+  "description": "Local memory of mail, chat, SMS and calendar for AI agents. To send, your agent needs your OK.",
+  "version": "2.1.1",
+  "websiteUrl": "https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md#connect-an-mcp-client-optional",
+  "repository": {
+    "url": "https://github.com/human-in-command/visum",
+    "source": "github"
+  }
+}

@@ -537,6 +537,8 @@ Les clés par client ([#360](https://github.com/human-in-command/visum/issues/36
 
 ## Brancher un client MCP (facultatif)
 
+Installe d'abord Visum : [obtenir le binaire](#1-obtenir-le-binaire), puis [relier un compte](#4-se-connecter--visum-connection) depuis un terminal, car la connexion d'un compte n'est pas un outil MCP.
+
 `visum mcp` sert les commandes de Visum à un client MCP via l'entrée/sortie standard — stdio uniquement, aucun port réseau. Chaque appel d'outil exécute lui-même la CLI `visum` en processus fils : chaque garde-fou (pre-flight SHA-256, vérification des accords, mandats, plafonds d'envoi) s'applique exactement comme en ligne de commande. Exemple de configuration client stdio :
 
 ```json

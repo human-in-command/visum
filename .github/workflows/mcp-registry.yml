@@ -1,0 +1,48 @@
+name: MCP Registry
+
+# Started by hand only. Without `publish`, it validates the entry and stops.
+# A published version cannot be changed: raise `version` in server.json first.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the entry (from main only); otherwise validate it"
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: mcp-registry
+  cancel-in-progress: false
+
+jobs:
+  entry:
+    name: Validate or Publish the Registry Entry
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PUBLISHER_VERSION: v1.8.69
+      PUBLISHER_SHA256: f750aaa8036cc1073286149f22e1d45a11bbc06b6854b64486d812d24e4217be
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Download mcp-publisher and check its SHA-256
+        run: |
+          archive="$RUNNER_TEMP/mcp-publisher.tar.gz"
+          curl --fail --location --silent --show-error --output "$archive" \
+            "https://github.com/modelcontextprotocol/registry/releases/download/${PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
+          echo "${PUBLISHER_SHA256}  ${archive}" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" mcp-publisher
+
+      - name: Validate the entry
+        run: '"$RUNNER_TEMP/mcp-publisher" validate deploy/mcp-registry/server.json'
+
+      - name: Publish the entry
+        if: ${{ inputs.publish && github.ref == 'refs/heads/main' }}
+        run: |
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish deploy/mcp-registry/server.json

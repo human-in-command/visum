@@ -498,6 +498,8 @@ Per-client keys ([#360](https://github.com/human-in-command/visum/issues/360), [
 
 ## Connect an MCP client (optional)
 
+Install Visum first: [get the binary](#1-get-the-binary), then [connect an account](#4-sign-in-visum-connection) from a terminal, because signing in is not an MCP tool.
+
 `visum mcp` serves Visum's read and guarded write commands to an MCP client over standard input/output — stdio only, no network port. Every tool call runs the `visum` CLI itself as a child process, so every guardrail (SHA-256 pre-flight, approval checks, mandates, send caps) applies exactly as on the command line. A typical stdio client configuration:
 
 ```json
