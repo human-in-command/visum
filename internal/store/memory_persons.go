@@ -144,21 +144,33 @@ func (d *DB) PersonSearch(ctx context.Context, text string, limit *int, loc *tim
 		if len(ids) > count {
 			ids = ids[:count]
 		}
+		if len(ids) == 0 {
+			return nil
+		}
 		sealed, err := sealedAmong(ctx, c)
+		if err != nil {
+			return err
+		}
+		cards, err := loadPersonSearchCards(ctx, c, ids)
+		if err != nil {
+			return err
+		}
+		lastByID, err := loadPersonLastInteractions(ctx, c, unsealedPersonIDs(ids, sealed))
 		if err != nil {
 			return err
 		}
 		for _, id := range ids {
 			row := byID[id]
+			card := cards[id]
 			last := "" // a sealed person's last message is never dated
-			if value, ok := mapText(row, "derniere_interaction"); ok && !sealed[id] {
-				last = value
+			if !sealed[id] {
+				last = lastByID[id]
 			}
 			result.Results = append(result.Results, PersonHit{
 				ID: id, Slug: rowString(row, "slug"), Name: personNameOf(row),
 				Score: bestScore[id], Via: bestVia[id],
-				Function: textPtr(row, "fonction"), Organization: textPtr(row, "organisation"),
-				Trust: textPtr(row, "confiance"), LastInteraction: localPtr(last, loc),
+				Function: textPtr(card, "fonction"), Organization: textPtr(card, "organisation"),
+				Trust: textPtr(card, "confiance"), LastInteraction: localPtr(last, loc),
 			})
 		}
 		return nil
@@ -167,6 +179,57 @@ func (d *DB) PersonSearch(ctx context.Context, text string, limit *int, loc *tim
 		return PersonSearchResult{}, err
 	}
 	return result, nil
+}
+
+func unsealedPersonIDs(ids []int64, sealed map[int64]bool) []int64 {
+	out := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		if !sealed[id] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+func loadPersonSearchCards(ctx context.Context, c *sql.Conn, ids []int64) (map[int64]map[string]any, error) {
+	cards := map[int64]map[string]any{}
+	for _, chunk := range core.ChunkSlice(ids, 500) {
+		query := "SELECT p.id AS personne_id," +
+			" (SELECT valeur FROM fait_personne f WHERE f.personne_id=p.id AND f.attribut='fonction' AND f.valide_au IS NULL) AS fonction," +
+			" (SELECT valeur FROM fait_personne f WHERE f.personne_id=p.id AND f.attribut='organisation' AND f.valide_au IS NULL) AS organisation," +
+			" (SELECT niveau FROM confiance c WHERE c.personne_id=p.id AND c.valide_au IS NULL) AS confiance" +
+			" FROM personne p WHERE p.id IN (" + placeHolders(len(chunk)) + ")"
+		rows, err := rowMap(ctx, c, query, int64Args(chunk)...)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			if pid, ok := mapInt(row, "personne_id"); ok {
+				cards[pid] = row
+			}
+		}
+	}
+	return cards, nil
+}
+
+func loadPersonLastInteractions(ctx context.Context, c *sql.Conn, ids []int64) (map[int64]string, error) {
+	out := map[int64]string{}
+	for _, chunk := range core.ChunkSlice(ids, 500) {
+		query := "SELECT p.id AS personne_id, " + personLastInteractionExpr("p.id", "") +
+			" AS derniere_interaction FROM personne p WHERE p.id IN (" + placeHolders(len(chunk)) + ")"
+		rows, err := rowMap(ctx, c, query, int64Args(chunk)...)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			if pid, ok := mapInt(row, "personne_id"); ok {
+				if value, ok := mapText(row, "derniere_interaction"); ok {
+					out[pid] = value
+				}
+			}
+		}
+	}
+	return out, nil
 }
 
 func factLine(ctx context.Context, c *sql.Conn, row map[string]any, loc *time.Location) (FactLine, error) {

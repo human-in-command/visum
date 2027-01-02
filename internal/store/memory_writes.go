@@ -87,7 +87,7 @@ type PersonNear struct {
 func (d *DB) PersonNearByName(ctx context.Context, text string) ([]PersonNear, error) {
 	near := []PersonNear{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c, "SELECT personne_id, nom FROM v_index")
+		rows, err := rowMap(ctx, c, "SELECT id AS personne_id, nom FROM personne WHERE archive_le IS NULL")
 		if err != nil {
 			return err
 		}

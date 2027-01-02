@@ -260,14 +260,20 @@ func searchEventMeta(ctx context.Context, c *sql.Conn, id int64, loc *time.Locat
 	}, nil
 }
 
+const lastInteractionMessageFilter = "COALESCE(emetteur,'') NOT IN ('assistant','assistant_presume')"
+
+func personLastInteractionExpr(personIDExpr, messageExtraCond string) string {
+	return "(SELECT MAX(le) FROM (SELECT le FROM journal WHERE personne_id=" + personIDExpr + " AND type='interaction'" +
+		" UNION ALL SELECT j.le FROM journal_personne jp JOIN journal j ON j.id=jp.journal_id WHERE jp.personne_id=" + personIDExpr +
+		" UNION ALL SELECT recu_le FROM message WHERE auteur_personne_id=" + personIDExpr + messageExtraCond +
+		" AND " + lastInteractionMessageFilter + "))"
+}
+
 // The last interaction is read for this person alone: through v_index, SQLite works it out for everybody first.
-const searchMetaPersonSQL = "SELECT p.nom," +
+var searchMetaPersonSQL = "SELECT p.nom," +
 	" (SELECT valeur FROM fait_personne f WHERE f.personne_id=p.id AND f.attribut='fonction' AND f.valide_au IS NULL) AS fonction," +
 	" (SELECT valeur FROM fait_personne f WHERE f.personne_id=p.id AND f.attribut='organisation' AND f.valide_au IS NULL) AS organisation," +
-	" (SELECT MAX(le) FROM (SELECT le FROM journal WHERE personne_id=p.id AND type='interaction'" +
-	" UNION ALL SELECT j.le FROM journal_personne jp JOIN journal j ON j.id=jp.journal_id WHERE jp.personne_id=p.id" +
-	" UNION ALL SELECT recu_le FROM message WHERE auteur_personne_id=p.id AND p.scelle_le IS NULL" +
-	" AND COALESCE(emetteur,'') NOT IN ('assistant','assistant_presume'))) AS derniere_interaction" +
+	" " + personLastInteractionExpr("p.id", " AND p.scelle_le IS NULL") + " AS derniere_interaction" +
 	" FROM personne p WHERE p.id=? AND p.archive_le IS NULL"
 
 func (d *DB) searchMessageMeta(ctx context.Context, c *sql.Conn, id int64, loc *time.Location) (*SearchMeta, error) {

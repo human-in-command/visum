@@ -4,6 +4,7 @@ package store
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -238,5 +239,70 @@ func TestPersonHistoryMarkers(t *testing.T) {
 	}
 	if got := historiqueRows(t, db); got != before {
 		t.Fatal("markers write nothing")
+	}
+}
+
+func TestPersonLastInteractionExprSharedWithSearchMeta(t *testing.T) {
+	want := "SELECT p.nom," +
+		" (SELECT valeur FROM fait_personne f WHERE f.personne_id=p.id AND f.attribut='fonction' AND f.valide_au IS NULL) AS fonction," +
+		" (SELECT valeur FROM fait_personne f WHERE f.personne_id=p.id AND f.attribut='organisation' AND f.valide_au IS NULL) AS organisation," +
+		" (SELECT MAX(le) FROM (SELECT le FROM journal WHERE personne_id=p.id AND type='interaction'" +
+		" UNION ALL SELECT j.le FROM journal_personne jp JOIN journal j ON j.id=jp.journal_id WHERE jp.personne_id=p.id" +
+		" UNION ALL SELECT recu_le FROM message WHERE auteur_personne_id=p.id AND p.scelle_le IS NULL" +
+		" AND COALESCE(emetteur,'') NOT IN ('assistant','assistant_presume'))) AS derniere_interaction" +
+		" FROM personne p WHERE p.id=? AND p.archive_le IS NULL"
+	if searchMetaPersonSQL != want {
+		t.Fatalf("searchMetaPersonSQL drifted:\ngot:  %s\nwant: %s", searchMetaPersonSQL, want)
+	}
+	expr := personLastInteractionExpr("?", "")
+	if expr == "" || expr[0] != '(' {
+		t.Fatalf("unexpected expr: %q", expr)
+	}
+}
+
+func TestUnsealedPersonIDsSkipsSealed(t *testing.T) {
+	got := unsealedPersonIDs([]int64{1, 2, 3, 4}, map[int64]bool{2: true, 4: true})
+	if len(got) != 2 || got[0] != 1 || got[1] != 3 {
+		t.Fatalf("unsealed: got %v want [1 3]", got)
+	}
+	empty := unsealedPersonIDs([]int64{2, 4}, map[int64]bool{2: true, 4: true})
+	if len(empty) != 0 {
+		t.Fatalf("all sealed: got %v want empty", empty)
+	}
+}
+
+func TestFirstPersonFactPicksFirstMatchingAttribute(t *testing.T) {
+	facts := []core.PersonFact{
+		{Attribute: "organisation", Value: "FirstOrg"},
+		{Attribute: "fonction", Value: "Lead"},
+		{Attribute: "fonction", Value: "Duplicate"},
+	}
+	if got := firstPersonFact(facts, "fonction"); got != "Lead" {
+		t.Fatalf("fonction: got %q want Lead", got)
+	}
+	if got := firstPersonFact(facts, "organisation"); got != "FirstOrg" {
+		t.Fatalf("organisation: got %q want FirstOrg", got)
+	}
+	if got := firstPersonFact(facts, "missing"); got != "" {
+		t.Fatalf("missing: got %q want empty", got)
+	}
+}
+
+func TestKeyPeopleSQLUsesUnprefixedTablesAndStableOrder(t *testing.T) {
+	sqlText := keyPeopleSQL()
+	for _, forbidden := range []string{"main.", "v_index", "v_derniere_interaction"} {
+		if strings.Contains(sqlText, forbidden) {
+			t.Errorf("keyPeopleSQL must not contain %q", forbidden)
+		}
+	}
+	for _, required := range []string{
+		"+auteur_personne_id",
+		lastInteractionMessageFilter,
+		"ORDER BY dossiers_ouverts DESC, a_repondre DESC, derniere_interaction DESC, p.id ASC",
+		"ORDER BY r.dossiers_ouverts DESC, r.a_repondre DESC, r.derniere_interaction DESC, r.personne_id ASC",
+	} {
+		if !strings.Contains(sqlText, required) {
+			t.Errorf("keyPeopleSQL missing %q", required)
+		}
 	}
 }

@@ -42,6 +42,61 @@ func (d *DB) welcomeRulesAndPeople(ctx context.Context, opts WelcomeOptions, tr 
 	return nil
 }
 
+func keyPeopleSQL() string { //nolint:misspell // SQL schema names shared with Python
+	return `WITH open_cases AS (
+  SELECT dp.personne_id, COUNT(*) AS n
+  FROM dossier_personne dp JOIN dossier d ON d.id=dp.dossier_id
+  WHERE d.etat NOT IN ('clos','abandonne')
+  GROUP BY dp.personne_id
+), to_reply AS (
+  SELECT +auteur_personne_id AS personne_id, COUNT(*) AS n
+  FROM message
+  WHERE statut='a_repondre' AND +auteur_personne_id IS NOT NULL
+  GROUP BY +auteur_personne_id
+), journal_last AS (
+  SELECT personne_id, MAX(le) AS le FROM (
+    SELECT personne_id, le FROM journal WHERE personne_id IS NOT NULL AND type='interaction'
+    UNION ALL SELECT jp.personne_id, j.le FROM journal_personne jp JOIN journal j ON j.id=jp.journal_id
+  ) GROUP BY personne_id
+), recent_int AS (
+  SELECT personne_id, MAX(le) AS le FROM (
+    SELECT personne_id, le FROM journal_last WHERE le>=?
+    UNION ALL SELECT m.auteur_personne_id, m.recu_le FROM canal c CROSS JOIN message m ON m.canal_id=c.id
+      WHERE m.recu_le>=? AND m.auteur_personne_id IS NOT NULL
+        AND COALESCE(m.emetteur,'') NOT IN ('assistant','assistant_presume')
+  ) GROUP BY personne_id
+), candidates AS (
+  SELECT personne_id FROM open_cases
+  UNION SELECT personne_id FROM to_reply
+  UNION SELECT personne_id FROM recent_int
+), ranked AS (
+  SELECT p.id AS personne_id, p.slug, p.nom,
+    COALESCE(oc.n, 0) AS dossiers_ouverts,
+    COALESCE(tr.n, 0) AS a_repondre,
+    COALESCE(ri.le, (SELECT MAX(le) FROM (
+      SELECT jl.le AS le
+      UNION ALL SELECT MAX(recu_le) FROM message
+        WHERE auteur_personne_id=p.id AND ` + lastInteractionMessageFilter + `
+    ))) AS derniere_interaction
+  FROM candidates cand
+  JOIN personne p ON p.id=cand.personne_id
+  LEFT JOIN open_cases oc ON oc.personne_id=p.id
+  LEFT JOIN to_reply tr ON tr.personne_id=p.id
+  LEFT JOIN recent_int ri ON ri.personne_id=p.id
+  LEFT JOIN journal_last jl ON jl.personne_id=p.id
+  WHERE p.archive_le IS NULL AND p.nom IS NOT NULL AND p.est_titulaire<>1 AND p.scelle_le IS NULL
+  ORDER BY dossiers_ouverts DESC, a_repondre DESC, derniere_interaction DESC, p.id ASC
+  LIMIT ?
+)
+SELECT r.personne_id, r.slug, r.nom,
+  (SELECT valeur FROM fait_personne f WHERE f.personne_id=r.personne_id AND f.attribut='fonction' AND f.valide_au IS NULL) AS fonction,
+  (SELECT valeur FROM fait_personne f WHERE f.personne_id=r.personne_id AND f.attribut='organisation' AND f.valide_au IS NULL) AS organisation,
+  (SELECT niveau FROM confiance c WHERE c.personne_id=r.personne_id AND c.valide_au IS NULL) AS confiance,
+  r.dossiers_ouverts, r.a_repondre, r.derniere_interaction
+FROM ranked r
+ORDER BY r.dossiers_ouverts DESC, r.a_repondre DESC, r.derniere_interaction DESC, r.personne_id ASC`
+}
+
 func (d *DB) keyPeople(ctx context.Context, opts WelcomeOptions, tr *core.Translator) ([]WelcomeKeyPerson, int, error) {
 	now, err := core.ParseUTC(opts.NowISO)
 	if err != nil {
@@ -51,9 +106,7 @@ func (d *DB) keyPeople(ctx context.Context, opts WelcomeOptions, tr *core.Transl
 	var rows []map[string]any
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		var err error
-		rows, err = rowMap(ctx, c, `SELECT * FROM v_index WHERE nom IS NOT NULL AND (dossiers_ouverts>0 OR a_repondre>0
-        OR derniere_interaction>=?) AND personne_id NOT IN (SELECT id FROM personne WHERE est_titulaire=1 OR scelle_le IS NOT NULL) ORDER BY dossiers_ouverts DESC, a_repondre DESC,
-        derniere_interaction DESC LIMIT ?`, since, 15)
+		rows, err = rowMap(ctx, c, keyPeopleSQL(), since, since, 15)
 		return err
 	})
 	if err != nil {

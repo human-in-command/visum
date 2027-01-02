@@ -142,13 +142,15 @@ func fillNotes(ctx context.Context, c *sql.Conn, profile *PersonProfile, loc *ti
 }
 
 func fillSealAndLastInteraction(ctx context.Context, c *sql.Conn, person map[string]any, profile *PersonProfile, loc *time.Location) error {
-	last, err := oneRow(ctx, c, "SELECT le FROM v_derniere_interaction WHERE personne_id=?", profile.ID)
+	if core.IsPersonSealed(rowString(person, "scelle_le")) {
+		profile.Seal = core.SealStateName(mustInt(person, "scelle_ecriture") != 0)
+		return nil
+	}
+	last, err := oneRow(ctx, c, "SELECT "+personLastInteractionExpr("?", "")+" AS le", profile.ID, profile.ID, profile.ID)
 	if err != nil {
 		return err
 	}
-	if core.IsPersonSealed(rowString(person, "scelle_le")) {
-		profile.Seal = core.SealStateName(mustInt(person, "scelle_ecriture") != 0)
-	} else if last != nil {
+	if last != nil {
 		profile.LastInteraction = localPtr(rowString(last, "le"), loc)
 	}
 	return nil

@@ -130,7 +130,7 @@ func scoredPersonsBy(ctx context.Context, c *sql.Conn, text, aliasCondition stri
 			}
 		}
 	}
-	indexRows, err := rowMap(ctx, c, "SELECT * FROM v_index")
+	indexRows, err := rowMap(ctx, c, "SELECT id AS personne_id, slug, nom FROM personne WHERE archive_le IS NULL")
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}

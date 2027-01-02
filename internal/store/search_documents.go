@@ -216,39 +216,48 @@ func (d *DB) loadSearchPersonDocuments(ctx context.Context, c *sql.Conn, admitte
 }
 
 type searchPersonParts struct {
-	indexed   map[int64]map[string]any
-	notes     map[int64][]string
-	subjects  map[int64][]core.PersonSubject
-	relations map[int64][]string
-	facts     map[int64][]core.PersonFact
-	aliases   map[int64][]string
-	groups    map[int64][]string
-	cases     map[int64][]string
+	confidence map[int64]string
+	notes      map[int64][]string
+	subjects   map[int64][]core.PersonSubject
+	relations  map[int64][]string
+	facts      map[int64][]core.PersonFact
+	aliases    map[int64][]string
+	groups     map[int64][]string
+	cases      map[int64][]string
+}
+
+func firstPersonFact(facts []core.PersonFact, attribute string) string {
+	for _, fact := range facts {
+		if fact.Attribute == attribute {
+			return fact.Value
+		}
+	}
+	return ""
 }
 
 func (p *searchPersonParts) input(id int64, row map[string]any) core.PersonDocumentInput {
-	view := p.indexed[id]
+	facts := p.facts[id]
 	return core.PersonDocumentInput{
 		ID:           id,
 		Name:         rowTextValue(row, "nom"),
 		Nature:       rowTextValue(row, "nature"),
 		Aliases:      p.aliases[id],
-		Function:     rowTextValue(view, "fonction"),
-		Organisation: rowTextValue(view, "organisation"),
-		Facts:        p.facts[id],
+		Function:     firstPersonFact(facts, "fonction"),
+		Organisation: firstPersonFact(facts, "organisation"),
+		Facts:        facts,
 		Subjects:     p.subjects[id],
 		Notes:        p.notes[id],
 		Relations:    p.relations[id],
 		Groups:       p.groups[id],
 		Cases:        p.cases[id],
-		Confidence:   rowTextValue(view, "confiance"),
+		Confidence:   p.confidence[id],
 	}
 }
 
 func (d *DB) loadSearchPersonParts(ctx context.Context, c *sql.Conn) (*searchPersonParts, error) {
 	p := &searchPersonParts{}
 	var err error
-	if p.indexed, err = loadSearchPersonIndex(ctx, c); err != nil {
+	if p.confidence, err = loadSearchPersonConfidence(ctx, c); err != nil {
 		return nil, err
 	}
 	if p.notes, err = groupSearchRows(ctx, c, "objet_id", searchColumnText("texte"), searchPersonNoteSQL()); err != nil {
@@ -282,18 +291,20 @@ func (d *DB) loadSearchPersonParts(ctx context.Context, c *sql.Conn) (*searchPer
 	return p, nil
 }
 
-func loadSearchPersonIndex(ctx context.Context, c *sql.Conn) (map[int64]map[string]any, error) {
-	rows, err := rowMap(ctx, c, "SELECT personne_id, fonction, organisation, confiance FROM v_index")
+func loadSearchPersonConfidence(ctx context.Context, c *sql.Conn) (map[int64]string, error) {
+	rows, err := rowMap(ctx, c, "SELECT personne_id, niveau FROM confiance WHERE valide_au IS NULL ORDER BY personne_id, id")
 	if err != nil {
 		return nil, err
 	}
-	indexed := map[int64]map[string]any{}
+	confidence := map[int64]string{}
 	for _, row := range rows {
 		if id, ok := mapInt(row, "personne_id"); ok {
-			indexed[id] = row
+			if _, seen := confidence[id]; !seen {
+				confidence[id] = rowTextValue(row, "niveau")
+			}
 		}
 	}
-	return indexed, nil
+	return confidence, nil
 }
 
 func groupSearchRows[T any](ctx context.Context, c *sql.Conn, idColumn string, value func(row map[string]any) T, query string) (map[int64][]T, error) {
