@@ -390,8 +390,9 @@ func onboardingCountsOf(ctx context.Context, c *sql.Conn, inWindow map[onboardin
 		})
 	}
 	histRows, err := rowMap(ctx, c,
-		"SELECT c.compte_id, c.systeme, COUNT(DISTINCT m.id) AS n FROM message m JOIN canal c ON c.id=m.canal_id "+
-			"JOIN message_statut ms ON ms.message_id=m.id WHERE m.statut='clos' AND ms.raison IN (?,?) GROUP BY c.compte_id, c.systeme",
+		"SELECT c.compte_id, c.systeme, COUNT(DISTINCT m.id) AS n FROM message_statut ms "+
+			"CROSS JOIN message m ON m.id=ms.message_id CROSS JOIN canal c ON c.id=m.canal_id "+
+			"WHERE ms.raison IN (?,?) AND m.statut='clos' GROUP BY c.compte_id, c.systeme",
 		"seeding", "amorçage") //nolint:misspell // stored closure reasons, shared with Python
 	if err != nil {
 		return nil, err

@@ -15,15 +15,13 @@ import (
 )
 
 const (
-	sqlPurgePasses = `DELETE FROM passe WHERE id IN (
-    SELECT id FROM passe WHERE debut<? AND id<>(SELECT MIN(id) FROM passe)
-      AND id NOT IN (SELECT passe_id FROM message WHERE passe_id IS NOT NULL)
+	sqlPurgePassCandidates = `SELECT id FROM passe WHERE debut<? AND id<>(SELECT MIN(id) FROM passe)
       AND id NOT IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (
               PARTITION BY connecteur, compte_id ORDER BY id DESC) AS rang FROM passe WHERE mode<>'a_sec') WHERE rang<=?)
       AND id NOT IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (
               PARTITION BY connecteur, compte_id ORDER BY debut DESC) AS rang FROM passe WHERE mode<>'a_sec'
               AND fin IS NOT NULL AND (erreurs IS NULL OR erreurs NOT LIKE 'ECHEC%')) WHERE rang=1)
-    ORDER BY id LIMIT ?)`
+    ORDER BY id`
 )
 
 // One alert per unbroken warning streak (visum#127).
@@ -143,15 +141,60 @@ func (d *DB) PurgeOldPasses(ctx context.Context, nowISO string) (int64, error) {
 	cutoff := core.ToUTCISO(now.Add(-time.Duration(core.PassHistoryDays) * 24 * time.Hour))
 	var deleted int64
 	err = d.tx(ctx, func(c *sql.Conn) error {
-		res, execErr := c.ExecContext(ctx, sqlPurgePasses,
-			cutoff, core.PassHistoryKeptPerReader, core.PassPurgeBatchLimit)
-		if execErr != nil {
-			return fmt.Errorf("purge old passes: %w", execErr)
+		var perr error
+		deleted, perr = purgeOldPassesOnConn(ctx, c, cutoff)
+		if perr != nil {
+			return fmt.Errorf("purge old passes: %w", perr)
 		}
-		deleted, _ = res.RowsAffected()
 		return nil
 	})
 	return deleted, err
+}
+
+func purgeOldPassesOnConn(ctx context.Context, c *sql.Conn, cutoff string) (int64, error) {
+	candRows, err := rowMap(ctx, c, sqlPurgePassCandidates, cutoff, core.PassHistoryKeptPerReader)
+	if err != nil || len(candRows) == 0 {
+		return 0, err
+	}
+	candidates := make([]int64, 0, len(candRows))
+	for _, r := range candRows {
+		candidates = append(candidates, mustInt(r, "id"))
+	}
+	refRows, err := rowMap(ctx, c, "SELECT DISTINCT passe_id FROM message WHERE passe_id IS NOT NULL")
+	if err != nil {
+		return 0, err
+	}
+	referenced := make(map[int64]bool, len(refRows))
+	for _, r := range refRows {
+		referenced[mustInt(r, "passe_id")] = true
+	}
+	var deleted int64
+	for _, chunk := range core.ChunkSlice(selectPassesToPurge(candidates, referenced, core.PassPurgeBatchLimit), 500) {
+		res, derr := c.ExecContext(ctx, "DELETE FROM passe WHERE id IN ("+placeHolders(len(chunk))+")", intArgs(chunk)...)
+		if derr != nil {
+			return deleted, derr
+		}
+		n, _ := res.RowsAffected()
+		deleted += n
+	}
+	return deleted, nil
+}
+
+func selectPassesToPurge(candidates []int64, referenced map[int64]bool, limit int) []int64 {
+	if limit <= 0 || len(candidates) == 0 {
+		return nil
+	}
+	out := make([]int64, 0, min(len(candidates), limit))
+	for _, id := range candidates {
+		if referenced[id] {
+			continue
+		}
+		out = append(out, id)
+		if len(out) >= limit {
+			break
+		}
+	}
+	return out
 }
 
 func (d *DB) AnsweredMessageIDs(ctx context.Context, ids []int64) (map[int64]bool, error) {

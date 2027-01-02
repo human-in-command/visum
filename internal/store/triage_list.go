@@ -54,6 +54,36 @@ func triageOpenWhere(alias string) string {
 	return alias + ".statut IN (" + strings.Join(quoted, ",") + ")"
 }
 
+func triageOpenUnionSQL(cols string) string {
+	parts := make([]string, len(OpenMessageStatuses))
+	for i, status := range OpenMessageStatuses {
+		parts[i] = "SELECT " + cols + " FROM message WHERE statut='" + status + "'"
+	}
+	return strings.Join(parts, " UNION ALL ")
+}
+
+func triageOpenMessagesQuery(unsealed string) string {
+	return "WITH open_ids(id) AS MATERIALIZED (" + triageOpenUnionSQL("id") + ") " +
+		`SELECT m.*, c.type AS canal_type, c.ref_externe AS canal_ref, c.compte_id AS canal_compte_id, c.systeme AS canal_systeme,
+    pe.nature AS auteur_nature, d.etat AS dossier_etat,
+    s.par AS statut_par, s.raison AS statut_raison, s.le AS statut_le
+    FROM open_ids
+    CROSS JOIN message m ON m.id=open_ids.id
+    LEFT JOIN canal c ON c.id=m.canal_id
+    LEFT JOIN personne pe ON pe.id=m.auteur_personne_id
+    LEFT JOIN dossier d ON d.id=m.dossier_id
+    LEFT JOIN message_statut s ON s.id=(SELECT s2.id FROM message_statut s2 WHERE s2.message_id=m.id
+                                        ORDER BY s2.le DESC, s2.id DESC LIMIT 1)
+    WHERE ` + unsealed
+}
+
+func triageOpenConversationsQuery() string {
+	return "WITH open_msgs AS MATERIALIZED (" + triageOpenUnionSQL("canal_id, recu_le") + "), " +
+		"b AS MATERIALIZED (SELECT canal_id, MIN(recu_le) AS d FROM open_msgs GROUP BY canal_id) " +
+		"SELECT m.id, m.canal_id, m.recu_le, m.emetteur, m.de_titulaire, m.statut, m.auteur_personne_id " +
+		"FROM b CROSS JOIN message m ON m.canal_id=b.canal_id AND m.recu_le>=b.d"
+}
+
 type TriageRow struct {
 	ID              int64
 	ChannelID       *int64
@@ -225,7 +255,11 @@ func (d *DB) triageRead(ctx context.Context, opts TriageOptions, filterRows, fil
 
 func triageReadOnConn(ctx context.Context, c *sql.Conn, keyID int64, days int, filterRows, filterConv string,
 	people *knownPeople) ([]TriagePair, error) {
-	rows, err := rowMap(ctx, c, fmt.Sprintf(triageMessagesSQL, "("+filterRows+") AND "+unsealedMessageCondition("m")))
+	query := fmt.Sprintf(triageMessagesSQL, "("+filterRows+") AND "+unsealedMessageCondition("m"))
+	if filterRows == triageOpenWhere("m") {
+		query = triageOpenMessagesQuery(unsealedMessageCondition("m"))
+	}
+	rows, err := rowMap(ctx, c, query)
 	if err != nil {
 		return nil, err
 	}
@@ -279,7 +313,11 @@ func triageReadOnConn(ctx context.Context, c *sql.Conn, keyID int64, days int, f
 }
 
 func triageConversations(ctx context.Context, c *sql.Conn, filter string) (map[int64][]core.TriageMessage, error) {
-	rows, err := rowMap(ctx, c, fmt.Sprintf(triageConversationsSQL, filter))
+	query := fmt.Sprintf(triageConversationsSQL, filter)
+	if filter == triageOpenWhere("o") {
+		query = triageOpenConversationsQuery()
+	}
+	rows, err := rowMap(ctx, c, query)
 	if err != nil {
 		return nil, err
 	}

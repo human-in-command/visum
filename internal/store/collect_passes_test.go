@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -96,5 +98,40 @@ func TestResolveLockDBPathResolvesSymlink(t *testing.T) {
 	}
 	if got := resolveLockDBPath(":memory:"); got != "" {
 		t.Errorf("resolveLockDBPath(:memory:): got %q, want empty", got)
+	}
+}
+
+func TestSelectPassesToPurge(t *testing.T) {
+	if got := selectPassesToPurge(nil, nil, 10); len(got) != 0 {
+		t.Fatalf("empty candidates: got %v", got)
+	}
+	if got := selectPassesToPurge([]int64{1, 2}, nil, 0); len(got) != 0 {
+		t.Fatalf("zero limit: got %v", got)
+	}
+	cands := []int64{2, 3, 4, 5, 6, 7}
+	refs := map[int64]bool{2: true, 4: true, 99: true}
+	if got := selectPassesToPurge(cands, refs, 3); !slices.Equal(got, []int64{3, 5, 6}) {
+		t.Fatalf("filtered with limit: got %v, want [3 5 6]", got)
+	}
+	if got := selectPassesToPurge([]int64{2, 4}, refs, 5); len(got) != 0 {
+		t.Fatalf("all referenced: got %v", got)
+	}
+}
+
+func TestTriageOpenQueriesAvoidMainAndIndexedBy(t *testing.T) {
+	msgQ := triageOpenMessagesQuery("1=1")
+	convQ := triageOpenConversationsQuery()
+	for name, q := range map[string]string{"messages": msgQ, "conversations": convQ} {
+		if strings.Contains(q, "main.") {
+			t.Errorf("%s query must not qualify main.: %s", name, q)
+		}
+		if strings.Contains(q, "INDEXED BY") {
+			t.Errorf("%s query must not use INDEXED BY: %s", name, q)
+		}
+		for _, status := range OpenMessageStatuses {
+			if !strings.Contains(q, "statut='"+status+"'") {
+				t.Errorf("%s query missing status %q: %s", name, status, q)
+			}
+		}
 	}
 }
