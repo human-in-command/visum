@@ -15,7 +15,7 @@ func anyPersonSealedSQL(n int) string {
 }
 
 func channelSealedSQL() string {
-	return "SELECT COUNT(*) FROM (" + sealedChannelIDsSQL() + ") s WHERE s.canal_id=?"
+	return "SELECT COUNT(*) FROM " + sealedChannelsTable + " WHERE id=?"
 }
 
 func sealedAddressesSQL(n int) string {

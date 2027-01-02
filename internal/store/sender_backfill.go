@@ -82,6 +82,11 @@ func (d *DB) MessageSenderBackfill(ctx context.Context, in SenderBackfillInput) 
 				return err
 			}
 		}
+		if len(plan) > 0 {
+			if err := refreshClosedEventMessagesOnConn(ctx, c); err != nil {
+				return err
+			}
+		}
 		counts, err := senderCountsOnConn(ctx, c)
 		if err != nil {
 			return err

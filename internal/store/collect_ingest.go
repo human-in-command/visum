@@ -269,9 +269,6 @@ func (d *DB) ingestCollectionOnConn(ctx context.Context, c *sql.Conn,
 	if err := batch.ingestEvents(ctx, c, collection, &res); err != nil {
 		return IngestResult{}, err
 	}
-	if err := refreshClosedEventMessagesOnConn(ctx, c); err != nil {
-		return IngestResult{}, err
-	}
 	var reacCounts ReactionIngestCounts
 	var reactedAfterSend map[int64]bool
 	if rerr := batch.underSavepoint(ctx, c, "reac", func() error {
@@ -303,6 +300,9 @@ func (d *DB) ingestCollectionOnConn(ctx context.Context, c *sql.Conn,
 		}
 	}
 	if _, err := d.fixSentSendersOnConn(ctx, c); err != nil {
+		return IngestResult{}, err
+	}
+	if err := refreshClosedEventMessagesOnConn(ctx, c); err != nil {
 		return IngestResult{}, err
 	}
 	res.ChannelsCount = len(batch.channels)

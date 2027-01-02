@@ -98,6 +98,24 @@ func refreshClosedEventMessagesOnConn(ctx context.Context, c *sql.Conn) error {
 	return writeClosedEventStamp(ctx, c, version)
 }
 
+func prepareStoredSealedOnConn(ctx context.Context, c *sql.Conn) error {
+	if err := resetClosedEventMessagesOnConn(ctx, c); err != nil {
+		return err
+	}
+	sealable, err := canSeal(ctx, c)
+	if err != nil || !sealable {
+		return err
+	}
+	var hasSealed bool
+	if err := c.QueryRowContext(ctx, "SELECT EXISTS ("+sealedPersonIDsSQL+")").Scan(&hasSealed); err != nil {
+		return fmt.Errorf("check for sealed persons: %w", err)
+	}
+	if !hasSealed {
+		return nil
+	}
+	return fillSealedChannelsOnConn(ctx, c)
+}
+
 func listClosedEventMessagesOnConn(ctx context.Context, c *sql.Conn) error {
 	seal, err := agendaSealOnConn(ctx, c)
 	if err != nil || seal == nil {

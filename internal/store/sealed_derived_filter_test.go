@@ -52,7 +52,7 @@ func TestUnsealedDerivedConditions(t *testing.T) {
 			sealedFn: sealedProposalCondition, unsealFn: unsealedProposalCondition,
 			needParts: func(a string) []string {
 				return []string{
-					"COALESCE(" + a + ".canal_id,0) IN (" + sealedChannelIDsSQL() + ")",
+					"COALESCE(" + a + ".canal_id,0) IN (" + sealedChannelsQuery + ")",
 					"sdm.id=" + a + ".message_id",
 					sealedMessageCondition("sdm"),
 				}
@@ -63,7 +63,7 @@ func TestUnsealedDerivedConditions(t *testing.T) {
 			sealedFn: sealedPreflightCondition, unsealFn: unsealedPreflightCondition,
 			needParts: func(a string) []string {
 				return []string{
-					"COALESCE(" + a + ".canal_id,0) IN (" + sealedChannelIDsSQL() + ")",
+					"COALESCE(" + a + ".canal_id,0) IN (" + sealedChannelsQuery + ")",
 					"sdm.id=" + a + ".message_id",
 					sealedMessageCondition("sdm"),
 					"json_each(" + a + ".destinataires)",
@@ -91,7 +91,7 @@ func TestUnsealedDerivedConditions(t *testing.T) {
 			needParts: func(a string) []string {
 				return []string{
 					a + ".objet_table='personne' AND " + a + ".objet_id IN (" + sealedPersonIDsSQL + ")",
-					a + ".objet_table='canal' AND " + a + ".objet_id IN (" + sealedChannelIDsSQL() + ")",
+					a + ".objet_table='canal' AND " + a + ".objet_id IN (" + sealedChannelsQuery + ")",
 					a + ".objet_table='dossier' AND " + a + ".objet_id IN (" + sealedOnlyCaseIDsSQL() + ")",
 					a + ".objet_table='message' AND NOT EXISTS",
 					"sdm.id=" + a + ".objet_id AND " + unsealedMessageCondition("sdm"),
@@ -106,7 +106,7 @@ func TestUnsealedDerivedConditions(t *testing.T) {
 			needParts: func(a string) []string {
 				return []string{
 					"COALESCE(" + a + ".personne_id,0) IN (" + sealedPersonIDsSQL + ")",
-					"COALESCE(" + a + ".canal_id,0) IN (" + sealedChannelIDsSQL() + ")",
+					"COALESCE(" + a + ".canal_id,0) IN (" + sealedChannelsQuery + ")",
 				}
 			},
 		},
@@ -127,7 +127,7 @@ func TestUnsealedDerivedConditions(t *testing.T) {
 			sealedFn: sealedSendCondition, unsealFn: unsealedSendCondition,
 			needParts: func(a string) []string {
 				return []string{
-					"COALESCE(" + a + ".canal_id,0) IN (" + sealedChannelIDsSQL() + ")",
+					"COALESCE(" + a + ".canal_id,0) IN (" + sealedChannelsQuery + ")",
 					"sdm.id=" + a + ".message_id",
 					sealedMessageCondition("sdm"),
 					"sdp.id=" + a + ".proposition_id",
@@ -139,7 +139,7 @@ func TestUnsealedDerivedConditions(t *testing.T) {
 			name: "channel", table: "canal", alias: "xchan",
 			sealedFn: sealedChannelCondition, unsealFn: unsealedChannelCondition,
 			needParts: func(a string) []string {
-				return []string{a + ".id IN (" + sealedChannelIDsSQL() + ")"}
+				return []string{a + ".id IN (" + sealedChannelsQuery + ")"}
 			},
 		},
 	}
@@ -160,7 +160,10 @@ func TestUnsealedDerivedConditions(t *testing.T) {
 			if strings.ContainsAny(unsealed, "?%") {
 				t.Errorf("condition holds a parameter or format verb: %s", unsealed)
 			}
-			if !strings.Contains(unsealed, sealedPersonIDsSQL) {
+			if strings.Contains(unsealed, sealedChannelIDsSQL()) {
+				t.Errorf("condition must reuse %s instead of sealedChannelIDsSQL: %s", sealedChannelsTable, unsealed)
+			}
+			if tc.name != "channel" && !strings.Contains(unsealed, sealedPersonIDsSQL) {
 				t.Errorf("condition does not reference sealedPersonIDsSQL: %s", unsealed)
 			}
 			for _, part := range tc.needParts(tc.alias) {
@@ -174,7 +177,7 @@ func TestUnsealedDerivedConditions(t *testing.T) {
 				t.Errorf("alias %q not uniformly applied compared to %q", tc.alias, tc.table)
 			}
 
-			stripped := strings.ReplaceAll(unsealed, sealedChannelIDsSQL(), "")
+			stripped := strings.ReplaceAll(unsealed, sealedChannelsQuery, "")
 			stripped = strings.ReplaceAll(stripped, sealedPersonIDsSQL, "")
 			for _, row := range []string{tc.alias, "sdp"} { // a send also carries its proposal's condition
 				stripped = strings.ReplaceAll(stripped, sealClosesDraftSQL(row+".cree_le"), "")
@@ -205,7 +208,7 @@ func TestSealedOnlyCaseIDsSQL(t *testing.T) {
 			t.Errorf("sealedOnlyCaseIDsSQL lacks %q: %s", part, got)
 		}
 	}
-	stripped := strings.ReplaceAll(got, sealedChannelIDsSQL(), "")
+	stripped := strings.ReplaceAll(got, sealedChannelsQuery, "")
 	stripped = strings.ReplaceAll(stripped, sealedPersonIDsSQL, "")
 	if strings.Contains(stripped, "scelle_le") {
 		t.Errorf("sealedOnlyCaseIDsSQL redefines scelle_le: %s", stripped)

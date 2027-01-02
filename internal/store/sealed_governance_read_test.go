@@ -50,7 +50,7 @@ func TestCandidateGroupConditionHidesSealed(t *testing.T) {
 	assertSQL(t, "candidateLinesSQL", candidateLinesSQL(), unsealedCandidateGroupCondition("v"))
 	condition := unsealedCandidateGroupCondition("v_candidats")
 	for _, part := range []string{
-		"COALESCE(v_candidats.canal_id,0) NOT IN (" + sealedChannelIDsSQL() + ")",
+		"COALESCE(v_candidats.canal_id,0) NOT IN (" + sealedChannelsQuery + ")",
 		"COALESCE(v_candidats.personne_id,0) NOT IN (" + sealedPersonIDsSQL + ")",
 	} {
 		if !strings.Contains(condition, part) {

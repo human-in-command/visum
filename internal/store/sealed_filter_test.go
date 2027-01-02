@@ -13,11 +13,21 @@ func TestSealedMessageConditionUsesAlias(t *testing.T) {
 	got := sealedMessageCondition("m")
 	for _, part := range []string{
 		"COALESCE(m.auteur_personne_id,0) IN (" + sealedPersonIDsSQL + ")",
-		"COALESCE(m.canal_id,0) IN (" + sealedChannelIDsSQL() + ")",
+		"COALESCE(m.canal_id,0) IN (" + sealedChannelsQuery + ")",
 	} {
 		if !strings.Contains(got, part) {
 			t.Errorf("condition lacks %q: %s", part, got)
 		}
+	}
+	if strings.Contains(got, sealedChannelIDsSQL()) {
+		t.Errorf("read condition must reuse %s instead of sealedChannelIDsSQL: %s", sealedChannelsTable, got)
+	}
+	stored := storedSealedMessageCondition("m")
+	if !strings.Contains(stored, "COALESCE(m.canal_id,0) IN ("+sealedChannelIDsSQL()+")") {
+		t.Errorf("stored condition must embed sealedChannelIDsSQL: %s", stored)
+	}
+	if strings.Contains(stored, sealedChannelsTable) || strings.Contains(stored, closedEventMessagesTable) {
+		t.Errorf("stored condition must not reference temp tables: %s", stored)
 	}
 	if other := sealedMessageCondition("message"); !strings.Contains(other, "COALESCE(message.canal_id,0)") {
 		t.Errorf("table name not used as alias: %s", other)
@@ -34,12 +44,12 @@ func TestSealedMessageConditionUsesAlias(t *testing.T) {
 func TestClosedEventMessagesAreHiddenButNeverPurged(t *testing.T) {
 	clause := "COALESCE(m.id,0) IN (SELECT id FROM " + closedEventMessagesTable + ")"
 	if got := sealedMessageCondition("m"); !strings.Contains(got, clause) ||
-		!strings.Contains(got, storedSealedMessageCondition("m")) {
+		!strings.Contains(got, sealedMessageConditionOn("m", sealedChannelsQuery)) {
 		t.Errorf("reads do not hide the messages of a closed event: %s", got)
 	}
 	for _, s := range purgeSelections(42) {
-		if strings.Contains(s.sql, closedEventMessagesTable) {
-			t.Errorf("%s: a purge deletes on the reading of a name: %s", s.name, s.sql)
+		if strings.Contains(s.sql, closedEventMessagesTable) || strings.Contains(s.sql, sealedChannelsTable) {
+			t.Errorf("%s: a purge must not depend on read temp tables: %s", s.name, s.sql)
 		}
 	}
 }

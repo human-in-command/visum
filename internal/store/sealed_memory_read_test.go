@@ -75,7 +75,7 @@ func TestCaseListWhereExcludesSealedOnly(t *testing.T) {
 func TestLinkUnsealedObjectSQLExcludesSealedObjects(t *testing.T) {
 	for _, fragment := range []string{
 		"objet_table='personne' AND objet_id IN (" + sealedPersonIDsSQL + ")",
-		"objet_table='canal' AND objet_id IN (" + sealedChannelIDsSQL() + ")",
+		"objet_table='canal' AND objet_id IN (" + sealedChannelsQuery + ")",
 		"objet_table='message' AND EXISTS (SELECT 1 FROM message lm WHERE lm.id=objet_id AND " + sealedMessageCondition("lm") + ")",
 		"objet_table='proposition' AND EXISTS (SELECT 1 FROM proposition lp WHERE lp.id=objet_id AND " + sealedProposalCondition("lp") + ")",
 		"objet_table='journal' AND EXISTS (SELECT 1 FROM journal lj WHERE lj.id=objet_id AND " + sealedJournalCondition("lj") + ")",

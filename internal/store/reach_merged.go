@@ -33,8 +33,8 @@ func movedRowsSQL(reference string) string {
 func reachMergedFill() string {
 	arms := make([]string, 0, len(reachMergedSources))
 	for _, s := range reachMergedSources {
-		arms = append(arms, "SELECT m.personne FROM ("+movedRowsSQL(s[0])+") m WHERE m.ligne IN (SELECT id FROM temp."+
-			s[1]+")")
+		arms = append(arms, "SELECT m.personne FROM ("+movedRowsSQL(s[0])+") m WHERE EXISTS (SELECT 1 FROM temp."+
+			s[1]+" t WHERE t.id=m.ligne)")
 	}
 	return "INSERT OR IGNORE INTO temp." + reachPersonTable + " (id) " + strings.Join(arms, " UNION ")
 }

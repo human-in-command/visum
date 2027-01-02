@@ -141,14 +141,15 @@ func TestReachDropStatementsCoverTheMemoryCut(t *testing.T) {
 
 func TestSealingRulesReadTheWholeDatabase(t *testing.T) {
 	for name, sql := range map[string]string{
-		"persons": sealedPersonIDsSQL, "channels": sealedChannelIDsSQL(), "message": sealedMessageCondition("m"),
+		"persons": sealedPersonIDsSQL, "channels": sealedChannelIDsSQL(), "channel": sealedChannelCondition("c"),
+		"message": sealedMessageCondition("m"), "stored_message": storedSealedMessageCondition("m"),
 		"case": sealedCaseCondition("d"), "proposal": sealedProposalCondition("p"), "log": sealedJournalCondition("j"),
 		"note": sealedNoteCondition("n"), "style": sealedStyleCondition("st"), "send": sealedSendCondition("e"),
 		"preflight": sealedPreflightCondition("pf"),
 	} {
 		for _, m := range readTable.FindAllStringSubmatch(sql, -1) {
 			if m[1] != "json_each" && m[1] != "owner_setting_addrs" &&
-				m[1] != closedEventMessagesTable && !strings.HasPrefix(m[1], "main.") {
+				m[1] != closedEventMessagesTable && m[1] != sealedChannelsTable && !strings.HasPrefix(m[1], "main.") {
 				t.Errorf("%s: %q is read through the reach of the call", name, m[1])
 			}
 		}

@@ -300,6 +300,9 @@ func (d *DB) ingestAndAdvanceCursorsOnConn(ctx context.Context, c *sql.Conn, in 
 		if _, err := d.fixSentSendersOnConn(ctx, c); err != nil {
 			return IngestResult{}, nil, err
 		}
+		if err := refreshClosedEventMessagesOnConn(ctx, c); err != nil {
+			return IngestResult{}, nil, err
+		}
 		return IngestResult{}, allWarnings, nil
 	}
 	var ownerAddrs, ownerPhones []string

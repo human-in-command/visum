@@ -32,3 +32,16 @@ func TestAReachDropsTheSealedConversationsLast(t *testing.T) {
 		t.Error(messageInReach("t.message_id"))
 	}
 }
+
+func TestReachMergedFillUsesExistsOnTempViews(t *testing.T) {
+	got := reachMergedFill()
+	if strings.Contains(got, "IN (SELECT id FROM temp.") {
+		t.Errorf("reachMergedFill must use EXISTS instead of IN subquery: %s", got)
+	}
+	for _, s := range reachMergedSources {
+		want := "WHERE EXISTS (SELECT 1 FROM temp." + s[1] + " t WHERE t.id=m.ligne)"
+		if !strings.Contains(got, want) {
+			t.Errorf("reachMergedFill missing %q: %s", want, got)
+		}
+	}
+}

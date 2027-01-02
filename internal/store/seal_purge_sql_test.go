@@ -21,6 +21,9 @@ func TestPurgeSelectionsAndDrops(t *testing.T) {
 		if got, want := strings.Count(s.sql, "?"), len(s.args); got != want {
 			t.Errorf("%s: %d SQL parameters, want %d", s.name, got, want)
 		}
+		if strings.Contains(s.sql, sealedChannelsTable) || strings.Contains(s.sql, closedEventMessagesTable) {
+			t.Errorf("%s: purge selection must not reference read temp tables: %s", s.name, s.sql)
+		}
 		table := strings.Fields(strings.TrimPrefix(s.sql, "CREATE TEMP TABLE "))[0]
 		created[table] = i
 	}

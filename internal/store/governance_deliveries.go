@@ -268,7 +268,7 @@ type CandidateLine struct {
 
 // The grouped view keeps no message link, so a group hides when its channel or its person is sealed (#695).
 func unsealedCandidateGroupCondition(alias string) string {
-	return "(COALESCE(" + alias + ".canal_id,0) NOT IN (" + sealedChannelIDsSQL() + ") " +
+	return "(COALESCE(" + alias + ".canal_id,0) NOT IN (" + sealedChannelsQuery + ") " +
 		"AND COALESCE(" + alias + ".personne_id,0) NOT IN (" + sealedPersonIDsSQL + "))"
 }
 

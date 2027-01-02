@@ -216,7 +216,7 @@ func (d *DB) readConn(ctx context.Context, fn func(*sql.Conn) error) error {
 }
 
 func (d *DB) storedReadConn(ctx context.Context, fn func(*sql.Conn) error) error {
-	return d.readConnAfter(ctx, resetClosedEventMessagesOnConn, fn)
+	return d.readConnAfter(ctx, prepareStoredSealedOnConn, fn)
 }
 
 func (d *DB) readConnAfter(ctx context.Context, closedEvents func(context.Context, *sql.Conn) error,

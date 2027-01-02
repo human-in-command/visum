@@ -69,7 +69,7 @@ func escapeLike(value string) string {
 // case) out of `link search`: their values (ticket keys, URLs) derive from the sealed exchange.
 var linkUnsealedObjectSQL = "NOT ((" +
 	"objet_table='personne' AND objet_id IN (" + sealedPersonIDsSQL + ")) " +
-	"OR (objet_table='canal' AND objet_id IN (" + sealedChannelIDsSQL() + ")) " +
+	"OR (objet_table='canal' AND objet_id IN (" + sealedChannelsQuery + ")) " +
 	"OR (objet_table='message' AND EXISTS (SELECT 1 FROM message lm WHERE lm.id=objet_id AND " +
 	sealedMessageCondition("lm") + ")) " +
 	"OR (objet_table='proposition' AND EXISTS (SELECT 1 FROM proposition lp WHERE lp.id=objet_id AND " +

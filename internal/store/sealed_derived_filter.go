@@ -56,7 +56,7 @@ func ownNewTextCondition(alias, also string) string {
 
 // A proposal on a sealed conversation or message is hidden: its draft text and judgment reasons derive from it.
 func sealedProposalCondition(alias string) string {
-	return "((COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelIDsSQL() + ") " +
+	return "((COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelsQuery + ") " +
 		"OR EXISTS (SELECT 1 FROM main.message sdm WHERE sdm.id=" + alias + ".message_id " +
 		"AND " + sealedMessageCondition("sdm") + ")) AND NOT " + ownNewTextCondition(alias, "") + ")"
 }
@@ -69,7 +69,7 @@ func unsealedProposalCondition(alias string) string {
 // the quoted context, the seen messages and the confirmed text would show it.
 func sealedPreflightCondition(alias string) string {
 	named := "SELECT json_extract(sdje.value,'$.personne_id') FROM json_each(" + alias + ".destinataires) sdje"
-	return "((COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelIDsSQL() + ") " +
+	return "((COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelsQuery + ") " +
 		"OR EXISTS (SELECT 1 FROM main.message sdm WHERE sdm.id=" + alias + ".message_id " +
 		"AND " + sealedMessageCondition("sdm") + ") " +
 		"OR EXISTS (SELECT 1 FROM json_each(" + alias + ".destinataires) sdje " +
@@ -99,7 +99,7 @@ func unsealedJournalCondition(alias string) string {
 // after a message deletion.
 func sealedNoteCondition(alias string) string {
 	return "((" + alias + ".objet_table='personne' AND " + alias + ".objet_id IN (" + sealedPersonIDsSQL + ")) " +
-		"OR (" + alias + ".objet_table='canal' AND " + alias + ".objet_id IN (" + sealedChannelIDsSQL() + ")) " +
+		"OR (" + alias + ".objet_table='canal' AND " + alias + ".objet_id IN (" + sealedChannelsQuery + ")) " +
 		"OR (" + alias + ".objet_table='dossier' AND " + alias + ".objet_id IN (" + sealedOnlyCaseIDsSQL() + ")) " +
 		"OR (" + alias + ".objet_table='message' AND NOT EXISTS (" +
 		"SELECT 1 FROM main.message sdm WHERE sdm.id=" + alias + ".objet_id AND " + unsealedMessageCondition("sdm") + ")) " +
@@ -115,7 +115,7 @@ func unsealedNoteCondition(alias string) string {
 // A style note quotes owner messages: those scoped to a sealed person or conversation are hidden.
 func sealedStyleCondition(alias string) string {
 	return "(COALESCE(" + alias + ".personne_id,0) IN (" + sealedPersonIDsSQL + ") " +
-		"OR COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelIDsSQL() + "))"
+		"OR COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelsQuery + "))"
 }
 
 func unsealedStyleCondition(alias string) string {
@@ -137,7 +137,7 @@ func unsealedWakeupCondition(alias string) string {
 
 // Hides the send records of sealed exchanges on reads only: audit counts stay intact in the table.
 func sealedSendCondition(alias string) string {
-	return "(COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelIDsSQL() + ") " +
+	return "(COALESCE(" + alias + ".canal_id,0) IN (" + sealedChannelsQuery + ") " +
 		"OR EXISTS (SELECT 1 FROM main.message sdm WHERE sdm.id=" + alias + ".message_id " +
 		"AND " + sealedMessageCondition("sdm") + ") " +
 		"OR EXISTS (SELECT 1 FROM main.proposition sdp WHERE sdp.id=" + alias + ".proposition_id " +
@@ -150,7 +150,7 @@ func unsealedSendCondition(alias string) string {
 
 // Hides 1:1 chats with sealed persons and conversations whose non-owner participants are all sealed.
 func sealedChannelCondition(alias string) string {
-	return "(" + alias + ".id IN (" + sealedChannelIDsSQL() + "))"
+	return "(" + alias + ".id IN (" + sealedChannelsQuery + "))"
 }
 
 func unsealedChannelCondition(alias string) string {
