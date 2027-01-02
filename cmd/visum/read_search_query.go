@@ -60,7 +60,7 @@ type resolvedSearchQuery struct {
 	personProfile *store.PersonProfile
 	sinceISO      *string
 	filters       store.CoverageFilters
-	exclude       map[core.SearchKey]bool
+	scope         *store.SearchScope
 	limit         int
 	warnings      []string
 }
@@ -100,11 +100,11 @@ func resolveSearchQuery(ctx context.Context, native nativeRead, v *leafValues, i
 		}
 		res.sinceISO = &bound
 	}
-	exclude, err := native.db.SearchScopeExclude(ctx, res.filters)
+	scope, err := native.db.ResolveSearchScope(ctx, res.filters)
 	if err != nil {
 		return resolvedSearchQuery{}, failUsage(native, internal, err.Error(), wantJSON, stdout, stderr), false
 	}
-	res.exclude = exclude
+	res.scope = scope
 	if value := v.limitPtr("limite"); value != nil && *value != 0 { //nolint:misspell // internal dest name
 		res.limit = *value
 	}
