@@ -11,7 +11,11 @@ import (
 	"github.com/human-in-command/visum/internal/core"
 )
 
-const closedEventStampTable = "temp.visum_closed_event_stamp"
+const (
+	closedEventStampTable = "temp.visum_closed_event_stamp"
+	sealedChannelsTable   = "temp.visum_sealed_channel"
+	sealedChannelsDDL     = "CREATE TEMP TABLE IF NOT EXISTS visum_sealed_channel (id INTEGER PRIMARY KEY)"
+)
 
 func resetClosedEventMessagesOnConn(ctx context.Context, c *sql.Conn) error {
 	for _, stmt := range []string{
@@ -19,6 +23,8 @@ func resetClosedEventMessagesOnConn(ctx context.Context, c *sql.Conn) error {
 		"CREATE TEMP TABLE IF NOT EXISTS visum_closed_event_stamp (data_version INTEGER, changes INTEGER)",
 		"DELETE FROM " + closedEventStampTable,
 		"DELETE FROM " + closedEventMessagesTable,
+		sealedChannelsDDL,
+		"DELETE FROM " + sealedChannelsTable,
 		shownTitleDDL,
 		"DELETE FROM " + shownTitleTable,
 	} {
@@ -29,37 +35,29 @@ func resetClosedEventMessagesOnConn(ctx context.Context, c *sql.Conn) error {
 	return nil
 }
 
-func refreshClosedEventMessagesOnConn(ctx context.Context, c *sql.Conn) error {
+func closedEventStampVersion(ctx context.Context, c *sql.Conn) (int64, bool, error) {
 	var version int64
 	if err := c.QueryRowContext(ctx, "PRAGMA data_version").Scan(&version); err != nil {
-		return fmt.Errorf("read the version of the database: %w", err)
+		return 0, false, fmt.Errorf("read the version of the database: %w", err)
 	}
 	var found int
 	if err := c.QueryRowContext(ctx,
 		"SELECT COUNT(*) FROM temp.sqlite_master WHERE name='visum_closed_event_stamp'").Scan(&found); err != nil {
-		return fmt.Errorf("check the messages of closed events: %w", err)
+		return 0, false, fmt.Errorf("check the messages of closed events: %w", err)
 	}
-	if found == 1 {
-		if err := c.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+closedEventStampTable+
-			" WHERE data_version=? AND changes=total_changes()", version).Scan(&found); err != nil {
-			return fmt.Errorf("check the messages of closed events: %w", err)
-		}
-		if found == 1 {
-			return nil
-		}
+	if found != 1 {
+		return version, false, nil
 	}
-	if err := resetClosedEventMessagesOnConn(ctx, c); err != nil {
-		return err
+	if err := c.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+closedEventStampTable+
+		" WHERE data_version=? AND changes=total_changes()", version).Scan(&found); err != nil {
+		return 0, false, fmt.Errorf("check the messages of closed events: %w", err)
 	}
-	if err := listClosedEventMessagesOnConn(ctx, c); err != nil {
-		return err
-	}
-	if sealable, err := canSeal(ctx, c); err != nil {
-		return err
-	} else if sealable {
-		if err := listShownTitlesOnConn(ctx, c); err != nil {
-			return err
-		}
+	return version, found == 1, nil
+}
+
+func writeClosedEventStamp(ctx context.Context, c *sql.Conn, version int64) error {
+	if _, err := c.ExecContext(ctx, "DELETE FROM "+closedEventStampTable); err != nil {
+		return fmt.Errorf("keep the messages of closed events: %w", err)
 	}
 	if _, err := c.ExecContext(ctx,
 		"INSERT INTO "+closedEventStampTable+" SELECT ?, total_changes()+1", version); err != nil {
@@ -68,16 +66,48 @@ func refreshClosedEventMessagesOnConn(ctx context.Context, c *sql.Conn) error {
 	return nil
 }
 
-func listClosedEventMessagesOnConn(ctx context.Context, c *sql.Conn) error {
-	if sealable, err := canSeal(ctx, c); err != nil || !sealable {
+func refreshClosedEventMessagesOnConn(ctx context.Context, c *sql.Conn) error {
+	version, valid, err := closedEventStampVersion(ctx, c)
+	if err != nil || valid {
 		return err
 	}
+	if err := resetClosedEventMessagesOnConn(ctx, c); err != nil {
+		return err
+	}
+	sealable, err := canSeal(ctx, c)
+	if err != nil {
+		return err
+	}
+	if sealable {
+		var hasSealed bool
+		if err := c.QueryRowContext(ctx, "SELECT EXISTS ("+sealedPersonIDsSQL+")").Scan(&hasSealed); err != nil {
+			return fmt.Errorf("check for sealed persons: %w", err)
+		}
+		if hasSealed {
+			if err := listClosedEventMessagesOnConn(ctx, c); err != nil {
+				return err
+			}
+			if err := fillSealedChannelsOnConn(ctx, c); err != nil {
+				return err
+			}
+			if err := listShownTitlesOnConn(ctx, c); err != nil {
+				return err
+			}
+		}
+	}
+	return writeClosedEventStamp(ctx, c, version)
+}
+
+func listClosedEventMessagesOnConn(ctx context.Context, c *sql.Conn) error {
 	seal, err := agendaSealOnConn(ctx, c)
 	if err != nil || seal == nil {
 		return err
 	}
 	if err := seal.loadOnConn(ctx, c); err != nil {
 		return fmt.Errorf("read the closed events: %w", err)
+	}
+	if len(seal.closed) == 0 {
+		return nil
 	}
 	ids := make([]string, 0, len(seal.closed))
 	for id := range seal.closed {

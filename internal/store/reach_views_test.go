@@ -211,3 +211,31 @@ func TestReachCutsTheReadsAroundTheMessageView(t *testing.T) {
 		t.Errorf("no cut table asked: %q", got)
 	}
 }
+
+func TestReuseSealedChannelsReplacesOneReachStatement(t *testing.T) {
+	r := &core.Reach{
+		Spaces: map[int64]bool{2: true}, Accounts: map[int64]bool{7: true},
+		Channels: map[int64]bool{4: true}, Events: map[int64]bool{},
+	}
+	want := reachSealedChannelInsert("SELECT id FROM " + sealedChannelsTable)
+	for _, memory := range []bool{false, true} {
+		before := reachStatements(r, memory)
+		after := append([]string(nil), before...)
+		reuseSealedChannels(after)
+		changed := 0
+		for i := range before {
+			if before[i] != after[i] {
+				changed++
+				if after[i] != want {
+					t.Errorf("memory=%v: replaced statement = %q, want %q", memory, after[i], want)
+				}
+			}
+			if strings.Contains(after[i], sealedChannelIDsSQL()) {
+				t.Errorf("memory=%v: statement %d still embeds sealedChannelIDsSQL", memory, i)
+			}
+		}
+		if changed != 1 {
+			t.Errorf("memory=%v: changed %d statements, want 1", memory, changed)
+		}
+	}
+}

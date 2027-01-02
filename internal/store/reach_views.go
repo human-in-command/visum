@@ -168,6 +168,10 @@ func ReachShadowedTables() []string {
 	return out
 }
 
+func reachSealedChannelInsert(source string) string {
+	return "INSERT OR IGNORE INTO temp." + reachSealedChannelTable + " (id) " + source
+}
+
 func reachInstallStatements(r *core.Reach) []string {
 	stmts := []string{shownTitleDDL}
 	for _, set := range []struct {
@@ -187,7 +191,7 @@ func reachInstallStatements(r *core.Reach) []string {
 	stmts = append(stmts, sealedTableStatements()...)
 	stmts = append(stmts,
 		"CREATE TEMP TABLE "+reachSealedChannelTable+" (id INTEGER PRIMARY KEY)",
-		"INSERT OR IGNORE INTO temp."+reachSealedChannelTable+" (id) "+sealedChannelIDsSQL(),
+		reachSealedChannelInsert(sealedChannelIDsSQL()),
 		"CREATE TEMP TABLE "+reachNamedProposalTable+" (id INTEGER PRIMARY KEY)",
 		"INSERT INTO temp."+reachNamedProposalTable+" (id) "+hiddenProposalsSQL(),
 		"CREATE TEMP TABLE "+reachNamedPreflightTable+" (id INTEGER PRIMARY KEY)",
@@ -267,9 +271,34 @@ func (d *DB) ensureReachOnConn(ctx context.Context, c *sql.Conn) error {
 	return d.installReachOnConn(ctx, c)
 }
 
+func reuseSealedChannels(stmts []string) {
+	recompute := reachSealedChannelInsert(sealedChannelIDsSQL())
+	reused := reachSealedChannelInsert("SELECT id FROM " + sealedChannelsTable)
+	for i, stmt := range stmts {
+		if stmt == recompute {
+			stmts[i] = reused
+		}
+	}
+}
+
+func preserveClosedEventStamp(ctx context.Context, c *sql.Conn, stampVersion int64) error {
+	var afterVersion int64
+	if err := c.QueryRowContext(ctx, "PRAGMA data_version").Scan(&afterVersion); err != nil {
+		return fmt.Errorf("read the version of the database: %w", err)
+	}
+	if afterVersion != stampVersion {
+		return nil
+	}
+	return writeClosedEventStamp(ctx, c, afterVersion)
+}
+
 // A view of `main` reads the tables of `main` whatever TEMP object shadows them, so each gets a TEMP copy that
 // reads the shadowing views. The marker table comes last.
 func (d *DB) installReachOnConn(ctx context.Context, c *sql.Conn) error {
+	stampVersion, stampValid, err := closedEventStampVersion(ctx, c)
+	if err != nil {
+		return err
+	}
 	mainViews, err := rowMap(ctx, c, "SELECT name, sql FROM main.sqlite_master WHERE type='view' ORDER BY name")
 	if err != nil {
 		return fmt.Errorf("read the views of the schema: %w", err)
@@ -279,7 +308,11 @@ func (d *DB) installReachOnConn(ctx context.Context, c *sql.Conn) error {
 		stmts = append(stmts, "DROP VIEW IF EXISTS temp."+rowString(v, "name"))
 	}
 	stmts = append(stmts, "DROP TABLE IF EXISTS temp."+reachMarkerTable)
-	stmts = append(stmts, reachStatements(d.reach, d.reachMemory)...)
+	reachStmts := reachStatements(d.reach, d.reachMemory)
+	if stampValid {
+		reuseSealedChannels(reachStmts)
+	}
+	stmts = append(stmts, reachStmts...)
 	for _, v := range mainViews {
 		copied, ok := tempViewCopy(rowString(v, "sql"))
 		if !ok {
@@ -303,6 +336,9 @@ func (d *DB) installReachOnConn(ctx context.Context, c *sql.Conn) error {
 	}
 	if _, err := c.ExecContext(ctx, "CREATE TEMP TABLE "+reachMarkerTable+" (id INTEGER PRIMARY KEY)"); err != nil {
 		return fmt.Errorf("mark the reach of the call: %w", err)
+	}
+	if stampValid {
+		return preserveClosedEventStamp(ctx, c, stampVersion)
 	}
 	return nil
 }

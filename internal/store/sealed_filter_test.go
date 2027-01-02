@@ -2,6 +2,7 @@
 package store
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -93,5 +94,64 @@ func TestDropsSealedMessage(t *testing.T) {
 		if got := dropsSealedMessage(c.authorSealed, c.channelType, c.participants); got != c.drop {
 			t.Errorf("%s: drop=%v, want %v", c.name, got, c.drop)
 		}
+	}
+}
+
+func TestOwnerMailsSQLByteIdentical(t *testing.T) {
+	want := "WITH RECURSIVE owner_setting_addrs(addr, rest) AS (" +
+		"SELECT '', COALESCE((SELECT valeur FROM main.reglage WHERE cle='adresses_titulaire'), '') || ',' " +
+		"UNION ALL " +
+		"SELECT trim(substr(rest, 1, instr(rest, ',') - 1)), substr(rest, instr(rest, ',') + 1) " +
+		"FROM owner_setting_addrs WHERE instr(rest, ',') > 0) " +
+		"SELECT lower(trim(oi.valeur)) FROM main.identite oi JOIN main.personne op ON op.id=oi.personne_id " +
+		"WHERE op.est_titulaire=1 AND oi.type='mail' AND trim(COALESCE(oi.valeur,''))<>'' " +
+		"UNION SELECT lower(trim(om.auteur_mail)) FROM main.message om " +
+		"WHERE (om.de_titulaire=1 OR om.emetteur='titulaire') AND trim(COALESCE(om.auteur_mail,''))<>'' " +
+		"UNION SELECT lower(trim(oc.identifiant)) FROM main.compte oc " +
+		"WHERE instr(oc.identifiant,'@')>0 AND trim(COALESCE(oc.identifiant,''))<>'' " +
+		"UNION SELECT lower(addr) FROM owner_setting_addrs WHERE addr<>''"
+	if ownerMailsSQL != want {
+		t.Errorf("ownerMailsSQL changed:\n got %q\nwant %q", ownerMailsSQL, want)
+	}
+	if strings.Contains(ownerKnownMailsSQL, "main.message") {
+		t.Errorf("ownerKnownMailsSQL must not scan main.message: %s", ownerKnownMailsSQL)
+	}
+	if !strings.Contains(ownerKnownMailsSQL, ownerIdentityMailsSQL) ||
+		!strings.Contains(ownerKnownMailsSQL, ownerAccountAndSettingMailsSQL) {
+		t.Errorf("ownerKnownMailsSQL must compose the shared owner fragments: %s", ownerKnownMailsSQL)
+	}
+}
+
+func TestClassifyAndResolveSealedCandidates(t *testing.T) {
+	candidates := map[int64]*sealedCandidateState{
+		1: {channelType: core.ChannelTypeChat1a1, hasSealed: true, unresolved: map[string]bool{"double@example.test": true}},
+		2: {channelType: core.ChannelTypeMail, hasSealed: true},
+		3: {channelType: core.ChannelTypeMail, hasSealed: true, unresolved: map[string]bool{"owner@example.test": true}},
+		4: {channelType: core.ChannelTypeMail, hasSealed: true, unresolved: map[string]bool{"outsider@example.test": true}},
+		5: {channelType: core.ChannelTypeMail, hasSealed: true, hasBlank: true, unresolved: map[string]bool{"owner@example.test": true}},
+		6: {channelType: core.ChannelTypeGroupChat, hasSealed: true, hasOpen: true, unresolved: map[string]bool{"owner@example.test": true}},
+		7: {channelType: core.ChannelNotes, hasSealed: true},
+		8: {channelType: core.ChannelAgenda, hasSealed: true},
+	}
+	sealed, ambiguous, needed := classifySealedCandidates(candidates)
+	slices.Sort(sealed)
+	if !slices.Equal(sealed, []int64{1, 2}) {
+		t.Fatalf("direct sealed channels = %v, want [1 2]", sealed)
+	}
+	ambiguousIDs := make([]int64, 0, len(ambiguous))
+	for id := range ambiguous {
+		ambiguousIDs = append(ambiguousIDs, id)
+	}
+	slices.Sort(ambiguousIDs)
+	if !slices.Equal(ambiguousIDs, []int64{3, 4}) {
+		t.Fatalf("ambiguous channels = %v, want [3 4]", ambiguousIDs)
+	}
+	if len(needed) != 2 || !needed["owner@example.test"] || !needed["outsider@example.test"] {
+		t.Fatalf("needed addresses = %v, want owner@example.test and outsider@example.test", needed)
+	}
+	resolved := resolveAmbiguousSealedChannels(ambiguous, map[string]bool{"owner@example.test": true})
+	slices.Sort(resolved)
+	if !slices.Equal(resolved, []int64{3}) {
+		t.Fatalf("resolved ambiguous channels = %v, want [3]", resolved)
 	}
 }
