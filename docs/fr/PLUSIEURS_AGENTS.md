@@ -291,6 +291,8 @@ visum client-key revoke 3                    # cet agent est dehors, à son proc
 
 ## 10. Revenir à un seul agent
 
+**Une seule commande rend tout visible** : la première ci-dessous, `setting set access_mode open`. Elle vaut aussitôt pour un appel sans clé. Un agent qui garde sa clé voit tous les messages, mais pas les réveils du chemin principal tant que `VISUM_CLIENT_KEY` n'est pas retirée. Les autres commandes nettoient ce que les clés laissent.
+
 Pas de clé `owner` sous la main ? `client-key` n'en demande aucune sur le terminal du titulaire : `visum client-key create --label recovery --role owner` en affiche une neuve, à mettre dans `OWNER_KEY` ci-dessous. Révoque-la en dernier, avec la clé `owner` qu'elle remplace.
 
 Dans cet ordre :
