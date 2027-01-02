@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -22,11 +23,18 @@ func learningReceivedSQL() string {
 // Sealed messages are excluded (#695).
 func learningSentMailsSQL() string {
 	return `
+		WITH sent(id) AS MATERIALIZED (
+			SELECT m.id FROM message m
+			WHERE m.de_titulaire=1 AND m.recu_le >= ? AND (m.emetteur IS NULL OR +m.emetteur='titulaire')
+			UNION ALL
+			SELECT m.id FROM message m
+			WHERE m.emetteur='titulaire' AND COALESCE(m.de_titulaire,0)<>1 AND m.recu_le >= ?
+		)
 		SELECT md.personne_id AS pid, substr(m.recu_le, 1, 10) AS j
-		FROM message m JOIN canal c ON c.id=m.canal_id
-		JOIN message_destinataire md ON md.message_id=m.id
-		WHERE c.type='conversation_mail' AND m.recu_le >= ?
-		  AND COALESCE(m.emetteur, CASE WHEN m.de_titulaire=1 THEN 'titulaire' ELSE 'autrui' END) = 'titulaire'
+		FROM sent CROSS JOIN message m ON m.id=sent.id
+		CROSS JOIN canal c ON c.id=m.canal_id
+		CROSS JOIN message_destinataire md ON md.message_id=m.id
+		WHERE c.type='conversation_mail'
 		  AND md.personne_id IS NOT NULL AND md.personne_id <> ? AND md.` + addressedRoles + ` AND ` + unsealedMessageCondition("m")
 }
 
@@ -132,17 +140,32 @@ type learningActivity struct {
 	days     map[int64]map[string]bool
 }
 
-func (a learningActivity) addRows(counts map[int64]int, rows []map[string]any) {
-	for _, row := range rows {
-		pid, _ := mapInt(row, "pid")
+func (a learningActivity) scanSource(ctx context.Context, c *sql.Conn, counts map[int64]int,
+	query string, args ...any) (err error) {
+	rows, err := c.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	for rows.Next() {
+		var pid int64
+		var day sql.NullString
+		if err := rows.Scan(&pid, &day); err != nil {
+			return err
+		}
 		counts[pid]++
 		if a.days[pid] == nil {
 			a.days[pid] = map[string]bool{}
 		}
-		if day := rowString(row, "j"); day != "" {
-			a.days[pid][day] = true
+		if day.Valid && day.String != "" {
+			a.days[pid][day.String] = true
 		}
 	}
+	return rows.Err()
 }
 
 func learningActivityOnConn(ctx context.Context, c *sql.Conn, sinceISO string, titulaireID int64) (learningActivity, error) {
@@ -150,17 +173,16 @@ func learningActivityOnConn(ctx context.Context, c *sql.Conn, sinceISO string, t
 	sources := []struct {
 		query  string
 		counts map[int64]int
+		args   []any
 	}{
-		{learningReceivedSQL(), activity.received},
-		{learningSentMailsSQL(), activity.sent},
-		{learningSentChatsSQL(), activity.sent},
+		{learningReceivedSQL(), activity.received, []any{sinceISO, titulaireID}},
+		{learningSentMailsSQL(), activity.sent, []any{sinceISO, sinceISO, titulaireID}},
+		{learningSentChatsSQL(), activity.sent, []any{sinceISO, titulaireID}},
 	}
 	for _, source := range sources {
-		rows, err := rowMap(ctx, c, source.query, sinceISO, titulaireID)
-		if err != nil {
+		if err := activity.scanSource(ctx, c, source.counts, source.query, source.args...); err != nil {
 			return learningActivity{}, err
 		}
-		activity.addRows(source.counts, rows)
 	}
 	return activity, nil
 }

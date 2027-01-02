@@ -15,10 +15,12 @@ const (
 	welcomeReviewIgnorePrefix = "ignore:"
 )
 
-var mailFieldsMissingSQL = "SELECT COUNT(*) AS n FROM message m JOIN canal c ON c.id=m.canal_id " +
-	"LEFT JOIN message_mail mm ON mm.message_id=m.id " +
+var mailFieldsMissingSQL = "WITH missing(id) AS MATERIALIZED (" +
+	"SELECT m.id FROM message m LEFT JOIN message_mail mm ON mm.message_id=m.id " +
+	"CROSS JOIN canal c ON c.id=m.canal_id " +
 	"WHERE c.type='conversation_mail' AND m.ref_message IS NOT NULL " +
-	"AND (mm.message_id IS NULL OR (mm.parser_version<? AND mm.reread_state IS NULL)) AND " +
+	"AND (mm.message_id IS NULL OR (mm.parser_version<? AND mm.reread_state IS NULL))" +
+	") SELECT COUNT(*) AS n FROM missing CROSS JOIN message m ON m.id=missing.id WHERE " +
 	unsealedMessageCondition("m")
 
 func (d *DB) welcomeReview(ctx context.Context, opts WelcomeOptions, result *WelcomeResult) error {
@@ -31,12 +33,18 @@ func (d *DB) welcomeReview(ctx context.Context, opts WelcomeOptions, result *Wel
 		}
 	}
 	return d.readConn(ctx, func(c *sql.Conn) error {
-		mails, err := rowMap(ctx, c, mailFieldsMissingSQL, core.MailParserVersion)
+		hasMail, err := oneRow(ctx, c, "SELECT 1 AS ok FROM canal WHERE type='conversation_mail' LIMIT 1")
 		if err != nil {
 			return fmt.Errorf("read the mail fields to review: %w", err)
 		}
-		if len(mails) > 0 {
-			result.Review.MailFieldsMissing = int(mustInt(mails[0], "n"))
+		if hasMail != nil {
+			mails, err := rowMap(ctx, c, mailFieldsMissingSQL, core.MailParserVersion)
+			if err != nil {
+				return fmt.Errorf("read the mail fields to review: %w", err)
+			}
+			if len(mails) > 0 {
+				result.Review.MailFieldsMissing = int(mustInt(mails[0], "n"))
+			}
 		}
 		mandates, err := rowMap(ctx, c,
 			"SELECT id, client_key_id FROM mandat WHERE etat='actif' AND (expire_le IS NULL OR expire_le<=?) ORDER BY id",
