@@ -43,8 +43,8 @@
   },
   "bar": {
     "notAi": "Visum — не ШІ: працює ваш ШІ, за вашими правилами.",
-    "agents": "Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe або локальні моделі (Ollama, vLLM).",
-    "channels": "Microsoft 365, Gmail, IMAP, SMS, WhatsApp, Google Messages.",
+    "agents": "Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe або локальні моделі (Ollama, vLLM; CLI / MCP).",
+    "channels": "Microsoft 365, Gmail, IMAP, JMAP, CalDAV, Slack, Mattermost, Bluesky, Lark, SMS, WhatsApp, Google Messages.",
     "connectors": "Можна написати й інші конектори.",
     "local": "Вільна програма на вашому комп’ютері, з локальною базою даних."
   },
@@ -302,7 +302,7 @@
     "accountsBody": "Робочі та особисті акаунти, кожен у своєму просторі.",
     "guideM365": "Посібник із Microsoft 365",
     "guideGmail": "Посібник із Gmail",
-    "also": "А також {imap}, {sms}, {whatsapp}, {gmessages}",
+    "also": "А також {imap}, {jmap}, {caldav}, {slack}, {mattermost}, {bluesky}, {lark}, {sms}, {whatsapp}, {gmessages}",
     "agentPrompt": "Виконай розділ 1 за адресою {installUrl}, щоб установити Visum. Спершу скажи, що ти збираєшся завантажити, і дочекайся моєї згоди. Після встановлення запусти visum demo і покажи мені зведення на сьогодні (обліковий запис поки не потрібен).",
     "copy": "Копіювати",
     "copied": "Скопійовано",

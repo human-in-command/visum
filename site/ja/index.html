@@ -99,7 +99,7 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
     <li><h2><span data-at="4.6">エージェントは忘れる。</span> <b data-at="5.4">Visum が知らせる。</b></h2><div class="say"><p class="you" data-at="5.5">Daniel から連絡です。</p><p class="you" data-at="5.5">近況報告の約束があります。</p></div><i class="ring" aria-hidden="true"></i></li>
     <li><h2><span data-at="8.2">エージェントは急ぐ。</span> <b data-at="9.3">Visum が止める。</b></h2><div class="say"><p class="ag" data-at="8.5">「<s class="cut" data-at="10.7">金曜日に納品します。</s>」</p><p class="you it" data-at="10.2">あなた：「日付はなしで」</p><p class="ag" data-at="11.5">「日程は改めてご連絡します。」</p><p class="you it" data-at="12.8">あなた：「見た、送って」</p></div><i class="ring" aria-hidden="true"><svg><use href="#v"/></svg></i></li>
 </ol></div></div>
-<div class="bar"><div class="wrap"><b>Visum は AI ではありません。働くのはあなたの AI、ルールもあなたのもの。</b><span>Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe、またはローカルモデル（Ollama、vLLM）。</span><span>Microsoft 365、Gmail、IMAP、SMS、WhatsApp、Google Messages。コネクタは追加で作れます。お使いのマシンに入れる自由ソフトウェア。データベースもローカルです。</span><button type="button" id="film" data-skip="スキップ" data-again="もう一度" hidden></button></div></div>
+<div class="bar"><div class="wrap"><b>Visum は AI ではありません。働くのはあなたの AI、ルールもあなたのもの。</b><span>Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe、またはローカルモデル（Ollama、vLLM；CLI / MCP）。</span><span>Microsoft 365、Gmail、IMAP、JMAP、CalDAV、Slack、Mattermost、Bluesky、Lark、SMS、WhatsApp、Google Messages。コネクタは追加で作れます。お使いのマシンに入れる自由ソフトウェア。データベースもローカルです。</span><button type="button" id="film" data-skip="スキップ" data-again="もう一度" hidden></button></div></div>
 </header>
 
 <section class="dark" id="flow"><div class="wrap">
@@ -263,7 +263,7 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
         <div class="code-bar"><span>エージェントに貼り付け</span><button type="button" class="copy-btn" data-copy="visum-agent-cmd" data-copied="コピーしました">コピー</button></div>
 <pre id="visum-agent-cmd" class="prompt" tabindex="0"><code>https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md の第1節に従って Visum をインストールしてください。ダウンロードする内容を先に教えて、私の同意を待ってください。インストール後に visum demo を実行し、アカウントなしで今日のブリーフを見せてください。</code></pre>
       </div>
-      <details class="more">
+      <details class="more" open>
         <summary>またはターミナルでインストールする</summary>
         <div class="code-card">
           <div class="code-bar"><span>macOS, Linux</span><button type="button" class="copy-btn" data-copy="visum-sh-cmd" data-copied="コピーしました">コピー</button></div>
@@ -279,7 +279,7 @@ visum --db visum-demo/demo.db brief --today</code></pre>
         </div>
       </details>
       <p><a href="https://github.com/human-in-command/visum/releases/latest">単一ファイル（Linux、macOS、Windows）</a>をダウンロードするか、Docker を使うか、<a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">エージェント向けの手順書</a>を読んでください。</p></div>
-    <div><h3>アカウントを接続</h3><p>仕事用と個人用のアカウントを、それぞれのスペースに。<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md">Microsoft 365 ガイド</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMAIL_CONNECTOR.md">Gmail ガイド</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/IMAP_CONNECTOR.md">IMAP</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SMS_CONNECTOR.md">SMS</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WHATSAPP_CONNECTOR.md">WhatsApp</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMESSAGES_CONNECTOR.md">Google&nbsp;Messages</a> にも対応</p></div>
+    <div><h3>アカウントを接続</h3><p>仕事用と個人用のアカウントを、それぞれのスペースに。<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md">Microsoft 365 ガイド</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMAIL_CONNECTOR.md">Gmail ガイド</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/IMAP_CONNECTOR.md">IMAP</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/JMAP_CONNECTOR.md">JMAP</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/CALDAV_CONNECTOR.md">CalDAV</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SLACK_CONNECTOR.md">Slack</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/MATTERMOST_CONNECTOR.md">Mattermost</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/BLUESKY_CONNECTOR.md">Bluesky</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/LARK_CONNECTOR.md">Lark</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SMS_CONNECTOR.md">SMS</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WHATSAPP_CONNECTOR.md">WhatsApp</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMESSAGES_CONNECTOR.md">Google&nbsp;Messages</a> にも対応<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md#connect-an-mcp-client-optional">MCP (<code>visum mcp</code>)</a></p></div>
     <div><h3>独自に追加</h3><p>ほかのメール、チャット、カレンダーのツールですか？<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WRITE_A_CONNECTOR.md">独自のコネクターを書く</a></p></div>
   </div>
 </div></section>

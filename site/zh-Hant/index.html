@@ -99,7 +99,7 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
     <li><h2><span data-at="4.6">代理忘了。</span> <b data-at="5.4">Visum 提醒。</b></h2><div class="say"><p class="you" data-at="5.5">Daniel 傳訊息給你了。</p><p class="you" data-at="5.5">你還欠他一個進度。</p></div><i class="ring" aria-hidden="true"></i></li>
     <li><h2><span data-at="8.2">代理太心急。</span> <b data-at="9.3">Visum 攔下。</b></h2><div class="say"><p class="ag" data-at="8.5">「<s class="cut" data-at="10.7">我們週五交付。</s>」</p><p class="you it" data-at="10.2">你：「別寫日期」</p><p class="ag" data-at="11.5">「交付日期我再回覆您。」</p><p class="you it" data-at="12.8">你：「看過了，送出吧」</p></div><i class="ring" aria-hidden="true"><svg><use href="#v"/></svg></i></li>
 </ol></div></div>
-<div class="bar"><div class="wrap"><b>Visum 不是 AI：做事的是你自己的 AI，照你的規則。</b><span>Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe，或本機模型（Ollama、vLLM）。</span><span>Microsoft 365、Gmail、IMAP、SMS、WhatsApp、Google Messages。還可以撰寫更多連接器。自由軟體，安裝在你自己的電腦上，資料庫在本機。</span><button type="button" id="film" data-skip="略過" data-again="重看" hidden></button></div></div>
+<div class="bar"><div class="wrap"><b>Visum 不是 AI：做事的是你自己的 AI，照你的規則。</b><span>Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe，或本機模型（Ollama、vLLM；CLI / MCP）。</span><span>Microsoft 365、Gmail、IMAP、JMAP、CalDAV、Slack、Mattermost、Bluesky、Lark、SMS、WhatsApp、Google Messages。還可以撰寫更多連接器。自由軟體，安裝在你自己的電腦上，資料庫在本機。</span><button type="button" id="film" data-skip="略過" data-again="重看" hidden></button></div></div>
 </header>
 
 <section class="dark" id="flow"><div class="wrap">
@@ -263,7 +263,7 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
         <div class="code-bar"><span>貼到你的代理</span><button type="button" class="copy-btn" data-copy="visum-agent-cmd" data-copied="已複製">複製</button></div>
 <pre id="visum-agent-cmd" class="prompt" tabindex="0"><code>請依照 https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md 的第 1 節安裝 Visum。先告訴我你將下載什麼，並等我確認。安裝後執行 visum demo，並向我展示今天的簡報（無需帳號）。</code></pre>
       </div>
-      <details class="more">
+      <details class="more" open>
         <summary>或在終端機中安裝</summary>
         <div class="code-card">
           <div class="code-bar"><span>macOS, Linux</span><button type="button" class="copy-btn" data-copy="visum-sh-cmd" data-copied="已複製">複製</button></div>
@@ -279,7 +279,7 @@ visum --db visum-demo/demo.db brief --today</code></pre>
         </div>
       </details>
       <p>下載<a href="https://github.com/human-in-command/visum/releases/latest">單一檔案（適用於 Linux、macOS 或 Windows）</a>，也可以使用 Docker，或閱讀<a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">給代理的使用說明</a>。</p></div>
-    <div><h3>連接你的帳號</h3><p>工作帳號和個人帳號，各在自己的空間。<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md">Microsoft 365 指南</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMAIL_CONNECTOR.md">Gmail 指南</a><br>也支援 <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/IMAP_CONNECTOR.md">IMAP</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SMS_CONNECTOR.md">SMS</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WHATSAPP_CONNECTOR.md">WhatsApp</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMESSAGES_CONNECTOR.md">Google&nbsp;Messages</a></p></div>
+    <div><h3>連接你的帳號</h3><p>工作帳號和個人帳號，各在自己的空間。<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md">Microsoft 365 指南</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMAIL_CONNECTOR.md">Gmail 指南</a><br>也支援 <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/IMAP_CONNECTOR.md">IMAP</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/JMAP_CONNECTOR.md">JMAP</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/CALDAV_CONNECTOR.md">CalDAV</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SLACK_CONNECTOR.md">Slack</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/MATTERMOST_CONNECTOR.md">Mattermost</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/BLUESKY_CONNECTOR.md">Bluesky</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/LARK_CONNECTOR.md">Lark</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SMS_CONNECTOR.md">SMS</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WHATSAPP_CONNECTOR.md">WhatsApp</a>、<a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMESSAGES_CONNECTOR.md">Google&nbsp;Messages</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md#connect-an-mcp-client-optional">MCP (<code>visum mcp</code>)</a></p></div>
     <div><h3>新增你自己的</h3><p>使用其他郵件、聊天或行事曆工具？<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WRITE_A_CONNECTOR.md">編寫你自己的連接器</a></p></div>
   </div>
 </div></section>

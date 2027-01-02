@@ -43,8 +43,8 @@
   },
   "bar": {
     "notAi": "Visum 不是 AI：做事的是你自己的 AI，照你的規則。",
-    "agents": "Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe，或本機模型（Ollama、vLLM）。",
-    "channels": "Microsoft 365、Gmail、IMAP、SMS、WhatsApp、Google Messages。",
+    "agents": "Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe，或本機模型（Ollama、vLLM；CLI / MCP）。",
+    "channels": "Microsoft 365、Gmail、IMAP、JMAP、CalDAV、Slack、Mattermost、Bluesky、Lark、SMS、WhatsApp、Google Messages。",
     "connectors": "還可以撰寫更多連接器。",
     "local": "自由軟體，安裝在你自己的電腦上，資料庫在本機。"
   },
@@ -302,7 +302,7 @@
     "accountsBody": "工作帳號和個人帳號，各在自己的空間。",
     "guideM365": "Microsoft 365 指南",
     "guideGmail": "Gmail 指南",
-    "also": "也支援 {imap}、{sms}、{whatsapp}、{gmessages}",
+    "also": "也支援 {imap}、{jmap}、{caldav}、{slack}、{mattermost}、{bluesky}、{lark}、{sms}、{whatsapp}、{gmessages}",
     "agentPrompt": "請依照 {installUrl} 的第 1 節安裝 Visum。先告訴我你將下載什麼，並等我確認。安裝後執行 visum demo，並向我展示今天的簡報（無需帳號）。",
     "copy": "複製",
     "copied": "已複製",

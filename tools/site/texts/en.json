@@ -43,8 +43,8 @@
   },
   "bar": {
     "notAi": "Visum is not an AI: yours does the work, under your rules.",
-    "agents": "Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe, or local models (Ollama, vLLM).",
-    "channels": "Microsoft 365, Gmail, IMAP, SMS, WhatsApp, Google Messages.",
+    "agents": "Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe, or local models (Ollama, vLLM), over CLI or MCP (visum mcp).",
+    "channels": "Microsoft 365, Gmail, IMAP, JMAP, CalDAV, Slack, Mattermost, Bluesky, Lark, SMS, WhatsApp, Google Messages.",
     "connectors": "More connectors can be written.",
     "local": "Free software that runs on your machine, with a local database."
   },
@@ -302,7 +302,7 @@
     "accountsBody": "Work and personal accounts, each in its own space.",
     "guideM365": "Microsoft 365 guide",
     "guideGmail": "Gmail guide",
-    "also": "Also {imap}, {sms}, {whatsapp}, {gmessages}",
+    "also": "Also {imap}, {jmap}, {caldav}, {slack}, {mattermost}, {bluesky}, {lark}, {sms}, {whatsapp}, {gmessages}",
     "agentPrompt": "Follow section 1 of {installUrl} to install Visum. Tell me first what you will download and wait for my yes. Once installed, run visum demo and show me today's brief (no account needed yet).",
     "copy": "Copy",
     "copied": "Copied",

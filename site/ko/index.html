@@ -99,7 +99,7 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
     <li><h2><span data-at="4.6">에이전트는 잊어요.</span> <b data-at="5.4">Visum이 알려요.</b></h2><div class="say"><p class="you" data-at="5.5">Daniel이 메시지를 보냈어요.</p><p class="you" data-at="5.5">진행 상황을 알려야 해요.</p></div><i class="ring" aria-hidden="true"></i></li>
     <li><h2><span data-at="8.2">에이전트가 서둘러요.</span> <b data-at="9.3">Visum이 붙잡아요.</b></h2><div class="say"><p class="ag" data-at="8.5">“<s class="cut" data-at="10.7">금요일에 납품합니다.</s>”</p><p class="you it" data-at="10.2">나: “날짜는 빼”</p><p class="ag" data-at="11.5">“날짜는 다시 말씀드리겠습니다.”</p><p class="you it" data-at="12.8">나: “봤어, 보내”</p></div><i class="ring" aria-hidden="true"><svg><use href="#v"/></svg></i></li>
 </ol></div></div>
-<div class="bar"><div class="wrap"><b>Visum은 AI가 아니에요. 일하는 건 당신의 AI, 규칙도 당신 것이에요.</b><span>Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe 또는 로컬 모델(Ollama, vLLM).</span><span>Microsoft 365, Gmail, IMAP, SMS, WhatsApp, Google Messages. 커넥터는 더 만들 수 있어요. 내 컴퓨터에 설치하는 자유 소프트웨어, 데이터베이스도 로컬이에요.</span><button type="button" id="film" data-skip="건너뛰기" data-again="다시 보기" hidden></button></div></div>
+<div class="bar"><div class="wrap"><b>Visum은 AI가 아니에요. 일하는 건 당신의 AI, 규칙도 당신 것이에요.</b><span>Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe 또는 로컬 모델(Ollama, vLLM; CLI / MCP).</span><span>Microsoft 365, Gmail, IMAP, JMAP, CalDAV, Slack, Mattermost, Bluesky, Lark, SMS, WhatsApp, Google Messages. 커넥터는 더 만들 수 있어요. 내 컴퓨터에 설치하는 자유 소프트웨어, 데이터베이스도 로컬이에요.</span><button type="button" id="film" data-skip="건너뛰기" data-again="다시 보기" hidden></button></div></div>
 </header>
 
 <section class="dark" id="flow"><div class="wrap">
@@ -263,7 +263,7 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
         <div class="code-bar"><span>에이전트에 붙여 넣기</span><button type="button" class="copy-btn" data-copy="visum-agent-cmd" data-copied="복사됨">복사</button></div>
 <pre id="visum-agent-cmd" class="prompt" tabindex="0"><code>https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md의 1절을 따라 Visum을 설치해 주세요. 내려받을 것을 먼저 알려 주고 제 승인을 기다려 주세요. 설치가 끝나면 visum demo를 실행하고, 계정 없이 오늘의 브리프를 보여 주세요.</code></pre>
       </div>
-      <details class="more">
+      <details class="more" open>
         <summary>또는 터미널에서 설치하기</summary>
         <div class="code-card">
           <div class="code-bar"><span>macOS, Linux</span><button type="button" class="copy-btn" data-copy="visum-sh-cmd" data-copied="복사됨">복사</button></div>
@@ -279,7 +279,7 @@ visum --db visum-demo/demo.db brief --today</code></pre>
         </div>
       </details>
       <p><a href="https://github.com/human-in-command/visum/releases/latest">단일 파일(Linux, macOS, Windows)</a>을 내려받거나, Docker를 쓰거나, <a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">에이전트용 지침</a>을 읽어 보세요.</p></div>
-    <div><h3>계정 연결</h3><p>업무 계정과 개인 계정을 각자의 공간에.<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md">Microsoft 365 안내서</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMAIL_CONNECTOR.md">Gmail 안내서</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/IMAP_CONNECTOR.md">IMAP</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SMS_CONNECTOR.md">SMS</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WHATSAPP_CONNECTOR.md">WhatsApp</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMESSAGES_CONNECTOR.md">Google&nbsp;Messages</a>도 지원</p></div>
+    <div><h3>계정 연결</h3><p>업무 계정과 개인 계정을 각자의 공간에.<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md">Microsoft 365 안내서</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMAIL_CONNECTOR.md">Gmail 안내서</a><br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/IMAP_CONNECTOR.md">IMAP</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/JMAP_CONNECTOR.md">JMAP</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/CALDAV_CONNECTOR.md">CalDAV</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SLACK_CONNECTOR.md">Slack</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/MATTERMOST_CONNECTOR.md">Mattermost</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/BLUESKY_CONNECTOR.md">Bluesky</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/LARK_CONNECTOR.md">Lark</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/SMS_CONNECTOR.md">SMS</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WHATSAPP_CONNECTOR.md">WhatsApp</a>, <a href="https://github.com/human-in-command/visum/blob/main/docs/guides/GMESSAGES_CONNECTOR.md">Google&nbsp;Messages</a>도 지원<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/INSTALL.md#connect-an-mcp-client-optional">MCP (<code>visum mcp</code>)</a></p></div>
     <div><h3>직접 추가</h3><p>다른 메일, 채팅, 일정 도구인가요?<br><a href="https://github.com/human-in-command/visum/blob/main/docs/guides/WRITE_A_CONNECTOR.md">나만의 커넥터 작성하기</a></p></div>
   </div>
 </div></section>

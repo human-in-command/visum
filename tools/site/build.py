@@ -51,12 +51,20 @@ LANGUAGES = (
 GUIDES = {
     "en": {
         "INSTALL": "guides/INSTALL.md", "GMAIL": "guides/GMAIL_CONNECTOR.md", "IMAP": "guides/IMAP_CONNECTOR.md",
+        "JMAP": "guides/JMAP_CONNECTOR.md", "CALDAV": "guides/CALDAV_CONNECTOR.md",
+        "SLACK": "guides/SLACK_CONNECTOR.md", "MATTERMOST": "guides/MATTERMOST_CONNECTOR.md",
+        "BLUESKY": "guides/BLUESKY_CONNECTOR.md", "LARK": "guides/LARK_CONNECTOR.md",
         "SMS": "guides/SMS_CONNECTOR.md", "WHATSAPP": "guides/WHATSAPP_CONNECTOR.md", "GMESSAGES": "guides/GMESSAGES_CONNECTOR.md",
+        "MCP": "guides/INSTALL.md#connect-an-mcp-client-optional",
         "CONNECTOR": "guides/WRITE_A_CONNECTOR.md", "REFERENCE": "reference/REFERENCE.md", "LIMITS": "reference/LIMITATIONS.md",
     },
     "fr": {
         "INSTALL": "fr/INSTALLER.md", "GMAIL": "fr/CONNECTEUR_GMAIL.md", "IMAP": "fr/CONNECTEUR_IMAP.md",
+        "JMAP": "fr/CONNECTEUR_JMAP.md", "CALDAV": "fr/CONNECTEUR_CALDAV.md",
+        "SLACK": "fr/CONNECTEUR_SLACK.md", "MATTERMOST": "fr/CONNECTEUR_MATTERMOST.md",
+        "BLUESKY": "fr/CONNECTEUR_BLUESKY.md", "LARK": "fr/CONNECTEUR_LARK.md",
         "SMS": "fr/CONNECTEUR_SMS.md", "WHATSAPP": "fr/CONNECTEUR_WHATSAPP.md", "GMESSAGES": "fr/CONNECTEUR_GMESSAGES.md",
+        "MCP": "fr/INSTALLER.md#brancher-un-client-mcp-facultatif",
         "CONNECTOR": "fr/ECRIRE_UN_CONNECTEUR.md", "REFERENCE": "fr/REFERENCE.fr.md", "LIMITS": "fr/LIMITES.md",
     },
 }
@@ -73,7 +81,18 @@ TOKENS = {
     "{skill}": '<a href="https://github.com/human-in-command/visum/blob/main/skills/visum/SKILL.md">', "{/skill}": "</a>",
     "{strong}": "<strong>", "{/strong}": "</strong>",
 }
-GUIDE_TOKENS = {"{imap}": ("IMAP", "IMAP"), "{sms}": ("SMS", "SMS"), "{whatsapp}": ("WHATSAPP", "WhatsApp"), "{gmessages}": ("GMESSAGES", "Google&nbsp;Messages")}
+GUIDE_TOKENS = {
+    "{imap}": ("IMAP", "IMAP"),
+    "{jmap}": ("JMAP", "JMAP"),
+    "{caldav}": ("CALDAV", "CalDAV"),
+    "{slack}": ("SLACK", "Slack"),
+    "{mattermost}": ("MATTERMOST", "Mattermost"),
+    "{bluesky}": ("BLUESKY", "Bluesky"),
+    "{lark}": ("LARK", "Lark"),
+    "{sms}": ("SMS", "SMS"),
+    "{whatsapp}": ("WHATSAPP", "WhatsApp"),
+    "{gmessages}": ("GMESSAGES", "Google&nbsp;Messages"),
+}
 TOKEN = re.compile(r"\{/?\w+\}")
 TITLE = re.compile(r"<(h[1-3])\b.*?</\1>", re.S)
 # Chinese titles keep their words whole (fonts-cjk.css): besides the punctuation, this is where they may break.

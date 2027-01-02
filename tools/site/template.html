@@ -239,7 +239,7 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentEle
         <div class="code-bar"><span>{{install.promptLabel}}</span><button type="button" class="copy-btn" data-copy="visum-agent-cmd" data-copied="{{install.copied}}">{{install.copy}}</button></div>
 <pre id="visum-agent-cmd" class="prompt" tabindex="0"><code>{{install.agentPrompt}}</code></pre>
       </div>
-      <details class="more">
+      <details class="more" open>
         <summary>{{install.manualSummary}}</summary>
         <div class="code-card">
           <div class="code-bar"><span>macOS, Linux</span><button type="button" class="copy-btn" data-copy="visum-sh-cmd" data-copied="{{install.copied}}">{{install.copy}}</button></div>
@@ -255,7 +255,7 @@ visum --db visum-demo/demo.db brief --today</code></pre>
         </div>
       </details>
       <p>{{install.download}}</p></div>
-    <div><h3>{{install.accountsTitle}}</h3><p>{{install.accountsBody}}<br><a href="{{DOC_INSTALL}}">{{install.guideM365}}</a><br><a href="{{DOC_GMAIL}}">{{install.guideGmail}}</a><br>{{install.also}}</p></div>
+    <div><h3>{{install.accountsTitle}}</h3><p>{{install.accountsBody}}<br><a href="{{DOC_INSTALL}}">{{install.guideM365}}</a><br><a href="{{DOC_GMAIL}}">{{install.guideGmail}}</a><br>{{install.also}}<br><a href="{{DOC_MCP}}">MCP (<code>visum mcp</code>)</a></p></div>
     <div><h3>{{install.connectorTitle}}</h3><p>{{install.connectorBody}}<br><a href="{{DOC_CONNECTOR}}">{{install.connectorLink}}</a></p></div>
   </div>
 </div></section>

@@ -43,8 +43,8 @@
   },
   "bar": {
     "notAi": "Visum は AI ではありません。働くのはあなたの AI、ルールもあなたのもの。",
-    "agents": "Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe、またはローカルモデル（Ollama、vLLM）。",
-    "channels": "Microsoft 365、Gmail、IMAP、SMS、WhatsApp、Google Messages。",
+    "agents": "Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe、またはローカルモデル（Ollama、vLLM；CLI / MCP）。",
+    "channels": "Microsoft 365、Gmail、IMAP、JMAP、CalDAV、Slack、Mattermost、Bluesky、Lark、SMS、WhatsApp、Google Messages。",
     "connectors": "コネクタは追加で作れます。",
     "local": "お使いのマシンに入れる自由ソフトウェア。データベースもローカルです。"
   },
@@ -302,7 +302,7 @@
     "accountsBody": "仕事用と個人用のアカウントを、それぞれのスペースに。",
     "guideM365": "Microsoft 365 ガイド",
     "guideGmail": "Gmail ガイド",
-    "also": "{imap}、{sms}、{whatsapp}、{gmessages} にも対応",
+    "also": "{imap}、{jmap}、{caldav}、{slack}、{mattermost}、{bluesky}、{lark}、{sms}、{whatsapp}、{gmessages} にも対応",
     "agentPrompt": "{installUrl} の第1節に従って Visum をインストールしてください。ダウンロードする内容を先に教えて、私の同意を待ってください。インストール後に visum demo を実行し、アカウントなしで今日のブリーフを見せてください。",
     "copy": "コピー",
     "copied": "コピーしました",

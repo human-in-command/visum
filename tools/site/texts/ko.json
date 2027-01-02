@@ -43,8 +43,8 @@
   },
   "bar": {
     "notAi": "Visum은 AI가 아니에요. 일하는 건 당신의 AI, 규칙도 당신 것이에요.",
-    "agents": "Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe 또는 로컬 모델(Ollama, vLLM).",
-    "channels": "Microsoft 365, Gmail, IMAP, SMS, WhatsApp, Google Messages.",
+    "agents": "Claude Code, Codex, Gemini, Cursor, GitHub Copilot, Pi, Mistral Vibe 또는 로컬 모델(Ollama, vLLM; CLI / MCP).",
+    "channels": "Microsoft 365, Gmail, IMAP, JMAP, CalDAV, Slack, Mattermost, Bluesky, Lark, SMS, WhatsApp, Google Messages.",
     "connectors": "커넥터는 더 만들 수 있어요.",
     "local": "내 컴퓨터에 설치하는 자유 소프트웨어, 데이터베이스도 로컬이에요."
   },
@@ -302,7 +302,7 @@
     "accountsBody": "업무 계정과 개인 계정을 각자의 공간에.",
     "guideM365": "Microsoft 365 안내서",
     "guideGmail": "Gmail 안내서",
-    "also": "{imap}, {sms}, {whatsapp}, {gmessages}도 지원",
+    "also": "{imap}, {jmap}, {caldav}, {slack}, {mattermost}, {bluesky}, {lark}, {sms}, {whatsapp}, {gmessages}도 지원",
     "agentPrompt": "{installUrl}의 1절을 따라 Visum을 설치해 주세요. 내려받을 것을 먼저 알려 주고 제 승인을 기다려 주세요. 설치가 끝나면 visum demo를 실행하고, 계정 없이 오늘의 브리프를 보여 주세요.",
     "copy": "복사",
     "copied": "복사됨",

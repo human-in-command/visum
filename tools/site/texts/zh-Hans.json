@@ -43,8 +43,8 @@
   },
   "bar": {
     "notAi": "Visum 不是 AI：干活的是你自己的 AI，按你的规则。",
-    "agents": "Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe，或本地模型（Ollama、vLLM）。",
-    "channels": "Microsoft 365、Gmail、IMAP、SMS、WhatsApp、Google Messages。",
+    "agents": "Claude Code、Codex、Gemini、Cursor、GitHub Copilot、Pi、Mistral Vibe，或本地模型（Ollama、vLLM；CLI / MCP）。",
+    "channels": "Microsoft 365、Gmail、IMAP、JMAP、CalDAV、Slack、Mattermost、Bluesky、Lark、SMS、WhatsApp、Google Messages。",
     "connectors": "还可以编写更多连接器。",
     "local": "自由软件，装在你自己的电脑上，数据库在本地。"
   },
@@ -302,7 +302,7 @@
     "accountsBody": "工作账户和个人账户，各在自己的空间。",
     "guideM365": "Microsoft 365 指南",
     "guideGmail": "Gmail 指南",
-    "also": "还支持 {imap}、{sms}、{whatsapp}、{gmessages}",
+    "also": "还支持 {imap}、{jmap}、{caldav}、{slack}、{mattermost}、{bluesky}、{lark}、{sms}、{whatsapp}、{gmessages}",
     "agentPrompt": "请按照 {installUrl} 的第 1 节安装 Visum。先告诉我你将下载什么，并等我确认。安装后运行 visum demo，并向我展示今天的简报（无需账户）。",
     "copy": "复制",
     "copied": "已复制",
