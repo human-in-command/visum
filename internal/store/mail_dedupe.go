@@ -96,36 +96,62 @@ func (d *DB) MailDedupe(ctx context.Context, apply bool, by, at string,
 	return result, nil
 }
 
+func mailDedupeSQL() string {
+	return "WITH dup_mid(internet_message_id) AS MATERIALIZED (" +
+		"SELECT internet_message_id FROM message " +
+		"WHERE internet_message_id IS NOT NULL AND internet_message_id<>'' " +
+		"GROUP BY internet_message_id HAVING COUNT(*)>1" +
+		"), dup_keys(systeme, compte, internet_message_id) AS MATERIALIZED (" +
+		"SELECT c.systeme, CAST(COALESCE(c.compte_id, '') AS TEXT), m.internet_message_id " +
+		"FROM dup_mid dm CROSS JOIN message m ON m.internet_message_id=dm.internet_message_id " +
+		"CROSS JOIN canal c ON c.id=m.canal_id " +
+		"WHERE m.statut<>'ignore' AND m.ref_message IS NOT NULL AND m.ref_message<>'' " +
+		"GROUP BY 1, 2, 3 HAVING COUNT(*)>1" +
+		") SELECT m.id, m.recu_le, m.statut, m.internet_message_id, m.ref_message, " +
+		"m.canal_id, m.ref_conversation, m.a_pieces, " +
+		"c.systeme, CAST(COALESCE(c.compte_id, '') AS TEXT) AS compte, " +
+		"(SELECT COUNT(*) FROM proposition p WHERE p.message_id=m.id) AS propositions, " +
+		"(SELECT COUNT(*) FROM envoi e WHERE e.message_id=m.id AND e.simule=0) AS envois, " +
+		"(SELECT COUNT(*) FROM reveil_message rm JOIN reveil r ON r.id=rm.reveil_id " +
+		"WHERE rm.message_id=m.id AND r.pris_en_compte_le IS NULL) AS reveils_ouverts " +
+		"FROM dup_keys dk CROSS JOIN message m ON m.internet_message_id=dk.internet_message_id " +
+		"CROSS JOIN canal c ON c.id=m.canal_id " +
+		"WHERE m.statut<>'ignore' AND m.ref_message IS NOT NULL AND m.ref_message<>'' " +
+		"AND c.systeme=dk.systeme AND CAST(COALESCE(c.compte_id, '') AS TEXT)=dk.compte " +
+		"ORDER BY m.internet_message_id, m.recu_le, m.id"
+}
+
 func (d *DB) mailDedupeLines(ctx context.Context) ([]mailDedupeLine, error) {
-	var lines []mailDedupeLine
+	lines := []mailDedupeLine{}
 	err := d.readConn(ctx, func(c *sql.Conn) error {
-		rows, err := rowMap(ctx, c,
-			"SELECT m.id, m.recu_le, m.statut, m.internet_message_id, m.ref_message, "+
-				"m.canal_id, m.ref_conversation, m.a_pieces, "+
-				"c.systeme, CAST(COALESCE(c.compte_id, '') AS TEXT) AS compte, "+
-				"(SELECT COUNT(*) FROM proposition p WHERE p.message_id=m.id) AS propositions, "+
-				"(SELECT COUNT(*) FROM envoi e WHERE e.message_id=m.id AND e.simule=0) AS envois, "+
-				"(SELECT COUNT(*) FROM reveil_message rm JOIN reveil r ON r.id=rm.reveil_id "+
-				"WHERE rm.message_id=m.id AND r.pris_en_compte_le IS NULL) AS reveils_ouverts "+
-				"FROM message m JOIN canal c ON c.id=m.canal_id WHERE m.internet_message_id IS NOT NULL AND m.statut<>'ignore' "+
-				"ORDER BY m.internet_message_id, m.recu_le, m.id")
+		rows, err := c.QueryContext(ctx, mailDedupeSQL())
 		if err != nil {
 			return err
 		}
-		lines = make([]mailDedupeLine, 0, len(rows))
-		for _, row := range rows {
-			lines = append(lines, mailDedupeLine{
-				id: mustInt(row, "id"), receivedAt: rowString(row, "recu_le"),
-				status: rowString(row, "statut"), internetID: rowString(row, "internet_message_id"),
-				ref: rowString(row, "ref_message"), channelID: mustInt(row, "canal_id"),
-				conversationRef: rowString(row, "ref_conversation"),
-				hasAttachments:  mustInt(row, "a_pieces") != 0,
-				proposals:       mustInt(row, "propositions"), sends: mustInt(row, "envois"),
-				openWakeups: mustInt(row, "reveils_ouverts"),
-				system:      rowString(row, "systeme"), accountID: rowString(row, "compte"),
-			})
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var line mailDedupeLine
+			var receivedAt, status, internetID, ref, convRef, system, accountID sql.NullString
+			var hasAttach sql.NullInt64
+			if err := rows.Scan(
+				&line.id, &receivedAt, &status, &internetID, &ref,
+				&line.channelID, &convRef, &hasAttach,
+				&system, &accountID,
+				&line.proposals, &line.sends, &line.openWakeups,
+			); err != nil {
+				return err
+			}
+			line.receivedAt = receivedAt.String
+			line.status = status.String
+			line.internetID = internetID.String
+			line.ref = ref.String
+			line.conversationRef = convRef.String
+			line.hasAttachments = hasAttach.Int64 != 0
+			line.system = system.String
+			line.accountID = accountID.String
+			lines = append(lines, line)
 		}
-		return nil
+		return rows.Err()
 	})
 	if err != nil {
 		return nil, err

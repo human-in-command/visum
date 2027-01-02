@@ -67,17 +67,59 @@ func scopedRows(rows []map[string]any, column string, scope *core.SpaceScope) []
 	return kept
 }
 
+func scopedCasesSQL(n int) string {
+	return "SELECT DISTINCT dossier_id, canal_id FROM message WHERE dossier_id IS NOT NULL AND dossier_id IN (" +
+		placeHolders(n) + ")"
+}
+
+func caseRowIDs(cases []core.CaseRow) []int64 {
+	seen := make(map[int64]bool, len(cases))
+	ids := make([]int64, 0, len(cases))
+	for _, row := range cases {
+		if !seen[row.ID] {
+			seen[row.ID] = true
+			ids = append(ids, row.ID)
+		}
+	}
+	return ids
+}
+
 func scopedCases(ctx context.Context, c *sql.Conn, cases []core.CaseRow, scope *core.SpaceScope) ([]core.CaseRow, error) {
 	if scope == nil {
 		return cases, nil
 	}
-	rows, err := rowMap(ctx, c, "SELECT DISTINCT dossier_id, canal_id FROM message WHERE dossier_id IS NOT NULL")
-	if err != nil {
-		return nil, err
+	if len(cases) == 0 {
+		return []core.CaseRow{}, nil
 	}
 	held := map[int64]bool{}
-	for _, row := range scopedRows(rows, "canal_id", scope) {
-		held[mustInt(row, "dossier_id")] = true
+	for _, chunk := range core.ChunkSlice(caseRowIDs(cases), 500) {
+		rows, err := c.QueryContext(ctx, scopedCasesSQL(len(chunk)), int64Args(chunk)...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var dossierID int64
+			var channelID sql.NullInt64
+			if err := rows.Scan(&dossierID, &channelID); err != nil {
+				_ = rows.Close()
+				return nil, err
+			}
+			var chPtr *int64
+			if channelID.Valid {
+				v := channelID.Int64
+				chPtr = &v
+			}
+			if scope.HoldsChannel(chPtr) {
+				held[dossierID] = true
+			}
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		if err := rows.Close(); err != nil {
+			return nil, err
+		}
 	}
 	kept := []core.CaseRow{}
 	for _, row := range cases {

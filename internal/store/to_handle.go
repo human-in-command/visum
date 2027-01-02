@@ -517,8 +517,8 @@ var awaitingLastSQL = `WITH last_ids AS MATERIALIZED (
     WHERE l.last_id IS NOT NULL AND +m.emetteur IN ('titulaire','assistant','assistant_presume')
         AND ` + unsealedMessageCondition("m")
 
-var awaitingDeadlinesSQL = `SELECT DISTINCT m.canal_id, d.id, d.echeance FROM message m JOIN dossier d ON d.id=m.dossier_id
-    WHERE d.etat IN ('ouvert','attente_titulaire','attente_tiers') AND d.echeance IS NOT NULL AND ` + unsealedMessageCondition("m") + ` AND ` + unsealedCaseCondition("d") + `
+var awaitingDeadlinesSQL = `SELECT DISTINCT m.canal_id, d.id, d.echeance FROM dossier d CROSS JOIN message m ON m.dossier_id=d.id
+    WHERE d.etat IN ('ouvert','attente_titulaire','attente_tiers') AND d.echeance IS NOT NULL AND m.dossier_id IS NOT NULL AND ` + unsealedMessageCondition("m") + ` AND ` + unsealedCaseCondition("d") + `
     ORDER BY d.echeance, d.id`
 
 func caseDeadlinesByChannel(ctx context.Context, c *sql.Conn) (map[int64]core.CaseDeadline, error) {

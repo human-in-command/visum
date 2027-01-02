@@ -93,56 +93,113 @@ func exchangeCandidates(rows []map[string]any) []core.ExchangeCandidate {
 	return out
 }
 
+func exchangeSpaceClause(hasSpace bool) string {
+	if hasSpace {
+		return " AND c.espace_id=?"
+	}
+	return ""
+}
+
+func exchangeAuthorSQL(hasSpace bool) string {
+	return "SELECT " + exchangeMetaColumns + " FROM message m CROSS JOIN canal c ON c.id=m.canal_id " +
+		"WHERE m.auteur_personne_id=? AND " + unsealedMessageCondition("m") + exchangeSpaceClause(hasSpace)
+}
+
+func exchangeDirectOneSQL(hasSpace bool) string {
+	return "WITH ch(id) AS MATERIALIZED (" +
+		"SELECT canal_id FROM canal_membre WHERE personne_id=? " +
+		"UNION SELECT canal_id FROM message WHERE auteur_personne_id=?" +
+		") SELECT " + exchangeMetaColumns + " FROM ch CROSS JOIN canal c ON c.id=ch.id " +
+		"CROSS JOIN message m ON m.canal_id=c.id " +
+		"WHERE c.type='chat_1a1' AND " + exchangeOwnerSide + " AND " + unsealedMessageCondition("m") +
+		exchangeSpaceClause(hasSpace)
+}
+
+func exchangeDirectMailSQL(hasSpace bool) string {
+	return "WITH dm(id) AS MATERIALIZED (" +
+		"SELECT DISTINCT message_id FROM message_destinataire WHERE " + addressedRoles + " AND personne_id=?" +
+		") SELECT " + exchangeMetaColumns + " FROM dm CROSS JOIN message m ON m.id=dm.id " +
+		"CROSS JOIN canal c ON c.id=m.canal_id " +
+		"WHERE " + exchangeOwnerSide + " AND " + unsealedMessageCondition("m") + exchangeSpaceClause(hasSpace)
+}
+
+func exchangeGroupSQL(hasSpace bool) string {
+	return "WITH ch(id) AS MATERIALIZED (" +
+		"SELECT DISTINCT canal_id FROM message WHERE auteur_personne_id=?" +
+		") SELECT " + exchangeMetaColumns + " FROM ch CROSS JOIN canal c ON c.id=ch.id " +
+		"CROSS JOIN message m ON m.canal_id=c.id " +
+		"WHERE c.type NOT IN ('chat_1a1','conversation_mail','notes','agenda') AND " + //nolint:misspell // stored channel types, shared with Python
+		exchangeOwnerSide + " AND " + unsealedMessageCondition("m") + exchangeSpaceClause(hasSpace)
+}
+
+func queryExchangeCandidates(ctx context.Context, c *sql.Conn, sqlText string, args ...any) ([]core.ExchangeCandidate, error) {
+	rows, err := c.QueryContext(ctx, sqlText, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []core.ExchangeCandidate{}
+	for rows.Next() {
+		var id, channelID int64
+		var channelType, receivedAt, sender sql.NullString
+		var fromOwner, authorID sql.NullInt64
+		if err := rows.Scan(&id, &channelID, &channelType, &receivedAt, &sender, &fromOwner, &authorID); err != nil {
+			return nil, err
+		}
+		cand := core.ExchangeCandidate{
+			ID: id, ChannelID: channelID, ChannelType: channelType.String,
+			ReceivedAt: receivedAt.String, FromOwner: fromOwner.Int64 != 0,
+			Sender: scanTextPtr(sender),
+		}
+		if authorID.Valid && authorID.Int64 != 0 {
+			v := authorID.Int64
+			cand.AuthorPersonID = &v
+			cand.HasAuthorPerson = true
+		}
+		out = append(out, cand)
+	}
+	return out, rows.Err()
+}
+
 func exchangeCandidateSets(ctx context.Context, c *sql.Conn, personID int64, spaceID *int64) (author, direct, group []core.ExchangeCandidate, err error) {
-	base := "SELECT " + exchangeMetaColumns + " FROM message m JOIN canal c ON c.id=m.canal_id " +
-		"WHERE " + unsealedMessageCondition("m") + " AND "
-	spaceFilter := ""
+	hasSpace := spaceID != nil
 	spaceArg := []any{}
-	if spaceID != nil {
-		spaceFilter = " AND c.espace_id=?"
+	if hasSpace {
 		spaceArg = append(spaceArg, *spaceID)
 	}
-	query := func(sql string, args ...any) ([]core.ExchangeCandidate, error) {
-		rows, qerr := rowMap(ctx, c, sql, args...)
-		if qerr != nil {
-			return nil, qerr
-		}
-		return exchangeCandidates(rows), nil
-	}
-	authorRows, err := query(base+"m.auteur_personne_id=?"+spaceFilter, append([]any{personID}, spaceArg...)...)
+	authorRows, err := queryExchangeCandidates(ctx, c, exchangeAuthorSQL(hasSpace), append([]any{personID}, spaceArg...)...)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	directOne, err := query(
-		base+exchangeOwnerSide+" AND c.type='chat_1a1' AND (m.canal_id IN (SELECT canal_id FROM canal_membre WHERE personne_id=?) "+
-			"OR m.canal_id IN (SELECT canal_id FROM message WHERE auteur_personne_id=?))"+spaceFilter,
-		append([]any{personID, personID}, spaceArg...)...)
+	directOne, err := queryExchangeCandidates(ctx, c, exchangeDirectOneSQL(hasSpace), append([]any{personID, personID}, spaceArg...)...)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	directMail, err := query(
-		base+exchangeOwnerSide+" AND m.id IN (SELECT message_id FROM message_destinataire WHERE "+addressedRoles+" AND personne_id=?)"+spaceFilter,
-		append([]any{personID}, spaceArg...)...)
+	directMail, err := queryExchangeCandidates(ctx, c, exchangeDirectMailSQL(hasSpace), append([]any{personID}, spaceArg...)...)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	groupRows, err := query(
-		base+exchangeOwnerSide+" AND c.type NOT IN ('chat_1a1','conversation_mail','notes','agenda') AND "+
-			"m.canal_id IN (SELECT canal_id FROM message WHERE auteur_personne_id=?)"+spaceFilter, //nolint:misspell // stored channel types, shared with Python
-		append([]any{personID}, spaceArg...)...)
+	groupRows, err := queryExchangeCandidates(ctx, c, exchangeGroupSQL(hasSpace), append([]any{personID}, spaceArg...)...)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 	return authorRows, append(directOne, directMail...), groupRows, nil
 }
 
-func exchangeSelection(ctx context.Context, c *sql.Conn, personID int64, nature string, spaceID *int64, sinceISO *string, types []string, channelIDs []int64) ([]core.ExchangeCandidate, error) {
+func exchangeCombined(ctx context.Context, c *sql.Conn, personID int64, nature string, spaceID *int64) ([]core.ExchangeCandidate, error) {
 	author, direct, group, err := exchangeCandidateSets(ctx, c, personID, spaceID)
 	if err != nil {
 		return nil, err
 	}
 	excludeAutomated := containsString(core.AutomatedPersonNatures, nature)
-	combined := core.CombineExchanges(author, direct, group, excludeAutomated, core.ExchangeReplyWindowHours)
+	return core.CombineExchanges(author, direct, group, excludeAutomated, core.ExchangeReplyWindowHours), nil
+}
+
+func exchangeSelection(ctx context.Context, c *sql.Conn, personID int64, nature string, spaceID *int64, sinceISO *string, types []string, channelIDs []int64) ([]core.ExchangeCandidate, error) {
+	combined, err := exchangeCombined(ctx, c, personID, nature, spaceID)
+	if err != nil {
+		return nil, err
+	}
 	return core.FilterExchanges(combined, sinceISO, types, channelIDs), nil
 }
 
@@ -254,16 +311,14 @@ func (d *DB) Exchanges(ctx context.Context, opts ExchangeOptions) (ExchangesResu
 	}
 	nature := rowString(personRow, "nature")
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		retained, err := exchangeSelection(ctx, c, person.ID, nature, opts.SpaceTarget, sinceISO, types, channelIDs)
+		combined, err := exchangeCombined(ctx, c, person.ID, nature, opts.SpaceTarget)
 		if err != nil {
 			return err
 		}
+		retained := core.FilterExchanges(combined, sinceISO, types, channelIDs)
 		result.TotalFound = len(retained)
 		if types != nil || channelIDs != nil {
-			all, err := exchangeSelection(ctx, c, person.ID, nature, opts.SpaceTarget, sinceISO, nil, nil)
-			if err != nil {
-				return err
-			}
+			all := core.FilterExchanges(combined, sinceISO, nil, nil)
 			result.PartialReading = partialReadingLine(all, retained, opts.Location)
 		}
 		return d.fillExchangeEntries(ctx, c, &result, core.LastExchanges(retained, count), opts.Location)
