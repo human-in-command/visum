@@ -67,7 +67,7 @@ func joinICalBlocks(blocks []icalBlock) string {
 	for _, block := range blocks {
 		lines = append(lines, block.lines...)
 	}
-	return strings.Join(lines, "\r\n") + "\r\n"
+	return joinICalLines(lines)
 }
 
 func topLevelProps(block []string) []icalProp {

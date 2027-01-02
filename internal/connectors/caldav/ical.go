@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/human-in-command/visum/internal/connectors/wire"
 	"github.com/human-in-command/visum/internal/core"
@@ -53,6 +54,8 @@ type icalActor struct {
 	CUType string
 }
 
+const icalMaxLineOctets = 75
+
 func unfoldICal(raw string) []string {
 	normalized := strings.ReplaceAll(raw, "\r\n", "\n")
 	normalized = strings.ReplaceAll(normalized, "\r", "\n")
@@ -68,6 +71,41 @@ func unfoldICal(raw string) []string {
 		}
 	}
 	return out
+}
+
+func foldICalLine(line string) string {
+	if len(line) <= icalMaxLineOctets {
+		return line
+	}
+	var b strings.Builder
+	b.Grow(len(line) + (len(line)/(icalMaxLineOctets-1))*3)
+	limit := icalMaxLineOctets
+	start := 0
+	for pos := 0; pos < len(line); {
+		_, size := utf8.DecodeRuneInString(line[pos:])
+		if pos-start+size > limit && pos > start {
+			if start > 0 {
+				b.WriteString("\r\n ")
+			}
+			b.WriteString(line[start:pos])
+			start = pos
+			limit = icalMaxLineOctets - 1
+		}
+		pos += size
+	}
+	if start > 0 {
+		b.WriteString("\r\n ")
+	}
+	b.WriteString(line[start:])
+	return b.String()
+}
+
+func joinICalLines(lines []string) string {
+	folded := make([]string, len(lines))
+	for i, line := range lines {
+		folded[i] = foldICalLine(line)
+	}
+	return strings.Join(folded, "\r\n") + "\r\n"
 }
 
 func parseICalLine(line string) (icalProp, bool) {
@@ -497,7 +535,7 @@ func buildVCalendar(
 		}
 	}
 	lines = append(lines, "END:VEVENT", "END:VCALENDAR")
-	return strings.Join(lines, "\r\n") + "\r\n", nil
+	return joinICalLines(lines), nil
 }
 
 func formatICalDateProp(propName, isoUTC string, allDay bool, loc *time.Location) (string, error) {

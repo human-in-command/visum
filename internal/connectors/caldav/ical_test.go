@@ -1,8 +1,11 @@
 package caldav
 
 import (
+	"slices"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -106,4 +109,160 @@ func TestICalRRuleExdateOverrideAndCap(t *testing.T) {
 		t.Fatalf("biweekly BYDAY: %+v err=%v", bwEvents, err)
 	}
 	_ = core.EventNew
+}
+
+func assertICalLinesFolded(t *testing.T, ics string) {
+	t.Helper()
+	if !strings.HasSuffix(ics, "\r\n") {
+		t.Fatalf("emitted iCalendar missing trailing CRLF: %q", ics)
+	}
+	physLines := strings.Split(strings.TrimSuffix(ics, "\r\n"), "\r\n")
+	for i, line := range physLines {
+		if len(line) > 75 {
+			t.Errorf("physical line %d exceeds 75 octets (%d bytes): %q", i, len(line), line)
+		}
+		if !utf8.ValidString(line) {
+			t.Errorf("physical line %d is not valid UTF-8: %q", i, line)
+		}
+	}
+}
+
+func TestICalEmitFoldsLinesAt75Octets(t *testing.T) {
+	tr, err := core.NewTranslator("en")
+	if err != nil {
+		t.Fatalf("NewTranslator: %v", err)
+	}
+	now := time.Date(2026, 1, 20, 9, 0, 0, 0, time.UTC)
+	longASCII := strings.Repeat("Agenda item review ", 12)
+	longUTF8 := "Réunion équipe été — 会議の日程調整と確認事項 — " + strings.Repeat("📅é中", 25)
+	longLocation := "Bâtiment Étoile, Salle Conférence 402 — 東京都千代田区丸の内一丁目 — 🏢✨"
+	longInvitee := "very.long.participant.name.for.folding.check@sub.department.example.test"
+
+	fields := core.CalendarFields{
+		Subject:  strPtr(longUTF8),
+		Start:    strPtr("2026-01-20T09:00:00Z"),
+		End:      strPtr("2026-01-20T10:00:00Z"),
+		Body:     strPtr(longASCII + "\n" + longUTF8),
+		Location: strPtr(longLocation),
+		Invitees: []core.CalendarInvitee{
+			{Address: longInvitee, Role: core.InviteeRequired},
+		},
+	}
+
+	built, err := buildVCalendar(fields, "uid-fold-1", "organizer.example@example.test", now, time.UTC, true, tr)
+	if err != nil {
+		t.Fatalf("buildVCalendar: %v", err)
+	}
+	assertICalLinesFolded(t, built)
+
+	parsed := parseVEvents(built, time.UTC)
+	if len(parsed) != 1 {
+		t.Fatalf("parseVEvents got %d events, want 1", len(parsed))
+	}
+	if parsed[0].Summary != longUTF8 {
+		t.Fatalf("summary round-trip mismatch:\ngot:  %q\nwant: %q", parsed[0].Summary, longUTF8)
+	}
+	if parsed[0].Description != longASCII+"\n"+longUTF8 {
+		t.Fatalf("description round-trip mismatch:\ngot:  %q\nwant: %q", parsed[0].Description, longASCII+"\n"+longUTF8)
+	}
+	if parsed[0].Location != longLocation {
+		t.Fatalf("location round-trip mismatch:\ngot:  %q\nwant: %q", parsed[0].Location, longLocation)
+	}
+	if len(parsed[0].Attendees) != 1 || parsed[0].Attendees[0].Mail != longInvitee {
+		t.Fatalf("attendee round-trip mismatch: %+v", parsed[0].Attendees)
+	}
+
+	foldedInput := "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:ev-fold\r\n" +
+		"SUMMARY:Réunion d'équipe pour la préparation budgétaire et l'alignement\r\n" +
+		"  technique du trimestre prochain avec 会議 et 📅🚀\r\n" +
+		"DESCRIPTION:" + strings.Repeat("abcdef", 10) + "abc\r\n" +
+		" " + strings.Repeat("0123456789", 7) + "xyz\r\n" +
+		"DTSTART:20260120T090000Z\r\nDTEND:20260120T100000Z\r\n" +
+		"END:VEVENT\r\nEND:VCALENDAR\r\n"
+
+	wantLogical := unfoldICal(foldedInput)
+	rewritten := joinICalBlocks(splitICalBlocks(foldedInput))
+	assertICalLinesFolded(t, rewritten)
+	if gotLogical := unfoldICal(rewritten); !slices.Equal(gotLogical, wantLogical) {
+		t.Fatalf("joinICalBlocks round-trip mismatch:\ngot:  %q\nwant: %q", gotLogical, wantLogical)
+	}
+
+	modified, matched, err := mutateVCalendarModify(foldedInput, "ev-fold", "", core.CalendarFields{
+		Body: strPtr(longUTF8),
+	}, now, time.UTC, tr)
+	if err != nil || !matched {
+		t.Fatalf("mutateVCalendarModify: matched=%t err=%v", matched, err)
+	}
+	assertICalLinesFolded(t, modified)
+	modParsed := parseVEvents(modified, time.UTC)
+	if len(modParsed) != 1 || modParsed[0].Description != longUTF8 {
+		t.Fatalf("modified description mismatch: %+v", modParsed)
+	}
+}
+
+func TestFoldICalLine(t *testing.T) {
+	cases := []struct {
+		name       string
+		input      string
+		wantChunks int
+	}{
+		{"empty", "", 1},
+		{"short ascii", "SUMMARY:Quick sync", 1},
+		{"exact 75 ascii", strings.Repeat("a", 75), 1},
+		{"76 ascii", strings.Repeat("a", 76), 2},
+		{"149 ascii exact two lines", strings.Repeat("a", 149), 2},
+		{"150 ascii three lines", strings.Repeat("a", 150), 3},
+		{"200 ascii", "DESCRIPTION:" + strings.Repeat("x", 188), 3},
+		{"exact 75 with 2-byte rune at end", strings.Repeat("a", 73) + "é", 1},
+		{"2-byte rune straddling 75", strings.Repeat("a", 74) + "éz", 2},
+		{"exact 75 with 3-byte cjk at end", strings.Repeat("a", 72) + "中", 1},
+		{"3-byte cjk straddling 75 at 73", strings.Repeat("a", 73) + "中z", 2},
+		{"3-byte cjk straddling 75 at 74", strings.Repeat("a", 74) + "中z", 2},
+		{"exact 75 with 4-byte emoji at end", strings.Repeat("a", 71) + "📅", 1},
+		{"4-byte emoji straddling 75 at 72", strings.Repeat("a", 72) + "📅z", 2},
+		{"4-byte emoji straddling 75 at 73", strings.Repeat("a", 73) + "📅z", 2},
+		{"4-byte emoji straddling 75 at 74", strings.Repeat("a", 74) + "📅z", 2},
+		{"2-byte rune straddling continuation 74", strings.Repeat("a", 75) + strings.Repeat("b", 73) + "éz", 3},
+		{"3-byte cjk straddling continuation 74", strings.Repeat("a", 75) + strings.Repeat("b", 72) + "中z", 3},
+		{"4-byte emoji straddling continuation 74", strings.Repeat("a", 75) + strings.Repeat("b", 71) + "📅z", 3},
+		{"many accented french chars", "SUMMARY:" + strings.Repeat("éàçü", 20), 3},
+		{"many cjk chars", "SUMMARY:" + strings.Repeat("会議日程", 15), 3},
+		{"many 4-byte emoji", "DESCRIPTION:" + strings.Repeat("📅🚀", 25), 3},
+		{"space at fold boundary", strings.Repeat("a", 75) + " next", 2},
+		{"tab at fold boundary", strings.Repeat("a", 75) + "\tnext", 2},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			folded := foldICalLine(tc.input)
+			if len(tc.input) <= 75 && folded != tc.input {
+				t.Fatalf("short line was modified: got %q, want %q", folded, tc.input)
+			}
+			chunks := strings.Split(folded, "\r\n")
+			if len(chunks) != tc.wantChunks {
+				t.Fatalf("got %d physical lines, want %d: %q", len(chunks), tc.wantChunks, folded)
+			}
+			for i, chunk := range chunks {
+				if len(chunk) > 75 {
+					t.Errorf("chunk %d exceeds 75 octets (%d bytes): %q", i, len(chunk), chunk)
+				}
+				if !utf8.ValidString(chunk) {
+					t.Errorf("chunk %d split a UTF-8 rune: %q", i, chunk)
+				}
+				if i > 0 && !strings.HasPrefix(chunk, " ") {
+					t.Errorf("continuation chunk %d missing leading space: %q", i, chunk)
+				}
+			}
+			if tc.input == "" {
+				if folded != "" {
+					t.Fatalf("empty input folded to %q", folded)
+				}
+				return
+			}
+			unfolded := unfoldICal(folded + "\r\n")
+			if !slices.Equal(unfolded, []string{tc.input}) {
+				t.Fatalf("unfold round-trip mismatch:\ngot:  %q\nwant: %q", unfolded, []string{tc.input})
+			}
+		})
+	}
 }
