@@ -368,6 +368,8 @@ func (d *DB) CollectionCoverage(ctx context.Context, filters CoverageFilters, si
 	return block, nil
 }
 
+const coverageMinReceivedSQL = "MIN((SELECT m.recu_le FROM message m WHERE m.canal_id=c.id AND m.recu_le IS NOT NULL ORDER BY m.recu_le LIMIT 1)) AS couvert_depuis"
+
 func coverageAccountRows(ctx context.Context, c *sql.Conn, filters CoverageFilters) ([]map[string]any, error) {
 	where := []string{"cp.actif=1"}
 	params := []any{}
@@ -389,9 +391,9 @@ func coverageAccountRows(ctx context.Context, c *sql.Conn, filters CoverageFilte
 		toolJoin = " AND lower(c.outil)=?"
 		params = append(params, folded)
 	}
-	rows, err := rowMap(ctx, c, "SELECT cp.slug AS compte, cp.provider, MIN(m.recu_le) AS couvert_depuis "+
-		"FROM compte cp LEFT JOIN espace e ON e.id=cp.espace_id LEFT JOIN canal c ON c.compte_id=cp.id"+toolJoin+
-		" LEFT JOIN message m ON m.canal_id=c.id WHERE "+strings.Join(where, " AND ")+" GROUP BY cp.id ORDER BY cp.id", params...)
+	rows, err := rowMap(ctx, c, "SELECT cp.slug AS compte, cp.provider, "+coverageMinReceivedSQL+
+		" FROM compte cp LEFT JOIN espace e ON e.id=cp.espace_id LEFT JOIN canal c ON c.compte_id=cp.id"+toolJoin+
+		" WHERE "+strings.Join(where, " AND ")+" GROUP BY cp.id ORDER BY cp.id", params...)
 	if err != nil {
 		return nil, err
 	}
@@ -404,8 +406,8 @@ func coverageAccountRows(ctx context.Context, c *sql.Conn, filters CoverageFilte
 		whereC = append(whereC, "lower(c.outil)=?")
 		paramsC = append(paramsC, folded)
 	}
-	return rowMap(ctx, c, "SELECT c.systeme AS compte, c.systeme AS provider, MIN(m.recu_le) AS couvert_depuis "+
-		"FROM canal c LEFT JOIN message m ON m.canal_id=c.id WHERE "+strings.Join(whereC, " AND ")+" GROUP BY c.systeme ORDER BY c.systeme", paramsC...)
+	return rowMap(ctx, c, "SELECT c.systeme AS compte, c.systeme AS provider, "+coverageMinReceivedSQL+
+		" FROM canal c WHERE "+strings.Join(whereC, " AND ")+" GROUP BY c.systeme ORDER BY c.systeme", paramsC...)
 }
 
 // The warning when the calendar was never read or last read over six hours ago; "" when fresh.

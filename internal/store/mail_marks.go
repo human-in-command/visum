@@ -214,9 +214,11 @@ func (d *DB) MarkingSetting(ctx context.Context) (enabled bool, since string, er
 
 // Reads `message` so that a key with a reach sees its own only.
 func unmarkedMailSQL() string {
-	return "SELECT DISTINCT c.systeme FROM message m JOIN canal c ON c.id=m.canal_id " +
+	return "WITH open_ids(id) AS MATERIALIZED (" + triageOpenUnionSQL("id") + ") " +
+		"SELECT DISTINCT c.systeme FROM open_ids CROSS JOIN message m ON m.id=open_ids.id " +
+		"CROSS JOIN canal c ON c.id=m.canal_id " +
 		"LEFT JOIN message_mail mm ON mm.message_id=m.id LEFT JOIN mail_mark k ON k.message_id=m.id " +
-		"WHERE " + triageOpenWhere("m") + " AND c.type='" + core.ChannelMail + "' AND m.cree_le>=? " +
+		"WHERE c.type='" + core.ChannelMail + "' AND m.cree_le>=? " +
 		"AND k.message_id IS NULL AND COALESCE(mm.flagged,0)=0"
 }
 

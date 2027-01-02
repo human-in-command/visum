@@ -479,7 +479,7 @@ type UndecidedGroup struct {
 var undecidedGroupsSQL = `SELECT c.id AS canal_id, c.titre, c.type AS canal_type, c.ref_externe, c.compte_id,
     (SELECT s.sujet_id FROM message s WHERE s.canal_id=c.id AND (s.sujet_id IS NOT NULL OR s.dossier_id IS NOT NULL)
      ORDER BY s.recu_le DESC, s.id DESC LIMIT 1) AS sujet_id, COUNT(*) AS messages
-    FROM canal c JOIN message m ON m.canal_id=c.id WHERE c.type IN ('chat_groupe','canal_equipe') AND m.emetteur='autrui' AND m.recu_le>=? AND ` + unsealedMessageCondition("m") +
+    FROM canal c CROSS JOIN message m ON m.canal_id=c.id WHERE c.type IN ('chat_groupe','canal_equipe') AND +m.emetteur='autrui' AND m.recu_le>=? AND ` + unsealedMessageCondition("m") +
 	` GROUP BY c.id ORDER BY messages DESC, c.id`
 
 func undecidedGroups(ctx context.Context, c *sql.Conn, nowISO string) ([]UndecidedGroup, error) {

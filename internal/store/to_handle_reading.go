@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -51,7 +52,7 @@ func readingBlock(ctx context.Context, c *sql.Conn, triage checkpointTriage, opt
 			}
 			weekly.Question = tr.T("msg.services_lecture.weekly_question",
 				core.IntParam("messages", int64(summary.OldCount.Messages)), core.IntParam("groupes", int64(summary.OldCount.Groups))) //nolint:misspell // message parameter names, shared with Python
-			seenDays, err := seenByConversation(ctx, c, opts.Location)
+			seenDays, err := seenByConversation(ctx, c, readingConversationIDs(summary.Old), opts.Location)
 			if err != nil {
 				return out, err
 			}
@@ -95,6 +96,9 @@ func (t checkpointTriage) readingSummary(ctx context.Context, c *sql.Conn) (core
 		}
 	}
 	groups := core.GroupReading(readingPairs, channels, known)
+	if len(groups) == 0 {
+		return core.SummarizeReading(groups, nil, core.ReadingGroupsMax), nil
+	}
 	history, err := seenReadingsOnConn(ctx, c)
 	if err != nil {
 		return core.ReadingSummary{}, err
@@ -157,27 +161,70 @@ func readingGroupPublic(group core.ReadingGroup) ReadingGroupPublic {
 	return out
 }
 
+func readingConversationIDs(groups []core.ReadingGroup) []int64 {
+	seen := make(map[int64]bool, len(groups))
+	ids := make([]int64, 0, len(groups))
+	for _, group := range groups {
+		if group.ConversationID == nil || seen[*group.ConversationID] {
+			continue
+		}
+		seen[*group.ConversationID] = true
+		ids = append(ids, *group.ConversationID)
+	}
+	return ids
+}
+
+func seenByConversationSQL(count int) string {
+	return "SELECT m.canal_id, s.le FROM message m CROSS JOIN message_statut s ON s.message_id=m.id " +
+		"WHERE m.canal_id IN (" + placeHolders(count) + ") AND s.statut='clos' AND s.raison=?"
+}
+
 // Counts distinct local days of seen closures per conversation.
-func seenByConversation(ctx context.Context, c *sql.Conn, loc *time.Location) (map[int64]int, error) {
-	rows, err := rowMap(ctx, c,
-		"SELECT m.canal_id, s.le FROM message_statut s JOIN message m ON m.id=s.message_id WHERE s.statut='clos' AND s.raison=?",
-		core.ReadingSeenReason)
-	if err != nil {
-		return nil, err
+func seenByConversation(ctx context.Context, c *sql.Conn, channelIDs []int64, loc *time.Location) (map[int64]int, error) {
+	unique := uniqueInt64s(channelIDs)
+	if len(unique) == 0 {
+		return map[int64]int{}, nil
 	}
-	days := map[int64]map[string]bool{}
-	for _, row := range rows {
-		channelID := mustInt(row, "canal_id")
-		if days[channelID] == nil {
-			days[channelID] = map[string]bool{}
-		}
-		if at, err := core.ParseUTC(rowString(row, "le")); err == nil {
-			days[channelID][localDay(at, loc)] = true
+	days := make(map[int64]map[string]bool, len(unique))
+	for _, chunk := range core.ChunkSlice(unique, 500) {
+		if err := seenByConversationChunk(ctx, c, chunk, loc, days); err != nil {
+			return nil, err
 		}
 	}
-	out := map[int64]int{}
+	out := make(map[int64]int, len(days))
 	for id, set := range days {
 		out[id] = len(set)
 	}
 	return out, nil
+}
+
+func seenByConversationChunk(ctx context.Context, c *sql.Conn, chunk []int64, loc *time.Location, days map[int64]map[string]bool) (err error) {
+	args := make([]any, 0, len(chunk)+1)
+	for _, id := range chunk {
+		args = append(args, id)
+	}
+	args = append(args, core.ReadingSeenReason)
+	rows, err := c.QueryContext(ctx, seenByConversationSQL(len(chunk)), args...)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cerr := rows.Close(); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+	}()
+	for rows.Next() {
+		var channelID int64
+		var atText string
+		if scanErr := rows.Scan(&channelID, &atText); scanErr != nil {
+			return scanErr
+		}
+		if days[channelID] == nil {
+			days[channelID] = map[string]bool{}
+		}
+		if at, parseErr := core.ParseUTC(atText); parseErr == nil {
+			days[channelID][localDay(at, loc)] = true
+		}
+	}
+	return rows.Err()
 }
