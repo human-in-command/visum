@@ -297,13 +297,18 @@ func (d *DB) briefUseful(ctx context.Context, sit ToKnowSituation, opts BriefToK
 	if strings.TrimSpace(text) == "" {
 		return core.NullValue(), nil
 	}
-	exclude, err := d.briefUsefulExclusions(ctx, sit, opts)
+	exclude, err := d.briefUsefulExclusions(ctx, sit)
 	if err != nil {
 		return core.NullValue(), err
 	}
+	var scope *SearchScope
+	if opts.SpaceID != nil {
+		scope = newBriefSpaceScope(*opts.SpaceID)
+	}
 	answer, err := d.Search(ctx, SearchOptions{
 		Query: text, Types: []string{"message", "evenement"}, Limit: core.ToKnowMaxResults, Mixed: true,
-		WithAutomated: true, Embedder: opts.Embedder, Model: opts.Model, Location: opts.Location, Exclude: exclude,
+		WithAutomated: true, Embedder: opts.Embedder, Model: opts.Model, Location: opts.Location,
+		Exclude: exclude, Scope: scope,
 	})
 	if err != nil {
 		return core.NullValue(), err
@@ -314,9 +319,8 @@ func (d *DB) briefUseful(ctx context.Context, sit ToKnowSituation, opts BriefToK
 	return briefUsefulValue(answer.Results), nil
 }
 
-// Leaves out what the brief already shows, the automated messages and what belongs to another space.
-func (d *DB) briefUsefulExclusions(ctx context.Context, sit ToKnowSituation,
-	opts BriefToKnowOptions) (map[core.SearchKey]bool, error) {
+// Leaves out what the brief already shows and the automated messages; another space is cut by SearchOptions.Scope.
+func (d *DB) briefUsefulExclusions(ctx context.Context, sit ToKnowSituation) (map[core.SearchKey]bool, error) {
 	exclude := map[core.SearchKey]bool{}
 	if sit.Message != nil {
 		exclude[core.SearchKey{Table: "message", ID: mustInt(sit.Message, "id")}] = true
@@ -331,24 +335,13 @@ func (d *DB) briefUsefulExclusions(ctx context.Context, sit ToKnowSituation,
 	for id := range automated {
 		exclude[core.SearchKey{Table: "message", ID: id}] = true
 	}
+	if sit.Channel == nil {
+		return exclude, nil
+	}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		if sit.Channel != nil {
-			if err := excludeRows(ctx, c, exclude, "message",
-				"SELECT id FROM message WHERE canal_id=? ORDER BY recu_le DESC LIMIT 10",
-				mustInt(sit.Channel, "id")); err != nil {
-				return err
-			}
-		}
-		if opts.SpaceID == nil {
-			return nil
-		}
-		if err := excludeRows(ctx, c, exclude, "message",
-			"SELECT m.id FROM message m JOIN canal c ON c.id=m.canal_id WHERE c.espace_id IS NOT ?",
-			*opts.SpaceID); err != nil {
-			return err
-		}
-		return excludeRows(ctx, c, exclude, "evenement",
-			"SELECT id FROM evenement WHERE espace_id IS NOT ?", *opts.SpaceID)
+		return excludeRows(ctx, c, exclude, "message",
+			"SELECT id FROM message WHERE canal_id=? ORDER BY recu_le DESC LIMIT 10",
+			mustInt(sit.Channel, "id"))
 	})
 	if err != nil {
 		return nil, err
@@ -529,6 +522,32 @@ func (d *DB) BriefMeetingRuleHeld(ctx context.Context, sit ToKnowSituation, opts
 		return nil
 	})
 	return held, err
+}
+
+func newBriefSpaceScope(spaceID int64) *SearchScope {
+	return &SearchScope{kind: searchScopeBriefSpace, spaceID: spaceID}
+}
+
+func briefSpaceSmallExcludeOnConn(ctx context.Context, c *sql.Conn, spaceID int64) (bool, map[int64]bool, error) {
+	var admitted, excluded int
+	if err := c.QueryRowContext(ctx,
+		"SELECT COALESCE(SUM(CASE WHEN espace_id=? THEN 1 ELSE 0 END),0), "+
+			"COALESCE(SUM(CASE WHEN espace_id IS NOT ? THEN 1 ELSE 0 END),0) FROM canal",
+		spaceID, spaceID).Scan(&admitted, &excluded); err != nil || excluded > admitted {
+		return false, nil, err
+	}
+	if excluded == 0 {
+		return true, nil, nil
+	}
+	ids, err := searchIDSet(ctx, c,
+		"SELECT m.id FROM message m JOIN canal c ON c.id=m.canal_id WHERE c.espace_id IS NOT ?", spaceID)
+	return true, ids, err
+}
+
+func briefSpaceEmbeddingExclusionSQL() string {
+	return " AND NOT (objet_table='message' AND EXISTS (" +
+		"SELECT 1 FROM message scm JOIN canal scc ON scc.id=scm.canal_id " +
+		"WHERE scm.id=objet_id AND scc.espace_id IS NOT ?))"
 }
 
 func BriefPartMissingWarning(tr *core.Translator, part string, err error) string {

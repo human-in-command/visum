@@ -59,6 +59,69 @@ type SearchStateReport struct {
 	LastFailure       *SearchLastFailure
 }
 
+type searchScopeKind int
+
+const (
+	searchScopeFilterChannels searchScopeKind = iota + 1
+	searchScopeBriefSpace
+	searchScopeHiddenChannels
+)
+
+type SearchScope struct {
+	kind     searchScopeKind
+	spaceID  int64
+	channels map[int64]bool
+	visible  map[int64]bool
+}
+
+func (d *DB) ResolveSearchScope(ctx context.Context, filters CoverageFilters) (*SearchScope, error) {
+	if filters.Space == nil && filters.Category == nil && filters.Account == nil && filters.Tool == nil {
+		return nil, nil
+	}
+	channelIDs, err := d.exchangeFilterChannels(ctx, ExchangeOptions{
+		Space: filters.Space, Category: filters.Category, Account: filters.Account, Tool: filters.Tool,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("resolve search scope channels: %w", err)
+	}
+	admitted := make(map[int64]bool, len(channelIDs))
+	for _, id := range channelIDs {
+		admitted[id] = true
+	}
+	return &SearchScope{kind: searchScopeFilterChannels, channels: admitted}, nil
+}
+
+var searchScopeFicheQueries = []struct{ table, sql string }{
+	{"evenement", "SELECT id, canal_id FROM evenement"},
+	{"proposition", "SELECT id, canal_id FROM proposition"},
+	{"journal", "SELECT j.id, m.canal_id FROM journal j LEFT JOIN message m ON m.id=j.message_id"},
+	{"note", "SELECT n.id, m.canal_id FROM note n LEFT JOIN piece p ON n.objet_table='piece' AND p.id=n.objet_id " +
+		"JOIN message m ON m.id=CASE n.objet_table WHEN 'message' THEN n.objet_id ELSE p.message_id END " +
+		"WHERE n.objet_table IN ('message', 'piece')"},
+}
+
+func loadScopeFicheExclusionsOnConn(ctx context.Context, c *sql.Conn, scope *SearchScope,
+	types []string) (map[core.SearchKey]bool, error) {
+	exclude := map[core.SearchKey]bool{}
+	switch scope.kind {
+	case searchScopeBriefSpace:
+		if containsString(types, "evenement") {
+			return exclude, excludeRows(ctx, c, exclude, "evenement",
+				"SELECT id FROM evenement WHERE espace_id IS NOT ?", scope.spaceID)
+		}
+	case searchScopeFilterChannels:
+		for _, spec := range searchScopeFicheQueries {
+			if containsString(types, spec.table) {
+				if err := streamScopeChannelExclusions(ctx, c, exclude, spec.table, spec.sql, scope.channels); err != nil {
+					return nil, err
+				}
+			}
+		}
+	case searchScopeHiddenChannels:
+	}
+	return exclude, nil
+}
+
 func (d *DB) SearchScopeExclude(ctx context.Context, filters CoverageFilters) (map[core.SearchKey]bool, error) {
 	if filters.Space == nil && filters.Category == nil && filters.Account == nil && filters.Tool == nil {
 		return nil, nil
@@ -74,22 +137,11 @@ func (d *DB) SearchScopeExclude(ctx context.Context, filters CoverageFilters) (m
 		admitted[id] = true
 	}
 	exclude := map[core.SearchKey]bool{}
-	queries := []struct {
-		table string
-		sql   string
-	}{
-		{"evenement", "SELECT id, canal_id FROM evenement"},
-		{"proposition", "SELECT id, canal_id FROM proposition"},
-		{"journal", "SELECT j.id, m.canal_id FROM journal j LEFT JOIN message m ON m.id=j.message_id"},
-		{"note", "SELECT n.id, m.canal_id FROM note n LEFT JOIN piece p ON n.objet_table='piece' AND p.id=n.objet_id " +
-			"JOIN message m ON m.id=CASE n.objet_table WHEN 'message' THEN n.objet_id ELSE p.message_id END " +
-			"WHERE n.objet_table IN ('message', 'piece')"},
-	}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
 		if qerr := streamScopeMessageExclusions(ctx, c, exclude, channelIDs, admitted); qerr != nil {
 			return qerr
 		}
-		for _, spec := range queries {
+		for _, spec := range searchScopeFicheQueries {
 			if qerr := streamScopeChannelExclusions(ctx, c, exclude, spec.table, spec.sql, admitted); qerr != nil {
 				return qerr
 			}
@@ -117,8 +169,15 @@ func streamScopeMessageExclusions(ctx context.Context, c *sql.Conn, exclude map[
 }
 
 func streamScopeChannelExclusions(ctx context.Context, c *sql.Conn, exclude map[core.SearchKey]bool,
-	table, query string, admitted map[int64]bool) (err error) {
-	rows, err := c.QueryContext(ctx, query)
+	table, query string, admitted map[int64]bool) error {
+	return scanChannelFilteredIDsOnConn(ctx, c, query, nil,
+		func(cid sql.NullInt64) bool { return !cid.Valid || !admitted[cid.Int64] },
+		func(id int64) { exclude[core.SearchKey{Table: table, ID: id}] = true })
+}
+
+func scanChannelFilteredIDsOnConn(ctx context.Context, c *sql.Conn, query string, args []any,
+	isExcluded func(sql.NullInt64) bool, onExcluded func(int64)) (err error) {
+	rows, err := c.QueryContext(ctx, query, args...)
 	if err != nil {
 		return err
 	}
@@ -128,8 +187,8 @@ func streamScopeChannelExclusions(ctx context.Context, c *sql.Conn, exclude map[
 		if err := rows.Scan(&id, &cid); err != nil {
 			return err
 		}
-		if !cid.Valid || !admitted[cid.Int64] {
-			exclude[core.SearchKey{Table: table, ID: id.Int64}] = true
+		if isExcluded(cid) {
+			onExcluded(id.Int64)
 		}
 	}
 	return rows.Err()
@@ -170,6 +229,23 @@ func (d *DB) SearchPartialReading(ctx context.Context, personID int64, nature st
 	if len(exclude) == 0 {
 		return nil, nil
 	}
+	return d.searchPartialReading(ctx, personID, nature, sinceISO, func(m core.ExchangeCandidate) bool {
+		return !exclude[core.SearchKey{Table: "message", ID: m.ID}]
+	}, loc)
+}
+
+func (d *DB) SearchPartialReadingInScope(ctx context.Context, personID int64, nature string, sinceISO *string,
+	scope *SearchScope, loc *time.Location) (*PartialReadingLine, error) {
+	if scope == nil || scope.kind != searchScopeFilterChannels {
+		return nil, nil
+	}
+	return d.searchPartialReading(ctx, personID, nature, sinceISO, func(m core.ExchangeCandidate) bool {
+		return scope.channels[m.ChannelID]
+	}, loc)
+}
+
+func (d *DB) searchPartialReading(ctx context.Context, personID int64, nature string, sinceISO *string,
+	keep func(core.ExchangeCandidate) bool, loc *time.Location) (*PartialReadingLine, error) {
 	var line *PartialReadingLine
 	err := d.readConn(ctx, func(c *sql.Conn) error {
 		all, qerr := exchangeSelection(ctx, c, personID, nature, nil, sinceISO, nil, nil)
@@ -178,7 +254,7 @@ func (d *DB) SearchPartialReading(ctx context.Context, personID int64, nature st
 		}
 		kept := make([]core.ExchangeCandidate, 0, len(all))
 		for _, m := range all {
-			if !exclude[core.SearchKey{Table: "message", ID: m.ID}] {
+			if keep(m) {
 				kept = append(kept, m)
 			}
 		}

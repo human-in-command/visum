@@ -33,6 +33,7 @@ type SearchOptions struct {
 	Model         string
 	Location      *time.Location
 	Exclude       map[core.SearchKey]bool
+	Scope         *SearchScope
 }
 
 // The JSON keys are those of the public surface, aligned on `locales/names.json`.

@@ -162,7 +162,7 @@ func searchVerb(native nativeRead, v *leafValues, internal string, wantJSON bool
 	answer, err := native.db.Search(ctx, store.SearchOptions{
 		Query: q.query, Types: q.types, Limit: q.limit, Since: q.sinceISO, PersonID: q.personID,
 		WithAutomated: v.flag("avec_automates"), //nolint:misspell // internal dest name
-		Embedder:      embedder, Model: settings.Model, Location: native.rt.loc, Exclude: q.exclude,
+		Embedder:      embedder, Model: settings.Model, Location: native.rt.loc, Scope: q.scope,
 	})
 	if err != nil {
 		return searchFailure(native, internal, err, wantJSON, stdout, stderr)
@@ -201,10 +201,10 @@ func searchVerb(native nativeRead, v *leafValues, internal string, wantJSON bool
 }
 
 func searchPartialReadingOf(ctx context.Context, native nativeRead, q resolvedSearchQuery) (string, error) {
-	if q.personID == nil || q.personProfile == nil || len(q.exclude) == 0 {
+	if q.personID == nil || q.personProfile == nil || q.scope == nil {
 		return "", nil
 	}
-	partial, err := native.db.SearchPartialReading(ctx, *q.personID, q.personProfile.Nature, q.sinceISO, q.exclude, native.rt.loc)
+	partial, err := native.db.SearchPartialReadingInScope(ctx, *q.personID, q.personProfile.Nature, q.sinceISO, q.scope, native.rt.loc)
 	if err != nil || partial == nil {
 		return "", err
 	}
