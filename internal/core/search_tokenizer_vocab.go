@@ -55,7 +55,7 @@ func scanUnigramVocab(s string) ([]vocabEntry, bool) {
 	if !eat('[') {
 		return nil, false
 	}
-	entries := []vocabEntry{}
+	entries := make([]vocabEntry, 0, strings.Count(s, `["`))
 	if eat(']') {
 		return entries, true
 	}

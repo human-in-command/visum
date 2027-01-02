@@ -22,11 +22,6 @@ type TokenBatch struct {
 	SeqLen        int
 }
 
-type unigramPiece struct {
-	id    int64
-	score float64
-}
-
 type normalizerStep interface {
 	apply(text string) string
 }
@@ -49,8 +44,8 @@ type Tokenizer struct {
 	preToks     []preTokenizerStep
 	template    []templateItem
 	specials    map[string]int64
-	pieces      map[string]unigramPiece
-	longest     int // the length in bytes of the longest piece
+	trie        unigramTrie
+	scores      []float64
 	wpVocab     map[string]int64
 	wpPrefix    string
 	wpMaxWord   int
@@ -135,7 +130,12 @@ func (t *Tokenizer) loadUnigramModel(model rawModel) error {
 		t.unkID = *model.UnkID
 	}
 	t.modelType = "Unigram"
-	t.pieces = make(map[string]unigramPiece, len(entries))
+	if uint64(len(entries)) > math.MaxUint32 {
+		return fmt.Errorf("%w: too many unigram pieces", ErrInvalidTokenizer)
+	}
+	t.scores = make([]float64, len(entries))
+	next := make([]uint32, len(entries))
+	var head uint32
 	minScore := math.Inf(1)
 	for id, entry := range entries {
 		if entry.score < minScore {
@@ -144,21 +144,16 @@ func (t *Tokenizer) loadUnigramModel(model rawModel) error {
 		if _, isSpecial := t.specials[entry.piece]; isSpecial || entry.piece == "" {
 			continue
 		}
-		t.addPiece(entry.piece, int64(id), entry.score)
+		t.scores[id] = entry.score
+		next[id] = head
+		head = uint32(id) + 1
 	}
+	t.trie = buildUnigramTrie(entries, next, head)
 	if math.IsInf(minScore, 1) {
 		minScore = 0
 	}
 	t.unkScore = minScore - unigramUnkPenalty
 	return nil
-}
-
-func (t *Tokenizer) addPiece(piece string, id int64, score float64) {
-	if held, ok := t.pieces[piece]; ok && score <= held.score {
-		return
-	}
-	t.pieces[piece] = unigramPiece{id: id, score: score}
-	t.longest = max(t.longest, len(piece))
 }
 
 func (t *Tokenizer) loadWordPieceModel(model rawModel) error {
@@ -260,6 +255,7 @@ func (t *Tokenizer) encodeUnigram(piece string) []int64 {
 	for i := 1; i <= n; i++ {
 		bestScore[i] = math.Inf(-1)
 	}
+	validFrom := validSuffixStart(piece)
 	for pos := 0; pos < n; {
 		_, runeLen := utf8.DecodeRuneInString(piece[pos:])
 		if runeLen <= 0 {
@@ -269,7 +265,7 @@ func (t *Tokenizer) encodeUnigram(piece string) []int64 {
 			pos += runeLen
 			continue
 		}
-		matchedSingle := t.relaxUnigramFrom(piece, pos, runeLen, bestScore, bestLen, bestID)
+		matchedSingle := t.relaxUnigramFrom(piece, pos, runeLen, pos >= validFrom, bestScore, bestLen, bestID)
 		if !matchedSingle {
 			cand := bestScore[pos] + t.unkScore
 			if cand > bestScore[pos+runeLen] {
@@ -283,51 +279,59 @@ func (t *Tokenizer) encodeUnigram(piece string) []int64 {
 	return t.backtrackUnigram(n, bestLen, bestID)
 }
 
-func (t *Tokenizer) relaxUnigramFrom(piece string, pos, runeLen int, bestScore []float64, bestLen []int, bestID []int64) bool {
+func (t *Tokenizer) relaxUnigramFrom(piece string, pos, runeLen int, whole bool, bestScore []float64, bestLen []int, bestID []int64) bool {
 	matchedSingle := false
-	whole := utf8.ValidString(piece[pos:])
-	for end := pos + 1; end <= len(piece) && end-pos <= t.longest; end++ {
-		if whole && end < len(piece) && !utf8.RuneStart(piece[end]) {
-			continue
+	node := 0
+	for end := pos + 1; end <= len(piece); end++ {
+		node = t.trie.child(node, piece[end-1])
+		if node < 0 {
+			break
 		}
-		found, ok := t.pieces[piece[pos:end]]
-		if !ok {
+		token := t.trie[node].token
+		if token == 0 || (whole && end < len(piece) && !utf8.RuneStart(piece[end])) {
 			continue
 		}
 		length := end - pos
 		if length == runeLen {
 			matchedSingle = true
 		}
-		cand := bestScore[pos] + found.score
+		cand := bestScore[pos] + t.scores[token-1]
 		if cand > bestScore[end] {
 			bestScore[end] = cand
 			bestLen[end] = length
-			bestID[end] = found.id
+			bestID[end] = int64(token - 1)
 		}
 	}
 	return matchedSingle
 }
 
 func (t *Tokenizer) backtrackUnigram(n int, bestLen []int, bestID []int64) []int64 {
-	reversed := []int64{}
+	start := len(bestID)
 	for pos := n; pos > 0; {
 		step := bestLen[pos]
+		id := bestID[pos]
 		if step <= 0 {
-			reversed = append(reversed, t.unkID)
-			break
+			id = t.unkID
+			step = pos
 		}
-		reversed = append(reversed, bestID[pos])
+		if id != t.unkID || start == len(bestID) || bestID[start] != id {
+			start--
+			bestID[start] = id
+		}
 		pos -= step
 	}
-	out := make([]int64, 0, len(reversed))
-	for i := len(reversed) - 1; i >= 0; i-- {
-		id := reversed[i]
-		if id == t.unkID && len(out) > 0 && out[len(out)-1] == t.unkID {
-			continue
+	return bestID[start:]
+}
+
+func validSuffixStart(piece string) int {
+	for end := len(piece); end > 0; {
+		r, size := utf8.DecodeLastRuneInString(piece[:end])
+		if r == utf8.RuneError && size == 1 {
+			return end
 		}
-		out = append(out, id)
+		end -= size
 	}
-	return out
+	return 0
 }
 
 func (t *Tokenizer) encodeWordPiece(word string) []int64 {

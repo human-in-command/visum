@@ -4,7 +4,10 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -58,6 +61,84 @@ const e5FixtureTokenizerJSON = `{
     ]
   }
 }`
+
+func TestUnigramPieceSelection(t *testing.T) {
+	tok, err := ParseTokenizerJSON([]byte(`{
+		"added_tokens":[{"id":11,"content":"aa","special":true}],
+		"model":{"type":"Unigram","unk_id":0,"vocab":[
+			["<unk>",-90],["a",-1],["b",-1],["ab",-2],["ab",-2],
+			["é",-5],["é",-1],["中",-1],["é中",-3],["�",-1],["",-100],["aa",0],
+			["café",-1],["grüß",-1],["🌍",-1],["東京",-1],["a",-1]
+		]}
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tok.unkScore != -110 {
+		t.Fatalf("unknown score = %v, want -110", tok.unkScore)
+	}
+	for _, tc := range []struct {
+		text string
+		want []int64
+	}{
+		{"ab", []int64{3}},
+		{"café grüß🌍東京", []int64{12, 0, 13, 14, 15}},
+		{"é中", []int64{6, 7}},
+		{"a世界b", []int64{1, 0, 2}},
+		{"é\xff\xfe�中", []int64{6, 0, 9, 7}},
+		{"\x80a\xe2\x82🌍\xf0", []int64{0, 1, 0, 14, 0}},
+		{"aa", []int64{1, 1}},
+		{strings.Repeat("ab", 4096), slices.Repeat([]int64{3}, 4096)},
+	} {
+		if got := tok.Encode(tc.text, len(tc.text)); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("encode %.30q: got %v, want %v", tc.text, got, tc.want)
+		}
+	}
+}
+
+func TestUnigramValidSuffix(t *testing.T) {
+	for text, want := range map[string]int{"é�": 0, "a\xffé�": 2, "\xfeé\x80中": 4, "\xe2\x82": 2} {
+		if got := validSuffixStart(text); got != want {
+			t.Errorf("valid suffix of %q starts at %d, want %d", text, got, want)
+		}
+	}
+}
+
+func benchmarkUnigramJSON(size int) []byte {
+	var data strings.Builder
+	data.WriteString(`{"model":{"type":"Unigram","unk_id":0,"vocab":[["<unk>",0],["abc",-1],["café",-1],["東京",-1],[" ",-1]`)
+	for i := 0; i < size-5; i++ {
+		fmt.Fprintf(&data, `,["word%06d",-3]`, i*7919%size)
+	}
+	data.WriteString(`]}}`)
+	return []byte(data.String())
+}
+
+func BenchmarkUnigramLoad(b *testing.B) {
+	for _, size := range []int{10000, 250000} {
+		b.Run(fmt.Sprint(size), func(b *testing.B) {
+			data := benchmarkUnigramJSON(size)
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := ParseTokenizerJSON(data); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+func BenchmarkUnigramEncode(b *testing.B) {
+	tok, err := ParseTokenizerJSON(benchmarkUnigramJSON(10000))
+	if err != nil {
+		b.Fatal(err)
+	}
+	text := strings.Repeat("abc café 東京 word003257 ", 256)
+	b.ReportAllocs()
+	for b.Loop() {
+		tok.Encode(text, len(text))
+	}
+}
 
 func TestUnigramTokenizerPrefixesAndBatchPadding(t *testing.T) {
 	tok, err := ParseTokenizerJSON([]byte(e5FixtureTokenizerJSON))
