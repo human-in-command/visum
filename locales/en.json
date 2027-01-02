@@ -3320,6 +3320,7 @@
   "refus.parole.agenda_anterieure": "the approval ({dite_le}) is not later than the confirmation of the pre-flight ({confirme_le}): it cannot be a yes to what was shown",
   "hint.checkpoint": "to read a checkpoint: `visum to-handle --checkpoint`; then `visum checkpoint close`",
   "hint.message-list": "to find a message: `visum message search`",
+  "hint.message-read": "to read a message: `visum message show <id>`",
   "hint.delivery-list": "to see the sends with an unknown outcome: `visum delivery uncertain`",
   "hint.register-list": "to read the decision log: `visum register show`"
 }
