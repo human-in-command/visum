@@ -6,8 +6,10 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/human-in-command/visum/internal/core"
 )
@@ -23,6 +25,7 @@ type followMemo struct {
 	spaces      map[int64]*int64
 	ownerWrites map[int64][]string // oldest first
 	authors     map[int64]followAuthor
+	replyOwners map[int64]*bool
 }
 
 type followAuthor struct {
@@ -31,7 +34,12 @@ type followAuthor struct {
 }
 
 func newFollowMemo() *followMemo {
-	return &followMemo{spaces: map[int64]*int64{}, ownerWrites: map[int64][]string{}, authors: map[int64]followAuthor{}}
+	return &followMemo{
+		spaces:      map[int64]*int64{},
+		ownerWrites: map[int64][]string{},
+		authors:     map[int64]followAuthor{},
+		replyOwners: map[int64]*bool{},
+	}
 }
 
 type followMessage struct {
@@ -130,14 +138,11 @@ func (r *followFacts) message(ctx context.Context, c *sql.Conn, f core.FollowMes
 	out.Recipients, out.OwnerAddresses = m.Recipients, m.OwnerAddresses
 	out.HasAttachments, out.MentionsOwner, out.Mail = m.HasAttachments, m.MentionsOwner, m.Mail
 	if m.ReplyToID != nil {
-		row, err := oneRow(ctx, c, "SELECT "+triageReplyNamed+" AS owner FROM message r WHERE r.id=?", *m.ReplyToID)
+		toOwner, err := r.replyToOwner(ctx, c, *m.ReplyToID)
 		if err != nil {
 			return out, err
 		}
-		if row != nil {
-			toOwner := rowIntValue(row, "owner") != 0
-			out.RepliesToOwner = &toOwner
-		}
+		out.RepliesToOwner = toOwner
 	}
 	return out, r.author(ctx, c, f.AuthorPersonID, &out)
 }
@@ -192,6 +197,27 @@ func (r *followFacts) person(ctx context.Context, c *sql.Conn, pid int64) (follo
 	return person, nil
 }
 
+func (r *followFacts) replyToOwner(ctx context.Context, c *sql.Conn, replyID int64) (*bool, error) {
+	if r.memo != nil {
+		if held, ok := r.memo.replyOwners[replyID]; ok {
+			return held, nil
+		}
+	}
+	row, err := oneRow(ctx, c, "SELECT "+triageReplyNamed+" AS owner FROM message r WHERE r.id=?", replyID)
+	if err != nil {
+		return nil, err
+	}
+	var out *bool
+	if row != nil {
+		toOwner := rowIntValue(row, "owner") != 0
+		out = &toOwner
+	}
+	if r.memo != nil {
+		r.memo.replyOwners[replyID] = out
+	}
+	return out, nil
+}
+
 func triageFollowFacts(ctx context.Context, c *sql.Conn, rows []map[string]any, common triageCommonContext,
 	recipients map[int64][]core.MessageRecipient) (map[int64]core.FollowStoredFacts, error) {
 	reader, err := newFollowFacts(ctx, c)
@@ -200,6 +226,9 @@ func triageFollowFacts(ctx context.Context, c *sql.Conn, rows []map[string]any, 
 	}
 	reader.known = common.known
 	reader.memo = newFollowMemo() // the triage only reads
+	if err := preloadTriageFollowMemoOnConn(ctx, c, rows, reader.memo); err != nil {
+		return nil, err
+	}
 	mails, err := storedMailFacts(ctx, c, mailRowIDs(rows))
 	if err != nil {
 		return nil, err
@@ -268,6 +297,206 @@ func mailFactsOfRow(row map[string]any) *core.SourceMailFacts {
 		NotificationReason: rowString(row, "notification_reason"), Flagged: rowIntValue(row, "flagged") != 0,
 		InReplyTo: rowString(row, "in_reply_to"),
 	}
+}
+
+const followPreloadChunk = 500
+
+func followOwnerWritesBatchSQL(count int) string {
+	reply := strings.ReplaceAll(triageReplyNamed, "r.emetteur", "+r.emetteur")
+	return "SELECT canal_id, recu_le FROM message r WHERE canal_id IN (" + placeHolders(count) +
+		") AND " + reply + " ORDER BY canal_id, recu_le"
+}
+
+func preloadTriageFollowMemoOnConn(ctx context.Context, c *sql.Conn, rows []map[string]any, memo *followMemo) error {
+	channels, groupChannels, authors, replies := collectFollowPreloadIDs(rows)
+	if err := preloadFollowSpacesOnConn(ctx, c, channels, memo); err != nil {
+		return err
+	}
+	if err := preloadFollowOwnerWritesOnConn(ctx, c, groupChannels, memo); err != nil {
+		return err
+	}
+	if err := preloadFollowAuthorsOnConn(ctx, c, authors, memo); err != nil {
+		return err
+	}
+	return preloadFollowReplyOwnersOnConn(ctx, c, replies, memo)
+}
+
+func collectFollowPreloadIDs(rows []map[string]any) (channels, groupChannels, authors, replies []int64) {
+	chSet := map[int64]bool{}
+	grSet := map[int64]bool{}
+	auSet := map[int64]bool{}
+	rpSet := map[int64]bool{}
+	for _, row := range rows {
+		if cid := intPtr(row, "canal_id"); cid != nil {
+			chSet[*cid] = true
+			if containsString(core.GroupChannelTypes, rowString(row, "canal_type")) {
+				grSet[*cid] = true
+			}
+		}
+		if pid := intPtr(row, "auteur_personne_id"); pid != nil {
+			auSet[*pid] = true
+		}
+		if rid := intPtr(row, "repond_a_id"); rid != nil {
+			rpSet[*rid] = true
+		}
+	}
+	return sortedMapIDs(chSet), sortedMapIDs(grSet), sortedMapIDs(auSet), sortedMapIDs(rpSet)
+}
+
+func preloadFollowSpacesOnConn(ctx context.Context, c *sql.Conn, channels []int64, memo *followMemo) error {
+	for _, cid := range channels {
+		memo.spaces[cid] = nil
+	}
+	for _, chunk := range core.ChunkSlice(channels, followPreloadChunk) {
+		if err := scanFollowSpacesChunkOnConn(ctx, c, chunk, memo); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func scanFollowSpacesChunkOnConn(ctx context.Context, c *sql.Conn, chunk []int64, memo *followMemo) (err error) {
+	rows, err := c.QueryContext(ctx,
+		"SELECT id, espace_id FROM canal WHERE id IN ("+placeHolders(len(chunk))+")", intArgs(chunk)...)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	var id int64
+	var space sql.NullInt64
+	for rows.Next() {
+		if err := rows.Scan(&id, &space); err != nil {
+			return err
+		}
+		if space.Valid {
+			v := space.Int64
+			memo.spaces[id] = &v
+		}
+	}
+	return rows.Err()
+}
+
+func preloadFollowOwnerWritesOnConn(ctx context.Context, c *sql.Conn, channels []int64, memo *followMemo) error {
+	for _, cid := range channels {
+		memo.ownerWrites[cid] = []string{}
+	}
+	for _, chunk := range core.ChunkSlice(channels, followPreloadChunk) {
+		if err := scanFollowOwnerWritesChunkOnConn(ctx, c, chunk, memo); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func scanFollowOwnerWritesChunkOnConn(ctx context.Context, c *sql.Conn, chunk []int64, memo *followMemo) (err error) {
+	rows, err := c.QueryContext(ctx, followOwnerWritesBatchSQL(len(chunk)), intArgs(chunk)...)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	var cid int64
+	var at sql.NullString
+	for rows.Next() {
+		if err := rows.Scan(&cid, &at); err != nil {
+			return err
+		}
+		memo.ownerWrites[cid] = append(memo.ownerWrites[cid], at.String)
+	}
+	return rows.Err()
+}
+
+func preloadFollowAuthorsOnConn(ctx context.Context, c *sql.Conn, authors []int64, memo *followMemo) error {
+	for _, pid := range authors {
+		memo.authors[pid] = followAuthor{nature: core.NatureHuman}
+	}
+	for _, chunk := range core.ChunkSlice(authors, followPreloadChunk) {
+		if err := scanFollowAuthorNatureChunkOnConn(ctx, c, chunk, memo); err != nil {
+			return err
+		}
+		if err := scanFollowAuthorGroupsChunkOnConn(ctx, c, chunk, memo); err != nil {
+			return err
+		}
+	}
+	for _, pid := range authors {
+		a := memo.authors[pid]
+		if len(a.groups) > 1 {
+			slices.Sort(a.groups)
+			memo.authors[pid] = a
+		}
+	}
+	return nil
+}
+
+func scanFollowAuthorNatureChunkOnConn(ctx context.Context, c *sql.Conn, chunk []int64, memo *followMemo) (err error) {
+	rows, err := c.QueryContext(ctx,
+		"SELECT id, nature FROM personne WHERE id IN ("+placeHolders(len(chunk))+")", intArgs(chunk)...)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	var id int64
+	var nature sql.NullString
+	for rows.Next() {
+		if err := rows.Scan(&id, &nature); err != nil {
+			return err
+		}
+		a := memo.authors[id]
+		a.nature = nature.String
+		memo.authors[id] = a
+	}
+	return rows.Err()
+}
+
+func scanFollowAuthorGroupsChunkOnConn(ctx context.Context, c *sql.Conn, chunk []int64, memo *followMemo) (err error) {
+	rows, err := c.QueryContext(ctx,
+		"SELECT personne_id, groupe_id FROM groupe_membre WHERE personne_id IN ("+
+			placeHolders(len(chunk))+") AND valide_au IS NULL", intArgs(chunk)...)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	var pid, gid int64
+	for rows.Next() {
+		if err := rows.Scan(&pid, &gid); err != nil {
+			return err
+		}
+		a := memo.authors[pid]
+		a.groups = append(a.groups, gid)
+		memo.authors[pid] = a
+	}
+	return rows.Err()
+}
+
+func preloadFollowReplyOwnersOnConn(ctx context.Context, c *sql.Conn, replies []int64, memo *followMemo) error {
+	for _, rid := range replies {
+		memo.replyOwners[rid] = nil
+	}
+	for _, chunk := range core.ChunkSlice(replies, followPreloadChunk) {
+		if err := scanFollowReplyOwnersChunkOnConn(ctx, c, chunk, memo); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func scanFollowReplyOwnersChunkOnConn(ctx context.Context, c *sql.Conn, chunk []int64, memo *followMemo) (err error) {
+	rows, err := c.QueryContext(ctx,
+		"SELECT r.id, "+triageReplyNamed+" AS owner FROM message r WHERE r.id IN ("+
+			placeHolders(len(chunk))+")", intArgs(chunk)...)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	var id int64
+	var owner sql.NullInt64
+	for rows.Next() {
+		if err := rows.Scan(&id, &owner); err != nil {
+			return err
+		}
+		toOwner := owner.Int64 != 0
+		memo.replyOwners[id] = &toOwner
+	}
+	return rows.Err()
 }
 
 // nil (the source does not tell) is written as NULL.
