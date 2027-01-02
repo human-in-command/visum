@@ -7,6 +7,10 @@ var unknownVerbHintKeys = map[string]string{
 	"checkpoint done":   "hint.checkpoint",
 	"checkpoint open":   "hint.checkpoint",
 	"message list":      "hint.message-list",
+	"message read":      "hint.message-read",
+	"message get":       "hint.message-read",
+	"message open":      "hint.message-read",
+	"message view":      "hint.message-read",
 	"delivery list":     "hint.delivery-list",
 	"register list":     "hint.register-list",
 }
