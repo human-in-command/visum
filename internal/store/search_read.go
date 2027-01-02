@@ -415,7 +415,7 @@ func searchDatedFilterSealedCondition(table string) string {
 }
 
 func (d *DB) SearchAutomatedIDs(ctx context.Context) (map[int64]bool, map[int64]bool, error) {
-	return d.searchAutomatedIDs(ctx, &knownPeople{})
+	return d.searchAutomatedIDs(ctx, nil)
 }
 
 func (d *DB) searchAutomatedIDs(ctx context.Context, peopleKnown *knownPeople) (map[int64]bool, map[int64]bool, error) {
@@ -431,10 +431,6 @@ func (d *DB) searchAutomatedIDs(ctx context.Context, peopleKnown *knownPeople) (
 				people[id] = true
 			}
 		}
-		known, qerr := peopleKnown.read(ctx, c)
-		if qerr != nil {
-			return qerr
-		}
 		natures := make([]any, len(core.AutomatedPersonNatures))
 		for i, nature := range core.AutomatedPersonNatures {
 			natures[i] = nature
@@ -444,6 +440,10 @@ func (d *DB) searchAutomatedIDs(ctx context.Context, peopleKnown *knownPeople) (
 				"FROM message m LEFT JOIN personne pe ON pe.id=m.auteur_personne_id WHERE "+
 				"((m.source_class='other' AND m.de_titulaire=0) OR pe.nature IN ("+placeHolders(len(natures))+")) AND "+
 				unsealedMessageCondition("m"), natures...)
+		if qerr != nil {
+			return qerr
+		}
+		known, qerr := automatedKnownPeople(ctx, c, peopleKnown, rows)
 		if qerr != nil {
 			return qerr
 		}
@@ -464,4 +464,35 @@ func (d *DB) searchAutomatedIDs(ctx context.Context, peopleKnown *knownPeople) (
 		return nil, nil, fmt.Errorf("read the automated senders: %w", err)
 	}
 	return messages, people, nil
+}
+
+func automatedKnownPeople(ctx context.Context, c *sql.Conn, peopleKnown *knownPeople,
+	rows []map[string]any) (map[int64]bool, error) {
+	if peopleKnown != nil {
+		return peopleKnown.read(ctx, c)
+	}
+	candidates := automatedOtherAuthors(rows)
+	if len(candidates) == 0 {
+		return nil, nil
+	}
+	var local knownPeople
+	return local.readFor(ctx, c, candidates)
+}
+
+func automatedOtherAuthors(rows []map[string]any) []int64 {
+	seen := map[int64]bool{}
+	out := []int64{}
+	for _, row := range rows {
+		if rowTextValue(row, "source_class") != "other" || rowIntValue(row, "de_titulaire") != 0 {
+			continue
+		}
+		if containsString(core.AutomatedPersonNatures, rowTextValue(row, "nature")) {
+			continue
+		}
+		if authorID, ok := mapInt(row, "auteur_personne_id"); ok && !seen[authorID] {
+			seen[authorID] = true
+			out = append(out, authorID)
+		}
+	}
+	return out
 }

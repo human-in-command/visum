@@ -25,14 +25,16 @@ const triageMessagesSQL = `SELECT m.*, c.type AS canal_type, c.ref_externe AS ca
                                         ORDER BY s2.le DESC, s2.id DESC LIMIT 1)
     WHERE %s`
 
-const triageKnownSQL = `WITH rep AS (SELECT canal_id, MAX(recu_le) AS der FROM message r WHERE ` + triageReplyNamed + ` GROUP BY canal_id)
-    SELECT authors.id FROM (SELECT DISTINCT auteur_personne_id AS id FROM message WHERE auteur_personne_id IS NOT NULL) authors
-      WHERE EXISTS (SELECT 1 FROM message a JOIN rep ON rep.canal_id=a.canal_id
-        JOIN canal c ON c.id=a.canal_id
-        WHERE a.auteur_personne_id=authors.id AND (c.type='chat_1a1' OR a.recu_le < rep.der))
+const triageKnownSQL = `WITH own AS MATERIALIZED (SELECT r.id, r.canal_id, r.recu_le FROM message r WHERE ` + triageReplyNamed + `),
+    rep AS MATERIALIZED (SELECT canal_id, MAX(recu_le) AS der FROM own WHERE canal_id IS NOT NULL GROUP BY canal_id)
+    SELECT a.auteur_personne_id AS id FROM rep
+      CROSS JOIN canal c ON c.id=rep.canal_id
+      CROSS JOIN message a ON a.canal_id=rep.canal_id
+      WHERE a.auteur_personne_id IS NOT NULL AND (c.type='chat_1a1' OR a.recu_le < rep.der)
     UNION
-    SELECT md.personne_id FROM message_destinataire md JOIN message r ON r.id=md.message_id
-      WHERE md.personne_id IS NOT NULL AND md.` + addressedRoles + ` AND ` + triageReplyNamed
+    SELECT md.personne_id FROM own r
+      CROSS JOIN message_destinataire md ON md.message_id=r.id
+      WHERE md.personne_id IS NOT NULL AND md.` + addressedRoles
 
 const triageReplyNamed = "(r.emetteur IN ('titulaire','assistant','assistant_presume') OR (r.emetteur IS NULL AND r.de_titulaire=1))"
 

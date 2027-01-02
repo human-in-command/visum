@@ -303,7 +303,7 @@ func (d *DB) briefUseful(ctx context.Context, sit ToKnowSituation, opts BriefToK
 	}
 	answer, err := d.Search(ctx, SearchOptions{
 		Query: text, Types: []string{"message", "evenement"}, Limit: core.ToKnowMaxResults, Mixed: true,
-		Embedder: opts.Embedder, Model: opts.Model, Location: opts.Location, Exclude: exclude,
+		WithAutomated: true, Embedder: opts.Embedder, Model: opts.Model, Location: opts.Location, Exclude: exclude,
 	})
 	if err != nil {
 		return core.NullValue(), err

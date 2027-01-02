@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -321,5 +322,24 @@ func TestSearchMetaMissingObject(t *testing.T) {
 	}
 	if meta != nil {
 		t.Fatalf("missing object meta: %+v", meta)
+	}
+}
+
+func TestAutomatedOtherAuthors(t *testing.T) {
+	if got := automatedOtherAuthors(nil); len(got) != 0 {
+		t.Fatalf("empty rows: got %v", got)
+	}
+	rows := []map[string]any{
+		{"source_class": "other", "de_titulaire": int64(0), "nature": "humain", "auteur_personne_id": int64(10)},
+		{"source_class": "other", "de_titulaire": int64(0), "nature": "humain", "auteur_personne_id": int64(10)},
+		{"source_class": "other", "de_titulaire": int64(1), "nature": "humain", "auteur_personne_id": int64(11)},
+		{"source_class": "primary", "de_titulaire": int64(0), "nature": "humain", "auteur_personne_id": int64(12)},
+		{"source_class": "other", "de_titulaire": int64(0), "nature": "machine", "auteur_personne_id": int64(13)},
+		{"source_class": "other", "de_titulaire": int64(0), "nature": "liste", "auteur_personne_id": int64(14)},
+		{"source_class": "other", "de_titulaire": int64(0), "nature": nil, "auteur_personne_id": nil},
+		{"source_class": "other", "de_titulaire": int64(0), "nature": nil, "auteur_personne_id": int64(15)},
+	}
+	if got := automatedOtherAuthors(rows); !slices.Equal(got, []int64{10, 15}) {
+		t.Fatalf("automatedOtherAuthors: got %v, want [10 15]", got)
 	}
 }
