@@ -447,6 +447,10 @@ func briefPointLineOf(ctx context.Context, c *sql.Conn, entry ToHandleConversati
 			return line, err
 		}
 		line.OwnerLastWord = &word
+		if row != nil {
+			line.OwnerLastWordBefore = briefMessageBefore(rowString(ownerRow, "recu_le"), mustInt(ownerRow, "id"),
+				rowString(row, "recu_le"), mustInt(row, "id"))
+		}
 	}
 	propRow, err := oneRow(ctx, c, "SELECT id FROM proposition WHERE canal_id=? AND etat='ouverte' AND action='propose' AND "+unsealedProposalCondition("proposition")+" ORDER BY id DESC LIMIT 1", *entry.Conversation)
 	if err != nil {
@@ -478,6 +482,23 @@ func briefPointLineOf(ctx context.Context, c *sql.Conn, entry ToHandleConversati
 	}
 	line.Ticket = ticket
 	return line, nil
+}
+
+func briefMessageBefore(ownerAt string, ownerID int64, lastAt string, lastID int64) bool {
+	if ownerAt != "" && lastAt != "" {
+		ot, errO := core.ParseUTC(ownerAt)
+		lt, errL := core.ParseUTC(lastAt)
+		if errO == nil && errL == nil {
+			if !ot.Equal(lt) {
+				return ot.Before(lt)
+			}
+			return ownerID < lastID
+		}
+		if ownerAt != lastAt {
+			return ownerAt < lastAt
+		}
+	}
+	return ownerID < lastID
 }
 
 func briefPointLineOfTicket(ctx context.Context, c *sql.Conn, ids []int64) (*string, error) {

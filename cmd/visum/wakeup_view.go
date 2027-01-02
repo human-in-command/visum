@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 
+	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
 )
 
@@ -24,5 +25,8 @@ func seeWakeups(ctx context.Context, native nativeRead, globals globalOpts) erro
 		view.KeyID = caller.KeyID
 	}
 	native.db.SetWakeupView(view)
+	if native.clientKey == nil && view.KeyID != core.MainWakeupKey {
+		noteOpenWakeupReachWarning(ctx, native, globals, view.KeyID)
+	}
 	return nil
 }

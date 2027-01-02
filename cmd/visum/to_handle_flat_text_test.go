@@ -99,3 +99,39 @@ func TestBriefMeetingScreenKeepsFieldsOnTheirLine(t *testing.T) {
 	}
 	assertFlatLines(t, briefMeetingScreen(result, flatNative(t)), 7)
 }
+
+func TestToHandleFirstContactLabel(t *testing.T) {
+	conv := int64(12)
+	title := "Alex"
+	received := "2027-01-01T08:00:00+01:00"
+	result := store.ToHandleResult{
+		Sections: map[string][]store.ToHandleConversation{
+			core.ConversationSectionFirstContacts: {{
+				Conversation: &conv,
+				Title:        &title,
+				ChannelType:  "chat_1a1",
+				LastReceived: &received,
+				Messages:     1,
+				FirstContact: true,
+			}},
+		},
+	}
+	now := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		lang   string
+		want   string
+		forbid string
+	}{
+		{core.LangEnglish, "no prior reply", "unknown sender"},
+		{core.LangFrench, "sans échange préalable", "expéditeur inconnu"},
+	} {
+		native := nativeRead{now: now, rt: runtimeConfig{loc: time.UTC, tr: mustCmdTranslator(t, tc.lang)}}
+		screen := strings.Join(toHandleScreen(result, native), "\n")
+		if !strings.Contains(screen, tc.want) {
+			t.Errorf("%s: missing %q in:\n%s", tc.lang, tc.want, screen)
+		}
+		if strings.Contains(screen, tc.forbid) {
+			t.Errorf("%s: unexpected %q in:\n%s", tc.lang, tc.forbid, screen)
+		}
+	}
+}

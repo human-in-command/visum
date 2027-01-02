@@ -49,17 +49,18 @@ type BriefDraftLine struct {
 }
 
 type BriefPointLine struct {
-	Conversation  *int64            `json:"conversation"`
-	Title         *string           `json:"title"`
-	ChannelType   string            `json:"channel_type"`
-	State         string            `json:"state"`
-	Urgency       string            `json:"urgency"`
-	Messages      int               `json:"messages"`
-	LastMessage   BriefMessageLine  `json:"last_message"`
-	OwnerLastWord *BriefMessageLine `json:"owner_last_word,omitempty"`
-	Proposal      *int64            `json:"proposal,omitempty"`
-	ToDo          *string           `json:"to_do,omitempty"`
-	Ticket        *string           `json:"ticket,omitempty"`
+	Conversation        *int64            `json:"conversation"`
+	Title               *string           `json:"title"`
+	ChannelType         string            `json:"channel_type"`
+	State               string            `json:"state"`
+	Urgency             string            `json:"urgency"`
+	Messages            int               `json:"messages"`
+	LastMessage         BriefMessageLine  `json:"last_message"`
+	OwnerLastWord       *BriefMessageLine `json:"owner_last_word,omitempty"`
+	OwnerLastWordBefore bool              `json:"-"`
+	Proposal            *int64            `json:"proposal,omitempty"`
+	ToDo                *string           `json:"to_do,omitempty"`
+	Ticket              *string           `json:"ticket,omitempty"`
 }
 
 type BriefCaseDayLine struct {

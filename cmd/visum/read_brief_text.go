@@ -48,8 +48,15 @@ func briefDecisionText(label string, reason *string, source string, tr *core.Tra
 }
 
 func briefMessageLineText(line store.BriefMessageLine) string {
-	return fmt.Sprintf("     #%d %s, %s : %s", line.ID, screenSingleLine(line.Author), briefCourt(line.AtLocal),
-		screenSingleLine(line.Excerpt))
+	return briefMessageLineNotedText(line, "")
+}
+
+func briefMessageLineNotedText(line store.BriefMessageLine, note string) string {
+	if note != "" {
+		note = " (" + screenSingleLine(note) + ")"
+	}
+	return fmt.Sprintf("     #%d %s, %s%s : %s", line.ID, screenSingleLine(line.Author), briefCourt(line.AtLocal),
+		note, screenSingleLine(line.Excerpt))
 }
 
 func briefRulesLines(lines []store.BriefRuleLine, tr *core.Translator) []string {
@@ -302,7 +309,11 @@ func briefPointScreenLines(point store.BriefPointLine, tr *core.Translator) []st
 	lines := []string{fmt.Sprintf(" %s %s · %s%s", mark, title, tr.Value(point.State), several)}
 	lines = append(lines, briefMessageLineText(point.LastMessage))
 	if point.OwnerLastWord != nil {
-		lines = append(lines, briefMessageLineText(*point.OwnerLastWord))
+		note := ""
+		if point.OwnerLastWordBefore && point.LastMessage.ID > 0 {
+			note = tr.T("msg.services_vues.owner_earlier", core.IntParam("id", point.LastMessage.ID)) //nolint:misspell // internal message key
+		}
+		lines = append(lines, briefMessageLineNotedText(*point.OwnerLastWord, note))
 	}
 	notes := []string{}
 	if point.Proposal != nil {

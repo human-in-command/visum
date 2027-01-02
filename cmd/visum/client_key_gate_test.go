@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/human-in-command/visum/internal/core"
@@ -84,5 +85,65 @@ func TestGateRefusalCodes(t *testing.T) {
 	}
 	if code := core.ExitCode("client_key_invalid"); code != 7 {
 		t.Errorf("client_key_invalid exits %d, want 7", code)
+	}
+}
+
+func TestApplyOpenWakeupReachWarning(t *testing.T) {
+	for _, tc := range []struct {
+		lang       string
+		wantPlain  string
+		wantWakeup string
+	}{
+		{
+			lang:       core.LangEnglish,
+			wantPlain:  `the reach of the client key "lab-agent" is not applied: this answer is not cut. It applies only with ` + "`access_mode protected`",
+			wantWakeup: `the reach of the client key "lab-agent" is not applied (it applies only with ` + "`access_mode protected`" + `); its wake-up subscription still limits wake-ups to its own`,
+		},
+		{
+			lang:       core.LangFrench,
+			wantPlain:  `le périmètre de la clé client « lab-agent » n'est pas appliqué : cette réponse n'est pas coupée. Il ne s'applique qu'avec ` + "`access_mode protected`",
+			wantWakeup: `le périmètre de la clé client « lab-agent » n'est pas appliqué (il ne s'applique qu'avec ` + "`access_mode protected`" + `) ; son abonnement de réveil limite tout de même les réveils aux siens`,
+		},
+	} {
+		tr := mustCmdTranslator(t, tc.lang)
+		plain := tr.T("msg.client_keys.reach_not_applied", core.StringParam("label", "lab-agent"))
+		if plain != tc.wantPlain {
+			t.Fatalf("%s plain = %q, want %q", tc.lang, plain, tc.wantPlain)
+		}
+
+		sink := &warnSink{lines: []string{"before", plain, "after"}}
+		applyOpenWakeupReachWarning(sink, tr, nil, 7, "lab-agent")
+		wantReplaced := []string{"before", tc.wantWakeup, "after"}
+		if !slices.Equal(sink.lines, wantReplaced) {
+			t.Errorf("%s open subscribed: got %q, want %q", tc.lang, sink.lines, wantReplaced)
+		}
+
+		applyOpenWakeupReachWarning(sink, tr, nil, 7, "lab-agent")
+		if !slices.Equal(sink.lines, wantReplaced) {
+			t.Errorf("%s second call must not duplicate: got %q, want %q", tc.lang, sink.lines, wantReplaced)
+		}
+
+		unsubscribed := &warnSink{lines: []string{plain}}
+		applyOpenWakeupReachWarning(unsubscribed, tr, nil, core.MainWakeupKey, "lab-agent")
+		if !slices.Equal(unsubscribed.lines, []string{plain}) {
+			t.Errorf("%s open unsubscribed: got %q, want %q", tc.lang, unsubscribed.lines, []string{plain})
+		}
+
+		noSeeWakeups := withGateWarnings(nativeRead{gateWarnings: &warnSink{lines: []string{plain}}}, []string{"cmd"})
+		if !slices.Equal(noSeeWakeups, []string{plain, "cmd"}) {
+			t.Errorf("%s command without seeWakeups: got %q", tc.lang, noSeeWakeups)
+		}
+
+		noReach := &warnSink{lines: []string{"other"}}
+		applyOpenWakeupReachWarning(noReach, tr, nil, 7, "lab-agent")
+		if !slices.Equal(noReach.lines, []string{"other"}) {
+			t.Errorf("%s subscribed without reach: got %q", tc.lang, noReach.lines)
+		}
+
+		protected := &warnSink{lines: []string{plain}}
+		applyOpenWakeupReachWarning(protected, tr, &store.ClientKeyRecord{ID: 7, Label: "lab-agent"}, 7, "lab-agent")
+		if !slices.Equal(protected.lines, []string{plain}) {
+			t.Errorf("%s protected mode must leave warnings untouched: got %q", tc.lang, protected.lines)
+		}
 	}
 }

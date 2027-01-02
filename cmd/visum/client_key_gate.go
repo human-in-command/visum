@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 
 	"github.com/human-in-command/visum/internal/core"
 	"github.com/human-in-command/visum/internal/store"
@@ -82,6 +83,36 @@ func unappliedReachWarning(ctx context.Context, db *store.DB, rt runtimeConfig, 
 		return ""
 	}
 	return rt.tr.T("msg.client_keys.reach_not_applied", core.StringParam("label", rec.Label))
+}
+
+func applyOpenWakeupReachWarning(sink *warnSink, tr *core.Translator, clientKey *store.ClientKeyRecord, viewKeyID int64, label string) {
+	if clientKey != nil || viewKeyID == core.MainWakeupKey || sink == nil || tr == nil {
+		return
+	}
+	plain := tr.T("msg.client_keys.reach_not_applied", core.StringParam("label", label))
+	wakeups := tr.T("msg.client_keys.reach_not_applied_wakeups", core.StringParam("label", label))
+	for i, line := range sink.lines {
+		if line == plain {
+			sink.lines[i] = wakeups
+			return
+		}
+	}
+}
+
+func noteOpenWakeupReachWarning(ctx context.Context, native nativeRead, globals globalOpts, viewKeyID int64) {
+	if native.clientKey != nil || viewKeyID == core.MainWakeupKey || native.gateWarnings == nil ||
+		len(native.gateWarnings.lines) == 0 || native.rt.tr == nil {
+		return
+	}
+	presented := resolvePresentedClientKey(globals.clientKey, os.Getenv)
+	if presented == "" {
+		return
+	}
+	rec, _, found, err := native.db.LookupClientKeyByHash(ctx, core.HashClientKey(presented))
+	if err != nil || !found || rec.RevokedAt != nil {
+		return
+	}
+	applyOpenWakeupReachWarning(native.gateWarnings, native.rt.tr, native.clientKey, viewKeyID, rec.Label)
 }
 
 // A console leaf is refused before the gate: asking for a key, or naming a role, would promise what
