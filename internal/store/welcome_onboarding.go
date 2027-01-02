@@ -36,7 +36,7 @@ func (d *DB) OnboardingBlock(ctx context.Context, nowISO string, loc *time.Locat
 	}
 	var block *core.OnboardingBlock
 	err = d.readConn(ctx, func(c *sql.Conn) error {
-		sources, err := onboardingSources(ctx, c, nowISO, loc)
+		sources, err := onboardingSources(ctx, c, nowISO, now, loc)
 		if err != nil {
 			return err
 		}
@@ -69,8 +69,18 @@ func (d *DB) OnboardingBlockGuarded(ctx context.Context, nowISO string, loc *tim
 		core.StringParam("erreur", detail))
 }
 
-func onboardingSources(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location) ([]core.OnboardingSource, error) {
-	passes, channelDates, err := onboardingDates(ctx, c)
+type onboardingCandidate struct {
+	key               onboardingSourceKey
+	name              string
+	commissionedAt    string
+	commissionedLocal string
+	passes            int
+	hasChannels       bool
+	hasGroups         bool
+}
+
+func onboardingSources(ctx context.Context, c *sql.Conn, nowISO string, now time.Time, loc *time.Location) ([]core.OnboardingSource, error) {
+	passes, channels, err := onboardingDates(ctx, c)
 	if err != nil {
 		return nil, err
 	}
@@ -78,15 +88,38 @@ func onboardingSources(ctx context.Context, c *sql.Conn, nowISO string, loc *tim
 	if err != nil {
 		return nil, err
 	}
-	counts, err := onboardingCountsOf(ctx, c)
-	if err != nil {
-		return nil, err
+	candidates, inWindow, needCounts, needGroups := onboardingInWindowCandidates(passes, channels, accounts, now, loc)
+	if len(candidates) == 0 {
+		return []core.OnboardingSource{}, nil
 	}
-	if err := onboardingGroups(ctx, c, nowISO, counts); err != nil {
-		return nil, err
+	var counts map[onboardingSourceKey]*onboardingCounts
+	if needCounts {
+		counts, err = onboardingCountsOf(ctx, c, inWindow)
+		if err != nil {
+			return nil, err
+		}
+		if needGroups && onboardingHasGroupMessages(candidates, counts) {
+			if err := onboardingGroups(ctx, c, nowISO, counts); err != nil {
+				return nil, err
+			}
+		}
 	}
-	list := []onboardingMeasured{}
-	for key := range onboardingKeys(passes, channelDates, counts, accounts) {
+	list := make([]onboardingMeasured, 0, len(candidates))
+	for _, cand := range candidates {
+		list = append(list, onboardingMeasured{
+			commissionedAt: cand.commissionedAt,
+			source:         onboardingSourceOf(cand.name, cand.key.system, cand.commissionedLocal, cand.passes, counts[cand.key]),
+		})
+	}
+	return sortedOnboardingSources(list), nil
+}
+
+func onboardingInWindowCandidates(passes map[onboardingSourceKey]onboardingPass, channels map[onboardingSourceKey]onboardingChannelDate,
+	accounts map[int64]onboardingAccount, now time.Time, loc *time.Location) ([]onboardingCandidate, map[onboardingSourceKey]bool, bool, bool) {
+	candidates := []onboardingCandidate{}
+	inWindow := map[onboardingSourceKey]bool{}
+	needCounts, needGroups := false, false
+	for key := range onboardingKeys(passes, channels, accounts) {
 		account, hasAccount := accounts[key.accountID]
 		if key.accountID != 0 && (!hasAccount || !account.active) {
 			continue // unknown or disconnected account: never prompt for it
@@ -100,13 +133,34 @@ func onboardingSources(ctx context.Context, c *sql.Conn, nowISO string, loc *tim
 				name = account.slug
 			}
 		}
-		commissioned := earliestDate(pass.debut, created, channelDates[key])
-		list = append(list, onboardingMeasured{
-			commissionedAt: commissioned,
-			source:         onboardingSourceOf(name, key.system, textValue(localPtr(commissioned, loc)), pass.count, counts[key]),
+		ch, hasCh := channels[key]
+		commissioned := earliestDate(pass.debut, created, ch.created)
+		commissionedLocal := textValue(localPtr(commissioned, loc))
+		if age, ok := core.OnboardingAgeDays(commissionedLocal, now); !ok || age > core.OnboardingWindowDays {
+			continue
+		}
+		candidates = append(candidates, onboardingCandidate{
+			key: key, name: name, commissionedAt: commissioned, commissionedLocal: commissionedLocal,
+			passes: pass.count, hasChannels: hasCh, hasGroups: ch.hasGroup,
 		})
+		inWindow[key] = true
+		if hasCh {
+			needCounts = true
+		}
+		if ch.hasGroup {
+			needGroups = true
+		}
 	}
-	return sortedOnboardingSources(list), nil
+	return candidates, inWindow, needCounts, needGroups
+}
+
+func onboardingHasGroupMessages(candidates []onboardingCandidate, counts map[onboardingSourceKey]*onboardingCounts) bool {
+	for _, cand := range candidates {
+		if cand.hasGroups && counts[cand.key] != nil && counts[cand.key].messages > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 type onboardingMeasured struct {
@@ -114,15 +168,12 @@ type onboardingMeasured struct {
 	commissionedAt string // UTC ISO, the sort key of the reference
 }
 
-func onboardingKeys(passes map[onboardingSourceKey]onboardingPass, channelDates map[onboardingSourceKey]string, counts map[onboardingSourceKey]*onboardingCounts, accounts map[int64]onboardingAccount) map[onboardingSourceKey]bool {
+func onboardingKeys(passes map[onboardingSourceKey]onboardingPass, channels map[onboardingSourceKey]onboardingChannelDate, accounts map[int64]onboardingAccount) map[onboardingSourceKey]bool {
 	keys := map[onboardingSourceKey]bool{}
 	for key := range passes {
 		keys[key] = true
 	}
-	for key := range channelDates {
-		keys[key] = true
-	}
-	for key := range counts {
+	for key := range channels {
 		keys[key] = true
 	}
 	for id, account := range accounts {
@@ -199,7 +250,12 @@ type onboardingAccount struct {
 	active   bool
 }
 
-func onboardingDates(ctx context.Context, c *sql.Conn) (map[onboardingSourceKey]onboardingPass, map[onboardingSourceKey]string, error) {
+type onboardingChannelDate struct {
+	created  string
+	hasGroup bool
+}
+
+func onboardingDates(ctx context.Context, c *sql.Conn) (map[onboardingSourceKey]onboardingPass, map[onboardingSourceKey]onboardingChannelDate, error) {
 	passRows, err := rowMap(ctx, c,
 		"SELECT connecteur, compte_id, MIN(debut) AS debut, COUNT(*) AS n FROM passe WHERE mode<>'a_sec' GROUP BY connecteur, compte_id")
 	if err != nil {
@@ -224,11 +280,11 @@ func onboardingDates(ctx context.Context, c *sql.Conn) (map[onboardingSourceKey]
 		passes[key] = current
 	}
 	channelRows, err := rowMap(ctx, c,
-		"SELECT compte_id, systeme, MIN(cree_le) AS cree FROM canal GROUP BY compte_id, systeme")
+		"SELECT compte_id, systeme, MIN(cree_le) AS cree, MAX(CASE WHEN type IN ('chat_groupe','canal_equipe') THEN 1 ELSE 0 END) AS has_group FROM canal GROUP BY compte_id, systeme")
 	if err != nil {
 		return nil, nil, err
 	}
-	channels := map[onboardingSourceKey]string{}
+	channels := map[onboardingSourceKey]onboardingChannelDate{}
 	for _, row := range channelRows {
 		key, ok := sourceKeyOf(mustInt(row, "compte_id"), rowString(row, "systeme"))
 		if !ok {
@@ -238,14 +294,17 @@ func onboardingDates(ctx context.Context, c *sql.Conn) (map[onboardingSourceKey]
 		if created == "" {
 			created = rowString(row, "cree")
 		}
+		hasGroup := mustInt(row, "has_group") != 0
 		current, seen := channels[key]
 		if !seen {
-			channels[key] = created
+			channels[key] = onboardingChannelDate{created: created, hasGroup: hasGroup}
 			continue
 		}
-		if created != "" && (current == "" || created < current) {
-			channels[key] = created
+		if created != "" && (current.created == "" || created < current.created) {
+			current.created = created
 		}
+		current.hasGroup = current.hasGroup || hasGroup
+		channels[key] = current
 	}
 	return passes, channels, nil
 }
@@ -265,7 +324,7 @@ func onboardingAccounts(ctx context.Context, c *sql.Conn) (map[int64]onboardingA
 	return out, nil
 }
 
-func onboardingCountsOf(ctx context.Context, c *sql.Conn) (map[onboardingSourceKey]*onboardingCounts, error) {
+func onboardingCountsOf(ctx context.Context, c *sql.Conn, inWindow map[onboardingSourceKey]bool) (map[onboardingSourceKey]*onboardingCounts, error) {
 	out := map[onboardingSourceKey]*onboardingCounts{}
 	add := func(key onboardingSourceKey, ok bool, apply func(*onboardingCounts)) {
 		if !ok {
@@ -278,60 +337,68 @@ func onboardingCountsOf(ctx context.Context, c *sql.Conn) (map[onboardingSourceK
 		}
 		apply(entry)
 	}
-	queries := []struct {
-		sql   string
-		args  []any
-		apply func(*onboardingCounts, int64)
-	}{
-		{
-			sql:   "SELECT c.compte_id, c.systeme, COUNT(*) AS n FROM message m JOIN canal c ON c.id=m.canal_id GROUP BY c.compte_id, c.systeme",
-			apply: func(e *onboardingCounts, n int64) { e.messages += int(n) },
-		},
-		{
-			sql: "SELECT c.compte_id, c.systeme, COUNT(DISTINCT m.auteur_personne_id) AS n FROM message m JOIN canal c ON c.id=m.canal_id " +
-				"JOIN personne pe ON pe.id=m.auteur_personne_id WHERE pe.est_titulaire=0 GROUP BY c.compte_id, c.systeme",
-			apply: func(e *onboardingCounts, n int64) { e.people += int(n) },
-		},
-		{
-			sql: "SELECT c.compte_id, c.systeme, COUNT(DISTINCT m.id) AS n FROM message m JOIN canal c ON c.id=m.canal_id " +
-				"JOIN message_statut ms ON ms.message_id=m.id WHERE m.statut='clos' AND ms.raison IN (?,?) GROUP BY c.compte_id, c.systeme",
-			args:  []any{"seeding", "amorçage"}, //nolint:misspell // stored closure reasons, shared with Python
-			apply: func(e *onboardingCounts, n int64) { e.initialHistory += int(n) },
-		},
+	msgRows, err := rowMap(ctx, c,
+		"SELECT c.compte_id, c.systeme, COUNT(*) AS n FROM message m JOIN canal c ON c.id=m.canal_id GROUP BY c.compte_id, c.systeme")
+	if err != nil {
+		return nil, err
 	}
-	for _, query := range queries {
-		rows, err := rowMap(ctx, c, query.sql, query.args...)
-		if err != nil {
-			return nil, err
+	hasMessages := false
+	for _, row := range msgRows {
+		key, ok := sourceKeyOf(mustInt(row, "compte_id"), rowString(row, "systeme"))
+		n := mustInt(row, "n")
+		add(key, ok, func(e *onboardingCounts) { e.messages += int(n) })
+		if ok && n > 0 && (inWindow == nil || inWindow[key]) {
+			hasMessages = true
 		}
-		for _, row := range rows {
-			key, ok := sourceKeyOf(mustInt(row, "compte_id"), rowString(row, "systeme"))
-			add(key, ok, func(e *onboardingCounts) { query.apply(e, mustInt(row, "n")) })
-		}
+	}
+	if !hasMessages {
+		return out, nil
 	}
 	attributes := []string{"fonction", "lien_titulaire", "organisation", "relation", "role"} //nolint:misspell // stored fact attributes, shared with Python
 	args := make([]any, len(attributes))
 	for i, attribute := range attributes {
 		args[i] = attribute
 	}
-	rows, err := rowMap(ctx, c, `SELECT c.compte_id, c.systeme, COUNT(DISTINCT m.auteur_personne_id) AS n
-        FROM message m JOIN canal c ON c.id=m.canal_id
-        JOIN personne pe ON pe.id=m.auteur_personne_id
-        WHERE pe.est_titulaire=0 AND pe.archive_le IS NULL AND pe.nature NOT IN ('machine','liste')
-          AND NOT (
-            (SELECT niveau FROM main.confiance cf WHERE cf.personne_id=pe.id AND cf.valide_au IS NULL
-               ORDER BY cf.id DESC LIMIT 1) IS NOT NULL
-            AND (SELECT niveau FROM main.confiance cf WHERE cf.personne_id=pe.id AND cf.valide_au IS NULL
-               ORDER BY cf.id DESC LIMIT 1) <> 'a_qualifier'
-            AND EXISTS (SELECT 1 FROM main.fait_personne f WHERE f.personne_id=pe.id
-                          AND f.valide_au IS NULL AND f.attribut IN (`+placeHolders(len(attributes))+`)))
-        GROUP BY c.compte_id, c.systeme`, args...)
+	peopleRows, err := rowMap(ctx, c, `WITH sources AS (
+        SELECT DISTINCT compte_id, systeme FROM canal
+    )
+    SELECT s.compte_id, s.systeme, COUNT(*) AS people,
+        COALESCE(SUM(CASE
+            WHEN pe.archive_le IS NULL AND pe.nature NOT IN ('machine','liste')
+              AND NOT (
+                COALESCE((SELECT niveau FROM main.confiance cf WHERE cf.personne_id=pe.id AND cf.valide_au IS NULL
+                   ORDER BY cf.id DESC LIMIT 1), 'a_qualifier') <> 'a_qualifier'
+                AND EXISTS (SELECT 1 FROM main.fait_personne f WHERE f.personne_id=pe.id
+                              AND f.valide_au IS NULL AND f.attribut IN (`+placeHolders(len(attributes))+`)))
+            THEN 1 ELSE 0 END), 0) AS to_qualify
+    FROM sources s
+    CROSS JOIN personne pe
+    WHERE pe.est_titulaire=0
+      AND EXISTS (
+        SELECT 1 FROM message m JOIN canal c ON c.id=m.canal_id
+        WHERE m.auteur_personne_id=pe.id AND c.compte_id IS s.compte_id AND c.systeme=s.systeme
+      )
+    GROUP BY s.compte_id, s.systeme`, args...)
 	if err != nil {
 		return nil, err
 	}
-	for _, row := range rows {
+	for _, row := range peopleRows {
 		key, ok := sourceKeyOf(mustInt(row, "compte_id"), rowString(row, "systeme"))
-		add(key, ok, func(e *onboardingCounts) { e.peopleToQualify += int(mustInt(row, "n")) })
+		add(key, ok, func(e *onboardingCounts) {
+			e.people += int(mustInt(row, "people"))
+			e.peopleToQualify += int(mustInt(row, "to_qualify"))
+		})
+	}
+	histRows, err := rowMap(ctx, c,
+		"SELECT c.compte_id, c.systeme, COUNT(DISTINCT m.id) AS n FROM message m JOIN canal c ON c.id=m.canal_id "+
+			"JOIN message_statut ms ON ms.message_id=m.id WHERE m.statut='clos' AND ms.raison IN (?,?) GROUP BY c.compte_id, c.systeme",
+		"seeding", "amorçage") //nolint:misspell // stored closure reasons, shared with Python
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range histRows {
+		key, ok := sourceKeyOf(mustInt(row, "compte_id"), rowString(row, "systeme"))
+		add(key, ok, func(e *onboardingCounts) { e.initialHistory += int(mustInt(row, "n")) })
 	}
 	return out, nil
 }

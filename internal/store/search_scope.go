@@ -69,7 +69,7 @@ func (d *DB) SearchScopeExclude(ctx context.Context, filters CoverageFilters) (m
 	if err != nil {
 		return nil, fmt.Errorf("resolve search scope channels: %w", err)
 	}
-	admitted := map[int64]bool{}
+	admitted := make(map[int64]bool, len(channelIDs))
 	for _, id := range channelIDs {
 		admitted[id] = true
 	}
@@ -78,7 +78,6 @@ func (d *DB) SearchScopeExclude(ctx context.Context, filters CoverageFilters) (m
 		table string
 		sql   string
 	}{
-		{"message", "SELECT id, canal_id FROM message"},
 		{"evenement", "SELECT id, canal_id FROM evenement"},
 		{"proposition", "SELECT id, canal_id FROM proposition"},
 		{"journal", "SELECT j.id, m.canal_id FROM journal j LEFT JOIN message m ON m.id=j.message_id"},
@@ -87,16 +86,12 @@ func (d *DB) SearchScopeExclude(ctx context.Context, filters CoverageFilters) (m
 			"WHERE n.objet_table IN ('message', 'piece')"},
 	}
 	err = d.readConn(ctx, func(c *sql.Conn) error {
+		if qerr := streamScopeMessageExclusions(ctx, c, exclude, channelIDs, admitted); qerr != nil {
+			return qerr
+		}
 		for _, spec := range queries {
-			rows, qerr := rowMap(ctx, c, spec.sql)
-			if qerr != nil {
+			if qerr := streamScopeChannelExclusions(ctx, c, exclude, spec.table, spec.sql, admitted); qerr != nil {
 				return qerr
-			}
-			for _, row := range rows {
-				cid, hasCID := mapInt(row, "canal_id")
-				if !hasCID || !admitted[cid] {
-					exclude[core.SearchKey{Table: spec.table, ID: mustInt(row, "id")}] = true
-				}
 			}
 		}
 		return nil
@@ -105,6 +100,39 @@ func (d *DB) SearchScopeExclude(ctx context.Context, filters CoverageFilters) (m
 		return nil, fmt.Errorf("compute search scope exclusions: %w", err)
 	}
 	return exclude, nil
+}
+
+const searchScopeSQLFilterLimit = 500
+
+func streamScopeMessageExclusions(ctx context.Context, c *sql.Conn, exclude map[core.SearchKey]bool,
+	channelIDs []int64, admitted map[int64]bool) error {
+	if len(channelIDs) == 0 {
+		return excludeRows(ctx, c, exclude, "message", "SELECT id FROM message")
+	}
+	if len(channelIDs) <= searchScopeSQLFilterLimit {
+		query := "SELECT id FROM message WHERE canal_id IS NULL OR canal_id NOT IN (" + placeHolders(len(channelIDs)) + ")"
+		return excludeRows(ctx, c, exclude, "message", query, intArgs(channelIDs)...)
+	}
+	return streamScopeChannelExclusions(ctx, c, exclude, "message", "SELECT id, canal_id FROM message", admitted)
+}
+
+func streamScopeChannelExclusions(ctx context.Context, c *sql.Conn, exclude map[core.SearchKey]bool,
+	table, query string, admitted map[int64]bool) (err error) {
+	rows, err := c.QueryContext(ctx, query)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	var id, cid sql.NullInt64
+	for rows.Next() {
+		if err := rows.Scan(&id, &cid); err != nil {
+			return err
+		}
+		if !cid.Valid || !admitted[cid.Int64] {
+			exclude[core.SearchKey{Table: table, ID: id.Int64}] = true
+		}
+	}
+	return rows.Err()
 }
 
 func (d *DB) SearchMessageEchoes(ctx context.Context, messageIDs []int64) (map[int64]int64, error) {

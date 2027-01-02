@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strings"
 	"time"
 
@@ -356,15 +357,20 @@ func (d *DB) briefUsefulExclusions(ctx context.Context, sit ToKnowSituation,
 }
 
 func excludeRows(ctx context.Context, c *sql.Conn, exclude map[core.SearchKey]bool, table, query string,
-	args ...any) error {
-	rows, err := rowMap(ctx, c, query, args...)
+	args ...any) (err error) {
+	rows, err := c.QueryContext(ctx, query, args...)
 	if err != nil {
 		return err
 	}
-	for _, row := range rows {
-		exclude[core.SearchKey{Table: table, ID: mustInt(row, "id")}] = true
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	var id sql.NullInt64
+	for rows.Next() {
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
+		exclude[core.SearchKey{Table: table, ID: id.Int64}] = true
 	}
-	return nil
+	return rows.Err()
 }
 
 func briefUsefulValue(hits []SearchResultItem) core.Value {
