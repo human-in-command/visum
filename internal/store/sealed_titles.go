@@ -30,18 +30,32 @@ type sealedCandidateState struct {
 }
 
 func sealedCandidateParticipantsSQL() string {
+	sealedNonOwner := sealedPersonIDsSQL + " AND COALESCE(est_titulaire,0)=0"
 	candidates := "SELECT canal_id FROM main.canal_membre WHERE personne_id IN (SELECT id FROM sp) " +
 		"UNION SELECT canal_id FROM main.message WHERE auteur_personne_id IN (SELECT id FROM sp) " +
 		"UNION SELECT sm.canal_id FROM main.message_destinataire sd JOIN main.message sm ON sm.id=sd.message_id " +
 		"WHERE sd." + addressedRoles + " AND sd.personne_id IN (SELECT id FROM sp)"
-	return "WITH sp(id) AS MATERIALIZED (" + sealedPersonIDsSQL + "), " +
-		"cand(canal_id) AS MATERIALIZED (" + candidates + ") " +
-		"SELECT DISTINCT p.canal_id, pc.type, p.personne_id IS NOT NULL, pe.scelle_le IS NOT NULL, " +
+	sealedMember := "SELECT 1 FROM main.canal_membre cm WHERE cm.canal_id=cc.canal_id AND cm.personne_id IN (SELECT id FROM sp)"
+	openMember := "SELECT 1 FROM main.canal_membre cm JOIN main.personne pe ON pe.id=cm.personne_id " +
+		"WHERE cm.canal_id=cc.canal_id AND COALESCE(pe.est_titulaire,0)=0 AND pe.scelle_le IS NULL"
+	return "WITH sp(id) AS MATERIALIZED (" + sealedNonOwner + "), " +
+		"cand(canal_id) AS MATERIALIZED (" + candidates + "), " +
+		"cand_conv(canal_id, type) AS MATERIALIZED (" +
+		"SELECT pc.id, pc.type FROM cand JOIN main.canal pc ON pc.id=cand.canal_id " +
+		"WHERE pc.type NOT IN ('" + core.ChannelNotes + "','" + core.ChannelAgenda + "')), " +
+		"sealed_1a1(canal_id) AS MATERIALIZED (" +
+		"SELECT cc.canal_id FROM cand_conv cc WHERE cc.type='" + core.ChannelTypeChat1a1 + "' AND EXISTS (" + sealedMember + ")), " +
+		"rem(canal_id, type) AS MATERIALIZED (" +
+		"SELECT cc.canal_id, cc.type FROM cand_conv cc " +
+		"WHERE cc.canal_id NOT IN (SELECT canal_id FROM sealed_1a1) " +
+		"AND NOT (cc.type<>'" + core.ChannelTypeChat1a1 + "' AND EXISTS (" + openMember + "))) " +
+		"SELECT canal_id, '" + core.ChannelTypeChat1a1 + "', 1, 1, '' FROM sealed_1a1 " +
+		"UNION ALL " +
+		"SELECT DISTINCT p.canal_id, r.type, p.personne_id IS NOT NULL, pe.scelle_le IS NOT NULL, " +
 		"CASE WHEN p.personne_id IS NULL THEN lower(COALESCE(p.mail,'')) ELSE '' END " +
-		"FROM (" + channelParticipantsSQL("SELECT canal_id FROM cand") + ") p " +
-		"JOIN main.canal pc ON pc.id=p.canal_id LEFT JOIN main.personne pe ON pe.id=p.personne_id " +
-		"WHERE pc.type NOT IN ('" + core.ChannelNotes + "','" + core.ChannelAgenda + "') " +
-		"AND COALESCE(pe.est_titulaire,0)=0"
+		"FROM (" + channelParticipantsSQL("SELECT canal_id FROM rem") + ") p " +
+		"JOIN rem r ON r.canal_id=p.canal_id LEFT JOIN main.personne pe ON pe.id=p.personne_id " +
+		"WHERE COALESCE(pe.est_titulaire,0)=0"
 }
 
 func ownerMessageMailsOnConn(ctx context.Context, c *sql.Conn, batch []string, found map[string]bool) (err error) {
@@ -169,55 +183,91 @@ func resolveAmbiguousSealedChannels(ambiguous map[int64]*sealedCandidateState, o
 	return sealed
 }
 
-func fillSealedChannelsOnConn(ctx context.Context, c *sql.Conn) error {
+func fillSealedChannelsOnConn(ctx context.Context, c *sql.Conn) (bool, error) {
 	byChannel, err := readSealedCandidatesOnConn(ctx, c)
 	if err != nil {
-		return fmt.Errorf("read the sealed conversations: %w", err)
+		return false, fmt.Errorf("read the sealed conversations: %w", err)
 	}
 	sealed, ambiguous, needed := classifySealedCandidates(byChannel)
 	if len(ambiguous) > 0 {
 		ownerMails, err := ownerMailsForUnresolvedOnConn(ctx, c, needed)
 		if err != nil {
-			return fmt.Errorf("read the owner addresses of sealed conversations: %w", err)
+			return false, fmt.Errorf("read the owner addresses of sealed conversations: %w", err)
 		}
 		sealed = append(sealed, resolveAmbiguousSealedChannels(ambiguous, ownerMails)...)
 	}
 	slices.Sort(sealed)
 	for _, stmt := range idInserts("visum_sealed_channel", sealed) {
 		if _, err := c.ExecContext(ctx, stmt); err != nil {
-			return fmt.Errorf("keep the sealed conversations: %w", err)
+			return false, fmt.Errorf("keep the sealed conversations: %w", err)
 		}
 	}
-	return nil
+	return len(sealed) > 0, nil
 }
 
-func shownTitleCandidatesSQL() string {
+func sealedMailTitlesSQL() string {
+	return "SELECT c.id, c.titre FROM " + sealedChannelsTable + " sc CROSS JOIN main.canal c ON c.id=sc.id " +
+		"WHERE c.type='" + core.ChannelMail + "' AND c.titre<>'' AND c.titre<>? AND c.titre<>?"
+}
+
+func shownTitleCandidatesSQL(hasClosedEventMsgs, hasSealedChannels bool) string {
 	unsealed := func(alias string) string {
-		return "NOT ((COALESCE(" + alias + ".auteur_personne_id,0) IN (SELECT id FROM sp) " +
+		cond := "COALESCE(" + alias + ".auteur_personne_id,0) IN (SELECT id FROM sp) " +
 			"OR (substr(" + alias + ".ref_message,1,4)='evt:' AND lower(COALESCE(" + alias + ".auteur_mail,'')) IN " +
-			"(SELECT addr FROM sm))) OR COALESCE(" + alias + ".id,0) IN (SELECT id FROM " +
-			closedEventMessagesTable + "))"
+			"(SELECT addr FROM sm))"
+		if hasClosedEventMsgs {
+			cond = "(" + cond + ") OR COALESCE(" + alias + ".id,0) IN (SELECT id FROM " +
+				closedEventMessagesTable + ")"
+		}
+		return "NOT (" + cond + ")"
 	}
 	carried := "SELECT 1 FROM main.message x WHERE x.canal_id=c.id " +
 		"AND x.objet IN (c.titre, 'RE: '||c.titre, 'Re: '||c.titre) AND " + unsealed("x")
+	notSealed := ""
+	if hasSealedChannels {
+		notSealed = "AND c.id NOT IN (SELECT id FROM " + sealedChannelsTable + ") "
+	}
 	return "WITH sp(id) AS MATERIALIZED (" + sealedPersonIDsSQL + "), " +
 		"sm(addr) AS MATERIALIZED (SELECT lower(valeur) FROM main.identite WHERE type='mail' AND personne_id IN " +
 		"(SELECT id FROM sp)) " +
 		"SELECT c.id, c.titre, m.objet FROM main.canal c " +
-		"LEFT JOIN main.message m ON m.canal_id=c.id AND c.id NOT IN (SELECT id FROM " + sealedChannelsTable + ") " +
-		"AND " + unsealed("m") +
+		"LEFT JOIN main.message m ON m.canal_id=c.id AND " + unsealed("m") +
 		" WHERE c.type='" + core.ChannelMail + "' AND c.titre<>'' AND c.titre<>? " +
-		"AND (c.id IN (SELECT id FROM " + sealedChannelsTable + ") OR NOT EXISTS (" + carried + ")) " +
+		notSealed + "AND NOT EXISTS (" + carried + ") " +
 		"ORDER BY c.id, m.recu_le, m.id"
 }
 
-func hiddenTitlesOnConn(ctx context.Context, c *sql.Conn) (hidden map[int64]string, err error) {
-	rows, err := c.QueryContext(ctx, shownTitleCandidatesSQL(), core.NewMailChannelTitle)
+func hiddenSealedMailTitlesOnConn(ctx context.Context, c *sql.Conn, hidden map[int64]string) (err error) {
+	rows, err := c.QueryContext(ctx, sealedMailTitlesSQL(), core.NewMailChannelTitle, core.NeutralMailTitle)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var id int64
+		var title string
+		if err := rows.Scan(&id, &title); err != nil {
+			return err
+		}
+		if core.NormalizeSubject(title) != "" {
+			hidden[id] = core.NeutralMailTitle
+		}
+	}
+	return rows.Err()
+}
+
+func hiddenTitlesOnConn(ctx context.Context, c *sql.Conn, hasClosedEventMsgs, hasSealedChannels bool) (hidden map[int64]string, err error) {
+	hidden = map[int64]string{}
+	if hasSealedChannels {
+		if err := hiddenSealedMailTitlesOnConn(ctx, c, hidden); err != nil {
+			return nil, err
+		}
+	}
+	rows, err := c.QueryContext(ctx, shownTitleCandidatesSQL(hasClosedEventMsgs, hasSealedChannels), core.NewMailChannelTitle)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
-	hidden = map[int64]string{}
 	var id int64
 	var title string
 	var readable []string
@@ -269,8 +319,8 @@ func shownTitleInserts(hidden map[int64]string) []shownTitleInsert {
 	return out
 }
 
-func listShownTitlesOnConn(ctx context.Context, c *sql.Conn) error {
-	hidden, err := hiddenTitlesOnConn(ctx, c)
+func listShownTitlesOnConn(ctx context.Context, c *sql.Conn, hasClosedEventMsgs, hasSealedChannels bool) error {
+	hidden, err := hiddenTitlesOnConn(ctx, c, hasClosedEventMsgs, hasSealedChannels)
 	if err != nil {
 		return fmt.Errorf("read the titles of the mail conversations: %w", err)
 	}
